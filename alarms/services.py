@@ -195,15 +195,20 @@ def escalate(alarm, level, now):
 # ---- the queues the database keeps -------------------------------------------------------------------------------------
 @contextmanager
 def _bounded(timeout):
-    """Each statement of the block cut off after `timeout` seconds (statement_timeout, local to the transaction), the
-    session's own bound back after it; a block that fails rolls the setting back with itself."""
+    """Each statement of the block cut off after `timeout` seconds (statement_timeout), and run by its own backend alone
+    (max_parallel_workers_per_gather 0: a check of the whole history takes no parallel workers, and none of their
+    shared memory, from the farm's pass and pages; CI run 46183106747 ran out of it), both local to the transaction and
+    the session's own back after it; a block that fails rolls them back with itself."""
     with connection.cursor() as cursor:
-        cursor.execute("SELECT current_setting('statement_timeout'), set_config('statement_timeout', %s, true)",
+        cursor.execute("SELECT current_setting('statement_timeout'), "
+                       "current_setting('max_parallel_workers_per_gather'), set_config('statement_timeout', %s, true), "
+                       "set_config('max_parallel_workers_per_gather', '0', true)",
                        [str(round(timedelta(seconds=timeout) / timedelta(milliseconds=1)))])
-        before = cursor.fetchone()[0]
+        timeout_before, parallel_before = cursor.fetchone()[:2]
     yield
     with connection.cursor() as cursor:
-        cursor.execute("SELECT set_config('statement_timeout', %s, true)", [before])
+        cursor.execute("SELECT set_config('statement_timeout', %s, true), "
+                       "set_config('max_parallel_workers_per_gather', %s, true)", [timeout_before, parallel_before])
 
 
 def repair_queues(now, timeout):

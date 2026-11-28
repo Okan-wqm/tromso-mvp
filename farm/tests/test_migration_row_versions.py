@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from django.test import SimpleTestCase, TransactionTestCase
 
 BEFORE = [('farm', '0055_weighing_names_its_source')]
 AFTER = [('farm', '0056_row_versions')]
@@ -92,3 +92,67 @@ class RowVersionsMigrationTests(TransactionTestCase):
         new = self.migrate(AFTER)
         [(since, until, data)] = self.versions(new, 'feeding_protocols', protocol.pk)
         self.assertEqual((since, until, data['name']), (MADE, None, 'Changed meanwhile'))
+
+    def log(self, row, at, changes, entity_type='protocol assignment'):
+        """An update of `row` in the activity log at `at`, as the assignments' edits wrote it (raw: the log refuses an
+        UPDATE of its own rows, and a model's created_at is its save's moment)."""
+        import json
+        import uuid
+        with connection.cursor() as cursor:
+            cursor.execute('INSERT INTO audit_log (id, created_at, user_name, action, entity_type, entity_id, '
+                           "entity_label, changes, severity, works) VALUES (%s, %s, 'kari', 'update', %s, %s, 'T-01', "
+                           "%s, 'normal', '{}')", [uuid.uuid4(), at, entity_type, str(row.pk), json.dumps(changes)])
+
+    def test_an_assignments_earlier_days_are_read_from_the_activity_log_by_its_id(self):
+        # Review 2, M5: a row on T-01 made on MADE open-ended, given a last day of 25 October three days later, and
+        # brought forward to 20 October ten days later. The log's entries about it, by its id, give its earlier days; an
+        # entry about another row with the same words changes nothing of it.
+        protocol, *_rest = self.rows(self.old)
+        Row = self.old.get_model('farm', 'ProtocolAssignment')
+        row = Row.objects.create(protocol=protocol, unit_id=Row.objects.first().unit_id, valid_from=date(2026, 10, 1),
+                                 valid_until=date(2026, 10, 20))
+        Row.objects.filter(pk=row.pk).update(created_at=MADE)
+        self.log(row, MADE + timedelta(days=3), {'Until': [None, '2026-10-25']})
+        self.log(row, MADE + timedelta(days=10), {'Until': ['2026-10-25', '2026-10-20'], 'Notes': [None, 'Shorter']})
+        other = Row.objects.create(protocol=protocol, unit_id=row.unit_id, valid_from=date(2026, 11, 1))
+        self.log(other, MADE + timedelta(days=5), {'From': ['2026-10-02', '2026-11-01']})
+        new = self.migrate(AFTER)
+        self.assertEqual([(since, until, data['valid_from'], data['valid_until'])
+                          for since, until, data in self.versions(new, 'protocol_assignments', row.pk)],
+                         [(MADE, MADE + timedelta(days=3), '2026-10-01', None),
+                          (MADE + timedelta(days=3), MADE + timedelta(days=10), '2026-10-01', '2026-10-25'),
+                          (MADE + timedelta(days=10), None, '2026-10-01', '2026-10-20')])
+        # the other row's entry gives its own earlier first day only
+        self.assertEqual([data['valid_from'] for _since, _until, data in self.versions(new, 'protocol_assignments',
+                                                                                       other.pk)],
+                         ['2026-10-02', '2026-11-01'])
+        # each kept table says since when its versions are kept: the migration's moment
+        kept = dict(new.get_model('core', 'KeptTable').objects.values_list('table_name', 'kept_since'))
+        self.assertEqual(sorted(kept), sorted(['feeding_protocols', 'feeding_protocol_bands', 'feeding_protocol_rates',
+                                               'protocol_assignments', 'temperature_profiles',
+                                               'temperature_profile_points', 'temperature_profile_assignments',
+                                               'handling_plan_items', 'handling_rules']))
+        self.assertGreater(min(kept.values()), MADE + timedelta(days=30))
+
+
+class SeedWordsTests(SimpleTestCase):
+    """The words migration farm/0056 reads the assignments' earlier days by (its record types and labels, written in
+    it as history is): what the activity log names these rows and their days by today."""
+
+    def test_the_migrations_words_are_the_logs(self):
+        import importlib
+
+        from core import audit
+        from django.utils.text import capfirst
+        from farm.models import ProtocolAssignment, TemperatureProfileAssignment
+        from farm.resources.feeding_protocol import ProtocolAssignmentResource
+        from farm.resources.temperature_profile import ProfileAssignmentResource
+        seed = importlib.import_module('farm.migrations.0056_row_versions')
+        for model, resource in ((ProtocolAssignment, ProtocolAssignmentResource),
+                                (TemperatureProfileAssignment, ProfileAssignmentResource)):
+            self.assertEqual(set(seed.SEEDED[model._meta.db_table]), set(audit.entity_types(model)))
+            labels = getattr(resource.form_class.Meta, 'labels', {})
+            with audit.source_language():
+                said = {name: str(labels.get(name, capfirst(model._meta.get_field(name).verbose_name)))
+                        for name in seed.LABELS}
+            self.assertEqual(said, seed.LABELS)          # the tab's edit and the service's end write the same labels

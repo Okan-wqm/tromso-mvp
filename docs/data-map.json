@@ -11361,6 +11361,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_formpanels.py",
+        "core/tests_versions.py",
         "core/tests_workspaces.py",
         "farm/tests/test_harvest_pages_next.py",
         "farm/tests/test_migration_production_plan.py",
@@ -13341,6 +13342,7 @@
         "farm/tests/test_plan_form_notice.py",
         "farm/tests/test_plan_moved.py",
         "farm/tests/test_production_plan.py",
+        "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_withdrawal_wording.py",
         "reports/tests/test_compute.py",
@@ -17380,6 +17382,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_versions.py",
         "core/tests_workspaces.py",
         "farm/tests/test_assignments.py",
         "farm/tests/test_cleaner_ration.py",
@@ -20712,6 +20715,8 @@
         "farm/tests/test_migration_purging.py",
         "farm/tests/test_opening_balance.py",
         "farm/tests/test_overview_truth.py",
+        "farm/tests/test_production_plan.py",
+        "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_size_mix.py",
         "farm/tests/test_size_mix_review.py",
@@ -23563,6 +23568,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py"
       ]

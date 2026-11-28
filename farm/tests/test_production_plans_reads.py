@@ -28,9 +28,9 @@ from ..handling import check, fasting
 from ..handling.fasting import DAY
 from ..health import services as health_services
 from ..models import (
-    FeedingProtocol, HandlingRule, Medicine, MedicineWithdrawal, ProductionDepartment, ProductionPlan, ProtocolAssignment,
-    ProtocolBand, ProtocolRate, Site, System, Tank, TemperatureProfile, TemperatureProfileAssignment,
-    TemperatureProfilePoint, WaterMeasurement,
+    FeedingProtocol, HandlingPlanItem, HandlingRule, Medicine, MedicineWithdrawal, ProductionDepartment, ProductionPlan,
+    ProtocolAssignment, ProtocolBand, ProtocolRate, Site, StockOperation, System, Tank, TemperatureProfile,
+    TemperatureProfileAssignment, TemperatureProfilePoint, WaterMeasurement,
 )
 from ..models.site import zone_of
 from ..stock import read as stock_read, services as stock_services
@@ -430,8 +430,10 @@ class BudgetTests(Fixtures, FeedingTestCase):
 
 class GrowthPlanBudgetTests(Fixtures, FeedingTestCase):
     """The growth plan page and its file at a 365-day horizon, from today and from a past start: their queries do not
-    grow with the batch's measured points (review 1, M2), and the days ahead read nothing (the walk of the days is
-    pure: the temperature is the profile's or the one held)."""
+    grow with the batch's measured points (review 1, M2) nor with its planned harvests and transports, open or done
+    (review 2, M6: the past start reads their operations once), and the days ahead read nothing (the walk of the days
+    is pure: the temperature is the profile's or the one held). The batch has a temperature profile with its points, so
+    the past start reads the profiles' versions too."""
 
     def setUp(self):
         super().setUp()
@@ -447,6 +449,11 @@ class GrowthPlanBudgetTests(Fixtures, FeedingTestCase):
             ProtocolRate.objects.create(band=band, temperature_c=Decimal(column), sfr_pct=Decimal(sfr))
         ProtocolAssignment.objects.create(protocol=protocol, batch=self.fish, valid_from=self.day(30),
                                           group_id=uuid.uuid4())
+        profile = TemperatureProfile.objects.create(name='Budget profile', species=self.salmon, status='active')
+        for weight, temperature in ((0, '9'), (1000, '11')):
+            TemperatureProfilePoint.objects.create(profile=profile, weight_g=weight, temperature_c=Decimal(temperature))
+        TemperatureProfileAssignment.objects.create(profile=profile, batch=self.fish, valid_from=self.day(30),
+                                                    group_id=uuid.uuid4())
         self.warm(self.unit, 29, 1)
         recorded_at(datetime.now(UTC) - timedelta(days=31))   # the protocol and its row as made then (core.versions)
         self.weighed = []
@@ -457,6 +464,15 @@ class GrowthPlanBudgetTests(Fixtures, FeedingTestCase):
             stock_services.record_weighing(self.user, unit=self.unit, batch=self.fish, day=day,
                                            avg_weight_g=Decimal(50 + len(self.weighed)))
             self.weighed.append(day)
+
+    def plan(self, count):
+        """`count` planned transports more, every other one done (its operation recorded), all made 31 days ago."""
+        for _n in range(count):
+            n = HandlingPlanItem.objects.filter(unit=self.unit).count()
+            done = StockOperation.objects.create(kind='transfer', date=self.day(-10 - n)) if n % 2 else None
+            HandlingPlanItem.objects.create(kind='transport', date=self.day(-10 - n), unit=self.unit, batch=self.fish,
+                                            operation=done)
+        recorded_at(datetime.now(UTC) - timedelta(days=31))
 
     def counts(self):
         url = reverse('farm:production_plan', args=[self.unit.pk, self.fish.pk])
@@ -470,10 +486,12 @@ class GrowthPlanBudgetTests(Fixtures, FeedingTestCase):
             found.append(len(log))
         return found
 
-    def test_the_page_and_its_file_cost_the_same_at_three_and_at_nine_measured_points(self):
+    def test_the_page_and_its_file_cost_the_same_at_three_and_at_nine_measured_points_and_planned_handlings(self):
         self.weigh(3)
+        self.plan(2)
         small = self.counts()
         self.weigh(6)
+        self.plan(6)
         large = self.counts()
         self.assertEqual(small, large)
         url = reverse('farm:production_plan', args=[self.unit.pk, self.fish.pk])

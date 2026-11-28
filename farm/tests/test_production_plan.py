@@ -18,12 +18,12 @@ from django.urls import reverse
 from django.utils import formats, timezone
 
 from core.island_props import props_of
-from core.models import AuditLog, PlatformSettings
+from core.models import AuditLog, KeptTable, PlatformSettings
 
 from ..feeding import read as feeding_read
 from ..harvest import forecast
 from ..models import (
-    FeedingProtocol, HandlingPlanItem, ProtocolAssignment, ProtocolBand, ProtocolRate, StockMovement,
+    FeedingProtocol, HandlingPlanItem, ProtocolAssignment, ProtocolBand, ProtocolRate, StockMovement, StockOperation,
     TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint, WeightSource,
 )
 from ..stock import read as stock_read, services as stock_services
@@ -806,7 +806,7 @@ class ReviewOneTests(PlanTestCase):
         self.assertEqual(sorted(found), sorted([
             'unit_id', 'unit', 'batch_id', 'batch', 'start_day', 'start_weight_g', 'start_fish', 'horizon_days',
             'as_recorded', 'target_g', 'target_day', 'why', 'feed_kg', 'eaten_kg', 'uneaten_kg', 'fcr_on_feed_given',
-            'economic_fcr', 'protocols', 'temperature_profiles', 'temperature_held_c', 'days', 'measured']))
+            'economic_fcr', 'protocols', 'temperature_profiles', 'temperature_held_c', 'history_from', 'days', 'measured']))
         self.assertEqual(sorted(found['days'][0]), sorted([
             'day', 'weight_g', 'fish', 'biomass_kg', 'feed_kg', 'eaten_kg', 'uneaten_kg', 'growth_kg',
             'feed_to_date_kg', 'fcr', 'uneaten_pct', 'temperature_c', 'temperature_source', 'fasting']))
@@ -942,6 +942,50 @@ class ReviewOneTests(PlanTestCase):
         # nothing fed on the fasting days: the weight of the day before them (60 × 1.008 = 60.48 g) stands
         self.assertEqual([day['weight_g'] for day in found['days'][:3]], [D('60.48'), D('60.48'), D('60.48')])
         self.assertFalse(any(day['fasting'] for day in forecast.projection(self.t1.pk, self.batch.pk)['days']))
+
+    def test_a_past_start_reads_the_handling_rules_as_they_were(self):
+        # Review 2, M4: the transport rule was 24 h at the start (the day of the transport and the day before fast);
+        # since then it was raised to 48 h. The plan from ten days ago still fasts two days, day −8 and day −7; today's
+        # rule would make it three (day −9 too).
+        stock_services.record_weighing(self.user, unit=self.t1, batch=self.batch, day=self.day(5), avg_weight_g=D(62))
+        HandlingPlanItem.objects.create(kind='transport', date=self.day(7), unit=self.t1, batch=self.batch)
+        self.recorded_back(16)
+        self.water_on(self.t1, 11, '12')
+        HarvestTestCase.rule(self, 'transport', 48)
+        found = forecast.projection(self.t1.pk, self.batch.pk, self.day(10))
+        self.assertEqual([day['day'] for day in found['days'] if day['fasting']], [self.day(8), self.day(7)])
+
+    def test_a_past_start_judges_a_planned_handling_done_as_it_was_then(self):
+        # Review 2, M6: a transport planned for seven days ago was done by the start (its operation recorded then), so
+        # the plan from ten days ago asks no fast of it; the operation was voided since, which makes it planned again
+        # today, never then.
+        stock_services.record_weighing(self.user, unit=self.t1, batch=self.batch, day=self.day(5), avg_weight_g=D(62))
+        done = StockOperation.objects.create(kind='transfer', date=self.day(7))
+        HandlingPlanItem.objects.create(kind='transport', date=self.day(7), unit=self.t1, batch=self.batch,
+                                        operation=done)
+        self.recorded_back(16)
+        self.water_on(self.t1, 11, '12')
+        StockOperation.all_objects.filter(pk=done.pk).update(is_deleted=True, deleted_at=timezone.now(),
+                                                              void_reason='Entered twice')
+        found = forecast.projection(self.t1.pk, self.batch.pk, self.day(10))
+        self.assertEqual([day['day'] for day in found['days'] if day['fasting']], [])
+
+    def test_a_past_start_before_the_rows_were_kept_says_where_their_history_starts(self):
+        # Review 2, M5: the rows' versions are kept since three days ago (the migration's day on a farm): the plan from
+        # ten days ago says that it reads each row as kept on that day, and the service gives the day.
+        stock_services.record_weighing(self.user, unit=self.t1, batch=self.batch, day=self.day(5), avg_weight_g=D(62))
+        self.recorded_back(16)
+        self.water_on(self.t1, 11, '12')
+        KeptTable.objects.update(kept_since=timezone.now() - timedelta(days=3))
+        kept = timezone.localtime(KeptTable.objects.first().kept_since).date()
+        said = (f'The rows are kept as they were since {shown(kept)}: for a start before it, a row reads as it was '
+                'that day, with the first and last days the activity log gave it.')
+        self.assertContains(self.client.get(self.growth_url(), {'from': self.day(10).isoformat(), 'ui': 'classic'}),
+                            said)
+        self.assertEqual(forecast.projection(self.t1.pk, self.batch.pk, self.day(10))['history_from'], kept)
+        self.assertNotContains(self.client.get(self.growth_url(), {'from': self.day(5).isoformat(), 'ui': 'classic'}),
+                               'The rows are kept as they were since')
+        self.assertIsNone(forecast.projection(self.t1.pk, self.batch.pk)['history_from'])
 
     def past_plan(self, start):
         unit = type(self.t1).objects.select_related('production_department__site').get(pk=self.t1.pk)

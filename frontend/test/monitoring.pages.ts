@@ -343,10 +343,12 @@ function bigCards(tab: Page, root = '.monitor-grid'): Promise<string[]> {
       const region = card.querySelector<HTMLElement>('.monitor-reasons');
       const fitted = Boolean(card.closest('.monitor-dock') || document.documentElement.hasAttribute('data-wall'));
       if (fitted && region && document.documentElement.dataset.ui === 'next') {
-        const lines = Number(/\brl-(\d+)\b/.exec(region.className)?.[1] ?? 0);
+        // (none, rl-0, where a note card's water takes the room and its notes all fold into "+N")
+        const said = /\brl-(\d+)\b/.exec(region.className);
+        const lines = Number(said?.[1] ?? 0);
         const line = Number.parseFloat(getComputedStyle(region).lineHeight);
         const high = region.getBoundingClientRect().height;
-        if (!lines) wrong.push(`${code}: its reasons' region says no lines`);
+        if (!said) wrong.push(`${code}: its reasons' region says no lines`);
         else if (high > lines * line * 1.02 + 1) wrong.push(`${code}: its reasons take ${(high / line).toFixed(2)} lines, the server said ${lines}`);
         for (const reason of Array.from(region.querySelectorAll<HTMLElement>(':scope > li')).filter((each) => each.offsetParent)) {
           if (!inside(reason, region.getBoundingClientRect())) wrong.push(`${code}: "${(reason.textContent ?? '').trim().slice(0, 24)}" out of its reasons' region`);
@@ -355,8 +357,11 @@ function bigCards(tab: Page, root = '.monitor-grid'): Promise<string[]> {
         if (drawing && drawing.getBoundingClientRect().height) {
           const least = Number.parseFloat(getComputedStyle(drawing).minHeight);
           const spare = (drawing.getBoundingClientRect().height - least) / line;
+          // (the quarter line is what the fold's lines are measured by: a card that shows reasons; a note card whose
+          // water took the room shows none, rl-0, and is held to nothing cut, below)
           if (!least) wrong.push(`${code}: the chart has no least height to give way to`);
-          else if (spare < 0.25) wrong.push(`${code}: the chart ${spare.toFixed(2)} lines above its least height`);
+          else if (lines > 0 && spare < 0.25) wrong.push(`${code}: the chart ${spare.toFixed(2)} lines above its least height`);
+          else if (spare < 0) wrong.push(`${code}: the chart under its least height`);
         }
       }
       // nothing of a widget runs out of its place (a value's tile squeezed over its hairline by the reasons above the

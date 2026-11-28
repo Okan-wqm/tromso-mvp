@@ -72,9 +72,9 @@ class FoldTests(SimpleTestCase):
 
     def test_what_each_size_holds(self):
         self.assertEqual(render.HOLDS, {'big': (render.FIT_ALERTS, render.FIT_NOTES), 'small': (1, 1)})
-        # (measured: at eight lines of reasons the chart keeps half a line above its least height on every surface in
-        # en, nb and tr; at nine it is at its least)
-        self.assertEqual((render.FIT_ALERTS, render.FIT_NOTES), (8, 3))
+        # (measured: at five lines of reasons the chart keeps nearly a line above its least height on every surface in
+        # en, nb and tr; at six a quarter, at seven none)
+        self.assertEqual((render.FIT_ALERTS, render.FIT_NOTES), (5, 3))
 
     def test_a_reasons_lines_come_from_its_words_and_the_cards_width(self):
         per_line = int((builtin.BIG_MEASURE[0] - render.REASON_INSET) / render.REASON_CHAR_EM)
@@ -103,9 +103,19 @@ class FoldTests(SimpleTestCase):
     def test_a_reason_of_two_lines_takes_two_of_what_the_card_holds(self):
         long = 'x' * 100                                       # two lines of the built-in Big card
         folded = render.fold(N(key='critical', reasons=(long,) * 5))
-        self.assertEqual((folded.shown, len(folded.rest), folded.lines), (3, 2, 6))
+        self.assertEqual((folded.shown, len(folded.rest), folded.lines), (2, 3, 4))
         # the first is said, however long
         self.assertEqual(render.fold(N(key='critical', reasons=('x' * 2000, 'y'))).shown, 1)
+
+    def test_where_the_water_takes_the_room_an_alert_card_still_says_its_worst(self):
+        """What the card holds is fewer by what its water takes (render.water_lines): an alert card then says its worst
+        and how many more; a note card folds every note into "+N"."""
+        from unittest import mock
+        with mock.patch.object(render, 'water_lines', return_value=render.FIT_ALERTS + 2):
+            alert = render.fold(self.state('critical', 4), card=card_of())
+            note = render.fold(self.state('unjudged', 4), card=card_of())
+        self.assertEqual((alert.shown, len(alert.rest), alert.lines), (1, 3, 1))
+        self.assertEqual((note.shown, len(note.rest), note.lines), (0, 4, 0))
 
     def test_a_small_card_says_its_worst_and_never_hides_that_there_are_more(self):
         for key in ('critical', 'warning', 'blind'):
@@ -121,17 +131,17 @@ class GivesTests(SimpleTestCase):
         """The chart gives way to the reasons first, down to its give_units (never more than its place); the other
         widgets never do; a card that is not full height has no least height to give way to."""
         chart = catalogue.WIDGETS['chart']
-        self.assertEqual(chart.give_units, 22.0)
+        self.assertEqual(chart.give_units, 24.5)
         self.assertEqual([spec.type for spec in catalogue.WIDGETS.values() if spec.give_units], ['chart'])
         views = {view.type: view for view in render._views(drawn(card_of()), lambda spec: True)}
-        self.assertEqual(views['chart'].give, 'cm-22')
+        self.assertEqual(views['chart'].give, 'cm-49')             # (half card units)
         self.assertEqual({view.give for kind, view in views.items() if kind != 'chart'}, {''})
         low = card_of()
         low.template.layout = {'schema': 1, 'widgets': [{**widget, 'h': 2} if widget['type'] == 'chart' else widget
                                                         for widget in builtin.BIG_LAYOUT['widgets']]}
         place = fitted_place({'w': 12, 'h': 2}, 21, builtin.BIG_MEASURE)[1]
         self.assertEqual({view.type: view for view in render._views(drawn(low), lambda spec: True)}['chart'].give,
-                         f'cm-{int(place)}')
+                         f'cm-{int(2 * place)}')
         wide = drawn(card_of(measure=(61, 48)))
         self.assertEqual({view.type: view for view in render._views(wide, lambda spec: True)}['chart'].give, '')
 

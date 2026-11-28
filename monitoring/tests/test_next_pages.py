@@ -359,11 +359,12 @@ class NextPagesTests(FrozenClock, TestCase):
         that the card says in words how many more there are and where they are ("2 more alerts, see the band"); notes
         fold into "+N". What the card holds is fewer where its water's rows take room from the chart
         (render.water_lines). Its reasons are a region of their own as many lines as the fold shows (rl-N, the new
-        look's). TW-14: five criticals, all; TW-15: ten, its fourteen water rows leave three ("7 more alerts"); TW-16:
-        five of two lines each (its side outlet's long name), three ("2 more alerts"); TW-11: notes, its seventeen
-        water rows leave one ("+8"). In the pane, on a wall and on the desk (whose card flows and shows every one: the
+        look's). TW-14: five criticals, all; TW-15: ten, its fourteen water rows leave one ("9 more alerts"); TW-16:
+        five of two lines each (its side outlet's long name), two ("3 more alerts"); TW-11: notes, its seventeen water
+        rows leave none ("+9": a note card folds every note where its water takes the room, an alert card always says
+        its worst). In the pane, on a wall and on the desk (whose card flows and shows every one: the
         words are there for the sheet to show where the card is fitted), in the three languages."""
-        expected = {'TW-11': (1, 1, None), 'TW-14': (5, 5, None), 'TW-15': (3, 3, 'alerts'), 'TW-16': (3, 6, 'alerts')}
+        expected = {'TW-11': (0, 0, None), 'TW-14': (5, 5, None), 'TW-15': (1, 1, 'alerts'), 'TW-16': (2, 4, 'alerts')}
         for surface in ('pane', 'wall', 'desk'):
             for language in ('en', 'nb', 'tr'):
                 for code, (shown, lines, said) in expected.items():
@@ -388,8 +389,8 @@ class NextPagesTests(FrozenClock, TestCase):
         self.assertFalse(re.search(r' rl-\d+', ''.join(classic.values())))
 
     def test_the_chart_of_a_full_height_card_is_the_one_that_gives_way(self):
-        """In the new look the chart of a full-height card says the least height it gives way to (cm-22: the catalogue's
-        give_units), its other widgets none: the reasons take their room from the chart first (the browser test holds
+        """In the new look the chart of a full-height card says the least height it gives way to (cm-49, half units: the
+        catalogue's give_units), its other widgets none: the reasons take their room from the chart first (the browser test holds
         a value's tile and a reason uncut, and the chart a quarter of a line above that height); the classic card has
         none of it."""
         for look, says in ((ui.NEXT, True), ('', False)):
@@ -398,7 +399,7 @@ class NextPagesTests(FrozenClock, TestCase):
             for code in ('TW-02', 'TW-15', 'TW-16'):
                 with self.subTest(look=look or 'classic', card=code):
                     self.assertEqual(re.findall(r'class="w w-(\w+) [^"]*\bcm-(\d+)\b', articles[code]),
-                                     [('chart', '22')] if says else [])
+                                     [('chart', '49')] if says else [])
 
     def test_a_small_card_says_its_worst_alert_and_how_many_more(self):
         """A Small card stays one line (render.fold, 'small'): its worst reason by name and, when there are more alerts,

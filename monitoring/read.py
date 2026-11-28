@@ -623,6 +623,12 @@ class Brief:
     old: bool = False
     label: str = ''          # what the figure is of ('O₂ (mg/L)'): units past the same bound of it share a chip
     amount: object = None    # the figure as a number, unrounded where it was worked out: the worst of a chip's units is the one it says
+    # The figure in its parts where another point of the unit's water decided it ('Temp. (°C)', the point, '20.0'): a
+    # Small card's line says the point's name LAST, after the value and the bound, so it is what gives way (whole in
+    # the reason's title), never the parameter, the value or the bound (a farm's point may have a long name: TW-16's)
+    name: str = ''
+    place: str = ''
+    said: str = ''
 
     @property
     def sentence(self):
@@ -666,16 +672,19 @@ def _brief(reading, middle, stale):
     if found is None:
         return None
     source, name, bound = found
-    label = str(catalogue.REASON_LABELS.get(source.code, source.parameter.short))
+    label = short = str(catalogue.REASON_LABELS.get(source.code, source.parameter.short))
+    place = ''
     if source.point is not None and middle.point is not None and source.point != middle.point:
-        label = f'{label} ({source.point})'
+        place = str(source.point)
+        label = f'{label} ({place})'
     limit = water_value(bound, source.code)
     words = BOUND_WORDS[Status(reading.judged)] % {'bound': limit}
     if stale:
         words = _('%(bound)s, no recent data') % {'bound': words}
     below = name.endswith('low')
-    return Brief(f'{label} {value_past(source, bound, below)}', '<' if below else '>', str(words),
-                 limit, reading.judged == Status.CRITICAL, stale, label, source.judged_value)
+    said = value_past(source, bound, below)
+    return Brief(f'{label} {said}', '<' if below else '>', str(words), limit, reading.judged == Status.CRITICAL, stale,
+                 label, source.judged_value, short if place else '', place, str(said) if place else '')
 
 
 @dataclass(frozen=True)

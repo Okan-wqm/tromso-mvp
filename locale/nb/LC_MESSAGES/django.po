@@ -403,6 +403,12 @@ msgid "%(count)d more critical alarms of one kind since %(since)s, %(open)d open
 msgstr "%(count)d kritiske alarmer til av samme slag siden %(since)s, %(open)d åpne nå: %(alarms)s"
 
 #, python-format
+msgid "%(count)d older late result was not read: see the history."
+msgid_plural "%(count)d older late results were not read: see the history."
+msgstr[0] "%(count)d eldre sent resultat ble ikke lest: se historikken."
+msgstr[1] "%(count)d eldre sene resultater ble ikke lest: se historikken."
+
+#, python-format
 msgid "%(count)d on site"
 msgid_plural "%(count)d on site"
 msgstr[0] "%(count)d på stedet"
@@ -1399,6 +1405,10 @@ msgstr "%(person)s sluttet %(day)s."
 #, python-format
 msgid "%(person)s, %(day)s: %(what)s"
 msgstr "%(person)s, %(day)s: %(what)s"
+
+#, python-format
+msgid "%(point)s cannot be evaluated: none of its newest %(count)d samples gives an evaluable value."
+msgstr "%(point)s kan ikke vurderes: ingen av de %(count)d nyeste prøvene gir en verdi som kan vurderes."
 
 #, python-format
 msgid "%(point)s is deleted."
@@ -3958,10 +3968,12 @@ msgstr "En invitasjon til %(name)s sendes akkurat nå: vent på den, raden viser
 
 msgid ""
 "An older value is shown stale with its age, never OK, and never clears an alarm. 1 to 8760 hours "
-"(a year)."
+"(a year). A worked-out value (NH₃-N, NH₄-N) is never fresher than the oldest value it is worked "
+"out from (TAN, pH, temperature, salinity), whatever its own hours."
 msgstr ""
 "En eldre verdi vises som utdatert med alderen sin, aldri OK, og opphever aldri en alarm. 1 til "
-"8760 timer (et år)."
+"8760 timer (et år). En beregnet verdi (NH₃-N, NH₄-N) er aldri ferskere enn den eldste verdien den"
+" er beregnet fra (TAN, pH, temperatur, salinitet), uansett egne timer."
 
 msgid "An open alarm closes only once the value is back past the threshold by this much."
 msgstr "En åpen alarm lukkes først når verdien er tilbake forbi terskelen med så mye."
@@ -3989,6 +4001,12 @@ msgstr "Ankertid"
 
 msgid "Anchor value"
 msgstr "Ankerverdi"
+
+#, python-format
+msgid "And %(count)d more late critical or warning result: see the history."
+msgid_plural "And %(count)d more late critical or warning results: see the history."
+msgstr[0] "Og %(count)d sent kritisk resultat eller varselresultat til: se historikken."
+msgstr[1] "Og %(count)d sene kritiske resultater eller varselresultater til: se historikken."
 
 msgid "Another card template already has this name."
 msgstr "En annen kortmal har allerede dette navnet."
@@ -6752,6 +6770,14 @@ msgstr ""
 "eller _."
 
 #, python-format
+msgid ""
+"Earlier result: %(status)s %(value)s at %(point)s on %(time)s, superseded by %(newer)s on "
+"%(newer_time)s."
+msgstr ""
+"Tidligere resultat: %(status)s %(value)s ved %(point)s %(time)s, erstattet av %(newer)s "
+"%(newer_time)s."
+
+#, python-format
 msgid "Earliest suitable harvest date: %(date)s."
 msgstr "Tidligste egnede høstedato: %(date)s."
 
@@ -9498,6 +9524,10 @@ msgstr "Siste sekvensnummer"
 msgid "Last sign-in"
 msgstr "Sist innlogget"
 
+#, python-format
+msgid "Last value at %(point)s %(value)s %(status)s on %(time)s, no recent data: measure there"
+msgstr "Siste verdi ved %(point)s %(value)s %(status)s %(time)s, ingen nye data: mål der"
+
 msgid "Last weighed"
 msgstr "Sist veid"
 
@@ -9516,6 +9546,15 @@ msgstr "%(minutes)s min for sent"
 
 msgid "Late limit (days)"
 msgstr "Grense for sen ankomst (dager)"
+
+msgid "Late result"
+msgstr "Sent resultat"
+
+#, python-format
+msgid ""
+"Late result: %(status)s %(value)s at %(point)s on %(time)s, superseded by %(newer)s on "
+"%(newer_time)s."
+msgstr "Sent resultat: %(status)s %(value)s ved %(point)s %(time)s, erstattet av %(newer)s %(newer_time)s."
 
 msgid "Latest"
 msgstr "Siste"
@@ -11307,6 +11346,9 @@ msgstr "Ikke invitert: ingen e-postadresse. Legg til en, og send deretter invita
 msgid "Not invited: the account is inactive."
 msgstr "Ikke invitert: kontoen er inaktiv."
 
+msgid "Not known here: the unit’s sensors that work this value out could not be read."
+msgstr "Ikke kjent her: enhetens sensorer som beregner denne verdien, kunne ikke leses."
+
 msgid "Not linked to any system"
 msgstr "Ikke knyttet til noe system"
 
@@ -11415,6 +11457,9 @@ msgstr "Ikke veid siden fisken kom inn."
 
 msgid "Not worked out"
 msgstr "Ikke beregnet"
+
+msgid "Not worked out here: the unit works out its newest TAN at another point (see the unit)."
+msgstr "Ikke beregnet her: enheten beregner sin nyeste TAN ved et annet punkt (se enheten)."
 
 #, python-format
 msgid "Not worked out: %(why)s."
@@ -11644,6 +11689,14 @@ msgstr "Eldre enn kanalens nyeste lagrede verdi da den kom."
 
 msgid "Older than the raw data is kept"
 msgstr "Eldre enn rådata beholdes"
+
+#, python-format
+msgid ""
+"Older value at %(point)s: %(status)s %(value)s on %(time)s, before this unit’s own %(newer)s of "
+"%(newer_time)s."
+msgstr ""
+"Eldre verdi ved %(point)s: %(status)s %(value)s %(time)s, før denne enhetens egen %(newer)s fra "
+"%(newer_time)s."
 
 msgid "Oldest waiting since"
 msgstr "Eldste venter siden"
@@ -13552,6 +13605,14 @@ msgstr "Gjenopprettet"
 msgid "Result"
 msgstr "Resultat"
 
+#, python-format
+msgid ""
+"Result of %(time)s: %(status)s %(value)s at %(point)s, still counted until %(until)s; the "
+"analyser reads %(newer)s on %(newer_time)s."
+msgstr ""
+"Resultat fra %(time)s: %(status)s %(value)s ved %(point)s, telles fortsatt med til %(until)s; "
+"analysatoren viser %(newer)s %(newer_time)s."
+
 msgid "Results"
 msgstr "Resultater"
 
@@ -14840,6 +14901,10 @@ msgstr "Rustfritt stål"
 msgid "Stale"
 msgstr "Utdatert"
 
+#, python-format
+msgid "Stale since %(time)s: its %(input)s ended"
+msgstr "Utdatert siden %(time)s: %(input)s er ikke lenger fersk"
+
 msgid "Stale, was critical"
 msgstr "Utdatert, var kritisk"
 
@@ -15111,6 +15176,14 @@ msgstr "Sum av serien"
 
 msgid "Sunday"
 msgstr "Søndag"
+
+#, python-format
+msgid ""
+"Superseded result: %(status)s %(value)s at %(point)s on %(time)s, superseded by %(newer)s on "
+"%(newer_time)s; whether it was entered late could not be checked."
+msgstr ""
+"Erstattet resultat: %(status)s %(value)s ved %(point)s %(time)s, erstattet av %(newer)s "
+"%(newer_time)s; om det ble lagt inn for sent, kunne ikke kontrolleres."
 
 msgid "Supplier"
 msgstr "Leverandør"
@@ -16822,6 +16895,10 @@ msgstr "Saliniteten er ferskvannets."
 
 msgid "The same quantity"
 msgstr "Samme mengde"
+
+#, python-format
+msgid "The sample of %(time)s at %(point)s gives no value (%(why)s): measure there again."
+msgstr "Prøven fra %(time)s ved %(point)s gir ingen verdi (%(why)s): mål der igjen."
 
 msgid "The scale must span at least half a pH unit, from the lower end to the higher."
 msgstr "Skalaen må spenne over minst en halv pH-enhet, fra den nedre enden til den øvre."
@@ -19318,6 +19395,22 @@ msgstr "Regnet ut fra verdiene"
 msgid "Worked out with phosphate %(p)s mg/L as P (%(po4)s as PO₄): a wrong phosphate changes this dose."
 msgstr "Regnet ut med fosfat %(p)s mg/L som P (%(po4)s som PO₄): feil fosfat endrer denne dosen."
 
+#, python-format
+msgid "Worked out with the %(input)s of %(name)s."
+msgstr "Beregnet med %(input)s fra %(name)s."
+
+#, python-format
+msgid "Worked out with the %(input)s of its system, %(name)s."
+msgstr "Beregnet med %(input)s fra systemet, %(name)s."
+
+#, python-format
+msgid "Worked out with the pH and temperature of %(name)s."
+msgstr "Beregnet med pH og temperatur fra %(name)s."
+
+#, python-format
+msgid "Worked out with the pH and temperature of its system, %(name)s."
+msgstr "Beregnet med pH og temperatur fra systemet, %(name)s."
+
 msgid "Working"
 msgstr "Jobber"
 
@@ -19914,6 +20007,9 @@ msgstr "samtale"
 
 msgid "conversations"
 msgstr "samtaler"
+
+msgid "could not be checked"
+msgstr "kunne ikke kontrolleres"
 
 #, python-format
 msgid "counted %(quantity)s"
@@ -21245,6 +21341,9 @@ msgstr "roller"
 msgid "safe"
 msgstr "trygg"
 
+msgid "salinity"
+msgstr "salinitet"
+
 msgid "sample"
 msgstr "prøve"
 
@@ -21424,6 +21523,9 @@ msgstr "oppgave"
 
 msgid "tasks"
 msgstr "oppgaver"
+
+msgid "temperature"
+msgstr "temperatur"
 
 msgid "the 7th of the next month"
 msgstr "den 7. i neste måned"

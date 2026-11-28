@@ -1803,7 +1803,8 @@ The judge's rule for each point (`judge.point_verdict`):
     valued and fresh ones only) all read it so, and each builds what it reads by one helper (`read.reading_places`: the
     places and every point in them, the Context over all of them) and takes the place's samples from one source
     (`read.newest_manuals`: a sensor pH on another scale is put on the NBS scale with a sample's temperature where no
-    probe's is fresh, on the pages and in the log alike). ONLY the live worked-out NH₃ and NH₄ follow the
+    probe's is fresh, on the pages and in the log alike; a live NH₃ with a value always has a probe temperature, which
+    the conversion takes first, so what the samples change is the reason and state of a value-less one). ONLY the live worked-out NH₃ and NH₄ follow the
     unit's place: the outlet's own TAN, pH and temperature shown, and the worked-out values of its samples, stay its
     own. Where its worked-out value used another point's pH or temperature, it says whose ("Worked out with the pH and
     temperature of Middle.", or for a system's own probes "… of its system, RAS 2.", never the point they are observed

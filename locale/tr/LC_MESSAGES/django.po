@@ -9655,6 +9655,9 @@ msgstr ""
 msgid "Keep-alive (seconds)"
 msgstr "Keep-alive (saniye)"
 
+msgid "Kept since"
+msgstr "Saklanma başlangıcı"
+
 msgid "Key"
 msgstr "Anahtar"
 
@@ -17222,6 +17225,14 @@ msgstr "%(name)s grubunun rolü dört roldan biri değil."
 msgid "The row ends on %(day)s already: it is only ever shortened."
 msgstr "Satır zaten %(day)s tarihinde bitiyor: yalnızca kısaltılabilir."
 
+#, python-format
+msgid ""
+"The rows are kept as they were since %(date)s: for a start before it, a row reads as it was that "
+"day, with the first and last days the activity log gave it."
+msgstr ""
+"Satırlar %(date)s tarihinden beri oldukları gibi saklanıyor: bundan önceki bir başlangıçta bir "
+"satır o günkü haliyle, ilk ve son günleri etkinlik kaydının verdiği gibi okunur."
+
 msgid ""
 "The rules every daily record follows. Every change is in the activity log with its old and new "
 "value."
@@ -21159,6 +21170,12 @@ msgstr "balıklarının böyle bir sınırı yok"
 
 msgid "just now"
 msgstr "az önce"
+
+msgid "kept table"
+msgstr "saklanan tablo"
+
+msgid "kept tables"
+msgstr "saklanan tablolar"
 
 msgid "kg"
 msgstr "kg"

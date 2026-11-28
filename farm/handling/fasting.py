@@ -52,7 +52,7 @@ from farm.models import HandlingPlanItem, HandlingRule
 from farm.models.handling import MAX_FASTING_HOURS, HandlingKind
 from farm.models.site import zone_of
 from farm.stock import read as stock_read
-from farm.stock.dates import local_today, start_of
+from farm.stock.dates import day_of, local_today, start_of
 from farm.water.degree_days import BatchWater, accrual_text, degree_days_text, projected_sentence
 
 # How far back the last feeding is looked for by a rule in hours alone: one day longer than the longest rule allowed
@@ -70,18 +70,22 @@ RULES_OF = {
 }
 
 
-def rule_for(kind, species):
-    """The rule of one kind for a species: the species' own row, else the row for every species, else None."""
-    every = Q(species__isnull=True)
-    rules = {rule.species_id: rule for rule in HandlingRule.objects.filter(
-        Q(kind=kind) & (every | Q(species=species) if species is not None else every))}
-    return rules.get(species.pk if species is not None else None) or rules.get(None)
+def rule_for(kind, species, rules=None):
+    """The rule of one kind for a species: the species' own row, else the row for every species, else None. `rules`:
+    the rows to choose from (the handling rules as they were at a past moment, `fasts(..., as_of=)`); else the rows
+    stored now."""
+    species_id = species.pk if species is not None else None
+    if rules is None:
+        every = Q(species__isnull=True)
+        rules = HandlingRule.objects.filter(Q(kind=kind) & (every | Q(species=species) if species is not None else every))
+    found = {rule.species_id: rule for rule in rules if rule.kind == kind and rule.species_id in (species_id, None)}
+    return found.get(species_id) or found.get(None)
 
 
-def rule_of(kind, species):
+def rule_of(kind, species, rules=None):
     """The rule a handling of `kind` is checked against for a species: the longest of RULES_OF[kind] (the first
     on a tie); None when no rule applies. Only a harvest's rule has degree-days, so the others compare hours."""
-    found = [rule for rule in (rule_for(each, species) for each in RULES_OF[kind]) if rule is not None]
+    found = [rule for rule in (rule_for(each, species, rules) for each in RULES_OF[kind]) if rule is not None]
     return max(found, key=lambda rule: rule.min_fasting_hours or 0, default=None)
 
 
@@ -134,9 +138,10 @@ class Requirement:
         return asks_text(self.hours, self.degree_days)
 
 
-def requirement_of(kind, species):
-    """The Requirement a handling of `kind` is checked against for a species; None when no rule applies."""
-    return Requirement.of(rule_of(kind, species))
+def requirement_of(kind, species, rules=None):
+    """The Requirement a handling of `kind` is checked against for a species; None when no rule applies. `rules`: as
+    `rule_for`'s."""
+    return Requirement.of(rule_of(kind, species, rules))
 
 
 # ---- how long the fish have fasted ---------------------------------------------------------------------
@@ -197,7 +202,7 @@ def complete_on(unit, fed, requirement, water=None, batch_ids=()):
     day = fed.record.date
     if requirement.hours:
         due = fed.moment + timedelta(hours=requirement.hours)
-        day = due.astimezone(zone_of(unit.production_department.site)).date()
+        day = day_of(due, unit)
         if start_of(day, unit) < due:
             day += DAY
     if requirement.degree_days is not None:
@@ -347,12 +352,17 @@ def fast_of(item, water=None, requirement=None, done_too=False):
 def planned_as_of(units, first, moment):
     """The plans (HandlingPlanItem) of these units (Tank, with their sites) for `first` or later, as they were recorded
     at `moment`, each found by its id (core.versions): one made since is not read, one changed or cancelled since is
-    read as it was. Their units are the ones given, their batches read once with their species."""
+    read as it was. Their units are the ones given, their batches read once with their species, and the operations
+    that fulfilled them by then once, each voided as it was then (stock.read.operations_as_of): one done then and
+    voided since was done then, and asks no fast of that plan."""
     by_id = {unit.pk: unit for unit in units}
     items = [item for item in versions.as_of(HandlingPlanItem, moment, unit=list(by_id)) if item.date >= first]
     batches = stock_read.batches_of({item.batch_id for item in items})
+    operations = stock_read.operations_as_of({item.operation_id for item in items if item.operation_id}, moment)
     for item in items:
         item.unit, item.batch = by_id[item.unit_id], batches[item.batch_id]
+        if item.operation_id is not None:
+            item.operation = operations[item.operation_id]
     return items
 
 
@@ -361,22 +371,24 @@ def fasts(units, first, last, as_of=None):
     plans overlap, the one that starts first wins. Loaded once for a page or a walk: the rules and, for the plans
     whose rule asks for degree-days, the water of their batches (one reading for the farm's today of each unit).
     `as_of` (a moment): the fasts of the plans as they were recorded then (`planned_as_of`: the plan from a past start,
-    owner decision 12), their water read as on that moment's day on each unit's clock."""
+    owner decision 12), sized by the handling rules as they were then (review 2, M4), their water read as on that
+    moment's day on each unit's clock."""
     # A plan of any later day can have started its fast by `last` (a purge has no longest: it is the water's).
     if as_of is None:
         items = list(HandlingPlanItem.objects.filter(unit__in=units, date__gte=first)
                      .select_related('unit__production_department__site', 'batch__species', 'operation'))
-        today_of = local_today
+        today_of, rules = local_today, None
     else:
         items = planned_as_of(units, first, as_of)
+        rules = versions.as_of(HandlingRule, as_of) if items else []
 
         def today_of(unit):
-            return as_of.astimezone(zone_of(unit.production_department.site)).date()
+            return day_of(as_of, unit)
     requirements = {}
     for item in items:
         key = (item.kind, item.batch.species_id)
         if key not in requirements:
-            requirements[key] = requirement_of(item.kind, item.batch.species)
+            requirements[key] = requirement_of(item.kind, item.batch.species, rules)
     degrees = [item for item in items if item.is_open and requirements[(item.kind, item.batch.species_id)]
                and requirements[(item.kind, item.batch.species_id)].degree_days]
     waters = {}

@@ -20,6 +20,7 @@ from django.utils import formats, timezone
 from core.island_props import props_of
 from core.models import AuditLog, KeptTable, PlatformSettings
 
+from .. import withdrawal_gate
 from ..feeding import read as feeding_read
 from ..harvest import forecast
 from ..models import (
@@ -960,13 +961,15 @@ class ReviewOneTests(PlanTestCase):
         # the plan from ten days ago asks no fast of it; the operation was voided since, which makes it planned again
         # today, never then.
         stock_services.record_weighing(self.user, unit=self.t1, batch=self.batch, day=self.day(5), avg_weight_g=D(62))
-        done = StockOperation.objects.create(kind='transfer', date=self.day(7))
+        with withdrawal_gate.opened('test fixture: an operation that fulfils a plan, straight in the database'):
+            done = StockOperation.objects.create(kind='transfer', date=self.day(7))
         HandlingPlanItem.objects.create(kind='transport', date=self.day(7), unit=self.t1, batch=self.batch,
                                         operation=done)
         self.recorded_back(16)
         self.water_on(self.t1, 11, '12')
-        StockOperation.all_objects.filter(pk=done.pk).update(is_deleted=True, deleted_at=timezone.now(),
-                                                              void_reason='Entered twice')
+        with withdrawal_gate.opened('test fixture: the operation voided since, straight in the database'):
+            StockOperation.all_objects.filter(pk=done.pk).update(is_deleted=True, deleted_at=timezone.now(),
+                                                                  void_reason='Entered twice')
         found = forecast.projection(self.t1.pk, self.batch.pk, self.day(10))
         self.assertEqual([day['day'] for day in found['days'] if day['fasting']], [])
 

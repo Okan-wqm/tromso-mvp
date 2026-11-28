@@ -111,10 +111,10 @@ class RowVersionsMigrationTests(TransactionTestCase):
         Row = self.old.get_model('farm', 'ProtocolAssignment')
         row = Row.objects.create(protocol=protocol, unit_id=Row.objects.first().unit_id, valid_from=date(2026, 10, 1),
                                  valid_until=date(2026, 10, 20))
-        Row.objects.filter(pk=row.pk).update(created_at=MADE)
         self.log(row, MADE + timedelta(days=3), {'Until': [None, '2026-10-25']})
         self.log(row, MADE + timedelta(days=10), {'Until': ['2026-10-25', '2026-10-20'], 'Notes': [None, 'Shorter']})
         other = Row.objects.create(protocol=protocol, unit_id=row.unit_id, valid_from=date(2026, 11, 1))
+        Row.objects.filter(pk__in=[row.pk, other.pk]).update(created_at=MADE)
         self.log(other, MADE + timedelta(days=5), {'From': ['2026-10-02', '2026-11-01']})
         new = self.migrate(AFTER)
         self.assertEqual([(since, until, data['valid_from'], data['valid_until'])

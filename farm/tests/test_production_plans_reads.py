@@ -469,7 +469,10 @@ class GrowthPlanBudgetTests(Fixtures, FeedingTestCase):
         """`count` planned transports more, every other one done (its operation recorded), all made 31 days ago."""
         for _n in range(count):
             n = HandlingPlanItem.objects.filter(unit=self.unit).count()
-            done = StockOperation.objects.create(kind='transfer', date=self.day(-10 - n)) if n % 2 else None
+            done = None
+            if n % 2:
+                with withdrawal_gate.opened('test fixture: an operation that fulfils a plan, straight in the database'):
+                    done = StockOperation.objects.create(kind='transfer', date=self.day(-10 - n))
             HandlingPlanItem.objects.create(kind='transport', date=self.day(-10 - n), unit=self.unit, batch=self.fish,
                                             operation=done)
         recorded_at(datetime.now(UTC) - timedelta(days=31))

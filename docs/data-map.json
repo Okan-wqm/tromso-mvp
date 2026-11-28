@@ -3928,6 +3928,77 @@
     },
     {
       "app": "core",
+      "model": "KeptTable",
+      "table": "core_kept_tables",
+      "description": "Since when a kept table's versions are kept (core.versions): the moment its triggers came (core.operations.",
+      "columns": [
+        {
+          "name": "table_name",
+          "field": "table_name",
+          "type": "varchar(63)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "kept_since",
+          "field": "kept_since",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by the keeping migration"
+        }
+      ],
+      "constraints": [],
+      "screens": {
+        "create": {
+          "status": "none",
+          "paths": [],
+          "why": "written by the migration that keeps a table (core.operations.KeepVersions)"
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "the moment a table's keeping began does not change"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "removed only by that migration going back"
+        },
+        "read": {
+          "status": "none",
+          "paths": [],
+          "why": "read by the plan from a past start, which says where the rows' history begins (core.versions.kept_since)"
+        }
+      },
+      "note": "",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Administration",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_versions.py",
+        "farm/tests/test_migration_row_versions.py",
+        "farm/tests/test_production_plan.py"
+      ]
+    },
+    {
+      "app": "core",
       "model": "Rev",
       "table": "core_rev",
       "description": "The revision of one (scope, key): moved by the database whenever a tracked row changes (core.rev), read by a stored figure to prove it is still valid.",
@@ -4114,13 +4185,15 @@
           "conditional": false
         },
         {
-          "name": "uq_core_row_versions_open",
-          "kind": "unique",
+          "name": "excl_core_row_versions_span",
+          "kind": "exclusion",
           "fields": [
             "table_name",
-            "row_id"
+            "row_id",
+            "valid_from",
+            "valid_to"
           ],
-          "conditional": true
+          "conditional": false
         }
       ],
       "screens": {
@@ -4142,7 +4215,7 @@
         "read": {
           "status": "none",
           "paths": [],
-          "why": "read by the plan from a past start, by the rows' ids (core.versions.as_of); the database viewer shows the table with its values masked"
+          "why": "read by the plan from a past start, by the rows' ids (core.versions.as_of); the database viewer shows the table with its values masked and without the versions of a row the viewer may not see"
         }
       },
       "note": "",

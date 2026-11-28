@@ -24,17 +24,17 @@ measured weights beside it, and the plan as it was from any measured point. Comp
 - No protocol, a weight outside its bands, no temperature or one outside its table stops the walk: the page shows
   the basis's reason, never a default. The platform owner's horizon (core.platform.plan_horizon_days) stops it too."""
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 
 from django.utils import formats
 from django.utils.translation import gettext as _
 
-from core import platform
+from core import platform, versions
 from farm.feeding import growth, ration, read as feeding_read
 from farm.feeding.fold import PointKind
-from farm.stock.dates import end_of, local_today
+from farm.stock.dates import day_of, end_of, local_today
 
 HUNDRED = Decimal(100)
 WEEK = 7
@@ -54,6 +54,8 @@ class Forecast:
     held: object = None           # the temperature held (feeding.temperature.Temperature), with its age: never silent
     protocols: tuple = ()         # the feeding protocols its days read, in the order first read
     as_recorded: bool = False     # a plan from a past start: as it stood that day
+    # a plan from a start before the rows were kept in every version (core.versions): the day their keeping began
+    history_from: date = None
 
     @property
     def stale(self):
@@ -225,9 +227,9 @@ def plan(unit, share, target_g, start_day=None, horizon_days=None):
     if chosen is None:
         forecast = _ahead(policy, unit, batch, today, estimate.end_g, share.count, target_g, horizon_days, today)
     else:
-        recorded = _as_recorded(policy, unit, batch, chosen.day, horizon_days)
-        forecast = _ahead(recorded, unit, batch, chosen.day, chosen.avg_weight_g, chosen.fish, target_g, horizon_days,
-                          today)
+        recorded, history_from = _as_recorded(policy, unit, batch, chosen.day, horizon_days)
+        forecast = replace(_ahead(recorded, unit, batch, chosen.day, chosen.avg_weight_g, chosen.fish, target_g,
+                                  horizon_days, today), history_from=history_from)
     return Plan(forecast, tuple(Against(point, forecast.weight_on(point.day) if point.day > start else None)
                                 for point in points), chosen, today, batch)
 
@@ -248,11 +250,15 @@ def plan_of(unit, batch_id, start_day=None, horizon_days=None):
 
 
 def _as_recorded(policy, unit, batch, day, horizon_days):
-    """The policy of the plan from a past `day`: the protocols' and the profiles' rows of the unit and the batch, their
-    tables and profiles, and the fasts the plans of the unit asked over the plan's days, every row as it was recorded
-    by the end of that day (read.as_recorded: by its id, core.versions)."""
+    """(the policy of the plan from a past `day`, the day the rows' keeping began when that is after the day's end, else
+    None): the protocols' and the profiles' rows of the unit and the batch, their tables and profiles, and the fasts
+    the plans of the unit asked over the plan's days, every row as it was recorded by the end of that day
+    (read.as_recorded: by its id, core.versions)."""
+    moment = end_of(day, unit)
+    kept = versions.kept_since(versions.VERSIONED)
+    history_from = day_of(kept, unit) if kept is not None and kept > moment else None
     return policy.recorded(**feeding_read.as_recorded({unit.pk: unit}, [batch.pk], day,
-                                                      day + timedelta(days=horizon_days), end_of(day, unit)))
+                                                      day + timedelta(days=horizon_days), moment)), history_from
 
 
 # ---- the projection as a service (owner decision 20) ------------------------------------------------------------
@@ -283,7 +289,8 @@ def projection(unit_id, batch_id, start_day=None, horizon_days=None):
       unit_id, unit, batch_id, batch (ids as text, codes), start_day, start_weight_g, start_fish, horizon_days,
       as_recorded (the plan as it stood on a past start), target_g, target_day, why (why the target is not reached),
       feed_kg, eaten_kg, uneaten_kg, fcr_on_feed_given, economic_fcr, protocols, temperature_profiles (names),
-      temperature_held_c, days (a dict per day ahead: day, weight_g, fish, biomass_kg, feed_kg, eaten_kg, uneaten_kg,
+      temperature_held_c, history_from (for a start before the rows were kept in every version, the day their
+      keeping began, else None), days (a dict per day ahead: day, weight_g, fish, biomass_kg, feed_kg, eaten_kg, uneaten_kg,
       growth_kg, feed_to_date_kg, fcr, uneaten_pct, temperature_c, temperature_source (a profile's name, None: the
       measured temperature held), fasting), measured (a dict per measured point: day, kind, fish, weight_g, source,
       sample_count, sample_weight_kg, planned_g, difference_g).
@@ -309,6 +316,7 @@ def projection(unit_id, batch_id, start_day=None, horizon_days=None):
         'economic_fcr': curve.economic_fcr, 'protocols': [each.name for each in forecast.protocols],
         'temperature_profiles': [each.name for each in forecast.profiles],
         'temperature_held_c': forecast.temperature_c,
+        'history_from': forecast.history_from,
         'days': [{'day': point.day, 'weight_g': point.weight_g, 'fish': point.fish, 'biomass_kg': point.biomass_kg,
                   'feed_kg': point.feed_kg, 'eaten_kg': point.eaten_kg, 'uneaten_kg': point.uneaten_kg,
                   'growth_kg': point.growth_kg, 'feed_to_date_kg': point.feed_to_date_kg, 'fcr': point.fcr,

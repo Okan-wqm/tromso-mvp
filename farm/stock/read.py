@@ -577,6 +577,22 @@ class UnitStock:
         return (today - self.since).days if self.since else None
 
 
+def operations_as_of(operation_ids, moment):
+    """{operation id: StockOperation} of these operations, each voided as it was at `moment`: one voided after it is read
+    as standing then, one voided by then as voided (a void undone since is read as it stands now: an operation keeps no
+    history of its voids). Read, never saved: `save` and `delete` raise."""
+    found = StockOperation.all_objects.in_bulk(list(operation_ids)) if operation_ids else {}
+    for operation in found.values():
+        if operation.is_deleted and operation.deleted_at is not None and operation.deleted_at > moment:
+            operation.is_deleted = False
+        operation.save = operation.delete = _read_only
+    return found
+
+
+def _read_only(*args, **kwargs):
+    raise TypeError('An operation as it stood at a past moment is read, never saved or deleted.')
+
+
 def batches_of(batch_ids):
     """{batch id: Batch, with its species} of these batches (deleted ones too: a record that names one still names it)."""
     return Batch.all_objects.select_related('species').in_bulk(batch_ids)

@@ -5643,31 +5643,56 @@ repository).
 `core_rev` counts changes and keeps no values. What a row **was** at a past moment is kept for the tables a production
 plan from a past start reads (the plan as it stood that day, decision 12 as decided after review 1): the protocols'
 and the temperature profiles' assignment rows, the feeding protocols with their bands and cells, the temperature
-profiles with their points, and the planned harvests and transports (`core.versions.VERSIONED`; farm migration 0056).
+profiles with their points, the planned harvests and transports, and the handling rules that size their fasts
+(`core.versions.VERSIONED`; farm migration 0056).
 
 - **Written by the database.** Each kept table has three triggers (`core.operations.KeepVersions`): an insert opens a
   version holding the row's values whole (`to_jsonb`), an update that changes anything closes it and opens the next, a
   delete or a TRUNCATE closes it. A version is valid from `valid_from` up to, not including, `valid_to` (open: the row
-  now); the moments are `clock_timestamp()`. Every writer is covered: the services, `bulk_create`, the admin, raw SQL.
-  The trigger functions run as their owner (`SECURITY DEFINER`, core migration 0021), and the app's role may read the
-  table but not insert, change or delete a version (`deploy/db/sql/grants.sql`, tried by `check-roles.sh`).
+  now). Every writer is covered: the services, `bulk_create`, the admin, raw SQL. The trigger functions run as their
+  owner (`SECURITY DEFINER`, core migration 0021) and write the one table by its schema (`public.core_row_versions`:
+  a temporary table of the same name receives nothing); the app's role may read the table but not insert, change or
+  delete a version (`deploy/db/sql/grants.sql`, tried by `check-roles.sh`). No two versions of a row overlap (an
+  exclusion constraint, whose index is the one a moment's versions are read by).
+- **A transaction's moment.** A version is stamped with its transaction's start (`transaction_timestamp()`), so a
+  transaction's changes are read all or none at any moment (a table saved whole is never read half-saved). A change
+  begun before midnight and committed after it counts for the day it began on, and a plan read while it is still
+  uncommitted differs from one read after: a rare edge, said rather than hidden (no stamp PostgreSQL gives is the
+  commit's).
 - **Read by identity.** `core.versions.as_of(model, moment, **any_of)` gives the rows as they were at `moment`, each
   found by its primary key, never by a name or a label: a row renamed since, and another given its old name since, are
   each themselves. A row made after `moment` is not read; one changed or deleted since is read as it was; one
   soft-deleted then is left out unless asked for. The values are typed as the table types them
-  (`jsonb_populate_record`). A sealed model's rows are those its sealed manager returns for the viewer of the moment
-  (the manager's own query compiled into the read). The instances are read, never saved; a link followed loads the
-  record as it is now (a band's feed, a plan's operation).
+  (`jsonb_populate_record`). The instances are read, never saved (`save` and `delete` raise); a link followed loads
+  the record as it is now (a band's feed). A planned harvest's operation is read once for all, voided as it was at the
+  moment (`stock.read.operations_as_of`: one done then and voided since asks no fast of the past plan).
+- **The seal, by the version and by the row.** For a sealed model the sealed manager's own query is run twice, never a
+  copy of its rules: over the versions valid at the moment (the read names the table by a CTE of its versions, so the
+  seal's condition judges each version's own unit and days) and over the row now. A version dated inside a cell the
+  viewer may not see is not read, though its row was moved out of it since. In the database viewer the table is a
+  row about other records (`core.sealing` ABOUT, `versions.sealed_out`): no version of a row whose past or present the
+  viewer may not see, and the values column is masked.
 - **The rows there before** got one version each when the triggers came, from when they were made (a band and a cell
   from their protocol's making, since a table is saved whole); a row deleted by then two, as it was before its delete
-  and from it on. Their earlier values are not known: a plan from a start before the migration reads them with the values they had when it came.
-- **Not kept**: the handling rules (a fast's hours and degree-days), the feeds, the species and the water: a past plan
-  reads them as they are now (the water as measured by then, decided).
-- A migration that renames or retypes a kept column rewrites the versions' values too: a column a version lacks reads
-  NULL. The database viewer masks the values column (the rows of a sealed unit's records are in it).
+  and from it on. An assignment row's earlier first and last days are read from the activity log **by the row's own
+  id** (each update the log keeps of it names its days before and after; its other values are the row's then-current
+  ones). Each table's keeping began at the migration (`core_kept_tables`, `core.versions.kept_since`): a plan from a
+  start before it says "The rows are kept as they were since …", and the service gives that day (`history_from`).
+- **Not kept**: the feeds (a band's feed is a label, never a number), the species, a batch's species and the water (as
+  measured by then, decided: a sample entered late for a day before the start still counts).
+- **Presence and repair, one with the revisions'.** `manage.py check --database default` names a missing or disabled
+  version trigger with the revision triggers (core.W005, `core.rev.declared`), once its table's keeping has begun;
+  `manage.py core_rev_repair` makes them again and brings the versions in step with the rows (`versions.resync`: a row
+  changed meanwhile is kept from then on; the gap's history is unknown).
+- **A schema change of a kept table** rewrites its versions' values in the same migration
+  (`core.operations.RewriteVersions`: add, rename, retype, drop): a version read later is read by the table's columns
+  then, and a key it lacks reads NULL. A test over the migration graph requires it after any column change of a kept
+  table's model, and `manage.py check --database default` counts the versions whose keys are not their table's columns
+  (core.W006: a hand migration, a restore).
+- **No private text** is kept: a test refuses a kept table whose tab declares a person's own words (`private_fields`);
+  the free text the kept tables hold (a plan's notes, a cancellation's reason) is kept for good (docs/erasure.md).
 
 ## Local setup
-
 
 ```
 npm install && npm run build                 # compiles frontend/*.ts into static/js (use `npm run watch` while editing),
@@ -7259,7 +7284,7 @@ under the wrong kind, fails.
 | `erase_stranger_address` | core | product | Erases, on the data-protection officer's instruction, an address an invitation was mis-sent to: in `account_mails` and in the activity log's rows of the account (a dry run unless `--apply`; it checks only that no account has the address now) | The database administrator (docs/erasure.md, step 8) |
 | `core_rev_drop_hypertable_triggers` | core | product | Drops the revision triggers of every tracked hypertable before a TimescaleDB update (which cannot rename a chunk's constraint trigger); drops nothing and names it when another constraint trigger sits on a hypertable | `deploy/scripts/timescaledb-move.sh`, before `ALTER EXTENSION timescaledb UPDATE`; `core_rev_repair` after it (Revisions) |
 | `core_rev_rebuild` | core | product | Moves every revision of `core_rev` past every stored figure's stamp and sets the floor for keys seen later, so every stored figure is built again; names a missing or disabled revision trigger | The database administrator, after a restore, a load with the triggers off or a session in replica mode (Revisions) |
-| `core_rev_repair` | core | product | Makes the missing, disabled or replica-only revision triggers (core.W005) again as their migrations made them, then rebuilds every revision; does nothing when none is missing | The database administrator, on core.W005 (Revisions) |
+| `core_rev_repair` | core | product | Makes the missing, disabled or replica-only revision and version triggers (core.W005) again as their migrations made them, then rebuilds every revision and brings a kept table's versions in step with its rows (Row versions); does nothing when none is missing | The database administrator, on core.W005 (Revisions) |
 | `check_stock` | farm | product | Folds the stock ledger from its first line and reports every broken rule; changes nothing | An operator |
 | `rederive_ph` | farm | product | Puts the stored samples' pH measured on the total, seawater or free scale on the NBS scale again by the application's formula, from what was measured, each change logged with its old value (`--dry-run` reads only; check farm.W001) | The database administrator, at a formula change after the backup (Water chemistry, formula 4) |
 | `check_withdrawal` | farm | product | The withdrawals holding fish today, and harvests and live deliveries recorded inside one; changes nothing | An operator |

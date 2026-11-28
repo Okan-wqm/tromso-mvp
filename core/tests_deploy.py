@@ -66,6 +66,41 @@ class PinnedImagesTests(SimpleTestCase):
                 self.assertTrue(own or re.search(r'@sha256:[0-9a-f]{64}$', image), image)
 
 
+def services():
+    """{name: its block} of deploy/compose.yml's services."""
+    text = COMPOSE.read_text(encoding='utf-8')
+    body = text[text.index('\nservices:\n'):text.index('\nnetworks:\n')]
+    return dict(re.findall(r'^  ([a-z][a-z-]*):\n((?:    .*\n|[ \t]*#.*\n|\s*\n)*)', body, re.M))
+
+
+class WatchedServicesTests(SimpleTestCase):
+    """Every service a farm's server keeps running (not a one-shot, not behind a profile) is watched: the heartbeat
+    asks for it healthy (deploy/scripts/heartbeat.sh) and the go-live stack waits for it healthy (deploy/ci/stack.sh).
+    The alarm worker sat commented out of the stack for days after it had landed (its slot was written on a branch of
+    its own): a service added later cannot be left out of either."""
+
+    def test_the_heartbeat_and_the_stack_watch_every_running_service(self):
+        running = sorted(name for name, block in services().items()
+                         if 'profiles:' not in block and 'restart: "no"' not in block)
+        self.assertIn('alarms', running)
+        heartbeat = (BASE / 'deploy' / 'scripts' / 'heartbeat.sh').read_text(encoding='utf-8')
+        stack = (BASE / 'deploy' / 'ci' / 'stack.sh').read_text(encoding='utf-8')
+        listed = re.search(r'^for service in ([a-z ]+); do$', heartbeat, re.M).group(1)
+        self.assertEqual(sorted(listed.split()), running)
+        self.assertEqual(sorted(re.search(r'^SERVICES=\(([a-z ]+)\)$', stack, re.M).group(1).split()), running)
+
+    def test_the_alarm_worker_runs_as_the_app_role_restarts_and_checks_its_health(self):
+        block = services()['alarms']
+        for needed in ('<<: *app\n', 'command: ["python", "manage.py", "run_alarm_worker"]', 'restart: unless-stopped',
+                       'test: ["CMD", "python", "manage.py", "alarm_worker_health"]', 'stop_grace_period: 30s'):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, block)
+        self.assertNotIn('DB_USER', block)                     # the app role of *app, never another
+
+    def test_the_jobs_health_is_the_loops_own_verdict(self):
+        self.assertIn('test: ["CMD", "sh", "/app/deploy/web/jobs.sh", "health"]', services()['jobs'])
+
+
 class SecretsTests(SimpleTestCase):
     def test_the_secrets_and_the_farms_settings_stay_out_of_the_repository(self):
         ignored = (BASE / '.gitignore').read_text(encoding='utf-8').splitlines()

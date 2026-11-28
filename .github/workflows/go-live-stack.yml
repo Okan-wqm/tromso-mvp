@@ -4,6 +4,9 @@
 #   data     the first admin, a development tool refused, synthetic data (the HR demonstration company by the stack's
 #            own seeder on its marked database, 60 days of readings, compressed chunks)
 #   smoke    HTTPS, redirects, headers, hashed static files and their cache, sign-in, every reachable page, rate limit
+#   heartbeat  the outside heartbeat green, and red for each real failure made (the WAL archiver, a job of the jobs'
+#            loop, a failed and a late TimescaleDB job), then green again
+#   alarms   the alarm worker as the app role: healthy, the stack's own alarms raised, stopped and seen, its gap said
 #   mqtt     the broker's TLS listener with client certificates and per-device passwords
 #   backup   dump, base backup, archived WAL, encrypted and shipped to the "off-server" repository (a runner folder)
 #   restore  a second installation restored from the repository, every table's row count equal, migrations applied
@@ -97,8 +100,10 @@ jobs:
         run: bash deploy/ci/stack.sh data
       - name: HTTPS smoke test and crawl
         run: bash deploy/ci/stack.sh smoke
-      - name: Heartbeat, and a failing WAL archiver seen
+      - name: Heartbeat, and a failing WAL archiver, job and TimescaleDB job seen
         run: bash deploy/ci/stack.sh heartbeat
+      - name: Alarm worker (the app role, the stack's own alarms, stopped and started again)
+        run: bash deploy/ci/stack.sh alarms
       - name: MQTT over TLS
         run: bash deploy/ci/stack.sh mqtt
       - name: Backup (dump, base backup, WAL, ship)

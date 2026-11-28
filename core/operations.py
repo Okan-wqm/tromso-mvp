@@ -15,6 +15,7 @@ Because they are triggers, every writer is covered: the services, `bulk_create`,
 the functions of migration core/0021: `core_versions_<table>_row` (an insert opens a version, a delete closes it),
 `core_versions_<table>_upd` (an update that changes anything closes the version open and opens one) and
 `core_versions_<table>_trunc` (a TRUNCATE closes every version open)."""
+import json
 import re
 
 from django.db.migrations.operations.base import Operation
@@ -238,29 +239,38 @@ class KeepVersions(Operation):
 
     def _backfill(self):
         since = f"COALESCE(({self.since.format(row='r')}), '-infinity'::timestamptz)"
-        head = f"INSERT INTO core_row_versions (table_name, row_id, valid_from, valid_to, data) SELECT '{self.table}', " \
-               f'r.{self.key}::text, '
+        head = (f"INSERT INTO public.core_row_versions (table_name, row_id, valid_from, valid_to, data) "
+                f"SELECT '{self.table}', r.{self.key}::text, ")
         if not self.soft_deleted:
-            return [f'{head}{since}, NULL, to_jsonb(r) FROM {self.table} r']
+            return [f'{head}{since}, NULL, to_jsonb(r) FROM public.{self.table} r']
         deleted = f'r.is_deleted AND r.deleted_at IS NOT NULL AND r.deleted_at >= {since}'
-        return [f'{head}{since}, r.deleted_at, to_jsonb(r) || {UNDELETED} FROM {self.table} r WHERE {deleted}',
-                f'{head}CASE WHEN {deleted} THEN r.deleted_at ELSE {since} END, NULL, to_jsonb(r) FROM {self.table} r']
+        return [f'{head}{since}, r.deleted_at, to_jsonb(r) || {UNDELETED} FROM public.{self.table} r WHERE {deleted}',
+                f'{head}CASE WHEN {deleted} THEN r.deleted_at ELSE {since} END, NULL, to_jsonb(r) '
+                f'FROM public.{self.table} r']
 
-    def sql_forwards(self):
+    def triggers(self):
+        """The statements that make the triggers alone (the repair makes them again with these: core.rev.repair)."""
         row, update, trunc = self.names_of(self.table)
         return [
-            f"CREATE TRIGGER {row} AFTER INSERT OR DELETE ON {self.table} FOR EACH ROW "
+            f"CREATE TRIGGER {row} AFTER INSERT OR DELETE ON public.{self.table} FOR EACH ROW "
             f"EXECUTE FUNCTION core_row_version('{self.key}')",
-            f"CREATE TRIGGER {update} AFTER UPDATE ON {self.table} FOR EACH ROW WHEN (OLD.* IS DISTINCT FROM NEW.*) "
-            f"EXECUTE FUNCTION core_row_version('{self.key}')",
-            f'CREATE TRIGGER {trunc} AFTER TRUNCATE ON {self.table} FOR EACH STATEMENT '
+            f"CREATE TRIGGER {update} AFTER UPDATE ON public.{self.table} FOR EACH ROW WHEN (OLD.* IS DISTINCT FROM "
+            f"NEW.*) EXECUTE FUNCTION core_row_version('{self.key}')",
+            f'CREATE TRIGGER {trunc} AFTER TRUNCATE ON public.{self.table} FOR EACH STATEMENT '
             f'EXECUTE FUNCTION core_row_versions_truncated()',
-            *self._backfill(),
         ]
 
+    def no_triggers(self):
+        return [f'DROP TRIGGER IF EXISTS {name} ON public.{self.table}' for name in self.names_of(self.table)]
+
+    def sql_forwards(self):
+        return [*self.triggers(), *self._backfill(),
+                f"INSERT INTO public.core_kept_tables (table_name, kept_since) VALUES ('{self.table}', "
+                f'transaction_timestamp())']
+
     def sql_backwards(self):
-        return [*(f'DROP TRIGGER IF EXISTS {name} ON {self.table}' for name in self.names_of(self.table)),
-                f"DELETE FROM core_row_versions WHERE table_name = '{self.table}'"]
+        return [*self.no_triggers(), f"DELETE FROM public.core_row_versions WHERE table_name = '{self.table}'",
+                f"DELETE FROM public.core_kept_tables WHERE table_name = '{self.table}'"]
 
     def database_forwards(self, app_label, schema_editor, from_state, to_state):
         for statement in self.sql_forwards():
@@ -276,3 +286,64 @@ class KeepVersions(Operation):
     @property
     def migration_name_fragment(self):
         return f'versions_{self.table}'
+
+
+class RewriteVersions(Operation):
+    """Rewrites the kept values of `table`'s versions (core.versions) as a schema change of the table asks, in the same
+    migration as the change: a version read later is read by the table's columns then (jsonb_populate_record), and a
+    column a version lacks would read NULL, a renamed one lose its values, a retyped one fail. `add`: {column: the value
+    every older version had (a JSON value)}; `rename`: {old: new}; `retype`: {column: an SQL expression of `{value}`,
+    the old jsonb value, giving the new one}; `drop`: columns to take away. Going back undoes the renames and drops what
+    was added; a value dropped or retyped is not given back. core/tests_versions.py requires one after any column
+    change of a kept table's model, and `manage.py check --database default` names a table whose versions' keys are
+    not its columns (core.W006)."""
+    reversible = True
+    reduces_to_sql = True
+
+    def __init__(self, table, add=None, rename=None, retype=None, drop=()):
+        add, rename, retype, drop = dict(add or {}), dict(rename or {}), dict(retype or {}), tuple(drop)
+        names = [table, *add, *rename, *rename.values(), *retype, *drop]
+        if any(not NAME.match(name) for name in names):
+            raise ValueError(f'RewriteVersions: {names!r} must be plain lower-case names.')
+        if any('{value}' not in expression or ';' in expression for expression in retype.values()):
+            raise ValueError('RewriteVersions: a retype is an SQL expression of {value}, with no ;.')
+        self.table, self.add, self.rename, self.retype, self.drop = table, add, rename, retype, drop
+
+    def deconstruct(self):
+        return self.__class__.__name__, [self.table], {'add': self.add, 'rename': self.rename, 'retype': self.retype,
+                                                      'drop': self.drop}
+
+    def state_forwards(self, app_label, state):
+        pass
+
+    def _statements(self, add, rename, retype, drop):
+        where = f"WHERE table_name = '{self.table}'"
+        found = []
+        for old, new in rename.items():
+            found.append((f"UPDATE public.core_row_versions SET data = (data - %s) || jsonb_build_object(%s, data -> %s) "
+                          f'{where} AND data ? %s', [old, new, old, old]))
+        for column, expression in retype.items():
+            found.append((f"UPDATE public.core_row_versions SET data = jsonb_set(data, ARRAY[%s], "
+                          f"{expression.format(value='data -> %s')}) {where} AND data ? %s", [column, column, column]))
+        for column, value in add.items():
+            found.append((f'UPDATE public.core_row_versions SET data = data || jsonb_build_object(%s, %s::jsonb) '
+                          f'{where} AND NOT data ? %s', [column, json.dumps(value), column]))
+        for column in drop:
+            found.append((f'UPDATE public.core_row_versions SET data = data - %s {where}', [column]))
+        return found
+
+    def database_forwards(self, app_label, schema_editor, from_state, to_state):
+        for statement, params in self._statements(self.add, self.rename, self.retype, self.drop):
+            schema_editor.execute(statement, params=params)
+
+    def database_backwards(self, app_label, schema_editor, from_state, to_state):
+        undo = {new: old for old, new in self.rename.items()}
+        for statement, params in self._statements({}, undo, {}, tuple(self.add)):
+            schema_editor.execute(statement, params=params)
+
+    def describe(self):
+        return f'Rewrite the kept versions of {self.table} for its new columns'
+
+    @property
+    def migration_name_fragment(self):
+        return f'rewrite_versions_{self.table}'

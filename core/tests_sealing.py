@@ -211,6 +211,8 @@ RAW_SQL = {
     'alarms/worker.py:Worker._lead': 'the worker’s advisory lock and backend pid, no rows',
     'alarms/worker.py:Worker._session': 'the worker’s application name, no rows',
     'core/checks.py:plain_private_values': 'a deployment check over the log’s private values, as the system',
+    'core/checks.py:version_columns': 'a deployment check counting kept versions whose keys are not their table’s '
+                                      'columns: counts per table, no row, as the system',
     'core/codes.py:next_code': 'the next number of a code sequence: a number, no record',
     'core/database.py:Table.counts': 'the estimate of a hypertable’s rows; its rows are counted through the seal',
     'core/database.py:Table.structure': 'the catalogue of a table (columns, constraints, indexes)',
@@ -225,8 +227,11 @@ RAW_SQL = {
     'core/rev.py:rev': 'the revision counters of core_rev',
     'core/rev.py:settle': 'the revision counters of core_rev',
     'core/rev.py:stamp': 'the revision counters of core_rev',
-    'core/versions.py:as_of': 'the versions of kept rows (core_row_versions); a sealed model’s are those of the rows '
-                              'its sealed manager returns (the manager’s own query, compiled into the read)',
+    'core/versions.py:as_of': 'the versions of kept rows (core_row_versions); a sealed model’s are those its sealed '
+                              'manager’s own query returns, run over each version as it was and over the row now',
+    'core/versions.py:HiddenVersions.as_sql': 'the database viewer’s versions narrowed: the seal’s own condition '
+                                              'over the rows now and over their versions (the ABOUT rule)',
+    'core/versions.py:resync': 'the repair bringing a kept table’s versions in step with its rows, as the system',
     'inventory/services.py:item_for': 'an advisory lock, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',
     'sensors/alarms.py:_extremes': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',
@@ -367,8 +372,8 @@ SEALED_PAST_THE_SEAL = {
     'core/dbview.py:export': 'the database viewer’s export’s read log: narrowed (sealing.narrow) first',
     'core/models.py:EntryKey.record_of': 'the record a form key stands for, by the key’s own id: the form’s '
                                          'own record, sent twice',
-    'core/versions.py:as_of': 'a kept row as it was, by its id: of a sealed model only the rows its sealed manager '
-                              'returns now (the manager’s own query, compiled into the read)',
+    'core/versions.py:as_of': 'a kept row as it was, by its id: of a sealed model only the rows its sealed manager’s '
+                              'own query returns, over the version then and over the row now',
     'experiments/sealing.py:holders': 'the people who hold Oversee (a user model, not a sealed one)',
     'farm/health/withdrawal.py:blockers_while_live': 'the what-if of a record the caller holds, by its own id, rolled '
                                                      'back',

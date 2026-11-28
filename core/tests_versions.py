@@ -169,6 +169,8 @@ class VersionsTests(TestCase):
         unseen = TemperatureProfilePoint.objects.create(profile=profile, weight_g=0, temperature_c=D(10))
         self.assertFalse(RowVersion.objects.filter(table_name='temperature_profile_points', row_id=str(unseen.pk))
                          .exists())
+        with connection.cursor() as cursor:
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')      # the pending checks first: a trigger is dropped
         made = rev.repair()
         self.assertIn(('temperature_profile_points', versions.SCOPE), made)
         self.assertNotIn(name, rev.missing())

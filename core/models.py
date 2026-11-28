@@ -2,13 +2,15 @@ import uuid
 from decimal import Decimal
 
 from django.conf import settings
-from django.contrib.postgres.fields import ArrayField
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import ArrayField, RangeOperators
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
+from .ranges import InstantRange
 from .sealing import SealedMixin
 
 
@@ -536,6 +538,11 @@ class Rev(models.Model):
         return f'{self.scope}:{self.key}:{self.rev}'
 
 
+class RowVersionManager(SealedMixin, models.Manager):
+    """The versions as the person looking may read them (the database viewer): none of a row whose past or present is
+    hidden from them (core.sealing's ABOUT rule, core.versions.sealed_out)."""
+
+
 class RowVersion(models.Model):
     """One version of a kept row (core.versions): the row's values, whole, and the moments between which they were the
     row's. Written by the database only, a trigger of each kept table (core.operations.KeepVersions): the app's role
@@ -548,22 +555,43 @@ class RowVersion(models.Model):
     valid_to = models.DateTimeField(_('Valid to'), null=True, blank=True)
     data = models.JSONField(_('Values'))
 
+    objects = RowVersionManager()
+
     class Meta:
         db_table = 'core_row_versions'
         verbose_name = _('row version')
         verbose_name_plural = _('row versions')
-        indexes = [models.Index(fields=['table_name', 'row_id', 'valid_from'], name='idx_core_row_versions_row')]
         constraints = [
             models.CheckConstraint(condition=models.Q(valid_to__isnull=True)
                                    | models.Q(valid_to__gte=models.F('valid_from')),
                                    name='chk_core_row_versions_span'),
-            # A row has one version open at a time: the one it has now.
-            models.UniqueConstraint(fields=['table_name', 'row_id'], condition=models.Q(valid_to__isnull=True),
-                                    name='uq_core_row_versions_open'),
+            # No two versions of a row overlap (an open one runs to infinity, so a row has one open at most); its
+            # index is the one core.versions.as_of reads a moment's versions of a table by.
+            ExclusionConstraint(name='excl_core_row_versions_span', expressions=[
+                (models.F('table_name'), RangeOperators.EQUAL), (models.F('row_id'), RangeOperators.EQUAL),
+                (InstantRange(models.F('valid_from'), models.F('valid_to'), models.Value('[)')),
+                 RangeOperators.OVERLAPS)]),
         ]
 
     def __str__(self):
         return f'{self.table_name}:{self.row_id}@{self.valid_from:%Y-%m-%d %H:%M:%S}'
+
+
+class KeptTable(models.Model):
+    """Since when a kept table's versions are kept (core.versions): the moment its triggers came (core.operations.
+    KeepVersions). A row's values before it are those it had then (its first version runs from when it was made), so a
+    plan from a start before it says where the history starts."""
+
+    table_name = models.CharField(_('Table'), max_length=63, primary_key=True)
+    kept_since = models.DateTimeField(_('Kept since'))
+
+    class Meta:
+        db_table = 'core_kept_tables'
+        verbose_name = _('kept table')
+        verbose_name_plural = _('kept tables')
+
+    def __str__(self):
+        return self.table_name
 
 
 class AccessKind(models.TextChoices):

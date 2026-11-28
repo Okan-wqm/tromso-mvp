@@ -70,7 +70,15 @@ SCREENS = {
                 'may not write the table'),
         delete=no('kept: what a row was is never forgotten'),
         read=no('read by the plan from a past start, by the rows\' ids (core.versions.as_of); the database viewer '
-                'shows the table with its values masked'),
+                'shows the table with its values masked and without the versions of a row the viewer may not see'),
         columns={'*': system('written by the versions\' triggers (core.operations.KeepVersions)')},
+    ),
+    'KeptTable': Screen(
+        create=no('written by the migration that keeps a table (core.operations.KeepVersions)'),
+        edit=no('the moment a table\'s keeping began does not change'),
+        delete=no('removed only by that migration going back'),
+        read=no('read by the plan from a past start, which says where the rows\' history begins '
+                '(core.versions.kept_since)'),
+        columns={'*': system('written by the keeping migration')},
     ),
 }

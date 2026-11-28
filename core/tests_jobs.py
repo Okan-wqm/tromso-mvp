@@ -1,0 +1,163 @@
+"""The server's jobs loop (deploy/web/jobs.sh, the compose service `jobs`) as the jobs container runs it: sh and
+coreutils' timeout in the image the suite runs in (the web image's own base), its five jobs a stand-in `python` first on
+the PATH that passes, fails, hangs or ignores SIGTERM as a file of the test says; the loop turns every second here
+(JOBS_*_SECONDS 1), its state in a folder of the test's own. What it says is read as the container's health check and
+the heartbeat (deploy/scripts/heartbeat.sh) read it: `jobs.sh health`. On the production stack the same is proved
+with a real job failing for a real reason (deploy/ci/stack.sh, step heartbeat)."""
+import os
+import shutil
+import signal
+import subprocess
+import tempfile
+from pathlib import Path
+
+from django.conf import settings
+from django.test import SimpleTestCase
+
+from alarms.tests.test_worker_process import until
+
+JOBS = Path(settings.BASE_DIR) / 'deploy' / 'web' / 'jobs.sh'
+WAIT = 60                      # seconds a turn may take on a loaded runner (each is about a second here)
+STAND_IN = """#!/bin/sh
+# python manage.py JOB ...: notes the job, then does what a file named after it says, else passes
+job=$2
+echo "$job" >> "$STAND_IN/ran"
+[ -f "$STAND_IN/hang.$job" ] && exec sleep 600
+if [ -f "$STAND_IN/stubborn.$job" ]; then trap '' TERM; sleep 600; fi
+[ -f "$STAND_IN/fail.$job" ] && exit 3
+exit 0
+"""
+WHOLE = 'must be a whole number of seconds of at least 1'
+FIRST_TURN = ['sensor_broker_sync', 'generate_tasks', 'close_probe_days', 'sensors_housekeeping', 'clearsessions']
+
+
+class JobsLoopTests(SimpleTestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        for name in ('bin', 'state', 'stand-in'):
+            (self.dir / name).mkdir()
+        python = self.dir / 'bin' / 'python'
+        python.write_text(STAND_IN, encoding='utf-8')
+        python.chmod(0o755)
+        self.env = {**os.environ, 'PATH': f'{self.dir / "bin"}:{os.environ["PATH"]}',
+                    'STAND_IN': str(self.dir / 'stand-in'), 'JOBS_STATE_DIR': str(self.dir / 'state'),
+                    'JOBS_TURN_SECONDS': '1', 'JOBS_BROKER_SECONDS': '1', 'JOBS_TASKS_SECONDS': '1',
+                    'JOBS_TIMEOUT_SECONDS': '2'}
+        self.env.pop('SENSORS_BROKER_EXTRA', None)
+
+    def tell(self, what, job):
+        (self.dir / 'stand-in' / f'{what}.{job}').touch()
+
+    def untell(self, what, job):
+        (self.dir / 'stand-in' / f'{what}.{job}').unlink()
+
+    def ran(self):
+        path = self.dir / 'stand-in' / 'ran'
+        return path.read_text(encoding='utf-8').split() if path.exists() else []
+
+    def start(self, **env):
+        log = tempfile.TemporaryFile()
+        self.addCleanup(log.close)
+        loop = subprocess.Popen(['sh', str(JOBS)], env={**self.env, **env}, stdout=log, stderr=subprocess.STDOUT,
+                                start_new_session=True)
+        loop.log = log
+        self.addCleanup(self.end, loop)
+        return loop
+
+    def end(self, loop):
+        if loop.poll() is None:
+            os.killpg(loop.pid, signal.SIGKILL)       # the loop and whatever job it runs
+            loop.wait()
+
+    def output(self, loop):
+        loop.log.seek(0)
+        return loop.log.read().decode()
+
+    def health(self, **env):
+        done = subprocess.run(['sh', str(JOBS), 'health'], env={**self.env, **env}, capture_output=True, text=True,
+                              timeout=WAIT)
+        return done.returncode, done.stdout.strip()
+
+    def failing(self, job):
+        """What the health check says once it names `job` as failing."""
+        def said():
+            code, text = self.health()
+            return text if code == 1 and f'{job}: ' in text else None
+        return until(said, WAIT, f'the health check naming {job} as failing')
+
+    def test_a_failing_job_is_named_the_others_still_run_and_its_next_success_clears_it(self):
+        self.assertEqual(self.health(), (1, "the jobs' loop has not come round yet"))
+        self.tell('fail', 'close_probe_days')
+        loop = self.start()
+        self.assertRegex(self.failing('close_probe_days'),
+                         r'^failing: close_probe_days: exit 3, at \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$')
+        until(lambda: self.ran().count('sensor_broker_sync') >= 2, WAIT, 'a second turn')
+        self.assertEqual(self.ran()[:5], FIRST_TURN)             # the jobs after it in its turn ran
+        self.assertIn('jobs: ERROR: close_probe_days failed: exit 3', self.output(loop))
+        self.untell('fail', 'close_probe_days')
+        until(lambda: self.health() == (0, 'ok'), WAIT, 'the health check ok again after a run that passed')
+        self.assertEqual(list((self.dir / 'state').glob('jobs.failed.*')), [])
+
+    def test_a_job_that_hangs_is_ended_at_its_time_counted_as_failed_and_the_loop_goes_on(self):
+        self.tell('hang', 'generate_tasks')
+        loop = self.start()
+        self.assertIn('generate_tasks: timed out after 2 s, at ', self.failing('generate_tasks'))
+        until(lambda: self.ran().count('sensor_broker_sync') >= 2, WAIT, 'a second turn past the hanging job')
+        self.assertEqual(self.ran()[:5], FIRST_TURN)
+        self.assertIn('jobs: ERROR: generate_tasks failed: timed out after 2 s', self.output(loop))
+        self.untell('hang', 'generate_tasks')
+        until(lambda: self.health() == (0, 'ok'), WAIT, 'the health check ok again once the job passes')
+
+    def test_a_job_that_ignores_sigterm_is_killed_after_the_grace_and_counted_as_failed(self):
+        self.tell('stubborn', 'sensors_housekeeping')
+        loop = self.start()
+        self.assertIn('sensors_housekeeping: killed (its 2 s up and SIGTERM not heeded within 10 s, or out of memory)',
+                      self.failing('sensors_housekeeping'))
+        until(lambda: 'clearsessions' in self.ran(), WAIT, 'the job after the killed one')
+        self.assertIsNone(loop.poll())
+
+    def test_a_loop_that_stops_coming_round_is_unhealthy_and_says_so_beside_the_failing_jobs(self):
+        state = self.dir / 'state'
+        (state / 'jobs.alive').touch()
+        self.assertEqual(self.health(), (0, 'ok'))
+        stale = (state / 'jobs.alive').stat().st_mtime - 601
+        os.utime(state / 'jobs.alive', (stale, stale))
+        code, said = self.health()
+        self.assertEqual(code, 1)
+        self.assertRegex(said, r"^the jobs' loop has not come round for 6\d\d s \(limit 600 s\)$")
+        (state / 'jobs.failed.generate_tasks').write_text('generate_tasks: exit 1, at 2026-11-28T10:00:00Z\n',
+                                                          encoding='utf-8')
+        self.assertEqual(self.health()[1].split('; ', 1)[1], 'failing: generate_tasks: exit 1, at 2026-11-28T10:00:00Z')
+
+    def test_timings_that_make_no_sense_are_refused_at_the_start_and_by_the_health_check(self):
+        cases = [
+            ({'JOBS_TIMEOUT_SECONDS': '590'},
+             "JOBS_TIMEOUT_SECONDS (590) and the kill's grace (10) must end inside JOBS_STALE_SECONDS (600)"),
+            ({'JOBS_TIMEOUT_SECONDS': '700', 'JOBS_STALE_SECONDS': '600'},
+             "JOBS_TIMEOUT_SECONDS (700) and the kill's grace (10) must end inside JOBS_STALE_SECONDS (600)"),
+            ({'JOBS_TURN_SECONDS': '600'}, 'JOBS_TURN_SECONDS (600) must be shorter than JOBS_STALE_SECONDS (600)'),
+            ({'JOBS_BROKER_SECONDS': '0'}, f"JOBS_BROKER_SECONDS {WHOLE}, not '0'"),
+            ({'JOBS_TASKS_SECONDS': '08'}, f"JOBS_TASKS_SECONDS {WHOLE}, not '08'"),        # no octal, no leading 0
+            ({'JOBS_STALE_SECONDS': 'ten'}, f"JOBS_STALE_SECONDS {WHOLE}, not 'ten'"),
+        ]
+        for env, why in cases:
+            with self.subTest(env=env):
+                loop = self.start(**env)
+                self.assertEqual(loop.wait(timeout=WAIT), 1)
+                self.assertIn(f'jobs: refused to start: {why}', self.output(loop))
+                self.assertEqual(self.health(**env), (1, f"the jobs' timings make no sense: {why}"))
+        self.assertEqual(self.ran(), [])                          # no job ran on any of them
+
+    def test_an_empty_setting_is_its_default(self):
+        """compose passes a setting farm.env leaves out as empty: the loop takes its default, never refuses."""
+        self.start(JOBS_TIMEOUT_SECONDS='', JOBS_STALE_SECONDS='')
+        until(lambda: self.health(JOBS_TIMEOUT_SECONDS='', JOBS_STALE_SECONDS='') == (0, 'ok'), WAIT, 'a first turn')
+
+    def test_sigterm_ends_the_loop_between_its_turns_and_an_unknown_argument_is_refused(self):
+        loop = self.start()
+        until(lambda: self.health() == (0, 'ok'), WAIT, 'a first turn')
+        os.kill(loop.pid, signal.SIGTERM)
+        self.assertEqual(loop.wait(timeout=WAIT), 0)
+        done = subprocess.run(['sh', str(JOBS), 'now'], env=self.env, capture_output=True, text=True, timeout=WAIT)
+        self.assertEqual((done.returncode, done.stderr.strip()), (2, 'usage: jobs.sh [health]'))

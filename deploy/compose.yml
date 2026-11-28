@@ -203,11 +203,17 @@ services:
     environment:
       <<: *app-environment
       SENSORS_BROKER_EXTRA: /run/secrets/mqtt_passwd_extra
+      # a job's time limit and the loop's staleness, when farm.env sets them (deploy/web/jobs.sh holds the defaults and
+      # their reasons; empty is the default)
+      JOBS_TIMEOUT_SECONDS: ${JOBS_TIMEOUT_SECONDS:-}
+      JOBS_STALE_SECONDS: ${JOBS_STALE_SECONDS:-}
     secrets: [django_secret_key, django_audit_digest_key, db_app_password, email_password, mqtt_passwd_extra]
     volumes:
       - broker-auth:/broker-auth
+    # unhealthy while a job's last run failed or the loop has not come round for JOBS_STALE_SECONDS; `jobs.sh health`
+    # says which (scripts/heartbeat.sh reads it too)
     healthcheck:
-      test: ["CMD-SHELL", "test -f /tmp/jobs.alive && test $$(( $$(date +%s) - $$(stat -c %Y /tmp/jobs.alive) )) -lt 600"]
+      test: ["CMD", "sh", "/app/deploy/web/jobs.sh", "health"]
       interval: 60s
       timeout: 10s
       retries: 3

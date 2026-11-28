@@ -18,7 +18,7 @@ SECS=${1:-60}
 export E2E_STATE=./sensors-ingest/simulator/.farmcheck E2E_DB=sensors_farm
 ST=sensors-ingest/simulator/.farmcheck
 PG_IMAGE=timescale/timescaledb:2.32.1-pg17@sha256:2f5e6969faa5cd7f4b075d65f124e30dc50d456b7b807e5c1acd9d51ba7df51c
-NODERED=nodered/node-red:4.0.9@sha256:0b295b3a14c512548567ca99db631bc37b23bfc79fd009ee8248a610fafdb4b5
+NODERED=nodered/node-red:5.0.10-24@sha256:3622786c15b6f57f61bf1d0ece59d06a18b742c5c8955f588d189b6bee8dc97d
 COMPOSE=(docker compose -p sensors-farm -f docker-compose.yml -f sensors-ingest/e2e/compose.e2e.yml --profile sensors)
 FAILS=0
 check() { if [ "$1" = 1 ]; then echo "PASS: $2"; else echo "FAIL: $2"; FAILS=$((FAILS + 1)); fi; }

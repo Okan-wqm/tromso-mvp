@@ -19,7 +19,7 @@ from django.utils import formats, timezone
 
 from core.island_props import props_of
 from core.models import AuditLog, KeptTable, PlatformSettings
-from core.testing import platform_settings_data
+from core.testing import delete_confirmed, platform_settings_data
 
 from .. import withdrawal_gate
 from ..feeding import read as feeding_read
@@ -697,14 +697,14 @@ class PlannedAgainstActualTests(PlanTestCase):
         self.assertTrue(any('by Biomass camera' in str(row.changes) for row in AuditLog.objects.all()))
         # the seeded source and a source weighings name are kept
         for source in (WeightSource.manual(), camera):
-            self.client.post(reverse('farm:weightsource_delete', args=[source.pk]))
+            delete_confirmed(self.client, reverse('farm:weightsource_delete', args=[source.pk]))
             self.assertFalse(WeightSource.all_objects.get(pk=source.pk).is_deleted)
         spare = WeightSource.objects.create(name='Spare', code='spare')
         self.client.post(reverse('farm:weightsource_edit', args=[spare.pk]),
                          {'name': 'Spare scale', 'code': 'other', 'notes': '', 'version': '1'})
         spare.refresh_from_db()
         self.assertEqual((spare.name, spare.code), ('Spare scale', 'spare'))        # its code is chosen once
-        self.client.post(reverse('farm:weightsource_delete', args=[spare.pk]))
+        delete_confirmed(self.client, reverse('farm:weightsource_delete', args=[spare.pk]))
         self.assertTrue(WeightSource.all_objects.get(pk=spare.pk).is_deleted)
 
     def test_the_page_needs_the_plans_right_and_a_batch_in_the_unit(self):

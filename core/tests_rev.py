@@ -534,7 +534,7 @@ class PresenceTests(TestCase):
                                          'core_rev_sensors_binding_sensors_binding_apply'])
         [warning] = revision_triggers(None)
         self.assertEqual(warning.id, 'core.W005')
-        self.assertIn('3 revision trigger(s) are missing or disabled: core_rev_water_limits_water_limits_note, '
+        self.assertIn('3 revision or version trigger(s) are missing or disabled: core_rev_water_limits_water_limits_note, '
                       'core_rev_tanks_tanks_trunc, core_rev_sensors_binding_sensors_binding_apply', warning.msg)
         sql('ALTER TABLE tanks ENABLE ALWAYS TRIGGER core_rev_tanks_tanks_trunc')    # always fires: counts as there
         self.assertNotIn('core_rev_tanks_tanks_trunc', rev.missing())

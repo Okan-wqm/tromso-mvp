@@ -79,6 +79,8 @@ WRITE_PATHS = {
 MODEL_WRITERS = ('save', 'delete', 'soft_delete', '_write', 'restore', 'note')
 # (d) {module: (ceiling, reason)}: writes outside (a) to (c), counted per module. Lower a ceiling with a fix, never raise it.
 WRITES_ALLOWED = {
+    'core/versions.py': (2, "the versions brought in step with a kept table's rows after its triggers were gone (resync, "
+                            'run by the repair, manage.py core_rev_repair): the database writes them otherwise'),
     'core/language.py': (1, "a person's language, their own profile's one field (core.language.set_language)"),
     'core/readlog.py': (2, 'the read log (core.AccessEvent): who read which confidential record, its one write path, '
                            'called by core.sealing where a read happens (one row, or one statement for a page)'),
@@ -301,6 +303,8 @@ LOW_LEVEL_ALLOWED = {
     'experiments/services.py': (2, "an experiment's design rows renamed out of the way and touched (_park, _touch), "
                                    'given by model inside save_design'),
     'farm/equipment_types.py': (2, "the equipment types' catalogue on the historical model (a migration's RunPython)"),
+    'farm/feeding/assignments.py': (1, "an assignment row ended (end): a feeding protocol's or a temperature profile's "
+                                       '(the shared farm.models.assignment.TargetedAssignment), neither service-written'),
     'farm/health/withdrawal.py': (2, "the what-if of a moved or restored record: the record's own row put as it would "
                                      'be, through its plain manager, inside a savepoint that is always rolled back '
                                      '(weighing a write, weighing a restore); never a write that stays'),
@@ -658,8 +662,6 @@ NON_LITERAL_SQL = {
     'core/rev.py': (3, "the triggers' repair replaying the migrations' DDL, the revisions' and the versions' (manage.py "
                        "core_rev_*), and the "
                        "TimescaleDB update's look for constraint triggers on hypertables (a SELECT)"),
-    'core/versions.py': (2, "the versions brought in step with a kept table after its triggers were gone (resync, by "
-                            'the repair): the table named from VERSIONED'),
     'sensors/management/commands/sensors_ingest_role.py': (2, "the ingest role's ALTER ROLE through psycopg's sql "
                                                               'composition (quoted identifiers and literals)'),
     'sensors/read.py': (3, "the readings' SELECTs, built from module constants only"),

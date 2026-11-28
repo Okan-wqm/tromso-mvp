@@ -1,6 +1,7 @@
 """`core_row_versions` (core.versions), `core_kept_tables` and the functions a kept table's triggers call
 (core.operations.KeepVersions):
-- core_row_version(key): an AFTER ROW trigger's function. A delete or an update closes the row's version open (its
+- core_row_version(key): an AFTER ROW trigger's function. A delete or an update (or an insert of an id that still has
+  one: rows reloaded with their versions) closes the row's version open (its
   `valid_to`, the moment of the change's transaction, never before the version's own start); an insert or an update
   opens the next, with the row's values whole (to_jsonb). `key` names the primary key's column. It writes the one
   versions table, `public.core_row_versions`, by its schema: never a temporary table of the same name;
@@ -21,12 +22,13 @@ DECLARE
     at timestamptz := transaction_timestamp();
     began timestamptz;
 BEGIN
-    IF TG_OP <> 'INSERT' THEN
-        UPDATE public.core_row_versions SET valid_to = GREATEST(at, valid_from)
-         WHERE table_name = TG_TABLE_NAME AND row_id = to_jsonb(OLD) ->> TG_ARGV[0] AND valid_to IS NULL
-        RETURNING valid_to INTO began;
-        at := GREATEST(at, began);
-    END IF;
+    -- the version open of the row (an insert of an id that still has one, a reload of rows and their versions
+    -- together, closes it too: a row has one version at a moment)
+    UPDATE public.core_row_versions SET valid_to = GREATEST(at, valid_from)
+     WHERE table_name = TG_TABLE_NAME AND valid_to IS NULL
+       AND row_id = (CASE WHEN TG_OP = 'INSERT' THEN to_jsonb(NEW) ELSE to_jsonb(OLD) END) ->> TG_ARGV[0]
+    RETURNING valid_to INTO began;
+    at := GREATEST(at, began);
     IF TG_OP <> 'DELETE' THEN
         INSERT INTO public.core_row_versions (table_name, row_id, valid_from, data)
         VALUES (TG_TABLE_NAME, to_jsonb(NEW) ->> TG_ARGV[0], at, to_jsonb(NEW));

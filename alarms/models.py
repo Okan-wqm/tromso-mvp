@@ -165,8 +165,8 @@ class AlarmQueueRepair(models.Model):
     the alarm worker's scheduled check (alarms/services.py `repair_queues`, the check of alarms.W001 and W002): what it
     found, by queue and kind, and when. Writing the row repairs them: its trigger (alarms 0027, a
     core.operations.DefinerTrigger, so as the database's owner) runs the statements W001 and W002 print, and the app
-    role, which may not write the queues, may write this row and nothing else of them. History: never changed or
-    deleted (deploy/db/sql/grants.sql). The alarm system's own critical alarm says each repair to the holders of
+    role, which may not write the queues, may write this row and nothing else of them. History: a trigger refuses every
+    change and delete (alarms 0027), and the app role has neither right (deploy/db/sql/grants.sql). The alarm system's own critical alarm says each repair to the holders of
     Oversee (alarms/sources.py `supervise`)."""
 
     id = models.BigAutoField(primary_key=True)

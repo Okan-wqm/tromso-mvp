@@ -68,9 +68,9 @@ def unlock_all():
         cursor.execute('SELECT pg_advisory_unlock_all()')
 
 
-def make(count, run_pass=None, cls=worker.Worker, on_wait=None, changes=None, send=False, **timing):
+def make(count, run_pass=None, cls=worker.Worker, on_wait=None, changes=None, send=False, check=False, **timing):
     clock = Clock()
-    made = cls('alarms', worker.Timing(**{**TIMING, **timing}), run_pass=run_pass or mock.Mock(
+    made = cls('alarms', worker.Timing(**{**TIMING, **timing}), check=check, run_pass=run_pass or mock.Mock(
         return_value=engine.Summary()), changes=changes, send=send, clock=clock, stop=Ticks(clock, count, on_wait),
         reset=mock.Mock(side_effect=unlock_all), exit_now=mock.Mock())
     return made
@@ -199,7 +199,7 @@ class LoopTests(WorkerCase):
         self.assertEqual(self.row().state, 'stopped')
 
     def test_stopped_during_a_pass_the_pass_finishes_its_row_says_stopped_and_the_lock_is_let_go(self):
-        def pass_then_signal(**kwargs):
+        def pass_then_signal():
             made.stop.set()                                   # SIGTERM while the pass runs
             return engine.Summary()
         made = make(100, run_pass=mock.Mock(side_effect=pass_then_signal))

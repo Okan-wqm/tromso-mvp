@@ -201,7 +201,7 @@ SYSTEM_CALLS = {
 # Reading with SQL of its own (a cursor, raw(), RawSQL), which the managers' seal does not reach: each reads nothing
 # sealed or only what the seal already let through. Management commands read as the system and are not listed.
 RAW_SQL = {
-    'alarms/checks.py:_queue_holds': "the database checks of the alarms' queues (the open alarms against the "
+    'alarms/checks.py:queue_holds': "the database checks of the alarms' queues (the open alarms against the "
                                      'clearances, the events to mirror against the alarms): ids only, no row of a '
                                      'record',
     'alarms/changes.py:token': 'the count and the sum of the transaction ids of sensors_channel_state: two numbers, no '
@@ -209,6 +209,7 @@ RAW_SQL = {
     'alarms/engine.py:_lock': 'an advisory lock, no rows',
     'alarms/outbox.py:_claim': 'an advisory lock per notification, no rows',
     'alarms/outbox.py:_release': 'an advisory lock per notification, no rows',
+    'alarms/services.py:_bounded': "the statement timeout of the queues' check, set and put back: a setting, no row",
     'alarms/services.py:_set_open': 'writes an alarm subject’s state for an alarm the engine raises, as the system',
     'alarms/worker.py:Worker._finish': 'the worker’s advisory lock, no rows',
     'alarms/worker.py:Worker._holds': 'the worker’s backend pid, no rows',

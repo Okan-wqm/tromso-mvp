@@ -215,7 +215,7 @@ class WorkerRoundTests(OutboxCase):
     @NOTHING_CONNECTED                                         # the two wait: the row shows them
     def test_the_sender_writes_the_outbox_figures_on_the_workers_row(self):
         self.queued(minutes_ago=7, count=2)
-        made = worker.Worker('alarms', worker.Timing(**TIMING), send=None)
+        made = worker.Worker('alarms', worker.Timing(**TIMING), send=None, check=False)
         self.assertTrue(made._lead())
         found = made.send_round()
         row = AlarmWorkerStatus.objects.get()
@@ -239,7 +239,7 @@ class SenderThreadTests(TransactionTestCase):
         get_user_model().objects.create_user('operator', 'operator@example.com', 'x').groups.add(operators)
         RecipientRule.objects.create(site=farm.site, min_severity='warning', level=0, channel='push', role=operators)
         made = worker.Worker('alarms', worker.Timing(**{**TIMING, 'tick': 0.2, 'sweep': 600, 'stale_after': 900,
-                                                         'send_timeout': 30}))
+                                                         'send_timeout': 30}), check=False)
 
         def run():
             try:
@@ -277,7 +277,8 @@ class SendSupervisionTests(OutboxCase):
 
     def test_a_failed_round_is_said_to_the_next_pass_and_a_good_one_ends_it(self):
         made = worker.Worker('alarms', worker.Timing(**{**TIMING, 'tick': 0.05}), run_pass=mock.Mock(
-            return_value=engine.Summary()), send=mock.Mock(side_effect=RuntimeError('the outbox cannot be read')))
+            return_value=engine.Summary()), send=mock.Mock(side_effect=RuntimeError('the outbox cannot be read')),
+            check=False)
         self.assertTrue(made._lead())
         with mock.patch.object(worker, '_reset'), self.assertLogs('alarms.worker', level='ERROR'):
             thread = threading.Thread(target=made._sender)
@@ -287,7 +288,7 @@ class SendSupervisionTests(OutboxCase):
             thread.join(10)
         self.assertTrue(made._send_failing)
         made._pass()
-        made.run_pass.assert_called_once_with(outside={'send': True}, check_queues=True)   # its first pass checks the queues
+        made.run_pass.assert_called_once_with(outside={'send': True})
 
     def test_the_pass_raises_the_step_alarm_and_ends_it(self):
         summary = engine.run_once(self.now, outside={'send': True})

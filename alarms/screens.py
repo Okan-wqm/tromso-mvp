@@ -40,8 +40,7 @@ SCREENS = {
     'AlarmQueueRepair': Screen(
         create=no("written by the alarm worker's scheduled check of the queues when one is out of step "
                   '(alarms/services.py repair_queues); its trigger repairs them (alarms 0027)'),
-        edit=no('history of what passed the triggers by: the app role may not change it'),
-        delete=no('history of what passed the triggers by: the app role may not delete it'),
+        edit=no(APPEND_ONLY), delete=no(APPEND_ONLY),
         read=no("the activity log has each repair, and the alarm system's own critical alarm says it"),
         columns={'*': system("the alarm worker's check of the queues")}),
     'SeverityPolicy': Screen(create=no('migration 0002 makes one row per severity'),

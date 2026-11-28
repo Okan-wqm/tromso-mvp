@@ -1,10 +1,13 @@
 """The repairs of the alarms' two queues (`alarm_queue_repairs`, alarms.AlarmQueueRepair; review 3 follow-up): the alarm
-worker checks both queues on its schedule (alarms/worker.py QUEUE_CHECK_EVERY, the check of alarms.W001 and W002) and,
+worker checks both queues on its schedule (alarms/worker.py check_round, the check of alarms.W001 and W002) and,
 when one is out of step, writes a row here. Its trigger repairs both from what they stand for, as the database's owner
 (a core.operations.DefinerTrigger), with exactly the statements W001 and W002 print, so the app role, which may not
 write the queues (deploy/db/sql/grants.sql), repairs them without a right on them and without a function of its own to
-call. Each statement only adds what is missing or removes what is wrong, so a repair written when nothing is out of
-step changes nothing. Going back drops the trigger, its function and the table."""
+call. It is a ROW trigger (review 4, L4): only a row written repairs, never an insert of no row. Each statement
+only adds what is missing or removes what is wrong, so a repair written when nothing is out of step changes nothing.
+The repairs are history: a trigger refuses every UPDATE and DELETE, as on the alarms' other history (alarms 0001,
+review 4, L3), and the app role has neither right (grants.sql). Going back drops the triggers, the function and the
+table."""
 from django.db import migrations, models
 
 from core.operations import DefinerTrigger, On
@@ -38,5 +41,10 @@ class Migration(migrations.Migration):
                 'constraints': [models.CheckConstraint(condition=models.Q(('rows_repaired__gte', 1)), name='chk_alarm_queue_repairs_rows')],
             },
         ),
-        DefinerTrigger('alarm_queues_repair', REPAIR, [On('alarm_queue_repairs', 'trg_alarm_queue_repairs_repair')]),
+        DefinerTrigger('alarm_queues_repair', REPAIR,
+                       [On('alarm_queue_repairs', 'trg_alarm_queue_repairs_repair', level='ROW')]),
+        migrations.RunSQL(
+            'CREATE TRIGGER trg_alarm_queue_repairs_append_only BEFORE UPDATE OR DELETE ON alarm_queue_repairs '
+            'FOR EACH ROW EXECUTE FUNCTION alarms_append_only()',
+            'DROP TRIGGER IF EXISTS trg_alarm_queue_repairs_append_only ON alarm_queue_repairs'),
     ]

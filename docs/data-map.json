@@ -1353,12 +1353,12 @@
         "edit": {
           "status": "none",
           "paths": [],
-          "why": "history of what passed the triggers by: the app role may not change it"
+          "why": "append-only: a database trigger refuses UPDATE and DELETE, even for the platform admin"
         },
         "delete": {
           "status": "none",
           "paths": [],
-          "why": "history of what passed the triggers by: the app role may not delete it"
+          "why": "append-only: a database trigger refuses UPDATE and DELETE, even for the platform admin"
         },
         "read": {
           "status": "none",

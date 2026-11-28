@@ -406,12 +406,12 @@ class WorkerTests(Case):
         release, ended, moment, looks = threading.Event(), [], [0.0], []
         self.addCleanup(release.set)
 
-        def hung_pass(**kwargs):
+        def hung_pass():
             ended.append(release.wait(20))         # True: the process's end let it go (20 s: a ceiling, never a measure)
             return engine.Summary()
         made = worker.Worker('alarms', worker.Timing(**{**TIMING, 'tick': 0.05, 'hang_exit': 0.5,
                                                         'statement_timeout': 0.2}),
-                             run_pass=hung_pass, send=False, clock=lambda: moment[0],
+                             run_pass=hung_pass, send=False, check=False, clock=lambda: moment[0],
                              exit_now=mock.Mock(side_effect=lambda code: (release.set(), made.stop.set())))
         made._session = lambda: None              # (its idle-transaction limit would end the test's own session)
         look = made.check_hang
@@ -448,7 +448,8 @@ class WorkerTests(Case):
             senders.append(threading.current_thread())
             return release.wait(30) and outbox.Delivery()   # (30 s: a ceiling, never a measure)
         made = worker.Worker('alarms', worker.Timing(**{**TIMING, 'tick': 0.05, 'send_timeout': 0.3}),
-                             run_pass=mock.Mock(return_value=engine.Summary()), send=hanging, exit_now=mock.Mock())
+                             run_pass=mock.Mock(return_value=engine.Summary()), send=hanging, exit_now=mock.Mock(),
+                             check=False)
         threading.Timer(0.5, made.stop.set).start()
         with self.assertLogs('alarms.worker', level='ERROR') as logged, \
                 mock.patch.object(threading.Thread, 'join', autospec=True, side_effect=threading.Thread.join) as join:
@@ -523,7 +524,7 @@ class CutSessionTests(TransactionTestCase):
             connection.close()                        # the next statement opens a new session, without the lock
             return engine.Summary()
         made = worker.Worker('alarms', worker.Timing(**{**TIMING, 'tick': 0.05, 'sweep': 0.05}),
-                             run_pass=a_pass_whose_session_is_replaced, send=False)
+                             run_pass=a_pass_whose_session_is_replaced, send=False, check=False)
         pids = []
 
         def run():

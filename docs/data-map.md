@@ -200,8 +200,8 @@ A notification still to be sent: the outbox's queue (alarms/outbox.py), written 
 A repair of the alarms' two queues (OpenAlarm, UnmirroredEvent), found out of step with what they stand for by the alarm worker's scheduled check (alarms/services.py `repair_queues`, the check of alarms.W001 and W002): what it found, by queue and kind, and when.
 
 - **create**: none, by design: written by the alarm worker's scheduled check of the queues when one is out of step (alarms/services.py repair_queues); its trigger repairs them (alarms 0027)
-- **edit**: none, by design: history of what passed the triggers by: the app role may not change it
-- **delete**: none, by design: history of what passed the triggers by: the app role may not delete it
+- **edit**: none, by design: append-only: a database trigger refuses UPDATE and DELETE, even for the platform admin
+- **delete**: none, by design: append-only: a database trigger refuses UPDATE and DELETE, even for the platform admin
 - **read**: none, by design: the activity log has each repair, and the alarm system's own critical alarm says it
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarm_queue_repairs
 - **constraints**: chk_alarm_queue_repairs_rows (check)

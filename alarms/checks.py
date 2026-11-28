@@ -109,7 +109,7 @@ EVENTS_TO_MIRROR = Queue('alarm_unmirrored_events', '0026_unmirrored_events', 'a
 QUEUES = (OPEN_ALARMS, EVENTS_TO_MIRROR)
 
 
-def _queue_holds(queue):
+def queue_holds(queue):
     """(the ids missing from `queue`, the ids it holds wrongly), or None before its migration has run: THE check of the
     alarms' queues, for `manage.py check --database default` (W001, W002) and for the alarm worker's scheduled repair
     (alarms/services.py `repair_queues`). The triggers keep a queue whoever writes; what passes them by is a
@@ -128,7 +128,7 @@ def _queue_holds(queue):
 def _warnings(queue):
     from django.db import DatabaseError
     try:
-        found = _queue_holds(queue)
+        found = queue_holds(queue)
     except DatabaseError:
         return []
     return [Warning(f'{len(ids)} {said}: {_ids(ids)}.', hint=f"As the database's owner role: {repair}", id=queue.check)

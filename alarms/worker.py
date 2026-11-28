@@ -48,6 +48,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import InterfaceError, OperationalError, connection
 from django.db.models import F
 from django.db.models.functions import Now
+from django.utils import timezone
 
 from . import changes as changes_, engine, outbox, services, watch
 from .models import AlarmWorkerStatus, WorkerState
@@ -56,11 +57,15 @@ logger = logging.getLogger(__name__)
 LOCK = 4_261_607_202          # the worker's session-level advisory lock (one active worker); engine.LOCK is the steps'
 DEFAULT_NAME = 'alarms'
 MS = 1000                     # milliseconds in a second: the database's settings are in ms
-# How often the worker checks the alarms' two queues against what they stand for and repairs them (alarms/services.py
-# repair_queues; also at its first pass, and on every pass while the check fails): the check reads each table it
-# compares twice at most, the whole history, so not every pass; an hour bounds how long an alarm a superuser's write
-# kept out of a queue goes untold (review 3 follow-up).
+# The worker's check of the alarms' two queues against what they stand for, and their repair (alarms/services.py
+# repair_queues), on a thread of its own, never in a pass (review 4, M1): it reads the whole history, twice at most per
+# table it compares. Once an hour, and at once when the worker takes the lead: an hour bounds how long an alarm a
+# superuser's write kept out of a queue goes untold. Each of its statements is cut off after QUEUE_CHECK_TIMEOUT, so a
+# history too long for it fails the check, which the pass says (the critical alarm of the step 'queues'), never hangs
+# the worker; a failed check is tried again after QUEUE_CHECK_RETRY, doubled after each failure in a row, up to the hour.
 QUEUE_CHECK_EVERY = 3600       # seconds
+QUEUE_CHECK_TIMEOUT = 60       # seconds a statement of the check may take
+QUEUE_CHECK_RETRY = 60         # seconds before a failed check is tried again (the first time)
 # The TCP keepalives of the worker's session, as shares of its stale_after: the first probe after a third of it idle, then
 # one every ninth, three of them; so the database ends a dead worker's session, and lets its lock go to a standby,
 # within two thirds of stale_after: before the pages call the alarms unchecked.
@@ -142,10 +147,11 @@ class Worker:
     """One alarm worker: `run()` until `stop` is set (0) or until it must be started again (1). The pass, the look, the
     outbox's round, the clock, the reset of a broken connection and the process's end are given in for the tests; by
     default the engine's pass, alarms.changes.token, alarms.outbox.send_due, the monotonic clock, connection.close and
-    os._exit. `send=False`: no sender thread."""
+    os._exit. `send=False`: no sender thread; `check=False`: no queues' thread (the check of the alarms' queues,
+    services.repair_queues by default)."""
 
-    def __init__(self, name=DEFAULT_NAME, timing=None, *, run_pass=None, changes=None, send=None, clock=time.monotonic,
-                 stop=None, reset=_reset, exit_now=os._exit, ping=None):
+    def __init__(self, name=DEFAULT_NAME, timing=None, *, run_pass=None, changes=None, send=None, check=None,
+                 clock=time.monotonic, stop=None, reset=_reset, exit_now=os._exit, ping=None):
         self.name = name
         self.timing = timing or Timing.from_settings()
         self.run_pass = run_pass or engine.run_once
@@ -153,6 +159,7 @@ class Worker:
         self.send = ((lambda stop: outbox.send_due(timeout=self.timing.send_timeout, stop=stop,
                                                    round_seconds=self.timing.send_round or None))
                      if send is None else send)
+        self.check = (lambda: services.repair_queues(timezone.now(), QUEUE_CHECK_TIMEOUT)) if check is None else check
         self.clock = clock
         self.stop = stop or threading.Event()
         self.reset = reset
@@ -165,7 +172,13 @@ class Worker:
         self._done = threading.Event()         # the watchdog's and the sender's: set when the loop ends
         self._send_failing = False             # the sender's last round failed: the pass supervises it as 'send'
         self._unchecked = None                 # (from, to) of the stretch with no pass before this worker took over
-        self._queues_checked = None            # when the queues' check last passed (the monotonic clock): never yet
+        self._check_failing = False            # the queues' thread's last check failed: the pass supervises it as 'queues'
+        self._check_failures = 0               # its checks that failed in a row (the back-off)
+        self._check_next = None                # when its next check is due (the monotonic clock); None: at once
+        self._led = 0                          # how many times this worker took the lead (the queues' thread reads it)
+        self._check_led = None                 # the lead the queues' thread last checked under
+        self._repaired = 0                     # rows the queues' thread repaired that no pass has said yet
+        self._repaired_lock = threading.Lock()
         self.ping = ping or _ping
         self._pinged = None                    # when the dead man was last asked (the monotonic clock)
         self.spawn = lambda target, args: threading.Thread(target=target, args=args, daemon=True,
@@ -176,6 +189,8 @@ class Worker:
         threads = [threading.Thread(target=self._watch, name=f'alarm-worker-watchdog-{self.name}', daemon=True)]
         if self.send:
             threads.append(threading.Thread(target=self._sender, name=f'alarm-worker-sender-{self.name}', daemon=True))
+        if self.check:
+            threads.append(threading.Thread(target=self._checker, name=f'alarm-worker-queues-{self.name}', daemon=True))
         for thread in threads:
             thread.start()
         try:
@@ -233,17 +248,21 @@ class Worker:
     def _pass(self):
         self._pass_started = self.clock()
         try:
-            extra = {'outside': {'send': self._send_failing}} if self.send else {}
+            outside = {'send': self._send_failing} if self.send else {}
+            if self.check:
+                outside['queues'] = self._check_failing      # the queues' thread, supervised as the sender is
+            extra = {'outside': outside} if outside else {}
             if self._unchecked is not None:
                 extra['unchecked'] = self._unchecked
-            due = self._queues_checked is None or self._pass_started - self._queues_checked >= QUEUE_CHECK_EVERY
-            if due:
-                extra['check_queues'] = True
+            with self._repaired_lock:
+                repaired = self._repaired
+            if repaired:
+                extra['repaired'] = repaired
             summary = self.run_pass(**extra)
-            if due and 'queues' not in summary.failed_steps:
-                self._queues_checked = self._pass_started
             if 'supervision' not in summary.failed_steps:
                 self._unchecked = None             # said: the supervision step that raises it passed
+                with self._repaired_lock:
+                    self._repaired -= repaired     # said the same way; a repair since is said by the next pass
         finally:
             took = self.clock() - self._pass_started
             self._pass_started = None
@@ -261,8 +280,6 @@ class Worker:
     def _alive(self):
         """Whether everything the dead man vouches for holds: the alarms checked and sent (alarms/watch.py) and the
         ingest alive where there is one (sensors.read.ingest_alive)."""
-        from django.utils import timezone
-
         from sensors.read import ingest_alive
         return watch.state(self.name).checked and ingest_alive(timezone.now()) is not False
 
@@ -302,7 +319,7 @@ class Worker:
             self.name, host=_fit('host', socket.gethostname()), pid=os.getpid(), started_at=Now(), heartbeat_at=Now(),
             consecutive_failures=0, last_error='', stale_after_seconds=self.timing.stale_after)
         self.leading, self._standby_said, self._pid = True, False, pid
-        self._queues_checked = None            # a worker that takes the lead checks the queues at its first pass
+        self._led += 1                         # the queues' thread checks at once under a lead taken (again)
         logger.info('The alarm worker %r checks the alarms (pid %d).', self.name, os.getpid())
         return True
 
@@ -389,6 +406,55 @@ class Worker:
         if delivery.sent or delivery.failed:
             logger.info('Outbox: %s', delivery)
         return delivery
+
+    # ---- the queues' check ----------------------------------------------------------------------------------------------
+    def _checker(self):
+        """The queues' thread: a look every tick while this worker holds the lead, the check when it is due
+        (`check_round`), on the thread's own connection (closed when the worker ends), never in a pass and never
+        under the pass's lock, so a check of a long history delays no alarm. A check that fails is logged, said by the
+        next pass ('queues') and tried again after its back-off, on a connection opened again."""
+        ready = False
+        try:
+            while not self._done.wait(self.timing.tick):
+                if not self.leading:
+                    continue
+                try:
+                    if not ready:
+                        self._session()
+                        ready = True
+                    self.check_round()
+                except Exception:
+                    ready = False
+                    _reset()
+        finally:
+            connection.close()
+
+    def check_round(self):
+        """One look of the queues' thread: the check (services.repair_queues by default) when it is due, at once under
+        a lead taken (again), then every QUEUE_CHECK_EVERY; after a failure, again after QUEUE_CHECK_RETRY doubled for
+        each failure in a row, never later than QUEUE_CHECK_EVERY. Returns whether it checked; raises what the check
+        raised, once the failure is kept for the pass."""
+        now = self.clock()
+        if self._check_led != self._led:
+            self._check_led, self._check_next = self._led, now
+        if self._check_next is not None and now < self._check_next:
+            return False
+        try:
+            repaired = self.check()
+        except Exception:
+            self._check_failures += 1
+            self._check_failing = True
+            self._check_next = now + min(QUEUE_CHECK_EVERY, QUEUE_CHECK_RETRY * 2 ** (self._check_failures - 1))
+            logger.exception('The alarm worker %r could not check its queues (%d in a row); it tries again in %.0f s.',
+                             self.name, self._check_failures, self._check_next - now)
+            raise
+        self._check_failures, self._check_failing, self._check_next = 0, False, now + QUEUE_CHECK_EVERY
+        if repaired:
+            logger.critical('The alarm worker %r found its queues out of step and repaired %d row(s).', self.name,
+                            repaired)
+            with self._repaired_lock:
+                self._repaired += repaired
+        return True
 
     # ---- the watchdog ---------------------------------------------------------------------------------------------------
     def _watch(self):

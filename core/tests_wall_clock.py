@@ -54,6 +54,10 @@ ALLOWED = {
     ('monitoring/tests/test_load.py', 'LoadTests.test_a_wall_of_200_small_cards',
      'self.assertLessEqual(seconds, MAX_SECONDS)'):
         "the load check of the Small cards, run only when asked (MONITOR_LOAD=1, never in CI)",
+    ('alarms/tests/test_queue_repair.py', 'TimedTests.test_the_passes_keep_the_promise_while_the_check_and_a_repair_run',
+     'self.assertLess(max(passes, default=0), self.PROMISE)'):
+        "the owner's 10 s from a value to its alarm while the queues' check reads a history of a million rows (review "
+        "4, M1), run only when asked (ALARM_LOAD=1): it measures the machine on purpose",
 }
 
 

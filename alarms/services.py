@@ -2,6 +2,7 @@
 audit; the loop writes as 'system'). A pass writes set-based: its alarms, clearances, notifications and escalations, and
 their log entries, each in one statement however many there are (alarm plan, defect 7). Nothing here decides whether a
 condition holds (alarms/sources.py), who is notified (alarms/routing.py) or when (alarms/engine.py)."""
+from contextlib import contextmanager
 from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -192,28 +193,44 @@ def escalate(alarm, level, now):
 
 
 # ---- the queues the database keeps -------------------------------------------------------------------------------------
-def repair_queues(now):
-    """The alarm worker's scheduled check of the alarms' two queues (alarms.checks QUEUES, the check of alarms.W001 and
-    W002): when one is out of step, a repair row (alarms.AlarmQueueRepair, logged as critical) whose trigger repairs
-    both from what they stand for, as the database's owner; then the check again, which must find nothing (else this
-    raises, and the failed step is the alarm system's own critical alarm). Returns the rows repaired (0: both held)."""
-    from .checks import QUEUES, _queue_holds
-    found = [(queue, held) for queue in QUEUES if (held := _queue_holds(queue))]
-    said = [f'{queue.table}: {len(ids)} {kind}' for queue, held in found
-            for kind, ids in zip(('missing', 'wrong'), held) if ids]
-    rows = sum(len(ids) for _queue, held in found for ids in held)
-    if not rows:
-        return 0
-    repair = AlarmQueueRepair.objects.create(repaired_at=now, rows_repaired=rows,
-                                             found=_fit(AlarmQueueRepair, 'found', '; '.join(said)))
-    left = [queue.table for queue in QUEUES if any(_queue_holds(queue) or ())]
-    if left:
-        raise RuntimeError(f'The alarm queues are still out of step after their repair: {", ".join(left)}.')
-    with audit.source_language():
-        _log([audit.created(None, repair, {str(_('Rows repaired')): str(rows),
-                                           str(_('What was out of step')): repair.found},
-                            label=str(_('Alarm queues repaired')), severity=AuditLog.Severity.CRITICAL)])
-    return rows
+@contextmanager
+def _bounded(timeout):
+    """Each statement of the block cut off after `timeout` seconds (statement_timeout, local to the transaction), the
+    session's own bound back after it; a block that fails rolls the setting back with itself."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT current_setting('statement_timeout'), set_config('statement_timeout', %s, true)",
+                       [str(round(timedelta(seconds=timeout) / timedelta(milliseconds=1)))])
+        before = cursor.fetchone()[0]
+    yield
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT set_config('statement_timeout', %s, true)", [before])
+
+
+def repair_queues(now, timeout):
+    """The alarm worker's check of the alarms' two queues (alarms.checks QUEUES, the check of alarms.W001 and W002), in
+    one transaction of its own, each statement bounded by `timeout` seconds (a check cut off raises, and is said):
+    when one is out of step, a repair row (alarms.AlarmQueueRepair, logged as critical) whose trigger repairs both from
+    what they stand for, as the database's owner; then the check again, which must find nothing, or this raises and
+    the transaction rolls the repair back. Returns the rows repaired (0: both held). Never in a pass: the worker's
+    queues' thread runs it (alarms/worker.py), so it never stands between a value and its alarm."""
+    from .checks import QUEUES, queue_holds
+    with transaction.atomic(), _bounded(timeout):
+        found = [(queue, held) for queue in QUEUES if (held := queue_holds(queue))]
+        said = [f'{queue.table}: {len(ids)} {kind}' for queue, held in found
+                for kind, ids in zip(('missing', 'wrong'), held) if ids]
+        rows = sum(len(ids) for _queue, held in found for ids in held)
+        if not rows:
+            return 0
+        repair = AlarmQueueRepair.objects.create(repaired_at=now, rows_repaired=rows,
+                                                 found=_fit(AlarmQueueRepair, 'found', '; '.join(said)))
+        left = [queue.table for queue in QUEUES if any(queue_holds(queue) or ())]
+        if left:
+            raise RuntimeError(f'The alarm queues are still out of step after their repair: {", ".join(left)}.')
+        with audit.source_language():
+            _log([audit.created(None, repair, {str(_('Rows repaired')): str(rows),
+                                               str(_('What was out of step')): repair.found},
+                                label=str(_('Alarm queues repaired')), severity=AuditLog.Severity.CRITICAL)])
+        return rows
 
 
 # ---- delivery and acknowledgement --------------------------------------------------------------------------------------

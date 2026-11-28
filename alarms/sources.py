@@ -769,9 +769,10 @@ def supervise(now, rules, steps, failed_steps, unchecked=None, repaired=0):
     - `unchecked` (from, to): the alarm worker's first pass after a stretch with no pass (it was stopped, killed or could
       not reach the database: alarms/worker.py) is a critical alarm of the alarm system, so the people are told what
       nobody checked; it clears after its off-delay on the passes that follow.
-    - `repaired`: rows of the alarms' queues the scheduled check found out of step and repaired on this pass
-      (services.repair_queues) is a critical alarm of the alarm system to the holders of Oversee (routing.TO_OVERSEERS):
-      what passed the database's triggers by may have kept an alarm from being told; it clears after its off-delay.
+    - `repaired`: rows of the alarms' queues the worker's own check found out of step and repaired since a pass last
+      said so (services.repair_queues, on the worker's queues' thread) is a critical alarm of the alarm system, to the
+      holders of Oversee too (routing.TO_OVERSEERS): what passed the database's triggers by may have kept an alarm
+      from being told; it clears after its off-delay.
     (opened, cleared)"""
     missing = ', '.join(sorted(rules.missing))
     subjects = [system_subject(ALARM_RULES, bool(rules.missing), Severity.CRITICAL, _text(_(

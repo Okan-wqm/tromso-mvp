@@ -974,12 +974,13 @@ class ReviewOneTests(PlanTestCase):
         self.assertEqual([day['day'] for day in found['days'] if day['fasting']], [])
 
     def test_a_past_start_before_the_rows_were_kept_says_where_their_history_starts(self):
-        # Review 2, M5: the rows' versions are kept since three days ago (the migration's day on a farm): the plan from
-        # ten days ago says that it reads each row as kept on that day, and the service gives the day.
+        # Review 2, M5: the rows' versions are kept since seven days ago (the migration's day on a farm): the plan from
+        # ten days ago says that it reads each row as kept on that day, and the service gives the day; the plan from the
+        # weighing five days ago, after it, says nothing of it.
         stock_services.record_weighing(self.user, unit=self.t1, batch=self.batch, day=self.day(5), avg_weight_g=D(62))
         self.recorded_back(16)
         self.water_on(self.t1, 11, '12')
-        KeptTable.objects.update(kept_since=timezone.now() - timedelta(days=3))
+        KeptTable.objects.update(kept_since=timezone.now() - timedelta(days=7))
         kept = timezone.localtime(KeptTable.objects.first().kept_since).date()
         said = (f'The rows are kept as they were since {shown(kept)}: for a start before it, a row reads as it was '
                 'that day, with the first and last days the activity log gave it.')

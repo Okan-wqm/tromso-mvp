@@ -64,11 +64,18 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 
 ## Alarms
 
-- [ ] **Go-live gate: until the alarm worker has landed and passed its own checks, the console is a monitoring and
-      record system only.** The farm's alarms are the site's own; the staff are told so, and the farm's record says so.
-      This line is ticked only when that is true, and replaced by the next one when the worker lands.
-- [ ] The alarm worker running (when it has landed) and its notifications reaching the right people.
-- [ ] The dead-man check reaching people by a path that does not depend on the proxy or Cloudflare.
+- [ ] The alarm worker running: `dc ps` shows `alarms` healthy, `dc exec alarms python manage.py alarm_worker_health`
+      says ok, the Alarms page shows its last pass seconds ago and no "NOT being checked" notice.
+- [ ] **Go-live gate: until a notification transport is connected and its notifications reach the right people, the
+      console is a monitoring and record system only.** The worker raises the alarms on the pages, but no transport is
+      connected yet (`ALARM_TRANSPORTS`; the mobile app's push comes later), so the console tells nobody: the Alarms
+      page and the "No notification channel is connected" alarm say so. The farm's alarms are the site's own; the staff
+      are told so, and the farm's record says so. This line is ticked only when that is true, and replaced by the next
+      one when a transport is connected.
+- [ ] A transport connected and a test alarm's notification reaching each person on call, at each escalation level.
+- [ ] The dead-man check reaching people by a path that does not depend on the proxy or Cloudflare:
+      `ALARM_DEADMAN_URL` in `farm.env` (the https address of a service off this server that calls on-call when the
+      asks stop); tested: `dc stop alarms`, the call comes within the service's grace; `dc up -d alarms`.
 - [ ] The site's local hard-wired alarms tested independently of the console.
 
 ## Monitoring
@@ -77,7 +84,8 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
       5 minutes, grace 10, alerting two people by two channels ([monitoring.md](monitoring.md)).
 - [ ] `HEARTBEAT_URL` and `HEARTBEAT_FAIL_URL` in `farm.env`; the systemd timer enabled; `sh scripts/heartbeat.sh`
       prints every check ok, and the monitor shows the ping.
-- [ ] Tested: stop one service (`dc stop jobs`), the monitor alerts within 15 minutes; start it again.
+- [ ] Tested: stop one service (`dc stop jobs`), the monitor alerts within 15 minutes; start it again. The same with
+      `dc stop alarms`: the alert's lines name the alarm worker.
 
 ## Backups
 

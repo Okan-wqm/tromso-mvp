@@ -163,13 +163,12 @@ def notify(now, summary, rules):
     _remind(told, now, summary, ended)
 
 
-def run_once(now=None, outside=None, unchecked=None, repaired=0):
+def run_once(now=None, outside=None, unchecked=None):
     """One pass at `now`; returns its Summary. `outside`: {name: whether it failed} of the alarm system's steps that run
-    outside the pass (the worker's sender, 'send'): supervised with the pass's own, and a failed one is in the
-    Summary's failed steps. `unchecked` (from, to): the worker's first pass after a stretch with none (sources.supervise
-    raises it). `repaired`: the rows of the alarms' queues the worker's own check repaired since a pass last said so
-    (alarms/worker.py, its queues' thread: never in a pass, so the check, which reads the whole history, never stands
-    between a value and its alarm); the alarm system's own critical alarm says it (sources.supervise)."""
+    outside the pass (the worker's sender, 'send'; its queues' check, 'queues'): supervised with the pass's own, a
+    failed one is in the Summary's failed steps, and one not looked at yet (None: the queues before their first check
+    under this lead) neither raises nor clears its alarm. `unchecked` (from, to): the worker's first pass after a
+    stretch with none (sources.supervise raises it)."""
     now = now or timezone.now()
     summary = Summary()
     freshness.forget()          # the water's staleness rules as they are now (farm/water/freshness.py)
@@ -193,7 +192,8 @@ def run_once(now=None, outside=None, unchecked=None, repaired=0):
     # next pass (this pass's notify step has run).
     outside = outside or {}
     summary.failed_steps += [name for name, failed in outside.items() if failed]
+    unlooked = [name for name, failed in outside.items() if failed is None]
     _step('supervision', summary, lambda: count(sources.supervise(now, rules, [name for name, _work in steps]
                                                                   + list(outside), list(summary.failed_steps),
-                                                                  unchecked, repaired)))
+                                                                  unchecked, unlooked)))
     return summary

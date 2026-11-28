@@ -99,6 +99,7 @@ NAMED = {
                                                  'bound on its cost, never on an alarm, not a farm rule',
     ('alarms/worker.py', 'QUEUE_CHECK_RETRY'): "the first wait before a failed check of the queues is tried again (its "
                                                'failure is said at once): a back-off, not a farm rule',
+    ('alarms/services.py', 'QUEUES_LOCK'): "the advisory lock's key of the queues' check: an identity, not a threshold",
     ('alarms/models.py', 'LEVEL_BOUNDS'): 'the escalation levels a rule may name (0 to 9): a schema limit of the rule '
                                           'rows, checked by the database, not a value in force',
     ('alarms/models.py', 'DELAY_BOUNDS'): "the refusal of nonsense of a clear delay (§7c), never the delay in force",

@@ -193,19 +193,24 @@ def escalate(alarm, level, now):
 
 
 # ---- the queues the database keeps -------------------------------------------------------------------------------------
+# One check of the alarms' queues at a time (repair_queues): the key of its transaction's advisory lock.
+QUEUES_LOCK = 4_261_607_203
+
+
 @contextmanager
 def _bounded(timeout):
     """Each statement of the block cut off after `timeout` seconds (statement_timeout), and run by its own backend alone
     (max_parallel_workers_per_gather 0: a check of the whole history takes no parallel workers, and none of their
     shared memory, from the farm's pass and pages; CI run 46183106747 ran out of it), both local to the transaction and
-    the session's own back after it; a block that fails rolls them back with itself."""
+    the session's own back after it; a block that fails rolls them back with itself. Yields whether this transaction
+    holds QUEUES_LOCK (taken without waiting, let go at its end): whether no other check is under way."""
     with connection.cursor() as cursor:
         cursor.execute("SELECT current_setting('statement_timeout'), "
                        "current_setting('max_parallel_workers_per_gather'), set_config('statement_timeout', %s, true), "
-                       "set_config('max_parallel_workers_per_gather', '0', true)",
-                       [str(round(timedelta(seconds=timeout) / timedelta(milliseconds=1)))])
-        timeout_before, parallel_before = cursor.fetchone()[:2]
-    yield
+                       "set_config('max_parallel_workers_per_gather', '0', true), pg_try_advisory_xact_lock(%s)",
+                       [str(round(timedelta(seconds=timeout) / timedelta(milliseconds=1))), QUEUES_LOCK])
+        timeout_before, parallel_before, _timeout, _parallel, alone = cursor.fetchone()
+    yield alone
     with connection.cursor() as cursor:
         cursor.execute("SELECT set_config('statement_timeout', %s, true), "
                        "set_config('max_parallel_workers_per_gather', %s, true)", [timeout_before, parallel_before])
@@ -216,10 +221,14 @@ def repair_queues(now, timeout):
     one transaction of its own, each statement bounded by `timeout` seconds (a check cut off raises, and is said):
     when one is out of step, a repair row (alarms.AlarmQueueRepair, logged as critical) whose trigger repairs both from
     what they stand for, as the database's owner; then the check again, which must find nothing, or this raises and
-    the transaction rolls the repair back. Returns the rows repaired (0: both held). Never in a pass: the worker's
-    queues' thread runs it (alarms/worker.py), so it never stands between a value and its alarm."""
+    the transaction rolls the repair back. Returns the rows repaired (0: both held), or None when another check is
+    under way (one at a time, by QUEUES_LOCK: two workers across a change of lead never repair at once, review 5, L4).
+    Never in a pass: the worker's queues' thread runs it (alarms/worker.py), so it never stands between a value and
+    its alarm."""
     from .checks import QUEUES, queue_holds
-    with transaction.atomic(), _bounded(timeout):
+    with transaction.atomic(), _bounded(timeout) as alone:
+        if not alone:
+            return None
         found = [(queue, held) for queue in QUEUES if (held := queue_holds(queue))]
         said = [f'{queue.table}: {len(ids)} {kind}' for queue, held in found
                 for kind, ids in zip(('missing', 'wrong'), held) if ids]

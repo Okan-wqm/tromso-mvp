@@ -777,7 +777,7 @@ def _clock(moment):
     return on(moment, zone_for(None)).strftime('%d.%m.%Y %H:%M')
 
 
-def supervise(now, rules, steps, failed_steps, unchecked=None, repaired=0):
+def supervise(now, rules, steps, failed_steps, unchecked=None, unlooked=()):
     """The alarm system's own subjects at the end of a pass (EEMUA 191: the alarm system supervises itself):
     - a step of the pass that failed (`steps`, their names; `failed_steps`, those that failed) is a critical system alarm
       from the pass it fails in until it passes again (cross review F3);
@@ -786,10 +786,13 @@ def supervise(now, rules, steps, failed_steps, unchecked=None, repaired=0):
     - `unchecked` (from, to): the alarm worker's first pass after a stretch with no pass (it was stopped, killed or could
       not reach the database: alarms/worker.py) is a critical alarm of the alarm system, so the people are told what
       nobody checked; it clears after its off-delay on the passes that follow.
-    - `repaired`: rows of the alarms' queues the worker's own check found out of step and repaired since a pass last
-      said so (services.repair_queues, on the worker's queues' thread) is a critical alarm of the alarm system, to the
-      holders of Oversee too (routing.TO_OVERSEERS): what passed the database's triggers by may have kept an alarm
-      from being told; it clears after its off-delay.
+    - a repair of the alarms' queues no pass has said yet (alarms.AlarmQueueRepair, written by the worker's own check,
+      services.repair_queues; the rows newer than the last this subject held for, so a repair is said whatever became
+      of the worker after it: a stop, a crash, a lead lost) is a critical alarm of the alarm system, to the holders of
+      Oversee too (routing.TO_OVERSEERS): what passed the database's triggers by may have kept an alarm from being
+      told; it clears after its off-delay;
+    - `unlooked`: steps outside the pass not looked at yet (the queues before their first check under a lead): their
+      alarm is neither raised nor cleared (the pass could not look).
     (opened, cleared)"""
     missing = ', '.join(sorted(rules.missing))
     subjects = [system_subject(ALARM_RULES, bool(rules.missing), Severity.CRITICAL, _text(_(
@@ -822,13 +825,29 @@ def supervise(now, rules, steps, failed_steps, unchecked=None, repaired=0):
         'The alarms were not checked from %(start)s to %(end)s (the alarm worker was not running): no alarm was raised '
         'and nobody was told in that time. Look at the farm\'s values of that time.'), start=_clock(start),
         end=_clock(end)), now, farm_wide=True))
+    repaired, last = _unsaid_repairs()
     said = system_subject(QUEUES_REPAIRED, repaired > 0, Severity.CRITICAL, _text(_(
         'The alarm queues were out of step: %(count)d row(s) repaired. An open alarm or a sensor event may have gone '
         'untold since the last check: look at the alarms of that time, and find what wrote past the database\'s '
-        'triggers (the activity log has the repair).'), count=repaired), now, farm_wide=True)
+        'triggers (the activity log has the repair).'), count=repaired), now, bad_at=last, farm_wide=True)
     said.on_delay = timedelta(0)           # it held already, before the repair: told at once whatever the on-delay
     subjects.append(said)
     subjects += [system_subject(f'step:{name.replace(" ", "_")}', name in failed_steps, Severity.CRITICAL, _text(_(
         'The alarm step "%(step)s" failed: what it does (raising, clearing, notifying or sending alarms) is not done '
-        'until it passes again.'), step=name), now, parameter=STEP_FAILED, farm_wide=True) for name in steps]
+        'until it passes again.'), step=name), now, parameter=STEP_FAILED, farm_wide=True,
+        clear_ok=False if name in unlooked else None) for name in steps]
     return settle(subjects, now, rules)
+
+
+def _unsaid_repairs():
+    """(rows, the last repair's moment) of the repairs of the alarms' queues newer than the last one the alarm of
+    QUEUES_REPAIRED held for (its subject's `last_bad_at`, which `advance` keeps): read from the repairs' own rows, so
+    none is lost with a worker that stopped before its next pass (review 5, L1). (0, None) when every one is said."""
+    from django.db.models import Max, Sum
+
+    from .models import AlarmQueueRepair
+    said = (AlarmSubjectState.objects.filter(key=f'system:{QUEUES_REPAIRED}').values_list('last_bad_at', flat=True)
+            .first())
+    found = (AlarmQueueRepair.objects.filter(**({'repaired_at__gt': said} if said else {}))
+             .aggregate(rows=Sum('rows_repaired'), last=Max('repaired_at')))
+    return found['rows'] or 0, found['last']

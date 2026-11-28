@@ -5254,16 +5254,21 @@ from which device, how late) is logged. The server side is built; the push trans
   what it stands for, both ways (alarms.W001: the alarms that have no clearance; W002: the events no alarm mirrors),
   and the alarm worker runs the same check itself, never needing a person, on a thread and a connection of its own
   (`alarms/worker.py` `check_round`): at once when it takes the lead, then once an hour (`QUEUE_CHECK_EVERY`), each
-  statement cut off after `QUEUE_CHECK_TIMEOUT`, a failed check tried again after a back-off that doubles up to the
-  hour. It reads the whole history (each table it compares twice at most), so it is never in a pass and never under
-  the pass's lock: no value waits for it (review 4, M1; a pass runs whole while a check is held in the database, and
-  `ALARM_LOAD=1` times the passes beside a million rows). A queue out of step (what passed the triggers by: a
-  superuser's TRUNCATE, a disabled trigger) is repaired with the statements W001 and W002 print, by writing a repair
-  row (`alarm_queue_repairs`, alarms 0027, history a trigger keeps) whose ROW trigger runs them as the database's
-  owner, then checked again (a repair that did not repair rolls back); the next pass says it by the alarm system's own
-  critical alarm "The alarm queues were out of step", to the rules and to every holder of Oversee, kept until a pass
-  whose supervision passed said it; a failed check is the critical alarm of the step "queues", which only the worker's
-  passes judge (`alarms/tests/test_queue_repair.py`).
+  statement cut off after `QUEUE_CHECK_TIMEOUT`, a failed check (the opening of its connection included) tried again
+  after a back-off from its end that doubles up to the hour, one check at a time across workers, its connection asked
+  before each check whether it still works (so one cut while it idled is opened again, never a false alarm). It reads
+  the whole history (each table it compares twice at most), so it is never in a pass and never under the pass's lock:
+  no value waits for it (review 4, M1; a pass runs whole while a check is held in the database, and `ALARM_LOAD=1`
+  times the passes beside a million rows). That holds because the queues' keys to their alarms and events are
+  deferred: a repair locks nothing a pass writes until its commit (milliseconds), and a repair of an event a pass holds
+  FOR UPDATE waits for the pass, never the pass for it; a change that made those keys immediate would break it. A
+  queue out of step (what passed the triggers by: a superuser's TRUNCATE, a disabled trigger) is repaired with the
+  statements W001 and W002 print, by writing a repair row (`alarm_queue_repairs`, alarms 0027, history a trigger keeps)
+  whose ROW trigger runs them as the database's owner, then checked again (a repair that did not repair rolls back);
+  the next pass, whichever worker runs it, says it from that row by the alarm system's own critical alarm "The alarm
+  queues were out of step", to the rules and to every holder of Oversee; a failed check is the critical alarm of the
+  step "queues", which only the worker's passes judge, and not before the first check under a lead
+  (`alarms/tests/test_queue_repair.py`).
   **A critical is never given up until someone has seen it** (the review, F1; N7 of the
   last recheck): a critical alarm's notification is tried again until it is sent or its alarm is acknowledged, the wait
   doubling from the severity's retry time up to its escalation time; clearing does not end it (a critical that came and

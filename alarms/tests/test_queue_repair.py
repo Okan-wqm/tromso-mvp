@@ -14,7 +14,7 @@ from datetime import timedelta
 from importlib import import_module
 from unittest import mock, skipUnless
 
-from django.db import DatabaseError, connection, transaction
+from django.db import DatabaseError, OperationalError, connection, transaction
 from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 
@@ -22,11 +22,11 @@ from core.models import AuditLog
 from sensors.models import AlarmEvent, AlarmRule
 from sensors.tests import make_channel, make_connection, make_device, make_format
 
-from .. import checks, engine, routing, services, worker
+from .. import checks, engine, routing, services, sources, worker
 from ..health import OWN_HEALTH
 from ..models import OPEN, Alarm, AlarmQueueRepair
 from . import RECORDING, AlarmsCase, AlarmsWorld
-from .test_worker import make, unlock_all
+from .test_worker import make, other_session, unlock_all
 
 REPAIRED = routing.QUEUES_REPAIRED
 HELD = 4_261_000_123            # an advisory lock the test holds to keep a check in the database (no other's key)
@@ -109,7 +109,8 @@ class QueueRepairTests(RepairWorld, AlarmsCase):
         self.assertIn('2 row(s) repaired', alarm.summary)
         self.assertIn(REPAIRED, routing.TO_OVERSEERS)                 # to every holder of Oversee besides the rules
         self.assertIn(REPAIRED, OWN_HEALTH)                           # never snoozed
-        self.assertEqual(made._repaired, 0)                           # said once
+        made._pass()
+        self.assertEqual((self.said().count(), sources._unsaid_repairs()), (1, (0, None)))   # said once
 
     def test_an_event_a_disabled_trigger_left_out_is_queued_then_mirrored(self):
         immediately('ALTER TABLE sensors_alarm_event DISABLE TRIGGER trg_sensors_alarm_event_unmirrored')
@@ -145,12 +146,12 @@ class QueueRepairTests(RepairWorld, AlarmsCase):
         immediately('ALTER TABLE alarm_queue_repairs DISABLE TRIGGER trg_alarm_queue_repairs_repair',
                     'TRUNCATE alarm_open')
         made = self.worker()
-        with self.assertRaisesMessage(RuntimeError, 'still out of step after their repair: alarm_open'), \
-                self.assertLogs('alarms.worker', level='ERROR'):
-            made.check_round()
+        with self.assertLogs('alarms.worker', level='ERROR') as logged:
+            self.assertIsNone(made.checker_round())
+        self.assertIn('still out of step after their repair: alarm_open', str(logged.records[0].exc_info[1]))
         self.assertFalse(AlarmQueueRepair.objects.exists())
         self.assertFalse(AuditLog.objects.filter(entity_label='Alarm queues repaired').exists())
-        self.assertTrue(made._check_failing)
+        self.assertTrue(made._queues_failed)
         summary = made._pass()
         self.assertIn('queues', summary.failed_steps)
         self.assertEqual(self.step_alarm().get().severity, 'critical')
@@ -159,7 +160,7 @@ class QueueRepairTests(RepairWorld, AlarmsCase):
         made.clock.now += worker.QUEUE_CHECK_RETRY
         self.assertTrue(made.check_round())
         self.assertIn(kept.pk, self.open_alarm_ids())
-        self.assertFalse(made._check_failing)
+        self.assertFalse(made._queues_failed)
         self.assertNotIn('queues', made._pass().failed_steps)
         self.assertTrue(self.said().exists())
 
@@ -170,9 +171,10 @@ class QueueRepairTests(RepairWorld, AlarmsCase):
                             lambda cursor: cursor.execute('SELECT pg_sleep(2)') or ([], []), ('', ''), ('', ''))
         made = self.worker()
         with mock.patch.object(checks, 'QUEUES', (slow,)), mock.patch.object(worker, 'QUEUE_CHECK_TIMEOUT', 0.05), \
-                self.assertRaisesMessage(DatabaseError, 'statement timeout'), \
-                self.assertLogs('alarms.worker', level='ERROR'):
-            made.check_round()
+                self.assertLogs('alarms.worker', level='ERROR') as logged:
+            self.assertIsNone(made.checker_round())
+        self.assertIsInstance(logged.records[0].exc_info[1], DatabaseError)
+        self.assertIn('statement timeout', str(logged.records[0].exc_info[1]))
         self.assertIn('queues', made._pass().failed_steps)
         self.assertEqual(self.step_alarm().get().severity, 'critical')
 
@@ -206,36 +208,49 @@ class QueueRepairTests(RepairWorld, AlarmsCase):
 
 
 class ScheduleTests(RepairWorld, AlarmsCase):
-    """The queues' thread's schedule and what the pass is handed (worker.check_round, worker._pass), on the worker's
-    clock, which the test holds."""
+    """The queues' thread's schedule and what the pass is handed (worker.check_round, worker.checker_round,
+    worker._pass), on the worker's clock, which the test holds."""
 
-    def test_at_once_under_the_lead_then_every_hour_and_after_a_failure_a_doubling_back_off(self):
+    def test_at_once_under_the_lead_then_every_hour_and_after_failures_a_back_off_doubling_to_the_hour(self):
         results = []
         check = mock.Mock(side_effect=lambda: results.pop(0)())
         made = self.worker(check=check)
         start = made.clock.now
-
-        def at(seconds):
-            made.clock.now = start + seconds
-            try:
-                return made.check_round()
-            except RuntimeError:
-                return 'failed'
         every, retry = worker.QUEUE_CHECK_EVERY, worker.QUEUE_CHECK_RETRY
-        results += [lambda: 0]
-        self.assertEqual(at(0), True)                                 # at once under the lead
-        self.assertEqual([at(1), at(every - 1)], [False, False])
-        results += [_fail, _fail, lambda: 0]
+        results.append(lambda: 0)
+        self.assertIs(made.checker_round(), True)                     # at once under the lead
+        made.clock.now = start + every - 1
+        self.assertIs(made.checker_round(), False)
+        made.clock.now = start + every
+        waits = []
         with self.assertLogs('alarms.worker', level='ERROR'):
-            self.assertEqual(at(every), 'failed')
-            self.assertEqual(at(every + retry - 1), False)
-            self.assertEqual(at(every + retry), 'failed')             # then twice the wait
-            self.assertEqual(at(every + 3 * retry - 1), False)
-        self.assertEqual(at(every + 3 * retry), True)
-        self.assertEqual(check.call_count, 4)
+            for _failure in range(8):
+                results.append(_fail)
+                self.assertIsNone(made.checker_round())
+                waits.append(made._check_next - made.clock.now)       # counted from the end of the failed check
+                made.clock.now += waits[-1] - 1
+                self.assertIs(made.checker_round(), False)            # never before its back-off
+                made.clock.now += 1
+        self.assertEqual(waits, [retry, 2 * retry, 4 * retry, 8 * retry, 16 * retry, 32 * retry, every, every])
+        results.append(lambda: 0)
+        self.assertIs(made.checker_round(), True)
+        self.assertEqual((made._check_next - made.clock.now, made._check_failures), (every, 0))
 
-    def test_a_lead_taken_again_checks_at_once(self):
-        """Review 4, L5: after the worker lost its session and took the lock again, its first look checks."""
+    def test_the_back_off_is_counted_from_the_end_of_the_failed_check(self):
+        """Review 5, L3: a check that failed after running a while is not tried again at once."""
+        made = self.worker()
+
+        def slow_failure():
+            made.clock.now += worker.QUEUE_CHECK_TIMEOUT              # it ran into its timeout
+            raise RuntimeError('cut off')
+        made.check = slow_failure
+        with self.assertLogs('alarms.worker', level='ERROR'):
+            made.checker_round()
+        self.assertEqual(made._check_next - made.clock.now, worker.QUEUE_CHECK_RETRY)
+
+    def test_a_lead_taken_again_checks_at_once_unless_it_is_backing_off(self):
+        """Review 4, L5; review 5, L4: after the worker lost its session and took the lock again, its first look checks;
+        a session that keeps dropping does not hurry a check that is backing off."""
         check = mock.Mock(return_value=0)
         made = self.worker(check=check)
         self.assertTrue(made.check_round())
@@ -244,17 +259,80 @@ class ScheduleTests(RepairWorld, AlarmsCase):
         self.assertTrue(made._lead())
         self.assertTrue(made.check_round())
         self.assertEqual(check.call_count, 2)
+        check.side_effect = RuntimeError('the database is away')
+        made.clock.now += worker.QUEUE_CHECK_EVERY
+        with self.assertLogs('alarms.worker', level='ERROR'):
+            self.assertIsNone(made.checker_round())
+        made.leading = False
+        self.assertTrue(made._lead())
+        self.assertFalse(made.check_round())                          # still backing off
+        self.assertTrue(made._queues_failed)                          # and still said as failed
+        self.assertEqual(check.call_count, 3)
 
-    def test_a_repair_is_kept_until_a_pass_whose_supervision_passed_said_it(self):
-        """Review 4, L1: as the stretch with no pass (`_unchecked`)."""
-        summaries = [engine.Summary(failed_steps=['supervision']), engine.Summary(), engine.Summary()]
-        made = self.worker(run_pass=mock.Mock(side_effect=summaries), check=mock.Mock(return_value=3))
+    def test_under_a_new_lead_the_queues_are_not_looked_at_until_its_first_check(self):
+        """Review 5, L2: a worker that takes the lead hands the pass None for the queues until its first check."""
+        made = self.worker(run_pass=mock.Mock(return_value=engine.Summary()), check=mock.Mock(return_value=0))
+        made._pass()
         made.check_round()
-        for _pass in range(3):
-            made._pass()
-        calls = made.run_pass.call_args_list
-        self.assertEqual([call.kwargs.get('repaired') for call in calls], [3, 3, None])
-        self.assertEqual([call.kwargs['outside'] for call in calls], [{'queues': False}] * 3)
+        made._pass()
+        self.assertEqual([call.kwargs['outside'] for call in made.run_pass.call_args_list],
+                         [{'queues': None}, {'queues': False}])
+
+    def test_another_check_under_way_is_waited_for_never_doubled(self):
+        """Review 5, L4: one check at a time (services.QUEUES_LOCK), whichever worker runs it."""
+        made = self.worker(check=mock.Mock(return_value=None))       # repair_queues: another check holds the lock
+        self.assertFalse(made.check_round())
+        self.assertIsNone(made._queues_failed)
+        self.assertEqual(made._check_next - made.clock.now, worker.QUEUE_CHECK_RETRY)
+
+    def test_a_connection_that_cannot_be_opened_fails_the_check_never_silently(self):
+        """Review 5, M1: the opening of the thread's connection is in the round: logged, said as failed, backed off."""
+        made = self.worker(check=mock.Mock(return_value=0))
+        with mock.patch.object(type(connection), 'is_usable', return_value=False), \
+                mock.patch.object(type(connection), 'close'), \
+                mock.patch.object(made, '_session', side_effect=OperationalError('too many clients already')), \
+                self.assertLogs('alarms.worker', level='ERROR') as logged:
+            self.assertIsNone(made.checker_round())
+        self.assertIn('could not check its queues', logged.output[0])
+        self.assertTrue(made._queues_failed)
+        self.assertEqual(made.check.call_count, 0)
+        self.assertIn('queues', made._pass().failed_steps)
+
+    def test_a_connection_cut_while_it_idled_is_opened_again_never_a_false_alarm(self):
+        """Review 5, M2: asked before each check whether it still works; one that does not is closed and opened again
+        (its session set), and the check passes."""
+        made = self.worker(check=mock.Mock(return_value=0))
+        opened = []
+        with mock.patch.object(type(connection), 'is_usable', return_value=False), \
+                mock.patch.object(type(connection), 'close') as closed, \
+                mock.patch.object(made, '_session', side_effect=lambda: opened.append(1)):
+            self.assertIs(made.checker_round(), True)
+        self.assertEqual((made._queues_failed, opened, closed.call_count), (False, [1], 1))
+
+    def test_a_repair_is_said_from_its_row_whatever_became_of_the_worker(self):
+        """Review 5, L1: a repair whose worker stopped before its next pass is said by the next pass that runs, once."""
+        self.open('kept')
+        immediately('TRUNCATE alarm_open')
+        self.assertEqual(services.repair_queues(self.now, worker.QUEUE_CHECK_TIMEOUT), 1)   # (the worker then gone)
+        engine.run_once(self.now)                                     # any pass: the next worker's, or run_alarms
+        self.assertIn('1 row(s) repaired', self.said().get().summary)
+        self.assertEqual(sources._unsaid_repairs(), (0, None))
+        engine.run_once(self.now + timedelta(minutes=1))
+        self.assertEqual(self.said().count(), 1)
+
+    def test_before_the_first_check_under_a_lead_the_queues_alarm_is_neither_raised_nor_cleared(self):
+        """Review 5, L2: the pass could not look; an old alarm of the step stays open until a check says otherwise, and
+        none is raised."""
+        engine.run_once(self.now, outside={'queues': True})
+        self.assertTrue(self.step_alarm().filter(OPEN).exists())
+        for hours in (1, 2, 3):
+            engine.run_once(self.now + timedelta(hours=hours), outside={'queues': None})
+        self.assertTrue(self.step_alarm().filter(OPEN).exists())
+        for hours in (4, 5, 6):
+            engine.run_once(self.now + timedelta(hours=hours), outside={'queues': False})
+        self.assertFalse(self.step_alarm().filter(OPEN).exists())
+        engine.run_once(self.now + timedelta(hours=7), outside={'queues': None})
+        self.assertFalse(self.step_alarm().filter(OPEN).exists())
 
     def test_a_pass_without_the_queues_thread_never_judges_its_step(self):
         """Review 4, L2: `manage.py run_alarms` runs a pass without the worker's thread, so it says nothing of the step
@@ -303,6 +381,38 @@ class NotInThePassTests(RepairWorld, TransactionTestCase):
             self.assertTrue(ended.wait(30))
             made._done.set()
             thread.join(30)
+
+    def test_an_open_event_a_pass_holds_for_update_is_repaired_once_the_pass_lets_it_go(self):
+        """Review 5, L5: the queue's key to its event is checked at the repair's commit (the keys are deferred), so a
+        repair of an open event waits for a pass that holds the event FOR UPDATE (sensors/alarms.py), never the pass
+        for the repair, and repairs once the pass has ended."""
+        event = AlarmEvent.objects.create(rule=self.rule, channel_no=self.channel.channel_no, opened_at=self.now,
+                                          peak=4)
+        rows('TRUNCATE alarm_unmirrored_events')                        # what a superuser's TRUNCATE leaves
+        repaired = []
+
+        def repair():
+            try:
+                repaired.append(services.repair_queues(timezone.now(), worker.QUEUE_CHECK_TIMEOUT))
+            finally:
+                connection.close()
+        with other_session() as pass_:
+            pass_.execute('BEGIN')
+            pass_.execute('SELECT id FROM sensors_alarm_event WHERE id = %s FOR UPDATE', [event.pk])
+            thread = threading.Thread(target=repair, daemon=True)
+            thread.start()
+            def waiting():
+                return rows("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND pid <> "
+                            'pg_backend_pid()')[0][0]
+            ceiling = time.monotonic() + 30                             # (a ceiling, never a measure)
+            while not waiting() and time.monotonic() < ceiling:
+                time.sleep(0.05)
+            self.assertTrue(waiting(), 'the repair never waited for the pass')
+            self.assertEqual(repaired, [])                              # it waits: the pass goes on
+            pass_.execute('COMMIT')
+            thread.join(30)
+        self.assertEqual(repaired, [1])
+        self.assertEqual(rows('SELECT event_id FROM alarm_unmirrored_events'), [(event.pk,)])
 
 
 @skipUnless(os.environ.get('ALARM_LOAD') == '1', 'the timed check of the queues runs when asked: ALARM_LOAD=1')

@@ -23,7 +23,7 @@ axum-core 0.5.6               MIT
 base64 0.22.1                 MIT OR Apache-2.0
 block-buffer 0.12.1           MIT OR Apache-2.0
 byteorder 1.5.0               Unlicense OR MIT
-bytes 1.12.1                  MIT
+bytes 1.12.2                  MIT
 cfg-if 1.0.5                  MIT OR Apache-2.0
 chacha20 0.10.2               MIT OR Apache-2.0
 cmov 0.5.4                    Apache-2.0 OR MIT

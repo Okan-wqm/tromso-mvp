@@ -788,8 +788,8 @@ class OutletPageTests(WaterTestCase):
         self.assertTrue(all(each is not None for each in worked), worked)
         self.assertEqual([(each.note, bool(each.refused)) for each in worked],
                          [(worked[0].note, False)] * 2)
-        self.assertEqual((page.value, bool(page.refused)), (None, False))
-        self.assertIn(worked[0].note, page.note)
+        # (The outlet shows its lab sample's NH₃, the newest it has with a value: the analyser's has none.)
+        self.assertFalse(page.sample.live)
 
     def test_a_systems_own_probe_is_named_as_the_systems(self):
         """Review 13, R13-2: a system without a loop point, its pH and temperature probes on the system: the outlet's

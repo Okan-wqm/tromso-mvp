@@ -1806,9 +1806,10 @@ The judge's rule for each point (`judge.point_verdict`):
     probe's is fresh, on the pages and in the log alike; a live NH₃ with a value always has a probe temperature, which
     the conversion takes first, so what the samples change is the reason and state of a value-less one). ONLY the live worked-out NH₃ and NH₄ follow the
     unit's place: the outlet's own TAN, pH and temperature shown, and the worked-out values of its samples, stay its
-    own. Where its worked-out value used another point's pH or temperature, it says whose ("Worked out with the pH and
-    temperature of Middle.", or for a system's own probes "… of its system, RAS 2.", never the point they are observed
-    at). Nothing filed at the outlet while it has a fresh live TAN means the unit works out the TAN
+    own. Where its worked-out value used another point's pH or temperature, it says whose, each point named with its
+    owner ("Worked out with the pH and temperature of T-01 › Middle.", or for a system's own probes "… of its system,
+    RAS 2.", never the point they are observed at). Two points of one name (a unit's "Middle" and its loop's) are said
+    apart, one sentence each: the inputs are grouped by where they belong, never by name. Nothing filed at the outlet while it has a fresh live TAN means the unit works out the TAN
     of another of its points (the newest): "Not worked out here: the unit works out its newest TAN at another point (see
     the unit)." The unit's place's sensors are asked apart from the outlet's own, so the outlet's "sensors failed" is
     of its own sensors; when only the unit's fail, its worked-out value says so ("Not known here: the unit's sensors
@@ -1818,7 +1819,19 @@ The judge's rule for each point (`judge.point_verdict`):
   keyed `(UNIT, its id)` (`read.place_key`) in every map of the read: the places, the water `latest` returns, the
   units a place's water concerns, a series' lookups, and the water page and `owner_water`/`points_water` that read
   them. Ids are UUID4, so no real write makes a unit and a point with one id; a test forces it and proves the point's
-  water stays the point's (before, the unit's took its place).
+  water stays the point's (before, the unit's took its place). Owners of different kinds never share a key either: a
+  map that may hold units, systems and pieces of equipment together keys each by `owner_key` (its kind and id,
+  `farm/models/water_point.py`): `read.middle_points`, `read.owner_water` (`unit_water` gives it back by unit id),
+  the Context's middle points and the water page's rows by owner (tested with a system forced to a unit's id).
+- **A place's owner is asked of one function.** `read.place_owner(place)` is a point's unit, system or piece of
+  equipment, and a unit read without a point of its own is its own owner, with no middle point; every reader asks it
+  (the middle point a missing salinity or ionic input is looked up at, `Context.middle_of`; whether a live value is a
+  system's own probe; the sensor's label), and `read.place_key` keys a place by it. Before, a unit read at its system's
+  probes (no point of its own, no loop point) raised as soon as anything was worked out there: the other oxygen unit
+  from an O₂ and a temperature probe with no salinity probe, a system TAN analyser's NH₃, a system pH probe on another
+  scale than NBS; the whole read failed with it (the water page, the card, the alarms' water step; review 14 of
+  derived-fresh, R14-1, `farm/tests/test_unit_without_point.py`). Now each is worked out as at a unit's own point,
+  with fresh water's salinity of 0 or none.
 - **The late check at entry never blocks the write.** It is one read for all the samples of a write, in a savepoint.
   If it fails, each point is read on its own, so one unreadable point does not strip the others' words. The samples of
   a point that fails are recorded with "Late result: could not be checked" in their entry (tested with an error and

@@ -21,7 +21,7 @@ from core.softdelete import plan_delete, restore
 from ..feeding.temperature import temperature_for
 from ..models import Equipment, EquipmentSystem, EquipmentType, SamplingPoint, Site, System, Tank, WaterMeasurement
 from ..models.water_point import (FLOW_ROLE, OUTLET_KINDS, STREAM_KINDS, FlowRole, PointKind, flow_role, kinds_for,
-                                  kinds_with, site_of)
+                                  kinds_with, owner_key, site_of)
 from ..resources.water_point import SamplingPointResource
 from ..water import parameters, points, read, services
 from ..water.evaluate import Status
@@ -144,7 +144,7 @@ class ConstraintTests(PointTestCase):
                 first.is_active = False
                 first.save()
                 second = SamplingPoint.objects.create(**{field: owner}, name='Probe 2', kind='middle')
-                self.assertEqual(read.middle_points([owner])[owner.pk], second)
+                self.assertEqual(read.middle_points([owner])[owner_key(owner)], second)
                 self.refused(f'uq_water_sampling_points_{field}_middle', **{field: owner}, name='Probe 3',
                              kind='middle')
 

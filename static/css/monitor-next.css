@@ -126,9 +126,11 @@ html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card
    contained down to its least height, cm-N half units (WidgetSpec.give_units): a value's tile and a reason are never cut) */
 html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] > .monitor-card-line { flex-wrap: wrap; white-space: normal; }
 html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons { min-height: calc(var(--rl, 1) * 1lh); align-content: start; }
-/* (a line of it one line high: the shape stands in its first line's middle, not on the baseline above the line) */
-html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > li { align-items: flex-start; }
-html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > li > .monitor-shape { margin-top: calc((1lh - 1em) / 2); }
+/* (a reason runs as one sentence that wraps, its bound after its figure, never a column of its own; a line of it one
+   line high: the shape sits in the line, not on the baseline above it) */
+html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > li { display: block; }
+html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > li > .monitor-shape { display: inline-block; margin-right: .45em; vertical-align: -.1em; }
+html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > li > span:nth-child(3):not(.sr-only) { margin-left: .4em; }
 html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .card-grid { grid-template-rows: repeat(var(--gr), minmax(min-content, 1fr)); }
 html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .card-grid > .w-chart { contain: size; min-height: calc(var(--u) * var(--cm, 0) / 2); }
 /* (alerts past what the card holds: said in words, in the card's tone, never folded silently) */

@@ -669,3 +669,53 @@ class PlaceKeyTests(WaterTestCase):
         water = read.unit_water([self.t1, bare])
         self.assertEqual((water[self.t1.pk].get('ph').value, water[bare.pk].get('ph').value), (D('7.10'), D('6.50')))
         self.assertIsNone(water[bare.pk].point)
+
+    def system_with_the_id_of(self, unit):
+        """A system forced to share the unit's id (UUID4 never does it), with its loop point."""
+        from ..models import System
+        from .helpers import point_of
+        system = System.objects.create(id=unit.pk, name='RAS 9', code='R9', site=self.bergen,
+                                       production_department=self.hall)
+        return system, point_of(system)
+
+    def test_owners_of_two_kinds_with_one_id_keep_their_own_middle_point_and_water(self):
+        """Review 14, R14-4: a map that may hold owners of more than one kind keys each by `owner_key` (its kind and
+        its id): `middle_points`, `owner_water`. A place is keyed by `place_key` (a point by its id, a unit read without
+        a point by its owner key) and owned by `place_owner` (a point's unit, system or equipment; a unit, itself)."""
+        from ..models.water_point import owner_key
+        ras9, loop9 = self.system_with_the_id_of(self.t1)
+        self.assertEqual((owner_key(self.t1), owner_key(ras9)), (('unit', self.t1.pk), ('system', ras9.pk)))
+        self.assertEqual((read.place_key(self.mid1), read.place_key(self.t1)), (self.mid1.pk, owner_key(self.t1)))
+        self.assertEqual((read.place_owner(self.mid1), read.place_owner(loop9)), (self.t1, ras9))
+        self.assertIs(read.place_owner(self.t1), self.t1)
+        self.sample(self.mid1, hours=1, ph='7.10')
+        self.sample(loop9, hours=1, ph='6.50')
+        self.assertEqual(read.middle_points([self.t1, ras9]), {owner_key(self.t1): self.mid1, owner_key(ras9): loop9})
+        water = read.owner_water([self.t1, ras9])
+        self.assertEqual((water[owner_key(self.t1)].get('ph').value, water[owner_key(ras9)].get('ph').value),
+                         (D('7.10'), D('6.50')))
+
+    def test_a_points_salinity_comes_from_its_own_owners_middle_point(self):
+        """R14-4: a sample's missing salinity is its own owner's middle point's (`Context`'s middle points by
+        `owner_key`), never that of an owner of another kind with the same id."""
+        ras9, loop9 = self.system_with_the_id_of(self.t1)
+        Tank.objects.filter(pk=self.t1.pk).update(water_type='saltwater', water_origin='seawater')
+        outlet = SamplingPoint.objects.create(unit=self.t1, name='Outlet', kind='outlet')
+        self.sample(self.mid1, hours=1, salinity_ppt='30.0')
+        self.sample(loop9, hours=1, salinity_ppt='10.0')
+        context = read.Context([outlet, loop9], self.now)
+        here = read.Observation(outlet, self.now, read.Origin.SENSOR, {})
+        self.assertEqual(context.salinity_for(here), D('30.0'))
+
+    def test_the_water_page_names_each_points_own_owner(self):
+        """R14-4: the water page groups its points by `owner_key`: the system's loop point is the system's row, never
+        listed under the unit with its id."""
+        from django.urls import reverse
+        from ..models import System
+        ras9, loop9 = self.system_with_the_id_of(self.t1)
+        self.sample(self.mid1, hours=1, ph='7.10')
+        self.sample(loop9, hours=1, ph='6.50')
+        rows = self.client.get(reverse('farm:water')).context['rows']
+        owners = {row['point'].pk: row['owner'] for row in rows if row['point'] is not None}
+        self.assertIsInstance(owners[loop9.pk], System)
+        self.assertIsInstance(owners[self.mid1.pk], Tank)

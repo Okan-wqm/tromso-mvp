@@ -52,7 +52,7 @@ DROP FUNCTION IF EXISTS core_row_version();
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0020_production_plan_growth'),
+        ('core', '0021_production_plan_growth'),
     ]
 
     operations = [

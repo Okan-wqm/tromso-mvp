@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0019_degree_day_rules'),
+        ('core', '0020_plan_batch_cells'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

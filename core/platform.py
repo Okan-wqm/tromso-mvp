@@ -6,6 +6,7 @@ read, so a rule that depends on one cannot read it its own way.
   refusal by the window ends with: whose setting it is and where it is changed;
 - `plan_horizon_days()`: how many days ahead a production plan walks a batch's growth;
 - `clock_tolerance_seconds()`: how far ahead a water value may be stamped and still count as fresh;
+- `plan_batch_cells()`: how many days of the shift schedule one paint may plan (hr.services.plan_shifts);
 - `second_approval_required(kind)`: whether an acknowledgement of that kind waits for a second person (the kinds are
   APPROVALS); the hook of the withdrawal acknowledgement calls it with 'withdrawal';
 
@@ -55,6 +56,9 @@ def correction_window_days():
 def clock_tolerance_seconds():
     """How far ahead of the server's clock a water value may be stamped and still count as fresh (farm/water/freshness.py)."""
     return current().clock_tolerance_seconds
+def plan_batch_cells():
+    """How many days of the shift schedule may be planned in one go (one request's bound)."""
+    return current().plan_batch_cells
 
 
 def unknown_withdrawal_days():

@@ -19,6 +19,7 @@ from django.utils import formats, timezone
 
 from core.island_props import props_of
 from core.models import AuditLog, KeptTable, PlatformSettings
+from core.testing import platform_settings_data
 
 from .. import withdrawal_gate
 from ..feeding import read as feeding_read
@@ -241,10 +242,8 @@ class GrowthPlanTests(PlanTestCase):
         # Horizon 21 days through Platform settings: 21 daily rows in the file after the start; the page shows days 7, 14
         # and 21. Day 7: 60.8 × 1.008^7 = 64.2872… g (1.008^7 = 1.057359…).
         row = PlatformSettings.get()
-        saved = self.client.post(reverse('core:platformsettings_edit', args=[row.pk]), {
-            'correction_window_days': 31, 'clock_tolerance_seconds': 300, 'unknown_withdrawal_days': 180,
-            'sensor_day_hours': 20, 'sensor_hold_seconds': 3600, 'assumption_cap_days': 7, 'probe_sample_tolerance_c': '1.0',
-            'plan_horizon_days': 21, 'version': row.version})
+        saved = self.client.post(reverse('core:platformsettings_edit', args=[row.pk]),
+                                 platform_settings_data(plan_horizon_days=21))
         self.assertEqual(saved.status_code, 302)
         self.assertEqual(len(self.file()), 1 + 1 + 21)
         page = self.client.get(self.growth_url())
@@ -256,10 +255,8 @@ class GrowthPlanTests(PlanTestCase):
         self.set_target('5000')                       # far away: not within 21 days, and the page says so
         self.assertEqual(self.row()['forecast'].why, 'Not reached within 21 days at this rate.')
         self.assertContains(self.client.get(self.growth_url()), 'Target 5,000 g: Not reached within 21 days at this rate.')
-        refused = self.client.post(reverse('core:platformsettings_edit', args=[row.pk]), {
-            'correction_window_days': 31, 'clock_tolerance_seconds': 300, 'unknown_withdrawal_days': 180,
-            'sensor_day_hours': 20, 'sensor_hold_seconds': 3600, 'assumption_cap_days': 7, 'probe_sample_tolerance_c': '1.0',
-            'plan_horizon_days': 6, 'version': PlatformSettings.get().version})
+        refused = self.client.post(reverse('core:platformsettings_edit', args=[row.pk]),
+                                   platform_settings_data(plan_horizon_days=6))
         self.assertIn('plan_horizon_days', refused.context['form'].errors)
 
     def test_a_fasting_day_ahead_gives_no_feed_and_no_growth(self):

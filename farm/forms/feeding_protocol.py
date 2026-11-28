@@ -8,7 +8,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
-from core.crud import DRAFT, CodedFormMixin, TabbedForm, tab_fields
+from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, TabbedForm, tab_fields
 
 
 from ..models import Feed, FeedingProtocol, ProtocolAssignment, ProtocolBand, Species
@@ -141,7 +141,7 @@ class ProtocolTableForm(forms.Form):
         return parse_temperatures(self.cleaned_data['temperatures'])
 
 
-class BandRowForm(forms.ModelForm):
+class BandRowForm(BoundedModelForm):
     """A band of the table: its weights, feed, meals, expected FCR, uneaten share, expected mortality and one SFR per
     temperature column."""
 

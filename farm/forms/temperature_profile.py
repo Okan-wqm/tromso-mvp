@@ -4,7 +4,7 @@ protocols' own)."""
 from django import forms
 from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
-from core.crud import CodedFormMixin, RowFormSet, TabbedForm, tab_fields
+from core.crud import BoundedModelForm, CodedFormMixin, RowFormSet, TabbedForm, tab_fields
 
 from ..models import Species, TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint
 from ..models.temperature_profile import MAX_POINTS, BetweenBands, ProtocolStatus
@@ -50,7 +50,7 @@ class TemperatureProfileForm(CodedFormMixin, TabbedForm):
             self.fields['status'].help_text = _('A new profile is a draft: give its points, then set it active.')
 
 
-class TemperaturePointForm(forms.ModelForm):
+class TemperaturePointForm(BoundedModelForm):
     class Meta:
         model = TemperatureProfilePoint
         fields = ['weight_g', 'temperature_c']

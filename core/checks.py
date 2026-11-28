@@ -263,7 +263,7 @@ def version_columns(app_configs, **kwargs):
     schema change of the table whose migration did not rewrite the versions (core.operations.RewriteVersions), a hand
     migration or a restore. A version read later is read by the table's columns: a missing key reads NULL, a renamed
     one loses its values. Counted per table, never changed here. Run with `manage.py check --database default`; quiet
-    until core/0021 has made the versions table."""
+    until core/0022 has made the versions table."""
     from django.db import DatabaseError, connection
 
     from . import versions

@@ -12,7 +12,7 @@
 Because they are triggers, every writer is covered: the services, `bulk_create`, the admin, raw SQL and a restore.
 
 `KeepVersions` keeps every version of a table's rows in `core_row_versions` (core.versions), by three triggers calling
-the functions of migration core/0021: `core_versions_<table>_row` (an insert opens a version, a delete closes it),
+the functions of migration core/0022: `core_versions_<table>_row` (an insert opens a version, a delete closes it),
 `core_versions_<table>_upd` (an update that changes anything closes the version open and opens one) and
 `core_versions_<table>_trunc` (a TRUNCATE closes every version open)."""
 import json
@@ -207,7 +207,7 @@ UNDELETED = """'{"is_deleted": false, "deleted_at": null, "deleted_by_id": null}
 class KeepVersions(Operation):
     """Keeps every version of `table`'s rows in core_row_versions (core.versions): an insert opens a version with the
     row's values, an update that changes any of them closes it and opens the next, a delete or a TRUNCATE closes it.
-    The triggers' functions run as their owner (migration core/0021), so the app's role, which may not write the
+    The triggers' functions run as their owner (migration core/0022), so the app's role, which may not write the
     versions, still keeps them.
 
     The rows already there when the triggers come get one version each, from `since`, an SQL expression of the row

@@ -76,7 +76,7 @@ def seed_from_log(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0021_row_versions'),
+        ('core', '0022_row_versions'),
         ('farm', '0055_weighing_names_its_source'),
     ]
 

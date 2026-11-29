@@ -84,8 +84,8 @@ def trail(owner, start, end):
     points = list({point.pk: point for _conditions, found in tiered for point in found}.values())
     series = {code: water_read.Series(points, code, start - water_read.WINDOW, end) for code in (*INPUTS, *IONS)}
     units = [owner] if hasattr(owner, 'water_type') else list(owner.tanks.all())
-    water_types = {unit.water_type for unit in units}
     origin = water_read.common_origin(units)
+    assumed = water_read.assumed_salinity(units)       # where no salinity was measured (the one rule)
     ph_origin = water_read.scale_origin(units)        # whether a pH on another scale is taken (read.scale_origin)
     found = Trail(owner, start, end)
     for index in range(hours):
@@ -109,8 +109,8 @@ def trail(owner, start, end):
                 values[code] = picked.value
                 if picked.ph_scale:
                     scales[code] = picked.ph_scale
-            elif code == parameters.SALINITY and water_read.assumed_salinity(water_types) is not None:
-                values[code] = float(water_read.assumed_salinity(water_types))
+            elif code == parameters.SALINITY and assumed is not None:
+                values[code] = float(assumed)
         if any(code not in values for code in INPUTS):
             found.missing.append(at)
             continue

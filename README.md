@@ -1836,9 +1836,22 @@ The judge's rule for each point (`judge.point_verdict`):
   from an O₂ and a temperature probe with no salinity probe, a system TAN analyser's NH₃, a system pH probe on another
   scale than NBS; the whole read failed with it (the water page, the card, the alarms' water step; review 14 of
   derived-fresh, R14-1, `farm/tests/test_unit_without_point.py`). Now each is worked out as at a unit's own point,
-  with fresh water's salinity of 0 or none: in sea or brackish water with no salinity measured, nothing that needs one
-  is worked out (no other oxygen unit, the NH₃ and a total-scale pH refused for their salinity), as at the unit's own
-  point (tested both ways). The sensor's label (`Observation.origin_label`) keeps the point's own `owner_type`: a
+  with fresh water's salinity of 0 or none: in sea or brackish water, or fresh water with salt added, with no salinity
+  measured, nothing that needs one is worked out (no other oxygen unit, the NH₃ and a total-scale pH refused for their
+  salinity), as at the unit's own point (tested every way).
+- **Fresh water with salt added is never assumed salt free** (owner decision of 2026-11-29; review 1 of
+  water-tank-owner, F3). `read.assumed_salinity(units)` is the one rule of the salinity assumed where none was measured,
+  asked with the units a value concerns, for points and units alike (the read, the oxygen basis a sample is written
+  with, the round's help, the calculator, the replay and the trail): 0 only when every one of them is fresh water with
+  no salt added; else none. With none measured and none assumed, whatever needs a salinity is refused with the reason
+  "no salinity was measured here in the 7 days before and none is assumed; measure the salinity": the NH₃ of a sample
+  or of an analyser, and a sample's oxygen in its other unit, each "cannot be evaluated" where the fish have a limit
+  for it, and that is the alarm system's warning on the unit ("T-01: Un-ionised ammonia (mg/L NH₃ as N) cannot be
+  evaluated: …", `alarms/sources.py` `_refused_subjects`), as a refused NH₃ always was; in sea and brackish water
+  too (before, a missing salinity left the NH₃ "no data" with no alarm). A sensor pH on another scale is refused for its
+  salinity as before. A measured salinity works everything out and judges it (`farm/tests/test_salt_added_salinity.py`).
+  Not changed: an oxygen value a probe measures is judged in its own unit; one in the other unit from a live probe is
+  only shown where it can be worked out. The sensor's label (`Observation.origin_label`) keeps the point's own `owner_type`: a
   sensor bound to a point is only ever observed at a sampling point.
 - **The late check at entry never blocks the write.** It is one read for all the samples of a write, in a savepoint.
   If it fails, each point is read on its own, so one unreadable point does not strip the others' words. The samples of
@@ -2487,7 +2500,7 @@ and calculation, from the latest readings of one of the unit's sampling points (
 (temperature, pH, alkalinity, salinity), or says that the unit has no middle point and lists its points, or that
 the pH and the alkalinity cannot go together (`deffeyes.why_impossible`, the calculator's own check). The one
 assumption is a fresh-water unit's salinity of 0 (`read.assumed_salinity`, also the ammonia's rule), shown as
-"assumed". The temperature is the point's own, else (A9) its loop's fresh one when it has none. TAN, oxygen and the site's altitude are drawn
+"assumed"; never for fresh water with salt added (owner decision of 2026-11-29). The temperature is the point's own, else (A9) its loop's fresh one when it has none. TAN, oxygen and the site's altitude are drawn
 when there; no total sulfide or calcium is measured, so there is no H₂S or Ω layer, and a limit the fish do not
 have is said, not drawn. Each reading shows its age, status and point; the chart's SVG ids carry the point
 (`uid`), so several windows on one page never clash. The endpoint needs only the right to read water samples.

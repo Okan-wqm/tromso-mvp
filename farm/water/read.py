@@ -16,7 +16,8 @@ The functions, by what they answer:
   first), or its middle point alone for the units of `middle_only`; `points_water` reads them all in one `latest()`:
   what a wall of monitoring cards shows; `own_water(unit ids)`, the units' own-water points, which `anchors` and
   `latest` work from, read once and handed on;
-- `assumed_salinity(water_types)`: the salinity assumed where none was measured (the one rule: 0 in fresh water);
+- `assumed_salinity(units)`: the salinity assumed where none was measured (the one rule: 0 in fresh water with no salt
+  added, else none);
 - `tiers(units, nested=...)`: {unit id: [Tier]}, owner rule A9's tiers of a unit, the one resolver of where its water
   is read: its own-water points, then its system's loop point or the system's own sensors (with `nested`, the loops of
   the systems that system is nested in too, nearest first). The water page (`_places`), the feeding temperature
@@ -150,10 +151,16 @@ def place_key(place):
 OWN_WATER_KINDS = [kind for kind in kinds_with(FlowRole.WITHIN, FlowRole.OUT) if kind != PointKind.MIDDLE]
 
 
-def assumed_salinity(water_types):
-    """The salinity (ppt) to use where none was measured: 0 when every unit concerned (`water_types`: their
-    Tank.WaterType values) is in fresh water, else None, never a guess: the value is then not worked out."""
-    return Decimal(0) if set(water_types) == {Tank.WaterType.FRESHWATER} else None
+def assumed_salinity(units):
+    """The salinity (ppt) to use where none was measured, THE one rule for points and units alike: 0 when every unit
+    the value concerns (`units`: Tank rows) is in fresh water with no salt added; else None, never a guess: whatever
+    needs a salinity is then not worked out and, where the fish have a limit for it, cannot be evaluated
+    (`Context._salinity_refused`). Fresh water with salt added has salt in it, whatever the amount: 0 would be wrong
+    (owner decision of 2026-11-29; review 1 of water-tank-owner, F3)."""
+    units = list(units)
+    salt_free = all(unit.water_type == Tank.WaterType.FRESHWATER and unit.water_origin != Tank.WaterOrigin.SALT_ADDED
+                    for unit in units)
+    return Decimal(0) if units and salt_free else None
 
 
 def common_origin(units):
@@ -192,10 +199,10 @@ def one_water(units):
 
 
 def assumed_salinities(points):
-    """{point id: the salinity assumed there}: 0 when every unit its water concerns (Context._served: the unit, the
-    units of a loop or of the systems a piece of equipment serves) is in fresh water, else None. One read for all."""
+    """{point id: the salinity assumed there}: `assumed_salinity` of every unit its water concerns (Context._served: the
+    unit, the units of a loop or of the systems a piece of equipment serves). One read for all."""
     served = Context._served(list(points))
-    return {pk: assumed_salinity(unit.water_type for unit in units) if units else None for pk, units in served.items()}
+    return {pk: assumed_salinity(units) for pk, units in served.items()}
 
 
 def assumed_salinity_at(point):
@@ -1050,9 +1057,6 @@ class Context:
         return units_served(points)[0]
 
     # -- the water a sample was taken in --
-    def water_types(self, point):
-        return {unit.water_type for unit in self.served[place_key(point)]}
-
     def water_origin(self, point):
         """Where the salt of the water at a point comes from (Tank.water_origin; cross review F3): its units' origin when
         they all say the same, else '' (not said: a salinity of 1 to 5 permil is taken as diluted sea water)."""
@@ -1134,7 +1138,7 @@ class Context:
             found = None if where is None else self.salinity.latest(place_key(where), observation.at, fresh)
             if found is not None and self.salinity.fresh(found, observation.at):
                 return found.value, freshness.fresh_until(parameters.SALINITY, found.at, found.fresh_for)
-        return assumed_salinity(self.water_types(point)), None
+        return assumed_salinity(self.served[place_key(point)]), None
 
     # -- a sensor's pH on another scale --
     def sensor_ph(self, observation, fresh_live, now, temperature=None, at_moment=None):
@@ -1224,6 +1228,14 @@ class Context:
     def _salinity_missing():
         return _('Needs the salinity: none was measured here in the %(days)d days before.') % {
             'days': freshness.fresh_for(parameters.SALINITY).days}
+
+    @staticmethod
+    def _salinity_refused():
+        """Why a value that needs a salinity is refused where none was measured and none is assumed (`assumed_salinity`):
+        the reason after "cannot be evaluated:" (Reading.refused), on the page and in the alarm system's warning (owner
+        decision of 2026-11-29: refused, the reason saying the salinity must be measured)."""
+        return _('no salinity was measured here in the %(days)d days before and none is assumed; measure the '
+                 'salinity') % {'days': freshness.fresh_for(parameters.SALINITY).days}
 
     @staticmethod
     def _same_source_missing(observation):
@@ -1411,8 +1423,9 @@ class Context:
                 observation.ph.refused)), refused=observation.ph.refused)}
         if not gives_value(used.get):               # THE one definition of what its own sample must hold (OWN_INPUTS)
             return {NH3_N.code: Reading(NH3_N, None, observation, True, self._same_source_missing(observation))}
-        if salinity is None:
-            return {NH3_N.code: Reading(NH3_N, None, observation, True, self._salinity_missing())}
+        if salinity is None:           # none measured and none assumed: refused, never worked out with a guess
+            return {NH3_N.code: Reading(NH3_N, None, observation, True, self._salinity_missing(),
+                                        refused=self._salinity_refused())}
         inputs = self.ionic_inputs_for(observation)
         try:
             equilibria = chemistry.water_equilibria(float(temperature), float(salinity), **inputs)
@@ -1472,7 +1485,8 @@ class Context:
             why = ((_('Needs a fresh temperature from the sensors with the sensor’s oxygen.') if observation.live
                     else _('Needs the temperature of the same sample.')) if temperature is None
                    else self._salinity_missing())
-            return {missing: Reading(parameters.get(missing), None, observation, True, why)}
+            refused = self._salinity_refused() if temperature is not None else ''
+            return {missing: Reading(parameters.get(missing), None, observation, True, why, refused=refused)}
         site = site_of(observation.point)
         altitude = site.altitude if site is not None else None
         pressure = chemistry.pressure_atm(float(altitude)) if altitude is not None else 1.0

@@ -20927,6 +20927,12 @@ msgid "no rule applies"
 msgstr "ingen regel gjelder"
 
 #, python-format
+msgid ""
+"no salinity was measured here in the %(days)d days before and none is assumed; measure the "
+"salinity"
+msgstr "ingen salinitet ble målt her de %(days)d dagene før, og ingen antas; mål saliniteten"
+
+#, python-format
 msgid "no salmonids have been held at %(site)s"
 msgstr "det har ikke vært laksefisk på %(site)s"
 

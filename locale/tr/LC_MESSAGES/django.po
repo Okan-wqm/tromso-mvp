@@ -20978,6 +20978,12 @@ msgid "no rule applies"
 msgstr "hiçbir kural geçerli değil"
 
 #, python-format
+msgid ""
+"no salinity was measured here in the %(days)d days before and none is assumed; measure the "
+"salinity"
+msgstr "burada önceki %(days)d günde tuzluluk ölçülmedi ve hiçbiri varsayılmıyor; tuzluluğu ölçün"
+
+#, python-format
 msgid "no salmonids have been held at %(site)s"
 msgstr "%(site)s lokasyonunda hiç salmonid bulunmadı"
 

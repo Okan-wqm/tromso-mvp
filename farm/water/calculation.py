@@ -369,7 +369,7 @@ def _chart(unit, point, points, water, now, limits=None, draw=True):
               for name in (*REQUIRED, *OPTIONAL) if name in found}
     assumed = ()
     if 'salinity_ppt' not in found:
-        salinity = read.assumed_salinity(_water_types(unit))
+        salinity = assumed_salinity_of(unit)
         if salinity is not None:
             values['salinity_ppt'] = float(salinity)
             inputs['salinity_ppt'] = ChartInput('salinity_ppt', parameters.get('salinity_ppt').label, salinity,
@@ -434,8 +434,8 @@ def _units_of(owner):
     return list(owner.tanks.all()) if isinstance(owner, System) else [owner]
 
 
-def _water_types(owner):
-    """The water types the owner's water is in: a unit's own, a system's units' (none: nothing is assumed)."""
-    if isinstance(owner, System):
-        return {unit.water_type for unit in owner.tanks.all()} or {None}
-    return {owner.water_type}
+def assumed_salinity_of(owner):
+    """The salinity assumed in a unit's, a system's or a sampling point's water where none was measured
+    (read.assumed_salinity of the same units: 0 only when all are fresh water with no salt added; a system without
+    units: none)."""
+    return read.assumed_salinity(_units_of(owner))

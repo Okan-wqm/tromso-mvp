@@ -654,6 +654,18 @@ restore() {
   say "a server that tests a restore (deploy/restore-test.yml laid over): no alarm worker to start, ever"
   if "${RC[@]}" config --services | grep -x alarms > /dev/null; then echo "FAIL: a restore-test server would start the alarm worker"; exit 1; fi
   "${RC[@]}" config --services | tr '\n' ' '; echo
+  say "the way a test server takes it: COMPOSE_FILE in its settings file, from deploy/; a worker named anyway refuses"
+  sed -e 's/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=farm-restore/' "$ENV_FILE" > "$T/restore-test.env"
+  echo "COMPOSE_FILE=compose.yml:ci/compose.ci.yml:restore-test.yml" >> "$T/restore-test.env"
+  if (cd deploy && docker compose --env-file "$T/restore-test.env" config --services) | grep -x alarms > /dev/null; then
+    echo "FAIL: COMPOSE_FILE in the settings file did not keep the worker out"; exit 1
+  fi
+  local refused_out
+  if refused_out=$(cd deploy && docker compose --env-file "$T/restore-test.env" run --rm -T --no-deps alarms 2>&1); then
+    echo "$refused_out"; echo "FAIL: the alarm worker ran on a restore-test server"; exit 1
+  fi
+  echo "$refused_out" | grep "runs no alarm worker" | sed 's/^/expected: /'
+  echo "$refused_out" | grep -q "runs no alarm worker" || { echo "$refused_out"; echo "FAIL: not refused as such"; exit 1; }
   say "a second, empty installation: its database made by the image's first start"
   "${RC[@]}" up -d --wait db
   say "the latest snapshot fetched from the repository (decrypted with the repository's password)"

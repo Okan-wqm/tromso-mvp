@@ -135,8 +135,9 @@ snapshot_open() {  # opens the holder: a session in a read-only repeatable-read 
   # The holder reads its statements from a pipe (fd 3 of this shell, closed by snapshot_close or by this shell's end,
   # which ends the session and its transaction with it) and must stay open until every reader has imported the snapshot.
   # Right after the export it takes ACCESS SHARE on every table and chunk, as pg_dump does: a chunk the retention drops
-  # or a compression rewrites while the counts run then waits for the dump instead of failing it. Its files in /tmp go
-  # with this shell, whatever ends it.
+  # or a compression rewrites while the counts run then waits for the dump instead of failing it; a lock it cannot
+  # have within 50 s (inside the 60 s wait below) fails it, so it never lingers holding the locks it had. Its files in
+  # /tmp go with this shell, whatever ends it.
   holder_in=/tmp/dump-holder.$$ holder_out=/tmp/dump-holder.$$.out
   trap 'rm -f "$holder_in" "$holder_out"' EXIT
   rm -f "$holder_in" "$holder_out"
@@ -148,6 +149,7 @@ snapshot_open() {  # opens the holder: a session in a read-only repeatable-read 
   cat >&3 <<'SQL'
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SELECT pg_export_snapshot();
+SET LOCAL lock_timeout = '50s';
 DO $$ DECLARE t text; BEGIN
   FOR t IN SELECT format('%I.%I', n.nspname, c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
            WHERE n.nspname IN ('public', '_timescaledb_internal') AND c.relkind IN ('r', 'p') LOOP
@@ -173,6 +175,7 @@ snapshot_close() {  # ends the holder's transaction and its session; a holder al
   trap '' PIPE
   if kill -0 "$holder" 2>/dev/null; then echo "COMMIT;" >&3 2>/dev/null || true; fi
   exec 3>&-
+  trap - PIPE
   wait "$holder" || die "the snapshot's session ended before the dump was done with it: $(cat "$holder_out" 2>/dev/null)"
   rm -f "$holder_out"
 }

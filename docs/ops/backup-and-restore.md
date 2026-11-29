@@ -173,7 +173,8 @@ Onto a new or rebuilt server, or into a throwaway server to test (do this at ins
    COMPOSE_FILE=compose.yml:restore-test.yml
    ```
    (and no `ALARM_DEADMAN_URL`), from step 1 on: every `dc` there then reads `deploy/restore-test.yml` too, which
-   keeps the alarm worker out of the stack for good (no `dc up -d` starts it) and empties the dead man. A copy's
+   keeps the alarm worker out of the stack for good (a plain `dc up -d` leaves it out; one that names it starts a
+   container that refuses at once, saying why) and empties the dead man. A copy's
    worker would ask the farm's dead man and keep it quiet while the farm's own worker is dead, and, once a transport is
    connected, tell the people on call of a copy's stale data ("The alarms were not checked from ... to ..."). The farm's
    own server, rebuilt, has no such line. The release step finds every migration applied (or applies the newer

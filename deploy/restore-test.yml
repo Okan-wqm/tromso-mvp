@@ -1,10 +1,16 @@
-# A server that tests a restore (docs/ops/backup-and-restore.md, step 6): the stack without the alarm worker, whose
-# copy would ask the farm's dead man and keep it quiet while the farm's own worker is dead, and once a transport is
-# connected tell the people on call of a copy's stale data. Laid over compose.yml by the test server's farm.env:
+# A server that tests a restore (docs/ops/backup-and-restore.md, step 6): the stack without a working alarm worker,
+# whose copy would ask the farm's dead man and keep it quiet while the farm's own worker is dead, and once a transport
+# is connected tell the people on call of a copy's stale data. Laid over compose.yml by the test server's farm.env:
 #   COMPOSE_FILE=compose.yml:restore-test.yml
-# so that every `dc` there reads both, and no `dc up -d` ever starts the worker; the dead man is emptied as well.
+# so that every `dc` there reads both. A plain `dc up -d` leaves the service out (its profile is never enabled); one
+# that names it (`dc up -d alarms`, `dc up -d --force-recreate web jobs alarms`) starts a container that refuses at
+# once, saying why, and is not started again; the dead man is emptied all the same.
 services:
   alarms:
     profiles: [never-on-a-restore-test]
+    command: ["sh", "-c", "echo 'a server that tests a restore runs no alarm worker (deploy/restore-test.yml)' >&2; exit 1"]
+    restart: "no"
+    healthcheck:
+      disable: true
     environment:
       ALARM_DEADMAN_URL: ""

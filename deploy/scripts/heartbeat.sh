@@ -23,6 +23,7 @@
 #               that hangs, or one cut off without a word); the disk budget depends on them
 # Every call into the stack has CALL_SECONDS: one that has not answered by then is that check's failure, said by name,
 # so a hung `docker compose exec` cannot silence the whole heartbeat (the monitor would only see the pings stop).
+#   probe days  no catch-up of the probe days under way for more than HEARTBEAT_CATCHUP_HOURS (6)
 #   sensors     a reading stored within HEARTBEAT_SILENCE_MINUTES (30); 0 turns it off (a farm without sensors yet)
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -39,6 +40,7 @@ CERT_DAYS=$(setting HEARTBEAT_CERT_DAYS 21)
 JOB_LATE_MINUTES=$(setting HEARTBEAT_JOB_LATE_MINUTES 60)
 SILENCE_MINUTES=$(setting HEARTBEAT_SILENCE_MINUTES 30)
 REQUIRE_DEADMAN=$(setting HEARTBEAT_REQUIRE_DEADMAN 0)
+CATCHUP_HOURS=$(setting HEARTBEAT_CATCHUP_HOURS 6)
 URL=$(setting HEARTBEAT_URL '')
 FAIL_URL=$(setting HEARTBEAT_FAIL_URL '')
 report=""
@@ -95,7 +97,11 @@ else
   bad "alarms: its dead man could not be read ($(echo "$deadman" | tail -n 1))"
 fi
 
-root=$(call docker info --format '{{.DockerRootDir}}') || { bad "docker: $root"; root=/var/lib/docker; }
+if root=$(call docker info --format '{{.DockerRootDir}}'); then
+  root=$(echo "$root" | tail -n 1)              # the path alone, should the CLI have warned on stderr
+else
+  bad "docker: $(echo "$root" | tail -n 1)"; root=/var/lib/docker
+fi
 used=$(df -P "$root" | awk 'NR == 2 {sub("%", "", $5); print $5}')
 if [ -n "$used" ] && [ "$used" -lt "$DISK_PERCENT" ]; then ok "disk $used % used ($root)"; else bad "disk ${used:-?} % used ($root), limit $DISK_PERCENT %"; fi
 
@@ -134,6 +140,20 @@ case "$late" in
   'found 0') ok "timescaledb: no job failed, switched off or late (more than $JOB_LATE_MINUTES min)" ;;
   'found '*) bad "timescaledb: ${late#found * }" ;;
   *) bad "timescaledb: its jobs could not be asked ($late)" ;;
+esac
+
+# A catch-up of the probe days under way (the jobs stopped for a while: farm.ClosingCatchUp): its withdrawals wait while
+# it lasts (no fish freed on half-closed days). The jobs give it four fifths of their limit every hour, so one still
+# under way after HEARTBEAT_CATCHUP_HOURS (6) is not getting through: said as a failure, with since when.
+case "$CATCHUP_HOURS" in ''|*[!0-9]*) CATCHUP_HOURS=6 ;; esac
+catchup=$(ask_db "SELECT coalesce(to_char(min(created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC'
+    || CASE WHEN min(created_at) < now() - make_interval(hours => $CATCHUP_HOURS) THEN ' late' ELSE '' END, 'none')
+  FROM probe_day_catch_ups")
+case "$catchup" in
+  none) ok "probe days: no catch-up under way" ;;
+  *' UTC late') bad "probe days: a catch-up under way since ${catchup% late}, more than $CATCHUP_HOURS h: its withdrawals wait" ;;
+  *' UTC') ok "probe days: a catch-up under way since $catchup (its withdrawals wait meanwhile)" ;;
+  *) bad "probe days: the catch-up could not be asked ($catchup)" ;;
 esac
 
 if [ "$SILENCE_MINUTES" -gt 0 ]; then

@@ -83,10 +83,13 @@ health() {
 
 run() {  # run JOB [ARGUMENT...]: the job, within its time; its marker written when it fails, removed when it passes
   job=$1
+  [ -z "$stopping" ] || exit 0                   # a stop that came after the last job: no new one begins
   echo "$(stamp) jobs: $*"
-  # in the background, so that a stop (SIGTERM) reaches the job at once (`stop`) rather than after it
+  # in the background, so that a stop (SIGTERM) reaches the job at once (`stop`) rather than after it; a stop that
+  # came between its start and `child` being known is passed on here
   timeout -k "$KILL_GRACE" "$TIMEOUT" python manage.py "$@" &
   child=$!
+  [ -z "$stopping" ] || kill -TERM "$child" 2>/dev/null
   wait "$child"
   status=$?
   while [ -n "$stopping" ] && kill -0 "$child" 2>/dev/null; do wait "$child"; done

@@ -657,7 +657,9 @@ NON_LITERAL_SQL = {
                        "TimescaleDB update's look for constraint triggers on hypertables (a SELECT)"),
     'sensors/management/commands/sensors_ingest_role.py': (2, "the ingest role's ALTER ROLE through psycopg's sql "
                                                               'composition (quoted identifiers and literals)'),
-    'sensors/read.py': (3, "the readings' SELECTs, built from module constants only"),
+    'sensors/read.py': (4, "the readings' SELECTs, built from module constants only"),
+    'sensors/storage.py': (1, "the storage's catalogue and count SELECTs (_rows), built from literals and the catalogue's "
+                              'own view names, quoted'),
 }
 
 

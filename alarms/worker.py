@@ -393,13 +393,16 @@ class Worker:
     def _beside(self, round_):
         """The loop of a thread beside the passes (the outbox's, the queues'): `round_` (`sender_round`,
         `checker_round`) every tick while this worker holds the lead, on the thread's own connection, never under the
-        pass's lock, so neither delays a pass; the connection is closed when the worker ends."""
+        pass's lock, so neither delays a pass. The thread's own connection is closed when the thread ends, whatever
+        `reset` the worker was given (a test's keeps the main thread's connection, which is not this one: CI run
+        46264088609 found a thread's session left open after its test); within the loop a connection is closed to be
+        opened again through `reset`."""
         try:
             while not self._done.wait(self.timing.tick):
                 if self.leading:
                     round_()
         finally:
-            self.reset()
+            connection.close()
 
     def beside_round(self, work, failed, said):
         """One round of a thread beside the passes: `work()`'s result, or None when anything of it raised, the opening

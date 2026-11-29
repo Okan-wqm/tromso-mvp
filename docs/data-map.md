@@ -1570,7 +1570,7 @@ A day the daily job has closed for every place on one clock (a time zone): the p
 - **how it works**: A day the daily job has closed for every place on one clock.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › probe_day_closings
 - **constraints**: uq_probe_day_closings (unique: timezone, day)
-- **tests that mention it**: `farm/tests/test_degree_days_round3.py`, `farm/tests/test_degree_days_sources.py`, `farm/tests/test_withdrawal_gate.py`
+- **tests that mention it**: `farm/tests/test_degree_days_round3.py`, `farm/tests/test_degree_days_sources.py`, `farm/tests/test_probe_day_catch_up.py` and 1 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2403,7 +2403,7 @@ A day before which one batch's withdrawal from one treatment does NOT end, whate
 - **how it works**: A day before which one batch's withdrawal from one treatment does not end, whatever the days add up to: a recorded decision, not a stored end.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › withdrawal_floors
 - **constraints**: chk_withdrawal_floors_origin (check); chk_withdrawal_floors_reason (check); chk_withdrawal_floors_lift (check)
-- **tests that mention it**: `farm/tests/test_degree_days_sources.py`, `farm/tests/test_withdrawal_gate.py`
+- **tests that mention it**: `farm/tests/test_degree_days_sources.py`, `farm/tests/test_probe_day_catch_up.py`, `farm/tests/test_withdrawal_gate.py`
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

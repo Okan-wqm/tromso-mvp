@@ -15645,6 +15645,7 @@
       "tests": [
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_degree_days_sources.py",
+        "farm/tests/test_probe_day_catch_up.py",
         "farm/tests/test_withdrawal_gate.py"
       ]
     },
@@ -26113,6 +26114,7 @@
       },
       "tests": [
         "farm/tests/test_degree_days_sources.py",
+        "farm/tests/test_probe_day_catch_up.py",
         "farm/tests/test_withdrawal_gate.py"
       ]
     },

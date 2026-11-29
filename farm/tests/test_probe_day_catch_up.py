@@ -247,3 +247,41 @@ class AcrossRunsTests(CatchUpCase):
         for bad in ({'days': 0}, {'budget': 0}):
             with self.subTest(bad=bad), self.assertRaises(CommandError):
                 call_command('close_probe_days', stdout=StringIO(), **bad)
+
+
+class MidnightTests(CatchUpCase):
+    """A catch-up that runs past a midnight (its budget spent, or a step failing for hours): the days it found pending
+    are closed against the withdrawals as they stood when it began, and a day that became over after that is a fresh
+    closing, judged against the withdrawals as the fish were shown them that day (the review of the catch-up, R1)."""
+
+    def setUp(self):
+        super().setUp()
+        self.assume('10.0')
+        self.temperature(self.t1, 7, '3')
+        self.job(7)                                     # closed with no probe row: the probe is not expected after
+        self.probed('10', 0)                            # silent on days 6..1, 10 °C today, a day not over yet
+        self.treatment = self.treat(self.medicine(degree_days=25), 7, 7)
+        self.shown = self.held()[0].settled
+
+    def tomorrow(self):
+        """The clock the next morning: today is over, its probe day pending."""
+        return mock.patch('django.utils.timezone.now',
+                          return_value=datetime.combine(self.day(-1), time(9), tzinfo=self.zone()))
+
+    def test_a_day_that_became_over_during_a_catch_up_is_judged_as_it_was_shown_then(self):
+        # At once this morning, then the next morning's closing of today: today was shown counted at the cap (3 °C)
+        # all through tomorrow and closes at 10 °C: floored at the end shown. A catch-up stopped this morning after
+        # one day and finished tomorrow must end the same: today is not one of the days it began with.
+        with transaction.atomic():
+            services.catch_up_probe_days(self.at(1))
+            with self.tomorrow():
+                services.catch_up_probe_days(self.at(0))
+                at_once = self.outcome()
+            transaction.set_rollback(True)
+        self.assertEqual(at_once[1], [(self.treatment.pk, self.batch.pk, self.shown, 'closing')])
+        stopped = services.catch_up_probe_days(self.at(1), days=1, budget=5, clock=Ticking(10))
+        self.assertEqual(([closing.day for closing in stopped.closings], stopped.left), ([self.day(6)], 5))
+        with self.tomorrow():
+            services.catch_up_probe_days(self.at(0), days=1)
+            self.assertEqual(self.outcome(), at_once)
+        self.assertEqual(ClosingBaseline.objects.count(), 0)

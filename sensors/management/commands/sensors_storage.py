@@ -1,13 +1,14 @@
 """The sensor data's storage, read only (sensors/storage.py).
 
-`manage.py sensors_storage --check`: the storage as it must be (nothing deletes sensor data by age, the readings and
-every rollup compressed per channel); one line per problem and exit 1, else one line and exit 0. The heartbeat runs it
+`manage.py sensors_storage --check`: the storage as it must be (nothing deletes sensor data by age, the jobs that keep
+the rollups whole there, the readings and every rollup compressed per channel); one line per problem and exit 1, else one line and exit 0. The heartbeat runs it
 (deploy/scripts/heartbeat.sh) and the go-live stack proves it on a fresh installation.
 
 `manage.py sensors_storage [--days 7]`: the pilot's week-1 measurement (docs/ops/GO-LIVE-CHECKLIST.md; the sensor-tiers
 consensus, B.5): the stored readings (every row, good or bad) per channel and UTC day over the last whole days, each
 channel's code, quantity and how it is stored (every value, or a deadband with its heartbeat), then each channel's mean
-rows a day, the readings' and the rollups' size on disk with their bytes a row, and the database's size. Whether the
+rows a day, the readings' and the rollups' size on disk with their bytes a row (a rollup's rows counted whole through
+its view: fine for a person's measurement, not for a job run often), and the database's size. Whether the
 disk lasts is worked out from these figures (README, Sensors, Storage). Everything is read in a read-only transaction:
 nothing is written, whatever the role."""
 from datetime import timedelta
@@ -21,8 +22,9 @@ from sensors.models import Channel, Reduction
 
 
 class Command(BaseCommand):
-    help = ("The sensor data's storage: --check its rules (nothing deleted by age, every rollup compressed per channel); "
-            'without it, the stored readings per channel and day over the last --days days and the sizes on disk.')
+    help = ("The sensor data's storage: --check its rules (nothing deleted by age, the rollups' jobs there, every rollup "
+            'compressed per channel); without it, the stored readings per channel and day over the last --days days and '
+            "the sizes on disk (the rollups' rows counted whole: a person's measurement, not for a job run often).")
     # Read by the heartbeat every five minutes: the project's system checks are not this command's business.
     requires_system_checks = []
 
@@ -48,8 +50,8 @@ class Command(BaseCommand):
             for problem in found:
                 self.stdout.write(f'FAIL  {problem}')
             raise CommandError(f"{len(found)} problem(s) with the sensor data's storage (README, Sensors, Storage).")
-        self.stdout.write('ok    no job deletes sensor data by age; the readings and every rollup are compressed per '
-                          'channel')
+        self.stdout.write("ok    no job deletes sensor data by age; the rollups' jobs are there; the readings and every "
+                          'rollup are compressed per channel')
 
     def measure(self, days):
         end = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)

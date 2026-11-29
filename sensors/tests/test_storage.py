@@ -76,6 +76,38 @@ class StorageTests(TestCase):
         self.assertTrue(found[0].startswith('sensors_rollup_5m is not compressed per channel (channel_no) in time '
                                             'order (bucket): '), found)
 
+    def test_any_job_that_calls_drop_chunks_is_named(self):
+        """A job of the farm's own making that drops chunks (a refresh over the dropped region would also empty the
+        rollups there), whatever it drops: the review of 2026-11-29, F5."""
+        execute("CREATE PROCEDURE sweep_old(job_id integer, config jsonb) LANGUAGE plpgsql AS $$ BEGIN "
+                "PERFORM drop_chunks('sensors_reading', older_than => INTERVAL '1000 days'); END $$")
+        job = one("SELECT add_job('sweep_old', INTERVAL '1 day')")
+        self.assertEqual(storage.problems(), [f'job {job} (sweep_old) calls drop_chunks: no job may drop readings or '
+                                              f'their rollups'])
+
+    def test_the_jobs_that_keep_the_rollups_whole_must_be_there(self):
+        """A rollup without its refresh policy is still read in real time, but slower and slower, silently; without the
+        daily job a reading written before the window reaches neither rollup; without compression the disk fills."""
+        one("SELECT remove_continuous_aggregate_policy('sensors_rollup_5m')")
+        one("SELECT remove_compression_policy('sensors_reading')")
+        one("SELECT count(delete_job(job_id)) FROM timescaledb_information.jobs WHERE proc_name = 'sensors_refresh_late'")
+        self.assertEqual(storage.problems(), [
+            'sensors_reading has no policy_compression job',
+            'sensors_rollup_5m has no policy_refresh_continuous_aggregate job',
+            'the daily job sensors_refresh_late is missing: readings written before the refresh window would not reach '
+            'the rollups'])
+
+    def test_the_late_limit_must_end_a_day_inside_the_rollups_refresh_window(self):
+        """L + 1 < W (the consensus' hard CHECK L < W), checked against the policies as they stand: here as if their
+        window were 60 days, against the late limit of 60 (the hour's policy is the older job, listed first)."""
+        from unittest import mock
+        with mock.patch.object(storage, 'REFRESH_WINDOW_DAYS', 60):
+            self.assertEqual(storage.problems(), [
+                'sensors_rollup_1h refreshes over 75 days, not the 60 days the late limit is held inside',
+                'sensors_rollup_5m refreshes over 75 days, not the 60 days the late limit is held inside',
+                "the late limit (60 days) does not end a day inside the rollups' refresh window (60 days): a late "
+                'reading could miss them'])
+
     def test_a_check_that_cannot_ask_the_database_is_silent_and_the_command_fails(self):
         """The database check stays quiet when the catalogue cannot be read (as `sensors.W001`: `migrate` runs it on a
         database not made yet); the heartbeat's command fails loudly instead."""

@@ -4674,9 +4674,13 @@ the device.
   new installation on 2.32.1 got its hour rollup unsegmented, reading a year's chart 5 to 13 times slower (the panel's
   A6); 0018 compresses any hour chunk compressed before again with the settings. No job drops raw data; were it ever
   done by hand, a refresh over the dropped region (the daily job's, among others) would empty the rollups there
-  (2.32.1 does, `sensors.tests.test_timescale` holds it).
+  (2.32.1 does, `sensors.tests.test_timescale` holds it). **Known limit**: a site's local days are built from UTC
+  hours, so in a time zone 30 or 45 minutes off the hour part of an hour falls on the wrong day (none in Norway or
+  Türkiye).
 - **Checked, not trusted**: `sensors/storage.py` is the one definition of the above (no retention job on the readings
-  or a rollup; the readings and every rollup compressed per channel, the hypertables' settings and every compressed
+  or a rollup and no job that calls `drop_chunks`; each rollup's refresh policy over 75 days, the daily job and the
+  compression policies there; the late limit a day inside the window; the rollups exactly the ones the code reads,
+  `read.ROLLUPS`; the readings and every rollup compressed per channel, the hypertables' settings and every compressed
   chunk's). The database check `sensors.W002`, `manage.py sensors_storage --check` in the heartbeat every five minutes
   and the go-live stack on a new installation (`deploy/ci/stack.sh` data) read it.
 - **Every look-up of the newest reading at or before a moment has a lower time bound** (B.3): the value at a moment

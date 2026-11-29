@@ -52,8 +52,9 @@ SECOND, MINUTE, HOUR, DAY = timedelta(seconds=1), timedelta(minutes=1), timedelt
 LADDER = [SECOND, 5 * SECOND, 15 * SECOND, 30 * SECOND, MINUTE, 5 * MINUTE, 15 * MINUTE, 30 * MINUTE, HOUR, 3 * HOUR,
           6 * HOUR, 12 * HOUR, DAY, 7 * DAY]
 RAW, ROLLUP_5M, ROLLUP_1H, LOCAL_DAY = 'raw', '5m', '1h', 'day'
-# The rollups by tier: the view and the width of its buckets (sensors 0019 and 0003; sensors/storage.py ROLLUPS). Each
-# width of the ladder a tier reads is a multiple of its rollup's, so regrouping its buckets is exact.
+# The rollups by tier: the view and the width of its buckets (sensors 0019 and 0003), the one list of them
+# (sensors/storage.py checks the database against it). Each width of the ladder a tier reads is a multiple of its
+# rollup's, so regrouping its buckets is exact.
 ROLLUPS = {ROLLUP_5M: ('sensors_rollup_5m', 5 * MINUTE), ROLLUP_1H: ('sensors_rollup_1h', HOUR)}
 EPOCH = datetime(2000, 1, 3, tzinfo=dt_timezone.utc)      # time_bucket's origin for widths under a month
 # How far back a look-up of the newest reading at or before a moment looks first: one chunk of the readings (sensors

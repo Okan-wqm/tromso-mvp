@@ -19450,7 +19450,7 @@ msgstr "%(name)s noktasının %(input)s değeriyle hesaplandı."
 
 #, python-format
 msgid "Worked out with the %(input)s of its system, %(name)s."
-msgstr "Sistemi %(name)s için %(input)s değeriyle hesaplandı."
+msgstr "%(name)s sisteminin %(input)s değeriyle hesaplandı."
 
 #, python-format
 msgid "Worked out with the pH and temperature of %(name)s."
@@ -19458,7 +19458,7 @@ msgstr "%(name)s noktasının pH ve sıcaklık değerleriyle hesaplandı."
 
 #, python-format
 msgid "Worked out with the pH and temperature of its system, %(name)s."
-msgstr "Sistemi %(name)s için pH ve sıcaklık değerleriyle hesaplandı."
+msgstr "%(name)s sisteminin pH ve sıcaklık değerleriyle hesaplandı."
 
 msgid "Working"
 msgstr "Çalışan"

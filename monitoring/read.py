@@ -63,7 +63,7 @@ from farm.water import (
     calculation as water_calculation, chemistry, deffeyes, messages as water_messages, parameters, read as water_read,
     services as water_services,
 )
-from farm.water.evaluate import Status
+from farm.water.evaluate import RANK as WATER_RANK, Status
 from tasks import read as tasks_read, services as tasks_services
 
 from .cards import catalogue, render, resolve
@@ -584,11 +584,18 @@ def _alerts(middle, now):
     alerts = list(middle.alerts if middle is not None else ())
     # (a worked-out value is the same QUANTITY as a measured one of its sample only where parameters.SAME_QUANTITY says
     # so: the % of saturation and the mg/L; the NH₃ worked out of a sample whose temperature is critical is a reason of
-    # its own, never left out for sharing a sample with another alert)
-    listed = {(id(reading.sample), reading.code) for reading, _judged, _stale in alerts if not reading.derived}
+    # its own, never left out for sharing a sample with another alert. And it is left out only where the measured one
+    # is listed AT LEAST AS SEVERE: each unit is judged by its own unit's rows, so a measured mg/L at a warning never
+    # hides a worked-out % at critical (REVIEW-FINAL F1): `listed` holds the worst judgement of each measured value)
+    listed = {}
+    for reading, judged, _stale in alerts:
+        if not reading.derived:
+            key = (id(reading.sample), reading.code)
+            listed[key] = min(listed.get(key, WATER_RANK[Status(judged)]), WATER_RANK[Status(judged)])
     for reading, judged, stale in alerts:
         own = (id(reading.sample), parameters.SAME_QUANTITY.get(reading.code))
-        if (reading.value is None and reading.worse is None) or (reading.derived and own in listed):
+        said = reading.derived and own in listed and listed[own] <= WATER_RANK[Status(judged)]
+        if (reading.value is None and reading.worse is None) or said:
             continue                                # a derived value is no second reason beside its own measurement; a
             # value-less one counts where another fresh value judged it (read.worst_fresh), as the page and the alarm
             # count it (the re-check of 2026-11-18, RC-2: a refused NH₃ judged critical by its loop's sample)

@@ -313,7 +313,16 @@ $f$""",
 # ---- the row versions (core.versions) ---------------------------------------------------------------------------
 # The values a soft-deleted row had before its delete, as far as the base class's columns say (core.models.AuditedModel).
 UNDELETED = """'{"is_deleted": false, "deleted_at": null, "deleted_by_id": null}'::jsonb"""
-# The body of core_row_version(key): the version open of the row is closed at the transaction's moment (never before
+# How far before its statement a version may be dated (review 3, M1). A version is stamped with its transaction's start,
+# so that a transaction's changes land together, but never more than this before the statement that writes it: no
+# writer, however long it holds its transaction open (a compromised app role, a session left idle), dates a change
+# further into the past. A writer's own session cannot lift it (it is the function's, run as its owner); the app role's
+# idle_in_transaction_session_timeout and transaction_timeout (deploy/db/sql/roles.sql) end such sessions besides.
+VERSION_LAG = '5 minutes'
+# The moment a change is stamped with (`at`, VERSION_BODY's): its transaction's start, at most VERSION_LAG before the
+# statement.
+STAMP = f"GREATEST(transaction_timestamp(), statement_timestamp() - interval '{VERSION_LAG}')"
+# The body of core_row_version(key): the version open of the row is closed at the change's moment (STAMP; never before
 # its own start; an insert of an id that still has one, rows reloaded with their versions, closes it too: a row has one
 # version at a moment), and an insert or an update opens the next with the row's values whole. `key` (TG_ARGV[0]) is
 # the primary key's column. The versions table is named by its schema.
@@ -327,11 +336,11 @@ VERSION_BODY = """
         INSERT INTO public.core_row_versions (table_name, row_id, valid_from, data)
         VALUES (TG_TABLE_NAME, to_jsonb(NEW) ->> TG_ARGV[0], at, to_jsonb(NEW));
     END IF;"""
-VERSION_DECLARE = '    at timestamptz := transaction_timestamp();\n    began timestamptz;'
+VERSION_DECLARE = f'    at timestamptz := {STAMP};\n    began timestamptz;'
 # The body of core_row_versions_truncated(): a TRUNCATE fires no row trigger, so it closes every version open of its
-# table.
-TRUNCATED_BODY = """
-    UPDATE public.core_row_versions SET valid_to = GREATEST(transaction_timestamp(), valid_from)
+# table, at the change's moment (STAMP).
+TRUNCATED_BODY = f"""
+    UPDATE public.core_row_versions SET valid_to = GREATEST({STAMP}, valid_from)
      WHERE table_name = TG_TABLE_NAME AND valid_to IS NULL;"""
 
 

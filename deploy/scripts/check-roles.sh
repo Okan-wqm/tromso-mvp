@@ -106,6 +106,10 @@ allowed balik_app "SELECT count(*) FROM core_row_versions"
 refused balik_app "BEGIN; CREATE TEMP TABLE handling_rules (LIKE public.handling_rules INCLUDING DEFAULTS); CREATE TRIGGER forged AFTER UPDATE ON pg_temp.handling_rules FOR EACH ROW EXECUTE FUNCTION public.core_row_version('id'); ROLLBACK"
 refused balik_app "BEGIN; CREATE TEMP TABLE core_row_versions (LIKE public.core_row_versions INCLUDING DEFAULTS); ROLLBACK"
 allowed balik_app "BEGIN; DO \$\$ DECLARE before bigint; after bigint; BEGIN SELECT count(*) INTO before FROM public.core_row_versions WHERE table_name = 'handling_rules'; UPDATE public.handling_rules SET version = version + 1 WHERE id = (SELECT id FROM public.handling_rules ORDER BY id LIMIT 1); SELECT count(*) INTO after FROM public.core_row_versions WHERE table_name = 'handling_rules'; IF after <= before THEN RAISE EXCEPTION 'no version kept'; END IF; END \$\$; ROLLBACK"
+# The app role's transactions are kept short (roles.sql; review 3 of production-plan, M1): a session idle in one is ended
+# after 5 minutes, a transaction after an hour.
+equals balik_app "SHOW idle_in_transaction_session_timeout" 5min
+equals balik_app "SHOW transaction_timeout" 1h
 equals balik_app "SELECT count(*) FROM information_schema.table_privileges WHERE grantee = 'balik_app' AND privilege_type IN ('TRUNCATE', 'REFERENCES', 'TRIGGER')" 0
 
 echo "== the ingest role (sensors_ingest): its contract and its rows, nothing else"

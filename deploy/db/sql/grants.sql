@@ -34,3 +34,7 @@ REVOKE UPDATE, DELETE ON alarm_queue_repairs FROM balik_app;
 DO $$ BEGIN
     EXECUTE 'REVOKE TEMPORARY ON DATABASE ' || quote_ident(current_database()) || ' FROM balik_app';
 END $$;
+-- The app role's transaction limits (idle in a transaction 5 minutes, a transaction an hour: review 3 of
+-- production-plan, M1) are role settings, which only a superuser may give another role: they are in roles.sql, and a
+-- farm made before them runs those two ALTER ROLE lines once as postgres (docs/ops/database-roles.md). This step runs as
+-- the owner and cannot; check-roles.sh fails on a farm without them.

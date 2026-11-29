@@ -80,3 +80,46 @@ class SaltAddedFreshWaterTests(WaterTestCase):
                 self.assertIn(reading.judged, (Status.OK, Status.WARNING, Status.CRITICAL))
         self.passes()
         self.assertEqual(self.unevaluated_alarms(), {})
+
+
+class SaltInOneUnitOfALoopTests(WaterTestCase):
+    """Coordinator 2026-11-29: ONE rule for the salinity assumed and the pH scale, the stricter one: salt added to any
+    unit of a loop is in the whole loop's water (`read.one_water`), so no salinity is assumed at any point of it and a
+    pH on another scale is never taken there, at a unit's own point as at the loop point. Both ways: T-02 salted makes
+    T-01's point assume none; nothing salted any more gives every point its 0 back. A unit in another loop is its own
+    water."""
+
+    def setUp(self):
+        super().setUp()
+        from ..models import System
+        from .helpers import point_of
+        from .test_stock import make_unit
+        ras2 = System.objects.create(name='RAS 2', code='R2', site=self.bergen, production_department=self.hall)
+        self.t3 = make_unit('T-03', self.hall, system=ras2)
+        self.mid3 = point_of(self.t3)
+
+    def origin(self, unit, water_origin):
+        Tank.objects.filter(pk=unit.pk).update(water_origin=water_origin)
+
+    def rules(self):
+        """(the salinity assumed at T-01's, T-02's, the loop's and T-03's points, the pH-scale origin of T-01 and T-03)."""
+        units = {unit.pk: unit for unit in Tank.objects.filter(pk__in=[self.t1.pk, self.t3.pk])}
+        assumed = read.assumed_salinities([self.mid1, self.mid2, self.loop, self.mid3])
+        return ([assumed[point.pk] for point in (self.mid1, self.mid2, self.loop, self.mid3)],
+                [read.scale_origin([units[unit.pk]]) for unit in (self.t1, self.t3)])
+
+    def test_salt_in_any_unit_of_a_loop_counts_for_the_whole_loop_both_ways(self):
+        self.assertEqual(self.rules(), ([D(0)] * 4, ['', '']))
+        self.origin(self.t2, Tank.WaterOrigin.SALT_ADDED)
+        self.assertEqual(self.rules(), ([None, None, None, D(0)], [Tank.WaterOrigin.SALT_ADDED, '']))
+        self.origin(self.t2, '')
+        self.assertEqual(self.rules(), ([D(0)] * 4, ['', '']))
+
+    def test_t01s_own_ammonia_is_refused_while_t02_is_salted(self):
+        self.stock()
+        self.limit(NH3, critical_high='0.025', warning_high='0.0125')
+        self.origin(self.t2, Tank.WaterOrigin.SALT_ADDED)
+        self.sample(self.t1, hours=1, tan_mg_l='0.500', ph='7.00', temperature_c='12.0')
+        nh3 = self.unit_water().get(NH3)
+        self.assertEqual((nh3.value, nh3.refused, nh3.judged),
+                         (None, str(read.Context._salinity_refused()), Status.UNEVALUATED))

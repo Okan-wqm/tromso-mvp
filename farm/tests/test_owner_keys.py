@@ -7,8 +7,9 @@ test_derived_fresh.py PlaceKeyTests).
 The guard reads the syntax tree of every module of farm/water (no text pattern): in a key position (a subscript, a
 dict's or a dict comprehension's key, the first argument of get/pop/setdefault, the left side of `in`) it refuses an
 owner's id taken from a point, the shapes the reviews found: `<x>.owner.pk`, `<name>.pk` where `<name>` was bound
-from `<x>.owner` in the same function, and `getattr(<x>, f'{<x>.owner_type}_id')`. Every one of them was in the code
-before (the self-test feeds them back)."""
+from `<x>.owner` in the same function, and `getattr(<x>, f'{<x>.owner_type}_id')`; and anywhere, one value that is the
+id of one row or of another (`a.pk if ... else b.pk`: a point's id or a unit's, page_next's row key). Every one of them
+was in the code before (the self-test feeds them back)."""
 import ast
 from pathlib import Path
 
@@ -51,10 +52,17 @@ def _keys(node):
     return []
 
 
+def _two_kinds_of_id(node):
+    """Whether `node` is one value that is the id of one row or of another (`a.pk if ... else b.pk`)."""
+    return isinstance(node, ast.IfExp) and all(isinstance(branch, ast.Attribute) and branch.attr in ('pk', 'id')
+                                                for branch in (node.body, node.orelse))
+
+
 def bare_owner_keys(source):
-    """[line] of every key position in `source` that holds an owner's bare id."""
+    """[line] of every key position in `source` that holds an owner's bare id, and of every value that is the id of one
+    row or of another."""
     tree = ast.parse(source)
-    found = []
+    found = [node.lineno for node in ast.walk(tree) if _two_kinds_of_id(node)]
     scopes = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))]
     for scope in [tree, *scopes]:
         owners = {target.id for node in ast.walk(scope) if isinstance(node, ast.Assign)
@@ -75,7 +83,7 @@ class NoBareOwnerKeyTests(SimpleTestCase):
 
     def test_the_guard_finds_every_shape_the_reviews_found(self):
         """Each shape as it was in the code (read.middle_points, Context.middles, views._latest, points.share_notes,
-        services._locked_points), and their typed forms, which pass."""
+        services._locked_points, page_next.latest_props), and their typed forms, which pass."""
         bare = [
             'def f(points):\n    return {point.owner.pk: point for point in points}\n',
             'def f(points, middles):\n    return middles.get(points[0].owner.pk)\n',
@@ -84,6 +92,7 @@ class NoBareOwnerKeyTests(SimpleTestCase):
             '    totals[owner.pk] = total\n',
             "def f(point, owners):\n    return owners[getattr(point, f'{point.owner_type}_id')]\n",
             'def f(point, seen):\n    return point.owner.pk in seen\n',
+            "def f(at, point, owner):\n    return f'{at}-{point.pk if point else owner.pk}'\n",
         ]
         for source in bare:
             with self.subTest(source=source):
@@ -93,6 +102,7 @@ class NoBareOwnerKeyTests(SimpleTestCase):
             'def f(point, totals):\n    owner = point.owner\n    totals[owner_key(owner)] = 1\n',
             'def f(tier):\n    return [((SYSTEM, tier.owner.pk), 1)]\n',
             'def f(units, found):\n    return {unit.pk: found[owner_key(unit)] for unit in units}\n',
+            "def f(at, point, owner):\n    return f'{at}-{point.pk if point else place_key(owner)}'\n",
         ]
         for source in typed:
             with self.subTest(source=source):

@@ -23,6 +23,7 @@ from sensors.tests import make_channel, make_connection, make_device, make_forma
 
 from ..models import SamplingPoint, System, Tank
 from ..water import messages, read
+from ..water.evaluate import Status
 from .helpers import may_record
 from .test_stock import make_unit
 from .test_water import WaterTestCase
@@ -181,3 +182,44 @@ class SystemProbesOfASeaUnitWithoutAPointTests(UnitWithoutPointCase):
 
     def test_fresh_water_with_salt_added_a_total_scale_ph_is_refused_for_its_salinity(self):
         self.assert_ph_refused_for_its_salinity(Tank.WaterType.FRESHWATER, Tank.WaterOrigin.SALT_ADDED)
+
+
+class OxygenLimitInTheOtherUnitTests(UnitWithoutPointCase):
+    """The fish's oxygen limit is set in mg/L only (the fixture), the probes measure the saturation in %. Where the % can
+    be put in mg/L it is judged there (`Context.judge`, through `_in_other_unit`); where it cannot (no salinity in sea
+    water, no temperature fresh at its time), it is never "no limit" and silent (owner's standing rule: a value the fish
+    have a limit for is never silent; coordinator 2026-11-29): it cannot be evaluated, saying why, and that is the alarm
+    system's "cannot be evaluated" warning on the unit. At T-01's own point and at T-03 read at its system alike."""
+
+    def judged(self):
+        return [(water.get(OXYGEN_PCT).judged, water.get(OXYGEN_PCT).refused) for water in self.water()]
+
+    def warned(self):
+        """The units with the alarm system's open "cannot be evaluated" warning on their oxygen saturation."""
+        return sorted(alarm.summary.split(':')[0] for alarm in Alarm.objects.filter(
+            clearance__isnull=True, source='system', parameter=OXYGEN_PCT, severity='warning'))
+
+    def test_put_in_mg_l_it_is_judged_there(self):
+        self.probes({OXYGEN_PCT: 40.0, TEMPERATURE: 12.0})          # about 4.3 mg/L, below the critical 6
+        self.live()
+        self.assertEqual(self.judged(), [(Status.CRITICAL, '')] * 2)
+        self.assert_read_everywhere()
+        self.assertEqual(self.warned(), [])
+
+    def test_in_sea_water_without_a_salinity_it_cannot_be_evaluated(self):
+        Tank.objects.filter(pk__in=[self.t1.pk, self.t3.pk]).update(water_type=Tank.WaterType.SALTWATER,
+                                                                     water_origin=Tank.WaterOrigin.SEAWATER)
+        self.probes({OXYGEN_PCT: 90.0, TEMPERATURE: 12.0})
+        self.live()
+        why = str(messages.limit_in_other_unit(OXYGEN, read.Context._salinity_refused()))
+        self.assertEqual(self.judged(), [(Status.UNEVALUATED, why)] * 2)
+        self.assert_read_everywhere()
+        self.assertEqual(self.warned(), ['T-01', 'T-03'])
+
+    def test_without_a_temperature_at_its_time_it_cannot_be_evaluated(self):
+        self.probes({OXYGEN_PCT: 90.0})
+        self.live()
+        why = str(messages.limit_in_other_unit(OXYGEN, messages.NO_TEMPERATURE_AT_ITS_TIME))
+        self.assertEqual(self.judged(), [(Status.UNEVALUATED, why)] * 2)
+        self.assert_read_everywhere()
+        self.assertEqual(self.warned(), ['T-01', 'T-03'])

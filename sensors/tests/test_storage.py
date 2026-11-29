@@ -153,6 +153,43 @@ class MeasurementTests(SensorsCase):
             with self.subTest(days=days), self.assertRaisesMessage(CommandError, '--days is 1 to 366.'):
                 call_command('sensors_storage', '--days', days, stdout=StringIO())
 
+    def test_messages_refused_as_too_old_are_named_by_device_for_the_heartbeat(self):
+        """The review of 2026-11-29, G2: readings refused as too old are kept whole, but not stored: the heartbeat's line
+        (`--too-old MINUTES`) fails naming each device and topic with recent ones, and says ok when none came lately."""
+        from sensors.models import DeadLetter
+        now = timezone.now()
+        out = StringIO()
+        call_command('sensors_storage', '--too-old', '60', stdout=out)
+        self.assertEqual(out.getvalue(), 'ok    no message refused as too old in the last 60 min\n')
+        for minutes, digest, count in ((5, 'a', 7), (30, 'b', 1), (90, 'c', 1)):            # the third: too long ago
+            DeadLetter.objects.create(connection_id=self.connection.pk, device_id=self.device.pk,
+                                      topic=self.device.topic, reason='too_old', payload_sha256=digest * 64,
+                                      payload=b'{}', payload_len=2, count=count, first_at=now - timedelta(days=1),
+                                      last_at=now - timedelta(minutes=minutes))
+        DeadLetter.objects.create(connection_id=self.connection.pk, topic='farm/x', reason='not_json',
+                                  payload_sha256='d' * 64, payload=b'x', payload_len=1, first_at=now, last_at=now)
+        out = StringIO()
+        with self.assertRaisesMessage(CommandError, '1 device(s) or topic(s) send readings older than the late limit'):
+            call_command('sensors_storage', '--too-old', '60', stdout=out)
+        line, = out.getvalue().splitlines()
+        self.assertTrue(line.startswith(f'FAIL  {self.device.code} on {self.device.topic}: 8 message(s) refused as too '
+                                        f'old in the last 60 min (2 kept whole as dead letters, the newest '), line)
+        with self.assertRaisesMessage(CommandError, '--too-old is a number of minutes, at least 1.'):
+            call_command('sensors_storage', '--too-old', '0', stdout=StringIO())
+
+    def test_a_job_that_failed_its_last_run_is_named(self):
+        """G5: a job that is there but fails (job_stats) leaves the rollups behind as silently as a missing one."""
+        from unittest import mock
+        late = one("SELECT job_id FROM timescaledb_information.jobs WHERE proc_name = 'sensors_refresh_late'")
+        at = timezone.now().replace(microsecond=0)
+        with mock.patch.object(storage, 'failed_jobs', return_value=[(late, at)]) as failed:
+            self.assertEqual(storage.problems(), [
+                f'job {late} (sensors_refresh_late) failed its last run ({at:%Y-%m-%d %H:%M} UTC): '
+                'timescaledb_information.job_errors says why'])
+        self.assertIn(late, failed.call_args.args[0])
+        self.assertEqual(len(failed.call_args.args[0]), 6)        # the late job, both refresh and three compressions
+        self.assertEqual(storage.failed_jobs([late]), [])          # the real read: no run has failed here
+
 
 class ReadOnlyTests(TransactionTestCase):
     """The command reads in a read-only transaction of its own: a write slipped into it is refused by the database."""

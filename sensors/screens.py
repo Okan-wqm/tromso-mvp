@@ -5,7 +5,7 @@ reads them."""
 from core.datamap import Screen, computed, no, system
 
 from .forms import DeviceMoveForm
-from .views import alarm_events, dead_letter_resolve, dead_letters, device_move, home
+from .views import alarm_events, dead_letter_payload, dead_letter_resolve, dead_letters, device_move, home
 
 INGEST = 'written by the ingest service (sensors/CONTRACT.md), never by a page'
 MIGRATION = 'one row written by migration sensors 0001; the contract is changed by a migration, never by a page'
@@ -48,7 +48,7 @@ SCREENS = {
         create=no(INGEST), edit=(dead_letter_resolve,),
         delete=no('pruned after 90 days by manage.py sensors_housekeeping, but one refused as too old: it holds a '
                   'reading and is kept for ever'),
-        read=(dead_letters, home),
+        read=(dead_letters, dead_letter_payload, home),
         note='The message is evidence: only its resolution is set, by a person (logged).',
         columns={'*': computed('what the ingest service could not store, counted'),
                  'resolved_at': system('set when a person marks it resolved'),

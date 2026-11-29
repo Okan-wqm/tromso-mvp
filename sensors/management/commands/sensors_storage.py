@@ -4,6 +4,10 @@
 the rollups whole there, the readings and every rollup compressed per channel); one line per problem and exit 1, else one line and exit 0. The heartbeat runs it
 (deploy/scripts/heartbeat.sh) and the go-live stack proves it on a fresh installation.
 
+`manage.py sensors_storage --too-old MINUTES`: each device and topic whose messages were refused as too old (older than
+the contract's late limit) in the last MINUTES, and exit 1 when there are any: their readings are kept whole as dead
+letters but not stored. The heartbeat runs it (HEARTBEAT_TOO_OLD_MINUTES, 60).
+
 `manage.py sensors_storage [--days 7]`: the pilot's week-1 measurement (docs/ops/GO-LIVE-CHECKLIST.md; the sensor-tiers
 consensus, B.5): the stored readings (every row, good or bad) per channel and UTC day over the last whole days, each
 channel's code, quantity and how it is stored (every value, or a deadband with its heartbeat), then each channel's mean
@@ -31,6 +35,9 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument('--check', action='store_true', help='Check the storage; exit 1 on a problem.')
         parser.add_argument('--days', type=int, default=7, help='Whole UTC days measured, ending at the last midnight.')
+        parser.add_argument('--too-old', type=int, metavar='MINUTES',
+                            help='Name the devices whose messages were refused as too old in the last MINUTES; exit 1 '
+                                 'when there are any.')
 
     def handle(self, *args, **options):
         outer = connection.in_atomic_block
@@ -38,6 +45,8 @@ class Command(BaseCommand):
             if not outer:          # its own transaction (a caller's is the caller's to set)
                 with connection.cursor() as cursor:
                     cursor.execute('SET TRANSACTION READ ONLY')
+            if options['too_old'] is not None:
+                return self.too_old(options['too_old'])
             if options['check']:
                 return self.check_storage()
             if not 1 <= options['days'] <= 366:
@@ -52,6 +61,21 @@ class Command(BaseCommand):
             raise CommandError(f"{len(found)} problem(s) with the sensor data's storage (README, Sensors, Storage).")
         self.stdout.write("ok    no job deletes sensor data by age; the rollups' jobs are there; the readings and every "
                           'rollup are compressed per channel')
+
+    def too_old(self, minutes):
+        """The heartbeat's line on readings refused as too old (kept whole as dead letters, but not readings: a device
+        clock reset to an old date, a backlog replayed past the late limit): each device and topic, exit 1."""
+        if minutes < 1:
+            raise CommandError('--too-old is a number of minutes, at least 1.')
+        found = storage.too_old_since(timezone.now() - timedelta(minutes=minutes))
+        if found:
+            for device, topic, letters, messages, last in found:
+                self.stdout.write(f'FAIL  {device or "(no device)"} on {topic}: {messages} message(s) refused as too old '
+                                  f'in the last {minutes} min ({letters} kept whole as dead letters, the newest '
+                                  f'{last:%Y-%m-%d %H:%M} UTC): their readings are not stored')
+            raise CommandError(f'{len(found)} device(s) or topic(s) send readings older than the late limit '
+                               '(Sensors › Dead letters, reason "Older than the late limit").')
+        self.stdout.write(f'ok    no message refused as too old in the last {minutes} min')
 
     def measure(self, days):
         end = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)

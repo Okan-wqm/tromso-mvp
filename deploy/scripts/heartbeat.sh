@@ -14,7 +14,12 @@
 #   backup      the backup service healthy: its last dump, base backup and ship done and none overdue, its archiver ok
 #   sensors     a reading stored within HEARTBEAT_SILENCE_MINUTES (30); 0 turns it off (a farm without sensors yet)
 #   storage     the sensor data's storage as it must be (manage.py sensors_storage --check, in the jobs service): no job
-#               deletes sensor data by age, the readings and every rollup compressed per channel
+#               deletes sensor data by age (no retention policy, no job calling drop_chunks), the rollups' refresh,
+#               compression and daily jobs there and none failing, the late limit inside their window, the readings and
+#               every rollup compressed per channel
+#   too old     no message refused as too old in the last HEARTBEAT_TOO_OLD_MINUTES (60; 0 turns it off): each such
+#               message is kept whole as a dead letter, but its readings are not stored (manage.py sensors_storage
+#               --too-old names the devices)
 set -u
 cd "$(dirname "$0")/.." || exit 1
 ENV_FILE=${ENV_FILE:-farm.env}
@@ -28,6 +33,7 @@ SECRETS_DIR=$(setting SECRETS_DIR ./secrets)
 DISK_PERCENT=$(setting HEARTBEAT_DISK_PERCENT 80)
 CERT_DAYS=$(setting HEARTBEAT_CERT_DAYS 21)
 SILENCE_MINUTES=$(setting HEARTBEAT_SILENCE_MINUTES 30)
+TOO_OLD_MINUTES=$(setting HEARTBEAT_TOO_OLD_MINUTES 60)
 URL=$(setting HEARTBEAT_URL '')
 FAIL_URL=$(setting HEARTBEAT_FAIL_URL '')
 report=""
@@ -84,6 +90,14 @@ case "$storage" in
   ok*) ok "sensors storage: no job deletes sensor data by age; every rollup compressed per channel" ;;
   *) bad "sensors storage: $(echo "$storage" | grep -v '^$' | tr '\n' ' ')" ;;
 esac
+
+if [ "$TOO_OLD_MINUTES" -gt 0 ]; then
+  too_old=$($COMPOSE exec -T jobs python manage.py sensors_storage --too-old "$TOO_OLD_MINUTES" 2>&1)
+  case "$too_old" in
+    ok*) ok "sensors: no message refused as too old in the last $TOO_OLD_MINUTES min" ;;
+    *) bad "sensors: readings refused as too old: $(echo "$too_old" | grep -v '^$' | tr '\n' ' ')" ;;
+  esac
+fi
 
 printf '%s' "$report"
 if [ "$failed" = 0 ]; then

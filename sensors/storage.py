@@ -16,8 +16,13 @@ B.2):
   segmenting at all, and an unsegmented rollup read a year's chart 5 to 13 times slower and a month in a 1,000-channel
   install up to 70 times (the panel's A6). A chunk keeps the settings it was compressed with: each compressed chunk is
   checked too.
+The jobs must also not have failed their last run (`job_stats`): a refresh policy or the daily job failing every day
+leaves the rollups behind as silently as a missing one.
 The dead letters are not a job's: Django deletes those older than 90 days (`manage.py sensors_housekeeping`), never one
-refused as too old, which holds readings; this module reads the database's jobs and catalogue only."""
+refused as too old, which holds readings; this module reads the database's jobs and catalogue only.
+What it cannot see (README, Sensors, Storage): a job that calls a function that calls `drop_chunks` (one level away),
+a job or a person that DELETEs readings by age, a host cron or `pg_cron` doing either; and it matches the daily job by
+its name, not its body."""
 import json
 
 from django.db import connection
@@ -86,6 +91,12 @@ def jobs():
         'AND p.proname = j.proc_name), false) FROM timescaledb_information.jobs j ORDER BY j.job_id')]
 
 
+def failed_jobs(job_ids):
+    """[(job id, when its last run started)] of the jobs of `job_ids` whose last run failed."""
+    return _rows("SELECT job_id, last_run_started_at FROM timescaledb_information.job_stats "
+                 "WHERE job_id = ANY(%s) AND last_run_status = 'Failed' ORDER BY job_id", [job_ids])
+
+
 def problems():
     """[str]: each way the storage is not as it must be (the module's list); [] when it is."""
     found = []
@@ -110,6 +121,13 @@ def problems():
     if not any(proc == LATE_JOB for _job, proc, _table, _config, _drops in scheduled):
         found.append(f'the daily job {LATE_JOB} is missing: readings written before the refresh window would not reach '
                      f'the rollups')
+    # A job that is there but fails: the rollups (or the compression) fall behind as silently as without it.
+    watched = {job: (proc, names.get(table, '')) for job, proc, table, _config, _drops in scheduled
+               if proc == LATE_JOB or (proc, names.get(table)) in set(wanted)}
+    for job, at in failed_jobs(list(watched)):
+        proc, table = watched[job]
+        found.append(f'job {job} ({proc}{" of " + table if table else ""}) failed its last run ({at:%Y-%m-%d %H:%M} '
+                     f'UTC): timescaledb_information.job_errors says why')
     window = f'{REFRESH_WINDOW_DAYS} days'
     for _job, proc, table, config, _drops in scheduled:
         if proc == 'policy_refresh_continuous_aggregate' and names.get(table) in known \
@@ -158,3 +176,13 @@ def sizes():
                             [view])[0]
     found['database'] = (_rows('SELECT pg_database_size(current_database())')[0][0], None)
     return found
+
+
+def too_old_since(since):
+    """[(device code, topic, letters, messages, the newest's receipt)]: the dead letters refused as too old whose last
+    message arrived at or after `since`, per device and topic (a device's code is '' when no device matched). Each holds
+    readings the ingest did not store (a device clock reset to an old date, a backlog replayed past the late limit):
+    the heartbeat says them (`manage.py sensors_storage --too-old`)."""
+    return _rows("SELECT coalesce(d.code, ''), l.topic, count(*), sum(l.count), max(l.last_at) "
+                 'FROM sensors_dead_letter l LEFT JOIN sensors_device d ON d.id = l.device_id '
+                 "WHERE l.reason = 'too_old' AND l.last_at >= %s GROUP BY 1, 2 ORDER BY 1, 2", [since])

@@ -42217,6 +42217,16 @@
             },
             {
               "how": "view",
+              "label": "sensors.views.dead_letter_payload",
+              "url_names": [
+                "sensors:dead_letter_payload"
+              ],
+              "routes": [
+                "/sensors/dead-letters/<int:pk>/payload/"
+              ]
+            },
+            {
+              "how": "view",
               "label": "sensors.views.home",
               "url_names": [
                 "sensors:home"
@@ -42250,7 +42260,9 @@
         "core/tests_workspaces.py",
         "sensors/tests/test_contract.py",
         "sensors/tests/test_operations.py",
-        "sensors/tests/test_services.py"
+        "sensors/tests/test_services.py",
+        "sensors/tests/test_storage.py",
+        "alarms/tests/test_clock.py"
       ]
     },
     {

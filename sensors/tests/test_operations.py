@@ -169,6 +169,39 @@ class DeadLetterTests(SensorsCase):
     def test_the_reason_filter(self):
         self.assertNotContains(self.client.get(reverse('sensors:dead_letters'), {'reason': 'bad_time'}), 'farm/x')
 
+    def test_a_whole_message_kept_as_too_old_is_cut_in_the_list_and_downloaded_whole(self):
+        """The review of 2026-11-29, G7: a too_old letter keeps its whole message (up to 64 KiB, its readings); the list
+        shows its first 4096 bytes (a page of a hundred stays small) and links its download, the bytes as stored."""
+        now = timezone.now()
+        whole = bytes(range(256)) * 256                                    # 65,536 bytes
+        letter = DeadLetter.objects.create(
+            connection_id=self.connection.pk, topic='farm/old', reason='too_old',
+            payload_sha256=hashlib.sha256(whole).hexdigest(), payload=whole, payload_len=len(whole), first_at=now,
+            last_at=now)
+        download = reverse('sensors:dead_letter_payload', args=[letter.pk])
+        for next_ui in (False, True):
+            with self.subTest(next_ui=next_ui):
+                page = self.client.get(reverse('sensors:dead_letters'), {'ui': 'next'} if next_ui else {})
+                self.assertContains(page, download)
+                self.assertContains(page, 'the first 4096 shown')
+                self.assertContains(page, whole[:4096].hex())
+                self.assertNotContains(page, whole[:4097].hex())
+                self.assertLess(len(page.content), 200_000)
+                self.assertContains(page, 'never one refused as too old')
+        got = self.client.get(download)
+        self.assertEqual(got.status_code, 200)
+        self.assertEqual(b''.join(got.streaming_content) if got.streaming else got.content, whole)
+        self.assertEqual((got['Content-Type'], got['X-Content-Type-Options']), ('application/octet-stream', 'nosniff'))
+        self.assertEqual(got['Content-Disposition'], f'attachment; filename="dead-letter-{letter.pk}.bin"')
+        short = reverse('sensors:dead_letter_payload', args=[self.letter.pk])
+        self.assertEqual(self.client.get(short).content, b'<script>alert(1)</script>\xff')
+        self.assertNotContains(self.client.get(reverse('sensors:dead_letters')), short)      # nothing cut: no link
+
+    def test_the_whole_message_needs_the_right_to_read_dead_letters(self):
+        stranger = get_user_model().objects.create_user('stranger', 'stranger@example.com', 'x')
+        self.client.force_login(stranger)
+        self.assertEqual(self.client.get(reverse('sensors:dead_letter_payload', args=[self.letter.pk])).status_code, 403)
+
     def test_a_person_resolves_one_and_it_is_logged(self):
         response = self.client.post(reverse('sensors:dead_letter_resolve', args=[self.letter.pk]))
         self.assertEqual(response.status_code, 302)

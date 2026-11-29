@@ -16,7 +16,7 @@ from django.utils import timezone
 from sensors import quality
 from sensors.models import (Calibration, Channel, ChannelState, Contract, DeadLetter, Device, DeviceState,
                             IngestStatus, QualityFlag)
-from sensors.models.runtime import MAX_MESSAGE, MAX_PAYLOAD
+from sensors.models.runtime import LATE_LIMIT_DAYS, MAX_MESSAGE, MAX_PAYLOAD
 
 from . import SensorsCase, make_channel, make_connection, make_device, make_format, one, rows
 
@@ -151,6 +151,59 @@ class ContractRowTests(TestCase):
         Contract.objects.update(late_limit_days=73)
         self.assertEqual(Contract.objects.get().late_limit_days, 73)
 
+    def unapplied_0020(self, late_limit_days):
+        """The release's pre-flight on sensors 0020 as if it were not applied yet, the contract's limit as before it."""
+        from django.db.migrations.loader import MigrationLoader
+
+        from core.management.commands.check_pending_constraints import pending_checks, refused
+        migration = MigrationLoader(connection).graph.nodes[('sensors', '0020_late_limit_60')]
+        with connection.cursor() as cursor:
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')         # no pending trigger events on an altered table
+            cursor.execute('ALTER TABLE sensors_contract DROP CONSTRAINT chk_sensors_contract_late_limit')
+            cursor.execute('UPDATE sensors_contract SET late_limit_days = %s', [late_limit_days])
+        found = pending_checks(connection, [(migration, False)])
+        return {name: count for _migration, name, count in found}, refused(found)
+
+    def test_the_pre_flight_lets_0020_correct_the_late_limit_it_narrows(self):
+        """The review of 2026-11-29, G3: sensors 0020 sets the contract's 728 days to 60 before it adds the CHECK of 1
+        to 73, and says so (`corrects`): the release's pre-flight counts the row and does not stop for it."""
+        found, stops = self.unapplied_0020(728)
+        self.assertEqual(found, {'chk_sensors_contract_late_limit': 1, 'chk_sensors_dead_letter_payload': 0})
+        self.assertEqual(stops, [])
+
+    def test_the_pre_flight_sees_a_check_inside_separate_database_and_state_and_stops_for_its_rows(self):
+        """A CHECK added among a SeparateDatabaseAndState's database operations is tried like any other, and stops the
+        release when the migration does not say it corrects the rows itself."""
+        from django.db import migrations, models
+        from django.db.migrations.loader import MigrationLoader
+
+        from core.management.commands.check_pending_constraints import pending_checks, refused
+        real = MigrationLoader(connection).graph.nodes[('sensors', '0020_late_limit_60')]
+        check = models.CheckConstraint(condition=models.Q(late_limit_days__lte=73), name='chk_tried_inside')
+        hidden = type('Migration', (migrations.Migration,), {'operations': [migrations.SeparateDatabaseAndState(
+            database_operations=[migrations.AddConstraint(model_name='contract', constraint=check)])]})(
+            real.name, real.app_label)
+        with connection.cursor() as cursor:
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')         # no pending trigger events on an altered table
+            cursor.execute('ALTER TABLE sensors_contract DROP CONSTRAINT chk_sensors_contract_late_limit')
+            cursor.execute('UPDATE sensors_contract SET late_limit_days = 728')
+        found = pending_checks(connection, [(hidden, False)])
+        self.assertEqual([(name, count) for _migration, name, count in found], [('chk_tried_inside', 1)])
+        self.assertEqual([(name, count) for _migration, name, count in refused(found)], [('chk_tried_inside', 1)])
+
+    def test_0020_keeps_a_late_limit_already_60_or_smaller(self):
+        """Its UPDATE sets 60 only where the limit is above it: one the farm chose smaller stays (G3)."""
+        from django.db.migrations.loader import MigrationLoader
+        migration = MigrationLoader(connection).graph.nodes[('sensors', '0020_late_limit_60')]
+        update = next(operation.sql for operation in migration.operations if hasattr(operation, 'sql'))
+        for before, after in ((728, 60), (73, 60), (61, 60), (60, 60), (30, 30), (1, 1)):
+            with self.subTest(before=before), connection.cursor() as cursor:
+                cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
+                cursor.execute('ALTER TABLE sensors_contract DROP CONSTRAINT IF EXISTS chk_sensors_contract_late_limit')
+                cursor.execute('UPDATE sensors_contract SET late_limit_days = %s', [before])
+                cursor.execute(update)
+                self.assertEqual(Contract.objects.get().late_limit_days, after)
+
     def test_a_second_row_is_refused(self):
         from django.db import IntegrityError, transaction
         with self.assertRaises(IntegrityError), transaction.atomic():
@@ -262,6 +315,15 @@ class RuntimeTableTests(SensorsCase):
         self.assertEqual(MAX_MESSAGE, 64 * 1024)          # the ingest's decode::MAX_PAYLOAD
         ingest = (Path(settings.BASE_DIR) / 'sensors-ingest' / 'src' / 'decode.rs').read_text(encoding='utf-8')
         self.assertIn('pub const MAX_PAYLOAD: usize = 64 * 1024;', ingest)
+
+    def test_the_ingest_without_a_configuration_holds_the_contracts_own_limits(self):
+        """timerule::DEFAULT_LIMITS (the /decode preview with no configuration loaded) is the contract's defaults: the
+        late limit of 60 days (LATE_LIMIT_DAYS) and the future skew (the review of 2026-11-29, G8)."""
+        contract = Contract.objects.get()
+        self.assertEqual((contract.future_skew_s, contract.late_limit_days), (60, LATE_LIMIT_DAYS))
+        timerule = (Path(settings.BASE_DIR) / 'sensors-ingest' / 'src' / 'timerule.rs').read_text(encoding='utf-8')
+        self.assertIn('pub const DEFAULT_LIMITS: Limits = Limits { future_skew_s: '
+                      f'{contract.future_skew_s}, late_limit_days: {LATE_LIMIT_DAYS} }};', timerule)
 
     def test_the_writer_gets_its_defaults_from_the_database(self):
         with connection.cursor() as cursor:

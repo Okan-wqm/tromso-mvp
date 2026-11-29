@@ -3915,11 +3915,11 @@ Messages the ingest service could not store, kept as evidence and counted.
 - **create**: none, by design: written by the ingest service (sensors/CONTRACT.md), never by a page
 - **edit**: sensors.views.dead_letter_resolve (`/sensors/dead-letters/<int:pk>/resolve/`)
 - **delete**: none, by design: pruned after 90 days by manage.py sensors_housekeeping, but one refused as too old: it holds a reading and is kept for ever
-- **read**: sensors.views.dead_letters (`/sensors/dead-letters/`); sensors.views.home (`/sensors/`)
+- **read**: sensors.views.dead_letters (`/sensors/dead-letters/`); sensors.views.dead_letter_payload (`/sensors/dead-letters/<int:pk>/payload/`); sensors.views.home (`/sensors/`)
 - **how it works**: The message is evidence: only its resolution is set, by a person (logged).
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_dead_letter (never shown: payload)
 - **constraints**: uq_sensors_dead_letter_message (unique: connection_id, topic, reason, payload_sha256); chk_sensors_dead_letter_reason (check); chk_sensors_dead_letter_hash (check); chk_sensors_dead_letter_payload (check); chk_sensors_dead_letter_len (check); chk_sensors_dead_letter_count (check); chk_sensors_dead_letter_times (check); chk_sensors_dead_letter_resolved (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_workspaces.py` and 3 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_workspaces.py` and 5 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

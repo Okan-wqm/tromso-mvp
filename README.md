@@ -4678,9 +4678,13 @@ the device.
   rollup up to a day, and the site's local days from the hours (a day the clocks go back has 25 hours)
   (`read.tier_of`); a window's edge or a move inside a bucket is read from the raw readings for that part only
   (`read.parts_of`). Each rollup is real time, refreshes over the last 75 days (every five minutes, every hour), is
-  compressed after 90 days and kept for ever; a daily job refreshes both over everything before those 75 days (only
-  the stretches whose readings changed cost anything: a reading written there by hand, a stretch left out), so no
-  reading stays out of a rollup for more than a day. sensors 0019 rolled the readings older than the window up once, a
+  compressed after 90 days and kept for ever; a daily job refreshes both over everything before those 75 days, so no
+  reading stays out of a rollup for more than a day. A day with no change there costs it nothing (35 ms); a write
+  there costs the whole time span the write touched, for every channel: the rollups log the span of a transaction's
+  rows per chunk, so one transaction with rows a year apart re-materialises that year of both rollups for all
+  channels (225 days at 50 channels took 242 s in the second review's measurement; it blocks neither the ingest, the
+  reads nor the policies). Only a person writes there at a late limit of 60 days (an import, a repair): one day per
+  transaction. sensors 0019 rolled the readings older than the window up once, a
   day into the window (the first refreshes round inward to whole buckets: ending at the window's start left a bucket or
   two out). Both are compressed per channel
   in time order, said explicitly (sensors 0018): TimescaleDB 2.25 changed the default to no segmenting at all, and a
@@ -4693,9 +4697,15 @@ the device.
 - **Checked, not trusted**: `sensors/storage.py` is the one definition of the above (no retention job on the readings
   or a rollup and no job that calls `drop_chunks`; each rollup's refresh policy over 75 days, the daily job and the
   compression policies there; the late limit a day inside the window; the rollups exactly the ones the code reads,
-  `read.ROLLUPS`; the readings and every rollup compressed per channel, the hypertables' settings and every compressed
-  chunk's). The database check `sensors.W002`, `manage.py sensors_storage --check` in the heartbeat every five minutes
-  and the go-live stack on a new installation (`deploy/ci/stack.sh` data) read it.
+  `read.ROLLUPS`; none of those jobs failing its last run; the readings and every rollup compressed per channel, the
+  hypertables' settings and every compressed chunk's). It cannot see a job that calls a function that calls
+  `drop_chunks`, a job or a person deleting readings by age with DELETE, nor a host cron or `pg_cron` doing either,
+  and it knows the daily job by its name. **Readings refused as too old are loud**: the heartbeat fails on any in
+  its last hour (`manage.py sensors_storage --too-old 60`, naming the device and topic), and the device's clock alarm
+  says it ("Device clock is more than 60 days behind: its messages are refused as too old and kept as dead letters",
+  also on the device list), measured from the dead letters (`sensors/clock.py`) where no good value can measure a
+  clock reset to an old date. The database check `sensors.W002`, `manage.py sensors_storage --check` in the heartbeat
+  every five minutes and the go-live stack on a new installation (`deploy/ci/stack.sh` data) read the rules.
 - **Every look-up of the newest reading at or before a moment has a lower time bound** (B.3): the value at a moment
   (`read.value_at`), the water's sources (`sensors/provider.py` `values_at`), an alarm rule's rate and the replay all
   go through `read.newest` or its SQL (`read.newest_sql`): first no further back than a week (or the look-up's own
@@ -4755,8 +4765,9 @@ the device.
   and every rollup compressed per channel), one line and exit 0 when it holds, a line per problem and exit 1 when not;
   the heartbeat runs it every five minutes. `manage.py sensors_storage [--days 7]`, the pilot's week-1 measurement,
   prints the stored rows (good and bad) per channel and UTC day over the last whole days, each channel's mean a day and
-  how it is stored, and the readings', the rollups' and the database's bytes on disk. Both only read, in a read-only
-  transaction.
+  how it is stored, and the readings', the rollups' and the database's bytes on disk. `--too-old MINUTES` names each
+  device and topic whose messages were refused as too old in the last MINUTES and exits 1 (the heartbeat, every five
+  minutes, `HEARTBEAT_TOO_OLD_MINUTES`). All of it only reads, in a read-only transaction.
 - `manage.py bench_sensors --confirm-database NAME` writes synthetic readings into a database named on the command line
   (never a farm's) and prints the storage and read figures, the replay's page and its diagrams included (`--frames`,
   `--measure-only` to time rows already there, refreshed and compressed).
@@ -7543,11 +7554,11 @@ under the wrong kind, fails.
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
 | `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs, every hour, once the production deployment has landed; by hand until then (the pages only read and say when it is behind) |
 | `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings) | A daily job |
-| `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
+| `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); with `--too-old MINUTES` the devices whose messages were refused as too old lately (exit 1 when any); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
 | `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | An operator, after the sensors configuration changed (the broker reloads the files) |
 | `sensors_ingest_role` | sensors | product | Lets the ingest's database role sign in with the password in a file, or stops it | An operator, at set-up |
 | `hr_roles` | hr | product | Creates the Production manager and Production worker roles when missing | An operator, at set-up |
-| `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add; names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
+| `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add (inside a `SeparateDatabaseAndState` too; a migration that puts the rows right itself first names the CHECK in its `corrects`); names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
 | `private_log_values` | core | product | The conversion of migration `core/0011` again: plain values under private labels in the activity log made private (`--dry-run`) | The database administrator (docs/erasure.md) |
 | `erase_stranger_address` | core | product | Erases, on the data-protection officer's instruction, an address an invitation was mis-sent to: in `account_mails` and in the activity log's rows of the account (a dry run unless `--apply`; it checks only that no account has the address now) | The database administrator (docs/erasure.md, step 8) |
 | `core_rev_drop_hypertable_triggers` | core | product | Drops the revision triggers of every tracked hypertable before a TimescaleDB update (which cannot rename a chunk's constraint trigger); drops nothing and names it when another constraint trigger sits on a hypertable | `deploy/scripts/timescaledb-move.sh`, before `ALTER EXTENSION timescaledb UPDATE`; `core_rev_repair` after it (Revisions) |

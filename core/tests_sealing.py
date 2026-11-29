@@ -209,7 +209,8 @@ RAW_SQL = {
     'alarms/engine.py:_lock': 'an advisory lock, no rows',
     'alarms/outbox.py:_claim': 'an advisory lock per notification, no rows',
     'alarms/outbox.py:_release': 'an advisory lock per notification, no rows',
-    'alarms/services.py:_bounded': "the statement timeout of the queues' check, set and put back: a setting, no row",
+    'alarms/services.py:_bounded': "the queues' check's statement timeout and parallel workers, set and put back, and its "
+                                   'advisory lock (QUEUES_LOCK): settings and a lock, no row',
     'alarms/services.py:_set_open': 'writes an alarm subject’s state for an alarm the engine raises, as the system',
     'alarms/worker.py:Worker._finish': 'the worker’s advisory lock, no rows',
     'alarms/worker.py:Worker._holds': 'the worker’s backend pid, no rows',

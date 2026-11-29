@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
+from django.db.models.functions import Now
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -216,15 +217,16 @@ def _bounded(timeout):
                        "set_config('max_parallel_workers_per_gather', %s, true)", [timeout_before, parallel_before])
 
 
-def repair_queues(now, timeout):
+def repair_queues(timeout):
     """The alarm worker's check of the alarms' two queues (alarms.checks QUEUES, the check of alarms.W001 and W002), in
     one transaction of its own, each statement bounded by `timeout` seconds (a check cut off raises, and is said):
-    when one is out of step, a repair row (alarms.AlarmQueueRepair, logged as critical) whose trigger repairs both from
-    what they stand for, as the database's owner; then the check again, which must find nothing, or this raises and
-    the transaction rolls the repair back. Returns the rows repaired (0: both held), or None when another check is
-    under way (one at a time, by QUEUES_LOCK: two workers across a change of lead never repair at once, review 5, L4).
-    Never in a pass: the worker's queues' thread runs it (alarms/worker.py), so it never stands between a value and
-    its alarm."""
+    when one is out of step, a repair row (alarms.AlarmQueueRepair, logged as critical; stamped with the database's time
+    inside the locked transaction, so the repairs' moments only grow and none is passed over as said, review 6, N2) whose
+    trigger repairs both from what they stand for, as the database's owner; then the check again, which must find
+    nothing, or this raises and the transaction rolls the repair back. Returns the rows repaired (0: both held), or
+    None when another check is under way (one at a time, by QUEUES_LOCK: two workers across a change of lead never
+    repair at once, review 5, L4). Never in a pass: the worker's queues' thread runs it (alarms/worker.py), so it
+    never stands between a value and its alarm."""
     from .checks import QUEUES, queue_holds
     with transaction.atomic(), _bounded(timeout) as alone:
         if not alone:
@@ -235,7 +237,7 @@ def repair_queues(now, timeout):
         rows = sum(len(ids) for _queue, held in found for ids in held)
         if not rows:
             return 0
-        repair = AlarmQueueRepair.objects.create(repaired_at=now, rows_repaired=rows,
+        repair = AlarmQueueRepair.objects.create(repaired_at=Now(), rows_repaired=rows,
                                                  found=_fit(AlarmQueueRepair, 'found', '; '.join(said)))
         left = [queue.table for queue in QUEUES if any(queue_holds(queue) or ())]
         if left:

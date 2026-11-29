@@ -16,7 +16,6 @@ from unittest import mock, skipUnless
 
 from django.db import DatabaseError, OperationalError, connection, connections, transaction
 from django.test import TransactionTestCase, override_settings
-from django.utils import timezone
 
 from core.models import AuditLog
 from sensors.models import AlarmEvent, AlarmRule
@@ -134,7 +133,7 @@ class QueueRepairTests(RepairWorld, AlarmsCase):
         AlarmEvent.objects.create(rule=self.rule, channel_no=self.channel.channel_no, opened_at=self.now, peak=4)
         immediately('TRUNCATE alarm_unmirrored_events')
         self.assertEqual([[len(ids) for ids in held] for held in self.held()], [[0, 1], [1, 0]])
-        self.assertEqual(services.repair_queues(self.now, worker.QUEUE_CHECK_TIMEOUT), 2)
+        self.assertEqual(services.repair_queues(worker.QUEUE_CHECK_TIMEOUT), 2)
         self.assertEqual(AlarmQueueRepair.objects.get().found, 'alarm_open: 1 wrong; alarm_unmirrored_events: 1 missing')
         self.assertEqual(self.held(), [([], []), ([], [])])
 
@@ -200,7 +199,7 @@ class QueueRepairTests(RepairWorld, AlarmsCase):
         """Review 4, L3: a trigger refuses every change and delete, as on the alarms' other history."""
         self.open('kept')
         immediately('TRUNCATE alarm_open')
-        services.repair_queues(self.now, worker.QUEUE_CHECK_TIMEOUT)
+        services.repair_queues(worker.QUEUE_CHECK_TIMEOUT)
         for statement in ("UPDATE alarm_queue_repairs SET found = 'x'", 'DELETE FROM alarm_queue_repairs'):
             with self.subTest(statement=statement), self.assertRaisesMessage(DatabaseError, 'append-only'), \
                     transaction.atomic():
@@ -303,22 +302,72 @@ class ScheduleTests(RepairWorld, AlarmsCase):
         (its session set), and the check passes."""
         made = self.worker(check=mock.Mock(return_value=0))
         opened = []
+        made.reset.reset_mock()
         with mock.patch.object(connections['default'], 'is_usable', return_value=False), \
-                mock.patch.object(connections['default'], 'close') as closed, \
                 mock.patch.object(made, '_session', side_effect=lambda: opened.append(1)):
             self.assertIs(made.checker_round(), True)
-        self.assertEqual((made._queues_failed, opened, closed.call_count), (False, [1], 1))
+        self.assertEqual((made._queues_failed, opened, made.reset.call_count), (False, [1], 1))   # closed, opened
+
+    def test_a_check_that_never_ends_is_said_as_failed(self):
+        """Review 6, N1: no check ended for QUEUE_CHECK_EVERY + QUEUE_CHECK_STALL since the lead was taken, or since
+        the last one ended: the pass says the step 'queues' failed (a thread hung, the lock held by another), once
+        logged; a check that ends puts it right."""
+        made = self.worker(run_pass=mock.Mock(return_value=engine.Summary()), check=mock.Mock(return_value=0))
+        bound = worker.QUEUE_CHECK_EVERY + worker.QUEUE_CHECK_STALL
+        made.clock.now += bound
+        self.assertIsNone(made.queues_said())                         # (not yet: the lead's first check under way)
+        made.clock.now += 1
+        with self.assertLogs('alarms.worker', level='ERROR') as logged:
+            self.assertIs(made.queues_said(), True)
+            self.assertIs(made.queues_said(), True)
+        self.assertEqual(len(logged.output), 1)
+        self.assertIn('has not finished a check of its queues', logged.output[0])
+        made._pass()
+        self.assertEqual(made.run_pass.call_args.kwargs['outside'], {'queues': True})
+        self.assertTrue(made.check_round())
+        self.assertIs(made.queues_said(), False)
+        made.clock.now += bound + 1                                   # the next one never ends either
+        with self.assertLogs('alarms.worker', level='ERROR'):
+            self.assertIs(made.queues_said(), True)
+
+    def test_another_check_under_way_again_and_again_is_said_as_a_warning(self):
+        """Review 6, N1: from the QUEUE_CHECK_BUSY_SAID-th look in a row on."""
+        made = self.worker(check=mock.Mock(return_value=None))
+        for _look in range(worker.QUEUE_CHECK_BUSY_SAID - 1):
+            self.assertFalse(made.check_round())
+            made.clock.now += worker.QUEUE_CHECK_RETRY
+        with self.assertLogs('alarms.worker', level='WARNING') as logged:
+            self.assertFalse(made.check_round())
+        self.assertIn(f'another check of its queues under way {worker.QUEUE_CHECK_BUSY_SAID} times', logged.output[0])
 
     def test_a_repair_is_said_from_its_row_whatever_became_of_the_worker(self):
         """Review 5, L1: a repair whose worker stopped before its next pass is said by the next pass that runs, once."""
         self.open('kept')
         immediately('TRUNCATE alarm_open')
-        self.assertEqual(services.repair_queues(self.now, worker.QUEUE_CHECK_TIMEOUT), 1)   # (the worker then gone)
+        self.assertEqual(services.repair_queues(worker.QUEUE_CHECK_TIMEOUT), 1)   # (the worker then gone)
         engine.run_once(self.now)                                     # any pass: the next worker's, or run_alarms
         self.assertIn('1 row(s) repaired', self.said().get().summary)
         self.assertEqual(sources._unsaid_repairs(), (0, None))
         engine.run_once(self.now + timedelta(minutes=1))
         self.assertEqual(self.said().count(), 1)
+
+    def test_a_second_repair_after_the_first_was_said_is_said_again(self):
+        """Review 6, N2: the repairs are stamped by the database inside the locked transaction, so a later repair is
+        always newer than the one said, whatever the workers' clocks."""
+        kept = self.open('kept')
+        immediately('TRUNCATE alarm_open')
+        services.repair_queues(worker.QUEUE_CHECK_TIMEOUT)
+        engine.run_once(self.now)
+        first = self.said().get()
+        for hours in (1, 2):                                          # past its off-delay: it clears
+            engine.run_once(self.now + timedelta(hours=hours))
+        self.assertFalse(self.said().filter(OPEN).exists())
+        immediately(f'DELETE FROM alarm_open WHERE alarm_id = {kept.pk}')
+        self.assertEqual(services.repair_queues(worker.QUEUE_CHECK_TIMEOUT), 1)
+        engine.run_once(self.now + timedelta(hours=3))
+        second = self.said().filter(OPEN).get()
+        self.assertNotEqual(second.pk, first.pk)
+        self.assertIn('1 row(s) repaired', second.summary)
 
     def test_before_the_first_check_under_a_lead_the_queues_alarm_is_neither_raised_nor_cleared(self):
         """Review 5, L2: the pass could not look; an old alarm of the step stays open until a check says otherwise, and
@@ -362,7 +411,7 @@ class NotInThePassTests(RepairWorld, TransactionTestCase):
 
         def check():
             try:
-                return services.repair_queues(timezone.now(), worker.QUEUE_CHECK_TIMEOUT)
+                return services.repair_queues(worker.QUEUE_CHECK_TIMEOUT)
             finally:
                 ended.set()
         made = self.worker(check=check)
@@ -393,17 +442,20 @@ class NotInThePassTests(RepairWorld, TransactionTestCase):
 
         def repair():
             try:
-                repaired.append(services.repair_queues(timezone.now(), worker.QUEUE_CHECK_TIMEOUT))
+                rows("SET application_name = 'queues-repair-test'")     # (so the test asks of this backend alone)
+                repaired.append(services.repair_queues(worker.QUEUE_CHECK_TIMEOUT))
             finally:
                 connection.close()
+
+        def waiting():
+            """Review 6, N3: this test's own database and repair, never another backend of the server."""
+            return rows("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = "
+                        "current_database() AND application_name = 'queues-repair-test'")[0][0]
         with other_session() as pass_:
             pass_.execute('BEGIN')
             pass_.execute('SELECT id FROM sensors_alarm_event WHERE id = %s FOR UPDATE', [event.pk])
             thread = threading.Thread(target=repair, daemon=True)
             thread.start()
-            def waiting():
-                return rows("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND pid <> "
-                            'pg_backend_pid()')[0][0]
             ceiling = time.monotonic() + 30                             # (a ceiling, never a measure)
             while not waiting() and time.monotonic() < ceiling:
                 time.sleep(0.05)
@@ -449,7 +501,7 @@ class TimedTests(RepairWorld, TransactionTestCase):
         def check():
             started = time.monotonic()
             try:
-                return services.repair_queues(timezone.now(), worker.QUEUE_CHECK_TIMEOUT)
+                return services.repair_queues(worker.QUEUE_CHECK_TIMEOUT)
             finally:
                 took['check'] = time.monotonic() - started
         made.check = check

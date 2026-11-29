@@ -5255,9 +5255,10 @@ from which device, how late) is logged. The server side is built; the push trans
   and the alarm worker runs the same check itself, never needing a person, on a thread and a connection of its own
   (`alarms/worker.py` `check_round`): at once when it takes the lead, then once an hour (`QUEUE_CHECK_EVERY`), each
   statement cut off after `QUEUE_CHECK_TIMEOUT`, a failed check (the opening of its connection included) tried again
-  after a back-off from its end that doubles up to the hour, one check at a time across workers, its connection asked
-  before each check whether it still works (so one cut while it idled is opened again, never a false alarm). It reads
-  the whole history (each table it compares twice at most), so it is never in a pass and never under the pass's lock:
+  after a back-off from its end that doubles up to the hour, a check that never ends said as failed, one check at a
+  time across workers, its connection asked before each check whether it still works (so one cut while it idled is
+  opened again, never a false alarm). It reads the whole history (each table it compares twice at most), so it is
+  never in a pass and never under the pass's lock:
   no value waits for it (review 4, M1; a pass runs whole while a check is held in the database, and `ALARM_LOAD=1`
   times the passes beside a million rows). That holds because the queues' keys to their alarms and events are
   deferred: a repair locks nothing a pass writes until its commit (milliseconds), and a repair of an event a pass holds

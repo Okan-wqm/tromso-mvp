@@ -4625,7 +4625,7 @@ the device.
   while a channel was bound there: a value measured before the probe came (its last value from the previous place) is
   never the new place's latest; on the hour tiers the whole hours of a binding come from the hour rollup and the parts
   of an hour it only partly holds (a move at 01:30, a device taken out, a window's edge) from the raw readings
-  (`read.hours_of`, each part inside one hour: a stay from 01:30 to 02:20 is two parts), so the hour that holds a move
+  (`read.parts_of`, each part inside one hour: a stay from 01:30 to 02:20 is two parts), so the hour that holds a move
   is shared by the two places and no replay frame ever reads a value measured after it.
 - **Alarms belong to the place.** An alarm event is tied to the binding it opened under (`AlarmEvent.binding`). The
   check (`manage.py check_sensors`) looks only at channels bound now, with what they measured while bound there
@@ -4659,6 +4659,14 @@ the device.
   job takes in later readings back to the contract's late limit (728 days). No job drops raw data; were it ever done by
   hand, a refresh over the dropped region would empty the rollup there (2.32.1 does, `sensors.tests.test_timescale`
   holds it).
+- **Every look-up of the newest reading at or before a moment has a lower time bound** (the sensor-tiers consensus,
+  B.3): the value at a moment (`read.value_at`), the water's sources (`sensors/provider.py` `values_at`), an alarm
+  rule's rate and the replay all go through `read.newest` or its SQL (`read.newest_sql`): first no further back than a
+  week (or the look-up's own floor: the binding's start, the channel's freshness), inside one constant time envelope,
+  so TimescaleDB plans only those chunks; only a look-up that found nothing there looks further, down to its own
+  floor. A chart's raw parts of the hours are one `UNION ALL` branch each with constant bounds. Same answers as before
+  (tests against main's own queries); without the bound, planning such a look-up cost 1.2 s a fresh session at ten
+  years of chunks against 10 ms (the panel's A7).
 - Late or old readings are written one row per statement. TimescaleDB 2.17.2 silently dropped the remaining rows of a
   multi-row `INSERT ... ON CONFLICT` that met a compressed chunk; 2.32.1, the release everything runs on now, keeps
   them (`sensors/tests/test_timescale.py` pins it), and one row per statement stays the ingest's rule. Nothing in the

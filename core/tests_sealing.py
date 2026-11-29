@@ -232,12 +232,11 @@ RAW_SQL = {
     'farm/water/services.py:close_probe_days': 'the advisory lock of the daily closing, no rows',
     'sensors/provider.py:SensorSource.covered': 'the readings of the bindings the sealed Binding manager returned (asked '
                                                'by the closing of probe days, as the system)',
-    'sensors/provider.py:SensorSource.values_at': 'the readings of the bindings the sealed Binding manager returned, '
-                                                  'inside their windows',
+    'sensors/read.py:_newest': 'the newest reading at a moment of the channels or bindings the sealed managers returned '
+                               '(value_at, the alarm rules’ rate, the sources’ values_at)',
     'sensors/read.py:_raw_rows': 'the readings of the channels the sealed managers returned',
     'sensors/read.py:chart_rows': 'the readings and rollups of the channels the sealed managers returned',
     'sensors/read.py:replay_rows': 'the readings of the channels the sealed managers returned',
-    'sensors/read.py:value_at': 'the reading of a channel the sealed managers returned',
 }
 # Reading the activity log past its seal (AuditLog._base_manager; its `objects` leaves out what the person may not see,
 # review L5).

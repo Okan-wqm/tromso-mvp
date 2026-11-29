@@ -76,7 +76,8 @@ def _holds(rule, channel, state, online, now, opened, binding):
         return opened, value                    # nothing new to judge: an open event stays as it is
     scale_from = channel.ph_scale_from if channel.quantity == PH else None
     if rule.kind == AlarmKind.RATE:
-        before = read.value_at(channel.channel_no, now - timedelta(seconds=rule.for_s))
+        # the value then, taken while bound here (`since`: the binding's start, a lower time bound for the look-up)
+        before = read.value_at(channel.channel_no, now - timedelta(seconds=rule.for_s), since=binding.valid_from)
         if before is not None and scale_from is not None and before[0] < scale_from:
             before = None                       # on the scale before the change: no change of the water to compare
         return before is not None and binding.took(before[0]) and abs(value - before[1]) > rule.threshold, value

@@ -418,7 +418,7 @@ class JourneyTests(PortableCase):
     def test_every_part_of_an_hour_lies_inside_that_hour(self):
         for target in (self.mid1, self.mid2, self.ras):
             for segment in read.segments(target, 'ph', JOURNEY - timedelta(days=2), JOURNEY + timedelta(days=2)):
-                (first, last), parts = read.hours_of(segment)
+                (first, last), parts = read.parts_of(segment)
                 for start, end in parts:
                     with self.subTest(target=str(target), part=(start, end)):
                         self.assertEqual(start.replace(minute=0, second=0, microsecond=0),

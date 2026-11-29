@@ -4,25 +4,27 @@
   while both its device time and its receipt are at most the channel's `fresh_s` old (its heartbeat times its own
   `fresh_heartbeats`: 3 unless the farm set another, 1 to 20);
 - `value_at(channel_no, moment)`: the newest clean reading at or before a moment, never one from after it (a stored value
-  stands until the next one: the deadband stores a value when it moves);
+  stands until the next one: the deadband stores a value when it moves); every such look-up goes through `newest`, with
+  a lower time bound;
 - `segments(target, quantity, start, end)`: the channels bound to a target over a window, each clipped to the time it was
   there, in the order they count (A1: the point's own, primary then backup, then the system's); a moved sensor gives one
   segment per place;
 - `series(target, quantity, start, end)`: the buckets a chart draws. The bucket width is the window over `max_points`
   snapped up to the LADDER (each width a multiple of the one before, so regrouping is exact); below an hour the clean
   readings themselves are bucketed (no minute rollup: the plan's gate removed it, migration 0003), up to a day the hour
-  rollup, and days and weeks are the site's local days built from the hours (a day the clocks go back has 25 hours). Every bucket's mean is
-  sum(sum)/sum(n) and its range the runs' extremes: exact, never a mean of means. Per bucket the first segment in order
-  that has data is drawn; a backup or the system's channel only where the ones before it have none, and the bucket says
-  which. A gap is a spacing between two drawn values longer than the channel's freshness: it is shown, never filled;
+  rollup, and days and weeks are the site's local days built from the hours (a day the clocks go back has 25 hours)
+  (`tier_of`). Every bucket's mean is sum(sum)/sum(n) and its range the runs' extremes: exact, never a mean of means.
+  Per bucket the first segment in order that has data is drawn; a backup or the system's channel only where the ones
+  before it have none, and the bucket says which. A gap is a spacing between two drawn values longer than the channel's
+  freshness: it is shown, never filled;
 - `gaps(buckets, start, end, now)`: those gaps;
 - `device_status(devices, now)`: online while a message came within three times the device's interval.
 
 A unit's chart reads its middle point's channels, then its system's; a system's, the system's and its loop's; a point's,
 its own (and the system's when it is a system's middle point); a piece of equipment's, its own. A place has exactly the
-readings taken while a channel was bound there, at every tier: on the hour tiers the whole hours of a binding come from
-the rollup and the parts of an hour it only partly holds (a move, a device taken out, a window's edge) from the readings
-(`hours_of`), so an hour that holds a move is shared by the two places."""
+readings taken while a channel was bound there, at every tier: on a rollup's tiers the whole buckets of a binding come
+from the rollup and the parts of a bucket it only partly holds (a move, a device taken out, a window's edge) from the
+readings (`parts_of`), so a bucket that holds a move is shared by the two places."""
 from bisect import bisect_right
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone as dt_timezone
@@ -50,6 +52,14 @@ SECOND, MINUTE, HOUR, DAY = timedelta(seconds=1), timedelta(minutes=1), timedelt
 LADDER = [SECOND, 5 * SECOND, 15 * SECOND, 30 * SECOND, MINUTE, 5 * MINUTE, 15 * MINUTE, 30 * MINUTE, HOUR, 3 * HOUR,
           6 * HOUR, 12 * HOUR, DAY, 7 * DAY]
 RAW, ROLLUP_1H, LOCAL_DAY = 'raw', '1h', 'day'
+# The rollups by tier: the view and the width of its buckets (sensors 0003). Each width of the ladder a tier reads is a
+# multiple of its rollup's, so regrouping its buckets is exact.
+ROLLUPS = {ROLLUP_1H: ('sensors_rollup_1h', HOUR)}
+EPOCH = datetime(2000, 1, 3, tzinfo=dt_timezone.utc)      # time_bucket's origin for widths under a month
+# How far back a look-up of the newest reading at or before a moment looks first: one chunk of the readings (sensors
+# 0002). A channel that sends has a reading within its heartbeat (a day at most), so nearly every look-up ends there;
+# only one with nothing in it looks further, as far as its own floor (`newest`).
+PROBE = 7 * DAY
 # Where a segment's channel is bound, in the order the places count (A1).
 SENSOR, SYSTEM_SENSOR, EQUIPMENT_SENSOR = 'sensor', 'system_sensor', 'equipment_sensor'
 ORIGIN_RANK = {SENSOR: 0, SYSTEM_SENSOR: 1, EQUIPMENT_SENSOR: 0}
@@ -102,13 +112,64 @@ def latest(channel_nos, now=None):
     return found
 
 
-def value_at(channel_no, moment):
-    """(ts, value) of the channel's newest clean reading at or before `moment`; None when it has none."""
+def value_at(channel_no, moment, since=None):
+    """(ts, value) of the channel's newest clean reading at or before `moment` (and at or after `since`, when given);
+    None when it has none (`newest`)."""
+    return newest([(channel_no, moment, since, None)]).get(0)
+
+
+def newest_sql(channel, moment, floor, ceiling, low='%s', high='%s'):
+    """THE look-up of the newest clean reading at or before a moment, as SQL (one row, the primary key (channel_no, ts)
+    read backwards), for a LATERAL join: `channel`, `moment`, `floor` and `ceiling` are SQL expressions (the reading's
+    time is at or before the moment, at or after the floor and before the ceiling), `low` and `high` the envelope every
+    look-up of the statement lies in (by default two parameters). They are constants, so TimescaleDB leaves every chunk
+    outside them out when it plans: without a lower bound, planning the look-up read every chunk's catalogue, 1.2 s a
+    fresh session at 523 chunks (ten years of them) against 10 ms with one (the sensor-tiers panel's A7)."""
+    return (f'SELECT ts, value FROM sensors_reading WHERE channel_no = {channel} AND ts <= {moment} '
+            f'AND ts >= {floor} AND ts < {ceiling} AND ts >= {low} AND ts <= {high} AND (quality & {BAD_MASK}) = 0 '
+            f'ORDER BY ts DESC LIMIT 1')
+
+
+def newest(lookups):
+    """{index: (ts, value)}: for each look-up (channel_no, moment, floor, ceiling) of `lookups` (by its index), the
+    channel's newest clean reading at or before the moment, at or after the floor and before the ceiling (None: no
+    floor, no ceiling); an index without one is left out. Every reader of "the value at a moment" asks here (value_at,
+    the alarm rules' rate, the water's sources through sensors/provider.py) or, inside a statement of its own, reads
+    `newest_sql` with a floor of its own (the replay's pages: the channel's freshness).
+
+    Two statements at most, whatever the number of look-ups: first each looks back no further than PROBE (or its own
+    floor, when nearer), all inside one constant envelope; then only those that found nothing and may look further
+    look again, down to their own floor, the envelope from the lowest of those floors (none: every chunk, the one case
+    planned as before). The answers are those of one look-up without the probe: when a reading lies in the nearer
+    stretch, the newest is there."""
+    lookups = list(lookups)
+    near = {index: moment - PROBE if floor is None else max(floor, moment - PROBE)
+            for index, (_number, moment, floor, _ceiling) in enumerate(lookups)}
+    found = _newest(lookups, near)
+    further = {index: floor for index, (_number, _moment, floor, _ceiling) in enumerate(lookups)
+               if index not in found and (floor is None or floor < near[index])}
+    found.update(_newest(lookups, further))
+    return found
+
+
+def _newest(lookups, floors):
+    """{index: (ts, value)} of the look-ups whose index `floors` holds, each down to its floor there (None: none), in
+    one statement (`newest`)."""
+    if not floors:
+        return {}
+    indexes = list(floors)
+    low = None if any(floors[index] is None for index in indexes) else min(floors.values())
+    sql = ('SELECT l.i, r.ts, r.value FROM unnest(%s::int[], %s::int[], %s::timestamptz[], %s::timestamptz[], '
+           '%s::timestamptz[]) AS l(i, channel_no, moment, floor, ceiling) CROSS JOIN LATERAL ('
+           + newest_sql('l.channel_no', 'l.moment', "coalesce(l.floor, '-infinity')", "coalesce(l.ceiling, 'infinity')",
+                        low="'-infinity'" if low is None else '%s')
+           + ') r')
+    params = [indexes, [lookups[index][0] for index in indexes], [lookups[index][1] for index in indexes],
+              [floors[index] for index in indexes], [lookups[index][3] for index in indexes],
+              *([] if low is None else [low]), max(lookups[index][1] for index in indexes)]
     with connection.cursor() as cursor:
-        cursor.execute(f'SELECT ts, value FROM sensors_reading WHERE channel_no = %s AND ts <= %s '
-                       f'AND (quality & {BAD_MASK}) = 0 ORDER BY ts DESC LIMIT 1', [channel_no, moment])
-        row = cursor.fetchone()
-    return (row[0], row[1]) if row else None
+        cursor.execute(sql, params)
+        return {index: (ts, value) for index, ts, value in cursor.fetchall()}
 
 
 # ---- where a target's values come from ------------------------------------------------------------------------
@@ -272,32 +333,35 @@ def tier_of(width):
     return RAW if width < HOUR else ROLLUP_1H if width < DAY else LOCAL_DAY
 
 
-def _hour(moment):
-    """The start of the UTC hour `moment` is in (the hour rollup's bucket)."""
-    return moment.astimezone(dt_timezone.utc).replace(minute=0, second=0, microsecond=0)
+def _start_of(moment, grain):
+    """The start of the rollup bucket `grain` wide that `moment` is in (time_bucket's, counted from its origin)."""
+    return EPOCH + (moment - EPOCH) // grain * grain
 
 
-def hours_of(segment):
-    """((first, last), [(from, to)]): the whole hours inside the segment, which the hour rollup gives exactly, and the
-    parts of the hours it only partly holds (where a binding began or ended inside an hour: a move, a window's edge),
-    read from the raw readings, so an hour that holds a move is shared by the two places, never given whole to one.
-    Each part lies inside one hour (the replay keys it by that hour, which ends after every reading in it)."""
-    first = _hour(segment.start)
+def parts_of(segment, grain=HOUR):
+    """((first, last), [(from, to)]): the whole buckets `grain` wide inside the segment, from first to last, which the
+    rollup of that width gives exactly, and the parts of the buckets it only partly holds (where a binding began or
+    ended inside one: a move, a window's edge), read from the raw readings, so a bucket that holds a move is shared by
+    the two places, never given whole to one. Each part lies inside one bucket (the replay keys it by that hour, which
+    ends after every reading in it)."""
+    first = _start_of(segment.start, grain)
     if first < segment.start:
-        first += HOUR
-    last = _hour(segment.end)
+        first += grain
+    last = _start_of(segment.end, grain)
     if last <= first:
-        # No whole hour: the stay is inside one hour, or crosses one boundary (01:30-02:20): one part per hour.
+        # No whole bucket: the stay is inside one, or crosses one border (01:30-02:20 by hours): one part per bucket.
         cut = min(first, segment.end)
         return (first, first), [(start, end) for start, end in ((segment.start, cut), (cut, segment.end)) if start < end]
     return (first, last), [(start, end) for start, end in ((segment.start, first), (last, segment.end)) if start < end]
 
 
 def chart_rows(segment, width, tier, zone):
-    """The segment's buckets: (start, n, sum, min, max, first, last), clean values only. On the hour tiers the whole
-    hours come from the rollup and the parts of hours from the readings (`hours_of`). Each sum adds its rows in time
-    order: a float sum in whatever order the database meets the rows (parallel workers) differed in its last digit
-    from one read to the next, so the same chart and its CSV were not the same twice."""
+    """The segment's buckets: (start, n, sum, min, max, first, last), clean values only. On a rollup's tier the whole
+    buckets of the rollup come from it and the parts of its buckets from the readings (`parts_of`), each part a branch
+    of its own with its own constant bounds (two time ranges joined by OR in one branch were planned against every
+    chunk: 320 to 558 ms at 523 chunks against 11 to 35 ms as a UNION ALL, the sensor-tiers panel's A7). Each sum adds
+    its rows in time order: a float sum in whatever order the database meets the rows (parallel workers) differed in
+    its last digit from one read to the next, so the same chart and its CSV were not the same twice."""
     clean = f'(quality & {BAD_MASK}) = 0'
     if tier == RAW:
         sql = (f'SELECT time_bucket(%s, ts) AS b, sum(n)::bigint, sum(coalesce(run_sum, value) ORDER BY ts), '
@@ -307,16 +371,17 @@ def chart_rows(segment, width, tier, zone):
     else:
         local = [zone.key] if tier == LOCAL_DAY else []
         on = ', %s' if tier == LOCAL_DAY else ''
-        (first, last), parts = hours_of(segment)
-        parts = (parts + [(segment.start, segment.start)] * 2)[:2]
+        view, grain = ROLLUPS[ROLLUP_1H if tier == LOCAL_DAY else tier]
+        (first, last), parts = parts_of(segment, grain)
+        edges = ''.join(f' UNION ALL SELECT time_bucket(%s, ts{on}), n, coalesce(run_sum, value), '
+                        f'coalesce(run_min, value), coalesce(run_max, value), ts, ts FROM sensors_reading '
+                        f'WHERE channel_no = %s AND ts >= %s AND ts < %s AND {clean}' for _part in parts)
         sql = (f'SELECT b, sum(n)::bigint, sum(s ORDER BY f, s), min(lo), max(hi), min(f), max(l) FROM ('
                f'SELECT time_bucket(%s, bucket{on}) AS b, n, sum_v AS s, vmin AS lo, vmax AS hi, first_ts AS f, '
-               f'last_ts AS l FROM sensors_rollup_1h WHERE channel_no = %s AND bucket >= %s AND bucket < %s '
-               f'UNION ALL SELECT time_bucket(%s, ts{on}), n, coalesce(run_sum, value), coalesce(run_min, value), '
-               f'coalesce(run_max, value), ts, ts FROM sensors_reading WHERE channel_no = %s AND {clean} '
-               f'AND ((ts >= %s AND ts < %s) OR (ts >= %s AND ts < %s))) parts GROUP BY b ORDER BY b')
-        params = [width, *local, segment.channel_no, first, last, width, *local, segment.channel_no,
-                  *parts[0], *parts[1]]
+               f'last_ts AS l FROM {view} WHERE channel_no = %s AND bucket >= %s AND bucket < %s{edges}) parts '
+               f'GROUP BY b ORDER BY b')
+        params = [width, *local, segment.channel_no, first, last,
+                  *(value for start, end in parts for value in (width, *local, segment.channel_no, start, end))]
     with connection.cursor() as cursor:
         cursor.execute(sql, params)
         return cursor.fetchall()
@@ -586,7 +651,7 @@ def replay_rows(found, first, step, count, tier):
     (`value_at`, sensors/provider.py): the newest clean reading at or before the moment, given only when it is no older
     than the channel's freshness (a staler one is never used); above, the hours of the span read once and each moment
     given the last value of the newest hour ENDED by it (never an hour still running at the moment), an hour a segment
-    only partly holds giving the last reading of its part (`hours_of`)."""
+    only partly holds giving the last reading of its part (`parts_of`, `newest_sql`)."""
     if not found or count < 1:
         return {}
     numbers = [segment.channel_no for segment in found]
@@ -598,20 +663,22 @@ def replay_rows(found, first, step, count, tier):
         return _raw_rows(numbers, starts, ends, fresh, first, last, step, count)
     rows = {}
     reach = timedelta(seconds=max(fresh)) + HOUR
-    # The parts of hours a segment only partly holds (`hours_of`): each its last clean reading, in the same query.
-    spans = [hours_of(segment) for segment in found]
-    parts = [(index, _hour(start), start, end) for index, (_whole, edges) in enumerate(spans) for start, end in edges]
+    # The parts of hours a segment only partly holds (`parts_of`): each its last clean reading, in the same query.
+    spans = [parts_of(segment) for segment in found]
+    parts = [(index, _start_of(start, HOUR), start, end) for index, (_whole, edges) in enumerate(spans)
+             for start, end in edges]
     with connection.cursor() as cursor:
         cursor.execute(
             f'SELECT 0, channel_no, bucket, last_ts, vlast FROM sensors_rollup_1h WHERE channel_no = ANY(%s) '
             f'AND bucket >= %s AND bucket < %s '
             f'UNION ALL SELECT e.ord, e.channel_no, e.hour, r.ts, r.value FROM unnest(%s::int[], %s::timestamptz[], '
             f'%s::timestamptz[], %s::timestamptz[]) WITH ORDINALITY AS e(channel_no, hour, lo, hi, ord) '
-            f'CROSS JOIN LATERAL (SELECT ts, value FROM sensors_reading WHERE channel_no = e.channel_no '
-            f'AND ts >= e.lo AND ts < e.hi AND (quality & {BAD_MASK}) = 0 ORDER BY ts DESC LIMIT 1) r',
+            f'CROSS JOIN LATERAL ({newest_sql("e.channel_no", "e.hi", "e.lo", "e.hi")}) r',
             [list(set(numbers)), max(min(starts), first - reach), last,
              [numbers[index] for index, *_rest in parts], [hour for _index, hour, *_rest in parts],
-             [start for *_rest, start, _end in parts], [end for *_rest, end in parts]])
+             [start for *_rest, start, _end in parts], [end for *_rest, end in parts],
+             min((start for *_rest, start, _end in parts), default=first),
+             max((end for *_rest, end in parts), default=first)])
         for ordinal, number, bucket, last_ts, value in cursor.fetchall():
             key = ('part', parts[int(ordinal) - 1][0]) if ordinal else number
             rows.setdefault(key, []).append((bucket, last_ts, value))
@@ -639,27 +706,24 @@ RUNTIME_EXCLUSION = 'timescaledb.enable_runtime_exclusion'
 
 
 def _raw_rows(numbers, starts, ends, fresh, first, last, step, count):
-    """`replay_rows` below an hour (the live view's rule at each moment, `SPAN_STEP` says which way it is read). The
-    page's own bounds are constants, so TimescaleDB leaves out the chunks outside them when it plans."""
-    since = first - timedelta(seconds=max(fresh))
+    """`replay_rows` below an hour (the live view's rule at each moment, `SPAN_STEP` says which way it is read): the
+    newest clean reading of a segment at or before the moment, no older than the channel's freshness (`newest_sql`).
+    The page's own bounds are constants, so TimescaleDB leaves out the chunks outside them when it plans."""
     segments = ('WITH s AS (SELECT * FROM unnest(%s::int[], %s::timestamptz[], %s::timestamptz[], %s::int[]) '
                 'WITH ORDINALITY AS s(channel_no, valid_from, valid_to, fresh_s, ord))')
-    # The newest clean reading of a segment at or before a moment `at`, no older than the channel's freshness.
-    newest = ('SELECT ts, value FROM sensors_reading WHERE channel_no = s.channel_no AND ts <= {at} '
-              'AND ts >= greatest(s.valid_from, {at} - make_interval(secs => s.fresh_s)) AND ts < s.valid_to '
-              f'AND ts >= %s AND ts <= %s AND (quality & {BAD_MASK}) = 0 ORDER BY ts DESC LIMIT 1')
     if step <= SPAN_STEP:
         # The newest before the first moment, then per segment and step the last clean reading of the step (the one at
         # or before the moment that ends it), carried to the next moments while it is fresh.
-        before = newest.format(at="%s::timestamptz")
+        before = newest_sql('s.channel_no', '%s::timestamptz',
+                            'greatest(s.valid_from, %s::timestamptz - make_interval(secs => s.fresh_s))', 's.valid_to')
         sql = (f'{segments} SELECT s.ord, 0, r.ts, r.value FROM s CROSS JOIN LATERAL ({before}) r '
                f'UNION ALL SELECT s.ord, ceil(extract(epoch FROM r.ts - %s) / %s::numeric)::int AS slot, max(r.ts), '
                f'last(r.value, r.ts) FROM s JOIN sensors_reading r ON r.channel_no = s.channel_no AND r.ts > %s '
                f'AND r.ts <= %s AND r.ts >= s.valid_from AND r.ts < s.valid_to AND (r.quality & {BAD_MASK}) = 0 '
                f'GROUP BY s.ord, slot')
         with connection.cursor() as cursor:
-            cursor.execute(sql, [numbers, starts, ends, fresh, first, first, since, first, first,
-                                 step.total_seconds(), first, last])
+            cursor.execute(sql, [numbers, starts, ends, fresh, first, first, first - timedelta(seconds=max(fresh)),
+                                 first, first, step.total_seconds(), first, last])
             stepped = {}
             for ordinal, slot, ts, value in cursor.fetchall():
                 stepped.setdefault(int(ordinal) - 1, {})[slot] = (ts, value)
@@ -671,16 +735,20 @@ def _raw_rows(numbers, starts, ends, fresh, first, last, step, count):
                 if carried is not None and first + slot * step - carried[0] <= fresh_for:
                     rows[(index, slot)] = carried
         return rows
-    # One indexed look-up per segment and moment (the primary key (channel_no, ts) read backwards, one row). The
-    # runtime exclusion of TimescaleDB, which would only find again the chunks left out when planning, is switched off
-    # for this one query and then set back to what it was (a caller's enclosing transaction keeps its own setting): it
-    # cost about 60 µs on every look-up (0.8 s instead of 0.2 s for 10 000 of them on the development data).
+    # One indexed look-up per segment and moment (`newest_sql`, the primary key (channel_no, ts) read backwards, one
+    # row), every pair of the page in one statement. The runtime exclusion of TimescaleDB, which would only find again
+    # the chunks left out when planning, is switched off for this one query and then set back to what it was (a caller's
+    # enclosing transaction keeps its own setting): it cost about 60 µs on every look-up (0.8 s instead of 0.2 s for
+    # 10 000 of them on the development data).
+    lookup = newest_sql('s.channel_no', 'm.at', 'greatest(s.valid_from, m.at - make_interval(secs => s.fresh_s))',
+                        's.valid_to')
     sql = (f'{segments}, m AS (SELECT * FROM unnest(%s::timestamptz[]) WITH ORDINALITY AS m(at, slot)) '
-           f'SELECT s.ord, m.slot, r.ts, r.value FROM s CROSS JOIN m CROSS JOIN LATERAL ({newest.format(at="m.at")}) r')
+           f'SELECT s.ord, m.slot, r.ts, r.value FROM s CROSS JOIN m CROSS JOIN LATERAL ({lookup}) r')
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute(f"SELECT current_setting('{RUNTIME_EXCLUSION}'), set_config('{RUNTIME_EXCLUSION}', 'off', true)")
         previous = cursor.fetchone()[0]
-        cursor.execute(sql, [numbers, starts, ends, fresh, [first + slot * step for slot in range(count)], since, last])
+        cursor.execute(sql, [numbers, starts, ends, fresh, [first + slot * step for slot in range(count)],
+                             first - timedelta(seconds=max(fresh)), last])
         found = {(int(ordinal) - 1, int(slot) - 1): (ts, value) for ordinal, slot, ts, value in cursor.fetchall()}
         cursor.execute(f"SELECT set_config('{RUNTIME_EXCLUSION}', %s, true)", [previous])
         return found

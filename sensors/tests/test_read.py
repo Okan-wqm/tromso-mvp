@@ -1,11 +1,15 @@
 """The sensor reads (sensors/read.py) and their pages: the latest value of a channel from its state, the value at a moment
 (never one from after it), the segments of a target (a moved sensor gives two), the series of a target and a quantity
-on the bucket ladder (raw rows bucketed below a minute, the minute rollup up to an hour, the hour rollup above, local days
-on the site's clock across a change of clocks), exact sums against the stored rows, the primary drawn and the backup
-only where the primary has no data, gaps where the spacing is longer than the channel's freshness, manual samples as
-points, the chart's SVG, the CSV of what is drawn, the Charts and Live values pages and their right."""
+on the bucket ladder (raw rows bucketed below an hour, the hour rollup up to a day, local days on the site's clock
+across a change of clocks; the hours' raw parts one UNION ALL branch each, main's answers), the one look-up of the
+newest reading at a moment and its lower time bound (main's answers), exact sums against the stored rows, the primary
+drawn and the backup only where the primary has no data, gaps where the spacing is longer than the channel's freshness,
+manual samples as points, the chart's SVG, the CSV of what is drawn, the Charts and Live values pages and their
+right."""
 import csv
 import io
+import json
+import random
 import re
 from datetime import datetime, timedelta, timezone as tz
 from decimal import Decimal
@@ -13,6 +17,7 @@ from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
 from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -23,6 +28,7 @@ from farm.water import services as water_services
 
 from sensors import bindings, chart, read
 from sensors.models import ChannelState, Device
+from sensors.quality import BAD_MASK
 
 from . import SensorsCase, make_channel
 
@@ -86,6 +92,98 @@ class ValueAtTests(ReadCase):
         moment = self.start + timedelta(hours=1)
         insert(self.temp.channel_no, [(moment - timedelta(minutes=5), 9.0), (moment, 50.0, 1, 16)])
         self.assertEqual(read.value_at(self.temp.channel_no, moment)[1], 9.0)
+
+
+def newest_as_main_asked_it(channel_no, moment, floor, ceiling):
+    """The newest clean reading at or before a moment as main (05ae9a70) asked it, one look-up with no time envelope
+    (value_at with the floor and ceiling of sensors/provider.py's values_at): the oracle of `read.newest`."""
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT ts, value FROM sensors_reading WHERE channel_no = %s AND ts <= %s '
+                       'AND (%s::timestamptz IS NULL OR ts >= %s) AND (%s::timestamptz IS NULL OR ts < %s) '
+                       f'AND (quality & {BAD_MASK}) = 0 ORDER BY ts DESC LIMIT 1',
+                       [channel_no, moment, floor, floor, ceiling, ceiling])
+        row = cursor.fetchone()
+    return (row[0], row[1]) if row else None
+
+
+def chunks_planned(sql):
+    """The readings' chunks a statement's plan holds (EXPLAIN, not run): the ones planning did not leave out."""
+    with connection.cursor() as cursor:
+        cursor.execute('EXPLAIN (FORMAT JSON) ' + sql)
+        plan = cursor.fetchone()[0]
+    plan = json.loads(plan) if isinstance(plan, str) else plan
+    found, nodes = set(), [plan[0]['Plan']]
+    while nodes:
+        node = nodes.pop()
+        nodes.extend(node.get('Plans', []))
+        if node.get('Relation Name', '').startswith('_hyper_'):
+            found.add(node['Relation Name'])
+    return found
+
+
+def readings_statements(queries):
+    return [query['sql'] for query in queries if 'sensors_reading' in query['sql']]
+
+
+class NewestTests(ReadCase):
+    """THE look-up of the newest reading at or before a moment (`read.newest`; the sensor-tiers consensus, B.3): a lower
+    time bound in every statement, so planning leaves out the chunks before it (523 chunks cost 1.2 s of planning a
+    fresh session without one), and the answers main gave without it, the probe's border and a reading beyond it
+    included."""
+
+    def test_planning_leaves_out_every_chunk_before_the_probe(self):
+        insert(self.temp.channel_no, [(self.start - timedelta(days=day, hours=1), 9.0 + day / 100) for day in range(70)])
+        moment = self.start
+        with CaptureQueriesContext(connection) as queries:
+            found = read.value_at(self.temp.channel_no, moment)
+        self.assertEqual(found, (self.start - timedelta(hours=1), 9.0))
+        (statement,) = readings_statements(queries)
+        self.assertLessEqual(len(chunks_planned(statement)), 2)
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(newest_as_main_asked_it(self.temp.channel_no, moment, None, None), found)
+        self.assertGreaterEqual(len(chunks_planned(readings_statements(queries)[0])), 10)    # main's: every chunk before
+
+    def test_a_reading_beyond_the_probe_is_found_by_a_second_statement_down_to_the_floor(self):
+        old = self.start - read.PROBE - timedelta(days=23)
+        insert(self.temp.channel_no, [(old, 8.5), (old - timedelta(days=40), 8.0)])
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(read.value_at(self.temp.channel_no, self.start), (old, 8.5))
+        self.assertEqual(len(readings_statements(queries)), 2)
+        self.assertEqual(read.value_at(self.temp.channel_no, self.start, since=old), (old, 8.5))
+        self.assertIsNone(read.value_at(self.temp.channel_no, self.start, since=old + timedelta(microseconds=1)))
+        with CaptureQueriesContext(connection) as queries:     # a floor inside the probe: one statement, nothing more
+            self.assertIsNone(read.value_at(self.temp.channel_no, self.start, since=self.start - timedelta(days=1)))
+        self.assertEqual(len(readings_statements(queries)), 1)
+
+    def test_every_answer_is_mains_at_the_probes_border_floors_ceilings_and_bad_readings(self):
+        other = make_channel(self.device, 'temperature_c', code='T-2')
+        rng = random.Random(20261129)
+        stored = {}
+        for channel in (self.temp, other):
+            for _n in range(150):
+                at = self.start - timedelta(microseconds=rng.randrange(0, 100 * 86400 * 10 ** 6))
+                stored[(channel.channel_no, at)] = (round(rng.uniform(5, 15), 2), rng.choice([0, 0, 0, 1, 8, 16, 64]))
+        with connection.cursor() as cursor:
+            cursor.executemany('INSERT INTO sensors_reading (channel_no, ts, value, quality) VALUES (%s, %s, %s, %s)',
+                               [(number, at, value, flags) for (number, at), (value, flags) in stored.items()])
+        times = sorted(at for _number, at in stored)
+        lookups = []
+        for _n in range(300):
+            number = rng.choice([self.temp.channel_no, other.channel_no])
+            moment = rng.choice([rng.choice(times), rng.choice(times) + read.PROBE,          # at a reading, its border
+                                 self.start - timedelta(seconds=rng.randrange(0, 110 * 86400))])
+            floor = rng.choice([None, moment - read.PROBE, rng.choice(times),
+                                moment - timedelta(seconds=rng.randrange(0, 60 * 86400))])
+            ceiling = rng.choice([None, None, rng.choice(times), moment + timedelta(seconds=1)])
+            lookups.append((number, moment, floor, ceiling))
+        with CaptureQueriesContext(connection) as queries:
+            found = read.newest(lookups)
+        self.assertLessEqual(len(readings_statements(queries)), 2)
+        wanted = {index: newest_as_main_asked_it(*lookup) for index, lookup in enumerate(lookups)}
+        self.assertEqual(found, {index: row for index, row in wanted.items() if row is not None})
+        self.assertGreater(len(found), 100)
+        self.assertTrue(any(row[0] < lookups[index][1] - read.PROBE for index, row in found.items()))  # beyond probes
+        self.assertEqual(read.newest([]), {})
 
 
 class SegmentTests(ReadCase):
@@ -179,6 +277,87 @@ class SeriesTests(ReadCase):
         now = timezone.now()
         found = read.series(self.t1, 'temperature_c', now - timedelta(hours=6), now)
         self.assertEqual([float(value) for _at, value, _source in found.samples], [8.5])
+
+
+def hours_of_as_main_had_it(segment):
+    """`read.hours_of` as main (05ae9a70) wrote it, verbatim: the oracle of `read.parts_of` by hours."""
+    hour = lambda moment: moment.astimezone(tz.utc).replace(minute=0, second=0, microsecond=0)  # noqa: E731
+    first = hour(segment.start)
+    if first < segment.start:
+        first += timedelta(hours=1)
+    last = hour(segment.end)
+    if last <= first:
+        cut = min(first, segment.end)
+        return (first, first), [(start, end) for start, end in ((segment.start, cut), (cut, segment.end)) if start < end]
+    return (first, last), [(start, end) for start, end in ((segment.start, first), (last, segment.end)) if start < end]
+
+
+def chart_rows_as_main_asked_it(segment, width, tier, zone):
+    """`read.chart_rows` on the hour tiers as main (05ae9a70) asked it, verbatim: the raw parts of the hours as one branch
+    of two ranges joined by OR (planned against every chunk: the sensor-tiers panel's A7). The oracle of the UNION ALL."""
+    clean = f'(quality & {BAD_MASK}) = 0'
+    local = [zone.key] if tier == read.LOCAL_DAY else []
+    on = ', %s' if tier == read.LOCAL_DAY else ''
+    (first, last), parts = hours_of_as_main_had_it(segment)
+    parts = (parts + [(segment.start, segment.start)] * 2)[:2]
+    sql = (f'SELECT b, sum(n)::bigint, sum(s ORDER BY f, s), min(lo), max(hi), min(f), max(l) FROM ('
+           f'SELECT time_bucket(%s, bucket{on}) AS b, n, sum_v AS s, vmin AS lo, vmax AS hi, first_ts AS f, '
+           f'last_ts AS l FROM sensors_rollup_1h WHERE channel_no = %s AND bucket >= %s AND bucket < %s '
+           f'UNION ALL SELECT time_bucket(%s, ts{on}), n, coalesce(run_sum, value), coalesce(run_min, value), '
+           f'coalesce(run_max, value), ts, ts FROM sensors_reading WHERE channel_no = %s AND {clean} '
+           f'AND ((ts >= %s AND ts < %s) OR (ts >= %s AND ts < %s))) parts GROUP BY b ORDER BY b')
+    params = [width, *local, segment.channel_no, first, last, width, *local, segment.channel_no, *parts[0], *parts[1]]
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params)
+        return cursor.fetchall()
+
+
+class DenseCase(ReadCase):
+    """Six hours of a row every ten seconds, with bad readings, runs and a gap of 40 minutes; the probe moved from T-01 to
+    T-02 inside a five-minute bucket and an hour."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.moved = cls.start + timedelta(hours=2, minutes=32, seconds=30)
+        bindings.move(cls.user, cls.temp, point=cls.mid2, at=cls.moved)
+
+    def setUp(self):
+        found = []
+        for step in range(6 * 360):                                              # six hours, a row every 10 s
+            at = self.start + timedelta(seconds=7 + 10 * step)
+            if timedelta(hours=4) <= at - self.start < timedelta(hours=4, minutes=40):
+                continue                                                         # a gap of 40 minutes
+            value = round(9 + ((step * 37) % 101) / 50, 3)
+            if step % 11 == 0:
+                found.append((at, 30.0, 1, 16))                                   # bad: out of range
+            elif step % 5 == 0:
+                found.append((at, value, 3, 0, value * 3 - 0.01, value - 0.2, value + 0.3))   # a run of three
+            else:
+                found.append((at, value))
+        insert(self.temp.channel_no, found)
+
+
+class HourPartTests(DenseCase):
+    """The hour tiers' parts of an hour, now one branch each with its own constant bounds (UNION ALL; the sensor-tiers
+    consensus, B.3), give exactly what main's two ranges joined by OR gave, and its hours' parts are main's."""
+
+    def test_the_hour_tiers_parts_as_union_all_give_what_mains_or_gave(self):
+        Site.objects.filter(pk=self.site.pk).update(timezone='Europe/Oslo')
+        for target in (self.t1, self.t2, self.mid1, self.mid2):
+            target = type(target).objects.get(pk=target.pk)
+            zone = read.zone_for(target)
+            for start, end in ((self.start + timedelta(minutes=13), self.start + timedelta(hours=5, minutes=51)),
+                               (self.start - timedelta(days=2), self.start + timedelta(days=9, minutes=7)),
+                               (self.start + timedelta(hours=2, minutes=40), self.start + timedelta(hours=2, minutes=50))):
+                for segment in read.segments(target, 'temperature_c', start, end):
+                    self.assertEqual(read.parts_of(segment), hours_of_as_main_had_it(segment))
+                    for width, tier in ((timedelta(hours=1), read.ROLLUP_1H), (timedelta(hours=3), read.ROLLUP_1H),
+                                        (timedelta(days=1), read.LOCAL_DAY)):
+                        with self.subTest(target=str(target), segment=(segment.start, segment.end), width=width):
+                            self.assertEqual(read.chart_rows(segment, width, tier, zone),
+                                             chart_rows_as_main_asked_it(segment, width, tier, zone))
+
 
 
 class LocalDayTests(ReadCase):

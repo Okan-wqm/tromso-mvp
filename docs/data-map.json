@@ -21709,6 +21709,7 @@
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_restore.py",
+        "farm/tests/test_salt_added_salinity.py",
         "farm/tests/test_suppliers.py",
         "farm/tests/test_system_water_next.py",
         "farm/tests/test_systems.py",

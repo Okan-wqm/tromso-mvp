@@ -34,6 +34,7 @@
 Where an alarm is (its site, its production department) is set when it opens, for the recipient rules."""
 import logging
 from dataclasses import dataclass
+from datetime import timedelta
 from functools import partial
 
 from django.db import transaction
@@ -53,8 +54,8 @@ from sensors.models import AlarmEvent, Binding, Channel, Device
 
 from . import clock, services
 from .place import UNIT_PREFIXES, bound, names_unit, unit_of_key, unit_subject, water_key, water_key_parts
-from .routing import NO_CHANNEL, NO_RULES, TO_OVERSEERS, UNREACHED
-from .models import Alarm, AlarmSubjectState, ClearCause, Severity, Source
+from .routing import NO_CHANNEL, NO_RULES, QUEUES_REPAIRED, TO_OVERSEERS, UNREACHED
+from .models import OPEN, Alarm, AlarmSubjectState, ClearCause, Severity, Source
 
 logger = logging.getLogger(__name__)
 SUMMARY_LENGTH = Alarm._meta.get_field('summary').max_length
@@ -98,14 +99,18 @@ def mirror(event):
 
 
 def sensor_events():
-    """Mirrors the sensor rules' events: (alarms opened, alarms cleared)."""
+    """Mirrors the sensor rules' events: (alarms opened, alarms cleared). The events to mirror are read from their own
+    queue (alarms.UnmirroredEvent, alarms 0026), the alarms to clear from the open ones (OPEN): never every event and
+    every alarm ever recorded (review 3, M1). An event the queue still holds although its alarm is written (what
+    alarms.W002 names) is passed over, never mirrored twice."""
     opened = cleared = 0
-    for event in AlarmEvent.objects.filter(alarm__isnull=True).select_related('rule').order_by('opened_at', 'pk'):
+    for event in (AlarmEvent.objects.filter(unmirrored__isnull=False, alarm__isnull=True).select_related('rule')
+                  .order_by('opened_at', 'pk')):
         mirror(event)
         opened += 1
         cleared += event.closed_at is not None
-    for alarm in (Alarm.objects.filter(source=Source.SENSOR_RULE, clearance__isnull=True,
-                                       sensor_event__closed_at__isnull=False).select_related('sensor_event__rule')):
+    for alarm in (Alarm.objects.filter(OPEN, source=Source.SENSOR_RULE, sensor_event__closed_at__isnull=False)
+                  .select_related('sensor_event__rule')):
         services.clear_many([(alarm, alarm.sensor_event.closed_at, ClearCause.EVENT_CLOSED,
                               _rule_off(alarm.sensor_event.rule))])
         cleared += 1
@@ -358,7 +363,7 @@ def _unreached():
     from django.db.models import Exists, Max, OuterRef, Subquery
     from django.db.models.functions import Coalesce
 
-    from .models import Acknowledgement, AlarmClearance, Escalation, Notification
+    from .models import Acknowledgement, Escalation, Notification
     from .transports import connected_channels
     connected = connected_channels()
     with sealing.system('the alarm system supervises itself: the critical alarms told to nobody'):
@@ -367,8 +372,7 @@ def _unreached():
         told = Notification.objects.filter(alarm=OuterRef('pk'), level=OuterRef('current'))
         if connected:
             told = told.filter(channel__in=connected)
-        return (Alarm.objects.filter(severity=Severity.CRITICAL).exclude(parameter__in=TO_OVERSEERS)
-                .exclude(Exists(AlarmClearance.objects.filter(alarm=OuterRef('pk'))))
+        return (Alarm.objects.filter(OPEN, severity=Severity.CRITICAL).exclude(parameter__in=TO_OVERSEERS)
                 .exclude(Exists(Acknowledgement.objects.filter(alarm=OuterRef('pk'))))
                 .annotate(current=level).exclude(Exists(told)).count())
 
@@ -800,7 +804,7 @@ def _clock(moment):
     return on(moment, zone_for(None)).strftime('%d.%m.%Y %H:%M')
 
 
-def supervise(now, rules, steps, failed_steps, unchecked=None):
+def supervise(now, rules, steps, failed_steps, unchecked=None, unlooked=()):
     """The alarm system's own subjects at the end of a pass (EEMUA 191: the alarm system supervises itself):
     - a step of the pass that failed (`steps`, their names; `failed_steps`, those that failed) is a critical system alarm
       from the pass it fails in until it passes again (cross review F3);
@@ -809,6 +813,13 @@ def supervise(now, rules, steps, failed_steps, unchecked=None):
     - `unchecked` (from, to): the alarm worker's first pass after a stretch with no pass (it was stopped, killed or could
       not reach the database: alarms/worker.py) is a critical alarm of the alarm system, so the people are told what
       nobody checked; it clears after its off-delay on the passes that follow.
+    - a repair of the alarms' queues no pass has said yet (alarms.AlarmQueueRepair, written by the worker's own check,
+      services.repair_queues; the rows newer than the last this subject held for, so a repair is said whatever became
+      of the worker after it: a stop, a crash, a lead lost) is a critical alarm of the alarm system, to the holders of
+      Oversee too (routing.TO_OVERSEERS): what passed the database's triggers by may have kept an alarm from being
+      told; it clears after its off-delay;
+    - `unlooked`: steps outside the pass not looked at yet (the queues before their first check under a lead): their
+      alarm is neither raised nor cleared (the pass could not look).
     (opened, cleared)"""
     missing = ', '.join(sorted(rules.missing))
     subjects = [system_subject(ALARM_RULES, bool(rules.missing), Severity.CRITICAL, _text(_(
@@ -841,7 +852,31 @@ def supervise(now, rules, steps, failed_steps, unchecked=None):
         'The alarms were not checked from %(start)s to %(end)s (the alarm worker was not running): no alarm was raised '
         'and nobody was told in that time. Look at the farm\'s values of that time.'), start=_clock(start),
         end=_clock(end)), now, farm_wide=True))
+    repaired, last = _unsaid_repairs()
+    said = system_subject(QUEUES_REPAIRED, repaired > 0, Severity.CRITICAL, _text(_(
+        'The alarm queues were out of step: %(count)d row(s) repaired. An open alarm or a sensor event may have gone '
+        'untold since the last check: look at the alarms of that time, and find what wrote past the database\'s '
+        'triggers (the activity log has the repair).'), count=repaired), now, bad_at=last, farm_wide=True)
+    # Told on the pass it is found, whatever the on-delay and whatever the order of the two clocks: its moment is the
+    # database's (the repair's, review 6, N2), the pass's is the server's.
+    said.on_delay = timedelta.min
+    subjects.append(said)
     subjects += [system_subject(f'step:{name.replace(" ", "_")}', name in failed_steps, Severity.CRITICAL, _text(_(
         'The alarm step "%(step)s" failed: what it does (raising, clearing, notifying or sending alarms) is not done '
-        'until it passes again.'), step=name), now, parameter=STEP_FAILED, farm_wide=True) for name in steps]
+        'until it passes again.'), step=name), now, parameter=STEP_FAILED, farm_wide=True,
+        clear_ok=False if name in unlooked else None) for name in steps]
     return settle(subjects, now, rules)
+
+
+def _unsaid_repairs():
+    """(rows, the last repair's moment) of the repairs of the alarms' queues newer than the last one the alarm of
+    QUEUES_REPAIRED held for (its subject's `last_bad_at`, which `advance` keeps): read from the repairs' own rows, so
+    none is lost with a worker that stopped before its next pass (review 5, L1). (0, None) when every one is said."""
+    from django.db.models import Max, Sum
+
+    from .models import AlarmQueueRepair
+    said = (AlarmSubjectState.objects.filter(key=f'system:{QUEUES_REPAIRED}').values_list('last_bad_at', flat=True)
+            .first())
+    found = (AlarmQueueRepair.objects.filter(**({'repaired_at__gt': said} if said else {}))
+             .aggregate(rows=Sum('rows_repaired'), last=Max('repaired_at')))
+    return found['rows'] or 0, found['last']

@@ -20994,6 +20994,9 @@ msgstr "%(date)s tarihinden beri %(site)s lokasyonunda denizde salmonid yok"
 msgid "no such row"
 msgstr "böyle bir satır yok"
 
+msgid "no temperature is fresh at its time"
+msgstr "o anda geçerli bir sıcaklık yok"
+
 msgid "no time recorded"
 msgstr "saat kaydedilmemiş"
 
@@ -21560,6 +21563,10 @@ msgstr "balıklar %(date)s tarihinden itibaren çiftlikten çıkabilir"
 #, python-format
 msgid "the fish may leave the farm from about %(date)s"
 msgstr "balıklar yaklaşık %(date)s tarihinden itibaren çiftlikten çıkabilir"
+
+#, python-format
+msgid "the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s"
+msgstr "balığın sınırı yalnızca %(limit)s olarak tanımlı ve bu değer ona çevrilemiyor: %(why)s"
 
 msgid "the layout being designed"
 msgstr "tasarlanan yerleşim"

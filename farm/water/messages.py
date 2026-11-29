@@ -66,6 +66,17 @@ ON_BASIS = _('Judged on the safe-side basis alone, which needs no conductivity: 
 BASIS_ONLY = _('at least: the safe-side basis')
 
 
+# Why an oxygen value cannot be put in its other unit where the fish's limit is (read.Context._in_other_unit).
+NO_TEMPERATURE_AT_ITS_TIME = _('no temperature is fresh at its time')
+
+
+def limit_in_other_unit(code, why):
+    """Why an oxygen value the fish's limit is set in the other unit only for cannot be evaluated (read.Context.judge;
+    coordinator 2026-11-29: never "no limit", which is silent): the reason after "cannot be evaluated:"."""
+    return _('the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s') % {
+        'limit': parameters.get(code).label, 'why': why}
+
+
 def unevaluated(reading):
     """What a page and an alarm say of a value the limits would judge that the core refused to work out
     (read.Reading.refused, its reason): the one wording of it (the verification of 2026-11-18, V-A)."""

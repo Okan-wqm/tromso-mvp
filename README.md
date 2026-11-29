@@ -1827,7 +1827,9 @@ The judge's rule for each point (`judge.point_verdict`):
   checked against its own owner's deletion), each tested with a system forced to a unit's id. A guard
   (`farm/tests/test_owner_keys.py`) reads the syntax tree of every module of `farm/water` and refuses an owner's bare
   id taken from a point in any key position (`x.owner.pk`, a name bound from `x.owner`, `getattr(x,
-  f'{x.owner_type}_id')`); it found every such map the reviews found, which its self-test feeds back.
+  f'{x.owner_type}_id')`), and anywhere one value that is the id of one row or of another (`a.pk if ... else b.pk`:
+  the new-look water page's row key took a point's or a unit's, now a unit's typed key); it found every such shape the
+  reviews found, which its self-test feeds back.
 - **A place's owner is asked of one function.** `read.place_owner(place)` is a point's unit, system or piece of
   equipment, and a unit read without a point of its own is its own owner, with no middle point; every reader asks it
   (the middle point a missing salinity or ionic input is looked up at, `Context.middle_of`; whether a live value is a
@@ -1842,17 +1844,27 @@ The judge's rule for each point (`judge.point_verdict`):
 - **Fresh water with salt added is never assumed salt free** (owner decision of 2026-11-29; review 1 of
   water-tank-owner, F3). `read.assumed_salinity(units)` is the one rule of the salinity assumed where none was measured,
   asked with the units a value concerns, for points and units alike (the read, the oxygen basis a sample is written
-  with, the round's help, the calculator, the replay and the trail): 0 only when every one of them is fresh water with
-  no salt added; else none. With none measured and none assumed, whatever needs a salinity is refused with the reason
-  "no salinity was measured here in the 7 days before and none is assumed; measure the salinity": the NH₃ of a sample
-  or of an analyser, and a sample's oxygen in its other unit, each "cannot be evaluated" where the fish have a limit
-  for it, and that is the alarm system's warning on the unit ("T-01: Un-ionised ammonia (mg/L NH₃ as N) cannot be
-  evaluated: …", `alarms/sources.py` `_refused_subjects`), as a refused NH₃ always was; in sea and brackish water
-  too (before, a missing salinity left the NH₃ "no data" with no alarm). A sensor pH on another scale is refused for its
-  salinity as before. A measured salinity works everything out and judges it (`farm/tests/test_salt_added_salinity.py`).
-  Not changed: an oxygen value a probe measures is judged in its own unit; one in the other unit from a live probe is
-  only shown where it can be worked out. The sensor's label (`Observation.origin_label`) keeps the point's own `owner_type`: a
-  sensor bound to a point is only ever observed at a sampling point.
+  with, the round's help, the calculator, the replay and the trail): 0 only when every unit of their water is fresh
+  water and no salt was added to it; else none. Their water is `read.one_water` (they and every live unit of their
+  loop), and salt added to ONE unit of it is in all of it (`read.salt_added`): the one rule of salt added, for the
+  salinity assumed as for the pH scale (`read.scale_origin`), the stricter one (coordinator 2026-11-29): T-02 salted,
+  T-01's own point in the same loop assumes none either, and a pH on another scale is not taken there. With none
+  measured and none assumed, whatever needs a salinity is refused with the reason "no salinity was measured here in
+  the 7 days before and none is assumed; measure the salinity": the NH₃ of a sample or of an analyser, and a sample's
+  oxygen in its other unit, each "cannot be evaluated" where the fish have a limit for it, and that is the alarm
+  system's warning on the unit ("T-01: Un-ionised ammonia (mg/L NH₃ as N) cannot be evaluated: …", `alarms/sources.py`
+  `_refused_subjects`), as a refused NH₃ always was; in sea and brackish water too (before, a missing salinity left
+  the NH₃ "no data" with no alarm; the coordinator accepted the loud side, 2026-11-29). A sensor pH on another scale
+  is refused for its salinity as before. A measured salinity works everything out and judges it
+  (`farm/tests/test_salt_added_salinity.py`).
+- **An oxygen limit in the other unit is never silent.** Where the fish's oxygen limit is set only in the unit a
+  value is not in (a % probe, a mg/L limit) the value is put in that unit (`Context._in_other_unit`) and judged there;
+  where it cannot be (no salinity in sea water, no temperature fresh at its time), it is no longer "no limit": it
+  cannot be evaluated, "the fish's limit is set in Dissolved oxygen (mg/L O₂) only, and this value cannot be put in
+  it: …", the alarm system's warning on the unit, unless its own unit's rows already judge it critical or a warning
+  (`farm/tests/test_unit_without_point.py` OxygenLimitInTheOtherUnitTests). The sensor's label
+  (`Observation.origin_label`) keeps the point's own `owner_type`: a sensor bound to a point is only ever observed at
+  a sampling point.
 - **The late check at entry never blocks the write.** It is one read for all the samples of a write, in a savepoint.
   If it fails, each point is read on its own, so one unreadable point does not strip the others' words. The samples of
   a point that fails are recorded with "Late result: could not be checked" in their entry (tested with an error and

@@ -141,7 +141,7 @@ def _summary(point, reading, unit=None):
         status = str(Status(reading.judged).label).lower()
         shown = reading if reading.value is not None else reading.worse
         value = figure_past(shown) or shown.value        # a value judged past a bound says the decimals that prove it
-        if reading.value is not None and reading.refused:      # its limits' basis alone, as the page says it (F3-5)
+        if reading.value is not None and reading.refused and reading.derived:   # its limits' basis alone (F3-5)
             value = _('at least %(value)s') % {'value': value}
         if point is None:                       # a unit read at its system's probes, no point anywhere (M1)
             said = f'{unit.code}, from its system: {label} {value} ({status})'

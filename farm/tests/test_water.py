@@ -523,7 +523,8 @@ class PointsWaterTests(WaterTestCase):
         context = read.Context([self.mid1], self.now - read.WINDOW)
         with mock.patch.object(read, 'assumed_salinity', return_value=D('35')) as rule:
             self.assertEqual(context.salinity_for(sample), D('35'))
-        rule.assert_called_once_with([self.t1])
+        rule.assert_called_once()
+        self.assertEqual(rule.call_args.args[0], [self.t1])          # the units the point's water concerns
         self.assertEqual(context.salinity_for(sample), D(0))
 
 

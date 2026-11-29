@@ -20943,6 +20943,9 @@ msgstr "ingen laksefisk i sjøen på %(site)s siden %(date)s"
 msgid "no such row"
 msgstr "ingen slik rad"
 
+msgid "no temperature is fresh at its time"
+msgstr "ingen temperatur er fersk på dens tidspunkt"
+
 msgid "no time recorded"
 msgstr "uten klokkeslett"
 
@@ -21509,6 +21512,10 @@ msgstr "fisken kan forlate anlegget fra %(date)s"
 #, python-format
 msgid "the fish may leave the farm from about %(date)s"
 msgstr "fisken kan forlate anlegget fra omtrent %(date)s"
+
+#, python-format
+msgid "the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s"
+msgstr "fiskens grense er bare satt i %(limit)s, og denne verdien kan ikke regnes om til den: %(why)s"
 
 msgid "the layout being designed"
 msgstr "oppsettet som utformes"

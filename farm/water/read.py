@@ -208,7 +208,11 @@ def one_waters(groups):
     loops = list(Tank.objects.filter(system__in=systems).order_by('code')) if systems else []
     found = {}
     for key, units in groups.items():
-        mine, given = {getattr(unit, 'system_id', None) for unit in units} - {None}, {unit.pk for unit in units}
+        mine = {getattr(unit, 'system_id', None) for unit in units} - {None}
+        if not mine:                                      # in no system: its own water
+            found[key] = units
+            continue
+        given = {unit.pk for unit in units}
         found[key] = [*units, *(unit for unit in loops if unit.system_id in mine and unit.pk not in given)]
     return found
 
@@ -1051,7 +1055,7 @@ class Context:
         self.served = self._served(points)                # point id -> the live units its water concerns
         self.served.update({place_key(unit): [unit] for unit in units})   # a unit read without a point (`latest`)
         self.until = None                        # a read of the past: the samples up to that moment (`latest`)
-        self._waters = None                       # place key -> the units of its water (`assumed_salinity_at`)
+        self._waters = {}                         # place key -> the units of its water (`assumed_salinity_at`)
         self._worked, self._newest = {}, {}      # a sample's readings; a point's worked-out values (`worked_at`)
         self._samples = {}                        # sample id -> the one object of it in this Context (`_derived`)
         self.since = since                        # the read's window starts here (`latest`: its moment less WINDOW)
@@ -1064,6 +1068,9 @@ class Context:
             return
         # owner key -> its middle point (`middle_of`); the units read without a point have none
         self.middles = middle_points({owner_key(owner): owner for owner in map(place_owner, points)}.values())
+        # The waters of every place, read with the Context (one query, the same however many places: one_waters), so a
+        # read's queries never depend on whether a salinity had to be assumed.
+        self._waters = one_waters(self.served)
         self.salinity = Series([*points, *self.middles.values()], parameters.SALINITY, since - WINDOW)
         self._series_points, self._since = [*points, *self.middles.values()], since - WINDOW
         self._ionic = {}                                   # code -> Series, read once, when an ammonia needs it
@@ -1242,10 +1249,8 @@ class Context:
         return basis.value if basis is not None else None
 
     def assumed_salinity_at(self, place):
-        """`assumed_salinity` of the units the place's water concerns (`served`), their waters read once for every
-        place of the Context, when the first is asked (`one_waters`)."""
-        if self._waters is None:
-            self._waters = one_waters(self.served)
+        """`assumed_salinity` of the units the place's water concerns (`served`), with their waters read with the
+        Context (`one_waters`)."""
         key = place_key(place)
         return assumed_salinity(self.served[key], self._waters.get(key))
 

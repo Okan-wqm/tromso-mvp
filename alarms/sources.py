@@ -830,7 +830,9 @@ def supervise(now, rules, steps, failed_steps, unchecked=None, unlooked=()):
         'The alarm queues were out of step: %(count)d row(s) repaired. An open alarm or a sensor event may have gone '
         'untold since the last check: look at the alarms of that time, and find what wrote past the database\'s '
         'triggers (the activity log has the repair).'), count=repaired), now, bad_at=last, farm_wide=True)
-    said.on_delay = timedelta(0)           # it held already, before the repair: told at once whatever the on-delay
+    # Told on the pass it is found, whatever the on-delay and whatever the order of the two clocks: its moment is the
+    # database's (the repair's, review 6, N2), the pass's is the server's.
+    said.on_delay = timedelta.min
     subjects.append(said)
     subjects += [system_subject(f'step:{name.replace(" ", "_")}', name in failed_steps, Severity.CRITICAL, _text(_(
         'The alarm step "%(step)s" failed: what it does (raising, clearing, notifying or sending alarms) is not done '

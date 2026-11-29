@@ -548,7 +548,15 @@ class CutSessionTests(TransactionTestCase):
         made.stop.set()
         thread.join(20)
         self.assertGreaterEqual(len(pids), 3)          # each pass's new session found and the lock taken on it
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name = 'alarm-worker' "
-                           "AND datname = current_database()")
-            self.assertEqual(cursor.fetchone()[0], 0)
+
+        def left():
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name = 'alarm-worker' "
+                               "AND datname = current_database()")
+                return cursor.fetchone()[0]
+        # A closed session's backend ends a moment after its client has gone (CI run 46239657122 saw one still
+        # listed): waited for, with a ceiling, never measured.
+        ceiling = time.monotonic() + 10
+        while left() and time.monotonic() < ceiling:
+            time.sleep(0.05)
+        self.assertEqual(left(), 0)

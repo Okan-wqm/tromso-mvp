@@ -168,16 +168,16 @@ Onto a new or rebuilt server, or into a throwaway server to test (do this at ins
    dc --profile ops run --rm -u root --entrypoint sh restore -c \
      'cp -a /backups/restore/media-ro/. /srv/media/ && chown -R 10002:10002 /srv/media'
    ```
-6. Start it. **The farm's own server** (a rebuild that replaces it): everything, `dc up -d`. **A throwaway server
-   to test the restore**: everything but the alarm worker, with no dead man:
+6. Start it: `dc up -d`. On **a throwaway server that tests the restore**, its `farm.env` first gets
    ```
-   ALARM_DEADMAN_URL= dc up -d --scale alarms=0
+   COMPOSE_FILE=compose.yml:restore-test.yml
    ```
-   A copy's worker would ask the farm's dead man (`ALARM_DEADMAN_URL`, copied with `farm.env`) and keep it quiet while
-   the farm's own worker is dead, and, once a transport is connected, tell the people on call of a copy's stale data
-   ("The alarms were not checked from ... to ..."). Leave `ALARM_DEADMAN_URL` out of the test server's `farm.env`
-   altogether. The release step finds every migration applied (or applies the newer release's). Then
-   `sh scripts/check-roles.sh`, sign in, look at the newest records.
+   (and no `ALARM_DEADMAN_URL`), from step 1 on: every `dc` there then reads `deploy/restore-test.yml` too, which
+   keeps the alarm worker out of the stack for good (no `dc up -d` starts it) and empties the dead man. A copy's
+   worker would ask the farm's dead man and keep it quiet while the farm's own worker is dead, and, once a transport is
+   connected, tell the people on call of a copy's stale data ("The alarms were not checked from ... to ..."). The farm's
+   own server, rebuilt, has no such line. The release step finds every migration applied (or applies the newer
+   release's). Then `sh scripts/check-roles.sh`, sign in, look at the newest records.
 
 The counts are taken in the dump's own snapshot (`agent.sh dump`: one session holds a read-only transaction and exports
 its snapshot, the counts and `pg_dump --snapshot` both read it), so they are the dump's rows exactly, however busy the

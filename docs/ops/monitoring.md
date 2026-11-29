@@ -66,10 +66,11 @@ once a day) and its line goes once a run passes; the other jobs go on meanwhile.
 (300 s, `deploy/web/jobs.sh` says why) and counts as failed past it ("timed out after 300 s"). After fixing the cause,
 `dc restart jobs` runs every job at once instead of waiting for its turn. The probe days' closing never needs the
 limit raised: it closes a day per transaction and stops beginning days at four fifths of it, so a long catch-up goes
-on at the next run where this one stopped ("N days left for the next run"). A run that stops with days left keeps
-every withdrawal in force at no earlier than its end before the run (a floor, origin closing, saying why;
-owner-approved 2026-11-29): once the days are closed, look at those withdrawals and lift the floors the closed days
-allow (`manage.py withdrawal_floors`).
+on at the next run where this one stopped ("N days left for the next run"). However a catch-up is cut (its budget, a
+failing step, a stop of the container, a kill), the withdrawals as they stood before it began are kept with its first
+step and judged against until its last day is closed, so it floors exactly what closing every day at once would have
+(README, Operations › Health, degree-days). A stop of the container is passed on to the job under way by the loop,
+which ends once it has (`stop_grace_period` 30 s).
 A farm whose jobs need longer every time sets `JOBS_TIMEOUT_SECONDS` (and `JOBS_STALE_SECONDS`, which must stay more
 than 10 s longer) in `farm.env` and recreates the service (`dc up -d jobs`); the loop refuses timings that make no
 sense.

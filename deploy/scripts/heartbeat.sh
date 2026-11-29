@@ -95,7 +95,7 @@ else
   bad "alarms: its dead man could not be read ($(echo "$deadman" | tail -n 1))"
 fi
 
-root=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || echo /var/lib/docker)
+root=$(call docker info --format '{{.DockerRootDir}}') || { bad "docker: $root"; root=/var/lib/docker; }
 used=$(df -P "$root" | awk 'NR == 2 {sub("%", "", $5); print $5}')
 if [ -n "$used" ] && [ "$used" -lt "$DISK_PERCENT" ]; then ok "disk $used % used ($root)"; else bad "disk ${used:-?} % used ($root), limit $DISK_PERCENT %"; fi
 

@@ -134,29 +134,46 @@ SQL
 snapshot_open() {  # opens the holder: a session in a read-only repeatable-read transaction; sets `snapshot`, its id
   # The holder reads its statements from a pipe (fd 3 of this shell, closed by snapshot_close or by this shell's end,
   # which ends the session and its transaction with it) and must stay open until every reader has imported the snapshot.
+  # Right after the export it takes ACCESS SHARE on every table and chunk, as pg_dump does: a chunk the retention drops
+  # or a compression rewrites while the counts run then waits for the dump instead of failing it. Its files in /tmp go
+  # with this shell, whatever ends it.
   holder_in=/tmp/dump-holder.$$ holder_out=/tmp/dump-holder.$$.out
+  trap 'rm -f "$holder_in" "$holder_out"' EXIT
   rm -f "$holder_in" "$holder_out"
   mkfifo "$holder_in"
   psql -X -q -At -v ON_ERROR_STOP=1 < "$holder_in" > "$holder_out" 2>&1 &
   holder=$!
   exec 3> "$holder_in"
   rm -f "$holder_in"
-  echo "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SELECT pg_export_snapshot();" >&3
-  snapshot=""
-  for _ in $(seq 1 300); do                       # 30 s for a session and one statement
-    snapshot=$(head -n 1 "$holder_out" 2>/dev/null || true)
-    if [ -n "$snapshot" ] || ! kill -0 "$holder" 2>/dev/null; then break; fi
+  cat >&3 <<'SQL'
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT pg_export_snapshot();
+DO $$ DECLARE t text; BEGIN
+  FOR t IN SELECT format('%I.%I', n.nspname, c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+           WHERE n.nspname IN ('public', '_timescaledb_internal') AND c.relkind IN ('r', 'p') LOOP
+    EXECUTE 'LOCK TABLE ' || t || ' IN ACCESS SHARE MODE';
+  END LOOP;
+END $$;
+SELECT 'locked';
+SQL
+  snapshot="" locked=""
+  for _ in $(seq 1 600); do                       # 60 s for a session, the export and the locks
+    snapshot=$(sed -n 1p "$holder_out" 2>/dev/null || true)
+    locked=$(sed -n 2p "$holder_out" 2>/dev/null || true)
+    if [ "$locked" = locked ] || ! kill -0 "$holder" 2>/dev/null; then break; fi
     sleep 0.1
   done
   case "$snapshot" in
     *[!0-9A-F-]*|'') die "no snapshot to dump in: $(cat "$holder_out" 2>/dev/null)" ;;
   esac
+  [ "$locked" = locked ] || die "the snapshot's tables could not be locked: $(cat "$holder_out" 2>/dev/null)"
 }
 
-snapshot_close() {  # ends the holder's transaction and its session
-  echo "COMMIT;" >&3
+snapshot_close() {  # ends the holder's transaction and its session; a holder already gone is said, not a broken pipe
+  trap '' PIPE
+  if kill -0 "$holder" 2>/dev/null; then echo "COMMIT;" >&3 2>/dev/null || true; fi
   exec 3>&-
-  wait "$holder" || die "the snapshot's session ended badly: $(cat "$holder_out")"
+  wait "$holder" || die "the snapshot's session ended before the dump was done with it: $(cat "$holder_out" 2>/dev/null)"
   rm -f "$holder_out"
 }
 

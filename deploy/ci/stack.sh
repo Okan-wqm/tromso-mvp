@@ -47,7 +47,7 @@ HOST=farm.ci.invalid
 ROOT=$PWD
 DC=(docker compose --env-file "$ENV_FILE" -f "$ROOT/deploy/compose.yml" -f "$ROOT/deploy/ci/compose.ci.yml")
 RC=(env EDGE_SUBNET=172.31.251.0/24 WEB_FRONT_ADDRESS=172.31.251.10 MQTT_EDGE_SUBNET=172.31.253.0/24 docker compose -p farm-restore --env-file "$ENV_FILE" -f "$ROOT/deploy/compose.yml"
-    -f "$ROOT/deploy/ci/compose.ci.yml" --profile ops)
+    -f "$ROOT/deploy/ci/compose.ci.yml" -f "$ROOT/deploy/restore-test.yml" --profile ops)
 SERVICES=(db web jobs alarms proxy mosquitto ingest backup)
 ADMIN_PASSWORD_FILE=$T/admin_password
 
@@ -352,6 +352,17 @@ catchup() {
   if grep -q 'left for the next run' "$T/catchup.out"; then echo "FAIL: days left: the run did not fit its budget"; exit 1; fi
   psql_as balik_backup db_backup_password "SELECT count(*), count(*) FILTER (WHERE counts), min(day), max(day)
     FROM probe_days WHERE how = 'closed'"
+  psql_as balik_backup db_backup_password "SELECT hours, readings, covered_seconds, ranged, mean_c, counts
+    FROM probe_days WHERE how = 'closed' ORDER BY day DESC LIMIT 1"
+  local counting
+  counting=$(psql_as balik_backup db_backup_password "SELECT count(*) FILTER (WHERE counts) FROM probe_days
+    WHERE how = 'closed'")
+  [ "$counting" -ge 58 ] || { echo "FAIL: only $counting of the closed days count (the probe's days should)"; exit 1; }
+  say "the catch-up judged the course in force on the probed loop; its baseline gone with its last day"
+  psql_as balik_backup db_backup_password "SELECT count(*) FROM treatments" | sed 's/^/courses: /'
+  [ "$(psql_as balik_backup db_backup_password "SELECT count(*) FROM probe_day_baselines")" = 0 ] \
+    || { echo "FAIL: a catch-up baseline was left after the last day"; exit 1; }
+  psql_as balik_backup db_backup_password "SELECT count(*) FROM withdrawal_floors" | sed 's/^/floors: /'
 }
 
 smoke() {
@@ -640,6 +651,9 @@ backup() {
 }
 
 restore() {
+  say "a server that tests a restore (deploy/restore-test.yml laid over): no alarm worker to start, ever"
+  if "${RC[@]}" config --services | grep -x alarms > /dev/null; then echo "FAIL: a restore-test server would start the alarm worker"; exit 1; fi
+  "${RC[@]}" config --services | tr '\n' ' '; echo
   say "a second, empty installation: its database made by the image's first start"
   "${RC[@]}" up -d --wait db
   say "the latest snapshot fetched from the repository (decrypted with the repository's password)"

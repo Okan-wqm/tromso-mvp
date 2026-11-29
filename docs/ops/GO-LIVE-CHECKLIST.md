@@ -94,7 +94,8 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 - [ ] The repository initialised; `agent.sh now` ran; `agent.sh snapshots` shows it; `backup` healthy.
 - [ ] A **restore test** done into a throwaway server from the repository (not from the server's disk): row counts
       equal, the console opens on it ([backup-and-restore.md](backup-and-restore.md)); started without the alarm
-      worker and with no dead man (`ALARM_DEADMAN_URL= dc up -d --scale alarms=0`); date and result recorded.
+      worker and with no dead man (its `farm.env` has `COMPOSE_FILE=compose.yml:restore-test.yml`); date and
+      result recorded.
 - [ ] Retention as decided (`BACKUP_KEEP_*`); the repository's storage alarms (quota) set at the provider.
 
 ## Records and people on call

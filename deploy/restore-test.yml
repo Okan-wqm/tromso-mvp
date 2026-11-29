@@ -1,0 +1,10 @@
+# A server that tests a restore (docs/ops/backup-and-restore.md, step 6): the stack without the alarm worker, whose
+# copy would ask the farm's dead man and keep it quiet while the farm's own worker is dead, and once a transport is
+# connected tell the people on call of a copy's stale data. Laid over compose.yml by the test server's farm.env:
+#   COMPOSE_FILE=compose.yml:restore-test.yml
+# so that every `dc` there reads both, and no `dc up -d` ever starts the worker; the dead man is emptied as well.
+services:
+  alarms:
+    profiles: [never-on-a-restore-test]
+    environment:
+      ALARM_DEADMAN_URL: ""

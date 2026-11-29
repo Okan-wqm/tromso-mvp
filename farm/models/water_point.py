@@ -112,6 +112,12 @@ def owner_type_of(owner):
     return UNIT if isinstance(owner, Tank) else SYSTEM if isinstance(owner, System) else EQUIPMENT
 
 
+def owner_key(owner):
+    """THE key of a unit, a system or a piece of equipment in a map that may hold more than one kind of them: (its kind,
+    its id), so owners of two tables never share one key whatever their ids (review 14 of derived-fresh, R14-4)."""
+    return (owner_type_of(owner), owner.pk)
+
+
 def site_of(place):
     """The site of a unit or a piece of equipment (through its production department, which may have none), of
     a system, or of a sampling point (its owner's)."""

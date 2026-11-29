@@ -40,7 +40,7 @@ from ..forms.water import (CalculatorForm, RoundForm, RoundRowForm, RoundScopeFo
                            find_owner, find_point, point_order)
 from ..models import Equipment, SamplingPoint, Site, System, Tank, WaterMeasurement
 from ..models.site import zone_of
-from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, local_time, owner_type_of, site_of
+from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, local_time, owner_key, owner_type_of, site_of
 from ..stock.read import unit_counts
 from ..stock.services import AlreadyRecorded
 from . import calculation, messages as words, parameters, read, services
@@ -202,13 +202,13 @@ def _latest(site, next_look=False):
     points = {point.pk: point for point in [*middles.values(), *recent]}
     by_owner = defaultdict(list)
     for point in points.values():
-        by_owner[point.owner.pk].append(point)
+        by_owner[owner_key(point.owner)].append(point)   # owners of every kind: the typed key
     water = read.latest(list(points.values()), own=own, units=read.unanchored(units, middles))
     entries = []
     for unit in units:
         if unit.pk not in middles:
             entries.append((unit, None))
-        entries += [(unit, point) for point in sorted(by_owner.pop(unit.pk, []), key=point_order)]
+        entries += [(unit, point) for point in sorted(by_owner.pop(owner_key(unit), []), key=point_order)]
     entries += [(point.owner, point) for point in sorted((p for found in by_owner.values() for p in found),
                                                          key=point_order)]
     rows = []
@@ -756,7 +756,7 @@ def record_sample(request):
     place = _place(request)
     point = place.point
     if point is None and place.owner is not None:
-        point = read.middle_points([place.owner]).get(place.owner.pk)
+        point = read.middle_points([place.owner]).get(owner_key(place.owner))
     back = _next(request, history_url(place.target) if place.owner is not None else page_url())
     limits = read.limits_now(point) if point is not None else {}
     context = _context(heading=_('Record water sample'), owner=place.owner, point=point, back_url=back)

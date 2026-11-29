@@ -5,8 +5,11 @@ water: the rations, the withdrawal, the pages and the calculator read samples on
 
 The functions, by what they answer:
 - `latest(points)`: {point id: PointWater}, the latest value of each parameter at each point;
-- `middle_points(owners)`: {owner id: its active middle point}, the point that stands for the owner's own
+- `middle_points(owners)`: {owner key: its active middle point}, the point that stands for the owner's own
   water (a unit's bulk, a system's loop, the inside of a piece of equipment): the one definition of it;
+- `place_owner(place)`, `place_key(place)`: the owner of a place a read observes at (a point's, or a unit read without
+  a point, itself) and the key of a place in a read's maps (a point's id, else its owner key: farm.models.water_point
+  `owner_key`, its kind and id), what every reader asks;
 - `unit_water(units)`: {unit id: PointWater} of the unit's middle point, what the Production units page, its
   drawer and the overview show;
 - `points_of(units, middle_only=...)`: {unit id: [SamplingPoint]}, every active point of each unit (its middle point
@@ -76,7 +79,7 @@ from django.utils.translation import gettext as _, gettext_lazy
 
 from farm.models import Batch, EquipmentSystem, SamplingPoint, Species, System, Tank, WaterLimit, WaterMeasurement
 from farm.models.water import BASIS, BASIS_VALUE, LIVE_POINT, BasisSource
-from farm.models.water_point import FlowRole, PointKind, kinds_with, local_time, owner_type_of, site_of
+from farm.models.water_point import FlowRole, PointKind, kinds_with, local_time, owner_key, owner_type_of, site_of
 from farm.stock.dates import local_today
 from farm.stock.read import Presence
 
@@ -127,11 +130,21 @@ POINT_RELATED = ('point__unit__production_department__site', 'point__system__sit
 UNIT, SYSTEM = 'unit', 'system'
 
 
+def place_owner(place):
+    """THE owner of a place a read observes at, what every reader of a place asks for it (its middle point, its system):
+    a sampling point's unit, system or piece of equipment; a unit read without a point of its own (`latest`,
+    `units`: its system's sensors observed at the unit itself) is its own owner, with no middle point (that is why it is
+    read without one; review 14, R14-1)."""
+    return place.owner if isinstance(place, SamplingPoint) else place
+
+
 def place_key(place):
     """THE key of a place in a read's maps (the places, the water `latest` returns, the units a place's water concerns,
-    a series' lookups): a sampling point by its id, a unit read without a point of its own (`latest`, `units`) by
-    (UNIT, its id). Ids of two tables never share one key, whatever they are (review 13)."""
-    return place.pk if isinstance(place, SamplingPoint) else (UNIT, place.pk)
+    a series' lookups): a sampling point by its id, a place that is its own owner (`place_owner`: a unit read without
+    a point) by its `owner_key`, (UNIT, its id). Ids of two tables never share one key, whatever they are (reviews 13
+    and 14)."""
+    owner = place_owner(place)
+    return owner_key(owner) if owner is place else place.pk
 # The other points of a unit that measure its own water (owner rule A9.1, owner 2026-11-08): within it or leaving it (a
 # depth point, an outlet, a drain); never an inlet, which measures the supply stream, not the unit's water.
 OWN_WATER_KINDS = [kind for kind in kinds_with(FlowRole.WITHIN, FlowRole.OUT) if kind != PointKind.MIDDLE]
@@ -197,9 +210,10 @@ class First(Func):
 
 # ---- the points of a unit's water ------------------------------------------------------------------------
 def middle_points(owners):
-    """{owner id: its active middle point} for the units, systems and pieces of equipment given: the one
-    definition of the point that stands for an owner's own water. An owner without one (a piece of equipment
-    has none unless its points were added) is not in the result."""
+    """{owner key: its active middle point} for the units, systems and pieces of equipment given (`owner_key`: its kind
+    and id, so owners of two kinds never share one; review 14, R14-4): the one definition of the point that stands for
+    an owner's own water. An owner without one (a piece of equipment has none unless its points were added) is not in
+    the result."""
     wanted = defaultdict(list)
     for owner in owners:
         wanted[owner_type_of(owner)].append(owner.pk)
@@ -209,7 +223,7 @@ def middle_points(owners):
     for owner_type, ids in wanted.items():
         condition |= Q(**{f'{owner_type}__in': ids})
     points = SamplingPoint.objects.filter(condition, kind=PointKind.MIDDLE, is_active=True).with_owners()
-    return {point.owner.pk: point for point in points}
+    return {owner_key(point.owner): point for point in points}
 
 
 def system_chain(unit, systems):
@@ -519,7 +533,8 @@ def tiers(units, *, nested, own=None, sites=True):
         chains = {unit.pk: system_chain(unit, known) for unit in units}
     else:
         chains = {unit.pk: [System(pk=unit.system_id)] if unit.system_id else [] for unit in units}
-    loops = middle_points({system.pk: system for chain in chains.values() for system in chain}.values())
+    loops = {point.system_id: point for point in middle_points(
+        {system.pk: system for chain in chains.values() for system in chain}.values()).values()}   # system id -> loop
     bare = {unit.system_id for unit in units if unit.system_id and unit.system_id not in loops}
     systems = {}
     if bare:
@@ -1022,7 +1037,8 @@ class Context:
             self.middles, self.salinity = {}, None
             self._series_points, self._since, self._ionic = [], None, {}
             return
-        self.middles = middle_points({point.owner.pk: point.owner for point in points}.values())
+        # owner key -> its middle point (`middle_of`); the units read without a point have none
+        self.middles = middle_points({owner_key(owner): owner for owner in map(place_owner, points)}.values())
         self.salinity = Series([*points, *self.middles.values()], parameters.SALINITY, since - WINDOW)
         self._series_points, self._since = [*points, *self.middles.values()], since - WINDOW
         self._ionic = {}                                   # code -> Series, read once, when an ammonia needs it
@@ -1063,6 +1079,14 @@ class Context:
             self._ionic[code] = Series(self._series_points, code, self._since)
         return self._ionic[code]
 
+    def middle_of(self, place):
+        """The middle point of the place's owner (`place_owner`), where a value the place has none of is looked up next
+        (`salinity_found`, `ionic_inputs_for`); None for an owner without one, and for a unit read without a point
+        of its own (its own owner: it has none). The place itself is looked up first, by `place_key`: a unit read
+        without a point has no samples of its own, so nothing is found there and its fresh water's 0 is assumed, or
+        nothing (review 14, R14-1)."""
+        return self.middles.get(owner_key(place_owner(place)))
+
     def ionic_inputs_for(self, observation):
         """{code: float or None} of the alkalinity, the conductivity at 25 °C and the hardness a TAN sample's ammonia is
         worked out with (formula 3's ionic strength): each the observation's own, else its point's latest sample fresh
@@ -1074,7 +1098,7 @@ class Context:
             value = observation.get(code)
             if value is None:
                 fresh = freshness.fresh_for(code)
-                for where in (observation.point, self.middles.get(observation.point.owner.pk)):
+                for where in (observation.point, self.middle_of(observation.point)):
                     hit = None if where is None else self._ionic_series(code).latest(place_key(where), observation.at,
                                                                                      fresh)
                     if hit is not None and self._ionic_series(code).fresh(hit, observation.at):
@@ -1105,7 +1129,7 @@ class Context:
             return basis.value, freshness.fresh_until(parameters.SALINITY, basis.at or observation.at)
         point = observation.point
         fresh = freshness.fresh_for(parameters.SALINITY)
-        for where in (point, self.middles.get(point.owner.pk)):
+        for where in (point, self.middle_of(point)):
             found = None if where is None else self.salinity.latest(place_key(where), observation.at, fresh)
             if found is not None and self.salinity.fresh(found, observation.at):
                 return found.value, freshness.fresh_until(parameters.SALINITY, found.at, found.fresh_for)
@@ -2150,24 +2174,30 @@ def bound_at(reading):
     return _belongs(reading.sample) if reading.sample.live else reading.point.pk
 
 
+def _system_probe_of(observation):
+    """The unit a live observation is its system's own sensor at (origin system sensor, observed at the unit's point or
+    at the unit itself: a system without a loop point), by its place's owner (`place_owner`); None for any other (a
+    system's sensor observed at its loop point is the loop's own, `sensor_targets`)."""
+    owner = place_owner(observation.point)
+    return owner if observation.origin == Origin.SYSTEM_SENSOR and owner_type_of(owner) == UNIT else None
+
+
 def _belongs(observation):
-    """Where a live observation belongs (`bound_at`): its point, or for a system's own sensor observed at a unit's point
-    or at a unit (a system without a loop point) the system, (sources.SYSTEM, its id)."""
-    point = observation.point
-    if observation.origin == Origin.SYSTEM_SENSOR:
-        if isinstance(point, SamplingPoint) and point.system_id and point.kind == PointKind.MIDDLE:
-            return point.pk
-        return (sources.SYSTEM, point.unit.system_id if isinstance(point, SamplingPoint) else point.system_id)
-    return place_key(point)
+    """Where a live observation belongs (`bound_at`): its place (`place_key`), or for a system's own sensor observed
+    at a unit's point or at a unit (a system without a loop point) the system, SYSTEM_KEY(its id)."""
+    unit = _system_probe_of(observation)
+    return SYSTEM_KEY(unit.system_id) if unit is not None else place_key(observation.point)
 
 
 def _source_of(observation):
-    """(whether it is a system's own sensor, the name it is said by) of a live input (`messages.worked_with`): the
-    point it belongs to, or its system (review 13, R13-2: never the point a system's probe is observed at)."""
-    if isinstance(_belongs(observation), tuple) and _belongs(observation)[0] == sources.SYSTEM:
-        point = observation.point
-        return True, (point.unit.system if isinstance(point, SamplingPoint) else point.system).name
-    return False, observation.point.name
+    """(where it belongs, whether it is a system's own sensor, the name it is said by) of a live input
+    (`messages.worked_with`): its system (review 13, R13-2: never the point a system's probe is observed at), or the
+    point it belongs to, named with its owner, "T-01 › Middle" (review 14, R14-3: two points of one name, a unit's and
+    its loop's, are never said as one)."""
+    unit = _system_probe_of(observation)
+    if unit is not None:
+        return _belongs(observation), True, unit.system.name
+    return _belongs(observation), False, str(observation.point)
 
 
 def record_of(reading, now=None, status=None):
@@ -2563,22 +2593,28 @@ def oxygen_known(places, now=None):
 
 
 def owner_water(owners, now=None):
-    """{owner id: PointWater} of each unit's, loop's or equipment's water: its middle point's latest values
-    (`middle_points`), nothing for an owner that has none. What Production units, its drawer and the overview show
-    for units (`unit_water`), and what the calculator takes a unit's or a loop's values from."""
+    """{owner key: PointWater} of each unit's, loop's or equipment's water (`owner_key`: its kind and id, so owners of
+    two kinds given together never share one; review 14, R14-4): a unit's standing point's (`anchors`: its middle point,
+    else its first own-water point), else its system's read at the unit (`latest`, `units`); a loop's or a piece of
+    equipment's middle point's latest values (`middle_points`); nothing for an owner that has none. What Production
+    units, its drawer and the overview show for units (`unit_water`), and what the calculator takes a unit's or a loop's
+    values from."""
     owners = list(owners)
-    units = [owner for owner in owners if owner_type_of(owner) == 'unit']
+    units = [owner for owner in owners if owner_type_of(owner) == UNIT]
     own = own_water([unit.pk for unit in units])
     anchored = anchors(units, own)
-    middles = {**middle_points([owner for owner in owners if owner_type_of(owner) != 'unit']), **anchored}
+    middles = {**middle_points([owner for owner in owners if owner_type_of(owner) != UNIT]),
+               **{owner_key(unit): anchored[unit.pk] for unit in units if unit.pk in anchored}}
     water = latest(list(middles.values()), now, own=own, units=unanchored(units, anchored))
-    return {owner.pk: water[middles[owner.pk].pk] if owner.pk in middles else water.get(place_key(owner), PointWater(None))
-            for owner in owners}
+    return {owner_key(owner): water[middles[owner_key(owner)].pk] if owner_key(owner) in middles
+            else water.get(place_key(owner), PointWater(None)) for owner in owners}
 
 
 def unit_water(units, now=None):
     """{unit id: PointWater} of each unit's water (`owner_water`)."""
-    return owner_water(units, now)
+    units = list(units)
+    found = owner_water(units, now)
+    return {unit.pk: found[owner_key(unit)] for unit in units}
 
 
 MIDDLE = PointKind.MIDDLE

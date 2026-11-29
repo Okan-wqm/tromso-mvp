@@ -116,27 +116,7 @@ html[data-ui="next"] .is-fit .w-chart .monitor-chart-svg { outline: 1px solid va
 html[data-ui="next"] .is-fit :is(.w-dosing, .w-points, .w-stock) > section { align-content: start; row-gap: 0; padding: .1em .45em; border: 1px solid var(--line-hair); background-color: var(--plate); }
 html[data-ui="next"] .monitor-card.is-fit[data-fill] > .monitor-card-head { padding-bottom: calc(var(--u) * .35); border-bottom: 1px solid var(--line-hair); }
 html[data-ui="next"] .monitor-card.is-fit[data-fill] > .monitor-card-line { padding-top: calc(var(--u) * .3); }
-/* (drawn at the size of its place, a pane or a wall, where nobody can hover: every alert in sight while the card holds
-   it, the notes past the first few "+N" (render.fold); on the desk the card flows and shows every one) */
-html[data-ui="next"] .monitor-card.is-fit[data-fill] .monitor-reasons-more { display: none; }
-html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > [data-more] { display: none; }
-html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons-more { display: block; flex-basis: 100%; text-align: end; }
-/* (its reasons a region of their own, as many lines as the server's fold shows, rl-N: render.fold; what they take the
-   CHART gives first: every row of the grid keeps what its widgets need and they share the rest, the chart's size
-   contained down to its least height, cm-N half units (WidgetSpec.give_units): a value's tile and a reason are never cut) */
-html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] > .monitor-card-line { flex-wrap: wrap; white-space: normal; }
-html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons { min-height: calc(var(--rl, 1) * 1lh); align-content: start; }
-/* (a reason runs as one sentence that wraps, its bound after its figure, never a column of its own; a line of it one
-   line high: the shape sits in the line, not on the baseline above it) */
-html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > li { display: block; }
-html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > li > .monitor-shape { display: inline-block; margin-right: .45em; vertical-align: -.1em; }
-html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > li > span:nth-child(3):not(.sr-only) { margin-left: .4em; }
-html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .card-grid { grid-template-rows: repeat(var(--gr), minmax(min-content, 1fr)); }
-html[data-ui="next"] :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .card-grid > .w-chart { contain: size; min-height: calc(var(--u) * var(--cm, 0) / 2); }
-/* (alerts past what the card holds: said in words, in the card's tone, never folded silently) */
-html[data-ui="next"] .monitor-card.is-fit[data-fill] .monitor-reasons-more.is-alert { font-weight: 600; color: var(--text-1); }
-html[data-ui="next"] .monitor-critical.is-fit[data-fill] .monitor-reasons-more.is-alert { color: var(--crit-text); }
-html[data-ui="next"] .monitor-warning.is-fit[data-fill] .monitor-reasons-more.is-alert { color: var(--warn-text); }
+/* (the fold, the region of reasons and the chart that gives way are both looks': static/css/monitor.css) */
 html[data-ui="next"] .monitor-card.is-fit[data-fill] > .monitor-cells { margin-top: calc(var(--u) * .45); padding: calc(var(--u) * .35) calc(var(--u) * .5); border: 1px solid var(--line-hair); }
 html[data-ui="next"] .monitor-card.is-fit[data-fill] .card-grid { column-gap: 0; padding-top: calc(var(--u) * .45); border-top: 0; }
 /* (a widget with a widget on its left keeps the gap the grid no longer has; the value tiles share their lines instead) */
@@ -219,9 +199,9 @@ html[data-ui="next"] .monitor-point-age > .monitor-shape { width: .8em; height: 
    in every place, without a length of the card's type changing: the link's own box, drawn around it by its ::after,
    from its top down (never above the card's edge, which a fitted card clips), centred across it, over what follows it
    (the water's tiles under the chart's switch), taking no room; 46 px, so a box between two pixels still holds 44. */
-html[data-ui="next"] :is(.monitor-card.is-fit :is(h3 a, .monitor-flip, .monitor-view a), .monitor-card.is-fit[data-fill] .monitor-water-link,
+html[data-ui="next"] :is(.monitor-card.is-fit :is(h3 a, .monitor-flip, .monitor-view a, .monitor-reasons-link), .monitor-card.is-fit[data-fill] .monitor-water-link,
                          .monitor-dock-close) { position: relative; }
-html[data-ui="next"] :is(.monitor-card.is-fit :is(h3 a, .monitor-flip, .monitor-view a), .monitor-card.is-fit[data-fill] .monitor-water-link,
+html[data-ui="next"] :is(.monitor-card.is-fit :is(h3 a, .monitor-flip, .monitor-view a, .monitor-reasons-link), .monitor-card.is-fit[data-fill] .monitor-water-link,
                          .monitor-dock-close)::after {
   content: ""; position: absolute; z-index: 1; top: 0; left: 50%; width: max(100%, 46px); height: max(100%, 46px); transform: translateX(-50%);
 }

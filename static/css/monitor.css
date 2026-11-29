@@ -280,6 +280,36 @@ html[data-wall] .monitor-grid:has(> .is-fit) .monitor-card { display: flex; flex
 /* (a card's widgets stack below 30 rem of card: a fitted card on a wall keeps its template's twelve columns) */
 :is(html[data-wall] .monitor-grid, .monitor-dock, .designer-preview.is-fitted) .is-fit .card-grid { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(var(--gr), minmax(0, 1fr)); grid-auto-rows: 0; }
 :is(html[data-wall] .monitor-grid, .monitor-dock, .designer-preview.is-fitted) .is-fit .card-grid > .w { grid-column: calc(var(--x) + 1) / span var(--w); grid-row: calc(var(--y) + 1) / span var(--h); }
+/* A FULL-HEIGHT card's reasons, both looks (REVIEW-FINAL F10: the classic card ran a long reason past its edge on a
+   wall and pushed its grid): */
+/* (drawn at the size of its place, a pane or a wall, where nobody can hover: every alert in sight while the card holds
+   it, the notes past the first few "+N" (render.fold); on the desk the card flows and shows every one) */
+.monitor-card.is-fit[data-fill] .monitor-reasons-more { display: none; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > [data-more] { display: none; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons-more { display: block; flex-basis: 100%; text-align: end; }
+/* (its reasons a region of their own, as many lines as the server's fold shows, rl-N: render.fold; what they take the
+   CHART gives first: every row of the grid keeps what its widgets need and they share the rest, the chart's size
+   contained down to its least height, cm-N half units (WidgetSpec.give_units): a value's tile and a reason are never cut) */
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] > .monitor-card-line { flex-wrap: wrap; white-space: normal; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons { min-height: calc(var(--rl, 1) * 1lh); align-content: start; }
+/* (a reason runs as one sentence that wraps, its bound after its figure, never a column of its own; a line of it one
+   line high: the shape sits in the line, not on the baseline above it) */
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > li { display: block; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > li > .monitor-shape { display: inline-block; margin-right: .45em; vertical-align: -.1em; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > li > span:nth-child(3):not(.sr-only) { margin-left: .4em; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .card-grid { grid-template-rows: repeat(var(--gr), minmax(min-content, 1fr)); }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .card-grid > .w-chart { contain: size; min-height: calc(var(--u) * var(--cm, 0) / 2); }
+/* (alerts past what the card holds: said in words, in the card's tone (its classes), a link to the unit's page) */
+.monitor-reasons-link { color: inherit; text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .15em; }
+/* (the guard, frontend/cardfit.ts: where the reasons took more than the server counted, the chart gives all it has
+   before anything else is cut: REVIEW-FINAL F4, F5) */
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill][data-tight] .card-grid > .w-chart { min-height: 0; }
+/* A Small card's one line on a wall, both looks: a water reason in its parts, the parameter's name and the point the
+   ones that give way, never the value or the bound (REVIEW-FINAL F6) */
+html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-reasons > li.monitor-reason-split { display: flex; flex: 0 1 auto; min-width: 0; gap: .3em; }
+html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-reasons > li.monitor-reason-split > :is(.monitor-figure, .monitor-bound) { flex: none; }
+html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-reasons > li.monitor-reason-split > .monitor-name { flex: 0 1 auto; min-width: 1.5em; overflow: hidden; text-overflow: ellipsis; }
+html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-reasons > li.monitor-reason-split > .monitor-place { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The card that is open in the pane, among the overview's: an outline, not a tone (a tone is a state's). Its code is
    the link that opens it: it looks like the code it is, and says what it does when it has the focus or the pointer. */
 .monitor-card.is-open { outline: 2px solid var(--action); outline-offset: -2px; }

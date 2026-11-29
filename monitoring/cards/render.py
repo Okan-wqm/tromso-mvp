@@ -812,10 +812,11 @@ FIT_NOTES = 3
 FIT_ALERTS = 5
 HOLDS = {'big': (FIT_ALERTS, FIT_NOTES), 'small': (1, 1)}
 ALERT_STATES = frozenset({'critical', 'warning', 'blind'})
-# A reason's line on a Big card: what its shape and gap take, in card units, and the widest its words run, in em of its
-# text (measured on the test world's reasons in en, nb and tr: 0.54 at most); a line's height in card units.
-REASON_INSET = 1.2
-REASON_CHAR_EM = 0.56
+# A reason's line on a Big card: what its shape, its gap and the bound's gap take, in card units, and the widest its words
+# run, in em of its text (the test world's reasons in en, nb and tr: 0.54 at most; a farm's names in capitals or wide
+# glyphs run wider: REVIEW-FINAL F4); a line's height in card units.
+REASON_INSET = 1.5
+REASON_CHAR_EM = 0.6
 LINE_UNITS = 1.3
 # What the card's water needs of the grid, in card units (measured: two lines of tiles 9.9, a row of the rows 1.06,
 # their head a row), and the room its place still has when the reasons fill FIT_ALERTS lines on the built-in Big card
@@ -828,12 +829,22 @@ WATER_AT_LIMIT = 11.0
 
 def reason_lines(reason, width):
     """How many lines a reason takes on a Big card `width` card units wide: its short form (a value against the bound
-    it is past) or its whole sentence, in lines of the card's width."""
+    it is past) or its whole sentence, laid out WORD BY WORD in lines of the card's width (a line breaks at a space:
+    REVIEW-FINAL F4), a word longer than a line taking the lines it needs."""
     from .. import read
     short = read.brief_of(reason)
-    words = short.figure + (f'· {short.bound}' if short.bound else '')
+    words = (short.figure + (f' · {short.bound}' if short.bound else '')).split()
     per_line = max(int((width - REASON_INSET) / REASON_CHAR_EM), 1)
-    return max(1, -(-len(words) // per_line))
+    lines, used = 0, per_line + 1
+    for word in words:
+        if len(word) > per_line:
+            lines += -(-len(word) // per_line)
+            used = len(word) % per_line or per_line
+        elif used + 1 + len(word) > per_line:
+            lines, used = lines + 1, len(word)
+        else:
+            used += 1 + len(word)
+    return max(1, lines)
 
 
 @dataclass(frozen=True)
@@ -845,6 +856,7 @@ class Folded:
     rest: tuple
     alerts: bool
     lines: int = 1
+    counted: int = 0         # of `rest`, the alerts (never a data-quality note: REVIEW-FINAL F7), said in words
 
 
 def water_lines(card):
@@ -866,20 +878,45 @@ def water_lines(card):
     return max(0, -int(-(need - room) // LINE_UNITS))
 
 
+def gives(card):
+    """What a full-height card's template can give its reasons, as a share of the built-in Big card's, where FIT_ALERTS
+    was measured: the room its widgets that give way (the chart, WidgetSpec.give_units) have above their least height
+    (REVIEW-FINAL F5: a farm's template without a chart gives nothing, so it says its worst alert and counts the rest)."""
+    from .builtin import BIG_LAYOUT, BIG_MEASURE
+    from .validate import fitted_place
+
+    def room(layout, rows, measure):
+        return sum(max(0.0, fitted_place(widget, rows, measure)[1] - catalogue.WIDGETS[widget['type']].give_units)
+                   for widget in layout['widgets'] if catalogue.WIDGETS[widget['type']].give_units)
+
+    template = card.template
+    if not getattr(template, 'measure', None):
+        return 1.0
+    built_in = room(BIG_LAYOUT, max(widget['y'] + widget['h'] for widget in BIG_LAYOUT['widgets']), BIG_MEASURE)
+    return room(template.layout, template.rows, template.measure) / built_in
+
+
 def fold(state, size='big', card=None):
     """The Folded of a card's state on a card of that size ('big' or 'small': HOLDS); a Big card's lines are its
     template's width's (`reason_lines`), fewer by what its water takes (`water_lines`); without a card, the built-in
     Big card's with a water that fits its place."""
     alerts = state.key in ALERT_STATES
     held = HOLDS[size][0 if alerts else 1]
+    notes = getattr(state, 'notes', 0)
+
+    def folded(shown, used):
+        rest = tuple(state.reasons[shown:])
+        return Folded(shown, rest, alerts, used, len(rest) - min(notes, len(rest)) if alerts else 0)
+
     if size == 'small':
-        return Folded(held, tuple(state.reasons[held:]), alerts, held)
+        return folded(held, held)
     from .builtin import BIG_MEASURE
     measure = getattr(getattr(card, 'template', None), 'measure', None) or BIG_MEASURE
-    held = min(held, FIT_ALERTS - (water_lines(card) if card is not None else 0))
+    if card is not None:
+        held = min(held, int(FIT_ALERTS * gives(card) + 1e-9) - water_lines(card))
     lines = [reason_lines(reason, measure[0]) for reason in state.reasons]
     if sum(lines) <= held:
-        return Folded(len(lines), (), alerts, sum(lines))
+        return folded(len(lines), sum(lines))
     # (one line of the held is the words that say how many more; an alert card says its worst whatever its water takes,
     # a note card whose water takes the room folds every note into "+N")
     least = 1 if alerts else 0
@@ -888,7 +925,7 @@ def fold(state, size='big', card=None):
         if shown >= least and used + each > held - 1:
             break
         shown, used = shown + 1, used + each
-    return Folded(shown, tuple(state.reasons[shown:]), alerts, used)
+    return folded(shown, used)
 
 
 # More rows than this stand in two columns where two fit side by side (the water's rows_units): a row is never lower

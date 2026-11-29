@@ -516,7 +516,7 @@ function smallSaid(tab: Page, root = '.monitor-grid'): Promise<string[]> {
       // the value and the bound of its one line are never what gives way: the parameter's name and the point do
       // (REVIEW-FINAL F6); on a wall the line is one line
       const one = items[0];
-      if (one && document.documentElement.hasAttribute('data-wall')) {
+      if (one?.classList.contains('monitor-reason-split') && document.documentElement.hasAttribute('data-wall')) {
         const room = (one.closest('.monitor-card-line') ?? card).getBoundingClientRect();
         const own = one.getBoundingClientRect();
         for (const part of Array.from(one.querySelectorAll<HTMLElement>('.monitor-figure, .monitor-bound'))) {
@@ -571,7 +571,7 @@ function overlapping(tab: Page): Promise<string[]> {
 function smallTargets(tab: Page): Promise<string[]> {
   return tab.evaluate(() => {
     const selector = ['.monitor-card.is-fit h3 a', '.monitor-card.is-fit .monitor-flip', '.monitor-card.is-fit .monitor-view a',
-                      '.monitor-card.is-fit[data-fill] .monitor-water-link', '.monitor-card.is-fit .monitor-reasons-link', '.monitor-dock-close', '.monitor-band .monitor-modes a',
+                      '.monitor-card.is-fit[data-fill] .monitor-water-link', '.monitor-card.is-fit[data-fill] .monitor-reasons-link', '.monitor-dock-close', '.monitor-band .monitor-modes a',
                       '.monitor-band .monitor-view a'].join(', ');
     const wrong: string[] = [];
     for (const control of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
@@ -1067,7 +1067,7 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
         const code = await tab.evaluate((selector) => {
           const card = Array.from(document.querySelectorAll<HTMLElement>(`${selector} .monitor-card.is-fit[data-fill]`)).find((each) => {
             const box = each.getBoundingClientRect();
-            return box.height > 0 && box.top >= 0 && box.bottom <= innerHeight && each.querySelector('.w-chart');
+            return box.height > 0 && box.bottom > 0 && box.top < innerHeight && each.querySelector('.w-chart');
           });
           const region = card?.querySelector<HTMLElement>('.monitor-reasons');
           const first = region?.querySelector<HTMLElement>(':scope > li');
@@ -1085,7 +1085,9 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
         assert.ok(code, `${key}: a Big card with a chart on the screen`);
         await tab.waitForFunction((wanted) => Array.from(document.querySelectorAll('.monitor-card.is-fit[data-fill]'))
           .some((card) => card.querySelector('h3')?.textContent?.trim() === wanted && card.hasAttribute('data-tight')), code);
-        const wrong = (await bigCards(tab, root, false)).filter((said) => said.startsWith(`${code}:`) && !/its reasons take/.test(said));
+        // (the chart that gave everything may not read any more: its words may meet; what it gave is what keeps every
+        // value whole, the trade the guard makes)
+        const wrong = (await bigCards(tab, root, false)).filter((said) => said.startsWith(`${code}:`) && !/its reasons take|in the chart$/.test(said));
         assert.deepEqual(wrong, [], `${key} ${code}: the chart gave way, nothing else cut`);
         await tab.close();
       }

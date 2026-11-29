@@ -5,7 +5,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.utils.formats import number_format
 from django.utils.timesince import timesince
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, ngettext
 
 from . import native, parameters
 
@@ -409,3 +409,138 @@ def no_fresh_oxygen(silence):
         return _('%(label)s: no recent data') % {'label': parameters.get(parameters.OXYGEN_MG_L).label}
     return _('%(label)s: no recent data, %(age)s old') % {'label': reading.parameter.label,
                                                           'age': timesince(reading.at, silence.now, depth=1)}
+
+
+def last_at_point(reading):
+    """What the page, the card and the alarm say of a worked-out value at one of the unit's own points that keeps its
+    status after it went stale (farm/water/judge.py place_verdict `held`; the review of 2026-11-26, F1): only a fresh worked-out value at THAT
+    point ends it, so the point is named: "Last value at Outlet 0.8924 critical on 02.11.2026 10:00, no recent data:
+    measure there"."""
+    from ..models.water_point import local_time
+    from .evaluate import Status
+    from .read import said_value
+    return _('Last value at %(point)s %(value)s %(status)s on %(time)s, no recent data: measure there') % {
+        'point': reading.point.name, 'value': said_value(reading),
+        'status': str(Status(reading.judged).label).lower(),
+        'time': local_time(reading.at, reading.point).strftime('%d.%m.%Y %H:%M')}
+
+
+def lacking_newer(reading):
+    """What a worked-out value says of a point's sample newer than its evidence value that gives none (farm/water/judge.py
+    `said`; reviews 4 and 5 of the branch): it never takes a worked-out value's place, it is said, with why:
+    "The sample of 03.11.2026 08:00 at Outlet gives no value (Needs the pH and the temperature of the same sample):
+    measure there again." """
+    from ..models.water_point import local_time
+    return _('The sample of %(time)s at %(point)s gives no value (%(why)s): measure there again.') % {
+        'time': local_time(reading.at, reading.point).strftime('%d.%m.%Y %H:%M'), 'point': reading.point.name,
+        'why': str(reading.note).rstrip('.')}
+
+
+# The words of an input a worked-out value was ended by (`ended_by`).
+INPUT_WORDS = {'tan_mg_l': _('TAN'), 'ph': _('pH'), 'temperature_c': _('temperature'), 'salinity_ppt': _('salinity')}
+
+
+def ended_by(code, end, point):
+    """What a worked-out value no longer fresh because an input ended says (read.Context._say_ended; review 4 of the
+    branch, M5): "Stale since 26.11.2026 10:12: its pH ended." """
+    from ..models.water_point import local_time
+    said = _('Stale since %(time)s: its %(input)s ended') % {
+        'time': local_time(end, point).strftime('%d.%m.%Y %H:%M'), 'input': INPUT_WORDS.get(code, code)}
+    return f'{said}.'
+
+
+# What a unit's own-water point read on its own says of its live TAN when its unit's place works out the TAN of another of
+# its points (the newest: A9), so nothing is worked out here (read._resolve `worked`).
+WORKED_AT_UNIT = _('Not worked out here: the unit works out its newest TAN at another point (see the unit).')
+
+
+# What an outlet read on its own says of its worked-out value when its unit's sensors, which work it out, could not be read
+# (read.latest; review 12, R12-4): its own sensors' failure is its own `sensors_failed`.
+UNIT_SENSORS_FAILED = _('Not known here: the unit’s sensors that work this value out could not be read.')
+
+
+def worked_with(elsewhere):
+    """Which pH and temperature a value worked out in its unit's place used, when not its own point's (reviews 12, R12-3
+    and 13, R13-2): "Worked out with the pH and temperature of Middle.", "… of its system, RAS 2." (a system's own
+    probe, never named by the point it is observed at). `elsewhere`: {input code: (a system's, its name)}."""
+    if len(set(elsewhere.values())) == 1 and len(elsewhere) == 2:
+        system, name = next(iter(elsewhere.values()))
+        both = (_('Worked out with the pH and temperature of its system, %(name)s.') if system
+                else _('Worked out with the pH and temperature of %(name)s.'))
+        return both % {'name': name}
+    return ' '.join(str((_('Worked out with the %(input)s of its system, %(name)s.') if system
+                         else _('Worked out with the %(input)s of %(name)s.')) % {
+        'input': INPUT_WORDS.get(code, code), 'name': name}) for code, (system, name) in sorted(elsewhere.items()))
+
+
+# What a superseded result is said as, by the judge's word (farm/water/judge.py `PointVerdict.said_as`): THE one table,
+# for the page, its history row and the activity log (review 10, F3).
+RESULT_SAID = {
+    'late': _('Late result: %(status)s %(value)s at %(point)s on %(time)s, superseded by %(newer)s on %(newer_time)s.'),
+    'earlier': _('Earlier result: %(status)s %(value)s at %(point)s on %(time)s, superseded by %(newer)s on '
+                 '%(newer_time)s.'),
+    'unchecked': _('Superseded result: %(status)s %(value)s at %(point)s on %(time)s, superseded by %(newer)s on '
+                   '%(newer_time)s; whether it was entered late could not be checked.'),
+    'counted': _('Result of %(time)s: %(status)s %(value)s at %(point)s, still counted until %(until)s; the analyser '
+                 'reads %(newer)s on %(newer_time)s.'),
+}
+
+
+def result_said(word, value, newer):
+    """A superseded result as the judge's `word` says it (RESULT_SAID): "Late result: critical 0.8924 at Outlet on
+    25.11.2026 10:00, superseded by 0.0110 on 25.11.2026 18:00." (entered after a newer value at its point existed),
+    "Earlier result: …" (entered on time, overtaken later by the analyser), "Superseded result: …; whether it was entered
+    late could not be checked." (the analyser's history could not be read), "Result of 27.11.2026 09:00: critical 0.8924
+    at Middle, still counted until 27.11.2026 21:00; the analyser reads 0.0011 on 27.11.2026 10:00." (still counted:
+    never called superseded). Said on the point and in the activity log, never an alarm."""
+    from ..models.water_point import local_time
+    from .evaluate import Status
+    from .read import said_value
+
+    def when(moment, point):
+        return local_time(moment, point).strftime('%d.%m.%Y %H:%M')
+
+    return RESULT_SAID[word] % {
+        'status': str(Status(value.judged).label).lower(), 'value': said_value(value), 'point': value.point.name,
+        'time': when(value.at, value.point), 'until': when(value.fresh_until, value.point),
+        'newer': said_value(newer), 'newer_time': when(newer.at, newer.point)}
+
+
+def late_more(count):
+    """What a place says of its late results judged critical or a warning that it does not say one by one (read.LATE_SAID
+    are said, the worst first): exactly how many more there are (review 8, N6)."""
+    return ngettext('And %(count)d more late critical or warning result: see the history.',
+                    'And %(count)d more late critical or warning results: see the history.', count) % {'count': count}
+
+
+def late_unread(count):
+    """What a place says of the late results past read.LATE_READ: never read, so never judged: how many, and where they
+    are (they may hold a critical)."""
+    return ngettext('%(count)d older late result was not read: see the history.',
+                    '%(count)d older late results were not read: see the history.', count) % {'count': count}
+
+
+def older_at_system(older, shown):
+    """What a unit says of a stale critical or warning of its system's tier that is OLDER than the unit's own value shown
+    (farm/water/judge.py `older`): never held, never called late (it may have been entered on time): "Older value at
+    Loop: critical 0.8924 on 23.11.2026 10:00, before this unit's own 0.0011 of 25.11.2026 09:00." """
+    from ..models.water_point import local_time
+    from .evaluate import Status
+    from .read import said_value
+    return _('Older value at %(point)s: %(status)s %(value)s on %(time)s, before this unit’s own %(newer)s of '
+             '%(newer_time)s.') % {
+        'point': older.point.name, 'status': str(Status(older.judged).label).lower(), 'value': said_value(older),
+        'time': local_time(older.at, older.point).strftime('%d.%m.%Y %H:%M'), 'newer': said_value(shown),
+        'newer_time': local_time(shown.at, older.point).strftime('%d.%m.%Y %H:%M')}
+
+
+def look_back_ceiling(point, count):
+    """What a place says of a point whose newest `count` samples (judge.CEILING) hold no evaluable value: it cannot be
+    evaluated, and what was read is never taken for the whole."""
+    return _('%(point)s cannot be evaluated: none of its newest %(count)d samples gives an evaluable value.') % {
+        'point': point, 'count': count}
+
+
+# What a sample's log entry says under "Late result" when the late check of its point failed (services._late_words): the
+# record itself says the check did not run, never silence.
+LATE_UNCHECKED = _('could not be checked')

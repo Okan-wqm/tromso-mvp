@@ -55,8 +55,10 @@ loop); else the newest of its own, else of its system's, which is then stale and
 function, `choose`, that `latest`, `Series.latest` and the ration's temperature all pick through. A sensor value enters as the parameter's Decimal at its decimals, exactly as a typed value, and is
 judged by the same limits. Derived values follow their base value's source: a sensor TAN gives NH3 only with fresh sensor
 pH and temperature, a sensor oxygen gives the other unit only with a fresh sensor temperature, at the oldest input's time;
-a manual TAN only with its own sample's pH and temperature. `Series` answers "the value at a moment" from the samples and
-the sensors alike (each sensor value at or before the moment, never after it)."""
+a manual TAN only with its own sample's pH and temperature. A worked-out value is never fresher than its oldest input:
+it stops being fresh when the first value it was worked out with does (`Reading.fresh_until`, freshness.derived_until;
+the coordinator's decision of 2026-11-26), so an NH₃ of a sample goes stale with the sample's temperature.
+`Series` answers "the value at a moment" from the samples and the sensors alike (each sensor value at or before the moment, never after it)."""
 from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
@@ -66,7 +68,8 @@ from functools import partial
 
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.db import models
-from django.db.models import Func, Q, UUIDField
+from django.db.models import Count, F, Func, Q, UUIDField, Window
+from django.db.models.functions import RowNumber
 from django.utils import timezone
 from django.utils.formats import number_format
 from django.utils.translation import gettext as _, gettext_lazy
@@ -77,15 +80,35 @@ from farm.models.water_point import FlowRole, PointKind, kinds_with, local_time,
 from farm.stock.dates import local_today
 from farm.stock.read import Presence
 
-from . import chemistry, messages, parameters, sources
+from . import chemistry, judge, messages, parameters, sources
 from . import freshness
 from .evaluate import ALERTS, MAX_AHEAD, RANK, Limits, Status, ahead, crossed as bound_crossed, is_fresh, worst
 from .parameters import NH3_N, NH4_N, OXYGEN_MG_L, OXYGEN_PCT, TAN
 
 # The water's ionic-strength inputs of a TAN sample's ammonia (formula 3): looked up as its salinity is.
-IONIC_INPUTS = ('alkalinity_mg_l', 'conductivity_25_us_cm', 'hardness_mg_l')
+IONIC_INPUTS = parameters.AMMONIA_UNCOUNTED
 # How far back the latest values, and a salinity for a sample without one, are looked for.
 WINDOW = timedelta(days=30)
+# The one order of a point's values in the database, newest first: the judge's ORDER_FIELDS, and nothing else (the parity
+# of the two is tested, farm/tests/test_derived_fresh.py).
+ORDER = tuple(F(name).desc() for name in judge.ORDER_FIELDS)
+ORDER_BY = tuple(f'-{name}' for name in judge.ORDER_FIELDS)
+# The late results of a point: at most LATE_READ are read and judged (the newest; the read counts the rest), the
+# LATE_SAID worst of them are said one by one and the others as "and N more" (review 7, M1: a cap that says it cut).
+LATE_READ, LATE_SAID = 50, 5
+# What a stored sample must hold ITSELF for its ammonia to give a value (parameters.AMMONIA_OWN: the salinity may be found
+# elsewhere): THE one definition (review 7, M7), for the derivation (`gives_value`) and for the look-back's two streams
+# (CAN_GIVE, CANNOT_GIVE, of the samples with a TAN: HAS_TAN). A branch that lets a sample without one of them give a
+# value changes it HERE, and the guard test (farm/tests/test_derived_fresh.py) holds the two together.
+OWN_INPUTS = parameters.AMMONIA_OWN
+HAS_TAN = Q(**{f'{TAN}__isnull': False})
+CAN_GIVE = Q(**{f'{code}__isnull': False for code in OWN_INPUTS})
+CANNOT_GIVE = HAS_TAN & ~CAN_GIVE
+
+
+def gives_value(get):
+    """Whether the values `get(code)` gives hold what an ammonia needs of its own sample (OWN_INPUTS)."""
+    return all(get(code) is not None for code in OWN_INPUTS)
 OXYGEN = 'oxygen'
 # A reading per parameter, except oxygen: one reading of mg/L and % together.
 SLOTS = {code: Q(**{f'{code}__isnull': False}) for code in parameters.COLUMNS if code not in (OXYGEN_MG_L, OXYGEN_PCT)}
@@ -96,12 +119,19 @@ LIMITED = {parameter.code for parameter in parameters.LIMITED}
 # Every limited quantity, a measured column or a derived one (NH3-N), goes through the worst fresh value (owner, A10.1;
 # third cross review): `latest` judges every fresh candidate of each of them.
 WORST_FRESH_CODES = frozenset(LIMITED)
-DERIVED = (NH3_N.code, NH4_N.code)
+DERIVED = parameters.DERIVED      # the worked-out codes, each never fresher than its oldest input
 # What a sample's label, clock and fish need loaded: its point, the owner of it and the owner's site.
 POINT_RELATED = ('point__unit__production_department__site', 'point__system__site',
                  'point__equipment__production_department__site')
 # Where a unit's water is read from (Source.via).
 UNIT, SYSTEM = 'unit', 'system'
+
+
+def place_key(place):
+    """THE key of a place in a read's maps (the places, the water `latest` returns, the units a place's water concerns,
+    a series' lookups): a sampling point by its id, a unit read without a point of its own (`latest`, `units`) by
+    (UNIT, its id). Ids of two tables never share one key, whatever they are (review 13)."""
+    return place.pk if isinstance(place, SamplingPoint) else (UNIT, place.pk)
 # The other points of a unit that measure its own water (owner rule A9.1, owner 2026-11-08): within it or leaving it (a
 # depth point, an outlet, a drain); never an inlet, which measures the supply stream, not the unit's water.
 OWN_WATER_KINDS = [kind for kind in kinds_with(FlowRole.WITHIN, FlowRole.OUT) if kind != PointKind.MIDDLE]
@@ -271,6 +301,9 @@ class SensorPh:
     # Where the temperature it was converted with came from when not a fresh sensor's: 'manual, 19.11.2026 10:00'
     # (Basis.said; the review of the water-chemistry audit, C2), else ''.
     temperature_from: str = ''
+    # When the temperature it was converted with stops being fresh: an NH₃ worked out from this pH is never fresher
+    # (Context._ammonia records it with the pH's own end; review 3 of the branch, L4).
+    temperature_until: datetime | None = None
 
     @property
     def converted(self):
@@ -293,6 +326,9 @@ class Observation:
     sample: WaterMeasurement | None = None
     basis: dict = field(default_factory=dict)     # code -> Basis: what a sample's oxygen is worked out with
     ph: SensorPh | None = None                    # a sensor's pH not on the NBS scale as sent (SensorPh)
+    # Combined from several (`combined`): {code: the moment the value of that code it holds stops being fresh}, each its
+    # own source's, so a value worked out from them is never fresher than the oldest of them (`until`).
+    ends: dict = field(default_factory=dict)
 
     @classmethod
     def of_sample(cls, sample):
@@ -322,16 +358,17 @@ class Observation:
     def combined(cls, observations):
         """The sensor values a derived value is worked out from: their values together, at the oldest one's time, from
         the first one's point and origin, fresh as long as the least fresh of them, with the pH's conversion (`ph`) of
-        the one that has it."""
+        the one that has it, and each value's own end (`ends`, `until`)."""
         first = observations[0]
-        measured = {}
+        measured, ends_of = {}, {}
         for each in observations:
             measured.update(each.measured)
+            ends_of.update({code: each.until(code) for code in each.measured})
         oldest = min(observations, key=lambda each: each.at)
         ends = [each.at + timedelta(seconds=each.fresh_for) for each in observations if each.fresh_for is not None]
         fresh_for = int((min(ends) - oldest.at).total_seconds()) if ends else None
         ph = next((each.ph for each in observations if each.ph is not None), None)
-        return cls(first.point, oldest.at, first.origin, measured, fresh_for=fresh_for, ph=ph)
+        return cls(first.point, oldest.at, first.origin, measured, fresh_for=fresh_for, ph=ph, ends=ends_of)
 
     @property
     def measured_at(self):
@@ -353,6 +390,44 @@ class Observation:
 
     def get(self, code):
         return self.measured.get(code)
+
+    def until(self, code):
+        """The moment its value of `code` stops being fresh: the one kept for it where it was combined from several
+        (`ends`), else its time plus its channel's seconds or the parameter's hours (freshness.fresh_until)."""
+        found = self.ends.get(code)
+        return found if found is not None else freshness.fresh_until(code, self.at, self.fresh_for)
+
+
+@dataclass
+class Worked:
+    """What the shell fetched of a point's worked-out values for the judge (farm/water/judge.py): `found`, [(sample,
+    {code: Reading})] of its samples that can give a value (CAN_GIVE), newest first in ORDER, down to the point's
+    evidence value and its minute (`judge.settled`), `complete` False when it stopped at the judge's ceiling without
+    evidence; `lacking`, its newest sample that cannot give one; `late`, the newest LATE_READ measured before the stored
+    evidence's minute and entered after it, and `late_more`, how many more there are. The judge alone says what they
+    mean (`Context.verdict`)."""
+    found: list = field(default_factory=list)
+    lacking: list = field(default_factory=list)
+    late: list = field(default_factory=list)
+    late_more: int = 0
+    complete: bool = True
+
+
+class Manual(dict):
+    """A point's latest readings ({code: Reading}, `_manual`), and `worked`: {worked-out code: [Reading]} of every value
+    the judge judges at the point, the place's candidates of it (`_resolve`)."""
+
+    def __init__(self, readings, worked):
+        super().__init__(readings)
+        self.worked = worked
+
+
+@dataclass(frozen=True)
+class SampleTemperature:
+    """The temperature an NH₃ is worked out with (Context.temperature_of): the value (None: none) and when it stops being
+    fresh."""
+    value: Decimal | None
+    until: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -642,6 +717,11 @@ class Reading:
     # the limits judge (`judged_value`; the water-chemistry audit of 2026-11-19, F3: a true 0.01034 mg/L NH₃-N read
     # 0.0103 and was OK against a limit of 0.0103). None for a measured value, which is judged as entered.
     exact: Decimal | None = None
+    # A worked-out value: {input code: the moment it stops being fresh} of EVERY input its derivation used, recorded where
+    # it read them (Context._ammonia): its observation's own (`Observation.until`), a salinity found at the point or its
+    # owner's middle point, the place's sensor temperature; None for an input with no measured value (fresh water's 0,
+    # one missing so nothing was worked out). What `fresh_until` takes, and nothing else.
+    inputs_until: dict = field(default_factory=dict)
 
     @property
     def judged_value(self):
@@ -689,9 +769,21 @@ class Reading:
         show such a value as old and as what it was, never as only "stale" (F-244)."""
         return self.judged if self.status == Status.STALE and self.judged in ALERTS else ''
 
+    @property
+    def fresh_until(self):
+        """The moment it stops saying something about the water now: a measured value its time plus its sensor's seconds
+        or its parameter's hours (freshness.fresh_until); a worked-out one (a parameter with `inputs`) when the first
+        value it was worked out with stops (freshness.derived_until: never fresher than its oldest input), from the inputs
+        its derivation recorded as used (`inputs_until`): an input it used and the parameter does not declare, or one
+        declared and not recorded, is refused (ValueError), never guessed. THE answer every reader takes: the pages, the
+        cards, the alarms (`fresh`)."""
+        if not self.parameter.inputs:
+            return freshness.fresh_until(self.code, self.at, self.sample.fresh_for)
+        return freshness.derived_until(self.code, self.at, self.inputs_until)
+
     def fresh(self, now):
-        """Whether it still says something about the water now (evaluate.is_fresh, the one rule)."""
-        return is_fresh(self.parameter, self.at, now, self.sample.fresh_for)
+        """Whether it still says something about the water now (evaluate.is_fresh, the one rule, to `fresh_until`)."""
+        return is_fresh(self.parameter, self.at, now, self.sample.fresh_for, self.fresh_until)
 
 
 def reading_of(code, observation):
@@ -729,17 +821,10 @@ class Silence:
 
     @property
     def since(self):
-        """When the oxygen stopped being fresh: its newest value's time plus its freshness (`now` when it has none)."""
+        """When the oxygen stopped being fresh: its newest value's `Reading.fresh_until` (`now` when it has none)."""
         if self.reading is None:
             return self.now
-        return min(self.now, self.reading.at + freshness_of(self.reading))
-
-
-def freshness_of(reading):
-    """How long a reading stays fresh: its sensor's own freshness, else its parameter's (freshness.fresh_for)."""
-    if reading.sample.fresh_for is not None:
-        return timedelta(seconds=reading.sample.fresh_for)
-    return freshness.fresh_for(reading.code)
+        return min(self.now, self.reading.fresh_until)
 
 
 @dataclass
@@ -765,6 +850,10 @@ class PointWater:
     targets: frozenset = frozenset()    # the sensor targets its place reads (own, then its system's)
     system_point: object = None     # a unit without a point of its own: its system's loop point it is read at, if any
     standing_place: object = None   # a unit without a point of its own: where it is read (its loop point, else system)
+    # {code: Reading}: an own point's sample newer than its newest worked-out value that the core refused to work out
+    # (judged for the place's fish). Never the value shown (review 4 of the branch, L5), but never silent: it is
+    # "cannot be evaluated" on the pages and in the alarm system's warning (V-A; `unevaluated`).
+    refused_newer: dict = field(default_factory=dict)
 
     @staticmethod
     def _rolled_up(counted):
@@ -827,7 +916,10 @@ class PointWater:
     def unevaluated(self):
         """The values the limits would judge that the chemistry core refused to work out (`Reading.unevaluated`), fresh
         or old, in reading order: what the water page, the card, the overview and the alarm say cannot be evaluated."""
-        return [reading for reading in self.readings.values() if reading.code in LIMITED and reading.unevaluated]
+        return [*(reading for reading in self.readings.values() if reading.code in LIMITED and reading.unevaluated),
+                *(reading for code, reading in self.refused_newer.items()
+                  if reading.unevaluated and not (self.readings.get(code) is not None
+                                                  and self.readings[code].unevaluated))]
 
     @property
     def why_unevaluated(self):
@@ -918,7 +1010,11 @@ class Context:
     def __init__(self, points, since, units=()):
         points = list(points)
         self.served = self._served(points)                # point id -> the live units its water concerns
-        self.served.update({unit.pk: [unit] for unit in units})     # a unit read without a point (`latest`, `units`)
+        self.served.update({place_key(unit): [unit] for unit in units})   # a unit read without a point (`latest`)
+        self.until = None                        # a read of the past: the samples up to that moment (`latest`)
+        self._worked, self._newest = {}, {}      # a sample's readings; a point's worked-out values (`worked_at`)
+        self._samples = {}                        # sample id -> the one object of it in this Context (`_derived`)
+        self.since = since                        # the read's window starts here (`latest`: its moment less WINDOW)
         self.book = SpeciesBook({unit.pk for units in self.served.values() for unit in units})
         species = set(self.book.species.values())
         self.limits = Limits(WaterLimit.objects.filter(species_id__in=species, species__is_deleted=False))
@@ -938,12 +1034,12 @@ class Context:
 
     # -- the water a sample was taken in --
     def water_types(self, point):
-        return {unit.water_type for unit in self.served[point.pk]}
+        return {unit.water_type for unit in self.served[place_key(point)]}
 
     def water_origin(self, point):
         """Where the salt of the water at a point comes from (Tank.water_origin; cross review F3): its units' origin when
         they all say the same, else '' (not said: a salinity of 1 to 5 permil is taken as diluted sea water)."""
-        return common_origin(self.served[point.pk])
+        return common_origin(self.served[place_key(point)])
 
     @staticmethod
     def _why_no_limit(exposures):
@@ -955,11 +1051,11 @@ class Context:
 
     def holds_fish(self, point, day):
         """Whether a unit the point's water concerns holds fish now, on `day` (SpeciesBook.holds)."""
-        return any(self.book.holds(unit.pk, day) for unit in self.served[point.pk])
+        return any(self.book.holds(unit.pk, day) for unit in self.served[place_key(point)])
 
     def exposures(self, point, day):
         """[(species id, water type)] a value at this point on `day` is judged for."""
-        return [(species_id, unit.water_type) for unit in self.served[point.pk]
+        return [(species_id, unit.water_type) for unit in self.served[place_key(point)]
                 for species_id in self.book.on(unit.pk, day)]
 
     def _ionic_series(self, code):
@@ -979,7 +1075,8 @@ class Context:
             if value is None:
                 fresh = freshness.fresh_for(code)
                 for where in (observation.point, self.middles.get(observation.point.owner.pk)):
-                    hit = None if where is None else self._ionic_series(code).latest(where.pk, observation.at, fresh)
+                    hit = None if where is None else self._ionic_series(code).latest(place_key(where), observation.at,
+                                                                                     fresh)
                     if hit is not None and self._ionic_series(code).fresh(hit, observation.at):
                         value = hit.value
                         break
@@ -991,18 +1088,28 @@ class Context:
         """The observation's salinity, else its point's latest sample fresh at its time (at or before it, within the
         salinity's freshness: a stale salinity never enters a calculation, PLAN A9.3), else its owner's middle point's,
         else 0 where every unit it concerns is in fresh water; None when there is none."""
+        return self.salinity_found(observation)[0]
+
+    def salinity_found(self, observation):
+        """(`salinity_for`'s salinity, the moment it stops being fresh): what a value worked out with it takes as that
+        input's end (Reading.inputs_until). The observation's own value its own end (`Observation.until`); its oxygen's
+        basis, the basis's time plus the salinity's hours (fresh water's 0: None); the point's or the middle point's
+        value, its own end; fresh water's 0 assumed, or none: None (no measured value entered)."""
         observation = observe(observation)
         if observation.get(parameters.SALINITY) is not None:
-            return observation.get(parameters.SALINITY)
+            return observation.get(parameters.SALINITY), observation.until(parameters.SALINITY)
         if parameters.SALINITY in observation.basis:
-            return observation.basis[parameters.SALINITY].value
+            basis = observation.basis[parameters.SALINITY]
+            if basis.source == BasisSource.FRESH_WATER:
+                return basis.value, None
+            return basis.value, freshness.fresh_until(parameters.SALINITY, basis.at or observation.at)
         point = observation.point
         fresh = freshness.fresh_for(parameters.SALINITY)
         for where in (point, self.middles.get(point.owner.pk)):
-            found = None if where is None else self.salinity.latest(where.pk, observation.at, fresh)
+            found = None if where is None else self.salinity.latest(place_key(where), observation.at, fresh)
             if found is not None and self.salinity.fresh(found, observation.at):
-                return found.value
-        return assumed_salinity(self.water_types(point))
+                return found.value, freshness.fresh_until(parameters.SALINITY, found.at, found.fresh_for)
+        return assumed_salinity(self.water_types(point)), None
 
     # -- a sensor's pH on another scale --
     def sensor_ph(self, observation, fresh_live, now, temperature=None, at_moment=None):
@@ -1037,6 +1144,9 @@ class Context:
             sensed = replace(temperature.sample, measured={parameters.TEMPERATURE: temperature.value})
             said = Basis(temperature.value, temperature.origin, temperature.sample.channel_no,
                          temperature.at).said(observation.point)
+            temperature_until = temperature.fresh_until
+        else:
+            temperature_until = sensed.until(parameters.TEMPERATURE)
         salinity_observation = fresh_live.get(parameters.SALINITY)
         together = Observation.combined([observation, sensed, *([salinity_observation]
                                                                if salinity_observation is not None else [])])
@@ -1044,26 +1154,46 @@ class Context:
         if salinity is None:
             return refused('salinity')
         temperature = sensed.get(parameters.TEMPERATURE)
-        served = self.served.get(observation.point.pk)
+        served = self.served.get(place_key(observation.point))
         origin = scale_origin(served if served is not None else Context._served([observation.point])[observation.point.pk])
         found = ph_on_nbs(ph.as_measured, ph.scale, temperature, salinity, origin)
         if found.value is None:
             return refused(found.refused, found.error)
         return replace(observation, measured={parameters.PH: found.value},
                        ph=replace(ph, temperature=temperature, salinity=salinity, formula=found.formula, refused='',
-                                  temperature_from=said))
+                                  temperature_from=said, temperature_until=temperature_until))
 
     # -- one observation's readings --
     def readings(self, observation):
-        """{code: Reading} of a sample or an Observation: what was measured and what follows from it."""
-        observation = observe(observation)
+        """{code: Reading} of a sample or an Observation: what was measured and what follows from it. A stored sample's
+        readings are worked out once per Context (`_worked`): a read that meets it again (another slot, the look-back of
+        `newest_worked`) asks nothing again."""
+        if isinstance(observation, WaterMeasurement):
+            held = self._worked.get(observation.pk)
+            if held is None:
+                sample = self._samples.setdefault(observation.pk, observation)
+                held = self._worked[observation.pk] = self._readings(observe(sample))
+            return held
+        return self._readings(observe(observation))
+
+    def _readings(self, observation):
         found = {code: reading_of(code, observation) for code in observation.values()}
-        salinity = self.salinity_for(observation)
+        salinity, salinity_until = self.salinity_found(observation)
         if observation.get(TAN) is not None:
-            found.update(self._ammonia(observation, salinity))
+            found.update(self._ammonia(observation, salinity, salinity_until, self.temperature_of(observation)))
         if observation.get(OXYGEN_MG_L) is not None or observation.get(OXYGEN_PCT) is not None:
-            found.update(self._oxygen(observation, self._temperature_of(observation), salinity))
+            found.update(self._oxygen(observation, self._oxygen_temperature(observation), salinity))
         return found
+
+    @staticmethod
+    def _oxygen_temperature(observation):
+        """The temperature a sample's oxygen is converted with: its own, else the basis stored with it when it was written
+        (so a conversion never moves). The oxygen's alone: the NH₃ never takes another sample's temperature
+        (`temperature_of`; review 4 of the branch, H3)."""
+        if observation.get(parameters.TEMPERATURE) is not None:
+            return observation.get(parameters.TEMPERATURE)
+        basis = observation.basis.get(parameters.TEMPERATURE)
+        return basis.value if basis is not None else None
 
     @staticmethod
     def _salinity_missing():
@@ -1086,14 +1216,175 @@ class Context:
             return messages.judged_on_nbs(observation.ph.scale)
         return ''
 
-    def _ammonia(self, observation, salinity):
-        ph, temperature, tan = (observation.get(code) for code in (parameters.PH, parameters.TEMPERATURE, TAN))
+    def _ammonia(self, observation, salinity, salinity_until, temperature):
+        """{code: Reading} of the NH₃-N and the NH₄-N worked out from an observation's TAN and pH, its temperature
+        (`temperature_of`, THE rule of a sample's temperature) and `salinity` (`salinity_found`). Every input the
+        derivation uses is read HERE, once, and recorded as used with the moment it stops being fresh
+        (`Reading.inputs_until`; the review of 2026-11-26, F2): the derivation gets the values from this record and
+        nothing else, so an input it reads is an input it records, and `Reading.fresh_until` refuses a record that
+        differs from the inputs the parameter declares. None for an input with no measured value. A pH a sensor gave
+        on another scale ends no later than the temperature it was put on the NBS scale with (`SensorPh`, L4)."""
+        ph = observation.get(parameters.PH)
+        used = {TAN: (observation.get(TAN), observation.until(TAN)),
+                parameters.PH: (ph, self._ph_until(observation) if ph is not None else None),
+                parameters.TEMPERATURE: (temperature.value, temperature.until),
+                parameters.SALINITY: (salinity, salinity_until)}
+        found = self._ammonia_of(observation, {code: value for code, (value, _end) in used.items()})
+        ends = {code: end if value is not None else None for code, (value, end) in used.items()}
+        for reading in found.values():
+            reading.inputs_until = dict(ends)
+        return found
+
+    @staticmethod
+    def _ph_until(observation):
+        """When an observation's pH stops being fresh: its own end, and no later than the temperature a sensor's pH was
+        put on the NBS scale with (`SensorPh.temperature_until`)."""
+        ends = [observation.until(parameters.PH)]
+        if observation.ph is not None and observation.ph.temperature_until is not None:
+            ends.append(observation.ph.temperature_until)
+        return min(ends)
+
+    @staticmethod
+    def temperature_of(observation):
+        """The temperature an NH₃ is worked out with: the observation's own (a sample's typed one; a sensor TAN's, the
+        fresh sensor temperature it was combined with), ending as that value does (`Observation.until`). Never another
+        sample's (the oxygen's stored basis is the oxygen's alone, `_oxygen_temperature`). A sample without one gives no
+        NH₃, and says so."""
+        own = observation.get(parameters.TEMPERATURE)
+        return SampleTemperature(own, observation.until(parameters.TEMPERATURE) if own is not None else None)
+
+    # -- a point's worked-out values: the shell of the judge (farm/water/judge.py) --
+    def worked_at(self, point):
+        """What the shell fetched of a point's worked-out values (a Worked). Batched (`prefetch_newest_worked`)."""
+        if point.pk not in self._newest:
+            self.prefetch_newest_worked([point])
+        return self._newest[point.pk]
+
+    def records(self, point, code, now=None, status_of=None, live=(), more=()):
+        """[Record] of `code` at `point`: every sample the shell fetched there (`worked_at`), the `live` worked-out
+        readings that belong to the point (a TAN analyser bound there: evidence as a sample is) and `more` readings of
+        samples of the point the caller holds (the entered ones, a history page's), each through THE one builder
+        (`record_of`), a sample once."""
+        worked = self.worked_at(point)
+        readings = {id(found[code].sample.sample): found[code]
+                    for _sample, found in (*worked.found, *worked.lacking, *worked.late) if found.get(code) is not None}
+        for reading in more:
+            readings.setdefault(id(reading.sample.sample), reading)
+        return [record_of(reading, now, status_of(reading) if status_of else None)
+                for reading in (*readings.values(), *live)]
+
+    def verdict(self, point, code, now=None, status_of=None, live=(), more=()):
+        """The judge's PointVerdict of `code` at `point` (judge.point_verdict), complete unless the look-back stopped at
+        the ceiling."""
+        return judge.point_verdict(self.records(point, code, now, status_of, live, more),
+                                   complete=self.worked_at(point).complete)
+
+    def readings_of(self, point, reading):
+        """{code: Reading} of the stored sample at `point` a worked-out `reading` (a Record's key) is of."""
+        worked = self.worked_at(point)
+        return next((found for _sample, found in (*worked.found, *worked.lacking, *worked.late)
+                     if any(each is reading for each in found.values())), {})
+
+    def _window(self, point_ids):
+        """The samples with a TAN of the points in the read's window (up to its moment for a read of the past)."""
+        rows = WaterMeasurement.objects.filter(HAS_TAN, point__in=point_ids, measured_at__gte=self.since)
+        return rows.filter(measured_at__lte=self.until) if self.until is not None else rows
+
+    @staticmethod
+    def _ranked(rows, offset, size):
+        """`rows` ranked per point in ORDER, those ranked offset+1 to offset+size: bounded in the database."""
+        rows = (rows.annotate(rank=Window(RowNumber(), partition_by=[F('point_id')], order_by=list(ORDER)))
+                .filter(rank__gt=offset, rank__lte=offset + size).select_related(*POINT_RELATED))
+        return sorted(rows, key=lambda sample: (str(sample.point_id), sample.rank))
+
+    def _fetch(self, rows):
+        """The one door of the look-back's rows (a test counts them here)."""
+        return list(rows)
+
+    def _derived(self, sample):
+        """(sample, {code: Reading} of its worked-out codes), the sample's own object kept: a sample is one object in a
+        Context (`_samples`), so a sample met twice is one record."""
+        sample = self._samples.setdefault(sample.pk, sample)
+        return sample, {code: found for code, found in self.readings(sample).items() if code in DERIVED}
+
+    def prefetch_newest_worked(self, points, late=True):
+        """`worked_at` for many points at once, bounded in rows and statements:
+        - the CANDIDATES (CAN_GIVE: only they can give a value), newest first in ORDER, in rounds of two, four, eight … a
+          point (a window function), one query each, until the judge says a point is settled (`judge.settled`: its
+          evidence value and a candidate of an older minute, or none left) or past its ceiling (`judge.over_ceiling`:
+          judge.CEILING candidates and no evidence; the point is then not `complete`, and the judge never takes what was
+          fetched for the whole). A sample that cannot give a value never costs a call of the chemistry core;
+        - ONE query for every point's newest sample that cannot give a value (what is said of it);
+        - with `late`, ONE query for the late results of every point with evidence (`_late_results`)."""
+        points = [point for point in points if point.pk not in self._newest]
+        if not points:
+            return
+        for point in points:
+            self._newest[point.pk] = Worked()
+        ids = [point.pk for point in points]
+        candidates = self._window(ids).filter(CAN_GIVE)
+        pending, offset, size = ids, 0, 2
+        while pending:
+            rows = self._fetch(self._ranked(candidates.filter(point__in=pending), offset, size))
+            by_point = defaultdict(list)
+            for sample in rows:
+                by_point[sample.point_id].append(sample)
+            still = []
+            for pk in pending:
+                got = by_point.get(pk, [])
+                worked = self._newest[pk]
+                worked.found += [self._derived(sample) for sample in got]
+                records = [record_of(found[NH3_N.code]) for _sample, found in worked.found if NH3_N.code in found]
+                if judge.settled(records, exhausted=len(got) < size):
+                    continue
+                if judge.over_ceiling(records, judge.CEILING):
+                    worked.complete = False
+                    continue
+                still.append(pk)
+            # Rounds double (2, 4, … 256) and the one that reaches judge.CEILING is cut to it, so a point without
+            # evidence stops at EXACTLY CEILING candidates (512, not the next doubling's 1022: review 8, N4). A point
+            # past it WITH evidence (only peers of its minute so far) keeps doubling until it is settled.
+            offset += size
+            size = min(size * 2, judge.CEILING - offset) if offset < judge.CEILING else size * 2
+            pending = still
+        for sample in self._fetch(self._ranked(self._window(ids).filter(CANNOT_GIVE), 0, 1)):
+            self._newest[sample.point_id].lacking.append(self._derived(sample))
+        if late:
+            self._late_results(points)
+
+    def _late_results(self, points):
+        """The owner's decision on review 5: a worked-out value measured before the minute of a point's stored evidence but
+        entered after it is a late result (the judge says it: `PointVerdict.late`): never a candidate, never an alarm,
+        said on the point (`latest`). ONE query for every point with evidence: the newest LATE_READ a point, never a
+        sample already fetched, and how many there are in all (`Worked.late_more`: what the read did not judge is counted
+        and said, never cut silently; review 7, M1)."""
+        condition, fetched = Q(), []
+        for point in points:
+            evidence = self.verdict(point, NH3_N.code).superseded_by
+            if evidence is not None:
+                condition |= Q(point_id=point.pk, measured_at__lt=judge.minute(evidence.measured_at),
+                               created_at__gt=evidence.created_at)
+                fetched += [sample.pk for sample, _found in self._newest[point.pk].found]
+        if not condition:
+            return
+        rows = (self._window([point.pk for point in points]).filter(condition, CAN_GIVE).exclude(pk__in=fetched)
+                .annotate(total=Window(Count('pk'), partition_by=[F('point_id')])))
+        for sample in self._fetch(self._ranked(rows, 0, LATE_READ)):
+            worked = self._newest[sample.point_id]
+            worked.late.append(self._derived(sample))
+            worked.late_more = max(sample.total - LATE_READ, 0)
+
+    def _ammonia_of(self, observation, used):
+        """The readings of `_ammonia`, from the values it recorded as used (`used`, {code: value}) and nothing else of
+        the water's (the ionic-strength inputs, `parameters.AMMONIA_UNCOUNTED`, only move the best estimate)."""
+        tan, ph, temperature, salinity = (used[code] for code in (TAN, parameters.PH, parameters.TEMPERATURE,
+                                                                  parameters.SALINITY))
         if ph is None and observation.ph is not None and observation.ph.refused:
             # The sensor's pH could not be put on the NBS scale: the NH₃ is not known, and where the fish have an NH₃
             # limit it cannot be evaluated (the reason said), never worked out from the unconverted number.
             return {NH3_N.code: Reading(NH3_N, None, observation, True, str(messages.nh3_ph_not_converted(
                 observation.ph.refused)), refused=observation.ph.refused)}
-        if ph is None or temperature is None:
+        if not gives_value(used.get):               # THE one definition of what its own sample must hold (OWN_INPUTS)
             return {NH3_N.code: Reading(NH3_N, None, observation, True, self._same_source_missing(observation))}
         if salinity is None:
             return {NH3_N.code: Reading(NH3_N, None, observation, True, self._salinity_missing())}
@@ -1243,7 +1534,25 @@ class Context:
             reading.why_no_limit = self._why_no_limit(exposures)
         if now is not None and not reading.fresh(now):
             reading.status = Status.STALE
+            self._say_ended(reading)
         return reading
+
+    @staticmethod
+    def _say_ended(reading):
+        """A worked-out value no longer fresh because an input ended before its own row's hours says which (review 4 of
+        the branch, M5): "Stale since 26.11.2026 10:12: its temperature ended." Nothing for a measured value or one stale
+        by its own hours."""
+        if not reading.parameter.inputs or not reading.inputs_until:
+            return
+        ends = {code: end for code, end in reading.inputs_until.items() if end is not None}
+        if not ends:
+            return
+        code = min(ends, key=ends.get)
+        if ends[code] >= freshness.fresh_until(reading.code, reading.at):
+            return
+        said = str(messages.ended_by(code, ends[code], reading.point))
+        if said not in reading.note:
+            reading.note = f'{reading.note} {said}' if reading.note else said
 
     def _in_other_unit(self, reading, temperature):
         """An oxygen value in its other unit (mg/L <-> %): the other value of its own observation when that has one,
@@ -1256,22 +1565,14 @@ class Context:
         observation = reading.sample
         if observation.get(other) is not None:
             return Reading(parameters.get(other), observation.get(other), observation)
-        if self._temperature_of(observation) is None:
+        if self._oxygen_temperature(observation) is None:
             if temperature is None or temperature.value is None or not fresh_at(temperature, reading.at):
                 return None
             alone = replace(temperature.sample, measured={parameters.TEMPERATURE: temperature.value})
             observation = Observation.combined([replace(observation, measured={reading.code: reading.value}), alone])
-        worked = self._oxygen(observation, self._temperature_of(observation), self.salinity_for(observation))
+        worked = self._oxygen(observation, self._oxygen_temperature(observation), self.salinity_for(observation))
         found = worked.get(other)
         return found if found is not None and found.value is not None and found.derived else None
-
-    @staticmethod
-    def _temperature_of(observation):
-        """The temperature an observation's oxygen is worked out with: its own, else its sample's basis."""
-        if observation.get(parameters.TEMPERATURE) is not None:
-            return observation.get(parameters.TEMPERATURE)
-        basis = observation.basis.get(parameters.TEMPERATURE)
-        return basis.value if basis is not None else None
 
     @staticmethod
     def _basis_said(observation):
@@ -1316,12 +1617,29 @@ def _newest_ids(points, since, until=None):
         rows = rows.filter(measured_at__lte=until)
     rows = (rows.values('point_id')
             .annotate(**{f'newest_{slot}': First(ArrayAgg('id', filter=condition,
-                                                           order_by=('-measured_at', '-created_at')),
+                                                           order_by=ORDER_BY),
                                                   output_field=UUIDField())
                          for slot, condition in SLOTS.items()}))
     for row in rows:
         found[row['point_id']] = {slot: row[f'newest_{slot}'] for slot in SLOTS if row[f'newest_{slot}']}
     return found
+
+
+def newest_manuals(points, since, until, context):
+    """`manual(point)`: {code: Reading} of each point's newest samples (`_manual`), the samples read once for all of
+    `points` (`_newest_ids`, one query, then one for the samples). THE one source of a read's samples, for `latest` and
+    for `late_results_of` (review 13, R13-1)."""
+    ids = _newest_ids(points, since, until=until)
+    samples = WaterMeasurement.objects.select_related(*POINT_RELATED).in_bulk(
+        {sample_id for slots in ids.values() for sample_id in slots.values()})
+    manuals = {}
+
+    def manual(point):
+        if point.pk not in manuals:
+            manuals[point.pk] = _manual(point, ids, samples, context)
+        return manuals[point.pk]
+
+    return manual
 
 
 def _manual(point, newest, samples, context):
@@ -1333,7 +1651,15 @@ def _manual(point, newest, samples, context):
         for code in codes:
             if code in readings:
                 found[code] = readings[code]
-    return found
+    # The worked-out codes are the judge's (farm/water/judge.py): the readings of the sample its verdict SHOWS at the point
+    # (the shell picks nothing), and every value it judges there, the place's candidates (`Manual.worked`).
+    for code in DERIVED:
+        found.pop(code, None)
+    verdicts = {code: context.verdict(point, code) for code in DERIVED}
+    shown = verdicts[NH3_N.code].shown
+    if shown is not None:
+        found.update(context.readings_of(point, shown.key))
+    return Manual(found, {code: [record.key for record in verdicts[code].judged] for code in DERIVED})
 
 
 def _live(targets, answer):
@@ -1360,7 +1686,7 @@ def newest(found):
 def fresh_at(reading, moment):
     """Whether a reading can stand for the water at `moment` in a calculation (PLAN A9.3): measured at or before it (or
     within the clock tolerance after it, freshness.tolerance: one moment for two clocks) and still fresh then."""
-    return reading.at <= moment + freshness.tolerance() and is_fresh(reading.parameter, reading.at, moment, reading.sample.fresh_for)
+    return reading.at <= moment + freshness.tolerance() and reading.fresh(moment)
 
 
 def newest_shown(found, now):
@@ -1411,16 +1737,10 @@ def _candidates(code, live, fresh_live, manuals, context):
     return found
 
 
-def _resolve(own_live, own_manual, system_live, system_manual, context, now, at_moment=None):
-    """{code: Reading} of one place's water, each parameter on its own, by owner rule A9 (`choose`): the newest of its OWN
-    fresh values (`own_live`, its points' sensors, and `own_manual`, its points' latest samples, whatever the origin);
-    only when it has none, the newest fresh value of its system (`system_live`, the system's sensors and those on its loop
-    point, and `system_manual`, the loop's samples); else the newest of its own values, stale, else the system's, stale
-    (shown with its age, never used as fresh). A derived value follows the source of its base: NH3 and NH4 a live TAN's
-    (worked out from fresh live values only) or the TAN sample's own. Returns (chosen, {code: every candidate of both
-    tiers, fresh, stale or ahead of the clock, derived ones too}): what the worst fresh value and the point's own status
-    read. `at_moment(moment)` gives the place's sensor values fresh at a past moment (`_at_moment`), what a sensor pH no
-    longer fresh is put on the NBS scale with."""
+def _place_live(own_live, own_manual, system_live, system_manual, context, now, at_moment):
+    """(own_live, system_live, fresh_own, fresh_system, fresh_live) of a place: its tiers' live values, a sensor pH on
+    another scale than NBS put on it first, the newest fresh of each tier, and the place's (own, else system). THE one
+    reading of a place's live inputs, for `_resolve` and `_standing_worked`."""
     fresh_own, fresh_system = _fresh_live(own_live, now), _fresh_live(system_live, now)
     fresh_live = {code: fresh_own.get(code) or fresh_system.get(code) for code in {*own_live, *system_live}}
     if any(each.ph is not None for live in (own_live, system_live) for each in live.get(parameters.PH, [])):
@@ -1436,6 +1756,36 @@ def _resolve(own_live, own_manual, system_live, system_manual, context, now, at_
                                  for live in (own_live, system_live))
         fresh_own, fresh_system = _fresh_live(own_live, now), _fresh_live(system_live, now)
         fresh_live = {code: fresh_own.get(code) or fresh_system.get(code) for code in {*own_live, *system_live}}
+    return own_live, system_live, fresh_own, fresh_system, fresh_live
+
+
+def _live_worked(fresh_own, fresh_system, fresh_live, context):
+    """{tier: ({worked-out code: Reading}, {input code: Observation})}: what each tier's fresh live TAN is worked out to,
+    with the place's fresh pH, temperature and salinity (own, else system), value or not (a reading without one says
+    why, refused or not), and the inputs it was combined with. THE one work-out of a place's analyser."""
+    found = {}
+    for tier, fresh_tier in enumerate((fresh_own, fresh_system)):
+        if fresh_tier.get(TAN) is not None:
+            inputs = {code: fresh_live[code] for code in (parameters.PH, parameters.TEMPERATURE, parameters.SALINITY)
+                      if fresh_live.get(code) is not None}
+            together = Observation.combined([fresh_tier[TAN], *inputs.values()])
+            found[tier] = (context._ammonia(together, *context.salinity_found(together), context.temperature_of(together)),
+                           inputs)
+    return found
+
+
+def _resolve(own_live, own_manual, system_live, system_manual, context, now, at_moment=None, worked=None):
+    """{code: Reading} of one place's water, each parameter on its own, by owner rule A9 (`choose`): the newest of its OWN
+    fresh values (`own_live`, its points' sensors, and `own_manual`, its points' latest samples, whatever the origin);
+    only when it has none, the newest fresh value of its system (`system_live`, the system's sensors and those on its loop
+    point, and `system_manual`, the loop's samples); else the newest of its own values, stale, else the system's, stale
+    (shown with its age, never used as fresh). A worked-out value (NH3, NH4) the same way among every point's newest
+    worked-out value and the one worked out from a tier's fresh live TAN (review 4 of the branch). Returns (chosen, {code: every candidate of both
+    tiers, fresh, stale or ahead of the clock, derived ones too}): what the worst fresh value and the point's own status
+    read. `at_moment(moment)` gives the place's sensor values fresh at a past moment (`_at_moment`), what a sensor pH no
+    longer fresh is put on the NBS scale with."""
+    own_live, system_live, fresh_own, fresh_system, fresh_live = _place_live(
+        own_live, own_manual, system_live, system_manual, context, now, at_moment)
     chosen, candidates = {}, {}
     for code in parameters.COLUMNS:
         tiers = [_candidates(code, own_live, fresh_own, own_manual, context),
@@ -1444,29 +1794,53 @@ def _resolve(own_live, own_manual, system_live, system_manual, context, now, at_
         if found is not None:
             chosen[code] = found
             candidates[code] = [each for tier in tiers for each in tier]
-    # The derived ammonia: every sample's own NH3 and NH4 (its TAN with its own pH and temperature) is a candidate of
-    # the worst fresh value, wherever the shown TAN comes from (third cross review, N1/N2).
+    # The worked-out values (review 4 of the branch, H1, H2): in each tier, every point's NEWEST WORKED-OUT value (its
+    # manual readings, `_manual`) and the value worked out from the tier's fresh live TAN. Chosen by A9 as every value
+    # is; every worked-out candidate of both tiers takes part in the worst fresh value (third cross review, N1/N2).
+    live_worked = {} if worked is not None else {
+        tier: found for tier, (found, _inputs) in _live_worked(fresh_own, fresh_system, fresh_live, context).items()}
+    if worked is not None:
+        # A unit's own-water point read on its own (an outlet's page): its live worked-out values are the ones its
+        # unit's standing place works out and files at it (`_standing_worked`; the coordinator's decision on review 11,
+        # N5: one rule for the unit's page, the point's page, the log and the history).
+        live_worked = {0: worked}
     for code in DERIVED:
-        found = [manual[code] for manual in (*own_manual, *system_manual)
-                 if manual.get(code) is not None and manual[code].value is not None]
-        if found:
-            candidates[code] = found
+        tiers = [[*(found[code] for found in [live_worked.get(tier, {})] if found.get(code) is not None),
+                  *(each for manual in manuals for each in manual.worked[code])]
+                 for tier, manuals in enumerate((own_manual, system_manual))]
+        tiers = [[each for each in tier if each.value is not None] for tier in tiers]
+        found = choose(tiers, now, lambda reading: reading.fresh(now))
+        if found is not None:
+            chosen[code] = found
+            candidates[code] = [each for tier in tiers for each in tier]
     tan = chosen.get(TAN)
-    if tan is not None and tan.sample.live:
-        inputs = [tan.sample, *(fresh_live[code] for code in (parameters.PH, parameters.TEMPERATURE, parameters.SALINITY)
-                                if fresh_live.get(code) is not None)]
-        if tan.fresh(now):
-            together = Observation.combined(inputs)
-            worked = context._ammonia(together, context.salinity_for(together))
-            chosen.update(worked)
-            for code, reading in worked.items():
-                if reading.value is not None:
-                    candidates.setdefault(code, []).insert(0, reading)
+    if NH3_N.code not in chosen and tan is not None:
+        # Nothing worked out in any tier: the TAN shown says why.
+        if tan.sample.live and tan.fresh(now):
+            # The live NH₃ already worked out from that TAN's tier (`live_worked`, once: review 5, L2).
+            if worked:
+                # Its unit's place worked its TAN out and got no value: its own words and state (a refusal stays
+                # "cannot be evaluated"; review 12, R12-1).
+                chosen.update(worked)
+            elif worked is not None:
+                # Its unit's place works out the TAN of another of its points, the newest (A9): said, never silent.
+                chosen[NH3_N.code] = Reading(NH3_N, None, tan.sample, True, str(messages.WORKED_AT_UNIT),
+                                             inputs_until={**dict.fromkeys(NH3_N.inputs), TAN: tan.fresh_until})
+            else:
+                chosen.update(next((live_worked[tier] for tier, fresh_tier in enumerate((fresh_own, fresh_system))
+                                    if tier in live_worked and fresh_tier.get(TAN) is tan.sample), {}))
+        elif tan.sample.live:
+            # Its one input used, the TAN, ended (`inputs_until`, the others none).
+            chosen[NH3_N.code] = Reading(NH3_N, None, tan.sample, True, _('Not worked out: the TAN is no longer fresh.'),
+                                         inputs_until={**dict.fromkeys(NH3_N.inputs), TAN: tan.fresh_until})
         else:
-            chosen[NH3_N.code] = Reading(NH3_N, None, tan.sample, True, _('Not worked out: the TAN is no longer fresh.'))
-    elif tan is not None:
-        source = next((manual for manual in (*own_manual, *system_manual) if manual.get(TAN) is tan), {})
-        chosen.update({code: source[code] for code in DERIVED if code in source})
+            # A sample's: the judge names the value-less record the place shows (judge.shown_without_value), which says
+            # why it has no value.
+            shown = judge.shown_without_value([[record_of(manual[NH3_N.code]) for manual in manuals
+                                                if manual.get(NH3_N.code) is not None]
+                                               for manuals in (own_manual, system_manual)])
+            if shown is not None:
+                chosen[NH3_N.code] = shown.key
     return chosen, candidates
 
 
@@ -1520,14 +1894,12 @@ def anchors(units, own=None):
     return {unit.pk: own[unit.pk][0] for unit in units if own.get(unit.pk)}
 
 
-def _places(points, own=None, units=()):
-    """{point id: Places} of the points given: one query for the other points of their units (none when the caller hands
-    in their `own_water`), one for their loops. A point stands for its unit (`for_unit`) when it is the unit's middle
+def _places(points, own, units=()):
+    """{point id: Places} of the points given, from their units' `own_water` (`own`, read once by its one caller,
+    `reading_places`), one query for their loops. A point stands for its unit (`for_unit`) when it is the unit's middle
     point, or, for a unit without one, the unit's anchor (`anchors`): it then reads the unit's tiers (`tiers`, the one
     resolver of owner rule A9), its own-water points and its system's."""
     unit_ids = {point.unit_id for point in points if point.unit_id}
-    if own is None or not unit_ids <= set(own):         # a unit the caller did not read: read them all here
-        own = own_water(unit_ids)
     standing = {unit_id: own[unit_id][0].pk for unit_id in unit_ids if own[unit_id]}
     unit_points = [point for point in points if point.unit_id and standing.get(point.unit_id) == point.pk]
     unit_tiers = tiers([point.unit for point in unit_points], nested=False, own=own, sites=False) if unit_points else {}
@@ -1538,12 +1910,12 @@ def _places(points, own=None, units=()):
             continue
         found[point.pk] = _places_of_tiers(unit_tiers[point.unit_id], point)
     # A unit with no point of its own (`units`): nothing of its own, its system's tier as a unit point's (A9), keyed by
-    # the unit, the system's sensors observed at the unit where the system has no loop point.
+    # `place_key` (UNIT, its id: never a point's key), the system's sensors observed at the unit where the system has no loop point.
     units = list(units)
     if units:
         bare_tiers = tiers(units, nested=False, own={unit.pk: [] for unit in units}, sites=False)
         for unit in units:
-            found[unit.pk] = _places_of_tiers(bare_tiers[unit.pk], unit)
+            found[place_key(unit)] = _places_of_tiers(bare_tiers[unit.pk], unit)
     return found
 
 
@@ -1575,41 +1947,60 @@ def latest(points, now=None, at=None, own=None, units=()):
     bound there then), fresh and judged relative to it; nothing from after it. `own`: the `own_water` of the points'
     units when the caller has read it (not read again).
 
-    `units`: units with no point of their own to read their water at (`unanchored`), each read in the same pass, keyed by
-    its own id: its system's tier (A9: the loop point's samples and probes, or the system's probes) judged for its own
-    fish as a unit point's system tier is, each value saying it is its system's (`messages.from_system`); with no
-    system, nothing (its oxygen then has no fresh value: critical where it holds fish, `_silence`; review 4 of the
-    branch, L1: one water read, the card, the pages and the alarms read it there)."""
+    `units`: units with no point of their own to read their water at (`unanchored`), each read in the same pass, keyed
+    by `place_key(unit)`, (UNIT, its id), never sharing a point's key: its system's tier (A9: the loop point's samples
+    and probes, or the system's probes) judged for its own fish as a unit point's system tier is, each value saying it
+    is its system's (`messages.from_system`); with no system, nothing (its oxygen then has no fresh value: critical
+    where it holds fish, `_silence`; review 4 of the branch, L1: one water read, the card, the pages and the alarms read
+    it there)."""
     moment = at or now or timezone.now()
     since = moment - WINDOW
     points = list(points)
     # (their clocks and systems with them, whatever the caller read: one query for all of them)
     units = list(Tank.objects.filter(pk__in=[unit.pk for unit in units])
                  .select_related('production_department__site', 'system')) if units else []
-    places = _places(points, own, units)
-    everything = {point.pk: point for point in points}
-    for each in places.values():
-        everything.update({point.pk: point for point in (*each.own, *each.system) if point.pk not in everything})
-    everything = list(everything.values())
-    ids = _newest_ids(everything, since, until=at)
-    samples = WaterMeasurement.objects.select_related(*POINT_RELATED).in_bulk(
-        {sample_id for slots in ids.values() for sample_id in slots.values()})
+    places, standing, everything = reading_places(points, own, units)
     context = Context(everything, since, units)
-    wanted = [target for each in places.values()
-              for target, _origin, _point in (*each.own_targets, *each.system_targets)]
-    answer = sources.latest(wanted, moment) if at is None else _values_at(wanted, at)
-    manuals = {}
+    # Every point's worked-out values, looked back at in batches for the judge (Context.prefetch_newest_worked).
+    context.until = at
+    context.prefetch_newest_worked(everything)
+    manual = newest_manuals(everything, since, at, context)
+    # The live values of the places asked for, and apart, of the standing places only added for an outlet's live
+    # worked-out values (review 12, R12-4: a point's `sensors_failed` is of its own sources; an outlet whose unit's
+    # sensors could not be read says so on its worked-out value, `worked_here`).
+    asked = {place_key(place) for place in (*points, *units)}
+    own_targets, added_targets = ([target for key, each in places.items() if (key in asked) is mine
+                                   for target, _origin, _point in (*each.own_targets, *each.system_targets)]
+                                  for mine in (True, False))
+    already = set(own_targets)
+    added_targets = [target for target in added_targets if target not in already]
 
-    def manual(point):
-        if point.pk not in manuals:
-            manuals[point.pk] = _manual(point, ids, samples, context)
-        return manuals[point.pk]
+    def ask(targets):
+        return sources.latest(targets, moment) if at is None else _values_at(targets, at)
+
+    answer = ask(own_targets)
+    added = ask(added_targets) if added_targets else sources.Answer({})
+    answer = sources.Answer({**added.values, **answer.values}, answer.failed)
+    stood = {}
+
+    def worked_here(point):
+        """A unit's own-water point read on its own: the live worked-out values its unit's standing place files at it,
+        worked out once a standing place (`_standing_worked`); None for any other point."""
+        anchor = standing.get(point.pk)
+        if anchor is None:
+            return None
+        if added.failed and anchor.pk not in asked:
+            return {NH3_N.code: Reading(NH3_N, None, Observation(point, moment, Origin.SENSOR, {}), True,
+                                        str(messages.UNIT_SENSORS_FAILED), inputs_until=dict.fromkeys(NH3_N.inputs))}
+        if anchor.pk not in stood:
+            stood[anchor.pk] = _standing_worked(places[anchor.pk], answer, context, moment, manual)
+        return stood[anchor.pk].get(point.pk, {})
 
     water = {}
     for point, place in [*((point, point) for point in points), *((None, unit) for unit in units)]:
         # `place`: the point, or a unit without one (its water's clock and fish; keyed by its id)
-        where = places[place.pk]
-        point_water = water[place.pk] = PointWater(point, sensors_failed=answer.failed, for_unit=where.for_unit,
+        where = places[place_key(place)]
+        point_water = water[place_key(place)] = PointWater(point, sensors_failed=answer.failed, for_unit=where.for_unit,
                                                    system_point=where.system[0] if point is None and where.system
                                                    else None,
                                                    standing_place=_system_place(where, place) if point is None
@@ -1618,7 +2009,8 @@ def latest(points, now=None, at=None, own=None, units=()):
         day = local_time(moment, place).date()
         resolved, candidates = _resolve(_live(where.own_targets, answer), [manual(each) for each in where.own],
                                         _live(where.system_targets, answer), [manual(each) for each in where.system],
-                                        context, moment, partial(_at_moment, where))
+                                        context, moment, partial(_at_moment, where),
+                                        worked=worked_here(point) if point is not None else None)
         temperature = resolved.get(parameters.TEMPERATURE)          # what an oxygen value is worked out with
         temperature = temperature if temperature is not None and temperature.fresh(moment) else None
 
@@ -1630,23 +2022,37 @@ def latest(points, now=None, at=None, own=None, units=()):
             reading = judged(reading)
             if code in WORST_FRESH_CODES:
                 found = [each for each in candidates.get(code, []) if each is not resolved[code]]
+                if code in DERIVED:
+                    # The judge's verdicts of the place's points (and of its system's own sensors), each value judged
+                    # for the place's fish. Every candidate still takes part in the worst fresh value: a point's newest
+                    # stored value, fresh, counts beside a newer analyser's value (review 3, N1), even where the judge
+                    # also says it as a late result.
+                    verdicts, judged_of = _verdicts(code, resolved[code], found, where, context, judged, moment)
                 point_water.future += [judged(each) for each in found if each.at - moment > MAX_AHEAD]
                 # Fresh, or ahead of the clock within the ingest contract's hour: they take part in the status.
                 deciding = [judged(each) for each in found
                             if each.fresh(moment) or freshness.tolerance() < each.at - moment <= MAX_AHEAD]
                 # MEASURED AT THE POINT: the point's own newest value of the code, and its fresh others, each judged
                 # before another point's value decides (the point's own old critical stays).
-                here = [each for each in (resolved[code], *found) if each.value is not None and point is not None
-                        and each.point is not None and each.point.pk == point.pk and each.at - moment <= MAX_AHEAD]
-                shown_here = choose([here], moment, lambda each: each.fresh(moment))
-                if shown_here is not None:
-                    point_water.measured += [(each.status, each.judged) for each in map(judged, [
-                        shown_here, *(each for each in here if each is not shown_here and each.fresh(moment))])]
+                if code in DERIVED:                 # the point's OWN status is its verdict's worst (review 7, M5)
+                    worst = verdicts[point.pk].worst if point is not None and point.pk in verdicts else None
+                    if worst is not None:
+                        point_water.measured.append((judged_of(worst.key).status, judged_of(worst.key).judged))
+                else:
+                    here = [each for each in (resolved[code], *found) if each.value is not None and point is not None
+                            and each.point is not None and each.point.pk == point.pk and each.at - moment <= MAX_AHEAD]
+                    shown_here = choose([here], moment, lambda each: each.fresh(moment))
+                    if shown_here is not None:
+                        point_water.measured += [(each.status, each.judged) for each in map(judged, [
+                            shown_here, *(each for each in here if each is not shown_here and each.fresh(moment))])]
                 reading.deciding = tuple(deciding)
                 worst_fresh(reading, deciding, moment)    # COMPUTED FOR THE PLACE the point stands for
-                if where.for_unit and reading.point is not None and reading.point.pk not in own_ids:
+                if where.for_unit and code not in DERIVED and reading.point is not None and reading.point.pk not in own_ids:
                     last_own(reading, [judged(each) for each in found if each.value is not None and each.point is not None
                                        and each.point.pk in own_ids], moment)
+                if code in DERIVED:                 # the judge alone holds a worked-out value
+                    _worked_said(reading, resolved[code], verdicts, judged_of, where, own_ids, point_water, context,
+                                 moment)
             if point is None:                       # a unit without a point: every value is its system's
                 said = point_water.standing_said
                 reading.note = f'{reading.note} {said}' if reading.note else said
@@ -1735,6 +2141,259 @@ def last_own(reading, own, now):
     reading.note = f'{reading.note} {said}' if reading.note else said
     return reading
 
+
+def bound_at(reading):
+    """Where a value BELONGS, the key the judge files it under (review 7, H1): a sample's point; a live value's where its
+    sensor is BOUND, never where it is observed. A system's own sensor (origin system sensor) observed at a unit's point
+    (or at a unit without one), where the system has no loop point, is the system's: (sources.SYSTEM, its id). Observed
+    at the system's loop point it is the loop's own (`sensor_targets`), as a probe bound to that point is."""
+    return _belongs(reading.sample) if reading.sample.live else reading.point.pk
+
+
+def _belongs(observation):
+    """Where a live observation belongs (`bound_at`): its point, or for a system's own sensor observed at a unit's point
+    or at a unit (a system without a loop point) the system, (sources.SYSTEM, its id)."""
+    point = observation.point
+    if observation.origin == Origin.SYSTEM_SENSOR:
+        if isinstance(point, SamplingPoint) and point.system_id and point.kind == PointKind.MIDDLE:
+            return point.pk
+        return (sources.SYSTEM, point.unit.system_id if isinstance(point, SamplingPoint) else point.system_id)
+    return place_key(point)
+
+
+def _source_of(observation):
+    """(whether it is a system's own sensor, the name it is said by) of a live input (`messages.worked_with`): the
+    point it belongs to, or its system (review 13, R13-2: never the point a system's probe is observed at)."""
+    if isinstance(_belongs(observation), tuple) and _belongs(observation)[0] == sources.SYSTEM:
+        point = observation.point
+        return True, (point.unit.system if isinstance(point, SamplingPoint) else point.system).name
+    return False, observation.point.name
+
+
+def record_of(reading, now=None, status=None):
+    """THE one builder of the judge's Records, for a stored sample's worked-out reading and a live one, for the point
+    verdicts, the value shown and the alarms' clear alike: where it belongs (`bound_at`), its order (measured_at,
+    created_at, id: a live value is created at its own moment and its id says it is live and where), whether it is a
+    stored sample's, whether it has a value, whether the core refused it, whether it was fresh at its own time, whether it
+    is fresh `now` by its OWN freshness (None with no `now`: the judge refuses to read it), and its judgement for the
+    place's fish (`status`; not measured where the caller judges nothing)."""
+    sample = reading.sample.sample
+    where = bound_at(reading)
+    return judge.Record(key=reading, point=where, measured_at=reading.at,
+                        created_at=sample.created_at if sample is not None else reading.at,
+                        id=str(sample.pk) if sample is not None else f'live:{where}', stored=sample is not None,
+                        value=reading.value is not None, refused=bool(reading.refused),
+                        fresh_at_own_time=reading.fresh_until > reading.at,
+                        fresh_now=reading.fresh(now) if now is not None else None,
+                        status=status if status is not None else Status.NOT_MEASURED)
+
+
+def _verdicts(code, shown, found, where, context, judged, moment):
+    """({where a value belongs: PointVerdict}, judged_of) of a place's worked-out `code`: the judge's verdict of each of
+    its points, own and system, from the samples the shell fetched there and the live values bound there; and of its
+    system's own sensors, where they are observed at the unit (`bound_at`). `judged_of(reading)`: the reading judged for
+    the place's fish, once."""
+    judgements = {}
+
+    def judged_of(reading):
+        if id(reading) not in judgements:
+            judgements[id(reading)] = judged(reading)
+        return judgements[id(reading)]
+
+    def status_of(reading):
+        return judged_of(reading).judged
+
+    live = defaultdict(list)
+    for each in (shown, *found):
+        if each.sample.live:
+            live[bound_at(each)].append(each)
+    verdicts = {point.pk: context.verdict(point, code, moment, status_of, live.pop(point.pk, ()))
+                for point in (*where.own, *where.system)}
+    for key, readings in live.items():
+        verdicts[key] = judge.point_verdict([record_of(each, moment, status_of(each)) for each in readings])
+    return verdicts, judged_of
+
+
+def _worked_said(reading, shown, verdicts, judged_of, where, own_ids, point_water, context, moment):
+    """Applies the judge's verdict of a place (judge.place_verdict) to its worked-out reading `reading` (`shown` judged).
+    The shell decides nothing of it:
+    - the value HELD and its ONE sentence: the unit's own value behind its system's value shown is the reading's
+      `last_own`, said as every last own value is ("last own value …, measure this unit"); any other held value is said
+      by its point ("Last value at Outlet …: measure there");
+    - the newer samples that give no value; the refused sample of the tier read ("cannot be evaluated",
+      `PointWater.refused_newer`, its warning: V-A);
+    - the late results, the LATE_SAID worst one by one and the rest counted ("And N more late results");
+    - the system's stale alerts older than the value shown; the points past the judge's ceiling;
+    - the attention an own sample without its inputs asks, and a point past its ceiling: an OK becomes "cannot be
+      evaluated"."""
+    code = reading.code
+    shown_record = record_of(shown, moment, reading.judged)
+    points = {point.pk: point for point in (*where.own, *where.system)}
+    late = entered_late({points[key]: verdict for key, verdict in verdicts.items() if key in points})
+    verdict = judge.place_verdict(shown_record, verdicts, own_ids, lambda record: late.get(id(record.key), False))
+    if verdict.held is not None:
+        held = judged_of(verdict.held.key)
+        reading.judged = reading.status = held.judged
+        reading.worse = held
+        if shown_record.point not in own_ids and verdict.held.point in own_ids:
+            reading.last_own = held
+            _say(reading, messages.last_own(held))
+        else:
+            _say(reading, messages.last_at_point(held))
+    for record in verdict.said:
+        _say(reading, messages.lacking_newer(record.key))
+    if verdict.refused is not None and code not in point_water.refused_newer:
+        point_water.refused_newer[code] = judged_of(verdict.refused.key)
+    for record, newer in (*verdict.counted, *verdict.late[:LATE_SAID]):    # the judge's word each (judge.said_as)
+        _say(reading, messages.result_said(verdict.words[id(record)], judged_of(record.key), newer.key))
+    if verdict.late[LATE_SAID:]:                 # late alerts judged and not said one by one: counted exactly
+        _say(reading, messages.late_more(len(verdict.late[LATE_SAID:])))
+    unread = sum(context.worked_at(point).late_more for point in (*where.own, *where.system))
+    if unread:                                   # late results past LATE_READ: never judged, so said as not read
+        _say(reading, messages.late_unread(unread))
+    for record in verdict.older:
+        _say(reading, messages.older_at_system(judged_of(record.key), shown))
+    names = {point.pk: point.name for point in (*where.own, *where.system)}
+    for key in verdict.ceiling:
+        _say(reading, messages.look_back_ceiling(names[key], judge.CEILING))
+    if (verdict.attention or verdict.ceiling) and reading.judged == Status.OK:
+        reading.judged = Status.UNEVALUATED
+        if reading.status != Status.STALE:
+            reading.status = Status.UNEVALUATED
+
+
+def _say(reading, said):
+    said = str(said)
+    if said not in reading.note:
+        reading.note = f'{reading.note} {said}' if reading.note else said
+
+
+def late_results_of(samples):
+    """{sample id: the words of its late result}, for the activity log when samples are entered and for a history page's
+    rows (the owner's decision on review 5): each of `samples` the judge calls late against its point's stored evidence
+    (measured before its minute, entered after it) whose NH₃ is critical or a warning for the fish of its day. The
+    samples themselves are judged against their point's evidence (`records`, `more`): no cap can cut one (review 7, M1),
+    and the words do not depend on what else was entered. ONE read for all of them (the look-back of their points, no
+    late query). The words are in the language in force (the caller's: the log's source language, a page's own)."""
+    samples = [sample for sample in samples if gives_value(lambda code, sample=sample: getattr(sample, code))]
+    if not samples:
+        return {}
+    now = timezone.now()
+    points = list({sample.point_id: sample.point for sample in samples}.values())
+    places, standing, everything = reading_places(points)
+    context = Context(everything, now - WINDOW)
+    context.prefetch_newest_worked(everything, late=False)
+    live = live_worked_at(points, places, standing, context, now, newest_manuals(everything, now - WINDOW, None, context))
+    found = {}
+    for point in points:
+        mine = {str(sample.pk): sample for sample in samples if sample.point_id == point.pk}
+
+        def status_of(reading):
+            day = _local_day(reading.sample.sample) if reading.sample.sample is not None else local_time(
+                reading.at, point).date()
+            return context.judge(replace(reading), day).judged
+
+        more = [context._derived(sample)[1][NH3_N.code] for sample in mine.values()]
+        verdict = context.verdict(point, NH3_N.code, now, status_of, live.get(point.pk, ()), more)
+        late = entered_late({point: verdict})
+        for record in verdict.late:
+            if record.id in mine and record.status in ALERTS:
+                value = context.judge(replace(record.key), _local_day(mine[record.id]))
+                word = verdict.said_as(record, late.get(id(record.key), False))
+                found[mine[record.id].pk] = str(messages.result_said(word, value, verdict.superseded(record).key))
+    return found
+
+
+def entered_late(verdicts):
+    """{id of a Record's key: True, False or None} of the superseded alerts whose wording needs it
+    (`PointVerdict.asks_history`: behind a LIVE value, no longer counted; nothing else is asked, review 10, F2): whether
+    each was entered after the analyser at its point had a reading newer than its minute, from the analyser's history at
+    its entry (sources.values_at of the TAN at the point's own targets, one ask a point); None where the history could
+    not be read (`judge.UNCHECKED`: never taken for on time). `verdicts`: {point: PointVerdict}."""
+    found = {}
+    for point, verdict in verdicts.items():
+        behind = [record for record in verdict.late if verdict.asks_history(record)]
+        if not behind:
+            continue
+        targets = [target for target, _origin, _at in _observed(point)]
+        answers = sources.values_at(targets, TAN, [record.created_at for record in behind])
+        for record, answer in zip(behind, answers):
+            proved = any(judge.minute(value.at) > record.minute for values in answer.values.values() for value in values)
+            found[id(record.key)] = True if proved else None if answer.failed else False    # (review 11, N4)
+    return found
+
+
+def reading_places(points, own=None, units=()):
+    """(places, standing, everything): THE one way a read of water builds what it reads, for `latest` and for
+    `late_results_of` (review 11, N1). `places`: {id: Places} of the points (and `units`) given and of the standing
+    point of each unit one of them is an own-water point of (`anchors`: its middle, else its first own-water point),
+    every one through `_places`, so through the one tier resolver read.tiers; `standing`: {point id: its unit's standing
+    point} of the given points that are a unit's own-water point but not its standing one (an outlet, a depth: read on
+    their own, their live worked-out values worked out in their unit's place, `_standing_worked`: ONLY the live
+    worked-out NH₃ and NH₄ follow that place; their own TAN, pH, temperature and their samples' worked-out values stay
+    their own); `everything`: every point of every place, the given ones first, what a Context of the read is built
+    over. `own` is read here once when the caller did not hand in the units' `own_water` (`_places` takes it as
+    given)."""
+    points = list(points)
+    unit_ids = {point.unit_id for point in points if point.unit_id}
+    if own is None or not unit_ids <= set(own):
+        own = own_water(unit_ids)
+    stands = anchors([point.unit for point in points if point.unit_id], own)
+    standing = {point.pk: stands[point.unit_id] for point in points
+                if point.unit_id in stands and stands[point.unit_id].pk != point.pk
+                and any(each.pk == point.pk for each in own[point.unit_id])}
+    read = {point.pk: point for point in points}
+    for anchor in standing.values():
+        read.setdefault(anchor.pk, anchor)
+    places = _places(list(read.values()), own, units)
+    everything = dict(read)
+    for each in places.values():
+        everything.update({point.pk: point for point in (*each.own, *each.system) if point.pk not in everything})
+    return places, standing, list(everything.values())
+
+
+def _standing_worked(where, answer, context, now, manual):
+    """{point id: {worked-out code: Reading}} of the live worked-out values a place works out (`_place_live`,
+    `_live_worked`: each tier's newest fresh TAN with the pH, temperature and salinity fresh in its own tier, else its
+    system's), each filed where its sensor is bound (`bound_at`), WHATEVER its value: one without a value keeps its
+    reason and its refusal (review 12, R12-1). A value worked out with a pH or temperature of another point than its own
+    says whose (`messages.worked_with`). What a unit's own-water point read on its own takes as its own (`latest`) and
+    what a result entered at a point is judged against (`live_worked_at`, valued and fresh ones only). `manual(point)`:
+    the place's newest samples, from the one source of a read's samples (`newest_manuals`), required: a sensor pH on
+    another scale is put on the NBS scale with the place's temperature, a sample's where no probe's is fresh, the same
+    for the pages and the log (review 13, R13-1)."""
+    _own, _system, fresh_own, fresh_system, fresh_live = _place_live(
+        _live(where.own_targets, answer), [manual(each) for each in where.own], _live(where.system_targets, answer),
+        [manual(each) for each in where.system], context, now, partial(_at_moment, where))
+    found = defaultdict(dict)
+    for _tier, (worked, inputs) in sorted(_live_worked(fresh_own, fresh_system, fresh_live, context).items()):
+        for code, reading in worked.items():
+            if code not in DERIVED:
+                continue
+            here = bound_at(reading)
+            elsewhere = {code: _source_of(each) for code, each in inputs.items()
+                         if code in (parameters.PH, parameters.TEMPERATURE) and _belongs(each) != here}
+            if elsewhere and reading.value is not None:
+                _say(reading, messages.worked_with(elsewhere))
+            found[here].setdefault(code, reading)
+    return found
+
+def live_worked_at(points, places, standing, context, now, manual):
+    """{point id: [Reading]} of the fresh live NH₃ BOUND at each point now, worked out as every page works it (reviews
+    9, P6, 10, F1 and 11, N5): a unit's own-water point inside its unit's standing place, any other point inside its own
+    place (`reading_places`, `_standing_worked`). So the activity log and a history row say of a sample what the pages
+    say. One read of the sensors for all of them."""
+    answer = sources.latest([target for where in places.values()
+                             for target, _origin, _at in (*where.own_targets, *where.system_targets)], now)
+    worked = {}
+    found = {}
+    for point in points:
+        anchor = standing.get(point.pk, point)
+        if anchor.pk not in worked:
+            worked[anchor.pk] = _standing_worked(places[anchor.pk], answer, context, now, manual)
+        reading = worked[anchor.pk].get(point.pk, {}).get(NH3_N.code)
+        found[point.pk] = [reading] if reading is not None and reading.value is not None and reading.fresh(now) else []
+    return found
 
 def worst_fresh(reading, others, now=None):
     """Owner decision 2026-11-08 (the second cross review's P2): the value shown is A9's choice, but the status, and so
@@ -1913,7 +2572,7 @@ def owner_water(owners, now=None):
     anchored = anchors(units, own)
     middles = {**middle_points([owner for owner in owners if owner_type_of(owner) != 'unit']), **anchored}
     water = latest(list(middles.values()), now, own=own, units=unanchored(units, anchored))
-    return {owner.pk: water[middles[owner.pk].pk] if owner.pk in middles else water.get(owner.pk, PointWater(None))
+    return {owner.pk: water[middles[owner.pk].pk] if owner.pk in middles else water.get(place_key(owner), PointWater(None))
             for owner in owners}
 
 
@@ -1956,7 +2615,7 @@ def points_water(units, now=None, middle_only=()):
     # A unit with no point to read its own water at: its water read at its system (`latest`, `units`), first, where it
     # says something (a value, or fish whose oxygen it judges); else none, as before.
     for unit in bare:
-        standing = water[unit.pk]
+        standing = water[place_key(unit)]
         if standing.readings or standing.holds_fish:
             found[unit.pk] = [standing, *found[unit.pk]]
     return found
@@ -2029,6 +2688,12 @@ def history(samples):
             for reading in readings.values():
                 context.judge(reading, day)
         rows.append(HistoryRow(sample, readings))
+    # The judge (farm/water/judge.py) on each point's look-back, as the latest read asks it, whatever the page holds
+    # (review 6, L6): a late result says so on its row, with what superseded it.
+    late = late_results_of([row.sample for row in rows if not row.sample.is_deleted])
+    for row in rows:
+        if row.sample.pk in late and NH3_N.code in row.readings:
+            _say(row.readings[NH3_N.code], late[row.sample.pk])
     return rows
 
 

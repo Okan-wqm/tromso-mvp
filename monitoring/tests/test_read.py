@@ -482,6 +482,64 @@ class RefusedWaterCardTests(MonitoringCase):
                          ['Un-ionised ammonia (mg/L NH₃ as N): Critical', self.SAID])
 
 
+class WorkedOutReasonTests(TestCase):
+    # (a TestCase: a warning card reads the freshness rules the migrations seed, as LadderTests)
+    def test_a_worked_out_value_of_another_quantity_is_a_reason_of_its_own(self):
+        """A worked-out value is no second reason beside ITS OWN measurement: the % of saturation worked out from the
+        mg/L of the same sample is the same quantity (parameters.SAME_QUANTITY), said once. The NH₃ worked out from a
+        sample whose temperature is critical is a quantity of its own, and is said: an alert is never left out because
+        another value of its sample is one (with one object per sample, the reasons dropped every worked-out value of a
+        sample that had a listed alert: TW-14's NH₃-N went missing)."""
+        temperature = reading('temperature_c', 20, status=Status.CRITICAL)
+        oxygen = reading('oxygen_mg_l', 4.5, status=Status.CRITICAL)
+        saturation = reading('oxygen_saturation_pct', 49.5, status=Status.CRITICAL)
+        ammonia = reading('nh3_n_mg_l', 0.3346, status=Status.CRITICAL)
+        for worked in (saturation, ammonia):
+            worked.derived = True
+        for each in (oxygen, saturation, ammonia):
+            each.sample = temperature.sample                  # one sample, one object (farm/water/read.py _derived)
+        reasons = [str(reason) for reason in card(water=(water(temperature, oxygen, saturation, ammonia),)).state.reasons]
+        self.assertIn('Un-ionised ammonia (mg/L NH₃ as N): Critical', reasons)
+        self.assertEqual([reason for reason in reasons if reason.startswith('Oxygen saturation')], [], reasons)
+        self.assertEqual(len(reasons), 3, reasons)
+
+    def oxygen(self, measured, worked):
+        """The card's state with the oxygen of one sample measured in one unit and worked out in the other, each judged
+        by its own unit's rows ((code, value, status) each)."""
+        sure = reading(measured[0], measured[1], status=measured[2])
+        derived = reading(worked[0], worked[1], status=worked[2])
+        derived.derived, derived.sample = True, sure.sample
+        return card(water=(water(reading('temperature_c', 10), sure, derived),)).state
+
+    def test_a_worked_out_oxygen_worse_than_the_measured_one_is_said(self):
+        """REVIEW-FINAL F1: the two units of the oxygen are judged each by its own unit's rows, so they can differ: a
+        measured O₂ mg/L at WARNING never hides a worked-out O₂ % at CRITICAL of the same sample (the card was a warning
+        while the oxygen was critical), nor the other way round. The worked-out one is left out only where the measured
+        one is listed at least as severe: the same alert said once."""
+        mg_l, pct = parameters.OXYGEN_MG_L, parameters.OXYGEN_PCT
+        for measured, worked in (((mg_l, 6.5, Status.WARNING), (pct, 57, Status.CRITICAL)),
+                                 ((pct, 75, Status.WARNING), (mg_l, 5.5, Status.CRITICAL))):
+            with self.subTest(measured=measured[0], worked=worked[0]):
+                state = self.oxygen(measured, worked)
+                self.assertEqual(state.key, 'critical')
+                self.assertEqual([str(reason) for reason in state.reasons],
+                                 [f'{parameters.get(worked[0]).label}: Critical'])
+        # at least as severe: said once, the measured one
+        for measured, worked in (((mg_l, 5.5, Status.CRITICAL), (pct, 50, Status.CRITICAL)),
+                                 ((mg_l, 5.5, Status.CRITICAL), (pct, 75, Status.WARNING)),
+                                 ((pct, 50, Status.WARNING), (mg_l, 6.5, Status.WARNING))):
+            with self.subTest(measured=measured, worked=worked):
+                state = self.oxygen(measured, worked)
+                said = [str(reason) for reason in state.reasons]
+                self.assertEqual(said, [f'{parameters.get(measured[0]).label}: {measured[2].label}'])
+
+    def test_only_the_oxygen_is_one_quantity_in_two_units(self):
+        """Every pair the rule knows (parameters.SAME_QUANTITY): the oxygen's two units and nothing else, so no other
+        worked-out value (NH₃-N, NH₄-N) is ever taken for a measured one."""
+        self.assertEqual(parameters.SAME_QUANTITY, {parameters.OXYGEN_MG_L: parameters.OXYGEN_PCT,
+                                                    parameters.OXYGEN_PCT: parameters.OXYGEN_MG_L})
+
+
 class RefusedWaterLadderTests(SimpleTestCase):
     def test_a_value_less_reading_another_fresh_value_judged_critical_makes_the_card_critical(self):
         """The re-check's RC-2 on the card: the unit's own NH₃ refused without a value, its loop's fresh value critical

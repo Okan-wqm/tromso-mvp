@@ -1032,7 +1032,12 @@ class PointWater:
                 found.append((reading, reading.status, False))
             elif reading.status == Status.STALE and reading.judged in ALERTS and reading.code in LIMITED:
                 found.append((reading, reading.judged, True))
-        return found
+        # The oxygen is one quantity: its other unit worked out only within bounds (no figure, `_oxygen_within`) is said
+        # where the measured unit beside it says the same or worse; alone (its limit row the only one past) it is said.
+        said = {reading.code: RANK[status] for reading, status, _old in found if reading.value is not None}
+        return [(reading, status, old) for reading, status, old in found
+                if reading.value is not None or reading.bounds is None
+                or said.get(parameters.SAME_QUANTITY.get(reading.code), len(RANK)) > RANK[status]]
 
     @property
     def worst_alert(self):

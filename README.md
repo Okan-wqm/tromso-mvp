@@ -1751,6 +1751,194 @@ bounds hold 10 digits, 4 of them decimals, so a conductivity's limit fits:
 | `salinity_ppt` | Salinity (‰, g/kg) | 1 | 0 … 50 | 7 days |
 | `conductivity_25_us_cm` | Conductivity at 25 °C (µS/cm, temperature-compensated) | 0 | 0 … 100000 | 7 days |
 | `turbidity_ntu` | Turbidity (NTU) | 1 | 0 … 4000 | 7 days |
+| `phosphate_p_mg_l` | Phosphate (mg/L PO₄ as P) | 2 | 0 … 100 | 7 days |
+
+"Fresh" is the seeded default of Setup › Reference data › Water freshness, the user's rows (`farm/water/freshness.py`);
+a live value is fresh for its channel's heartbeats instead. **A worked-out value is never fresher than its oldest
+input** (the coordinator's decision of 2026-11-26). Each worked-out parameter declares the measured values it is worked
+out from (`farm/water/parameters.py` `inputs`; the NH₃-N and the NH₄-N: the TAN, the pH, the temperature and the
+salinity), and it stops being fresh at the first moment one of them does (`freshness.derived_until`), never later than
+its own row (7 days for both). Each input's end is its own: a sample's value its time plus its parameter's hours, a
+sensor's its channel's, a salinity found at the point or the owner's middle point that value's own, an oxygen basis's
+salinity the basis's time plus the salinity's hours; fresh water's assumed 0 has none. So the NH₃ of a sample goes stale with the sample's
+temperature (24 h), not with its TAN (7 days), and an NH₃ worked out with a salinity measured 160 h earlier goes stale
+8 h after. The ionic-strength inputs (alkalinity, conductivity at 25 °C, hardness) only move the best
+estimate, never below the safe-side basis, and are declared as read but not counted (`uncounted`). The rule is
+answered in one place, `read.Reading.fresh_until` (`Reading.fresh`), which the water page, the drawer, the overview,
+the monitoring cards and the alarm engine all read; `evaluate.is_fresh` refuses a worked-out parameter without it, and
+a parameter made with `measured=False` and no `inputs` is refused where it is declared.
+
+**Each input used is recorded** (the review of 2026-11-26, F2): the derivation (`read.Context._ammonia`) reads every
+input once, works the value out from that record and nothing else, and keeps it on the reading with each input's end
+(`Reading.inputs_until`). `Reading.fresh_until` refuses a record that leaves out a declared input or holds one not
+declared. A guard drops each measured value of a full sample in turn: a declared input must change or empty the value,
+any other measured value must leave it as it was unless it is declared `uncounted` (`farm/tests/test_derived_fresh.py`).
+
+**An NH₃'s temperature is its own sample's.** The oxygen of a sample is converted with the temperature stored with it
+when it was written, its basis, so a conversion never moves. That basis is the oxygen's alone
+(`read.Context._oxygen_temperature`); a voided temperature, or another point's, never reaches an NH₃. A sample without
+a temperature of its own gives no NH₃, as before, and says so: "Needs the pH and the temperature of the same sample".
+A sensor's NH₃ takes the fresh sensor temperature it was combined with. Taking the place's probe temperature for a
+typed sample is the separate branch wip/probe-temperature.
+
+**The judgement of a worked-out value is one pure module** (`farm/water/judge.py`; the coordinator's architecture of
+2026-11-26). It has no database, no clock and no settings, and it is the only decider.
+- **The shell feeds it.** The read layer fetches each point's samples and live values, works them out, judges each
+  against the limits, and hands each to the judge as a `judge.Record`. Every Record is built by ONE function,
+  `read.record_of`, for a stored sample, a live (analyser) value, the value shown and the alarms' clear alike. No
+  field of a Record has a default, so a builder that forgets one fails. Its fields are:
+  - where the value BELONGS (`read.bound_at`): a sample's point; a live value's where its sensor is bound, never where
+    it is observed. A system's own analyser, observed at a unit's point because the system has no loop point, is the
+    system's. It never ends the hold of the unit's own value and never clears its alarm.
+  - measured_at, created_at and id: a live value is created at its own moment, and its id says it is live and where;
+  - whether it is a stored sample's, whether it has a value, and whether the core refused it;
+  - whether it was fresh at its own time;
+  - whether it is fresh now, by its OWN freshness, never a status. Where the shell has no moment this is "not known",
+    and the judge refuses to read it;
+  - its status.
+- **The judge decides; the shell only applies it.** The judge decides a point's slot (the record it shows), the
+  point's own status (the worst of its judged set: what the water page's alert list and the overview count), a hold,
+  what is said, and whether a level may clear (`judge.clears`, which `alarms/sources.clear_evidence` asks).
+- **Who calls it.** The latest read (the pages, the cards), the alarm pass (through it) and the history page.
+
+The judge's rule for each point (`judge.point_verdict`):
+- **The evidence value** is the newest worked-out value that has a value, was not refused by the chemistry core and was
+  fresh at its own time. "Newest" is the ORDER (measured_at, created_at, id), written once: `judge.ORDER_FIELDS`, from
+  which `Record.order`, `read.ORDER` and the newest-sample query are all built (a test ties the database's ranking to
+  the judge's, field by field). A live NH₃ of an analyser bound to the point is evidence there as a sample is.
+- **The judged set** is the evidence value plus every value newer than it or of its MINUTE (`judge.minute`, the one
+  definition: 08:00:10 and 08:00:50 are one minute). It includes a same-minute peer, a refused value on its basis, and a
+  value stale from its start. The point is the WORST of the set, whatever order they were entered in. That worst is the
+  point's own status, and on a point read on its own (an outlet's row) the rest of the set holds as below.
+- **A sample that gives no value never takes the slot.** This covers a TAN without a pH or a temperature, and one the
+  core refused with no basis. It is said: "The sample of … at Outlet gives no value (Needs the pH and the temperature of
+  the same sample): measure there again."
+- **A refused sample newer than the evidence** is "cannot be evaluated" at every point of the tier the value is read
+  from, the loop's for a unit read at its loop. It stays so (`PointWater.refused_newer`, the alarm system's warning,
+  V-A) until an evidence value is newer than it.
+- **A late result** is a stored value measured before the minute of the point's evidence, a fresh live value of an
+  analyser bound to the point included (the coordinator's decision on review 8, N1), that was not already superseded
+  when it was entered:
+  - behind a stored evidence value: entered after it;
+  - behind a live value: it is the point's newest stored evidence or of its minute or newer (a value the core refused
+    on its basis too: the read counts it there), or entered after that evidence. So a lab critical keyed in behind an
+    analyser's fresh OK is superseded by the analyser's value. A kit sample superseded on time by a newer stored one is
+    not said again.
+  A live value is never late. A late result never raises an alarm of its own (the owner's decision), and it is always
+  said, the worst first, then the newest, across the place's points.
+- **A value that still counts is never called superseded** (the coordinator's decision on review 8). Behind a live value
+  only, a result that is still fresh is still the point's newest stored value, and the worst fresh value still takes
+  it (review 3, N1: a fresh manual critical is never hidden by a newer sensor OK; a test names that rule). The judge
+  says it as still counted (`PointVerdict.still_counted`, `PlaceVerdict.counted`): "Result of 27.11.2026 09:00:
+  critical 0.8924 at Middle, still counted until 27.11.2026 21:00; the analyser reads 0.0011 on 27.11.2026 10:00."
+  Once it no longer counts, the word is the coordinator's decision on review 9: "Late result" only for a sample
+  ENTERED after a newer value at its point already existed (a stored one, or a reading of the point's analyser newer
+  than its minute and older than its entry: `read.entered_late` asks the analyser's history once a point, and only
+  for an alert behind the analyser that no longer counts, `PointVerdict.asks_history`); a sample entered on time and
+  overtaken later by the analyser is an "Earlier result: critical … superseded by …"; where that history could not be
+  read it is a "Superseded result: …; whether it was entered late could not be checked", never taken for on time. One
+  rule (`PointVerdict.said_as`, its word) and one table of sentences (`messages.RESULT_SAID`, `result_said`) for the
+  page, its history row and the log. Where it is said:
+  - **On the point:** "Late result: critical 0.8924 at Middle on …, superseded by 0.0110 on …". The read judges the
+    newest 50 late results of a point and says the five worst one by one. It counts the critical or warning ones it
+    judged and did not say ("And 1 more late critical or warning result: see the history"). The late results past the
+    50 are never judged, so they are said as not read ("9 older late results were not read: see the history"). No
+    cut is silent.
+  - **In the activity log:** kept with the sample's entry, in English at rest. The entered samples are judged against
+    their point's evidence directly, the analyser's fresh value included (`read.late_results_of`, `live_worked_at`), so
+    no cap applies and the entry order changes nothing. An analyser's value is worked out by ONE rule everywhere (the
+    coordinator's decision on review 11, N5): a unit's own-water point (its middle, an outlet, a depth) inside its
+    unit's standing place, built on the one tier resolver `read.tiers` (the place's newest fresh TAN with the pH and
+    temperature fresh in its own tier, else its system's), filed where its sensor is bound, with or without a value (a
+    value-less one keeps its reason, a refused one its "cannot be evaluated"); any other point in its own place. The
+    unit's page, the outlet's own page (`latest`, `_standing_worked`), the log and the history rows (`late_results_of`,
+    valued and fresh ones only) all read it so, and each builds what it reads by one helper (`read.reading_places`: the
+    places and every point in them, the Context over all of them) and takes the place's samples from one source
+    (`read.newest_manuals`: a sensor pH on another scale is put on the NBS scale with a sample's temperature where no
+    probe's is fresh, on the pages and in the log alike; a live NH₃ with a value always has a probe temperature, which
+    the conversion takes first, so what the samples change is the reason and state of a value-less one). ONLY the live worked-out NH₃ and NH₄ follow the
+    unit's place: the outlet's own TAN, pH and temperature shown, and the worked-out values of its samples, stay its
+    own. Where its worked-out value used another point's pH or temperature, it says whose ("Worked out with the pH and
+    temperature of Middle.", or for a system's own probes "… of its system, RAS 2.", never the point they are observed
+    at). Nothing filed at the outlet while it has a fresh live TAN means the unit works out the TAN
+    of another of its points (the newest): "Not worked out here: the unit works out its newest TAN at another point (see
+    the unit)." The unit's place's sensors are asked apart from the outlet's own, so the outlet's "sensors failed" is
+    of its own sensors; when only the unit's fail, its worked-out value says so ("Not known here: the unit's sensors
+    that work this value out could not be read.").
+  - **On its history row:** the same way, whatever else the page holds.
+- **A point and a point-less unit never share a key.** A unit read without a point of its own (`latest`, `units`) is
+  keyed `(UNIT, its id)` (`read.place_key`) in every map of the read: the places, the water `latest` returns, the
+  units a place's water concerns, a series' lookups, and the water page and `owner_water`/`points_water` that read
+  them. Ids are UUID4, so no real write makes a unit and a point with one id; a test forces it and proves the point's
+  water stays the point's (before, the unit's took its place).
+- **The late check at entry never blocks the write.** It is one read for all the samples of a write, in a savepoint.
+  If it fails, each point is read on its own, so one unreadable point does not strip the others' words. The samples of
+  a point that fails are recorded with "Late result: could not be checked" in their entry (tested with an error and
+  with a database error). Only a sample that can give a value is marked (`read.gives_value`, the one predicate).
+- **The ceiling, fail-closed.** After `judge.CEILING` (512) candidates of a point without one evidence value, the
+  shell stops looking back: its doubling rounds (2, 4, … 256) end with a round cut to the 2 left, so it reads exactly
+  512 (a test counts them at that value). That is past three weeks of hourly samples. The point is then "cannot be evaluated: none of
+  its newest 512 samples gives an evaluable value". What was fetched is still judged, and it is never taken for the
+  whole: an OK from elsewhere becomes "cannot be evaluated".
+
+For each place (`judge.place_verdict`: a unit's own points and its system's, or one point read on its own):
+- **Held.** A judged value that is stale now and worse than the value shown is kept when it is of one of the place's
+  own points, of the point shown, or of the system's tier and NEWER than the value shown. The place keeps its
+  judgement.
+- **One sentence for one hold.**
+  - Where the system's value is shown and the unit's own value is held, it is the reading's `last_own`, said as every
+    last own value is: "last own value …, no recent data: measure this unit".
+  - Any other held value is said by its point: "Last value at Outlet 0.8924 critical on …, no recent data: measure
+    there".
+- **Said, not held.** A stale alert of the system's tier that is OLDER than the unit's own value shown is said as
+  "Older value at Loop: critical … on …, before this unit's own … of …". It is not called late: it may have been
+  entered on time.
+- **Attention.** An own sample that gives no value and is newer than a system value shown turns an OK unit into
+  "cannot be evaluated", never plain OK, and never beside a held value.
+- **Clearing.** A level of a worked-out value ends only on evidence that is fresh now by its own freshness and was
+  measured strictly after its last bad value (`judge.clears`): a tie never clears, and a stale held value never ends
+  one.
+
+Every value of the judged set is a candidate. A9 chooses among them, and the worst fresh value decides, as for every
+value. A point's newest stored value that is still fresh counts in the worst fresh value beside a newer analyser's
+value at that point (review 3, N1), even where it is also said as a late result: a fresh critical is never hidden by a
+newer value. Where no tier has a worked-out value, the judge names the value-less record shown (`judge.shown_without_value`).
+
+**The tests.** `farm/tests/test_judge.py` tries every order of entry of tens of thousands of point scenarios (itertools).
+Each has two to four values at a point: critical, warning, OK, refused with or without a basis, value-less, or stale
+from its start, each fresh now or not on its own axis, at the same minute or not.
+- **Point invariants:**
+  - a critical is never hidden by a value that is no evidence;
+  - a clear needs evidence fresh now and strictly newer;
+  - one minute's values are judged alike in any order;
+  - the point is the worst of its set.
+- **Place scenarios** (two own points and the loop, each value shown in turn with the place's judgement) hold what is
+  held, what is only said, the attention, the refused record and the value-less ones said.
+- **`settled`.** On every prefix where it says "settled", it gives the full verdict.
+- **The rules one by one**, each in an example.
+- **`farm/tests/test_judge_mutants.py` is a fixed list of named regressions, not mutation testing.** It holds
+  one-line changes of the judge: the reviewers' mutants and this branch's rules. Each is built in memory and run
+  against the test classes that guard its rule, and at least one test must FAIL: a test that only crashes is no kill.
+  A line of the judge that changes is an edit of that list in the same commit.
+
+**"Can give a value" is defined once** (`read.OWN_INPUTS`, from `parameters.AMMONIA_OWN`: a TAN, a pH and a temperature
+of the sample itself; the salinity may be found elsewhere). The derivation's check (`read.gives_value`) and the
+look-back's two streams (`CAN_GIVE`, `CANNOT_GIVE`) are built from it, and a test holds them together on all eight
+combinations. A branch that lets a sample without one of them give a value changes that one definition.
+
+**The shell's look-back is bounded in the database** (`Context.prefetch_newest_worked`).
+- **Candidates.** Only the samples that can give a value are looked back at, newest first in rounds of two, four,
+  eight … ranked by a window function, until the judge calls the point settled (`judge.settled`) or past its ceiling.
+- **No chemistry for the rest.** A sample that cannot give a value never costs a call of the chemistry core. One
+  query fetches each point's newest such sample (what is said of it).
+- **Late results.** One query fetches the newest `LATE_READ` (50) a point and counts the rest, never a sample already
+  fetched. At entry the point's analysers are read once for all the samples of a write (`live_worked_at`).
+- **Cost.** A wall's queries do not grow with its units (`monitoring/tests/test_budget.py`). The rows stay bounded at
+  depth, and the tests that count them assert the verdict too (`farm/tests/test_derived_fresh.py`): sixty samples
+  without their inputs cost one row; sixty refused ones read the window once in log₂ rounds and the unit says
+  "cannot be evaluated"; sixty late ones read fifty and say the nine past them as not read.
+- **The window still ends every look-back.** A held critical lasts up to 30 days (`read.WINDOW`; accepted by the
+  coordinator as the safe side).
 
 **A sample** is one row: what a person measured at one point at one moment, a typed column per
 parameter, empty when not measured, at least one value (a database check). The point is one sampling point
@@ -5062,7 +5250,8 @@ from which device, how late) is logged. The server side is built; the push trans
   severity's rule is never deleted (model, check, trigger: `alarms` 0006); a row lost all the same (a restore) never stops
   the evaluation: the safest value of each field stands in (no on-delay, the longest off-delay, the shortest escalation,
   the most attempts) and a critical configuration alarm says so until the row is back (F6). The staleness thresholds the
-  alarms depend on are rule data too (F10): how long a water value counts as fresh per parameter (Setup › Reference data ›
+  alarms depend on are rule data too (F10): how long a water value counts as fresh per parameter (a worked-out one never
+  longer than its oldest input, see Operations › Water chemistry; Setup › Reference data ›
   Water freshness, seeded with the hours the code held; the conductivity at 25 °C and the hardness by farm 0042, 7 and 14
   days; changed, never deleted: farm 0051; a parameter without its row is refused where it is read, so the water step
   fails and its failure is a critical alarm, never a value judged by the code's own hours), the clock tolerance (Platform

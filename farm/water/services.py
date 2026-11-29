@@ -18,6 +18,7 @@ every void: the forms call these functions and the views show what they refuse o
 A failure raises ValidationError, a dict of field to message: 'measured_at', 'point', a parameter's
 code, 'reason' or NON_FIELD_ERRORS; for a round, a row's errors are under ('row', index). Nothing is
 written."""
+import logging
 import uuid
 from collections import defaultdict
 from datetime import datetime, time, timedelta
@@ -43,9 +44,11 @@ from farm.stock.services import AlreadyRecorded, lock_fish
 
 from . import messages, parameters, sources
 from .degree_days import zone_key
-from .read import POINT_RELATED, Context, middle_points, oxygen_basis, ph_on_nbs, scale_origin, tiers
+from .read import (POINT_RELATED, Context, gives_value, late_results_of, middle_points, oxygen_basis, ph_on_nbs,
+                   scale_origin, tiers)
 
 DAY = timedelta(days=1)
+logger = logging.getLogger(__name__)
 
 # What the activity log shows of a sample: where it was taken, its source, its values and its notes (and its
 # time, which the entry carries).
@@ -202,19 +205,53 @@ def label(sample):
            f'{local_time(sample.measured_at, sample.point):%Y-%m-%d %H:%M}'
 
 
-def _log_create(user, sample):
+def _log_create(user, sample, late=''):
     with audit.source_language():
         changes = {str(_('Measured at')): [None, local_time(sample.measured_at, sample.point).isoformat()]}
         changes.update({label_: [None, value] for label_, value in audit.snapshot(sample, LOGGED).items()
                         if value is not None})
+        if late:
+            changes[str(_('Late result'))] = [None, late]
         audit.record(user, AuditLog.Action.CREATE, sample, changes, label=label(sample))
 
 
+def _late_words(samples):
+    """{sample id: its late result's words} (the owner's decision on review 5 of derived-fresh: a late NH₃ critical or
+    warning is kept in the log with its sample, never an alarm; read.late_results_of), in the log's source language
+    (English at rest, translated at display). ONE read for all the samples of a write. It never blocks the write: when
+    the read fails (each in a savepoint, so the write's transaction stays usable), each point is read on its own, so one
+    unreadable point does not strip the others' words, and the samples of a point that fails say so in their entry
+    ("Late result: could not be checked"): the record says the check did not run, the server log why."""
+    def read(group):
+        with transaction.atomic(), audit.source_language():
+            return late_results_of(group)
+
+    try:
+        return read(samples)
+    except Exception:
+        logger.exception('The late results of %d water samples could not be read together; each point on its own.',
+                         len(samples))
+    found, by_point = {}, {}
+    for sample in samples:
+        by_point.setdefault(sample.point_id, []).append(sample)
+    for group in by_point.values():
+        try:
+            found.update(read(group))
+        except Exception:
+            logger.exception('The late results of the water samples at %s could not be worked out.', group[0].point)
+            with audit.source_language():
+                found.update({sample.pk: str(messages.LATE_UNCHECKED) for sample in group
+                              if gives_value(lambda code, sample=sample: getattr(sample, code))})
+    return found
+
+
 def _write(user, samples, keys):
-    """Writes the samples, each logged, and each one's form key (None: none) in the one table (core.models.EntryKey)."""
+    """Writes the samples, each logged (with its late result's words, one read for all), and each one's form key (None:
+    none) in the one table (core.models.EntryKey)."""
     WaterMeasurement.objects.bulk_create(samples)
+    late = _late_words(samples)
     for sample, key in zip(samples, keys):
-        _log_create(user, sample)
+        _log_create(user, sample, late.get(sample.pk, ''))
         if key is not None:
             EntryKey.note(key, sample)
     return samples

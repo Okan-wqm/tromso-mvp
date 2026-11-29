@@ -34,7 +34,6 @@
 Where an alarm is (its site, its production department) is set when it opens, for the recipient rules."""
 import logging
 from dataclasses import dataclass
-from datetime import timedelta
 from functools import partial
 
 from django.db import transaction
@@ -46,7 +45,7 @@ from farm.models import Tank, WaterLimit
 from farm.stock import read as stock_read
 from farm.templatetags.water import figure_past
 from farm.models.water_point import site_of
-from farm.water import messages as water_messages, parameters, read as water_read
+from farm.water import judge as water_judge, messages as water_messages, parameters, read as water_read
 from farm.water.read import LIMITED, OXYGEN
 from farm.water.evaluate import ALERTS, RANK, Status, judge, worst
 from sensors import alarms as sensor_alarms, clock as sensor_clock
@@ -226,7 +225,8 @@ def seen_at(reading, now):
 def clear_evidence(reading, severity, rules, last_bad_at, now, own_held=False, unit_id=None):
     """Whether this pass's reading says the level is over: fresh, taken after the last value that held it (an older value
     that is the newest again, its bad successor voided or its probe taken out, says nothing new: alarm plan, defect 4),
-    and clear of it by the deadband. Times are `seen_at`, the same clamp as the raise. A value the chemistry core refused
+    and clear of it by the deadband. Times are `seen_at`, the same clamp as the raise (a worked-out value's is its own
+    time, through the judge's Record: read.record_of). A value the chemistry core refused
     to work out (`Reading.refused`: no value, or its limits' basis alone, a value the judged one is at least) says
     nothing of the level being over. A reading without a value of its own is judged by its water's other values
     (`known`), their newest the one taken after the last bad value. A level the unit's own value holds (`own_held`, the
@@ -237,6 +237,12 @@ def clear_evidence(reading, severity, rules, last_bad_at, now, own_held=False, u
                                                                               default=None))
     if decider is None:
         return False
+    if reading.parameter.inputs:
+        # A worked-out value: THE judge says whether its decider may end a level (farm/water/judge.py `clears`: evidence,
+        # fresh now by ITS OWN freshness, measured strictly after the last bad value; a tie never clears), its Record
+        # built by the one builder (read.record_of; review 6, M1, M2). A refused reading shown says nothing either.
+        return (not reading.refused and water_judge.clears(water_read.record_of(decider, now), last_bad_at)
+                and judged_clear(reading, rules) not in HOLDS[severity])
     return (reading.status != Status.STALE and not reading.refused
             and (last_bad_at is None or seen_at(decider, now) > last_bad_at)
             and judged_clear(reading, rules) not in HOLDS[severity])
@@ -474,8 +480,14 @@ def _water_subjects(unit, found, failed, rules, now):
 
 
 def own(reading, unit_id):
-    """Whether a value was measured at the unit's own points (the rule at the top)."""
-    return reading.point is not None and getattr(reading.point, 'unit_id', None) == unit_id
+    """Whether a value was measured at the unit's own points (the rule at the top). A worked-out value of a sensor bound
+    to the unit's SYSTEM (a system without a loop point: observed at the unit's point) is the system's, never the unit's
+    own (read.bound_at: where a value belongs; review 7 of derived-fresh, H1): it never ends a level the unit's own
+    value holds. For a measured parameter that conflation is main's and stays here (the one-freshness, one-judge
+    branch takes it)."""
+    if reading.point is None or getattr(reading.point, 'unit_id', None) != unit_id:
+        return False
+    return not reading.parameter.inputs or water_read.bound_at(reading) == reading.point.pk
 
 
 def _note_own(reading, severity, rules, unit_id, state):
@@ -537,7 +549,7 @@ def _unevaluated_since(reading, now):
         return seen_at(reading, now)
     if reading.fresh(now):
         return None
-    stale_at = reading.at + timedelta(seconds=reading.sample.fresh_for or 0)
+    stale_at = reading.fresh_until
     return min(max(ph.since, stale_at), now)
 
 
@@ -564,6 +576,10 @@ def _refused_subjects(units, found_water, unevaluated, failed, now):
         looked = found is not None and found.for_unit and unit.pk not in unevaluated
         for code in REFUSABLE:
             reading = found.get(code) if looked else None
+            if looked and (reading is None or not reading.unevaluated) and code in found.refused_newer:
+                # An own point's newer sample the core refused, behind the value shown (read.PointWater.refused_newer):
+                # it cannot be evaluated, and says so until a worked-out value there is newer.
+                reading = found.refused_newer[code]
             since = _unevaluated_since(reading, now) if reading is not None and reading.unevaluated else None
             holds = since is not None
             summary = ''

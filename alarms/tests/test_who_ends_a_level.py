@@ -13,7 +13,7 @@ Each also as OPEN WHEN 0014 LANDS (`<raiser>_landed`, F3-8): raised, then every 
 migration leaves it, then the first pass after landing works it out.
 What came next (6 h ago): an own full sample OK or critical, an own TAN without a pH, the loop OK or critical, an own
 TAN without a pH then the loop OK (F3-1 / S4b; for OWN the probe S9 of F3-7), nothing, the bad sample voided; and, on a
-timeline raised 200 h ago, the bad value going stale (NH₃ 168 h) while the loop's OK sample stands in (F3-9, decision
+timeline raised 200 h ago, the bad value going stale (its temperature 24 h, its TAN 168 h) while the loop's OK sample stands in (F3-9, decision
 of 2026-11-19: a value measured on the unit is confirmed over only by measuring the unit again)."""
 from datetime import timedelta
 
@@ -23,6 +23,7 @@ from farm.water import services as water_services
 from .. import engine
 from ..models import Alarm, AlarmSubjectState
 from ..sources import water_key
+from . import ran_clean
 
 WATER = {'ph': '9.00', 'temperature_c': '12.0', 'salinity_ppt': '0.0', 'alkalinity_mg_l': '80', 'tan_mg_l': '5.000'}
 LOW = {**WATER, 'ph': '7.00', 'tan_mg_l': '0.500'}
@@ -68,7 +69,7 @@ class WhoEndsALevelCase(WaterTestCase):
 
     def passes(self, *minutes):
         for each in minutes:
-            engine.run_once(self.now + timedelta(minutes=each))
+            ran_clean(self, engine.run_once(self.now + timedelta(minutes=each)))
 
     def levels(self):
         return Alarm.objects.filter(source='water_limit', point=self.mid2).order_by('severity')

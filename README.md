@@ -4561,7 +4561,12 @@ so a newer OK TAN elsewhere never hides a fresh critical NH₃ (third cross revi
 point** is read through its first active own-water point (`read.anchors`: depth, outlets, drain; never an inlet), which
 then stands for the unit (`PointWater.for_unit`) with its other points and its system: never "Not measured" while an
 outlet or the system has a fresh value. A derived oxygen is no second card reason beside the measurement it comes
-from.
+from: the same quantity of the same sample (`parameters.SAME_QUANTITY`, `monitoring/read.py _alerts`); a worked-out
+value of another quantity, the NH₃ of a sample whose temperature is critical, is a reason of its own (it went missing
+when a sample became one object: `monitoring/tests/test_read.py WorkedOutReasonTests`). And it is left out only where
+the measured one is listed at least as severe: each unit of the oxygen is judged by its own unit's rows, so a measured
+mg/L at a warning never hides a worked-out % at critical, nor the other way round (REVIEW-FINAL F1). The oxygen is the
+only quantity in two units (`parameters.SAME_QUANTITY`); NH₃-N and NH₄-N are never measured, always their own reason.
 
 A stale value never enters a calculation whose result is JUDGED (PLAN A9.3; the one thing drawn from old values is the
 unit's Deffeyes chart, by the owner's decision of 2026-11-12: the chart, and the calculated CO₂ and pH window a

@@ -42780,6 +42780,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "monitoring/tests/test_tiles.py",
         "sensors/tests/__init__.py",
         "sensors/tests/test_chart_data.py",
         "sensors/tests/test_contract.py",

@@ -20547,6 +20547,9 @@ msgstr "sunulan rapor içeriği"
 msgid "filed report contents"
 msgstr "sunulan rapor içerikleri"
 
+msgid "five-minute summaries"
+msgstr "beş dakikalık özetler"
+
 msgid "flipped on this page"
 msgstr "bu sayfada değiştirildi"
 

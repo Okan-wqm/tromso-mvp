@@ -10,13 +10,13 @@
   there, in the order they count (A1: the point's own, primary then backup, then the system's); a moved sensor gives one
   segment per place;
 - `series(target, quantity, start, end)`: the buckets a chart draws. The bucket width is the window over `max_points`
-  snapped up to the LADDER (each width a multiple of the one before, so regrouping is exact); below an hour the clean
-  readings themselves are bucketed (no minute rollup: the plan's gate removed it, migration 0003), up to a day the hour
-  rollup, and days and weeks are the site's local days built from the hours (a day the clocks go back has 25 hours)
-  (`tier_of`). Every bucket's mean is sum(sum)/sum(n) and its range the runs' extremes: exact, never a mean of means.
-  Per bucket the first segment in order that has data is drawn; a backup or the system's channel only where the ones
-  before it have none, and the bucket says which. A gap is a spacing between two drawn values longer than the channel's
-  freshness: it is shown, never filled;
+  snapped up to the LADDER (each width a multiple of the one before, so regrouping is exact); below five minutes the
+  clean readings themselves are bucketed (no minute rollup: the plan's gate removed it, migration 0003), up to an hour
+  the five-minute rollup (migration 0019), up to a day the hour rollup, and days and weeks are the site's local days
+  built from the hours (a day the clocks go back has 25 hours) (`tier_of`). Every bucket's mean is sum(sum)/sum(n) and
+  its range the runs' extremes: exact, never a mean of means. Per bucket the first segment in order that has data is
+  drawn; a backup or the system's channel only where the ones before it have none, and the bucket says which. A gap is
+  a spacing between two drawn values longer than the channel's freshness: it is shown, never filled;
 - `gaps(buckets, start, end, now)`: those gaps;
 - `device_status(devices, now)`: online while a message came within three times the device's interval.
 
@@ -51,10 +51,10 @@ MAX_POINTS, CAP = 600, 1500
 SECOND, MINUTE, HOUR, DAY = timedelta(seconds=1), timedelta(minutes=1), timedelta(hours=1), timedelta(days=1)
 LADDER = [SECOND, 5 * SECOND, 15 * SECOND, 30 * SECOND, MINUTE, 5 * MINUTE, 15 * MINUTE, 30 * MINUTE, HOUR, 3 * HOUR,
           6 * HOUR, 12 * HOUR, DAY, 7 * DAY]
-RAW, ROLLUP_1H, LOCAL_DAY = 'raw', '1h', 'day'
-# The rollups by tier: the view and the width of its buckets (sensors 0003). Each width of the ladder a tier reads is a
-# multiple of its rollup's, so regrouping its buckets is exact.
-ROLLUPS = {ROLLUP_1H: ('sensors_rollup_1h', HOUR)}
+RAW, ROLLUP_5M, ROLLUP_1H, LOCAL_DAY = 'raw', '5m', '1h', 'day'
+# The rollups by tier: the view and the width of its buckets (sensors 0019 and 0003). Each width of the ladder a tier
+# reads is a multiple of its rollup's, so regrouping its buckets is exact.
+ROLLUPS = {ROLLUP_5M: ('sensors_rollup_5m', 5 * MINUTE), ROLLUP_1H: ('sensors_rollup_1h', HOUR)}
 EPOCH = datetime(2000, 1, 3, tzinfo=dt_timezone.utc)      # time_bucket's origin for widths under a month
 # How far back a look-up of the newest reading at or before a moment looks first: one chunk of the readings (sensors
 # 0002). A channel that sends has a reading within its heartbeat (a day at most), so nearly every look-up ends there;
@@ -330,7 +330,12 @@ def width_for(start, end, max_points=MAX_POINTS):
 
 
 def tier_of(width):
-    return RAW if width < HOUR else ROLLUP_1H if width < DAY else LOCAL_DAY
+    """What a chart of buckets `width` wide reads: the readings themselves below five minutes (windows up to 10 hours at
+    600 buckets), the five-minute rollup up to an hour (up to 12.5 days), the hour rollup up to a day, and from a day the
+    site's local days built from the hours."""
+    if width < ROLLUPS[ROLLUP_5M][1]:
+        return RAW
+    return ROLLUP_5M if width < HOUR else ROLLUP_1H if width < DAY else LOCAL_DAY
 
 
 def _start_of(moment, grain):

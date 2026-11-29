@@ -20496,6 +20496,9 @@ msgstr "innsendt rapportinnhold"
 msgid "filed report contents"
 msgstr "innsendte rapportinnhold"
 
+msgid "five-minute summaries"
+msgstr "femminuttssammendrag"
+
 msgid "flipped on this page"
 msgstr "byttet på denne siden"
 

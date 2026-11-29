@@ -1,11 +1,11 @@
 """The sensor reads (sensors/read.py) and their pages: the latest value of a channel from its state, the value at a moment
 (never one from after it), the segments of a target (a moved sensor gives two), the series of a target and a quantity
-on the bucket ladder (raw rows bucketed below an hour, the hour rollup up to a day, local days on the site's clock
-across a change of clocks; the hours' raw parts one UNION ALL branch each, main's answers), the one look-up of the
-newest reading at a moment and its lower time bound (main's answers), exact sums against the stored rows, the primary
-drawn and the backup only where the primary has no data, gaps where the spacing is longer than the channel's freshness,
-manual samples as points, the chart's SVG, the CSV of what is drawn, the Charts and Live values pages and their
-right."""
+on the bucket ladder (raw rows bucketed below five minutes, the five-minute rollup up to an hour, the hour rollup up
+to a day, local days on the site's clock across a change of clocks; each rollup tier equal to the raw rows bucket by
+bucket, its raw parts one UNION ALL branch each, main's answers), the one look-up of the newest reading at a moment and
+its lower time bound (main's answers), exact sums against the stored rows, the primary drawn and the backup only where
+the primary has no data, gaps where the spacing is longer than the channel's freshness, manual samples as points, the
+chart's SVG, the CSV of what is drawn, the Charts and Live values pages and their right."""
 import csv
 import io
 import json
@@ -216,7 +216,8 @@ class SeriesTests(ReadCase):
         self.rows = rows[:-1]
 
     def test_the_tier_follows_the_bucket_width(self):
-        for hours, tier in ((1, 'raw'), (24, 'raw'), (24 * 30, '1h'), (24 * 400, 'day')):
+        for hours, tier in ((1, 'raw'), (10, 'raw'), (11, '5m'), (24, '5m'), (24 * 12, '5m'), (24 * 13, '1h'),
+                            (24 * 30, '1h'), (24 * 400, 'day')):
             with self.subTest(hours=hours):
                 found = read.series(self.t1, 'temperature_c', self.start, self.start + timedelta(hours=hours))
                 self.assertEqual(found.tier, tier)
@@ -357,6 +358,68 @@ class HourPartTests(DenseCase):
                         with self.subTest(target=str(target), segment=(segment.start, segment.end), width=width):
                             self.assertEqual(read.chart_rows(segment, width, tier, zone),
                                              chart_rows_as_main_asked_it(segment, width, tier, zone))
+
+
+class RollupTierTests(DenseCase):
+    """The five-minute rollup's tier (sensors 0019; the sensor-tiers consensus, B.4) gives the buckets the readings give,
+    bucket by bucket: the messages, lowest, highest, first and last time exactly, the sum to rounding (it adds the same
+    values in another grouping), at a window's edges off the five-minute border, at a move inside a five-minute bucket,
+    across bad readings, runs, a gap and a channel with no readings."""
+
+    def assert_same(self, raw, rolled):
+        self.assertEqual([(b, n, low, high, first, last) for b, n, _total, low, high, first, last in rolled],
+                         [(b, n, low, high, first, last) for b, n, _total, low, high, first, last in raw])
+        for (_b, _n, total, *_rest), (_b2, _n2, wanted, *_rest2) in zip(rolled, raw):
+            self.assertAlmostEqual(total, wanted, places=6)
+
+    def test_the_five_minute_tier_gives_the_readings_buckets(self):
+        window = (self.start + timedelta(minutes=3, seconds=10), self.start + timedelta(hours=5, minutes=47, seconds=50))
+        seen = 0
+        for target in (self.t1, self.t2, self.mid1, self.mid2):
+            zone = read.zone_for(target)
+            for segment in read.segments(target, 'temperature_c', *window):
+                for minutes in (5, 15, 30):
+                    with self.subTest(target=str(target), segment=(segment.start, segment.end), minutes=minutes):
+                        width = timedelta(minutes=minutes)
+                        raw = read.chart_rows(segment, width, read.RAW, zone)
+                        self.assertTrue(raw)
+                        self.assert_same(raw, read.chart_rows(segment, width, read.ROLLUP_5M, zone))
+                        seen += 1
+        self.assertEqual(seen, 12)                                # each unit's and point's stay, three widths each
+
+    def test_a_chart_of_a_day_reads_the_five_minute_rollup_and_counts_every_message(self):
+        chart_ = read.series(self.mid1, 'temperature_c', self.start, self.start + timedelta(days=1))
+        self.assertEqual((chart_.tier, chart_.width), (read.ROLLUP_5M, timedelta(minutes=5)))
+        with connection.cursor() as cursor:
+            cursor.execute(f'SELECT sum(n) FROM sensors_reading WHERE channel_no = %s AND ts < %s '
+                           f'AND (quality & {BAD_MASK}) = 0', [self.temp.channel_no, self.moved])
+            wanted = cursor.fetchone()[0]
+        self.assertEqual(sum(bucket.n for bucket in chart_.buckets), wanted)
+        self.assertFalse([bucket for bucket in chart_.buckets if bucket.start >= self.moved])
+
+    def test_the_five_minutes_that_hold_a_move_are_shared_by_the_two_places(self):
+        bucket = read._start_of(self.moved, timedelta(minutes=5))
+        self.assertNotEqual(bucket, self.moved)
+        end = self.start + timedelta(hours=6)
+        first = read.series(self.mid1, 'temperature_c', self.start, end, max_points=72)
+        second = read.series(self.mid2, 'temperature_c', self.start, end, max_points=72)
+        self.assertEqual((first.tier, first.width), (read.ROLLUP_5M, timedelta(minutes=5)))
+        before = {item.start: item for item in first.buckets}[bucket]
+        after = {item.start: item for item in second.buckets}[bucket]
+        self.assertLess(before.last_ts, self.moved)
+        self.assertGreaterEqual(after.first_ts, self.moved)
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT n FROM sensors_rollup_5m WHERE channel_no = %s AND bucket = %s',
+                           [self.temp.channel_no, bucket])
+            self.assertEqual(before.n + after.n, cursor.fetchone()[0])
+
+    def test_a_channel_with_no_readings_has_no_buckets_on_any_tier(self):
+        silent = make_channel(self.device, 'ph', code='PH-SILENT')
+        bindings.move(self.user, silent, point=self.mid1, at=self.start)
+        for days in (1, 30, 400):
+            with self.subTest(days=days):
+                found = read.series(self.mid1, 'ph', self.start, self.start + timedelta(days=days))
+                self.assertEqual(found.buckets, [])
 
 
 

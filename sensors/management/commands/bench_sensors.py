@@ -2,7 +2,7 @@
 `--channels` channels (numbers from 1,000,000 on, bound to nothing, so no page shows them) for `--days` days, one stored
 row every `--interval` seconds (a reduced channel's row stands for its messages), then prints the raw rows, the hour
 rollup rows, the time of a chart of one channel over the whole span (local days from the hour rollup), of ten channels
-over seven days in 15-minute buckets of the readings themselves, of the Deffeyes replay (seven days hourly; a page of
+over seven days in 15-minute buckets (from the five-minute rollup), of the Deffeyes replay (seven days hourly; a page of
 `--frames` frames at one minute, its readings and its diagrams), and of the latest values. It refuses a range that already
 holds rows (TimescaleDB 2.17.2 loses rows of a multi-row insert that meets a row in a compressed chunk). It writes into
 the database it is pointed at: it refuses to run unless `--confirm-database` names that database, and with DEBUG off
@@ -125,7 +125,7 @@ class Command(DevCommand):
         self.stdout.write(f'hour rollup rows: {hours}')
         self.stdout.write(f'chart of one channel over the span: {span_buckets} buckets of {span_width} in {span_ms:.0f} ms')
         self.stdout.write(f'{min(channels, 10)} channels over seven days: {week_buckets} buckets of 15 min from the '
-                          f'readings in {week_ms:.0f} ms')
+                          f'five-minute rollup in {week_ms:.0f} ms')
         self.stdout.write(f'replay of seven days hourly: {hourly} frames x {len(replay)} channels, {len(values)} '
                           f'values in one query in {replay_ms:.0f} ms')
         self.stdout.write(f'replay page of {frames} frames at one minute: {len(page)} channels, {len(minutes)} values '

@@ -4623,10 +4623,10 @@ the device.
   device dialogs, their links, a binding's end); a chart's clock was already the place's.
 - **Only the readings taken there.** A place's chart, its latest value and its replay have exactly the readings taken
   while a channel was bound there: a value measured before the probe came (its last value from the previous place) is
-  never the new place's latest; on the hour tiers the whole hours of a binding come from the hour rollup and the parts
-  of an hour it only partly holds (a move at 01:30, a device taken out, a window's edge) from the raw readings
-  (`read.parts_of`, each part inside one hour: a stay from 01:30 to 02:20 is two parts), so the hour that holds a move
-  is shared by the two places and no replay frame ever reads a value measured after it.
+  never the new place's latest; on the rollup tiers the whole buckets of a binding (five minutes or an hour) come from
+  the rollup and the parts of a bucket it only partly holds (a move at 01:32, a device taken out, a window's edge) from
+  the raw readings (`read.parts_of`, each part inside one bucket: a stay from 01:30 to 02:20 is two parts by the hour),
+  so the bucket that holds a move is shared by the two places and no replay frame ever reads a value measured after it.
 - **Alarms belong to the place.** An alarm event is tied to the binding it opened under (`AlarmEvent.binding`). The
   check (`manage.py check_sensors`) looks only at channels bound now, with what they measured while bound there
   (`Binding.took`, the same rule as the latest values): a device out of the water raises nothing, the no-data clock
@@ -4643,30 +4643,38 @@ the device.
 
 ### Storage
 
-- `sensors_reading`: a hypertable in 7-day chunks, compressed after 14 days (per channel, newest first), kept for ever:
-  sensor data is never deleted by age (the owner's rule of 2026-11-29). Sensors 0017 removed the 730-day retention policy
-  sensors 0002 had put on it (run, it deleted every reading older than 730 days with no copy), on an installation made
-  before as on a new one, and the ingest contract's `retention_days` with it (contract version 2; the late limit, an
-  owner decision still open, keeps its 728 days and its range). A dead letter refused as too old holds a reading and is
-  kept for ever too (Running it). Primary key (channel, time) so a redelivered message is stored once; a row carries how many messages it stands
-  for and, for more than one, their sum, lowest and highest, so every mean is exact (a sum of sums over a sum of counts,
-  never a mean of means). Quality is one bitset (`sensors/quality.py`): bad rows (out of range, device bad, maintenance,
-  simulated) are stored as evidence and left out of everything drawn or judged.
-- One continuous aggregate, per hour, built from the clean raw readings (no minute rollup: at the common one row a
-  minute it held as many rows as the raw table, failing the plan's 40 % gate, so the owner removed it). Charts take the
-  raw readings bucketed below an hour, the hour rollup up to a day, and the site's local days from the hours (a day the
-  clocks go back has 25 hours). The rollup refreshes every hour over the last 75 days and is compressed after 90; a daily
-  job takes in later readings back to the contract's late limit (728 days). No job drops raw data; were it ever done by
-  hand, a refresh over the dropped region would empty the rollup there (2.32.1 does, `sensors.tests.test_timescale`
-  holds it).
-- **Every look-up of the newest reading at or before a moment has a lower time bound** (the sensor-tiers consensus,
-  B.3): the value at a moment (`read.value_at`), the water's sources (`sensors/provider.py` `values_at`), an alarm
-  rule's rate and the replay all go through `read.newest` or its SQL (`read.newest_sql`): first no further back than a
-  week (or the look-up's own floor: the binding's start, the channel's freshness), inside one constant time envelope,
-  so TimescaleDB plans only those chunks; only a look-up that found nothing there looks further, down to its own
-  floor. A chart's raw parts of the hours are one `UNION ALL` branch each with constant bounds. Same answers as before
-  (tests against main's own queries); without the bound, planning such a look-up cost 1.2 s a fresh session at ten
-  years of chunks against 10 ms (the panel's A7).
+- **Sensor data is never deleted by age** (the owner's rule of 2026-11-29; the sensor-tiers panel's consensus of the
+  same day, B.1). `sensors_reading` is a hypertable in 7-day chunks, compressed after 14 days (per channel, newest
+  first) and kept for ever: sensors 0017 removed the 730-day retention policy sensors 0002 had put on it (run, it
+  deleted every reading older than 730 days with no copy anywhere), on an installation made before as on a new one, and
+  the ingest contract's `retention_days` with it (contract version 2; the late limit, an owner decision still open,
+  keeps its 728 days and its range). A dead letter refused as too old holds a reading and is kept for ever as well
+  (Running it). Primary key (channel, time) so a redelivered message is stored once; a row carries how many messages it
+  stands for and, for more than one, their sum, lowest and highest, so every mean is exact (a sum of sums over a sum of
+  counts, never a mean of means). Quality is one bitset (`sensors/quality.py`): bad rows (out of range, device bad,
+  maintenance, simulated) are stored as evidence and left out of everything drawn or judged.
+- **Two continuous aggregates**, each built from the clean raw readings on its own: per five minutes
+  (`sensors_rollup_5m`, sensors 0019) and per hour (`sensors_rollup_1h`). No minute rollup: at the common one row a
+  minute it held as many rows as the raw table, failing the plan's 40 % gate, so the owner removed it; the five-minute
+  one holds a fifth of such a channel's rows and less of a denser one. Charts take the raw readings bucketed below five
+  minutes (windows up to 10 hours at 600 buckets), the five-minute rollup up to an hour (up to 12.5 days), the hour
+  rollup up to a day, and the site's local days from the hours (a day the clocks go back has 25 hours)
+  (`read.tier_of`); a window's edge or a move inside a bucket is read from the raw readings for that part only
+  (`read.parts_of`). Each rollup is real time,
+  refreshes over the last 75 days (every five minutes, every hour), is compressed after 90 days and kept for
+  ever; a daily job takes later readings into both, back to the contract's late limit. Both are compressed per channel
+  in time order, said explicitly (sensors 0018): TimescaleDB 2.25 changed the default to no segmenting at all, and a
+  new installation on 2.32.1 got its hour rollup unsegmented, reading a year's chart 5 to 13 times slower (the panel's
+  A6); 0018 compresses any hour chunk compressed before again with the settings. No job drops raw data; were it ever
+  done by hand, a refresh over the dropped region would empty the rollups there (2.32.1 does,
+  `sensors.tests.test_timescale` holds it).
+- **Every look-up of the newest reading at or before a moment has a lower time bound** (B.3): the value at a moment
+  (`read.value_at`), the water's sources (`sensors/provider.py` `values_at`), an alarm rule's rate and the replay all
+  go through `read.newest` or its SQL (`read.newest_sql`): first no further back than a week (or the look-up's own
+  floor: the binding's start, the channel's freshness), inside one constant time envelope, so TimescaleDB plans only
+  those chunks; only a look-up that found nothing there looks further, down to its own floor. A chart's raw parts are
+  one `UNION ALL` branch each with constant bounds. Same answers as before (tests against main's own queries); without
+  the bound, planning such a look-up cost 1.2 s a fresh session at ten years of chunks against 10 ms (the panel's A7).
 - Late or old readings are written one row per statement. TimescaleDB 2.17.2 silently dropped the remaining rows of a
   multi-row `INSERT ... ON CONFLICT` that met a compressed chunk; 2.32.1, the release everything runs on now, keeps
   them (`sensors/tests/test_timescale.py` pins it), and one row per statement stays the ingest's rule. Nothing in the
@@ -4677,6 +4685,17 @@ the device.
 - Licences: compression, continuous aggregates and their policies are TimescaleDB's TSL features of the community build
   (free for an application that owns its schema, as this one; a test asserts `timescaledb.license = 'timescale'`). No new
   Python package; the credential hash is the standard library's `hashlib`.
+- **Measured** (2026-11-29, a throwaway TimescaleDB 2.32.1 container on the shared developer machine, this change's
+  migrations; a unit with 12 water channels among 132 storing every value at 1 Hz for 26 hours, written in time order
+  as the ingest leaves them, 12.4 M rows; `read.water_history`, three warm runs each, main's code then this one's on the
+  same data): the Tank › Water page of 24 hours 3.06 to 3.36 s before (its SQL 2.75 to 3.03 s), 0.60 to 0.63 s after
+  (SQL 0.29 to 0.31 s); of 3 days 3.23 to 3.32 s and 0.56 to 0.64 s; one chart of 24 hours 223 to 263 ms and 42 to 50
+  ms. Up to 10 hours both read the raw readings (12 charts: 6 hours 1.1 to 1.5 s, 10 hours 1.4 to 1.8 s). The page's
+  rest is its 79 queries, eleven a chart (one query a page is the panel's next step, not done here). The five-minute
+  rollup of those 26 hours: 41,316 rows and 6.8 MB against 12.4 M rows and 1,232 MB of readings, built once in 13 s.
+  At 157 chunks (three years) a look-up of the value at a moment planned in 91 to 109 ms in a fresh session without its
+  lower bound and in 5.7 to 6.1 ms with it; a month's chart with its raw edges joined by OR in 90 to 114 ms, as UNION
+  ALL in 8.8 to 9.9 ms (the same rows). On the development data the 24-hour page took 8.5 s (the panel's A4).
 
 ### Running it
 
@@ -4706,7 +4725,8 @@ the device.
 
 - 10 channels × 2 years at one row a minute, refreshed and compressed as in use: a chart of one channel over the whole
   span 71-131 ms; ten channels over seven days in 15-minute buckets from the raw readings 196-379 ms (the plan's 300 ms
-  is met only on a quiet machine); the replay of seven days hourly 15-37 ms; the latest values of ten channels 29-50 ms.
+  is met only on a quiet machine; measured before sensors 0019, since which they come from the five-minute rollup:
+  Storage); the replay of seven days hourly 15-37 ms; the latest values of ten channels 29-50 ms.
 - 4 channels × 30 days at one row a minute: one replay page of 2 000 frames at one minute, the readings in one query,
   69-218 ms. At one stored row a second (4 channels × 3 days) the same page takes 1.2-2.1 s (its 33 hours hold 480 000
   rows); a lookup per frame and channel is 0.6-0.9 s. Neither meets 300 ms at that rate.

@@ -98,15 +98,16 @@ def _fitted(html):
     return POINTS_BOX.sub('<section points>', html)
 
 
-def _more_alerts(count, language, band=False):
-    """What a card says of the `count` alerts it folds, in `language` ("7 more alerts" on a Small card; "3 more alerts,
-    see the band" on a Big one)."""
+def _more_alerts(count, language):
+    """What a card says of the `count` alerts it folds, in `language` ("7 more alerts", on a Small card and a Big one:
+    a link to the unit's page, where every one is said with its value and its limit)."""
     from django.utils import translation
     with translation.override(language):
-        if band:
-            return translation.ngettext('%(count)s more alert, see the band', '%(count)s more alerts, see the band',
-                                        count) % {'count': count}
         return translation.ngettext('%(count)s more alert', '%(count)s more alerts', count) % {'count': count}
+
+
+# The link of a card's folded alerts: the unit's page (Production units with its drawer open), whatever the look.
+MORE = re.compile(r'<a class="monitor-reasons-link[^"]*" href="([^"]*)"[^>]*><span aria-hidden="true">([^<]*)</span>')
 
 
 
@@ -346,67 +347,115 @@ class NextPagesTests(FrozenClock, TestCase):
                 if code not in MIXED_FLOW:
                     self.assertEqual(_fitted(article), _fitted(before[code]))
 
-    def big_card(self, surface, code, language):
+    def big_card(self, surface, code, language, look=ui.NEXT):
         """The markup of `code`'s Big card on a surface: the pane, a wall of Big cards, the desk's Big screen."""
         if surface == 'pane':
-            return self.ask(PANE, {**SCREENS['small'], 'focus': str(self.units[code].pk)}, language=language).content.decode()
-        articles = _articles(self.fragment(SCREENS['wall-big' if surface == 'wall' else 'big'], language=language))
+            return self.ask(PANE, {**SCREENS['small'], 'focus': str(self.units[code].pk)}, look=look,
+                            language=language).content.decode()
+        articles = _articles(self.fragment(SCREENS['wall-big' if surface == 'wall' else 'big'], look=look, language=language))
         return next(article for key, article in articles.items() if self.norm(key[len('card:'):]) == code)
 
     def test_a_big_card_folds_only_its_notes_never_an_alert(self):
         """Where a Big card is drawn at the size of its place (the pane, a wall), its reasons hold LINES (render.fold):
         an alert (a critical, warning or no-recent-data card's reason) is never folded while the card holds it, and past
-        that the card says in words how many more there are and where they are ("2 more alerts, see the band"); notes
-        fold into "+N". What the card holds is fewer where its water's rows take room from the chart
-        (render.water_lines). Its reasons are a region of their own as many lines as the fold shows (rl-N, the new
-        look's). TW-14: five criticals, all; TW-15: ten, its fourteen water rows leave one ("9 more alerts"); TW-16:
-        five of two lines each (its side outlet's long name), two ("3 more alerts"); TW-11: notes, its seventeen water
-        rows leave none ("+9": a note card folds every note where its water takes the room, an alert card always says
-        its worst). In the pane, on a wall and on the desk (whose card flows and shows every one: the
-        words are there for the sheet to show where the card is fitted), in the three languages."""
-        expected = {'TW-11': (0, 0, None), 'TW-14': (5, 5, None), 'TW-15': (1, 1, 'alerts'), 'TW-16': (2, 4, 'alerts')}
-        for surface in ('pane', 'wall', 'desk'):
-            for language in ('en', 'nb', 'tr'):
-                for code, (shown, lines, said) in expected.items():
-                    card = self.big_card(surface, code, language)
-                    region = re.search(r'<ul class="monitor-reasons ([^"]*)"[^>]*>(.*?)</ul>', card, re.S)
-                    items = region.group(2).count('<li ')
-                    more = re.search(r'<p class="monitor-reasons-more([^"]*)"[^>]*><span aria-hidden="true">([^<]*)</span>',
-                                     card)
-                    with self.subTest(surface=surface, language=language, card=code):
-                        self.assertIn(f'rl-{lines}', region.group(1).split())
-                        self.assertEqual(items - region.group(2).count(' data-more'), shown)
-                        if items == shown:
-                            self.assertIsNone(more)
-                        elif said:
-                            self.assertIn(' is-alert', more.group(1))
-                            self.assertEqual(more.group(2), _more_alerts(items - shown, language, band=True))
-                        else:
-                            self.assertNotIn('is-alert', more.group(1))
-                            self.assertEqual(more.group(2), f'+{items - shown}')
-        # the classic Big card says every reason, as it did, with no region of lines
-        classic = _articles(self.fragment(SCREENS['wall-big'], look=''))
-        self.assertFalse(re.search(r' rl-\d+', ''.join(classic.values())))
+        that the card says how many more in words, as a LINK to the unit's page, where every one is said with its value
+        and its limit (the owner's decision on REVIEW-FINAL F2: "see the band" promised what the band never showed);
+        notes fold into "+N". What the card holds is fewer where its water's rows take room from the chart
+        (render.water_lines) and where its template's chart has less to give (render.fold). Its reasons are a region of
+        their own as many lines as the fold shows (rl-N). TW-14: five criticals, all; TW-15: ten, folded; TW-16: five
+        of two lines each, folded; TW-11: notes, "+N". In BOTH LOOKS (REVIEW-FINAL F10: the classic Big card on a wall
+        ran a long reason past its edge and pushed its grid: it folds the same way now), in the pane, on a wall and on
+        the desk (whose card flows and shows every one: the words are there for the sheet to show where it is fitted),
+        in the three languages."""
+        units = reverse('farm:production_units')
+        for look in (ui.NEXT, ''):
+            for surface in ('pane', 'wall', 'desk'):
+                for language in ('en', 'nb', 'tr'):
+                    for code in ('TW-11', 'TW-14', 'TW-15', 'TW-16'):
+                        card = self.big_card(surface, code, language, look)
+                        region = re.search(r'<ul class="monitor-reasons ([^"]*)"[^>]*>(.*?)</ul>', card, re.S)
+                        items = region.group(2).count('<li ')
+                        shown = items - region.group(2).count(' data-more')
+                        link = MORE.search(card)
+                        more = re.search(r'<p class="monitor-reasons-more([^"]*)"[^>]*>(?:<span aria-hidden="true">([^<]*)</span>)?',
+                                         card)
+                        with self.subTest(look=look or 'classic', surface=surface, language=language, card=code):
+                            self.assertRegex(region.group(1), r'\brl-\d+\b')
+                            self.assertNotIn('see the band', card)
+                            if code == 'TW-14':
+                                self.assertEqual((items, shown), (5, 5))
+                                self.assertIsNone(more)
+                            elif code == 'TW-11':
+                                self.assertLess(shown, items)
+                                self.assertIsNone(link)
+                                self.assertEqual(more.group(2), f'+{items - shown}')
+                            else:
+                                self.assertEqual(items, 10 if code == 'TW-15' else 5)
+                                self.assertGreaterEqual(shown, 1)
+                                self.assertLess(shown, items)
+                                self.assertIn(' is-alert', more.group(1))
+                                self.assertEqual(link.group(1), f'{units}?unit={self.units[code].pk}')
+                                self.assertEqual(link.group(2), _more_alerts(items - shown, language))
+
+    def test_the_unit_page_says_every_alert_a_card_folds_with_its_value_and_limit(self):
+        """The owner's decision on REVIEW-FINAL F2: the link of a card's folded alerts leads to the unit's page
+        (Production units, its drawer open), whose Water section says every reason of the card with its value and its
+        limits. TW-15's ten criticals, every one of them, in both looks: the reason's parameter, the value it is past
+        and the bound (render's short form) are on the unit's row there."""
+        from monitoring.tests.golden import Tree
+        for look in (ui.NEXT, ''):
+            card = self.big_card('pane', 'TW-15', 'en', look)
+            href = MORE.search(card).group(1)
+            page = self.ask(href.split('?')[0], dict(part.split('=') for part in href.split('?')[1].split('&')),
+                            look=look).content.decode()
+            rows = {}
+            for node in Tree(page).root.walk():
+                if node.tag == 'tr' and 'water-drawer' in (node.parent.parent.classes if node.parent and node.parent.parent else []):
+                    head = next((each for each in node.children if not isinstance(each, str) and each.tag == 'th'), None)
+                    if head is not None:
+                        rows[' '.join(head.text().split())] = ' '.join(node.text().split())
+            reasons = re.findall(r'<li [^>]*><span class="monitor-shape[^>]*></span><span class="tw:font-semibold">([^<]*)</span>'
+                                 r'<span class="tw:text-ink-2">· ([^<]*)</span><span class="sr-only"> \((.*?)\)</span>',
+                                 card)
+            with self.subTest(look=look or 'classic'):
+                self.assertEqual(len(reasons), 10, reasons)
+                for figure, bound, reason in reasons:
+                    label = reason.rsplit(': ', 1)[0]
+                    row = next((text for head, text in rows.items() if head.startswith(label)), None)
+                    self.assertIsNotNone(row, f'{label} not on the unit page: {list(rows)}')
+                    self.assertIn(figure.split()[-1], row, f'{label}: the value')
+                    self.assertIn(bound.split()[-1], row, f'{label}: the limit')
 
     def test_the_chart_of_a_full_height_card_is_the_one_that_gives_way(self):
-        """In the new look the chart of a full-height card says the least height it gives way to (cm-49, half units: the
-        catalogue's give_units), its other widgets none: the reasons take their room from the chart first (the browser test holds
-        a value's tile and a reason uncut, and the chart a quarter of a line above that height); the classic card has
-        none of it."""
-        for look, says in ((ui.NEXT, True), ('', False)):
+        """The chart of a full-height card says the least height it gives way to (cm-49, half units: the catalogue's
+        give_units), its other widgets none: the reasons take their room from the chart first (the browser test holds a
+        value's tile and a reason uncut, and the chart a quarter of a line above that height), in both looks
+        (REVIEW-FINAL F10)."""
+        for look in (ui.NEXT, ''):
             articles = {self.norm(key[len('card:'):]): article
                         for key, article in _articles(self.fragment(SCREENS['wall-big'], look=look)).items()}
             for code in ('TW-02', 'TW-15', 'TW-16'):
                 with self.subTest(look=look or 'classic', card=code):
-                    self.assertEqual(re.findall(r'class="w w-(\w+) [^"]*\bcm-(\d+)\b', articles[code]),
-                                     [('chart', '49')] if says else [])
+                    self.assertEqual(re.findall(r'class="w w-(\w+) [^"]*\bcm-(\d+)\b', articles[code]), [('chart', '49')])
+
+    def test_many_alerts_and_more_values_than_a_column_of_rows(self):
+        """REVIEW-FINAL F9: TW-15 has more alerts than its card holds AND more water values than WATER_ROWS: its card is
+        in the pane and on the walls of the browser test, every surface, size and language."""
+        from monitoring.cards.render import WATER_ROWS
+        card = self.big_card('pane', 'TW-15', 'en')
+        self.assertGreater(len(re.findall(r'role="rowheader"', card)), WATER_ROWS)
+        self.assertIn('TW-15', PANES)
 
     def test_a_small_card_says_its_worst_alert_and_how_many_more(self):
         """A Small card stays one line (render.fold, 'small'): its worst reason by name and, when there are more alerts,
-        how many in words in the card's tone ("4 more alerts"), never a bare "+N", IN BOTH LOOKS (the coordinator's rules
-        of 2026-11-28: a Small card never hides that alerts exist; the classic look is the default, and a wall nobody
-        can hover is one); its notes still fold into "+N" (TW-11), one reason is said alone (TW-02). On a wall of Small
+        how many in words in the card's tone ("4 more alerts"), never a bare "+N", in both looks, as a link to the
+        unit's page (the owner's decision on REVIEW-FINAL F2); its notes still fold into "+N" (TW-11), one reason is
+        said alone (TW-02). A water reason's line is its parts (REVIEW-FINAL F6): the parameter's name, the value, the
+        bound and the point, so the browser test holds the value and the bound whole where the name gives way. Turkish
+        says "alarm", never the warning's word, for alerts that may be critical (REVIEW-FINAL F3). On a wall of Small
         cards and the desk's, in the three languages."""
+        self.assertEqual(_more_alerts(9, 'tr'), '9 alarm daha')
+        units = reverse('farm:production_units')
         for name in ('wall', 'small'):
             for language in ('en', 'nb', 'tr'):
                 for look in (ui.NEXT, ''):
@@ -414,21 +463,25 @@ class NextPagesTests(FrozenClock, TestCase):
                     articles = {self.norm(key[len('card:'):]): article for key, article in _articles(fragment).items()}
                     for code, count in (('TW-14', 4), ('TW-15', 9), ('TW-16', 4), ('TW-11', None), ('TW-02', 0)):
                         reasons = re.search(r'<ul class="monitor-reasons [^"]*"[^>]*>(.*?)</ul>', articles[code], re.S).group(1)
-                        items = re.findall(r'<li class="([^"]*)"[^>]*>(?:<span aria-hidden="true">([^<]*)</span>)?', reasons)
+                        items = re.findall(r'<li class="([^"]*)"[^>]*>(.*?)</li>', reasons, re.S)
                         with self.subTest(screen=name, language=language, look=look or 'classic', card=code):
                             if count == 0:                               # one reason: nothing folded
                                 self.assertEqual(len(items), 1)
                                 continue
                             self.assertEqual(len(items), 2)
-                            (first, _), (last, said) = items
+                            (first, words), (last, rest) = items
                             if count is None:                            # notes: "+N"
                                 self.assertNotIn('is-alert', last)
-                                self.assertRegex(said, r'^\+\d+$')
+                                self.assertRegex(rest, r'<span aria-hidden="true">\+\d+</span>')
                                 continue
                             self.assertIn('tw:text-crit-text', first)    # the worst first, a critical
+                            self.assertIn('class="monitor-name', words)
+                            self.assertIn('class="monitor-figure', words)
                             self.assertTrue(last.startswith('monitor-reasons-more is-alert '), last)
                             self.assertIn('tw:text-crit-text', last.split())
-                            self.assertEqual(said, _more_alerts(count, language))
+                            link = MORE.search(rest)
+                            self.assertEqual((link.group(1), link.group(2)),
+                                             (f'{units}?unit={self.units[code].pk}', _more_alerts(count, language)))
 
     def test_a_reasons_short_form_is_never_said_twice_on_a_card(self):
         """A reason's short form (the value against the bound it is past) is said once on a card: a % of saturation judged
@@ -522,12 +575,14 @@ class NextPagesTests(FrozenClock, TestCase):
                     'nonce': re.search(r'nonce="([^"]+)"', page.content.decode()).group(1)}
             index[f'strip-{language}'] = self.keep(f'strip-{language}',
                                                    self.ask(reverse('core:ui_strip'), language=language))
-            # the wall of Small cards in the classic look (the default): no card on it hides that alerts exist either
-            classic = self.ask(PAGE, SCREENS['wall'], look='', language=language)
-            index[f'wall-classic-{language}'] = {
-                'page': self.keep(f'page-wall-classic-{language}', classic), 'lang': language,
-                'cards': self.keep(f'cards-wall-classic-{language}', self.ask(CARDS, SCREENS['wall'], look='', language=language)),
-                'nonce': re.search(r'nonce="([^"]+)"', classic.content.decode()).group(1)}
+            # the walls of Small and of Big cards in the classic look (the default): no card on them hides that alerts
+            # exist, and a Big card's reasons wrap and fold there too (REVIEW-FINAL F10)
+            for wall, screen in (('wall-classic', 'wall'), ('wall-big-classic', 'wall-big')):
+                classic = self.ask(PAGE, SCREENS[screen], look='', language=language)
+                index[f'{wall}-{language}'] = {
+                    'page': self.keep(f'page-{wall}-{language}', classic), 'lang': language,
+                    'cards': self.keep(f'cards-{wall}-{language}', self.ask(CARDS, SCREENS[screen], look='', language=language)),
+                    'nonce': re.search(r'nonce="([^"]+)"', classic.content.decode()).group(1)}
         # the wall of a board that is read from 2 m on a 55" TV: the grid is told its screen and distance
         from monitoring.models import MonitorBoard
         board = MonitorBoard.objects.get(name=TEST_WALL)

@@ -117,6 +117,41 @@ class FoldTests(SimpleTestCase):
         self.assertEqual((alert.shown, len(alert.rest), alert.lines), (1, 3, 1))
         self.assertEqual((note.shown, len(note.rest), note.lines), (0, 4, 0))
 
+    def test_a_reasons_lines_are_counted_by_its_words(self):
+        """REVIEW-FINAL F4: a line breaks at a space, so a reason is laid out word by word, never counted by its
+        characters alone; with the shape, its gap and the bound's gap (1.5 card units) and a wide glyph (0.6 em)."""
+        self.assertEqual((render.REASON_INSET, render.REASON_CHAR_EM), (1.5, 0.6))
+        per_line = int((builtin.BIG_MEASURE[0] - render.REASON_INSET) / render.REASON_CHAR_EM)
+        three = ' '.join(['x' * ((per_line - 2) * 2 // 3)] * 3)       # two lines by its characters, three by its words
+        self.assertLessEqual(len(three), 2 * per_line)
+        self.assertEqual(render.reason_lines(three, builtin.BIG_MEASURE[0]), 3)
+
+    def test_a_template_whose_chart_gives_less_holds_fewer_lines(self):
+        """REVIEW-FINAL F5: what a full-height card's reasons may take is what its chart can give (its place less its
+        least height), in proportion to the built-in Big card's, where FIT_ALERTS was measured: a template without a
+        chart gives nothing, so an alert card says its worst and how many more, and nothing of its widgets is cut."""
+        alerts = self.state('critical', 5)
+        self.assertEqual(render.fold(alerts, card=card_of()).shown, 5)
+        flat = card_of()
+        flat.template.layout = {'schema': 1, 'widgets': [widget for widget in builtin.BIG_LAYOUT['widgets'] if widget['type'] != 'chart']}
+        folded = render.fold(alerts, card=flat)
+        self.assertEqual((folded.shown, len(folded.rest), folded.lines), (1, 4, 1))
+        low = card_of()
+        low.template.layout = {'schema': 1, 'widgets': [{**widget, 'h': 10} if widget['type'] == 'chart' else widget
+                                                        for widget in builtin.BIG_LAYOUT['widgets']]}
+        self.assertLess(render.fold(alerts, card=low).shown, 5)
+
+    def test_a_data_quality_note_is_never_counted_as_an_alert(self):
+        """REVIEW-FINAL F7: a card's data-quality notes (a device whose clock is off) come after its reasons; folded,
+        they are not counted among the alerts the card says it folds."""
+        state = N(key='critical', reasons=('a', 'b', 'c', 'Device clock is 4 min ahead (PROBE-1)'), notes=1)
+        small = render.fold(state, 'small')
+        self.assertEqual((len(small.rest), small.counted), (3, 2))
+        big = render.fold(N(key='critical', reasons=tuple(f'r{n}' for n in range(9)) + ('clock',), notes=1))
+        self.assertEqual(big.counted, len(big.rest) - 1)
+        notes = render.fold(N(key='critical', reasons=('a', 'clock'), notes=1), 'small')
+        self.assertEqual((len(notes.rest), notes.counted), (1, 0))
+
     def test_a_small_card_says_its_worst_and_never_hides_that_there_are_more(self):
         for key in ('critical', 'warning', 'blind'):
             folded = render.fold(self.state(key, 8), 'small')

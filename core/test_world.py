@@ -810,13 +810,14 @@ MONITORING_UNITS = (
     ('TW-14', 'Test tank many alarms', True, True, 1, {'temperature_c': '20', 'oxygen_mg_l': '4.5', 'ph': '8.5',
                                                        'alkalinity_mg_l': '85', 'tan_mg_l': '3', 'co2_mg_l': '20'}),
     # more values past their critical limits than a Big card in a pane or on a wall holds (ten, a line each: Test char's
-    # limits, MANY_ALERTS; its many values' rows take room from the chart too): the card says the first ones and, in
-    # words, how many more there are ("7 more alerts, see the band"); a Small card says the worst and "9 more alerts"
+    # limits, MANY_ALERTS) AND more water values than a column of rows (WATER_ROWS: its hardness no limit judges; its
+    # rows take room from the chart too: REVIEW-FINAL F9): the card says the first ones and, in words, how many more
+    # there are ("9 more alerts", a link to the unit's page); a Small card says the worst and "9 more alerts"
     # (monitoring/cards/render.py fold)
     ('TW-15', 'Test tank more alarms than a card holds', True, False, 1, {
         'temperature_c': '20', 'oxygen_mg_l': '4.5', 'ph': '8.5', 'alkalinity_mg_l': '85', 'tan_mg_l': '3',
         'co2_mg_l': '20', 'nitrite_n_mg_l': '0.5', 'nitrate_n_mg_l': '80', 'tgp_pct': '106', 'salinity_ppt': '10',
-        'turbidity_ntu': '30'}),
+        'turbidity_ntu': '30', 'hardness_mg_l': '60'}),
     # its middle point's water inside its limits, its side outlet's (LONG_POINT, OTHER_POINTS) past five critical limits:
     # the worst fresh value decides, so each reason names that point, and each runs to two lines of a Big card
     # (render.reason_lines)

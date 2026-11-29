@@ -1,14 +1,16 @@
 //! The MQTT side (plan S7c): one reader per broker connection. It polls the rumqttc event loop on its own task at all
 //! times (PINGREQ and PUBACK only leave through `poll`), turns each PUBLISH into an `Envelope` and puts it on the
-//! bounded queue. Spike S0e: with manual acks the broker stops at `max_inflight_messages` unacknowledged QoS 1
-//! messages, so for QoS 1 the queue is the brake and the reader may wait on it; QoS 0 is not windowed by the broker, so
-//! a QoS 0 message that finds the queue full is counted (`qos0_dropped`) and logged, never waited on.
+//! queue, bounded in messages (`INGEST_QUEUE`) and in payload bytes (`service::Room`, `INGEST_QUEUE_BYTES`). Spike
+//! S0e: with manual acks the broker stops at `max_inflight_messages` unacknowledged QoS 1 messages, so for QoS 1 the
+//! queue is the brake and the reader may wait on it (for a place and for room); QoS 0 is not windowed by the broker, so
+//! a QoS 0 message that finds the queue full, or no room for its bytes, is counted (`qos0_dropped`) and logged, never
+//! waited on.
 //!
 //! Subscriptions and the clean stop go through the client (`Control`), never by cancelling a `poll` in flight.
 
 use crate::config::ConnCfg;
 use crate::pipeline::Msg;
-use crate::service::{Acker, Envelope, Shared};
+use crate::service::{Acker, Envelope, Room, Shared};
 use crate::ts::Ts;
 use rumqttc::{
     AsyncClient, Event, EventLoop, MqttOptions, Outgoing, Packet, Publish, QoS, TlsConfiguration, Transport,
@@ -25,10 +27,17 @@ use uuid::Uuid;
 /// sends and never loops on a redelivered large message).
 pub const MAX_PACKET: usize = 300 * 1024;
 
+/// The queue to the writer: its sender and its room in payload bytes.
+#[derive(Clone)]
+pub struct Queue {
+    pub tx: mpsc::Sender<Envelope>,
+    pub room: Room,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Forwarded {
     Queued,
-    /// QoS 0 and the queue was full: counted and dropped.
+    /// QoS 0 and the queue was full, or had no room for its bytes: counted and dropped.
     DroppedQos0,
     /// The service is stopping: not queued and not acknowledged (QoS 1 is redelivered by the broker).
     Stopping,
@@ -36,28 +45,37 @@ pub enum Forwarded {
     Closed,
 }
 
-/// Puts one envelope on the queue following the rules above.
-pub async fn forward(tx: &mpsc::Sender<Envelope>, env: Envelope, shared: &Shared) -> Forwarded {
+/// Puts one envelope on the queue following the rules above, with its payload's room taken first (`Room`).
+pub async fn forward(queue: &Queue, mut env: Envelope, shared: &Shared) -> Forwarded {
     if shared.stopping.load(Ordering::SeqCst) {
         return Forwarded::Stopping;
     }
+    let len = env.msg.payload.len();
     if env.qos0 {
-        return match tx.try_send(env) {
+        env.room = match queue.room.try_take(len) {
+            Some(r) => Some(r),
+            None => return dropped_qos0(shared),
+        };
+        return match queue.tx.try_send(env) {
             Ok(()) => Forwarded::Queued,
-            Err(TrySendError::Full(_)) => {
-                let n = shared.qos0_dropped.fetch_add(1, Ordering::SeqCst) + 1;
-                if n.is_power_of_two() {
-                    tracing::warn!(dropped_total = n, "queue full: QoS 0 message dropped (QoS 0 has no redelivery)");
-                }
-                Forwarded::DroppedQos0
-            }
+            Err(TrySendError::Full(_)) => dropped_qos0(shared),
             Err(TrySendError::Closed(_)) => Forwarded::Closed,
         };
     }
-    match tx.send(env).await {
+    env.room = queue.room.take(len).await;
+    match queue.tx.send(env).await {
         Ok(()) => Forwarded::Queued,
         Err(_) => Forwarded::Closed,
     }
+}
+
+/// A QoS 0 message that found the queue full, or no room for its bytes: counted and dropped (no redelivery).
+fn dropped_qos0(shared: &Shared) -> Forwarded {
+    let n = shared.qos0_dropped.fetch_add(1, Ordering::SeqCst) + 1;
+    if n.is_power_of_two() {
+        tracing::warn!(dropped_total = n, "queue full: QoS 0 message dropped (QoS 0 has no redelivery)");
+    }
+    Forwarded::DroppedQos0
 }
 
 /// The session options of a connection: persistent session, manual acks, the packet limit, a request queue large
@@ -149,7 +167,7 @@ pub fn spawn(
     password: Option<String>,
     ca_file: &str,
     generation: u64,
-    tx: mpsc::Sender<Envelope>,
+    queue: Queue,
     shared: Arc<Shared>,
     queue_capacity: usize,
 ) -> Result<Reader, String> {
@@ -159,7 +177,8 @@ pub fn spawn(
     }
     let (client, el) = AsyncClient::new(opts, queue_capacity.saturating_mul(2).max(20_000));
     let topics = Arc::new(Mutex::new(conn.topics().into_iter().collect::<BTreeSet<_>>()));
-    let task = tokio::spawn(read_loop(conn.connection_id, el, client.clone(), topics.clone(), generation, tx, shared));
+    let task =
+        tokio::spawn(read_loop(conn.connection_id, el, client.clone(), topics.clone(), generation, queue, shared));
     Ok(Reader { connection_id: conn.connection_id, session_key: conn.session_key(), client, topics, task })
 }
 
@@ -177,7 +196,7 @@ async fn read_loop(
     client: AsyncClient,
     topics: Arc<Mutex<BTreeSet<String>>>,
     generation: u64,
-    tx: mpsc::Sender<Envelope>,
+    queue: Queue,
     shared: Arc<Shared>,
 ) {
     let mut backoff = Duration::from_millis(500);
@@ -211,7 +230,9 @@ async fn read_loop(
                 };
                 let ack: Option<Box<dyn Acker>> =
                     if qos0 { None } else { Some(Box::new(MqttAck { client: client.clone(), publish: p })) };
-                if forward(&tx, Envelope { generation, qos0, msg, ack }, &shared).await == Forwarded::Closed {
+                if forward(&queue, Envelope { generation, qos0, msg, ack, room: None }, &shared).await
+                    == Forwarded::Closed
+                {
                     tracing::info!(connection = %id, "queue closed: reader ends");
                     return;
                 }
@@ -250,24 +271,40 @@ mod tests {
     }
 
     fn env(qos0: bool, acks: &Arc<AtomicU64>) -> Envelope {
+        sized(qos0, acks, 2)
+    }
+
+    fn sized(qos0: bool, acks: &Arc<AtomicU64>, len: usize) -> Envelope {
         Envelope {
             generation: 0,
             qos0,
-            msg: Msg { connection_id: Uuid::nil(), topic: "t".into(), payload: b"{}".to_vec(), received_at: Ts::now() },
+            msg: Msg {
+                connection_id: Uuid::nil(),
+                topic: "t".into(),
+                payload: vec![b'x'; len],
+                received_at: Ts::now(),
+            },
             ack: if qos0 { None } else { Some(Box::new(Count(acks.clone()))) },
+            room: None,
         }
+    }
+
+    fn queue(places: usize, bytes: usize) -> (Queue, mpsc::Receiver<Envelope>) {
+        let (tx, rx) = mpsc::channel(places);
+        (Queue { tx, room: Room::new(bytes) }, rx)
     }
 
     #[tokio::test]
     async fn qos0_finding_the_queue_full_is_counted_and_dropped_never_waited_on() {
         let shared = Shared::default();
         let acks = Arc::new(AtomicU64::new(0));
-        let (tx, mut rx) = mpsc::channel(2);
-        assert_eq!(forward(&tx, env(true, &acks), &shared).await, Forwarded::Queued);
-        assert_eq!(forward(&tx, env(false, &acks), &shared).await, Forwarded::Queued);
-        let r = tokio::time::timeout(Duration::from_millis(200), forward(&tx, env(true, &acks), &shared)).await;
+        let (q, mut rx) = queue(2, 1000);
+        assert_eq!(forward(&q, env(true, &acks), &shared).await, Forwarded::Queued);
+        assert_eq!(forward(&q, env(false, &acks), &shared).await, Forwarded::Queued);
+        let r = tokio::time::timeout(Duration::from_millis(200), forward(&q, env(true, &acks), &shared)).await;
         assert_eq!(r, Ok(Forwarded::DroppedQos0));
         assert_eq!(shared.qos0_dropped.load(Ordering::SeqCst), 1);
+        assert_eq!(q.room.free(), 1000 - 2 - 2, "the dropped message's room is given back");
         assert!(rx.recv().await.is_some());
     }
 
@@ -275,10 +312,10 @@ mod tests {
     async fn qos1_waits_for_room_and_is_never_dropped() {
         let shared = Arc::new(Shared::default());
         let acks = Arc::new(AtomicU64::new(0));
-        let (tx, mut rx) = mpsc::channel(1);
-        assert_eq!(forward(&tx, env(false, &acks), &shared).await, Forwarded::Queued);
-        let (tx2, sh2, acks2) = (tx.clone(), shared.clone(), acks.clone());
-        let waiting = tokio::spawn(async move { forward(&tx2, env(false, &acks2), &sh2).await });
+        let (q, mut rx) = queue(1, 1000);
+        assert_eq!(forward(&q, env(false, &acks), &shared).await, Forwarded::Queued);
+        let (q2, sh2, acks2) = (q.clone(), shared.clone(), acks.clone());
+        let waiting = tokio::spawn(async move { forward(&q2, env(false, &acks2), &sh2).await });
         tokio::time::sleep(Duration::from_millis(100)).await;
         assert!(!waiting.is_finished(), "a QoS 1 message waits for room");
         assert!(rx.recv().await.is_some());
@@ -287,23 +324,71 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn qos1_waits_for_room_for_its_bytes_with_places_free_until_the_writer_takes_one_off() {
+        let shared = Arc::new(Shared::default());
+        let acks = Arc::new(AtomicU64::new(0));
+        let (q, mut rx) = queue(100, 1000);
+        assert_eq!(forward(&q, sized(false, &acks, 800), &shared).await, Forwarded::Queued);
+        assert_eq!(q.room.free(), 200);
+        let (q2, sh2, acks2) = (q.clone(), shared.clone(), acks.clone());
+        let waiting = tokio::spawn(async move { forward(&q2, sized(false, &acks2, 800), &sh2).await });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!waiting.is_finished(), "99 places free, but no room for 800 bytes: the reader waits");
+        let first = rx.recv().await.unwrap();
+        assert_eq!(q.room.free(), 200, "still on its way: its room is held until the writer drops it");
+        drop(first);
+        assert_eq!(waiting.await.unwrap(), Forwarded::Queued);
+        assert_eq!(q.room.free(), 200);
+        assert_eq!(rx.recv().await.map(|e| e.msg.payload.len()), Some(800));
+        assert_eq!(q.room.free(), 1000);
+        assert_eq!((shared.qos0_dropped.load(Ordering::SeqCst), acks.load(Ordering::SeqCst)), (0, 0));
+    }
+
+    #[tokio::test]
+    async fn qos0_finding_no_room_for_its_bytes_is_counted_and_dropped() {
+        let shared = Shared::default();
+        let acks = Arc::new(AtomicU64::new(0));
+        let (q, mut rx) = queue(100, 1000);
+        assert_eq!(forward(&q, sized(true, &acks, 800), &shared).await, Forwarded::Queued);
+        let r = tokio::time::timeout(Duration::from_millis(200), forward(&q, sized(true, &acks, 800), &shared)).await;
+        assert_eq!(r, Ok(Forwarded::DroppedQos0));
+        assert_eq!(shared.qos0_dropped.load(Ordering::SeqCst), 1);
+        assert_eq!(q.room.free(), 200);
+        assert!(rx.recv().await.is_some());
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn a_message_larger_than_the_whole_room_passes_alone() {
+        let shared = Shared::default();
+        let acks = Arc::new(AtomicU64::new(0));
+        let (q, mut rx) = queue(100, 10);
+        assert_eq!(forward(&q, sized(false, &acks, 50), &shared).await, Forwarded::Queued);
+        assert_eq!(q.room.free(), 0);
+        drop(rx.recv().await);
+        assert_eq!(q.room.free(), 10);
+    }
+
+    #[tokio::test]
     async fn while_stopping_nothing_is_queued_or_acknowledged() {
         let shared = Shared::default();
         shared.stopping.store(true, Ordering::SeqCst);
         let acks = Arc::new(AtomicU64::new(0));
-        let (tx, mut rx) = mpsc::channel(4);
-        assert_eq!(forward(&tx, env(false, &acks), &shared).await, Forwarded::Stopping);
+        let (q, mut rx) = queue(4, 1000);
+        assert_eq!(forward(&q, env(false, &acks), &shared).await, Forwarded::Stopping);
         assert!(rx.try_recv().is_err());
         assert_eq!(acks.load(Ordering::SeqCst), 0);
+        assert_eq!(q.room.free(), 1000);
     }
 
     #[tokio::test]
     async fn a_closed_queue_is_reported() {
         let shared = Shared::default();
         let acks = Arc::new(AtomicU64::new(0));
-        let (tx, rx) = mpsc::channel(4);
+        let (q, rx) = queue(4, 1000);
         drop(rx);
-        assert_eq!(forward(&tx, env(false, &acks), &shared).await, Forwarded::Closed);
+        assert_eq!(forward(&q, env(false, &acks), &shared).await, Forwarded::Closed);
+        assert_eq!(q.room.free(), 1000);
     }
 
     #[test]

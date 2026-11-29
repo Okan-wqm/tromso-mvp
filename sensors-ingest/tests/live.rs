@@ -46,6 +46,7 @@ fn start(url: &str, secrets: &std::path::Path) -> Running {
         secrets_dir: secrets.to_path_buf(),
         ca_file: "/etc/ssl/certs/ca-certificates.crt".into(),
         queue_capacity: 10_000,
+        queue_bytes: sensors_ingest::service::QUEUE_BYTES,
         http_addr: None,
     };
     let (stop, rx) = watch::channel(false);

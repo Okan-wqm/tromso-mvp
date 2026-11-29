@@ -113,6 +113,77 @@ class Alarm(models.Model):
         return self.summary
 
 
+class OpenAlarm(models.Model):
+    """An alarm that has not cleared: the open alarms' own queue, one row each, kept by the database (alarms 0025: a
+    trigger adds the alarms written, one removes those whose clearance is written, whoever writes), so what reads the
+    open alarms reads what is open, however long the history (`OPEN`). Mutable, like the outbox: not history (the
+    alarms and their clearances are)."""
+
+    alarm = models.OneToOneField('Alarm', primary_key=True, on_delete=models.CASCADE, related_name='open_entry',
+                                 verbose_name=_('Alarm'))
+
+    objects = SealedManager()      # sealed with its alarm (alarms/sealing.py)
+
+    class Meta:
+        db_table = 'alarm_open'
+        verbose_name = _('open alarm')
+        verbose_name_plural = _('open alarms')
+
+    def __str__(self):
+        return str(self.alarm_id)
+
+
+# An alarm is open while it has no clearance: asked of its row in alarm_open (OpenAlarm), never as "every alarm without
+# a clearance", which reads every alarm and every clearance ever recorded.
+OPEN = Q(open_entry__isnull=False)
+
+
+class UnmirroredEvent(models.Model):
+    """A sensor rule's event that no alarm mirrors yet: the mirror's own queue, one row each, kept by the database
+    (alarms 0026: a trigger adds the events written that no alarm names, one removes them when their alarm is written,
+    one when an event is deleted, whoever writes), so the pass's mirror (alarms/sources.py `sensor_events`) reads the
+    events still to mirror, never every sensor event and every alarm ever recorded (review 3, M1). Mutable, like the
+    open alarms' queue: not history (the events and their alarms are). The database removes its rows, so the link does
+    nothing of its own."""
+
+    event = models.OneToOneField(AlarmEvent, primary_key=True, on_delete=models.DO_NOTHING, related_name='unmirrored',
+                                 verbose_name=_('Sensor alarm event'))
+
+    objects = SealedManager()      # sealed with its event (alarms/sealing.py)
+
+    class Meta:
+        db_table = 'alarm_unmirrored_events'
+        verbose_name = _('sensor event to mirror')
+        verbose_name_plural = _('sensor events to mirror')
+
+    def __str__(self):
+        return str(self.event_id)
+
+
+class AlarmQueueRepair(models.Model):
+    """A repair of the alarms' two queues (OpenAlarm, UnmirroredEvent), found out of step with what they stand for by
+    the alarm worker's scheduled check (alarms/services.py `repair_queues`, the check of alarms.W001 and W002): what it
+    found, by queue and kind, and when. Writing the row repairs them: its trigger (alarms 0027, a
+    core.operations.DefinerTrigger, so as the database's owner) runs the statements W001 and W002 print, and the app
+    role, which may not write the queues, may write this row and nothing else of them. History: a trigger refuses every
+    change and delete (alarms 0027), and the app role has neither right (deploy/db/sql/grants.sql). The alarm system's own critical alarm says each repair to the holders of
+    Oversee (alarms/sources.py `supervise`)."""
+
+    id = models.BigAutoField(primary_key=True)
+    repaired_at = models.DateTimeField(_('Repaired at'))
+    rows_repaired = models.PositiveIntegerField(_('Rows repaired'))
+    found = models.CharField(_('What was out of step'), max_length=300)
+
+    class Meta:
+        db_table = 'alarm_queue_repairs'
+        verbose_name = _('alarm queue repair')
+        verbose_name_plural = _('alarm queue repairs')
+        constraints = [models.CheckConstraint(condition=Q(rows_repaired__gte=1), name='chk_alarm_queue_repairs_rows')]
+
+    def __str__(self):
+        return f'{self.repaired_at:%Y-%m-%d %H:%M} {self.found}'
+
+
 class AlarmClearance(models.Model):
     """When an alarm stopped holding: the sensor rule's event closed, or a fresh water value is back inside the limits
     (a value that only goes stale never clears it). An alarm is open while it has none."""
@@ -360,6 +431,12 @@ class DeliveryAttempt(models.Model):
             # Sent once: a notification a transport took, or a flood message covered, is never sent again.
             models.UniqueConstraint(fields=['notification'], condition=Q(outcome__in=[Outcome.SENT, Outcome.GROUPED]),
                                     name='uq_alarm_delivery_attempts_sent_once'),
+        ]
+        indexes = [
+            # A sending round's flood check (alarms/floods.py `recent`): the attempts sent or covered within the last
+            # window, found by their time, never by reading the whole history (alarms 0024).
+            models.Index(fields=['attempted_at'], condition=Q(outcome__in=[Outcome.SENT, Outcome.GROUPED]),
+                         name='alarm_attempts_sent_at_idx'),
         ]
 
     def __str__(self):

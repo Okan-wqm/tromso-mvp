@@ -179,10 +179,11 @@ def sizes():
 
 
 def too_old_since(since):
-    """[(device code, topic, letters, messages, the newest's receipt)]: the dead letters refused as too old whose last
-    message arrived at or after `since`, per device and topic (a device's code is '' when no device matched). Each holds
-    readings the ingest did not store (a device clock reset to an old date, a backlog replayed past the late limit):
-    the heartbeat says them (`manage.py sensors_storage --too-old`)."""
-    return _rows("SELECT coalesce(d.code, ''), l.topic, count(*), sum(l.count), max(l.last_at) "
+    """[(device code, topic, letters, the newest's receipt)]: the dead letters refused as too old received at or after
+    `since` (their `last_at`), counted per device and topic (a device's code is '' when no device matched). One letter
+    is one distinct message, however often it came; its `count` runs since its `first_at`, maybe days ago, so it is
+    not summed. Each holds readings the ingest did not store (a device clock reset to an old date, a backlog replayed
+    past the late limit): the heartbeat says them (`manage.py sensors_storage --too-old`)."""
+    return _rows("SELECT coalesce(d.code, ''), l.topic, count(*), max(l.last_at) "
                  'FROM sensors_dead_letter l LEFT JOIN sensors_device d ON d.id = l.device_id '
                  "WHERE l.reason = 'too_old' AND l.last_at >= %s GROUP BY 1, 2 ORDER BY 1, 2", [since])

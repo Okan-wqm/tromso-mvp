@@ -57,11 +57,12 @@ def amount(skew):
 
 
 def describe(skew):
-    """'Device clock is 4 min ahead', 'behind', 'more than … ahead' when the ingest replaced its time, or 'more than …
-    behind' when its messages are refused as too old (sensors/clock.py)."""
+    """'Device clock is 4 min ahead', 'behind', 'more than … ahead' when the ingest replaced its time, or, when its
+    messages are refused as too old (sensors/clock.py), what that is and both its causes: a clock behind by more than
+    the late limit, or a right clock replaying a backlog older than it (the letters cannot tell them apart)."""
     if skew.at_least and skew.seconds < 0:
-        return _('Device clock is more than %(amount)s behind: its messages are refused as too old and kept as dead '
-                 'letters') % {'amount': amount(skew)}
+        return _('Messages older than the late limit (%(amount)s) are refused and kept as dead letters: the device clock '
+                 'is behind, or an old backlog is being replayed') % {'amount': amount(skew)}
     if skew.at_least:
         return _('Device clock is more than %(amount)s ahead') % {'amount': amount(skew)}
     if skew.seconds > 0:

@@ -171,9 +171,10 @@ class MeasurementTests(SensorsCase):
         out = StringIO()
         with self.assertRaisesMessage(CommandError, '1 device(s) or topic(s) send readings older than the late limit'):
             call_command('sensors_storage', '--too-old', '60', stdout=out)
-        line, = out.getvalue().splitlines()
-        self.assertTrue(line.startswith(f'FAIL  {self.device.code} on {self.device.topic}: 8 message(s) refused as too '
-                                        f'old in the last 60 min (2 kept whole as dead letters, the newest '), line)
+        line, = out.getvalue().splitlines()           # the two letters, not their 7 + 1 receipts since a day ago (H4)
+        self.assertTrue(line.startswith(f'FAIL  {self.device.code} on {self.device.topic}: 2 different message(s) refused '
+                                        f'as too old received in the last 60 min (each kept whole as a dead letter, '
+                                        f'the newest '), line)
         with self.assertRaisesMessage(CommandError, '--too-old is a number of minutes, at least 1.'):
             call_command('sensors_storage', '--too-old', '0', stdout=StringIO())
 

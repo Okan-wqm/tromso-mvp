@@ -6469,14 +6469,6 @@ msgstr "Enhetsklokken går %(amount)s etter"
 msgid "Device clock is more than %(amount)s ahead"
 msgstr "Enhetsklokken går mer enn %(amount)s foran"
 
-#, python-format
-msgid ""
-"Device clock is more than %(amount)s behind: its messages are refused as too old and kept as dead"
-" letters"
-msgstr ""
-"Enhetsklokken går mer enn %(amount)s etter: meldingene avvises som for gamle og beholdes som "
-"ulagrede meldinger"
-
 msgid "Device clock off by more than (seconds)"
 msgstr "Enhetsklokke avviker med mer enn (sekunder)"
 
@@ -10143,6 +10135,14 @@ msgstr "Melding slettet"
 
 msgid "Messages"
 msgstr "Meldinger"
+
+#, python-format
+msgid ""
+"Messages older than the late limit (%(amount)s) are refused and kept as dead letters: the device "
+"clock is behind, or an old backlog is being replayed"
+msgstr ""
+"Meldinger eldre enn grensen for sen ankomst (%(amount)s) avvises og beholdes som ulagrede "
+"meldinger: enhetsklokken går etter, eller en gammel kø spilles av på nytt"
 
 msgid "Messages the database refused"
 msgstr "Meldinger databasen avviste"

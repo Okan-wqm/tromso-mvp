@@ -69,10 +69,10 @@ class Command(BaseCommand):
             raise CommandError('--too-old is a number of minutes, at least 1.')
         found = storage.too_old_since(timezone.now() - timedelta(minutes=minutes))
         if found:
-            for device, topic, letters, messages, last in found:
-                self.stdout.write(f'FAIL  {device or "(no device)"} on {topic}: {messages} message(s) refused as too old '
-                                  f'in the last {minutes} min ({letters} kept whole as dead letters, the newest '
-                                  f'{last:%Y-%m-%d %H:%M} UTC): their readings are not stored')
+            for device, topic, letters, last in found:
+                self.stdout.write(f'FAIL  {device or "(no device)"} on {topic}: {letters} different message(s) refused as '
+                                  f'too old received in the last {minutes} min (each kept whole as a dead letter, the '
+                                  f'newest {last:%Y-%m-%d %H:%M} UTC): their readings are not stored')
             raise CommandError(f'{len(found)} device(s) or topic(s) send readings older than the late limit '
                                '(Sensors › Dead letters, reason "Older than the late limit").')
         self.stdout.write(f'ok    no message refused as too old in the last {minutes} min')

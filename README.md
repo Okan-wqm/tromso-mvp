@@ -4706,11 +4706,15 @@ the device.
   hypertables' settings and every compressed chunk's). It cannot see a job that calls a function that calls
   `drop_chunks`, a job or a person deleting readings by age with DELETE, nor a host cron or `pg_cron` doing either,
   and it knows the daily job by its name. **Readings refused as too old are loud**: the heartbeat fails on any in
-  its last hour (`manage.py sensors_storage --too-old 60`, naming the device and topic), and the device's clock alarm
-  says it ("Device clock is more than 60 days behind: its messages are refused as too old and kept as dead letters",
-  also on the device list), measured from the dead letters (`sensors/clock.py`) where no good value can measure a
-  clock reset to an old date. The database check `sensors.W002`, `manage.py sensors_storage --check` in the heartbeat
-  every five minutes and the go-live stack on a new installation (`deploy/ci/stack.sh` data) read the rules.
+  its last hour (`manage.py sensors_storage --too-old 60`, naming the device and topic and how many different
+  messages), and the device's clock alarm says it ("Messages older than the late limit (60 days) are refused and kept
+  as dead letters: the device clock is behind, or an old backlog is being replayed", also on the device list),
+  measured from the dead letters received within the device's freshness (`sensors/clock.py`, an index range: the
+  alarm pass reads it every round, and the letters are kept forever) where no good value measures the clock: a clock
+  reset to an old date gets every message refused. A skew measured from good values is kept: a right clock replaying
+  an old backlog shows its real skew, and the heartbeat line still names the refused messages. The database check
+  `sensors.W002`, `manage.py sensors_storage --check` in the heartbeat every five minutes and the go-live stack on a
+  new installation (`deploy/ci/stack.sh` data) read the rules.
 - **Every look-up of the newest reading at or before a moment has a lower time bound** (B.3): the value at a moment
   (`read.value_at`), the water's sources (`sensors/provider.py` `values_at`), an alarm rule's rate and the replay all
   go through `read.newest` or its SQL (`read.newest_sql`): first no further back than a week (or the look-up's own

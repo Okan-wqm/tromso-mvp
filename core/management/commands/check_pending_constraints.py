@@ -7,7 +7,15 @@ A CHECK is found as an `AddConstraint` of the migration, also inside a `Separate
 operations (a CHECK added by raw SQL in a `RunSQL` is not seen: add it with `AddConstraint`). A migration that puts the
 breaking rows right itself, before it adds the CHECK, says so by name in its `corrects` (a set of constraint names):
 those rows are then reported as corrected by the migration, not as a reason to stop (sensors 0020, the late limit: the
-contract's 728 days set to 60 before its CHECK of 1 to 73)."""
+contract's 728 days set to 60 before its CHECK of 1 to 73).
+
+The declaration is trusted here, not rehearsed: its correcting step would have to run on the database as it will be
+just before that migration, after every migration before it in the release, and those cannot be run and rolled back
+here (a TimescaleDB continuous aggregate is made outside any transaction, sensors 0019; a schema step can need a
+table or column an earlier one makes), so running the step alone on today's schema proves nothing either way. What
+holds it instead: a test that every `corrects` name is a CHECK its own migration adds after a step that can change
+rows (sensors/tests/test_contract.py), and each such migration's own test that the step corrects every row the CHECK
+refuses (0020: every late limit the old CHECK allowed)."""
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DEFAULT_DB_ALIAS, DatabaseError, connections, models, transaction
 from django.db.migrations.executor import MigrationExecutor

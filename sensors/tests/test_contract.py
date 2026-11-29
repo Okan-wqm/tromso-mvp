@@ -191,18 +191,56 @@ class ContractRowTests(TestCase):
         self.assertEqual([(name, count) for _migration, name, count in found], [('chk_tried_inside', 1)])
         self.assertEqual([(name, count) for _migration, name, count in refused(found)], [('chk_tried_inside', 1)])
 
+    def test_every_declared_correction_is_a_check_its_own_migration_adds_after_a_step_that_changes_rows(self):
+        """REVIEW-impl-3 H5: `corrects` lets a release go on past rows a CHECK refuses now, so in every app's migrations
+        it names only a CHECK the same migration adds (an AddConstraint, also inside a SeparateDatabaseAndState), after
+        a step of its own that can put rows right (RunSQL or RunPython). Whether that step corrects every row the CHECK
+        refuses is the migration's own test (0020: test_0020_keeps_a_late_limit_already_60_or_smaller)."""
+        from django.db import migrations
+        from django.db.migrations.loader import MigrationLoader
+
+        from core.management.commands.check_pending_constraints import added_checks
+
+        def database_operations(operations):
+            for operation in operations:
+                if isinstance(operation, migrations.SeparateDatabaseAndState):
+                    yield from database_operations(operation.database_operations)
+                else:
+                    yield operation
+
+        declared = []
+        for (app, name), migration in sorted(MigrationLoader(None, ignore_no_migrations=True).disk_migrations.items()):
+            corrects = set(getattr(migration, 'corrects', ()))
+            if not corrects:
+                continue
+            steps = list(database_operations(migration.operations))
+            added = {operation.constraint.name: steps.index(operation)
+                     for operation in added_checks(migration.operations)}
+            for check in sorted(corrects):
+                declared.append(f'{app}.{name} {check}')
+                with self.subTest(migration=f'{app}.{name}', check=check):
+                    self.assertIn(check, added, 'not a CHECK this migration adds')
+                    self.assertTrue(any(isinstance(step, (migrations.RunSQL, migrations.RunPython))
+                                        for step in steps[:added[check]]), 'no step before it can correct a row')
+        self.assertEqual(declared, ['sensors.0020_late_limit_60 chk_sensors_contract_late_limit'])
+
     def test_0020_keeps_a_late_limit_already_60_or_smaller(self):
         """Its UPDATE sets 60 only where the limit is above it: one the farm chose smaller stays (G3)."""
         from django.db.migrations.loader import MigrationLoader
         migration = MigrationLoader(connection).graph.nodes[('sensors', '0020_late_limit_60')]
         update = next(operation.sql for operation in migration.operations if hasattr(operation, 'sql'))
-        for before, after in ((728, 60), (73, 60), (61, 60), (60, 60), (30, 30), (1, 1)):
-            with self.subTest(before=before), connection.cursor() as cursor:
-                cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
-                cursor.execute('ALTER TABLE sensors_contract DROP CONSTRAINT IF EXISTS chk_sensors_contract_late_limit')
+        wrong = {}
+        with connection.cursor() as cursor:
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
+            cursor.execute('ALTER TABLE sensors_contract DROP CONSTRAINT chk_sensors_contract_late_limit')
+            for before in range(1, 729):                             # every limit the CHECK before 0020 allowed
                 cursor.execute('UPDATE sensors_contract SET late_limit_days = %s', [before])
                 cursor.execute(update)
-                self.assertEqual(Contract.objects.get().late_limit_days, after)
+                cursor.execute('SELECT late_limit_days FROM sensors_contract')
+                after, = cursor.fetchone()
+                if after != min(before, LATE_LIMIT_DAYS):
+                    wrong[before] = after
+        self.assertEqual(wrong, {})                                  # each inside the new CHECK, 1 to 73, after it
 
     def test_a_second_row_is_refused(self):
         from django.db import IntegrityError, transaction

@@ -6494,14 +6494,6 @@ msgstr "Cihaz saati %(amount)s geri"
 msgid "Device clock is more than %(amount)s ahead"
 msgstr "Cihaz saati %(amount)s değerinden fazla ileri"
 
-#, python-format
-msgid ""
-"Device clock is more than %(amount)s behind: its messages are refused as too old and kept as dead"
-" letters"
-msgstr ""
-"Cihaz saati %(amount)s değerinden fazla geri: mesajları fazla eski diye reddediliyor ve "
-"kaydedilemeyen mesajlar olarak saklanıyor"
-
 msgid "Device clock off by more than (seconds)"
 msgstr "Cihaz saati şundan fazla saparsa (saniye)"
 
@@ -10184,6 +10176,14 @@ msgstr "Mesaj silindi"
 
 msgid "Messages"
 msgstr "Mesajlar"
+
+#, python-format
+msgid ""
+"Messages older than the late limit (%(amount)s) are refused and kept as dead letters: the device "
+"clock is behind, or an old backlog is being replayed"
+msgstr ""
+"Gecikme sınırından (%(amount)s) eski mesajlar reddediliyor ve kaydedilemeyen mesajlar olarak "
+"saklanıyor: cihaz saati geride ya da eski bir birikmiş kuyruk yeniden gönderiliyor"
 
 msgid "Messages the database refused"
 msgstr "Veritabanının reddettiği mesajlar"

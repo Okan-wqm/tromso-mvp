@@ -461,25 +461,46 @@ def past_moved(was, now):
     return ' '.join(said)
 
 
-def unattended(write, origin, reason):
+def unattended(write, origin, reason, before=None, floored=()):
     """A write of a withdrawal input that nobody can be asked about (the daily closing of probe days): the withdrawals
     in force are read, `write()` is made inside the withdrawal gate, they are read again, and every one whose end the
     write would move EARLIER, or end, BECAUSE A DAY ALREADY COUNTED MOVED (a day closed or added at a higher value than
     it was counted at; not a projection replaced by the day it projected: `past_moved`) keeps the end it had as a
     floor (`set_floors`): never an earlier end without a question. An end that moves later is the safe direction: the
     harvests it brings inside a withdrawal are listed by `check_withdrawal` as every harvest inside one is. Returns
-    (what `write()` returned, the floors)."""
+    (what `write()` returned, the floors).
+
+    A write made in steps (the closing's, farm/water/services.py catch_up_probe_days) gives `before`, `ends_now()` as
+    it was before its FIRST step, and `floored`, the (treatment id, batch id) floored by its steps already: each step is
+    judged against that, and floors a withdrawal once, so the steps end it where the whole write at once would have."""
     with transaction.atomic():
-        before = withdrawal.ends_now()
+        before = withdrawal.ends_now() if before is None else before
         with gate.opened('a write nobody can be asked about: an earlier end is floored'):
             result = write()
         moved = []
         for each in withdrawal.earlier(withdrawal.settled_ends(before)):
+            if (each.treatment.pk, each.batch_id) in floored:
+                continue
             why = past_moved(before[(each.treatment.pk, each.batch_id)], each.now)
             if why:
                 moved.append(replace(each, why=why))
         floors = set_floors(moved, origin, reason)
     return result, floors
+
+
+def keep_ends(before, floored, origin, reason):
+    """Every withdrawal of `before` (`ends_now()` as it was) still in force keeps the end it had then as a floor, but
+    those of `floored` (floored already): what a write made in steps leaves when it stops before its last step, since
+    the next steps can no longer be judged against `before` (unattended). An end that is already later keeps it as
+    well, so no later step moves it below. A floor at a day already past holds nobody and is not set (set_floors).
+    Returns the floors."""
+    with transaction.atomic():
+        now = withdrawal.ends_now()
+        kept = [withdrawal.Moved(held.treatment, batch_id, held.settled, now.get((treatment_id, batch_id)), why='')
+                for (treatment_id, batch_id), held in sorted(before.items(), key=str)
+                if (treatment_id, batch_id) not in floored
+                and (treatment_id, batch_id) in now]
+        return set_floors(kept, origin, reason)
 
 
 def lift_floor(user, floor, reason, withdrawal_ack=None):

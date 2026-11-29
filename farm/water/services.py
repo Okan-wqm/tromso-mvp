@@ -21,8 +21,10 @@ written."""
 import logging
 import uuid
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
+from time import monotonic
 from zoneinfo import ZoneInfo
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
@@ -484,23 +486,82 @@ def _unwritten(rows):
     return [row for row in rows if (row.point_id, row.system_id, row.day, row.channel_no) not in taken]
 
 
+@dataclass
+class Closed:
+    """What a run of the closing did: the rows written, the closings, the floors, and how many (clock, day) were left
+    for the next run (its budget spent)."""
+    rows: list = field(default_factory=list)
+    closings: list = field(default_factory=list)
+    floors: list = field(default_factory=list)
+    left: int = 0
+
+
 def close_probe_days(now=None):
+    """The closing of every day that is over, at once (`catch_up_probe_days` with no budget): (the rows written, the
+    closings, the floors)."""
+    closed = catch_up_probe_days(now)
+    return closed.rows, closed.closings, closed.floors
+
+
+def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None):
     """The daily job (manage.py close_probe_days, the server's jobs): for every clock a place is on, closes each day
     that is over on it and not closed yet, oldest first (the first run closes yesterday alone: history is not made
     here, `backfill_probe_days`): writes the probe days of every probe bound at a place that day and the day's
     closing. A write nobody can be asked about (farm.health.services.unattended): a withdrawal in force whose end the
-    closed days would move EARLIER keeps the end it had as a floor. Returns (the rows written, the closings, the
-    floors). SensorsUnread: nothing is written, the days stay not closed (and so pending for the degree-days)."""
+    closed days would move EARLIER keeps the end it had as a floor. SensorsUnread: nothing more is written, the days
+    not closed stay so (and so pending for the degree-days).
+
+    In steps, so that a long catch-up (the jobs stopped for days) keeps what it did: `days` (None: all) are closed per
+    transaction, oldest first, each under the closing's lock; once `budget` seconds of `clock` have passed no further
+    step is begun, and the days left are the next run's (`Closed.left`). Every step is judged against the withdrawals
+    as they stood before the FIRST step of the run, and a withdrawal is floored once: so the steps of one run end every
+    withdrawal exactly where closing them in one step would have. A run that stops with days left keeps every
+    withdrawal in force at no earlier than its end before the run (a floor saying so), because the next run, judged
+    against the days this one closed, could not tell what one step would have floored: a catch-up spread over runs
+    never ends a withdrawal earlier than one step would have, at worst later, until a person lifts the floor."""
     from farm.health import services as health_services
-    with transaction.atomic():
-        # One closing at a time (REVIEW-2, N-10): a second job waits here, then finds the days closed.
-        with connection.cursor() as cursor:
-            cursor.execute('SELECT pg_advisory_xact_lock(%s)', [CLOSING_LOCK])
-        return _close_probe_days(now or timezone.now(), health_services)
+    now = now or timezone.now()
+    clock = clock or monotonic                # read when called: the monotonic clock, or a test's
+    started = clock()
+    closed, before, floored = Closed(), None, set()
+
+    def keep(why):
+        closed.floors += health_services.keep_ends(
+            before, floored, FloorOrigin.CLOSING,
+            f'The closing of the probe days stopped before its last day ({why}): the end this withdrawal had before '
+            f'the run is kept until the days are closed and a person lifts the floor.')
+
+    while True:
+        try:
+            with transaction.atomic():
+                # One closing at a time (REVIEW-2, N-10): a second job waits here, then finds the days closed.
+                with connection.cursor() as cursor:
+                    cursor.execute('SELECT pg_advisory_xact_lock(%s)', [CLOSING_LOCK])
+                todo = _pending(now)
+                if not todo:
+                    return closed
+                if before is None:
+                    before = withdrawal.ends_now()
+                first = todo[0][1]
+                step = [each for each in todo if days is None or each[1] < first + days * DAY]
+                rows, closings, floors = _close(step, health_services, before, floored)
+        except Exception:
+            if closed.closings:          # steps of this run were kept: the next run cannot judge against `before`
+                keep('a step failed')
+            raise
+        closed.rows += rows
+        closed.closings += closings
+        closed.floors += floors
+        floored |= {(floor.treatment_id, floor.batch_id) for floor in floors}
+        left = len(todo) - len(step)
+        if left and budget is not None and clock() - started >= budget:
+            closed.left = left
+            keep(f'{left} day(s) still to close when its time for one run was up')
+            return closed
 
 
-def _close_probe_days(now, health_services):
-    hours, hold, _cap, _tolerance = platform.degree_day_rules()
+def _pending(now):
+    """[(clock, day, places)] of the days over and not closed yet, oldest first, each clock's in turn on a day."""
     by_clock = defaultdict(list)
     for place in probe_places():
         by_clock[place[3]].append(place)
@@ -512,8 +573,12 @@ def _close_probe_days(now, health_services):
         while day <= yesterday:
             todo.append((clock, day, places))
             day += DAY
-    if not todo:
-        return [], [], []
+    return sorted(todo, key=lambda each: (each[1], each[0]))
+
+
+def _close(todo, health_services, before, floored):
+    """Closes the days of `todo` in the transaction it is called in: (rows, closings, floors)."""
+    hours, hold, _cap, _tolerance = platform.degree_day_rules()
 
     def write():
         written, closings = [], []
@@ -533,7 +598,8 @@ def _close_probe_days(now, health_services):
 
     days = sorted({day for _clock, day, _places in todo})
     reason = f'The probe days of {days[0].isoformat()} to {days[-1].isoformat()} were closed by the daily job.'
-    (written, closings), floors = health_services.unattended(write, FloorOrigin.CLOSING, reason)
+    (written, closings), floors = health_services.unattended(write, FloorOrigin.CLOSING, reason, before=before,
+                                                              floored=floored)
     return written, closings, floors
 
 

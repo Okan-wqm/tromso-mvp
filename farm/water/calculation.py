@@ -30,7 +30,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from ..models import SamplingPoint, System
-from ..models.water_point import site_of
+from ..models.water_point import owner_key, site_of
 from . import charts, chemistry, deffeyes, dosing, messages, native, parameters, read
 from .evaluate import Status, judge as judge_bounds
 
@@ -219,7 +219,8 @@ def offers(owner, now=None, point=None, water=None, limits=None):
     when the caller holds them already (`charts_of`: nothing is read again)."""
     found = {}
     if water is None:
-        water = read.owner_water([owner], now)[owner.pk] if point is None else read.latest([point], now)[point.pk]
+        water = (read.owner_water([owner], now)[owner_key(owner)] if point is None
+                 else read.latest([point], now)[point.pk])
     for name in MEASURED_FIELDS:
         reading = water.get(name)
         if reading is not None and reading.value is not None:

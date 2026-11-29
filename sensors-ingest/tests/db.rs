@@ -153,7 +153,7 @@ async fn config_loads_through_the_view_with_epochs_and_routes() {
     let cfg = config::load(&mut c).await.unwrap();
     assert!(cfg.rejected.is_empty(), "{:?}", cfg.rejected);
     assert_eq!(cfg.contract.schema_version, 2);
-    assert_eq!((cfg.contract.future_skew_s, cfg.contract.late_limit_days), (60, 728));
+    assert_eq!((cfg.contract.future_skew_s, cfg.contract.late_limit_days), (60, 60));
     let mut nos = cfg.channel_nos();
     nos.sort();
     assert_eq!(nos, vec![s.ch_a, s.ch_b, ch_do]);
@@ -350,6 +350,38 @@ async fn the_dead_letter_flood_is_capped_and_readings_never_are() {
         .unwrap();
     assert_eq!(r.get::<_, String>(0), pipeline::sha256_hex(b"junk 0"));
     assert_eq!(r.get::<_, i32>(2), 6);
+}
+
+/// Messages refused as too old hold readings (owner's rule: no reading is ever lost): the writer stores each whole, past
+/// 4096 bytes and past the hour's cap, through the table's CHECK (a too_old payload may be as large as a message).
+#[tokio::test]
+async fn messages_refused_as_too_old_are_stored_whole_and_uncapped() {
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let s = setup(&a).await;
+    let mut c = ingest(&url).await;
+    let cfg = config::load(&mut c).await.unwrap();
+    let t = t0();
+    let old = t - Duration::days(cfg.contract.late_limit_days + 1);
+    let pad = "x".repeat(60_000);
+    let msgs: Vec<Msg> = (0..30)
+        .map(|i| msg(&s.fx, t, serde_json::json!({"ts": (old + Duration::seconds(i)).to_string(), "b": i, "pad": pad})))
+        .collect();
+    let out = pipeline::process(&cfg, &HashMap::new(), &mut DeadLimiter::new(10), &msgs);
+    db::write_batch(&mut c, &out, &status(&s.fx)).await.unwrap();
+    assert_eq!(count(&a, "SELECT count(*) FROM sensors_dead_letter WHERE reason = 'too_old'").await, 30);
+    assert_eq!(count(&a, "SELECT count(*) FROM sensors_dead_letter WHERE payload_sha256 = 'overflow'").await, 0);
+    assert_eq!(count(&a, "SELECT count(*) FROM sensors_reading").await, 0);
+    let rows = a
+        .query("SELECT payload, payload_len FROM sensors_dead_letter WHERE reason = 'too_old' ORDER BY payload", &[])
+        .await
+        .unwrap();
+    let mut sent: Vec<Vec<u8>> = msgs.iter().map(|m| m.payload.clone()).collect();
+    sent.sort();
+    let kept: Vec<Vec<u8>> = rows.iter().map(|r| r.get::<_, Vec<u8>>(0)).collect();
+    assert_eq!(kept, sent);
+    assert!(rows.iter().all(|r| usize::try_from(r.get::<_, i32>(1)).unwrap() > 60_000));
 }
 
 /// Late data and redeliveries into a COMPRESSED chunk (20 days back; compression runs after 14) and into a recent

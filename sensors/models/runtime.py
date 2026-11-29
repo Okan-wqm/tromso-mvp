@@ -8,23 +8,33 @@ from django.db.models.lookups import GreaterThanOrEqual, LessThanOrEqual
 from django.utils.translation import gettext_lazy as _
 
 
-MAX_PAYLOAD = 4096
-# The longest late limit (days): two days inside the raw retention of 730 days the contract had until migration 0017.
-LATE_LIMIT_MAX = 728
+MAX_PAYLOAD = 4096                 # the bytes of a dead message kept, but for one refused as too old
+# The largest message the ingest takes (sensors-ingest decode::MAX_PAYLOAD): a dead letter refused as too old holds
+# readings and keeps its whole message (the owner's rule: no reading is ever lost).
+MAX_MESSAGE = 65536
+# The window the rollups' refresh policies look back over (days; sensors 0003, 0019): a reading that arrives late within
+# it is taken into both rollups by the next run.
+REFRESH_WINDOW_DAYS = 75
+# The late limit (days): a message whose device time is older is refused as too old (owner decision of 2026-11-29, the
+# sensor-tiers consensus D.1).
+LATE_LIMIT_DAYS = 60
+# The longest late limit: every reading the ingest takes must arrive inside the refresh window, a day to spare (L + 1 < W).
+LATE_LIMIT_MAX = REFRESH_WINDOW_DAYS - 2
 
 
 class Contract(models.Model):
     """The one row both sides of the contract read: its version, the configuration's epoch (a trigger moves it and
     notifies channel `sensors_config` on every change of a table the ingest reads), how far in the future a device's
     time may be before it is replaced by the receive time, and how old a message may be before it is refused as too
-    old (the late limit; the rollups' daily job takes in late readings back to it, migration 0003). Nothing deletes
-    readings by age (the owner's rule of 2026-11-29, migration 0017), so the contract holds no retention."""
+    old (the late limit, 60 days: sensors 0020; a CHECK keeps it inside the rollups' refresh window, so every reading
+    the ingest takes reaches them). Nothing deletes readings by age (the owner's rule of 2026-11-29, sensors 0017), so
+    the contract holds no retention."""
 
     id = models.SmallIntegerField(primary_key=True, db_default=1)
     schema_version = models.IntegerField(_('Contract version'))
     config_epoch = models.BigIntegerField(_('Configuration epoch'), db_default=0)
     future_skew_s = models.IntegerField(_('Allowed future skew (seconds)'), db_default=60)
-    late_limit_days = models.IntegerField(_('Late limit (days)'), db_default=LATE_LIMIT_MAX)
+    late_limit_days = models.IntegerField(_('Late limit (days)'), db_default=LATE_LIMIT_DAYS)
 
     class Meta:
         db_table = 'sensors_contract'
@@ -34,8 +44,8 @@ class Contract(models.Model):
             models.CheckConstraint(condition=Q(id=1), name='chk_sensors_contract_singleton'),
             models.CheckConstraint(condition=Q(future_skew_s__gte=0, future_skew_s__lte=3600),
                                    name='chk_sensors_contract_skew'),
-            # The range the late limit had beside the 730-day retention, kept as it was: the limit is an owner decision
-            # still open (the sensor-tiers consensus, D.1), so dropping the retention changes neither it nor its range.
+            # L + 1 day < the refresh window: a reading the ingest takes is always inside the window the rollups' refresh
+            # policies look back over (the sensor-tiers consensus, the hard CHECK L < W).
             models.CheckConstraint(condition=Q(late_limit_days__gte=1, late_limit_days__lte=LATE_LIMIT_MAX),
                                    name='chk_sensors_contract_late_limit'),
         ]
@@ -162,7 +172,9 @@ class DeadLetter(models.Model):
     """A message the ingest could not store, kept as evidence: its topic, why, its first 4096 bytes and how often the
     same message came (one row per connection, topic, reason and payload hash, counted). Beyond 1000 new rows per
     connection and hour the rest are counted on one row whose hash is 'overflow'. Readings are never capped. A person
-    marks one resolved; pruned after 90 days (`manage.py sensors_housekeeping`)."""
+    marks one resolved; pruned after 90 days (`manage.py sensors_housekeeping`). One refused as too old holds readings
+    (no reading is ever lost, the owner's rule): its whole message is kept (up to MAX_MESSAGE), it never folds into the
+    overflow row, and it is never pruned."""
 
     id = models.BigAutoField(primary_key=True)
     connection_id = models.UUIDField(_('Connection'))
@@ -190,8 +202,11 @@ class DeadLetter(models.Model):
             models.CheckConstraint(condition=Q(reason__in=DeadReason.values), name='chk_sensors_dead_letter_reason'),
             models.CheckConstraint(condition=Q(payload_sha256__regex=r'^[0-9a-f]{64}$') | Q(payload_sha256=OVERFLOW),
                                    name='chk_sensors_dead_letter_hash'),
-            # The first 4096 bytes are kept; the size is the whole message's.
-            models.CheckConstraint(condition=LessThanOrEqual(_octets(), MAX_PAYLOAD), name='chk_sensors_dead_letter_payload'),
+            # The first 4096 bytes are kept, the whole message of one refused as too old (it holds readings); the size is
+            # the whole message's.
+            models.CheckConstraint(condition=Q(LessThanOrEqual(_octets(), MAX_PAYLOAD))
+                                   | Q(Q(reason='too_old'), LessThanOrEqual(_octets(), MAX_MESSAGE)),
+                                   name='chk_sensors_dead_letter_payload'),
             models.CheckConstraint(condition=GreaterThanOrEqual(F('payload_len'), _octets()), name='chk_sensors_dead_letter_len'),
             models.CheckConstraint(condition=Q(count__gte=1), name='chk_sensors_dead_letter_count'),
             models.CheckConstraint(condition=Q(last_at__gte=F('first_at')), name='chk_sensors_dead_letter_times'),

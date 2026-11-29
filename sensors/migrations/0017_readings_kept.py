@@ -3,8 +3,8 @@
 - The retention policy sensors 0002 put on the readings (730 days) is removed, on an installation made before this
   migration as on a new one (0002 still adds it, and this removes it in the same run). Run, it deleted every reading
   older than 730 days without a copy (the panel's evidence, sonnet 19).
-- The ingest contract's `retention_days`, which promised that drop, goes with its check. The late limit stays as it is,
-  728 days at most: it is an owner decision still open (consensus D.1), so neither it nor its range changes here.
+- The ingest contract's `retention_days`, which promised that drop, goes with its check. The late limit keeps 728 days
+  and its range here; the owner's decision on it (60 days, consensus D.1) is sensors 0020.
 - A dead letter `too_old` is a message older than the late limit, said so (it said "older than the raw data is kept").
 - The contract's version goes to 2: a change of the contract moves it, and the ingest refuses any other
   (sensors/CONTRACT.md, sensors-ingest/src/config.rs `SCHEMA_VERSION`).

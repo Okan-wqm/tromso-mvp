@@ -14,12 +14,17 @@ its readings' rows here, a denser one less (README, Sensors, Storage: measured).
 
 Like the hour rollup: real time (`materialized_only = false`), made WITH NO DATA, refreshed by a policy every five minutes
 over the last 75 days (ending five minutes back), compressed after 90 days, segmented by channel in time order, set
-explicitly (sensors 0018: the default changed in TimescaleDB 2.25). The daily job `sensors_refresh_late` now refreshes
-both rollups from the policies' window back to the late limit and a day. The readings older than the policy's window
-when this runs (none on a new installation) are rolled up here once, so no stretch of them is left without its
-buckets: a rollup refreshed over its newest 75 days shows nothing for an older stretch it never refreshed (checked on
-2.17.2 and 2.32.1). Continuous aggregates cannot be made, nor refreshed, inside a transaction: not atomic, each statement
-a step of its own, with its reverse."""
+explicitly (sensors 0018: the default changed in TimescaleDB 2.25). The readings older than the policy's window when
+this runs (none on a new installation) are rolled up here once, a day into the window: a rollup refreshed over its
+newest 75 days shows nothing for an older stretch it never refreshed (checked on 2.17.2 and 2.32.1), and both refreshes
+round their windows inward to whole buckets, so ending this one at the window's start left one or two buckets between
+them out (the review of 2026-11-29, F1); a refresh twice over a stretch changes nothing. The daily job
+`sensors_refresh_late` refreshes both rollups over everything before the policies' window: a refresh touches only the
+stretches whose readings changed (a reading written there by hand, a stretch left out), so a day without one costs
+nothing, and no stretch of readings stays without its buckets for more than a day. It reached no further than the late
+limit only because raw chunks used to be dropped (a refresh over a dropped region empties the rollup there); nothing
+drops them now (sensors 0017; sensors/storage.py refuses any job that would). Continuous aggregates cannot be made,
+nor refreshed, inside a transaction: not atomic, each statement a step of its own, with its reverse."""
 from django.db import migrations
 
 FIVE = """
@@ -53,18 +58,15 @@ POLICIES_BACK = [
     "SELECT remove_compression_policy('sensors_rollup_5m', if_exists => true)",
     "SELECT remove_continuous_aggregate_policy('sensors_rollup_5m', if_exists => true)",
 ]
-# The daily job of sensors 0003, for both rollups (each refresh its own transaction: a job's procedure is called outside
-# a transaction block). What lies before the policies' window, back to the contract's late limit and a day.
+# The daily job of sensors 0003, for both rollups, over everything before the policies' window (each refresh its own
+# transaction: a job's procedure is called outside a transaction block).
 LATE_JOB = f"""CREATE OR REPLACE PROCEDURE sensors_refresh_late(job_id integer, config jsonb) LANGUAGE plpgsql AS $$
 DECLARE
-    since timestamptz := now() - make_interval(days => (SELECT late_limit_days + 1 FROM sensors_contract WHERE id = 1));
     rollup text;
 BEGIN
-    IF since < now() - INTERVAL '{WINDOW}' THEN
-        FOREACH rollup IN ARRAY ARRAY['sensors_rollup_5m', 'sensors_rollup_1h'] LOOP
-            CALL refresh_continuous_aggregate(rollup::regclass, since, now() - INTERVAL '{WINDOW}');
-        END LOOP;
-    END IF;
+    FOREACH rollup IN ARRAY ARRAY['sensors_rollup_5m', 'sensors_rollup_1h'] LOOP
+        CALL refresh_continuous_aggregate(rollup::regclass, NULL::timestamptz, now() - INTERVAL '{WINDOW}');
+    END LOOP;
 END
 $$"""
 LATE_JOB_BACK = f"""CREATE OR REPLACE PROCEDURE sensors_refresh_late(job_id integer, config jsonb) LANGUAGE plpgsql AS $$
@@ -76,8 +78,10 @@ BEGIN
     END IF;
 END
 $$"""
-# The readings older than the policy's window, once (nothing on a new installation, where it costs nothing).
-HISTORY = f"CALL refresh_continuous_aggregate('sensors_rollup_5m', NULL, now() - INTERVAL '{WINDOW}')"
+# The readings older than the policy's window, once, a day into it (nothing on a new installation, where it costs
+# nothing): the policy's first run starts at the window's start rounded up to a bucket, this ends rounded down.
+OVERLAP = '74 days'
+HISTORY = f"CALL refresh_continuous_aggregate('sensors_rollup_5m', NULL, now() - INTERVAL '{OVERLAP}')"
 
 
 class Migration(migrations.Migration):

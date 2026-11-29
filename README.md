@@ -4647,9 +4647,13 @@ the device.
   same day, B.1). `sensors_reading` is a hypertable in 7-day chunks, compressed after 14 days (per channel, newest
   first) and kept for ever: sensors 0017 removed the 730-day retention policy sensors 0002 had put on it (run, it
   deleted every reading older than 730 days with no copy anywhere), on an installation made before as on a new one, and
-  the ingest contract's `retention_days` with it (contract version 2; the late limit, an owner decision still open,
-  keeps its 728 days and its range). A dead letter refused as too old holds a reading and is kept for ever as well
-  (Running it). Primary key (channel, time) so a redelivered message is stored once; a row carries how many messages it
+  the ingest contract's `retention_days` with it (contract version 2). **The late limit is 60 days** (the owner's
+  decision of the same day, sensors 0020): a message whose device time is older is refused as too old; its CHECK holds
+  it from 1 to 73 days, so every reading the ingest takes lands a day inside the rollups' 75-day refresh window (L + 1 <
+  W). A dead letter refused as too old holds readings and keeps them: its whole message (up to the ingest's 65,536
+  bytes, where other reasons keep 4,096), its own row however many come in an hour (never folded into the overflow
+  row), kept for ever (Running it). Nothing turns it back into readings yet: a backlog older than 60 days waits there
+  for a person. Primary key (channel, time) so a redelivered message is stored once; a row carries how many messages it
   stands for and, for more than one, their sum, lowest and highest, so every mean is exact (a sum of sums over a sum of
   counts, never a mean of means). Quality is one bitset (`sensors/quality.py`): bad rows (out of range, device bad,
   maintenance, simulated) are stored as evidence and left out of everything drawn or judged.
@@ -4660,14 +4664,17 @@ the device.
   minutes (windows up to 10 hours at 600 buckets), the five-minute rollup up to an hour (up to 12.5 days), the hour
   rollup up to a day, and the site's local days from the hours (a day the clocks go back has 25 hours)
   (`read.tier_of`); a window's edge or a move inside a bucket is read from the raw readings for that part only
-  (`read.parts_of`). Each rollup is real time,
-  refreshes over the last 75 days (every five minutes, every hour), is compressed after 90 days and kept for
-  ever; a daily job takes later readings into both, back to the contract's late limit. Both are compressed per channel
+  (`read.parts_of`). Each rollup is real time, refreshes over the last 75 days (every five minutes, every hour), is
+  compressed after 90 days and kept for ever; a daily job refreshes both over everything before those 75 days (only
+  the stretches whose readings changed cost anything: a reading written there by hand, a stretch left out), so no
+  reading stays out of a rollup for more than a day. sensors 0019 rolled the readings older than the window up once, a
+  day into the window (the first refreshes round inward to whole buckets: ending at the window's start left a bucket or
+  two out). Both are compressed per channel
   in time order, said explicitly (sensors 0018): TimescaleDB 2.25 changed the default to no segmenting at all, and a
   new installation on 2.32.1 got its hour rollup unsegmented, reading a year's chart 5 to 13 times slower (the panel's
   A6); 0018 compresses any hour chunk compressed before again with the settings. No job drops raw data; were it ever
-  done by hand, a refresh over the dropped region would empty the rollups there (2.32.1 does,
-  `sensors.tests.test_timescale` holds it).
+  done by hand, a refresh over the dropped region (the daily job's, among others) would empty the rollups there
+  (2.32.1 does, `sensors.tests.test_timescale` holds it).
 - **Checked, not trusted**: `sensors/storage.py` is the one definition of the above (no retention job on the readings
   or a rollup; the readings and every rollup compressed per channel, the hypertables' settings and every compressed
   chunk's). The database check `sensors.W002`, `manage.py sensors_storage --check` in the heartbeat every five minutes

@@ -16,6 +16,7 @@ from django.utils import timezone
 from sensors import quality
 from sensors.models import (Calibration, Channel, ChannelState, Contract, DeadLetter, Device, DeviceState,
                             IngestStatus, QualityFlag)
+from sensors.models.runtime import MAX_MESSAGE, MAX_PAYLOAD
 
 from . import SensorsCase, make_channel, make_connection, make_device, make_format, one, rows
 
@@ -134,19 +135,21 @@ class ContractRowTests(TestCase):
     def test_one_row_with_the_version_and_the_defaults(self):
         contract = Contract.objects.get()
         self.assertEqual((contract.pk, contract.schema_version, contract.future_skew_s, contract.late_limit_days),
-                         (1, 2, 60, 728))
+                         (1, 2, 60, 60))
 
-    def test_no_retention_is_promised_and_the_late_limit_keeps_its_range(self):
-        # Nothing deletes readings by age (sensors 0017): the contract has no retention, and the late limit, an owner
-        # decision still open, keeps the range it had beside the 730-day retention: 1 to 728 days.
+    def test_no_retention_is_promised_and_the_late_limit_stays_inside_the_refresh_window(self):
+        # Nothing deletes readings by age (sensors 0017): the contract has no retention. The late limit is the owner's 60
+        # days (sensors 0020), held from 1 to 73: a day inside the rollups' 75-day refresh window (L + 1 < W).
         self.assertNotIn('retention_days', [field.name for field in Contract._meta.get_fields()])
         self.assertNotIn('retention_days', [column.name for column in connection.introspection.get_table_description(
             connection.cursor(), 'sensors_contract')])
         from django.db import IntegrityError, transaction
         with self.assertRaises(IntegrityError), transaction.atomic():
-            Contract.objects.update(late_limit_days=729)
+            Contract.objects.update(late_limit_days=74)
         with self.assertRaises(IntegrityError), transaction.atomic():
             Contract.objects.update(late_limit_days=0)
+        Contract.objects.update(late_limit_days=73)
+        self.assertEqual(Contract.objects.get().late_limit_days, 73)
 
     def test_a_second_row_is_refused(self):
         from django.db import IntegrityError, transaction
@@ -241,6 +244,24 @@ class RuntimeTableTests(SensorsCase):
         self.refused('chk_sensors_dead_letter_times', lambda: DeadLetter.objects.create(
             **{**fields, 'payload_sha256': 'e' * 64, 'last_at': now - timedelta(seconds=1)}))
         DeadLetter.objects.create(**{**fields, 'payload_sha256': 'overflow', 'payload': b''})
+
+    def test_a_dead_letter_refused_as_too_old_keeps_its_whole_message(self):
+        """It holds readings (no reading is ever lost, the owner's rule): up to the largest message the ingest takes
+        (MAX_MESSAGE, its decode::MAX_PAYLOAD), where every other reason keeps 4096 bytes (sensors 0020)."""
+        now = timezone.now()
+        whole = b'x' * MAX_MESSAGE
+        fields = dict(connection_id=self.connection.pk, topic='farm/x', reason='too_old', first_at=now, last_at=now,
+                      payload_sha256=hashlib.sha256(whole).hexdigest(), payload=whole, payload_len=len(whole))
+        DeadLetter.objects.create(**fields)
+        self.assertEqual(len(bytes(DeadLetter.objects.get(reason='too_old').payload)), MAX_MESSAGE)
+        self.refused('chk_sensors_dead_letter_payload', lambda: DeadLetter.objects.create(
+            **{**fields, 'payload_sha256': 'f' * 64, 'payload': whole + b'x', 'payload_len': MAX_MESSAGE + 1}))
+        self.refused('chk_sensors_dead_letter_payload', lambda: DeadLetter.objects.create(
+            **{**fields, 'reason': 'bad_value', 'payload_sha256': 'e' * 64, 'payload': b'x' * (MAX_PAYLOAD + 1),
+               'payload_len': MAX_PAYLOAD + 1}))
+        self.assertEqual(MAX_MESSAGE, 64 * 1024)          # the ingest's decode::MAX_PAYLOAD
+        ingest = (Path(settings.BASE_DIR) / 'sensors-ingest' / 'src' / 'decode.rs').read_text(encoding='utf-8')
+        self.assertIn('pub const MAX_PAYLOAD: usize = 64 * 1024;', ingest)
 
     def test_the_writer_gets_its_defaults_from_the_database(self):
         with connection.cursor() as cursor:

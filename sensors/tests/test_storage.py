@@ -23,6 +23,11 @@ def execute(sql, params=None):
         cursor.execute(sql, params)
 
 
+# Every column of the hour rollup: its values compared whole (the review of 2026-11-29, F4).
+HOUR_COLUMNS = ('SELECT channel_no, bucket, n, sum_v, vmin, vmax, vlast, first_ts, last_ts, rows '
+                'FROM sensors_rollup_1h ')
+
+
 def insert(rows_):
     """(channel_no, ts, value, quality) rows, one statement each (the ingest's rule)."""
     for row in rows_:
@@ -173,8 +178,7 @@ class StorageMigrationTests(TransactionTestCase):
                 for channel in (424245, 424246) for minute in range(0, 180, 7)])
         execute("CALL refresh_continuous_aggregate('sensors_rollup_1h', %s, %s)",
                 [self.OLD - timedelta(days=1), self.OLD + timedelta(days=1)])
-        before = rows('SELECT channel_no, bucket, n, sum_v, vmin, vmax, vlast FROM sensors_rollup_1h '
-                      'WHERE channel_no IN (424245, 424246) ORDER BY 1, 2')
+        before = rows(HOUR_COLUMNS + 'WHERE channel_no IN (424245, 424246) ORDER BY 1, 2')
         self.assertEqual(len(before), 6)
         _schema, materialized = storage.rollups()['sensors_rollup_1h']
         chunks = [chunk for (chunk,) in rows(
@@ -191,5 +195,25 @@ class StorageMigrationTests(TransactionTestCase):
                               "WHERE format('%%I.%%I', chunk_schema, chunk_name) = %s", chunks), [(True,)])
         self.assertEqual(rows('SELECT segmentby, orderby FROM timescaledb_information.chunk_compression_settings '
                               'WHERE chunk = %s::regclass', chunks), [('channel_no', 'bucket')])
-        self.assertEqual(rows('SELECT channel_no, bucket, n, sum_v, vmin, vmax, vlast FROM sensors_rollup_1h '
-                              'WHERE channel_no IN (424245, 424246) ORDER BY 1, 2'), before)
+        self.assertEqual(rows(HOUR_COLUMNS + 'WHERE channel_no IN (424245, 424246) ORDER BY 1, 2'), before)
+
+    def test_no_five_minute_bucket_is_left_out_where_the_backfill_meets_the_policy(self):
+        """sensors 0019 in its own order on an installation with readings across the policy's window start (75 days
+        back): the one-time backfill, then the refresh policy's first run. Both round their windows inward to whole
+        buckets; the backfill ended at the window's start and left the buckets between the two out for good (the
+        review of 2026-11-29, F1). Every five minutes holding a reading has its bucket, none of them real time."""
+        self.migrate([('sensors', '0018_rollup_compressed_per_channel')])
+        execute("INSERT INTO sensors_reading (channel_no, ts, value) SELECT 424247, t, 7 FROM generate_series("
+                "date_trunc('minute', now()) - INTERVAL '76 days', now() - INTERVAL '73 days', INTERVAL '1 minute') t")
+        self.migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
+        job = one("SELECT j.job_id FROM timescaledb_information.jobs j JOIN timescaledb_information.continuous_aggregates "
+                  "c ON j.hypertable_name = c.view_name WHERE c.view_name = 'sensors_rollup_5m' "
+                  "AND j.proc_name = 'policy_refresh_continuous_aggregate'")
+        execute('CALL run_job(%s)', [job])
+        wanted = rows("SELECT DISTINCT time_bucket(INTERVAL '5 minutes', ts) FROM sensors_reading "
+                      'WHERE channel_no = 424247 ORDER BY 1')
+        schema, materialized = storage.rollups()['sensors_rollup_5m']
+        table = f'{connection.ops.quote_name(schema)}.{connection.ops.quote_name(materialized)}'
+        self.assertEqual(rows(f'SELECT bucket FROM {table} WHERE channel_no = 424247 ORDER BY 1'), wanted)
+        self.assertEqual(rows('SELECT bucket FROM sensors_rollup_5m WHERE channel_no = 424247 ORDER BY 1'), wanted)
+        self.assertGreater(len(wanted), 800)

@@ -61,11 +61,12 @@ Every statement that changes `sensors_connection`, `sensors_payload_format`, `se
 ## `sensors_contract` (one row, id = 1)
 
 `schema_version` (2), `config_epoch` bigint, `future_skew_s` (60: a device time further in the future than this is
-replaced by the receive time and flagged 4), `late_limit_days` (728: a message whose device time is older than this many
-days is dead-lettered `too_old`; a CHECK keeps it from 1 to 728, the range it had beside the raw retention, an owner
-decision still open; the rollups' daily job takes in late readings back to it and a day). Version 2 (sensors 0017): the
-column `retention_days` is gone with the retention policy it stood for: sensor data is never deleted by age, so the
-contract promises no drop (the owner's rule of 2026-11-29).
+replaced by the receive time and flagged 4), `late_limit_days` (60, the owner's decision of 2026-11-29: a message whose
+device time is older than this many days is dead-lettered `too_old`, its whole message kept; a CHECK keeps it from 1 to
+73, so every reading the ingest takes lands a day inside the rollups' 75-day refresh window and the next policy run
+takes it in; with no configuration loaded the ingest's `timerule::DEFAULT_LIMITS` say the same 60 days). Version 2
+(sensors 0017): the column `retention_days` is gone with the retention policy it stood for: sensor data is never
+deleted by age, so the contract promises no drop (the owner's rule of 2026-11-29).
 
 ## Quality bits (`sensors_quality_flag`, `sensors/quality.py`)
 
@@ -129,16 +130,17 @@ foreign key. The ingest never updates or deletes a reading.
   heartbeat and shows both counters.
 - `sensors_dead_letter` (id bigint identity): `connection_id`, `device_id` (NULL when no device matched), `topic`,
   `reason` (one of `not_json, no_route, no_channel_match, missing_time, bad_time, too_old, missing_value, bad_value,
-  oversize`), `payload_sha256` (64 lowercase hex, or `overflow`), `payload` (at most the first 4096 bytes),
-  `payload_len` (the whole message's size, at least the stored bytes), `count` (default 1), `first_at`, `last_at`
-  (`last_at >= first_at`), `resolved_at`, `resolved_by` (Django's, set by a person). Unique
-  `(connection_id, topic, reason, payload_sha256)`: write with
+  oversize`), `payload_sha256` (64 lowercase hex, or `overflow`), `payload` (at most the first 4096 bytes; for
+  `too_old` the whole message, up to 65,536 bytes), `payload_len` (the whole message's size, at least the stored
+  bytes), `count` (default 1), `first_at`, `last_at` (`last_at >= first_at`), `resolved_at`, `resolved_by` (Django's,
+  set by a person). Unique `(connection_id, topic, reason, payload_sha256)`: write with
   `ON CONFLICT (connection_id, topic, reason, payload_sha256) DO UPDATE SET count = sensors_dead_letter.count + 1,
   last_at = EXCLUDED.last_at`. Beyond 1000 new rows per connection and hour, further distinct messages are counted on
-  the row with `payload_sha256 = 'overflow'` (empty payload). Readings are never capped. Django deletes rows older
-  than 90 days (`manage.py sensors_housekeeping`), but never one `too_old`: it holds a reading, kept for ever. With one
-  subscription per device topic, `no_route` cannot occur (a message on a topic no device has never reaches the
-  ingest); the reason stays for a wider subscription later.
+  the row with `payload_sha256 = 'overflow'` (empty payload), but never a `too_old` one: it holds readings, so each
+  keeps its own row and its whole message however many come (`pipeline::holds_readings`; no reading is ever lost).
+  Readings are never capped. Django deletes rows older than 90 days (`manage.py sensors_housekeeping`), but never a
+  `too_old` one: kept for ever. With one subscription per device topic, `no_route` cannot occur (a message on a topic
+  no device has never reaches the ingest); the reason stays for a wider subscription later.
 
 ## The broker's files
 

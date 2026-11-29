@@ -446,7 +446,7 @@ pub(crate) mod tests {
     use super::*;
 
     pub fn contract() -> Contract {
-        Contract { schema_version: 2, config_epoch: 7, future_skew_s: 60, late_limit_days: 728 }
+        Contract { schema_version: 2, config_epoch: 7, future_skew_s: 60, late_limit_days: 60 }
     }
 
     pub fn row(conn: u128, device: u128, topic: &str, channel_no: i32) -> ViewRow {

@@ -103,7 +103,7 @@ struct DecodedSample {
 async fn decode(State(state): State<AppState>, Json(req): Json<DecodeRequest>) -> Json<serde_json::Value> {
     let limits = current(&state)
         .map(|c| Limits { future_skew_s: c.contract.future_skew_s, late_limit_days: c.contract.late_limit_days })
-        .unwrap_or(Limits { future_skew_s: 60, late_limit_days: 728 });
+        .unwrap_or(timerule::DEFAULT_LIMITS);
     let received_at = req.received_at.unwrap_or_else(Ts::now);
     let d = crate::decode::decode(&req.format, &req.channels, req.payload.as_bytes());
     let mut faults = d.faults.clone();

@@ -11713,11 +11713,11 @@ msgstr "Fuel-oil"
 msgid "Older"
 msgstr "Daha eski"
 
+msgid "Older than the late limit"
+msgstr "Gecikme sınırından eski"
+
 msgid "Older than the newest stored value of the channel when it arrived."
 msgstr "Geldiğinde kanalın saklanan en yeni değerinden daha eski."
-
-msgid "Older than the raw data is kept"
-msgstr "Ham verinin saklanma süresinden daha eski"
 
 #, python-format
 msgid ""
@@ -13146,9 +13146,6 @@ msgstr "Puan"
 
 msgid "Ration"
 msgstr "Rasyon"
-
-msgid "Raw retention (days)"
-msgstr "Ham veri saklama süresi (gün)"
 
 msgid "Read"
 msgstr "Görüntüle"

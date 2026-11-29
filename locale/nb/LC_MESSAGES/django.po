@@ -11681,11 +11681,11 @@ msgstr "Olje"
 msgid "Older"
 msgstr "Eldre"
 
+msgid "Older than the late limit"
+msgstr "Eldre enn grensen for sen ankomst"
+
 msgid "Older than the newest stored value of the channel when it arrived."
 msgstr "Eldre enn kanalens nyeste lagrede verdi da den kom."
-
-msgid "Older than the raw data is kept"
-msgstr "Eldre enn rådata beholdes"
 
 #, python-format
 msgid ""
@@ -13112,9 +13112,6 @@ msgstr "Vurdering"
 
 msgid "Ration"
 msgstr "Rasjon"
-
-msgid "Raw retention (days)"
-msgstr "Lagringstid for rådata (dager)"
 
 msgid "Read"
 msgstr "Les"

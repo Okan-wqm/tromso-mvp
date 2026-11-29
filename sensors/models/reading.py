@@ -9,9 +9,10 @@ from .channel import finite
 
 class Reading(models.Model):
     """One stored value of a channel at the device's time: the hypertable `sensors_reading` (7-day chunks, compressed
-    after 14 days, kept 730 days). Written only by the ingest service; a row stands for `n` messages, and for n > 1 it
-    carries the run's sum, lowest and highest (the messages not stored since the previous row, and this one), so
-    averages are exact. Only clean readings (sensors/quality.py) reach the rollups, the latest value and the charts."""
+    after 14 days, kept for ever: nothing deletes it by age, sensors 0017). Written only by the ingest service; a row
+    stands for `n` messages, and for n > 1 it carries the run's sum, lowest and highest (the messages not stored since
+    the previous row, and this one), so averages are exact. Only clean readings (sensors/quality.py) reach the rollups,
+    the latest value and the charts."""
 
     pk = models.CompositePrimaryKey('channel_no', 'ts')
     channel_no = models.IntegerField(_('Channel number'))

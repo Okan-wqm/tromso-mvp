@@ -10,7 +10,7 @@ use thiserror::Error;
 use uuid::Uuid;
 
 /// The contract version this build understands (`sensors_contract.schema_version`).
-pub const SCHEMA_VERSION: i32 = 1;
+pub const SCHEMA_VERSION: i32 = 2;
 
 /// The view's columns, in order: the ingest's copy of the contract, compared with the database by a test.
 pub const VIEW_COLUMNS: [&str; 36] = [
@@ -57,8 +57,7 @@ pub struct Contract {
     pub schema_version: i32,
     pub config_epoch: i64,
     pub future_skew_s: i64,
-    pub retention_days: i64,
-    /// Days back a device time may be before the message is `too_old` (two days inside the retention).
+    /// Days back a device time may be before the message is `too_old` (the late limit; nothing is deleted by age).
     pub late_limit_days: i64,
 }
 
@@ -382,7 +381,7 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<Config, ConfigE
         .await?;
     let c = tx
         .query_opt(
-            "SELECT schema_version, config_epoch, future_skew_s, retention_days, late_limit_days FROM sensors_contract \n             WHERE id = 1",
+            "SELECT schema_version, config_epoch, future_skew_s, late_limit_days FROM sensors_contract \n             WHERE id = 1",
             &[],
         )
         .await?
@@ -391,8 +390,7 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<Config, ConfigE
         schema_version: c.try_get(0)?,
         config_epoch: c.try_get(1)?,
         future_skew_s: i64::from(c.try_get::<_, i32>(2)?),
-        retention_days: i64::from(c.try_get::<_, i32>(3)?),
-        late_limit_days: i64::from(c.try_get::<_, i32>(4)?),
+        late_limit_days: i64::from(c.try_get::<_, i32>(3)?),
     };
     let sql = format!(
         "SELECT {} FROM sensors_ingest_config ORDER BY channel_no, valid_from NULLS FIRST",
@@ -448,7 +446,7 @@ pub(crate) mod tests {
     use super::*;
 
     pub fn contract() -> Contract {
-        Contract { schema_version: 1, config_epoch: 7, future_skew_s: 60, retention_days: 730, late_limit_days: 728 }
+        Contract { schema_version: 2, config_epoch: 7, future_skew_s: 60, late_limit_days: 728 }
     }
 
     pub fn row(conn: u128, device: u128, topic: &str, channel_no: i32) -> ViewRow {
@@ -589,8 +587,8 @@ pub(crate) mod tests {
     #[test]
     fn another_contract_version_refuses_to_run() {
         let mut c = contract();
-        c.schema_version = 2;
-        assert!(matches!(build(c, vec![]), Err(ConfigError::Version { found: 2, expected: 1 })));
+        c.schema_version = 3;
+        assert!(matches!(build(c, vec![]), Err(ConfigError::Version { found: 3, expected: 2 })));
     }
 
     #[test]

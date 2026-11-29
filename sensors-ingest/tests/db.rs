@@ -23,7 +23,7 @@ fn serial() -> std::sync::MutexGuard<'static, ()> {
 }
 
 fn t0() -> Ts {
-    // twenty days ago at a whole second: inside the retention, before compression, reproducible keys
+    // twenty days ago at a whole second: before compression, reproducible keys
     let t = Ts::now() - Duration::days(20);
     Ts::from_unix_secs(t.unix_secs()).unwrap()
 }
@@ -152,8 +152,8 @@ async fn config_loads_through_the_view_with_epochs_and_routes() {
     let mut c = ingest(&url).await;
     let cfg = config::load(&mut c).await.unwrap();
     assert!(cfg.rejected.is_empty(), "{:?}", cfg.rejected);
-    assert_eq!(cfg.contract.schema_version, 1);
-    assert_eq!((cfg.contract.future_skew_s, cfg.contract.retention_days, cfg.contract.late_limit_days), (60, 730, 728));
+    assert_eq!(cfg.contract.schema_version, 2);
+    assert_eq!((cfg.contract.future_skew_s, cfg.contract.late_limit_days), (60, 728));
     let mut nos = cfg.channel_nos();
     nos.sort();
     assert_eq!(nos, vec![s.ch_a, s.ch_b, ch_do]);

@@ -46,7 +46,8 @@ SCREENS = {
         columns={'*': computed('the ingest service\'s heartbeat per connection')}),
     'DeadLetter': Screen(
         create=no(INGEST), edit=(dead_letter_resolve,),
-        delete=no('pruned after 90 days by manage.py sensors_housekeeping'),
+        delete=no('pruned after 90 days by manage.py sensors_housekeeping, but one refused as too old: it holds a '
+                  'reading and is kept for ever'),
         read=(dead_letters, home),
         note='The message is evidence: only its resolution is set, by a person (logged).',
         columns={'*': computed('what the ingest service could not store, counted'),
@@ -62,7 +63,7 @@ SCREENS = {
                                      'check_sensors')}),
     'Reading': Screen(
         create=no(INGEST), edit=no('a reading is never changed: stored values are calibrated at the device time'),
-        delete=no('dropped with its chunk after the raw retention (730 days), never one by one'),
+        delete=no('kept for ever: sensor data is never deleted by age (sensors 0017), nor one by one'),
         read=no('read through the rollups and the reads of sensors/read.py, never through the database viewer'),
         note='A TimescaleDB hypertable; left out of the database viewer (billions of rows).',
         columns={'*': computed('the stored value of a channel at the device\'s time, with the run it closes')}),

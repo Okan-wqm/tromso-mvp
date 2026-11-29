@@ -1,8 +1,9 @@
 """Running the sensors: the broker's passwd and acl files written from the rows (manage.py sensor_broker_sync), the ingest
 role made able to sign in from a secret file (manage.py sensors_ingest_role), the dead letters page (the payload shown
-escaped, as text and hex; a person resolves one, logged), the old dead letters pruned (manage.py sensors_housekeeping), and
-the overview's tiles from the runtime tables (the ingest alive or not, devices online, channels stale, dead letters of the
-last day), each for the right that may read it."""
+escaped, as text and hex; a person resolves one, logged), the old dead letters pruned (manage.py sensors_housekeeping),
+those refused as too old kept, and the overview's tiles from the runtime tables (the ingest alive or not, devices online,
+channels stale, dead letters of the last day), each for the right that may read it."""
+import hashlib
 import tempfile
 from datetime import timedelta
 from io import StringIO
@@ -189,6 +190,21 @@ class DeadLetterTests(SensorsCase):
                                   payload_sha256='b' * 64, payload=b'x', payload_len=1, first_at=old, last_at=old)
         call_command('sensors_housekeeping', stdout=StringIO())
         self.assertEqual(list(DeadLetter.objects.values_list('topic', flat=True)), ['farm/x'])
+
+    def test_housekeeping_keeps_every_message_refused_as_too_old_whatever_its_age(self):
+        """A `too_old` dead letter holds a real reading (older than the late limit): sensor data is never deleted by age
+        (the sensor-tiers consensus, B.6), resolved or not. Every other reason past 90 days goes, as before."""
+        ancient = timezone.now() - timedelta(days=3650)
+        for topic, reason, resolved in (('farm/old', 'too_old', None), ('farm/old-done', 'too_old', ancient),
+                                        ('farm/value', 'bad_value', None), ('farm/route', 'no_route', ancient)):
+            DeadLetter.objects.create(connection_id=self.connection.pk, topic=topic, reason=reason,
+                                      payload_sha256=hashlib.sha256(topic.encode()).hexdigest(), payload=b'{}',
+                                      payload_len=2, first_at=ancient, last_at=ancient, resolved_at=resolved)
+        out = StringIO()
+        call_command('sensors_housekeeping', stdout=out)
+        self.assertEqual(sorted(DeadLetter.objects.values_list('topic', flat=True)),
+                         ['farm/old', 'farm/old-done', 'farm/x'])
+        self.assertIn('2 dead letters older than 90 days deleted', out.getvalue())
 
 
 class OverviewTests(SensorsCase):

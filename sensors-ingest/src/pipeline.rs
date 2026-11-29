@@ -306,8 +306,8 @@ mod tests {
     }
 
     #[test]
-    fn too_old_is_measured_by_the_late_limit_not_the_retention() {
-        // 729 days: inside the 730-day retention, beyond the 728-day late limit
+    fn too_old_is_measured_by_the_late_limit() {
+        // 729 days: one day beyond the 728-day late limit
         let old = msg(serde_json::json!({"ts": iso(now() - Duration::days(729)), "v1": 1.0}), now());
         let edge = msg(serde_json::json!({"ts": iso(now() - Duration::days(728)), "v1": 1.0}), now());
         let out = process(&cfg(), &HashMap::new(), &mut DeadLimiter::new(10), &[old, edge]);

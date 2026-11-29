@@ -9,21 +9,22 @@ from django.utils.translation import gettext_lazy as _
 
 
 MAX_PAYLOAD = 4096
+# The longest late limit (days): two days inside the raw retention of 730 days the contract had until migration 0017.
+LATE_LIMIT_MAX = 728
 
 
 class Contract(models.Model):
     """The one row both sides of the contract read: its version, the configuration's epoch (a trigger moves it and
     notifies channel `sensors_config` on every change of a table the ingest reads), how far in the future a device's
-    time may be before it is replaced by the receive time, how long raw readings are kept (a test keeps it equal to
-    the retention policy) and how old a message may be before it is refused as too old (two days inside the
-    retention, so every message taken in also reaches the rollups)."""
+    time may be before it is replaced by the receive time, and how old a message may be before it is refused as too
+    old (the late limit; the rollups' daily job takes in late readings back to it, migration 0003). Nothing deletes
+    readings by age (the owner's rule of 2026-11-29, migration 0017), so the contract holds no retention."""
 
     id = models.SmallIntegerField(primary_key=True, db_default=1)
     schema_version = models.IntegerField(_('Contract version'))
     config_epoch = models.BigIntegerField(_('Configuration epoch'), db_default=0)
     future_skew_s = models.IntegerField(_('Allowed future skew (seconds)'), db_default=60)
-    retention_days = models.IntegerField(_('Raw retention (days)'), db_default=730)
-    late_limit_days = models.IntegerField(_('Late limit (days)'), db_default=728)
+    late_limit_days = models.IntegerField(_('Late limit (days)'), db_default=LATE_LIMIT_MAX)
 
     class Meta:
         db_table = 'sensors_contract'
@@ -33,10 +34,9 @@ class Contract(models.Model):
             models.CheckConstraint(condition=Q(id=1), name='chk_sensors_contract_singleton'),
             models.CheckConstraint(condition=Q(future_skew_s__gte=0, future_skew_s__lte=3600),
                                    name='chk_sensors_contract_skew'),
-            models.CheckConstraint(condition=Q(retention_days__gte=3), name='chk_sensors_contract_retention'),
-            # Two days inside the retention: the daily late refresh looks one day past the limit and must never reach a
-            # region whose raw chunks are dropped (a refresh there would empty the rollups; migration 0003).
-            models.CheckConstraint(condition=Q(late_limit_days__gte=1, late_limit_days__lte=F('retention_days') - 2),
+            # The range the late limit had beside the 730-day retention, kept as it was: the limit is an owner decision
+            # still open (the sensor-tiers consensus, D.1), so dropping the retention changes neither it nor its range.
+            models.CheckConstraint(condition=Q(late_limit_days__gte=1, late_limit_days__lte=LATE_LIMIT_MAX),
                                    name='chk_sensors_contract_late_limit'),
         ]
 
@@ -145,7 +145,7 @@ class DeadReason(models.TextChoices):
     NO_CHANNEL_MATCH = 'no_channel_match', _('No channel of the device matches')
     MISSING_TIME = 'missing_time', _('The time is missing')
     BAD_TIME = 'bad_time', _('The time cannot be read')
-    TOO_OLD = 'too_old', _('Older than the raw data is kept')
+    TOO_OLD = 'too_old', _('Older than the late limit')
     MISSING_VALUE = 'missing_value', _('The value is missing')
     BAD_VALUE = 'bad_value', _('The value is not a number')
     OVERSIZE = 'oversize', _('The message is too large')

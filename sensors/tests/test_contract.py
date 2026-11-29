@@ -133,12 +133,15 @@ class ViewTests(SensorsCase):
 class ContractRowTests(TestCase):
     def test_one_row_with_the_version_and_the_defaults(self):
         contract = Contract.objects.get()
-        self.assertEqual((contract.pk, contract.schema_version, contract.future_skew_s, contract.retention_days,
-                          contract.late_limit_days), (1, 1, 60, 730, 728))
+        self.assertEqual((contract.pk, contract.schema_version, contract.future_skew_s, contract.late_limit_days),
+                         (1, 2, 60, 728))
 
-    def test_a_message_is_refused_as_too_old_two_days_before_the_raw_data_is_dropped(self):
-        # The rollups take in late readings up to a day past the limit and never reach the dropped region (sensors
-        # migration 0003): the limit stays at least two days inside the retention.
+    def test_no_retention_is_promised_and_the_late_limit_keeps_its_range(self):
+        # Nothing deletes readings by age (sensors 0017): the contract has no retention, and the late limit, an owner
+        # decision still open, keeps the range it had beside the 730-day retention: 1 to 728 days.
+        self.assertNotIn('retention_days', [field.name for field in Contract._meta.get_fields()])
+        self.assertNotIn('retention_days', [column.name for column in connection.introspection.get_table_description(
+            connection.cursor(), 'sensors_contract')])
         from django.db import IntegrityError, transaction
         with self.assertRaises(IntegrityError), transaction.atomic():
             Contract.objects.update(late_limit_days=729)

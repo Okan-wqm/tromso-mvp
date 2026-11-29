@@ -4643,8 +4643,12 @@ the device.
 
 ### Storage
 
-- `sensors_reading`: a hypertable in 7-day chunks, compressed after 14 days (per channel, newest first), dropped after
-  730 days; primary key (channel, time) so a redelivered message is stored once; a row carries how many messages it stands
+- `sensors_reading`: a hypertable in 7-day chunks, compressed after 14 days (per channel, newest first), kept for ever:
+  sensor data is never deleted by age (the owner's rule of 2026-11-29). Sensors 0017 removed the 730-day retention policy
+  sensors 0002 had put on it (run, it deleted every reading older than 730 days with no copy), on an installation made
+  before as on a new one, and the ingest contract's `retention_days` with it (contract version 2; the late limit, an
+  owner decision still open, keeps its 728 days and its range). A dead letter refused as too old holds a reading and is
+  kept for ever too (Running it). Primary key (channel, time) so a redelivered message is stored once; a row carries how many messages it stands
   for and, for more than one, their sum, lowest and highest, so every mean is exact (a sum of sums over a sum of counts,
   never a mean of means). Quality is one bitset (`sensors/quality.py`): bad rows (out of range, device bad, maintenance,
   simulated) are stored as evidence and left out of everything drawn or judged.
@@ -4652,13 +4656,13 @@ the device.
   minute it held as many rows as the raw table, failing the plan's 40 % gate, so the owner removed it). Charts take the
   raw readings bucketed below an hour, the hour rollup up to a day, and the site's local days from the hours (a day the
   clocks go back has 25 hours). The rollup refreshes every hour over the last 75 days and is compressed after 90; a daily
-  job takes in later readings back to the contract's late limit (728 days). The refresh never reaches back into dropped
-  raw data: TimescaleDB invalidates a dropped region and a refresh there empties the rollup (2.32.1 does,
-  `sensors.tests.test_timescale` holds it).
+  job takes in later readings back to the contract's late limit (728 days). No job drops raw data; were it ever done by
+  hand, a refresh over the dropped region would empty the rollup there (2.32.1 does, `sensors.tests.test_timescale`
+  holds it).
 - Late or old readings are written one row per statement. TimescaleDB 2.17.2 silently dropped the remaining rows of a
   multi-row `INSERT ... ON CONFLICT` that met a compressed chunk; 2.32.1, the release everything runs on now, keeps
   them (`sensors/tests/test_timescale.py` pins it), and one row per statement stays the ingest's rule. Nothing in the
-  application deletes readings (retention drops whole chunks).
+  application deletes readings.
 - A value is fresh while both its device time and its receipt are within the channel's freshness (its fresh heartbeats): a
   gateway replaying an old backlog delivers values received now but measured long ago, which are not fresh.
 - The database viewer counts a hypertable by the database's estimate and leaves the readings out (billions of rows).
@@ -4682,8 +4686,9 @@ the device.
   or the system, a simulator credential with its secret shown once); it is idempotent, touches only what it made (found
   again by its connection's client id, its format's name and its credential's user name), and `--remove` deletes exactly that.
 - `manage.py check_sensors [--loop 60]` checks the alarm rules; `manage.py check --database default` warns of a channel of
-  a judged water quantity without an active "No fresh value" rule (`sensors.W001`); `manage.py sensors_housekeeping` (daily) deletes dead
-  letters older than 90 days.
+  a judged water quantity without an active "No fresh value" rule (`sensors.W001`); `manage.py sensors_housekeeping`
+  (daily) deletes dead letters older than 90 days, never one refused as too old (it holds a reading, kept for ever like
+  the readings).
 - `manage.py bench_sensors --confirm-database NAME` writes synthetic readings into a database named on the command line
   (never a farm's) and prints the storage and read figures, the replay's page and its diagrams included (`--frames`,
   `--measure-only` to time rows already there, refreshed and compressed).
@@ -7468,7 +7473,7 @@ under the wrong kind, fails.
 | `run_alarms` | alarms | product | One pass of the alarms and one round through the outbox, now: opens, clears, notifies, escalates, sends | An operator; the worker runs the same for as long as it runs |
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
 | `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs, every hour, once the production deployment has landed; by hand until then (the pages only read and say when it is behind) |
-| `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago | A daily job |
+| `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings) | A daily job |
 | `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | An operator, after the sensors configuration changed (the broker reloads the files) |
 | `sensors_ingest_role` | sensors | product | Lets the ingest's database role sign in with the password in a file, or stops it | An operator, at set-up |
 | `hr_roles` | hr | product | Creates the Production manager and Production worker roles when missing | An operator, at set-up |

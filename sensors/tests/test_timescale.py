@@ -1,7 +1,7 @@
 """The TimescaleDB objects of the sensors, checked in the catalogue and by behaviour (spikes S0b to S0d, kept as tests):
-the readings hypertable with its chunk interval, compression and retention; a managed model with a composite primary
-key read and written through the ORM; a late row and a redelivered row into a compressed chunk; the licence of the
-pinned image's build; the hour continuous aggregate over the readings (the plan's gate removed the minute tier) with
+the readings hypertable with its chunk interval and compression, and no retention; a managed model with a composite
+primary key read and written through the ORM; a late row and a redelivered row into a compressed chunk; the licence of
+the pinned image's build; the hour continuous aggregate over the readings (the plan's gate removed the minute tier) with
 its policies, exact against a direct computation over the unreduced stream, bad rows left out; and a refresh after raw
 chunks are dropped keeps the rollups."""
 import json
@@ -13,7 +13,7 @@ from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from sensors import quality
-from sensors.models import Contract, Reading
+from sensors.models import Reading
 
 from . import one, rows
 
@@ -101,12 +101,12 @@ class HypertableTests(TestCase):
                         "ORDER BY attname")
         self.assertEqual(settings, [('channel_no', 1, None, None), ('ts', None, 1, False)])
 
-    def test_the_policies_compress_after_14_days_and_drop_after_the_contracts_retention(self):
+    def test_the_one_policy_compresses_after_14_days_and_none_drops(self):
+        # Sensor data is never deleted by age (the owner's rule, sensors 0017): the compression policy is the only job.
         jobs = {name: json.loads(config) for name, config in rows(
             "SELECT proc_name, config FROM timescaledb_information.jobs WHERE hypertable_name = 'sensors_reading'")}
+        self.assertEqual(list(jobs), ['policy_compression'])
         self.assertEqual(jobs['policy_compression']['compress_after'], '14 days')
-        retention_days = Contract.objects.get().retention_days
-        self.assertEqual(jobs['policy_retention']['drop_after'], f'{retention_days} days')
 
     def test_the_licence_of_the_build_is_timescales_community_licence(self):
         # Compression, continuous aggregates and policies are TSL features: the -oss build lacks them.
@@ -312,7 +312,7 @@ class RollupRefreshTests(TransactionTestCase):
         # job reaches it: the policy looks 75 days back, the late job no further than the late limit and a day.
         self.run_job('policy_refresh_continuous_aggregate', 'sensors_rollup_1h')
         with connection.cursor() as cursor:                      # the drop as if it happened two years on
-            cursor.execute('UPDATE sensors_contract SET late_limit_days = 1, retention_days = 3')
+            cursor.execute('UPDATE sensors_contract SET late_limit_days = 1')
         self.run_job('sensors_refresh_late')
         self.assertEqual(rows('SELECT n, sum_v FROM sensors_rollup_1h WHERE channel_no = 21'), [(3, 9.0)])
 

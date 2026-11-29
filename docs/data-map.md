@@ -3865,8 +3865,8 @@ The one row both Django and the ingest service read: the contract’s version, t
 - **delete**: none, by design: one row written by migration sensors 0001; the contract is changed by a migration, never by a page
 - **read**: none, by design: read by the ingest service; shown in the database viewer
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_contract
-- **constraints**: chk_sensors_contract_singleton (check); chk_sensors_contract_skew (check); chk_sensors_contract_retention (check); chk_sensors_contract_late_limit (check)
-- **tests that mention it**: `sensors/tests/test_contract.py`, `sensors/tests/test_timescale.py`, `alarms/tests/test_clock.py`
+- **constraints**: chk_sensors_contract_singleton (check); chk_sensors_contract_skew (check); chk_sensors_contract_late_limit (check)
+- **tests that mention it**: `sensors/tests/test_contract.py`, `alarms/tests/test_clock.py`
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3874,7 +3874,6 @@ The one row both Django and the ingest service read: the contract’s version, t
 | schema_version | integer |  |  | system: the contract row: its version, the epoch a trigger moves on every configuration change, and the time limits |
 | config_epoch | bigint |  |  | system: the contract row: its version, the epoch a trigger moves on every configuration change, and the time limits |
 | future_skew_s | integer |  |  | system: the contract row: its version, the epoch a trigger moves on every configuration change, and the time limits |
-| retention_days | integer |  |  | system: the contract row: its version, the epoch a trigger moves on every configuration change, and the time limits |
 | late_limit_days | integer |  |  | system: the contract row: its version, the epoch a trigger moves on every configuration change, and the time limits |
 
 <a id="sensorscredential"></a>
@@ -3915,7 +3914,7 @@ Messages the ingest service could not store, kept as evidence and counted.
 
 - **create**: none, by design: written by the ingest service (sensors/CONTRACT.md), never by a page
 - **edit**: sensors.views.dead_letter_resolve (`/sensors/dead-letters/<int:pk>/resolve/`)
-- **delete**: none, by design: pruned after 90 days by manage.py sensors_housekeeping
+- **delete**: none, by design: pruned after 90 days by manage.py sensors_housekeeping, but one refused as too old: it holds a reading and is kept for ever
 - **read**: sensors.views.dead_letters (`/sensors/dead-letters/`); sensors.views.home (`/sensors/`)
 - **how it works**: The message is evidence: only its resolution is set, by a person (logged).
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_dead_letter (never shown: payload)
@@ -4082,11 +4081,11 @@ The bits of a sensor reading’s quality and which of them make a reading bad.
 <a id="sensorsreading"></a>
 ### sensors.Reading (`sensors_reading`)
 
-One stored value of a channel at the device's time: the hypertable `sensors_reading` (7-day chunks, compressed after 14 days, kept 730 days).
+One stored value of a channel at the device's time: the hypertable `sensors_reading` (7-day chunks, compressed after 14 days, kept for ever: nothing deletes it by age, sensors 0017).
 
 - **create**: none, by design: written by the ingest service (sensors/CONTRACT.md), never by a page
 - **edit**: none, by design: a reading is never changed: stored values are calibrated at the device time
-- **delete**: none, by design: dropped with its chunk after the raw retention (730 days), never one by one
+- **delete**: none, by design: kept for ever: sensor data is never deleted by age (sensors 0017), nor one by one
 - **read**: none, by design: read through the rollups and the reads of sensors/read.py, never through the database viewer
 - **how it works**: A TimescaleDB hypertable; left out of the database viewer (billions of rows).
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: left out on purpose (config/database.py)

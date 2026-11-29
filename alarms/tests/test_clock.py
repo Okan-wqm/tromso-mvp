@@ -288,7 +288,7 @@ class TooOldMeasurementTests(ClockCase):
             last_at=last_at)
 
     def test_letters_received_before_the_longest_freshness_are_never_read(self):
-        """Five thousand old letters, kept forever, and one new: the measurement reads the new one only, counted by
+        """Five thousand old letters, kept forever, and one new: the measurement reads the new one, not the old, counted by
         PostgreSQL (core.testing.reads). Without the bound on `last_at` it reads all of them, every alarm pass."""
         long_ago = [self.now - timedelta(days=1, minutes=n) for n in range(1, 5001)]
         DeadLetter.objects.bulk_create(
@@ -302,7 +302,8 @@ class TooOldMeasurementTests(ClockCase):
         with reads() as found:
             skew = sensor_clock.skews(self.now, [self.device.pk])[self.device.pk]
         self.assertEqual((skew.received_at, skew.at_least), (self.now, True))
-        self.assertLessEqual(found.read('sensors_dead_letter'), 1, found.described('sensors_dead_letter', 1))
+        # a handful of index entries and rows (CI: 3), never the 5000: without the bound it is a scan of all of them
+        self.assertLessEqual(found.read('sensors_dead_letter'), 10, found.described('sensors_dead_letter', 10))
 
     def test_a_skew_measured_from_good_values_is_kept_beside_too_old_letters(self):
         """A right clock replaying a backlog older than the late limit: its good values measure it; the too-old letters

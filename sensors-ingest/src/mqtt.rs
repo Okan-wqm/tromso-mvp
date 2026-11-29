@@ -335,7 +335,8 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(100)).await;
         assert!(!waiting.is_finished(), "99 places free, but no room for 800 bytes: the reader waits");
         let first = rx.recv().await.unwrap();
-        assert_eq!(q.room.free(), 200, "still on its way: its room is held until the writer drops it");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!waiting.is_finished(), "taken off the queue but not dropped yet: its room is still held");
         drop(first);
         assert_eq!(waiting.await.unwrap(), Forwarded::Queued);
         assert_eq!(q.room.free(), 200);

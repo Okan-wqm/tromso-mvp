@@ -734,13 +734,14 @@ class PlaceKeyTests(WaterTestCase):
                          [(System, ras9.pk, D('40')), (Tank, self.t1.pk, D('60'))])
 
     def test_a_sample_is_checked_against_its_own_owner_whatever_shares_its_id(self):
-        """F1: a sample's point is locked with its own owner (services._locked_points by `owner_key`): T-01's point takes
-        a sample though a deleted system has T-01's id, and the deleted system's loop point takes none."""
-        from ..models import System
+        """F1: the points of a round are locked with their own owners (services._locked_points by `owner_key`): T-01
+        deleted, a live system with T-01's id: a round of T-01's middle point and the system's loop point is refused for
+        T-01 (keyed by a bare id, the system's row stood for both and the deleted unit's point took a sample); the loop
+        point alone takes one."""
         from ..water import services
         ras9, loop9 = self.system_with_the_id_of(self.t1)
-        System.objects.filter(pk=ras9.pk).update(is_deleted=True)
-        self.assertEqual(self.sample(self.mid1, hours=1, ph='7.10').point, self.mid1)
-        errors = self.refused(services.record, self.user, point=loop9, measured_at=self.ago(hours=1), source='manual',
-                              values={'ph': D('7.10')})
-        self.assertEqual(errors['point'], ['R9 is deleted.'])
+        Tank.objects.filter(pk=self.t1.pk).update(is_deleted=True)
+        rows = [(self.mid1, {'ph': D('7.10')}, ''), (loop9, {'ph': D('7.20')}, '')]
+        errors = self.refused(services.record_round, self.user, measured_at=self.ago(hours=1), source='manual', rows=rows)
+        self.assertEqual(errors['point'], ['T-01 is deleted.'])
+        self.assertEqual(self.sample(loop9, hours=1, ph='7.20').point, loop9)

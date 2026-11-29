@@ -42,7 +42,7 @@ WORKDIR /app
 
 # The browser code of the production image: frontend/*.ts compiled into static/js (README, Browser code). The committed
 # stylesheets (static/css/tw.css, tokens.css) are used as they are: CI checks they are what their sources build.
-FROM node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee AS browser
+FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9 AS browser
 WORKDIR /src
 COPY package.json package-lock.json tsconfig.json vite.config.mjs ./
 RUN npm ci --ignore-scripts --no-audit --no-fund

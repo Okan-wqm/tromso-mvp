@@ -3659,6 +3659,9 @@ msgstr "Alarmlar"
 msgid "Alarms in the flood message"
 msgstr "Sel mesajındaki alarmlar"
 
+msgid "Alerts"
+msgstr "Alarmlar"
+
 msgid "Alive"
 msgstr "Canlı"
 
@@ -21796,6 +21799,10 @@ msgstr "numuneden hesaplandı"
 
 msgid "worked out from the sensors"
 msgstr "sensörlerden hesaplandı"
+
+#, python-format
+msgid "worst %(value)s · %(source)s"
+msgstr "en kötü %(value)s · %(source)s"
 
 msgid "yes"
 msgstr "evet"

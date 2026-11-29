@@ -1297,3 +1297,11 @@ mark { padding: 0 .125rem; border-radius: var(--radius-chip); background: var(--
 @media print {
   .regulatory-print .form-actions { display: none; }
 }
+/* The unit's drawer: its water alerts as its monitoring card says them, and a value another fresh value decided
+   (templates/farm/_unit_water.html: REVIEW-FINAL-2 N1) */
+.wq-reasons { margin: 0 0 .5rem; padding: 0; list-style: none; }
+.wq-reason { font-weight: 600; }
+.wq-reason.wq-critical, .wq-decided.wq-critical { color: var(--crit-text); }
+.wq-reason.wq-warning, .wq-decided.wq-warning { color: var(--warn-text); }
+.wq-reason-bound { color: var(--text-2); font-weight: 400; }
+.wq-decided, .wq-at { display: block; font-size: var(--fs-small, .85em); font-weight: 600; }

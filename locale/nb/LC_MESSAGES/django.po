@@ -3649,6 +3649,9 @@ msgstr "Alarmer"
 msgid "Alarms in the flood message"
 msgstr "Alarmer i flommeldingen"
 
+msgid "Alerts"
+msgstr "Varsler"
+
 msgid "Alive"
 msgstr "I live"
 
@@ -21745,6 +21748,10 @@ msgstr "regnet ut fra prøven"
 
 msgid "worked out from the sensors"
 msgstr "beregnet fra sensorene"
+
+#, python-format
+msgid "worst %(value)s · %(source)s"
+msgstr "verst %(value)s · %(source)s"
 
 msgid "yes"
 msgstr "ja"

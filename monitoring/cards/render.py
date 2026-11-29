@@ -17,7 +17,7 @@ from django.utils.translation import gettext
 from core import text
 from core.dates import company_zone
 from farm.templatetags.stock import number, percent
-from farm.templatetags.water import proof_of, reading_figure, water_value
+from farm.templatetags.water import decided, proof_of, reading_figure, water_value
 from farm.water import calculation, deffeyes, parameters, read as water_read
 from farm.water.evaluate import ALERTS, Status, judge
 
@@ -170,6 +170,14 @@ class Face:
     # What was measured where the value is stored converted (a pH on another scale than NBS, a phosphate entered as PO₄)
     # or is the safe-side basis alone: read.Reading.measured, the few words every page prints visibly beside the number.
     measured: str = ''
+    # The other fresh value that decided its status, where it is not this one (farm/templatetags/water.py Decided: the
+    # owner's decision of 2026-11-29, TT-01's tile said a red 8.40 while a sample of 5.00 decided it), else None
+    decided: object = None
+
+    @property
+    def tone(self):
+        """The status its figure is drawn in: its own value's (a status another value decided is said beside it)."""
+        return self.decided.own if self.decided is not None else self.status
 
 
 def age_text(seconds):
@@ -222,7 +230,7 @@ def face(reading, now, parameter=None):
                 not reading.fresh(now), missing, reading,
                 ' '.join(str(said) for said in (reading.note, reading.provenance) if said),
                 gettext('sample') if sample is not None else gettext('sensor'), age_short(seconds),
-                str(reading.measured or ''))
+                str(reading.measured or ''), decided(reading))
 
 
 def reading_at(card, code, point_kind):
@@ -367,7 +375,7 @@ def tile(card, view):
         beside = (percent(*(proof_of(twin) or (twin.value, 1))) if other == parameters.OXYGEN_PCT
                   else f'{reading_figure(twin)} mg/L')
         beside_alert = str(twin.old_alert or twin.status)
-    return Tile(label, title, said, alert_of(said.status), beside, alert_of(beside_alert))
+    return Tile(label, title, said, alert_of(said.tone), beside, alert_of(beside_alert))
 
 
 def alert_of(status):
@@ -795,19 +803,20 @@ class WaterRow:
 
 # The reasons a fitted card shows (templates/monitoring/_card_fit.html), one rule for every size of card and both looks:
 # an ALERT, a reason of a critical, warning or no-recent-data card, is never folded away while the card holds it, and
-# what it cannot hold is said in words in the card's tone ("3 more alerts, see the band" on a Big card, "7 more alerts"
-# on a Small one), never a bare "+N" and never hidden silently; NOTES (no limit, a note) fold into "+N", whole in its
+# what it cannot hold is counted in words in the card's tone ("9 more alerts", a link to the unit's page, on a Big card
+# and a Small one), never a bare "+N" and never hidden silently; NOTES (no limit, a note) fold into "+N", whole in its
 # title, for a screen reader and in the band's chips. The coordinator's rules of 2026-11-27 and -28: a critical or a
 # warning is never folded away where nobody can hover, and a Small card never hides that there are more, in the classic
 # look (the default) too.
 # A Small card's one line holds the worst reason. A Big card drawn at the size of its place (the pane, a wall; on the
 # desk it flows and shows every one) holds LINES of reasons: FIT_ALERTS of an alert card's, FIT_NOTES of a note card's,
 # the line that says how many more among them. Its reasons are a region of their own, as high as the lines the fold
-# shows (`Folded.lines`, the class rl-N: static/css/monitor-next.css), and what they take the CHART gives (it gives way
+# shows (`Folded.lines`, the class rl-N: static/css/monitor.css, both looks), and the page re-folds it where the place
+# holds more or fewer lines than the server counted (frontend/cardfit.ts: REVIEW-FINAL-2 N3, N5), and what they take the CHART gives (it gives way
 # first, down to WidgetSpec.give_units; a value's tile and a reason are never cut). A reason's lines are counted from
 # its words and the card's measure (`reason_lines`). FIT_ALERTS is MEASURED, not guessed: the most lines with which the
 # chart keeps a quarter of a line above its least height in the pane and on a wall, at 1080p and 4K, in en, nb and tr
-# (frontend/test/monitoring.pages.ts holds every card to it; TW-15 eight criticals, TW-16 five of two lines).
+# (frontend/test/monitoring.pages.ts holds every card to it; TW-15 ten criticals, TW-16 six of two lines).
 FIT_NOTES = 3
 FIT_ALERTS = 5
 HOLDS = {'big': (FIT_ALERTS, FIT_NOTES), 'small': (1, 1)}
@@ -950,7 +959,7 @@ def water_rows(card, view=None):
     rows = []
     for reading in water.readings.values():
         said = face(reading, card.now)
-        rows.append(WaterRow(said, bar(said), arrived(reading.at, card.now), alert_of(said.status)))
+        rows.append(WaterRow(said, bar(said), arrived(reading.at, card.now), alert_of(said.tone)))
     if not rows:
         return ()
     per = (len(rows) + 1) // 2 if columns_for(card, view, len(rows)) == 2 else len(rows)

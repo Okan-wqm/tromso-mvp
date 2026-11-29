@@ -2,20 +2,25 @@
 {% comment %} The Water section of a unit's drawer (farm.water.views.drawer): the latest value of every parameter
    measured in the last 30 days at the unit's middle sampling point (the point that stands for its water),
    worked-out values in italics, its time and age, its status for the fish in the unit now and the limits that
-   judged it; Record water sample and the unit's water history.{% endcomment %}
+   judged it; Record water sample and the unit's water history. Headed by the unit's water alerts as its monitoring card
+   says them (monitoring.read.water_alerts: the card's one rule; the card's "N more alerts" opens this): each its
+   parameter, the value past the bound, its point and the bound. A value whose status another fresh value decided says
+   that value visibly ("worst 20.0 · sample · <point>": farm/templatetags/water.py decided, the card's tiles' rule) and
+   its own figure keeps its own colour; a value measured at another point names it (REVIEW-FINAL-2 N1).{% endcomment %}
 <section class="drawer-section">
   <h3>{% trans "Water" %} {% include "farm/_water_status.html" with status=water_point.status old=water_point.old_alert %}</h3>
   {% if water_point.point %}<p class="row-sub">{% blocktrans trimmed with point=water_point.point %}at {{ point }}{% endblocktrans %}</p>
   {% elif water_point.standing_said %}<p class="row-sub">{{ water_point.standing_said }}{% if water_points_url %} <a href="{{ water_points_url }}">{% trans "Sampling points" %}</a>{% endif %}</p>
   {% else %}<p class="muted">{% trans "This unit has no active middle sampling point, so no water is shown for it." %}{% if water_points_url %} <a href="{{ water_points_url }}">{% trans "Sampling points" %}</a>{% endif %}</p>{% endif %}
+  {% if water_reasons %}<ul class="wq-reasons" role="list" aria-label="{% trans "Alerts" %}">{% for status, reason in water_reasons %}{% with short=reason.brief %}<li class="wq-reason wq-{{ status }}">{% if short and short.said %}<span class="wq-reason-name">{{ short.name }}</span> <span class="wq-reason-value">{{ short.said }}</span>{% if short.place %} <span class="wq-reason-place">({{ short.place }})</span>{% endif %} <span class="wq-reason-bound">· {{ short.bound }}</span>{% else %}{{ reason }}{% endif %}</li>{% endwith %}{% endfor %}</ul>{% endif %}
   {% if water_readings %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Water" %}">
     <table class="data-table drawer-table water-drawer">
       <tbody>
         {% for reading in water_readings %}
         <tr>
-          <th scope="row">{{ reading.parameter.label }}<span class="row-sub">{% blocktrans trimmed with age=reading.at|age %}{{ age }} ago{% endblocktrans %}{% for row in reading.limits %} · {{ row|limit_text }}{% empty %}{% if reading.status == "no_limit" %} · {{ reading.status|status_label }}{% endif %}{% endfor %}{% if reading.provenance %} · {{ reading.provenance }}{% endif %}{% if reading.note %} · {{ reading.note }}{% endif %}</span></th>
-          {% include "farm/_water_cell.html" with latest=True %}
+          <th scope="row">{{ reading.parameter.label }}<span class="row-sub">{% blocktrans trimmed with age=reading.at|age %}{{ age }} ago{% endblocktrans %}{% for row in reading.limits %} · {{ row|limit_text }}{% empty %}{% if reading.status == "no_limit" %} · {{ reading.status|status_label }}{% endif %}{% endfor %}{% if reading.provenance %} · {{ reading.provenance }}{% endif %}{% if reading.note %} · {{ reading.note }}{% endif %}</span>{% with seen=reading|decided %}{% if seen %}<span class="wq-decided wq-{{ seen.status }}">{% blocktrans trimmed with value=seen.figure source=seen.source %}worst {{ value }} · {{ source }}{% endblocktrans %}{% if seen.place %} · {{ seen.place }}{% endif %}</span>{% elif water_point.point and reading.point and reading.point != water_point.point %}<span class="wq-at">{% blocktrans trimmed with point=reading.point %}at {{ point }}{% endblocktrans %}</span>{% endif %}{% endwith %}</th>
+          {% with seen=reading|decided %}{% if seen %}{% include "farm/_water_cell.html" with latest=True own=seen.own %}{% else %}{% include "farm/_water_cell.html" with latest=True %}{% endif %}{% endwith %}
         </tr>
         {% endfor %}
       </tbody>

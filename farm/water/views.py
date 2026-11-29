@@ -27,6 +27,7 @@ from django.db.models import Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils import formats, timezone
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext as _, ngettext
@@ -891,8 +892,13 @@ def drawer(request, unit):
     if not request.user.has_perm(VIEW):
         return {}
     point_water = read.unit_water([unit])[unit.pk]
+    # (the card's own water reasons, by the card's one rule from the card's own read of the water: the page the card's
+    # "N more alerts" opens can never disagree with the card: REVIEW-FINAL-2 N1)
+    from monitoring import read as monitoring_read
+    middle = monitoring_read.middle_of(read.points_water([unit]).get(unit.pk, ()))
     return {
         'water_point': point_water, 'water_readings': _drawer_order(point_water),
+        'water_reasons': monitoring_read.water_alerts(middle, timezone.now()) if middle is not None else [],
         # the unit's Tank › Water (owner 2026-11-24); in the classic look that address redirects to the old history
         'water_history_url': reverse('farm:tank_water', args=[unit.pk]),
         'water_record_url': _dialog_url('farm:water_record', request, unit) if request.user.has_perm(RECORD) else '',

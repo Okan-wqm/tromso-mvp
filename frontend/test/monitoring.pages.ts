@@ -370,7 +370,7 @@ function bigCards(tab: Page, root = '.monitor-grid', design = true): Promise<str
       }
       // a value another fresh value decided says so in sight, whole ("worst 5.00 · sample": the owner's decision of
       // 2026-11-29), and the chart's verdict line stays in sight while the chart gives way (REVIEW-FINAL-2 N3)
-      for (const decided of Array.from(card.querySelectorAll<HTMLElement>('.monitor-decided'))) {
+      for (const decided of Array.from(card.querySelectorAll<HTMLElement>('.monitor-decided-words'))) {
         const tile = decided.closest('.w')?.getBoundingClientRect();
         if (!decided.offsetParent || decided.scrollWidth > decided.clientWidth + 1 || (tile && !inside(decided, tile))) wrong.push(`${code}: "${(decided.textContent ?? '').trim()}" is not whole in its tile`);
       }
@@ -532,7 +532,7 @@ function smallSaid(tab: Page, root = '.monitor-grid'): Promise<string[]> {
         const name = one.querySelector<HTMLElement>('.monitor-name');
         const place = one.querySelector<HTMLElement>('.monitor-place');
         if (name && name.scrollWidth > name.clientWidth + 1 && place && place.getBoundingClientRect().width > 1) wrong.push(`${code}: "${(name.textContent ?? '').trim()}" gives way before the point's name`);
-        for (const decided of Array.from(card.querySelectorAll<HTMLElement>('.monitor-decided'))) {
+        for (const decided of Array.from(card.querySelectorAll<HTMLElement>('.monitor-decided-words'))) {
           if (!decided.offsetParent || decided.scrollWidth > decided.clientWidth + 1 || !(decided.getBoundingClientRect().bottom <= frame.bottom + 1)) wrong.push(`${code}: "${(decided.textContent ?? '').trim()}" is not whole`);
         }
         for (const part of Array.from(one.querySelectorAll<HTMLElement>('.monitor-figure, .monitor-bound'))) {

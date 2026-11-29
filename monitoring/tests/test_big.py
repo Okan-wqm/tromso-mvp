@@ -24,7 +24,9 @@ BIG = {'mode': 'big'}
 # tank's water history (the test's card weighed 30,795 with them). Raised by 600 on 2026-11-29 (REVIEW-FINAL F10): the
 # fold in both looks, its reasons a region of lines (rl-N), the chart's least height (cm-N), each reason that may be
 # folded marked, and the words that count the folded alerts a link to the unit's page (the test's card weighed 31,407).
-BIG_CARD_BYTES = 31600
+# Raised by 400 on 2026-11-29 (the owner's TT-01 decision, REVIEW-FINAL-2 N3): the line under each figure in its parts,
+# the fold's words for the page's guard (the test's card weighed 31,627).
+BIG_CARD_BYTES = 32000
 
 
 class BigCase(SmallCase):

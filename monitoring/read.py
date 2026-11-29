@@ -702,6 +702,15 @@ def _brief(reading, middle, stale):
                  label, source.judged_value, short, place, str(said))
 
 
+def water_alerts(middle, now):
+    """The water's alerts of a unit's middle point as its card says them, critical first then warning, each a Reason
+    with its Brief (its parameter, the value past the bound, the point that decided it, the bound): `_alerts`, the
+    card's one rule, so a page that heads with them (the unit's drawer on Production units, which the card's "N more
+    alerts" opens: REVIEW-FINAL-2 N1) can never disagree with the card. `middle`: a PointWater."""
+    critical, warning, _old = _alerts(middle, now)
+    return [(Status.CRITICAL, reason) for reason in critical] + [(Status.WARNING, reason) for reason in warning]
+
+
 @dataclass(frozen=True)
 class WaterRungs:
     """The water's part of the ladder for one stocked unit (`water_rungs`): each rung's reasons, the owning read's words."""

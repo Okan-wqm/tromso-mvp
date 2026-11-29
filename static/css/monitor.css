@@ -308,8 +308,10 @@ html[data-wall] .monitor-grid:has(> .is-fit) .monitor-card { display: flex; flex
    ones that give way, never the value or the bound (REVIEW-FINAL F6) */
 html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-reasons > li.monitor-reason-split { display: flex; flex: 0 1 auto; min-width: 0; gap: .3em; }
 html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-reasons > li.monitor-reason-split > :is(.monitor-figure, .monitor-bound) { flex: none; }
-html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-reasons > li.monitor-reason-split > .monitor-name { flex: 0 1 auto; min-width: 1.5em; overflow: hidden; text-overflow: ellipsis; }
-html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-reasons > li.monitor-reason-split > .monitor-place { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-reasons > li.monitor-reason-split > .monitor-name { flex: none; }
+html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-reasons > li.monitor-reason-split > .monitor-place { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* (the parameter's name never gives way while the point still shows: NO₂-N and NO₃-N, NH₃-N and NH₄-N stay apart on a
+   wall; REVIEW-FINAL-2 N2) */
 /* The card that is open in the pane, among the overview's: an outline, not a tone (a tone is a state's). Its code is
    the link that opens it: it looks like the code it is, and says what it does when it has the focus or the pointer. */
 .monitor-card.is-open { outline: 2px solid var(--action); outline-offset: -2px; }
@@ -543,3 +545,24 @@ html:not([data-wall]) .monitor-band .monitor-strip > li > span { flex-wrap: wrap
 /* A Big card's water rows (one line each, never cut) are wider than a phone's card: on the desk page they scroll in their
    own frame instead of pushing the page 63 px sideways. */
 html:not([data-wall]) .monitor-grid .monitor-card .monitor-rows { overflow-x: auto; }
+
+/* ---- the page's guard of a full-height card (frontend/cardfit.ts, both looks: REVIEW-FINAL-2 N3, N5) -----------
+   A reason the server folded that the place still holds is shown again; where the card is still too full when its chart
+   has given all but its verdict line, a reason more folds; the count says every one. Never a value cut silently. */
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > [data-more][data-shown-here] { display: block; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > [data-folded-here] { display: none; }
+.monitor-card.is-fit[data-fill] .monitor-reasons-more[hidden] { display: none; }
+/* (the fold's link: a target of at least 44 px in both looks, its own box drawn around it, taking no room: N7) */
+.monitor-card.is-fit[data-fill] .monitor-reasons-link { position: relative; }
+.monitor-card.is-fit[data-fill] .monitor-reasons-link::after { content: ""; position: absolute; z-index: 1; top: 0; left: 50%; width: max(100%, 46px); height: max(100%, 46px); transform: translateX(-50%); }
+
+/* ---- the value another fresh value decided (the owner's decision of 2026-11-29, TT-01) -----------------------------
+   A line of its own under the figure; on the desk's Small card, whose cells are one size, the end of the line under the
+   figure instead, where the shown value's own source and age give way first, never the decided value. */
+.monitor-under-decided { display: none; }
+html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-decided { display: none; }
+html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) dd.monitor-under:has(> .monitor-under-decided) { display: flex; min-width: 0; white-space: nowrap; }
+html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under-own { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under-decided { display: inline; flex: none; }
+.monitor-decided .monitor-shape { width: .8em; height: .8em; vertical-align: -.05em; }
+.monitor-decided-place { font-weight: 400; }

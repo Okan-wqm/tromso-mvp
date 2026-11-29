@@ -81,6 +81,14 @@ def fold_reasons(state, fill=True, card=None):
 
 
 @register.simple_tag
+def more_words():
+    """("{n} more alert", "{n} more alerts") in the page's language: the words the page's guard says when it folds a
+    card's reasons again where its place holds fewer or more lines than the server counted (frontend/cardfit.ts)."""
+    from django.utils.translation import ngettext
+    return tuple(ngettext('%(count)s more alert', '%(count)s more alerts', count) % {'count': '{n}'} for count in (1, 2))
+
+
+@register.simple_tag
 def tiled(card, view, columns):
     """How many of the design's tiles to a line a full-height card's water stands in, 0 for rows (render.tiled)."""
     return render.tiled(card, view, columns)

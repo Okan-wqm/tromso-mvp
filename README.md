@@ -1008,9 +1008,16 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
     CHART gives first: every row of the card's grid keeps what its widgets need and they share the rest, the chart's
     size contained down to its least height (`cm-N` in half units, the catalogue's `give_units`, 24.5 card units: the
     test world's charts' words first meet at 24.1, TW-12's "pH 6.25" and "last known position" in the pane), so a
-    value's tile and a reason are never cut. Where a count still comes out short, the guard (`frontend/cardfit.ts`)
-    marks a card whose content runs past its box `data-tight`, and the chart gives everything it has before anything
-    else is cut. `FIT_ALERTS` is MEASURED: at five lines the chart keeps nearly a line above its least height in the
+    value's tile and a reason are never cut. The page re-folds each card where it stands (`frontend/cardfit.ts`, both
+    looks; REVIEW-FINAL-2 N3 to N5): a reason the server folded that the place still holds (a wall's cell is often
+    wider than the measure) is shown again while the chart keeps a quarter of a line above its least height; a card
+    whose content runs past its box is marked `data-tight`, its chart gives all but its verdict line, and still too full
+    its last shown reason folds (an alert card keeps its worst); the words that count the folded alerts are said again
+    from the server's own two forms (`data-one`, `data-many`), so the count is always true, a data-quality note
+    (`data-note`) never counted. Never a value cut silently, with a chart or without one. It re-checks on the first
+    paint, when the web fonts are in, after every poll, when the pane opens or closes, on full screen, on a resize and
+    when a card's own size changes. The fold's words are its link's accessible name ("9 more alerts", then the folded
+    reasons for a screen reader) and a 44 px target in both looks (N7). `FIT_ALERTS` is MEASURED: at five lines the chart keeps nearly a line above its least height in the
     pane and on a wall, 1080p and 4K, en, nb and tr. The browser test holds every Big card there, in both looks, to a
     quarter of a line, the reasons' region to the lines the server said, every widget's words in its place, the chart
     at its least height still reading, and the guard. TW-14: five criticals, all; TW-15: ten, and more water values
@@ -4648,7 +4655,16 @@ and so the card's state and alarm, is the worst judgement among every fresh valu
 system's, each judged for the unit's fish; never an inlet's, never a stale one) (`read.worst_fresh`). When another value
 decides it, the reading says so beside the value on the water page and the card: "system sensor #1 reads 3.00
 (08.11.2026 12:40): the worst fresh value decides the status" (a sample is named with its point). Each place's
-readings are judged on their own copy, so a loop value standing in for two units carries each unit's own judgement. **Computed for the unit,
+readings are judged on their own copy, so a loop value standing in for two units carries each unit's own judgement.
+**Where it decided, it is said in sight** (the owner's decision of 2026-11-29, TT-01; REVIEW-FINAL-2 N1): a value whose
+status another fresh value decided keeps its OWN colour (the limits on its own value: `read.past_bound`), and beside it
+the deciding value in the decided status's tone, "worst 5.00 · sample", with its point where it is another
+(`farm/templatetags/water.py decided`, one rule): on a monitoring card's tile (a line of its own on a Big card and a wall,
+the end of the line under the figure on the desk's Small card, where the shown value's own source and age give way
+first) and in the unit's drawer on Production units, whose Water section heads with the unit's water alerts as its card
+says them (`monitoring.read.water_alerts`: the card's `_alerts` and `_brief` on the card's own read of the water, so the
+page the card's "N more alerts" opens can never disagree with it), each its parameter, the value past the bound, its
+point and the bound; a value measured only at another point names that point in sight. **Computed for the unit,
 measured at the point** (owner, 2026-11-08): a unit's middle point shows the unit's status (`PointWater.status`), and
 the card names the point that drove it ("Carbon dioxide (mg/L free CO₂) (T-01 › East side outlet): Critical"); a count
 of critical sampling points (the water page, the overview tile) counts what was measured at each point

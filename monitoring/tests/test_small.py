@@ -37,8 +37,10 @@ SMALL = {'mode': 'small'}
 # the reason's figure and bound in slots of their own, named so the page test can hold them whole (T-02: 7,248 before
 # the dot went back into the saturation's own span). Raised by 200 on 2026-11-29 (REVIEW-FINAL F2, F6): the folded
 # alerts' words a link to the unit's page (its address, about 100 bytes) and a water reason in its parts, the name and
-# the value in spans of their own (T-02 here weighed 7,445 with them).
-SMALL_CARD_BYTES = 7500
+# the value in spans of their own (T-02 here weighed 7,445 with them). Raised by 300 on 2026-11-29 (the owner's TT-01
+# decision, REVIEW-FINAL-2 N1): the value another fresh value decided, said in sight, the line under each figure in its
+# parts (T-02 weighed 7,612 with them).
+SMALL_CARD_BYTES = 7800
 
 
 def card_of(html, unit):

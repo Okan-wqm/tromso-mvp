@@ -199,9 +199,9 @@ html[data-ui="next"] .monitor-point-age > .monitor-shape { width: .8em; height: 
    in every place, without a length of the card's type changing: the link's own box, drawn around it by its ::after,
    from its top down (never above the card's edge, which a fitted card clips), centred across it, over what follows it
    (the water's tiles under the chart's switch), taking no room; 46 px, so a box between two pixels still holds 44. */
-html[data-ui="next"] :is(.monitor-card.is-fit :is(h3 a, .monitor-flip, .monitor-view a, .monitor-reasons-link), .monitor-card.is-fit[data-fill] .monitor-water-link,
+html[data-ui="next"] :is(.monitor-card.is-fit :is(h3 a, .monitor-flip, .monitor-view a), .monitor-card.is-fit[data-fill] .monitor-water-link,
                          .monitor-dock-close) { position: relative; }
-html[data-ui="next"] :is(.monitor-card.is-fit :is(h3 a, .monitor-flip, .monitor-view a, .monitor-reasons-link), .monitor-card.is-fit[data-fill] .monitor-water-link,
+html[data-ui="next"] :is(.monitor-card.is-fit :is(h3 a, .monitor-flip, .monitor-view a), .monitor-card.is-fit[data-fill] .monitor-water-link,
                          .monitor-dock-close)::after {
   content: ""; position: absolute; z-index: 1; top: 0; left: 50%; width: max(100%, 46px); height: max(100%, 46px); transform: translateX(-50%);
 }

@@ -121,7 +121,7 @@ def _worst(value, source, language):
 
 def _brief_parts(figure):
     """(name, place, value) of a Big card's reason figure: 'Temp. (°C) (TW-16 › Test outlet …) 20.0'."""
-    found = re.match(r'^(.*?) \((.*)\) (\S+)$', figure)
+    found = re.match(r'^(.*) \(([^()]*)\) (\S+)$', figure)
     return found.groups() if found else (figure.rsplit(' ', 1)[0], '', figure.rsplit(' ', 1)[-1])
 
 

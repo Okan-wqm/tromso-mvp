@@ -223,6 +223,8 @@ services:
       timeout: 10s
       retries: 3
       start_period: 2m
+    # a stop: the job under way gets SIGTERM from the loop and up to its KILL_GRACE (10 s) to end (deploy/web/jobs.sh)
+    stop_grace_period: 30s
     depends_on:
       release:
         condition: service_completed_successfully

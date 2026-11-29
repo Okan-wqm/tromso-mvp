@@ -197,6 +197,17 @@ class JobsLoopTests(SimpleTestCase):
         self.start(JOBS_TIMEOUT_SECONDS='', JOBS_STALE_SECONDS='')
         until(lambda: self.health(JOBS_TIMEOUT_SECONDS='', JOBS_STALE_SECONDS='') == (0, 'ok'), WAIT, 'a first turn')
 
+    def test_sigterm_during_a_job_ends_the_job_and_then_the_loop(self):
+        # A stop of the container: the job under way is passed SIGTERM at once (not waited for to its time limit, which
+        # Docker's grace would cut with a SIGKILL of everything), and the loop ends with 0 once the job has ended.
+        self.tell('hang', 'generate_tasks')
+        loop = self.start(JOBS_TIMEOUT_SECONDS='300')
+        until(lambda: (self.dir / 'stand-in' / 'pids.generate_tasks').exists(), WAIT, 'the job under way')
+        os.kill(loop.pid, signal.SIGTERM)
+        self.assertEqual(loop.wait(timeout=WAIT), 0)
+        self.assertIn('jobs: stopped; generate_tasks was ended with the loop', self.output(loop))
+        self.gone('generate_tasks')
+
     def test_sigterm_ends_the_loop_between_its_turns_and_an_unknown_argument_is_refused(self):
         loop = self.start()
         until(lambda: self.health() == (0, 'ok'), WAIT, 'a first turn')

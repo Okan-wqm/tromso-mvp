@@ -39,7 +39,9 @@ STALE=${JOBS_STALE_SECONDS:-600}
 TURN=${JOBS_TURN_SECONDS:-15}
 # seconds between a timed-out job's SIGTERM and its SIGKILL: a job that heeds SIGTERM ends at once; this is only for one
 # that does not. Its open transaction is rolled back when the database finds its session gone, between statements or,
-# during one, within client_connection_check_interval (deploy/compose.yml, db: 10 s), so its locks go with it
+# during one, within client_connection_check_interval (deploy/compose.yml, db: 10 s), so its locks go with it. A stop of
+# the container (SIGTERM) is passed on to the job under way the same way, and the loop ends once it has: the compose
+# service gives it stop_grace_period 30 s, more than the grace
 KILL_GRACE=10
 
 stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
@@ -82,8 +84,14 @@ health() {
 run() {  # run JOB [ARGUMENT...]: the job, within its time; its marker written when it fails, removed when it passes
   job=$1
   echo "$(stamp) jobs: $*"
-  timeout -k "$KILL_GRACE" "$TIMEOUT" python manage.py "$@"
+  # in the background, so that a stop (SIGTERM) reaches the job at once (`stop`) rather than after it
+  timeout -k "$KILL_GRACE" "$TIMEOUT" python manage.py "$@" &
+  child=$!
+  wait "$child"
   status=$?
+  while [ -n "$stopping" ] && kill -0 "$child" 2>/dev/null; do wait "$child"; done
+  child=
+  if [ -n "$stopping" ]; then echo "$(stamp) jobs: stopped; $job was ended with the loop"; exit 0; fi
   case "$status" in
     0) rm -f "$STATE/jobs.failed.$job" && unwritten=$(echo " $unwritten " | sed "s/ $job / /; s/^ *//; s/ *$//") ;;
     124) why="timed out after $TIMEOUT s" ;;
@@ -102,6 +110,12 @@ run() {  # run JOB [ARGUMENT...]: the job, within its time; its marker written w
   alive
 }
 
+stop() {  # SIGTERM or SIGINT: the job under way is sent SIGTERM (its time's SIGKILL follows within KILL_GRACE if it
+          # does not stop), its end is waited for, then the loop ends with 0
+  stopping=1
+  [ -z "$child" ] || kill -TERM "$child" 2>/dev/null
+}
+
 alive() {  # the loop is going: said unless a failure could not be written down
   [ -n "$unwritten" ] || touch "$STATE/jobs.alive"
 }
@@ -114,9 +128,9 @@ esac
 wrong=$(timings)
 if [ -n "$wrong" ]; then echo "$(stamp) jobs: refused to start: $wrong" >&2; exit 1; fi
 cd /app || exit 1
-broker_last=0 tasks_last=0 housekeeping_day= unwritten=
+broker_last=0 tasks_last=0 housekeeping_day= unwritten= child= stopping=
 
-trap 'exit 0' TERM INT
+trap stop TERM INT
 while :; do
   now=$(date -u +%s)
   if [ $(( now - broker_last )) -ge "$BROKER_EVERY" ]; then
@@ -141,4 +155,5 @@ while :; do
   alive
   sleep "$TURN" &
   wait $!
+  [ -z "$stopping" ] || exit 0
 done

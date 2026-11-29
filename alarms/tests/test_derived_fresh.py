@@ -834,7 +834,23 @@ class OutletPageTests(WaterTestCase):
         self.bind('ph', 7.0, self.mid1, 'P1')
         self.bind('temperature_c', 12.0, self.mid1, 'T1')
         self.live()
-        self.assertIn('Worked out with the pH and temperature of Middle.', self.outlet_nh3().note)
+        self.assertIn('Worked out with the pH and temperature of T-01 › Middle.', self.outlet_nh3().note)
+
+    def test_two_points_of_one_name_are_said_apart(self):
+        """Review 14, R14-3: the pH from T-01's "Middle", the temperature from its loop point, also named "Middle": two
+        points, said as two, each with its owner (never "the pH and temperature of Middle")."""
+        from farm.models import SamplingPoint
+        SamplingPoint.objects.filter(pk=self.loop.pk).update(name='Middle')
+        self.loop.refresh_from_db()
+        self.bind('tan_mg_l', 0.5, self.outlet, 'A1')
+        self.bind('ph', 7.0, self.mid1, 'P1')
+        self.bind('temperature_c', 12.0, self.loop, 'T1')
+        self.live()
+        nh3 = self.outlet_nh3()
+        self.assertIsNotNone(nh3.value)
+        self.assertIn('Worked out with the pH of T-01 › Middle. Worked out with the temperature of R1 › Middle.',
+                      nh3.note)
+        self.assertNotIn('pH and temperature', nh3.note)
 
     def same_words_as_the_unit(self):
         """The outlet's TAN is the unit's only one and gets no value: the outlet says the unit's own words for it, never

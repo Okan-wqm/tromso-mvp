@@ -17,6 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from farm.models import System, Tank
+from farm.models.water_point import owner_key
 from farm.water import parameters, read as water_read
 
 from . import credentials, quantities
@@ -58,12 +59,12 @@ def _places():
     found, skipped = [], []
     for tank in tanks:
         site = tank.production_department.site
-        if tank.pk not in middles:
+        if owner_key(tank) not in middles:
             skipped.append((tank.code, 'no active middle sampling point'))
         elif site is None:
             skipped.append((tank.code, 'its production department has no site'))
         else:
-            found.append((tank, site, {'point': middles[tank.pk]}))
+            found.append((tank, site, {'point': middles[owner_key(tank)]}))
     for system in System.objects.select_related('site').order_by('code'):
         found.append((system, system.site, {'system': system}))
     return found, skipped

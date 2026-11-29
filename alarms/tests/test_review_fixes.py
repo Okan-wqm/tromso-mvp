@@ -31,13 +31,14 @@ from django.test import TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from core.testing import assert_reads_do_not_grow, reads
 from farm.tests.helpers import may_record, role
 from sensors.models import Connection, IngestStatus
 from sensors.tests import make_connection
 
 from .. import engine, floods, models, outbox, read, services, watch, worker
 from ..models import Alarm, AlarmWorkerStatus, DeliveryAttempt, Notification, SeverityPolicy
-from . import NOTHING_CONNECTED, AlarmsCase
+from . import NOTHING_CONNECTED, AlarmsCase, AlarmsWorld
 from .doubles import RecordingTransport
 from .test_worker import TIMING, make, unlock_all
 
@@ -45,7 +46,7 @@ FAILING = {'push': 'alarms.tests.doubles.FailingTransport'}
 RECORDING = {'push': 'alarms.tests.doubles.RecordingTransport'}
 
 
-class Case(AlarmsCase):
+class CaseWorld(AlarmsWorld):
     def setUp(self):
         super().setUp()
         RecordingTransport.sent.clear()
@@ -64,6 +65,10 @@ class Case(AlarmsCase):
             made += services.queue_many([Notification(alarm=alarm, recipient=to or self.operator, channel='push',
                                                       level=0, queued_at=at)])
         return made
+
+
+class Case(CaseWorld, AlarmsCase):
+    pass
 
 
 # ---- F1 --------------------------------------------------------------------------------------------------------------
@@ -127,19 +132,30 @@ class CriticalNeverGivenUpTests(Case):
 
 # ---- F5, F6 ------------------------------------------------------------------------------------------------------------
 class SlowTransport(RecordingTransport):
+    """A push service that takes 0.2 s for every send, of the round's clock: `clock` is the one the tests give the round
+    (outbox.send_due's `clock`), so where a round's deadline falls is the same on any machine."""
+    elapsed = 0.0
+
+    @classmethod
+    def clock(cls):
+        return cls.elapsed
+
     def send(self, notification, flood=None):
-        time.sleep(0.2)
+        type(self).elapsed += 0.2
         return super().send(notification, flood)
 
 
 @override_settings(ALARM_TRANSPORTS={'push': 'alarms.tests.test_review_fixes.SlowTransport'})
 class RoundTests(Case):
+    def setUp(self):
+        super().setUp()
+        SlowTransport.elapsed = 0.0
+
     def test_a_round_ends_at_its_deadline_and_the_rest_goes_next(self):
         for number in range(12):                                  # each its own kind: no flood message
             self.system(1, 'warning', parameter=f'p{number}')
-        found = outbox.send_due(self.now, round_seconds=0.3)
-        self.assertLess(found.sent, 12)
-        self.assertGreater(found.deferred, 0)
+        found = outbox.send_due(self.now, round_seconds=0.3, clock=SlowTransport.clock)
+        self.assertEqual((found.sent, found.deferred), (2, 10))  # sent at 0 s and 0.2 s; at 0.4 s its deadline is past
         self.assertEqual(outbox.send_due(self.now).sent + found.sent, 12)
 
     def test_a_critical_queued_during_a_round_of_warnings_ends_it_and_goes_first(self):
@@ -159,25 +175,62 @@ class RoundTests(Case):
         self.assertEqual(RecordingTransport.sent[1].pk, made[0].pk)
 
 
-class QueueTests(Case):
-    def test_a_round_reads_the_queue_never_the_whole_history(self):
-        with connection.cursor() as cursor:                       # 100,000 alarms, notified and sent long ago
+@override_settings(ALARM_TRANSPORTS=RECORDING)
+class QueueTests(CaseWorld, TransactionTestCase):
+    """F6: what a round reads of each history table does not grow with the history. Measured beside 50,000 and again
+    beside 100,000 notifications of history (each sent 30 days before the test's moment), counted by PostgreSQL
+    (core.testing.reads): the two counts of each table may differ by at most a hundred rows, where a scan of the
+    history adds the 50,000. The history is committed and vacuumed, as a farm's is (a TransactionTestCase): written in
+    the measuring transaction, its rows are not all-visible, and the planner's looks at the ends of indexes over them
+    read thousands of rows each, a cost of the test's own making (review 2, M2: run 46078949779)."""
+    serialized_rollback = True
+    STEP = 50_000
+    HISTORY_TABLES = ('alarms', 'alarm_notifications', 'alarm_delivery_attempts')
+
+    def grow(self):
+        """STEP more alarms, each notified to the operator and sent 30 days before the test's moment, committed and
+        vacuumed. Returns STEP."""
+        with connection.cursor() as cursor:
             cursor.execute("INSERT INTO alarms (source, parameter, severity, opened_at, summary) SELECT 'system', 'old', "
-                           "'warning', now() - interval '30 days', 'old ' || n FROM generate_series(1, 100000) n")
+                           "'warning', %s::timestamptz - interval '30 days', 'old ' || n FROM generate_series(1, %s) n",
+                           [self.now, self.STEP])
             cursor.execute('INSERT INTO alarm_notifications (alarm_id, recipient_id, channel, level, queued_at, kind) '
-                           "SELECT id, %s, 'push', 0, opened_at, 'alarm' FROM alarms WHERE parameter = 'old'",
+                           "SELECT a.id, %s, 'push', 0, a.opened_at, 'alarm' FROM alarms a WHERE a.parameter = 'old' "
+                           'AND NOT EXISTS (SELECT 1 FROM alarm_notifications n WHERE n.alarm_id = a.id)',
                            [self.operator.pk])
             cursor.execute("INSERT INTO alarm_delivery_attempts (notification_id, attempted_at, outcome, detail, "
-                           "flood_key) SELECT id, queued_at, 'sent', '', '' FROM alarm_notifications")
-            cursor.execute('ANALYZE alarm_notifications; ANALYZE alarm_delivery_attempts; ANALYZE alarm_outbox')
-        self.system(3, 'critical')
-        started = time.monotonic()
-        rows = outbox.backlog()
-        took = time.monotonic() - started
-        self.assertEqual(len(rows), 3)
-        import sys
-        sys.stderr.write(f'\n[alarm outbox] backlog() with 100,000 notifications in the history: {took * 1000:.0f} ms\n')
-        self.assertLess(took, 0.5)
+                           "flood_key) SELECT n.id, n.queued_at, 'sent', '', '' FROM alarm_notifications n JOIN alarms a "
+                           "ON a.id = n.alarm_id WHERE a.parameter = 'old' AND NOT EXISTS (SELECT 1 FROM "
+                           'alarm_delivery_attempts d WHERE d.notification_id = n.id)')
+            cursor.execute('VACUUM ANALYZE alarms, alarm_notifications, alarm_delivery_attempts, alarm_outbox, alarm_open')
+        return self.STEP
+
+    def test_a_round_reads_the_queue_never_the_whole_history(self):
+        queued = sorted(row.pk for row in self.system(3, 'critical'))
+
+        def backlog():
+            with transaction.atomic(), reads() as found:
+                rows = outbox.backlog()
+            self.assertEqual(sorted(row.pk for row in rows), queued)
+            return found
+        assert_reads_do_not_grow(self, self.grow, backlog, self.HISTORY_TABLES, 'backlog()')
+
+    def test_a_sending_round_reads_the_recent_attempts_never_the_whole_history(self):
+        """The whole round as the worker's sender runs it, sending three criticals (each its own kind, so each goes on
+        its own): its flood check reads the attempts of the flood window by their time (alarms 0024), never all."""
+        rounds = []
+
+        def round_():
+            queued = [row for number in range(3)
+                      for row in self.system(1, 'critical', parameter=f'queued{len(rounds)}{number}')]
+            RecordingTransport.sent.clear()
+            with transaction.atomic(), reads() as found:
+                delivery = outbox.send_due(self.now)
+            self.assertEqual((delivery.sent, sorted(row.pk for row in RecordingTransport.sent)),
+                             (3, sorted(row.pk for row in queued)))
+            rounds.append(found)
+            return found
+        assert_reads_do_not_grow(self, self.grow, round_, self.HISTORY_TABLES, 'a sending round')
 
 
 # ---- F9 ----------------------------------------------------------------------------------------------------------------
@@ -347,17 +400,37 @@ class WorkerTests(Case):
         self.assertEqual([call.kwargs.get('unchecked') for call in calls], [('from', 'to'), ('from', 'to'), None])
 
     def test_the_watchdog_thread_ends_a_hung_pass(self):
-        release = threading.Event()
+        # The watchdog thread on the worker's clock, which the test holds: the pass starts at 0 and hangs; the clock
+        # is moved to 10 ms short of hang_exit (0.5 s) for two of the watchdog's looks, then to hang_exit. It must end
+        # the process at the first look at hang_exit and at no look before: its bound, exactly, on any machine.
+        release, ended, moment, looks = threading.Event(), [], [0.0], []
         self.addCleanup(release.set)
+
+        def hung_pass():
+            ended.append(release.wait(20))         # True: the process's end let it go (20 s: a ceiling, never a measure)
+            return engine.Summary()
         made = worker.Worker('alarms', worker.Timing(**{**TIMING, 'tick': 0.05, 'hang_exit': 0.5,
                                                         'statement_timeout': 0.2}),
-                             run_pass=lambda: release.wait(20) and engine.Summary(),
-                             send=False, exit_now=mock.Mock(side_effect=lambda code: (release.set(), made.stop.set())))
+                             run_pass=hung_pass, send=False, check=False, clock=lambda: moment[0],
+                             exit_now=mock.Mock(side_effect=lambda code: (release.set(), made.stop.set())))
         made._session = lambda: None              # (its idle-transaction limit would end the test's own session)
+        look = made.check_hang
+
+        def watched():
+            fired = look()
+            looks.append((moment[0], fired))
+            started = made._pass_started
+            if started is not None and not fired:
+                short = sum(at == started + 0.49 for at, _fired in looks)
+                moment[0] = started + 0.5 if short >= 2 else started + 0.49
+            return fired
+        made.check_hang = watched
         with mock.patch('logging.shutdown') as shutdown, self.assertLogs('alarms.worker', level='CRITICAL'):
-            started = time.monotonic()
             made.run()
-        self.assertLess(time.monotonic() - started, 10)
+        self.assertEqual(ended, [True])           # one pass, ended by the watchdog while it hung
+        self.assertEqual([fired for at, fired in looks if at < 0.5], [False] * len([at for at, _ in looks if at < 0.5]))
+        self.assertEqual(sum(at == 0.49 for at, _fired in looks), 2)
+        self.assertEqual(next(at for at, fired in looks if fired), 0.5)
         made.exit_now.assert_called_with(1)
         shutdown.assert_not_called()
 
@@ -368,17 +441,24 @@ class WorkerTests(Case):
             self.assertTrue(made.check_hang())
 
     def test_a_sender_that_hangs_does_not_hold_the_stop(self):
-        release = threading.Event()
+        release, senders = threading.Event(), []
         self.addCleanup(release.set)
+
+        def hanging(stop):
+            senders.append(threading.current_thread())
+            return release.wait(30) and outbox.Delivery()   # (30 s: a ceiling, never a measure)
         made = worker.Worker('alarms', worker.Timing(**{**TIMING, 'tick': 0.05, 'send_timeout': 0.3}),
-                             run_pass=mock.Mock(return_value=engine.Summary()),
-                             send=lambda stop: release.wait(30) and outbox.Delivery(),
-                             exit_now=mock.Mock())
+                             run_pass=mock.Mock(return_value=engine.Summary()), send=hanging, exit_now=mock.Mock(),
+                             check=False)
         threading.Timer(0.5, made.stop.set).start()
-        with self.assertLogs('alarms.worker', level='ERROR') as logged:
-            started = time.monotonic()
+        with self.assertLogs('alarms.worker', level='ERROR') as logged, \
+                mock.patch.object(threading.Thread, 'join', autospec=True, side_effect=threading.Thread.join) as join:
             made.run()
-        self.assertLess(time.monotonic() - started, 5)
+        self.assertTrue(senders)
+        self.assertTrue(senders[0].is_alive())    # the worker stopped while its sender still hung in the send
+        # and waited for it no longer than its bound: one join of the sender, of send_timeout and a tick
+        self.assertEqual([call.args[1:] for call in join.call_args_list if call.args[0] is senders[0]],
+                         [(made.timing.send_timeout + made.timing.tick,)])
         self.assertIn('leaves its thread', '\n'.join(logged.output))
 
     def test_the_database_settings_bound_a_connect_and_find_a_dead_peer(self):
@@ -444,7 +524,7 @@ class CutSessionTests(TransactionTestCase):
             connection.close()                        # the next statement opens a new session, without the lock
             return engine.Summary()
         made = worker.Worker('alarms', worker.Timing(**{**TIMING, 'tick': 0.05, 'sweep': 0.05}),
-                             run_pass=a_pass_whose_session_is_replaced, send=False)
+                             run_pass=a_pass_whose_session_is_replaced, send=False, check=False)
         pids = []
 
         def run():
@@ -468,7 +548,15 @@ class CutSessionTests(TransactionTestCase):
         made.stop.set()
         thread.join(20)
         self.assertGreaterEqual(len(pids), 3)          # each pass's new session found and the lock taken on it
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name = 'alarm-worker' "
-                           "AND datname = current_database()")
-            self.assertEqual(cursor.fetchone()[0], 0)
+
+        def left():
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name = 'alarm-worker' "
+                               "AND datname = current_database()")
+                return cursor.fetchone()[0]
+        # A closed session's backend ends a moment after its client has gone (CI run 46239657122 saw one still
+        # listed): waited for, with a ceiling, never measured.
+        ceiling = time.monotonic() + 10
+        while left() and time.monotonic() < ceiling:
+            time.sleep(0.05)
+        self.assertEqual(left(), 0)

@@ -14,7 +14,7 @@ from collections import defaultdict
 
 from django.db import migrations
 
-from core.operations import KeepVersions
+from core.operations import KeepVersions, version_triggers
 
 PROTOCOL_MADE = '(SELECT p.created_at FROM feeding_protocols p WHERE p.id = {row}.protocol_id)'
 BAND_MADE = ('(SELECT p.created_at FROM feeding_protocols p JOIN feeding_protocol_bands b ON b.protocol_id = p.id '
@@ -25,6 +25,10 @@ BAND_MADE = ('(SELECT p.created_at FROM feeding_protocols p JOIN feeding_protoco
 SEEDED = {'protocol_assignments': ('protocol assignment', 'farm.protocolassignment'),
           'temperature_profile_assignments': ('profile assignment', 'farm.temperatureprofileassignment')}
 LABELS = {'valid_from': 'From', 'valid_until': 'Until'}
+# The tables kept here (core.versions.VERSIONED holds the same list).
+KEPT = ('feeding_protocols', 'feeding_protocol_bands', 'feeding_protocol_rates', 'protocol_assignments',
+        'temperature_profiles', 'temperature_profile_points', 'temperature_profile_assignments',
+        'handling_plan_items', 'handling_rules')
 
 
 def _days_then(entries, now):
@@ -81,6 +85,8 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        # the functions and their triggers first (run as their owner, for these tables only), then the rows already there
+        *version_triggers(KEPT),
         KeepVersions('feeding_protocols', '{row}.created_at', soft_deleted=True),
         KeepVersions('feeding_protocol_bands', PROTOCOL_MADE),
         KeepVersions('feeding_protocol_rates', BAND_MADE),

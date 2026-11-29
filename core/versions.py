@@ -3,7 +3,8 @@ after review 1: a plan from a past start is the plan as it stood then, never reb
 
 `core_rev` (core.rev) counts changes and keeps no values. A kept table (VERSIONED) keeps every version of its rows in
 `core_row_versions` (core.models.RowVersion): the database writes them, by the triggers a migration adds with
-`core.operations.KeepVersions`, so every writer is covered (the services, `bulk_create`, the admin, raw SQL). A
+`core.operations.version_triggers` (each function a DefinerTrigger, run as its owner and callable by no one else),
+so every writer is covered (the services, `bulk_create`, the admin, raw SQL). A
 version holds the row's values whole and the moments it was the row's: from `valid_from`, up to but not including
 `valid_to` (open: the row's values now). Its moments are its transaction's (`transaction_timestamp()`): a transaction's
 changes are read all or none at any moment, and one begun before midnight and committed after counts for the day it
@@ -57,6 +58,16 @@ def operations():
     from .operations import KeepVersions
     return [each for module in MIGRATIONS for each in importlib.import_module(module).Migration.operations
             if isinstance(each, KeepVersions)]
+
+
+def trigger_operations():
+    """The DefinerTriggers of those migrations: the functions that write the versions, each with every trigger it
+    serves (core.operations.version_triggers)."""
+    import importlib
+
+    from .operations import DefinerTrigger
+    return [each for module in MIGRATIONS for each in importlib.import_module(module).Migration.operations
+            if isinstance(each, DefinerTrigger)]
 
 
 def _read_only(*args, **kwargs):

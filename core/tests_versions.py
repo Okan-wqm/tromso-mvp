@@ -6,7 +6,7 @@ import json
 from datetime import timedelta
 from decimal import Decimal as D
 
-from django.db import IntegrityError, connection, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.operations import AddField, AlterField, RemoveField, RenameField
 from django.test import TestCase
@@ -81,6 +81,38 @@ class VersionsTests(TestCase):
             kept = cursor.fetchone()[0]
             cursor.execute('DROP TABLE pg_temp.core_row_versions')
         self.assertEqual((shadowed, kept), (0, 'Hall seen'))
+
+    def test_the_functions_run_as_their_owner_for_the_kept_tables_only_and_nobody_else_may_call_them(self):
+        """Review 2, H1: each function is a core.operations.DefinerTrigger naming every kept table; PUBLIC may not
+        call it, and its search path puts the temporary schema last."""
+        made = versions.trigger_operations()
+        self.assertEqual(sorted(operation.function for operation in made),
+                         ['core_row_version', 'core_row_versions_truncated'])
+        for operation in made:
+            self.assertEqual(operation.tables, sorted(versions.VERSIONED))
+            self.assertFalse(scalar("SELECT has_function_privilege('public', %s, 'EXECUTE')",
+                                    [f'public.{operation.function}()']))
+            self.assertEqual(scalar('SELECT prosecdef FROM pg_proc WHERE proname = %s', [operation.function]), True)
+            self.assertEqual(scalar('SELECT proconfig FROM pg_proc WHERE proname = %s', [operation.function]),
+                             ['search_path=pg_catalog, public, pg_temp'])
+
+    def test_a_table_of_another_schema_cannot_forge_a_version(self):
+        """Review 2, H1, the forge: a temporary table of a kept table's name, a row of it changed through a trigger of
+        its own calling the function. The function refuses (this test's role may call it; the app's may not, nor make
+        a temporary table: check-roles.sh), and the real row's version stays as it was."""
+        profile = self.profile()
+        with connection.cursor() as cursor:
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
+            cursor.execute('CREATE TEMP TABLE temperature_profiles (LIKE public.temperature_profiles)')
+            cursor.execute('INSERT INTO pg_temp.temperature_profiles SELECT * FROM public.temperature_profiles')
+            cursor.execute('CREATE TRIGGER forge AFTER UPDATE OR DELETE ON pg_temp.temperature_profiles FOR EACH ROW '
+                           "EXECUTE FUNCTION public.core_row_version('id')")
+            with self.assertRaisesMessage(DatabaseError, 'core_row_version runs for'), transaction.atomic():
+                cursor.execute("UPDATE pg_temp.temperature_profiles SET name = 'FORGED'")
+            cursor.execute('DROP TABLE pg_temp.temperature_profiles')
+        self.assertEqual(scalar("SELECT data->>'name' FROM public.core_row_versions WHERE table_name = "
+                                "'temperature_profiles' AND row_id = %s AND valid_to IS NULL", [str(profile.pk)]),
+                         'Hall A')
 
     # ---- reading by identity ---------------------------------------------------------------------------------------
     def test_a_row_renamed_since_and_another_given_its_old_name_are_each_themselves(self):

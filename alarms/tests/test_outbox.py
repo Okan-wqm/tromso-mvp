@@ -5,7 +5,6 @@ once, written sent once), never sends one two senders hold at once, and fails an
 raises. With the worker: its sender thread writes the outbox's figures on the worker's row, and a transport that hangs
 never delays an alarm."""
 import threading
-import time
 from datetime import timedelta
 from unittest import mock
 
@@ -32,16 +31,19 @@ RAISING = {'push': 'alarms.tests.test_outbox.RaisingTransport'}
 
 
 class HangingTransport(Transport):
-    """A push service that does not answer until the test lets it."""
+    """A push service that does not answer until the test lets it (`answered`: the notifications it has answered, or
+    given up waiting on)."""
 
     channel = 'push'
     max_bytes = 4000
     release = threading.Event()
     entered = threading.Event()
+    answered = []
 
     def send(self, notification):
         type(self).entered.set()
         type(self).release.wait(60)
+        type(self).answered.append(notification.pk)
         return Sent('late')
 
 
@@ -182,10 +184,13 @@ class BadTransportTests(OutboxCase):
         HangingTransport.release.clear()
         self.addCleanup(HangingTransport.release.set)
         (notification,) = self.queued()
-        started = time.monotonic()
-        with self.assertLogs('alarms.outbox', level='ERROR'):
+        with self.assertLogs('alarms.outbox', level='ERROR'), mock.patch.object(
+                threading.Thread, 'join', autospec=True, side_effect=threading.Thread.join) as join:
             found = self.send(timeout=0.3)
-        self.assertLess(time.monotonic() - started, 5)
+        self.assertNotIn(notification.pk, HangingTransport.answered)   # the round ended while the push service hung
+        # and waited for it no longer than the timeout: one join of the send's thread, of 0.3 s
+        self.assertEqual([call.args[1:] for call in join.call_args_list
+                          if call.args[0].name == f'alarm-send-{notification.pk}'], [(0.3,)])
         self.assertEqual(found.failed, 1)
         self.assertEqual(DeliveryAttempt.objects.get().detail, 'no answer in 0.3 s')
 
@@ -210,7 +215,7 @@ class WorkerRoundTests(OutboxCase):
     @NOTHING_CONNECTED                                         # the two wait: the row shows them
     def test_the_sender_writes_the_outbox_figures_on_the_workers_row(self):
         self.queued(minutes_ago=7, count=2)
-        made = worker.Worker('alarms', worker.Timing(**TIMING), send=None)
+        made = worker.Worker('alarms', worker.Timing(**TIMING), send=None, check=False)
         self.assertTrue(made._lead())
         found = made.send_round()
         row = AlarmWorkerStatus.objects.get()
@@ -234,7 +239,7 @@ class SenderThreadTests(TransactionTestCase):
         get_user_model().objects.create_user('operator', 'operator@example.com', 'x').groups.add(operators)
         RecipientRule.objects.create(site=farm.site, min_severity='warning', level=0, channel='push', role=operators)
         made = worker.Worker('alarms', worker.Timing(**{**TIMING, 'tick': 0.2, 'sweep': 600, 'stale_after': 900,
-                                                         'send_timeout': 30}))
+                                                         'send_timeout': 30}), check=False)
 
         def run():
             try:
@@ -250,9 +255,7 @@ class SenderThreadTests(TransactionTestCase):
         until(lambda: Notification.objects.exists(), TARGET, 'the first alarm queued')
         until(HangingTransport.entered.is_set, TARGET, 'the sender stuck in a send')
         farm.sample(farm.points[1], 5.5)                    # the push service still hangs
-        committed = time.monotonic()
         until(lambda: farm.units[1].pk in critical_units(), TARGET, 'the second alarm while the sender hangs')
-        took = time.monotonic() - committed
         self.assertFalse(DeliveryAttempt.objects.exists())             # the first send has not come back
         HangingTransport.release.set()
         until(lambda: DeliveryAttempt.objects.filter(outcome='sent').count() == Notification.objects.count(), TARGET,
@@ -261,7 +264,6 @@ class SenderThreadTests(TransactionTestCase):
         thread.join(60)
         self.assertFalse(thread.is_alive())
         self.assertEqual(AlarmWorkerStatus.objects.get().state, 'stopped')
-        self.assertLess(took, TARGET)
         self.assertEqual(Alarm.objects.filter(severity='critical', source='water_limit').count(), 2)
 
 
@@ -275,7 +277,8 @@ class SendSupervisionTests(OutboxCase):
 
     def test_a_failed_round_is_said_to_the_next_pass_and_a_good_one_ends_it(self):
         made = worker.Worker('alarms', worker.Timing(**{**TIMING, 'tick': 0.05}), run_pass=mock.Mock(
-            return_value=engine.Summary()), send=mock.Mock(side_effect=RuntimeError('the outbox cannot be read')))
+            return_value=engine.Summary()), send=mock.Mock(side_effect=RuntimeError('the outbox cannot be read')),
+            check=False)
         self.assertTrue(made._lead())
         with mock.patch.object(worker, '_reset'), self.assertLogs('alarms.worker', level='ERROR'):
             thread = threading.Thread(target=made._sender)

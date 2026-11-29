@@ -225,31 +225,31 @@ def repair():
     """Makes again the triggers `missing()` names (dropped, disabled or replica-only, on a table or a hypertable's
     chunk), of both families. Each broken tracked (table, scope) gets its function and its three triggers made anew,
     exactly as its migration made them (TimescaleDB puts the row triggers on every chunk), then every revision is
-    rebuilt, since changes may have passed unseen while they were gone. Each broken kept table gets its three version
-    triggers made anew, then its versions are brought in step with its rows (core.versions.resync: a row changed
+    rebuilt, since changes may have passed unseen while they were gone. Each function of the versions with a broken trigger
+    is made anew with every trigger it serves (core.operations.version_triggers), then each kept table whose trigger was
+    broken has its versions brought in step with its rows (core.versions.resync: a row changed
     meanwhile is kept from now on, the gap's history unknown). Returns the (table, scope) pairs made again, a kept table
     as (table, core.versions.SCOPE); nothing is done when none is missing."""
     from . import versions
     gone = {name.split(' on ')[0] for name in missing()}
     broken = [operation for operation in operations() if gone & set(operation.names())]
-    kept = [operation for operation in versions.operations()
-            if gone & set(operation.names_of(operation.table))]
-    if not broken and not kept:
+    # the versions' functions with every trigger they serve (a DefinerTrigger is made whole), and the tables of the
+    # triggers that were gone, to bring in step
+    functions = [operation for operation in versions.trigger_operations()
+                 if gone & {each.trigger for each in operation.on}]
+    kept = sorted({each.table for operation in functions for each in operation.on if each.trigger in gone})
+    if not broken and not functions:
         return []
     with transaction.atomic():
         with connection.schema_editor(atomic=False) as editor:
-            for operation in broken:
+            for operation in (*broken, *functions):
                 operation.database_backwards('core', editor, None, None)
                 operation.database_forwards('core', editor, None, None)
-            for operation in kept:
-                for statement in (*operation.no_triggers(), *operation.triggers()):
-                    editor.execute(statement, params=None)
-        for operation in kept:
-            versions.resync(operation.table)
+        for table in kept:
+            versions.resync(table)
         if broken:
             rebuild()
-    return ([(operation.table, operation.scope) for operation in broken]
-            + [(operation.table, versions.SCOPE) for operation in kept])
+    return [(operation.table, operation.scope) for operation in broken] + [(table, versions.SCOPE) for table in kept]
 
 
 class ForeignConstraintTriggers(Exception):

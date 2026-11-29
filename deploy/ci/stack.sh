@@ -327,7 +327,7 @@ data() {
   probe=$(psql_as balik_backup db_backup_password "SELECT channel_no FROM sensors_channel WHERE code = 'STACK-TEMP'")
   [ -n "$probe" ] || { echo "FAIL: the seeder made no probe STACK-TEMP"; exit 1; }
   psql_as sensors_ingest db_ingest_password "INSERT INTO sensors_reading (channel_no, ts, value)
-    SELECT $probe, ts, 7 + random() FROM generate_series(now() - interval '60 days', now(), interval '10 minutes') AS ts"
+    SELECT $probe, ts, 7 + random() FROM generate_series(now() - interval '60 days', now(), interval '1 minute') AS ts"
   say "the chunks older than 14 days compressed, as the owner (the compression policy's job, run now)"
   psql_as balik_owner db_owner_password "SELECT count(compress_chunk(c, if_not_compressed => true))
     FROM show_chunks('sensors_reading', older_than => interval '14 days') AS c"

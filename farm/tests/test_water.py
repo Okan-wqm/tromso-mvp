@@ -899,8 +899,9 @@ class PageTests(WaterTestCase):
         response = self.post(url, self.record_data(oxygen_saturation_pct='95'))
         self.assertEqual(response.context['form'].errors['temperature_c'],
                          ['Needed with the oxygen: no fresh temperature here at that time to work the other unit out with.'])
-        self.assertEqual(response.context['form'].errors['salinity_ppt'],
-                         ['Needed with the oxygen: no fresh salinity here at that time to work the other unit out with.'])
+        self.assertEqual(response.context['form'].errors['salinity_ppt'],                  # never a hint of 0 (R2-7)
+                         [str(services.BASIS_NEEDED['salinity_ppt'])])
+        self.assertTrue(response.context['form'].errors['salinity_ppt'][0].startswith('Type the measured salinity'))
         self.assertFalse(WaterMeasurement.objects.exists())
 
     def test_the_worked_out_oxygen_says_what_it_was_worked_out_from(self):

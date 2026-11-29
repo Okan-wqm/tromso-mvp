@@ -45,9 +45,10 @@ class SaltAddedFreshWaterTests(WaterTestCase):
             clearance__isnull=True, source='system', summary__startswith='T-01')}
 
     def test_no_salinity_is_assumed_where_salt_was_added(self):
-        """The one rule: a unit's point and a loop point whose units include it assume none; T-02's point still 0."""
+        """The one rule: T-01's point and the loop point assume none, and T-02's point too: the salt is in the whole
+        loop's water (SaltInOneUnitOfALoopTests)."""
         self.assertEqual(read.assumed_salinities([self.mid1, self.loop, self.mid2]),
-                         {self.mid1.pk: None, self.loop.pk: None, self.mid2.pk: D(0)})
+                         {self.mid1.pk: None, self.loop.pk: None, self.mid2.pk: None})
 
     def test_without_a_measured_salinity_what_needs_one_cannot_be_evaluated(self):
         self.sample(self.t1, hours=1, **SAMPLE)
@@ -103,9 +104,11 @@ class SaltInOneUnitOfALoopTests(WaterTestCase):
 
     def rules(self):
         """(the salinity assumed at T-01's, T-02's, the loop's and T-03's points, the pH-scale origin of T-01 and T-03)."""
+        from ..models import SamplingPoint
         units = {unit.pk: unit for unit in Tank.objects.filter(pk__in=[self.t1.pk, self.t3.pk])}
-        assumed = read.assumed_salinities([self.mid1, self.mid2, self.loop, self.mid3])
-        return ([assumed[point.pk] for point in (self.mid1, self.mid2, self.loop, self.mid3)],
+        points = [SamplingPoint.objects.get(pk=point.pk) for point in (self.mid1, self.mid2, self.loop, self.mid3)]
+        assumed = read.assumed_salinities(points)          # (each read as a request reads it: its unit as it is now)
+        return ([assumed[point.pk] for point in points],
                 [read.scale_origin([units[unit.pk]]) for unit in (self.t1, self.t3)])
 
     def test_salt_in_any_unit_of_a_loop_counts_for_the_whole_loop_both_ways(self):

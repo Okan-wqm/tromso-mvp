@@ -211,7 +211,8 @@ class OxygenLimitInTheOtherUnitTests(UnitWithoutPointCase):
                                                                      water_origin=Tank.WaterOrigin.SEAWATER)
         self.probes({OXYGEN_PCT: 90.0, TEMPERATURE: 12.0})
         self.live()
-        found = self.judged()                   # read first: before, "no limit" and silent
+        found = self.judged()
+        self.assertEqual([status for status, _why in found], [Status.UNEVALUATED] * 2)   # before: "no limit", silent
         why = str(messages.limit_in_other_unit(OXYGEN, read.Context._salinity_refused()))
         self.assertEqual(found, [(Status.UNEVALUATED, why)] * 2)
         self.assert_read_everywhere()
@@ -220,7 +221,8 @@ class OxygenLimitInTheOtherUnitTests(UnitWithoutPointCase):
     def test_without_a_temperature_at_its_time_it_cannot_be_evaluated(self):
         self.probes({OXYGEN_PCT: 90.0})
         self.live()
-        found = self.judged()                   # read first: before, "no limit" and silent
+        found = self.judged()
+        self.assertEqual([status for status, _why in found], [Status.UNEVALUATED] * 2)   # before: "no limit", silent
         why = str(messages.limit_in_other_unit(OXYGEN, messages.NO_TEMPERATURE_AT_ITS_TIME))
         self.assertEqual(found, [(Status.UNEVALUATED, why)] * 2)
         self.assert_read_everywhere()

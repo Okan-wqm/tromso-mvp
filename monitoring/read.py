@@ -582,9 +582,13 @@ def _alerts(middle, now):
     page's one rule, farm.water.read.PointWater.alerts."""
     critical, warning, old = [], [], []
     alerts = list(middle.alerts if middle is not None else ())
-    listed = {id(reading.sample) for reading, _judged, _stale in alerts if not reading.derived}
+    # (a worked-out value is the same QUANTITY as a measured one of its sample only where parameters.SAME_QUANTITY says
+    # so: the % of saturation and the mg/L; the NH₃ worked out of a sample whose temperature is critical is a reason of
+    # its own, never left out for sharing a sample with another alert)
+    listed = {(id(reading.sample), reading.code) for reading, _judged, _stale in alerts if not reading.derived}
     for reading, judged, stale in alerts:
-        if (reading.value is None and reading.worse is None) or (reading.derived and id(reading.sample) in listed):
+        own = (id(reading.sample), parameters.SAME_QUANTITY.get(reading.code))
+        if (reading.value is None and reading.worse is None) or (reading.derived and own in listed):
             continue                                # a derived value is no second reason beside its own measurement; a
             # value-less one counts where another fresh value judged it (read.worst_fresh), as the page and the alarm
             # count it (the re-check of 2026-11-18, RC-2: a refused NH₃ judged critical by its loop's sample)

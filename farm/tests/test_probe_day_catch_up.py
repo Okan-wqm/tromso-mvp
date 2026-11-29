@@ -1,11 +1,12 @@
 """The closing's catch-up in steps (farm/water/services.py catch_up_probe_days; the jobs run it hourly with a time
 budget, deploy/web/jobs.sh). The owner's rule: a withdrawal never ends earlier than it would have. Each history below is
 closed once at once and once in steps of 1, 2 and 3 days, in one run, on the same rows (a savepoint rolled back between
-them): the withdrawals' ends, their floors and the days closed must be the same. A catch-up spread over runs (its time
-up, or a step failing) keeps every withdrawal at no earlier than its end before the run, so it is never earlier than at
-once either, and where it holds the fish longer a recorded floor holds them. The histories are a week's backlog after a
-closed day: days the probe is still expected for (projected until closed: no floor at once, none in steps) and days it
-was silent before (counted at the cap until closed, then higher: floored at once and in steps), crossing the ends."""
+them): the withdrawals' ends, their floors and the days closed must be the same. A catch-up cut between its steps (its
+time up, a step failing, or killed from outside) and finished by a later run ends the same as well: the withdrawals as
+they stood before its first step are written with that step (farm.ClosingBaseline) and judged against until its last.
+The histories are a week's backlog after a closed day: days the probe is still expected for (projected until closed:
+no floor at once, none in steps), days it was silent before (counted at the cap until closed, then higher: floored at
+once and in steps), and a first day at the cap whose probe row turns the rest from counted to projected."""
 from datetime import datetime, time
 from io import StringIO
 from unittest import mock
@@ -16,8 +17,7 @@ from django.db import transaction
 
 from sensors.provider import PROVIDER
 
-from ..health import withdrawal
-from ..models import ProbeDayClosing, WithdrawalFloor
+from ..models import ClosingBaseline, ProbeDayClosing, WithdrawalFloor
 from ..water import services
 from .test_degree_days_sources import SourcesCase
 
@@ -122,9 +122,8 @@ class ProjectedDaysTests(CatchUpCase):
 class CountedDaysTests(CatchUpCase):
     """The probe was silent on the last closed day (no row: degree_days.Temperatures._expected is False), so the days
     after it are COUNTED before they are closed, at the species' assumed temperature capped by the coldest measured day
-    (a sample of 3 °C). Closed at 10 °C, days already counted count higher, the end moves earlier: floored at the end
-    shown, at once (as the first closing's floor in test_degree_days_sources) and, judged against the run's first
-    step, the same in steps."""
+    (a sample of 3 °C). Closed higher, days already counted count higher, the end moves earlier: floored at the end
+    shown, at once (as the first closing's floor in test_degree_days_sources) and the same in steps."""
 
     def setUp(self):
         super().setUp()
@@ -132,9 +131,9 @@ class CountedDaysTests(CatchUpCase):
         self.temperature(self.t1, 7, '3')
         self.job(7)                                     # closed with no probe reading that day: no row
         self.assertEqual(list(ProbeDayClosing.objects.values_list('day', flat=True)), [self.day(7)])
-        self.probed('10', 6, 5, 4, 3, 2, 1)
 
     def test_days_counted_at_the_cap_and_closed_higher_are_floored_at_the_end_shown_before(self):
+        self.probed('10', 6, 5, 4, 3, 2, 1)
         treatment = self.treat(self.medicine(degree_days=25), 7, 7)
         shown = self.held()[0].settled
         holds, floors, _closed = self.assert_the_same_each_way()[0]
@@ -144,46 +143,84 @@ class CountedDaysTests(CatchUpCase):
     def test_a_backlog_on_two_withdrawals_one_ending_inside_it(self):
         # 22 degree-days (shown ending tomorrow, inside the backlog once closed) and 60 (beyond it): both floored at the
         # ends they had, once each, whatever the steps.
+        self.probed('10', 6, 5, 4, 3, 2, 1)
         short = self.treat(self.medicine('Short', degree_days=22), 7, 7)
         long = self.treat(self.medicine('Long', degree_days=60), 7, 7)
         holds, floors, _closed = self.assert_the_same_each_way()[0]
         self.assertEqual(sorted(each[0] for each in floors), sorted([short.pk, long.pk]))
 
+    def test_a_first_day_at_the_cap_then_warmer_ones_are_judged_against_the_first_step(self):
+        # The history of the review of the catch-up (N1): the first day of the backlog closes at the cap (3 °C: not
+        # raised, the end unchanged), and its probe row turns the days after it from counted into expected, projected.
+        # Judged against the withdrawals as they were after it, the 10 °C days would be projections met by the water,
+        # and the fish free days earlier than at once; judged against the first step, they are days counted at 3 °C
+        # and closed at 10 °C: floored, at once and in every step.
+        self.probed('3', 6)
+        self.probed('10', 5, 4, 3, 2, 1)
+        treatment = self.treat(self.medicine(degree_days=25), 7, 7)
+        shown = self.held()[0].settled
+        holds, floors, _closed = self.assert_the_same_each_way()[0]
+        self.assertEqual(floors, [(treatment.pk, self.batch.pk, shown, 'closing')])
+        self.assertEqual(ClosingBaseline.objects.count(), 0)
+
+
+class Killed(Exception):
+    """What ends a run between two committed steps here: as a SIGKILL, an OOM, a lost connection would."""
+
+
+class Cut:
+    """A clock that ends the run (Killed) the `at`-th time it is read: the first read is the run's start, each later
+    one comes after a step has committed."""
+
+    def __init__(self, at=2):
+        self.reads, self.at = 0, at
+
+    def __call__(self):
+        self.reads += 1
+        if self.reads >= self.at:
+            raise Killed()
+        return 0
+
 
 class AcrossRunsTests(CatchUpCase):
-    """A run stopped with days left floors every withdrawal in force at its end before the run (owner-approved
-    2026-11-29): the next run cannot judge against that end. Never earlier than at once; where it holds the fish longer
-    than at once would, a recorded floor (origin closing) is what holds them."""
+    """A catch-up cut between its steps, by its budget, a failing step or from outside (the review of the catch-up, N1):
+    the withdrawals as they stood before its first step were written with that step (farm.ClosingBaseline), so the next
+    run judges against them, and the whole ends exactly as closing every day at once does."""
 
     def setUp(self):
         super().setUp()
-        self.probed('4', 7)
-        self.job(7)
         self.assume('10.0')
         self.temperature(self.t1, 7, '3')
-        self.probed('10', 6, 5, 4, 3, 2, 1)
+        self.job(7)
+        self.probed('3', 6)
+        self.probed('10', 5, 4, 3, 2, 1)
+        self.treatment = self.treat(self.medicine(degree_days=25), 7, 7)
+        self.shown = self.held()[0].settled
+        self.at_once = self.each_way()[None][0]
+        self.assertEqual(self.at_once[1], [(self.treatment.pk, self.batch.pk, self.shown, 'closing')])
 
-    def test_a_run_whose_time_is_up_keeps_every_end_and_the_next_run_closes_the_rest(self):
-        # At once: projections met by the water, released, no floor (ProjectedDaysTests). Stopped after its first step,
-        # the run floors the end shown; the next run closes the rest; the fish are held to the floor, a person lifts it.
-        treatment = self.treat(self.medicine(degree_days=25), 7, 7)
-        shown = self.held()[0].settled
-        at_once = self.each_way()[None][0]
-        self.assertEqual((at_once[0], at_once[1]), ([], []))
-        first = services.catch_up_probe_days(self.at(1), days=1, budget=5, clock=Ticking(10))
-        self.assertEqual(([closing.day for closing in first.closings], first.left), ([self.day(6)], 5))
-        self.assertIn((treatment.pk, self.batch.pk, shown), [(floor.treatment_id, floor.batch_id, floor.not_before)
-                                                             for floor in first.floors])
-        rest = services.catch_up_probe_days(self.at(1), days=1, budget=5, clock=Ticking(1))
-        self.assertEqual(([closing.day for closing in rest.closings], rest.left),
-                         ([self.day(n) for n in range(5, 0, -1)], 0))
-        [held] = self.held()
-        self.assertEqual((held.until, held.floor.not_before, held.floor.origin), (shown, shown, 'closing'))
-        self.assertIn('stopped before its last day', held.floor.reason)
+    def test_a_run_killed_after_its_first_step_and_the_next_end_as_at_once(self):
+        with self.assertRaises(Killed):
+            services.catch_up_probe_days(self.at(1), days=1, budget=1000, clock=Cut())
+        self.assertEqual(list(ProbeDayClosing.objects.values_list('day', flat=True).order_by('day')),
+                         [self.day(7), self.day(6)])
+        self.assertEqual(list(ClosingBaseline.objects.values_list('treatment_id', 'settled')),
+                         [(self.treatment.pk, self.shown)])           # kept with the step, not after it
+        rest = services.catch_up_probe_days(self.at(1), days=1)
+        self.assertEqual([closing.day for closing in rest.closings], [self.day(n) for n in range(5, 0, -1)])
+        self.assertEqual(self.outcome(), self.at_once)
+        self.assertEqual(ClosingBaseline.objects.count(), 0)          # removed with the last day
 
-    def test_a_step_that_fails_keeps_the_steps_before_and_every_end(self):
-        treatment = self.treat(self.medicine(degree_days=25), 7, 7)
-        shown = self.held()[0].settled
+    def test_runs_stopped_by_their_budget_end_as_at_once_and_floor_once(self):
+        for _run in range(3):                                          # a day a run: three runs, then the rest
+            stopped = services.catch_up_probe_days(self.at(1), days=1, budget=5, clock=Ticking(10))
+            self.assertEqual(len(stopped.closings), 1)
+            self.assertTrue(stopped.left)
+        services.catch_up_probe_days(self.at(1), days=1, budget=5, clock=Ticking(1))
+        self.assertEqual(self.outcome(), self.at_once)
+        self.assertEqual(WithdrawalFloor.objects.filter(lifted_at__isnull=True).count(), 1)   # one floor, not one a run
+
+    def test_a_step_that_fails_keeps_the_steps_before_and_the_next_run_ends_as_at_once(self):
         real, calls = PROVIDER.covered, []
 
         def failing_second(*args, **kwargs):
@@ -197,16 +234,16 @@ class AcrossRunsTests(CatchUpCase):
             services.catch_up_probe_days(self.at(1), days=1)
         self.assertEqual(list(ProbeDayClosing.objects.values_list('day', flat=True).order_by('day')),
                          [self.day(7), self.day(6)])
-        self.assertIn((treatment.pk, shown), WithdrawalFloor.objects.filter(lifted_at__isnull=True)
-                      .values_list('treatment_id', 'not_before'))
-        self.assertEqual(withdrawal.floors()[-1].origin, 'closing')
+        self.assertEqual(ClosingBaseline.objects.count(), 1)
+        services.catch_up_probe_days(self.at(1), days=2)
+        self.assertEqual(self.outcome(), self.at_once)
 
     def test_the_command_says_the_days_left_and_refuses_nonsense(self):
         out = StringIO()
         with mock.patch.object(services, 'monotonic', Ticking(10)):
             call_command('close_probe_days', budget=5, stdout=out)
         self.assertIn('1 day closed', out.getvalue())
-        self.assertIn('days left for the next run', out.getvalue())
+        self.assertIn('5 days left for the next run', out.getvalue())
         for bad in ({'days': 0}, {'budget': 0}):
             with self.subTest(bad=bad), self.assertRaises(CommandError):
                 call_command('close_probe_days', stdout=StringIO(), **bad)

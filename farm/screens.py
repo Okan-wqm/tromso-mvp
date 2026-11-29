@@ -146,6 +146,16 @@ SCREENS = {
              'a recorded decision, not a stored end.',
         columns={'*': computed('the end the withdrawal had when the floor was set, why, and who lifted it and why')},
     ),
+    'ClosingBaseline': Screen(
+        create=no('never entered: written by the closing of probe days with the first step of a catch-up that leaves '
+                  'days to close'),
+        edit=no('never changed'),
+        delete=no('never deleted by hand: the step that closes the last day of the catch-up removes it'),
+        read=no('never shown: the closing alone reads it, to judge the floors of a catch-up in steps as at once'),
+        note='A withdrawal as it stood when a catch-up of probe days began, until the catch-up has closed every day.',
+        columns={'*': computed('the end the withdrawal had, the days it had counted and the temperature the rest were '
+                               'projected at, when the catch-up began')},
+    ),
     'ProbeDay': Screen(
         create=no('never entered: closed by the daily job (manage.py close_probe_days) from the probe\'s readings, or '
                   'backfilled by a person through the withdrawal guard (manage.py probe_days)'),

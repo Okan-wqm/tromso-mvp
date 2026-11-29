@@ -33,10 +33,10 @@ class Command(BaseCommand):
         self.stdout.write(f'{_count(len(closed.closings), "day")} closed, {_count(len(closed.rows), "row")} written.')
         if closed.left:
             self.stdout.write(self.style.WARNING(
-                f'{_count(closed.left, "day")} left for the next run (its time was up); every withdrawal in force '
-                'keeps the end it had before this run as a floor until a person lifts it.'))
+                f'{_count(closed.left, "day")} left for the next run (its time was up), which judges them against the '
+                'withdrawals as they stood before this catch-up began.'))
         for floor in closed.floors:
             day = floor.not_before.isoformat() if floor.not_before else 'unknown'
             self.stdout.write(self.style.WARNING(
                 f'Floor set: {floor.batch.code} is held to {day} (the closed days would have ended its withdrawal '
-                'earlier, or the closing did not finish). Lift it with manage.py withdrawal_floors.'))
+                'earlier). Lift it with manage.py withdrawal_floors.'))

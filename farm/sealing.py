@@ -48,3 +48,5 @@ def declare_all():
     declare(m.ProbeDayClosing, mode=EXEMPT, reason='A day closed on one clock for every place: a date and a time zone, '
                                                    'no unit, system or fish.')
     declare(m.WithdrawalFloor, via=('treatment', 'batch'))
+    declare(m.ClosingBaseline, mode=EXEMPT, reason='The closing\'s working copy of withdrawals during a catch-up of '
+                                                   'probe days: read by the closing alone, as the system; never shown.')

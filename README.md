@@ -3243,13 +3243,17 @@ corrected temperature or a backdated transfer changes it at once:
     row that does not count never hides one that does (R3-1).
   - **A long catch-up keeps what it closed** (`catch_up_probe_days`; the jobs stopped for days): a day per transaction,
     oldest first, each under the closing's lock; the jobs give a run four fifths of their time limit
-    (`close_probe_days --budget`) and the days left are the next run's. Every step of a run is judged against the
-    withdrawals as they stood before its first step, and a withdrawal is floored once, so the steps end it exactly where
-    closing the days at once would have (`farm/tests/test_probe_day_catch_up.py`, steps of 1, 2 and 3 days against at
-    once). A run that stops with days left (its time up, or a step failing) keeps every withdrawal in force at no earlier
-    than its end before the run, as a floor saying so: the next run, judged against the days this one closed, could not
-    tell what at once would have floored. Never earlier than at once; at worst later, until a person lifts the floor
-    (the owner's rule, owner-approved 2026-11-29).
+    (`close_probe_days --budget`) and the days left are the next run's. The judgement is the one closing every day at
+    once makes, however the catch-up is cut: the withdrawals as they stood before its first step
+    (`farm.ClosingBaseline`: each one's end, the days it had counted, the temperature the rest were projected at) are
+    written in the same transaction as the first step that leaves days to close, every later step of that run or the
+    next is judged against them, a withdrawal a live floor already holds is not floored again, and the step that closes
+    the last day removes them. A run stopped by its budget, a failing step, a stop of the container or a kill between
+    two steps therefore leaves the judgement on the database with the days it closed: the catch-up ends as at once,
+    never earlier and never later (`farm/tests/test_probe_day_catch_up.py`: steps of 1, 2 and 3 days, runs cut by their
+    budget, a failing step and a kill, against at once; the independent review of the catch-up, N1, replaced the owner-
+    approved floor of 2026-11-29 a stopped run used to set). A course recorded while a catch-up runs is judged against
+    the state it was recorded in, as it was before steps (pre-existing, told to the owner).
   - **A past day with nothing measured** counts at **the batch species' assumed water temperature** (Reference data ›
     Species; one query reads the species of all the batches), **but never above the cap**: the coldest daily mean
     measured in the 7 calendar days (Platform settings) before the gap of unmeasured days began, and not above the

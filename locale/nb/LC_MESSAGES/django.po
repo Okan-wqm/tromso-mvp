@@ -9271,6 +9271,9 @@ msgstr ""
 "Nåværende status og de den kan gå til. Aktiv og høsting krever fisk i enheten; klargjøres, "
 "brakklagt, rengjøring og inaktiv krever at den er tom."
 
+msgid "Its end then"
+msgstr "Slutten den hadde da"
+
 #, python-format
 msgid "Its feed conversion leaves out %(tanks)s: no weighing at the move."
 msgstr "Fôrfaktoren utelater %(tanks)s: ingen veiing ved flyttingen."
@@ -18852,6 +18855,9 @@ msgstr ""
 msgid "What happened"
 msgstr "Hva som skjedde"
 
+msgid "What it had counted"
+msgstr "Det den hadde talt"
+
 msgid "What it holds"
 msgstr "Hva den inneholder"
 
@@ -19906,6 +19912,12 @@ msgstr "kortmaler"
 
 msgid "cards of a monitoring board"
 msgstr "kort på et overvåkingspanel"
+
+msgid "catch-up baseline"
+msgstr "utgangspunkt for innhenting"
+
+msgid "catch-up baselines"
+msgstr "utgangspunkter for innhenting"
 
 #, python-format
 msgid "changed %(moment)s"

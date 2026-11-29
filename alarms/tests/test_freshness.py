@@ -93,6 +93,17 @@ NAMED = {
     ('alarms/worker.py', 'MS'): 'milliseconds in a second: a unit, not a threshold',
     ('alarms/worker.py', 'KEEPALIVE'): "shares of the worker's own stale_after (settings.ALARM_WORKER, the "
                                        "deployment's): how fast a dead worker's lock is let go, not a farm rule",
+    ('alarms/worker.py', 'QUEUE_CHECK_EVERY'): "how often the worker checks and repairs its own queues: a bound on "
+                                               "a superuser's mistake and on the check's cost, not a farm rule",
+    ('alarms/worker.py', 'QUEUE_CHECK_TIMEOUT'): "how long a statement of the queues' own check may run on its thread: a "
+                                                 'bound on its cost, never on an alarm, not a farm rule',
+    ('alarms/worker.py', 'QUEUE_CHECK_RETRY'): "the first wait before a failed check of the queues is tried again (its "
+                                               'failure is said at once): a back-off, not a farm rule',
+    ('alarms/services.py', 'QUEUES_LOCK'): "the advisory lock's key of the queues' check: an identity, not a threshold",
+    ('alarms/worker.py', 'QUEUE_CHECK_STALL'): "how far past the hour no check of the queues may end before the pass "
+                                               'says so: a bound on a hung check, not a farm rule',
+    ('alarms/worker.py', 'QUEUE_CHECK_BUSY_SAID'): "how many looks in a row finding another check under way before a "
+                                                   'warning: the length of a log, not a farm rule',
     ('alarms/models.py', 'LEVEL_BOUNDS'): 'the escalation levels a rule may name (0 to 9): a schema limit of the rule '
                                           'rows, checked by the database, not a value in force',
     ('alarms/models.py', 'DELAY_BOUNDS'): "the refusal of nonsense of a clear delay (§7c), never the delay in force",
@@ -114,6 +125,8 @@ NAMED = {
     ('alarms/outbox.py', 'SUMMARY_AFTER'): "the coordinator's 24 h after which cleared criticals not yet sent go as one "
                                            'summary: a bound on what is told one by one, not a farm rule',
     ('alarms/outbox.py', 'CLAIM'): "the advisory lock class of a notification being sent: an identity, not a threshold",
+    ('alarms/checks.py', 'SHOWN'): 'how many ids a warning of alarms.W001 or W002 names, the rest counted: the length of a '
+                                    'message, not a farm rule',
     ('alarms/models.py', 'CLOCK_SKEW_BOUNDS'): "the refusal of nonsense of a device clock limit: at most the ingest "
                                                "contract's hour",
     ('alarms/models.py', 'CLOCK_WINDOW_BOUNDS'): 'the refusal of nonsense of a device clock window (none to an hour), '

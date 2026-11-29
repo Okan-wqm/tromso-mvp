@@ -1806,9 +1806,10 @@ The judge's rule for each point (`judge.point_verdict`):
     probe's is fresh, on the pages and in the log alike; a live NH₃ with a value always has a probe temperature, which
     the conversion takes first, so what the samples change is the reason and state of a value-less one). ONLY the live worked-out NH₃ and NH₄ follow the
     unit's place: the outlet's own TAN, pH and temperature shown, and the worked-out values of its samples, stay its
-    own. Where its worked-out value used another point's pH or temperature, it says whose ("Worked out with the pH and
-    temperature of Middle.", or for a system's own probes "… of its system, RAS 2.", never the point they are observed
-    at). Nothing filed at the outlet while it has a fresh live TAN means the unit works out the TAN
+    own. Where its worked-out value used another point's pH or temperature, it says whose, each point named with its
+    owner ("Worked out with the pH and temperature of T-01 › Middle.", or for a system's own probes "… of its system,
+    RAS 2.", never the point they are observed at). Two points of one name (a unit's "Middle" and its loop's) are said
+    apart, one sentence each: the inputs are grouped by where they belong, never by name. Nothing filed at the outlet while it has a fresh live TAN means the unit works out the TAN
     of another of its points (the newest): "Not worked out here: the unit works out its newest TAN at another point (see
     the unit)." The unit's place's sensors are asked apart from the outlet's own, so the outlet's "sensors failed" is
     of its own sensors; when only the unit's fail, its worked-out value says so ("Not known here: the unit's sensors
@@ -1818,7 +1819,19 @@ The judge's rule for each point (`judge.point_verdict`):
   keyed `(UNIT, its id)` (`read.place_key`) in every map of the read: the places, the water `latest` returns, the
   units a place's water concerns, a series' lookups, and the water page and `owner_water`/`points_water` that read
   them. Ids are UUID4, so no real write makes a unit and a point with one id; a test forces it and proves the point's
-  water stays the point's (before, the unit's took its place).
+  water stays the point's (before, the unit's took its place). Owners of different kinds never share a key either: a
+  map that may hold units, systems and pieces of equipment together keys each by `owner_key` (its kind and id,
+  `farm/models/water_point.py`): `read.middle_points`, `read.owner_water` (`unit_water` gives it back by unit id),
+  the Context's middle points and the water page's rows by owner (tested with a system forced to a unit's id).
+- **A place's owner is asked of one function.** `read.place_owner(place)` is a point's unit, system or piece of
+  equipment, and a unit read without a point of its own is its own owner, with no middle point; every reader asks it
+  (the middle point a missing salinity or ionic input is looked up at, `Context.middle_of`; whether a live value is a
+  system's own probe), and `read.place_key` keys a place by it. Before, a unit read at its system's
+  probes (no point of its own, no loop point) raised as soon as anything was worked out there: the other oxygen unit
+  from an O₂ and a temperature probe with no salinity probe, a system TAN analyser's NH₃, a system pH probe on another
+  scale than NBS; the whole read failed with it (the water page, the card, the alarms' water step; review 14 of
+  derived-fresh, R14-1, `farm/tests/test_unit_without_point.py`). Now each is worked out as at a unit's own point,
+  with fresh water's salinity of 0 or none.
 - **The late check at entry never blocks the write.** It is one read for all the samples of a write, in a savepoint.
   If it fails, each point is read on its own, so one unreadable point does not strip the others' words. The samples of
   a point that fails are recorded with "Late result: could not be checked" in their entry (tested with an error and
@@ -4515,7 +4528,12 @@ so a newer OK TAN elsewhere never hides a fresh critical NH₃ (third cross revi
 point** is read through its first active own-water point (`read.anchors`: depth, outlets, drain; never an inlet), which
 then stands for the unit (`PointWater.for_unit`) with its other points and its system: never "Not measured" while an
 outlet or the system has a fresh value. A derived oxygen is no second card reason beside the measurement it comes
-from.
+from: the same quantity of the same sample (`parameters.SAME_QUANTITY`, `monitoring/read.py _alerts`); a worked-out
+value of another quantity, the NH₃ of a sample whose temperature is critical, is a reason of its own (it went missing
+when a sample became one object: `monitoring/tests/test_read.py WorkedOutReasonTests`). And it is left out only where
+the measured one is listed at least as severe: each unit of the oxygen is judged by its own unit's rows, so a measured
+mg/L at a warning never hides a worked-out % at critical, nor the other way round (REVIEW-FINAL F1). The oxygen is the
+only quantity in two units (`parameters.SAME_QUANTITY`); NH₃-N and NH₄-N are never measured, always their own reason.
 
 A stale value never enters a calculation whose result is JUDGED (PLAN A9.3; the one thing drawn from old values is the
 unit's Deffeyes chart, by the owner's decision of 2026-11-12: the chart, and the calculated CO₂ and pH window a
@@ -5237,7 +5255,40 @@ from which device, how late) is logged. The server side is built; the push trans
   worker's sender thread goes through the outbox every tick (`alarms/outbox.py`), outside any pass, transaction or
   lock, so a transport that is slow or down never delays an alarm: critical first, then the oldest. A round reads the
   outbox's queue (`alarm_outbox`, `alarms` 0019: the notifications still to be sent, removed once sent, covered or given
-  up), never the whole history. **A critical is never given up until someone has seen it** (the review, F1; N7 of the
+  up), never the whole history: what makes a queued notification late is asked of each queued row by its keys, never
+  as the late ones' ids read again from the notifications (that was planned as two scans of the whole history a round,
+  found by `core.testing.reads` on 27.11.2026), and a sending round's flood check finds the attempts of its window by
+  their time (`alarm_attempts_sent_at_idx`, alarms 0024; before it, every sending round read all
+  the attempts). The open alarms are read the same way: from their own queue (`alarm_open`, alarms 0025, kept by
+  database triggers on `alarms` and `alarm_clearances`, whoever writes and in whatever order; the triggers run as their
+  owner and the app role may not write the table, `deploy/db/sql/grants.sql`; `core.operations.DefinerTrigger` makes
+  them so that no role but the owner may call their functions, which run for their own tables only, and the app role
+  may make no temporary table, `check-roles.sh` proving it as the app role, docs/ops/database-roles.md), and the sensor
+  events no alarm mirrors yet from theirs (`alarm_unmirrored_events`, alarms 0026, kept the same way by triggers on
+  `sensors_alarm_event` and `alarms`), so the whole pass (its notify step, the sensor events' mirror, the supervision
+  of criticals told to nobody), the pages' floods, the open list and the overview read what is open and what is still
+  to mirror, never every alarm, clearance, acknowledgement and sensor event ever recorded (measured beside 50,000 and
+  100,000 of each: `alarms/tests/test_open_alarms.py`). `manage.py check --database default` compares each queue with
+  what it stands for, both ways (alarms.W001: the alarms that have no clearance; W002: the events no alarm mirrors),
+  and the alarm worker runs the same check itself, never needing a person, on a thread and a connection of its own
+  (`alarms/worker.py` `check_round`): at once when it takes the lead, then once an hour (`QUEUE_CHECK_EVERY`), each
+  statement cut off after `QUEUE_CHECK_TIMEOUT`, a failed check (the opening of its connection included) tried again
+  after a back-off from its end that doubles up to the hour, a check that never ends said as failed, one check at a
+  time across workers, its connection asked before each check whether it still works (so one cut while it idled is
+  opened again, never a false alarm). It reads the whole history (each table it compares twice at most), so it is
+  never in a pass and never under the pass's lock:
+  no value waits for it (review 4, M1; a pass runs whole while a check is held in the database, and `ALARM_LOAD=1`
+  times the passes beside a million rows). That holds because the queues' keys to their alarms and events are
+  deferred: a repair locks nothing a pass writes until its commit (milliseconds), and a repair of an event a pass holds
+  FOR UPDATE waits for the pass, never the pass for it; a change that made those keys immediate would break it. A
+  queue out of step (what passed the triggers by: a superuser's TRUNCATE, a disabled trigger) is repaired with the
+  statements W001 and W002 print, by writing a repair row (`alarm_queue_repairs`, alarms 0027, history a trigger keeps)
+  whose ROW trigger runs them as the database's owner, then checked again (a repair that did not repair rolls back);
+  the next pass, whichever worker runs it, says it from that row by the alarm system's own critical alarm "The alarm
+  queues were out of step", to the rules and to every holder of Oversee; a failed check is the critical alarm of the
+  step "queues", which only the worker's passes judge, and not before the first check under a lead
+  (`alarms/tests/test_queue_repair.py`).
+  **A critical is never given up until someone has seen it** (the review, F1; N7 of the
   last recheck): a critical alarm's notification is tried again until it is sent or its alarm is acknowledged, the wait
   doubling from the severity's retry time up to its escalation time; clearing does not end it (a critical that came and
   went while the push service failed is told once it answers, "Critical, now cleared"). Once its alarm is acknowledged
@@ -5739,6 +5790,12 @@ there was then (`core_rev_ensure`). A reader ensures its keys, then stamps them,
   replica sessions only, on a table or on a chunk of the `water_measurements` hypertable: a change to its table would
   pass unseen. Quiet until core/0014 has run. It checks that each trigger is there and fires, not its definition.
   TimescaleDB refuses to disable a trigger on a hypertable or a chunk; a chunk's trigger can still be dropped.
+- `manage.py check --database default` also names (core.W006) every index PostgreSQL marks invalid, what a
+  CREATE INDEX CONCURRENTLY or REINDEX CONCURRENTLY that failed part-way leaves (written on every change, never read,
+  and a migration that makes an index of that name stops at "already exists"), with the `DROP INDEX ... IF EXISTS
+  ...` that removes each (CONCURRENTLY, except on a partitioned table's index, where PostgreSQL refuses it;
+  docs/ops/upgrade.md, When it fails). An index being built at that moment is left out. The migrations here build
+  their indexes in their own transaction (alarms 0024), so a failed one leaves none.
 - `manage.py core_rev_repair` (the warning's hint) makes the missing triggers again exactly as their migrations made
   them (`core.rev.operations()`), then rebuilds every revision, since changes may have passed unseen meanwhile. It does
   nothing when none is missing.
@@ -7425,7 +7482,7 @@ runs the server:
 | `tsconfig.test.json`, `scripts/mark-esm.mjs` | The TypeScript unit tests' build (`npm test`) |
 | `scripts/test.sh`, `scripts/testrunner/` | The whole suite in Docker, in parallel, on a database server of its own (Tests); `in-container.sh` the checks and the run inside the container, deprecations as errors; `prune.sh` removes the test runner's old image tags |
 | `config/test_runner.py`, `config/tests.py` | The test runner: the parallel suite, fast password hashing, warnings as errors (Tests) |
-| `core/testing.py` | The tests' clock: `FrozenClock` holds `timezone.now()` at a class's `NOW`, so a test dated on fixed days does not read the day it runs on (Tests); `delete_confirmed`, a tab's delete posted as its confirmation does |
+| `core/testing.py` | The tests' clock: `FrozenClock` holds `timezone.now()` at a class's `NOW`, so a test dated on fixed days does not read the day it runs on; `reads`, the rows a block read of each table by PostgreSQL's counters and what each statement handed back, so a test of what is cheap counts rows instead of timing the machine (Tests); `delete_confirmed`, a tab's delete posted as its confirmation does |
 | `core/modules.py` | `is_test_module`: the one predicate that tells test code from production, for every reader of the code (rule S, the data map, the layering, clock, date-input, escaping and lean-endpoint guards); production may import it, never `core/testing.py` |
 | `core/confirmed.py` | Whether a record is still the one the person saw (`unchanged`), its sentences (`changed_meanwhile`) and a delete's last step (`as_confirmed`), for crud and the services alike |
 | `.github/workflows/ci.yml`, `.github/dependabot.yml`, `sensors-ingest/rust-toolchain.toml`, `scripts/testrunner/image.sh` | CI, dependency updates and the ingest's pinned toolchain (CI and dependency updates) |
@@ -7668,10 +7725,58 @@ thread, an event, a lock or the worker at rest. Each waits for that condition it
 (`WAIT`, 60 s), and fails saying what it waited for: `rested`, `reached`, `ended`, `until`. None sleeps a time that
 "should be enough" and goes on (a second "until both are at the row", a join of 20 s whose outcome nobody read: the
 whole suite of 13.11.2026 failed on that one, under load), and none measures seconds of the clock where it means
-work: 200 lookups "in a moment" are measured against the same 200 done at once on the same machine, the mail's time
-limit against how far the conversation with the test's mail server got. What must not happen is asked the other way
-round, with a short time (`drain(0.5)` is false while a mail is at the mail server). The platform's own patience
-with a mail server is set longer than any wait of a test there, so nothing is cut off behind a test's back.
+work (below): 200 lookups are counted in the connections they open (one, all of them waiting while the worker is
+held), the mail's time limit in how far the conversation with the test's mail server got. What must not happen is
+asked the other way round, with a short time (`drain(0.5)` is false while a mail is at the mail server). The
+platform's own patience with a mail server is set longer than any wait of a test there, so nothing is cut off behind a
+test's back.
+
+**Nor on how fast the machine is.** A wall-clock bound ("a round takes under half a second") passes on a quiet machine
+and fails on a loaded one: the outbox's "a round reads the queue, never the whole history" took 0.585 s for a bound of
+0.5 on a shared CI runner (nightly run 45865365125 on 7a299319), and had failed so once before. What keeps a round, a
+page or a lookup cheap is what it reads, and the database counts that exactly. `core.testing.reads()` takes
+PostgreSQL's own counters of the transaction (`pg_stat_get_xact_tuples_returned`: the live rows sequential scans of a
+table handed up, and the entries its indexes handed out) around the block and around each statement, and gives the
+rows the block read of each table, keyed by schema (`read('alarm_notifications')` is public's; exact integers, every
+statement of the connection included however it is written) and the most rows one statement handed back
+(`most_returned()`, from its cursor). Not counted: the dead rows a sequential scan steps over and the pages it reads to
+find them, and TOAST, so a queue churned between vacuums (`alarm_outbox`, `alarm_open`) reads as cheaper than its pages
+are; an index scan's dead entries are counted until it marks them dead. What it cannot see it refuses (`Unmeasured`)
+rather than answer zero: a statement another thread ran that names the table asked about, the rows of a server-side
+cursor. Parallel workers are off in the block (their reads are other processes'). That a read does not grow with the
+history is asked as a difference (`core.testing.assert_reads_do_not_grow`): the history grown, a look to warm the
+session, the measured look; grown again, warmed, measured again; the two counts of each history table may differ by
+at most a hundred rows either way, where a scan reads all that was added, and the first must be below what was added
+(a scan in the first could otherwise hide one in the second). The history is committed and vacuumed first, as a
+farm's is (those tests are TransactionTestCases): rows the measuring transaction wrote itself are not all-visible, and
+the planner's looks at the ends of indexes over them read thousands of rows a statement, a cost of the test's own
+making that hid in a one-sided difference (run 46078949779). The outbox's tests ask it so: `backlog()` and a whole sending round beside 50,000 and 100,000 notifications of history; a whole
+pass of the alarm worker (`engine.run_once`) and the open alarms' readers (its notify step, the floods, the open list,
+the overview) beside 50,000 and 100,000 alarms of history, each notified, escalated, snoozed, acknowledged and
+cleared. A round with
+20,000 cleared warnings waiting gives up one chunk and no statement of it hands Python more than a chunk; 20,000
+waiting without a transport are counted in the database, never fetched. A deadline is driven by a clock the test
+holds (`outbox.send_due(clock=...)`: the round's deadline falls after the second send of 0.2 s; the worker's watchdog
+on its own clock ends a hung pass at the first look at `hang_exit` and at no look before), a bounded wait is read off
+the call that waits (the send's thread joined once, for its timeout; the sender's thread joined once, for
+`send_timeout` and a tick), and that a thing did not wait is asked of the thing: the push service still hanging after
+the round, the sender's thread still alive after the worker stopped, every "Forgot your password?" answer in while the
+mail server is still shut, with the same statements for an address that has an account as for one that has none.
+
+`core/tests_wall_clock.py` reads every test module (functions and methods, classes nested to any depth) and refuses a
+check on a measured value: a reading of `time.monotonic`, `perf_counter`, `time`, `process_time`, `thread_time` or
+`clock_gettime` (and each `_ns`), `timeit.default_timer`, `timeit.timeit` or `timeit.repeat`, `os.times` or
+`resource.getrusage` (a process's CPU and elapsed times), or an event loop's `loop.time()`, however imported and through any name bound to one of those functions (`clock = time.monotonic`,
+`functools.partial(time.monotonic)`); the difference of two moments of the calendar clock (`datetime.now()`,
+`utcnow()`, `timezone.now()`, also as `timezone as tz`); and whatever the same function computes from one (a name, a
+list or dict it is put in, a part of a tuple, a helper of the same module that returns one), or another method of the
+same class holds in `self.` (measured in `setUp`, asserted in a test). A check is an `assert...` or `fail...` call (its
+arguments by position or keyword), an `assert` statement, or an `if` whose body fails or raises. A wait with a ceiling
+(`until`) and a measurement written out pass. It does not follow a value into another module, through a class
+attribute or a base class, nor a clock handed in as an argument. What must stay on the wall clock is listed there with why, exactly as written: a killed worker process
+said unchecked within `stale_after`, a standby process taking over within seconds (real processes, which no clock of
+the test reaches), and the monitoring load check, run only when asked. The owner's 10 s from a value to its open alarm
+is the ceiling of the wait for it (`until(..., TARGET, ...)`), asked once.
 
 **Nor the hour it runs at.** The server's day is UTC's, the company's is Oslo's (`COMPANY_TIME_ZONE`) and a site's is
 its own. From 23:00 to 24:00 UTC in winter (from 22:00 in summer) Oslo is a day ahead of the server, and a test that

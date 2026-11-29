@@ -30,8 +30,18 @@ dc up -d                                                           # 6. release 
 dc logs release                                                    #    "release: done"
 dc ps                                                              # 7. every service healthy
 sh scripts/check-roles.sh                                          # 8. the roles hold on the new tables
-dc run --rm manage python manage.py check --database default   #  quiet
+dc run --rm manage python manage.py check --database default   #  quiet: core.W003 to core.W006, alarms.W001, W002
 ```
+
+`check --database default` also compares the open alarms' queue (`alarm_open`, kept by database triggers) with the
+alarms that have no clearance, both ways (alarms.W001): an open alarm missing from it would never be notified,
+escalated or listed. It compares the queue of sensor events still to mirror (`alarm_unmirrored_events`) with the
+events no alarm mirrors the same way (alarms.W002): an event missing from it would never become an alarm. Each names
+the rows and gives the one statement that repairs its queue, run as the database's owner role (the app role may not
+write those tables). The alarm worker runs the same check, on a thread of its own, when it takes the lead and once an
+hour, repairs what it finds and raises a critical alarm "The alarm queues were out of step" when it had to: a warning
+here that the worker has not yet repaired is repaired within the hour; run the statements by hand only with the worker
+stopped.
 
 Then sign in, open the pages of what the release changed, record one thing and look at it, and check that new sensor
 readings arrive (Sensors). Write the release and the date in the farm's record.
@@ -42,9 +52,15 @@ readings arrive (Sensors). Write the release and the date in the farm's record.
   which: fix `farm.env` or the secret), or `check_pending_constraints` (rows that a new CHECK constraint would refuse,
   named by migration and constraint: correct them with the old release running, or as the release notes say). Then
   `dc up -d` again. Nothing has changed in the database.
-- **`migrate` fails half-way**: PostgreSQL runs each migration in a transaction, so the failed one left nothing; the
-  ones before it are applied. Do not start the old code on the new schema. Either fix forward (a corrected release),
-  or go back:
+- **`migrate` fails half-way**: a migration runs in a transaction unless it says `atomic = False`, and then the
+  failed one left nothing; the ones before it are applied. A migration that is not atomic runs each of its steps on
+  its own, and a step that failed may have left what it made: `sensors/migrations/0003_rollups.py` is one (its
+  continuous aggregate and its policies, each its own step). No migration here builds an index CONCURRENTLY, but an
+  administrator's CREATE INDEX CONCURRENTLY or REINDEX CONCURRENTLY that failed leaves the index invalid, and a
+  migration that makes an index of that name stops at "already exists": `dc run --rm manage python manage.py check
+  --database default` names each invalid index (core.W006) with the `DROP INDEX ...` that removes it (CONCURRENTLY,
+  except on a partitioned table's index). Do not start the old code on the new schema. Either fix forward (a corrected
+  release), or go back:
   1. `dc down` (volumes stay);
   2. `git checkout <old tag>`, build the old images (or set the old `WEB_IMAGE` tags);
   3. restore the dump taken in step 1 into an empty database ([backup-and-restore.md](backup-and-restore.md),

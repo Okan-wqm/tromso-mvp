@@ -327,7 +327,8 @@
         "alarms/tests/test_alarms.py",
         "alarms/tests/test_clock.py",
         "alarms/tests/test_cross_review.py",
-        "alarms/tests/test_defects.py"
+        "alarms/tests/test_defects.py",
+        "alarms/tests/test_open_alarms.py"
       ]
     },
     {
@@ -1156,6 +1157,68 @@
     },
     {
       "app": "alarms",
+      "model": "OpenAlarm",
+      "table": "alarm_open",
+      "description": "An alarm that has not cleared: the open alarms' own queue, one row each, kept by the database (alarms 0025: a trigger adds the alarms written, one removes those whose clearance is written, whoever writes), so what reads the open alarms reads what is open, however long the history (`OPEN`).",
+      "columns": [
+        {
+          "name": "alarm_id",
+          "field": "alarm",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "alarms",
+            "model": "alarms.Alarm",
+            "on_delete": "CASCADE"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        }
+      ],
+      "constraints": [],
+      "screens": {
+        "create": {
+          "status": "none",
+          "paths": [],
+          "why": "made by a database trigger when its alarm is written (alarms 0025)"
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "a row is the alarm itself, never changed"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "removed by a database trigger when its alarm's clearance is written"
+        },
+        "read": {
+          "status": "none",
+          "paths": [],
+          "why": "the open alarms' own queue (alarms.models OPEN); the alarms are on the Alarms page"
+        }
+      },
+      "note": "",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Alarms",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "alarms/tests/test_open_alarms.py"
+      ]
+    },
+    {
+      "app": "alarms",
       "model": "OutboxEntry",
       "table": "alarm_outbox",
       "description": "A notification still to be sent: the outbox's queue (alarms/outbox.py), written with the notification (services.queue_many) and removed once it is sent, covered by a flood message, or given up, so a round reads only what is waiting, however long the history.",
@@ -1220,6 +1283,104 @@
         "alarms/tests/test_review_recheck.py",
         "alarms/tests/test_review_size.py",
         "alarms/tests/test_review_transports.py"
+      ]
+    },
+    {
+      "app": "alarms",
+      "model": "AlarmQueueRepair",
+      "table": "alarm_queue_repairs",
+      "description": "A repair of the alarms' two queues (OpenAlarm, UnmirroredEvent), found out of step with what they stand for by the alarm worker's scheduled check (alarms/services.py `repair_queues`, the check of alarms.W001 and W002): what it found, by queue and kind, and when.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "repaired_at",
+          "field": "repaired_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "the alarm worker's check of the queues"
+        },
+        {
+          "name": "rows_repaired",
+          "field": "rows_repaired",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "the alarm worker's check of the queues"
+        },
+        {
+          "name": "found",
+          "field": "found",
+          "type": "varchar(300)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "the alarm worker's check of the queues"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "chk_alarm_queue_repairs_rows",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "none",
+          "paths": [],
+          "why": "written by the alarm worker's scheduled check of the queues when one is out of step (alarms/services.py repair_queues); its trigger repairs them (alarms 0027)"
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "append-only: a database trigger refuses UPDATE and DELETE, even for the platform admin"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "append-only: a database trigger refuses UPDATE and DELETE, even for the platform admin"
+        },
+        "read": {
+          "status": "none",
+          "paths": [],
+          "why": "the activity log has each repair, and the alarm system's own critical alarm says it"
+        }
+      },
+      "note": "",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Alarms",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "alarms/tests/test_queue_repair.py"
       ]
     },
     {
@@ -2501,6 +2662,68 @@
     },
     {
       "app": "alarms",
+      "model": "UnmirroredEvent",
+      "table": "alarm_unmirrored_events",
+      "description": "A sensor rule's event that no alarm mirrors yet: the mirror's own queue, one row each, kept by the database (alarms 0026: a trigger adds the events written that no alarm names, one removes them when their alarm is written, one when an event is deleted, whoever writes), so the pass's mirror (alarms/sources.py `sensor_events`) reads the events still to mirror, never every sensor event and every alarm ever recorded (review 3, M1).",
+      "columns": [
+        {
+          "name": "event_id",
+          "field": "event",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "sensors_alarm_event",
+            "model": "sensors.AlarmEvent",
+            "on_delete": "DO_NOTHING"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        }
+      ],
+      "constraints": [],
+      "screens": {
+        "create": {
+          "status": "none",
+          "paths": [],
+          "why": "made by a database trigger when a sensor event is written that no alarm mirrors (alarms 0026)"
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "a row is the event itself, never changed"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "removed by a database trigger when the alarm mirroring its event is written"
+        },
+        "read": {
+          "status": "none",
+          "paths": [],
+          "why": "the mirror's own queue (alarms/sources.py sensor_events); the events are on the Alarm events page"
+        }
+      },
+      "note": "",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Alarms",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "alarms/tests/test_open_alarms.py"
+      ]
+    },
+    {
+      "app": "alarms",
       "model": "AlarmWorkerStatus",
       "table": "alarm_worker_status",
       "description": "The alarm worker's own row (alarms/worker.py; one per worker name, written only by the worker that holds the lock): whether it runs, when it last looked (`heartbeat_at`), when it last finished a pass and a pass with no failed step, how long that took, what failed, and the age after which the pages and the health check call the alarms unchecked (`stale_after_seconds`, the worker's own setting, so a reader needs no setting of its own).",
@@ -3153,6 +3376,7 @@
         "core/tests_ui_look.py",
         "core/tests_workspaces.py",
         "farm/tests/test_company_overview.py",
+        "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water_history_page.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_review.py",
@@ -3170,8 +3394,10 @@
         "alarms/tests/test_deadman.py",
         "alarms/tests/test_derived_fresh.py",
         "alarms/tests/test_floods.py",
+        "alarms/tests/test_open_alarms.py",
         "alarms/tests/test_outbox.py",
         "alarms/tests/test_pages.py",
+        "alarms/tests/test_queue_repair.py",
         "alarms/tests/test_reaction.py",
         "alarms/tests/test_reference.py",
         "alarms/tests/test_refused_sensor_ph.py",
@@ -3742,6 +3968,7 @@
         "alarms/tests/test_cross_review.py",
         "alarms/tests/test_derived_fresh.py",
         "alarms/tests/test_pages.py",
+        "alarms/tests/test_queue_repair.py",
         "alarms/tests/test_reference.py",
         "alarms/tests/test_snooze.py"
       ]
@@ -18174,6 +18401,7 @@
         "sensors/tests/test_read.py",
         "alarms/tests/__init__.py",
         "alarms/tests/test_migration.py",
+        "alarms/tests/test_migration_open.py",
         "alarms/tests/test_migration_place.py",
         "alarms/tests/test_migration_reverse.py",
         "alarms/tests/test_migration_subjects.py",
@@ -21699,6 +21927,7 @@
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_delete_plan.py",
+        "farm/tests/test_derived_fresh.py",
         "farm/tests/test_equipment.py",
         "farm/tests/test_health.py",
         "farm/tests/test_migration_points.py",
@@ -21711,6 +21940,7 @@
         "farm/tests/test_systems.py",
         "farm/tests/test_systems_next.py",
         "farm/tests/test_tanks.py",
+        "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_history_page.py",
         "farm/tests/test_water_points.py",
@@ -25540,6 +25770,7 @@
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_migration_points.py",
         "farm/tests/test_production_overview.py",
+        "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_followups.py",
         "farm/tests/test_water_page_next.py",
@@ -39065,8 +39296,11 @@
         "alarms/tests/test_alarms.py",
         "alarms/tests/test_defects.py",
         "alarms/tests/test_floods.py",
+        "alarms/tests/test_migration_open.py",
         "alarms/tests/test_migration_place.py",
-        "alarms/tests/test_pages.py"
+        "alarms/tests/test_open_alarms.py",
+        "alarms/tests/test_pages.py",
+        "alarms/tests/test_queue_repair.py"
       ]
     },
     {
@@ -39512,9 +39746,12 @@
         "alarms/tests/test_defects.py",
         "alarms/tests/test_floods.py",
         "alarms/tests/test_migration.py",
+        "alarms/tests/test_migration_open.py",
         "alarms/tests/test_migration_place.py",
         "alarms/tests/test_migration_reverse.py",
-        "alarms/tests/test_pages.py"
+        "alarms/tests/test_open_alarms.py",
+        "alarms/tests/test_pages.py",
+        "alarms/tests/test_queue_repair.py"
       ]
     },
     {
@@ -41113,6 +41350,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "farm/tests/test_unit_without_point.py",
         "monitoring/tests/test_stopped_probe.py",
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_bindings.py",

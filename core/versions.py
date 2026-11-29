@@ -6,10 +6,13 @@ after review 1: a plan from a past start is the plan as it stood then, never reb
 `core.operations.version_triggers` (each function a DefinerTrigger, run as its owner and callable by no one else),
 so every writer is covered (the services, `bulk_create`, the admin, raw SQL). A
 version holds the row's values whole and the moments it was the row's: from `valid_from`, up to but not including
-`valid_to` (open: the row's values now). Its moments are its transaction's (`transaction_timestamp()`): a transaction's
-changes are read all or none at any moment, and one begun before midnight and committed after counts for the day it
-began on. Two versions of a row never overlap (an exclusion constraint). Since when each table is kept is
-core.models.KeptTable's (`kept_since`).
+`valid_to` (open: the row's values now). Its moment is its transaction's start (`transaction_timestamp()`), but never
+more than core.operations.VERSION_LAG (5 minutes) before the statement that writes it: so a short transaction's changes
+are read together at any moment, except where another transaction changed one of the same rows meanwhile (that row's
+version then starts at the other's change, and the other's version of it is never read), or the transaction ran longer
+than the lag (each change then at most the lag before its statement). One begun before midnight and committed after
+counts for the day it began on, by at most the lag. Two versions of a row never overlap (an exclusion constraint).
+Since when each table is kept is core.models.KeptTable's (`kept_since`).
 
 `as_of(model, moment, **any_of)` gives the rows of a kept model as they were at `moment`: the version of each row valid
 then, made into an instance of the model, its values typed as the table types them. A row is found by its primary key,
@@ -35,8 +38,8 @@ from django.db.models.expressions import RawSQL
 
 from . import sealing
 
-# Every table a migration keeps the versions of (core.operations.KeepVersions, farm migration 0056): a test compares it
-# with the triggers in the database and with the migrations.
+# Every table a migration keeps the versions of (core.operations.version_triggers and KeepVersions, farm migration
+# 0056): a test compares it with the triggers in the database and with the migrations.
 VERSIONED = ('feeding_protocols', 'feeding_protocol_bands', 'feeding_protocol_rates', 'protocol_assignments',
              'temperature_profiles', 'temperature_profile_points', 'temperature_profile_assignments',
              'handling_plan_items', 'handling_rules')

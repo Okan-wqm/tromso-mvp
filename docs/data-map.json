@@ -4165,7 +4165,7 @@
       "app": "core",
       "model": "KeptTable",
       "table": "core_kept_tables",
-      "description": "Since when a kept table's versions are kept (core.versions): the moment its triggers came (core.operations.",
+      "description": "Since when a kept table's versions are kept (core.versions): the moment of the migration that made its triggers (core.operations.version_triggers) and gave its rows their first versions (core.operations.KeepVersions).",
       "columns": [
         {
           "name": "table_name",
@@ -4195,7 +4195,7 @@
         "create": {
           "status": "none",
           "paths": [],
-          "why": "written by the migration that keeps a table (core.operations.KeepVersions)"
+          "why": "written by the migration that keeps a table, once its triggers are made: KeepVersions after core.operations.version_triggers"
         },
         "edit": {
           "status": "none",
@@ -4365,7 +4365,7 @@
           "link": null,
           "on_form": [],
           "how": "system",
-          "why": "written by the versions' triggers (core.operations.KeepVersions)"
+          "why": "written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger)"
         },
         {
           "name": "row_id",
@@ -4376,7 +4376,7 @@
           "link": null,
           "on_form": [],
           "how": "system",
-          "why": "written by the versions' triggers (core.operations.KeepVersions)"
+          "why": "written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger)"
         },
         {
           "name": "valid_from",
@@ -4387,7 +4387,7 @@
           "link": null,
           "on_form": [],
           "how": "system",
-          "why": "written by the versions' triggers (core.operations.KeepVersions)"
+          "why": "written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger)"
         },
         {
           "name": "valid_to",
@@ -4398,7 +4398,7 @@
           "link": null,
           "on_form": [],
           "how": "system",
-          "why": "written by the versions' triggers (core.operations.KeepVersions)"
+          "why": "written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger)"
         },
         {
           "name": "data",
@@ -4409,7 +4409,7 @@
           "link": null,
           "on_form": [],
           "how": "system",
-          "why": "written by the versions' triggers (core.operations.KeepVersions)"
+          "why": "written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger)"
         }
       ],
       "constraints": [

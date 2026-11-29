@@ -517,9 +517,9 @@ Who read which confidential record, when and how: the one read log (the activity
 <a id="corekepttable"></a>
 ### core.KeptTable (`core_kept_tables`)
 
-Since when a kept table's versions are kept (core.versions): the moment its triggers came (core.operations.
+Since when a kept table's versions are kept (core.versions): the moment of the migration that made its triggers (core.operations.version_triggers) and gave its rows their first versions (core.operations.KeepVersions).
 
-- **create**: none, by design: written by the migration that keeps a table (core.operations.KeepVersions)
+- **create**: none, by design: written by the migration that keeps a table, once its triggers are made: KeepVersions after core.operations.version_triggers
 - **edit**: none, by design: the moment a table's keeping began does not change
 - **delete**: none, by design: removed only by that migration going back
 - **read**: none, by design: read by the plan from a past start, which says where the rows' history begins (core.versions.kept_since)
@@ -567,11 +567,11 @@ One version of a kept row (core.versions): the row's values, whole, and the mome
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
 | id | bigint |  |  | system: primary key |
-| table_name | varchar(63) |  |  | system: written by the versions' triggers (core.operations.KeepVersions) |
-| row_id | varchar(64) |  |  | system: written by the versions' triggers (core.operations.KeepVersions) |
-| valid_from | timestamp with time zone |  |  | system: written by the versions' triggers (core.operations.KeepVersions) |
-| valid_to | timestamp with time zone | yes |  | system: written by the versions' triggers (core.operations.KeepVersions) |
-| data | jsonb |  |  | system: written by the versions' triggers (core.operations.KeepVersions) |
+| table_name | varchar(63) |  |  | system: written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger) |
+| row_id | varchar(64) |  |  | system: written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger) |
+| valid_from | timestamp with time zone |  |  | system: written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger) |
+| valid_to | timestamp with time zone | yes |  | system: written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger) |
+| data | jsonb |  |  | system: written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger) |
 
 <a id="coreentrykey"></a>
 ### core.EntryKey (`entry_keys`)

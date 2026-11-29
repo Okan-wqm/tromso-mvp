@@ -980,13 +980,31 @@ class ReviewOneTests(PlanTestCase):
         KeptTable.objects.update(kept_since=timezone.now() - timedelta(days=7))
         kept = timezone.localtime(KeptTable.objects.first().kept_since).date()
         said = (f'The rows are kept as they were since {shown(kept)}: for a start before it, a row reads as it was '
-                'that day, with the first and last days the activity log gave it.')
+                f'on {shown(kept)}, with the first and last days the activity log gave it.')
         self.assertContains(self.client.get(self.growth_url(), {'from': self.day(10).isoformat(), 'ui': 'classic'}),
                             said)
         self.assertEqual(forecast.projection(self.t1.pk, self.batch.pk, self.day(10))['history_from'], kept)
         self.assertNotContains(self.client.get(self.growth_url(), {'from': self.day(5).isoformat(), 'ui': 'classic'}),
                                'The rows are kept as they were since')
         self.assertIsNone(forecast.projection(self.t1.pk, self.batch.pk)['history_from'])
+
+    def test_a_past_starts_handling_whose_operation_is_not_read_counts_as_open(self):
+        # Review 3, L6: the operation that fulfilled a plan is read once (stock.read.operations_as_of, a sealed
+        # manager); one it does not return (hidden from whoever is looking) leaves the plan open, never a KeyError: the
+        # transport of seven days ago, done by the start, then asks its fast of the plan from ten days ago.
+        from unittest import mock
+
+        from ..stock import read as stock_reads
+        stock_services.record_weighing(self.user, unit=self.t1, batch=self.batch, day=self.day(5), avg_weight_g=D(62))
+        with withdrawal_gate.opened('test fixture: an operation that fulfils a plan, straight in the database'):
+            done = StockOperation.objects.create(kind='transfer', date=self.day(7))
+        HandlingPlanItem.objects.create(kind='transport', date=self.day(7), unit=self.t1, batch=self.batch,
+                                        operation=done)
+        self.recorded_back(16)
+        self.water_on(self.t1, 11, '12')
+        with mock.patch.object(stock_reads, 'operations_as_of', return_value={}):
+            found = forecast.projection(self.t1.pk, self.batch.pk, self.day(10))
+        self.assertEqual([day['day'] for day in found['days'] if day['fasting']], [self.day(8), self.day(7)])
 
     def past_plan(self, start):
         unit = type(self.t1).objects.select_related('production_department__site').get(pk=self.t1.pk)

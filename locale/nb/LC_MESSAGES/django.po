@@ -9686,7 +9686,7 @@ msgid "Keep-alive (seconds)"
 msgstr "Keep-alive (sekunder)"
 
 msgid "Kept since"
-msgstr "Tatt vare på siden"
+msgstr "Bevart siden"
 
 msgid "Key"
 msgstr "Nøkkel"
@@ -17320,11 +17320,11 @@ msgstr "Raden slutter allerede %(day)s: den kan bare forkortes."
 
 #, python-format
 msgid ""
-"The rows are kept as they were since %(date)s: for a start before it, a row reads as it was that "
-"day, with the first and last days the activity log gave it."
+"The rows are kept as they were since %(date)s: for a start before it, a row reads as it was on "
+"%(date)s, with the first and last days the activity log gave it."
 msgstr ""
-"Radene er tatt vare på slik de var siden %(date)s: for en start før det leses en rad slik den var"
-" den dagen, med første og siste dag slik aktivitetsloggen ga dem."
+"Radene er bevart slik de var siden %(date)s: for en start før det leses en rad slik den var "
+"%(date)s, med første og siste dag slik aktivitetsloggen ga dem."
 
 msgid ""
 "The rules every daily record follows. Every change is in the activity log with its old and new "

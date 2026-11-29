@@ -561,8 +561,9 @@ class RowVersionManager(SealedMixin, models.Manager):
 
 class RowVersion(models.Model):
     """One version of a kept row (core.versions): the row's values, whole, and the moments between which they were the
-    row's. Written by the database only, a trigger of each kept table (core.operations.KeepVersions): the app's role
-    may read these rows, never write them (deploy/db/sql/grants.sql). Read by identity, through core.versions.as_of."""
+    row's. Written by the database only, by the triggers of each kept table (core.operations.version_triggers, each
+    function a DefinerTrigger run as its owner): the app's role may read these rows, never write them
+    (deploy/db/sql/grants.sql). Read by identity, through core.versions.as_of."""
 
     id = models.BigAutoField(primary_key=True)
     table_name = models.CharField(_('Table'), max_length=63)
@@ -594,9 +595,10 @@ class RowVersion(models.Model):
 
 
 class KeptTable(models.Model):
-    """Since when a kept table's versions are kept (core.versions): the moment its triggers came (core.operations.
-    KeepVersions). A row's values before it are those it had then (its first version runs from when it was made), so a
-    plan from a start before it says where the history starts."""
+    """Since when a kept table's versions are kept (core.versions): the moment of the migration that made its triggers
+    (core.operations.version_triggers) and gave its rows their first versions (core.operations.KeepVersions). A row's
+    values before it are those it had at that moment (its first version runs from when it was made; an assignment's days
+    from the activity log), so a plan from a start before it says where the history starts."""
 
     table_name = models.CharField(_('Table'), max_length=63, primary_key=True)
     kept_since = models.DateTimeField(_('Kept since'))

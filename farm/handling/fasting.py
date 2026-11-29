@@ -354,7 +354,8 @@ def planned_as_of(units, first, moment):
     at `moment`, each found by its id (core.versions): one made since is not read, one changed or cancelled since is
     read as it was. Their units are the ones given, their batches read once with their species, and the operations
     that fulfilled them by then once, each voided as it was then (stock.read.operations_as_of): one done then and
-    voided since was done then, and asks no fast of that plan."""
+    voided since was done then, and asks no fast of that plan. An operation not read (hidden from whoever is looking,
+    whose plan its own seal hides already) counts as none: the plan reads as open, never a KeyError."""
     by_id = {unit.pk: unit for unit in units}
     items = [item for item in versions.as_of(HandlingPlanItem, moment, unit=list(by_id)) if item.date >= first]
     batches = stock_read.batches_of({item.batch_id for item in items})
@@ -362,7 +363,11 @@ def planned_as_of(units, first, moment):
     for item in items:
         item.unit, item.batch = by_id[item.unit_id], batches[item.batch_id]
         if item.operation_id is not None:
-            item.operation = operations[item.operation_id]
+            operation = operations.get(item.operation_id)
+            if operation is None:
+                item.operation_id = None
+            else:
+                item.operation = operation
     return items
 
 

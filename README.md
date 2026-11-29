@@ -5963,11 +5963,16 @@ profiles with their points, the planned harvests and transports, and the handlin
   roles.sql; `check-roles.sh` tries the direct writes and both ways around the triggers). `KeepVersions` gives the
   rows already there their first versions. No two versions of a row overlap (an
   exclusion constraint, whose index is the one a moment's versions are read by).
-- **A transaction's moment.** A version is stamped with its transaction's start (`transaction_timestamp()`), so a
-  transaction's changes are read all or none at any moment (a table saved whole is never read half-saved). A change
-  begun before midnight and committed after it counts for the day it began on, and a plan read while it is still
-  uncommitted differs from one read after: a rare edge, said rather than hidden (no stamp PostgreSQL gives is the
-  commit's).
+- **A transaction's moment.** A version is stamped with its transaction's start (`transaction_timestamp()`), but never
+  more than 5 minutes before the statement that writes it (`core.operations.VERSION_LAG`, in the function run as its
+  owner, which no session can lift: review 3, M1). So a short transaction's changes are read together at any moment (a
+  table saved whole is never read half-saved), except where another transaction changed one of the same rows
+  meanwhile: that row's version then starts at the other's change, and the other's version of it is never read (a rare
+  edge of concurrent writers to one row). No writer dates a change more than 5 minutes into the past, however long it
+  holds its transaction; the app role's sessions are ended besides when idle in a transaction for 5 minutes or in one
+  transaction for an hour (`deploy/db/sql/roles.sql`). A change begun before midnight and committed after it counts for
+  the day it began on, by at most those 5 minutes, and a plan read while it is still uncommitted differs from one read
+  after (no stamp PostgreSQL gives is the commit's).
 - **Read by identity.** `core.versions.as_of(model, moment, **any_of)` gives the rows as they were at `moment`, each
   found by its primary key, never by a name or a label: a row renamed since, and another given its old name since, are
   each themselves. A row made after `moment` is not read; one changed or deleted since is read as it was; one
@@ -5984,8 +5989,8 @@ profiles with their points, the planned harvests and transports, and the handlin
 - **The rows there before** got one version each when the triggers came, from when they were made (a band and a cell
   from their protocol's making, since a table is saved whole); a row deleted by then two, as it was before its delete
   and from it on. An assignment row's earlier first and last days are read from the activity log **by the row's own
-  id** (each update the log keeps of it names its days before and after; its other values are the row's then-current
-  ones). Each table's keeping began at the migration (`core_kept_tables`, `core.versions.kept_since`): a plan from a
+  id** (each update the log keeps of it names its days before and after; its other values are the row's
+  values now). Each table's keeping began at the migration (`core_kept_tables`, `core.versions.kept_since`): a plan from a
   start before it says "The rows are kept as they were since …", and the service gives that day (`history_from`).
 - **Not kept**: the feeds (a band's feed is a label, never a number), the species, a batch's species and the water (as
   measured by then, decided: a sample entered late for a day before the start still counts).
@@ -7613,7 +7618,7 @@ runs the server:
 | `sensors/` | The Sensors panel: devices, channels and their bindings (`models/`, `bindings.py`), the live water source the farm reads through `farm/water/sources.py` (`provider.py`, `read.py`), alarms and quality (`alarms.py`, `quality.py`), a credential's rotation (`credentials.py`) and a dead letter's resolution (`services.py`), the charts and the trail (`chart.py`, `trail.py`), `sensors/CONTRACT.md`, tests (README, Sensors) |
 | `sensors-ingest/` | The ingest service (Rust): reads the broker's sensor messages and writes the readings (`CONTRACT-REQUESTS.md`, `BENCH.md`) |
 | `core/rev.py`, `core/operations.py`, `core/migrations/0014_rev.py`, `farm/migrations/0050_rev_triggers.py`, `sensors/migrations/0014_rev_triggers.py` | Revisions (`core_rev`): the triggers that move a revision per (scope, key) whenever an input of the water's judgement changes, the `TrackRev` migration operation, the presence check (core.W005), `manage.py core_rev_repair`, `manage.py core_rev_rebuild` and `manage.py core_rev_drop_hypertable_triggers` (README, Revisions) |
-| `core/versions.py`, `core/operations.py` (`KeepVersions`), `core/migrations/0022_row_versions.py`, `farm/migrations/0056_row_versions.py` | Row versions (`core_row_versions`): every version of the rows a production plan from a past start reads, kept by triggers, read by identity at a moment (`as_of`; README, Row versions) |
+| `core/versions.py`, `core/operations.py` (`version_triggers`, `KeepVersions`, `RewriteVersions`), `core/migrations/0022_row_versions.py`, `farm/migrations/0056_row_versions.py` | Row versions (`core_row_versions`): every version of the rows a production plan from a past start reads, kept by triggers, read by identity at a moment (`as_of`; README, Row versions) |
 | `core/checks.py`, `core/ranges.py`, `core/text.py` | The system checks run at start (the built catalogs and assets); periods as PostgreSQL compares them, for exclusion constraints; lower case in the person's language |
 | `knowledge/` | Knowledge: the library's documents and their pages, the knowledge entries (`models/`), reading a PDF's text (`extraction.py`), the full-text search (`search.py`), the reference in APA form (`citation.py`), the file, text and review views (`views.py`), the review's write (`services.py`), the tabs (`forms/`, `resources/`, `templates/knowledge/`) |
 | `farm/species_catalog.py` | The species catalogue: fills the blank fields of a known species; data in code, no rows |

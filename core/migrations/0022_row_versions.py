@@ -4,7 +4,6 @@ core.operations.DefinerTrigger, run as its owner and callable by no one else. No
 exclusion constraint, on btree_gist, which roles.sql makes on a farm's server and hr/0002 asks for too)."""
 import core.ranges
 import django.contrib.postgres.constraints
-from django.contrib.postgres.operations import BtreeGistExtension
 from django.db import migrations, models
 
 
@@ -15,7 +14,8 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        BtreeGistExtension(),
+        # asked, never taken back: other tables' exclusion constraints depend on it, and on a farm roles.sql made it
+        migrations.RunSQL('CREATE EXTENSION IF NOT EXISTS btree_gist', migrations.RunSQL.noop),
         migrations.CreateModel(
             name='KeptTable',
             fields=[

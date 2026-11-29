@@ -1822,7 +1822,12 @@ The judge's rule for each point (`judge.point_verdict`):
   water stays the point's (before, the unit's took its place). Owners of different kinds never share a key either: a
   map that may hold units, systems and pieces of equipment together keys each by `owner_key` (its kind and id,
   `farm/models/water_point.py`): `read.middle_points`, `read.owner_water` (`unit_water` gives it back by unit id),
-  the Context's middle points and the water page's rows by owner (tested with a system forced to a unit's id).
+  the Context's middle points, the water page's rows by owner, the outflow shares added up per owner
+  (`points.share_notes`) and the owners a sample's point is locked with (`services._locked_points`: a sample is
+  checked against its own owner's deletion), each tested with a system forced to a unit's id. A guard
+  (`farm/tests/test_owner_keys.py`) reads the syntax tree of every module of `farm/water` and refuses an owner's bare
+  id taken from a point in any key position (`x.owner.pk`, a name bound from `x.owner`, `getattr(x,
+  f'{x.owner_type}_id')`); it found every such map the reviews found, which its self-test feeds back.
 - **A place's owner is asked of one function.** `read.place_owner(place)` is a point's unit, system or piece of
   equipment, and a unit read without a point of its own is its own owner, with no middle point; every reader asks it
   (the middle point a missing salinity or ionic input is looked up at, `Context.middle_of`; whether a live value is a
@@ -1831,7 +1836,10 @@ The judge's rule for each point (`judge.point_verdict`):
   from an O₂ and a temperature probe with no salinity probe, a system TAN analyser's NH₃, a system pH probe on another
   scale than NBS; the whole read failed with it (the water page, the card, the alarms' water step; review 14 of
   derived-fresh, R14-1, `farm/tests/test_unit_without_point.py`). Now each is worked out as at a unit's own point,
-  with fresh water's salinity of 0 or none.
+  with fresh water's salinity of 0 or none: in sea or brackish water with no salinity measured, nothing that needs one
+  is worked out (no other oxygen unit, the NH₃ and a total-scale pH refused for their salinity), as at the unit's own
+  point (tested both ways). The sensor's label (`Observation.origin_label`) keeps the point's own `owner_type`: a
+  sensor bound to a point is only ever observed at a sampling point.
 - **The late check at entry never blocks the write.** It is one read for all the samples of a write, in a savepoint.
   If it fails, each point is read on its own, so one unreadable point does not strip the others' words. The samples of
   a point that fails are recorded with "Late result: could not be checked" in their entry (tested with an error and

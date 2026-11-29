@@ -92,17 +92,19 @@ def value_errors(values):
 def _locked_points(points):
     """The points, locked for this transaction with their owners, in primary-key order (the owners first: units,
     systems, equipment; then the points). A point that is deleted or inactive, or whose owner is deleted, takes no
-    sample: the reason is on 'point'. Returns the locked rows, owners loaded, in the order given."""
+    sample: the reason is on 'point'. Returns the locked rows, owners loaded, in the order given. The locked owners are
+    keyed by `owner_key` (rows of three tables: review 1 of water-tank-owner, F1)."""
     owners = {}
     for owner_type, model in OWNERS:
         pks = sorted({getattr(point, f'{owner_type}_id') for point in points if getattr(point, f'{owner_type}_id')})
-        owners.update(model.all_objects.select_for_update(of=('self',)).in_bulk(pks))
+        owners.update({owner_key(owner): owner
+                       for owner in model.all_objects.select_for_update(of=('self',)).in_bulk(pks).values()})
     related = [path.removeprefix('point__') for path in POINT_RELATED]
     locked = SamplingPoint.all_objects.select_for_update(of=('self',)).select_related(*related).in_bulk(
         sorted(point.pk for point in points))
     found = [locked[point.pk] for point in points]
     for point in found:
-        owner = owners[getattr(point, f'{point.owner_type}_id')]
+        owner = owners[owner_key(point.owner)]          # the locked row of the point's owner
         if owner.is_deleted:
             raise ValidationError({'point': _('%(point)s is deleted.') % {'point': owner.code}})
         if point.is_deleted:

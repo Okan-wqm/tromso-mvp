@@ -396,6 +396,7 @@ class Observation:
     def origin_label(self):
         """'unit sensor', 'system sensor', 'manual', 'lab'."""
         if self.origin == Origin.SENSOR:
+            # SENSOR origin is only ever at a SamplingPoint (a unit place sees system sensors only): no place_owner here.
             return SENSOR_LABELS[self.point.owner_type]
         return Origin(self.origin).label
 

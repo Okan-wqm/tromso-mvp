@@ -100,3 +100,10 @@ updates:
       compose-minor-and-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    ignore:
+      # nginx's odd minors are its mainline (1.31), the even ones its stable branch (1.30; a new one each April). The
+      # proxy runs the stable branch: its patches (the security backports) come here, a new stable branch is a planned
+      # move. No minor is proposed, as it is mostly the mainline: Dependabot proposed 1.31.0 (May 2026) over 1.30.7,
+      # which would have dropped every stable security fix since (1.30.2 to 1.30.7).
+      - dependency-name: "nginx"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

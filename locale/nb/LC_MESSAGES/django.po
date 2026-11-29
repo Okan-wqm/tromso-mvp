@@ -9354,6 +9354,10 @@ msgstr "Begynte"
 msgid "Judged as %(value)s %(unit)s."
 msgstr "Vurdert som %(value)s %(unit)s."
 
+#, python-format
+msgid "Judged as somewhere from %(low)s to %(high)s %(unit)s, every value it can be."
+msgstr "Vurdert som et sted fra %(low)s til %(high)s %(unit)s, alle verdiene den kan ha."
+
 msgid ""
 "Judged on the safe-side basis alone, which needs no conductivity: the judged value is at least "
 "this; the best estimate is not known."
@@ -10461,11 +10465,6 @@ msgid ""
 msgstr ""
 "Trengs sammen med en pH på en annen skala enn NBS: omregningen bruker temperaturen og saliniteten"
 " fra samme prøve."
-
-msgid "Needed with the oxygen: no fresh salinity here at that time to work the other unit out with."
-msgstr ""
-"Trengs med oksygenet: ingen fersk salinitet her på det tidspunktet å regne ut den andre enheten "
-"med."
 
 msgid "Needed with the oxygen: no fresh temperature here at that time to work the other unit out with."
 msgstr ""
@@ -18267,6 +18266,14 @@ msgstr "Type"
 msgid "Type the diagonal of the screen, in inches."
 msgstr "Skriv inn skjermens diagonal i tommer."
 
+msgid ""
+"Type the measured salinity: none is fresh here at that time and none is assumed for this water "
+"(sea or brackish water, or salt added to it), and the oxygen’s other unit is worked out with it."
+msgstr ""
+"Skriv inn den målte saliniteten: ingen er gyldig her på det tidspunktet, og ingen antas for dette"
+" vannet (sjøvann eller brakkvann, eller tilsatt salt), og oksygenets andre enhet regnes ut med "
+"den."
+
 msgid "Type your new password twice."
 msgstr "Skriv inn det nye passordet to ganger."
 
@@ -20933,6 +20940,14 @@ msgid ""
 msgstr "ingen salinitet ble målt her de %(days)d dagene før, og ingen antas; mål saliniteten"
 
 #, python-format
+msgid ""
+"no salinity was measured here in the %(days)d days before, and none is assumed: salt was added to"
+" %(units)s in this water; measure the salinity"
+msgstr ""
+"ingen salinitet ble målt her de %(days)d dagene før, og ingen antas: det ble tilsatt salt i "
+"%(units)s i dette vannet; mål saliniteten"
+
+#, python-format
 msgid "no salmonids have been held at %(site)s"
 msgstr "det har ikke vært laksefisk på %(site)s"
 
@@ -20944,7 +20959,7 @@ msgid "no such row"
 msgstr "ingen slik rad"
 
 msgid "no temperature is fresh at its time"
-msgstr "ingen temperatur er fersk på dens tidspunkt"
+msgstr "ingen temperatur er gyldig på dens tidspunkt"
 
 msgid "no time recorded"
 msgstr "uten klokkeslett"

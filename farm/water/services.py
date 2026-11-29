@@ -181,8 +181,10 @@ def as_p(values, unit):
 BASIS_NEEDED = {
     parameters.TEMPERATURE: gettext_lazy(
         'Needed with the oxygen: no fresh temperature here at that time to work the other unit out with.'),
+    # Never a suggestion of fresh water's 0: a typed salinity is stored as a measurement (review 2, R2-7).
     parameters.SALINITY: gettext_lazy(
-        'Needed with the oxygen: no fresh salinity here at that time to work the other unit out with.'),
+        'Type the measured salinity: none is fresh here at that time and none is assumed for this water (sea or '
+        'brackish water, or salt added to it), and the oxygen’s other unit is worked out with it.'),
 }
 
 

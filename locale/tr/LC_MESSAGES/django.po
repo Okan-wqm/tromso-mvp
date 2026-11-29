@@ -9393,6 +9393,10 @@ msgstr "İşe giriş tarihi"
 msgid "Judged as %(value)s %(unit)s."
 msgstr "%(value)s %(unit)s olarak değerlendirildi."
 
+#, python-format
+msgid "Judged as somewhere from %(low)s to %(high)s %(unit)s, every value it can be."
+msgstr "Alabileceği her değer olan %(low)s ile %(high)s %(unit)s arasında bir yerde değerlendirildi."
+
 msgid ""
 "Judged on the safe-side basis alone, which needs no conductivity: the judged value is at least "
 "this; the best estimate is not known."
@@ -10505,9 +10509,6 @@ msgid ""
 msgstr ""
 "NBS dışındaki bir ölçekte pH girildiğinde gerekir: çevirme, aynı numunenin sıcaklığını ve "
 "tuzluluğunu kullanır."
-
-msgid "Needed with the oxygen: no fresh salinity here at that time to work the other unit out with."
-msgstr "Oksijenle gerekli: diğer birimi hesaplamak için o zamanda burada güncel tuzluluk yok."
 
 msgid "Needed with the oxygen: no fresh temperature here at that time to work the other unit out with."
 msgstr "Oksijenle gerekli: diğer birimi hesaplamak için o zamanda burada güncel sıcaklık yok."
@@ -18316,6 +18317,13 @@ msgstr "Tür"
 msgid "Type the diagonal of the screen, in inches."
 msgstr "Ekranın köşegenini inç olarak yazın."
 
+msgid ""
+"Type the measured salinity: none is fresh here at that time and none is assumed for this water "
+"(sea or brackish water, or salt added to it), and the oxygen’s other unit is worked out with it."
+msgstr ""
+"Ölçülen tuzluluğu girin: o anda burada geçerli bir tuzluluk yok ve bu su için varsayılmıyor "
+"(deniz ya da acı su veya tuz eklenmiş su); oksijenin diğer birimi onunla hesaplanır."
+
 msgid "Type your new password twice."
 msgstr "Yeni parolanızı iki kez yazın."
 
@@ -20984,6 +20992,14 @@ msgid ""
 msgstr "burada önceki %(days)d günde tuzluluk ölçülmedi ve hiçbiri varsayılmıyor; tuzluluğu ölçün"
 
 #, python-format
+msgid ""
+"no salinity was measured here in the %(days)d days before, and none is assumed: salt was added to"
+" %(units)s in this water; measure the salinity"
+msgstr ""
+"burada önceki %(days)d günde tuzluluk ölçülmedi ve hiçbiri varsayılmıyor: bu suda %(units)s "
+"birimine tuz eklendi; tuzluluğu ölçün"
+
+#, python-format
 msgid "no salmonids have been held at %(site)s"
 msgstr "%(site)s lokasyonunda hiç salmonid bulunmadı"
 
@@ -21566,7 +21582,7 @@ msgstr "balıklar yaklaşık %(date)s tarihinden itibaren çiftlikten çıkabili
 
 #, python-format
 msgid "the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s"
-msgstr "balığın sınırı yalnızca %(limit)s olarak tanımlı ve bu değer ona çevrilemiyor: %(why)s"
+msgstr "balığın sınırı yalnızca %(limit)s cinsinden tanımlı ve bu değer ona çevrilemiyor: %(why)s"
 
 msgid "the layout being designed"
 msgstr "tasarlanan yerleşim"

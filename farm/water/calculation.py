@@ -345,6 +345,14 @@ def charts_of(units, water, now=None, draw=False):
     now = now or timezone.now()
     units = list(units)
     limits = read.limits_of(units) if units else {}
+    waters = {}
+
+    def water_of(unit):
+        """The units of the unit's water (read.one_waters), read ONCE for every unit given when the first chart needs a
+        salinity assumed (review 2 of water-owner-keys, R2-3: never a query per unit)."""
+        if not waters:
+            waters.update(read.one_waters({each.pk: [each] for each in units}))
+        return waters[unit.pk]
     found = {}
     for unit in units:
         held = [each for each in water.get(unit.pk, ()) if each.point is not None]
@@ -353,11 +361,12 @@ def charts_of(units, water, now=None, draw=False):
         if middle is None:
             found[unit.pk] = Refusal(unit, None, [], points, no_point=True)
         else:
-            found[unit.pk] = _chart(unit, middle.point, points, middle, now, limit_offers(limits[unit.pk]), draw)
+            found[unit.pk] = _chart(unit, middle.point, points, middle, now, limit_offers(limits[unit.pk]), draw,
+                                    water_of)
     return found
 
 
-def _chart(unit, point, points, water, now, limits=None, draw=True):
+def _chart(unit, point, points, water, now, limits=None, draw=True, water_of=None):
     """The chart of `unit` at `point` from the point's latest readings (`water`, a read.PointWater), or a Refusal: the
     one way a unit's chart is worked out, for one unit (`chart_of`) and for many (`charts_of`). An input that is no
     longer fresh at `now` is drawn all the same and marked `old` (owner decision 1, 2026-11-12)."""
@@ -369,7 +378,7 @@ def _chart(unit, point, points, water, now, limits=None, draw=True):
               for name in (*REQUIRED, *OPTIONAL) if name in found}
     assumed = ()
     if 'salinity_ppt' not in found:
-        salinity = assumed_salinity_of(unit)
+        salinity = read.assumed_salinity([unit], water_of(unit)) if water_of is not None else assumed_salinity_of(unit)
         if salinity is not None:
             values['salinity_ppt'] = float(salinity)
             inputs['salinity_ppt'] = ChartInput('salinity_ppt', parameters.get('salinity_ppt').label, salinity,

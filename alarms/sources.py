@@ -47,7 +47,7 @@ from farm.templatetags.water import figure_past
 from farm.models.water_point import site_of
 from farm.water import judge as water_judge, messages as water_messages, parameters, read as water_read
 from farm.water.read import LIMITED, OXYGEN
-from farm.water.evaluate import ALERTS, RANK, Status, judge, worst
+from farm.water.evaluate import ALERTS, RANK, Status, judge, judge_range, worst
 from sensors import alarms as sensor_alarms, clock as sensor_clock
 from sensors.models import AlarmEvent, Binding, Channel, Device
 
@@ -198,6 +198,12 @@ def _moved(reading, rules):
     """The judgements of a reading's value moved by its parameter's deadband both ways, through its own rows: the value
     the limits judge (`Reading.judged_value`, unrounded where it was worked out; the audit of 2026-11-19, F3)."""
     band = rules.deadband(reading.code)
+    if reading.value is None and reading.bounds is not None:
+        # Known only within bounds (an oxygen's other unit, read.Context._oxygen_within): the most severe judgement of
+        # every value it can be, the bounds moved outwards by the deadband (evaluate.judge_range).
+        low, high = reading.bounds
+        return [judge_range(None if low is None else low - band, None if high is None else high + band, row)[1]
+                for row in reading.limits]
     value = reading.judged_value
     return [judge(moved, row) for row in reading.limits for moved in (value - band, value + band)]
 
@@ -243,7 +249,7 @@ def clear_evidence(reading, severity, rules, last_bad_at, now, own_held=False, u
         # built by the one builder (read.record_of; review 6, M1, M2). A refused reading shown says nothing either.
         return (not reading.refused and water_judge.clears(water_read.record_of(decider, now), last_bad_at)
                 and judged_clear(reading, rules) not in HOLDS[severity])
-    return (reading.status != Status.STALE and not reading.refused
+    return (reading.status != Status.STALE and not reading.refused and not reading.unevaluated
             and (last_bad_at is None or seen_at(decider, now) > last_bad_at)
             and judged_clear(reading, rules) not in HOLDS[severity])
 
@@ -409,6 +415,11 @@ OXYGEN_PROBE_SILENT = 'oxygen_probe_silent'
 # audit of 2026-11-19, F1 and its review's M1: it was silent), and any value a later refusal comes to. A value that is
 # never refused costs a subject that never holds (no row is written for it).
 REFUSABLE = tuple(parameter.code for parameter in parameters.LIMITED)
+# The same, by quantity (`slot_of`): the dissolved oxygen in mg/L and in % is one, so one cause is one warning of it,
+# never one per unit (review 2 of water-owner-keys, R2-4).
+REFUSABLE_SLOTS = {}
+for _code in REFUSABLE:
+    REFUSABLE_SLOTS.setdefault(slot_of(_code), []).append(_code)
 DEVICE_CLOCK = 'device_clock'
 
 
@@ -500,7 +511,8 @@ def _note_own(reading, severity, rules, unit_id, state):
         state.own_held = True
     elif not holds and state.open_alarm_id is None:
         state.own_held = False
-    elif own(reading, unit_id) and reading.value is not None and not reading.refused and worst(
+    elif own(reading, unit_id) and reading.value is not None and not reading.refused and not reading.unevaluated \
+            and worst(
             _moved(reading, rules) + (_moved(reading.through, rules) if reading.through is not None else [])
     ) not in HOLDS[severity]:
         state.own_held = False
@@ -526,7 +538,9 @@ def _unjudged(reading):
 def _removed_limit(reading):
     """{label: the water limit row of the reading's parameter last removed for the fish it no longer judges, who removed
     it and when}, in English at rest."""
-    row = (WaterLimit.all_objects.filter(parameter=reading.code, species_id__in=reading.uncovered, is_deleted=True)
+    codes = [reading.code, *([parameters.SAME_QUANTITY[reading.code]] if reading.code in parameters.SAME_QUANTITY
+                             else [])]                    # the oxygen judged through its other unit's row too
+    row = (WaterLimit.all_objects.filter(parameter__in=codes, species_id__in=reading.uncovered, is_deleted=True)
            .select_related('species', 'deleted_by').order_by('-deleted_at').first())
     with audit.source_language():
         label = str(_('Limit removed'))
@@ -571,27 +585,40 @@ def _refused_subjects(units, found_water, unevaluated, failed, now):
     critical limit, the re-check of 2026-11-18, RC-3), or another fresh value of the place (`decided`); an open one is
     never cleared by a refused value (`clear_evidence`)."""
     subjects = []
+
+    def refused_reading(found, code):
+        reading = found.get(code)
+        if (reading is None or not reading.unevaluated) and code in found.refused_newer:
+            # An own point's newer sample the core refused, behind the value shown (read.PointWater.refused_newer): it
+            # cannot be evaluated, and says so until a worked-out value there is newer.
+            reading = found.refused_newer[code]
+        return reading
+
     for unit in units:
         found = found_water.get(unit.pk)
         looked = found is not None and found.for_unit and unit.pk not in unevaluated
-        for code in REFUSABLE:
-            reading = found.get(code) if looked else None
-            if looked and (reading is None or not reading.unevaluated) and code in found.refused_newer:
-                # An own point's newer sample the core refused, behind the value shown (read.PointWater.refused_newer):
-                # it cannot be evaluated, and says so until a worked-out value there is newer.
-                reading = found.refused_newer[code]
+        for slot, codes in REFUSABLE_SLOTS.items():
+            # One subject per quantity: the first of its readings that cannot be evaluated, else the first there is.
+            readings = [refused_reading(found, code) for code in codes] if looked else []
+            reading = next((each for each in readings if each is not None and each.unevaluated),
+                           next((each for each in readings if each is not None), None))
+            code = reading.code if reading is not None else codes[0]
             since = _unevaluated_since(reading, now) if reading is not None and reading.unevaluated else None
             holds = since is not None
             summary = ''
             if holds:
                 with audit.source_language():
                     summary = f'{unit.code}: {water_messages.unevaluated(reading)}'[:SUMMARY_LENGTH]
-            worked_out = reading is not None and reading.value is not None and not reading.refused
+            worked_out = (reading is not None and reading.value is not None and not reading.refused
+                          and not reading.unevaluated)
             subject = system_subject(
-                unit_subject(unit.pk, f'{VALUE_UNEVALUATED}:{code}'), holds, Severity.WARNING, summary, now, parameter=code,
+                unit_subject(unit.pk, f'{VALUE_UNEVALUATED}:{slot}'), holds, Severity.WARNING, summary, now, parameter=code,
                 where=_unit_where(unit), bad_at=since,
                 clear_ok=looked and not failed and worked_out)
-            if reading is not None and reading.refused and not holds:      # refused, and nothing judges it any more
+            if reading is not None and not holds and (reading.refused or (reading.value is not None
+                                                          and reading.judged == Status.NO_LIMIT)):
+                # Nothing judges it any more (no fish, or the limit row that made it unevaluable removed, its other
+                # oxygen unit's too: R2-8): that is the cause, never "restored".
                 unjudged = _unjudged(reading)
                 subject.structural, subject.detail = unjudged.get('structural', ''), unjudged.get('detail')
             subjects.append(subject)

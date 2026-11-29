@@ -91,6 +91,17 @@ class System(CodedMixin, TreeMixin, AuditedModel):
         ]
         indexes = [models.Index(fields=['type']), models.Index(fields=['status'])]
 
+    # The types whose units do NOT share one water: each tank of a flow-through system, a pond, a cage line, a raceway
+    # or a hatchery has its own (review 2 of water-owner-keys, R2-6, decided). Every other type is one water (a
+    # recirculating loop: RAS, biofloc, aquaponics), "other" and "nursery" too: not said, the safe side, where salt
+    # added to one unit reaches every unit (farm/water/read.py `one_water`).
+    OWN_WATER_TYPES = (Type.FLOW_THROUGH, Type.POND, Type.CAGE, Type.RACEWAY, Type.HATCHERY)
+
+    @property
+    def shares_water(self):
+        """Whether its units are one water (`OWN_WATER_TYPES`)."""
+        return self.type not in self.OWN_WATER_TYPES
+
     def clean(self):
         super().clean()
         errors = {}

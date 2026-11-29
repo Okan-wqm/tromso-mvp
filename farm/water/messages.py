@@ -70,6 +70,17 @@ BASIS_ONLY = _('at least: the safe-side basis')
 NO_TEMPERATURE_AT_ITS_TIME = _('no temperature is fresh at its time')
 
 
+def salinity_not_assumed(days, salted=()):
+    """Why a value that needs a salinity is refused where none was measured and none is assumed (read.assumed_salinity):
+    the words after "cannot be evaluated:", naming the units of its water salt was added to (review 2 of
+    water-owner-keys, R2-7), so a person knows why a fresh-water unit takes no 0."""
+    if salted:
+        return _('no salinity was measured here in the %(days)d days before, and none is assumed: salt was added to '
+                 '%(units)s in this water; measure the salinity') % {'days': days, 'units': ', '.join(salted)}
+    return _('no salinity was measured here in the %(days)d days before and none is assumed; measure the salinity') % {
+        'days': days}
+
+
 def limit_in_other_unit(code, why):
     """Why an oxygen value the fish's limit is set in the other unit only for cannot be evaluated (read.Context.judge;
     coordinator 2026-11-29: never "no limit", which is silent): the reason after "cannot be evaluated:"."""
@@ -80,7 +91,7 @@ def limit_in_other_unit(code, why):
 def unevaluated(reading):
     """What a page and an alarm say of a value the limits would judge that the core refused to work out
     (read.Reading.refused, its reason): the one wording of it (the verification of 2026-11-18, V-A)."""
-    return _('%(label)s cannot be evaluated: %(why)s.') % {'label': reading.parameter.label, 'why': reading.refused}
+    return _('%(label)s cannot be evaluated: %(why)s.') % {'label': reading.parameter.label, 'why': reading.refusal}
 
 
 # The scales a pH may be measured on besides NBS, as a sentence says them (the core's codes, chemcore/core/src/scale.rs).

@@ -121,9 +121,12 @@ SENSOR_QUERIES = 2          # the live values (owner rule A1): the bindings of t
                             # values, whatever the number of units (sensors/provider.py)
 SENSOR_SAVEPOINTS = 4       # the water sources' savepoint and its release around each of its two asks (farm/water/sources.py)
 OWN_POINT_QUERIES = 2       # owner rule A9.1: the other points of the units, once for their water (farm/water/read._places)
-                            # and once for the ration's temperature (read.water_sources every_point), whatever the number
+                            # and once for the ration's temperature (the one tier resolver read.tiers), whatever the number
 OWNER_2026_11_08_QUERIES = 2  # the newest temperature before the ration's range (A11, Series carry) and the unit's other
                               # own-water points for the withdrawal's degree-days, whatever the number of units
+NEWEST_WORKED_QUERIES = 2   # the look-back of every point's worked-out NH₃ for the judge, once for the wall: its samples
+                            # that may give a value (a round), and its newest that cannot (farm/water/read.py
+                            # Context.prefetch_newest_worked; a point with evidence adds the late query)
 DEGREE_DAY_SENSOR_QUERIES = 1  # measured 2026-11-27: the withdrawal's degree-days read the newest closing of each clock, the
                                # closed probe days and the rules (three), and the one resolver no longer reads the
                                # systems for a unit's tiers (two fewer), whatever the number of units
@@ -156,7 +159,7 @@ class RecordedCountsTests(Counting, MonitoringCase):
         # without them. Card templates add their
         # two queries (the live templates, the live rules), whatever the number of units.
         added = (TEMPLATE_QUERIES + SENSOR_QUERIES + OWN_POINT_QUERIES + OWNER_2026_11_08_QUERIES
-                 + DEGREE_DAY_SENSOR_QUERIES)
+                 + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES)
         self.assertEqual(found, {mode: [count - RECORDED_SAVEPOINTS + added
                                         + (TASK_JOB_QUERIES if mode in SHOW_TASKS else 0)] * 3
                                  for mode, count in RECORDED.items()})
@@ -164,15 +167,15 @@ class RecordedCountsTests(Counting, MonitoringCase):
         # with ONE read of the fish and their limits for all the cards; the same at 6, 24 and 200 units.
         self.count(units[:6], 'small')
         small = [self.count(units[:size], 'small') - self.savepoints for size in (6, 24, 200)]
-        self.assertEqual(small, [SMALL_READS + DEGREE_DAY_SENSOR_QUERIES] * 3)
+        self.assertEqual(small, [SMALL_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES] * 3)
         # The Big card (2026-11-16): the same chart read, and every active point's water for its other points; the
         # core draws each card's figure, which is no query. The same at 6, 24 and 200 units.
         self.count(units[:6], 'big')
         big = [self.count(units[:size], 'big') - self.savepoints for size in (6, 24, 200)]
-        self.assertEqual(big, [BIG_READS + DEGREE_DAY_SENSOR_QUERIES] * 3)
+        self.assertEqual(big, [BIG_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES] * 3)
         # The pane of a unit gone into (Phase 1D) is ONE unit's Big card: the same reads, whatever the wall beside it.
         self.count(units[:1], 'big')
-        self.assertEqual(self.count(units[:1], 'big') - self.savepoints, BIG_READS + DEGREE_DAY_SENSOR_QUERIES)
+        self.assertEqual(self.count(units[:1], 'big') - self.savepoints, BIG_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES)
         self.assertEqual(savepoints, {mode: count + SENSOR_SAVEPOINTS + DEGREE_DAY_SENSOR_SAVEPOINTS for mode, count in
                                       {'simple': 4, 'detailed': 12, 'mixed': 12}.items()})
         # chips; + treatments, lice, tasks, and the task job's read (an optional source: its savepoint and release)
@@ -208,3 +211,32 @@ class EndpointBudgetTests(MonitoringCase):
         few = self.counts(first[0])
         self.grow(18, 'B')
         self.assertEqual(self.counts(first[0]), few)
+
+
+class WorkedOutBudgetTests(Counting, MonitoringCase):
+    """The worked-out NH₃ of a wall: every point's worked-out values are looked back at for the judge in rounds of a
+    bounded number of samples a point (farm/water/read.py `Context.prefetch_newest_worked`), each round one query for
+    all the points: three units cost what nine do, whatever samples they hold."""
+
+    def sampled_farm(self, count, prefix):
+        units = self.farm_of(count, prefix=prefix)
+        for unit in units:
+            self.sample(unit, hours=2, tan_mg_l='0.500', ph='7.20', temperature_c='9.5', salinity_ppt='0.0')
+        return units
+
+    def test_the_count_does_not_grow_with_the_units_that_have_a_tan_sample(self):
+        three, nine = self.sampled_farm(3, 'A'), self.sampled_farm(9, 'B')
+        self.count(three, 'simple')                                   # warm what the first call loads once
+        self.assertEqual(self.count(three, 'simple'), self.count(nine, 'simple'))
+
+    def test_the_count_does_not_grow_with_several_samples_full_and_lacking(self):
+        """Review 3, M1: each unit has an older full sample and a TAN without a pH or a temperature newer than it (its NH₃
+        cannot be worked out, so the look-back reaches the full one): three units cost what nine do."""
+        def more(units):
+            for unit in units:
+                self.sample(unit, hours=6, tan_mg_l='1.000', ph='7.20', temperature_c='9.5', salinity_ppt='0.0')
+                self.sample(unit, hours=1, tan_mg_l='0.700')
+            return units
+        three, nine = more(self.sampled_farm(3, 'C')), more(self.sampled_farm(9, 'D'))
+        self.count(three, 'simple')                                   # warm what the first call loads once
+        self.assertEqual(self.count(three, 'simple'), self.count(nine, 'simple'))

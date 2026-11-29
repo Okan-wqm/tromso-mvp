@@ -29,7 +29,7 @@ from farm.water import read as water_read
 
 from .. import engine, read, rules as alarm_rules, sources
 from ..models import Alarm, Severity
-from . import farm_alarms
+from . import farm_alarms, ran_clean
 
 # Its oxygen with it: a unit with fish and no fresh oxygen is critical (owner decision of 2026-11-23), which these tests
 # are not about (monitoring/tests/test_silent_oxygen.py).
@@ -60,8 +60,9 @@ class RefusedWaterCase(WaterTestCase):
         self.stock(self.t2)
         self.limit(NH3, critical_high='0.025', warning_high='0.0125')
 
-    def run_pass(self, minutes=0):
-        return engine.run_once(self.now + timedelta(minutes=minutes))
+    def run_pass(self, minutes=0, failing=False):
+        summary = engine.run_once(self.now + timedelta(minutes=minutes))
+        return summary if failing else ran_clean(self, summary)
 
     def open_alarms(self, **filters):
         """The open alarms but the alarm system's oxygen one: a stocked unit of the fixture without a sample (T-01 where
@@ -203,8 +204,12 @@ class AlarmTests(RefusedWaterCase):
         self.sample(self.loop, hours=2, **WATER)
         self.refuse(self.t2, water=WATER)
         with no_basis():
-            reading = self.unit_water(self.t2).get(NH3)
-            self.assertEqual((reading.value, reading.judged), (None, 'critical'))
+            # T-02's own refused sample is no worked-out value: the loop's critical is the value shown (review 4 of
+            # derived-fresh), and the refusal is still "cannot be evaluated" (PointWater.refused_newer).
+            water = self.unit_water(self.t2)
+            reading = water.get(NH3)
+            self.assertEqual((reading.value, reading.judged), (Decimal('0.8924'), 'critical'))
+            self.assertEqual([each.code for each in water.unevaluated], [NH3])
             self.run_pass()
         critical = self.open_alarms(source='water_limit', severity='critical', summary__startswith='T-02').get()
         self.assertEqual(critical.summary, f'T-02 · Middle: {LABEL} 0.8924 (critical)')
@@ -222,8 +227,11 @@ class AlarmTests(RefusedWaterCase):
         said = f'T-02 · Middle: {LABEL} 0.8924 (critical)'
         self.assertEqual([(alarm.severity, alarm.summary) for alarm in raised], [('critical', said), ('warning', said)])
         self.sample(self.loop, hours=1, **LOW)
+        # T-02's own TAN alone is no worked-out value: the loop's newer OK value is the value shown (review 4 of
+        # derived-fresh), and T-02's TAN is said.
         reading = self.unit_water(self.t2).get(NH3)
-        self.assertEqual((reading.value, reading.judged, reading.worse), (None, 'not_measured', None))
+        self.assertEqual((reading.judged, reading.worse, reading.point), ('ok', None, self.loop))
+        self.assertIn('at Middle gives no value', reading.note)
         for minutes in (0, 1, 30, 60, 600, 3000):
             self.run_pass(minutes=minutes)
         # Ended once the water that raised them is back inside the limit, with that cause; never opened again.
@@ -312,7 +320,7 @@ class AlarmTests(RefusedWaterCase):
         with mock.patch.object(water_read, 'unit_water', side_effect=unit_water), \
                 self.assertLogs('alarms.sources', level='ERROR'):
             for minutes in (1, 2, 60):
-                self.run_pass(minutes=minutes)
+                self.run_pass(minutes=minutes, failing=True)
         self.assertTrue(read.is_open(alarm))
 
     def test_the_limit_gone_ends_it_with_that_cause(self):
@@ -332,7 +340,8 @@ class AlarmTests(RefusedWaterCase):
             self.run_pass(minutes=minutes)
         alarm = self.open_alarms().get()
         self.sample(self.t2, hours=0, tan_mg_l='5.000')
-        self.assertEqual(self.unit_water(self.t2).get(NH3).status, 'not_measured')
+        # The refused value (on its basis) stays the point's newest worked-out value (review 4 of derived-fresh).
+        self.assertEqual(self.unit_water(self.t2).get(NH3).status, 'unevaluated')
         for minutes in (61, 62, 120, 600):
             self.run_pass(minutes=minutes)
         self.assertTrue(read.is_open(alarm))
@@ -391,3 +400,46 @@ class PageTests(RefusedWaterCase):
                 page = self.client.get(reverse('farm:water'))
                 self.assertContains(page, said)
                 self.assertContains(page, basis)
+
+
+class EvidenceTests(RefusedWaterCase):
+    """Review 5 of derived-fresh (the coordinator's round 6): per point and tier, the EVIDENCE value is the newest
+    worked-out value that is not refused and was fresh at its own time; every value newer than it or of the same minute
+    is judged beside it, and the point is the worst of them."""
+
+    def test_a_refused_sample_with_a_basis_value_ahead_of_a_late_lab_critical_raises_the_critical(self):
+        """H1 (2): T-02's own refused sample (inside the limits on its basis) 5 h ago; the lab's critical measured 8 h
+        ago, keyed in now: the critical raises beside the refusal's warning."""
+        self.refuse(self.t2, hours=5)
+        self.sample(self.t2, hours=8, source='lab', **WATER)
+        for minutes in (0, 1, 60):
+            self.run_pass(minutes=minutes)
+        t2 = {(alarm.source, alarm.severity) for alarm in self.open_alarms(summary__startswith='T-02')}
+        self.assertIn(('water_limit', 'critical'), t2)
+        self.assertEqual(self.unit_water(self.t2).get(NH3).judged, 'critical')
+
+    def test_a_loop_only_unit_says_its_loops_refused_sample(self):
+        """H2, scenario A: T-01 read at its loop alone; the loop's worked-out OK 10 h ago, then a loop sample the core
+        refused with no basis 1 h ago: T-01 cannot be evaluated, its warning raised, never the older OK alone."""
+        self.sample(self.loop, hours=10, **LOW)
+        with no_basis():
+            self.refuse(self.loop, hours=1, water=LOW)
+            water = self.unit_water(self.t1)
+            self.assertEqual([each.code for each in water.unevaluated], [NH3])
+            for minutes in (0, 1, 60):
+                self.run_pass(minutes=minutes)
+        self.assertTrue(self.open_alarms(source='system', parameter=NH3, summary__startswith='T-01').exists())
+
+    def test_a_tan_alone_after_a_refused_sample_does_not_end_its_warning(self):
+        """H2, scenario B (RC-4 (a) again): T-02's middle OK 20 h ago, a refused no-basis sample 5 h ago (its warning
+        raised), then a TAN alone now: the warning stays open, never "restored" on the older value."""
+        self.sample(self.t2, hours=20, **LOW)
+        with no_basis():
+            self.refuse(self.t2, hours=5, water=LOW)
+            for minutes in (0, 1, 60):
+                self.run_pass(minutes=minutes)
+            warning = self.open_alarms(source='system', parameter=NH3).get()
+            self.sample(self.t2, hours=0, tan_mg_l='0.500')
+            for minutes in (61, 62, 120, 600):
+                self.run_pass(minutes=minutes)
+        self.assertTrue(read.is_open(warning))

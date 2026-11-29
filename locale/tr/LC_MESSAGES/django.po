@@ -408,6 +408,12 @@ msgstr ""
 "%(alarms)s"
 
 #, python-format
+msgid "%(count)d older late result was not read: see the history."
+msgid_plural "%(count)d older late results were not read: see the history."
+msgstr[0] "%(count)d eski geç sonuç okunmadı: geçmişe bakın."
+msgstr[1] "%(count)d eski geç sonuç okunmadı: geçmişe bakın."
+
+#, python-format
 msgid "%(count)d on site"
 msgid_plural "%(count)d on site"
 msgstr[0] "Sahada %(count)d kişi"
@@ -1404,6 +1410,12 @@ msgstr "%(person)s %(day)s tarihinde ayrıldı."
 #, python-format
 msgid "%(person)s, %(day)s: %(what)s"
 msgstr "%(person)s, %(day)s: %(what)s"
+
+#, python-format
+msgid "%(point)s cannot be evaluated: none of its newest %(count)d samples gives an evaluable value."
+msgstr ""
+"%(point)s değerlendirilemiyor: en yeni %(count)d numunenin hiçbiri değerlendirilebilir bir değer "
+"vermiyor."
 
 #, python-format
 msgid "%(point)s is deleted."
@@ -3965,10 +3977,13 @@ msgstr "%(name)s için bir davet şu anda gönderiliyor: bekleyin, satır ne old
 
 msgid ""
 "An older value is shown stale with its age, never OK, and never clears an alarm. 1 to 8760 hours "
-"(a year)."
+"(a year). A worked-out value (NH₃-N, NH₄-N) is never fresher than the oldest value it is worked "
+"out from (TAN, pH, temperature, salinity), whatever its own hours."
 msgstr ""
 "Daha eski bir değer yaşıyla birlikte eski gösterilir, asla Normal değil, ve hiçbir alarmı "
-"kapatmaz. 1 ile 8760 saat (bir yıl)."
+"kapatmaz. 1 ile 8760 saat (bir yıl). Hesaplanan bir değer (NH₃-N, NH₄-N), kendi saatleri ne "
+"olursa olsun, hesaplandığı en eski değerden (TAN, pH, sıcaklık, tuzluluk) asla daha taze "
+"sayılmaz."
 
 msgid "An open alarm closes only once the value is back past the threshold by this much."
 msgstr "Açık bir alarm, ancak değer eşiğin bu kadar ötesine geri döndüğünde kapanır."
@@ -3996,6 +4011,12 @@ msgstr "Referans zamanı"
 
 msgid "Anchor value"
 msgstr "Referans değeri"
+
+#, python-format
+msgid "And %(count)d more late critical or warning result: see the history."
+msgid_plural "And %(count)d more late critical or warning results: see the history."
+msgstr[0] "Ve %(count)d kritik veya uyarı düzeyinde geç sonuç daha: geçmişe bakın."
+msgstr[1] "Ve %(count)d kritik veya uyarı düzeyinde geç sonuç daha: geçmişe bakın."
 
 msgid "Another card template already has this name."
 msgstr "Bu ad başka bir kart şablonunda zaten var."
@@ -6766,6 +6787,14 @@ msgid "Each widget needs a short name: a lower-case letter, then up to 15 letter
 msgstr "Her bileşenin kısa bir adı olmalı: küçük bir harf, ardından en fazla 15 harf, rakam, - veya _."
 
 #, python-format
+msgid ""
+"Earlier result: %(status)s %(value)s at %(point)s on %(time)s, superseded by %(newer)s on "
+"%(newer_time)s."
+msgstr ""
+"Önceki sonuç: %(point)s noktasında %(time)s tarihli %(status)s %(value)s, yerini %(newer_time)s "
+"tarihli %(newer)s aldı."
+
+#, python-format
 msgid "Earliest suitable harvest date: %(date)s."
 msgstr "En erken uygun hasat tarihi: %(date)s."
 
@@ -9531,6 +9560,10 @@ msgstr "Son sıra numarası"
 msgid "Last sign-in"
 msgstr "Son giriş"
 
+#, python-format
+msgid "Last value at %(point)s %(value)s %(status)s on %(time)s, no recent data: measure there"
+msgstr "%(point)s noktasındaki son değer %(value)s %(status)s (%(time)s), yeni veri yok: orayı ölçün"
+
 msgid "Last weighed"
 msgstr "Son tartım"
 
@@ -9549,6 +9582,17 @@ msgstr "%(minutes)s dk geç"
 
 msgid "Late limit (days)"
 msgstr "Gecikme sınırı (gün)"
+
+msgid "Late result"
+msgstr "Geç sonuç"
+
+#, python-format
+msgid ""
+"Late result: %(status)s %(value)s at %(point)s on %(time)s, superseded by %(newer)s on "
+"%(newer_time)s."
+msgstr ""
+"Geç sonuç: %(point)s noktasında %(time)s tarihli %(status)s %(value)s, yerini %(newer_time)s "
+"tarihli %(newer)s aldı."
 
 msgid "Latest"
 msgstr "Son değerler"
@@ -11329,6 +11373,9 @@ msgstr "Davet edilmedi: e-posta adresi yok. Bir adres ekleyin, sonra daveti gön
 msgid "Not invited: the account is inactive."
 msgstr "Davet edilmedi: hesap pasif."
 
+msgid "Not known here: the unit’s sensors that work this value out could not be read."
+msgstr "Burada bilinmiyor: bu değeri hesaplayan birim sensörleri okunamadı."
+
 msgid "Not linked to any system"
 msgstr "Hiçbir sisteme bağlı değil"
 
@@ -11437,6 +11484,9 @@ msgstr "Balıklar geldiğinden beri tartılmadı."
 
 msgid "Not worked out"
 msgstr "Hesaplanmadı"
+
+msgid "Not worked out here: the unit works out its newest TAN at another point (see the unit)."
+msgstr "Burada hesaplanmadı: birim en yeni TAN değerini başka bir noktada hesaplıyor (birime bakın)."
 
 #, python-format
 msgid "Not worked out: %(why)s."
@@ -11668,6 +11718,14 @@ msgstr "Geldiğinde kanalın saklanan en yeni değerinden daha eski."
 
 msgid "Older than the raw data is kept"
 msgstr "Ham verinin saklanma süresinden daha eski"
+
+#, python-format
+msgid ""
+"Older value at %(point)s: %(status)s %(value)s on %(time)s, before this unit’s own %(newer)s of "
+"%(newer_time)s."
+msgstr ""
+"%(point)s noktasında daha eski değer: %(time)s tarihli %(status)s %(value)s, bu birimin "
+"%(newer_time)s tarihli kendi %(newer)s değerinden önce."
 
 msgid "Oldest waiting since"
 msgstr "En eskisi şu zamandan beri bekliyor"
@@ -13576,6 +13634,14 @@ msgstr "Geri yüklendi"
 msgid "Result"
 msgstr "Sonuç"
 
+#, python-format
+msgid ""
+"Result of %(time)s: %(status)s %(value)s at %(point)s, still counted until %(until)s; the "
+"analyser reads %(newer)s on %(newer_time)s."
+msgstr ""
+"%(time)s sonucu: %(point)s noktasında %(status)s %(value)s, %(until)s tarihine kadar hâlâ hesaba "
+"katılıyor; analizör %(newer_time)s tarihinde %(newer)s okuyor."
+
 msgid "Results"
 msgstr "Sonuçlar"
 
@@ -14862,6 +14928,10 @@ msgstr "Paslanmaz çelik"
 msgid "Stale"
 msgstr "Eski"
 
+#, python-format
+msgid "Stale since %(time)s: its %(input)s ended"
+msgstr "%(time)s itibarıyla eski: %(input)s artık taze değil"
+
 msgid "Stale, was critical"
 msgstr "Eski, kritikti"
 
@@ -15135,6 +15205,15 @@ msgstr "Serinin toplamı"
 
 msgid "Sunday"
 msgstr "Pazar"
+
+#, python-format
+msgid ""
+"Superseded result: %(status)s %(value)s at %(point)s on %(time)s, superseded by %(newer)s on "
+"%(newer_time)s; whether it was entered late could not be checked."
+msgstr ""
+"Yerini başka bir değerin aldığı sonuç: %(point)s noktasında %(time)s tarihli %(status)s "
+"%(value)s, yerini %(newer_time)s tarihli %(newer)s aldı; geç girilip girilmediği kontrol "
+"edilemedi."
 
 msgid "Supplier"
 msgstr "Tedarikçi"
@@ -16836,6 +16915,10 @@ msgstr "Tuzluluk tatlı suyunkidir."
 
 msgid "The same quantity"
 msgstr "Aynı miktar"
+
+#, python-format
+msgid "The sample of %(time)s at %(point)s gives no value (%(why)s): measure there again."
+msgstr "%(point)s noktasındaki %(time)s numunesi değer vermiyor (%(why)s): orayı yeniden ölçün."
 
 msgid "The scale must span at least half a pH unit, from the lower end to the higher."
 msgstr "Ölçek, alt uçtan üst uca en az yarım pH birimi kapsamalıdır."
@@ -19340,6 +19423,22 @@ msgstr ""
 "Fosfat %(p)s mg/L P olarak (%(po4)s PO₄ olarak) alınarak hesaplandı: yanlış bir fosfat bu dozu "
 "değiştirir."
 
+#, python-format
+msgid "Worked out with the %(input)s of %(name)s."
+msgstr "%(name)s noktasının %(input)s değeriyle hesaplandı."
+
+#, python-format
+msgid "Worked out with the %(input)s of its system, %(name)s."
+msgstr "Sistemi %(name)s için %(input)s değeriyle hesaplandı."
+
+#, python-format
+msgid "Worked out with the pH and temperature of %(name)s."
+msgstr "%(name)s noktasının pH ve sıcaklık değerleriyle hesaplandı."
+
+#, python-format
+msgid "Worked out with the pH and temperature of its system, %(name)s."
+msgstr "Sistemi %(name)s için pH ve sıcaklık değerleriyle hesaplandı."
+
 msgid "Working"
 msgstr "Çalışan"
 
@@ -19929,6 +20028,9 @@ msgstr "konuşma"
 
 msgid "conversations"
 msgstr "konuşmalar"
+
+msgid "could not be checked"
+msgstr "kontrol edilemedi"
 
 #, python-format
 msgid "counted %(quantity)s"
@@ -21256,6 +21358,9 @@ msgstr "roller"
 msgid "safe"
 msgstr "güvenli"
 
+msgid "salinity"
+msgstr "tuzluluk"
+
 msgid "sample"
 msgstr "örnek"
 
@@ -21429,6 +21534,9 @@ msgstr "görev"
 
 msgid "tasks"
 msgstr "görevler"
+
+msgid "temperature"
+msgstr "sıcaklık"
 
 msgid "the 7th of the next month"
 msgstr "sonraki ayın 7’si"

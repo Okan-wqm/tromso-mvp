@@ -21,8 +21,10 @@ BIG = {'mode': 'big'}
 # was a card of fewer rows and no arrival times. A wall of 20 is then about 0.6 MB before compression (the page weighed
 # 572 KB). Raise it only with a reason; a card that grows is a wall that slows. Raised by 500 on 2026-11-24: the names
 # of the three boxes under the values (Dosing advice, Other sampling points, Stock: the design's) and the link to the
-# tank's water history (the test's card weighed 30,795 with them).
-BIG_CARD_BYTES = 31000
+# tank's water history (the test's card weighed 30,795 with them). Raised by 600 on 2026-11-29 (REVIEW-FINAL F10): the
+# fold in both looks, its reasons a region of lines (rl-N), the chart's least height (cm-N), each reason that may be
+# folded marked, and the words that count the folded alerts a link to the unit's page (the test's card weighed 31,407).
+BIG_CARD_BYTES = 31600
 
 
 class BigCase(SmallCase):
@@ -49,7 +51,9 @@ class ViewTests(BigCase):
         placed = [each.classes[1:] for each in card.walk() if each.classes[:1] == ['w']]
         self.assertEqual([place[0] for place in placed],
                          ['w-value'] * 4 + ['w-chart', 'w-water_table', 'w-dosing', 'w-points', 'w-stock'])
-        self.assertEqual(placed[4][1:], ['gx-0', 'gy-2', 'gw-12', 'gh-11'])           # the chart: eleven rows of 21
+        # the chart: eleven rows of 21, and the least height it gives way to, 24.5 card units (in half units: REVIEW-FINAL
+        # F10, both looks)
+        self.assertEqual(placed[4][1:], ['gx-0', 'gy-2', 'gw-12', 'gh-11', 'cm-49'])
         self.assertIn('<option value="big" selected>Big</option>', html)
         self.assertNotIn(' style=', html[html.index('data-key="card:'):])             # nothing the policy would block
 

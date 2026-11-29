@@ -9,6 +9,8 @@ them it is OK; only where the range straddles a limit it cannot be evaluated, sa
 A missing temperature is as loud as a missing salinity (R2-5)."""
 from decimal import Decimal
 
+from django.test import SimpleTestCase
+
 from monitoring.cards import render
 
 from ..models import Tank, WaterLimit
@@ -108,7 +110,7 @@ class OxygenBoundsTests(SourcesCase):
         self.assertEqual(water.get(MG_L).judged, Status.OK)
 
 
-class JudgeRangeTests(SourcesCase):
+class JudgeRangeTests(SimpleTestCase):
     """evaluate.judge_range: the least and the most severe judgement of a value known only to lie in a range, by one
     row; the one rule the NH₃ on its basis and the oxygen's bounds are judged by."""
 

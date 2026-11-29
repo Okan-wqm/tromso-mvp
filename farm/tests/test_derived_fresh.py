@@ -719,3 +719,28 @@ class PlaceKeyTests(WaterTestCase):
         owners = {row['point'].pk: row['owner'] for row in rows if row['point'] is not None}
         self.assertIsInstance(owners[loop9.pk], System)
         self.assertIsInstance(owners[self.mid1.pk], Tank)
+
+    def test_the_outflow_shares_of_two_kinds_of_owner_with_one_id_are_counted_apart(self):
+        """Review 1 of water-tank-owner, F1: the outlet shares are added up per owner by `owner_key` (points.share_notes),
+        so a unit's 60 % and a system's 40 % are two owners that each add up to something else than 100 %, never one
+        owner at 100 %."""
+        from ..models import System
+        from ..water import points
+        ras9, _loop9 = self.system_with_the_id_of(self.t1)
+        SamplingPoint.objects.create(unit=self.t1, name='Outlet', kind='outlet', flow_share_pct=D('60'))
+        SamplingPoint.objects.create(system=ras9, name='Outlet', kind='outlet', flow_share_pct=D('40'))
+        notes = points.share_notes()
+        self.assertEqual([(type(note.owner), note.owner.pk, note.total) for note in notes],
+                         [(System, ras9.pk, D('40')), (Tank, self.t1.pk, D('60'))])
+
+    def test_a_sample_is_checked_against_its_own_owner_whatever_shares_its_id(self):
+        """F1: a sample's point is locked with its own owner (services._locked_points by `owner_key`): T-01's point takes
+        a sample though a deleted system has T-01's id, and the deleted system's loop point takes none."""
+        from ..models import System
+        from ..water import services
+        ras9, loop9 = self.system_with_the_id_of(self.t1)
+        System.objects.filter(pk=ras9.pk).update(is_deleted=True)
+        self.assertEqual(self.sample(self.mid1, hours=1, ph='7.10').point, self.mid1)
+        errors = self.refused(services.record, self.user, point=loop9, measured_at=self.ago(hours=1), source='manual',
+                              values={'ph': D('7.10')})
+        self.assertEqual(errors['point'], ['R9 is deleted.'])

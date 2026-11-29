@@ -21,8 +21,8 @@ from sensors import bindings
 from sensors.models import ChannelState
 from sensors.tests import make_channel, make_connection, make_device, make_format
 
-from ..models import SamplingPoint, System
-from ..water import read
+from ..models import SamplingPoint, System, Tank
+from ..water import messages, read
 from .helpers import may_record
 from .test_stock import make_unit
 from .test_water import WaterTestCase
@@ -32,7 +32,7 @@ TAN, PH, NH3, NH4 = 'tan_mg_l', 'ph', 'nh3_n_mg_l', 'nh4_n_mg_l'
 FROM_SYSTEM = 'the unit has no sampling point of its own.'
 
 
-class SystemProbesOfAUnitWithoutAPointTests(WaterTestCase):
+class UnitWithoutPointCase(WaterTestCase):
     """T-03, with fish and no sampling point, in RAS 2, which has no loop point: its water is RAS 2's probes, observed at
     T-03 itself. T-01, with fish, its own middle point, in RAS 1: the same probes bound to that point."""
 
@@ -92,6 +92,10 @@ class SystemProbesOfAUnitWithoutAPointTests(WaterTestCase):
         for seconds in (0, 31):
             ran_clean(self, engine.run_once(self.now + timedelta(seconds=seconds)))
 
+
+class SystemProbesOfAUnitWithoutAPointTests(UnitWithoutPointCase):
+    """Fresh water: what needs a salinity is worked out with fresh water's 0, as at T-01's point."""
+
     def test_oxygen_and_temperature_with_no_salinity_probe(self):
         """The other oxygen unit is worked out from the system's mg/L and temperature with fresh water's salinity, as at
         T-01's point; a low oxygen is T-03's critical alarm."""
@@ -125,3 +129,48 @@ class SystemProbesOfAUnitWithoutAPointTests(WaterTestCase):
         self.assertTrue(own.get(PH).refused)
         self.assertEqual((bare.get(PH).value, bare.get(PH).refused), (None, own.get(PH).refused))
         self.assert_read_everywhere()
+
+
+class SystemProbesOfASeaUnitWithoutAPointTests(UnitWithoutPointCase):
+    """Review 1 of water-tank-owner, F4: T-01 and T-03 in sea water or brackish water, no salinity probe anywhere and no
+    salinity sample: no salinity is assumed (only fresh water's 0 is, `read.assumed_salinity`), so nothing that needs
+    one is worked out at T-03, exactly as at T-01's own point: no other oxygen unit, the NH₃ refused for its salinity,
+    a total-scale pH refused for its salinity. Never invented, never a crash; the water page and the alarms read it."""
+
+    def salt(self, water_type):
+        Tank.objects.filter(pk__in=[self.t1.pk, self.t3.pk]).update(water_type=water_type,
+                                                                     water_origin=Tank.WaterOrigin.SEAWATER)
+
+    def assert_nothing_needing_a_salinity(self, water_type):
+        self.salt(water_type)
+        self.probes({OXYGEN: 9.0, TEMPERATURE: 12.0, TAN: 0.5, PH: 7.0})
+        self.live()
+        own, bare = self.water()
+        self.assert_same(own, bare, OXYGEN, TEMPERATURE, TAN, PH)
+        for water in (own, bare):
+            self.assertIsNone(getattr(water.get(OXYGEN_PCT), 'value', None))
+            self.assertIsNone(water.get(NH3).value)
+            self.assertIn(str(read.Context._salinity_missing()), water.get(NH3).note)
+        self.assert_read_everywhere()
+
+    def assert_ph_refused_for_its_salinity(self, water_type):
+        self.salt(water_type)
+        self.probes({PH: 7.6, TEMPERATURE: 12.0}, ph_scale='total')
+        self.live()
+        own, bare = self.water()
+        refused = str(messages.ph_sensor_refused('salinity', 'total'))
+        self.assertEqual([(water.get(PH).value, water.get(PH).refused) for water in (own, bare)],
+                         [(None, refused)] * 2)
+        self.assert_read_everywhere()
+
+    def test_sea_water_nothing_needing_a_salinity(self):
+        self.assert_nothing_needing_a_salinity(Tank.WaterType.SALTWATER)
+
+    def test_brackish_water_nothing_needing_a_salinity(self):
+        self.assert_nothing_needing_a_salinity(Tank.WaterType.BRACKISH)
+
+    def test_sea_water_a_total_scale_ph_is_refused_for_its_salinity(self):
+        self.assert_ph_refused_for_its_salinity(Tank.WaterType.SALTWATER)
+
+    def test_brackish_water_a_total_scale_ph_is_refused_for_its_salinity(self):
+        self.assert_ph_refused_for_its_salinity(Tank.WaterType.BRACKISH)

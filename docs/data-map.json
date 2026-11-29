@@ -15850,7 +15850,7 @@
         "read": {
           "status": "none",
           "paths": [],
-          "why": "never shown: the closing alone reads it, to judge the floors of a catch-up in steps as at once"
+          "why": "never shown on a page: the closing reads it, to judge the floors of a catch-up in steps as at once, and the withdrawals, which hold the fish while their catch-up is under way"
         }
       },
       "note": "A withdrawal as it stood when a catch-up of probe days began, until the catch-up has closed every day.",
@@ -15869,6 +15869,104 @@
       "tests": [
         "farm/tests/test_probe_day_catch_up.py"
       ]
+    },
+    {
+      "app": "farm",
+      "model": "ClosingCatchUp",
+      "table": "probe_day_catch_ups",
+      "description": "The days a catch-up of probe days began with: on one clock (a time zone), the last day that was over and not closed when it began.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "timezone",
+          "field": "timezone",
+          "type": "varchar(63)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the clock and the last day that was over and not closed when the catch-up began"
+        },
+        {
+          "name": "through",
+          "field": "through",
+          "type": "date",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the clock and the last day that was over and not closed when the catch-up began"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "uq_probe_day_catch_ups",
+          "kind": "unique",
+          "fields": [
+            "timezone"
+          ],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "none",
+          "paths": [],
+          "why": "never entered: written by the closing of probe days with the first step of a catch-up that leaves days to close"
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "never changed"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "never deleted by hand: the step that closes the last day of the catch-up removes it"
+        },
+        "read": {
+          "status": "gap",
+          "paths": [],
+          "why": "no page shows it: the heartbeat says a catch-up under way (deploy/scripts/heartbeat.sh)"
+        }
+      },
+      "note": "The days a catch-up of probe days began with on one clock, until it has closed them.",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Facility",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": []
     },
     {
       "app": "farm",
@@ -46222,6 +46320,12 @@
       "what": "create",
       "why": "not built yet: nothing creates an assistant, the AI module will (README, Messages)",
       "weight": 4
+    },
+    {
+      "table": "farm.ClosingCatchUp",
+      "what": "read",
+      "why": "no page shows it: the heartbeat says a catch-up under way (deploy/scripts/heartbeat.sh)",
+      "weight": 3
     },
     {
       "table": "farm.EquipmentType",

@@ -4655,6 +4655,9 @@ msgstr "Biomedietype"
 msgid "Before handling"
 msgstr "Før håndtering"
 
+msgid "Begun at"
+msgstr "Startet"
+
 msgid "Below"
 msgstr "Under"
 
@@ -9470,6 +9473,9 @@ msgstr "Siste dag"
 msgid "Last day in the experiment"
 msgstr "Siste dag i forsøket"
 
+msgid "Last day of the catch-up"
+msgstr "Siste dag i innhentingen"
+
 msgid "Last error"
 msgstr "Siste feil"
 
@@ -11284,6 +11290,13 @@ msgstr[0] ""
 msgstr[1] ""
 "Ikke før i morgen: %(count)d sensordager er ikke lukket ennå, og fisken holdes tilbake til de er "
 "det."
+
+msgid ""
+"Not before tomorrow: the closing of the probe days is catching up after a stop, and the fish are "
+"held until it has closed every day."
+msgstr ""
+"Ikke før i morgen: lukkingen av sondedagene henter inn etter en stans, og fisken "
+"holdes til hver dag er lukket."
 
 msgid "Not bound"
 msgstr "Ikke knyttet"
@@ -19946,6 +19959,12 @@ msgstr "utgangspunkt for innhenting"
 
 msgid "catch-up baselines"
 msgstr "utgangspunkter for innhenting"
+
+msgid "catch-up of probe days"
+msgstr "innhenting av sondedager"
+
+msgid "catch-ups of probe days"
+msgstr "innhentinger av sondedager"
 
 #, python-format
 msgid "changed %(moment)s"

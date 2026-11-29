@@ -98,8 +98,8 @@ from farm import withdrawal_gate as gate
 from farm.feeding import read as feeding_read
 from farm.handling import check
 from farm.handling.withdrawal import WithdrawalBlock, harvest_from, leave_from, source_key
-from farm.models import (Batch, FeedingRecord, HandlingAcknowledgement, MedicineWithdrawal, StockMovement, Tank, Treatment,
-                         WithdrawalAcknowledgement, WithdrawalFloor)
+from farm.models import (Batch, ClosingBaseline, FeedingRecord, HandlingAcknowledgement, MedicineWithdrawal, StockMovement,
+                         Tank, Treatment, WithdrawalAcknowledgement, WithdrawalFloor)
 from farm.models.feed import FeedType
 from farm.models.handling import AcknowledgedWarning, WithdrawalWarning
 from farm.models.health import TreatmentMethod
@@ -199,6 +199,9 @@ class Withdrawal:
     worked_out: object = None
     floor: object = field(default=None, compare=False)
     waits: bool = False
+    # A catch-up of probe days is under way for it (a ClosingBaseline of its course and batch): it waits until the
+    # catch-up has closed its days, never freed on a half-closed state (the review of the catch-up, R7).
+    catching_up: bool = False
 
     @property
     def settled(self):
@@ -356,7 +359,7 @@ class Reader:
     def __init__(self, batch_ids, today, spans=None, first=None, last=None, also=(), back=None, ceiling=None):
         self.asked, self.today = set(batch_ids), today
         self.spans = stock_read.spans() if spans is None else spans
-        self._withdrawals = self._lots = self._floors = None
+        self._withdrawals = self._lots = self._floors = self._catching = None
         self._ceiling = ceiling
         # A day beyond: a course begun today on a later clock has begun (`there`).
         self.last = max(today, last or today) + DAY
@@ -529,14 +532,24 @@ class Reader:
         if floor is not None and floor.not_before is not None and floor.not_before <= worked:
             floor = None
         until, waits = (worked if floor is None else floor.not_before), False
-        # A probe day not closed yet is projected: the sum is "about" and frees nobody today (the day closes first).
-        if accrual is not None and accrual.unclosed and until is not None and until <= self.today:
+        # A probe day not closed yet is projected: the sum is "about" and frees nobody today (the day closes first). So
+        # is the sum of a withdrawal whose catch-up of probe days is under way: its days are half closed (R7).
+        catching = until is not None and until <= self.today and self.catching_up(treatment.pk, batch_id)
+        if (accrual is not None and accrual.unclosed or catching) and until is not None and until <= self.today:
             until, estimated, waits = self.today + DAY, True, True
         return Withdrawal(batch_id, until, estimated, treatment, rule=rule, species=species,
                           remaining_degree_days=(rule.degree_days - accrual.counted
                                                  if degrees_decide and accrual is not None and estimated else None),
                           accrual=accrual, degrees_decide=degrees_decide, worked_out=worked, floor=floor,
-                          waits=waits)
+                          waits=waits, catching_up=bool(catching))
+
+    def catching_up(self, treatment_id, batch_id):
+        """Whether a catch-up of probe days is under way for this course and batch (its ClosingBaseline): the
+        baselines of every course of the reader in one query, read when the first degree-day withdrawal asks."""
+        if self._catching is None:
+            self._catching = set(ClosingBaseline.objects.filter(treatment__in=self._floored)
+                                 .values_list('treatment_id', 'batch_id'))
+        return (treatment_id, batch_id) in self._catching
 
     def floor_of(self, treatment_id, batch_id):
         """The live floor that holds the withdrawal of this batch from this treatment latest (an unknown one before any
@@ -1588,7 +1601,10 @@ def describe(withdrawal):
         text += ' ' + projected_sentence(withdrawal.assumed_temperature)
     elif withdrawal.estimated:
         text += ' ' + _('Projected at the mean water temperature of the last days measured.')
-    if withdrawal.unclosed and withdrawal.until is not None:
+    if withdrawal.catching_up and withdrawal.until is not None:
+        text += ' ' + _('Not before tomorrow: the closing of the probe days is catching up after a stop, and the fish '
+                        'are held until it has closed every day.')
+    elif withdrawal.unclosed and withdrawal.until is not None:
         text += ' ' + ngettext(
             'Not before tomorrow: %(count)d sensor day is not closed yet, and the fish are held until it is.',
             'Not before tomorrow: %(count)d sensor days are not closed yet, and the fish are held until they are.',
@@ -1695,6 +1711,38 @@ class Moved:
     was: object
     now: Withdrawal = None
     why: str = ''                        # what moved it (the floor keeps it as its reason)
+
+
+@dataclass(frozen=True)
+class KeptAccrual:
+    """What a kept judgement holds of an accrual: what `past_moved` reads of the withdrawal it stood for."""
+    values: dict
+    projected_at: object
+
+
+@dataclass(frozen=True)
+class Kept:
+    """A withdrawal as a judgement kept it (farm.ClosingBaseline): what `earlier` and farm.health.services.past_moved
+    read of the one it stood for, and nothing else, so a reader that needs more fails loudly here."""
+    settled: object
+    accrual: object
+
+
+def kept_accrual(accrual):
+    """An accrual as JSON for a kept judgement: each day by its ordinal, every number as its exact text."""
+    if accrual is None:
+        return None
+    return {'values': {str(day.toordinal()): str(value) for day, value in accrual.values.items()},
+            'projected_at': None if accrual.projected_at is None else str(accrual.projected_at)}
+
+
+def from_kept(settled, accrual):
+    """The Kept withdrawal of a kept judgement (`kept_accrual`'s JSON), exactly as it was."""
+    if accrual is None:
+        return Kept(settled, None)
+    projected = accrual['projected_at']
+    values = {date.fromordinal(int(day)): Decimal(value) for day, value in accrual['values'].items()}
+    return Kept(settled, KeptAccrual(values, None if projected is None else Decimal(projected)))
 
 
 def settled_ends(ends):

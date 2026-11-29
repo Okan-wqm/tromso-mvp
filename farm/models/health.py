@@ -680,6 +680,8 @@ class ClosingBaseline(models.Model):
     # {"values": {day as its ordinal: °C}, "projected_at": °C or null}, numbers as their exact text; None: no degree-days
     accrual = models.JSONField(_('What it had counted'), null=True, blank=True)
 
+    objects = SealedManager()
+
     class Meta:
         db_table = 'probe_day_baselines'
         ordering = ['id']
@@ -690,3 +692,27 @@ class ClosingBaseline(models.Model):
 
     def __str__(self):
         return f'{self.treatment_id} · {self.batch_id}: {self.settled or "unknown"}'
+
+
+class ClosingCatchUp(models.Model):
+    """The days a catch-up of probe days began with: on one clock (a time zone), the last day that was over and not
+    closed when it began. While there is one, the closing closes only those days, judged against the catch-up's
+    baselines (ClosingBaseline); the step that closes the last of them removes both, and a day that became over since is
+    a closing of its own, judged against the withdrawals as they were shown then (the review of the catch-up, R1).
+    Written with the first step that leaves days to close; never shown, never changed."""
+
+    id = models.BigAutoField(primary_key=True)
+    created_at = models.DateTimeField(_('Begun at'), auto_now_add=True)
+    timezone = models.CharField(_('Time zone'), max_length=63)
+    through = models.DateField(_('Last day of the catch-up'))
+
+    class Meta:
+        db_table = 'probe_day_catch_ups'
+        ordering = ['timezone']
+        verbose_name = _('catch-up of probe days')
+        verbose_name_plural = _('catch-ups of probe days')
+        default_permissions = ()                      # nobody is given it: the closing alone writes and reads it
+        constraints = [models.UniqueConstraint(fields=['timezone'], name='uq_probe_day_catch_ups')]
+
+    def __str__(self):
+        return f'{self.timezone} · through {self.through:%Y-%m-%d}'

@@ -22,7 +22,7 @@ import logging
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from time import monotonic
 from zoneinfo import ZoneInfo
@@ -36,8 +36,8 @@ from django.utils.translation import gettext as _, gettext_lazy
 from core import access, audit, platform
 from core.models import AuditLog, EntryKey
 from farm.health import withdrawal
-from farm.models import (ClosingBaseline, Equipment, ProbeDay, ProbeDayClosing, SamplingPoint, System, Tank,
-                         WaterMeasurement)
+from farm.models import (ClosingBaseline, ClosingCatchUp, Equipment, ProbeDay, ProbeDayClosing, SamplingPoint, System,
+                         Tank, WaterMeasurement)
 from farm.models.health import FloorOrigin
 from farm.models.water import (BASIS_COLUMNS, NBS, PH_SCALE_COLUMNS, PHOSPHATE_UNIT_COLUMNS, PhosphateUnit, PhScale,
                                ProbeDayHow)
@@ -515,12 +515,15 @@ def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None):
     In steps, so that a long catch-up (the jobs stopped for days) keeps what it did: `days` (None: all) are closed per
     transaction, oldest first, each under the closing's lock; once `budget` seconds of `clock` have passed no further
     step is begun, and the days left are the next run's (`Closed.left`). The judgement of the floors is the one closing
-    every day at once would make, however the catch-up is cut: the withdrawals as they stood before its first step
-    (`_baseline`) are written (farm.ClosingBaseline) in the SAME transaction as the first step that leaves days to
-    close, every later step of that run or the next is judged against them, and the step that closes the last day
-    removes them. A run stopped, killed or cut off between two steps therefore leaves the judgement on the database
-    with the days it closed, never only in its memory (the independent review of the catch-up, N1). A withdrawal
-    recorded during the catch-up is judged against its own state then (it was shown that end)."""
+    those days at once would make, however the catch-up is cut: the days it began with (farm.ClosingCatchUp: the last
+    one pending on each clock) and the withdrawals as they stood then (`_baseline`, farm.ClosingBaseline) are written
+    in the SAME transaction as the first step that leaves days to close; while they exist, only those days are closed,
+    each step of that run or the next judged against the baselines; the step that closes the last of them removes both,
+    and the days that became over since are a catch-up of their own, judged against the withdrawals as the fish were
+    shown them then (the review of the catch-up, N1 and R1). A run stopped, killed or cut off between two steps
+    therefore leaves the judgement on the database with the days it closed, never only in its memory. A course recorded
+    during a catch-up is judged against what it was first seen as. While a withdrawal's baseline exists, the withdrawal
+    waits: no fish are freed on a half-closed state (farm/health/withdrawal.py, R7)."""
     from farm.health import services as health_services
     now = now or timezone.now()
     clock = clock or monotonic                # read when called: the monotonic clock, or a test's
@@ -531,9 +534,15 @@ def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None):
             # One closing at a time (REVIEW-2, N-10): a second job waits here, then finds the days closed.
             with connection.cursor() as cursor:
                 cursor.execute('SELECT pg_advisory_xact_lock(%s)', [CLOSING_LOCK])
-            todo = _pending(now)
+            pending = _pending(now)
+            pinned = dict(ClosingCatchUp.objects.values_list('timezone', 'through'))
+            todo = [each for each in pending if not pinned or each[1] <= pinned.get(each[0], each[1] - DAY)]
+            if pinned and not todo:
+                # its days are closed, yet it is there: closed by another way (a run of an older release, a clock no
+                # place is on any more); what is pending now is a catch-up of its own
+                _end_catch_up()
+                continue
             if not todo:
-                ClosingBaseline.objects.all().delete()        # a catch-up whose days a backfill closed meanwhile
                 return closed
             before = _baseline()
             first = todo[0][1]
@@ -542,51 +551,35 @@ def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None):
             rows, closings, floors = _close(step, health_services, before)
             if left:
                 _keep_baseline(before)
-            else:
-                ClosingBaseline.objects.all().delete()
+                if not pinned:
+                    ClosingCatchUp.objects.bulk_create([
+                        ClosingCatchUp(timezone=clock_name, through=max(day for name, day, _p in todo if name == clock_name))
+                        for clock_name in {name for name, _day, _places in todo}])
+            elif pinned:
+                _end_catch_up()
         closed.rows += rows
         closed.closings += closings
         closed.floors += floors
-        if left and budget is not None and clock() - started >= budget:
-            closed.left = left
+        remaining = len(pending) - len(step)
+        if remaining and budget is not None and clock() - started >= budget:
+            closed.left = remaining
             return closed
 
 
-@dataclass(frozen=True)
-class _Counted:
-    """What a ClosingBaseline kept of a withdrawal's accrual: what `past_moved` reads of the end it had."""
-    values: dict
-    projected_at: object
-
-
-@dataclass(frozen=True)
-class _Kept:
-    """A withdrawal of a ClosingBaseline, as `earlier` and `past_moved` read the one it stood for."""
-    settled: object
-    accrual: object
+def _end_catch_up():
+    """The catch-up's days are closed: its baselines and its days go, in the transaction of its last step."""
+    ClosingBaseline.objects.all().delete()
+    ClosingCatchUp.objects.all().delete()
 
 
 def _baseline():
     """{(treatment id, batch id): the withdrawal to judge against}: as it stood when the catch-up began (its
     ClosingBaseline) where there is one, else as it stands now (`ends_now`): a catch-up's first step, or a course
-    recorded since it began."""
+    recorded since it began (judged against what it was first seen as: its row is written with that step)."""
     found = withdrawal.ends_now()
     for kept in ClosingBaseline.objects.all():
-        counted = None
-        if kept.accrual is not None:
-            projected = kept.accrual['projected_at']
-            values = {date.fromordinal(int(day)): Decimal(value) for day, value in kept.accrual['values'].items()}
-            counted = _Counted(values, None if projected is None else Decimal(projected))
-        found[(kept.treatment_id, kept.batch_id)] = _Kept(kept.settled, counted)
+        found[(kept.treatment_id, kept.batch_id)] = withdrawal.from_kept(kept.settled, kept.accrual)
     return found
-
-
-def _kept_accrual(accrual):
-    """What `past_moved` reads of an accrual, as JSON, every number as its exact text."""
-    if accrual is None:
-        return None
-    return {'values': {str(day.toordinal()): str(value) for day, value in accrual.values.items()},
-            'projected_at': None if accrual.projected_at is None else str(accrual.projected_at)}
 
 
 def _keep_baseline(before):
@@ -594,7 +587,7 @@ def _keep_baseline(before):
     have = set(ClosingBaseline.objects.values_list('treatment_id', 'batch_id'))
     ClosingBaseline.objects.bulk_create([
         ClosingBaseline(treatment_id=treatment_id, batch_id=batch_id, settled=held.settled,
-                        accrual=_kept_accrual(held.accrual))
+                        accrual=withdrawal.kept_accrual(held.accrual))
         for (treatment_id, batch_id), held in before.items() if (treatment_id, batch_id) not in have])
 
 

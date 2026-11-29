@@ -8,6 +8,7 @@ The histories are a week's backlog after a closed day: days the probe is still e
 no floor at once, none in steps), days it was silent before (counted at the cap until closed, then higher: floored at
 once and in steps), and a first day at the cap whose probe row turns the rest from counted to projected."""
 from datetime import datetime, time
+from decimal import Decimal
 from io import StringIO
 from unittest import mock
 
@@ -17,8 +18,10 @@ from django.db import transaction
 
 from sensors.provider import PROVIDER
 
+from ..health import withdrawal
 from ..models import ClosingBaseline, ProbeDayClosing, WithdrawalFloor
 from ..water import services
+from .helpers import correction_window, point_of
 from .test_degree_days_sources import SourcesCase
 
 STEPS = (1, 2, 3)
@@ -284,4 +287,124 @@ class MidnightTests(CatchUpCase):
         with self.tomorrow():
             services.catch_up_probe_days(self.at(0), days=1)
             self.assertEqual(self.outcome(), at_once)
+        self.assertEqual(ClosingBaseline.objects.count(), 0)
+
+
+class AssumptionKeptTests(CatchUpCase):
+    """The review's R3: what the baseline keeps beyond the days counted. Days closed with no probe day that counts are
+    counted at the assumption, capped; above the projection they replaced, which is not the water, the earlier end is
+    floored (R3-3). That projection is the baseline's `projected_at`: the steps after the first read it from the
+    database, so it must come back exactly."""
+
+    def setUp(self):
+        super().setUp()
+        # T-02's own fish; the species assumed at 10 °C; a probe that counted 4.37 °C on the days 12 to 9 ago, 8 °C
+        # two days ago, and read only 17 hours yesterday (its row does not count). Closed up to 3 days ago: the two
+        # days left are projected at 4.37 °C (the days measured), and closing them counts yesterday at the assumption
+        # capped at 8 °C (the coldest day before its gap): above the projection, floored at once.
+        with correction_window(400):
+            self.stock(self.t2, count=500, days_ago=20)
+        self.assume('10.0')
+        probe = self.channel('T2')
+        self.bind(probe, point_of(self.t2), days_ago=16)
+        for days_ago in (12, 11, 10, 9):
+            self.readings(days_ago, '4.37', channel=probe)
+        self.readings(2, '8', channel=probe)
+        self.readings(1, '8', hours=range(17), channel=probe)
+        self.job(12)
+        self.job(3)
+        self.treatment = self.treat(self.medicine(degree_days=60), 13, 13, units=[self.t2])
+        [before] = self.held(unit=self.t2)
+        self.shown = before.settled
+        self.assertEqual(before.accrual.projected_at, Decimal('4.37'))
+
+    def outcome(self):
+        holds = sorted((str(held.until), str(held.settled), str(held.floor.not_before) if held.floor else None)
+                       for held in self.held(unit=self.t2))
+        floors = sorted(WithdrawalFloor.objects.filter(lifted_at__isnull=True)
+                        .values_list('treatment_id', 'batch_id', 'not_before', 'origin'))
+        return holds, floors, sorted(ProbeDayClosing.objects.values_list('day', flat=True))
+
+    def test_a_day_counted_at_the_assumption_above_the_kept_projection_is_floored_each_way(self):
+        at_once = self.assert_the_same_each_way()
+        self.assertEqual([(each[0], each[2]) for each in at_once[0][1]], [(self.treatment.pk, self.shown)])
+
+    def test_and_across_runs_the_projection_read_back_from_the_database(self):
+        at_once = self.each_way()[None][0]
+        with self.assertRaises(Killed):
+            services.catch_up_probe_days(self.at(1), days=1, budget=1000, clock=Cut())
+        kept = ClosingBaseline.objects.get(treatment=self.treatment)
+        self.assertEqual(kept.accrual['projected_at'], '4.37')
+        services.catch_up_probe_days(self.at(1), days=1)
+        self.assertEqual(self.outcome(), at_once)
+
+
+class ExactValuesTests(CatchUpCase):
+    """Temperatures with decimals are kept and come back from the baseline exactly (as text, never a float): days counted
+    at 3.37 °C and closed at 3.37 °C did not move, at once, in steps and across runs."""
+
+    def setUp(self):
+        super().setUp()
+        self.assume('10.0')
+        self.temperature(self.t1, 7, '3.37')
+        self.job(7)
+        self.probed('3.37', 6, 5, 4, 3, 2, 1)
+        self.treatment = self.treat(self.medicine(degree_days=25), 7, 7)
+
+    def test_each_way_and_across_runs(self):
+        at_once = self.assert_the_same_each_way()[0]
+        self.assertEqual(at_once[1], [])
+        with self.assertRaises(Killed):
+            services.catch_up_probe_days(self.at(1), days=1, budget=1000, clock=Cut())
+        kept = ClosingBaseline.objects.get(treatment=self.treatment)
+        self.assertEqual(set(kept.accrual['values'].values()), {'3.37'})
+        self.assertEqual(set(withdrawal.from_kept(kept.settled, kept.accrual).accrual.values.values()),
+                         {Decimal('3.37')})
+        services.catch_up_probe_days(self.at(1), days=2)
+        self.assertEqual(self.outcome(), at_once)
+
+
+class DuringTheCatchUpTests(CatchUpCase):
+    """What happens while a catch-up is under way (its first run stopped by its budget): a withdrawal of it is held,
+    never freed on the half-closed days (R7); a course recorded meanwhile is judged against what it was first seen as;
+    a withdrawal that ends inside the catch-up is judged as at once."""
+
+    def test_a_withdrawal_is_held_while_its_catch_up_is_under_way(self):
+        # The projected history: at once the 10 °C days free the fish (no floor). After one closed day the half-closed
+        # state would free them too; they wait for the catch-up, saying why, and go when it has closed every day.
+        self.probed('4', 7)
+        self.job(7)
+        self.probed('10', 6, 5, 4, 3, 2, 1)
+        self.treat(self.medicine(degree_days=30), 7, 7)
+        at_once = self.each_way()[None][0]
+        self.assertEqual(at_once[0], [])
+        services.catch_up_probe_days(self.at(1), days=1, budget=5, clock=Ticking(10))
+        [held] = self.held()
+        self.assertEqual((held.catching_up, held.waits, held.until), (True, True, self.day(-1)))
+        self.assertIn('catching up after a stop', withdrawal.describe(held))
+        services.catch_up_probe_days(self.at(1), days=1)
+        self.assertEqual(self.outcome(), at_once)
+
+    def test_a_course_recorded_during_the_catch_up_and_one_that_ends_inside_it(self):
+        # The counted history (days counted at the cap until closed at 10 °C): a short course ends inside the backlog;
+        # a second course is recorded after the first run stopped. Each is floored at the end it was shown: the first
+        # two at the ends before the catch-up, the late one at the end it was shown when recorded, which its baseline,
+        # written with the next step, keeps.
+        self.assume('10.0')
+        self.temperature(self.t1, 7, '3')
+        self.job(7)
+        self.probed('10', 6, 5, 4, 3, 2, 1)
+        short = self.treat(self.medicine('Short', degree_days=22), 7, 7)
+        long = self.treat(self.medicine('Long', degree_days=60), 7, 7)
+        at_once = self.each_way()[None][0]
+        services.catch_up_probe_days(self.at(1), days=1, budget=5, clock=Ticking(10))
+        late = self.treat(self.medicine('Late', degree_days=40), 7, 7)
+        shown_late = withdrawal.end_of(late, self.batch.pk).settled
+        services.catch_up_probe_days(self.at(1), days=1, budget=5, clock=Ticking(10))
+        self.assertTrue(ClosingBaseline.objects.filter(treatment=late).exists())
+        services.catch_up_probe_days(self.at(1), days=1)
+        floors = {treatment_id: day for treatment_id, _batch, day, _origin in self.outcome()[1]}
+        once = {treatment_id: day for treatment_id, _batch, day, _origin in at_once[1]}
+        self.assertEqual({key: floors[key] for key in (short.pk, long.pk)}, once)
+        self.assertEqual(floors.get(late.pk), shown_late)
         self.assertEqual(ClosingBaseline.objects.count(), 0)

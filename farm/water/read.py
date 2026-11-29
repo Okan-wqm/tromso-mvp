@@ -131,8 +131,8 @@ UNIT, SYSTEM = 'unit', 'system'
 
 
 def place_owner(place):
-    """THE owner of a place a read observes at, what every reader of a place asks for it (its middle point, its system,
-    its kind): a sampling point's unit, system or piece of equipment; a unit read without a point of its own (`latest`,
+    """THE owner of a place a read observes at, what every reader of a place asks for it (its middle point, its system):
+    a sampling point's unit, system or piece of equipment; a unit read without a point of its own (`latest`,
     `units`: its system's sensors observed at the unit itself) is its own owner, with no middle point (that is why it is
     read without one; review 14, R14-1)."""
     return place.owner if isinstance(place, SamplingPoint) else place
@@ -396,7 +396,7 @@ class Observation:
     def origin_label(self):
         """'unit sensor', 'system sensor', 'manual', 'lab'."""
         if self.origin == Origin.SENSOR:
-            return SENSOR_LABELS[owner_type_of(place_owner(self.point))]
+            return SENSOR_LABELS[self.point.owner_type]
         return Origin(self.origin).label
 
     def values(self):

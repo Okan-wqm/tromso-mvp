@@ -1826,7 +1826,7 @@ The judge's rule for each point (`judge.point_verdict`):
 - **A place's owner is asked of one function.** `read.place_owner(place)` is a point's unit, system or piece of
   equipment, and a unit read without a point of its own is its own owner, with no middle point; every reader asks it
   (the middle point a missing salinity or ionic input is looked up at, `Context.middle_of`; whether a live value is a
-  system's own probe; the sensor's label), and `read.place_key` keys a place by it. Before, a unit read at its system's
+  system's own probe), and `read.place_key` keys a place by it. Before, a unit read at its system's
   probes (no point of its own, no loop point) raised as soon as anything was worked out there: the other oxygen unit
   from an O₂ and a temperature probe with no salinity probe, a system TAN analyser's NH₃, a system pH probe on another
   scale than NBS; the whole read failed with it (the water page, the card, the alarms' water step; review 14 of

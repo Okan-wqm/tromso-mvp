@@ -353,31 +353,45 @@ async fn the_dead_letter_flood_is_capped_and_readings_never_are() {
 }
 
 /// Messages refused as too old hold readings (owner's rule: no reading is ever lost): the writer stores each whole, past
-/// 4096 bytes and past the hour's cap, through the table's CHECK (a too_old payload may be as large as a message).
+/// 4096 bytes and past the hour's cap, through the table's CHECK, in byte-bounded statements, and the readings of the
+/// batch's other devices go in beside them.
 #[tokio::test]
 async fn messages_refused_as_too_old_are_stored_whole_and_uncapped() {
+    // A flood: 300 too_old messages of about 60 KB (18 MB, more than one dead-letter statement holds: they go in
+    // byte-bounded statements, db::DEAD_STATEMENT_BYTES) beside the readings of another device in the same batch. Every
+    // letter is kept whole on its own row, and the other device's readings are stored with them.
     let Some(url) = url() else { return };
     let _g = serial();
     let a = admin(&url).await;
     let s = setup(&a).await;
+    let other = Uuid::from_u128(0xD002);
+    device(&a, &s.fx, other, "ZZ-OTHER", "zz/other", s.fx.format).await;
+    let (_, ch_other) = channel(&a, other, "O", "/b", "", "all", 0.0, 60, None).await;
     let mut c = ingest(&url).await;
     let cfg = config::load(&mut c).await.unwrap();
     let t = t0();
     let old = t - Duration::days(cfg.contract.late_limit_days + 1);
     let pad = "x".repeat(60_000);
-    let msgs: Vec<Msg> = (0..30)
+    let mut msgs: Vec<Msg> = (0..300)
         .map(|i| msg(&s.fx, t, serde_json::json!({"ts": (old + Duration::seconds(i)).to_string(), "b": i, "pad": pad})))
         .collect();
+    let flood: usize = msgs.iter().map(|m| m.payload.len()).sum();
+    assert!(flood > 2 * db::DEAD_STATEMENT_BYTES);
+    msgs.extend((0..50).map(|i| {
+        let ti = t + Duration::seconds(i);
+        Msg { topic: "zz/other".into(), ..msg(&s.fx, ti, serde_json::json!({"ts": ti.to_string(), "b": i})) }
+    }));
     let out = pipeline::process(&cfg, &HashMap::new(), &mut DeadLimiter::new(10), &msgs);
     db::write_batch(&mut c, &out, &status(&s.fx)).await.unwrap();
-    assert_eq!(count(&a, "SELECT count(*) FROM sensors_dead_letter WHERE reason = 'too_old'").await, 30);
+    assert_eq!(count(&a, "SELECT count(*) FROM sensors_dead_letter WHERE reason = 'too_old'").await, 300);
     assert_eq!(count(&a, "SELECT count(*) FROM sensors_dead_letter WHERE payload_sha256 = 'overflow'").await, 0);
-    assert_eq!(count(&a, "SELECT count(*) FROM sensors_reading").await, 0);
+    assert_eq!(count(&a, &format!("SELECT count(*) FROM sensors_reading WHERE channel_no = {ch_other}")).await, 50);
+    assert_eq!(count(&a, "SELECT count(*) FROM sensors_reading").await, 50);
     let rows = a
         .query("SELECT payload, payload_len FROM sensors_dead_letter WHERE reason = 'too_old' ORDER BY payload", &[])
         .await
         .unwrap();
-    let mut sent: Vec<Vec<u8>> = msgs.iter().map(|m| m.payload.clone()).collect();
+    let mut sent: Vec<Vec<u8>> = msgs.iter().take(300).map(|m| m.payload.clone()).collect();
     sent.sort();
     let kept: Vec<Vec<u8>> = rows.iter().map(|r| r.get::<_, Vec<u8>>(0)).collect();
     assert_eq!(kept, sent);

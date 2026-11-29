@@ -54,6 +54,9 @@ pub struct Settings {
     pub role: Option<String>,
     pub batch_ms: u64,
     pub batch_max: usize,
+    /// A batch is also closed once its messages hold this many payload bytes: a flood of large messages (a backlog
+    /// refused as too old, each kept whole) must never make one transaction, or the writer's memory, unbounded.
+    pub batch_bytes: usize,
     pub heartbeat: Duration,
     pub config_poll: Duration,
     pub version: String,
@@ -68,6 +71,7 @@ impl Settings {
             role: None,
             batch_ms: 250,
             batch_max: 20_000,
+            batch_bytes: BATCH_BYTES,
             heartbeat: Duration::from_secs(10),
             config_poll: Duration::from_secs(30),
             version: env!("CARGO_PKG_VERSION").to_string(),
@@ -75,6 +79,9 @@ impl Settings {
         }
     }
 }
+
+/// The default byte bound of a batch (`Settings::batch_bytes`, `INGEST_BATCH_BYTES`).
+pub const BATCH_BYTES: usize = 32 * 1024 * 1024;
 
 /// Commit durations kept for the percentiles.
 pub const COMMIT_SAMPLES: usize = 10_000;
@@ -172,11 +179,25 @@ enum Served {
     DbFailed,
 }
 
-/// A batch: the messages and, in the same order, their acknowledgements.
+/// A batch: the messages and, in the same order, their acknowledgements, and the bytes of their payloads.
 #[derive(Default)]
 struct Batch {
     msgs: Vec<Msg>,
     acks: Vec<Option<Box<dyn Acker>>>,
+    bytes: usize,
+}
+
+impl Batch {
+    fn push(&mut self, e: Envelope) {
+        self.bytes = self.bytes.saturating_add(e.msg.payload.len());
+        self.msgs.push(e.msg);
+        self.acks.push(e.ack);
+    }
+
+    /// Full by count or by payload bytes (`Settings::batch_max`, `Settings::batch_bytes`).
+    fn full(&self, settings: &Settings) -> bool {
+        self.msgs.len() >= settings.batch_max || self.bytes >= settings.batch_bytes
+    }
 }
 
 struct Writer {
@@ -386,12 +407,11 @@ impl Writer {
                 }
                 env = rx.recv() => match env {
                     Some(e) if e.generation == generation => {
-                        batch.msgs.push(e.msg);
-                        batch.acks.push(e.ack);
+                        batch.push(e);
                         if deadline.is_none() {
                             deadline = Some(tokio::time::Instant::now() + Duration::from_millis(self.settings.batch_ms));
                         }
-                        if batch.msgs.len() >= self.settings.batch_max {
+                        if batch.full(&self.settings) {
                             deadline = None;
                             if !self.flush(std::mem::take(&mut batch)).await { return Served::DbFailed; }
                         }
@@ -584,14 +604,17 @@ impl Writer {
     /// Shutdown: everything already queued is committed and then acknowledged; the status says disconnected.
     async fn stop(&mut self, rx: &mut mpsc::Receiver<Envelope>, mut batch: Batch) -> Served {
         let generation = self.shared.current_generation();
+        let mut committed = true;
         while let Ok(e) = rx.try_recv() {
             if e.generation == generation {
-                batch.msgs.push(e.msg);
-                batch.acks.push(e.ack);
+                batch.push(e);
+                if batch.full(&self.settings) && committed {
+                    committed = self.flush(std::mem::take(&mut batch)).await;
+                }
             }
         }
         let n = batch.msgs.len();
-        if !self.flush(batch).await {
+        if !committed || !self.flush(batch).await {
             tracing::error!(messages = n, "final batch not committed: not acknowledged (the broker redelivers)");
         }
         if let Some(client) = self.client.as_ref() {

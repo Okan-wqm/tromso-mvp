@@ -14,7 +14,7 @@ from datetime import timedelta
 from importlib import import_module
 from unittest import mock, skipUnless
 
-from django.db import DatabaseError, OperationalError, connection, transaction
+from django.db import DatabaseError, OperationalError, connection, connections, transaction
 from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 
@@ -288,8 +288,8 @@ class ScheduleTests(RepairWorld, AlarmsCase):
     def test_a_connection_that_cannot_be_opened_fails_the_check_never_silently(self):
         """Review 5, M1: the opening of the thread's connection is in the round: logged, said as failed, backed off."""
         made = self.worker(check=mock.Mock(return_value=0))
-        with mock.patch.object(type(connection), 'is_usable', return_value=False), \
-                mock.patch.object(type(connection), 'close'), \
+        with mock.patch.object(connections['default'], 'is_usable', return_value=False), \
+                mock.patch.object(connections['default'], 'close'), \
                 mock.patch.object(made, '_session', side_effect=OperationalError('too many clients already')), \
                 self.assertLogs('alarms.worker', level='ERROR') as logged:
             self.assertIsNone(made.checker_round())
@@ -303,8 +303,8 @@ class ScheduleTests(RepairWorld, AlarmsCase):
         (its session set), and the check passes."""
         made = self.worker(check=mock.Mock(return_value=0))
         opened = []
-        with mock.patch.object(type(connection), 'is_usable', return_value=False), \
-                mock.patch.object(type(connection), 'close') as closed, \
+        with mock.patch.object(connections['default'], 'is_usable', return_value=False), \
+                mock.patch.object(connections['default'], 'close') as closed, \
                 mock.patch.object(made, '_session', side_effect=lambda: opened.append(1)):
             self.assertIs(made.checker_round(), True)
         self.assertEqual((made._queues_failed, opened, closed.call_count), (False, [1], 1))

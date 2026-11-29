@@ -70,6 +70,28 @@ refused balik_app "CREATE ROLE check_roles"
 refused balik_app "UPDATE audit_log SET id = id WHERE false"
 refused balik_app "DELETE FROM audit_log WHERE false"
 refused balik_app "DELETE FROM alarms WHERE false"
+refused balik_app "DELETE FROM alarm_open WHERE false"
+refused balik_app "INSERT INTO alarm_open (alarm_id) SELECT id FROM alarms WHERE false"
+refused balik_app "DELETE FROM alarm_unmirrored_events WHERE false"
+refused balik_app "INSERT INTO alarm_unmirrored_events (event_id) SELECT id FROM sensors_alarm_event WHERE false"
+# The queues are kept by their triggers whoever writes, the app included: a sensor event the app writes is queued to
+# be mirrored, in a table the app may not write (rolled back).
+allowed balik_app "BEGIN; INSERT INTO sensors_alarm_event (rule_id, channel_no, opened_at) SELECT id, -1, now() FROM sensors_alarm_rule ORDER BY id LIMIT 1; SELECT 1 / count(*) FROM alarm_unmirrored_events WHERE event_id = currval(pg_get_serial_sequence('sensors_alarm_event', 'id')); ROLLBACK"
+# The worker's repair of the queues (alarms 0027): the app writes a repair row, whose trigger repairs the queues as their
+# owner (rolled back); it never changes or removes one.
+allowed balik_app "BEGIN; INSERT INTO alarm_queue_repairs (repaired_at, rows_repaired, found) VALUES (now(), 1, 'check-roles'); ROLLBACK"
+refused balik_app "UPDATE alarm_queue_repairs SET found = found WHERE false"
+refused balik_app "DELETE FROM alarm_queue_repairs WHERE false"
+# A SECURITY DEFINER function (core.operations.DefinerTrigger) is called by its own trigger only: neither runtime role
+# may call one, nor make the temporary table a trigger of its own would need to hand it a table of its choosing.
+equals balik_app "SELECT count(*) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef AND (has_function_privilege('balik_app', p.oid, 'EXECUTE') OR has_function_privilege('sensors_ingest', p.oid, 'EXECUTE'))" 0
+refused balik_app "CREATE TEMP TABLE check_roles (id int)"
+refused sensors_ingest "CREATE TEMP TABLE check_roles (id int)"
+refused balik_app "BEGIN; CREATE TEMP TABLE alarms (LIKE public.alarms INCLUDING DEFAULTS); CREATE TRIGGER forged AFTER INSERT ON pg_temp.alarms REFERENCING NEW TABLE AS opened FOR EACH STATEMENT EXECUTE FUNCTION public.alarm_open_opened(); ROLLBACK"
+# Every other function stays the app's to call, as its triggers do (core_rev_note and the rest, deferred until the
+# commit): a tracked table written as the app, its deferred triggers run at once (rolled back).
+allowed balik_app "BEGIN; UPDATE platform_settings SET id = id; SET CONSTRAINTS ALL IMMEDIATE; SELECT 1 / count(*) FROM platform_settings; ROLLBACK"
+allowed balik_app "BEGIN; INSERT INTO alarms (source, parameter, severity, opened_at, summary) VALUES ('system', 'check_roles', 'warning', now(), 'check-roles'); ROLLBACK"
 refused balik_app "UPDATE alarm_acknowledgements SET id = id WHERE false"
 refused balik_app "DELETE FROM withdrawal_acknowledgements WHERE false"
 refused balik_app "UPDATE regulatory_report_snapshots SET content = content WHERE false"

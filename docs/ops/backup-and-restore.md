@@ -177,7 +177,8 @@ Onto a new or rebuilt server, or into a throwaway server to test (do this at ins
    worker would ask the farm's dead man and keep it quiet while the farm's own worker is dead, and, once a transport is
    connected, tell the people on call of a copy's stale data ("The alarms were not checked from ... to ..."). The farm's
    own server, rebuilt, has no such line. The release step finds every migration applied (or applies the newer
-   release's). Then `sh scripts/check-roles.sh`, sign in, look at the newest records.
+   release's). Then `sh scripts/check-roles.sh`, `dc run --rm manage python manage.py check --database default`
+   (quiet: the alarms' two queues, alarms.W001 and W002, among the others), sign in, look at the newest records.
 
 The counts are taken in the dump's own snapshot (`agent.sh dump`: one session holds a read-only transaction and exports
 its snapshot, the counts and `pg_dump --snapshot` both read it), so they are the dump's rows exactly, however busy the

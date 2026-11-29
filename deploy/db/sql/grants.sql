@@ -13,3 +13,19 @@ REVOKE UPDATE ON ALL SEQUENCES IN SCHEMA public FROM balik_app;
 REVOKE UPDATE, DELETE ON audit_log, alarm_clearances, alarm_notifications, alarm_delivery_attempts, alarm_escalations,
   alarm_acknowledgements, withdrawal_acknowledgements, regulatory_report_snapshots FROM balik_app;
 REVOKE DELETE ON alarms FROM balik_app;
+-- The open alarms' queue (alarms 0025) is written by its two triggers only, which run as their owner (SECURITY
+-- DEFINER): the app may read it, never write it, so no code can drop a live alarm from it or keep a cleared one in it
+-- (review 2, H2). `manage.py check --database default` compares it with the clearances (alarms.W001).
+REVOKE INSERT, UPDATE, DELETE ON alarm_open FROM balik_app;
+-- The same for the sensor events still to mirror (alarms 0026, review 3, M1): written by its triggers only, so no code
+-- can drop an event no alarm mirrors yet; compared with the alarms by alarms.W002.
+REVOKE INSERT, UPDATE, DELETE ON alarm_unmirrored_events FROM balik_app;
+-- The repairs of those queues (alarms 0027): the app writes one, whose trigger repairs the queues as their owner, and
+-- never changes or removes one: they are the history of what passed the triggers by.
+REVOKE UPDATE, DELETE ON alarm_queue_repairs FROM balik_app;
+-- No temporary tables for the app (roles.sql; a farm made before it was granted TEMPORARY, taken back here): no code
+-- makes one, and a trigger of its own on one could hand a SECURITY DEFINER trigger function a table of its choosing
+-- (core.operations.DefinerTrigger, which also takes each such function's EXECUTE from PUBLIC).
+DO $$ BEGIN
+    EXECUTE 'REVOKE TEMPORARY ON DATABASE ' || quote_ident(current_database()) || ' FROM balik_app';
+END $$;

@@ -2,10 +2,12 @@
 audit; the loop writes as 'system'). A pass writes set-based: its alarms, clearances, notifications and escalations, and
 their log entries, each in one statement however many there are (alarm plan, defect 7). Nothing here decides whether a
 condition holds (alarms/sources.py), who is notified (alarms/routing.py) or when (alarms/engine.py)."""
+from contextlib import contextmanager
 from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
+from django.db.models.functions import Now
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -15,9 +17,9 @@ from sensors.models.alarm import Severity
 
 from . import place
 from .health import OWN_HEALTH
-from .models import (Acknowledgement, Alarm, AlarmClearance, AlarmShelve, AlarmShelveEnd, AlarmSubjectState,
-                     AlarmWorkerStatus, DeliveryAttempt, Escalation, Notification, NotificationKind, Outcome,
-                     OutboxEntry, Source, WorkerState)
+from .models import (Acknowledgement, Alarm, AlarmClearance, AlarmQueueRepair, AlarmShelve, AlarmShelveEnd,
+                     AlarmSubjectState, AlarmWorkerStatus, DeliveryAttempt, Escalation, Notification, NotificationKind,
+                     Outcome, OutboxEntry, Source, WorkerState)
 
 
 def _fit(model, field, text):
@@ -189,6 +191,62 @@ def escalate(alarm, level, now):
     """The alarm goes on to `level`: nobody acknowledged it in time at the level before (or nobody could be notified
     there)."""
     return escalate_many([Escalation(alarm=alarm, level=level, escalated_at=now)])[0]
+
+
+# ---- the queues the database keeps -------------------------------------------------------------------------------------
+# One check of the alarms' queues at a time (repair_queues): the key of its transaction's advisory lock.
+QUEUES_LOCK = 4_261_607_203
+
+
+@contextmanager
+def _bounded(timeout):
+    """Each statement of the block cut off after `timeout` seconds (statement_timeout), and run by its own backend alone
+    (max_parallel_workers_per_gather 0: a check of the whole history takes no parallel workers, and none of their
+    shared memory, from the farm's pass and pages; CI run 46183106747 ran out of it), both local to the transaction and
+    the session's own back after it; a block that fails rolls them back with itself. Yields whether this transaction
+    holds QUEUES_LOCK (taken without waiting, let go at its end): whether no other check is under way."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT current_setting('statement_timeout'), "
+                       "current_setting('max_parallel_workers_per_gather'), set_config('statement_timeout', %s, true), "
+                       "set_config('max_parallel_workers_per_gather', '0', true), pg_try_advisory_xact_lock(%s)",
+                       [str(round(timedelta(seconds=timeout) / timedelta(milliseconds=1))), QUEUES_LOCK])
+        timeout_before, parallel_before, _timeout, _parallel, alone = cursor.fetchone()
+    yield alone
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT set_config('statement_timeout', %s, true), "
+                       "set_config('max_parallel_workers_per_gather', %s, true)", [timeout_before, parallel_before])
+
+
+def repair_queues(timeout):
+    """The alarm worker's check of the alarms' two queues (alarms.checks QUEUES, the check of alarms.W001 and W002), in
+    one transaction of its own, each statement bounded by `timeout` seconds (a check cut off raises, and is said):
+    when one is out of step, a repair row (alarms.AlarmQueueRepair, logged as critical; stamped with the database's time
+    inside the locked transaction, so the repairs' moments only grow and none is passed over as said, review 6, N2) whose
+    trigger repairs both from what they stand for, as the database's owner; then the check again, which must find
+    nothing, or this raises and the transaction rolls the repair back. Returns the rows repaired (0: both held), or
+    None when another check is under way (one at a time, by QUEUES_LOCK: two workers across a change of lead never
+    repair at once, review 5, L4). Never in a pass: the worker's queues' thread runs it (alarms/worker.py), so it
+    never stands between a value and its alarm."""
+    from .checks import QUEUES, queue_holds
+    with transaction.atomic(), _bounded(timeout) as alone:
+        if not alone:
+            return None
+        found = [(queue, held) for queue in QUEUES if (held := queue_holds(queue))]
+        said = [f'{queue.table}: {len(ids)} {kind}' for queue, held in found
+                for kind, ids in zip(('missing', 'wrong'), held) if ids]
+        rows = sum(len(ids) for _queue, held in found for ids in held)
+        if not rows:
+            return 0
+        repair = AlarmQueueRepair.objects.create(repaired_at=Now(), rows_repaired=rows,
+                                                 found=_fit(AlarmQueueRepair, 'found', '; '.join(said)))
+        left = [queue.table for queue in QUEUES if any(queue_holds(queue) or ())]
+        if left:
+            raise RuntimeError(f'The alarm queues are still out of step after their repair: {", ".join(left)}.')
+        with audit.source_language():
+            _log([audit.created(None, repair, {str(_('Rows repaired')): str(rows),
+                                               str(_('What was out of step')): repair.found},
+                                label=str(_('Alarm queues repaired')), severity=AuditLog.Severity.CRITICAL)])
+        return rows
 
 
 # ---- delivery and acknowledgement --------------------------------------------------------------------------------------

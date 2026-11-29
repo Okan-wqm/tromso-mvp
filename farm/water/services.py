@@ -575,7 +575,7 @@ def _baseline():
         counted = None
         if kept.accrual is not None:
             projected = kept.accrual['projected_at']
-            values = {date.fromisoformat(day): Decimal(value) for day, value in kept.accrual['values'].items()}
+            values = {date.fromordinal(int(day)): Decimal(value) for day, value in kept.accrual['values'].items()}
             counted = _Counted(values, None if projected is None else Decimal(projected))
         found[(kept.treatment_id, kept.batch_id)] = _Kept(kept.settled, counted)
     return found
@@ -585,7 +585,7 @@ def _kept_accrual(accrual):
     """What `past_moved` reads of an accrual, as JSON, every number as its exact text."""
     if accrual is None:
         return None
-    return {'values': {day.isoformat(): str(value) for day, value in accrual.values.items()},
+    return {'values': {str(day.toordinal()): str(value) for day, value in accrual.values.items()},
             'projected_at': None if accrual.projected_at is None else str(accrual.projected_at)}
 
 

@@ -23,7 +23,7 @@ PROBE_DAYS = 61
 PROBE = 'STACK-TEMP'
 # A course of a degree-day medicine given this many days back to the fish of a unit on that loop: a withdrawal in force
 # while the stack closes those days, so its catch-up judges one as a farm's does.
-COURSE_DAYS = 30
+COURSE_DAYS = 20
 
 
 class Command(StackProofCommand):
@@ -83,7 +83,7 @@ class Command(StackProofCommand):
                 return unit
             today = local_today(unit)
             stock.record_input(by, species=species, input_stage='fry', origin='own_hatchery',
-                               day=today - timedelta(days=COURSE_DAYS + 10), lines=[(unit, 1000, Decimal('80'))])
+                               day=today - timedelta(days=COURSE_DAYS + 5), lines=[(unit, 1000, Decimal('80'))])
             medicine, _ = Medicine.objects.get_or_create(name='Stack bath', defaults={
                 'kind': 'lice', 'administration': 'bath', 'active_substance': 'azamethiphos',
                 'lice_report_code': 'AZAMETHIPHOS'})

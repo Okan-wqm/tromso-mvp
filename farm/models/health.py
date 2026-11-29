@@ -677,7 +677,7 @@ class ClosingBaseline(models.Model):
     treatment = models.ForeignKey(Treatment, on_delete=models.PROTECT, related_name='+', verbose_name=_('Treatment'))
     batch = models.ForeignKey('farm.Batch', on_delete=models.PROTECT, related_name='+', verbose_name=_('Batch'))
     settled = models.DateField(_('Its end then'), null=True, blank=True)          # None: unknown
-    # {"values": {day: °C}, "projected_at": °C or null}, each number as text, exactly as it was; None: no degree-days
+    # {"values": {day as its ordinal: °C}, "projected_at": °C or null}, numbers as their exact text; None: no degree-days
     accrual = models.JSONField(_('What it had counted'), null=True, blank=True)
 
     class Meta:
@@ -685,6 +685,7 @@ class ClosingBaseline(models.Model):
         ordering = ['id']
         verbose_name = _('catch-up baseline')
         verbose_name_plural = _('catch-up baselines')
+        default_permissions = ()                      # nobody is given it: the closing alone writes and reads it
         constraints = [models.UniqueConstraint(fields=['treatment', 'batch'], name='uq_probe_day_baselines')]
 
     def __str__(self):

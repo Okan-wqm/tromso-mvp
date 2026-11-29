@@ -328,15 +328,21 @@ class NoLimitTests(SourcesCase):
 
     def test_oxygen_in_two_observations_is_judged_each_by_its_own_unit(self):
         """The reviewer's case: a row on mg/L only; a manual 8.5 mg/L two hours ago without a temperature (no % worked
-        out), and a live probe saying 35 % now (no live temperature, so no mg/L worked out): the % is not judged."""
+        out), and a live probe saying 35 % now (no live temperature, so no mg/L worked out): the % is not judged by the
+        mg/L row, and it is never "no limit", which is silent (coordinator 2026-11-29: before, NO_LIMIT and listed as
+        unjudged): it cannot be evaluated, saying why, the alarm system's warning."""
+        from ..water import messages
         self.stock()
         self.limit('oxygen_mg_l', critical_low=6)
         self.sample(hours=2, oxygen_mg_l='8.5')
         self.on(self.mid1, self.value('oxygen_saturation_pct', 35))
         water = self.latest()
-        self.assertEqual((water.get('oxygen_mg_l').judged, water.get('oxygen_saturation_pct').judged),
-                         (Status.OK, Status.NO_LIMIT))
-        self.assertEqual([each.code for each in water.unjudged], ['oxygen_saturation_pct'])
+        percent = water.get('oxygen_saturation_pct')
+        self.assertEqual((water.get('oxygen_mg_l').judged, percent.judged), (Status.OK, Status.UNEVALUATED))
+        self.assertEqual(percent.refused, str(messages.limit_in_other_unit('oxygen_mg_l',
+                                                                            messages.NO_TEMPERATURE_AT_ITS_TIME)))
+        self.assertEqual(([each.code for each in water.unjudged], [each.code for each in water.unevaluated]),
+                         ([], ['oxygen_saturation_pct']))
 
     def test_oxygen_in_one_observation_is_judged_by_either_unit(self):
         self.stock()

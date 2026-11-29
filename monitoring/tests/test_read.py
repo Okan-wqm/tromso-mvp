@@ -482,6 +482,27 @@ class RefusedWaterCardTests(MonitoringCase):
                          ['Un-ionised ammonia (mg/L NH₃ as N): Critical', self.SAID])
 
 
+class WorkedOutReasonTests(SimpleTestCase):
+    def test_a_worked_out_value_of_another_quantity_is_a_reason_of_its_own(self):
+        """A worked-out value is no second reason beside ITS OWN measurement: the % of saturation worked out from the
+        mg/L of the same sample is the same quantity (parameters.SAME_QUANTITY), said once. The NH₃ worked out from a
+        sample whose temperature is critical is a quantity of its own, and is said: an alert is never left out because
+        another value of its sample is one (with one object per sample, the reasons dropped every worked-out value of a
+        sample that had a listed alert: TW-14's NH₃-N went missing)."""
+        temperature = reading('temperature_c', 20, status=Status.CRITICAL)
+        oxygen = reading('oxygen_mg_l', 4.5, status=Status.CRITICAL)
+        saturation = reading('oxygen_saturation_pct', 49.5, status=Status.CRITICAL)
+        ammonia = reading('nh3_n_mg_l', 0.3346, status=Status.CRITICAL)
+        for worked in (saturation, ammonia):
+            worked.derived = True
+        for each in (oxygen, saturation, ammonia):
+            each.sample = temperature.sample                  # one sample, one object (farm/water/read.py _derived)
+        reasons = [str(reason) for reason in card(water=(water(temperature, oxygen, saturation, ammonia),)).state.reasons]
+        self.assertIn('Un-ionised ammonia (mg/L NH₃ as N): Critical', reasons)
+        self.assertEqual([reason for reason in reasons if reason.startswith('Oxygen saturation')], [], reasons)
+        self.assertEqual(len(reasons), 3, reasons)
+
+
 class RefusedWaterLadderTests(SimpleTestCase):
     def test_a_value_less_reading_another_fresh_value_judged_critical_makes_the_card_critical(self):
         """The re-check's RC-2 on the card: the unit's own NH₃ refused without a value, its loop's fresh value critical

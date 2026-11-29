@@ -4668,6 +4668,10 @@ the device.
   A6); 0018 compresses any hour chunk compressed before again with the settings. No job drops raw data; were it ever
   done by hand, a refresh over the dropped region would empty the rollups there (2.32.1 does,
   `sensors.tests.test_timescale` holds it).
+- **Checked, not trusted**: `sensors/storage.py` is the one definition of the above (no retention job on the readings
+  or a rollup; the readings and every rollup compressed per channel, the hypertables' settings and every compressed
+  chunk's). The database check `sensors.W002`, `manage.py sensors_storage --check` in the heartbeat every five minutes
+  and the go-live stack on a new installation (`deploy/ci/stack.sh` data) read it.
 - **Every look-up of the newest reading at or before a moment has a lower time bound** (B.3): the value at a moment
   (`read.value_at`), the water's sources (`sensors/provider.py` `values_at`), an alarm rule's rate and the replay all
   go through `read.newest` or its SQL (`read.newest_sql`): first no further back than a week (or the look-up's own
@@ -4682,6 +4686,13 @@ the device.
 - A value is fresh while both its device time and its receipt are within the channel's freshness (its fresh heartbeats): a
   gateway replaying an old backlog delivers values received now but measured long ago, which are not fresh.
 - The database viewer counts a hypertable by the database's estimate and leaves the readings out (billions of rows).
+- **How long the disk lasts** is the pilot's own figure: `manage.py sensors_storage --days 7` in its first week (the
+  go-live checklist; the farm's record). The panel's measured bytes a row: about 10 B compressed for a dense channel, 25
+  to 36 B for a deadband channel's rows with their runs, 118 to 134 B uncompressed (the newest 14 to 21 days). So 100
+  channels at a row a minute use about 1.5 GB a year; a channel storing every value at 1 Hz keeps 86,400 rows a day,
+  about 0.3 GB a year compressed and 0.2 GB uncompressed in its newest three weeks. Days to 80 % of the disk = (0.8 ×
+  disk − used) / growth a day; storage tiers (an archive copy, then a drop of the oldest raw chunks only once proven
+  archived) are a capacity tool for when that figure says so, not for speed.
 - Licences: compression, continuous aggregates and their policies are TimescaleDB's TSL features of the community build
   (free for an application that owns its schema, as this one; a test asserts `timescaledb.license = 'timescale'`). No new
   Python package; the credential hash is the standard library's `hashlib`.
@@ -4713,9 +4724,15 @@ the device.
   or the system, a simulator credential with its secret shown once); it is idempotent, touches only what it made (found
   again by its connection's client id, its format's name and its credential's user name), and `--remove` deletes exactly that.
 - `manage.py check_sensors [--loop 60]` checks the alarm rules; `manage.py check --database default` warns of a channel of
-  a judged water quantity without an active "No fresh value" rule (`sensors.W001`); `manage.py sensors_housekeeping`
-  (daily) deletes dead letters older than 90 days, never one refused as too old (it holds a reading, kept for ever like
-  the readings).
+  a judged water quantity without an active "No fresh value" rule (`sensors.W001`) and of the sensor data's storage
+  (`sensors.W002`, Storage); `manage.py sensors_housekeeping` (daily) deletes dead letters older than 90 days, never
+  one refused as too old (it holds a reading, kept for ever like the readings).
+- `manage.py sensors_storage --check` checks the sensor data's storage (Storage: no job deletes it by age, the readings
+  and every rollup compressed per channel), one line and exit 0 when it holds, a line per problem and exit 1 when not;
+  the heartbeat runs it every five minutes. `manage.py sensors_storage [--days 7]`, the pilot's week-1 measurement,
+  prints the stored rows (good and bad) per channel and UTC day over the last whole days, each channel's mean a day and
+  how it is stored, and the readings', the rollups' and the database's bytes on disk. Both only read, in a read-only
+  transaction.
 - `manage.py bench_sensors --confirm-database NAME` writes synthetic readings into a database named on the command line
   (never a farm's) and prints the storage and read figures, the replay's page and its diagrams included (`--frames`,
   `--measure-only` to time rows already there, refreshed and compressed).
@@ -7502,6 +7519,7 @@ under the wrong kind, fails.
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
 | `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs, every hour, once the production deployment has landed; by hand until then (the pages only read and say when it is behind) |
 | `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings) | A daily job |
+| `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
 | `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | An operator, after the sensors configuration changed (the broker reloads the files) |
 | `sensors_ingest_role` | sensors | product | Lets the ingest's database role sign in with the password in a file, or stops it | An operator, at set-up |
 | `hr_roles` | hr | product | Creates the Production manager and Production worker roles when missing | An operator, at set-up |

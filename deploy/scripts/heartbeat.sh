@@ -13,6 +13,8 @@
 #   certificates  the console's and the broker's certificate valid for HEARTBEAT_CERT_DAYS (21) days more
 #   backup      the backup service healthy: its last dump, base backup and ship done and none overdue, its archiver ok
 #   sensors     a reading stored within HEARTBEAT_SILENCE_MINUTES (30); 0 turns it off (a farm without sensors yet)
+#   storage     the sensor data's storage as it must be (manage.py sensors_storage --check, in the jobs service): no job
+#               deletes sensor data by age, the readings and every rollup compressed per channel
 set -u
 cd "$(dirname "$0")/.." || exit 1
 ENV_FILE=${ENV_FILE:-farm.env}
@@ -76,6 +78,12 @@ if [ "$SILENCE_MINUTES" -gt 0 ]; then
        else bad "sensors: last reading $age min ago, limit $SILENCE_MINUTES min"; fi ;;
   esac
 fi
+
+storage=$($COMPOSE exec -T jobs python manage.py sensors_storage --check 2>&1)
+case "$storage" in
+  ok*) ok "sensors storage: no job deletes sensor data by age; every rollup compressed per channel" ;;
+  *) bad "sensors storage: $(echo "$storage" | grep -v '^$' | tr '\n' ' ')" ;;
+esac
 
 printf '%s' "$report"
 if [ "$failed" = 0 ]; then

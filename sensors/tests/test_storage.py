@@ -1,0 +1,195 @@
+"""The sensor data's storage (sensors/storage.py; the owner's rule of 2026-11-29 and the sensor-tiers consensus, B.1, B.2,
+B.5): no job deletes sensor data by age, the readings and every rollup compressed per channel, set explicitly; the
+database check `sensors.W002` and `manage.py sensors_storage --check` say each way it is not, and the week-1
+measurement (`manage.py sensors_storage`) counts the stored readings per channel and day, reading only. An installation
+made before sensors 0017 to 0019 is put right by them: its retention policy removed with its readings kept, its hour
+rollup's chunks compressed unsegmented compressed per channel again."""
+from datetime import datetime, timedelta, timezone as tz
+from io import StringIO
+
+from django.core.management import CommandError, call_command
+from django.db import DatabaseError, connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
+from django.utils import timezone
+
+from sensors import checks, quality, storage
+
+from . import SensorsCase, make_channel, one, rows
+
+
+def execute(sql, params=None):
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params)
+
+
+def insert(rows_):
+    """(channel_no, ts, value, quality) rows, one statement each (the ingest's rule)."""
+    for row in rows_:
+        execute('INSERT INTO sensors_reading (channel_no, ts, value, quality) VALUES (%s, %s, %s, %s)', row)
+
+
+class StorageTests(TestCase):
+    def test_a_migrated_database_is_as_it_must_be_and_the_check_is_quiet(self):
+        self.assertEqual(storage.problems(), [])
+        self.assertEqual(checks.storage(None), [])
+        out = StringIO()
+        call_command('sensors_storage', '--check', stdout=out)
+        self.assertIn('ok    no job deletes sensor data by age', out.getvalue())
+
+    def test_the_rollups_are_the_codes_and_each_is_compressed_per_channel_in_time_order(self):
+        found = storage.rollups()
+        self.assertEqual(sorted(found), sorted(storage.ROLLUPS))
+        self.assertEqual(sorted(storage.ROLLUPS), ['sensors_rollup_1h', 'sensors_rollup_5m'])
+        for view, (_schema, materialized) in found.items():
+            with self.subTest(view=view):
+                self.assertEqual(storage.compression(materialized),
+                                 [('bucket', None, 1, True), ('channel_no', 1, None, None)])
+        self.assertEqual(storage.compression('sensors_reading'), [('channel_no', 1, None, None), ('ts', None, 1, False)])
+
+    def test_a_retention_job_on_the_readings_or_a_rollup_is_named_by_the_check_and_the_command(self):
+        for name in ('sensors_reading', 'sensors_rollup_1h'):
+            with self.subTest(name=name):
+                job = one("SELECT add_retention_policy(%s, INTERVAL '730 days')", [name])
+                found = storage.problems()
+                self.assertEqual(found, [f'a retention job (job {job}) deletes {name} by age: sensor data is never '
+                                         f'deleted by age'])
+                self.assertEqual([(warning.id, warning.msg) for warning in checks.storage(None)],
+                                 [('sensors.W002', f"The sensor data's storage: {found[0]}.")])
+                out = StringIO()
+                with self.assertRaisesMessage(CommandError, "1 problem(s) with the sensor data's storage"):
+                    call_command('sensors_storage', '--check', stdout=out)
+                self.assertEqual(out.getvalue(), f'FAIL  {found[0]}\n')
+                one('SELECT remove_retention_policy(%s)', [name])
+
+    def test_a_rollup_compressed_unsegmented_is_named(self):
+        """As TimescaleDB 2.25 and later make a rollup whose compression has no settings of its own (sensors 0018)."""
+        execute("ALTER MATERIALIZED VIEW sensors_rollup_5m SET (timescaledb.compress = true, "
+                "timescaledb.compress_segmentby = '', timescaledb.compress_orderby = 'bucket, channel_no')")
+        found = storage.problems()
+        self.assertEqual(len(found), 1, found)
+        self.assertTrue(found[0].startswith('sensors_rollup_5m is not compressed per channel (channel_no) in time '
+                                            'order (bucket): '), found)
+
+    def test_a_check_that_cannot_ask_the_database_is_silent_and_the_command_fails(self):
+        """The database check stays quiet when the catalogue cannot be read (as `sensors.W001`: `migrate` runs it on a
+        database not made yet); the heartbeat's command fails loudly instead."""
+        from unittest import mock
+        with mock.patch.object(storage, 'rollups', side_effect=DatabaseError('no catalogue')):
+            self.assertEqual(checks.storage(None), [])
+            with self.assertRaises(DatabaseError):
+                call_command('sensors_storage', '--check', stdout=StringIO())
+
+
+class MeasurementTests(SensorsCase):
+    """The pilot's week-1 measurement (docs/ops/GO-LIVE-CHECKLIST.md): every stored row, good or bad, per channel and UTC
+    day, each channel's mean a day, the sizes on disk."""
+
+    def test_rows_per_channel_and_day_with_the_means_and_sizes(self):
+        deadband = make_channel(self.device, 'ph', code='PH-DB', reduction='deadband', deadband=0.05, heartbeat_s=600)
+        midnight = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        day1, day2 = midnight - timedelta(days=2), midnight - timedelta(days=1)
+        every = [(self.channel.channel_no, day1 + timedelta(minutes=minute), 9.0, 0) for minute in range(0, 2880, 10)]
+        every += [(self.channel.channel_no, day + timedelta(seconds=30), 99.0, quality.OUT_OF_RANGE)     # bad: stored
+                  for day in (day1, day2)]
+        insert(every + [(deadband.channel_no, day2 + timedelta(hours=hour), 7.0, 0) for hour in range(6)]
+               + [(deadband.channel_no, midnight + timedelta(minutes=1), 7.1, 0),                     # today: not counted
+                  (deadband.channel_no, day1 - timedelta(minutes=1), 7.2, 0)])                        # before: not counted
+        out = StringIO()
+        call_command('sensors_storage', '--days', '2', stdout=out)
+        lines = out.getvalue().splitlines()
+        stored = f'every value, heartbeat {self.channel.heartbeat_s} s'
+        self.assertEqual(lines[0], f'Stored readings per channel and UTC day, {day1:%Y-%m-%d} to {day2:%Y-%m-%d}')
+        self.assertEqual(lines[2:5], [
+            f'{day1:%Y-%m-%d}\t{self.channel.channel_no}\t{self.channel.code}\ttemperature_c\t{stored}\t145',
+            f'{day2:%Y-%m-%d}\t{self.channel.channel_no}\t{self.channel.code}\ttemperature_c\t{stored}\t145',
+            f'{day2:%Y-%m-%d}\t{deadband.channel_no}\tPH-DB\tph\tdeadband 0.05, heartbeat 600 s\t6'])
+        self.assertIn(f'{self.channel.channel_no}\t{self.channel.code}\ttemperature_c\t{stored}\t145', lines)
+        self.assertIn(f'{deadband.channel_no}\tPH-DB\tph\tdeadband 0.05, heartbeat 600 s\t3', lines)
+        self.assertIn('All channels: 148 rows a day, 2 channel(s)', lines)
+        tables = [line.split('\t')[0] for line in lines[lines.index('table\tbytes\trows\tbytes a row') + 1:]]
+        self.assertEqual((tables[0], sorted(tables[1:-1]), tables[-1]),
+                         ('sensors_reading', sorted(storage.ROLLUPS), 'database'))
+
+    def test_the_days_are_one_to_a_year(self):
+        for days in ('0', '367'):
+            with self.subTest(days=days), self.assertRaisesMessage(CommandError, '--days is 1 to 366.'):
+                call_command('sensors_storage', '--days', days, stdout=StringIO())
+
+
+class ReadOnlyTests(TransactionTestCase):
+    """The command reads in a read-only transaction of its own: a write slipped into it is refused by the database."""
+    serialized_rollback = True
+
+    def test_a_write_inside_the_measurement_is_refused(self):
+        from unittest import mock
+
+        def writes(start, end):
+            execute('INSERT INTO sensors_reading (channel_no, ts, value) VALUES (424243, now(), 1)')
+            return []
+
+        with mock.patch.object(storage, 'rows_per_channel_day', side_effect=writes), \
+                self.assertRaisesRegex(DatabaseError, 'read-only transaction'):
+            call_command('sensors_storage', stdout=StringIO())
+        self.assertEqual(one('SELECT count(*) FROM sensors_reading WHERE channel_no = 424243'), 0)
+
+
+class StorageMigrationTests(TransactionTestCase):
+    """What sensors 0017 and 0018 do to an installation made before them (the go-live stack proves a new one)."""
+    serialized_rollback = True
+    OLD = datetime(2015, 6, 1, tzinfo=tz.utc)          # far before anything else a test writes or refreshes
+
+    def migrate(self, targets):
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate(targets)
+
+    def tearDown(self):
+        self.migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
+
+    def test_the_retention_policy_of_an_older_installation_goes_and_its_readings_stay(self):
+        self.migrate([('sensors', '0016_broker_lines_plain')])
+        self.assertEqual(one('SELECT schema_version FROM sensors_contract'), 1)
+        one("SELECT add_retention_policy('sensors_reading', INTERVAL '730 days')")          # as sensors 0002 left it
+        insert([(424244, self.OLD, 7.0, 0)])
+        self.assertIn('a retention job', ' '.join(storage.problems()))
+        self.migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
+        self.assertEqual(rows("SELECT job_id FROM timescaledb_information.jobs WHERE proc_name = 'policy_retention' "
+                              "AND hypertable_name = 'sensors_reading'"), [])
+        self.assertEqual(storage.problems(), [])
+        self.assertEqual(one('SELECT schema_version FROM sensors_contract'), 2)
+        self.assertEqual(one('SELECT count(*) FROM sensors_reading WHERE channel_no = 424244'), 1)
+
+    def test_going_back_never_puts_the_retention_policy_back(self):
+        self.migrate([('sensors', '0016_broker_lines_plain')])
+        self.assertEqual(rows("SELECT job_id FROM timescaledb_information.jobs WHERE proc_name = 'policy_retention'"), [])
+        self.assertEqual(one('SELECT retention_days FROM sensors_contract'), 730)
+
+    def test_hour_chunks_compressed_unsegmented_are_compressed_per_channel_again_with_their_values(self):
+        self.migrate([('sensors', '0017_readings_kept')])
+        execute("ALTER MATERIALIZED VIEW sensors_rollup_1h SET (timescaledb.compress = true, "
+                "timescaledb.compress_segmentby = '', timescaledb.compress_orderby = 'bucket, channel_no')")
+        insert([(channel, self.OLD + timedelta(minutes=minute), channel + minute / 100, 0)
+                for channel in (424245, 424246) for minute in range(0, 180, 7)])
+        execute("CALL refresh_continuous_aggregate('sensors_rollup_1h', %s, %s)",
+                [self.OLD - timedelta(days=1), self.OLD + timedelta(days=1)])
+        before = rows('SELECT channel_no, bucket, n, sum_v, vmin, vmax, vlast FROM sensors_rollup_1h '
+                      'WHERE channel_no IN (424245, 424246) ORDER BY 1, 2')
+        self.assertEqual(len(before), 6)
+        _schema, materialized = storage.rollups()['sensors_rollup_1h']
+        chunks = [chunk for (chunk,) in rows(
+            "SELECT format('%%I.%%I', chunk_schema, chunk_name) FROM timescaledb_information.chunks "
+            "WHERE hypertable_name = %s AND range_end > %s AND range_start <= %s", [materialized, self.OLD, self.OLD])]
+        self.assertEqual(len(chunks), 1)
+        one('SELECT compress_chunk(%s::regclass)', chunks)
+        found = storage.problems()
+        self.assertIn('1 compressed chunk(s) of sensors_rollup_1h are not compressed per channel in time order', found)
+        self.assertTrue(any(problem.startswith('sensors_rollup_1h is not compressed per channel') for problem in found))
+        self.migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
+        self.assertEqual(storage.problems(), [])
+        self.assertEqual(rows("SELECT is_compressed FROM timescaledb_information.chunks "
+                              "WHERE format('%%I.%%I', chunk_schema, chunk_name) = %s", chunks), [(True,)])
+        self.assertEqual(rows('SELECT segmentby, orderby FROM timescaledb_information.chunk_compression_settings '
+                              'WHERE chunk = %s::regclass', chunks), [('channel_no', 'bucket')])
+        self.assertEqual(rows('SELECT channel_no, bucket, n, sum_v, vmin, vmax, vlast FROM sensors_rollup_1h '
+                              'WHERE channel_no IN (424245, 424246) ORDER BY 1, 2'), before)

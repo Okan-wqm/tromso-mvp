@@ -13,6 +13,7 @@ therefore reports to a monitor **outside** the server, which alerts a person. `d
 | The disk | `scripts/heartbeat.sh` | the disk Docker keeps the volumes on is over `HEARTBEAT_DISK_PERCENT` (80 %): the database and the WAL archive stop when it is full |
 | Certificates | `scripts/heartbeat.sh` | the console's or the broker's certificate ends within `HEARTBEAT_CERT_DAYS` (21) days |
 | Sensors | `scripts/heartbeat.sh` | no reading stored for `HEARTBEAT_SILENCE_MINUTES` (30; `0` before the farm has sensors) |
+| Sensor data kept | `scripts/heartbeat.sh` (`manage.py sensors_storage --check` in the jobs service) | a job would delete sensor data by age (a retention policy on the readings or a rollup), or the readings or a rollup are not compressed per channel (README, Sensors, Storage) |
 | The server itself, its network, Docker | the outside monitor | the heartbeat stops arriving |
 | The console from outside | the outside monitor (an HTTP check) | `https://<SITE_HOST>/accounts/login/` does not answer 200 (only where the monitor can reach it: on the VPN, or through Cloudflare with a service token) |
 

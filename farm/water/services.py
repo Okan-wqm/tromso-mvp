@@ -40,7 +40,7 @@ from farm.models import Equipment, ProbeDay, ProbeDayClosing, SamplingPoint, Sys
 from farm.models.health import FloorOrigin
 from farm.models.water import (BASIS_COLUMNS, NBS, PH_SCALE_COLUMNS, PHOSPHATE_UNIT_COLUMNS, PhosphateUnit, PhScale,
                                ProbeDayHow)
-from farm.models.water_point import EQUIPMENT, SYSTEM, UNIT, local_time, site_of
+from farm.models.water_point import EQUIPMENT, SYSTEM, UNIT, local_time, owner_key, site_of
 from farm.stock import dates
 from farm.stock.services import AlreadyRecorded, lock_fish
 
@@ -437,7 +437,7 @@ def probe_places():
     for system in systems:
         target = (sources.SYSTEM, system.pk)
         found.setdefault(target, (target, None, system, zone_key(system.site)))
-        loop = loops.get(system.pk)
+        loop = loops.get(owner_key(system))
         if loop is not None:
             found.setdefault((sources.POINT, loop.pk), ((sources.POINT, loop.pk), loop, None, zone_key(site_of(loop))))
     return list(found.values())

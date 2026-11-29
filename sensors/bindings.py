@@ -30,7 +30,7 @@ from core import access, audit
 from core.models import AuditLog
 from farm.models import Equipment, SamplingPoint, System, Tank
 from farm.models.site import zone_of
-from farm.models.water_point import site_of
+from farm.models.water_point import owner_key, site_of
 from farm.water.read import middle_points
 
 from . import alarms
@@ -199,7 +199,7 @@ def landing(channel, target):
     if isinstance(target, Tank):
         if not channel.is_water:
             return None, PROCESS_PLACES
-        point = middle_points([target]).get(target.pk)
+        point = middle_points([target]).get(owner_key(target))
         return (point, '') if point is not None else (None, _('%(unit)s has no middle sampling point.') % {
             'unit': target})
     if isinstance(target, SamplingPoint):

@@ -259,8 +259,13 @@ class StaleNeverCalculatesTests(SourcesCase):
             from ..models import WaterMeasurement
             WaterMeasurement.objects.all().delete()
             self.sample(hours=1, temperature_c=today, salinity_ppt='0')
-            judged.append(self.latest().get('oxygen_saturation_pct').judged)
-        self.assertEqual(judged, [Status.NO_LIMIT, Status.NO_LIMIT])
+            reading = self.latest().get('oxygen_saturation_pct')
+            judged.append((reading.judged, reading.refused))
+        # Never put in mg/L with today's temperature: the fish's limit is in mg/L only, so it cannot be evaluated, and
+        # says why (never "no limit", which is silent: coordinator 2026-11-29; before, NO_LIMIT).
+        from ..water import messages
+        why = str(messages.limit_in_other_unit('oxygen_mg_l', messages.NO_TEMPERATURE_AT_ITS_TIME))
+        self.assertEqual(judged, [(Status.UNEVALUATED, why)] * 2)
 
     def test_a_fresh_saturation_is_judged_with_a_temperature_from_its_own_moment(self):
         self.stock()

@@ -3235,7 +3235,8 @@ corrected temperature or a backdated transfer changes it at once:
     closing the days at once would have (`farm/tests/test_probe_day_catch_up.py`, steps of 1, 2 and 3 days against at
     once). A run that stops with days left (its time up, or a step failing) keeps every withdrawal in force at no earlier
     than its end before the run, as a floor saying so: the next run, judged against the days this one closed, could not
-    tell what at once would have floored. Never earlier than at once; at worst later, until a person lifts the floor.
+    tell what at once would have floored. Never earlier than at once; at worst later, until a person lifts the floor
+    (the owner's rule, owner-approved 2026-11-29).
   - **A past day with nothing measured** counts at **the batch species' assumed water temperature** (Reference data ›
     Species; one query reads the species of all the batches), **but never above the cap**: the coldest daily mean
     measured in the 7 calendar days (Platform settings) before the gap of unmeasured days began, and not above the

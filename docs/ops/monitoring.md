@@ -67,8 +67,9 @@ once a day) and its line goes once a run passes; the other jobs go on meanwhile.
 `dc restart jobs` runs every job at once instead of waiting for its turn. The probe days' closing never needs the
 limit raised: it closes a day per transaction and stops beginning days at four fifths of it, so a long catch-up goes
 on at the next run where this one stopped ("N days left for the next run"). A run that stops with days left keeps
-every withdrawal in force at no earlier than its end before the run (a floor, origin closing, saying why): once the
-days are closed, look at those withdrawals and lift the floors the closed days allow (`manage.py withdrawal_floors`).
+every withdrawal in force at no earlier than its end before the run (a floor, origin closing, saying why;
+owner-approved 2026-11-29): once the days are closed, look at those withdrawals and lift the floors the closed days
+allow (`manage.py withdrawal_floors`).
 A farm whose jobs need longer every time sets `JOBS_TIMEOUT_SECONDS` (and `JOBS_STALE_SECONDS`, which must stay more
 than 10 s longer) in `farm.env` and recreates the service (`dc up -d jobs`); the loop refuses timings that make no
 sense.

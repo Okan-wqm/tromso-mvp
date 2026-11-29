@@ -6,14 +6,13 @@ default future skew: past it the ingest no longer trusts a device's time) and 30
 past it a value is no longer shown as fresh). It goes through the same raise, clear and deadband lifecycle as every alarm,
 per device with its site, and shows as a data-quality note on the device list and the unit's card. A value from a skewed
 device still decides its unit's status and its alarm is never delayed (cross review F1, test_cross_review)."""
-import json
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from core.testing import reads
 from farm.tests.helpers import role
 from sensors import bindings
 from sensors import clock as sensor_clock
@@ -288,38 +287,22 @@ class TooOldMeasurementTests(ClockCase):
             reason='too_old', payload_sha256=f'{n:064x}', payload=b'{}', payload_len=2, first_at=last_at,
             last_at=last_at)
 
-    def read_by(self, sql):
-        """(rows of sensors_dead_letter the query reads, the indexes it reads them through), from its EXPLAIN ANALYZE
-        with sequential scans off: only a bound the index can use keeps the old letters unread."""
+    def test_letters_received_before_the_longest_freshness_are_never_read(self):
+        """Five thousand old letters, kept forever, and one new: the measurement reads the new one only, counted by
+        PostgreSQL (core.testing.reads). Without the bound on `last_at` it reads all of them, every alarm pass."""
+        long_ago = [self.now - timedelta(days=1, minutes=n) for n in range(1, 5001)]
+        DeadLetter.objects.bulk_create(
+            DeadLetter(connection_id=self.device.connection_id, device_id=self.device.pk, topic=self.device.topic,
+                       reason='too_old', payload_sha256=f'{n:064x}', payload=b'{}', payload_len=2, first_at=at,
+                       last_at=at)
+            for n, at in enumerate(long_ago, start=1))
+        self.letter(self.now)
         with connection.cursor() as cursor:
             cursor.execute('ANALYZE sensors_dead_letter')
-            cursor.execute('SET LOCAL enable_seqscan = off')
-            cursor.execute('EXPLAIN (ANALYZE, FORMAT JSON) ' + sql)
-            plan = cursor.fetchone()[0]
-        plan = json.loads(plan) if isinstance(plan, str) else plan
-        rows, indexes, nodes = 0, set(), [plan[0]['Plan']]
-        while nodes:
-            node = nodes.pop()
-            nodes.extend(node.get('Plans', []))
-            if node.get('Relation Name') == 'sensors_dead_letter' or 'Index Name' in node:
-                indexes.add(node.get('Index Name'))
-                if node.get('Relation Name') == 'sensors_dead_letter':
-                    rows += (node['Actual Rows'] + node.get('Rows Removed by Filter', 0)
-                             + node.get('Rows Removed by Index Recheck', 0)) * node['Actual Loops']
-        return rows, indexes
-
-    def test_letters_received_before_the_longest_freshness_are_never_read(self):
-        for n in range(1, 41):                                       # forty old letters, a day apart: kept forever
-            self.letter(self.now - timedelta(days=n), n)
-        self.letter(self.now)
-        with CaptureQueriesContext(connection) as seen:
+        with reads() as found:
             skew = sensor_clock.skews(self.now, [self.device.pk])[self.device.pk]
         self.assertEqual((skew.received_at, skew.at_least), (self.now, True))
-        sql, = [query['sql'] for query in seen.captured_queries if 'sensors_dead_letter' in query['sql']]
-        self.assertIn('"last_at" >=', sql)
-        rows, indexes = self.read_by(sql)
-        self.assertEqual(rows, 1, sql)                               # the newest only, not the forty
-        self.assertIn('sensors_dead_letter_last_idx', indexes)
+        self.assertLessEqual(found.read('sensors_dead_letter'), 1, found.described('sensors_dead_letter', 1))
 
     def test_a_skew_measured_from_good_values_is_kept_beside_too_old_letters(self):
         """A right clock replaying a backlog older than the late limit: its good values measure it; the too-old letters

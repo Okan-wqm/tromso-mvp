@@ -96,6 +96,9 @@ class WatchedServicesTests(SimpleTestCase):
             with self.subTest(needed=needed):
                 self.assertIn(needed, block)
         self.assertNotIn('DB_USER', block)                     # the app role of *app, never another
+        # it sends no mail: neither the mail password nor a mail sign-in
+        self.assertIn('secrets: [django_secret_key, django_audit_digest_key, db_app_password]\n', block)
+        self.assertIn('EMAIL_HOST_PASSWORD_FILE: ""', block)
 
     def test_the_jobs_health_is_the_loops_own_verdict(self):
         self.assertIn('test: ["CMD", "sh", "/app/deploy/web/jobs.sh", "health"]', services()['jobs'])

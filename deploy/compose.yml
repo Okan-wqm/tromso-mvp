@@ -87,6 +87,9 @@ services:
     # name, flushed to disk (sync), renamed and the folder flushed, so a copy cut short (a full disk, a crash, a power cut)
     # is never taken for the segment; a segment already
     # there counts as archived only when it is the same file (the archive is retried after a crash).
+    # A session whose client has gone (a job killed at its time limit: deploy/web/jobs.sh) is found within
+    # client_connection_check_interval even in the middle of a statement, so its transaction is rolled back and its
+    # locks go then, not when the statement would have ended.
     command:
       - postgres
       - -c
@@ -105,6 +108,8 @@ services:
       - shared_buffers=${DB_SHARED_BUFFERS:-1GB}
       - -c
       - log_min_duration_statement=${DB_LOG_SLOW_MS:-2000}
+      - -c
+      - client_connection_check_interval=10s
     volumes:
       - pgdata:/var/lib/postgresql/data
       - wal-archive:/wal-archive
@@ -233,16 +238,22 @@ services:
   # alarms/watch.py): unhealthy when no pass has finished within its stale_after, its steps fail, its sender is silent,
   # or a critical notification cannot be delivered. Docker does not restart an unhealthy container, so the worker ends
   # itself (exit 1) when it cannot go on, and `restart` starts it again. SIGTERM: the pass under way finishes and its
-  # row says stopped. Its timings are the settings' (ALARM_WORKER_*, config/settings.py). The dead man's ask
-  # (ALARM_DEADMAN_URL, an https address of a service off this server; go-live) and the notifications' transports
-  # leave by `egress`, past neither the proxy nor Cloudflare.
+  # row says stopped. Its timings are the settings' (ALARM_WORKER_*, config/settings.py). It sends no mail: no mail
+  # password, no mail sign-in. `egress` is its way out for the dead man's ask (ALARM_DEADMAN_URL, an https address of a
+  # service off this server, set at go-live; the only thing that leaves while no transport is connected) and, later,
+  # the notifications' transports; past neither the proxy nor Cloudflare. Never on a restore-test server
+  # (docs/ops/backup-and-restore.md): a copy asking the farm's dead man would keep it quiet while the farm's worker is
+  # dead.
   alarms:
     <<: *app
     command: ["python", "manage.py", "run_alarm_worker"]
     restart: unless-stopped
     environment:
       <<: *app-environment
+      EMAIL_HOST_USER: ""
+      EMAIL_HOST_PASSWORD_FILE: ""
       ALARM_DEADMAN_URL: ${ALARM_DEADMAN_URL:-}
+    secrets: [django_secret_key, django_audit_digest_key, db_app_password]
     healthcheck:
       test: ["CMD", "python", "manage.py", "alarm_worker_health"]
       interval: 30s

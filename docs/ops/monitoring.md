@@ -10,8 +10,8 @@ therefore reports to a monitor **outside** the server, which alerts a person. `d
 |---|---|---|
 | Every service of the stack | its health check (`deploy/compose.yml`) | a service stops, restarts in a loop, or answers wrong (web: the sign-in page; jobs: below; alarms: below; backup: below; ingest: no database write for 60 s or a broker connection down) |
 | The scheduled jobs | `jobs.sh health` (the jobs service's health check; the heartbeat reads it too, so a failing job is named at once) | a job's last run failed, **by name** (`sensor_broker_sync`, `generate_tasks`, `close_probe_days`, `sensors_housekeeping`, `clearsessions`), with how (its exit, or its time limit `JOBS_TIMEOUT_SECONDS`, 300 s, up) and when; or the loop has not come round for `JOBS_STALE_SECONDS` (600 s) |
-| The alarms | `manage.py alarm_worker_health` (the alarms service's health check; the heartbeat reads it too) | the alarm worker stopped, no pass of it within its `stale_after` (45 s), its steps fail, its notifications not gone through, or a critical notification cannot be delivered: what the pages say ("The alarms are NOT being checked ...") |
-| TimescaleDB's own jobs | `scripts/heartbeat.sh` | a job of the database's scheduler (the readings' compression and 2-year retention, the hourly rollup's refresh) failed its last run, was switched off, or is more than `HEARTBEAT_JOB_LATE_MINUTES` (60) past its start: the scheduler is not running (out of background workers, [upgrade.md](upgrade.md)). The disk budget depends on them |
+| The alarms | `manage.py alarm_worker_health` (the alarms service's health check; the heartbeat reads it too) | the alarm worker stopped, no pass of it within its `stale_after` (45 s), its steps fail, its notifications not gone through, or a critical notification cannot be delivered: what the pages say ("The alarms are NOT being checked ..."). And its dead man: `scripts/heartbeat.sh` says when `ALARM_DEADMAN_URL` is unset, a failure from go-live on (`HEARTBEAT_REQUIRE_DEADMAN=1`) |
+| TimescaleDB's own jobs | `scripts/heartbeat.sh` | a job of the database's scheduler (the readings' compression and 2-year retention, the hourly rollup's refresh) failed its last run, was switched off, is more than `HEARTBEAT_JOB_LATE_MINUTES` (60) past its start (the scheduler is not running: out of background workers, [upgrade.md](upgrade.md)), or has been running for longer than that (a run that hangs, or one cut off without a word: the backup role cannot tell them apart, and a run of the last minutes is never called late). The disk budget depends on them |
 | Backups | `agent.sh health` (the backup service's health check) | a dump, base backup or ship failed last or is overdue; the weekly check or the retention failed; **the database's WAL archiver is failing** (`pg_stat_archiver`); a ship found a WAL segment shorter than 16 MiB; **the owner's monthly prune is overdue** (`prunecheck`) |
 | The disk | `scripts/heartbeat.sh` | the disk Docker keeps the volumes on is over `HEARTBEAT_DISK_PERCENT` (80 %): the database and the WAL archive stop when it is full |
 | Certificates | `scripts/heartbeat.sh` | the console's or the broker's certificate ends within `HEARTBEAT_CERT_DAYS` (21) days |
@@ -40,7 +40,11 @@ HEARTBEAT_DISK_PERCENT=80
 HEARTBEAT_CERT_DAYS=21
 HEARTBEAT_JOB_LATE_MINUTES=60
 HEARTBEAT_SILENCE_MINUTES=30
+HEARTBEAT_REQUIRE_DEADMAN=0      # 1 from go-live, once ALARM_DEADMAN_URL is set
 ```
+
+Every call the heartbeat makes into the stack (a container's verdict, a query) has a minute: one that does not answer
+is that check's own failure line ("no answer within 60 s"), so a hung `docker compose exec` never silences the rest.
 
 The monitor's check: period 5 minutes, grace 10 minutes.
 
@@ -60,10 +64,14 @@ The jobs' line comes at once, the service's after its health check has looked th
 tried again at its next turn (the broker's files every minute, the tasks and probe days every hour, the housekeeping
 once a day) and its line goes once a run passes; the other jobs go on meanwhile. Each run has `JOBS_TIMEOUT_SECONDS`
 (300 s, `deploy/web/jobs.sh` says why) and counts as failed past it ("timed out after 300 s"). After fixing the cause,
-`dc restart jobs` runs every job at once instead of waiting for its turn. A job that genuinely needs longer once (a
-catch-up after a very long stop) is run by hand: `dc run --rm manage python manage.py close_probe_days`; a farm whose
-jobs need longer every time sets `JOBS_TIMEOUT_SECONDS` (and `JOBS_STALE_SECONDS`, which must stay more than 10 s
-longer) in `farm.env` and recreates the service (`dc up -d jobs`); the loop refuses timings that make no sense.
+`dc restart jobs` runs every job at once instead of waiting for its turn. The probe days' closing never needs the
+limit raised: it closes a day per transaction and stops beginning days at four fifths of it, so a long catch-up goes
+on at the next run where this one stopped ("N days left for the next run"). A run that stops with days left keeps
+every withdrawal in force at no earlier than its end before the run (a floor, origin closing, saying why): once the
+days are closed, look at those withdrawals and lift the floors the closed days allow (`manage.py withdrawal_floors`).
+A farm whose jobs need longer every time sets `JOBS_TIMEOUT_SECONDS` (and `JOBS_STALE_SECONDS`, which must stay more
+than 10 s longer) in `farm.env` and recreates the service (`dc up -d jobs`); the loop refuses timings that make no
+sense.
 
 ## When the alarm worker is red
 
@@ -106,13 +114,17 @@ steps `heartbeat` and `alarms`):
 - the WAL archive unwritable: the backup unhealthy ("the WAL archiver is failing");
 - the broker's files' folder read-only: `sensor_broker_sync` fails, the heartbeat names it within a minute, the jobs
   service turns unhealthy; writable again, its next run passes and both are green;
-- a TimescaleDB job whose run fails (one made for it), and the scheduler stopped with the readings' retention past
-  its start: each named; the job removed and the scheduler started again, green;
+- a TimescaleDB job whose run fails (one made for it), the scheduler stopped with the readings' retention past its
+  start, and a job running for longer than the late limit: each named; a job running within it stays green; the jobs
+  removed and the scheduler started again, green;
+- no dead man set: said, and a failure once it is required;
 - the alarm worker stopped: its service and its verdict red; started again after its `stale_after`, it raises the
   critical alarm naming the stretch and both are green.
 
-The jobs' loop itself (a failing, a hanging and a stubborn job, a loop that stops, timings refused) is proved by
-`core/tests_jobs.py` in the test suite.
+The jobs' loop itself (a failing, a hanging and a stubborn job and its processes gone, a failure that cannot be
+written down, a loop that stops, timings refused) is proved by `core/tests_jobs.py` in the test suite; the probe days'
+closing in steps (the same ends and floors as at once, a run stopped with days left) by
+`farm/tests/test_probe_day_catch_up.py`; and the closing of 60 days in one run, timed, by the stack (step `catchup`).
 
 ## What it does not cover
 

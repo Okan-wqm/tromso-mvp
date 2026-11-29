@@ -14,7 +14,7 @@ from pathlib import Path
 from django.conf import settings
 from django.test import SimpleTestCase
 
-from alarms.tests.test_worker_process import until
+from core.testing import until
 
 JOBS = Path(settings.BASE_DIR) / 'deploy' / 'web' / 'jobs.sh'
 WAIT = 60                      # seconds a turn may take on a loaded runner (each is about a second here)
@@ -22,12 +22,27 @@ STAND_IN = """#!/bin/sh
 # python manage.py JOB ...: notes the job, then does what a file named after it says, else passes
 job=$2
 echo "$job" >> "$STAND_IN/ran"
-[ -f "$STAND_IN/hang.$job" ] && exec sleep 600
-if [ -f "$STAND_IN/stubborn.$job" ]; then trap '' TERM; sleep 600; fi
+if [ -f "$STAND_IN/hang.$job" ]; then echo $$ > "$STAND_IN/pids.$job"; exec sleep 600; fi
+if [ -f "$STAND_IN/stubborn.$job" ]; then
+  trap '' TERM
+  sleep 600 &
+  echo "$$ $!" > "$STAND_IN/pids.$job"
+  wait
+fi
 [ -f "$STAND_IN/fail.$job" ] && exit 3
 exit 0
 """
 WHOLE = 'must be a whole number of seconds of at least 1'
+NOT_GOING = "the jobs' loop has not said it is going (just started, or a failure it could not write down: see its log)"
+
+
+def running(pid):
+    """Whether process `pid` still runs (a zombie, ended and not yet reaped by whoever inherited it, does not)."""
+    try:
+        state = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()[0]
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+    return state not in ('Z', 'X')
 FIRST_TURN = ['sensor_broker_sync', 'generate_tasks', 'close_probe_days', 'sensors_housekeeping', 'clearsessions']
 
 
@@ -79,6 +94,12 @@ class JobsLoopTests(SimpleTestCase):
                               timeout=WAIT)
         return done.returncode, done.stdout.strip()
 
+    def gone(self, job):
+        """The stand-in's processes of `job` (itself and its child) ended: the whole job, not only its first process."""
+        pids = (self.dir / 'stand-in' / f'pids.{job}').read_text(encoding='utf-8').split()
+        self.assertTrue(pids)
+        until(lambda: not any(running(pid) for pid in pids), WAIT, f'the processes of {job} ({pids}) ended')
+
     def failing(self, job):
         """What the health check says once it names `job` as failing."""
         def said():
@@ -87,7 +108,7 @@ class JobsLoopTests(SimpleTestCase):
         return until(said, WAIT, f'the health check naming {job} as failing')
 
     def test_a_failing_job_is_named_the_others_still_run_and_its_next_success_clears_it(self):
-        self.assertEqual(self.health(), (1, "the jobs' loop has not come round yet"))
+        self.assertEqual(self.health(), (1, NOT_GOING))
         self.tell('fail', 'close_probe_days')
         loop = self.start()
         self.assertRegex(self.failing('close_probe_days'),
@@ -103,6 +124,7 @@ class JobsLoopTests(SimpleTestCase):
         self.tell('hang', 'generate_tasks')
         loop = self.start()
         self.assertIn('generate_tasks: timed out after 2 s, at ', self.failing('generate_tasks'))
+        self.gone('generate_tasks')
         until(lambda: self.ran().count('sensor_broker_sync') >= 2, WAIT, 'a second turn past the hanging job')
         self.assertEqual(self.ran()[:5], FIRST_TURN)
         self.assertIn('jobs: ERROR: generate_tasks failed: timed out after 2 s', self.output(loop))
@@ -114,6 +136,7 @@ class JobsLoopTests(SimpleTestCase):
         loop = self.start()
         self.assertIn('sensors_housekeeping: killed (its 2 s up and SIGTERM not heeded within 10 s, or out of memory)',
                       self.failing('sensors_housekeeping'))
+        self.gone('sensors_housekeeping')
         until(lambda: 'clearsessions' in self.ran(), WAIT, 'the job after the killed one')
         self.assertIsNone(loop.poll())
 
@@ -129,6 +152,26 @@ class JobsLoopTests(SimpleTestCase):
         (state / 'jobs.failed.generate_tasks').write_text('generate_tasks: exit 1, at 2026-11-28T10:00:00Z\n',
                                                           encoding='utf-8')
         self.assertEqual(self.health()[1].split('; ', 1)[1], 'failing: generate_tasks: exit 1, at 2026-11-28T10:00:00Z')
+
+    def test_a_failure_that_cannot_be_written_down_turns_the_health_check_red_at_once(self):
+        # Where the marker is written beside itself first stands a folder: the write fails as a full or read-only
+        # folder makes it fail (for root too). Never "ok" with a failure unsaid; said again once the job passes.
+        (self.dir / 'state' / '.jobs.failed.close_probe_days.tmp').mkdir()
+        self.tell('fail', 'close_probe_days')
+        loop = self.start()
+        until(lambda: 'the failure of close_probe_days could not be written' in self.output(loop), WAIT,
+              'the loop saying it could not write the failure down')
+        self.assertEqual(self.health(), (1, NOT_GOING))
+        until(lambda: self.ran().count('close_probe_days') >= 3, WAIT, 'two more turns of the failing job')
+        self.assertEqual(self.health(), (1, NOT_GOING))           # never said well while the failure is unsaid
+        self.untell('fail', 'close_probe_days')
+        until(lambda: self.health() == (0, 'ok'), WAIT, 'the health check ok once the job passes')
+
+    def test_a_marker_read_empty_still_names_its_job(self):
+        state = self.dir / 'state'
+        (state / 'jobs.alive').touch()
+        (state / 'jobs.failed.generate_tasks').write_text('', encoding='utf-8')
+        self.assertEqual(self.health(), (1, 'failing: generate_tasks: failed (its marker says no more)'))
 
     def test_timings_that_make_no_sense_are_refused_at_the_start_and_by_the_health_check(self):
         cases = [

@@ -6,17 +6,22 @@
 #                                   the broker's own 5 s), with the ingest's own broker user (SENSORS_BROKER_EXTRA)
 #   every JOBS_TASKS_SECONDS (3600) generate_tasks: the planned tasks of the recurring tasks; close_probe_days: the
 #                                   temperature probes' days that are over (what a withdrawal's degree-days read
-#                                   of the sensors; a day is closed once, so the hourly turn only finds new ones)
+#                                   of the sensors; a day is closed once, so the hourly turn only finds new ones; a
+#                                   day per transaction, no day begun past four fifths of the time limit, the rest
+#                                   the next turn's)
 #   once a day                      sensors_housekeeping: dead letters older than 90 days; clearsessions: expired
 #                                   sign-ins (Django's own)
 # A job has JOBS_TIMEOUT_SECONDS (300) at most: then it is sent SIGTERM, and SIGKILL KILL_GRACE seconds later, and
-# counts as failed, so a job that hangs holds the others up for that long and no longer. Each of these jobs is seconds
-# of work at a farm's size, the catch-up after a long stop included; five minutes is room enough above that and ends
-# well inside the staleness below, so a hang is said as that job's failure, by name. A job that needs longer once (a
-# catch-up after a very long stop) is run by hand (docs/ops/monitoring.md).
+# counts as failed, so a job that hangs holds the others up for that long and no longer. Five minutes: the longest of
+# these jobs is the probe days' catch-up after the jobs were stopped, measured on the go-live stack (deploy/ci/stack.sh
+# catchup: 60 days of one probe read every 10 minutes, MEASURED); it stops itself at four fifths of the limit and goes
+# on at the next turn, so no backlog needs more. The limit ends well inside the staleness below, so a hang is said as
+# that job's failure, by name.
 # A failing job (an exit other than 0, or its time up) is logged, its marker written (STATE/jobs.failed.<job>: how it
-# failed and when) and tried again at its next turn; the loop goes on, and the job's next success removes the marker.
-# STATE/jobs.alive is touched after every job and every turn: the loop is going.
+# failed and when; written beside and moved into place, so it is never read half written) and tried again at its next
+# turn; the loop goes on, and the job's next success removes the marker. STATE/jobs.alive is touched after every job
+# and every turn: the loop is going. While a failure could not be written down (the folder full or unwritable), alive
+# is removed and not touched again, so the health check is red rather than well.
 #
 #   sh jobs.sh health   the verdict the container's health check and scripts/heartbeat.sh read: "ok", or (exit 1) why
 #                       not: the loop not come round for JOBS_STALE_SECONDS (600), every failing job with its failure
@@ -32,8 +37,9 @@ TASKS_EVERY=${JOBS_TASKS_SECONDS:-3600}
 TIMEOUT=${JOBS_TIMEOUT_SECONDS:-300}
 STALE=${JOBS_STALE_SECONDS:-600}
 TURN=${JOBS_TURN_SECONDS:-15}
-# seconds between a timed-out job's SIGTERM and its SIGKILL: a job that heeds SIGTERM ends at once (its transaction
-# rolled back by the database); this is only for one that does not
+# seconds between a timed-out job's SIGTERM and its SIGKILL: a job that heeds SIGTERM ends at once; this is only for one
+# that does not. Its open transaction is rolled back when the database finds its session gone, between statements or,
+# during one, within client_connection_check_interval (deploy/compose.yml, db: 10 s), so its locks go with it
 KILL_GRACE=10
 
 stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
@@ -57,14 +63,16 @@ health() {
   if [ -n "$wrong" ]; then echo "the jobs' timings make no sense: $wrong"; return 1; fi
   loop=""
   if [ ! -f "$STATE/jobs.alive" ]; then
-    loop="the jobs' loop has not come round yet"
+    loop="the jobs' loop has not said it is going (just started, or a failure it could not write down: see its log)"
   else
     age=$(( $(date +%s) - $(stat -c %Y "$STATE/jobs.alive") ))
     [ "$age" -lt "$STALE" ] || loop="the jobs' loop has not come round for $age s (limit $STALE s)"
   fi
   failing=""
   for marker in "$STATE"/jobs.failed.*; do
-    [ -f "$marker" ] && failing="${failing:+$failing; }$(head -n 1 "$marker")"
+    [ -e "$marker" ] || continue
+    line=$(head -n 1 "$marker" 2>/dev/null)
+    failing="${failing:+$failing; }${line:-${marker##*/jobs.failed.}: failed (its marker says no more)}"
   done
   if [ -z "$loop$failing" ]; then echo ok; return 0; fi
   echo "${loop}${loop:+${failing:+; }}${failing:+failing: $failing}"
@@ -77,16 +85,25 @@ run() {  # run JOB [ARGUMENT...]: the job, within its time; its marker written w
   timeout -k "$KILL_GRACE" "$TIMEOUT" python manage.py "$@"
   status=$?
   case "$status" in
-    0) rm -f "$STATE/jobs.failed.$job" ;;
+    0) rm -f "$STATE/jobs.failed.$job" && unwritten=$(echo " $unwritten " | sed "s/ $job / /; s/^ *//; s/ *$//") ;;
     124) why="timed out after $TIMEOUT s" ;;
     137) why="killed (its $TIMEOUT s up and SIGTERM not heeded within $KILL_GRACE s, or out of memory)" ;;
     *) why="exit $status" ;;
   esac
   if [ "$status" != 0 ]; then
     echo "$(stamp) jobs: ERROR: $job failed: $why"
-    echo "$job: $why, at $(stamp)" > "$STATE/jobs.failed.$job"
+    marker="$STATE/jobs.failed.$job" beside="$STATE/.jobs.failed.$job.tmp"
+    if ! { echo "$job: $why, at $(stamp)" > "$beside" && mv -f "$beside" "$marker"; } 2>/dev/null; then
+      rm -f "$STATE/jobs.alive"
+      case " $unwritten " in *" $job "*) ;; *) unwritten="${unwritten:+$unwritten }$job" ;; esac
+      echo "$(stamp) jobs: ERROR: the failure of $job could not be written to $STATE: the loop stops saying it is going"
+    fi
   fi
-  touch "$STATE/jobs.alive"
+  alive
+}
+
+alive() {  # the loop is going: said unless a failure could not be written down
+  [ -n "$unwritten" ] || touch "$STATE/jobs.alive"
 }
 
 case "${1:-}" in
@@ -97,7 +114,7 @@ esac
 wrong=$(timings)
 if [ -n "$wrong" ]; then echo "$(stamp) jobs: refused to start: $wrong" >&2; exit 1; fi
 cd /app || exit 1
-broker_last=0 tasks_last=0 housekeeping_day=
+broker_last=0 tasks_last=0 housekeeping_day= unwritten=
 
 trap 'exit 0' TERM INT
 while :; do
@@ -112,7 +129,7 @@ while :; do
   fi
   if [ $(( now - tasks_last )) -ge "$TASKS_EVERY" ]; then
     run generate_tasks
-    run close_probe_days
+    run close_probe_days --budget $(( TIMEOUT * 4 / 5 ))
     tasks_last=$now
   fi
   today=$(date -u +%Y-%m-%d)
@@ -121,7 +138,7 @@ while :; do
     run clearsessions
     housekeeping_day=$today
   fi
-  touch "$STATE/jobs.alive"
+  alive
   sleep "$TURN" &
   wait $!
 done

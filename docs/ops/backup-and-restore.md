@@ -168,11 +168,20 @@ Onto a new or rebuilt server, or into a throwaway server to test (do this at ins
    dc --profile ops run --rm -u root --entrypoint sh restore -c \
      'cp -a /backups/restore/media-ro/. /srv/media/ && chown -R 10002:10002 /srv/media'
    ```
-6. Start everything: `dc up -d`. The release step finds every migration applied (or applies the newer release's).
-   Then `sh scripts/check-roles.sh`, sign in, look at the newest records.
+6. Start it. **The farm's own server** (a rebuild that replaces it): everything, `dc up -d`. **A throwaway server
+   to test the restore**: everything but the alarm worker, with no dead man:
+   ```
+   ALARM_DEADMAN_URL= dc up -d --scale alarms=0
+   ```
+   A copy's worker would ask the farm's dead man (`ALARM_DEADMAN_URL`, copied with `farm.env`) and keep it quiet while
+   the farm's own worker is dead, and, once a transport is connected, tell the people on call of a copy's stale data
+   ("The alarms were not checked from ... to ..."). Leave `ALARM_DEADMAN_URL` out of the test server's `farm.env`
+   altogether. The release step finds every migration applied (or applies the newer release's). Then
+   `sh scripts/check-roles.sh`, sign in, look at the newest records.
 
-On a busy database the counts were taken a moment before the dump: a few rows of the busiest tables may differ, and
-the differences are printed. A restore test on a quiet copy must show none.
+The counts are taken in the dump's own snapshot (`agent.sh dump`: one session holds a read-only transaction and exports
+its snapshot, the counts and `pg_dump --snapshot` both read it), so they are the dump's rows exactly, however busy the
+farm was meanwhile: any difference `verify-counts` prints is a loss, never noise.
 
 ## Restore to a moment (point in time)
 
@@ -201,7 +210,8 @@ plus the archived WAL up to it.
 
 ## Proved
 
-`.github/workflows/go-live-stack.yml` does all of this on every run, with synthetic data: a backup shipped to a
-repository folder, restored into a second installation with every table's row count equal and every migration
-applied, and a point-in-time restore that finds a row written after the base backup (`deploy/ci/stack.sh`, steps
-`backup`, `restore`, `pitr`).
+`.github/workflows/go-live-stack.yml` does all of this on every run, with synthetic data: a backup taken while every
+service runs and a writer adds readings, shipped to a repository folder, restored into a second installation with every
+table's row count equal to the dump's and every migration applied, and a point-in-time restore that finds a row written
+after the base backup (`deploy/ci/stack.sh`, steps `backup`, `restore`, `pitr`). The restore installation never starts
+an alarm worker.

@@ -9,20 +9,25 @@
 #   roles    scripts/check-roles.sh: the app role refused DDL and TRUNCATE, the ingest and backup roles their bounds
 #   data     synthetic data: the first admin (createsuperuser); a development tool (seed_hr_demo) refused; the database
 #            marked as the stack's and the HR demonstration company written by the stack's seeder (seed_stack_proof,
-#            the app role, DEBUG off); 60 days of readings written as the ingest role, the old chunks compressed
+#            the app role, DEBUG off), with a temperature probe bound to a loop; 60 days of its readings written as the
+#            ingest role, the old chunks compressed
+#   catchup  the jobs stopped for 60 days, as the closing of probe days sees it: the days since closed by one run of
+#            close_probe_days, a day per transaction, timed (the number deploy/web/jobs.sh's time limit rests on)
 #   smoke    deploy/ci/smoke.py: HTTPS, redirects, headers, hashed static files and their cache, the sign-in, every page
 #            reachable from the home page answered without a server error, the sign-in rate limit
 #   heartbeat  scripts/heartbeat.sh green; then red and green again, each for its own real failure: a WAL segment that
 #            cannot be archived; a job of the jobs' loop failing (named, then the container unhealthy); a TimescaleDB job
-#            that failed, and one late with the scheduler stopped
+#            that failed, one late with the scheduler stopped, and one running past the late limit (green while it runs
+#            within it)
 #   alarms   the alarm worker: healthy, as the app role, holding its lock; the stack's own state evaluated (the alarm
-#            system's critical alarms of a farm with no channel and no recipient rule open); stopped, the heartbeat red;
-#            started again after its stale_after, it raises the alarm that names the stretch nobody checked
+#            system's critical alarms of a farm with no channel and no recipient rule open); no dead man said, and red
+#            once required; stopped, the heartbeat red; started again after its stale_after, it raises the alarm that
+#            names the stretch nobody checked
 #   mqtt     the broker's TLS listener: refused without a client certificate, refused with a certificate and a wrong
 #            password, accepted with a certificate and the right one
-#   backup   a dump, a base backup and a ship now, with the services that write on their own clock (jobs, alarms)
-#            stopped, so the dump's row counts are the database's (the restore compares them); then a marker row, its WAL
-#            archived and shipped (for the PITR step)
+#   backup   a dump, a base backup and a ship now while a writer adds readings and every service runs (the dump's row
+#            counts are its own snapshot's, which the restore compares); then a marker row, its WAL archived and shipped
+#            (for the PITR step)
 #   restore  a second, empty installation (project farm-restore): the latest snapshot fetched from the repository,
 #            the dump restored, every table's row count equal to the backup's, the application's migrations all applied,
 #            the stack's mark not carried (its seeder refused there)
@@ -317,14 +322,36 @@ data() {
   psql_as balik_owner db_owner_password "$mark_sql"
   say "synthetic data: the HR demonstration company, no sign-in (seed_stack_proof, as the app role, DEBUG off)"
   "${DC[@]}" run --rm -T manage python manage.py seed_stack_proof --by ci-admin
-  say "synthetic readings, written as the ingest role (new chunks made by a role that owns nothing)"
+  say "synthetic readings of the seeded probe, written as the ingest role (new chunks made by a role that owns nothing)"
+  local probe
+  probe=$(psql_as balik_backup db_backup_password "SELECT channel_no FROM sensors_channel WHERE code = 'STACK-TEMP'")
+  [ -n "$probe" ] || { echo "FAIL: the seeder made no probe STACK-TEMP"; exit 1; }
   psql_as sensors_ingest db_ingest_password "INSERT INTO sensors_reading (channel_no, ts, value)
-    SELECT 1, ts, 7 + random() FROM generate_series(now() - interval '60 days', now(), interval '10 minutes') AS ts"
+    SELECT $probe, ts, 7 + random() FROM generate_series(now() - interval '60 days', now(), interval '10 minutes') AS ts"
   say "the chunks older than 14 days compressed, as the owner (the compression policy's job, run now)"
   psql_as balik_owner db_owner_password "SELECT count(compress_chunk(c, if_not_compressed => true))
     FROM show_chunks('sensors_reading', older_than => interval '14 days') AS c"
   psql_as balik_owner db_owner_password "SELECT count(*), count(*) FILTER (WHERE is_compressed)
     FROM timescaledb_information.chunks WHERE hypertable_name = 'sensors_reading'"
+}
+
+catchup() {
+  # The days the probe's loop was not closed for: its clock's last closing set 61 days back (as a stop of the jobs that
+  # long leaves it; raw SQL as the owner, which the withdrawal gate does not see), then one run, as the jobs run it.
+  say "the closing of probe days after 60 days without one: one run, a day per transaction, timed"
+  psql_as balik_owner db_owner_password "INSERT INTO probe_day_closings (created_at, timezone, day, hours_needed,
+    hold_seconds, probe_days) VALUES (now(), 'Europe/Oslo', (now() AT TIME ZONE 'Europe/Oslo')::date - 61, 20, 3600, 0)"
+  local began ended took closed
+  began=$(date +%s%N)
+  "${DC[@]}" run --rm -T manage python manage.py close_probe_days --budget 240 | tee "$T/catchup.out" | tail -n 3
+  ended=$(date +%s%N)
+  took=$(( (ended - began) / 1000000 ))
+  closed=$(sed -n 's/^\([0-9]*\) days\{0,1\} closed, .*/\1/p' "$T/catchup.out")
+  echo "catch-up: ${closed:-?} days closed in $took ms (the run's own start included), $(( took / ${closed:-1} )) ms a day"
+  [ "${closed:-0}" -ge 59 ] || { echo "FAIL: expected the 60 days closed in one run"; exit 1; }
+  if grep -q 'left for the next run' "$T/catchup.out"; then echo "FAIL: days left: the run did not fit its budget"; exit 1; fi
+  psql_as balik_backup db_backup_password "SELECT count(*), count(*) FILTER (WHERE counts), min(day), max(day)
+    FROM probe_days WHERE how = 'closed'"
 }
 
 smoke() {
@@ -424,6 +451,35 @@ heartbeat() {
   psql_as balik_backup db_backup_password "SELECT job_id, last_run_status, last_run_started_at, next_start
     FROM timescaledb_information.job_stats WHERE job_id = $job"
   COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh
+
+  # A job running: its next start reads -infinity, and the backup role cannot see that it runs (review 1, F1). A run
+  # within the late limit is no failure; one past it (a hang, or a run cut off without a word) is.
+  say "a TimescaleDB job running (150 s): green while within the late limit, red once it runs past it"
+  psql_as balik_owner db_owner_password "CREATE PROCEDURE stack_job_runs(job_id int, config jsonb) LANGUAGE plpgsql
+    AS \$\$ BEGIN PERFORM pg_sleep(150); END \$\$"
+  job=$(psql_as balik_owner db_owner_password "SELECT add_job('stack_job_runs', '1 hour', initial_start => now())")
+  for _ in $(seq 1 30); do
+    [ "$(psql_as balik_backup db_backup_password "SELECT next_start = '-infinity' FROM timescaledb_information.job_stats
+      WHERE job_id = $job")" = t ] && break
+    sleep 1
+  done
+  [ "$(psql_as balik_backup db_backup_password "SELECT next_start = '-infinity' FROM timescaledb_information.job_stats
+    WHERE job_id = $job")" = t ] || { echo "FAIL: the job is not running (no -infinity)"; exit 1; }
+  COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh
+  for _ in $(seq 1 60); do [ "$(psql_as balik_backup db_backup_password "SELECT now() - last_run_started_at > interval '61 seconds'
+      FROM timescaledb_information.job_stats WHERE job_id = $job")" = t ] && break; sleep 2; done
+  if COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" HEARTBEAT_JOB_LATE_MINUTES=1 sh deploy/scripts/heartbeat.sh \
+      > "$T/heartbeat.out"; then
+    cat "$T/heartbeat.out"; echo "FAIL: a run past the late limit was not said"; exit 1
+  fi
+  grep FAIL "$T/heartbeat.out" | sed "s/^/expected: /"
+  grep -q "^FAIL  timescaledb: .*job $job stack_job_runs: running, or cut off without a word, since " "$T/heartbeat.out" \
+    || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat was red, but not for the long run"; exit 1; }
+  psql_as postgres postgres_password "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity
+    WHERE application_name LIKE '%[$job]'" > /dev/null
+  psql_as balik_owner db_owner_password "SELECT delete_job($job)" > /dev/null
+  psql_as balik_owner db_owner_password "DROP PROCEDURE stack_job_runs(int, jsonb)"
+  COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh
 }
 
 heartbeat_red() {  # heartbeat_red LINE WHAT: the heartbeat must fail, with a line matching LINE among its FAIL lines
@@ -468,6 +524,15 @@ alarms() {
   echo "$found"
   [ "$found" = "$(printf '%s critical\n%s critical' "$no_channel" "$no_rules")" ] \
     || { echo "FAIL: expected both open and critical: $no_channel, $no_rules"; exit 1; }
+  say "no dead man set on the stack: said, and a failure once go-live requires one"
+  COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh | tee "$T/heartbeat.out"
+  grep -q "^ok    alarms: no dead man yet" "$T/heartbeat.out" || { echo "FAIL: the missing dead man was not said"; exit 1; }
+  if COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" HEARTBEAT_REQUIRE_DEADMAN=1 sh deploy/scripts/heartbeat.sh \
+      > "$T/heartbeat.out"; then
+    cat "$T/heartbeat.out"; echo "FAIL: a required dead man missing was not a failure"; exit 1
+  fi
+  grep FAIL "$T/heartbeat.out" | sed "s/^/expected: /"
+  grep -q "^FAIL  alarms: no dead man" "$T/heartbeat.out" || { echo "FAIL: red, but not for the dead man"; exit 1; }
   say "the worker stopped: its service and its verdict red in the heartbeat"
   stopped=$(psql_as postgres postgres_password "SELECT now()")
   "${DC[@]}" stop alarms
@@ -534,13 +599,30 @@ backup() {
   fi
   grep 'not 16 MiB' "$T/short.out"
   "${DC[@]}" exec -T -u root db rm -f /wal-archive/0000000100000000000000FE
-  # The dump's row counts are taken just before it (deploy/backup/agent.sh dump): they equal the dump's rows only on a
-  # database nothing writes to meanwhile, which the restore step's comparison needs. The services that write on their
-  # own clock are stopped for it: the jobs (hourly tasks, sessions) and the alarm worker (an alarm opened, escalated).
-  say "dump, base backup and ship now, the jobs and the alarm worker stopped meanwhile"
-  "${DC[@]}" stop jobs alarms
+  # The dump's row counts are taken in the dump's own snapshot (deploy/backup/agent.sh dump), so they are its rows
+  # however busy the database is: every service runs, and a writer adds a reading every few milliseconds meanwhile.
+  # The restore step compares them with the restored rows; counts taken beside the snapshot would differ there.
+  say "dump, base backup and ship now, every service running and a writer adding readings meanwhile"
+  local written before
+  "${DC[@]}" exec -T -e PGAPPNAME=stack-writer db sh -c 'PGPASSWORD=$(head -n 1 /run/secrets/db_ingest_password) \
+    psql -X -q -h db -U sensors_ingest -d "$POSTGRES_DB" -c "DO \$\$ BEGIN FOR i IN 1..200000 LOOP
+      INSERT INTO sensors_reading (channel_no, ts, value) VALUES (777, now(), i); COMMIT; PERFORM pg_sleep(0.005);
+    END LOOP; END \$\$"' > "$T/writer.out" 2>&1 &
+  local writer=$!
+  for _ in $(seq 1 30); do
+    [ "$(psql_as balik_backup db_backup_password "SELECT count(*) > 0 FROM sensors_reading WHERE channel_no = 777")" = t ] \
+      && break
+    sleep 1
+  done
+  before=$(psql_as balik_backup db_backup_password "SELECT count(*) FROM sensors_reading WHERE channel_no = 777")
   "${DC[@]}" exec -T backup sh /usr/local/lib/balik-backup/agent.sh now
-  "${DC[@]}" start jobs alarms
+  written=$(psql_as balik_backup db_backup_password "SELECT count(*) FROM sensors_reading WHERE channel_no = 777")
+  psql_as postgres postgres_password "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity
+    WHERE application_name = 'stack-writer'" > /dev/null
+  wait "$writer" || true
+  echo "the writer added $(( written - before )) readings while the dump, the base backup and the ship ran"
+  [ "$(( written - before ))" -gt 0 ] || { cat "$T/writer.out"; echo "FAIL: nothing was written during the dump"; exit 1; }
+  "${DC[@]}" exec -T backup sh -c 'grep "^sensors_reading " "$(ls -1 /backups/dumps/balik-*Z.dump | tail -n 1).counts"'
   say "a marker row after the base backup, its WAL archived, shipped (the point-in-time step looks for it)"
   psql_as sensors_ingest db_ingest_password "INSERT INTO sensors_reading (channel_no, ts, value) VALUES (424242, now(), 42)"
   segment=$("${DC[@]}" exec -T db sh -c 'PGPASSWORD=$(head -n 1 /run/secrets/postgres_password) psql -X -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -At -c "SELECT pg_walfile_name(pg_switch_wal())"')

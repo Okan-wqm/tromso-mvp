@@ -75,7 +75,9 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 - [ ] A transport connected and a test alarm's notification reaching each person on call, at each escalation level.
 - [ ] The dead-man check reaching people by a path that does not depend on the proxy or Cloudflare:
       `ALARM_DEADMAN_URL` in `farm.env` (the https address of a service off this server that calls on-call when the
-      asks stop); tested: `dc stop alarms`, the call comes within the service's grace; `dc up -d alarms`.
+      asks stop), applied (`dc up -d alarms`); `HEARTBEAT_REQUIRE_DEADMAN=1` in `farm.env`, so the heartbeat fails
+      should it ever be unset again; tested: `dc stop alarms`, the call comes within the service's grace;
+      `dc up -d alarms`.
 - [ ] The site's local hard-wired alarms tested independently of the console.
 
 ## Monitoring
@@ -91,7 +93,8 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 
 - [ ] The repository initialised; `agent.sh now` ran; `agent.sh snapshots` shows it; `backup` healthy.
 - [ ] A **restore test** done into a throwaway server from the repository (not from the server's disk): row counts
-      equal, the console opens on it ([backup-and-restore.md](backup-and-restore.md)); date and result recorded.
+      equal, the console opens on it ([backup-and-restore.md](backup-and-restore.md)); started without the alarm
+      worker and with no dead man (`ALARM_DEADMAN_URL= dc up -d --scale alarms=0`); date and result recorded.
 - [ ] Retention as decided (`BACKUP_KEEP_*`); the repository's storage alarms (quota) set at the provider.
 
 ## Records and people on call

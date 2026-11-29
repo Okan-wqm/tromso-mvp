@@ -260,9 +260,10 @@ class StaleNeverCalculatesTests(SourcesCase):
             WaterMeasurement.objects.all().delete()
             self.sample(hours=1, temperature_c=today, salinity_ppt='0')
             reading = self.latest().get('oxygen_saturation_pct')
-            judged.append((reading.judged, reading.refused))
-        # Never put in mg/L with today's temperature: the fish's limit is in mg/L only, so it cannot be evaluated, and
-        # says why (never "no limit", which is silent: coordinator 2026-11-29; before, NO_LIMIT).
+            judged.append((reading.judged, reading.refusal))
+        # Never put in mg/L with today's temperature: the fish's limit is in mg/L only, and on its bounds (every
+        # temperature of the range, review 2 of water-owner-keys R2-2) 60 % is anywhere from below 5 to above 7 mg/L,
+        # so it cannot be evaluated, and says why (never "no limit", which is silent: coordinator 2026-11-29).
         from ..water import messages
         why = str(messages.limit_in_other_unit('oxygen_mg_l', messages.NO_TEMPERATURE_AT_ITS_TIME))
         self.assertEqual(judged, [(Status.UNEVALUATED, why)] * 2)

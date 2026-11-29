@@ -84,7 +84,12 @@ class ChartsOfTests(ChartsOfCase):
         self.sample(point_of(old), hours=100, ph='7.4', tan_mg_l='0.5')            # a pH says something for 72 hours
         bare = self.make('T-07')
         point_of(bare)
-        return self.loaded([self.unit, fresh, sea, pointless, odd, looped, old, bare])
+        # A unit of the loop with no salinity measured anywhere in it (review 2 of water-owner-keys, R2-3): its water's
+        # salinity assumed, read once for every unit (read.one_waters), never once per unit.
+        dry = self.make('T-08')
+        Tank.objects.filter(pk=dry.pk).update(system=self.loop)
+        self.sample(point_of(dry), temperature_c=12, ph='7.3', alkalinity_mg_l=85)
+        return self.loaded([self.unit, fresh, sea, pointless, odd, looped, old, bare, dry])
 
     def test_each_chart_is_chart_of_the_unit_figure_for_figure(self):
         units = self.farm()
@@ -99,7 +104,7 @@ class ChartsOfTests(ChartsOfCase):
                 kinds.append(type(single).__name__ + (':old' if getattr(single, 'old', ()) else ''))
         # (the farm holds every answer there is, so the comparison above is not of refusals alone)
         self.assertEqual(kinds, ['UnitChart', 'UnitChart', 'Refusal', 'Refusal', 'Refusal', 'UnitChart',
-                                 'UnitChart:old', 'Refusal'])
+                                 'UnitChart:old', 'Refusal', 'UnitChart'])
 
     def test_from_the_middle_points_water_alone_it_is_the_same_chart_and_names_only_that_point(self):
         units = self.farm()

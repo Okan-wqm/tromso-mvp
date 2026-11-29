@@ -1,0 +1,134 @@
+"""An oxygen value whose fish's limit is set in its other unit only, where the other unit cannot be worked out exactly (no
+salinity measured or assumed, no temperature fresh at its time), is judged on its safe-side bounds (review 2 of
+water-owner-keys, R2-2, decided): the other unit worked out at every salinity from 0 to the salinity's top and, without
+a fresh temperature, at every temperature of the temperature's range (their entry ranges, farm/water/parameters.py).
+Past a limit at every one of them it is that limit's status ("at least critical"); within the limits at every one of
+them it is OK; only where the range straddles a limit it cannot be evaluated, saying why. The one bound-judging path
+(evaluate.judge_range, Limits.assess_range) is also the NH₃'s on its basis. The other unit's rows stay on the conversion
+(`Reading.through`), never in the reading's own `limits` (R2-1): every row of a reading's `limits` is of its own code.
+A missing temperature is as loud as a missing salinity (R2-5)."""
+from decimal import Decimal
+
+from monitoring.cards import render
+
+from ..models import Tank, WaterLimit
+from ..water import chemistry, evaluate, messages, parameters, read
+from ..water.evaluate import Status
+from .test_water_sources import SourcesCase
+
+D = Decimal
+MG_L, PCT, TEMPERATURE = parameters.OXYGEN_MG_L, parameters.OXYGEN_PCT, parameters.TEMPERATURE
+SALINITY_TOP = parameters.get(parameters.SALINITY).high
+T_LOW, T_HIGH = parameters.get(TEMPERATURE).low, parameters.get(TEMPERATURE).high
+
+
+def mg_l(percent, temperature, salinity):
+    """The mg/L a saturation is at a temperature and salinity (sea-level pressure: the test site has no altitude)."""
+    return D(str(percent)) * D(chemistry.oxygen_solubility(float(temperature), float(salinity), 1.0)) / 100
+
+
+class OxygenBoundsTests(SourcesCase):
+    """T-01 with salmon, the oxygen limit in mg/L only (critical below 6, warning below 7); probes on its middle point."""
+
+    def setUp(self):
+        super().setUp()
+        self.stock()
+        self.limit(MG_L, critical_low='6', warning_low='7')
+
+    def water_of(self, water_type=Tank.WaterType.FRESHWATER, origin=''):
+        Tank.objects.filter(pk=self.t1.pk).update(water_type=water_type, water_origin=origin)
+
+    def percent(self, value, temperature=None):
+        self.on(self.mid1, self.value(PCT, value))
+        if temperature is not None:
+            self.on(self.mid1, self.value(TEMPERATURE, temperature, channel_no=2))
+        water = self.latest()
+        self.assert_own_rows_only(water)
+        return water.get(PCT)
+
+    def assert_own_rows_only(self, water):
+        """R2-1: a reading's `limits` are rows of its own code; a conversion's are the conversion's."""
+        for reading in water.readings.values():
+            self.assertEqual({row.parameter for row in reading.limits} - {reading.code}, set(), reading.code)
+            if reading.through is not None:
+                self.assertEqual({row.parameter for row in reading.through.limits} - {reading.through.code}, set())
+
+    def test_main_s_40_percent_at_12_degrees_in_salted_fresh_water_stays_critical(self):
+        """Main judged it critical with a salinity of 0: no salinity can make it less so (salt lowers the solubility)."""
+        self.water_of(origin=Tank.WaterOrigin.SALT_ADDED)
+        reading = self.percent(40, 12)
+        self.assertLess(mg_l(40, 12, 0), 6)
+        self.assertEqual((reading.judged, reading.refused, reading.limits), (Status.CRITICAL, '', []))
+        low, high = reading.through.bounds
+        self.assertEqual((reading.through.code, reading.through.judged), (MG_L, Status.CRITICAL))
+        self.assertAlmostEqual(float(high), float(mg_l(40, 12, 0)), places=6)
+        self.assertAlmostEqual(float(low), float(mg_l(40, 12, SALINITY_TOP)), places=6)
+        self.assertEqual({row.parameter for row in reading.through.limits}, {MG_L})
+
+    def test_the_reviewers_35_percent_without_a_temperature_is_critical(self):
+        """Fresh water (salinity 0 assumed), no temperature: at the coldest the range allows it is still below 6."""
+        self.assertLess(mg_l(35, T_LOW, 0), 6)
+        reading = self.percent(35)
+        self.assertEqual((reading.judged, reading.refused), (Status.CRITICAL, ''))
+
+    def test_a_range_across_a_limit_cannot_be_evaluated_saying_why(self):
+        self.water_of(Tank.WaterType.SALTWATER, Tank.WaterOrigin.SEAWATER)
+        self.assertLess(mg_l(75, 12, SALINITY_TOP), 7)
+        self.assertGreater(mg_l(75, 12, 0), 7)
+        reading = self.percent(75, 12)
+        self.assertEqual(reading.judged, Status.UNEVALUATED)
+        self.assertTrue(reading.unevaluated)
+        self.assertEqual(reading.refused, '')                            # a measured value: it is its conversion's
+        self.assertEqual(reading.refusal, str(messages.limit_in_other_unit(MG_L, reading.through.refused)))
+        self.assertIn('no salinity was measured', reading.through.refused)
+
+    def test_within_the_limits_at_every_salinity_it_is_ok(self):
+        self.water_of(Tank.WaterType.SALTWATER, Tank.WaterOrigin.SEAWATER)
+        self.assertGreater(mg_l(100, 12, SALINITY_TOP), 7)
+        reading = self.percent(100, 12)
+        self.assertEqual((reading.judged, reading.refused, reading.unevaluated), (Status.OK, '', False))
+
+    def test_the_card_never_draws_a_percent_against_mg_l_bounds(self):
+        """R2-1: the bar is drawn against the reading's own rows; a % with mg/L rows only has none to draw."""
+        reading = self.percent(35)
+        self.assertIsNone(render.bar(render.face(reading, self.now)))
+
+    def test_a_missing_temperature_is_as_loud_as_a_missing_salinity(self):
+        """R2-5: a mg/L measured without a temperature, the fish's % limit high only (supersaturation): the % is worked
+        out at every temperature of the range; across the limit it cannot be evaluated, never "not measured"."""
+        self.limit(PCT, critical_high='150')
+        self.sample(hours=1, oxygen_mg_l='11.0')
+        self.assertLess(100 * D('11.0') / mg_l(100, T_LOW, 0), 150)
+        self.assertGreater(100 * D('11.0') / mg_l(100, T_HIGH, 0), 150)
+        water = self.latest()
+        self.assert_own_rows_only(water)
+        percent = water.get(PCT)
+        self.assertEqual((percent.value, percent.judged), (None, Status.UNEVALUATED))
+        self.assertEqual(percent.refused, str(messages.NO_TEMPERATURE_AT_ITS_TIME))
+        self.assertEqual(water.get(MG_L).judged, Status.OK)
+
+
+class JudgeRangeTests(SourcesCase):
+    """evaluate.judge_range: the least and the most severe judgement of a value known only to lie in a range, by one
+    row; the one rule the NH₃ on its basis and the oxygen's bounds are judged by."""
+
+    def test_the_least_and_the_most_severe_judgement_of_a_range(self):
+        row = WaterLimit(parameter=MG_L, critical_low=D(6), warning_low=D(7), warning_high=D(12), critical_high=D(14))
+        cases = {(D(4), D(5)): (Status.CRITICAL, Status.CRITICAL), (D(5), D(6.5)): (Status.WARNING, Status.CRITICAL),
+                 (D(6.5), D(9)): (Status.OK, Status.WARNING), (D(8), D(9)): (Status.OK, Status.OK),
+                 (D(5), D(15)): (Status.OK, Status.CRITICAL), (D(13), None): (Status.WARNING, Status.CRITICAL),
+                 (None, D(5)): (Status.CRITICAL, Status.CRITICAL), (D(6), D(6)): (Status.WARNING, Status.WARNING)}
+        for (low, high), expected in cases.items():
+            with self.subTest(low=low, high=high):
+                self.assertEqual(evaluate.judge_range(low, high, row), expected)
+
+    def test_a_point_is_judged_as_judge_does(self):
+        row = WaterLimit(parameter=MG_L, critical_low=D(6), warning_low=D(7))
+        for value in (D(5), D(6), D('6.5'), D(7), D(9)):
+            self.assertEqual(evaluate.judge_range(value, value, row), (evaluate.judge(value, row),) * 2)
+
+    def test_a_foreign_row_is_refused_at_the_one_door_of_a_readings_limits(self):
+        reading = read.Reading(parameters.get(PCT), D(35), None)
+        with self.assertRaises(AssertionError):
+            read.own_rows(reading, [WaterLimit(parameter=MG_L, critical_low=D(6))])
+        self.assertEqual(read.own_rows(reading, [WaterLimit(parameter=PCT, critical_low=D(60))])[0].parameter, PCT)

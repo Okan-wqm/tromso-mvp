@@ -10,6 +10,7 @@ Each case binds the same probes to T-01's own middle point too (fresh water, lik
 value, or the same refusal, wherever its probes are bound. The water page and the alarm engine read it as well; a pass
 whose water step raised fails `ran_clean`. Real sensor channels (the sensors app's provider)."""
 from datetime import timedelta
+from decimal import Decimal
 
 from django.db import connection
 from django.urls import reverse
@@ -21,8 +22,8 @@ from sensors import bindings
 from sensors.models import ChannelState
 from sensors.tests import make_channel, make_connection, make_device, make_format
 
-from ..models import SamplingPoint, System, Tank
-from ..water import messages, read
+from ..models import SamplingPoint, System, Tank, WaterLimit
+from ..water import messages, read, services as water_services
 from ..water.evaluate import Status
 from .helpers import may_record
 from .test_stock import make_unit
@@ -77,6 +78,11 @@ class UnitWithoutPointCase(WaterTestCase):
         found = read.unit_water([self.t1, self.t3], self.now)
         self.assertIsNone(found[self.t3.pk].point)
         return found[self.t1.pk], found[self.t3.pk]
+
+    def typed_at_t01(self, **values):
+        """A typed sample at T-01's middle point, an hour ago."""
+        return water_services.record(self.user, point=self.mid1, measured_at=self.now - timedelta(hours=1),
+                                     source='manual', values={code: Decimal(value) for code, value in values.items()})
 
     def assert_same(self, own, bare, *codes):
         for code in codes:
@@ -151,7 +157,9 @@ class SystemProbesOfASeaUnitWithoutAPointTests(UnitWithoutPointCase):
         for water in (own, bare):
             self.assertIsNone(getattr(water.get(OXYGEN_PCT), 'value', None))
             self.assertIsNone(water.get(NH3).value)
-            self.assertEqual(water.get(NH3).refused, str(read.Context._salinity_refused()))
+            salted = [code for unit, code in ((own, 'T-01'), (bare, 'T-03'))
+                      if origin == Tank.WaterOrigin.SALT_ADDED and water is unit]
+            self.assertEqual(water.get(NH3).refused, str(messages.salinity_not_assumed(7, salted)))
             self.assertIn(str(read.Context._salinity_missing()), water.get(NH3).note)
         self.assert_read_everywhere()
 
@@ -186,39 +194,57 @@ class SystemProbesOfASeaUnitWithoutAPointTests(UnitWithoutPointCase):
 
 class OxygenLimitInTheOtherUnitTests(UnitWithoutPointCase):
     """The fish's oxygen limit is set in mg/L only (the fixture), the probes measure the saturation in %. Where the % can
-    be put in mg/L it is judged there (`Context.judge`, through `_in_other_unit`); where it cannot (no salinity in sea
-    water, no temperature fresh at its time), it is never "no limit" and silent (owner's standing rule: a value the fish
-    have a limit for is never silent; coordinator 2026-11-29): it cannot be evaluated, saying why, and that is the alarm
-    system's "cannot be evaluated" warning on the unit. At T-01's own point and at T-03 read at its system alike."""
+    be put in mg/L it is judged there (`Context.judge`, through `_in_other_unit`); where it can be only within bounds (no
+    salinity in sea water, no temperature fresh at its time) it is judged on them (review 2 of water-owner-keys, R2-2):
+    past a limit at every bound it is that limit's status, and only across a limit it cannot be evaluated, saying why,
+    the alarm system's "cannot be evaluated" warning on the unit, one per quantity (R2-4); never "no limit", which is
+    silent. Removing the mg/L row ends that warning as "the water limit was removed" (R2-8). At T-01's own point and at
+    T-03 read at its system alike."""
+
+    def sea(self):
+        Tank.objects.filter(pk__in=[self.t1.pk, self.t3.pk]).update(water_type=Tank.WaterType.SALTWATER,
+                                                                     water_origin=Tank.WaterOrigin.SEAWATER)
 
     def judged(self):
-        return [(water.get(OXYGEN_PCT).judged, water.get(OXYGEN_PCT).refused) for water in self.water()]
+        return [(water.get(OXYGEN_PCT).judged, water.get(OXYGEN_PCT).refusal) for water in self.water()]
 
     def warned(self):
-        """The units with the alarm system's open "cannot be evaluated" warning on their oxygen saturation."""
-        return sorted(alarm.summary.split(':')[0] for alarm in Alarm.objects.filter(
-            clearance__isnull=True, source='system', parameter=OXYGEN_PCT, severity='warning'))
+        """{unit code: the parameters of its open "cannot be evaluated" warnings about the oxygen}."""
+        found = {}
+        for alarm in Alarm.objects.filter(clearance__isnull=True, source='system', severity='warning',
+                                          parameter__in=[OXYGEN, OXYGEN_PCT]):
+            found.setdefault(alarm.summary.split(':')[0], []).append(alarm.parameter)
+        return found
 
     def test_put_in_mg_l_it_is_judged_there(self):
         self.probes({OXYGEN_PCT: 40.0, TEMPERATURE: 12.0})          # about 4.3 mg/L, below the critical 6
         self.live()
         self.assertEqual(self.judged(), [(Status.CRITICAL, '')] * 2)
         self.assert_read_everywhere()
-        self.assertEqual(self.warned(), [])
+        self.assertEqual(self.warned(), {})
 
-    def test_in_sea_water_without_a_salinity_it_cannot_be_evaluated(self):
-        Tank.objects.filter(pk__in=[self.t1.pk, self.t3.pk]).update(water_type=Tank.WaterType.SALTWATER,
-                                                                     water_origin=Tank.WaterOrigin.SEAWATER)
-        self.probes({OXYGEN_PCT: 90.0, TEMPERATURE: 12.0})
+    def test_in_sea_water_without_a_salinity_40_percent_is_critical_at_every_salinity(self):
+        self.sea()
+        self.probes({OXYGEN_PCT: 40.0, TEMPERATURE: 12.0})
+        self.live()
+        self.assertEqual(self.judged(), [(Status.CRITICAL, '')] * 2)        # before: "no limit", silent
+        self.assert_read_everywhere()
+        self.assertEqual(self.warned(), {})
+        self.assertEqual(sorted(alarm.summary[:4] for alarm in Alarm.objects.filter(
+            clearance__isnull=True, source='water_limit', severity='critical')), ['T-01', 'T-03'])
+
+    def test_in_sea_water_without_a_salinity_across_a_limit_it_cannot_be_evaluated(self):
+        self.sea()
+        self.probes({OXYGEN_PCT: 75.0, TEMPERATURE: 12.0})
         self.live()
         found = self.judged()
         self.assertEqual([status for status, _why in found], [Status.UNEVALUATED] * 2)   # before: "no limit", silent
-        why = str(messages.limit_in_other_unit(OXYGEN, read.Context._salinity_refused()))
+        why = str(messages.limit_in_other_unit(OXYGEN, messages.salinity_not_assumed(7)))
         self.assertEqual(found, [(Status.UNEVALUATED, why)] * 2)
         self.assert_read_everywhere()
-        self.assertEqual(self.warned(), ['T-01', 'T-03'])
+        self.assertEqual(self.warned(), {'T-01': [OXYGEN_PCT], 'T-03': [OXYGEN_PCT]})
 
-    def test_without_a_temperature_at_its_time_it_cannot_be_evaluated(self):
+    def test_without_a_temperature_at_its_time_across_a_limit_it_cannot_be_evaluated(self):
         self.probes({OXYGEN_PCT: 90.0})
         self.live()
         found = self.judged()
@@ -226,4 +252,31 @@ class OxygenLimitInTheOtherUnitTests(UnitWithoutPointCase):
         why = str(messages.limit_in_other_unit(OXYGEN, messages.NO_TEMPERATURE_AT_ITS_TIME))
         self.assertEqual(found, [(Status.UNEVALUATED, why)] * 2)
         self.assert_read_everywhere()
-        self.assertEqual(self.warned(), ['T-01', 'T-03'])
+        self.assertEqual(self.warned(), {'T-01': [OXYGEN_PCT], 'T-03': [OXYGEN_PCT]})
+
+    def test_one_cause_is_one_warning_of_the_quantity(self):
+        """R2-4: a sample's % and the mg/L worked out from it within bounds both cannot be evaluated for the one cause:
+        one warning of the dissolved oxygen for T-01, never one per unit of it."""
+        self.sea()
+        self.typed_at_t01(oxygen_saturation_pct='75.0', temperature_c='12.0')
+        water = read.unit_water([self.t1], self.now)[self.t1.pk]
+        self.assertEqual([water.get(code).judged for code in (OXYGEN, OXYGEN_PCT)], [Status.UNEVALUATED] * 2)
+        for seconds in (0, 31):
+            ran_clean(self, engine.run_once(self.now + timedelta(seconds=seconds)))
+        self.assertEqual(len(self.warned().get('T-01', [])), 1)
+
+    def test_removing_the_mg_l_row_ends_the_warning_as_a_removed_limit(self):
+        """R2-8: the refusal exists only while the other unit's row does; once it is removed the warning ends "the water
+        limit was removed", never "restored"."""
+        self.sea()
+        self.probes({OXYGEN_PCT: 75.0, TEMPERATURE: 12.0})
+        self.live()
+        self.assert_read_everywhere()
+        warnings = list(Alarm.objects.filter(clearance__isnull=True, source='system', parameter=OXYGEN_PCT))
+        self.assertEqual(len(warnings), 2)
+        WaterLimit.objects.filter(parameter=OXYGEN).delete()
+        self.live(62)
+        ran_clean(self, engine.run_once(self.now + timedelta(seconds=62)))
+        for warning in warnings:
+            warning.refresh_from_db()
+            self.assertEqual(warning.clearance.cause, 'limit_removed')

@@ -350,8 +350,9 @@ function bigCards(tab: Page, root = '.monitor-grid', design = true): Promise<str
         const lines = Number(said?.[1] ?? 0);
         const line = Number.parseFloat(getComputedStyle(region).lineHeight);
         const high = region.getBoundingClientRect().height;
+        const refolded = Boolean(region.querySelector('[data-shown-here], [data-folded-here]'));
         if (!said) wrong.push(`${code}: its reasons' region says no lines`);
-        else if (high > lines * line * 1.02 + 1) wrong.push(`${code}: its reasons take ${(high / line).toFixed(2)} lines, the server said ${lines}`);
+        else if (!refolded && high > lines * line * 1.02 + 1) wrong.push(`${code}: its reasons take ${(high / line).toFixed(2)} lines, the server said ${lines}`);
         for (const reason of Array.from(region.querySelectorAll<HTMLElement>(':scope > li')).filter((each) => each.offsetParent)) {
           if (!inside(reason, region.getBoundingClientRect())) wrong.push(`${code}: "${(reason.textContent ?? '').trim().slice(0, 24)}" out of its reasons' region`);
         }
@@ -367,6 +368,15 @@ function bigCards(tab: Page, root = '.monitor-grid', design = true): Promise<str
           else if (spare < 0) wrong.push(`${code}: the chart under its least height`);
         }
       }
+      // a value another fresh value decided says so in sight, whole ("worst 5.00 · sample": the owner's decision of
+      // 2026-11-29), and the chart's verdict line stays in sight while the chart gives way (REVIEW-FINAL-2 N3)
+      for (const decided of Array.from(card.querySelectorAll<HTMLElement>('.monitor-decided'))) {
+        const tile = decided.closest('.w')?.getBoundingClientRect();
+        if (!decided.offsetParent || decided.scrollWidth > decided.clientWidth + 1 || (tile && !inside(decided, tile))) wrong.push(`${code}: "${(decided.textContent ?? '').trim()}" is not whole in its tile`);
+      }
+      const verdict = card.querySelector<HTMLElement>('.w-chart figcaption');
+      const drawing = verdict?.closest<HTMLElement>('.w-chart');
+      if (fitted && verdict && drawing && verdict.offsetParent && !inside(verdict, drawing.getBoundingClientRect())) wrong.push(`${code}: the chart's verdict "${(verdict.textContent ?? '').trim().slice(0, 24)}" is cut`);
       // nothing of a widget runs out of its place (a value's tile squeezed over its hairline by the reasons above the
       // grid: round 5); a frame that scrolls is its own
       for (const widget of Array.from(card.querySelectorAll<HTMLElement>('.card-grid > .w'))) {
@@ -519,6 +529,12 @@ function smallSaid(tab: Page, root = '.monitor-grid'): Promise<string[]> {
       if (one?.classList.contains('monitor-reason-split') && document.documentElement.hasAttribute('data-wall')) {
         const room = (one.closest('.monitor-card-line') ?? card).getBoundingClientRect();
         const own = one.getBoundingClientRect();
+        const name = one.querySelector<HTMLElement>('.monitor-name');
+        const place = one.querySelector<HTMLElement>('.monitor-place');
+        if (name && name.scrollWidth > name.clientWidth + 1 && place && place.getBoundingClientRect().width > 1) wrong.push(`${code}: "${(name.textContent ?? '').trim()}" gives way before the point's name`);
+        for (const decided of Array.from(card.querySelectorAll<HTMLElement>('.monitor-decided'))) {
+          if (!decided.offsetParent || decided.scrollWidth > decided.clientWidth + 1 || !(decided.getBoundingClientRect().bottom <= frame.bottom + 1)) wrong.push(`${code}: "${(decided.textContent ?? '').trim()}" is not whole`);
+        }
         for (const part of Array.from(one.querySelectorAll<HTMLElement>('.monitor-figure, .monitor-bound'))) {
           const box = part.getBoundingClientRect();
           if (!box.width || box.right > own.right + 1 || box.right > room.right + 1 || box.right > frame.right + 1
@@ -528,7 +544,7 @@ function smallSaid(tab: Page, root = '.monitor-grid'): Promise<string[]> {
       const last = items.at(-1);
       if (items.length < 2 || !last) continue;
       const folded = (last.title || '').split(' · ').length;
-      const said = (last.querySelector('[aria-hidden="true"]')?.textContent ?? '').trim();
+      const said = (last.querySelector('.monitor-more-words, [aria-hidden="true"]')?.textContent ?? '').trim();
       if (!['critical', 'warning', 'blind'].includes(card.dataset.state ?? '')) {
         if (last.classList.contains('is-alert')) wrong.push(`${code}: its notes said as alerts ("${said}")`);
         continue;
@@ -568,9 +584,9 @@ function overlapping(tab: Page): Promise<string[]> {
 /** Every control of the Big cards, the pane, the band and the overview's code links whose hit box is under 44 by 44 px
  *  (the brief's target): the box is found as the browser finds a tap, by what lies at each point around the control's
  *  middle (the control or something in it), across and down. [] when every one is a target. */
-function smallTargets(tab: Page): Promise<string[]> {
-  return tab.evaluate(() => {
-    const selector = ['.monitor-card.is-fit h3 a', '.monitor-card.is-fit .monitor-flip', '.monitor-card.is-fit .monitor-view a',
+function smallTargets(tab: Page, only = ''): Promise<string[]> {
+  return tab.evaluate((only) => {
+    const selector = only || ['.monitor-card.is-fit h3 a', '.monitor-card.is-fit .monitor-flip', '.monitor-card.is-fit .monitor-view a',
                       '.monitor-card.is-fit[data-fill] .monitor-water-link', '.monitor-card.is-fit[data-fill] .monitor-reasons-link', '.monitor-dock-close', '.monitor-band .monitor-modes a',
                       '.monitor-band .monitor-view a'].join(', ');
     const wrong: string[] = [];
@@ -589,7 +605,7 @@ function smallTargets(tab: Page): Promise<string[]> {
       if (across < 44 || down < 44) wrong.push(`${(control.textContent ?? '').trim().slice(0, 20) || control.id}: ${across} x ${down} px`);
     }
     return wrong;
-  });
+  }, only);
 }
 
 /** The pane beside the overview, as the design's "Focus · the big card beside the overview": on a desk wide enough for a
@@ -1045,6 +1061,7 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
           }
           assert.deepEqual(await spills(tab), [], `page ${page}: nothing of a card runs out of it`);
           assert.deepEqual(await bigCards(tab, '.monitor-grid', false), [], `page ${page}: every Big card's reasons in its region, nothing of a widget cut`);
+          assert.deepEqual(await smallTargets(tab, '.monitor-card.is-fit[data-fill] .monitor-reasons-link'), [], `page ${page}: the fold's link a 44 px target`);
           for (const code of await tab.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.monitor-grid > .monitor-card')).filter((card) => {
             const box = card.getBoundingClientRect();
             return box.height > 0 && box.bottom > 0 && box.top < innerHeight;
@@ -1059,12 +1076,13 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
 
     await t.test('the guard: where a Big card\u2019s reasons take more than the server said, the chart gives way before anything else is cut', async () => {
       mode = 'cards';
-      for (const [key, root, width, height] of [['pane-tw15-en', '.monitor-dock', 1440, 900], ['wall-big-classic-en', '.monitor-grid', 1920, 1080],
-                                                ['wall-big-en', '.monitor-grid', 1920, 1080]] as const) {
+      for (const [key, root, width, height, chartless] of [['pane-tw15-en', '.monitor-dock', 1440, 900, false], ['wall-big-classic-en', '.monitor-grid', 1920, 1080, false],
+                                                           ['wall-big-en', '.monitor-grid', 1920, 1080, false], ['pane-tw15-en', '.monitor-dock', 1440, 900, true],
+                                                           ['wall-big-en', '.monitor-grid', 1920, 1080, true]] as const) {
         const { tab } = await open(key, width, height);
         await tab.waitForSelector(`${root} .monitor-card.is-fit[data-fill]`);
         await tab.waitForTimeout(300);
-        const code = await tab.evaluate((selector) => {
+        const code = await tab.evaluate(([selector, chartless]) => {
           const card = Array.from(document.querySelectorAll<HTMLElement>(`${selector} .monitor-card.is-fit[data-fill]`)).find((each) => {
             const box = each.getBoundingClientRect();
             return box.height > 0 && box.bottom > 0 && box.top < innerHeight && each.querySelector('.w-chart');
@@ -1079,18 +1097,54 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
             copy.textContent = 'WWWW MMMM '.repeat(14);
             region.append(copy);
           }
-          card.dispatchEvent(new CustomEvent('poll:merged', { bubbles: true }));
+          // (a farm's template without a chart: nothing to give, so the card folds a reason more: REVIEW-FINAL-2 N3)
+          if (chartless) card.querySelector('.w-chart')?.remove();
+          // (re-checked on the events that lay a card out again, never only on a poll: REVIEW-FINAL-2 N4)
+          document.dispatchEvent(new CustomEvent('dock:changed'));
           return card.querySelector('h3')?.textContent?.trim() ?? '?';
-        }, root);
+        }, [root, chartless] as const);
         assert.ok(code, `${key}: a Big card with a chart on the screen`);
         await tab.waitForFunction((wanted) => Array.from(document.querySelectorAll('.monitor-card.is-fit[data-fill]'))
-          .some((card) => card.querySelector('h3')?.textContent?.trim() === wanted && card.hasAttribute('data-tight')), code);
+          .some((card) => card.querySelector('h3')?.textContent?.trim() === wanted
+            && (card.hasAttribute('data-tight') || card.querySelector('[data-folded-here]'))), code);
+        // (never cut silently: the card is not tight any more, its folded alerts counted in words)
+        assert.equal(await tab.evaluate((wanted) => {
+          const card = Array.from(document.querySelectorAll<HTMLElement>('.monitor-card.is-fit[data-fill]')).find((each) => each.querySelector('h3')?.textContent?.trim() === wanted);
+          return card ? card.scrollHeight > card.clientHeight + 1 : true;
+        }, code), false, `${key} ${code}: the card holds what it shows`);
         // (the chart that gave everything may not read any more: its words may meet; what it gave is what keeps every
         // value whole, the trade the guard makes)
         const wrong = (await bigCards(tab, root, false)).filter((said) => said.startsWith(`${code}:`) && !/its reasons take|in the chart$/.test(said));
         assert.deepEqual(wrong, [], `${key} ${code}: the chart gave way, nothing else cut`);
         await tab.close();
       }
+    });
+
+    await t.test('a wide place: a Big card shows the reasons its lines hold before it folds one (REVIEW-FINAL-2 N5)', async () => {
+      mode = 'cards';
+      const { tab } = await open('wall-big-en', 1920, 1080);
+      await tab.waitForSelector('.monitor-grid[data-poll-state="live"] > .monitor-card');
+      await tab.waitForFunction(() => document.querySelector('.monitor-grid')?.hasAttribute('data-page'));
+      const pages = Number(await tab.evaluate(() => document.querySelector<HTMLElement>('.monitor-grid')?.dataset.pageCount ?? '1'));
+      let seen: number[] | null = null;
+      for (let page = 1; page <= pages && !seen; page += 1) {
+        if (page > 1) await tab.keyboard.press('PageDown');
+        await tab.waitForTimeout(200);
+        seen = await tab.evaluate(() => {
+          const card = Array.from(document.querySelectorAll<HTMLElement>('.monitor-grid > .monitor-card.is-fit[data-fill]')).find((each) => {
+            const box = each.getBoundingClientRect();
+            return each.querySelector('h3')?.textContent?.trim() === 'TW-16' && box.height > 0 && box.top >= 0 && box.bottom <= innerHeight;
+          });
+          if (!card) return null;
+          const items = Array.from(card.querySelectorAll<HTMLElement>('.monitor-reasons > li'));
+          return [items.filter((li) => !li.hasAttribute('data-more')).length, items.filter((li) => li.offsetParent).length];
+        });
+      }
+      assert.ok(seen, 'TW-16 on a page of the wall');
+      const [server, shown] = seen ?? [0, 0];
+      assert.ok(shown > server, `TW-16 shows ${shown} reasons, the server's count ${server}`);
+      assert.deepEqual(await bigCards(tab), [], 'every Big card whole');
+      await tab.close();
     });
 
     await t.test('a board read from 2 m on a 55" TV: its cards at the legible unit, the wall turning pages', async () => {

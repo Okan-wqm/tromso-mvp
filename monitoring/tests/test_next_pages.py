@@ -107,7 +107,22 @@ def _more_alerts(count, language):
 
 
 # The link of a card's folded alerts: the unit's page (Production units with its drawer open), whatever the look.
-MORE = re.compile(r'<a class="monitor-reasons-link[^"]*" href="([^"]*)"[^>]*><span aria-hidden="true">([^<]*)</span>')
+# (its words are its accessible name too, "9 more alerts": REVIEW-FINAL-2 N7)
+MORE = re.compile(r'<a class="monitor-reasons-link[^"]*" href="([^"]*)"[^>]*><span class="monitor-more-words">([^<]*)</span>')
+
+
+def _worst(value, source, language):
+    """What a value says of the other fresh value that decided its status ("worst 5.00 · sample": the owner's decision of
+    2026-11-29), in `language`."""
+    from django.utils import translation
+    with translation.override(language):
+        return translation.gettext('worst %(value)s · %(source)s') % {'value': value, 'source': translation.gettext(source)}
+
+
+def _brief_parts(figure):
+    """(name, place, value) of a Big card's reason figure: 'Temp. (°C) (TW-16 › Test outlet …) 20.0'."""
+    found = re.match(r'^(.*?) \((.*)\) (\S+)$', figure)
+    return found.groups() if found else (figure.rsplit(' ', 1)[0], '', figure.rsplit(' ', 1)[-1])
 
 
 
@@ -384,13 +399,14 @@ class NextPagesTests(FrozenClock, TestCase):
                             self.assertNotIn('see the band', card)
                             if code == 'TW-14':
                                 self.assertEqual((items, shown), (5, 5))
-                                self.assertIsNone(more)
+                                # (its words there for the page's guard to show where a place holds fewer: REVIEW-FINAL-2 N3)
+                                self.assertRegex(card, r'<p class="monitor-reasons-more[^"]*"[^>]* hidden[ >]')
                             elif code == 'TW-11':
                                 self.assertLess(shown, items)
                                 self.assertIsNone(link)
                                 self.assertEqual(more.group(2), f'+{items - shown}')
                             else:
-                                self.assertEqual(items, 10 if code == 'TW-15' else 5)
+                                self.assertEqual(items, 10 if code == 'TW-15' else 6)
                                 self.assertGreaterEqual(shown, 1)
                                 self.assertLess(shown, items)
                                 self.assertIn(' is-alert', more.group(1))
@@ -425,6 +441,73 @@ class NextPagesTests(FrozenClock, TestCase):
                     self.assertIsNotNone(row, f'{label} not on the unit page: {list(rows)}')
                     self.assertIn(figure.split()[-1], row, f'{label}: the value')
                     self.assertIn(bound.split()[-1], row, f'{label}: the limit')
+
+    def test_the_unit_page_says_where_an_alert_was_decided(self):
+        """REVIEW-FINAL-2 N1: the unit's page the folded alerts link to heads its Water section with the card's own
+        reasons, built by the same rule from the same water (monitoring/read.py water_alerts: _alerts and _brief), so
+        the card and the page can never disagree: each in one element, its parameter, the value past the bound, the
+        point it was taken at and the bound. Its rows say the value that decided a status visibly, with its point
+        ("worst 20.0 · sample", the TT-01 tile's one mechanism: farm/templatetags/water.py decided), and the middle
+        point's own value never wears a critical colour that is not its own; a value measured only at another point
+        names that point visibly. TW-16 (its side outlet decides five criticals and alone measures its TGP), both looks."""
+        from monitoring.tests.golden import Tree
+        for look in (ui.NEXT, ''):
+            card = self.big_card('pane', 'TW-16', 'en', look)
+            folded = re.findall(r'<li [^>]* data-more><span class="monitor-shape[^>]*></span><span class="tw:font-semibold">([^<]*)</span>'
+                                r'<span class="tw:text-ink-2">· ([^<]*)</span>', card)
+            href = MORE.search(card).group(1)
+            page = self.ask(href.split('?')[0], dict(part.split('=') for part in href.split('?')[1].split('&')),
+                            look=look).content.decode()
+            nodes = list(Tree(page).root.walk())
+
+            def spans(node, name):
+                return ' '.join(' '.join(each.text().split()) for each in node.walk() if name in each.classes)
+            reasons = [node for node in nodes if node.tag == 'li' and 'wq-reason' in node.classes]
+            with self.subTest(look=look or 'classic'):
+                self.assertTrue(folded)
+                self.assertEqual(len(reasons), 6, [node.text() for node in reasons])
+                for figure, bound in folded:
+                    name, place, value = _brief_parts(figure)
+                    match = [node for node in reasons if spans(node, 'wq-reason-value') == value and place
+                             and place in spans(node, 'wq-reason-place') and spans(node, 'wq-reason-bound') == f'· {bound}']
+                    self.assertEqual(len(match), 1, f'{figure} · {bound}')
+                rows = {' '.join(next(each for each in node.children if not isinstance(each, str) and each.tag == 'th').text().split()): node
+                        for node in nodes if node.tag == 'tr' and any(not isinstance(each, str) and each.tag == 'th' for each in node.children)}
+                temperature = next(node for head, node in rows.items() if head.startswith('Temperature (°C)'))
+                decided = spans(temperature, 'wq-decided')
+                self.assertIn(_worst('20.0', 'sample', 'en'), decided)
+                self.assertIn('Test outlet sump', decided)
+                cell = next(each for each in temperature.walk() if each.tag == 'td')
+                self.assertNotIn('wq-critical', cell.classes)
+                gas = next(node for head, node in rows.items() if head.startswith('Total gas pressure'))
+                self.assertIn('Test outlet sump', spans(gas, 'wq-at'))
+
+    def test_a_value_another_fresh_value_decided_says_so(self):
+        """The owner's decision of 2026-11-29 (TT-01): where a tile's status is decided by another fresh value than the one
+        it shows (the worst fresh value decides: owner's P2), the tile says so in words a wall can show, "worst 5.00 ·
+        sample", in the decided status's tone, and its own figure keeps its own colour; never where the shown value is
+        itself the worst (TW-02). On a Big card (the pane, a wall) and a Small one (a wall, the desk: there the words
+        close its one line), in both looks and three languages."""
+        for look in (ui.NEXT, ''):
+            for language in ('en', 'nb', 'tr'):
+                for where, card in (('pane', self.big_card('pane', 'TT-01', language, look)),
+                                    ('wall', self.big_card('wall', 'TT-01', language, look)),
+                                    ('small', next(article for key, article in _articles(self.fragment(SCREENS['wall'], look=look, language=language)).items()
+                                                   if self.norm(key[len('card:'):]) == 'TT-01')),
+                                    ('calm', self.big_card('pane', 'TW-02', language, look))):
+                    tiles = re.findall(r'<div class="w w-value [^"]*">(.*?)</dl>', card, re.S)
+                    oxygen = next(tile for tile in tiles if 'monitor-label' in tile and 'O₂' in tile)
+                    with self.subTest(look=look or 'classic', language=language, where=where):
+                        if where == 'calm':
+                            self.assertNotIn('monitor-decided', card)
+                            continue
+                        self.assertRegex(oxygen, r'<dd class="monitor-decided [^"]*tw:text-crit-text[^"]*">')
+                        if language == 'en':
+                            self.assertIn(_worst('5.00', 'sample', 'en'), re.sub(r'<[^>]+>', '', oxygen))
+                        self.assertIn('class="monitor-under-decided', oxygen)
+                        figure = re.search(r'<b class="([^"]*)"[^>]*>(?:<span[^>]*></span>)?([^<]*)</b>', oxygen)
+                        self.assertEqual(figure.group(2), '8.40' if language == 'en' else '8,40')
+                        self.assertNotIn('tw:text-crit-text', figure.group(1))
 
     def test_the_chart_of_a_full_height_card_is_the_one_that_gives_way(self):
         """The chart of a full-height card says the least height it gives way to (cm-49, half units: the catalogue's
@@ -461,7 +544,7 @@ class NextPagesTests(FrozenClock, TestCase):
                 for look in (ui.NEXT, ''):
                     fragment = self.fragment(SCREENS[name], look=look, language=language)
                     articles = {self.norm(key[len('card:'):]): article for key, article in _articles(fragment).items()}
-                    for code, count in (('TW-14', 4), ('TW-15', 9), ('TW-16', 4), ('TW-11', None), ('TW-02', 0)):
+                    for code, count in (('TW-14', 4), ('TW-15', 9), ('TW-16', 5), ('TW-11', None), ('TW-02', 0)):
                         reasons = re.search(r'<ul class="monitor-reasons [^"]*"[^>]*>(.*?)</ul>', articles[code], re.S).group(1)
                         items = re.findall(r'<li class="([^"]*)"[^>]*>(.*?)</li>', reasons, re.S)
                         with self.subTest(screen=name, language=language, look=look or 'classic', card=code):

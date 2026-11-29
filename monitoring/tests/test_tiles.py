@@ -86,7 +86,7 @@ class FoldTests(SimpleTestCase):
         for key in ('unjudged', 'note', 'ok'):
             folded = render.fold(self.state(key, 10))
             # (one of its lines is the "+N")
-            self.assertEqual((folded.shown, len(folded.rest), folded.alerts, folded.lines),
+            self.assertEqual((folded.shown, len(folded.rest), bool(folded.counted), folded.lines),
                              (render.FIT_NOTES - 1, 10 - render.FIT_NOTES + 1, False, render.FIT_NOTES - 1), key)
         held = render.fold(self.state('note', render.FIT_NOTES))
         self.assertEqual((held.rest, held.lines), ((), render.FIT_NOTES))
@@ -96,7 +96,7 @@ class FoldTests(SimpleTestCase):
             folded = render.fold(self.state(key, render.FIT_ALERTS))
             self.assertEqual((folded.shown, folded.rest, folded.lines), (render.FIT_ALERTS, (), render.FIT_ALERTS), key)
             past = render.fold(self.state(key, render.FIT_ALERTS + 2))
-            self.assertEqual((past.shown, len(past.rest), past.alerts, past.lines),
+            self.assertEqual((past.shown, len(past.rest), bool(past.counted), past.lines),
                              (render.FIT_ALERTS - 1, 3, True, render.FIT_ALERTS - 1), key)
         self.assertGreater(render.FIT_ALERTS, render.FIT_NOTES)
 
@@ -155,10 +155,10 @@ class FoldTests(SimpleTestCase):
     def test_a_small_card_says_its_worst_and_never_hides_that_there_are_more(self):
         for key in ('critical', 'warning', 'blind'):
             folded = render.fold(self.state(key, 8), 'small')
-            self.assertEqual((folded.shown, len(folded.rest), folded.alerts), (1, 7, True), key)
+            self.assertEqual((folded.shown, len(folded.rest), bool(folded.counted)), (1, 7, True), key)
             self.assertEqual(render.fold(self.state(key, 1), 'small').rest, (), key)
         notes = render.fold(self.state('unjudged', 4), 'small')
-        self.assertEqual((notes.shown, len(notes.rest), notes.alerts), (1, 3, False))
+        self.assertEqual((notes.shown, len(notes.rest), bool(notes.counted)), (1, 3, False))
 
 
 class GivesTests(SimpleTestCase):

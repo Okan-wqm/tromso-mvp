@@ -818,9 +818,9 @@ MONITORING_UNITS = (
         'temperature_c': '20', 'oxygen_mg_l': '4.5', 'ph': '8.5', 'alkalinity_mg_l': '85', 'tan_mg_l': '3',
         'co2_mg_l': '20', 'nitrite_n_mg_l': '0.5', 'nitrate_n_mg_l': '80', 'tgp_pct': '106', 'salinity_ppt': '10',
         'turbidity_ntu': '30', 'hardness_mg_l': '60'}),
-    # its middle point's water inside its limits, its side outlet's (LONG_POINT, OTHER_POINTS) past five critical limits:
-    # the worst fresh value decides, so each reason names that point, and each runs to two lines of a Big card
-    # (render.reason_lines)
+    # its middle point's water inside its limits, its side outlet's (LONG_POINT, OTHER_POINTS) past five critical limits
+    # and a sixth the middle does not measure (its TGP): the worst fresh value decides, so each reason names that point,
+    # and each runs to two lines of a Big card (render.reason_lines); the unit's page says each (REVIEW-FINAL-2 N1)
     ('TW-16', 'Test tank long reasons', True, False, 1, {
         'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.2', 'alkalinity_mg_l': '85', 'nitrite_n_mg_l': '0.02',
         'nitrate_n_mg_l': '10'}),
@@ -849,7 +849,7 @@ FRESH_TOO = {'TW-04': {'oxygen_mg_l': '9'}}
 OTHER_POINTS = {'TW-01': ('inlet', 1, {'temperature_c': '12.8', 'oxygen_mg_l': '9.4', 'ph': '7.15'}),
                 'TW-08': ('bottom_drain', 30, {'temperature_c': '13.2', 'oxygen_mg_l': '8.6', 'ph': '7.05'}),
                 'TW-16': ('side_outlet', 1, {'temperature_c': '20', 'oxygen_mg_l': '4.5', 'ph': '8.5',
-                                             'nitrite_n_mg_l': '0.5', 'nitrate_n_mg_l': '80'})}
+                                             'nitrite_n_mg_l': '0.5', 'nitrate_n_mg_l': '80', 'tgp_pct': '106'})}
 
 
 TEST_WALL = 'Test wall, Hall A'

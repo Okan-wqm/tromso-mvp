@@ -511,14 +511,19 @@ class PointsWaterTests(WaterTestCase):
             self.assertEqual(count([*self.units, self.t4], narrow([*self.units, self.t4])), bare)
 
     def test_the_assumed_salinity_is_one_rule_for_the_calculation_and_the_ammonia(self):
-        fresh, sea = Tank.WaterType.FRESHWATER, Tank.WaterType.SALTWATER
-        self.assertEqual([read.assumed_salinity(types) for types in ({fresh}, [fresh, fresh], {sea}, {fresh, sea}, ())],
-                         [D(0), D(0), None, None, None])
+        """0 only where every unit concerned is fresh water with no salt added (owner decision of 2026-11-29: salt added
+        is never salt free); else none, never a guess."""
+        fresh = Tank(water_type=Tank.WaterType.FRESHWATER)
+        salted = Tank(water_type=Tank.WaterType.FRESHWATER, water_origin=Tank.WaterOrigin.SALT_ADDED)
+        sea, brackish = Tank(water_type=Tank.WaterType.SALTWATER), Tank(water_type=Tank.WaterType.BRACKISH)
+        self.assertEqual([read.assumed_salinity(units) for units in (
+            [fresh], [fresh, fresh], [sea], [brackish], [fresh, sea], [salted], [fresh, salted], [])],
+            [D(0), D(0), None, None, None, None, None, None])
         sample = self.sample(self.t1, hours=1, tan_mg_l='1', ph='7.5', temperature_c='10')
         context = read.Context([self.mid1], self.now - read.WINDOW)
         with mock.patch.object(read, 'assumed_salinity', return_value=D('35')) as rule:
             self.assertEqual(context.salinity_for(sample), D('35'))
-        rule.assert_called_once_with({fresh})
+        rule.assert_called_once_with([self.t1])
         self.assertEqual(context.salinity_for(sample), D(0))
 
 

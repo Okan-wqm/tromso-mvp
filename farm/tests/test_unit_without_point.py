@@ -132,17 +132,17 @@ class SystemProbesOfAUnitWithoutAPointTests(UnitWithoutPointCase):
 
 
 class SystemProbesOfASeaUnitWithoutAPointTests(UnitWithoutPointCase):
-    """Review 1 of water-tank-owner, F4: T-01 and T-03 in sea water or brackish water, no salinity probe anywhere and no
-    salinity sample: no salinity is assumed (only fresh water's 0 is, `read.assumed_salinity`), so nothing that needs
-    one is worked out at T-03, exactly as at T-01's own point: no other oxygen unit, the NH₃ refused for its salinity,
-    a total-scale pH refused for its salinity. Never invented, never a crash; the water page and the alarms read it."""
+    """Review 1 of water-tank-owner, F4 and F3: T-01 and T-03 in sea water, in brackish water or in fresh water with salt
+    added (owner decision of 2026-11-29), no salinity probe anywhere and no salinity sample: no salinity is assumed (only
+    fresh water's 0 with nothing added is, `read.assumed_salinity`), so nothing that needs one is worked out at T-03,
+    exactly as at T-01's own point: no other oxygen unit, the NH₃ refused for its salinity, a total-scale pH refused for
+    its salinity. Never invented, never a crash; the water page and the alarms read it."""
 
-    def salt(self, water_type):
-        Tank.objects.filter(pk__in=[self.t1.pk, self.t3.pk]).update(water_type=water_type,
-                                                                     water_origin=Tank.WaterOrigin.SEAWATER)
+    def salt(self, water_type, origin=Tank.WaterOrigin.SEAWATER):
+        Tank.objects.filter(pk__in=[self.t1.pk, self.t3.pk]).update(water_type=water_type, water_origin=origin)
 
-    def assert_nothing_needing_a_salinity(self, water_type):
-        self.salt(water_type)
+    def assert_nothing_needing_a_salinity(self, water_type, origin=Tank.WaterOrigin.SEAWATER):
+        self.salt(water_type, origin)
         self.probes({OXYGEN: 9.0, TEMPERATURE: 12.0, TAN: 0.5, PH: 7.0})
         self.live()
         own, bare = self.water()
@@ -150,11 +150,12 @@ class SystemProbesOfASeaUnitWithoutAPointTests(UnitWithoutPointCase):
         for water in (own, bare):
             self.assertIsNone(getattr(water.get(OXYGEN_PCT), 'value', None))
             self.assertIsNone(water.get(NH3).value)
+            self.assertEqual(water.get(NH3).refused, str(read.Context._salinity_refused()))
             self.assertIn(str(read.Context._salinity_missing()), water.get(NH3).note)
         self.assert_read_everywhere()
 
-    def assert_ph_refused_for_its_salinity(self, water_type):
-        self.salt(water_type)
+    def assert_ph_refused_for_its_salinity(self, water_type, origin=Tank.WaterOrigin.SEAWATER):
+        self.salt(water_type, origin)
         self.probes({PH: 7.6, TEMPERATURE: 12.0}, ph_scale='total')
         self.live()
         own, bare = self.water()
@@ -174,3 +175,9 @@ class SystemProbesOfASeaUnitWithoutAPointTests(UnitWithoutPointCase):
 
     def test_brackish_water_a_total_scale_ph_is_refused_for_its_salinity(self):
         self.assert_ph_refused_for_its_salinity(Tank.WaterType.BRACKISH)
+
+    def test_fresh_water_with_salt_added_nothing_needing_a_salinity(self):
+        self.assert_nothing_needing_a_salinity(Tank.WaterType.FRESHWATER, Tank.WaterOrigin.SALT_ADDED)
+
+    def test_fresh_water_with_salt_added_a_total_scale_ph_is_refused_for_its_salinity(self):
+        self.assert_ph_refused_for_its_salinity(Tank.WaterType.FRESHWATER, Tank.WaterOrigin.SALT_ADDED)

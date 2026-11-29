@@ -14,9 +14,9 @@
 # A job has JOBS_TIMEOUT_SECONDS (300) at most: then it is sent SIGTERM, and SIGKILL KILL_GRACE seconds later, and
 # counts as failed, so a job that hangs holds the others up for that long and no longer. Five minutes: the longest of
 # these jobs is the probe days' catch-up after the jobs were stopped, measured on the go-live stack (deploy/ci/stack.sh
-# catchup: 60 days of one probe read every 10 minutes closed in one run in under 4 s, 62 ms a day); it stops itself
-# at four fifths of the limit and goes on at the next turn, so no backlog needs more. The limit ends well inside the
-# staleness below, so a hang is said as that job's failure, by name.
+# catchup: 60 days of one probe read every minute, a course in force judged at every day, closed in one run in 13 s,
+# about 220 ms a day); it stops itself at four fifths of the limit and goes on at the next turn, so no backlog needs
+# more. The limit ends well inside the staleness below, so a hang is said as that job's failure, by name.
 # A failing job (an exit other than 0, or its time up) is logged, its marker written (STATE/jobs.failed.<job>: how it
 # failed and when; written beside and moved into place, so it is never read half written) and tried again at its next
 # turn; the loop goes on, and the job's next success removes the marker. STATE/jobs.alive is touched after every job

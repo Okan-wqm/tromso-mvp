@@ -22819,6 +22819,7 @@
         "farm/tests/test_system_water_next.py",
         "farm/tests/test_tank_water_page.py",
         "farm/tests/test_tanks.py",
+        "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_history_page.py",
         "farm/tests/test_water_origin.py",

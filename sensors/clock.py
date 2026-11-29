@@ -77,6 +77,6 @@ def skews(now, device_ids=None):
                    .values('device_id').annotate(last=Max('last_at')).values_list('device_id', 'last'))
         for device_id, last in refused:
             if now - last <= timedelta(seconds=fresh[device_id]):
-                found[device_id] = Skew(device_id, -float(contract.late_limit_days * 86400), True, last,
-                                        connection[device_id] in waiting)
+                behind = timedelta(days=contract.late_limit_days).total_seconds()
+                found[device_id] = Skew(device_id, -behind, True, last, connection[device_id] in waiting)
     return found

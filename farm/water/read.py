@@ -229,10 +229,10 @@ def scale_origin(units, water=None):
 
 def one_water(units):
     """The units whose water `units` are part of: they and every live unit of the systems they are in whose units share
-    one water for salt (System.salt_reaches_all: every system but those whose type means separate water; a loop's water
-    is one water, whichever of its points it is sampled at). A unit in no system, or in a system of tanks that each have
-    their own water (flow-through, cage, pond, raceway: reviews 2 and 3 of water-owner-keys, R2-6, R3-3), is its own
-    water. One query at most."""
+    one water for salt (System.salt_reaches_all: every system but those of separate water; a loop's water is one water,
+    whichever of its points it is sampled at). A unit in no system, or in a system of tanks that each have their own
+    water (flow-through, cage, pond, raceway, or a hatchery, a nursery or an "other" system stated flow-through:
+    `System.water_layout`; reviews 2 and 3 of water-owner-keys, R2-6, R3-3), is its own water. One query at most."""
     return one_waters({None: units})[None]
 
 
@@ -246,7 +246,7 @@ def one_waters_and_systems(groups):
     same ONE query: what the read's one rule of a system's salinity asks (`Context.salinity_serves`)."""
     groups = {key: list(units) for key, units in groups.items()}
     systems = {unit.system_id for units in groups.values() for unit in units if getattr(unit, 'system_id', None)}
-    loops = list(Tank.objects.filter(system__in=systems).exclude(system__type__in=System.SEPARATE_WATER_TYPES)
+    loops = list(Tank.objects.filter(system__in=systems).exclude(System.separate_water('system__'))
                  .select_related('system').order_by('code')) if systems else []
     found = {}
     for key, units in groups.items():
@@ -1202,7 +1202,8 @@ class Context:
     def salinity_serves(self, place, system_id):
         """THE rule of whether a salinity measured in a system's water (its loop point, or its own probe, or a sample of
         its loop) serves `place` (a unit's point, a unit read without a point): the system's units share recirculating
-        water (System.salinity_serves_all: RAS, biofloc, aquaponics; review 3, R3-3), and the place is no unit salt was
+        water (System.salinity_serves_all: RAS, biofloc, aquaponics, or a hatchery, a nursery or an "other" system
+        stated recirculating, `System.water_layout`; review 3, R3-3), and the place is no unit salt was
         added to, unless every unit of its water that holds fish or is active is salted too (then the salt is the
         loop's: review 4, R4-2; an empty, fallow or inactive tank never counts: review 5, R5-5). Every reader that
         takes a system's salinity for a place asks it: the look-up of a sample's salinity (`water_loops`), the place's
@@ -1271,9 +1272,11 @@ class Context:
         worked out with it takes as that input's end (Reading.inputs_until). The observation's own value its own end
         (`Observation.until`); its oxygen's basis, the basis's time plus the salinity's hours (fresh water's 0: None,
         and only where it is still fresh water's: review 4, R4-6); the point's, the middle point's or its loop's value
-        (`water_loops`), its own end; else worked out from the conductivity measured with it or at the point
-        (`_from_conductivity`, PSS-78: a measured salinity, review 5 of water-owner-keys, R5-4), the conductivity's end;
-        fresh water's 0 assumed, or none: None (no measured value entered)."""
+        (`water_loops`), its own end; else fresh water's 0 assumed (None: its end); else, where none is assumed (sea or
+        brackish water, salt added), worked out from the conductivity measured with it or at the point
+        (`_from_conductivity`, PSS-78: a measured salinity, review 5 of water-owner-keys, R5-4: where the bounds would
+        stand; fresh water keeps its 0, and a conductivity the fresh path cannot take stays refused there, RC-3), the
+        conductivity's end; else none: None."""
         observation = observe(observation)
         if observation.get(parameters.SALINITY) is not None:
             return SalinityFound(observation.get(parameters.SALINITY), observation.until(parameters.SALINITY))
@@ -1291,11 +1294,10 @@ class Context:
             found = None if where is None else self.salinity.latest(place_key(where), observation.at, fresh)
             if found is not None and self.salinity.fresh(found, observation.at):
                 return SalinityFound(found.value, freshness.fresh_until(parameters.SALINITY, found.at, found.fresh_for))
-        from_conductivity = self._from_conductivity(observation)
-        if from_conductivity is not None:
-            return from_conductivity
         assumed = self.assumed_salinity_at(point)
-        return SalinityFound(assumed, None, FRESH_WATER_ASSUMED if assumed is not None else '')
+        if assumed is not None:
+            return SalinityFound(assumed, None, FRESH_WATER_ASSUMED)
+        return self._from_conductivity(observation) or SalinityFound(None, None, '')
 
     def _from_conductivity(self, observation):
         """The practical salinity (PSS-78, UNESCO 1983: chemcore `practical_salinity`, the core's one formula) of the
@@ -1430,11 +1432,10 @@ class Context:
         if key not in self._refusals:
             water = self._waters.get(key, ())
             salted = [unit.code for unit in water if salt_added([unit])]
-            loops = {getattr(unit, 'system_id', None) for unit in water} & set(self._loops)
+            systems = {getattr(unit, 'system_id', None) for unit in water} & set(self._systems)
             unsalted = ([unit.code for unit in self.unsalted_beside(place)]
                         if salt_added(self.served.get(key, ())) and any(
-                            self._systems.get(system_id) is not None and self._systems[system_id].salinity_serves_all
-                            for system_id in loops) else [])
+                            self._systems[system_id].salinity_serves_all for system_id in systems) else [])
             self._refusals[key] = str(messages.salinity_not_assumed(freshness.fresh_for(parameters.SALINITY).days,
                                                                      salted, unsalted))
         return self._refusals[key]

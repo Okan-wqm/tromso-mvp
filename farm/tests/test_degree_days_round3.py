@@ -184,7 +184,9 @@ class JobTests(SourcesCase):
     def test_the_job_takes_an_advisory_lock(self):
         with CaptureQueriesContext(connection) as queries:
             self.job(1)
-        self.assertTrue(any('pg_advisory_xact_lock' in query['sql'] for query in queries))
+        # taken at once when free (pg_try_advisory_xact_lock), waited for when another closing holds it
+        # (pg_advisory_xact_lock, said first: REVIEW-followups-1 F1-5)
+        self.assertTrue(any('advisory_xact_lock(' in query['sql'] for query in queries))
 
     def test_a_probe_day_keeps_the_hold_it_was_made_with_and_the_closing_is_logged(self):
         quick = self.channel('QUICK', heartbeat_s=600)           # fresh for 30 minutes: a reading stands 30 minutes

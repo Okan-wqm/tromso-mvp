@@ -5,6 +5,8 @@ view in sensors/views.py exactly as for the classic page (the same rows, the sam
 worded with the classic template's msgids (templates/sensors/home.html, live.html, dead_letters.html,
 alarm_events.html), so core.pagesays holds each new page to its old one. A stale value is never drawn as fresh: the
 state is the classic page's (read.latest's `fresh`), its chip the stale one."""
+from datetime import timedelta
+
 from django.template.defaultfilters import truncatechars
 from django.urls import reverse
 from django.utils.translation import gettext as _, ngettext
@@ -171,7 +173,7 @@ def alarm_events_props(request, events, *, page, connected, acknowledgeable):
 
 
 # The design's order of the state tiles (the ingest, then what needs a look, then what the ingest could not keep).
-STATE_ORDER = ('ingest', 'online', 'stale', 'alarms', 'dead', 'qos0', 'refused', 'unplaced')
+STATE_ORDER = ('ingest', 'online', 'stale', 'alarms', 'dead', 'qos0', 'refused', 'kept_lost', 'unplaced')
 
 
 def _state_tile(each, now):
@@ -193,6 +195,11 @@ def _state_tile(each, now):
         # said so under it; red while one of them is critical, a warning while only warnings are open
         sub = _('Sensor alarm events')
         status = 'critical' if each.get('critical') else ('warning' if count else None)
+    elif key == 'kept_lost':
+        # a gap in the readings no broker fills: critical within a day of the last loss, then a warning (the heartbeat
+        # fails for HEARTBEAT_KEPT_LOST_HOURS; REVIEW-followups-1 F1-1)
+        lost_at = each.get('lost_at')
+        status = ('critical' if lost_at and now - lost_at < timedelta(days=1) else 'warning') if count else None
     elif key in ('stale', 'dead', 'qos0', 'refused', 'unplaced'):
         status = 'warning' if count and key != 'unplaced' else None
     return {'key': key, 'label': str(each['label']), 'figure': str(count), 'href': each['url'], 'sub': sub,

@@ -9749,6 +9749,9 @@ msgstr ""
 msgid "Keep-alive (seconds)"
 msgstr "Keep-alive (saniye)"
 
+msgid "Kept messages not written yet"
+msgstr "Henüz yazılmamış tutulan mesajlar"
+
 msgid "Kept since"
 msgstr "Saklanma başlangıcı"
 
@@ -9898,6 +9901,9 @@ msgstr "Son sıra numarası"
 
 msgid "Last sign-in"
 msgstr "Son giriş"
+
+msgid "Last such message lost at"
+msgstr "Böyle son mesajın kaybolduğu zaman"
 
 #, python-format
 msgid "Last value at %(point)s %(value)s %(status)s on %(time)s, no recent data: measure there"
@@ -10509,6 +10515,9 @@ msgstr "Mesaj silindi"
 
 msgid "Messages"
 msgstr "Mesajlar"
+
+msgid "Messages lost while only the ingest held them"
+msgstr "Yalnızca veri alım servisi tutarken kaybolan mesajlar"
 
 #, python-format
 msgid ""
@@ -16724,11 +16733,11 @@ msgstr ""
 "ulaşılır."
 
 msgid ""
-"The ingest service’s heartbeat per broker connection: connected or not, messages waiting and its "
-"last commit."
+"The ingest service’s heartbeat per broker connection: connected or not, messages waiting, its "
+"last commit, and the messages it alone held: waiting or lost."
 msgstr ""
-"Veri alım servisinin her broker bağlantısı için nabzı: bağlı olup olmadığı, bekleyen mesajlar ve "
-"son commit’i."
+"Veri alım servisinin her broker bağlantısı için nabzı: bağlı olup olmadığı, bekleyen mesajlar, "
+"son commit’i ve yalnızca onun tuttuğu mesajlar: bekleyen ya da kaybolan."
 
 msgid "The ingest service’s own user name at the broker."
 msgstr "Veri alım servisinin broker’daki kendi kullanıcı adı."

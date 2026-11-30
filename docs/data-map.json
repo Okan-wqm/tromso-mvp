@@ -45059,7 +45059,7 @@
       "app": "sensors",
       "model": "IngestStatus",
       "table": "sensors_ingest_status",
-      "description": "The ingest service’s heartbeat per broker connection: connected or not, messages waiting and its last commit.",
+      "description": "The ingest service’s heartbeat per broker connection: connected or not, messages waiting, its last commit, and the messages it alone held: waiting or lost.",
       "columns": [
         {
           "name": "connection_id",
@@ -45148,11 +45148,50 @@
           "on_form": [],
           "how": "computed",
           "why": "the ingest service's heartbeat per connection"
+        },
+        {
+          "name": "kept_unwritten",
+          "field": "kept_unwritten",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the ingest service's heartbeat per connection"
+        },
+        {
+          "name": "kept_lost",
+          "field": "kept_lost",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the ingest service's heartbeat per connection"
+        },
+        {
+          "name": "kept_lost_at",
+          "field": "kept_lost_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the ingest service's heartbeat per connection"
         }
       ],
       "constraints": [
         {
           "name": "chk_sensors_ingest_status_queue",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_sensors_ingest_status_kept",
           "kind": "check",
           "fields": [],
           "conditional": false

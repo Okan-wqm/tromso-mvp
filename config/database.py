@@ -88,7 +88,7 @@ VIEWER = Viewer(
         'sensors_device_state': _('What the ingest service has seen of each sensor device: its last message and how many '
                                   'it took, took late, could not store or ignored.'),
         'sensors_ingest_status': _('The ingest service’s heartbeat per broker connection: connected or not, messages '
-                                   'waiting and its last commit.'),
+                                   'waiting, its last commit, and the messages it alone held: waiting or lost.'),
         'sensors_dead_letter': _('Messages the ingest service could not store, kept as evidence and counted.'),
         'sensors_contract': _('The one row both Django and the ingest service read: the contract’s version, the '
                               'configuration’s epoch and the time limits.'),

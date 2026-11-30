@@ -316,7 +316,7 @@ impl Drop for Parked {
         if kept > 0 && self.counted.is_some() {
             tracing::error!(
                 connection = %self.connection,
-                lost = kept,
+                kept_lost = kept,
                 "messages kept from a discarded broker session lost with their reader before they were written (their only copy): a gap in the readings"
             );
         }
@@ -437,6 +437,9 @@ impl Reader {
         if tokio::time::timeout(timeout, &mut task).await.is_err() {
             tracing::warn!(connection = %self.connection_id, "disconnect not confirmed in time; closing");
             task.abort();
+            // the abort takes effect at the task's next poll: awaited (briefly), so its parked list, and the kept messages
+            // it loses, are counted before the stop says its totals (REVIEW-followups-1 F1-6)
+            let _ = tokio::time::timeout(Duration::from_secs(1), task).await;
         }
     }
 

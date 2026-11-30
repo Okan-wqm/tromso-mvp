@@ -479,6 +479,13 @@ def state_tiles(user, now):
         tiles.append({'key': 'refused', 'label': _('Messages the database refused'),
                       'url': reverse('sensors:connection_list'),
                       'count': sum(status.poison_total for status in statuses)})
+        # Messages kept from a broker session the broker discarded and lost before they were written: their only copy
+        # was the ingest's, so the readings have a gap no broker fills. Counted since the installation, across the
+        # ingest's restarts; every status row carries the one total (REVIEW-followups-1 F1-1).
+        lost_at = max((status.kept_lost_at for status in statuses if status.kept_lost_at), default=None)
+        tiles.append({'key': 'kept_lost', 'label': _('Messages lost while only the ingest held them'),
+                      'url': reverse('sensors:connection_list'),
+                      'count': max((status.kept_lost for status in statuses), default=0), 'lost_at': lost_at})
     if user.has_perm('sensors.view_device'):
         devices = list(Device.objects.filter(is_active=True))
         online = sum(1 for status in read.device_status(devices, now).values() if status.online)

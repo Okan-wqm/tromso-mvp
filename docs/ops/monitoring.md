@@ -12,7 +12,7 @@ therefore reports to a monitor **outside** the server, which alerts a person. `d
 | The scheduled jobs | `jobs.sh health` (the jobs service's health check; the heartbeat reads it too, so a failing job is named at once) | a job's last run failed, **by name** (`sensor_broker_sync`, `generate_tasks`, `close_probe_days`, `sensors_housekeeping`, `clearsessions`), with how (its exit, or its time limit `JOBS_TIMEOUT_SECONDS`, 300 s, up) and when; or the loop has not come round for `JOBS_STALE_SECONDS` (600 s) |
 | The alarms | `manage.py alarm_worker_health` (the alarms service's health check; the heartbeat reads it too) | the alarm worker stopped, no pass of it within its `stale_after` (45 s), its steps fail, its notifications not gone through, or a critical notification cannot be delivered: what the pages say ("The alarms are NOT being checked ..."). And its dead man: `scripts/heartbeat.sh` says when `ALARM_DEADMAN_URL` is unset, a failure from go-live on (`HEARTBEAT_REQUIRE_DEADMAN=1`) |
 | A catch-up of the probe days | `scripts/heartbeat.sh` | one under way (the jobs stopped for a while; its withdrawals wait meanwhile) for more than `HEARTBEAT_CATCHUP_HOURS` (6): it is not getting through |
-| Messages the ingest alone holds | `scripts/heartbeat.sh` (the ingest's `/healthz`, asked inside its container) | a message kept from a broker session the broker discarded was lost before it was written since the ingest started (`kept_lost`: a gap in the readings no broker redelivers; the ingest's log says when, with an ERROR line; a restart of the ingest clears the count). Kept messages still waiting to be written (`stripped`) are said as a warning on a green heartbeat: do not stop or restart the ingest then |
+| Messages the ingest alone holds | `scripts/heartbeat.sh` (the ingest's status rows, `sensors_ingest_status`) | a message kept from a broker session the broker discarded was lost before it was written within the last `HEARTBEAT_KEPT_LOST_HOURS` (24): a gap in the readings no broker redelivers. The count is kept across the ingest's restarts and crashes (a process that died with kept messages waiting has them counted lost at its next start), so a restart never clears it; it clears once the last loss is older than the window. The ingest's log names each loss (an ERROR line with `kept_lost`), and the Sensors overview shows the total ("Messages lost while only the ingest held them"). Kept messages still waiting to be written are said on a line of their own as a warning, in every case: do not stop or restart the ingest then |
 | TimescaleDB's own jobs | `scripts/heartbeat.sh` | a job of the database's scheduler (the readings' and the rollups' compression, the rollups' refresh) failed its last run, was switched off, is more than `HEARTBEAT_JOB_LATE_MINUTES` (60) past its start (the scheduler is not running: out of background workers, [upgrade.md](upgrade.md)), or has been running for longer than that (a run that hangs, or one cut off without a word: the backup role cannot tell them apart, and a run of the last minutes is never called late). The disk budget depends on them |
 | Backups | `agent.sh health` (the backup service's health check) | a dump, base backup or ship failed last or is overdue; the weekly check or the retention failed; **the database's WAL archiver is failing** (`pg_stat_archiver`); a ship found a WAL segment shorter than 16 MiB; **the owner's monthly prune is overdue** (`prunecheck`) |
 | The disk | `scripts/heartbeat.sh` | the disk Docker keeps the volumes on is over `HEARTBEAT_DISK_PERCENT` (80 %): the database and the WAL archive stop when it is full |
@@ -46,6 +46,7 @@ HEARTBEAT_JOB_LATE_MINUTES=60
 HEARTBEAT_SILENCE_MINUTES=30
 HEARTBEAT_REQUIRE_DEADMAN=0      # 1 from go-live, once ALARM_DEADMAN_URL is set
 HEARTBEAT_CATCHUP_HOURS=6
+HEARTBEAT_KEPT_LOST_HOURS=24
 HEARTBEAT_TOO_OLD_MINUTES=60
 ```
 
@@ -74,10 +75,12 @@ once a day) and its line goes once a run passes; the other jobs go on meanwhile.
 raised only when a single day takes longer than it: it closes a day per transaction and stops beginning days at four
 fifths of it, so a long catch-up goes on at the next run where this one stopped ("N days left for the next run"). It
 names each day before it begins ("closing <clock> <day> ...") and its time after ("done in 0.2 s", and the slowest
-step at the end), and a time-out of it is followed by `jobs: close_probe_days: the step it was in ... never gets
-through: raise JOBS_TIMEOUT_SECONDS`: a day cut by the limit is rolled back and begun again at every turn. However a
-catch-up is cut (its budget, a failing step, a stop of the container, a kill), the days it began with and the
-withdrawals as they stood then are kept with its first step and judged against until those days are closed, so it
+step at the end), and says "waiting for the closing's lock" before it waits for another closing. A time-out of it is
+followed by `jobs: close_probe_days: its last line above says where it was cut`: a "closing ..." with no "done in" is
+a day cut by the limit, rolled back and begun again at every turn (raise `JOBS_TIMEOUT_SECONDS`); a wait for the lock
+is another closing holding it. However a catch-up is cut (its budget, a failing step, a stop of the container, a
+kill), the days it began with and the withdrawals as they stood then are kept with its first step and judged against
+until those days are closed, so it
 never ends a withdrawal earlier than the run that began it would have, had it closed every day then, followed by the
 normal closings; its withdrawals wait meanwhile, and a floor a person lifts during it is set again by its next step
 (README, Operations › Health, degree-days). A catch-up whose clock no place is on any more (a site's time zone changed

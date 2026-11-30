@@ -25,8 +25,9 @@
 # so a hung `docker compose exec` cannot silence the whole heartbeat (the monitor would only see the pings stop).
 #   probe days  no catch-up of the probe days under way for more than HEARTBEAT_CATCHUP_HOURS (6)
 #   sensors     a reading stored within HEARTBEAT_SILENCE_MINUTES (30); 0 turns it off (a farm without sensors yet)
-#   ingest      no message kept from a discarded broker session lost before it was written since the ingest started
-#               (its /healthz `kept_lost`); kept ones waiting to be written (`stripped`) are said, a warning
+#   ingest      no message kept from a discarded broker session lost before it was written within
+#               HEARTBEAT_KEPT_LOST_HOURS (24), as the ingest's status rows keep the count across its restarts and
+#               crashes; kept ones waiting to be written are said, a warning, on a line of their own
 #   storage     the sensor data's storage as it must be (manage.py sensors_storage --check, in the jobs service): no job
 #               deletes sensor data by age (no retention policy, no job calling drop_chunks), the rollups' refresh,
 #               compression and daily jobs there and none failing, the late limit inside their window, the readings and
@@ -50,6 +51,7 @@ JOB_LATE_MINUTES=$(setting HEARTBEAT_JOB_LATE_MINUTES 60)
 SILENCE_MINUTES=$(setting HEARTBEAT_SILENCE_MINUTES 30)
 REQUIRE_DEADMAN=$(setting HEARTBEAT_REQUIRE_DEADMAN 0)
 CATCHUP_HOURS=$(setting HEARTBEAT_CATCHUP_HOURS 6)
+KEPT_LOST_HOURS=$(setting HEARTBEAT_KEPT_LOST_HOURS 24)
 TOO_OLD_MINUTES=$(setting HEARTBEAT_TOO_OLD_MINUTES 60)
 URL=$(setting HEARTBEAT_URL '')
 FAIL_URL=$(setting HEARTBEAT_FAIL_URL '')
@@ -177,25 +179,41 @@ if [ "$SILENCE_MINUTES" -gt 0 ]; then
   esac
 fi
 
-# The ingest's own counts (its /healthz, on its loopback: asked inside its container, as its health check asks it).
-# Messages kept from a broker session the broker discarded are the ingest's only copy until written (`stripped`: said,
-# a stop or restart of the ingest now would lose them); one lost before it was written since the ingest started
-# (`kept_lost`) is a gap in the readings no broker redelivers: a failure, until the ingest is restarted
-# (REVIEW-impl-7 I7-1).
-ingest=$(call $COMPOSE exec -T ingest bash -c \
-  'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /healthz HTTP/1.0\r\n\r\n" >&3 && cat <&3')
-kept=$(echo "$ingest" | sed -n 's/.*"stripped":\([0-9][0-9]*\).*/\1/p' | head -n 1)
-kept_lost=$(echo "$ingest" | sed -n 's/.*"kept_lost":\([0-9][0-9]*\).*/\1/p' | head -n 1)
-if [ -z "$kept" ] || [ -z "$kept_lost" ]; then
-  bad "ingest: its counts could not be read ($(echo "$ingest" | tail -n 1))"
-elif [ "$kept_lost" -gt 0 ]; then
-  bad "ingest: $kept_lost messages kept from a discarded broker session were lost before they were written since it" \
-    "started (their only copy): a gap in the readings; its log says when (restart the ingest to clear this)"
-elif [ "$kept" -gt 0 ]; then
-  ok "ingest: WARNING $kept messages kept from a discarded broker session wait to be written (their only copy):" \
-    "do not stop or restart the ingest now"
+# The messages only the ingest holds (kept from a broker session the broker discarded: no broker redelivers them), as
+# its status rows keep them across its restarts (sensors_ingest_status; REVIEW-followups-1 F1-1): `kept_lost` since the
+# installation, `kept_lost_at` when it last grew (a process that died with kept messages waiting has them counted at its
+# next start), `kept_unwritten` waiting now (rows of the last 5 minutes: a connection gone keeps an old row). A loss
+# within HEARTBEAT_KEPT_LOST_HOURS (24) is a failure, whatever restarted since; messages waiting are said on a line of
+# their own in every case, and nothing here advises a restart (a stop or a restart now would lose them).
+case "$KEPT_LOST_HOURS" in ''|*[!0-9]*) KEPT_LOST_HOURS=24 ;; esac
+kept=$(ask_db "SELECT coalesce(max(kept_lost), 0) || ' '
+    || coalesce(max(kept_unwritten) FILTER (WHERE heartbeat_at > now() - interval '5 minutes'), 0) || ' '
+    || coalesce(to_char(max(kept_lost_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI\"Z\"'), 'never') || ' '
+    || CASE WHEN max(kept_lost_at) > now() - make_interval(hours => $KEPT_LOST_HOURS) THEN 'recent' ELSE 'old' END
+  FROM sensors_ingest_status")
+kept_status=$?
+# shellcheck disable=SC2086 # four words, split on purpose
+set -- $kept
+if [ "$kept_status" != 0 ] || [ $# != 4 ] || ! [ "$1" -ge 0 ] 2>/dev/null || ! [ "$2" -ge 0 ] 2>/dev/null; then
+  bad "ingest: its counts could not be read ($(echo "$kept" | tail -n 1))"
 else
-  ok "ingest: no message kept from a discarded broker session unwritten, none lost"
+  if [ "$4" = recent ]; then
+    bad "ingest: $1 messages kept from a discarded broker session were lost before they were written since the" \
+      "installation, the last at $3, within the last $KEPT_LOST_HOURS h (HEARTBEAT_KEPT_LOST_HOURS): a gap in the" \
+      "readings no broker redelivers; the ingest's log names each loss"
+  elif [ "$1" -gt 0 ]; then
+    ok "ingest: no message kept from a discarded broker session lost in the last $KEPT_LOST_HOURS h ($1 since the" \
+      "installation, the last at $3)"
+  else
+    ok "ingest: no message kept from a discarded broker session lost in the last $KEPT_LOST_HOURS h (0 since the" \
+      "installation)"
+  fi
+  if [ "$2" -gt 0 ]; then
+    ok "ingest: WARNING $2 messages kept from a discarded broker session wait to be written (their only copy):" \
+      "do not stop or restart the ingest until this is 0"
+  else
+    ok "ingest: no kept message waiting to be written"
+  fi
 fi
 
 storage=$($COMPOSE exec -T jobs python manage.py sensors_storage --check 2>&1)

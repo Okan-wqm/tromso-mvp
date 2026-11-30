@@ -4264,14 +4264,14 @@ What the ingest service has seen of each sensor device: its last message and how
 <a id="sensorsingeststatus"></a>
 ### sensors.IngestStatus (`sensors_ingest_status`)
 
-The ingest service’s heartbeat per broker connection: connected or not, messages waiting and its last commit.
+The ingest service’s heartbeat per broker connection: connected or not, messages waiting, its last commit, and the messages it alone held: waiting or lost.
 
 - **create**: none, by design: written by the ingest service (sensors/CONTRACT.md), never by a page
 - **edit**: none, by design: written by the ingest service (sensors/CONTRACT.md), never by a page
 - **delete**: none, by design: written by the ingest service (sensors/CONTRACT.md), never by a page
 - **read**: sensors.views.home (`/sensors/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Sensors › sensors_ingest_status
-- **constraints**: chk_sensors_ingest_status_queue (check)
+- **constraints**: chk_sensors_ingest_status_queue (check); chk_sensors_ingest_status_kept (check)
 - **tests that mention it**: `core/test_world.py`, `sensors/tests/test_contract.py`, `sensors/tests/test_operations.py` and 3 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
@@ -4284,6 +4284,9 @@ The ingest service’s heartbeat per broker connection: connected or not, messag
 | last_commit_at | timestamp with time zone | yes |  | computed: the ingest service's heartbeat per connection |
 | qos0_dropped | bigint |  |  | computed: the ingest service's heartbeat per connection |
 | poison_total | bigint |  |  | computed: the ingest service's heartbeat per connection |
+| kept_unwritten | bigint |  |  | computed: the ingest service's heartbeat per connection |
+| kept_lost | bigint |  |  | computed: the ingest service's heartbeat per connection |
+| kept_lost_at | timestamp with time zone | yes |  | computed: the ingest service's heartbeat per connection |
 
 <a id="sensorspayloadformat"></a>
 ### sensors.PayloadFormat (`sensors_payload_format`)

@@ -128,7 +128,7 @@ class DeviceState(models.Model):
 
 class IngestStatus(models.Model):
     """The ingest service's heartbeat per connection: whether it is connected to the broker, how many messages wait,
-    when it last committed. The Sensors overview says from it whether the ingest is alive."""
+    when it last committed, what it could not keep. The Sensors overview says from it whether the ingest is alive."""
 
     connection_id = models.UUIDField(_('Connection'), primary_key=True)
     heartbeat_at = models.DateTimeField(_('Heartbeat at'))
@@ -138,12 +138,21 @@ class IngestStatus(models.Model):
     last_commit_at = models.DateTimeField(_('Last commit at'), null=True)
     qos0_dropped = models.BigIntegerField(_('QoS 0 messages dropped on a full queue'), db_default=0)
     poison_total = models.BigIntegerField(_('Messages the database refused'), db_default=0)
+    # Messages kept from a broker session the broker discarded (the ingest's only copy; sensors-ingest `service::Kept`):
+    # how many wait to be written now, how many were lost before they were written since the installation (carried over
+    # the ingest's restarts, an unclean end's waiting ones counted lost at the next start) and when that count last grew
+    # (REVIEW-followups-1 F1-1; contract version 3).
+    kept_unwritten = models.BigIntegerField(_('Kept messages not written yet'), db_default=0)
+    kept_lost = models.BigIntegerField(_('Messages lost while only the ingest held them'), db_default=0)
+    kept_lost_at = models.DateTimeField(_('Last such message lost at'), null=True)
 
     class Meta:
         db_table = 'sensors_ingest_status'
         verbose_name = _('ingest status')
         verbose_name_plural = _('ingest statuses')
-        constraints = [models.CheckConstraint(condition=Q(queue_depth__gte=0), name='chk_sensors_ingest_status_queue')]
+        constraints = [models.CheckConstraint(condition=Q(queue_depth__gte=0), name='chk_sensors_ingest_status_queue'),
+                       models.CheckConstraint(condition=Q(kept_unwritten__gte=0, kept_lost__gte=0),
+                                              name='chk_sensors_ingest_status_kept')]
 
     def __str__(self):
         return str(self.connection_id)

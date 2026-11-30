@@ -9711,6 +9711,9 @@ msgstr ""
 msgid "Keep-alive (seconds)"
 msgstr "Keep-alive (sekunder)"
 
+msgid "Kept messages not written yet"
+msgstr "Beholdte meldinger som ikke er skrevet ennå"
+
 msgid "Kept since"
 msgstr "Bevart siden"
 
@@ -9860,6 +9863,9 @@ msgstr "Siste sekvensnummer"
 
 msgid "Last sign-in"
 msgstr "Sist innlogget"
+
+msgid "Last such message lost at"
+msgstr "Siste slike melding tapt"
 
 #, python-format
 msgid "Last value at %(point)s %(value)s %(status)s on %(time)s, no recent data: measure there"
@@ -10469,6 +10475,9 @@ msgstr "Melding slettet"
 
 msgid "Messages"
 msgstr "Meldinger"
+
+msgid "Messages lost while only the ingest held them"
+msgstr "Meldinger tapt mens bare innhentingstjenesten hadde dem"
 
 #, python-format
 msgid ""
@@ -16682,11 +16691,11 @@ msgstr ""
 "høyst advarselen «mer enn %(seconds)d s foran». %(levels)s nås bare av en klokke som går etter."
 
 msgid ""
-"The ingest service’s heartbeat per broker connection: connected or not, messages waiting and its "
-"last commit."
+"The ingest service’s heartbeat per broker connection: connected or not, messages waiting, its "
+"last commit, and the messages it alone held: waiting or lost."
 msgstr ""
-"Innhentingstjenestens hjerteslag per broker-tilkobling: tilkoblet eller ikke, ventende meldinger "
-"og siste commit."
+"Innhentingstjenestens hjerteslag per broker-tilkobling: tilkoblet eller ikke, ventende meldinger,"
+" siste commit, og meldingene bare den hadde: ventende eller tapt."
 
 msgid "The ingest service’s own user name at the broker."
 msgstr "Innhentingstjenestens eget brukernavn på brokeren."

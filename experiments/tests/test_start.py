@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog
+from core.testing import AtMidday
 from farm.feeding import read as feeding_read
 from farm.models import ProtocolAssignment, Tank
 from farm.stock import integrity, services as stock_services
@@ -346,7 +347,7 @@ class StartPageTests(PageTestCase):
                                reverse('experiments:experiment_start', args=[template.pk]))
 
 
-class ConcurrencyTests(TransactionTestCase):
+class ConcurrencyTests(AtMidday, TransactionTestCase):
     """Two starts at once: the tanks' and the experiment's locks make them take turns, so the second finds it started and
     only one writes the assignments."""
 

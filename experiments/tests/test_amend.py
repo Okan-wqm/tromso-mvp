@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import translation
 
 from core.models import AuditLog, Profile
+from core.testing import AtMidday
 from farm.feeding import assignments
 from farm.models import FeedingProtocol, ProtocolAssignment
 from farm.stock import services as stock_services
@@ -27,7 +28,10 @@ def message_of(error):
     return error.exception.message_dict[NON_FIELD_ERRORS]
 
 
-class AmendTestCase(RanTrialCase):
+class AmendTestCase(AtMidday, RanTrialCase):
+    """On its own clock (core.testing.AtMidday): the set-up dates the trial's records from today and the tests amend it
+    on today again (a midnight between them refused the new tank: "The new tank comes in today at the earliest.")."""
+
     def setUp(self):
         super().setUp()
         self.version = lambda: Experiment.objects.get(pk=self.trial.pk).version
@@ -355,7 +359,7 @@ def design_slot(trial):
     return Replicate.objects.get(group__experiment=trial)
 
 
-class ReleaseRaceTests(TransactionTestCase):
+class ReleaseRaceTests(AtMidday, TransactionTestCase):
     """Two people release two different tanks of one running experiment with the same form: the experiment's lock makes them take
     turns, so the second finds the version moved and is refused, and no change is lost."""
 

@@ -16,6 +16,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import transaction
 
+from core.testing import AtMidday
 from sensors.provider import PROVIDER
 
 from ..health import withdrawal
@@ -38,7 +39,10 @@ class Ticking:
         return self.now
 
 
-class CatchUpCase(SourcesCase):
+class CatchUpCase(AtMidday, SourcesCase):
+    """On its own clock (core.testing.AtMidday): the set-up dates the probe's days from today and each run closes the days
+    over by its own moment, read again in the test; a midnight between them would move every day by one."""
+
     def at(self, days_ago):
         """Half an hour into the day after `days_ago`: a run then closes every day over by then."""
         return datetime.combine(self.day(days_ago - 1), time(0, 30), tzinfo=self.zone())

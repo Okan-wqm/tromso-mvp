@@ -5,7 +5,6 @@ lumpfish stay in TG-M01, TG-M02's lumpfish go with the post-smolt into TG-M03 (n
 owner's decision of 2026-11-09), so TG-M02 is left empty; the history before stays as recorded; check_stock finds nothing new; a second run does nothing; the dry
 run writes nothing; every refusal leaves the database as it was."""
 import io
-from datetime import datetime, timezone as dt_timezone
 from decimal import Decimal
 from unittest import mock
 
@@ -16,7 +15,7 @@ from django.test import TransactionTestCase
 from django.urls import reverse
 
 from core.models import AuditLog
-from core.testing import StartedClock
+from core.testing import AtMidday
 
 from ..management.commands import fix_seed_size_mix
 from ..models import (
@@ -38,7 +37,7 @@ def make_cage(code, name, department, diameter='50'):
     return unit
 
 
-class SeedCagesTestCase(StartedClock, FeedingTestCase):
+class SeedCagesTestCase(AtMidday, FeedingTestCase):
     """The seed's Tromsø cages as the dev database has them, in small: 1,000 grow-out salmon of 4,217 g in TG-M01; the
     post-smolt of 594 g in both cages (1,000 and 2,000), the smolt of 78 g in both (500 each) and the lumpfish of 63 g
     in both (300 each); deaths, a weighing and the feedings of each cage since.
@@ -46,7 +45,6 @@ class SeedCagesTestCase(StartedClock, FeedingTestCase):
     The clock starts at midday and runs on (README, Tests): the set-up reads today and the command dates its transfers
     on today again; on the real clock a midnight that passed between the two (CI run 46321573773, its tests 23:37 to
     00:49 UTC) dated them a day after the one the test expected."""
-    NOW = datetime(2026, 11, 10, 12, 0, tzinfo=dt_timezone.utc)
 
     def setUp(self):
         super().setUp()

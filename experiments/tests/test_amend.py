@@ -29,9 +29,10 @@ def message_of(error):
 
 
 class AmendTestCase(RanTrialCase):
-    def setUp(self):
-        super().setUp()
-        self.version = lambda: Experiment.objects.get(pk=self.trial.pk).version
+    def version(self):
+        """The trial's version now. A method, not a lambda kept on the test: a failing subtest's result is pickled back to
+        the parallel runner with its test, and a lambda cannot be (the run stopped with MaybeEncodingError)."""
+        return Experiment.objects.get(pk=self.trial.pk).version
 
     def placed(self, tank):
         return ReplicateUnit.objects.get(unit=tank, replicate__group__experiment=self.trial)

@@ -131,6 +131,20 @@ class JobsLoopTests(SimpleTestCase):
         self.untell('hang', 'generate_tasks')
         until(lambda: self.health() == (0, 'ok'), WAIT, 'the health check ok again once the job passes')
 
+    def test_a_closing_of_probe_days_past_its_time_names_its_step_as_the_cause_and_the_cure(self):
+        # Review 4, R4-7: a step of the probe days' catch-up longer than the time limit is rolled back at every turn
+        # and never gets through; the log says so beside the time-out (the command names each step before it begins),
+        # not only "timed out", so the cure (a longer limit) is in the log.
+        self.tell('hang', 'close_probe_days')
+        loop = self.start()
+        self.assertIn('close_probe_days: timed out after 2 s, at ', self.failing('close_probe_days'))
+        self.gone('close_probe_days')
+        until(lambda: 'jobs: ERROR: close_probe_days failed: timed out after 2 s' in self.output(loop), WAIT,
+              'the time-out in the log')
+        self.assertIn('jobs: close_probe_days: the step it was in (its last "closing" line above) did not end within '
+                      'JOBS_TIMEOUT_SECONDS (2 s) and was rolled back; a step that never fits is begun again at every '
+                      'turn and never gets through: raise JOBS_TIMEOUT_SECONDS', self.output(loop))
+
     def test_a_job_that_ignores_sigterm_is_killed_after_the_grace_and_counted_as_failed(self):
         self.tell('stubborn', 'sensors_housekeeping')
         loop = self.start()
@@ -180,6 +194,9 @@ class JobsLoopTests(SimpleTestCase):
             ({'JOBS_TIMEOUT_SECONDS': '700', 'JOBS_STALE_SECONDS': '600'},
              "JOBS_TIMEOUT_SECONDS (700) and the kill's grace (10) must end inside JOBS_STALE_SECONDS (600)"),
             ({'JOBS_TURN_SECONDS': '600'}, 'JOBS_TURN_SECONDS (600) must be shorter than JOBS_STALE_SECONDS (600)'),
+            # review 4, R4-8: four fifths of 1 s in whole seconds is a budget of 0, which the closing refuses every hour
+            ({'JOBS_TIMEOUT_SECONDS': '1'}, 'JOBS_TIMEOUT_SECONDS (1) must be at least 2: the closing of probe days '
+                                            'is given four fifths of it, in whole seconds'),
             ({'JOBS_BROKER_SECONDS': '0'}, f"JOBS_BROKER_SECONDS {WHOLE}, not '0'"),
             ({'JOBS_TASKS_SECONDS': '08'}, f"JOBS_TASKS_SECONDS {WHOLE}, not '08'"),        # no octal, no leading 0
             ({'JOBS_STALE_SECONDS': 'ten'}, f"JOBS_STALE_SECONDS {WHOLE}, not 'ten'"),

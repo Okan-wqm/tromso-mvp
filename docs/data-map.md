@@ -1692,6 +1692,7 @@ The days a catch-up of probe days began with: on one clock (a time zone), the la
 - **how it works**: The days a catch-up of probe days began with on one clock, until it has closed them.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › probe_day_catch_ups
 - **constraints**: uq_probe_day_catch_ups (unique: timezone)
+- **tests that mention it**: `farm/tests/test_probe_day_catch_up.py`
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

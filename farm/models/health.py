@@ -698,8 +698,11 @@ class ClosingCatchUp(models.Model):
     """The days a catch-up of probe days began with: on one clock (a time zone), the last day that was over and not
     closed when it began. While there is one, the closing closes only those days, judged against the catch-up's
     baselines (ClosingBaseline); the step that closes the last of them removes both, and a day that became over since is
-    a closing of its own, judged against the withdrawals as they were shown then (the review of the catch-up, R1).
-    Written with the first step that leaves days to close; never shown, never changed."""
+    a closing of its own, judged against the withdrawals as the catch-up's days left them (the review of the catch-up,
+    R1): nothing is freed earlier than the run that began the catch-up, had it closed every day then, followed by the
+    normal closings (review 4, R4-4). A clock change ends it: once no place is on its clock, its days are no longer
+    pending, the catch-up ends with them not closed, and that is logged as an error (review 4, R4-5). Written with the
+    first step that leaves days to close; never shown, never changed."""
 
     id = models.BigAutoField(primary_key=True)
     created_at = models.DateTimeField(_('Begun at'), auto_now_add=True)

@@ -374,7 +374,8 @@ def tile(card, view):
     if twin is not None and twin.value is not None:
         beside = (percent(*(proof_of(twin) or (twin.value, 1))) if other == parameters.OXYGEN_PCT
                   else f'{reading_figure(twin)} mg/L')
-        beside_alert = str(twin.old_alert or twin.status)
+        seen = decided(twin)              # (its own colour where another value decided it: REVIEW-FINAL-3 F3-3)
+        beside_alert = seen.own if seen is not None else str(twin.old_alert or twin.status)
     return Tile(label, title, said, alert_of(said.tone), beside, alert_of(beside_alert))
 
 
@@ -799,6 +800,7 @@ class WaterRow:
     bar: object
     arrived: str
     alert: str
+    place: str = ''      # the point it was measured at, where that is not the card's middle (REVIEW-FINAL-3 F3-8)
 
 
 # The reasons a fitted card shows (templates/monitoring/_card_fit.html), one rule for every size of card and both looks:
@@ -959,7 +961,8 @@ def water_rows(card, view=None):
     rows = []
     for reading in water.readings.values():
         said = face(reading, card.now)
-        rows.append(WaterRow(said, bar(said), arrived(reading.at, card.now), alert_of(said.tone)))
+        place = str(reading.point) if reading.point is not None and water.point is not None and reading.point != water.point else ''
+        rows.append(WaterRow(said, bar(said), arrived(reading.at, card.now), alert_of(said.tone), place))
     if not rows:
         return ()
     per = (len(rows) + 1) // 2 if columns_for(card, view, len(rows)) == 2 else len(rows)

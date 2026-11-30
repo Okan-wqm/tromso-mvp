@@ -15,7 +15,7 @@ from core import listprops as L
 from farm.templatetags.feeding import fcr, fed_on
 from farm.templatetags.health import harvest_from
 from farm.templatetags.stock import density, fish, grams, join_codes, kilos, percent
-from farm.templatetags.water import reading_figure, sample_clock, source, status_label
+from farm.templatetags.water import decided, reading_figure, sample_clock, source, status_label
 from farm.water.evaluate import Status
 
 FCR_SAID = ('Biological feed conversion ratio: the feed given per kg of growth, dead fish credited, from stocking to the '
@@ -84,7 +84,13 @@ def value_cell(reading, latest=True, whole=False):
         sub.append(f"{said['origin']} · {said['age']}")
     if reading.old_alert:
         sub.insert(0, was_said(reading))
-    tone = VALUE_CHIP.get(reading.status)
+    # (a value whose status another fresh value decided keeps its own tone and says that value: the monitoring cards' and
+    # the drawer's one rule, farm/templatetags/water.py decided; REVIEW-FINAL-3 F3-3)
+    seen = decided(reading)
+    if seen is not None:
+        words = _('worst %(value)s · %(source)s') % {'value': seen.figure, 'source': seen.source}
+        sub.append(f'{words} · {seen.place}' if seen.place else words)
+    tone = VALUE_CHIP.get(seen.own if seen is not None else reading.status)
     return L.cell(chip=L.chip(tone, figure), sub=sub, more=more) if tone else L.cell(figure, sub=sub, more=more)
 
 

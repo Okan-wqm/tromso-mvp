@@ -707,6 +707,7 @@ class Reading:
     judged: str = Status.NOT_MEASURED
     uncovered: tuple = ()          # the species it concerns that no limit row judges it for
     worse: object = None           # the worse fresh value that decided its status (worst_fresh), else None
+    own_judged: str = ''           # its OWN judgement where `worse` decided its status (worst_fresh), else empty
     # The place's other values that take part in its status (latest: fresh, or ahead of the clock within the ingest
     # contract's hour), each judged for its fish: what an alarm on the reading clears only past (alarms/sources.py).
     deciding: tuple = ()
@@ -2443,6 +2444,7 @@ def worst_fresh(reading, others, now=None):
     if now is not None and ahead(worse.at, now):
         said = '{} {}'.format(said, _('The device clock is ahead by %(minutes)d min.') % {
             'minutes': int((worse.at - now).total_seconds() // 60)})
+    reading.own_judged = str(reading.judged)              # (what its own value says: the card's tile keeps its colour)
     reading.judged = reading.status = worse.judged
     reading.worse = worse
     reading.note = f'{reading.note} {said}' if reading.note else said

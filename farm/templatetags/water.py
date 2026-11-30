@@ -212,8 +212,9 @@ def decided(reading):
     else:
         said = _('sample') if getattr(worse.sample, 'sample', None) is not None else _('sensor')
     place = str(worse.point) if worse.point is not None and worse.point != reading.point else ''
-    found = water_read.past_bound(reading) if reading.value is not None else None
-    own = (str(Status.CRITICAL) if found[0].startswith('critical') else str(Status.WARNING)) if found else str(Status.OK)
+    # (its own judgement as worst_fresh found it before the deciding value overwrote it: one source, through the
+    # oxygen's other unit and "cannot be evaluated" too; REVIEW-FINAL-3 F3-4)
+    own = getattr(reading, 'own_judged', '') or str(Status.OK)
     return Decided(reading_figure(worse), said, place, str(reading.status), own)
 
 

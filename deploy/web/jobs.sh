@@ -9,7 +9,8 @@
 #                                   of the sensors; a day is closed once, so the hourly turn only finds new ones; a
 #                                   day per transaction, no day begun past four fifths of the time limit, the rest
 #                                   the next turn's)
-#   once a day                      sensors_housekeeping: dead letters older than 90 days; clearsessions: expired
+#   once a day                      sensors_housekeeping: dead letters older than 90 days, never one refused as too
+#                                   old (it holds a reading); clearsessions: expired
 #                                   sign-ins (Django's own)
 # A job has JOBS_TIMEOUT_SECONDS (300) at most: then it is sent SIGTERM, and SIGKILL KILL_GRACE seconds later, and
 # counts as failed, so a job that hangs holds the others up for that long and no longer. Five minutes: the longest of

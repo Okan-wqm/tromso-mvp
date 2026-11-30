@@ -6,8 +6,8 @@
 
 use crate::config::{Config, ConnCfg};
 use crate::http::{self, AppState};
-use crate::mqtt::{self, Reader};
-use crate::service::{self, Event, Settings, Shared};
+use crate::mqtt::{self, Queue, Reader};
+use crate::service::{self, Event, Room, Settings, Shared};
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -26,19 +26,19 @@ pub struct Options {
     pub ca_file: String,
     /// The queue between readers and writer; at least the broker's `max_inflight_messages` per connection.
     pub queue_capacity: usize,
+    /// The same queue's bound in payload bytes (`service::Room`).
+    pub queue_bytes: usize,
     pub http_addr: Option<SocketAddr>,
 }
 
 struct Sup {
     opts: Options,
     shared: Arc<Shared>,
-    tx: mpsc::Sender<Envelope>,
+    queue: Queue,
     readers: HashMap<Uuid, Reader>,
     generation: u64,
     config: Arc<RwLock<Option<Arc<Config>>>>,
 }
-
-use crate::service::Envelope;
 
 /// The broker password of a connection: the first line of its secret file (blank `secret_file`: no credentials).
 fn password(dir: &std::path::Path, conn: &ConnCfg) -> Result<Option<String>, String> {
@@ -71,7 +71,7 @@ impl Sup {
             pw,
             &self.opts.ca_file,
             self.generation,
-            self.tx.clone(),
+            self.queue.clone(),
             self.shared.clone(),
             self.opts.queue_capacity,
         ) {
@@ -151,7 +151,8 @@ pub async fn run(opts: Options, mut shutdown: watch::Receiver<bool>) -> Result<(
         }
         None => None,
     };
-    let mut sup = Sup { opts, shared: shared.clone(), tx, readers: HashMap::new(), generation: 0, config };
+    let queue = Queue { tx, room: Room::new(opts.queue_bytes) };
+    let mut sup = Sup { opts, shared: shared.clone(), queue, readers: HashMap::new(), generation: 0, config };
     loop {
         tokio::select! {
             r = shutdown.changed() => {

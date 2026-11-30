@@ -4747,10 +4747,10 @@ the device.
   device dialogs, their links, a binding's end); a chart's clock was already the place's.
 - **Only the readings taken there.** A place's chart, its latest value and its replay have exactly the readings taken
   while a channel was bound there: a value measured before the probe came (its last value from the previous place) is
-  never the new place's latest; on the hour tiers the whole hours of a binding come from the hour rollup and the parts
-  of an hour it only partly holds (a move at 01:30, a device taken out, a window's edge) from the raw readings
-  (`read.hours_of`, each part inside one hour: a stay from 01:30 to 02:20 is two parts), so the hour that holds a move
-  is shared by the two places and no replay frame ever reads a value measured after it.
+  never the new place's latest; on the rollup tiers the whole buckets of a binding (five minutes or an hour) come from
+  the rollup and the parts of a bucket it only partly holds (a move at 01:32, a device taken out, a window's edge) from
+  the raw readings (`read.parts_of`, each part inside one bucket: a stay from 01:30 to 02:20 is two parts by the hour),
+  so the bucket that holds a move is shared by the two places and no replay frame ever reads a value measured after it.
 - **Alarms belong to the place.** An alarm event is tied to the binding it opened under (`AlarmEvent.binding`). The
   check (`manage.py check_sensors`) looks only at channels bound now, with what they measured while bound there
   (`Binding.took`, the same rule as the latest values): a device out of the water raises nothing, the no-data clock
@@ -4767,28 +4767,95 @@ the device.
 
 ### Storage
 
-- `sensors_reading`: a hypertable in 7-day chunks, compressed after 14 days (per channel, newest first), dropped after
-  730 days; primary key (channel, time) so a redelivered message is stored once; a row carries how many messages it stands
-  for and, for more than one, their sum, lowest and highest, so every mean is exact (a sum of sums over a sum of counts,
-  never a mean of means). Quality is one bitset (`sensors/quality.py`): bad rows (out of range, device bad, maintenance,
-  simulated) are stored as evidence and left out of everything drawn or judged.
-- One continuous aggregate, per hour, built from the clean raw readings (no minute rollup: at the common one row a
-  minute it held as many rows as the raw table, failing the plan's 40 % gate, so the owner removed it). Charts take the
-  raw readings bucketed below an hour, the hour rollup up to a day, and the site's local days from the hours (a day the
-  clocks go back has 25 hours). The rollup refreshes every hour over the last 75 days and is compressed after 90; a daily
-  job takes in later readings back to the contract's late limit (728 days). The refresh never reaches back into dropped
-  raw data: TimescaleDB invalidates a dropped region and a refresh there empties the rollup (2.32.1 does,
-  `sensors.tests.test_timescale` holds it).
+- **Sensor data is never deleted by age** (the owner's rule of 2026-11-29; the sensor-tiers panel's consensus of the
+  same day, B.1). `sensors_reading` is a hypertable in 7-day chunks, compressed after 14 days (per channel, newest
+  first) and kept for ever: sensors 0017 removed the 730-day retention policy sensors 0002 had put on it (run, it
+  deleted every reading older than 730 days with no copy anywhere), on an installation made before as on a new one, and
+  the ingest contract's `retention_days` with it (contract version 2). **The late limit is 60 days** (the owner's
+  decision of the same day, sensors 0020): a message whose device time is older is refused as too old; its CHECK holds
+  it from 1 to 73 days, so every reading the ingest takes lands a day inside the rollups' 75-day refresh window (L + 1 <
+  W). A dead letter refused as too old holds readings and keeps them: its whole message (up to the ingest's 65,536
+  bytes, where other reasons keep 4,096), its own row however many come in an hour (never folded into the overflow
+  row), kept for ever (Running it). Nothing turns it back into readings yet: a backlog older than 60 days waits there
+  for a person. Primary key (channel, time) so a redelivered message is stored once; a row carries how many messages it
+  stands for and, for more than one, their sum, lowest and highest, so every mean is exact (a sum of sums over a sum of
+  counts, never a mean of means). Quality is one bitset (`sensors/quality.py`): bad rows (out of range, device bad,
+  maintenance, simulated) are stored as evidence and left out of everything drawn or judged.
+- **Two continuous aggregates**, each built from the clean raw readings on its own: per five minutes
+  (`sensors_rollup_5m`, sensors 0019) and per hour (`sensors_rollup_1h`). No minute rollup: at the common one row a
+  minute it held as many rows as the raw table, failing the plan's 40 % gate, so the owner removed it; the five-minute
+  one holds a fifth of such a channel's rows and less of a denser one. Charts take the raw readings bucketed below five
+  minutes (windows up to 10 hours at 600 buckets), the five-minute rollup up to an hour (up to 12.5 days), the hour
+  rollup up to a day, and the site's local days from the hours (a day the clocks go back has 25 hours)
+  (`read.tier_of`); a window's edge or a move inside a bucket is read from the raw readings for that part only
+  (`read.parts_of`). Each rollup is real time, refreshes over the last 75 days (every five minutes, every hour), is
+  compressed after 90 days and kept for ever; a daily job refreshes both over everything before those 75 days, so no
+  reading stays out of a rollup for more than a day. A day with no change there costs it nothing (35 ms); a write
+  there costs the whole time span the write touched, for every channel: the rollups log the span of a transaction's
+  rows per chunk, so one transaction with rows a year apart re-materialises that year of both rollups for all
+  channels (225 days at 50 channels took 242 s in the second review's measurement; it blocks neither the ingest, the
+  reads nor the policies). Only a person writes there at a late limit of 60 days (an import, a repair): one day per
+  transaction. sensors 0019 rolled the readings older than the window up once, a
+  day into the window (the first refreshes round inward to whole buckets: ending at the window's start left a bucket or
+  two out). Both are compressed per channel
+  in time order, said explicitly (sensors 0018): TimescaleDB 2.25 changed the default to no segmenting at all, and a
+  new installation on 2.32.1 got its hour rollup unsegmented, reading a year's chart 5 to 13 times slower (the panel's
+  A6); 0018 compresses any hour chunk compressed before again with the settings. No job drops raw data; were it ever
+  done by hand, a refresh over the dropped region (the daily job's, among others) would empty the rollups there
+  (2.32.1 does, `sensors.tests.test_timescale` holds it). **Known limit**: a site's local days are built from UTC
+  hours, so in a time zone 30 or 45 minutes off the hour part of an hour falls on the wrong day (none in Norway or
+  Türkiye).
+- **Checked, not trusted**: `sensors/storage.py` is the one definition of the above (no retention job on the readings
+  or a rollup and no job that calls `drop_chunks`; each rollup's refresh policy over 75 days, the daily job and the
+  compression policies there; the late limit a day inside the window; the rollups exactly the ones the code reads,
+  `read.ROLLUPS`; none of those jobs failing its last run; the readings and every rollup compressed per channel, the
+  hypertables' settings and every compressed chunk's). It cannot see a job that calls a function that calls
+  `drop_chunks`, a job or a person deleting readings by age with DELETE, nor a host cron or `pg_cron` doing either,
+  and it knows the daily job by its name. **Readings refused as too old are loud**: the heartbeat fails on any in
+  its last hour (`manage.py sensors_storage --too-old 60`, naming the device and topic and how many different
+  messages), and the device's clock alarm says it ("Messages older than the late limit (60 days) are refused and kept
+  as dead letters: the device clock is behind, or an old backlog is being replayed", also on the device list),
+  measured from the dead letters received within the device's freshness (`sensors/clock.py`, an index range: the
+  alarm pass reads it every round, and the letters are kept forever) where no good value measures the clock: a clock
+  reset to an old date gets every message refused. A skew measured from good values is kept: a right clock replaying
+  an old backlog shows its real skew, and the heartbeat line still names the refused messages. The database check
+  `sensors.W002`, `manage.py sensors_storage --check` in the heartbeat every five minutes and the go-live stack on a
+  new installation (`deploy/ci/stack.sh` data) read the rules.
+- **Every look-up of the newest reading at or before a moment has a lower time bound** (B.3): the value at a moment
+  (`read.value_at`), the water's sources (`sensors/provider.py` `values_at`), an alarm rule's rate and the replay all
+  go through `read.newest` or its SQL (`read.newest_sql`): first no further back than a week (or the look-up's own
+  floor: the binding's start, the channel's freshness), inside one constant time envelope, so TimescaleDB plans only
+  those chunks; only a look-up that found nothing there looks further, down to its own floor. A chart's raw parts are
+  one `UNION ALL` branch each with constant bounds. Same answers as before (tests against main's own queries); without
+  the bound, planning such a look-up cost 1.2 s a fresh session at ten years of chunks against 10 ms (the panel's A7).
 - Late or old readings are written one row per statement. TimescaleDB 2.17.2 silently dropped the remaining rows of a
   multi-row `INSERT ... ON CONFLICT` that met a compressed chunk; 2.32.1, the release everything runs on now, keeps
   them (`sensors/tests/test_timescale.py` pins it), and one row per statement stays the ingest's rule. Nothing in the
-  application deletes readings (retention drops whole chunks).
+  application deletes readings.
 - A value is fresh while both its device time and its receipt are within the channel's freshness (its fresh heartbeats): a
   gateway replaying an old backlog delivers values received now but measured long ago, which are not fresh.
 - The database viewer counts a hypertable by the database's estimate and leaves the readings out (billions of rows).
+- **How long the disk lasts** is the pilot's own figure: `manage.py sensors_storage --days 7` in its first week (the
+  go-live checklist; the farm's record). The panel's measured bytes a row: about 10 B compressed for a dense channel, 25
+  to 36 B for a deadband channel's rows with their runs, 118 to 134 B uncompressed (the newest 14 to 21 days). So 100
+  channels at a row a minute use about 1.5 GB a year; a channel storing every value at 1 Hz keeps 86,400 rows a day,
+  about 0.3 GB a year compressed and 0.2 GB uncompressed in its newest three weeks. Days to 80 % of the disk = (0.8 ×
+  disk − used) / growth a day; storage tiers (an archive copy, then a drop of the oldest raw chunks only once proven
+  archived) are a capacity tool for when that figure says so, not for speed.
 - Licences: compression, continuous aggregates and their policies are TimescaleDB's TSL features of the community build
   (free for an application that owns its schema, as this one; a test asserts `timescaledb.license = 'timescale'`). No new
   Python package; the credential hash is the standard library's `hashlib`.
+- **Measured** (2026-11-29, a throwaway TimescaleDB 2.32.1 container on the shared developer machine, this change's
+  migrations; a unit with 12 water channels among 132 storing every value at 1 Hz for 26 hours, written in time order
+  as the ingest leaves them, 12.4 M rows; `read.water_history`, three warm runs each, main's code then this one's on the
+  same data): the Tank › Water page of 24 hours 3.06 to 3.36 s before (its SQL 2.75 to 3.03 s), 0.60 to 0.63 s after
+  (SQL 0.29 to 0.31 s); of 3 days 3.23 to 3.32 s and 0.56 to 0.64 s; one chart of 24 hours 223 to 263 ms and 42 to 50
+  ms. Up to 10 hours both read the raw readings (12 charts: 6 hours 1.1 to 1.5 s, 10 hours 1.4 to 1.8 s). The page's
+  rest is its 79 queries, eleven a chart (one query a page is the panel's next step, not done here). The five-minute
+  rollup of those 26 hours: 41,316 rows and 6.8 MB against 12.4 M rows and 1,232 MB of readings, built once in 13 s.
+  At 157 chunks (three years) a look-up of the value at a moment planned in 91 to 109 ms in a fresh session without its
+  lower bound and in 5.7 to 6.1 ms with it; a month's chart with its raw edges joined by OR in 90 to 114 ms, as UNION
+  ALL in 8.8 to 9.9 ms (the same rows). On the development data the 24-hour page took 8.5 s (the panel's A4).
 
 ### Running it
 
@@ -4806,8 +4873,16 @@ the device.
   or the system, a simulator credential with its secret shown once); it is idempotent, touches only what it made (found
   again by its connection's client id, its format's name and its credential's user name), and `--remove` deletes exactly that.
 - `manage.py check_sensors [--loop 60]` checks the alarm rules; `manage.py check --database default` warns of a channel of
-  a judged water quantity without an active "No fresh value" rule (`sensors.W001`); `manage.py sensors_housekeeping` (daily) deletes dead
-  letters older than 90 days.
+  a judged water quantity without an active "No fresh value" rule (`sensors.W001`) and of the sensor data's storage
+  (`sensors.W002`, Storage); `manage.py sensors_housekeeping` (daily) deletes dead letters older than 90 days, never
+  one refused as too old (it holds a reading, kept for ever like the readings).
+- `manage.py sensors_storage --check` checks the sensor data's storage (Storage: no job deletes it by age, the readings
+  and every rollup compressed per channel), one line and exit 0 when it holds, a line per problem and exit 1 when not;
+  the heartbeat runs it every five minutes. `manage.py sensors_storage [--days 7]`, the pilot's week-1 measurement,
+  prints the stored rows (good and bad) per channel and UTC day over the last whole days, each channel's mean a day and
+  how it is stored, and the readings', the rollups' and the database's bytes on disk. `--too-old MINUTES` names each
+  device and topic whose messages were refused as too old in the last MINUTES and exits 1 (the heartbeat, every five
+  minutes, `HEARTBEAT_TOO_OLD_MINUTES`). All of it only reads, in a read-only transaction.
 - `manage.py bench_sensors --confirm-database NAME` writes synthetic readings into a database named on the command line
   (never a farm's) and prints the storage and read figures, the replay's page and its diagrams included (`--frames`,
   `--measure-only` to time rows already there, refreshed and compressed).
@@ -4817,7 +4892,8 @@ the device.
 
 - 10 channels × 2 years at one row a minute, refreshed and compressed as in use: a chart of one channel over the whole
   span 71-131 ms; ten channels over seven days in 15-minute buckets from the raw readings 196-379 ms (the plan's 300 ms
-  is met only on a quiet machine); the replay of seven days hourly 15-37 ms; the latest values of ten channels 29-50 ms.
+  is met only on a quiet machine; measured before sensors 0019, since which they come from the five-minute rollup:
+  Storage); the replay of seven days hourly 15-37 ms; the latest values of ten channels 29-50 ms.
 - 4 channels × 30 days at one row a minute: one replay page of 2 000 frames at one minute, the readings in one query,
   69-218 ms. At one stored row a second (4 channels × 3 days) the same page takes 1.2-2.1 s (its 33 hours hold 480 000
   rows); a lookup per frame and channel is 0.6-0.9 s. Neither meets 300 ms at that rate.
@@ -7712,11 +7788,12 @@ under the wrong kind, fails.
 | `run_alarms` | alarms | product | One pass of the alarms and one round through the outbox, now: opens, clears, notifies, escalates, sends | An operator; the worker runs the same for as long as it runs |
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
 | `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs (`deploy/web/jobs.sh`, the compose service `jobs`), every hour (the pages only read and say when it is behind) |
-| `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago | The server's jobs, once a day |
+| `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings) | The server's jobs, once a day |
+| `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); with `--too-old MINUTES` the devices whose messages were refused as too old lately (exit 1 when any); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
 | `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | The server's jobs, every minute; an operator after the sensors configuration changed (the broker reloads the files) |
 | `sensors_ingest_role` | sensors | product | Lets the ingest's database role sign in with the password in a file, or stops it | An operator, at set-up |
 | `hr_roles` | hr | product | Creates the Production manager and Production worker roles when missing | An operator, at set-up |
-| `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add; names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
+| `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add (inside a `SeparateDatabaseAndState` too; a migration that puts the rows right itself first names the CHECK in its `corrects`); names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
 | `private_log_values` | core | product | The conversion of migration `core/0011` again: plain values under private labels in the activity log made private (`--dry-run`) | The database administrator (docs/erasure.md) |
 | `erase_stranger_address` | core | product | Erases, on the data-protection officer's instruction, an address an invitation was mis-sent to: in `account_mails` and in the activity log's rows of the account (a dry run unless `--apply`; it checks only that no account has the address now) | The database administrator (docs/erasure.md, step 8) |
 | `core_rev_drop_hypertable_triggers` | core | product | Drops the revision triggers of every tracked hypertable before a TimescaleDB update (which cannot rename a chunk's constraint trigger); drops nothing and names it when another constraint trigger sits on a hypertable | `deploy/scripts/timescaledb-move.sh`, before `ALTER EXTENSION timescaledb UPDATE`; `core_rev_repair` after it (Revisions) |

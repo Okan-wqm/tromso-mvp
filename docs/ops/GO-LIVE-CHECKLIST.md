@@ -61,6 +61,14 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
       without its certificate refused.
 - [ ] The broker connection on the Sensors pages (host `mosquitto`, port 1883, user `ingest`, secret `mqtt_ingest`);
       readings arriving for every channel; no dead letters piling up.
+- [ ] `dc exec jobs python manage.py sensors_storage --check` prints "ok": no job deletes sensor data by age, the
+      readings and every rollup compressed per channel.
+- [ ] **Pilot week 1** (seven whole days after the first readings): `dc exec jobs python manage.py sensors_storage
+      --days 7` (it only reads) saved into the farm's record: the stored rows per channel and day, each channel's mean,
+      the bytes on disk and a row. From them, in the record: the rows a day of the whole farm, the readings' bytes a
+      row, the growth a day, and the days until the disk reaches 80 % (README, Sensors, Storage). Every channel storing
+      far more than its heartbeat says (one storing `every value` at 1 Hz keeps 86,400 rows a day) is named there, for
+      the owner's decision on the channels that store every value.
 
 ## Alarms
 

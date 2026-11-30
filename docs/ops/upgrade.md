@@ -226,8 +226,8 @@ first failure:
    - **each scheduled job fails once at the update** (`cannot drop portal "" while it is being set up`, SQLSTATE
      24000, in `timescaledb_information.job_errors`): that is expected. The script then makes every job due now and
      waits until each has run again with `Success` (`timescaledb_information.job_stats`), up to `JOB_WAIT_SECONDS`
-     (300): that is the recovery. The retention job is one of them: it drops what the retention policy drops anyway
-     (readings older than 730 days).
+     (300): that is the recovery. None of them deletes data: sensors 0017 removed the readings' retention policy, and
+     `manage.py sensors_storage --check` fails on one.
 
 Then `docker compose up -d db` is no longer harmful; start the dev server (CLAUDE.md), `docker compose --profile
 sensors up -d`, `manage.py check --database default` quiet, and **the ingest writing**: after two minutes

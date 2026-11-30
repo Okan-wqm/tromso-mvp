@@ -25,6 +25,13 @@
 # so a hung `docker compose exec` cannot silence the whole heartbeat (the monitor would only see the pings stop).
 #   probe days  no catch-up of the probe days under way for more than HEARTBEAT_CATCHUP_HOURS (6)
 #   sensors     a reading stored within HEARTBEAT_SILENCE_MINUTES (30); 0 turns it off (a farm without sensors yet)
+#   storage     the sensor data's storage as it must be (manage.py sensors_storage --check, in the jobs service): no job
+#               deletes sensor data by age (no retention policy, no job calling drop_chunks), the rollups' refresh,
+#               compression and daily jobs there and none failing, the late limit inside their window, the readings and
+#               every rollup compressed per channel
+#   too old     no message refused as too old in the last HEARTBEAT_TOO_OLD_MINUTES (60; 0 turns it off): each such
+#               message is kept whole as a dead letter, but its readings are not stored (manage.py sensors_storage
+#               --too-old names the devices)
 set -u
 cd "$(dirname "$0")/.." || exit 1
 ENV_FILE=${ENV_FILE:-farm.env}
@@ -41,6 +48,7 @@ JOB_LATE_MINUTES=$(setting HEARTBEAT_JOB_LATE_MINUTES 60)
 SILENCE_MINUTES=$(setting HEARTBEAT_SILENCE_MINUTES 30)
 REQUIRE_DEADMAN=$(setting HEARTBEAT_REQUIRE_DEADMAN 0)
 CATCHUP_HOURS=$(setting HEARTBEAT_CATCHUP_HOURS 6)
+TOO_OLD_MINUTES=$(setting HEARTBEAT_TOO_OLD_MINUTES 60)
 URL=$(setting HEARTBEAT_URL '')
 FAIL_URL=$(setting HEARTBEAT_FAIL_URL '')
 report=""
@@ -164,6 +172,20 @@ if [ "$SILENCE_MINUTES" -gt 0 ]; then
     ''|*[!0-9]*) bad "sensors: the database could not be asked ($age)" ;;
     *) if [ "$age" -le "$SILENCE_MINUTES" ]; then ok "sensors: last reading $age min ago"
        else bad "sensors: last reading $age min ago, limit $SILENCE_MINUTES min"; fi ;;
+  esac
+fi
+
+storage=$($COMPOSE exec -T jobs python manage.py sensors_storage --check 2>&1)
+case "$storage" in
+  ok*) ok "sensors storage: no job deletes sensor data by age; every rollup compressed per channel" ;;
+  *) bad "sensors storage: $(echo "$storage" | grep -v '^$' | tr '\n' ' ')" ;;
+esac
+
+if [ "$TOO_OLD_MINUTES" -gt 0 ]; then
+  too_old=$(call $COMPOSE exec -T jobs python manage.py sensors_storage --too-old "$TOO_OLD_MINUTES")
+  case "$too_old" in
+    ok*) ok "sensors: no message refused as too old in the last $TOO_OLD_MINUTES min" ;;
+    *) bad "sensors: readings refused as too old: $(echo "$too_old" | grep -v '^$' | tr '\n' ' ')" ;;
   esac
 fi
 

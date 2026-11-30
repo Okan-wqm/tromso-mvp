@@ -333,6 +333,17 @@ data() {
     FROM show_chunks('sensors_reading', older_than => interval '14 days') AS c"
   psql_as balik_owner db_owner_password "SELECT count(*), count(*) FILTER (WHERE is_compressed)
     FROM timescaledb_information.chunks WHERE hypertable_name = 'sensors_reading'"
+  say "the sensor data's storage on a new installation (sensors/storage.py): no job deletes it by age, the readings and"
+  say "every rollup compressed per channel, set explicitly (TimescaleDB 2.25 and later segment nothing by default)"
+  psql_as balik_owner db_owner_password "SELECT job_id, proc_name, coalesce(hypertable_name, '') FROM timescaledb_information.jobs
+    ORDER BY job_id"
+  psql_as balik_owner db_owner_password "SELECT coalesce(c.view_name, s.hypertable_name), s.attname,
+    coalesce(s.segmentby_column_index::text, '-'), coalesce(s.orderby_column_index::text, '-')
+    FROM timescaledb_information.compression_settings s LEFT JOIN timescaledb_information.continuous_aggregates c
+      ON c.materialization_hypertable_name = s.hypertable_name ORDER BY 1, 2"
+  "${DC[@]}" run --rm -T manage python manage.py sensors_storage --check
+  say "the pilot's week-1 measurement runs and reads (manage.py sensors_storage, the go-live checklist)"
+  "${DC[@]}" run --rm -T manage python manage.py sensors_storage --days 7
 }
 
 catchup() {

@@ -813,6 +813,10 @@ msgid "%(days)d d ago"
 msgstr "%(days)d d siden"
 
 #, python-format
+msgid "%(days)d days"
+msgstr "%(days)d dager"
+
+#, python-format
 msgid "%(days)s day late"
 msgid_plural "%(days)s days late"
 msgstr[0] "%(days)s dag for sent"
@@ -2727,12 +2731,14 @@ msgstr "En melding har høyst %(count)d tegn."
 
 msgid ""
 "A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones "
-"per connection and hour the rest are counted on one row. Readings are never refused for the dead "
-"letters’ sake. Kept 90 days."
+"per connection and hour the rest are counted on one row, but never one refused as too old: it "
+"holds readings, keeps its whole message on a row of its own and is kept for ever. Readings are "
+"never refused for the dead letters’ sake. The others are kept 90 days."
 msgstr ""
 "En melding innhentingen ikke kunne lagre, beholdes her sammen med hvor ofte den kom. Utover 1000 "
-"nye per tilkobling og time telles resten på én rad. Avlesninger avvises aldri for de ulagrede "
-"meldingenes skyld. Beholdes i 90 dager."
+"nye per tilkobling og time telles resten på én rad, men aldri en som avvises som for gammel: den "
+"inneholder avlesninger, beholder hele meldingen på en egen rad og beholdes for alltid. "
+"Avlesninger avvises aldri for de ulagrede meldingenes skyld. De andre beholdes i 90 dager."
 
 msgid "A monthly task repeats on a day of the month; the others on none."
 msgstr "En månedlig oppgave gjentas på en dag i måneden; de andre på ingen."
@@ -6756,6 +6762,9 @@ msgstr "Last ned rådataene (CSV)"
 msgid "Download the rows below as CSV, up to %(limit)s rows"
 msgstr "Last ned radene nedenfor som CSV, opptil %(limit)s rader"
 
+msgid "Download the whole message"
+msgstr "Last ned hele meldingen"
+
 msgid "Draft"
 msgstr "Utkast"
 
@@ -10450,6 +10459,14 @@ msgstr "Melding slettet"
 msgid "Messages"
 msgstr "Meldinger"
 
+#, python-format
+msgid ""
+"Messages older than the late limit (%(amount)s) are refused and kept as dead letters: the device "
+"clock is behind, or an old backlog is being replayed"
+msgstr ""
+"Meldinger eldre enn grensen for sen ankomst (%(amount)s) avvises og beholdes som ulagrede "
+"meldinger: enhetsklokken går etter, eller en gammel kø spilles av på nytt"
+
 msgid "Messages the database refused"
 msgstr "Meldinger databasen avviste"
 
@@ -12035,11 +12052,11 @@ msgstr "Olje"
 msgid "Older"
 msgstr "Eldre"
 
+msgid "Older than the late limit"
+msgstr "Eldre enn grensen for sen ankomst"
+
 msgid "Older than the newest stored value of the channel when it arrived."
 msgstr "Eldre enn kanalens nyeste lagrede verdi da den kom."
-
-msgid "Older than the raw data is kept"
-msgstr "Eldre enn rådata beholdes"
 
 #, python-format
 msgid ""
@@ -13495,9 +13512,6 @@ msgstr "Vurdering"
 
 msgid "Ration"
 msgstr "Rasjon"
-
-msgid "Raw retention (days)"
-msgstr "Lagringstid for rådata (dager)"
 
 msgid "Read"
 msgstr "Les"
@@ -21142,6 +21156,9 @@ msgstr "innsendt rapportinnhold"
 msgid "filed report contents"
 msgstr "innsendte rapportinnhold"
 
+msgid "five-minute summaries"
+msgstr "femminuttssammendrag"
+
 msgid "flipped on this page"
 msgstr "byttet på denne siden"
 
@@ -22193,6 +22210,9 @@ msgstr "panelets standard"
 
 msgid "the close view is the full scale here: the water is far past a limit"
 msgstr "nærbildet er full skala her: vannet er langt forbi en grense"
+
+msgid "the first 4096 shown"
+msgstr "de første 4096 vises"
 
 #, python-format
 msgid "the fish may leave the farm from %(date)s"

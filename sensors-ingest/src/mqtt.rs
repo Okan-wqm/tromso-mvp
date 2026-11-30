@@ -1,23 +1,34 @@
-//! The MQTT side (plan S7c): one reader per broker connection. It polls the rumqttc event loop on its own task at all
-//! times (PINGREQ and PUBACK only leave through `poll`), turns each PUBLISH into an `Envelope` and puts it on the
-//! bounded queue. Spike S0e: with manual acks the broker stops at `max_inflight_messages` unacknowledged QoS 1
-//! messages, so for QoS 1 the queue is the brake and the reader may wait on it; QoS 0 is not windowed by the broker, so
-//! a QoS 0 message that finds the queue full is counted (`qos0_dropped`) and logged, never waited on.
+//! The MQTT side (plan S7c): one reader per broker connection. It turns each PUBLISH into an `Envelope` and puts it on
+//! the queue to the writer, bounded in messages (`INGEST_QUEUE`) and in payload bytes (`service::Room`,
+//! `INGEST_QUEUE_BYTES`). Spike S0e: with manual acks the broker stops at `max_inflight_messages` unacknowledged QoS 1
+//! messages (and, the bundled one, at `max_inflight_bytes`), so for QoS 1 the queue is the brake.
+//!
+//! The reader keeps polling the rumqttc event loop while the queue has no place or no room (REVIEW-impl-4 I1): PINGREQ
+//! and every PUBACK leave only through `poll`, and a reader that stopped polling for 1.5 x keepalive was dropped by the
+//! broker, which threw away the PUBACKs of batches already committed (rumqttc drops queued PUBACKs on a connection
+//! error) and had the whole window written again, in a loop while each commit took that long. So a QoS 1 message that
+//! finds no place or no room is parked on the reader (`Parked`, in arrival order, unacknowledged) and queued in order
+//! as room frees, while `poll` goes on; a QoS 0 message is never parked: finding no place, no room or messages parked
+//! before it, it is dropped and counted (`qos0_dropped`). Only past the parked bound (`PARK_MESSAGES`, `PARK_BYTES`:
+//! the bundled broker's session window, so never with it) does a reader wait without polling.
 //!
 //! Subscriptions and the clean stop go through the client (`Control`), never by cancelling a `poll` in flight.
 
 use crate::config::ConnCfg;
 use crate::pipeline::Msg;
-use crate::service::{Acker, Envelope, Shared};
+use crate::service::{Acker, Envelope, Room, Shared};
 use crate::ts::Ts;
 use rumqttc::{
     AsyncClient, Event, EventLoop, MqttOptions, Outgoing, Packet, Publish, QoS, TlsConfiguration, Transport,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
+use std::future::Future;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tokio::sync::OwnedSemaphorePermit;
 use tokio::sync::mpsc;
+use tokio::sync::mpsc::Permit;
 use tokio::sync::mpsc::error::TrySendError;
 use uuid::Uuid;
 
@@ -25,10 +36,28 @@ use uuid::Uuid;
 /// sends and never loops on a redelivered large message).
 pub const MAX_PACKET: usize = 300 * 1024;
 
+/// The most QoS 1 messages one reader parks while the queue has no place or no room: the bundled broker's session
+/// window (`max_inflight_messages`, mosquitto.conf; a test holds them equal or above), which is all it sends a session
+/// unacknowledged, so with it a reader never stops polling. Past this (an external broker with a larger window) the
+/// reader waits for the queue without polling, as before I1.
+pub const PARK_MESSAGES: usize = 20_000;
+
+/// The most payload bytes one reader parks: the bundled broker's `max_inflight_bytes` (64 MiB), for the same reason.
+pub const PARK_BYTES: usize = 64 * 1024 * 1024;
+
+/// The queue to the writer: its sender and its room in payload bytes.
+#[derive(Clone)]
+pub struct Queue {
+    pub tx: mpsc::Sender<Envelope>,
+    pub room: Room,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Forwarded {
     Queued,
-    /// QoS 0 and the queue was full: counted and dropped.
+    /// QoS 1 and no place, no room, or messages parked before it: parked on the reader, unacknowledged.
+    Parked,
+    /// QoS 0 and no place, no room, or messages parked before it: counted and dropped.
     DroppedQos0,
     /// The service is stopping: not queued and not acknowledged (QoS 1 is redelivered by the broker).
     Stopping,
@@ -36,28 +65,118 @@ pub enum Forwarded {
     Closed,
 }
 
-/// Puts one envelope on the queue following the rules above.
-pub async fn forward(tx: &mpsc::Sender<Envelope>, env: Envelope, shared: &Shared) -> Forwarded {
-    if shared.stopping.load(Ordering::SeqCst) {
-        return Forwarded::Stopping;
+/// A place on the queue and room for a payload, both taken now, or why not.
+enum Space<'a> {
+    Ready(OwnedSemaphorePermit, Permit<'a, Envelope>),
+    Lacking,
+    Closed,
+}
+
+fn space(queue: &Queue, len: usize) -> Space<'_> {
+    let Some(room) = queue.room.try_take(len) else { return Space::Lacking };
+    match queue.tx.try_reserve() {
+        Ok(place) => Space::Ready(room, place),
+        Err(TrySendError::Full(())) => Space::Lacking,
+        Err(TrySendError::Closed(())) => Space::Closed,
     }
-    if env.qos0 {
-        return match tx.try_send(env) {
-            Ok(()) => Forwarded::Queued,
-            Err(TrySendError::Full(_)) => {
-                let n = shared.qos0_dropped.fetch_add(1, Ordering::SeqCst) + 1;
-                if n.is_power_of_two() {
-                    tracing::warn!(dropped_total = n, "queue full: QoS 0 message dropped (QoS 0 has no redelivery)");
+}
+
+/// The QoS 1 messages a reader holds, in arrival order and unacknowledged, while the queue has no place or no room
+/// for them; queued in that order as room frees (`send_one`), so nothing overtakes them.
+#[derive(Default)]
+pub struct Parked {
+    list: VecDeque<Envelope>,
+    bytes: usize,
+}
+
+impl Parked {
+    /// A message just received: queued now when there is a place and room and nothing parked before it; otherwise a
+    /// QoS 1 message is parked and a QoS 0 one dropped and counted. Never waits.
+    pub fn offer(&mut self, queue: &Queue, mut env: Envelope, shared: &Shared) -> Forwarded {
+        if shared.stopping.load(Ordering::SeqCst) {
+            return Forwarded::Stopping;
+        }
+        let len = env.msg.payload.len();
+        if self.list.is_empty() {
+            match space(queue, len) {
+                Space::Ready(room, place) => {
+                    env.room = Some(room);
+                    place.send(env);
+                    return Forwarded::Queued;
                 }
-                Forwarded::DroppedQos0
+                Space::Closed => return Forwarded::Closed,
+                Space::Lacking => {}
             }
-            Err(TrySendError::Closed(_)) => Forwarded::Closed,
+        }
+        if env.qos0 {
+            return dropped_qos0(shared);
+        }
+        self.bytes = self.bytes.saturating_add(len);
+        self.list.push_back(env);
+        Forwarded::Parked
+    }
+
+    /// Waits for a place and room for the oldest parked message and queues it. Cancel-safe: the message leaves the
+    /// list only once both are held, and a cancelled wait gives back what it took. Never ends while nothing is parked
+    /// or the service is stopping (a parked message is then never queued nor acknowledged: the broker redelivers it).
+    pub async fn send_one(&mut self, queue: &Queue, shared: &Shared) -> Forwarded {
+        let Some(len) = self.list.front().map(|e| e.msg.payload.len()) else {
+            return std::future::pending().await;
         };
+        if shared.stopping.load(Ordering::SeqCst) {
+            return std::future::pending().await;
+        }
+        let room = queue.room.take(len).await;
+        let Ok(place) = queue.tx.reserve().await else { return Forwarded::Closed };
+        if shared.stopping.load(Ordering::SeqCst) {
+            return std::future::pending().await;
+        }
+        if let Some(mut env) = self.list.pop_front() {
+            self.bytes = self.bytes.saturating_sub(len);
+            env.room = room;
+            place.send(env);
+        }
+        Forwarded::Queued
     }
-    match tx.send(env).await {
-        Ok(()) => Forwarded::Queued,
-        Err(_) => Forwarded::Closed,
+
+    /// At the bound (`PARK_MESSAGES`, `PARK_BYTES`): the reader waits for the queue without polling.
+    pub fn full(&self) -> bool {
+        self.list.len() >= PARK_MESSAGES || self.bytes >= PARK_BYTES
     }
+
+    pub fn len(&self) -> usize {
+        self.list.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.list.is_empty()
+    }
+}
+
+/// Runs `work` to its end (a `poll`, a back-off sleep: never cancelled) while queueing parked messages as room frees.
+/// None when the writer is gone.
+async fn alongside<T>(work: impl Future<Output = T>, parked: &mut Parked, queue: &Queue, shared: &Shared) -> Option<T> {
+    tokio::pin!(work);
+    loop {
+        tokio::select! {
+            biased;
+            out = &mut work => return Some(out),
+            sent = parked.send_one(queue, shared) => {
+                if sent == Forwarded::Closed {
+                    return None;
+                }
+            }
+        }
+    }
+}
+
+/// A QoS 0 message that found no place, no room or messages parked before it: counted and dropped (no redelivery).
+fn dropped_qos0(shared: &Shared) -> Forwarded {
+    let n = shared.qos0_dropped.fetch_add(1, Ordering::SeqCst) + 1;
+    if n.is_power_of_two() {
+        tracing::warn!(dropped_total = n, "queue full: QoS 0 message dropped (QoS 0 has no redelivery)");
+    }
+    Forwarded::DroppedQos0
 }
 
 /// The session options of a connection: persistent session, manual acks, the packet limit, a request queue large
@@ -149,7 +268,7 @@ pub fn spawn(
     password: Option<String>,
     ca_file: &str,
     generation: u64,
-    tx: mpsc::Sender<Envelope>,
+    queue: Queue,
     shared: Arc<Shared>,
     queue_capacity: usize,
 ) -> Result<Reader, String> {
@@ -159,7 +278,8 @@ pub fn spawn(
     }
     let (client, el) = AsyncClient::new(opts, queue_capacity.saturating_mul(2).max(20_000));
     let topics = Arc::new(Mutex::new(conn.topics().into_iter().collect::<BTreeSet<_>>()));
-    let task = tokio::spawn(read_loop(conn.connection_id, el, client.clone(), topics.clone(), generation, tx, shared));
+    let task =
+        tokio::spawn(read_loop(conn.connection_id, el, client.clone(), topics.clone(), generation, queue, shared));
     Ok(Reader { connection_id: conn.connection_id, session_key: conn.session_key(), client, topics, task })
 }
 
@@ -177,14 +297,28 @@ async fn read_loop(
     client: AsyncClient,
     topics: Arc<Mutex<BTreeSet<String>>>,
     generation: u64,
-    tx: mpsc::Sender<Envelope>,
+    queue: Queue,
     shared: Arc<Shared>,
 ) {
     let mut backoff = Duration::from_millis(500);
+    let mut parked = Parked::default();
     loop {
-        match el.poll().await {
+        if parked.full() {
+            // past the parked bound (only a broker whose window is larger than it): wait for the queue without polling
+            if parked.send_one(&queue, &shared).await == Forwarded::Closed {
+                tracing::info!(connection = %id, "queue closed: reader ends");
+                return;
+            }
+            continue;
+        }
+        let Some(event) = alongside(el.poll(), &mut parked, &queue, &shared).await else {
+            tracing::info!(connection = %id, "queue closed: reader ends");
+            return;
+        };
+        match event {
             Ok(Event::Incoming(Packet::ConnAck(ack))) => {
                 backoff = Duration::from_millis(500);
+                shared.sessions.fetch_add(1, Ordering::SeqCst);
                 set_connected(&shared, id, true);
                 let list: Vec<String> = match topics.lock() {
                     Ok(g) => g.iter().cloned().collect(),
@@ -211,7 +345,9 @@ async fn read_loop(
                 };
                 let ack: Option<Box<dyn Acker>> =
                     if qos0 { None } else { Some(Box::new(MqttAck { client: client.clone(), publish: p })) };
-                if forward(&tx, Envelope { generation, qos0, msg, ack }, &shared).await == Forwarded::Closed {
+                if parked.offer(&queue, Envelope { generation, qos0, msg, ack, room: None }, &shared)
+                    == Forwarded::Closed
+                {
                     tracing::info!(connection = %id, "queue closed: reader ends");
                     return;
                 }
@@ -225,7 +361,10 @@ async fn read_loop(
             Err(e) => {
                 set_connected(&shared, id, false);
                 tracing::warn!(connection = %id, error = %e, retry_in_ms = backoff.as_millis() as u64, "broker connection failed");
-                tokio::time::sleep(backoff).await;
+                if alongside(tokio::time::sleep(backoff), &mut parked, &queue, &shared).await.is_none() {
+                    tracing::info!(connection = %id, "queue closed: reader ends");
+                    return;
+                }
                 backoff = (backoff * 2).min(Duration::from_secs(30));
             }
         }
@@ -250,60 +389,226 @@ mod tests {
     }
 
     fn env(qos0: bool, acks: &Arc<AtomicU64>) -> Envelope {
+        sized(qos0, acks, 2)
+    }
+
+    fn sized(qos0: bool, acks: &Arc<AtomicU64>, len: usize) -> Envelope {
         Envelope {
             generation: 0,
             qos0,
-            msg: Msg { connection_id: Uuid::nil(), topic: "t".into(), payload: b"{}".to_vec(), received_at: Ts::now() },
+            msg: Msg {
+                connection_id: Uuid::nil(),
+                topic: "t".into(),
+                payload: vec![b'x'; len],
+                received_at: Ts::now(),
+            },
             ack: if qos0 { None } else { Some(Box::new(Count(acks.clone()))) },
+            room: None,
         }
     }
 
-    #[tokio::test]
-    async fn qos0_finding_the_queue_full_is_counted_and_dropped_never_waited_on() {
-        let shared = Shared::default();
-        let acks = Arc::new(AtomicU64::new(0));
-        let (tx, mut rx) = mpsc::channel(2);
-        assert_eq!(forward(&tx, env(true, &acks), &shared).await, Forwarded::Queued);
-        assert_eq!(forward(&tx, env(false, &acks), &shared).await, Forwarded::Queued);
-        let r = tokio::time::timeout(Duration::from_millis(200), forward(&tx, env(true, &acks), &shared)).await;
-        assert_eq!(r, Ok(Forwarded::DroppedQos0));
-        assert_eq!(shared.qos0_dropped.load(Ordering::SeqCst), 1);
-        assert!(rx.recv().await.is_some());
+    fn queue(places: usize, bytes: usize) -> (Queue, mpsc::Receiver<Envelope>) {
+        let (tx, rx) = mpsc::channel(places);
+        (Queue { tx, room: Room::new(bytes) }, rx)
+    }
+
+    fn payload(e: &Envelope) -> usize {
+        e.msg.payload.len()
     }
 
     #[tokio::test]
-    async fn qos1_waits_for_room_and_is_never_dropped() {
-        let shared = Arc::new(Shared::default());
+    async fn a_message_is_queued_at_once_when_there_is_a_place_and_room_and_nothing_parked() {
+        let shared = Shared::default();
         let acks = Arc::new(AtomicU64::new(0));
-        let (tx, mut rx) = mpsc::channel(1);
-        assert_eq!(forward(&tx, env(false, &acks), &shared).await, Forwarded::Queued);
-        let (tx2, sh2, acks2) = (tx.clone(), shared.clone(), acks.clone());
-        let waiting = tokio::spawn(async move { forward(&tx2, env(false, &acks2), &sh2).await });
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        assert!(!waiting.is_finished(), "a QoS 1 message waits for room");
-        assert!(rx.recv().await.is_some());
-        assert_eq!(waiting.await.unwrap(), Forwarded::Queued);
-        assert_eq!(shared.qos0_dropped.load(Ordering::SeqCst), 0);
+        let (q, mut rx) = queue(2, 1000);
+        let mut parked = Parked::default();
+        assert_eq!(parked.offer(&q, sized(false, &acks, 300), &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(true, &acks, 200), &shared), Forwarded::Queued);
+        assert_eq!(q.room.free(), 500);
+        assert!(parked.is_empty());
+        assert_eq!(rx.recv().await.as_ref().map(payload), Some(300));
+        assert_eq!(q.room.free(), 800, "the room comes back when the writer takes it");
+        assert_eq!(acks.load(Ordering::SeqCst), 0, "nothing is acknowledged by the reader");
+    }
+
+    #[tokio::test]
+    async fn qos1_finding_no_place_is_parked_and_queued_in_order_once_a_place_frees() {
+        let shared = Shared::default();
+        let acks = Arc::new(AtomicU64::new(0));
+        let (q, mut rx) = queue(1, 1000);
+        let mut parked = Parked::default();
+        assert_eq!(parked.offer(&q, sized(false, &acks, 1), &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 2), &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 3), &shared), Forwarded::Parked);
+        assert_eq!(parked.len(), 2);
+        let waiting = tokio::time::timeout(Duration::from_millis(100), parked.send_one(&q, &shared)).await;
+        assert!(waiting.is_err(), "no place: it waits");
+        assert_eq!(parked.len(), 2, "a cancelled wait keeps the message");
+        let mut got = vec![rx.recv().await.as_ref().map(payload)];
+        for _ in 0..2 {
+            assert_eq!(parked.send_one(&q, &shared).await, Forwarded::Queued);
+            got.push(rx.recv().await.as_ref().map(payload));
+        }
+        assert_eq!(got, [Some(1), Some(2), Some(3)]);
+        assert!(parked.is_empty());
+        assert_eq!((shared.qos0_dropped.load(Ordering::SeqCst), acks.load(Ordering::SeqCst)), (0, 0));
+    }
+
+    #[tokio::test]
+    async fn qos1_finding_no_room_for_its_bytes_is_parked_while_places_are_free() {
+        let shared = Shared::default();
+        let acks = Arc::new(AtomicU64::new(0));
+        let (q, mut rx) = queue(100, 1000);
+        let mut parked = Parked::default();
+        assert_eq!(parked.offer(&q, sized(false, &acks, 800), &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 800), &shared), Forwarded::Parked);
+        assert_eq!(q.room.free(), 200);
+        let first = rx.recv().await.unwrap();
+        let waiting = tokio::time::timeout(Duration::from_millis(100), parked.send_one(&q, &shared)).await;
+        assert!(waiting.is_err(), "taken off the queue but not dropped yet: its room is still held");
+        assert_eq!(q.room.free(), 200, "a cancelled wait gives back the room it had taken");
+        drop(first);
+        assert_eq!(parked.send_one(&q, &shared).await, Forwarded::Queued);
+        assert_eq!(q.room.free(), 200);
+        assert_eq!(rx.recv().await.as_ref().map(payload), Some(800));
+        assert_eq!(q.room.free(), 1000);
+    }
+
+    #[tokio::test]
+    async fn a_later_message_never_overtakes_a_parked_one() {
+        let shared = Shared::default();
+        let acks = Arc::new(AtomicU64::new(0));
+        let (q, mut rx) = queue(100, 1000);
+        let mut parked = Parked::default();
+        assert_eq!(parked.offer(&q, sized(false, &acks, 900), &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 500), &shared), Forwarded::Parked);
+        // room for 10 bytes and a place: still parked behind the 500
+        assert_eq!(parked.offer(&q, sized(false, &acks, 10), &shared), Forwarded::Parked);
+        // a QoS 0 message behind parked ones is dropped and counted, never queued ahead of them
+        assert_eq!(parked.offer(&q, sized(true, &acks, 10), &shared), Forwarded::DroppedQos0);
+        assert_eq!(shared.qos0_dropped.load(Ordering::SeqCst), 1);
+        drop(rx.recv().await);
+        assert_eq!(parked.send_one(&q, &shared).await, Forwarded::Queued);
+        assert_eq!(parked.send_one(&q, &shared).await, Forwarded::Queued);
+        let got = [rx.recv().await.as_ref().map(payload), rx.recv().await.as_ref().map(payload)];
+        assert_eq!(got, [Some(500), Some(10)]);
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn qos0_finding_no_place_or_no_room_is_dropped_and_counted_never_parked() {
+        let shared = Shared::default();
+        let acks = Arc::new(AtomicU64::new(0));
+        let (q, mut rx) = queue(1, 1000);
+        let mut parked = Parked::default();
+        assert_eq!(parked.offer(&q, sized(true, &acks, 900), &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(true, &acks, 900), &shared), Forwarded::DroppedQos0); // no room
+        drop(rx.recv().await);
+        let (q2, _rx2) = queue(1, 1000);
+        assert_eq!(parked.offer(&q2, sized(true, &acks, 1), &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q2, sized(true, &acks, 1), &shared), Forwarded::DroppedQos0); // no place
+        assert_eq!(shared.qos0_dropped.load(Ordering::SeqCst), 2);
+        assert!(parked.is_empty());
+        assert_eq!(q.room.free(), 1000, "a dropped message holds no room");
+    }
+
+    #[tokio::test]
+    async fn a_message_larger_than_the_whole_room_passes_alone() {
+        let shared = Shared::default();
+        let acks = Arc::new(AtomicU64::new(0));
+        let (q, mut rx) = queue(100, 10);
+        let mut parked = Parked::default();
+        assert_eq!(parked.offer(&q, sized(false, &acks, 50), &shared), Forwarded::Queued);
+        assert_eq!(q.room.free(), 0);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 50), &shared), Forwarded::Parked);
+        drop(rx.recv().await);
+        assert_eq!(parked.send_one(&q, &shared).await, Forwarded::Queued);
+        drop(rx.recv().await);
+        assert_eq!(q.room.free(), 10);
+    }
+
+    #[tokio::test]
+    async fn work_runs_to_its_end_while_parked_messages_are_queued_as_room_frees() {
+        let shared = Shared::default();
+        let acks = Arc::new(AtomicU64::new(0));
+        let (q, mut rx) = queue(100, 1000);
+        let mut parked = Parked::default();
+        assert_eq!(parked.offer(&q, sized(false, &acks, 900), &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 900), &shared), Forwarded::Parked);
+        let writer = tokio::spawn(async move {
+            let mut got = vec![];
+            while let Some(e) = rx.recv().await {
+                got.push(payload(&e));
+            }
+            got
+        });
+        let done = alongside(tokio::time::sleep(Duration::from_millis(200)), &mut parked, &q, &shared).await;
+        assert_eq!(done, Some(()), "the work (a poll) ran to its end, never cancelled");
+        assert!(parked.is_empty(), "the parked message was queued meanwhile");
+        drop(q);
+        assert_eq!(writer.await.unwrap(), [900, 900]);
     }
 
     #[tokio::test]
     async fn while_stopping_nothing_is_queued_or_acknowledged() {
         let shared = Shared::default();
-        shared.stopping.store(true, Ordering::SeqCst);
         let acks = Arc::new(AtomicU64::new(0));
-        let (tx, mut rx) = mpsc::channel(4);
-        assert_eq!(forward(&tx, env(false, &acks), &shared).await, Forwarded::Stopping);
+        let (q, mut rx) = queue(1, 1000);
+        let mut parked = Parked::default();
+        assert_eq!(parked.offer(&q, env(false, &acks), &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, env(false, &acks), &shared), Forwarded::Parked);
+        shared.stopping.store(true, Ordering::SeqCst);
+        assert_eq!(parked.offer(&q, env(false, &acks), &shared), Forwarded::Stopping);
+        drop(rx.recv().await);
+        let r = tokio::time::timeout(Duration::from_millis(100), parked.send_one(&q, &shared)).await;
+        assert!(r.is_err(), "a parked message is not queued while stopping");
         assert!(rx.try_recv().is_err());
         assert_eq!(acks.load(Ordering::SeqCst), 0);
+        assert_eq!(q.room.free(), 1000);
     }
 
     #[tokio::test]
     async fn a_closed_queue_is_reported() {
         let shared = Shared::default();
         let acks = Arc::new(AtomicU64::new(0));
-        let (tx, rx) = mpsc::channel(4);
+        let (q, rx) = queue(1, 1000);
+        let mut parked = Parked::default();
+        assert_eq!(parked.offer(&q, env(false, &acks), &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, env(false, &acks), &shared), Forwarded::Parked);
         drop(rx);
-        assert_eq!(forward(&tx, env(false, &acks), &shared).await, Forwarded::Closed);
+        assert_eq!(parked.send_one(&q, &shared).await, Forwarded::Closed);
+        assert_eq!(parked.offer(&q, env(false, &acks), &shared), Forwarded::Parked);
+        let mut empty = Parked::default();
+        assert_eq!(empty.offer(&q, env(false, &acks), &shared), Forwarded::Closed);
+        assert_eq!(alongside(std::future::pending::<()>(), &mut parked, &q, &shared).await, None);
+    }
+
+    #[test]
+    fn the_parked_bound_counts_messages_and_bytes() {
+        let acks = Arc::new(AtomicU64::new(0));
+        let mut parked = Parked::default();
+        assert!(!parked.full());
+        parked.list.extend((0..PARK_MESSAGES).map(|_| env(false, &acks)));
+        assert!(parked.full());
+        let mut heavy = Parked { list: VecDeque::from([env(false, &acks)]), bytes: PARK_BYTES - 1 };
+        assert!(!heavy.full());
+        heavy.bytes = PARK_BYTES;
+        assert!(heavy.full());
+    }
+
+    #[test]
+    fn the_parked_bound_holds_the_bundled_brokers_whole_session_window() {
+        // what the bundled broker sends one session unacknowledged fits in the parked bound: with it a reader never
+        // stops polling (I1)
+        let conf = include_str!("../mosquitto/mosquitto.conf");
+        let setting = |name: &str| -> usize {
+            conf.lines()
+                .filter_map(|l| l.trim().strip_prefix(name))
+                .find_map(|v| v.trim().parse().ok())
+                .unwrap_or_else(|| panic!("{name} not in mosquitto.conf"))
+        };
+        assert!(setting("max_inflight_messages ") <= PARK_MESSAGES);
+        assert!(setting("max_inflight_bytes ") <= PARK_BYTES);
     }
 
     #[test]

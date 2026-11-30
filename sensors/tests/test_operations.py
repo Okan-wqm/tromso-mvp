@@ -1,8 +1,9 @@
 """Running the sensors: the broker's passwd and acl files written from the rows (manage.py sensor_broker_sync), the ingest
 role made able to sign in from a secret file (manage.py sensors_ingest_role), the dead letters page (the payload shown
-escaped, as text and hex; a person resolves one, logged), the old dead letters pruned (manage.py sensors_housekeeping), and
-the overview's tiles from the runtime tables (the ingest alive or not, devices online, channels stale, dead letters of the
-last day), each for the right that may read it."""
+escaped, as text and hex; a person resolves one, logged), the old dead letters pruned (manage.py sensors_housekeeping),
+those refused as too old kept, and the overview's tiles from the runtime tables (the ingest alive or not, devices online,
+channels stale, dead letters of the last day), each for the right that may read it."""
+import hashlib
 import tempfile
 from datetime import timedelta
 from io import StringIO
@@ -168,6 +169,59 @@ class DeadLetterTests(SensorsCase):
     def test_the_reason_filter(self):
         self.assertNotContains(self.client.get(reverse('sensors:dead_letters'), {'reason': 'bad_time'}), 'farm/x')
 
+    def test_a_whole_message_kept_as_too_old_is_cut_in_the_list_and_downloaded_whole(self):
+        """The review of 2026-11-29, G7: a too_old letter keeps its whole message (up to 64 KiB, its readings); the list
+        shows its first 4096 bytes (a page of a hundred stays small) and links its download, the bytes as stored."""
+        now = timezone.now()
+        whole = bytes(range(256)) * 256                                    # 65,536 bytes
+        letter = DeadLetter.objects.create(
+            connection_id=self.connection.pk, topic='farm/old', reason='too_old',
+            payload_sha256=hashlib.sha256(whole).hexdigest(), payload=whole, payload_len=len(whole), first_at=now,
+            last_at=now)
+        download = reverse('sensors:dead_letter_payload', args=[letter.pk])
+        for next_ui in (False, True):
+            with self.subTest(next_ui=next_ui):
+                page = self.client.get(reverse('sensors:dead_letters'), {'ui': 'next'} if next_ui else {})
+                self.assertContains(page, download)
+                self.assertContains(page, 'the first 4096 shown')
+                self.assertContains(page, whole[:4096].hex())
+                self.assertNotContains(page, whole[:4097].hex())
+                self.assertLess(len(page.content), 200_000)
+                self.assertContains(page, 'never one refused as too old')
+        got = self.client.get(download)
+        self.assertEqual(got.status_code, 200)
+        self.assertEqual(b''.join(got.streaming_content) if got.streaming else got.content, whole)
+        self.assertEqual((got['Content-Type'], got['X-Content-Type-Options']), ('application/octet-stream', 'nosniff'))
+        self.assertEqual(got['Content-Disposition'], f'attachment; filename="dead-letter-{letter.pk}.bin"')
+        short = reverse('sensors:dead_letter_payload', args=[self.letter.pk])
+        self.assertEqual(self.client.get(short).content, b'<script>alert(1)</script>\xff')
+        self.assertNotContains(self.client.get(reverse('sensors:dead_letters')), short)      # nothing cut: no link
+
+    def test_the_list_fetches_only_the_bytes_it_shows(self):
+        """REVIEW-impl-4 I6: a page of a hundred too-old letters would fetch up to 6.4 MB if each came whole; the list
+        asks the database for the first 4096 bytes and the stored length only."""
+        from django.test.utils import CaptureQueriesContext
+        whole = bytes(range(256)) * 256
+        now = timezone.now()
+        DeadLetter.objects.create(
+            connection_id=self.connection.pk, topic='farm/old', reason='too_old',
+            payload_sha256=hashlib.sha256(whole).hexdigest(), payload=whole, payload_len=len(whole), first_at=now,
+            last_at=now)
+        with CaptureQueriesContext(connection) as seen:
+            self.assertContains(self.client.get(reverse('sensors:dead_letters')), whole[:4096].hex())
+        listed = [query['sql'] for query in seen.captured_queries
+                  if 'FROM "sensors_dead_letter"' in query['sql'] and 'COUNT(' not in query['sql'].upper()]
+        self.assertTrue(listed)
+        for sql in listed:
+            rest = sql.replace('SUBSTRING("sensors_dead_letter"."payload", 1, 4096)', '').replace(
+                'LENGTH("sensors_dead_letter"."payload")', '')
+            self.assertNotIn('"payload"', rest, sql)
+
+    def test_the_whole_message_needs_the_right_to_read_dead_letters(self):
+        stranger = get_user_model().objects.create_user('stranger', 'stranger@example.com', 'x')
+        self.client.force_login(stranger)
+        self.assertEqual(self.client.get(reverse('sensors:dead_letter_payload', args=[self.letter.pk])).status_code, 403)
+
     def test_a_person_resolves_one_and_it_is_logged(self):
         response = self.client.post(reverse('sensors:dead_letter_resolve', args=[self.letter.pk]))
         self.assertEqual(response.status_code, 302)
@@ -189,6 +243,21 @@ class DeadLetterTests(SensorsCase):
                                   payload_sha256='b' * 64, payload=b'x', payload_len=1, first_at=old, last_at=old)
         call_command('sensors_housekeeping', stdout=StringIO())
         self.assertEqual(list(DeadLetter.objects.values_list('topic', flat=True)), ['farm/x'])
+
+    def test_housekeeping_keeps_every_message_refused_as_too_old_whatever_its_age(self):
+        """A `too_old` dead letter holds a real reading (older than the late limit): sensor data is never deleted by age
+        (the sensor-tiers consensus, B.6), resolved or not. Every other reason past 90 days goes, as before."""
+        ancient = timezone.now() - timedelta(days=3650)
+        for topic, reason, resolved in (('farm/old', 'too_old', None), ('farm/old-done', 'too_old', ancient),
+                                        ('farm/value', 'bad_value', None), ('farm/route', 'no_route', ancient)):
+            DeadLetter.objects.create(connection_id=self.connection.pk, topic=topic, reason=reason,
+                                      payload_sha256=hashlib.sha256(topic.encode()).hexdigest(), payload=b'{}',
+                                      payload_len=2, first_at=ancient, last_at=ancient, resolved_at=resolved)
+        out = StringIO()
+        call_command('sensors_housekeeping', stdout=out)
+        self.assertEqual(sorted(DeadLetter.objects.values_list('topic', flat=True)),
+                         ['farm/old', 'farm/old-done', 'farm/x'])
+        self.assertIn('2 dead letters older than 90 days deleted', out.getvalue())
 
 
 class OverviewTests(SensorsCase):

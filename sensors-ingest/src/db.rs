@@ -2,7 +2,7 @@
 //! batch transaction that commits readings, states, device counters, dead letters and the ingest status together.
 //! The caller acknowledges the batch's messages only after `write_batch` returned Ok (COMMIT done).
 
-use crate::pipeline::{Output, Reading};
+use crate::pipeline::{DeadLetter, Output, Reading};
 use crate::reduce::State;
 use crate::ts::{self, Ts};
 use std::collections::HashMap;
@@ -282,8 +282,10 @@ pub async fn write_batch(client: &mut Client, out: &Output, status: &[Status]) -
         let ign: Vec<i64> = d.iter().map(|x| x.1.ignored).collect();
         tx.execute(UPSERT_DEVICES, &[&ids, &at, &seq, &acc, &late, &dead, &ign]).await?;
     }
-    if !out.dead.is_empty() {
-        let d = &out.dead;
+    // The dead letters in statements of at most DEAD_STATEMENT_BYTES of payload each: a letter refused as too old keeps
+    // its whole message (up to 64 KiB), so one statement for a flood of them could pass PostgreSQL's 1 GB limit of a
+    // message, and hold several copies of it in the writer's memory meanwhile.
+    for d in dead_statements(&out.dead) {
         let conn: Vec<Uuid> = d.iter().map(|x| x.connection_id).collect();
         let dev: Vec<Option<Uuid>> = d.iter().map(|x| x.device_id).collect();
         let topic: Vec<&str> = d.iter().map(|x| x.topic.as_str()).collect();
@@ -294,13 +296,34 @@ pub async fn write_batch(client: &mut Client, out: &Output, status: &[Status]) -
         let count: Vec<i32> = d.iter().map(|x| x.count).collect();
         let first: Vec<Ts> = d.iter().map(|x| x.first_at).collect();
         let last: Vec<Ts> = d.iter().map(|x| x.last_at).collect();
-        w.dead_letters = tx
+        w.dead_letters += tx
             .execute(UPSERT_DEAD, &[&conn, &dev, &topic, &reason, &sha, &payload, &len, &count, &first, &last])
             .await?;
     }
     status_rows(&tx, status, true).await?;
     tx.commit().await?;
     Ok(w)
+}
+
+/// Payload bytes of the dead letters written in one statement.
+pub const DEAD_STATEMENT_BYTES: usize = 8 * 1024 * 1024;
+
+/// The dead letters in runs, in order, each run's payloads at most DEAD_STATEMENT_BYTES (a single larger letter, which
+/// the table's CHECK never lets past 64 KiB, is a run of its own).
+pub fn dead_statements(dead: &[DeadLetter]) -> Vec<Vec<&DeadLetter>> {
+    let mut runs: Vec<Vec<&DeadLetter>> = Vec::new();
+    let mut bytes = 0usize;
+    for d in dead {
+        match runs.last_mut() {
+            Some(run) if bytes.saturating_add(d.payload.len()) <= DEAD_STATEMENT_BYTES => run.push(d),
+            _ => {
+                runs.push(vec![d]);
+                bytes = 0;
+            }
+        }
+        bytes = bytes.saturating_add(d.payload.len());
+    }
+    runs
 }
 
 /// The heartbeat: `sensors_ingest_status` rows with `heartbeat_at = now()`.
@@ -336,4 +359,40 @@ pub async fn status_counters(client: &Client) -> Result<(i64, i64), Error> {
         )
         .await?;
     Ok((r.try_get(0)?, r.try_get(1)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::DeadReason;
+
+    fn letter(bytes: usize) -> DeadLetter {
+        DeadLetter {
+            connection_id: Uuid::from_u128(1),
+            device_id: None,
+            topic: "t".into(),
+            reason: DeadReason::TooOld,
+            payload_sha256: String::new(),
+            payload: vec![b'x'; bytes],
+            payload_len: i32::try_from(bytes).unwrap(),
+            count: 1,
+            first_at: Ts::now(),
+            last_at: Ts::now(),
+        }
+    }
+
+    #[test]
+    fn dead_letters_go_in_statements_of_bounded_bytes_every_one_once_in_order() {
+        // 300 whole too_old letters of 60 000 bytes (18 MB): never more than DEAD_STATEMENT_BYTES in one statement
+        let dead: Vec<DeadLetter> = (0..300).map(|i| letter(60_000 + i)).collect();
+        let runs = dead_statements(&dead);
+        assert!(runs.len() >= 3);
+        assert!(runs.iter().all(|r| r.iter().map(|d| d.payload.len()).sum::<usize>() <= DEAD_STATEMENT_BYTES));
+        let flat: Vec<usize> = runs.iter().flatten().map(|d| d.payload.len()).collect();
+        assert_eq!(flat, (0..300).map(|i| 60_000 + i).collect::<Vec<_>>());
+        assert!(dead_statements(&[]).is_empty());
+        // one letter larger than the bound (never past the CHECK's 64 KiB in practice) is a statement of its own
+        let big = [letter(10), letter(DEAD_STATEMENT_BYTES + 1), letter(10)];
+        assert_eq!(dead_statements(&big).iter().map(Vec::len).collect::<Vec<_>>(), vec![1, 1, 1]);
+    }
 }

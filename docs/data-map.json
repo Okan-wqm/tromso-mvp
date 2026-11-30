@@ -43695,17 +43695,6 @@
           "why": "the contract row: its version, the epoch a trigger moves on every configuration change, and the time limits"
         },
         {
-          "name": "retention_days",
-          "field": "retention_days",
-          "type": "integer",
-          "null": false,
-          "choices": [],
-          "link": null,
-          "on_form": [],
-          "how": "system",
-          "why": "the contract row: its version, the epoch a trigger moves on every configuration change, and the time limits"
-        },
-        {
           "name": "late_limit_days",
           "field": "late_limit_days",
           "type": "integer",
@@ -43726,12 +43715,6 @@
         },
         {
           "name": "chk_sensors_contract_skew",
-          "kind": "check",
-          "fields": [],
-          "conditional": false
-        },
-        {
-          "name": "chk_sensors_contract_retention",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -43780,7 +43763,6 @@
       },
       "tests": [
         "sensors/tests/test_contract.py",
-        "sensors/tests/test_timescale.py",
         "alarms/tests/test_clock.py"
       ]
     },
@@ -44317,7 +44299,7 @@
         "delete": {
           "status": "none",
           "paths": [],
-          "why": "pruned after 90 days by manage.py sensors_housekeeping"
+          "why": "pruned after 90 days by manage.py sensors_housekeeping, but one refused as too old: it holds a reading and is kept for ever"
         },
         "read": {
           "status": "paths",
@@ -44330,6 +44312,16 @@
               ],
               "routes": [
                 "/sensors/dead-letters/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "sensors.views.dead_letter_payload",
+              "url_names": [
+                "sensors:dead_letter_payload"
+              ],
+              "routes": [
+                "/sensors/dead-letters/<int:pk>/payload/"
               ]
             },
             {
@@ -44367,7 +44359,9 @@
         "core/tests_workspaces.py",
         "sensors/tests/test_contract.py",
         "sensors/tests/test_operations.py",
-        "sensors/tests/test_services.py"
+        "sensors/tests/test_services.py",
+        "sensors/tests/test_storage.py",
+        "alarms/tests/test_clock.py"
       ]
     },
     {
@@ -45673,7 +45667,7 @@
       "app": "sensors",
       "model": "Reading",
       "table": "sensors_reading",
-      "description": "One stored value of a channel at the device's time: the hypertable `sensors_reading` (7-day chunks, compressed after 14 days, kept 730 days).",
+      "description": "One stored value of a channel at the device's time: the hypertable `sensors_reading` (7-day chunks, compressed after 14 days, kept for ever: nothing deletes it by age, sensors 0017).",
       "columns": [
         {
           "name": "channel_no",
@@ -45798,7 +45792,7 @@
         "delete": {
           "status": "none",
           "paths": [],
-          "why": "dropped with its chunk after the raw retention (730 days), never one by one"
+          "why": "kept for ever: sensor data is never deleted by age (sensors 0017), nor one by one"
         },
         "read": {
           "status": "none",

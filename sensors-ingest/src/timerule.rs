@@ -4,9 +4,9 @@
 //! - device time more than `future_skew_s` after the receive time: the receive time, flagged CLOCK_SUSPECT (a device
 //!   clock running ahead must not push the channel's newest time into the future, which would send every later
 //!   sample down the late path);
-//! - device time older than `late_limit_days` before the receive time: refused, dead letter `too_old` (the contract keeps it two
-//!   days inside the raw retention: retention would
-//!   drop it at once, and a dropped chunk is never refilled);
+//! - device time older than `late_limit_days` before the receive time: refused, dead letter `too_old`, which keeps the
+//!   whole message (the reading is never lost; a late reading inside the limit always lands inside the rollups' refresh
+//!   window, the contract's CHECK);
 //! - otherwise the device time, unflagged, however far in the past (a gateway replaying a backlog is normal).
 //!
 //! Both times are cut to microseconds (the stored precision) so the in-memory key equals the stored key.
@@ -14,6 +14,10 @@
 use crate::model::DeadReason;
 use crate::quality::{CLOCK_SUSPECT, RECEIVE_TIME};
 use crate::ts::{self, Ts};
+
+/// The contract's limits when no configuration is loaded (sensors_contract's defaults: the owner's late limit of 60 days,
+/// decided 2026-11-29).
+pub const DEFAULT_LIMITS: Limits = Limits { future_skew_s: 60, late_limit_days: 60 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
@@ -45,7 +49,7 @@ mod tests {
     use crate::ts::Duration;
     use proptest::prelude::*;
 
-    const L: Limits = Limits { future_skew_s: 60, late_limit_days: 730 };
+    const L: Limits = Limits { future_skew_s: 60, late_limit_days: 60 };
 
     fn now() -> Ts {
         Ts::ymd_hms(2026, 11, 4, 12, 0, 0).unwrap() + Duration::nanoseconds(123_456_789)
@@ -77,8 +81,8 @@ mod tests {
     }
 
     #[test]
-    fn older_than_retention_is_too_old_and_the_border_is_kept() {
-        let border = now() - Duration::days(730);
+    fn older_than_the_late_limit_is_too_old_and_the_border_is_kept() {
+        let border = now() - Duration::days(60);
         assert_eq!(resolve(Some(border), now(), L), Ok((micros(border), 0)));
         let older = border - Duration::microseconds(1);
         assert_eq!(resolve(Some(older), now(), L), Err(DeadReason::TooOld));
@@ -86,7 +90,7 @@ mod tests {
 
     #[test]
     fn a_zero_skew_accepts_only_times_up_to_receipt() {
-        let l = Limits { future_skew_s: 0, late_limit_days: 730 };
+        let l = Limits { future_skew_s: 0, late_limit_days: 60 };
         assert_eq!(resolve(Some(now()), now(), l), Ok((micros(now()), 0)));
         let ahead = now() + Duration::microseconds(1);
         assert_eq!(resolve(Some(ahead), now(), l), Ok((micros(now()), CLOCK_SUSPECT)));

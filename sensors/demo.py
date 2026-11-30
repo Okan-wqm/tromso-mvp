@@ -4,7 +4,7 @@ per device that together cover every measured parameter of farm/water/parameters
 to the system, and a simulator credential. Every row it makes is found again by its marker: the connection's client id
 `CLIENT_ID`, the format's name `FORMAT_NAME`, the credential's user name `USERNAME`; devices, channels and bindings hang
 off the connection. Nothing else is touched, and `remove()` deletes exactly these rows (the readings stored under their
-channel numbers stay, unreachable, and leave with the raw retention).
+channel numbers stay, unreachable: sensor data is never deleted by age).
 
 The messages the Node-RED flow `farm` publishes (sensors-ingest/simulator): topic `demo/<device code in lower case>`, one
 JSON object `{"ts": <epoch ms>, "seq": <n>, "<parameter code>": <value>, ...}` per message, each channel's value at

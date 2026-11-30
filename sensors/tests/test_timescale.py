@@ -1,9 +1,9 @@
 """The TimescaleDB objects of the sensors, checked in the catalogue and by behaviour (spikes S0b to S0d, kept as tests):
-the readings hypertable with its chunk interval, compression and retention; a managed model with a composite primary
-key read and written through the ORM; a late row and a redelivered row into a compressed chunk; the licence of the
-pinned image's build; the hour continuous aggregate over the readings (the plan's gate removed the minute tier) with
-its policies, exact against a direct computation over the unreduced stream, bad rows left out; and a refresh after raw
-chunks are dropped keeps the rollups."""
+the readings hypertable with its chunk interval and compression, and no retention; a managed model with a composite
+primary key read and written through the ORM; a late row and a redelivered row into a compressed chunk; the licence of
+the pinned image's build; the five-minute and the hour continuous aggregates over the readings (the plan's gate removed
+the minute tier) with their policies, exact against a direct computation over the unreduced stream, bad rows left out;
+and a refresh after raw chunks are dropped keeps the rollups."""
 import json
 import random
 from datetime import datetime, timedelta, timezone as tz
@@ -13,7 +13,8 @@ from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from sensors import quality
-from sensors.models import Contract, Reading
+from sensors.models import Reading
+from sensors.models.runtime import LATE_LIMIT_DAYS, LATE_LIMIT_MAX, REFRESH_WINDOW_DAYS
 
 from . import one, rows
 
@@ -101,12 +102,12 @@ class HypertableTests(TestCase):
                         "ORDER BY attname")
         self.assertEqual(settings, [('channel_no', 1, None, None), ('ts', None, 1, False)])
 
-    def test_the_policies_compress_after_14_days_and_drop_after_the_contracts_retention(self):
+    def test_the_one_policy_compresses_after_14_days_and_none_drops(self):
+        # Sensor data is never deleted by age (the owner's rule, sensors 0017): the compression policy is the only job.
         jobs = {name: json.loads(config) for name, config in rows(
             "SELECT proc_name, config FROM timescaledb_information.jobs WHERE hypertable_name = 'sensors_reading'")}
+        self.assertEqual(list(jobs), ['policy_compression'])
         self.assertEqual(jobs['policy_compression']['compress_after'], '14 days')
-        retention_days = Contract.objects.get().retention_days
-        self.assertEqual(jobs['policy_retention']['drop_after'], f'{retention_days} days')
 
     def test_the_licence_of_the_build_is_timescales_community_licence(self):
         # Compression, continuous aggregates and policies are TSL features: the -oss build lacks them.
@@ -169,20 +170,26 @@ class HypertableTests(TestCase):
 
 
 class RollupCatalogueTests(TestCase):
-    """The plan's gate 2.4 triggered (a minute rollup measured at 100 % of the raw rows, its two-year refresh 58 min): one
-    real-time aggregate, the hour, built straight from the readings; no minute tier."""
+    """The plan's gate 2.4 triggered (a minute rollup measured at 100 % of the raw rows, its two-year refresh 58 min): no
+    minute tier. Two real-time aggregates built straight from the readings, each on its own: the five minutes (sensors
+    0019, the sensor-tiers consensus B.4) and the hour."""
+    # view: (its buckets' width, its refresh policy's end offset as TimescaleDB writes it)
+    VIEWS = {'sensors_rollup_5m': (timedelta(minutes=5), '00:05:00'), 'sensors_rollup_1h': (timedelta(hours=1), '01:00:00')}
 
-    def test_one_real_time_aggregate_the_hour_from_the_readings(self):
+    def test_two_real_time_aggregates_the_five_minutes_and_the_hour_from_the_readings(self):
         found = dict(rows("SELECT view_name, materialized_only FROM timescaledb_information.continuous_aggregates "
                           "WHERE view_name LIKE 'sensors_rollup_%%'"))
-        self.assertEqual(found, {'sensors_rollup_1h': False})
-        self.assertEqual(one("SELECT hypertable_name FROM timescaledb_information.continuous_aggregates "
-                             "WHERE view_name = 'sensors_rollup_1h'"), 'sensors_reading')
+        self.assertEqual(found, {'sensors_rollup_5m': False, 'sensors_rollup_1h': False})
+        self.assertEqual(dict(rows("SELECT view_name, hypertable_name FROM timescaledb_information.continuous_aggregates "
+                                   "WHERE view_name LIKE 'sensors_rollup_%%'")),
+                         {'sensors_rollup_5m': 'sensors_reading', 'sensors_rollup_1h': 'sensors_reading'})
 
     def test_the_definition_takes_clean_rows_only_with_the_bad_mask_of_the_quality_module(self):
-        definition = one("SELECT view_definition FROM timescaledb_information.continuous_aggregates "
-                         "WHERE view_name = 'sensors_rollup_1h'")
-        self.assertIn(f'& {quality.BAD_MASK}) = 0', definition)
+        for view in self.VIEWS:
+            with self.subTest(view=view):
+                definition = one("SELECT view_definition FROM timescaledb_information.continuous_aggregates "
+                                 "WHERE view_name = %s", [view])
+                self.assertIn(f'& {quality.BAD_MASK}) = 0', definition)
 
     def jobs(self, view):
         found = {name: json.loads(config) for name, config in rows(
@@ -193,20 +200,47 @@ class RollupCatalogueTests(TestCase):
         return found
 
     def test_the_policies(self):
-        hour = self.jobs('sensors_rollup_1h')
-        # The refresh window starts a while back, not at NULL: TimescaleDB refuses a compression policy on an aggregate
-        # whose refresh window reaches the compressed region. Older late rows are the daily job's (below).
-        refresh = hour['policy_refresh_continuous_aggregate']
-        self.assertEqual((refresh['start_offset'], refresh['end_offset']), ('75 days', '01:00:00'))
-        self.assertEqual(hour['policy_compression']['compress_after'], '90 days')
-        self.assertNotIn('policy_retention', hour)
-        self.assertEqual(one(f"SELECT j.schedule_interval {AGGREGATE_JOBS}"
-                             "WHERE j.proc_name = 'policy_refresh_continuous_aggregate' "
-                             "AND c.view_name = 'sensors_rollup_1h'"), timedelta(hours=1))
+        for view, (width, end_offset) in self.VIEWS.items():
+            with self.subTest(view=view):
+                jobs = self.jobs(view)
+                # The refresh window starts a while back, not at NULL: TimescaleDB refuses a compression policy on an
+                # aggregate whose refresh window reaches the compressed region. Older late rows are the daily job's.
+                refresh = jobs['policy_refresh_continuous_aggregate']
+                self.assertEqual((refresh['start_offset'], refresh['end_offset']),
+                                 (f'{REFRESH_WINDOW_DAYS} days', end_offset))
+                self.assertEqual(jobs['policy_compression']['compress_after'], '90 days')
+                self.assertEqual(sorted(jobs), ['policy_compression', 'policy_refresh_continuous_aggregate'])
+                self.assertEqual(one(f"SELECT j.schedule_interval {AGGREGATE_JOBS}"
+                                     "WHERE j.proc_name = 'policy_refresh_continuous_aggregate' "
+                                     "AND c.view_name = %s", [view]), width)
 
-    def test_a_daily_job_refreshes_what_lies_before_the_policys_window(self):
+    def test_each_is_compressed_per_channel_in_time_order_set_explicitly(self):
+        """Not left to TimescaleDB's default, which segments nothing since 2.25 (sensors 0018; the consensus, A6)."""
+        found = dict(rows("SELECT view_name, materialization_hypertable_name "
+                          "FROM timescaledb_information.continuous_aggregates WHERE view_name LIKE 'sensors_rollup_%%'"))
+        for view in self.VIEWS:
+            with self.subTest(view=view):
+                self.assertEqual(rows("SELECT attname, segmentby_column_index, orderby_column_index, orderby_asc "
+                                      "FROM timescaledb_information.compression_settings WHERE hypertable_name = %s "
+                                      "ORDER BY attname", [found[view]]),
+                                 [('bucket', None, 1, True), ('channel_no', 1, None, None)])
+
+    def test_a_daily_job_refreshes_everything_before_the_policies_window_for_both(self):
         self.assertEqual(rows("SELECT proc_name, schedule_interval FROM timescaledb_information.jobs "
                               "WHERE proc_name = 'sensors_refresh_late'"), [('sensors_refresh_late', timedelta(days=1))])
+        source = one("SELECT prosrc FROM pg_proc WHERE proname = 'sensors_refresh_late'")
+        self.assertIn("ARRAY['sensors_rollup_5m', 'sensors_rollup_1h']", source)
+        self.assertIn(f"NULL::timestamptz, now() - INTERVAL '{REFRESH_WINDOW_DAYS} days'", source)
+
+    def test_every_reading_the_ingest_takes_arrives_inside_the_refresh_window(self):
+        """L + 1 day < W (the consensus' hard CHECK L < W): the contract's CHECK holds the late limit to it, so a late
+        reading always lands where the next policy run takes it in."""
+        self.assertLess(LATE_LIMIT_MAX + 1, REFRESH_WINDOW_DAYS)
+        self.assertLess(LATE_LIMIT_DAYS, LATE_LIMIT_MAX)
+        with connection.cursor() as cursor:
+            cursor.execute('UPDATE sensors_contract SET late_limit_days = %s', [LATE_LIMIT_MAX])
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                cursor.execute('UPDATE sensors_contract SET late_limit_days = %s', [REFRESH_WINDOW_DAYS - 1])
 
 
 class RollupValueTests(TestCase):
@@ -239,8 +273,43 @@ class RollupValueTests(TestCase):
         shuffled = stored[:]
         random.Random(3).shuffle(shuffled)
         insert(shuffled)
-        for bucket, values in expected(stored, timedelta(hours=1)).items():
-            self.assertEqual(rollup('sensors_rollup_1h', 13)[bucket][0], values[0])
+        for view, width in (('sensors_rollup_1h', timedelta(hours=1)), ('sensors_rollup_5m', timedelta(minutes=5))):
+            for bucket, values in expected(stored, width).items():
+                with self.subTest(view=view, bucket=bucket):
+                    self.assertEqual(rollup(view, 13)[bucket][0], values[0])
+
+    def test_the_five_minutes_equal_the_readings_bucket_by_bucket(self):
+        """Every five-minute bucket against a direct computation over the stored rows (runs and bad rows among them, the
+        stream starting off a bucket's border): the messages, their sum, lowest, highest and last value, the first and
+        last row time and the rows; and over the unreduced stream, every message once and the mean exact."""
+        messages = stream(14, START + timedelta(minutes=2, seconds=17), 2 * 3600, seed=4)
+        stored = reduce(14, messages, bad_every=7)
+        insert(stored)
+        wanted = expected(stored, timedelta(minutes=5))
+        found = rollup('sensors_rollup_5m', 14)
+        self.assertEqual(found.keys(), wanted.keys())
+        times = {}
+        for _channel_no, moment, _value, _n, flags, *_runs in stored:
+            if not quality.is_bad(flags):
+                bucket = datetime.fromtimestamp(int(moment.timestamp()) // 300 * 300, tz.utc)
+                first, last, count = times.get(bucket, (moment, moment, 0))
+                times[bucket] = (min(first, moment), max(last, moment), count + 1)
+        for bucket, (n, total, lo, hi, last) in wanted.items():
+            with self.subTest(bucket=bucket):
+                self.assertEqual(found[bucket][0], n)
+                self.assertAlmostEqual(found[bucket][1], total, places=6)
+                self.assertEqual(found[bucket][2:], (lo, hi, last))
+        self.assertEqual({bucket: (first, last, count) for bucket, first, last, count in rows(
+            'SELECT bucket, first_ts, last_ts, rows FROM sensors_rollup_5m WHERE channel_no = 14')}, times)
+        self.assertLess(sum(n for n, *_rest in wanted.values()), len(messages))      # the bad rows' messages left out
+
+    def test_a_gap_has_no_bucket_and_a_channel_without_readings_none(self):
+        stored = (reduce(15, stream(15, START, 600, seed=6))
+                  + reduce(15, stream(15, START + timedelta(minutes=40), 600, seed=7), seed=8))
+        insert(stored)
+        buckets = sorted(rollup('sensors_rollup_5m', 15))
+        self.assertEqual(buckets, [START + timedelta(minutes=minutes) for minutes in (0, 5, 40, 45)])
+        self.assertEqual(rollup('sensors_rollup_5m', 16), {})
 
 
 class CompressedChunkInsertTests(TestCase):
@@ -264,8 +333,9 @@ class CompressedChunkInsertTests(TestCase):
 
 
 class RollupRefreshTests(TransactionTestCase):
-    """What only a committed refresh shows: a late row in a refreshed region is taken in by the job that covers it (the
-    hour policy for the last 75 days, the daily job before that), and dropping raw chunks keeps the rollup."""
+    """What only a committed refresh shows: a late row in a refreshed region is taken in by the job that covers it (each
+    rollup's policy for the last 75 days, the daily job for everything before them, however old), and why no job may
+    ever drop raw chunks (a refresh over a dropped region empties the rollups there)."""
     serialized_rollback = True
 
     def refresh(self, view):
@@ -294,30 +364,52 @@ class RollupRefreshTests(TransactionTestCase):
         self.run_job('policy_refresh_continuous_aggregate', 'sensors_rollup_1h')
         self.assertEqual(self.hour(22), [(3, 9.0, 1.0, 5.0, 3.0)])
 
-    def test_an_old_late_row_is_taken_in_by_the_daily_job_and_dropped_raw_keeps_its_rollup(self):
-        # Before the hour policy's 75 days and inside the late job's reach (the contract's late limit, 728 days, and a
-        # day), both counted back from the DATABASE's now(): no test clock moves them. It was 06.01.2025, which the late
-        # job stops reaching on 05.01.2027.
-        early = one("SELECT date_trunc('hour', now()) - INTERVAL '400 days'")
-        insert([(21, early, 1.0, 1, 0, None, None, None), (21, early + timedelta(minutes=30), 3.0, 1, 0, None, None, None)])
-        self.refresh('sensors_rollup_1h')
-        insert([(21, early + timedelta(minutes=10), 5.0, 1, quality.LATE, None, None, None)])
-        self.run_job('policy_refresh_continuous_aggregate', 'sensors_rollup_1h')     # outside its 75 days: no change
-        self.assertEqual(self.hour(21), [(2, 4.0, 1.0, 3.0, 3.0)])
+    def five(self, channel_no):
+        return rows('SELECT bucket, n, sum_v, vmin, vmax, vlast FROM sensors_rollup_5m WHERE channel_no = %s '
+                    'ORDER BY bucket', [channel_no])
+
+    def test_a_recent_late_row_is_taken_in_by_the_five_minute_policy(self):
+        recent = (timezone.now() - timedelta(days=2)).replace(minute=0, second=0, microsecond=0)
+        insert([(24, recent, 1.0, 1, 0, None, None, None), (24, recent + timedelta(minutes=3), 3.0, 1, 0, None, None, None),
+                (24, recent + timedelta(minutes=7), 4.0, 1, 0, None, None, None)])
+        self.refresh('sensors_rollup_5m')
+        insert([(24, recent + timedelta(minutes=2), 5.0, 1, quality.LATE, None, None, None)])
+        self.assertEqual(self.five(24), [(recent, 2, 4.0, 1.0, 3.0, 3.0),                    # below the watermark: as
+                                         (recent + timedelta(minutes=5), 1, 4.0, 4.0, 4.0, 4.0)])     # materialized
+        self.run_job('policy_refresh_continuous_aggregate', 'sensors_rollup_5m')
+        self.assertEqual(self.five(24), [(recent, 3, 9.0, 1.0, 5.0, 3.0), (recent + timedelta(minutes=5), 1, 4.0, 4.0,
+                                                                            4.0, 4.0)])
+
+    def old_row_into_both(self, channel_no, days):
+        """A row `days` old written after both rollups were refreshed there: no policy takes it in (it lies before their
+        75 days), the daily job takes it into both."""
+        early = one(f"SELECT date_trunc('hour', now()) - INTERVAL '{days} days'")
+        insert([(channel_no, early, 1.0, 1, 0, None, None, None),
+                (channel_no, early + timedelta(minutes=3), 3.0, 1, 0, None, None, None)])
+        for view in ('sensors_rollup_5m', 'sensors_rollup_1h'):
+            self.refresh(view)
+        insert([(channel_no, early + timedelta(minutes=1), 5.0, 1, quality.LATE, None, None, None)])
+        for view in ('sensors_rollup_5m', 'sensors_rollup_1h'):
+            self.run_job('policy_refresh_continuous_aggregate', view)              # outside their 75 days: no change
+        self.assertEqual((self.five(channel_no), self.hour(channel_no)),
+                         ([(early, 2, 4.0, 1.0, 3.0, 3.0)], [(2, 4.0, 1.0, 3.0, 3.0)]))
         self.run_job('sensors_refresh_late')
-        self.assertEqual(self.hour(21), [(3, 9.0, 1.0, 5.0, 3.0)])
-        one("SELECT count(*) FROM drop_chunks('sensors_reading', older_than => %s)", [early + timedelta(days=30)])
-        self.assertEqual(one('SELECT count(*) FROM sensors_reading WHERE channel_no = 21'), 0)
-        # Dropping raw chunks invalidates their region: a refresh over it would empty the rollup (the test below). No
-        # job reaches it: the policy looks 75 days back, the late job no further than the late limit and a day.
-        self.run_job('policy_refresh_continuous_aggregate', 'sensors_rollup_1h')
-        with connection.cursor() as cursor:                      # the drop as if it happened two years on
-            cursor.execute('UPDATE sensors_contract SET late_limit_days = 1, retention_days = 3')
-        self.run_job('sensors_refresh_late')
-        self.assertEqual(rows('SELECT n, sum_v FROM sensors_rollup_1h WHERE channel_no = 21'), [(3, 9.0)])
+        self.assertEqual((self.five(channel_no), self.hour(channel_no)),
+                         ([(early, 3, 9.0, 1.0, 5.0, 3.0)], [(3, 9.0, 1.0, 5.0, 3.0)]))
+
+    def test_a_row_80_days_old_reaches_both_rollups_at_the_late_limit_of_60_days(self):
+        # The review of 2026-11-29, F2: with the owner's late limit of 60 days the old job (back to the limit and a day)
+        # reached nothing before the 75-day window, and a reading there (written by hand, a stretch left out) stayed
+        # out of both rollups for good.
+        self.assertEqual(one('SELECT late_limit_days FROM sensors_contract'), 60)
+        self.old_row_into_both(25, 80)
+
+    def test_a_row_of_any_age_reaches_both_rollups(self):
+        self.old_row_into_both(21, 400)
 
     def test_a_refresh_over_a_dropped_raw_region_empties_the_rollup_there(self):
-        # Why no job may reach back into dropped raw data (README, Sensors), held on the release everything runs on.
+        # Why no job may drop raw chunks (sensors/storage.py refuses one that would: README, Sensors, Storage), held on
+        # the release everything runs on.
         early = one("SELECT date_trunc('hour', now()) - INTERVAL '400 days'")
         insert([(23, early, 1.0, 1, 0, None, None, None)])
         self.refresh('sensors_rollup_1h')

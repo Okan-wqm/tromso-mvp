@@ -329,6 +329,13 @@ class IngestCounterTests(SensorsCase):
                           tiles['Messages lost while only the ingest held them']['count']), (3, 2, 4))
 
 
+    def test_the_writer_gets_zero_counters_by_default(self):
+        with connection.cursor() as cursor:
+            cursor.execute('INSERT INTO sensors_ingest_status (connection_id, heartbeat_at) VALUES (%s, now())',
+                           [self.connection.pk])
+        status = IngestStatus.objects.get()
+        self.assertEqual((status.qos0_dropped, status.poison_total), (0, 0))
+
 class KeptLossAckTests(SensorsCase):
     """REVIEW-followups-2 F2-1: the messages lost while only the ingest held them are acknowledged by a person (who, which
     total, when: sensors.KeptLossAck, logged), on the page the overview's tile leads to or with manage.py
@@ -406,10 +413,3 @@ class KeptLossAckTests(SensorsCase):
             call_command('ack_kept_loss', '--by', 'viewer', stdout=StringIO())
         with self.assertRaisesMessage(CommandError, 'nobody'):
             call_command('ack_kept_loss', '--by', 'nobody', stdout=StringIO())
-
-    def test_the_writer_gets_zero_counters_by_default(self):
-        with connection.cursor() as cursor:
-            cursor.execute('INSERT INTO sensors_ingest_status (connection_id, heartbeat_at) VALUES (%s, now())',
-                           [self.connection.pk])
-        status = IngestStatus.objects.get()
-        self.assertEqual((status.qos0_dropped, status.poison_total), (0, 0))

@@ -1763,6 +1763,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "experiments/tests/test_review.py",
         "alarms/tests/__init__.py",
@@ -18961,6 +18962,7 @@
         "core/tests_erasure.py",
         "core/tests_formpanels.py",
         "core/tests_formpayload.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_private_log.py",
         "core/tests_query_pages.py",
         "core/tests_rev.py",
@@ -29692,6 +29694,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "hr/tests/test_after_create.py",
         "hr/tests/test_attendance.py",
@@ -31437,6 +31440,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "farm/tests/test_restore.py",
         "hr/tests/test_attendance.py",
@@ -33324,6 +33328,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_entry_key.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
@@ -37939,6 +37944,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "monitoring/tests/test_copy_service.py",
         "monitoring/tests/test_designer.py",
@@ -41649,6 +41655,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_review.py",

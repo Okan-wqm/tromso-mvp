@@ -7966,8 +7966,9 @@ reads, stands at that moment for the class's data and every test of it). Otherwi
 record dated at most the correction window back, nothing in the future, a freshness) fail the test by the calendar:
 `sensors/tests/test_replay.py`, dated 10.10.2026 with a sample of the day before, failed from 10.11.2026 on (31 days).
 The dates stay as written and the clock is held, rather than the dates moved with the run's day, wherever the data is
-tied to its dates (seeded readings, whole hours, an address's `2026-10-10T00:05`). The database's own `now()` is not held,
-nor a model field's `default=timezone.now` (it keeps the real function it was given). Where the records must be made
+tied to its dates (seeded readings, whole hours, an address's `2026-10-10T00:05`). The database's own `now()` is not held.
+A model field's default is `core.models.now`, which reads the held clock when the row is made; a default of
+`timezone.now` kept the real function and is refused (`core.tests_company_clock`). Where the records must be made
 one after the other (the newest report, a history in order), `core.testing.StartedClock` starts the clock at `NOW` and
 lets it run on. Held so since the sweep below: the reports' tests (`reports.tests.helpers.ReportTestCase`, dated in
 October and November 2026: the deadline of a week's planned slaughter is expected from the day its plans' rows are
@@ -8090,8 +8091,12 @@ reload, byte for byte) say the minute they were made at, and a minute that rolle
 (a dialog's warnings shown and then posted, a command that dates its records today) failed when a midnight passed in
 between: CI run 46321573773 ran its tests from 23:37 to 00:49 UTC, and the harvest dialogs' test
 (`farm.tests.test_harvest.AcknowledgementTests`) and the seed fix's (`farm.tests.test_fix_seed_size_mix`) each saw two
-days. Such a class starts the clock at midday and lets it run on (`StartedClock`, `NOW` at 12:00 UTC), so no midnight
-falls inside it. A real midnight falls inside only the few tests running at that moment, so the class is held by a
+days. Such a class starts the clock at midday and lets it run on (`core.testing.AtMidday`: a `StartedClock` at
+`MIDDAY`, 12:00 UTC, 13:00 in Oslo), so no midnight falls inside it. The check below found more, now on it too: the
+experiments' amendments (`test_amend.AmendTestCase`, "The new tank comes in today at the earliest") and their two races
+at once (`ReleaseRaceTests`, `test_start.ConcurrencyTests`: "Day 0 has passed"), and the probe-day catch-up
+(`farm.tests.test_probe_day_catch_up.CatchUpCase`). A real midnight falls inside only the few tests running at that
+moment, so the class is held by a
 check that puts one inside every test: `TEST_MIDNIGHT=utc` or `=company scripts/test.sh` (`core.testing.midnight_between`)
 runs each test's class data and set-up just before the next midnight of that clock (crawling at a thousandth of real
 time, so records made one after the other keep their order) and its body just after it, at real speed. CI's `midnight`
@@ -8100,7 +8105,14 @@ run but a pull request's; a test that fails there fails CI. A class with a clock
 a test's own patch) holds it over this one, which is the fix for a class that reads today twice. A test that cannot run
 so for a reason of the check's own making (it compares the database's clock with the code's) is named in
 `core.testing.MIDNIGHT_EXEMPT` with why, by its exact id or class, and skipped there; the list may only shrink
-(`MIDNIGHT_EXEMPT_MOST`, `core.tests_testing.MidnightTests`).
+(`MIDNIGHT_EXEMPT_MOST`, `core.tests_testing.MidnightTests`). Causes shared by several were closed instead: four fields
+whose default was `timezone.now` (the account mail's `alive_at`, the read log's `at`, a share's `valid_from`, a
+message's `created_at`) kept the real clock while the code that reads them read the code's, so a row made without one
+was lapsed, or a share too long, by the test's clock; their default is `core.models.now` (migrations core 0023,
+experiments 0009, messaging 0002; the same moment in production), and `core.tests_company_clock` refuses the old one.
+And a worker's failed subtest always reaches the run (`config.test_runner.SubtestsKeptResult`): Django pickles a test
+leaving out what cannot be pickled only while it runs, and a test that kept a lambda on `self` made a whole worker's
+results unsendable, the run ending on `MaybeEncodingError` with its failures unsaid.
 
 ## CI and dependency updates
 

@@ -90,6 +90,7 @@ GAPS = {
     'monitoring:cardtemplate_create': DESIGNER,
     'monitoring:cardtemplate_edit': DESIGNER,
     'password_change': AUTH,
+    'password_change_done': AUTH,
     'reports:due_close': DIALOG,
     'reports:duty_done': DIALOG,
     'reports:outside_duties': LIST,
@@ -111,7 +112,6 @@ FILE = 'a file or CSV download'
 SIGNED_OUT = 'the sign-in frame (C5), or a page shown only after a POST, never linked for a signed-in person'
 RUNNING = "opened from a running experiment's Data tab: the test world has no placed tank (experiments/tests/test_amend.py)"
 POST_BACK = 'a POST action whose GET goes back to a page (checked: a GET is never a page of its own)'
-SHIPPED = "the test world's card templates are the shipped ones, which are not deleted; their edit page is in GAPS"
 SCOPE = ("the test admin's team scope holds the test world's records under Production › Team only (hr:production_…, the "
          'same views: hr/tests/test_dialogs_next.py); under the HR mount they answer 404, as any record outside the scope')
 MOUNTED = ("the test admin's scope shows the test world's pending request under Production › Team only (hr:production_…, "
@@ -149,10 +149,8 @@ UNREACHED = {
     'messaging:set_role': POST,
     'messaging:unread': FRAGMENT,
     'monitoring:cards': FRAGMENT,
-    'monitoring:cardtemplate_delete': SHIPPED,
     'monitoring:cardtemplate_preview': FRAGMENT,
     'monitoring:pane': FRAGMENT,
-    'password_change_done': SIGNED_OUT,
     'password_reset_complete': SIGNED_OUT,
     'password_reset_confirm': SIGNED_OUT,
     'password_reset_done': SIGNED_OUT,
@@ -198,6 +196,9 @@ def _first(model, route, **filters):
     return found and reverse(route, args=[found.pk])
 
 
+OFFICE = 'E-9001'                   # the test world's employee placed in an office department (hr_world)
+
+
 def _seeds():
     from alarms.models import RecipientRule
     from hr.models import LeaveRequest, ShiftAssignment
@@ -212,19 +213,26 @@ def _seeds():
         'inventory:void': _first(InventoryOperation, 'inventory:void'),
         'monitoring:cardtemplate_edit': _first(CardTemplate, 'monitoring:cardtemplate_edit'),
         'sensors:alarmrule_edit': _first(AlarmRule, 'sensors:alarmrule_edit'),
-        'hr:shiftassignment_edit': _first(ShiftAssignment, 'hr:shiftassignment_edit'),
-        'hr:leaverequest_approve': _first(LeaveRequest, 'hr:leaverequest_approve', status=LeaveStatus.PENDING),
-        'hr:leaverequest_reject': _first(LeaveRequest, 'hr:leaverequest_reject', status=LeaveStatus.PENDING),
+        # the office employee's (Company › HR's realm, which the admin's team scope sees under the HR mount)
+        'hr:shiftassignment_edit': _first(ShiftAssignment, 'hr:shiftassignment_edit', employee__employee_number=OFFICE),
+        'hr:leaverequest_approve': _first(LeaveRequest, 'hr:leaverequest_approve', status=LeaveStatus.PENDING,
+                                          employee__employee_number=OFFICE),
+        'hr:leaverequest_reject': _first(LeaveRequest, 'hr:leaverequest_reject', status=LeaveStatus.PENDING,
+                                         employee__employee_number=OFFICE),
+        # seen by a signed-in person after every password change
+        'password_change_done': reverse('password_change_done'),
     }
 
 
-# Routes that answered a refusal (403 or 404) at an address the walk opened, each with why: a refusal reached through a
-# link of a page is a broken link unless it is listed here.
+# Routes that answered a refusal (a 4xx but 405) or a server error (a 5xx) at a seed's address, each with why. A refusal
+# or an error anywhere else (an address a page links to, a seed of a route not listed here) always fails: a broken link.
 REFUSED = {
-    'hr:leaverequest_approve': SCOPE,
-    'hr:leaverequest_reject': SCOPE,
-    'hr:shiftassignment_edit': SCOPE,
 }
+
+
+def refusal(what):
+    """Whether what the walk met is a refusal or an error: a status of 400 to 599 but 405 (a POST action's answer)."""
+    return what[:1] in ('4', '5') and what[:3].isdigit() and what[:3] != '405'
 
 
 def _dummy(converter):
@@ -296,12 +304,25 @@ class NewLookCoverageTests(FrozenClock, TestCase):
 
         from farm.models import Site
         Site.objects.update(production_form='matfisk', reports_from=MOMENT.date() - timedelta(days=30))
+        # the office employee's pending leave and planned shift: the HR mount's own decision and roster pages
+        from hr.models import Employee, LeaveRequest, LeaveType, Shift, ShiftAssignment
+        office = Employee.objects.get(employee_number=OFFICE)
+        LeaveRequest.objects.create(employee=office, leave_type=LeaveType.objects.get(code='TAL'),
+                                    first_day=MOMENT.date() + timedelta(days=20), last_day=MOMENT.date() + timedelta(days=21),
+                                    reason='A test reason.')
+        ShiftAssignment.objects.create(employee=office, day=MOMENT.date(), shift=Shift.objects.get(code='TD'))
+        # a card template of the farm's own (a copy of a built-in one): its edit and delete pages
+        from monitoring.models import CardTemplate
+        from monitoring.services import copy_template
+        copy_template(cls.admin, CardTemplate.objects.filter(is_builtin=True).order_by('pk').first())
 
     def walk(self):
+        # the seeds, kept for the REFUSED check (a refusal is admitted at a listed seed's own address only)
+        self.seeds = _seeds()
         """{route: [(address, what it was: 'new', 'classic' or the status of what is not a page)]}, walked breadth first
         from the home page."""
         self.client.force_login(self.admin)
-        seeds = _seeds()
+        seeds = self.seeds
         self.assertEqual([route for route, address in seeds.items() if not address], [], 'a seed found no record')
         start = ['/', *seeds.values()]
         opened, states, queue, seen = defaultdict(list), defaultdict(int), deque(start), set(start)
@@ -334,6 +355,7 @@ class NewLookCoverageTests(FrozenClock, TestCase):
 
     def test_every_route_is_in_the_new_look_or_listed(self):
         opened = self.walk()
+        seeds = self.seeds
         routes = set(route_names())
         classic = {route: next(address for address, what in found if what == 'classic')
                    for route, found in opened.items() if any(what == 'classic' for _address, what in found)}
@@ -352,9 +374,12 @@ class NewLookCoverageTests(FrozenClock, TestCase):
         differ('RESTYLED', RESTYLED, {route: address for route, address in classic.items() if route in RESTYLED},
                'restyled classic pages still drawn classic')
         differ('UNREACHED', UNREACHED, {route: '' for route in unreached}, 'routes no link of the test world leads to')
-        refused = {route: next(address for address, what in found if what[:3] in ('403', '404'))
-                   for route, found in opened.items() if any(what[:3] in ('403', '404') for _address, what in found)}
-        differ('REFUSED', REFUSED, refused, 'routes that answered a refusal (403, 404): a broken link unless listed')
+        refused = {route: next(address for address, what in found if refusal(what))
+                   for route, found in opened.items() if any(refusal(what) for _address, what in found)}
+        differ('REFUSED', REFUSED, refused, 'routes that answered a refusal (4xx but 405) or a 5xx: a broken link unless listed')
+        problems += [f'{route} refused at {address}, which is not its seed: a broken link'
+                     for route, found in opened.items() if route in REFUSED
+                     for address, what in found if refusal(what) and address != seeds.get(route)]
         patterns = route_patterns()
         for route in sorted(route for route, why in UNREACHED.items() if why == POST):
             address = reverse(route, kwargs={name: _dummy(converter) for name, converter in patterns[route].items()})

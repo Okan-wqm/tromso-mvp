@@ -28987,6 +28987,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "farm/tests/test_restore.py",
         "hr/tests/helpers_people.py",
@@ -30028,6 +30029,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
@@ -31838,6 +31840,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_private_log.py",
         "core/tests_workspaces.py",
         "farm/tests/test_restore.py",

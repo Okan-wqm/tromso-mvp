@@ -77,6 +77,9 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         intro = ' '.join(block.get('text', '') for block in props_of(drafted.content.decode(), 'record-form')['intro'])
         self.assertIn('you entered 60', intro)
         self.assertEqual(props_of(drafted.content.decode(), 'record-form')['focus'], 'avg_weight_g')
+        # a draft marker that names no field of the form (a button's, as an experiment's Add factor) says no focus
+        other = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60', '_draft': 'add_factor'})
+        self.assertNotIn('focus', props_of(other.content.decode(), 'record-form'))
         self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings)
         refused = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': ''})
         self.assertEqual(refused.status_code, 422)
@@ -119,18 +122,35 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
 
 
 class HandlingContractTests(SimpleTestCase):
-    """Every kind of handling check a dialog's form carries (`form.handling`: a unit's Assessment, a treatment's over its
-    units) answers what the handling panel of either look asks of it: the classic template reads a missing one as empty,
-    the new look's builder (farm/dialogs.py _handling) raised a server error (TreatmentHandling had no second_person)."""
+    """Every kind of handling check a dialog's form may carry (`form.handling`) answers what the handling panel of either
+    look asks of it: the classic template reads a missing one as empty, the new look's builder (farm/dialogs.py _handling)
+    raised a server error (TreatmentHandling had no second_person). The kinds are found, not listed: every class of the
+    farm's code with a check's shape (its warnings, the notes it says and the fingerprint its box carries)."""
 
     ASKED = ('warnings', 'notes', 'fingerprint', 'second_person', 'messages')
+    SHAPE = ('warnings', 'notes', 'fingerprint')
+
+    def kinds(self):
+        import importlib
+        import inspect
+        import pkgutil
+        from dataclasses import fields, is_dataclass
+
+        import farm
+        found = {}
+        for module in pkgutil.walk_packages(farm.__path__, 'farm.'):
+            if '.tests' in module.name or '.migrations' in module.name or '.management' in module.name:
+                continue
+            for _name, kind in inspect.getmembers(importlib.import_module(module.name), inspect.isclass):
+                answers = ({field.name for field in fields(kind)} if is_dataclass(kind) else set()) | set(dir(kind))
+                if kind.__module__.startswith('farm.') and all(name in answers for name in self.SHAPE):
+                    found[f'{kind.__module__}.{kind.__qualname__}'] = answers
+        return found
 
     def test_every_handling_check_answers_the_panels_questions(self):
-        from dataclasses import fields
-
-        from farm.handling.check import Assessment
-        from farm.health.services import TreatmentHandling
-        for kind in (Assessment, TreatmentHandling):
-            answers = {field.name for field in fields(kind)} | set(dir(kind))
-            with self.subTest(kind=kind.__name__):
-                self.assertEqual([name for name in self.ASKED if name not in answers], [])
+        found = self.kinds()
+        self.assertIn('farm.handling.check.Assessment', found)
+        self.assertIn('farm.health.services.TreatmentHandling', found)
+        for name, answers in sorted(found.items()):
+            with self.subTest(kind=name):
+                self.assertEqual([each for each in self.ASKED if each not in answers], [])

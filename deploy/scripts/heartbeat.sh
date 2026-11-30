@@ -9,9 +9,21 @@
 #
 # Checks (each threshold from farm.env):
 #   services    every service of the stack running and healthy (release: exited 0)
+#   jobs        the jobs' own verdict (deploy/web/jobs.sh health): every job's last run passed (each one that did not
+#               named), the loop going; said at once, before the container's health check turns
+#   alarms      the alarm worker's own verdict (manage.py alarm_worker_health, as the pages say it): the alarms checked
+#               and sent, or why not; and whether it has a dead man (ALARM_DEADMAN_URL): said before go-live, a failure
+#               once HEARTBEAT_REQUIRE_DEADMAN=1 (set at go-live, docs/ops/GO-LIVE-CHECKLIST.md)
 #   disk        the disk Docker keeps its volumes on below HEARTBEAT_DISK_PERCENT (80) %
 #   certificates  the console's and the broker's certificate valid for HEARTBEAT_CERT_DAYS (21) days more
 #   backup      the backup service healthy: its last dump, base backup and ship done and none overdue, its archiver ok
+#   timescaledb the database's own jobs (compression, the rollups' refresh): none whose last run failed, none
+#               switched off, none more than HEARTBEAT_JOB_LATE_MINUTES (60) past its start (the scheduler not
+#               running, or out of background workers: docs/ops/upgrade.md), none running for longer than that (a run
+#               that hangs, or one cut off without a word); the disk budget depends on them
+# Every call into the stack has CALL_SECONDS: one that has not answered by then is that check's failure, said by name,
+# so a hung `docker compose exec` cannot silence the whole heartbeat (the monitor would only see the pings stop).
+#   probe days  no catch-up of the probe days under way for more than HEARTBEAT_CATCHUP_HOURS (6)
 #   sensors     a reading stored within HEARTBEAT_SILENCE_MINUTES (30); 0 turns it off (a farm without sensors yet)
 #   storage     the sensor data's storage as it must be (manage.py sensors_storage --check, in the jobs service): no job
 #               deletes sensor data by age (no retention policy, no job calling drop_chunks), the rollups' refresh,
@@ -32,7 +44,10 @@ setting() {  # setting NAME DEFAULT: from the environment, else from farm.env, e
 SECRETS_DIR=$(setting SECRETS_DIR ./secrets)
 DISK_PERCENT=$(setting HEARTBEAT_DISK_PERCENT 80)
 CERT_DAYS=$(setting HEARTBEAT_CERT_DAYS 21)
+JOB_LATE_MINUTES=$(setting HEARTBEAT_JOB_LATE_MINUTES 60)
 SILENCE_MINUTES=$(setting HEARTBEAT_SILENCE_MINUTES 30)
+REQUIRE_DEADMAN=$(setting HEARTBEAT_REQUIRE_DEADMAN 0)
+CATCHUP_HOURS=$(setting HEARTBEAT_CATCHUP_HOURS 6)
 TOO_OLD_MINUTES=$(setting HEARTBEAT_TOO_OLD_MINUTES 60)
 URL=$(setting HEARTBEAT_URL '')
 FAIL_URL=$(setting HEARTBEAT_FAIL_URL '')
@@ -42,14 +57,26 @@ ok() { report="${report}ok    $*
 "; }
 bad() { report="${report}FAIL  $*
 "; failed=1; }
+# a minute: each check's own work takes seconds (a Django start, one query); a minute more is no answer, not a slow one
+CALL_SECONDS=60
+call() {  # call COMMAND...: its output (and errors); "no answer within CALL_SECONDS" and its status 124 when it hangs
+  timeout -k 5 "$CALL_SECONDS" "$@" 2>&1
+  status=$?
+  case "$status" in 124|137) echo "no answer within $CALL_SECONDS s" ;; esac
+  return "$status"
+}
+ask_db() {  # ask_db SQL: one value, asked as the backup role (reads every row, writes nothing)
+  call $COMPOSE exec -T -e SQL="$1" db sh -c 'PGPASSWORD=$(head -n 1 /run/secrets/db_backup_password) psql -X -At \
+    -v ON_ERROR_STOP=1 -h 127.0.0.1 -U balik_backup -d "$POSTGRES_DB" -c "$SQL"'
+}
 
-states=$($COMPOSE ps -a --format '{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}' 2>&1) || bad "compose: $states"
-for service in db web jobs proxy mosquitto ingest backup; do
+states=$(call $COMPOSE ps -a --format '{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}') || bad "compose: $states"
+for service in db web jobs alarms proxy mosquitto ingest backup; do
   line=$(echo "$states" | grep "^$service " | head -n 1)
   case "$line" in
-    "$service running healthy"*) ok "$service healthy" ;;
-    '') bad "$service is not there" ;;
-    *) bad "$service: $line" ;;
+    "$service running healthy"*) ok "service $service healthy" ;;
+    '') bad "service $service is not there" ;;
+    *) bad "service $service: ${line#"$service "}" ;;
   esac
 done
 case "$(echo "$states" | grep '^release ' | head -n 1)" in
@@ -57,7 +84,32 @@ case "$(echo "$states" | grep '^release ' | head -n 1)" in
   *) bad "release did not end well: $(echo "$states" | grep '^release ')" ;;
 esac
 
-root=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || echo /var/lib/docker)
+jobs=$(call $COMPOSE exec -T jobs sh /app/deploy/web/jobs.sh health)
+if [ "$jobs" = ok ]; then ok "jobs: every job's last run passed, the loop going"; else bad "jobs: $jobs"; fi
+
+if alarms=$(call $COMPOSE exec -T alarms python manage.py alarm_worker_health); then
+  ok "alarms: $(echo "$alarms" | tail -n 1)"
+else
+  bad "alarms: $(echo "$alarms" | tail -n 1)"
+fi
+# the worker's own setting as it runs (not farm.env's, which may not have been applied yet); the address is not printed
+if deadman=$(call $COMPOSE exec -T alarms printenv ALARM_DEADMAN_URL); then
+  if [ -n "$deadman" ]; then
+    ok "alarms: its dead man is set (asked after each good pass, from off the server)"
+  elif [ "$REQUIRE_DEADMAN" = 1 ]; then
+    bad "alarms: no dead man (ALARM_DEADMAN_URL unset): nobody is called when the server or the worker dies"
+  else
+    ok "alarms: no dead man yet (ALARM_DEADMAN_URL unset; from go-live HEARTBEAT_REQUIRE_DEADMAN=1 fails here)"
+  fi
+else
+  bad "alarms: its dead man could not be read ($(echo "$deadman" | tail -n 1))"
+fi
+
+if root=$(call docker info --format '{{.DockerRootDir}}'); then
+  root=$(echo "$root" | tail -n 1)              # the path alone, should the CLI have warned on stderr
+else
+  bad "docker: $(echo "$root" | tail -n 1)"; root=/var/lib/docker
+fi
 used=$(df -P "$root" | awk 'NR == 2 {sub("%", "", $5); print $5}')
 if [ -n "$used" ] && [ "$used" -lt "$DISK_PERCENT" ]; then ok "disk $used % used ($root)"; else bad "disk ${used:-?} % used ($root), limit $DISK_PERCENT %"; fi
 
@@ -70,13 +122,51 @@ for cert in tls/fullchain.pem mqtt/server.crt; do
   fi
 done
 
-backup=$($COMPOSE exec -T backup sh /usr/local/lib/balik-backup/agent.sh health 2>&1)
+backup=$(call $COMPOSE exec -T backup sh /usr/local/lib/balik-backup/agent.sh health)
 if [ "$backup" = ok ]; then ok "backup: last dump, base backup and ship done, archiver ok"; else bad "backup: $backup"; fi
 
+# Every job of the database's scheduler but the usage report (off: timescaledb.telemetry_level, deploy/compose.yml).
+# A failed one is tried again by the scheduler and clears with its next success. A job running now has its next start
+# at -infinity; the backup role cannot see the sessions (no pg_read_all_stats), so it cannot tell a run under way from
+# one cut off without a word (a crash or a killed backend leaves -infinity too): either is said only once its run
+# started longer than the late limit ago, never for a run of the last minutes.
+case "$JOB_LATE_MINUTES" in ''|*[!0-9]*) JOB_LATE_MINUTES=60 ;; esac
+late=$(ask_db "SELECT 'found ' || count(*) || coalesce(': ' || string_agg(format('job %s %s%s: %s', j.job_id, j.proc_name,
+    coalesce(' on ' || j.hypertable_name, ''), CASE
+      WHEN NOT j.scheduled THEN 'switched off'
+      WHEN s.last_run_status = 'Failed' THEN format('its last run failed (started %s UTC; %s failed runs in all)',
+        to_char(s.last_run_started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI'), s.total_failures)
+      WHEN s.next_start = '-infinity' THEN format('running, or cut off without a word, since %s UTC',
+        to_char(s.last_run_started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI'))
+      ELSE format('not run since its start at %s UTC (is the scheduler running? out of background workers?)',
+        to_char(s.next_start AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI')) END), '; ' ORDER BY j.job_id), '')
+  FROM timescaledb_information.jobs j LEFT JOIN timescaledb_information.job_stats s USING (job_id)
+  WHERE j.proc_name <> 'policy_telemetry' AND (NOT j.scheduled OR s.last_run_status = 'Failed'
+    OR (s.next_start = '-infinity' AND s.last_run_started_at < now() - make_interval(mins => $JOB_LATE_MINUTES))
+    OR (s.next_start > '-infinity' AND s.next_start < now() - make_interval(mins => $JOB_LATE_MINUTES)))")
+case "$late" in
+  'found 0') ok "timescaledb: no job failed, switched off or late (more than $JOB_LATE_MINUTES min)" ;;
+  'found '*) bad "timescaledb: ${late#found * }" ;;
+  *) bad "timescaledb: its jobs could not be asked ($late)" ;;
+esac
+
+# A catch-up of the probe days under way (the jobs stopped for a while: farm.ClosingCatchUp): its withdrawals wait while
+# it lasts (no fish freed on half-closed days). The jobs give it four fifths of their limit every hour, so one still
+# under way after HEARTBEAT_CATCHUP_HOURS (6) is not getting through: said as a failure, with since when.
+case "$CATCHUP_HOURS" in ''|*[!0-9]*) CATCHUP_HOURS=6 ;; esac
+catchup=$(ask_db "SELECT coalesce(to_char(min(created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC'
+    || CASE WHEN min(created_at) < now() - make_interval(hours => $CATCHUP_HOURS) THEN ' late' ELSE '' END, 'none')
+  FROM probe_day_catch_ups")
+case "$catchup" in
+  none) ok "probe days: no catch-up under way" ;;
+  *' UTC late') bad "probe days: a catch-up under way since ${catchup% late}, more than $CATCHUP_HOURS h: its withdrawals wait" ;;
+  *' UTC') ok "probe days: a catch-up under way since $catchup (its withdrawals wait meanwhile)" ;;
+  *) bad "probe days: the catch-up could not be asked ($catchup)" ;;
+esac
+
 if [ "$SILENCE_MINUTES" -gt 0 ]; then
-  age=$($COMPOSE exec -T db sh -c 'PGPASSWORD=$(head -n 1 /run/secrets/db_backup_password) psql -X -At -h 127.0.0.1 \
-    -U balik_backup -d "$POSTGRES_DB" -c "SELECT coalesce(floor(extract(epoch FROM now() - max(ts)) / 60)::int, -1)
-    FROM sensors_reading WHERE ts > now() - interval '\''7 days'\''"' 2>&1)
+  age=$(ask_db "SELECT coalesce(floor(extract(epoch FROM now() - max(ts)) / 60)::int, -1)
+    FROM sensors_reading WHERE ts > now() - interval '7 days'")
   case "$age" in
     -1) bad "sensors: no reading stored for 7 days" ;;
     ''|*[!0-9]*) bad "sensors: the database could not be asked ($age)" ;;
@@ -92,7 +182,7 @@ case "$storage" in
 esac
 
 if [ "$TOO_OLD_MINUTES" -gt 0 ]; then
-  too_old=$($COMPOSE exec -T jobs python manage.py sensors_storage --too-old "$TOO_OLD_MINUTES" 2>&1)
+  too_old=$(call $COMPOSE exec -T jobs python manage.py sensors_storage --too-old "$TOO_OLD_MINUTES")
   case "$too_old" in
     ok*) ok "sensors: no message refused as too old in the last $TOO_OLD_MINUTES min" ;;
     *) bad "sensors: readings refused as too old: $(echo "$too_old" | grep -v '^$' | tr '\n' ' ')" ;;

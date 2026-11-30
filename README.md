@@ -3328,6 +3328,25 @@ corrected temperature or a backdated transfer changes it at once:
     projection it replaced is not the water: an earlier end from it is floored, and the floor says so (REVIEW-3, R3-3).
     With two channels at one place on one day, the lowest counting row counts, whatever the order of the rows, and a
     row that does not count never hides one that does (R3-1).
+  - **A long catch-up keeps what it closed** (`catch_up_probe_days`; the jobs stopped for days): a day per transaction,
+    oldest first, each under the closing's lock; the jobs give a run four fifths of their time limit
+    (`close_probe_days --budget`) and the days left are the next run's. The days a catch-up begins with
+    (`farm.ClosingCatchUp`: the last one pending on each clock) and the withdrawals as they stood then
+    (`farm.ClosingBaseline`: each one's end, the days it had counted, the temperature the rest were projected at) are
+    written in the same transaction as its first step that leaves days to close; while they exist only those days are
+    closed, each step of that run or the next judged against the baselines, and the step that closes the last of them
+    removes both. A day that became over meanwhile is a closing of its own afterwards, judged against the withdrawals
+    as the fish were shown them that day (review 3, R1). So a catch-up cut by its budget, a failing step, a stop of the
+    container or a kill between two steps **never ends a withdrawal earlier** than closing its days at once
+    (`farm/tests/test_probe_day_catch_up.py`: steps of 1, 2 and 3 days, runs cut by their budget, a failing step and a
+    kill, a run past a midnight, against at once). It holds the fish **later** in named cases only: while a
+    withdrawal's baseline exists it waits ("the closing of the probe days is catching up", R7: never freed on a
+    half-closed state), a floor a person lifts during the catch-up is set again by its next step (the person lifts it
+    again once the catch-up is done), and a person's guarded backfill or correction during it is judged against the
+    baseline too. A withdrawal a live floor already holds is not floored again. A course recorded while a catch-up runs
+    is judged against what it was first seen as. The owner-approved floor of 2026-11-29 that a stopped run set on every
+    withdrawal is replaced by this, on the review's consensus (review 2, N1). The heartbeat says a catch-up under way,
+    and fails when one is older than `HEARTBEAT_CATCHUP_HOURS` (6).
   - **A past day with nothing measured** counts at **the batch species' assumed water temperature** (Reference data ›
     Species; one query reads the species of all the batches), **but never above the cap**: the coldest daily mean
     measured in the 7 calendar days (Platform settings) before the gap of unmeasured days began, and not above the
@@ -5581,6 +5600,14 @@ from which device, how late) is logged. The server side is built; the push trans
     cannot be delivered; the coordinator's call on the review: no page edits them);
   - **landing**: the worker is a compose service of its own, started with `docker compose --profile alarms up -d` (a
     plain `docker compose up -d` starts only the database); without it the pages say the alarms are NOT being checked.
+    On a farm's server it is the production stack's service `alarms` (`deploy/compose.yml`: the web image, the app
+    role, no mail secret, `restart: unless-stopped`, `alarm_worker_health` as its health check, the `egress` network
+    for the dead man and, later, the transports), which the outside heartbeat watches by its service, its verdict and
+    whether its dead man is set (`docs/ops/monitoring.md`), and the go-live stack proves: healthy as the app role
+    holding its lock, the alarm system's own alarms of a farm just installed raised, stopped and seen red, started again
+    after its `stale_after` with the alarm naming the stretch (`deploy/ci/stack.sh alarms`).
+    `core.tests_deploy.WatchedServicesTests` holds every running service of the stack to the heartbeat's and the stack
+    proof's lists. A server that tests a restore runs without it (`docs/ops/backup-and-restore.md`).
 - **The dead man: the farm is told when the worker stops** (owner decision of 2026-11-15, item H; `alarms/watch.py`, one
   query). Every Alarms page (the alarms, snoozes, recipients, severity rules, deadbands, the sensors' alarm rules and
   events), the water page, the monitoring wall and the Sensors overview say "The alarms are NOT being checked since
@@ -7757,13 +7784,13 @@ under the wrong kind, fails.
 | Command | App | Kind | What it does | Who runs it |
 |---|---|---|---|---|
 | `run_alarm_worker` | alarms | product | The alarm worker: keeps the alarms checked until stopped (a pass within a tick of a change and every sweep, the outbox on its own thread, one active per database) | The deployment, as the compose service `alarms` (Alarms) |
-| `alarm_worker_health` | alarms | product | Exit 0 when the alarms are being checked, 1 and why when they are not | The compose service's healthcheck; anyone on the server |
+| `alarm_worker_health` | alarms | product | Exit 0 when the alarms are being checked, 1 and why when they are not | The compose service `alarms`' healthcheck (dev and production), the outside heartbeat; anyone on the server |
 | `run_alarms` | alarms | product | One pass of the alarms and one round through the outbox, now: opens, clears, notifies, escalates, sends | An operator; the worker runs the same for as long as it runs |
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
-| `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs, every hour, once the production deployment has landed; by hand until then (the pages only read and say when it is behind) |
-| `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings) | A daily job |
+| `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs (`deploy/web/jobs.sh`, the compose service `jobs`), every hour (the pages only read and say when it is behind) |
+| `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings) | The server's jobs, once a day |
 | `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); with `--too-old MINUTES` the devices whose messages were refused as too old lately (exit 1 when any); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
-| `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | An operator, after the sensors configuration changed (the broker reloads the files) |
+| `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | The server's jobs, every minute; an operator after the sensors configuration changed (the broker reloads the files) |
 | `sensors_ingest_role` | sensors | product | Lets the ingest's database role sign in with the password in a file, or stops it | An operator, at set-up |
 | `hr_roles` | hr | product | Creates the Production manager and Production worker roles when missing | An operator, at set-up |
 | `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add (inside a `SeparateDatabaseAndState` too; a migration that puts the rows right itself first names the CHECK in its `corrects`); names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
@@ -7775,7 +7802,7 @@ under the wrong kind, fails.
 | `check_stock` | farm | product | Folds the stock ledger from its first line and reports every broken rule; changes nothing | An operator |
 | `rederive_ph` | farm | product | Puts the stored samples' pH measured on the total, seawater or free scale on the NBS scale again by the application's formula, from what was measured, each change logged with its old value (`--dry-run` reads only; check farm.W001) | The database administrator, at a formula change after the backup (Water chemistry, formula 4) |
 | `check_withdrawal` | farm | product | The withdrawals holding fish today, and harvests and live deliveries recorded inside one; changes nothing | An operator |
-| `close_probe_days` | farm | product | Closes the temperature probes' days that are over (the probe days a withdrawal's and a fast's degree-days read), each day once; an end it would move earlier is kept as a floor | The server's jobs, every hour; by hand until the production deployment has landed (a day not closed is said on the withdrawal, never assumed) |
+| `close_probe_days` | farm | product | Closes the temperature probes' days that are over (the probe days a withdrawal's and a fast's degree-days read), each day once, a day per transaction (`--days`), no day begun past `--budget` seconds (the rest the next run's); an end it would move earlier is kept as a floor | The server's jobs, every hour, with four fifths of their time limit (a day not closed is said on the withdrawal, never assumed) |
 | `probe_days` | farm | product | `backfill`: the probe days of some units for days before they were closed; `correct`: voids a closed day and works it out again; `list`. Each write through the withdrawal guard (`--acknowledge` carries the question's fingerprint) | An operator, named with `--by` |
 | `withdrawal_floors` | farm | product | `list`: the floors that keep a withdrawal from ending earlier than it was shown to; `lift`: lifts one through the withdrawal guard | An operator, named with `--by` |
 | `withdrawal_ends` | farm | product | `dump`: the end of every withdrawal holding fish today and the start of every planned fast; `compare`: against a dump made before a change of the rule, fails on an end that moved earlier unless `--floor` stores it as a floor | The landing of a change of the withdrawal rule (run `dump` on the code before, `compare` on the code after) |
@@ -7795,7 +7822,7 @@ under the wrong kind, fails.
 | `sensors_demo_setup` | sensors | dev | Makes (`--confirm`) or removes (`--remove`) the live demo's sensors for the tanks and systems a database has | A developer; `sensors-ingest/simulator/farm-check.sh` |
 | `bench_sensors` | sensors | dev | Writes synthetic readings into a database named on the command line and prints storage and read figures | A developer, on a copy or a test database (Sensors, Measured figures) |
 | `fix_seed_size_mix` | farm | dev | Separates the batches of very different sizes the development seed stocked together (Production, the development seed's mixed cages) | A developer, once per database restored from a dump older than it |
-| `seed_stack_proof` | hr | stack | The HR demonstration company without any sign-in, written by the account given with `--by` | `deploy/ci/stack.sh`, step data, on the stack's marked database only |
+| `seed_stack_proof` | hr | stack | The HR demonstration company without any sign-in, written by the account given with `--by`, and a temperature probe bound to a loop of its site (its readings the stack's to write) | `deploy/ci/stack.sh`, step data, on the stack's marked database only |
 
 `fix_seed_size_mix` is a finished one-off on a database it has run on (run again it does nothing), and is kept: every
 development dump taken before it holds the mixed cages, and a restore of one needs it again.
@@ -8073,7 +8100,7 @@ so run `scripts/test.sh` on the branch before asking for a merge.
 | `rust` | in `sensors-ingest/`, on the toolchain of `rust-toolchain.toml` (1.88.0, the release image's and the crate's `rust-version`): `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked --all-targets` against a TimescaleDB service migrated by Django (`manage.py migrate` in the test runner's image, the server's own packages) and a Mosquitto broker (`REQUIRE_DB=1`: the database and broker tests run, never skip), `cargo deny --locked check` (licences, bans, sources, RustSec advisories), `THIRD_PARTY` equal to what `Cargo.lock` says | `sensors-ingest/tests/run.sh` |
 | `chemcore` | `chemcore/scripts/test.sh` in the `chemcore-tools` stage of `docker/testrunner.Dockerfile` (its layers cached): rustfmt, clippy, `cargo test`, libm the chemistry's only dependency, no WebAssembly, `cargo deny` with advisories, `chemcore/THIRD_PARTY`, `docker/requirements.lock` naming the pins of `requirements.txt`; the built module's handshake with `chemcore/EXPECTED` (core.E001) is the python job's `check`. | the same `docker run` as the script's header |
 | `security` | `pip-audit --strict` on `requirements.txt` and the test runner's, and with `--require-hashes` on what the runner image installs (`docker/requirements.lock`) and the chemcore wheel's build tool (`docker/chemcore-build.lock`, maturin); the Python licence gate (`pip-licenses --allow-only`, the licences [`THIRD_PARTY.md`](THIRD_PARTY.md) allows: AGPL, SSPL, BUSL, non-commercial or any unreviewed licence fails); the banned components, MinIO and rodbus, whatever licence a client library carries (a Python or npm package, or an image a compose file or Dockerfile names; the crates are denied in `deny.toml`); `npm audit --omit=dev --audit-level=high` | see below |
-| `go-live-stack` | by hand only (`gh workflow run ci.yml --ref <branch> -f stack=true`, calling `.github/workflows/go-live-stack.yml`, which is also dispatched on its own once it is on `main`): the production stack of `deploy/compose.yml` built and started on a throwaway runner with throwaway secrets and synthetic data (`deploy/ci/stack.sh`): every service healthy, the database roles (`deploy/scripts/check-roles.sh`), HTTPS, headers, hashed static files, sign-in and a crawl of the pages (`deploy/ci/smoke.py`), MQTT over TLS with client certificates, the heartbeat, green and then red with a failing WAL archiver, a backup shipped to a runner folder, a restore into a second installation with every table's row count, the owner's prune and check, a point-in-time restore, a database password rotated (`docs/ops/`). On the production database image (TimescaleDB 2.32.1); `-f pg_image=<that image>` runs the whole suite on it too | none: no local Docker runs of the stack; on a farm's server `docs/ops/install.md`, step 7 |
+| `go-live-stack` | by hand only (`gh workflow run ci.yml --ref <branch> -f stack=true`, calling `.github/workflows/go-live-stack.yml`, which is also dispatched on its own once it is on `main`): the production stack of `deploy/compose.yml` built and started on a throwaway runner with throwaway secrets and synthetic data (`deploy/ci/stack.sh`): every service healthy, the database roles (`deploy/scripts/check-roles.sh`), HTTPS, headers, hashed static files, sign-in and a crawl of the pages (`deploy/ci/smoke.py`), MQTT over TLS with client certificates, the heartbeat (`deploy/scripts/heartbeat.sh`), green and then red for each real failure made (a failing WAL archiver, a job of the jobs' loop failing, named, and its service unhealthy, a failed, a late and an overlong TimescaleDB job, a dead man missing once required) and green again, the alarm worker as the app role (holding its lock, the stack's own alarms raised, stopped and red, started again with the alarm naming the stretch), the probe days of 60 days without the jobs closed by one run, timed, a backup taken while a writer adds readings (its row counts in its own snapshot) and shipped to a runner folder, a restore into a second installation with every table's row count, the owner's prune and check, a point-in-time restore, a database password rotated (`docs/ops/`). On the production database image (TimescaleDB 2.32.1); `-f pg_image=<that image>` runs the whole suite on it too | none: no local Docker runs of the stack; on a farm's server `docs/ops/install.md`, step 7 |
 
 The ingest's tests, bench and end-to-end runs make their configuration in SQL of their own (`sensors-ingest/tests/common/mod.rs`,
 `bench/seed.sql`, `bench/multisource_setup.py`, `e2e/seed.sql`) on the schema Django migrates, so a migration breaks them

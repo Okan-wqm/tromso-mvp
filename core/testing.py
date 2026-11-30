@@ -347,3 +347,20 @@ def mark_database(text=None):
         cursor.execute('SELECT current_database()')
         name = cursor.fetchone()[0]
         cursor.execute(f'COMMENT ON DATABASE {connection.ops.quote_name(name)} IS %s', [MARK if text is None else text])
+
+
+def until(found, seconds, what):
+    """found()'s first true value, looked for until `seconds` have passed; else the test fails naming `what` (words, or
+    a function that gives them, with what was seen instead). For what another process, thread or the database is to do:
+    the wait is for the thing itself, with a ceiling, never a sleep that "should be enough"."""
+    import time            # only the waits need it
+
+    end = time.monotonic() + seconds
+    while True:
+        value = found()
+        if value or time.monotonic() >= end:
+            break
+        time.sleep(0.05)
+    if not value:
+        raise AssertionError(f'not within {seconds} s: {what() if callable(what) else what}')
+    return value

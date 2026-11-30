@@ -21,6 +21,7 @@ from django.db import connection, transaction
 from django.test import SimpleTestCase, TransactionTestCase
 from django.utils import timezone
 
+from core.testing import until
 from farm.models import ProductionDepartment, Site, System, WaterLimit
 from farm.tests.helpers import make_species, may_record, point_of, role, stock_fish
 from farm.tests.test_stock import make_unit
@@ -31,7 +32,7 @@ from sensors.tests import make_channel, make_connection, make_device, make_forma
 from .. import changes, engine, watch
 from ..models import Alarm
 from .test_worker import WorkerCase, make
-from .test_worker_process import START, until
+from .test_worker_process import START
 
 D = Decimal
 TARGET = 10                                           # seconds: the owner's requirement, commit to open alarm

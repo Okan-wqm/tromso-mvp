@@ -13,7 +13,7 @@
 # The new password is never lost: it is written (.<name>.new) before any step that can fail and kept until it has
 # replaced the secret file; each failure says whether the database has it and what to do with that file.
 #
-# Roles: balik_app (web, jobs), balik_owner (the release step), sensors_ingest (ingest), balik_backup (backup),
+# Roles: balik_app (web, jobs, alarms), balik_owner (the release step), sensors_ingest (ingest), balik_backup (backup),
 # postgres (the superuser: the restore service). The database container keeps the copies it was started with (it reads
 # them at its first start only); scripts/check-roles.sh reads the passwords from SECRETS_DIR, so it holds right after.
 set -eu
@@ -25,7 +25,7 @@ if [ -z "${SECRETS_DIR:-}" ] && [ -f "$ENV_FILE" ]; then
 fi
 DIR=${SECRETS_DIR:-./secrets}
 case "${1:-}" in
-  balik_app) secret=db_app_password services="web jobs" ;;
+  balik_app) secret=db_app_password services="web jobs alarms" ;;
   balik_owner) secret=db_owner_password services="" ;;
   sensors_ingest) secret=db_ingest_password services="ingest" ;;
   balik_backup) secret=db_backup_password services="backup" ;;

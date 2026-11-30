@@ -233,21 +233,19 @@ function useChange(handler: (target: HTMLInputElement | HTMLSelectElement) => vo
 
 /** A draft refresh (data-refresh): the form posted again with its marker (`name`: the field that changed), nothing saved.
  * The marker is one sending's (data-sent): ServerForm takes it away when the page comes back from history, so the next
- * Save saves (review B2). A form already sent is not sent again: closing it to typing takes the focus out of the field,
- * and the browser then says that field changed a second time. */
+ * Save saves (review B2). The marker is a draft's (data-draft): ServerForm closes the fields while the draft loads and
+ * takes the marker away when a save is pressed meanwhile, so the save wins (review D2-1). A draft already sent is not
+ * sent again: closing the fields takes the focus out of the one typed in, and the browser then says it changed again. */
 function sendDraft(form: HTMLFormElement, marker: string, name: string) {
-  if (form.inert) return;
+  if (form.querySelector('input[data-draft]')) return;
   const input = document.createElement('input');
   input.type = 'hidden';
   input.name = marker;
   input.value = name;
   input.dataset.sent = '';
+  input.dataset.draft = '';
   form.append(input);
   form.requestSubmit();
-  // Until the page comes back drawn again, nothing more can be typed into a form that is about to be replaced (what
-  // was typed meanwhile would be lost); it opens again if the page comes back from history instead.
-  form.inert = true;
-  window.addEventListener('pageshow', () => { form.inert = false; }, { once: true });
 }
 
 /** A date box left: its day or moment put dd.mm.yyyy (frontend/date-input.ts), as the old page's date box does. */

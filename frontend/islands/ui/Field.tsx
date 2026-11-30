@@ -186,10 +186,20 @@ export interface ServerFormProps {
  * the pressed button's name and value still go (a hidden copy: a switched-off button is not sent, and the busy state
  * switches it off before the browser reads the form), so a form with several buttons (Randomise, Add factor) says which.
  * Coming back to the page from the browser's history (bfcache, pageshow) makes it ready again and takes away every input
- * added for one sending (`data-sent`: that copy, a draft refresh's marker), so the next press sends only what it says. */
+ * added for one sending (`data-sent`: that copy, a draft refresh's marker), so the next press sends only what it says.
+ * A draft refresh (a field that changes the form itself, posted with its marker `data-draft` and no submitter) is not a
+ * save: it closes only the fields to typing while it loads (what is typed would be lost with the page), never the
+ * buttons or the way back, and does not make the form busy. A save pressed meanwhile (a click, Enter in a field) wins:
+ * the draft's marker is taken away before the browser reads the form, so what was typed is saved, not drafted. A draft
+ * the person stops (Esc), or one that never brings a page, opens the fields again. */
 export function ServerForm({ action, csrfToken, formErrors, children, actions, method = 'post', label, multipart, noValidate = false }: ServerFormProps) {
   const form = useRef<HTMLFormElement>(null);
+  const fields = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
+  // A draft being loaded: the fields closed, and what opens them again (`reopen`).
+  const drafting = useRef<(() => void) | null>(null);
+  const reopen = () => drafting.current?.();
+  useEffect(() => () => reopen(), []);
   useEffect(() => {
     // the first invalid field; a group of boxes (a fieldset: a box group, the matrix, a link list) is not focusable, so its
     // first control takes the focus and the group's legend and errors are read with it
@@ -200,6 +210,7 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
   useEffect(() => {
     const ready = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
+      reopen();
       form.current?.querySelectorAll('input[data-sent]').forEach((input) => input.remove());
       setBusy(false);
     };
@@ -230,6 +241,32 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
       return;
     }
     const pressed = (event.nativeEvent as SubmitEvent).submitter;
+    const draft = event.currentTarget.querySelector('input[data-draft]');
+    if (draft && !pressed) {
+      // a draft refresh: the fields closed until a page comes, or the person stops it, or nothing comes
+      if (!drafting.current && fields.current) {
+        const closed = fields.current;
+        closed.inert = true;
+        const stop = (key: KeyboardEvent) => { if (key.key === 'Escape') reopen(); };
+        const timer = window.setTimeout(reopen, 10000);
+        window.addEventListener('keydown', stop);
+        drafting.current = () => {
+          window.clearTimeout(timer);
+          window.removeEventListener('keydown', stop);
+          closed.inert = false;
+          form.current?.querySelectorAll('input[data-draft]').forEach((input) => input.remove());
+          drafting.current = null;
+        };
+      }
+      return;
+    }
+    // a save: a draft still in the form gives way (its marker would make this a draft too)
+    event.currentTarget.querySelectorAll('input[data-draft]').forEach((input) => input.remove());
+    if (drafting.current) {
+      const open = drafting.current;
+      drafting.current = null;
+      open();
+    }
     if ((pressed instanceof HTMLButtonElement || pressed instanceof HTMLInputElement) && pressed.name) {
       const copy = document.createElement('input');
       copy.type = 'hidden';
@@ -250,7 +287,7 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
           <ul className="ui-notice-body errorlist">{formErrors.map((message) => <li key={message}>{message}</li>)}</ul>
         </div>
       ) : null}
-      <div className="ui-form-grid">{children}</div>
+      <div className="ui-form-grid" ref={fields}>{children}</div>
       <div className="ui-form-actions">{actions}</div>
     </form>
   );

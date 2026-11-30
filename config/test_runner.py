@@ -1,11 +1,12 @@
 import os
+import pickle
 import warnings
 from unittest import mock
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connections
 from django.test import TestCase, TransactionTestCase
-from django.test.runner import DiscoverRunner, ParallelTestSuite
+from django.test.runner import DiscoverRunner, ParallelTestSuite, RemoteTestResult, RemoteTestRunner
 from django.test.utils import override_settings
 from django.utils import timezone
 
@@ -74,6 +75,25 @@ def runs_the_scheduler(connection):
     return value not in (None, '0')
 
 
+class SubtestsKeptResult(RemoteTestResult):
+    """A worker's result whose failed subtests always reach the run. A subtest holds its test, and Django pickles a test
+    leaving out what cannot be pickled only while the test runs (SimpleTestCase.__getstate__ asks `_outcome`); the
+    worker's results are pickled after its tests have ended, so a test that kept something that cannot be (a lambda on
+    `self`) made the whole worker's results unsendable and the run ended with MaybeEncodingError instead of the failures
+    (the midnight check of CI run 46418507969, experiments.tests.test_amend). Each failed subtest is copied as it is
+    checked, while its test still runs: the copy holds what can be sent."""
+
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+        if err is not None:
+            kind, index, _subtest, error = self.events[-1]
+            self.events[-1] = (kind, index, pickle.loads(pickle.dumps(subtest)), error)
+
+
+class SubtestsKeptRunner(RemoteTestRunner):
+    resultclass = SubtestsKeptResult
+
+
 class TestByTestParallelSuite(ParallelTestSuite):
     """The parallel run hands its workers a class at a time (a TestCase's tests share its class's data). A
     TransactionTestCase's tests share nothing: each starts from the database emptied (and, with serialized_rollback,
@@ -81,6 +101,7 @@ class TestByTestParallelSuite(ParallelTestSuite):
     longer keeps one worker busy long after the others are done. They still come after every TestCase, as Django orders
     them, so no TestCase meets a database one of them has emptied."""
     process_setup = strict_warnings_in_worker
+    runner_class = SubtestsKeptRunner
 
     def __init__(self, subsuites, *args, **kwargs):
         super().__init__(self.split(subsuites), *args, **kwargs)

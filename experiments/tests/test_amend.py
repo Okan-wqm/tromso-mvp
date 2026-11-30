@@ -32,9 +32,8 @@ class AmendTestCase(AtMidday, RanTrialCase):
     """On its own clock (core.testing.AtMidday): the set-up dates the trial's records from today and the tests amend it
     on today again (a midnight between them refused the new tank: "The new tank comes in today at the earliest.")."""
 
-    def setUp(self):
-        super().setUp()
-        self.version = lambda: Experiment.objects.get(pk=self.trial.pk).version
+    def version(self):
+        return Experiment.objects.get(pk=self.trial.pk).version
 
     def placed(self, tank):
         return ReplicateUnit.objects.get(unit=tank, replicate__group__experiment=self.trial)

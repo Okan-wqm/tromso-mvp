@@ -436,10 +436,7 @@ impl Reader {
         let mut task = self.task;
         if tokio::time::timeout(timeout, &mut task).await.is_err() {
             tracing::warn!(connection = %self.connection_id, "disconnect not confirmed in time; closing");
-            task.abort();
-            // the abort takes effect at the task's next poll: awaited (briefly), so its parked list, and the kept messages
-            // it loses, are counted before the stop says its totals (REVIEW-followups-1 F1-6)
-            let _ = tokio::time::timeout(Duration::from_secs(1), task).await;
+            abort_and_reap(task, Duration::from_secs(1)).await;
         }
     }
 
@@ -448,6 +445,14 @@ impl Reader {
     pub fn abort(self) {
         self.task.abort();
     }
+}
+
+/// Aborts a reader's task and waits for it, at most `limit`: an abort takes effect at the task's next poll, so awaited,
+/// its parked list, and the kept messages it loses, are counted before the stop says its totals (REVIEW-followups-1
+/// F1-6; tested on its own, REVIEW-followups-2 F2-6).
+async fn abort_and_reap(task: tokio::task::JoinHandle<()>, limit: Duration) {
+    task.abort();
+    let _ = tokio::time::timeout(limit, task).await;
 }
 
 fn tls(ca_file: &str) -> Result<Transport, String> {

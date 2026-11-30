@@ -44,7 +44,10 @@ pub struct Envelope {
 /// it is counted lost (`Shared::kept_lost`, on /healthz and in the status rows, carried over restarts) and each loss
 /// event is said where it happens (`said_lost`; REVIEW-impl-7 I7-1, REVIEW-followups-1 F1-2). A process that dies
 /// (OOM, SIGKILL, a panic) runs no destructor: its kept messages are counted lost at the next start from the last
-/// status row's `kept_unwritten` (`db::status_counters`, F1-1), at most a heartbeat stale.
+/// status row's `kept_unwritten` (`db::status_counters`, F1-1), written with every commit (less that batch's own kept
+/// messages, which it stores: REVIEW-followups-2 F2-3) and every heartbeat. So the figure is as old as the last commit
+/// or heartbeat: a session discarded while a slow commit runs reaches it only after that commit, and a process killed
+/// in between loses that window's kept messages uncounted.
 pub struct Kept {
     shared: Option<Arc<Shared>>,
 }
@@ -516,6 +519,17 @@ impl Writer {
         self.notices = Some(rx);
     }
 
+    /// The status committed with a batch: its own kept messages (`kept`) are stored by that very transaction, so they
+    /// are not said waiting; a crash right after it then counts lost only those still unwritten (REVIEW-followups-2 F2-3).
+    fn status_committing(&self, kept: usize) -> Vec<Status> {
+        let kept = i64::try_from(kept).unwrap_or(i64::MAX);
+        let mut status = self.status(None);
+        for each in &mut status {
+            each.kept_unwritten = each.kept_unwritten.saturating_sub(kept).max(0);
+        }
+        status
+    }
+
     fn status(&self, connected_override: Option<bool>) -> Vec<Status> {
         let Some(cfg) = &self.cfg else { return Vec::new() };
         let map = match self.shared.connected.lock() {
@@ -694,7 +708,7 @@ impl Writer {
         let started = std::time::Instant::now();
         let Some(cfg) = self.cfg.clone() else { return false };
         let out = pipeline::process(&cfg, &self.committed, &mut self.limiter, &batch.msgs);
-        let status = self.status(None);
+        let status = self.status_committing(batch.kept());
         let Some(client) = self.client.as_mut() else { return false };
         match db::write_batch(client, &out, &status).await {
             Ok(_) => {
@@ -717,9 +731,9 @@ impl Writer {
     /// One message per transaction; a message the database refuses becomes a `bad_value` dead letter (its payload kept
     /// as evidence), is counted as poison and acknowledged, so it can never block the stream.
     async fn isolate(&mut self, cfg: &Arc<Config>, batch: Batch) -> bool {
-        let status = self.status(None);
         let mut rest = batch.msgs.into_iter().zip(batch.settles);
         while let Some((msg, settle)) = rest.next() {
+            let status = self.status_committing(usize::from(settle.kept.is_some()));
             let one = std::slice::from_ref(&msg);
             let out = pipeline::process(cfg, &self.committed, &mut self.limiter, one);
             let Some(client) = self.client.as_mut() else {

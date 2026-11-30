@@ -384,14 +384,20 @@ pub struct Counters {
 
 /// Reads the counters (`Counters`). Kept messages the last status said were waiting are gone with the process that
 /// held them (a clean stop leaves 0): they are counted lost, and every row is set to that total and to nothing waiting,
-/// in one statement, so they are counted once (REVIEW-followups-1 F1-1).
+/// in one statement, so they are counted once (REVIEW-followups-1 F1-1). Only the last writer's rows count (those
+/// within 90 s of the newest heartbeat): a connection taken out of the configuration keeps an old row with an old
+/// figure, set to nothing waiting here too (REVIEW-followups-2 F2-2).
 pub async fn status_counters(client: &Client) -> Result<Counters, Error> {
     let r = client
         .query_one(
             "WITH was AS (SELECT coalesce(max(qos0_dropped), 0) AS d, coalesce(max(poison_total), 0) AS p, \
-             coalesce(max(kept_lost), 0) AS l, coalesce(max(kept_unwritten), 0) AS w FROM sensors_ingest_status), \
+             coalesce(max(kept_lost), 0) AS l, \
+             coalesce(max(kept_unwritten) FILTER (WHERE heartbeat_at >= \
+             (SELECT max(heartbeat_at) FROM sensors_ingest_status) - interval '90 seconds'), 0) AS w \
+             FROM sensors_ingest_status), \
              counted AS (UPDATE sensors_ingest_status SET kept_unwritten = 0, kept_lost = was.l + was.w, \
-             kept_lost_at = now() FROM was WHERE was.w > 0 RETURNING 1) \
+             kept_lost_at = CASE WHEN was.w > 0 THEN now() ELSE sensors_ingest_status.kept_lost_at END \
+             FROM was WHERE was.w > 0 OR sensors_ingest_status.kept_unwritten > 0 RETURNING 1) \
              SELECT d, p, l + w, w FROM was",
             &[],
         )

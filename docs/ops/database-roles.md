@@ -50,3 +50,24 @@ What follows from it:
   alarms' queue (alarms 0025), and a mirrored event in the queue to mirror (0026). `manage.py check --database default`
   names such a row, with its repair (alarms.W001, W002), and the alarm worker repairs it at its next check and says so
   by a critical alarm.
+- **The rows' versions** (`core_row_versions`, core.versions: what a kept row was at any moment, which a production
+  plan from a past start reads) are written only by the kept tables' triggers, whose functions run as the owner
+  (`core_row_version`, `core_row_versions_truncated`: `core.operations.DefinerTrigger`, farm migration 0056), with the
+  same hardening as the alarms' queues above: EXECUTE taken from PUBLIC, no temporary tables for the runtime roles,
+  each function refusing any table but the kept ones of the public schema, the temporary schema last in its search
+  path and the versions table named by its schema. The app role may read them, never insert, change or delete one
+  (grants.sql), so every write of the app still keeps its version and no page or script rewrites one. A version is
+  stamped with its transaction's start but never more than 5 minutes before its statement (the function's own bound,
+  `core.operations.VERSION_LAG`, which no session can lift), so no writer dates a change further into the past however
+  long it holds its transaction (review 3, M1).
+  `check-roles.sh` tries the direct writes, both ways around the triggers (a temporary table of a kept table's name
+  with a trigger of the app's own calling the function, and a temporary versions table to divert the writes: both
+  refused, the first temporary table already), and that an app write of a kept row still adds a version.
+- **The app role's transactions are kept short** (roles.sql): a session idle inside a transaction is ended after 5
+  minutes (`idle_in_transaction_session_timeout`), a transaction after an hour (`transaction_timeout`). Nothing the app
+  runs needs more: a request is one short transaction, a scheduled job (deploy/web/jobs.sh) one at a time, the longest
+  the probe days' closing after an outage; the alarm worker sets shorter bounds of its own. The migrations (the owner),
+  the backups (balik_backup) and the ingest (sensors_ingest) are not bound by them. They are role settings, which only a
+  superuser may give: a farm made before them runs, once, in the database container,
+  `psql -U postgres -d "$POSTGRES_DB" -c "ALTER ROLE balik_app SET idle_in_transaction_session_timeout = '5min'" -c "ALTER ROLE balik_app SET transaction_timeout = '1h'"`
+  (grants.sql, run as the owner, cannot). `check-roles.sh` reads both.

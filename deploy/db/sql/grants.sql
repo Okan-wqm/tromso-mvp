@@ -13,6 +13,11 @@ REVOKE UPDATE ON ALL SEQUENCES IN SCHEMA public FROM balik_app;
 REVOKE UPDATE, DELETE ON audit_log, alarm_clearances, alarm_notifications, alarm_delivery_attempts, alarm_escalations,
   alarm_acknowledgements, withdrawal_acknowledgements, regulatory_report_snapshots FROM balik_app;
 REVOKE DELETE ON alarms FROM balik_app;
+-- The rows' versions (core.versions) are written by the kept tables' triggers alone, whose functions run as their
+-- owner (core.operations.DefinerTrigger, farm migration 0056: core_row_version, core_row_versions_truncated): the app
+-- role reads them and may not insert, change or delete one, nor make a temporary table that would hand one of those
+-- functions a table of its choosing (below), so what a row was cannot be rewritten from a page or a script.
+REVOKE INSERT, UPDATE, DELETE ON core_row_versions FROM balik_app;
 -- The open alarms' queue (alarms 0025) is written by its two triggers only, which run as their owner (SECURITY
 -- DEFINER): the app may read it, never write it, so no code can drop a live alarm from it or keep a cleared one in it
 -- (review 2, H2). `manage.py check --database default` compares it with the clearances (alarms.W001).
@@ -29,3 +34,7 @@ REVOKE UPDATE, DELETE ON alarm_queue_repairs FROM balik_app;
 DO $$ BEGIN
     EXECUTE 'REVOKE TEMPORARY ON DATABASE ' || quote_ident(current_database()) || ' FROM balik_app';
 END $$;
+-- The app role's transaction limits (idle in a transaction 5 minutes, a transaction an hour: review 3 of
+-- production-plan, M1) are role settings, which only a superuser may give another role: they are in roles.sql, and a
+-- farm made before them runs those two ALTER ROLE lines once as postgres (docs/ops/database-roles.md). This step runs as
+-- the owner and cannot; check-roles.sh fails on a farm without them.

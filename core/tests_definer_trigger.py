@@ -8,7 +8,7 @@ table."""
 from django.db import DatabaseError, connection, transaction
 from django.test import SimpleTestCase, TestCase
 
-from .operations import DefinerTrigger, On
+from .operations import TRUNCATED_BODY, VERSION_BODY, DefinerTrigger, On
 
 BODY = """
     INSERT INTO public.queue (id) SELECT n.id FROM made n;"""
@@ -68,22 +68,11 @@ class DefinerTriggerTests(SimpleTestCase):
                 DefinerTrigger(*args)
 
 
-# The function of production-plan's row versions (wip/production-plan-growth, core 0021), its body as it is there but
-# for the probe's table name.
-VERSION = """
-    IF TG_OP <> 'INSERT' THEN
-        UPDATE definer_probe_versions SET valid_to = GREATEST(at, valid_from)
-         WHERE table_name = TG_TABLE_NAME AND row_id = to_jsonb(OLD) ->> TG_ARGV[0] AND valid_to IS NULL
-        RETURNING valid_to INTO began;
-        at := GREATEST(at, began);
-    END IF;
-    IF TG_OP <> 'DELETE' THEN
-        INSERT INTO definer_probe_versions (table_name, row_id, valid_from, data)
-        VALUES (TG_TABLE_NAME, to_jsonb(NEW) ->> TG_ARGV[0], at, to_jsonb(NEW));
-    END IF;"""
-TRUNCATED = """
-    UPDATE definer_probe_versions SET valid_to = GREATEST(clock_timestamp(), valid_from)
-     WHERE table_name = TG_TABLE_NAME AND valid_to IS NULL;"""
+# The row versions' functions (core.operations.version_triggers), their bodies as they are there but for the probe's
+# table, named without its schema (the search path decides which one it is). Their own moment is the probe's
+# (clock_timestamp(), its declarations below), so two writes of one transaction are told apart.
+VERSION = VERSION_BODY.replace('public.core_row_versions', 'definer_probe_versions')
+TRUNCATED = TRUNCATED_BODY.replace('public.core_row_versions', 'definer_probe_versions')
 
 
 def run(*statements):

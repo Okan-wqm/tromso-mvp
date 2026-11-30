@@ -3873,6 +3873,7 @@
         "farm/tests/test_phosphate_unit.py",
         "farm/tests/test_private_contacts.py",
         "farm/tests/test_production_departments.py",
+        "farm/tests/test_production_plan.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_rederive_ph.py",
         "farm/tests/test_restore.py",
@@ -4162,6 +4163,77 @@
     },
     {
       "app": "core",
+      "model": "KeptTable",
+      "table": "core_kept_tables",
+      "description": "Since when a kept table's versions are kept (core.versions): the moment of the migration that made its triggers (core.operations.version_triggers) and gave its rows their first versions (core.operations.KeepVersions).",
+      "columns": [
+        {
+          "name": "table_name",
+          "field": "table_name",
+          "type": "varchar(63)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "kept_since",
+          "field": "kept_since",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by the keeping migration"
+        }
+      ],
+      "constraints": [],
+      "screens": {
+        "create": {
+          "status": "none",
+          "paths": [],
+          "why": "written by the migration that keeps a table, once its triggers are made: KeepVersions after core.operations.version_triggers"
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "the moment a table's keeping began does not change"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "removed only by that migration going back"
+        },
+        "read": {
+          "status": "none",
+          "paths": [],
+          "why": "read by the plan from a past start, which says where the rows' history begins (core.versions.kept_since)"
+        }
+      },
+      "note": "",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Administration",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_versions.py",
+        "farm/tests/test_migration_row_versions.py",
+        "farm/tests/test_production_plan.py"
+      ]
+    },
+    {
+      "app": "core",
       "model": "Rev",
       "table": "core_rev",
       "description": "The revision of one (scope, key): moved by the database whenever a tracked row changes (core.rev), read by a stored figure to prove it is still valid.",
@@ -4266,6 +4338,140 @@
         "left_out": false
       },
       "tests": []
+    },
+    {
+      "app": "core",
+      "model": "RowVersion",
+      "table": "core_row_versions",
+      "description": "One version of a kept row (core.versions): the row's values, whole, and the moments between which they were the row's.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "table_name",
+          "field": "table_name",
+          "type": "varchar(63)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger)"
+        },
+        {
+          "name": "row_id",
+          "field": "row_id",
+          "type": "varchar(64)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger)"
+        },
+        {
+          "name": "valid_from",
+          "field": "valid_from",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger)"
+        },
+        {
+          "name": "valid_to",
+          "field": "valid_to",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger)"
+        },
+        {
+          "name": "data",
+          "field": "data",
+          "type": "jsonb",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by the versions' triggers (core.operations.version_triggers, each function a DefinerTrigger)"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "chk_core_row_versions_span",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "excl_core_row_versions_span",
+          "kind": "exclusion",
+          "fields": [
+            "table_name",
+            "row_id",
+            "valid_from",
+            "valid_to"
+          ],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "none",
+          "paths": [],
+          "why": "written by the database: a trigger of each kept table opens a version when a row is made or changed (core.versions)"
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "written by the database: the trigger closes a version when its row is changed or deleted; the app may not write the table"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "kept: what a row was is never forgotten"
+        },
+        "read": {
+          "status": "none",
+          "paths": [],
+          "why": "read by the plan from a past start, by the rows' ids (core.versions.as_of); the database viewer shows the table with its values masked and without the versions of a row the viewer may not see"
+        }
+      },
+      "note": "",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Administration",
+        "masked": [
+          "data"
+        ],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_versions.py",
+        "farm/tests/test_migration_row_versions.py"
+      ]
     },
     {
       "app": "core",
@@ -4596,6 +4802,19 @@
           "why": ""
         },
         {
+          "name": "plan_horizon_days",
+          "field": "plan_horizon_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Plans"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "plan_batch_cells",
           "field": "plan_batch_cells",
           "type": "smallint",
@@ -4638,6 +4857,12 @@
         },
         {
           "name": "chk_platform_settings_unknown_withdrawal",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_plan_horizon",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -4733,6 +4958,7 @@
             "second_approval_withdrawal": "Records",
             "unknown_withdrawal_days": "Records",
             "clock_tolerance_seconds": "Clocks",
+            "plan_horizon_days": "Plans",
             "sensor_day_hours": "Degree-days",
             "sensor_hold_seconds": "Degree-days",
             "assumption_cap_days": "Degree-days",
@@ -4763,6 +4989,8 @@
         "farm/tests/helpers.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
+        "farm/tests/test_production_plan.py",
+        "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_delivery_after.py",
@@ -4930,6 +5158,7 @@
         "core/test_languages.py",
         "core/tests_account_mail.py",
         "core/tests_matrix_notes.py",
+        "core/tests_workspaces.py",
         "farm/tests/test_bound_text.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_calculator_loaded_ph.py",
@@ -4948,6 +5177,7 @@
         "farm/tests/test_plan_form_notice.py",
         "farm/tests/test_private_contacts.py",
         "farm/tests/test_protocols.py",
+        "farm/tests/test_resolve.py",
         "farm/tests/test_review_texts.py",
         "farm/tests/test_size_mix.py",
         "farm/tests/test_size_mix_chips.py",
@@ -8789,7 +9019,9 @@
         "farm/tests/test_emptied_unit.py",
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_opening_balance.py",
+        "farm/tests/test_production_plan.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_size_mix.py",
         "farm/tests/test_stock.py",
@@ -10574,7 +10806,7 @@
       "app": "farm",
       "model": "ProtocolBand",
       "table": "feeding_protocol_bands",
-      "description": "A weight band of a protocol's feeding table: fish from the lower weight up to, not including, the upper one (an empty upper weight: no upper end), the feed they get (its pellet is the feed's), their meals a day and their expected FCR (empty: the protocol's).",
+      "description": "A weight band of a protocol's feeding table: fish from the lower weight up to, not including, the upper one (an empty upper weight: no upper end), the feed they get (its pellet is the feed's), their meals a day their expected FCR, their uneaten share of the feed and their expected mortality a month (each empty: the protocol's).",
       "columns": [
         {
           "name": "id",
@@ -10670,6 +10902,32 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "uneaten_pct",
+          "field": "uneaten_pct",
+          "type": "numeric(3, 1)",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "BandRowForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "mortality_pct_month",
+          "field": "mortality_pct_month",
+          "type": "numeric(4, 2)",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "BandRowForm"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -10693,6 +10951,18 @@
         },
         {
           "name": "chk_feeding_protocol_bands_expected_fcr",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_feeding_protocol_bands_uneaten",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_feeding_protocol_bands_mortality",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -10795,7 +11065,9 @@
             "max_weight_g": "",
             "feed": "",
             "meals_per_day": "",
-            "expected_fcr": ""
+            "expected_fcr": "",
+            "uneaten_pct": "",
+            "mortality_pct_month": ""
           }
         }
       ],
@@ -10812,6 +11084,9 @@
       },
       "tests": [
         "core/test_world.py",
+        "farm/tests/test_migration_row_versions.py",
+        "farm/tests/test_production_plan.py",
+        "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "reports/tests/test_compute.py",
         "experiments/tests/__init__.py",
@@ -10991,6 +11266,9 @@
       },
       "tests": [
         "core/test_world.py",
+        "farm/tests/test_migration_row_versions.py",
+        "farm/tests/test_production_plan.py",
+        "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
@@ -11175,6 +11453,80 @@
           "why": ""
         },
         {
+          "name": "uneaten_pct",
+          "field": "uneaten_pct",
+          "type": "numeric(3, 1)",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "ProtocolForm › General"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "mortality_pct_month",
+          "field": "mortality_pct_month",
+          "type": "numeric(4, 2)",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "ProtocolForm › General"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "fcr_between",
+          "field": "fcr_between",
+          "type": "varchar(6)",
+          "null": false,
+          "choices": [
+            "smooth",
+            "step"
+          ],
+          "link": null,
+          "on_form": [
+            "ProtocolForm › General"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "uneaten_between",
+          "field": "uneaten_between",
+          "type": "varchar(6)",
+          "null": false,
+          "choices": [
+            "smooth",
+            "step"
+          ],
+          "link": null,
+          "on_form": [
+            "ProtocolForm › General"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "sfr_between",
+          "field": "sfr_between",
+          "type": "varchar(6)",
+          "null": false,
+          "choices": [
+            "smooth",
+            "step"
+          ],
+          "link": null,
+          "on_form": [
+            "ProtocolForm › General"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "notes",
           "field": "notes",
           "type": "varchar(2000)",
@@ -11205,6 +11557,36 @@
         },
         {
           "name": "chk_feeding_protocols_expected_fcr",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_feeding_protocols_uneaten",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_feeding_protocols_mortality",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_feeding_protocols_fcr_between",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_feeding_protocols_uneaten_between",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_feeding_protocols_sfr_between",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -11286,6 +11668,11 @@
             "species": "General",
             "status": "General",
             "expected_fcr": "General",
+            "uneaten_pct": "General",
+            "mortality_pct_month": "General",
+            "fcr_between": "General",
+            "uneaten_between": "General",
+            "sfr_between": "General",
             "notes": "General",
             "version": ""
           }
@@ -11305,8 +11692,14 @@
       "tests": [
         "core/test_world.py",
         "core/tests_formpanels.py",
+        "core/tests_versions.py",
         "core/tests_workspaces.py",
+        "farm/tests/test_harvest_pages_next.py",
+        "farm/tests/test_migration_production_plan.py",
+        "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_one_column_table.py",
+        "farm/tests/test_production_plan.py",
+        "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "reports/tests/test_compute.py",
         "experiments/tests/__init__.py",
@@ -12403,8 +12796,10 @@
         "farm/tests/test_feeds.py",
         "farm/tests/test_health.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
+        "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_private_contacts.py",
         "farm/tests/test_probe_review.py",
+        "farm/tests/test_production_plan.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_size_mix_review.py",
         "farm/tests/test_stock.py",
@@ -13277,6 +13672,8 @@
         "farm/tests/test_harvest.py",
         "farm/tests/test_plan_form_notice.py",
         "farm/tests/test_plan_moved.py",
+        "farm/tests/test_production_plan.py",
+        "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_withdrawal_wording.py",
         "reports/tests/test_compute.py",
@@ -16839,6 +17236,8 @@
         "farm/tests/test_lock_order.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_points.py",
+        "farm/tests/test_migration_production_plan.py",
+        "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_production_departments.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_restore.py",
@@ -17167,6 +17566,7 @@
         "core/test_world.py",
         "core/tests_workspaces.py",
         "farm/tests/test_harvest.py",
+        "farm/tests/test_harvest_pages_next.py",
         "farm/tests/test_production_plans_reads.py"
       ]
     },
@@ -17288,59 +17688,6 @@
           "why": "author, time, version or delete mark"
         },
         {
-          "name": "protocol_id",
-          "field": "protocol",
-          "type": "uuid",
-          "null": false,
-          "choices": [],
-          "link": {
-            "table": "feeding_protocols",
-            "model": "farm.FeedingProtocol",
-            "on_delete": "PROTECT"
-          },
-          "on_form": [
-            "AssignmentForm › Assignment",
-            "NewAssignmentForm › Assignment"
-          ],
-          "how": "form",
-          "why": ""
-        },
-        {
-          "name": "unit_id",
-          "field": "unit",
-          "type": "uuid",
-          "null": true,
-          "choices": [],
-          "link": {
-            "table": "tanks",
-            "model": "farm.Tank",
-            "on_delete": "DO_NOTHING"
-          },
-          "on_form": [
-            "AssignmentForm › Assignment"
-          ],
-          "how": "form",
-          "why": ""
-        },
-        {
-          "name": "batch_id",
-          "field": "batch",
-          "type": "uuid",
-          "null": true,
-          "choices": [],
-          "link": {
-            "table": "batches",
-            "model": "farm.Batch",
-            "on_delete": "DO_NOTHING"
-          },
-          "on_form": [
-            "AssignmentForm › Assignment",
-            "NewAssignmentForm › Assignment"
-          ],
-          "how": "form",
-          "why": ""
-        },
-        {
           "name": "valid_from",
           "field": "valid_from",
           "type": "date",
@@ -17386,6 +17733,59 @@
           "null": false,
           "choices": [],
           "link": null,
+          "on_form": [
+            "AssignmentForm › Assignment",
+            "NewAssignmentForm › Assignment"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "protocol_id",
+          "field": "protocol",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "feeding_protocols",
+            "model": "farm.FeedingProtocol",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [
+            "AssignmentForm › Assignment",
+            "NewAssignmentForm › Assignment"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "unit_id",
+          "field": "unit",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "tanks",
+            "model": "farm.Tank",
+            "on_delete": "DO_NOTHING"
+          },
+          "on_form": [
+            "AssignmentForm › Assignment"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "batch_id",
+          "field": "batch",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "batches",
+            "model": "farm.Batch",
+            "on_delete": "DO_NOTHING"
+          },
           "on_form": [
             "AssignmentForm › Assignment",
             "NewAssignmentForm › Assignment"
@@ -17547,9 +17947,13 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_versions.py",
         "core/tests_workspaces.py",
         "farm/tests/test_assignments.py",
         "farm/tests/test_cleaner_ration.py",
+        "farm/tests/test_migration_row_versions.py",
+        "farm/tests/test_production_plan.py",
+        "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "reports/tests/test_compute.py",
         "experiments/tests/test_amend.py",
@@ -18572,6 +18976,8 @@
         "farm/tests/test_migration_altitude.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_points.py",
+        "farm/tests/test_migration_production_plan.py",
+        "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_migration_site_zone.py",
         "farm/tests/test_overview_truth.py",
         "farm/tests/test_private_contacts.py",
@@ -19719,6 +20125,7 @@
         "core/test_world.py",
         "core/tests_rev.py",
         "core/tests_scope.py",
+        "core/tests_versions.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
         "farm/tests/test_cleaner_size_limit.py",
@@ -19726,6 +20133,8 @@
         "farm/tests/test_feeds.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_migration_production_plan.py",
+        "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_migration_withdrawals.py",
         "farm/tests/test_restore.py",
         "farm/tests/test_size_mix.py",
@@ -19957,6 +20366,23 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "weight_source_id",
+          "field": "weight_source",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "weight_sources",
+            "model": "farm.WeightSource",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [
+            "WeighingForm"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -20022,6 +20448,12 @@
         },
         {
           "name": "chk_stock_movements_harvest_weighed",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_stock_movements_weight_source",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -20173,7 +20605,8 @@
             "notes": "",
             "sample_count": "",
             "sample_weight_kg": "",
-            "avg_weight_g": ""
+            "avg_weight_g": "",
+            "weight_source": ""
           }
         },
         {
@@ -20294,6 +20727,8 @@
         "farm/tests/test_escape_delivery.py",
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_harvest.py",
+        "farm/tests/test_migration_production_plan.py",
+        "farm/tests/test_production_plan.py",
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_stock.py",
         "farm/tests/test_window_refusals.py",
@@ -20708,7 +21143,8 @@
             "notes": "",
             "sample_count": "",
             "sample_weight_kg": "",
-            "avg_weight_g": ""
+            "avg_weight_g": "",
+            "weight_source": ""
           }
         },
         {
@@ -20844,9 +21280,12 @@
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
+        "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_purging.py",
         "farm/tests/test_opening_balance.py",
         "farm/tests/test_overview_truth.py",
+        "farm/tests/test_production_plan.py",
+        "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_size_mix.py",
         "farm/tests/test_size_mix_review.py",
@@ -23255,11 +23694,14 @@
         "farm/tests/test_feeding.py",
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_harvest.py",
+        "farm/tests/test_harvest_pages_next.py",
         "farm/tests/test_health.py",
         "farm/tests/test_island_pages.py",
         "farm/tests/test_lock_order.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_points.py",
+        "farm/tests/test_migration_production_plan.py",
+        "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_ph_scale.py",
         "farm/tests/test_ph_scale_salt_added.py",
         "farm/tests/test_production_overview_next.py",
@@ -23320,6 +23762,920 @@
         "alarms/tests/test_cross_review.py",
         "alarms/tests/test_derived_fresh.py",
         "alarms/tests/test_migration_place.py"
+      ]
+    },
+    {
+      "app": "farm",
+      "model": "TemperatureProfileAssignment",
+      "table": "temperature_profile_assignments",
+      "description": "A temperature profile in force for a unit, a whole batch or a batch in one unit, from a day (the rules of farm/models/assignment.py, shared with the protocols' rows).",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "updated_at",
+          "field": "updated_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "created_by_id",
+          "field": "created_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "updated_by_id",
+          "field": "updated_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "version",
+          "field": "version",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "is_deleted",
+          "field": "is_deleted",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "deleted_at",
+          "field": "deleted_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "deleted_by_id",
+          "field": "deleted_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "valid_from",
+          "field": "valid_from",
+          "type": "date",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "NewProfileAssignmentForm › Assignment",
+            "ProfileAssignmentForm › Assignment"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "valid_until",
+          "field": "valid_until",
+          "type": "date",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "NewProfileAssignmentForm › Assignment",
+            "ProfileAssignmentForm › Assignment"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "group_id",
+          "field": "group_id",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code"
+        },
+        {
+          "name": "notes",
+          "field": "notes",
+          "type": "varchar(500)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "NewProfileAssignmentForm › Assignment",
+            "ProfileAssignmentForm › Assignment"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "profile_id",
+          "field": "profile",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "temperature_profiles",
+            "model": "farm.TemperatureProfile",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [
+            "NewProfileAssignmentForm › Assignment",
+            "ProfileAssignmentForm › Assignment"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "unit_id",
+          "field": "unit",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "tanks",
+            "model": "farm.Tank",
+            "on_delete": "DO_NOTHING"
+          },
+          "on_form": [
+            "ProfileAssignmentForm › Assignment"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "batch_id",
+          "field": "batch",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "batches",
+            "model": "farm.Batch",
+            "on_delete": "DO_NOTHING"
+          },
+          "on_form": [
+            "NewProfileAssignmentForm › Assignment",
+            "ProfileAssignmentForm › Assignment"
+          ],
+          "how": "form",
+          "why": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "chk_temperature_profile_assignments_target",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_temperature_profile_assignments_period",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "excl_temperature_profile_assignments_unit",
+          "kind": "exclusion",
+          "fields": [
+            "unit",
+            "valid_from",
+            "valid_until"
+          ],
+          "conditional": true
+        },
+        {
+          "name": "excl_temperature_profile_assignments_batch",
+          "kind": "exclusion",
+          "fields": [
+            "batch",
+            "valid_from",
+            "valid_until"
+          ],
+          "conditional": true
+        },
+        {
+          "name": "excl_temperature_profile_assignments_batch_in_unit",
+          "kind": "exclusion",
+          "fields": [
+            "unit",
+            "batch",
+            "valid_from",
+            "valid_until"
+          ],
+          "conditional": true
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "profile assignments tab",
+              "url_names": [
+                "farm:temperatureprofileassignment_create"
+              ],
+              "routes": [
+                "/operations/feeding/profile-assignments/new/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "profile assignments tab",
+              "url_names": [
+                "farm:temperatureprofileassignment_edit"
+              ],
+              "routes": [
+                "/operations/feeding/profile-assignments/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "delete": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "profile assignments tab",
+              "url_names": [
+                "farm:temperatureprofileassignment_delete"
+              ],
+              "routes": [
+                "/operations/feeding/profile-assignments/<uuid:pk>/delete/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "profile assignments tab",
+              "url_names": [
+                "farm:temperatureprofileassignment_list"
+              ],
+              "routes": [
+                "/operations/feeding/profile-assignments/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "",
+      "forms": [
+        {
+          "form": "NewProfileAssignmentForm",
+          "module": "farm.forms.temperature_profile",
+          "fields": {
+            "profile": "Assignment",
+            "batch": "Assignment",
+            "valid_from": "Assignment",
+            "valid_until": "Assignment",
+            "notes": "Assignment",
+            "version": "",
+            "units": "Assignment"
+          }
+        },
+        {
+          "form": "ProfileAssignmentForm",
+          "module": "farm.forms.temperature_profile",
+          "fields": {
+            "profile": "Assignment",
+            "unit": "Assignment",
+            "batch": "Assignment",
+            "valid_from": "Assignment",
+            "valid_until": "Assignment",
+            "notes": "Assignment",
+            "version": ""
+          }
+        }
+      ],
+      "delete_kind": "soft delete through the delete plan",
+      "soft_delete": true,
+      "restore": {
+        "status": "admin",
+        "why": "the Restore action in the admin (platform admin)"
+      },
+      "viewer": {
+        "section": "Facility",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/test_world.py",
+        "core/tests_workspaces.py",
+        "farm/tests/test_migration_row_versions.py",
+        "farm/tests/test_production_plan.py",
+        "farm/tests/test_production_plans_reads.py"
+      ]
+    },
+    {
+      "app": "farm",
+      "model": "TemperatureProfilePoint",
+      "table": "temperature_profile_points",
+      "description": "A point of a profile: fish of this weight (g) are expected in water of this temperature (°C).",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "profile_id",
+          "field": "profile",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "temperature_profiles",
+            "model": "farm.TemperatureProfile",
+            "on_delete": "CASCADE"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "the temperature profile the row belongs to"
+        },
+        {
+          "name": "weight_g",
+          "field": "weight_g",
+          "type": "numeric(10, 2)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TemperatureProfilePointForm",
+            "TemperaturePointForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "temperature_c",
+          "field": "temperature_c",
+          "type": "numeric(3, 1)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TemperatureProfilePointForm",
+            "TemperaturePointForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "created_by_id",
+          "field": "created_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "chk_temperature_profile_points_weight",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_temperature_profile_points_temperature",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "uq_temperature_profile_points_weight",
+          "kind": "unique",
+          "fields": [
+            "profile",
+            "weight_g"
+          ],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "rowlist",
+              "label": "Points list on the temperature profiles tab",
+              "url_names": [
+                "farm:temperatureprofile_points"
+              ],
+              "routes": [
+                "/operations/feeding/temperature-profiles/<uuid:pk>/points/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "rowlist",
+              "label": "Points list on the temperature profiles tab",
+              "url_names": [
+                "farm:temperatureprofile_points"
+              ],
+              "routes": [
+                "/operations/feeding/temperature-profiles/<uuid:pk>/points/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "delete": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "rowlist",
+              "label": "Points list on the temperature profiles tab",
+              "url_names": [
+                "farm:temperatureprofile_points"
+              ],
+              "routes": [
+                "/operations/feeding/temperature-profiles/<uuid:pk>/points/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "rowlist",
+              "label": "Points list on the temperature profiles tab",
+              "url_names": [
+                "farm:temperatureprofile_edit"
+              ],
+              "routes": [
+                "/operations/feeding/temperature-profiles/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "",
+      "forms": [
+        {
+          "form": "TemperatureProfilePointForm",
+          "module": "django.forms.widgets",
+          "fields": {
+            "weight_g": "",
+            "temperature_c": ""
+          }
+        },
+        {
+          "form": "TemperaturePointForm",
+          "module": "farm.forms.temperature_profile",
+          "fields": {
+            "weight_g": "",
+            "temperature_c": ""
+          }
+        }
+      ],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Facility",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/test_world.py",
+        "core/tests_versions.py",
+        "farm/tests/test_migration_row_versions.py",
+        "farm/tests/test_production_plan.py",
+        "farm/tests/test_production_plans_reads.py"
+      ]
+    },
+    {
+      "app": "farm",
+      "model": "TemperatureProfile",
+      "table": "temperature_profiles",
+      "description": "The water temperature over the fish's weight for one species: its points (TemperatureProfilePoint) and how the temperature is read between two of them.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "updated_at",
+          "field": "updated_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "created_by_id",
+          "field": "created_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "updated_by_id",
+          "field": "updated_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "version",
+          "field": "version",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "is_deleted",
+          "field": "is_deleted",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "deleted_at",
+          "field": "deleted_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "deleted_by_id",
+          "field": "deleted_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "name",
+          "field": "name",
+          "type": "varchar(100)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TemperatureProfileForm › General"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "species_id",
+          "field": "species",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "species",
+            "model": "farm.Species",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [
+            "TemperatureProfileForm › General"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "status",
+          "field": "status",
+          "type": "varchar(10)",
+          "null": false,
+          "choices": [
+            "draft",
+            "active",
+            "retired"
+          ],
+          "link": null,
+          "on_form": [
+            "TemperatureProfileForm › General"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "temperature_between",
+          "field": "temperature_between",
+          "type": "varchar(6)",
+          "null": false,
+          "choices": [
+            "smooth",
+            "step"
+          ],
+          "link": null,
+          "on_form": [
+            "TemperatureProfileForm › General"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "notes",
+          "field": "notes",
+          "type": "varchar(2000)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TemperatureProfileForm › General"
+          ],
+          "how": "form",
+          "why": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "uq_temperature_profiles_name_live",
+          "kind": "unique",
+          "fields": [
+            "name"
+          ],
+          "conditional": true
+        },
+        {
+          "name": "chk_temperature_profiles_status",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_temperature_profiles_between",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "temperature profiles tab",
+              "url_names": [
+                "farm:temperatureprofile_create"
+              ],
+              "routes": [
+                "/operations/feeding/temperature-profiles/new/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "temperature profiles tab",
+              "url_names": [
+                "farm:temperatureprofile_edit"
+              ],
+              "routes": [
+                "/operations/feeding/temperature-profiles/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "delete": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "temperature profiles tab",
+              "url_names": [
+                "farm:temperatureprofile_delete"
+              ],
+              "routes": [
+                "/operations/feeding/temperature-profiles/<uuid:pk>/delete/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "temperature profiles tab",
+              "url_names": [
+                "farm:temperatureprofile_list"
+              ],
+              "routes": [
+                "/operations/feeding/temperature-profiles/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "",
+      "forms": [
+        {
+          "form": "TemperatureProfileForm",
+          "module": "farm.forms.temperature_profile",
+          "fields": {
+            "name": "General",
+            "species": "General",
+            "status": "General",
+            "temperature_between": "General",
+            "notes": "General",
+            "version": ""
+          }
+        }
+      ],
+      "delete_kind": "soft delete through the delete plan",
+      "soft_delete": true,
+      "restore": {
+        "status": "admin",
+        "why": "the Restore action in the admin (platform admin)"
+      },
+      "viewer": {
+        "section": "Facility",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/test_world.py",
+        "core/tests_versions.py",
+        "core/tests_workspaces.py",
+        "farm/tests/test_migration_row_versions.py",
+        "farm/tests/test_production_plan.py",
+        "farm/tests/test_production_plans_reads.py"
       ]
     },
     {
@@ -26016,6 +27372,285 @@
         "alarms/tests/test_defects.py",
         "alarms/tests/test_derived_fresh.py",
         "alarms/tests/test_migration_subjects.py"
+      ]
+    },
+    {
+      "app": "farm",
+      "model": "WeightSource",
+      "table": "weight_sources",
+      "description": "How an average weight was measured: reference data (Setup › Reference data › Weight sources).",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "updated_at",
+          "field": "updated_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "created_by_id",
+          "field": "created_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "updated_by_id",
+          "field": "updated_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "version",
+          "field": "version",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "is_deleted",
+          "field": "is_deleted",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "deleted_at",
+          "field": "deleted_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "deleted_by_id",
+          "field": "deleted_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "name",
+          "field": "name",
+          "type": "varchar(100)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WeightSourceForm › Weight source"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "code",
+          "field": "code",
+          "type": "varchar(30)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WeightSourceForm › Weight source"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "notes",
+          "field": "notes",
+          "type": "varchar(500)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WeightSourceForm › Weight source"
+          ],
+          "how": "form",
+          "why": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "uq_weight_sources_name_live",
+          "kind": "unique",
+          "fields": [
+            "name"
+          ],
+          "conditional": true
+        },
+        {
+          "name": "uq_weight_sources_code",
+          "kind": "unique",
+          "fields": [
+            "code"
+          ],
+          "conditional": false
+        },
+        {
+          "name": "chk_weight_sources_manual_kept",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "weight sources tab",
+              "url_names": [
+                "farm:weightsource_create"
+              ],
+              "routes": [
+                "/weight-sources/new/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "weight sources tab",
+              "url_names": [
+                "farm:weightsource_edit"
+              ],
+              "routes": [
+                "/weight-sources/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "delete": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "weight sources tab",
+              "url_names": [
+                "farm:weightsource_delete"
+              ],
+              "routes": [
+                "/weight-sources/<uuid:pk>/delete/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "weight sources tab",
+              "url_names": [
+                "farm:weightsource_list"
+              ],
+              "routes": [
+                "/weight-sources/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "",
+      "forms": [
+        {
+          "form": "WeightSourceForm",
+          "module": "farm.forms.weight_source",
+          "fields": {
+            "name": "Weight source",
+            "code": "Weight source",
+            "notes": "Weight source",
+            "version": ""
+          }
+        }
+      ],
+      "delete_kind": "soft delete through the delete plan",
+      "soft_delete": true,
+      "restore": {
+        "status": "admin",
+        "why": "the Restore action in the admin (platform admin)"
+      },
+      "viewer": {
+        "section": "Facility",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_rev.py",
+        "core/tests_workspaces.py",
+        "farm/tests/test_migration_production_plan.py",
+        "farm/tests/test_production_plan.py",
+        "farm/tests/test_stock.py"
       ]
     },
     {

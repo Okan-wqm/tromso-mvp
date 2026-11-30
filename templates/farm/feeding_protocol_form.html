@@ -14,14 +14,15 @@
   {% with columns=object.columns %}
   <div class="table-wrap">
     <table class="data-table grid-table">
-      <thead><tr><th scope="col">{{ fw.weight_band }}</th><th scope="col">{{ fw.feed }}</th><th scope="col" class="num">{{ fw.meals_a_day }}</th><th scope="col" class="num">{{ fw.expected_fcr }}</th>{% for temperature in columns %}<th scope="col" class="num">{{ temperature|celsius }}</th>{% endfor %}</tr></thead>
+      <thead><tr><th scope="col">{{ fw.weight_band }}</th><th scope="col">{{ fw.feed }}</th><th scope="col" class="num">{{ fw.meals_a_day }}</th><th scope="col" class="num">{{ fw.expected_fcr }}</th><th scope="col" class="num">{{ fw.uneaten_feed }}</th><th scope="col" class="num">{{ fw.fcr_on_feed_given }}</th><th scope="col" class="num">{{ fw.mortality_a_month }}</th>{% for temperature in columns %}<th scope="col" class="num">{{ temperature|celsius }}</th>{% endfor %}</tr></thead>
       <tbody>
-        {% for band in object.bands.all %}
-        <tr><td class="nowrap">{{ band|weights }}</td><td>{{ band.feed }}</td><td class="num">{{ band.meals_per_day }}</td><td class="num">{% if band.expected_fcr %}{{ band.expected_fcr|fcr }}{% else %}<span class="muted">{{ object.expected_fcr|fcr }}</span>{% endif %}</td>{% for rate in band.rates.all %}<td class="num">{{ rate.sfr_pct|percent:2 }}</td>{% endfor %}</tr>
-        {% endfor %}
+        {% for terms in band_terms %}{% with band=terms.band %}
+        <tr><td class="nowrap">{{ band|weights }}</td><td>{{ band.feed }}</td><td class="num">{{ band.meals }}</td><td class="num">{% if terms.fcr_own %}{{ terms.fcr|fcr }}{% else %}<span class="muted">{{ terms.fcr|fcr }}</span>{% endif %}</td><td class="num">{{ terms.uneaten_pct|percent:1 }}</td><td class="num">{{ terms.fcr_on_feed_given|fcr }}</td><td class="num">{{ terms.mortality_pct_month|percent:2 }}</td>{% for cell in band.cells %}<td class="num">{{ cell.sfr_pct|percent:2 }}</td>{% endfor %}</tr>
+        {% endwith %}{% endfor %}
       </tbody>
     </table>
   </div>
+  <p class="panel-help">{{ fw.between_two_bands_the_fcr }}</p>
   {% endwith %}
   {% else %}
   <p class="panel-help">{{ fw.one_row_per_weight_band_from }}</p>
@@ -36,7 +37,7 @@
     <div class="table-wrap">
       <table class="data-table grid-table">
         <thead>
-          <tr><th scope="col">{{ fw.from_g }}</th><th scope="col">{{ fw.up_to_g }}</th><th scope="col">{{ fw.feed }}</th><th scope="col">{{ fw.meals_a_day }}</th><th scope="col">{{ fw.expected_fcr }}</th>{% for temperature in bands.columns %}<th scope="col">{% sfr_at temperature|celsius %}</th>{% endfor %}<th scope="col"><span class="sr-only">{{ fw.remove }}</span></th></tr>
+          <tr><th scope="col">{{ fw.from_g }}</th><th scope="col">{{ fw.up_to_g }}</th><th scope="col">{{ fw.feed }}</th><th scope="col">{{ fw.meals_a_day }}</th><th scope="col">{{ fw.expected_fcr }}</th><th scope="col">{{ fw.uneaten_feed }}</th><th scope="col">{{ fw.mortality_a_month }}</th>{% for temperature in bands.columns %}<th scope="col">{% sfr_at temperature|celsius %}</th>{% endfor %}<th scope="col"><span class="sr-only">{{ fw.remove }}</span></th></tr>
         </thead>
         <tbody data-rows>
           {% for row in bands %}{% include "farm/_band_row.html" %}{% endfor %}
@@ -54,6 +55,11 @@
       <button type="submit" class="button button-inline">{{ fw.save_table }}</button>
     </div>
   </form>
+  {% endif %}
+  {% if used %}
+  <h4 class="panel-title">{{ used.title }}</h4>
+  {% include "farm/_props_table.html" with columns=used.columns rows=used.rows label=used.title %}
+  {% for line in used.lines %}<p class="panel-help">{{ line }}</p>{% endfor %}
   {% endif %}
   {% for notice in table_notices %}<p class="notice notice-warning">{{ notice }}</p>{% endfor %}
   {% if object and duplicate_url %}

@@ -36,18 +36,22 @@ from django.db.models import Prefetch, Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from core import versions
 from farm.handling import fasting
-from farm.models import Batch, FeedingProtocol, FeedingRecord, ProtocolAssignment, ProtocolBand, StockMovement, Tank
+from farm.models import (
+    Batch, Feed, FeedingProtocol, FeedingRecord, ProtocolAssignment, ProtocolBand, ProtocolRate, StockMovement, Tank,
+    TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint,
+)
 from farm.models.feeding import FeedTarget
 from farm.models.site import zone_of
 from farm.models.stock import MovementKind
 from farm.stock.dates import end_of, local_today, start_of
 from farm.stock.fold import operations
-from farm.stock.read import batches_ever_in, ledger
+from farm.stock.read import Measured as stock_measured, batches_ever_in, how_measured, ledger
 
 from .fold import ZERO, Feeding, PointKind, Window, ratio, walk
 from .projection import Projector
-from .ration import Band, Cell, Policy, Table
+from .ration import Band, Cell, Policy, Profile, Table
 from .temperature import TemperatureBook
 
 WEEK = 7          # the days the drawer's feed rate and feed total cover
@@ -104,21 +108,79 @@ def lineage(unit_ids):
         units |= more
 
 
-def tables(protocol_ids):
-    """{protocol id: ration.Table} of these protocols, their bands in weight order with their feed and cells."""
-    bands = ProtocolBand.objects.select_related('feed').prefetch_related('rates').order_by('min_weight_g')
-    found = {}
-    for protocol in (FeedingProtocol.all_objects.filter(pk__in=protocol_ids).select_related('species')
-                     .prefetch_related(Prefetch('bands', bands))):
-        found[protocol.pk] = Table(protocol, tuple(
-            Band(band.pk, band.min_weight_g, band.max_weight_g, band.feed, band.meals_per_day, band.expected_fcr,
-                 tuple(Cell(rate.temperature_c, rate.sfr_pct)
-                       for rate in sorted(band.rates.all(), key=lambda rate: rate.temperature_c)))
-            for band in protocol.bands.all()))
-    return found
+def _table(protocol, bands, cells):
+    """The ration.Table of a protocol: its bands (ProtocolBand rows) in weight order, each with its feed and its cells
+    (`cells`: band id -> its ProtocolRate rows) in temperature order."""
+    return Table(protocol, tuple(
+        Band(band.pk, band.min_weight_g, band.max_weight_g, band.feed, band.meals_per_day, band.expected_fcr,
+             tuple(Cell(rate.temperature_c, rate.sfr_pct)
+                   for rate in sorted(cells.get(band.pk, ()), key=lambda rate: rate.temperature_c)),
+             band.uneaten_pct, band.mortality_pct_month)
+        for band in sorted(bands, key=lambda band: band.min_weight_g)))
 
 
-def policy(units, batch_ids, first, now, read=()):
+def tables(protocol_ids, moment=None):
+    """{protocol id: ration.Table} of these protocols, their bands in weight order with their feed and cells. With
+    `moment`: the protocols, their bands and their cells as they were then, each found by its id (core.versions; a
+    band's feed is the feed as it is now)."""
+    if moment is None:
+        bands = ProtocolBand.objects.select_related('feed').prefetch_related('rates')
+        return {protocol.pk: _table(protocol, protocol.bands.all(),
+                                    {band.pk: band.rates.all() for band in protocol.bands.all()})
+                for protocol in (FeedingProtocol.all_objects.filter(pk__in=protocol_ids).select_related('species')
+                                 .prefetch_related(Prefetch('bands', bands)))}
+    protocols = versions.as_of(FeedingProtocol, moment, deleted=True, id=list(protocol_ids))
+    bands = versions.as_of(ProtocolBand, moment, protocol=[protocol.pk for protocol in protocols])
+    cells = defaultdict(list)
+    for rate in versions.as_of(ProtocolRate, moment, band=[band.pk for band in bands]):
+        cells[rate.band_id].append(rate)
+    feeds = Feed.all_objects.in_bulk({band.feed_id for band in bands})
+    of_protocol = defaultdict(list)
+    for band in bands:
+        band.feed = feeds[band.feed_id]
+        of_protocol[band.protocol_id].append(band)
+    return {protocol.pk: _table(protocol, of_protocol[protocol.pk], cells) for protocol in protocols}
+
+
+def profile_assignments(units, batch_ids, first):
+    """The temperature profiles' rows of these units and batches in force on `first` or later."""
+    return list(TemperatureProfileAssignment.objects.filter(Q(unit_id__in=list(units)) | Q(batch_id__in=batch_ids))
+                .filter(Q(valid_until__isnull=True) | Q(valid_until__gte=first)).select_related('profile'))
+
+
+def profiles(found_profiles, moment=None):
+    """{profile id: ration.Profile} of these temperature profiles (TemperatureProfile rows), their points in weight
+    order (one query; with `moment`, the points as they were then, core.versions). Every profile asked has an entry,
+    one without points too (it reads as a ProfileGap, never a crash)."""
+    found_profiles = {profile.pk: profile for profile in found_profiles}
+    points = {pk: [] for pk in found_profiles}
+    if found_profiles:
+        found = (TemperatureProfilePoint.objects.filter(profile_id__in=list(found_profiles)) if moment is None else
+                 versions.as_of(TemperatureProfilePoint, moment, profile=list(found_profiles)))
+        for point in sorted(found, key=lambda point: point.weight_g):
+            points[point.profile_id].append((point.weight_g, point.temperature_c))
+    return {pk: Profile(profile, tuple(points[pk]), profile.temperature_between)
+            for pk, profile in found_profiles.items()}
+
+
+def as_recorded(units, batch_ids, first, last, moment):
+    """What the plan from a past start reads (owner decision 12, as decided after review 1: the plan as it stood then),
+    as the keyword arguments of ration.Policy.recorded: the protocols' and the temperature profiles' assignment rows of
+    these units (Tank, by id) and batches, the tables and the profiles they named, and the fasts from `first` to `last`
+    of the harvests and transports planned for these units, every row as it was at `moment`, found by its id
+    (core.versions), never by a name or a label: a row made since is not read, one changed or deleted since is read as
+    it was."""
+    unit_ids, batch_ids = list(units), list(batch_ids)
+    rows = versions.as_of(ProtocolAssignment, moment, unit=unit_ids, batch=batch_ids)
+    profile_rows = versions.as_of(TemperatureProfileAssignment, moment, unit=unit_ids, batch=batch_ids)
+    named = versions.as_of(TemperatureProfile, moment, deleted=True, id=sorted({row.profile_id for row in profile_rows}))
+    fasts = fasting.fasts(list(units.values()), first, last, as_of=moment)
+    return {'assignments': rows, 'tables': tables({row.protocol_id for row in rows}, moment),
+            'profile_rows': profile_rows, 'profiles': profiles(named, moment),
+            'fasting': lambda unit_id, day: fasts.get((unit_id, day))}
+
+
+def policy(units, batch_ids, first, now, read=(), ahead_days=0):
     """The ration.Policy of these units (Tank, by id) and batches from the day `first` to now: the assignment rows
     in force over those days, their tables, the batches' species and the units' temperatures, read once. `read`: the
     (unit id, day) pairs whose temperature the walk may ask (its feeding days and the days asked): the sensors' values
@@ -153,10 +215,14 @@ def policy(units, batch_ids, first, now, read=()):
 
     book.prefetch(sorted({moment(unit_id, day) for unit_id, day in read if unit_id in units and may_ask(unit_id, day)}))
 
-    # The fasts planned harvests and transports ask for, from `first` to the units' today (one query).
-    fasts = fasting.fasts(list(units.values()), first, max(today.values(), default=first))
+    # The fasts planned harvests and transports ask for, from `first` to the units' today and `ahead_days` past it (a
+    # production plan's days ahead), in one query.
+    fasts = fasting.fasts(list(units.values()), first, max(today.values(), default=first) + timedelta(days=ahead_days))
+    # The temperature profiles are read for the days ahead only (decision 17): a walk of the past never asks them.
+    profile_rows = profile_assignments(units, batch_ids, first) if ahead_days else []
     return Policy(rows, tables({row.protocol_id for row in rows}), species, temperature,
-                  fasting=lambda unit_id, day: fasts.get((unit_id, day)), cleaner=cleaner)
+                  fasting=lambda unit_id, day: fasts.get((unit_id, day)), cleaner=cleaner, profile_rows=profile_rows,
+                  profiles=profiles(row.profile for row in profile_rows))
 
 
 @dataclass
@@ -176,10 +242,10 @@ class Projection:
                 if unit == unit_id and (batch_id is None or batch == batch_id) for correction in found]
 
 
-def project(unit_ids, days=(), now=None):
+def project(unit_ids, days=(), now=None, ahead_days=0):
     """One walk of the units' lineage with the projected weight, keeping the UnitDay of each (unit id, day) of
     `days`. Every feeding of those units is walked: the estimate runs from the last measured point, wherever the
-    fish were then."""
+    fish were then. `ahead_days`: the policy reads the fasts that far past today too (a production plan's days ahead)."""
     now = now or timezone.now()
     unit_ids, batch_ids = lineage(unit_ids)
     records = feedings(unit_ids)
@@ -187,8 +253,48 @@ def project(unit_ids, days=(), now=None):
     first = min([record.date for record in records] + [day for _unit, day in days],
                 default=timezone.localdate(now, zone_of(None)))
     read = {(record.unit_id, record.date) for record in records} | set(days)
-    projector = Projector(policy(units, batch_ids, first, now, read), days)
+    projector = Projector(policy(units, batch_ids, first, now, read, ahead_days), days)
     return Projection(walk(ledger(batch_ids), records, days, projector=projector), projector)
+
+
+@dataclass(frozen=True)
+class Measured:
+    """A measured point of a batch in a unit: the day, what it is (fold.PointKind: the start of the stay, a weighing,
+    the harvest that closed it), the fish and their measured average then; for a weighing, how it was measured
+    (farm.WeightSource: reference data) with the sample where it has one, and the correction it made to the estimate
+    (projection.Correction: the estimate it replaced, the realised bFCR since the previous point against the expected
+    FCR). A stocking has no source: its weight is the supplier's or the hatchery's own."""
+    kind: str
+    day: date
+    fish: int
+    avg_weight_g: Decimal
+    source: object = None
+    sample_count: int = None
+    sample_weight_kg: Decimal = None
+    correction: object = None
+
+
+def measured_points(projection, unit_id, batch_id):
+    """THE measured points of a batch in a unit, oldest first: those of its current stay there (fold.Stay.points, the
+    walk's own), whatever measured them. Every page that sets a plan or an estimate beside what was measured reads
+    them here, so a new source (a biomass camera) is one more row of farm.WeightSource on a weighing line and no
+    second path. The lines' sources and samples are the stock's read (stock.read.how_measured)."""
+    stays = projection.walked.stays.get((unit_id, batch_id))
+    if not stays:
+        return []
+    points = stays[-1].points
+    how = how_measured([point.line_id for point in points])
+    corrections = {}
+    for correction in projection.corrections(unit_id, batch_id):
+        corrections[correction.day] = correction      # two weighings of one day: the later one's stands
+    found = []
+    for point in points:
+        measured = how.get(point.line_id) or stock_measured()
+        found.append(Measured(
+            point.kind, point.day, point.fish, point.avg_weight_g, measured.source, measured.sample_count,
+            measured.sample_weight_kg,
+            corrections.get(point.day) if point.kind == PointKind.WEIGHING else None))
+    return found
 
 
 def book_on(unit, day):

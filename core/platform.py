@@ -4,6 +4,8 @@ read, so a rule that depends on one cannot read it its own way.
 - `correction_window_days()`: how far back a daily record may be dated and how old a record may be voided (farm/stock/
   dates.py applies it; every message that names the days reads it here), and `window_way_out()`, the sentence every
   refusal by the window ends with: whose setting it is and where it is changed;
+- `plan_horizon_days()`: how many days ahead a production plan walks a batch's growth;
+- `clock_tolerance_seconds()`: how far ahead a water value may be stamped and still count as fresh;
 - `plan_batch_cells()`: how many days of the shift schedule one paint may plan (hr.services.plan_shifts);
 - `second_approval_required(kind)`: whether an acknowledgement of that kind waits for a second person (the kinds are
   APPROVALS); the hook of the withdrawal acknowledgement calls it with 'withdrawal';
@@ -51,6 +53,9 @@ def correction_window_days():
     return current().correction_window_days
 
 
+def clock_tolerance_seconds():
+    """How far ahead of the server's clock a water value may be stamped and still count as fresh (farm/water/freshness.py)."""
+    return current().clock_tolerance_seconds
 def plan_batch_cells():
     """How many days of the shift schedule may be planned in one go (one request's bound)."""
     return current().plan_batch_cells
@@ -59,6 +64,11 @@ def plan_batch_cells():
 def unknown_withdrawal_days():
     """How many days after a course's last day a medicine withdrawal whose end is unknown holds fish."""
     return current().unknown_withdrawal_days
+
+
+def plan_horizon_days():
+    """How many days ahead a production plan looks (farm/harvest/forecast.py)."""
+    return current().plan_horizon_days
 
 
 def degree_day_rules():

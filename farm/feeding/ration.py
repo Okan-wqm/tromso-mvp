@@ -12,22 +12,35 @@ walk (farm/feeding/fold.py) asks it at every feeding, so the projected growth an
 - The band: the one with lower weight ≤ W < upper weight, W the fish's estimated average (owner decision Q7).
   None: the fish are outside the protocol, no ration (the source fed the first or last band, FP-03).
 - The temperature: farm/feeding/temperature.py. None: no ration.
-- The SFR: the band's cell at that temperature; between two columns c1 < T < c2 it is interpolated,
+- The SFR at a temperature: the band's cell there; between two columns c1 < T < c2 it is interpolated,
   SFR(c1) + (SFR(c2) − SFR(c1)) × (T − c1) / (c2 − c1); outside the first and last column there is none (no
   extrapolation, owner decision Q1): a cold or a hot unit is not fed at the edge's rate.
 - The day's ration R = projected biomass × SFR / 100 (kg a day), a meal R / meals a day, at full precision.
-- The expected FCR: the band's, else the protocol's (owner decision a), with its source.
-Weight is banded because a band carries the pellet and the meals, which change in steps; temperature is
-interpolated because a step makes the ration jump by 15–20 % when a reading crosses a column by 0.1 °C."""
-from collections import defaultdict
-from dataclasses import dataclass, field
+- The expected FCR, the uneaten share of the feed and the SFR over the fish's weight follow the protocol's
+  between-band rule for each (owner decisions 13 and 14 of 2026-11-26). `smooth` (a new protocol's): each band's
+  value (its own, else the protocol's: owner decision a) sits at the band's anchor weight and is read between two
+  anchors without a jump, constant before the first and after the last (farm/feeding/growth.py, `interpolate`: the
+  one place). `step`: the fish's own band's value, with a step at the band's edge (what every protocol did before,
+  and what the protocols that existed then keep: migration farm 0054).
+- The expected mortality (% a month, for the plan ahead only): the band's, else the protocol's, else none.
+The feed (its pellet) and the meals a day are the band's own: they change in steps. The SFR is read between two
+temperature columns because a step makes the ration jump by 15–20 % when a reading crosses a column by 0.1 °C, and
+between two bands (when the rule is smooth) for the same reason at a band's edge."""
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
+from functools import cached_property
 
 from django.utils.translation import gettext as _
 
 from farm.templatetags.stock import grams, number
 
+from . import growth
+from .resolve import Resolver
+
 HUNDRED = Decimal(100)
+# A protocol's between-band rules (FeedingProtocol.fcr_between, uneaten_between, sfr_between; BetweenBands' values).
+SMOOTH, STEP = 'smooth', 'step'
+ZERO = Decimal(0)
 
 
 @dataclass(frozen=True)
@@ -46,6 +59,8 @@ class Band:
     meals: int
     fcr: Decimal
     cells: tuple
+    uneaten_pct: Decimal = None          # the band's own; None: the protocol's
+    mortality_pct_month: Decimal = None  # the band's own; None: the protocol's
 
     def contains(self, weight_g):
         return weight_g >= self.min_weight_g and (self.max_weight_g is None or weight_g < self.max_weight_g)
@@ -60,6 +75,90 @@ class Table:
     def band_for(self, weight_g):
         return next((band for band in self.bands if band.contains(weight_g)), None)
 
+    def fcr_of(self, band):
+        """A band's expected FCR: its own, else the protocol's."""
+        return band.fcr if band.fcr is not None else self.protocol.expected_fcr
+
+    def uneaten_of(self, band):
+        """A band's uneaten share in %: its own, else the protocol's, else none of the feed."""
+        if band.uneaten_pct is not None:
+            return band.uneaten_pct
+        return self.protocol.uneaten_pct if self.protocol.uneaten_pct is not None else ZERO
+
+    def mortality_of(self, band):
+        """A band's expected mortality in % a month: its own, else the protocol's; None: none expected."""
+        return band.mortality_pct_month if band.mortality_pct_month is not None else self.protocol.mortality_pct_month
+
+    def _between(self, weight_g, value_of, rule):
+        """A value at `weight_g` by the protocol's between-band rule for it: the fish's own band's value (`step`), or
+        the bands' values at their anchor weights read in between (`smooth`, growth.interpolate: the one place).
+        None outside the bands."""
+        band = self.band_for(weight_g)
+        if band is None:
+            return None
+        if rule == STEP:
+            return value_of(band)
+        return growth.interpolate_at(self.anchor_weights, weight_g, lambda index: value_of(self.bands[index]))
+
+    @cached_property
+    def anchor_weights(self):
+        """The weight each band's values sit at, in band order (growth.anchor)."""
+        return tuple(growth.anchor(band.min_weight_g, band.max_weight_g) for band in self.bands)
+
+    def fcr_at(self, weight_g):
+        """The expected FCR of fish of `weight_g`; None outside the bands."""
+        return self._between(weight_g, self.fcr_of, self.protocol.fcr_between)
+
+    def uneaten_at(self, weight_g):
+        """The uneaten share (%) of the feed given to fish of `weight_g`; None outside the bands."""
+        return self._between(weight_g, self.uneaten_of, self.protocol.uneaten_between)
+
+    def sfr_at(self, weight_g, temperature_c):
+        """The Sfr of fish of `weight_g` at a temperature: each band's SFR there (read between its two columns, never
+        outside the first and last: `sfr_at`) and, over the weight, the between-band rule of the SFR. `low` and `high`
+        are the cells of the fish's own band; `banded` its own band's SFR there. None outside the bands or the columns, and
+        when a neighbouring band read has no cell at that temperature (a table stored with columns that differ between
+        its bands: refused when it is saved, never a crash when it is read)."""
+        band = self.band_for(weight_g)
+        own = sfr_at(band.cells, temperature_c) if band is not None else None
+        if own is None:
+            return None
+        def value_of(each):
+            found = sfr_at(each.cells, temperature_c)
+            return found.value if found is not None else None
+        value = self._between(weight_g, value_of, self.protocol.sfr_between)
+        if value is None:
+            return None
+        return Sfr(value, temperature_c, own.low, own.high, own.value)
+
+    def columns(self):
+        """The temperature columns of the table (every band has them all)."""
+        return tuple(cell.temperature_c for cell in self.bands[0].cells) if self.bands else ()
+
+    def used(self):
+        """The values the table actually gives over the fish's weight, for a person to see (the protocol's page) and a
+        test to hold against the plan: a Used at every band's lower weight and at every band's anchor weight (where
+        the value entered for the band sits), in weight order. Read by the very functions the ration and the growth
+        read (`fcr_at`, `uneaten_at`, `sfr_at`), so the page cannot show another rule."""
+        anchors = {growth.anchor(band.min_weight_g, band.max_weight_g): band for band in self.bands}
+        weights = sorted({band.min_weight_g for band in self.bands} | set(anchors))
+        return [Used(weight, self.band_for(weight), anchors.get(weight) is self.band_for(weight), self.fcr_at(weight),
+                     self.uneaten_at(weight),
+                     tuple(self.sfr_at(weight, temperature_c).value for temperature_c in self.columns()))
+                for weight in weights]
+
+
+@dataclass(frozen=True)
+class Used:
+    """What a table gives fish of `weight_g`: the FCR, the uneaten share (%) and the SFR at each temperature column.
+    `anchor`: the weight is where its band's entered values sit, so these are the values entered."""
+    weight_g: Decimal
+    band: Band
+    anchor: bool
+    fcr: Decimal
+    uneaten_pct: Decimal
+    sfr: tuple
+
 
 @dataclass(frozen=True)
 class Sfr:
@@ -68,6 +167,7 @@ class Sfr:
     temperature_c: Decimal
     low: Cell
     high: Cell
+    banded: Decimal = None        # the fish's own band's SFR there, when the value was read between the bands
 
     @property
     def interpolated(self):
@@ -121,14 +221,23 @@ class Basis:
 
     @property
     def fcr(self):
-        """The expected FCR: the band's, else the protocol's; None without a band."""
-        if self.band is None:
-            return None
-        return self.band.fcr if self.band.fcr is not None else self.table.protocol.expected_fcr
+        """The expected (biological) FCR at the fish's weight (Table.fcr_at); None without a band."""
+        return self.table.fcr_at(self.weight_g) if self.band is not None else None
 
     @property
-    def fcr_source(self):
-        return 'band' if self.band is not None and self.band.fcr is not None else 'protocol'
+    def uneaten_pct(self):
+        """The share (%) of the feed given that is not eaten, at the fish's weight; None without a band."""
+        return self.table.uneaten_at(self.weight_g) if self.band is not None else None
+
+    @property
+    def fcr_on_feed_given(self):
+        """Feed given per growth: the expected FCR ÷ the share eaten; None without a band."""
+        return growth.fcr_on_feed_given(self.fcr, self.uneaten_pct) if self.band is not None else None
+
+    @property
+    def mortality_pct_month(self):
+        """The expected mortality (% a month) of the fish's band; None: none expected, or no band."""
+        return self.table.mortality_of(self.band) if self.band is not None else None
 
     @property
     def meals(self):
@@ -171,6 +280,12 @@ class Basis:
             return _('No temperature recorded here yet: record one.')
         if self.missing == OUTSIDE_TABLE:
             cells = self.band.cells
+            profile = getattr(self.temperature, 'profile', None)
+            if profile is not None:
+                return _('%(temperature)s °C, the temperature profile %(profile)s’s at this weight, is outside this table '
+                         '(%(low)s–%(high)s °C).') % {
+                    'temperature': number(self.temperature.value_c, 1), 'profile': profile.name,
+                    'low': number(cells[0].temperature_c, 1), 'high': number(cells[-1].temperature_c, 1)}
             return _('%(temperature)s °C is outside this table (%(low)s–%(high)s °C).') % {
                 'temperature': number(self.temperature.value_c, 1), 'low': number(cells[0].temperature_c, 1),
                 'high': number(cells[-1].temperature_c, 1)}
@@ -185,47 +300,90 @@ def band_range(lower, upper):
                                      'high': number(upper, 2 if upper % 1 else 0)}
 
 
+READ = object()     # Policy.basis: read the unit's own temperature of the day
+
+
+@dataclass(frozen=True)
+class Profile:
+    """A temperature profile as the plan ahead reads it: its points ((weight g, temperature °C), in weight order) and
+    its rule between two of them (SMOOTH or STEP; farm/models/temperature_profile.py)."""
+    profile: object
+    points: tuple
+    between: str = SMOOTH
+
+    def at(self, weight_g):
+        """The temperature (°C) the profile gives fish of `weight_g`: `growth.between`, the protocols' own rule; None
+        for a profile without points (stored by some other path than its form, which refuses it: never a crash)."""
+        return growth.between(self.points, weight_g, self.between == STEP) if self.points else None
+
+
+@dataclass(frozen=True)
+class PlannedTemperature:
+    """A temperature a day ahead is planned at, not measured: a temperature profile's at the fish's weight that day."""
+    value_c: Decimal
+    profile: object = None
+
+
+@dataclass(frozen=True)
+class ProfileGap:
+    """A temperature profile in force that gives no temperature (it has no points): the plan stops and says so."""
+    profile: object
+
+    def why(self):
+        return _('The temperature profile %(profile)s has no points: give its points (Operations › Feeding › '
+                 'Temperature profiles).') % {'profile': self.profile.name}
+
+
 @dataclass
 class Policy:
     """The assignments, tables and temperatures a walk reads, loaded once (read.policy). `temperature(unit id,
-    day)` gives the Temperature of a unit for the ration of that day."""
+    day)` gives the Temperature of a unit for the ration of that day. `profile_rows` and `profiles` (profile id ->
+    Profile): the temperature profiles' rows and points, which the plan ahead reads (`planned_temperature`). Both kinds
+    of rows are resolved by the one resolver (farm/feeding/resolve.py)."""
     assignments: list
     tables: dict                  # protocol id -> Table
     species: dict                 # batch id -> species id
     temperature: object
     fasting: object = None        # (unit id, day) -> the Fast of a planned harvest or transport, or None
     cleaner: frozenset = frozenset()   # the ids of the batches of a cleaner-fish species
-    _rows: dict = field(default_factory=lambda: defaultdict(list))
-    _resolved: dict = field(default_factory=dict)
+    profile_rows: list = field(default_factory=list)
+    profiles: dict = field(default_factory=dict)
 
     def __post_init__(self):
-        for row in self.assignments:
-            self._rows[(row.unit_id, row.batch_id)].append(row)
+        self._protocols = Resolver(self.assignments, 'protocol',
+                                   {pk: table.protocol.species_id for pk, table in self.tables.items()}, self.species)
+        self._profiles = Resolver(self.profile_rows, 'profile',
+                                  {pk: found.profile.species_id for pk, found in self.profiles.items()}, self.species)
 
-    def _in_force(self, unit_id, batch_id, day):
-        return next((row for row in self._rows.get((unit_id, batch_id), ()) if row.covers(day)), None)
+    def recorded(self, assignments, tables, profile_rows, profiles, fasting):
+        """The same policy over the rows as they were recorded on a past day (read.as_recorded): the assignments with
+        their tables and profiles, and the fasts the plans of then asked. The temperatures and the species stay this
+        policy's."""
+        return replace(self, assignments=assignments, tables=tables, profile_rows=profile_rows, profiles=profiles,
+                       fasting=fasting)
 
     def resolve(self, unit_id, batch_id, day):
-        """(the assignment row in force, a unit's row of another species read past): batch in unit, then the
-        unit, then the whole batch (owner decision Q8)."""
-        cached = self._resolved.get((unit_id, batch_id, day))
-        if cached is not None:
-            return cached
-        skipped = None
-        found = self._in_force(unit_id, batch_id, day)
-        if found is None:
-            found = self._in_force(unit_id, None, day)
-            if found is not None and self.tables[found.protocol_id].protocol.species_id != self.species.get(batch_id):
-                skipped, found = found, None
-        if found is None:
-            found = self._in_force(None, batch_id, day)
-        self._resolved[(unit_id, batch_id, day)] = result = (found, skipped)
-        return result
+        """(the protocol's assignment row in force, a unit's row of another species read past)."""
+        return self._protocols.resolve(unit_id, batch_id, day)
 
-    def basis(self, unit_id, batch_id, day, weight_g, beside=False):
+    def planned_temperature(self, unit_id, batch_id, day, weight_g):
+        """The PlannedTemperature of a day ahead: the temperature profile in force for the batch in the unit that day
+        at the fish's weight; None without one (the plan then holds the unit's measured temperature, and says so); a
+        ProfileGap when the profile gives none."""
+        row, _skipped = self._profiles.resolve(unit_id, batch_id, day)
+        if row is None:
+            return None
+        found = self.profiles.get(row.profile_id)
+        value = found.at(weight_g) if found is not None else None
+        if value is None:
+            return ProfileGap(found.profile if found is not None else row.profile)
+        return PlannedTemperature(value, found.profile)
+
+    def basis(self, unit_id, batch_id, day, weight_g, beside=False, temperature=READ):
         """The Basis of the batch's ration in the unit on `day`, for fish of `weight_g` on average. `beside`: the unit
         holds production fish that day, so cleaner fish there are cleaning them (D-1); cleaner fish without production
-        fish (a hatchery tank of lumpfish) are that unit's production fish, and a missing table is a gap."""
+        fish (a hatchery tank of lumpfish) are that unit's production fish, and a missing table is a gap. `temperature`: the one to read the SFR at
+        instead of the unit's own (the plan ahead: a profile's, or a temperature held)."""
         assignment, skipped = self.resolve(unit_id, batch_id, day)
         if assignment is None:
             if batch_id in self.cleaner and beside:
@@ -236,7 +394,8 @@ class Policy:
         band = table.band_for(weight_g)
         if band is None:
             return Basis(weight_g, table, assignment, missing=OUTSIDE_BANDS)
-        temperature = self.temperature(unit_id, day)
+        if temperature is READ:
+            temperature = self.temperature(unit_id, day)
         # A fasting day before a planned harvest or transport has no ration; the band stays, so a feeding given
         # anyway is still credited at the band's expected FCR, and the water's temperature stays on the line
         # (the board's Water column reads it from here: a fasting unit still has water to watch).
@@ -245,7 +404,7 @@ class Policy:
             return Basis(weight_g, table, assignment, band, temperature, missing=FASTING, fast=fast)
         if temperature is None:
             return Basis(weight_g, table, assignment, band, missing=NO_TEMPERATURE)
-        sfr = sfr_at(band.cells, temperature.value_c)
+        sfr = table.sfr_at(weight_g, temperature.value_c)
         if sfr is None:
             return Basis(weight_g, table, assignment, band, temperature, missing=OUTSIDE_TABLE)
         return Basis(weight_g, table, assignment, band, temperature, sfr)

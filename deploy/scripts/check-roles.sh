@@ -95,6 +95,21 @@ allowed balik_app "BEGIN; INSERT INTO alarms (source, parameter, severity, opene
 refused balik_app "UPDATE alarm_acknowledgements SET id = id WHERE false"
 refused balik_app "DELETE FROM withdrawal_acknowledgements WHERE false"
 refused balik_app "UPDATE regulatory_report_snapshots SET content = content WHERE false"
+refused balik_app "INSERT INTO core_row_versions (table_name, row_id, valid_from, data) VALUES ('check_roles', '0', now(), '{}')"
+refused balik_app "UPDATE core_row_versions SET valid_to = valid_to WHERE false"
+refused balik_app "DELETE FROM core_row_versions WHERE false"
+allowed balik_app "SELECT count(*) FROM core_row_versions"
+# The two ways around the versions' triggers (review 2 of production-plan, H1): a temporary table named as a kept table
+# with a trigger of the app's own calling the function (a forged version), and a temporary versions table the
+# function would write instead (versions lost). Both are refused, the temporary table already (no TEMPORARY); and the
+# app's write of a kept row still keeps its version, through the function run as its owner.
+refused balik_app "BEGIN; CREATE TEMP TABLE handling_rules (LIKE public.handling_rules INCLUDING DEFAULTS); CREATE TRIGGER forged AFTER UPDATE ON pg_temp.handling_rules FOR EACH ROW EXECUTE FUNCTION public.core_row_version('id'); ROLLBACK"
+refused balik_app "BEGIN; CREATE TEMP TABLE core_row_versions (LIKE public.core_row_versions INCLUDING DEFAULTS); ROLLBACK"
+allowed balik_app "BEGIN; DO \$\$ DECLARE before bigint; after bigint; BEGIN SELECT count(*) INTO before FROM public.core_row_versions WHERE table_name = 'handling_rules'; UPDATE public.handling_rules SET version = version + 1 WHERE id = (SELECT id FROM public.handling_rules ORDER BY id LIMIT 1); SELECT count(*) INTO after FROM public.core_row_versions WHERE table_name = 'handling_rules'; IF after <= before THEN RAISE EXCEPTION 'no version kept'; END IF; END \$\$; ROLLBACK"
+# The app role's transactions are kept short (roles.sql; review 3 of production-plan, M1): a session idle in one is ended
+# after 5 minutes, a transaction after an hour.
+equals balik_app "SHOW idle_in_transaction_session_timeout" 5min
+equals balik_app "SHOW transaction_timeout" 1h
 equals balik_app "SELECT count(*) FROM information_schema.table_privileges WHERE grantee = 'balik_app' AND privilege_type IN ('TRUNCATE', 'REFERENCES', 'TRIGGER')" 0
 
 echo "== the ingest role (sensors_ingest): its contract and its rows, nothing else"

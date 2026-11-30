@@ -231,8 +231,10 @@ def implied_reads(app_configs, **kwargs):
 
 @register(Tags.database)
 def revision_triggers(app_configs, **kwargs):
-    """The revision triggers (core.rev) every tracked table must have, enabled: a missing or disabled one lets a change
-    pass unseen, and a stored figure built before it would be judged still valid. Named, never repaired here
+    """The triggers of both families made by migration operations (core.rev.declared): every tracked table's revision
+    triggers and every kept table's version triggers, enabled. A missing or disabled revision trigger lets a change pass
+    unseen, and a stored figure built before it would be judged still valid; a missing or disabled version trigger
+    lets a row change unkept, and a plan from a past start would read its old values. Named, never repaired here
     (`manage.py core_rev_repair` does it). Run with `manage.py check --database default`; quiet until core/0014
     has made the revision table."""
     from django.db import DatabaseError, connection
@@ -248,10 +250,45 @@ def revision_triggers(app_configs, **kwargs):
     if not missing:
         return []
     return [Warning(
-        f'{len(missing)} revision trigger(s) are missing or disabled: {", ".join(missing)}. A change to their tables '
-        f'moves no revision, so a stored figure could be judged valid after it.',
-        hint='Run `manage.py core_rev_repair`: it makes the missing triggers again as their migrations made them and '
-             'rebuilds every revision.', id='core.W005')]
+        f'{len(missing)} revision or version trigger(s) are missing or disabled: {", ".join(missing)}. A change to '
+        f'their tables moves no revision or keeps no version, so a stored figure could be judged valid after it, or a '
+        f'past plan read a row as it is not.',
+        hint='Run `manage.py core_rev_repair`: it makes the missing triggers again as their migrations made them, '
+             'rebuilds every revision and keeps every row changed meanwhile from now on.', id='core.W005')]
+
+
+@register(Tags.database)
+def version_columns(app_configs, **kwargs):
+    """The kept tables (core.versions) whose versions hold keys that are not the table's columns, or lack one of them: a
+    schema change of the table whose migration did not rewrite the versions (core.operations.RewriteVersions), a hand
+    migration or a restore. A version read later is read by the table's columns: a missing key reads NULL, a renamed
+    one loses its values. Counted per table, never changed here. Run with `manage.py check --database default`; quiet
+    until core/0022 has made the versions table."""
+    from django.db import DatabaseError, connection
+
+    from . import versions
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT to_regclass('public.core_row_versions') IS NOT NULL")
+            if not cursor.fetchone()[0]:
+                return []
+            cursor.execute(
+                "WITH cols AS (SELECT c.table_name, array_agg(c.column_name::text ORDER BY c.column_name::text) AS names "
+                "FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name = ANY(%s) "
+                'GROUP BY c.table_name) '
+                'SELECT v.table_name, count(*) FROM public.core_row_versions v JOIN cols ON cols.table_name = v.table_name '
+                'WHERE (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(v.data) k) IS DISTINCT FROM cols.names '
+                'GROUP BY v.table_name ORDER BY v.table_name', [list(versions.VERSIONED)])
+            found = cursor.fetchall()
+    except DatabaseError:
+        return []
+    if not found:
+        return []
+    return [Warning(
+        "Kept versions whose values are not their table's columns: "
+        + ', '.join(f'{table} ({count})' for table, count in found) + '. A plan from a past start reads them wrongly.',
+        hint='Rewrite them with a migration (core.operations.RewriteVersions) for the columns the table has now.',
+        id='core.W006')]
 
 
 def conversion_applied():

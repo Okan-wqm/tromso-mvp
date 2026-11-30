@@ -233,8 +233,10 @@ function useChange(handler: (target: HTMLInputElement | HTMLSelectElement) => vo
 
 /** A draft refresh (data-refresh): the form posted again with its marker (`name`: the field that changed), nothing saved.
  * The marker is one sending's (data-sent): ServerForm takes it away when the page comes back from history, so the next
- * Save saves (review B2). */
+ * Save saves (review B2). A form already sent is not sent again: closing it to typing takes the focus out of the field,
+ * and the browser then says that field changed a second time. */
 function sendDraft(form: HTMLFormElement, marker: string, name: string) {
+  if (form.inert) return;
   const input = document.createElement('input');
   input.type = 'hidden';
   input.name = marker;

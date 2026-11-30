@@ -142,7 +142,8 @@ class OxygenBoundsTests(SourcesCase):
         boss = get_user_model().objects.create_superuser('boss', 'boss@example.com', 'x')
         [card] = monitoring_read.cards([self.t1], boss, Choice(view=builtin.SMALL), now=self.now)
         self.assertEqual(card.state.key, 'critical')
-        self.assertTrue(any('O₂' in reason for reason in card.state.reasons), card.state.reasons)
+        self.assertTrue(any(reason.startswith('Oxygen saturation') and 'Critical' in reason
+                            for reason in card.state.reasons), card.state.reasons)
 
     def test_without_a_temperature_40_percent_is_critical_from_fresh_waters_freezing_point(self):
         """Review 3, R3-5: fresh water is never colder than 0 °C, so 40 % is at most 5.85 mg/L: critical, proven."""

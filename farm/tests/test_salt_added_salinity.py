@@ -40,9 +40,9 @@ class SaltAddedFreshWaterTests(WaterTestCase):
             ran_clean(self, engine.run_once(self.now + timedelta(seconds=seconds)))
 
     def unevaluated_alarms(self):
-        """{parameter: (severity, summary)} of the alarm system's open alarms about T-01's values."""
+        """{parameter: (severity, summary)} of the alarm system's open "cannot be evaluated" alarms about T-01."""
         return {alarm.parameter: (alarm.severity, alarm.summary) for alarm in Alarm.objects.filter(
-            clearance__isnull=True, source='system', summary__startswith='T-01')}
+            clearance__isnull=True, source='system', summary__startswith='T-01', summary__contains='cannot be evaluated')}
 
     def test_no_salinity_is_assumed_where_salt_was_added(self):
         """The one rule: T-01's point and the loop point assume none, and T-02's point too: the salt is in the whole
@@ -129,13 +129,13 @@ class SaltInOneUnitOfALoopTests(WaterTestCase):
         salinity rises (0 the most, 50 ‰ the least: review 3, R3-2); a TAN whose NH₃ is past the critical limit at 0 ‰
         but not at 50 ‰ cannot be evaluated, and the reason names T-02."""
         self.stock()
-        self.limit(NH3, critical_high='0.025', warning_high='0.020')
+        self.limit(NH3, critical_high='0.050', warning_high='0.025')
         self.origin(self.t2, Tank.WaterOrigin.SALT_ADDED)
         share = {salinity: D(chemistry.water_equilibria(15.0, salinity, water_origin='').nh3_share(8.0))
                  for salinity in (0.0, 50.0)}
         tan = (D('0.030') / share[0.0]).quantize(D('0.001'))
         self.assertGreater(tan * share[0.0], D('0.025'))
-        self.assertLess(tan * share[50.0], D('0.020'))
+        self.assertLess(tan * share[50.0], D('0.025'))
         self.sample(self.t1, hours=1, tan_mg_l=str(tan), ph='8.00', temperature_c='15.0')
         nh3 = self.unit_water().get(NH3)
         self.assertEqual((nh3.judged, nh3.refused),

@@ -559,8 +559,12 @@ class DerivedTests(WaterTestCase):
         Tank.objects.filter(pk=self.t1.pk).update(water_type='saltwater')
         self.t1.refresh_from_db()
         self.sample(hours=3, tan_mg_l='1', ph='8', temperature_c='10')
-        self.assertEqual(self.reading('nh3_n_mg_l').note,
-                         'Needs the salinity: none was measured here in the 7 days before.')
+        # none outside fresh water: worked out at every salinity of its range, never with one guessed (review 3, R3-2)
+        nh3 = self.reading('nh3_n_mg_l')
+        self.assertTrue(nh3.note.startswith('Needs the salinity: none was measured here in the 7 days before. Judged '
+                                            'at every value it can have, from '), nh3.note)
+        self.assertEqual((nh3.inputs_until['salinity_ppt'], nh3.value, nh3.bounds[0]), (None, D('0.0127'),
+                                                                                         nh3.exact))
         self.sample(hours=24 * 5, salinity_ppt='35')
         expected = (D(1) * D(chemistry.water_equilibria(10, 35).nh3_share(8))).quantize(D('0.0001'))
         self.assertEqual(self.reading('nh3_n_mg_l').value, expected)

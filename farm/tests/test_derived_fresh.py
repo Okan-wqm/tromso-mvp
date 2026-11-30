@@ -366,6 +366,8 @@ class LookBackBudgetTests(WaterTestCase):
         Tank.objects.filter(pk=self.t1.pk).update(water_type='saltwater', water_origin='seawater')
         self.t1.refresh_from_db()
         template = self.sample(hours=1, tan_mg_l='1.000', ph='7.50', temperature_c='12.0')     # needs the salinity
+        # (a salinity the core refuses, so no sample gives a value: Context._ammonia_within's refusal, review 3 R3-2)
+        self.enterContext(mock.patch.object(read.Context, 'NH3_SALINITIES', (float('nan'),)))
         rows = []
         for index in range(1, 530):
             row = copy.copy(template)
@@ -390,6 +392,8 @@ class LookBackBudgetTests(WaterTestCase):
         self.t1.refresh_from_db()
         self.stock()
         self.limit(NH3, critical_high='0.025', warning_high='0.0125')
+        # (a salinity the core refuses, so no own sample gives a value: Context._ammonia_within's refusal, review 3 R3-2)
+        self.enterContext(mock.patch.object(read.Context, 'NH3_SALINITIES', (float('nan'),)))
         for hour in range(14, 2, -1):
             self.sample(hours=hour, tan_mg_l='1.000', ph='7.50', temperature_c='12.0')       # needs the salinity
         self.sample(self.loop, hours=1, tan_mg_l='1.000', ph='7.50', temperature_c='12.0', salinity_ppt='30.0')

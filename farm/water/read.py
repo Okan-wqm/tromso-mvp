@@ -2418,7 +2418,11 @@ def record_of(reading, now=None, status=None):
     return judge.Record(key=reading, point=where, measured_at=reading.at,
                         created_at=sample.created_at if sample is not None else reading.at,
                         id=str(sample.pk) if sample is not None else f'live:{where}', stored=sample is not None,
-                        value=reading.value is not None, refused=bool(reading.refused),
+                        value=reading.value is not None,
+                        # Known only within bounds for an input not known (`bounds_why`: no salinity, no temperature):
+                        # evidence only where judged past a limit or within them all, never across one nor unjudged.
+                        refused=bool(reading.refused) or (bool(reading.bounds_why)
+                                                          and status not in (Status.OK, *ALERTS)),
                         fresh_at_own_time=reading.fresh_until > reading.at,
                         fresh_now=reading.fresh(now) if now is not None else None,
                         status=status if status is not None else Status.NOT_MEASURED)

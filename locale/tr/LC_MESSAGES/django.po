@@ -18745,6 +18745,9 @@ msgstr "Bugünkü rasyon"
 msgid "Tone"
 msgstr "Ton"
 
+msgid "Too full to show all it says: open the unit’s page"
+msgstr "Hepsini göstermeye yer yok: birimin sayfasını açın"
+
 msgid "Too many mails are waiting to be sent."
 msgstr "Gönderilmeyi bekleyen çok fazla e-posta var."
 

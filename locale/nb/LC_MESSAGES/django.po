@@ -18696,6 +18696,9 @@ msgstr "Dagens rasjon"
 msgid "Tone"
 msgstr "Farge"
 
+msgid "Too full to show all it says: open the unit’s page"
+msgstr "For fullt til å vise alt: åpne enhetens side"
+
 msgid "Too many mails are waiting to be sent."
 msgstr "For mange e-poster venter på å bli sendt."
 

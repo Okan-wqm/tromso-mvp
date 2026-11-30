@@ -40,6 +40,9 @@ export function refold(card: HTMLElement): void {
   const region = card.querySelector<HTMLElement>('.monitor-reasons');
   const chart = card.querySelector<HTMLElement>('.card-grid > .w-chart');
   card.removeAttribute('data-tight');
+  card.removeAttribute('data-overfull');
+  const overfull = card.querySelector<HTMLElement>('.monitor-overfull');
+  if (overfull) overfull.hidden = true;
   if (chart) chart.style.removeProperty('min-height');
   const items = region ? Array.from(region.querySelectorAll<HTMLElement>(':scope > li')) : [];
   for (const item of items) { item.removeAttribute('data-shown-here'); item.removeAttribute('data-folded-here'); }
@@ -68,6 +71,11 @@ export function refold(card: HTMLElement): void {
     const verdict = chart?.querySelector<HTMLElement>('figcaption');
     if (chart && verdict) chart.style.minHeight = `${verdict.getBoundingClientRect().height}px`;
     for (let guard = items.length; guard > 0 && tight(card) && foldLast(); guard -= 1) { /* one reason more */ }
+    // (still too full when it says only its worst alert: said in sight, never a value cut silently: REVIEW-FINAL-3 F3-7)
+    if (tight(card)) {
+      card.setAttribute('data-overfull', '');
+      if (overfull) overfull.hidden = false;
+    }
   } else {
     // (a card that holds what it shows keeps its chart a quarter of a line above its least height: what a tile's
     // second line, the value another one decided, took from it is given back by a reason folded)

@@ -557,13 +557,15 @@ html:not([data-wall]) .monitor-grid .monitor-card .monitor-rows { overflow-x: au
 .monitor-card.is-fit[data-fill] .monitor-reasons-link::after { content: ""; position: absolute; z-index: 1; top: 0; left: 50%; width: max(100%, 46px); height: max(100%, 46px); transform: translateX(-50%); }
 
 /* ---- the value another fresh value decided (the owner's decision of 2026-11-29, TT-01) -----------------------------
-   A line of its own under the figure; on the desk's Small card, whose cells are one size, the end of the line under the
-   figure instead, where the shown value's own source and age give way first, never the decided value. */
+   A line of its own under the figure; on the desk's Small card, whose cells are one size, the line under the
+   figure instead, which the shown value's own source and age give way to whole (REVIEW-FINAL-3 F3-1). */
 .monitor-under-decided { display: none; }
 html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-decided { display: none; }
-html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) dd.monitor-under:has(> .monitor-under-decided) { display: flex; min-width: 0; white-space: nowrap; }
-html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under-own { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under-decided { display: inline; flex: none; }
+/* (a desk cell is narrower than "worst 4.50 · sample" at 1440 px: the shown value's own source and age give way to it
+   whole, and its words wrap inside the cell, never cut, never over the cell beside it: REVIEW-FINAL-3 F3-1) */
+html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) dd.monitor-under:has(> .monitor-under-decided) { display: block; min-width: 0; overflow: visible; white-space: normal; text-overflow: clip; }
+html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) dd.monitor-under:has(> .monitor-under-decided) > .monitor-under-own { display: none; }
+html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under-decided { display: inline; white-space: normal; overflow-wrap: anywhere; }
 .monitor-decided .monitor-shape { width: .8em; height: .8em; vertical-align: -.05em; }
 .monitor-decided-place { font-weight: 400; }
 /* (on a wall's Small card a cell is narrow: the decided value's words wrap inside it, whole, never over the next cell) */
@@ -575,3 +577,11 @@ html[data-wall] .monitor-card.is-fit:not([data-fill]) dd.monitor-under:has(> .mo
    window's strip, whose size is contained and gives way, never from the figure above it) */
 html[data-wall] .monitor-grid .monitor-card.is-fit:not([data-fill]):has(.monitor-decided) .card-grid { grid-template-rows: repeat(var(--gr), minmax(min-content, 1fr)); }
 html[data-wall] .monitor-grid .monitor-card.is-fit:not([data-fill]):has(.monitor-decided) .card-grid > .w-ph_window { contain: size; }
+/* (a full-height card still too full when it says only its worst alert: said in sight, REVIEW-FINAL-3 F3-7) */
+.monitor-overfull { flex-basis: 100%; margin: 0; font-weight: 600; color: var(--warn-text); }
+/* (laid over the card's foot, never below it: the words run past the card's box, the mark stays in it) */
+.monitor-card.is-fit[data-overfull] { position: relative; }
+.monitor-card.is-fit[data-overfull] .monitor-overfull { position: absolute; z-index: 2; right: 0; bottom: 0; left: 0; padding: .3em 1rem; border-top: 2px solid var(--warn); border-radius: 0 0 var(--radius-object) var(--radius-object); background: var(--surface-sheet); }
+.monitor-overfull[hidden] { display: none; }
+/* (the point a row's value was measured at, or its deciding value's: whole in the title, it gives way first) */
+.monitor-row-place { display: inline-block; max-width: min(14em, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }

@@ -381,7 +381,8 @@ html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value > dl { container-type: inline-size; padding-right: .3em; }
 /* a figure is never cut: its size follows its cell's width (the cell is a container), never under the card's words */
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value dd b { font-size: max(1em, min(1.6em, 27cqi)); }
-html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value dd > span { overflow: visible; white-space: normal; }
+/* (never the line under the figure: its own source gives way to a decided value there, REVIEW-FINAL-3 F3-1) */
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value dd:not(.monitor-under) > span { overflow: visible; white-space: normal; }
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- the cards that flow (Simple, Detailed, Operator view) on the desk page: one size for all of them, the tallest

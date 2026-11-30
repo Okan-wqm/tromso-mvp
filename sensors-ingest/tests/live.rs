@@ -1,6 +1,7 @@
 //! The whole service in process against a real Mosquitto and the real schema: MQTT to rows end to end, acknowledged
 //! (nothing redelivered after a restart), a persistent session that keeps what was published while the ingest was
-//! down, a new device subscribed without a restart, garbage dead-lettered. Needs TEST_MQTT_HOST (tests/run.sh starts
+//! down, a new device subscribed without a restart, garbage dead-lettered; and a reader alone whose queue has no room
+//! for longer than its keepalive (its session and acknowledgements kept). Needs TEST_MQTT_HOST (tests/run.sh starts
 //! a broker with users `ingest`/`ingest-pw` and `dev`/`dev-pw`).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::await_holding_lock)]
 
@@ -8,11 +9,13 @@ mod common;
 
 use common::*;
 use rumqttc::{AsyncClient, Event, MqttOptions, Packet, QoS};
-use sensors_ingest::service::Settings;
+use sensors_ingest::config::ConnCfg;
+use sensors_ingest::mqtt::{self, Queue};
+use sensors_ingest::service::{Envelope, Room, Settings, Shared};
 use sensors_ingest::supervisor::{self, Options};
 use sensors_ingest::ts::{Duration, Ts};
-use std::sync::Mutex;
-use tokio::sync::watch;
+use std::sync::{Arc, Mutex};
+use tokio::sync::{mpsc, watch};
 use uuid::Uuid;
 
 static SERIAL: Mutex<()> = Mutex::new(());
@@ -198,4 +201,97 @@ async fn a_new_device_is_subscribed_and_garbage_is_dead_lettered_without_a_resta
     assert_eq!(rows_until(&a, &sql, 1).await, 1);
     assert_eq!(rows_until(&a, "SELECT count(*) FROM sensors_dead_letter WHERE reason = 'not_json'", 1).await, 1);
     run.stop().await;
+}
+
+/// A reader of its own on the bundled broker (keepalive 5 s), with a queue the test holds.
+fn park_reader(
+    host: &str,
+    client_id: &str,
+    topic: &str,
+    queue: Queue,
+    shared: Arc<Shared>,
+) -> sensors_ingest::mqtt::Reader {
+    let conn = ConnCfg {
+        connection_id: Uuid::new_v4(),
+        host: host.into(),
+        port: 1883,
+        use_tls: false,
+        username: "ingest".into(),
+        secret_file: String::new(),
+        client_id: client_id.into(),
+        keepalive_s: 5,
+        devices: vec![],
+    };
+    let reader = mqtt::spawn(&conn, Some("ingest-pw".into()), "", 0, queue, shared, 100).unwrap();
+    reader.update_topics(&[topic.to_string()]);
+    reader
+}
+
+async fn sessions(shared: &Shared, want: u64) {
+    for _ in 0..100 {
+        if shared.sessions.load(std::sync::atomic::Ordering::SeqCst) >= want {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    panic!("no session");
+}
+
+async fn next(rx: &mut mpsc::Receiver<Envelope>, secs: u64) -> Envelope {
+    tokio::time::timeout(std::time::Duration::from_secs(secs), rx.recv()).await.expect("a message in time").unwrap()
+}
+
+/// REVIEW-impl-4 I1: a reader whose queue has no room for 20 s, four times its keepalive, keeps polling: its session
+/// stays (one CONNACK), the PUBACK of a batch committed meanwhile reaches the broker (a resumed session redelivers
+/// nothing), the QoS 1 messages that came meanwhile are queued in order once there is room, and a QoS 0 one behind
+/// them is dropped and counted. Before, the reader stopped polling, the broker dropped it after 1.5 x keepalive, and
+/// rumqttc threw the queued PUBACK away: the batch came again.
+#[tokio::test]
+async fn a_reader_waiting_for_room_keeps_its_session_and_its_acknowledgements_flowing() {
+    let _g = serial();
+    let Some(host) = broker() else { return };
+    let topic = format!("live/park/{}", Uuid::new_v4());
+    let client_id = format!("ingest-park-{}", Uuid::new_v4());
+    let shared = Arc::new(Shared::default());
+    let room = Room::new(1000);
+    let (tx, mut rx) = mpsc::channel(100);
+    let reader = park_reader(&host, &client_id, &topic, Queue { tx, room: room.clone() }, shared.clone());
+    sessions(&shared, 1).await;
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await; // the subscription
+    publish(&host, &[(topic.clone(), b"a".to_vec())]).await;
+    let mut batch = next(&mut rx, 10).await; // the writer takes A into a batch
+    assert_eq!(batch.msg.payload, b"a");
+    batch.room = None;
+    let hold = room.take(1000).await; // the queue has no room from now on, for 20 s
+    publish(&host, &[(topic.clone(), b"b".to_vec()), (topic.clone(), b"c".to_vec())]).await;
+    let mut o = MqttOptions::new(format!("pub-{}", Uuid::new_v4()), host.as_str(), 1883);
+    o.set_credentials("dev", "dev-pw");
+    let (qos0, mut el) = AsyncClient::new(o, 10);
+    let poller = tokio::spawn(async move { while el.poll().await.is_ok() {} });
+    qos0.publish(topic.clone(), QoS::AtMostOnce, false, b"q".to_vec()).await.unwrap();
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    batch.ack.take().unwrap().ack(); // A's batch committed during the wait
+    tokio::time::sleep(std::time::Duration::from_secs(19)).await;
+    assert_eq!(shared.sessions.load(std::sync::atomic::Ordering::SeqCst), 1, "the broker never dropped the reader");
+    assert!(rx.try_recv().is_err(), "no room: B and C wait, parked");
+    assert_eq!(shared.qos0_dropped.load(std::sync::atomic::Ordering::SeqCst), 1, "Q behind them: dropped, counted");
+    drop(hold);
+    let mut b = next(&mut rx, 5).await;
+    let mut c = next(&mut rx, 5).await;
+    assert_eq!((b.msg.payload.as_slice(), c.msg.payload.as_slice()), (&b"b"[..], &b"c"[..]));
+    b.ack.take().unwrap().ack();
+    c.ack.take().unwrap().ack();
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    assert!(rx.try_recv().is_err(), "nothing came twice");
+    reader.disconnect(std::time::Duration::from_secs(5)).await;
+    // the same session resumed: whatever was not acknowledged would come again now
+    let (tx, mut rx) = mpsc::channel(100);
+    let shared = Arc::new(Shared::default());
+    let again = park_reader(&host, &client_id, &topic, Queue { tx, room: Room::new(1000) }, shared.clone());
+    sessions(&shared, 1).await;
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    let redelivered: Vec<Vec<u8>> = std::iter::from_fn(|| rx.try_recv().ok()).map(|e| e.msg.payload).collect();
+    assert!(redelivered.is_empty(), "redelivered after a resumed session: {redelivered:?}");
+    again.disconnect(std::time::Duration::from_secs(5)).await;
+    poller.abort();
 }

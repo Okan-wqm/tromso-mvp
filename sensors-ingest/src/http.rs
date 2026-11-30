@@ -74,6 +74,7 @@ async fn healthz(State(state): State<AppState>) -> (StatusCode, Json<serde_json:
         "acked": sh.acked.load(Ordering::SeqCst),
         "queue_depth": sh.queue_depth.load(Ordering::SeqCst),
         "qos0_dropped": sh.qos0_dropped.load(Ordering::SeqCst),
+        "sessions": sh.sessions.load(Ordering::SeqCst),
         "discarded_stale": sh.discarded.load(Ordering::SeqCst),
         "poison": sh.poison.load(Ordering::SeqCst),
         "commit_ms": {"p50": p50, "p99": p99, "max": max, "count": count},
@@ -170,6 +171,8 @@ mod tests {
         assert!(body["problems"].to_string().contains("database"), "{body}");
         s.shared.qos0_dropped.store(3, Ordering::SeqCst);
         assert_eq!(call(&s, get("/healthz")).await.1["qos0_dropped"], 3);
+        s.shared.sessions.store(2, Ordering::SeqCst);
+        assert_eq!(call(&s, get("/healthz")).await.1["sessions"], 2);
         for ms in 1..=100u32 {
             s.shared.record_commit(std::time::Duration::from_millis(u64::from(ms)));
         }

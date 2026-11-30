@@ -41,8 +41,8 @@ pub const QUEUE_BYTES: usize = 64 * 1024 * 1024;
 /// The queue's bound in payload bytes, beside its bound in messages (`INGEST_QUEUE`). Whatever broker a connection
 /// reads (the bundled one windows each session by `max_inflight_bytes`; another may not window by bytes at all, and
 /// there may be several connections), the queue never holds more than this. A reader takes room for a message before
-/// it queues it: QoS 1 waits for room (the broker waits behind it, nothing is dropped), QoS 0 finding none is dropped
-/// and counted as on a full queue. The room comes back when the writer takes the message off the queue (`Batch::push`,
+/// it queues it: a QoS 1 message finding none is parked on its reader, which keeps polling (`mqtt::Parked`; nothing is
+/// dropped), a QoS 0 one is dropped and counted as on a full queue. The room comes back when the writer takes the message off the queue (`Batch::push`,
 /// or a stale envelope dropped). A message larger than the whole room takes all of it, so it passes alone.
 #[derive(Clone)]
 pub struct Room {
@@ -141,6 +141,8 @@ pub struct Shared {
     pub commits: AtomicU64,
     pub acked: AtomicU64,
     pub qos0_dropped: AtomicU64,
+    /// Broker sessions begun (CONNACKs) since the ingest started: more than its connections means a reconnect.
+    pub sessions: AtomicU64,
     pub discarded: AtomicU64,
     pub poison: AtomicU64,
     pub queue_depth: AtomicI64,

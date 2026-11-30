@@ -1,12 +1,12 @@
-"""Migrations farm/0058 and core/0023 (the feed plan, the owner's decisions of 30.11.2026) on a database that already has
+"""Migrations farm/0059 and core/0023 (the feed plan, the owner's decisions of 30.11.2026) on a database that already has
 suppliers and feeds: every supplier there is given 3 delivery days, no feed has its own, the platform settings' row gets
 the feed plan's rules (10, 90 and 7 days), and both migrations go back."""
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
-BEFORE = [('farm', '0057_probe_day_catch_ups'), ('core', '0022_row_versions')]
-AFTER = [('farm', '0058_lead_times'), ('core', '0023_feed_plan_settings')]
+BEFORE = [('farm', '0058_system_water_flow'), ('core', '0022_row_versions')]
+AFTER = [('farm', '0059_lead_times'), ('core', '0023_feed_plan_settings')]
 
 
 class LeadTimeMigrationTests(TransactionTestCase):

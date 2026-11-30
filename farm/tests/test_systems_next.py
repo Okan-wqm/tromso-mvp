@@ -63,7 +63,7 @@ class SystemsListNextTests(FrozenClock, TestCase):
             self.assertEqual(unsaid(old, props, new_html=new), [], query)
         _old, new = self.pages('en')
         props = props_of(new, 'list-page')
-        [notice] = props['notices']
+        notice = next(each for each in props['notices'] if each['key'] == 'without-department')
         self.assertEqual(notice['text'], '1 system is not in any production department.')
         self.assertEqual(notice['link'], {'href': '?production_department=none', 'label': 'Show them'})
         row = next(each for each in props['table']['rows'] if each['cells']['system']['text'] == '↳ Test Biofilter 1')

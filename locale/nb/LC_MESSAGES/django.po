@@ -5597,6 +5597,9 @@ msgstr ""
 msgid "Choose at least one."
 msgstr "Velg minst én."
 
+msgid "Choose how the water flows."
+msgstr "Velg hvordan vannet strømmer."
+
 msgid "Choose one department: a production department or an office department."
 msgstr "Velg én avdeling: en produksjonsavdeling eller en kontoravdeling."
 
@@ -9801,6 +9804,14 @@ msgstr "Begynte"
 msgid "Judged as %(value)s %(unit)s."
 msgstr "Vurdert som %(value)s %(unit)s."
 
+#, python-format
+msgid "Judged at every value it can have, %(low)s %(unit)s or more."
+msgstr "Vurdert ved alle verdiene den kan ha, %(low)s %(unit)s eller mer."
+
+#, python-format
+msgid "Judged at every value it can have, from %(low)s to %(high)s %(unit)s."
+msgstr "Vurdert ved alle verdiene den kan ha, fra %(low)s til %(high)s %(unit)s."
+
 msgid ""
 "Judged on the safe-side basis alone, which needs no conductivity: the judged value is at least "
 "this; the best estimate is not known."
@@ -10943,11 +10954,6 @@ msgid ""
 msgstr ""
 "Trengs sammen med en pH på en annen skala enn NBS: omregningen bruker temperaturen og saliniteten"
 " fra samme prøve."
-
-msgid "Needed with the oxygen: no fresh salinity here at that time to work the other unit out with."
-msgstr ""
-"Trengs med oksygenet: ingen fersk salinitet her på det tidspunktet å regne ut den andre enheten "
-"med."
 
 msgid "Needed with the oxygen: no fresh temperature here at that time to work the other unit out with."
 msgstr ""
@@ -13846,6 +13852,9 @@ msgstr "Mottaker"
 msgid "Recipient rule"
 msgstr "Mottakerregel"
 
+msgid "Recirculating"
+msgstr "Resirkulerende"
+
 msgid "Recirculating aquaculture system"
 msgstr "Resirkulerende akvakultursystem (RAS)"
 
@@ -15050,6 +15059,9 @@ msgstr "Sendt"
 msgid "Sent to"
 msgstr "Sendt til"
 
+msgid "Separate water"
+msgstr "Eget vann"
+
 msgid ""
 "Separated by spaces. A temperature between two columns is read in between them; outside the first"
 " and the last there is no ration."
@@ -15643,6 +15655,16 @@ msgstr "Fylke"
 
 msgid "State from"
 msgstr "Status fra"
+
+msgid ""
+"State the water flow of these systems, recirculating or flow-through: it decides whether a "
+"salinity measured in the system counts for their units and whether salt added to one unit reaches"
+" the others. Until then salt counts as reaching every unit, and no salinity of the system counts "
+"for them."
+msgstr ""
+"Oppgi vannstrømmen i disse systemene, resirkulerende eller gjennomstrømming: den avgjør om en "
+"salinitet målt i systemet gjelder for enhetene og om salt tilsatt i én enhet når de andre. Til da"
+" regnes salt som å nå alle enhetene, og ingen salinitet i systemet gjelder for dem."
 
 msgid "Stated volume (m³)"
 msgstr "Oppgitt volum (m³)"
@@ -17645,6 +17667,10 @@ msgstr "Saltholdigheten er antatt: ferskvann."
 msgid "The salinity is fresh water’s."
 msgstr "Saliniteten er ferskvannets."
 
+#, python-format
+msgid "The salinity, %(salinity)s ‰, is worked out from the conductivity (PSS-78)."
+msgstr "Saliniteten, %(salinity)s ‰, er regnet ut fra konduktiviteten (PSS-78)."
+
 msgid "The same quantity"
 msgstr "Samme mengde"
 
@@ -19096,6 +19122,22 @@ msgstr "Type"
 msgid "Type the diagonal of the screen, in inches."
 msgstr "Skriv inn skjermens diagonal i tommer."
 
+msgid ""
+"Type the measured salinity: none is fresh here at that time and none is assumed for this water "
+"(sea or brackish water, or salt added to it), and the oxygen’s other unit is worked out with it."
+msgstr ""
+"Skriv inn den målte saliniteten: ingen er gyldig her på det tidspunktet, og ingen antas for dette"
+" vannet (sjøvann eller brakkvann, eller tilsatt salt), og oksygenets andre enhet regnes ut med "
+"den."
+
+#, python-format
+msgid ""
+"Type the measured salinity: none is fresh here at that time, and none is assumed, as salt was "
+"added to %(units)s in this water; the oxygen’s other unit is worked out with it."
+msgstr ""
+"Skriv inn den målte saliniteten: ingen er gyldig her på det tidspunktet, og ingen antas, fordi "
+"det ble tilsatt salt i %(units)s i dette vannet; oksygenets andre enhet regnes ut med den."
+
 msgid "Type your new password twice."
 msgstr "Skriv inn det nye passordet to ganger."
 
@@ -19524,6 +19566,12 @@ msgstr "Vanndybde (m)"
 
 msgid "Water environment"
 msgstr "Vannmiljø"
+
+msgid "Water flow"
+msgstr "Vannstrøm"
+
+msgid "Water flow not stated"
+msgstr "Vannstrømmen er ikke oppgitt"
 
 msgid "Water freshness"
 msgstr "Vannets ferskhet"
@@ -19997,6 +20045,19 @@ msgstr "Hvor «%(query)s» står i teksten"
 
 msgid "Whether it applies to the permit and county of the farm is unknown (Q9). Not built."
 msgstr "Om den gjelder for anleggets tillatelse og fylke er ukjent (Q9). Ikke bygget."
+
+msgid ""
+"Whether the water of its units comes back to them (recirculating) or passes each tank once and "
+"leaves (flow-through). It decides whether a salinity measured in the system counts for its units "
+"and whether salt added to one unit reaches the others, so their oxygen in its other unit is "
+"worked out with the right salinity. Not stated: salt counts as reaching every unit, and no "
+"salinity of the system counts for them."
+msgstr ""
+"Om vannet i enhetene kommer tilbake til dem (resirkulerende) eller går gjennom hvert kar én gang "
+"og renner ut (gjennomstrømming). Det avgjør om en salinitet målt i systemet gjelder for enhetene "
+"og om salt tilsatt i én enhet når de andre, slik at oksygenet i den andre enheten regnes ut med "
+"riktig salinitet. Ikke oppgitt: salt regnes som å nå alle enhetene, og ingen salinitet i systemet"
+" gjelder for dem."
 
 msgid "Which alarms"
 msgstr "Hvilke alarmer"
@@ -20692,6 +20753,10 @@ msgid "at %(point)s"
 msgstr "ved %(point)s"
 
 #, python-format
+msgid "at least %(judged)s, may be %(worse)s: %(measure)s"
+msgstr "minst %(judged)s, kan være %(worse)s: %(measure)s"
+
+#, python-format
 msgid "at least %(value)s"
 msgstr "minst %(value)s"
 
@@ -20704,6 +20769,9 @@ msgstr "minst alkalitetens"
 
 msgid "at least that of the hardness and the alkalinity"
 msgstr "minst hardhetens og alkalitetens"
+
+msgid "at least: no salinity measured"
+msgstr "minst: ingen salinitet målt"
 
 msgid "at least: the safe-side basis"
 msgstr "minst: grunnlaget for den sikre siden"
@@ -21619,6 +21687,10 @@ msgstr "lageroperasjoner"
 msgid "its fish have no such bound"
 msgstr "fisken har ingen slik grense"
 
+#, python-format
+msgid "its limit in %(limit)s cannot be checked: %(why)s"
+msgstr "grensen i %(limit)s kan ikke kontrolleres: %(why)s"
+
 msgid "just now"
 msgstr "akkurat nå"
 
@@ -21709,6 +21781,12 @@ msgstr "måltidene er gitt"
 
 msgid "meals still to give"
 msgstr "måltider som gjenstår"
+
+msgid "measure the salinity"
+msgstr "mål saliniteten"
+
+msgid "measure the temperature"
+msgstr "mål temperaturen"
 
 #, python-format
 msgid "measured %(value)s on the %(scale)s"
@@ -21886,6 +21964,28 @@ msgid "no rule applies"
 msgstr "ingen regel gjelder"
 
 #, python-format
+msgid ""
+"no salinity was measured here in the %(days)d days before and none is assumed; measure the "
+"salinity"
+msgstr "ingen salinitet ble målt her de %(days)d dagene før, og ingen antas; mål saliniteten"
+
+#, python-format
+msgid ""
+"no salinity was measured here in the %(days)d days before, and none is assumed: salt was added to"
+" %(units)s in this water; measure the salinity"
+msgstr ""
+"ingen salinitet ble målt her de %(days)d dagene før, og ingen antas: det ble tilsatt salt i "
+"%(units)s i dette vannet; mål saliniteten"
+
+#, python-format
+msgid ""
+"no salinity was measured here in the %(days)d days before, and the loop’s salinity does not serve"
+" it: salt was added to %(units)s in this water but not to %(others)s; measure the salinity here"
+msgstr ""
+"ingen salinitet ble målt her de %(days)d dagene før, og sløyfens salinitet gjelder ikke her: det "
+"ble tilsatt salt i %(units)s i dette vannet, men ikke i %(others)s; mål saliniteten her"
+
+#, python-format
 msgid "no salmonids have been held at %(site)s"
 msgstr "det har ikke vært laksefisk på %(site)s"
 
@@ -21895,6 +21995,9 @@ msgstr "ingen laksefisk i sjøen på %(site)s siden %(date)s"
 
 msgid "no such row"
 msgstr "ingen slik rad"
+
+msgid "no temperature is fresh at its time"
+msgstr "ingen temperatur er gyldig på dens tidspunkt"
 
 msgid "no time recorded"
 msgstr "uten klokkeslett"
@@ -22508,6 +22611,10 @@ msgstr "fisken kan forlate anlegget fra %(date)s"
 #, python-format
 msgid "the fish may leave the farm from about %(date)s"
 msgstr "fisken kan forlate anlegget fra omtrent %(date)s"
+
+#, python-format
+msgid "the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s"
+msgstr "fiskens grense er bare satt i %(limit)s, og denne verdien kan ikke regnes om til den: %(why)s"
 
 msgid "the layout being designed"
 msgstr "oppsettet som utformes"

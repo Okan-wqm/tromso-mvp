@@ -15,6 +15,7 @@ a limit changed today re-judges every sample at once (the source froze it at wri
   tolerance are the user's reference data (farm/water/freshness.py), read once per page and per alarm pass.
 - A unit's status is the worst status of its fresh values; stale when nothing is fresh."""
 from datetime import timedelta
+from decimal import Decimal
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -66,6 +67,24 @@ def judge(value, limit):
     return Status.OK
 
 
+BOUND_NAMES = ('critical_low', 'warning_low', 'warning_high', 'critical_high')
+
+
+def judge_range(low, high, limit):
+    """(the least severe, the most severe) judgement by one limit row of a value known only to lie between `low` and
+    `high` (either None: no bound on that side): THE one rule of a value judged on bounds, the NH₃ on its safe-side
+    basis (low the basis, no high) and an oxygen in its other unit where its salinity or temperature is not known
+    (farm/water/read.py `Context._oxygen_within`). The judgement changes only at a row's bounds, so the least severe is
+    the least of `judge` at the two ends and at every bound between them, the most severe the worse of the two ends
+    (`judge` of a point: the same, both ways)."""
+    floor, ceiling = Decimal('-Infinity'), Decimal('Infinity')
+    low, high = floor if low is None else low, ceiling if high is None else high
+    inside = [bound for bound in (getattr(limit, name) for name in BOUND_NAMES)
+              if bound is not None and low <= bound <= high]
+    found = [judge(value, limit) for value in (low, high, *inside)]
+    return (max(found, key=RANK.__getitem__), worst([judge(low, limit), judge(high, limit)]))
+
+
 def crossed(value, limit):
     """(bound's name, bound) of the bound of a limit row that `judge` judged a value by: the critical one it is past,
     else the warning one, in `judge`'s own order; None for a value inside the warning bounds. What a short sentence
@@ -87,17 +106,34 @@ class Limits:
         """The row for the water type, else the row for any water, else None."""
         return self.rows.get((species_id, parameter, water_type)) or self.rows.get((species_id, parameter, ANY_WATER))
 
-    def assess(self, parameter, value, exposures):
-        """(status, the rows that judged it) for a value and the fish it concerns: `exposures` is a list
-        of (species id, water type), one per species in its unit (a loop sample: per unit of the loop)."""
+    def rows_for(self, parameter, exposures):
+        """The rows that judge `parameter` for the fish of `exposures`, each once: what `assess` and `assess_range` judge
+        by."""
         found = []
         for species_id, water_type in exposures:
             row = self.applying(species_id, parameter, water_type)
             if row is not None and row not in found:
                 found.append(row)
+        return found
+
+    def assess(self, parameter, value, exposures):
+        """(status, the rows that judged it) for a value and the fish it concerns: `exposures` is a list
+        of (species id, water type), one per species in its unit (a loop sample: per unit of the loop)."""
+        found = self.rows_for(parameter, exposures)
         if not found:
             return Status.NO_LIMIT, []
         return worst(judge(value, row) for row in found), found
+
+    def assess_range(self, parameter, low, high, exposures):
+        """(the least severe status, the most severe status, the rows that judged it) of a value known only to lie
+        between `low` and `high` (`judge_range`), for the fish it concerns: each species is at least its row's least
+        severe judgement and at most its most severe; the value's are the worst of each. No row: (NO_LIMIT, NO_LIMIT,
+        [])."""
+        found = self.rows_for(parameter, exposures)
+        if not found:
+            return Status.NO_LIMIT, Status.NO_LIMIT, []
+        ranges = [judge_range(low, high, row) for row in found]
+        return worst(least for least, _most in ranges), worst(most for _least, most in ranges), found
 
     def uncovered(self, parameter, exposures):
         """The species of `exposures` that no row judges `parameter` for, in their order: a unit with salmon judged and

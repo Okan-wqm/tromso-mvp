@@ -77,6 +77,7 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         intro = ' '.join(block.get('text', '') for block in props_of(drafted.content.decode(), 'record-form')['intro'])
         self.assertIn('you entered 60', intro)
         self.assertEqual(props_of(drafted.content.decode(), 'record-form')['focus'], 'avg_weight_g')
+        self.assertEqual(props['updating'], 'Updating…')       # said while a draft loads (role status)
         # a draft marker that names no field of the form (a button's, as an experiment's Add factor) says no focus
         other = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60', '_draft': 'add_factor'})
         self.assertNotIn('focus', props_of(other.content.decode(), 'record-form'))
@@ -125,10 +126,14 @@ class HandlingContractTests(SimpleTestCase):
     """Every kind of handling check a dialog's form may carry (`form.handling`) answers what the handling panel of either
     look asks of it: the classic template reads a missing one as empty, the new look's builder (farm/dialogs.py _handling)
     raised a server error (TreatmentHandling had no second_person). The kinds are found, not listed: every class of the
-    farm's code with a check's shape (its warnings, the notes it says and the fingerprint its box carries)."""
+    farm's code with a box's fingerprint and the warnings or the notes a check says, so a kind missing a part is found and
+    fails (review D3-4). What has that shape and is not a handling check is named, with why."""
 
     ASKED = ('warnings', 'notes', 'fingerprint', 'second_person', 'messages')
-    SHAPE = ('warnings', 'notes', 'fingerprint')
+    NOT_HANDLING = {
+        # the withdrawal guard's question (form.withdrawal_change), drawn by core.formpanels.question, never the panel
+        'farm.health.withdrawal.Change',
+    }
 
     def kinds(self):
         import importlib
@@ -143,12 +148,15 @@ class HandlingContractTests(SimpleTestCase):
                 continue
             for _name, kind in inspect.getmembers(importlib.import_module(module.name), inspect.isclass):
                 answers = ({field.name for field in fields(kind)} if is_dataclass(kind) else set()) | set(dir(kind))
-                if kind.__module__.startswith('farm.') and all(name in answers for name in self.SHAPE):
+                if kind.__module__.startswith('farm.') and 'fingerprint' in answers and (
+                        'warnings' in answers or 'notes' in answers):
                     found[f'{kind.__module__}.{kind.__qualname__}'] = answers
         return found
 
     def test_every_handling_check_answers_the_panels_questions(self):
         found = self.kinds()
+        self.assertEqual(self.NOT_HANDLING - set(found), set(), 'a kind named as not a handling check is gone')
+        found = {name: answers for name, answers in found.items() if name not in self.NOT_HANDLING}
         self.assertIn('farm.handling.check.Assessment', found)
         self.assertIn('farm.health.services.TreatmentHandling', found)
         for name, answers in sorted(found.items()):

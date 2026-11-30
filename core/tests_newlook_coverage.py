@@ -25,7 +25,7 @@ from html import unescape
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import Resolver404, URLResolver, get_resolver, resolve, reverse
 
 from core.test_world import MOMENT, feeding_ops_world, harvest_ops_world, health_ops_world, sensors_world, world
@@ -312,10 +312,9 @@ class NewLookCoverageTests(FrozenClock, TestCase):
         copy_template(cls.admin, CardTemplate.objects.filter(is_builtin=True).order_by('pk').first())
 
     def walk(self):
-        # the seeds, kept for the REFUSED check (a refusal is admitted at a listed seed's own address only)
-        self.seeds = _seeds()
         """{route: [(address, what it was: 'new', 'classic' or the status of what is not a page)]}, walked breadth first
-        from the home page."""
+        from the home page and the seeds (kept for the REFUSED check: a refusal is admitted at a listed seed only)."""
+        self.seeds = _seeds()
         self.client.force_login(self.admin)
         seeds = self.seeds
         self.assertEqual([route for route, address in seeds.items() if not address], [], 'a seed found no record')
@@ -398,3 +397,15 @@ class NewLookCoverageTests(FrozenClock, TestCase):
                                if not any(what in ('new', 'classic') for _address, what in found))
             self.fail(f'{len(routes)} routes, {len(new)} in the new look, {len(classic)} classic, {len(unreached)} '
                       f'unreached\n' + '\n'.join(problems) + '\nnot pages (for the record):\n  ' + '\n  '.join(not_pages))
+
+
+class RefusalRuleTests(SimpleTestCase):
+    """What the walk counts as a refusal or an error, which fails it unless listed (review D2-5): every 4xx but 405 (a POST
+    action's answer to a GET) and every 5xx; never a page, a redirect or a server error said by its exception."""
+
+    def test_a_4xx_but_405_and_a_5xx_are_refusals(self):
+        for what in ('400 text/html', '403 text/html', '404 text/html', '429 text/plain', '500 text/html', '503 '):
+            self.assertTrue(refusal(what), what)
+        for what in ('405 text/html', 'redirect 302', 'new', 'classic', '200 application/json',
+                     'server error AttributeError: x'):
+            self.assertFalse(refusal(what), what)

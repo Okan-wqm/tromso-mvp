@@ -34,11 +34,23 @@ export function islandPage(name: string, props: unknown, theme: string, language
 <script type="module" src="/gallery/${island.file}"></script></main></body></html>`;
 }
 
-/** A server of /page/<theme>/<language> (the page `page` gives) and the style sheets, fonts, gallery build and axe. */
-export function serve(page: (theme: string, language: string) => string): Promise<Server> {
+/** A server of /page/<theme>/<language> (the page `page` gives) and the style sheets, fonts, gallery build and axe. With
+ * `posts`, every POST's body is kept there, in the order the server read them, and answered with an empty page: what a
+ * browser really sent, whatever the engine (a request the browser cancelled before sending is not there). */
+export function serve(page: (theme: string, language: string) => string, posts?: string[]): Promise<Server> {
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     const headers = { 'Content-Security-Policy': CSP };
+    if (posts && request.method === 'POST') {
+      let body = '';
+      request.on('data', (chunk: Buffer) => { body += chunk.toString('utf8'); });
+      request.on('end', () => {
+        posts.push(body);
+        response.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
+        response.end('<!doctype html><title>posted</title><p id="posted">posted</p>');
+      });
+      return;
+    }
     const asked = /^\/page\/([a-z]+)\/([a-z]+)$/.exec(url.pathname);
     let file = '';
     if (url.pathname.startsWith('/css/') || url.pathname.startsWith('/fonts/') || url.pathname.startsWith('/img/')) file = resolve('static', `.${url.pathname}`);

@@ -702,13 +702,21 @@ def _brief(reading, middle, stale):
                  label, source.judged_value, short, place, str(said))
 
 
-def water_alerts(middle, now):
-    """The water's alerts of a unit's middle point as its card says them, critical first then warning, each a Reason
-    with its Brief (its parameter, the value past the bound, the point that decided it, the bound): `_alerts`, the
-    card's one rule, so a page that heads with them (the unit's drawer on Production units, which the card's "N more
-    alerts" opens: REVIEW-FINAL-2 N1) can never disagree with the card. `middle`: a PointWater."""
-    critical, warning, _old = _alerts(middle, now)
-    return [(Status.CRITICAL, reason) for reason in critical] + [(Status.WARNING, reason) for reason in warning]
+def card_reasons(unit, user, now=None):
+    """[(state key, reason)] of every alert the unit's monitoring card says, by the card's own read (`cards`: its state,
+    its rungs, its silent oxygen, what cannot be evaluated, no recent data, Over capacity, Weigh now; never a
+    data-quality note): what the unit's page the card's "N more alerts" opens heads with, so the count on the card is
+    the alerts the page names (REVIEW-FINAL-3 F3-2; a Reason keeps its Brief: its parameter, the value past the bound,
+    its point, the bound). [] when the card says no alert, or its read fails (the page says its own values)."""
+    try:
+        found = cards([unit], user, resolve.Choice(), ALL, now)
+    except Unavailable:
+        return []
+    if not found or found[0].state.key not in (CRITICAL, WARNING, BLIND):
+        return []
+    state = found[0].state
+    said = state.reasons[:len(state.reasons) - state.notes] if state.notes else state.reasons
+    return [(state.key, reason) for reason in said]
 
 
 @dataclass(frozen=True)

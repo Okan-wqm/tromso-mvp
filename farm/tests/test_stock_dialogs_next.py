@@ -69,7 +69,8 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         self.assertEqual(fields['avg_weight_g']['widget']['attrs'].get('data-refresh'), '_draft')
         values = {name: field['widget'].get('value') for name, field in fields.items()}
         data = {name: (value[0] if value else '') if isinstance(value, list) else (value or '') for name, value in values.items()}
-        data.update({each['name']: str(each['value']) for each in props['form']['hidden']})   # the token, a lone batch
+        data.update({each['name']: '' if each['value'] is None else str(each['value'])   # the token, a lone batch
+                     for each in props['form']['hidden']})
         weighings = StockOperation.objects.filter(kind='weighing').count()
         drafted = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60', '_draft': 'avg_weight_g'})
         self.assertEqual(drafted.status_code, 200)

@@ -2,7 +2,8 @@
 //! Ready, on its generation; a configuration change resubscribes live (or restarts a reader whose session settings
 //! changed); a database failure stops every reader at once (no acknowledgement can follow) and restarts them when the
 //! writer is Ready again, so the broker redelivers. Shutdown: readers stop queueing, the writer commits and
-//! acknowledges what is queued, then each session sends DISCONNECT (the broker keeps it).
+//! acknowledges what is queued, then each session sends DISCONNECT (the broker keeps it), all within one deadline
+//! (`STOP_BUDGET`).
 
 use crate::config::{Config, ConnCfg};
 use crate::http::{self, AppState};
@@ -15,11 +16,40 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
+use tokio::time::Instant;
 use uuid::Uuid;
 
 /// How long a clean stop waits for the messages kept from a session the broker discarded to be written (their only
-/// copy is the ingest's; `Shared::stripped`).
+/// copy is the ingest's; `Shared::stripped`, counted until written).
 pub const KEPT_WAIT: Duration = Duration::from_secs(10);
+
+/// The whole clean stop, from the stop asked to the last DISCONNECT: the kept messages' wait, the writer's final commit
+/// and acknowledgements, the DISCONNECTs and the HTTP listener share this one deadline. It ends 10 s inside the
+/// container's `stop_grace_period` (60 s in deploy/compose.yml and docker-compose.yml; core/tests_deploy.py holds the
+/// two together), so Docker's SIGKILL never lands in the final commit: a SIGKILL there loses the kept messages and has
+/// the broker redeliver what was committed (REVIEW-impl-7 I7-2).
+pub const STOP_BUDGET: Duration = Duration::from_secs(50);
+
+/// Of the stop's budget, what is kept for the DISCONNECTs, sent together after the writer has stopped.
+pub const DISCONNECT_TIME: Duration = Duration::from_secs(5);
+
+/// What is left of the time to `deadline` at `now`, less `reserve` for what comes after (nothing once past it).
+fn share(deadline: Instant, now: Instant, reserve: Duration) -> Duration {
+    deadline.saturating_duration_since(now).saturating_sub(reserve)
+}
+
+/// Waits at most `limit` for the kept messages (`Shared::stripped`) to be written; how many are still not written then
+/// (0 at once when none are kept).
+pub async fn wait_kept(shared: &Shared, limit: Duration) -> u64 {
+    let until = Instant::now() + limit;
+    loop {
+        let left = shared.stripped.load(Ordering::SeqCst);
+        if left == 0 || Instant::now() >= until {
+            return left;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -157,6 +187,7 @@ pub async fn run(opts: Options, mut shutdown: watch::Receiver<bool>) -> Result<(
     };
     let queue = Queue { tx, room: Room::new(opts.queue_bytes) };
     let mut sup = Sup { opts, shared: shared.clone(), queue, readers: HashMap::new(), generation: 0, config };
+    let mut writer_gone = false;
     loop {
         tokio::select! {
             r = shutdown.changed() => {
@@ -174,36 +205,55 @@ pub async fn run(opts: Options, mut shutdown: watch::Receiver<bool>) -> Result<(
                     sup.abort_all();
                 }
                 Some(Event::Standby) => tracing::info!("standing by: another ingest is active"),
-                None => break,
+                None => {
+                    writer_gone = true;
+                    break;
+                }
             }
         }
     }
-    // clean stop: first the messages kept from a session the broker discarded, whose only copy is a reader's, are
-    // given time to be written (REVIEW-impl-6 I6-3); then readers stop queueing, the writer commits and acknowledges
-    // what is queued, then DISCONNECT
-    let kept_until = tokio::time::Instant::now() + KEPT_WAIT;
-    while shared.stripped.load(Ordering::SeqCst) > 0 && tokio::time::Instant::now() < kept_until {
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    let lost = shared.stripped.load(Ordering::SeqCst);
-    if lost > 0 {
-        tracing::error!(lost, "messages kept from a discarded broker session not written before the stop: lost");
+    // clean stop, within one deadline (STOP_BUDGET, REVIEW-impl-7 I7-2): first the messages kept from a session the
+    // broker discarded, whose only copy is the ingest's, are given time to be written (REVIEW-impl-6 I6-3; counted until
+    // their batch is committed, I7-1), unless the writer is gone and nothing can be written (I7-6); then readers stop
+    // queueing, the writer commits and acknowledges what is queued, then DISCONNECT on every session at once
+    let deadline = Instant::now() + STOP_BUDGET;
+    let unwritten = if writer_gone {
+        shared.stripped.load(Ordering::SeqCst)
+    } else {
+        wait_kept(&shared, KEPT_WAIT.min(share(deadline, Instant::now(), DISCONNECT_TIME))).await
+    };
+    if unwritten > 0 {
+        tracing::warn!(
+            unwritten,
+            "messages kept from a discarded broker session not written within the wait: those still parked are lost with the stop, those queued go with the final commit"
+        );
     }
     shared.stopping.store(true, Ordering::SeqCst);
     let _ = wstop.send(true);
-    if tokio::time::timeout(Duration::from_secs(60), writer).await.is_err() {
-        tracing::error!("writer did not stop within 60 s");
+    let writer_time = share(deadline, Instant::now(), DISCONNECT_TIME);
+    if tokio::time::timeout(writer_time, writer).await.is_err() {
+        tracing::error!(
+            seconds = writer_time.as_secs(),
+            "writer did not stop within its share of the stop's budget: what it had not committed is not acknowledged (the broker redelivers it; kept messages among it are lost)"
+        );
     }
     let readers: Vec<Reader> = sup.readers.drain().map(|(_, r)| r).collect();
-    for r in readers {
-        r.disconnect(Duration::from_secs(5)).await;
-    }
+    let disconnect_time = share(deadline, Instant::now(), Duration::ZERO).max(Duration::from_millis(100));
+    futures_util::future::join_all(readers.into_iter().map(|r| r.disconnect(disconnect_time))).await;
     if let Some(h) = http_task {
-        let _ = tokio::time::timeout(Duration::from_secs(5), h).await;
+        let _ = tokio::time::timeout(share(deadline, Instant::now(), Duration::ZERO), h).await;
+    }
+    let kept_lost = shared.kept_lost.load(Ordering::SeqCst);
+    if kept_lost > 0 {
+        tracing::error!(
+            kept_lost,
+            "messages kept from a discarded broker session were lost before they were written since the ingest started (their only copy): a gap in the readings"
+        );
     }
     tracing::info!(
         acked = shared.acked.load(Ordering::SeqCst),
         qos0_dropped = shared.qos0_dropped.load(Ordering::SeqCst),
+        kept_lost,
         "stopped"
     );
     Ok(())

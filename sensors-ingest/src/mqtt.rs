@@ -35,7 +35,7 @@
 
 use crate::config::ConnCfg;
 use crate::pipeline::Msg;
-use crate::service::{Acker, Envelope, Room, Shared};
+use crate::service::{Acker, Envelope, Kept, Room, Shared};
 use crate::ts::Ts;
 use rumqttc::{
     AsyncClient, Event, EventLoop, MqttOptions, Outgoing, Packet, Publish, QoS, TlsConfiguration, Transport,
@@ -43,7 +43,7 @@ use rumqttc::{
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tokio::sync::mpsc::error::TrySendError;
@@ -143,26 +143,18 @@ pub struct Parked {
     more: Notify,
     /// something left: a reader at the bound looks again
     less: Notify,
-    /// where the kept messages are counted (`Shared::stripped`, all readers'): a reader's list; none in a test
+    /// where the kept messages are counted (`service::Kept`, in `Shared::stripped`, all readers'): a reader's list;
+    /// none in a test
     counted: Option<Arc<Shared>>,
+    /// the connection it is the reader's of (named when kept messages are lost with it)
+    connection: Uuid,
 }
 
 impl Parked {
-    /// A reader's list, its kept messages counted in `shared` as they change and taken back out when it ends.
-    pub fn counted(shared: Arc<Shared>) -> Parked {
-        Parked { inner: Mutex::default(), more: Notify::new(), less: Notify::new(), counted: Some(shared) }
-    }
-
-    fn count(&self, kept_before: usize, kept_now: usize) {
-        if let Some(shared) = &self.counted {
-            let (before, now) =
-                (u64::try_from(kept_before).unwrap_or(u64::MAX), u64::try_from(kept_now).unwrap_or(u64::MAX));
-            if now > before {
-                shared.stripped.fetch_add(now - before, Ordering::SeqCst);
-            } else {
-                shared.stripped.fetch_sub(before - now, Ordering::SeqCst);
-            }
-        }
+    /// A reader's list, its kept messages counted in `shared` until they are written, and counted lost when the list
+    /// ends with them (`service::Kept`).
+    pub fn counted(shared: Arc<Shared>, connection: Uuid) -> Parked {
+        Parked { inner: Mutex::default(), more: Notify::new(), less: Notify::new(), counted: Some(shared), connection }
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -223,8 +215,9 @@ impl Parked {
     /// A new broker session began. Resumed: the broker resends what is parked, and each copy gives the parked one its
     /// acknowledgement (`offer`). Not resumed: the broker no longer has those messages and numbers the new session's
     /// from 1 again, so the parked ones are kept without their acknowledgements and their packet ids: the ingest holds
-    /// their only copy (`stripped`; the clean stop waits for them, a hard stop loses them). The number of messages
-    /// stripped now.
+    /// their only copy, each marked `service::Kept`: counted until its batch is written (the clean stop waits for them),
+    /// counted lost and logged when dropped unwritten (a hard stop, REVIEW-impl-7 I7-1). The number of messages stripped
+    /// now.
     pub fn session(&self, resumed: bool) -> usize {
         if resumed {
             return 0;
@@ -236,11 +229,10 @@ impl Parked {
             held.id = None;
             if held.env.ack.take().is_some() {
                 stripped += 1;
+                held.env.kept = Some(Kept::new(self.counted.clone()));
             }
         }
-        let before = inner.stripped;
         inner.stripped = inner.list.len();
-        self.count(before, inner.stripped);
         stripped
     }
 
@@ -275,10 +267,9 @@ impl Parked {
                 let held = inner.list.pop_front();
                 if let Some(h) = &held {
                     inner.bytes = inner.bytes.saturating_sub(h.env.msg.payload.len());
-                    if h.env.ack.is_none() {
-                        let before = inner.stripped;
-                        inner.stripped = before.saturating_sub(1);
-                        self.count(before, inner.stripped);
+                    if h.env.kept.is_some() {
+                        // off the reader, still counted (`Kept`) until its batch is written
+                        inner.stripped = inner.stripped.saturating_sub(1);
                     }
                     let popped = inner.popped;
                     if let Some(p) = h.id {
@@ -318,9 +309,17 @@ impl Parked {
 }
 
 impl Drop for Parked {
+    /// The reader ends (a hard stop, a database failure, its connection restarted): its kept messages go with it, each
+    /// counted lost by its `Kept`; said here once, with how many and whose (REVIEW-impl-7 I7-1).
     fn drop(&mut self) {
         let kept = self.lock().stripped;
-        self.count(kept, 0);
+        if kept > 0 && self.counted.is_some() {
+            tracing::error!(
+                connection = %self.connection,
+                lost = kept,
+                "messages kept from a discarded broker session lost with their reader before they were written (their only copy): a gap in the readings"
+            );
+        }
     }
 }
 
@@ -369,7 +368,7 @@ fn envelope(id: Uuid, generation: u64, link: u64, ctl: &UnboundedSender<Ctl>, p:
     drop(payload);
     let ack: Option<Box<dyn Acker>> =
         if qos0 { None } else { Some(Box::new(MqttAck { ctl: ctl.clone(), link, pkid, qos })) };
-    (Envelope { generation, qos0, msg, ack, room: None }, Arrival { id: (!qos0).then_some(pkid), dup })
+    (Envelope { generation, qos0, msg, ack, kept: None, room: None }, Arrival { id: (!qos0).then_some(pkid), dup })
 }
 
 /// Asks the reader to acknowledge on the connection the message came on. If that connection is gone the broker
@@ -502,11 +501,10 @@ fn set_connected(shared: &Shared, id: Uuid, up: bool) {
     m.insert(id, up);
 }
 
-/// One of the reader's counts in a counter of `Shared` summed over all readers (`parked`), taken back out when the
-/// reader ends however it ends.
+/// The reader's parked messages in `Shared::parked`, summed over all readers, taken back out when the reader ends
+/// however it ends.
 struct Gauge {
     shared: Arc<Shared>,
-    pick: fn(&Shared) -> &AtomicU64,
     shown: u64,
 }
 
@@ -514,21 +512,17 @@ impl Gauge {
     fn set(&mut self, n: usize) {
         let n = u64::try_from(n).unwrap_or(u64::MAX);
         if n > self.shown {
-            (self.pick)(&self.shared).fetch_add(n - self.shown, Ordering::SeqCst);
+            self.shared.parked.fetch_add(n - self.shown, Ordering::SeqCst);
         } else {
-            (self.pick)(&self.shared).fetch_sub(self.shown - n, Ordering::SeqCst);
+            self.shared.parked.fetch_sub(self.shown - n, Ordering::SeqCst);
         }
         self.shown = n;
     }
 }
 
-fn parked_of(shared: &Shared) -> &AtomicU64 {
-    &shared.parked
-}
-
 impl Drop for Gauge {
     fn drop(&mut self) {
-        (self.pick)(&self.shared).fetch_sub(self.shown, Ordering::SeqCst);
+        self.shared.parked.fetch_sub(self.shown, Ordering::SeqCst);
     }
 }
 
@@ -587,27 +581,54 @@ struct Serving {
     at_bound: bool,
 }
 
+/// What the parked bound's episode does at a turn of the reader's loop (`Serving::bound`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Episode {
+    /// over the bound for the first time since the list was last seen empty: counted (`park_full`) and said
+    Began,
+    /// the list seen empty after an episode: said
+    Ended,
+    Same,
+}
+
+impl Serving {
+    /// The episode at a turn: `over` the bound (and neither disconnecting nor stopping), the list `empty`. One count
+    /// and one warning an episode, from the first time over until the list is seen empty (REVIEW-impl-6 I6-5; tested
+    /// on its own, REVIEW-impl-7 I7-3).
+    fn bound(&mut self, over: bool, empty: bool) -> Episode {
+        if self.at_bound && empty {
+            self.at_bound = false;
+            Episode::Ended
+        } else if over && !self.at_bound {
+            self.at_bound = true;
+            Episode::Began
+        } else {
+            Episode::Same
+        }
+    }
+}
+
 async fn read_loop(ctx: Ctx, mut el: EventLoop, mut ctl: UnboundedReceiver<Ctl>) {
     let id = ctx.id;
     let mut backoff = Duration::from_millis(500);
-    let parked = Parked::counted(ctx.shared.clone());
+    let parked = Parked::counted(ctx.shared.clone(), id);
     let mover = parked.run(&ctx.queue, &ctx.shared);
     tokio::pin!(mover);
-    let mut gauge = Gauge { shared: ctx.shared.clone(), pick: parked_of, shown: 0 };
+    let mut gauge = Gauge { shared: ctx.shared.clone(), shown: 0 };
     let mut state = Serving { link: 0, open: true, disconnecting: false, at_bound: false };
     loop {
         gauge.set(parked.len());
-        if state.at_bound && parked.is_empty() {
-            state.at_bound = false;
-            tracing::info!(connection = %id, "parked list empty again: the reader polls throughout");
-        }
-        if parked.full() && !state.disconnecting && !ctx.shared.stopping.load(Ordering::SeqCst) {
-            if !state.at_bound {
-                state.at_bound = true;
+        let over = parked.full() && !state.disconnecting && !ctx.shared.stopping.load(Ordering::SeqCst);
+        match state.bound(over, parked.is_empty()) {
+            Episode::Ended => tracing::info!(connection = %id, "parked list empty again: the reader polls throughout"),
+            Episode::Began => {
                 ctx.shared.park_full.fetch_add(1, Ordering::SeqCst);
                 tracing::warn!(connection = %id, parked = parked.len(), bytes = parked.bytes(),
                     "parked bound reached (a broker window larger than PARK_MESSAGES/PARK_BYTES, or a discarded session's messages kept): waiting for the queue without polling while over it");
             }
+            Episode::Same => {}
+        }
+        if over {
             while parked.full() && !state.disconnecting {
                 tokio::select! {
                     _ = mover.as_mut() => {

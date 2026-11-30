@@ -19,7 +19,8 @@
 #   heartbeat  scripts/heartbeat.sh green; then red and green again, each for its own real failure: a WAL segment that
 #            cannot be archived; a job of the jobs' loop failing (named, then the container unhealthy); a TimescaleDB job
 #            that failed, one late with the scheduler stopped, and one running past the late limit (green while it runs
-#            within it); a catch-up of the probe days under way for 7 hours (red, by name) and one just begun (green)
+#            within it); a catch-up of the probe days under way for 7 hours (red, by name) and one just begun (green);
+#            the ingest's kept and lost messages read from its /healthz
 #   alarms   the alarm worker: healthy, as the app role, holding its lock; the stack's own state evaluated (the alarm
 #            system's critical alarms of a farm with no channel and no recipient rule open); no dead man said, and red
 #            once required; stopped, the heartbeat red; started again after its stale_after, it raises the alarm that
@@ -535,6 +536,9 @@ EOF
     || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat red once the catch-up was gone"; exit 1; }
   grep "^ok    probe days: no catch-up under way$" "$T/heartbeat.out" \
     || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not say no catch-up is under way"; exit 1; }
+  # the ingest's counts, read from its /healthz inside its container (REVIEW-impl-7 I7-1): nothing kept, nothing lost
+  grep "^ok    ingest: no message kept from a discarded broker session unwritten, none lost$" "$T/heartbeat.out" \
+    || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not read the ingest's counts"; exit 1; }
 }
 
 catchup_heartbeat() {  # catchup_heartbeat BEGUN red|green: a catch-up begun at BEGUN (SQL), and what the heartbeat says

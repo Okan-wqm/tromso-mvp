@@ -31,8 +31,52 @@ pub struct Envelope {
     pub qos0: bool,
     pub msg: Msg,
     pub ack: Option<Box<dyn Acker>>,
+    /// A message kept from a broker session the broker discarded (`mqtt::Parked::session`): its only copy is this one.
+    pub kept: Option<Kept>,
     /// Its payload's share of the queue's bytes (`Room`), given back when the writer takes it off the queue.
     pub room: Option<OwnedSemaphorePermit>,
+}
+
+/// A message kept from a broker session the broker discarded: the broker no longer has it, so its only copy is the
+/// ingest's. Counted in `Shared::stripped` from then until its batch is committed (`written`, in `Writer::applied`),
+/// wherever it is meanwhile (parked, queued, in a batch), so the clean stop's wait means "written"; dropped before that
+/// (a hard stop or a restart of its reader, a database failure, the writer dropping it as stale, a final batch not
+/// committed) it is counted lost (`Shared::kept_lost`, on /healthz and read by the heartbeat) and logged, never
+/// silently (REVIEW-impl-7 I7-1).
+pub struct Kept {
+    shared: Option<Arc<Shared>>,
+}
+
+impl Kept {
+    /// Counted in `shared` (None: a test's list, counted nowhere).
+    pub fn new(shared: Option<Arc<Shared>>) -> Kept {
+        if let Some(s) = &shared {
+            s.stripped.fetch_add(1, Ordering::SeqCst);
+        }
+        Kept { shared }
+    }
+
+    /// Its batch is committed: no longer the ingest's only copy.
+    pub fn written(mut self) {
+        if let Some(s) = self.shared.take() {
+            s.stripped.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+}
+
+impl Drop for Kept {
+    fn drop(&mut self) {
+        if let Some(s) = self.shared.take() {
+            s.stripped.fetch_sub(1, Ordering::SeqCst);
+            let lost = s.kept_lost.fetch_add(1, Ordering::SeqCst) + 1;
+            if lost.is_power_of_two() {
+                tracing::error!(
+                    kept_lost_total = lost,
+                    "a message kept from a discarded broker session was lost before it was written (its only copy): a gap in the readings"
+                );
+            }
+        }
+    }
 }
 
 /// The default byte bound of the queue between readers and writer (`INGEST_QUEUE_BYTES`, 64 MiB).
@@ -151,9 +195,12 @@ pub struct Shared {
     /// Times a reader went over the parked bound and waited for the queue without polling (`mqtt::PARK_MESSAGES`), once
     /// an episode: until its parked list is empty again.
     pub park_full: AtomicU64,
-    /// Parked messages kept from a broker session the broker discarded: their only copy is the ingest's (the clean
-    /// stop waits for them to be written, `supervisor::KEPT_WAIT`).
+    /// Messages kept from a broker session the broker discarded and not written yet (parked, queued or in a batch):
+    /// their only copy is the ingest's (`Kept`; the clean stop waits for them to be written, `supervisor::KEPT_WAIT`).
     pub stripped: AtomicU64,
+    /// Kept messages lost before they were written since the ingest started (`Kept`): a gap in the readings that no
+    /// broker redelivers (REVIEW-impl-7 I7-1).
+    pub kept_lost: AtomicU64,
     /// Acknowledgements not sent because their message came on an earlier broker connection (it is resent, or the
     /// broker no longer has it).
     pub stale_acks: AtomicU64,
@@ -239,11 +286,17 @@ enum Served {
     DbFailed,
 }
 
-/// A batch: the messages and, in the same order, their acknowledgements, and the bytes of their payloads.
+/// What a message's commit settles: its acknowledgement, and whether it is a kept message (`Kept`), counted until then.
+struct Settle {
+    ack: Option<Box<dyn Acker>>,
+    kept: Option<Kept>,
+}
+
+/// A batch: the messages and, in the same order, what their commit settles, and the bytes of their payloads.
 #[derive(Default)]
 struct Batch {
     msgs: Vec<Msg>,
-    acks: Vec<Option<Box<dyn Acker>>>,
+    settles: Vec<Settle>,
     bytes: usize,
 }
 
@@ -251,11 +304,16 @@ impl Batch {
     /// Takes a message off the queue into the batch: its room on the queue is given back (the batch has its own
     /// bound, `full`).
     fn push(&mut self, e: Envelope) {
-        let Envelope { msg, ack, room, .. } = e;
+        let Envelope { msg, ack, kept, room, .. } = e;
         drop(room);
         self.bytes = self.bytes.saturating_add(msg.payload.len());
         self.msgs.push(msg);
-        self.acks.push(ack);
+        self.settles.push(Settle { ack, kept });
+    }
+
+    /// Its kept messages: their only copy is this batch.
+    fn kept(&self) -> usize {
+        self.settles.iter().filter(|s| s.kept.is_some()).count()
     }
 
     /// Full by count or by payload bytes (`Settings::batch_max`, `Settings::batch_bytes`).
@@ -571,15 +629,21 @@ impl Writer {
         true
     }
 
-    fn applied(&mut self, out: Output, acks: Vec<Option<Box<dyn Acker>>>) {
+    /// A batch committed: its acknowledgements sent, its kept messages no longer counted as unwritten (`Kept`).
+    fn applied(&mut self, out: Output, settles: Vec<Settle>) {
         self.committed.extend(out.states);
         self.shared.commits.fetch_add(1, Ordering::SeqCst);
         self.shared.last_db_ok.store(now_s(), Ordering::SeqCst);
         #[cfg(feature = "failpoints")]
         failpoint_after_commit(self.shared.commits.load(Ordering::SeqCst));
-        for a in acks.into_iter().flatten() {
-            a.ack();
-            self.shared.acked.fetch_add(1, Ordering::SeqCst);
+        for Settle { ack, kept } in settles {
+            if let Some(a) = ack {
+                a.ack();
+                self.shared.acked.fetch_add(1, Ordering::SeqCst);
+            }
+            if let Some(k) = kept {
+                k.written();
+            }
         }
     }
 
@@ -596,7 +660,7 @@ impl Writer {
         match db::write_batch(client, &out, &status).await {
             Ok(_) => {
                 self.shared.record_commit(started.elapsed());
-                self.applied(out, batch.acks);
+                self.applied(out, batch.settles);
                 true
             }
             Err(e) if db::is_data_error(&e) => {
@@ -614,12 +678,12 @@ impl Writer {
     /// as evidence), is counted as poison and acknowledged, so it can never block the stream.
     async fn isolate(&mut self, cfg: &Arc<Config>, batch: Batch) -> bool {
         let status = self.status(None);
-        for (msg, ack) in batch.msgs.into_iter().zip(batch.acks) {
+        for (msg, settle) in batch.msgs.into_iter().zip(batch.settles) {
             let one = std::slice::from_ref(&msg);
             let out = pipeline::process(cfg, &self.committed, &mut self.limiter, one);
             let Some(client) = self.client.as_mut() else { return false };
             match db::write_batch(client, &out, &status).await {
-                Ok(_) => self.applied(out, vec![ack]),
+                Ok(_) => self.applied(out, vec![settle]),
                 Err(e) if db::is_data_error(&e) => {
                     let poison = pipeline::poison(cfg, &msg);
                     match db::write_batch(client, &poison, &status).await {
@@ -637,7 +701,7 @@ impl Writer {
                         }
                     }
                     self.shared.poison.fetch_add(1, Ordering::SeqCst);
-                    self.applied(Output::default(), vec![ack]);
+                    self.applied(Output::default(), vec![settle]);
                 }
                 Err(e) => {
                     tracing::error!(error = %e, "message not committed: nothing acknowledged");
@@ -677,9 +741,18 @@ impl Writer {
                 }
             }
         }
-        let n = batch.msgs.len();
+        let (n, kept) = (batch.msgs.len(), batch.kept());
         if !committed || !self.flush(batch).await {
-            tracing::error!(messages = n, "final batch not committed: not acknowledged (the broker redelivers)");
+            if kept > 0 {
+                // REVIEW-impl-7 I7-1: no broker has these any more
+                tracing::error!(
+                    messages = n,
+                    kept,
+                    "final batch not committed: not acknowledged; the broker redelivers all but the kept ones, which are lost (their only copy)"
+                );
+            } else {
+                tracing::error!(messages = n, "final batch not committed: not acknowledged (the broker redelivers)");
+            }
         }
         if let Some(client) = self.client.as_ref() {
             if let Err(e) = db::write_status(client, &self.status(Some(false))).await {

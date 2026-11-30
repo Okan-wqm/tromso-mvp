@@ -80,6 +80,7 @@ async fn healthz(State(state): State<AppState>) -> (StatusCode, Json<serde_json:
         "park_full": sh.park_full.load(Ordering::SeqCst),
         "stale_acks": sh.stale_acks.load(Ordering::SeqCst),
         "stripped": sh.stripped.load(Ordering::SeqCst),
+        "kept_lost": sh.kept_lost.load(Ordering::SeqCst),
         "discarded_stale": sh.discarded.load(Ordering::SeqCst),
         "poison": sh.poison.load(Ordering::SeqCst),
         "commit_ms": {"p50": p50, "p99": p99, "max": max, "count": count},

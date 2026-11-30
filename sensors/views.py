@@ -450,6 +450,36 @@ def dead_letter_resolve(request, pk):
     return redirect(reverse('sensors:dead_letters'))
 
 
+@permission_required(ConnectionResource.perm('view'), raise_exception=True)
+def kept_loss(request):
+    """The messages lost while only the ingest held them (the overview's tile leads here): the ingest's total, the last
+    acknowledgement, and for Connections: Edit the button that acknowledges the total shown (REVIEW-followups-2
+    F2-1)."""
+    lost, acknowledged, last = services.kept_loss()
+    lost_at = IngestStatus.objects.exclude(kept_lost_at=None).order_by('-kept_lost_at').values_list(
+        'kept_lost_at', flat=True).first()
+    return render_page(request, 'sensors/kept_loss.html', {
+        'title': _('Messages lost while only the ingest held them'), 'eyebrow': _('Sensors'),
+        'lost': lost, 'unacknowledged': lost - acknowledged, 'last': last, 'lost_at': lost_at,
+        'can_acknowledge': request.user.has_perm(services.ACK_KEPT_LOSS) and lost > acknowledged})
+
+
+@require_POST
+@permission_required(services.ACK_KEPT_LOSS, raise_exception=True)
+def kept_loss_ack(request):
+    """Acknowledges the total the person saw (sensors.services.ack_kept_loss: logged; refused when it is not the
+    ingest's, or acknowledged already)."""
+    try:
+        services.ack_kept_loss(request.user, int(request.POST.get('total', '')))
+    except (ValueError, services.NothingToAcknowledge):
+        messages.error(request, _('Nothing was acknowledged: the total shown is no longer the one to acknowledge. Look '
+                                  'at the figures again.'))
+    else:
+        messages.success(request, _('The loss is acknowledged: the heartbeat and the overview are quiet until the '
+                                    'ingest loses more.'))
+    return redirect(reverse('sensors:kept_loss'))
+
+
 # ---- the overview's state ---------------------------------------------------------------------------------------
 
 
@@ -472,20 +502,21 @@ def state_tiles(user, now):
                       'heartbeat': min((status.heartbeat_at for status in statuses), default=None),
                       'url': reverse('sensors:connection_list')})
         # What the ingest could not keep: QoS 0 messages it dropped on a full queue, messages the database refused (they
-        # are dead letters too). Counted since the service started.
+        # are dead letters too). Counted since the service started. Every status row carries the one ingest-wide
+        # figure, so it is read once, never summed over the connections (REVIEW-followups-2 F2-5).
         tiles.append({'key': 'qos0', 'label': _('QoS 0 messages dropped on a full queue'),
                       'url': reverse('sensors:connection_list'),
-                      'count': sum(status.qos0_dropped for status in statuses)})
+                      'count': max((status.qos0_dropped for status in statuses), default=0)})
         tiles.append({'key': 'refused', 'label': _('Messages the database refused'),
                       'url': reverse('sensors:connection_list'),
-                      'count': sum(status.poison_total for status in statuses)})
+                      'count': max((status.poison_total for status in statuses), default=0)})
         # Messages kept from a broker session the broker discarded and lost before they were written: their only copy
         # was the ingest's, so the readings have a gap no broker fills. Counted since the installation, across the
-        # ingest's restarts; every status row carries the one total (REVIEW-followups-1 F1-1).
-        lost_at = max((status.kept_lost_at for status in statuses if status.kept_lost_at), default=None)
+        # ingest's restarts (REVIEW-followups-1 F1-1); critical until a person acknowledges the total on the page the
+        # tile leads to (REVIEW-followups-2 F2-1).
+        lost, acknowledged, _last = services.kept_loss()
         tiles.append({'key': 'kept_lost', 'label': _('Messages lost while only the ingest held them'),
-                      'url': reverse('sensors:connection_list'),
-                      'count': max((status.kept_lost for status in statuses), default=0), 'lost_at': lost_at})
+                      'url': reverse('sensors:kept_loss'), 'count': lost, 'unacknowledged': lost - acknowledged})
     if user.has_perm('sensors.view_device'):
         devices = list(Device.objects.filter(is_active=True))
         online = sum(1 for status in read.device_status(devices, now).values() if status.online)

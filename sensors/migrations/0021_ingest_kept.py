@@ -5,7 +5,8 @@ uncounted and any restart erased the count.
 - `sensors_ingest_status.kept_unwritten`: kept messages not written yet, as the last heartbeat saw them; the next start
   counts those of an unclean end (the process died with them) lost.
 - `kept_lost`: kept messages lost before they were written since the installation, carried over the ingest's restarts
-  as `poison_total` is; `kept_lost_at`: when it last grew (the heartbeat fails within HEARTBEAT_KEPT_LOST_HOURS of it).
+  as `poison_total` is; `kept_lost_at`: when it last grew (the heartbeat fails while it is above the last total a
+  person acknowledged, sensors 0022).
 - The contract's version goes to 3: the ingest writes the new columns (sensors/CONTRACT.md, sensors-ingest/src/config.rs
   `SCHEMA_VERSION`), and refuses any other version.
 

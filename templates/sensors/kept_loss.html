@@ -1,0 +1,23 @@
+{% extends "app_base.html" %}
+{% load i18n dates %}
+{% comment %} Sensors › the messages lost while only the ingest held them (sensors.views.kept_loss; the overview's tile leads
+   here): the ingest's total, the last acknowledgement, and for Connections: Edit the button that acknowledges the total
+   shown. The farm server's heartbeat fails while a loss is not acknowledged (REVIEW-followups-2 F2-1). {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+<p class="panel-help">{% trans "A message kept from a broker session the broker discarded has no other copy than the ingest’s. One lost before it was written is a gap in the readings that no broker sends again. The ingest’s log names each loss and when. Once the gap is looked at, acknowledge it: the heartbeat of the farm’s server and the overview stay red until then, and turn red again when the ingest loses more." %}</p>
+<dl class="facts">
+  <dt>{% trans "Lost since the installation" %}</dt><dd>{{ lost }}</dd>
+  <dt>{% trans "Not acknowledged yet" %}</dt><dd>{{ unacknowledged }}</dd>
+  {% if lost_at %}<dt>{% trans "Last loss" %}</dt><dd>{{ lost_at|company_clock|date:"DATETIME_FORMAT" }}</dd>{% endif %}
+  {% if last %}<dt>{% trans "Last acknowledged" %}</dt><dd>{% blocktrans trimmed with total=last.total who=last.acknowledged_by|default_if_none:"?" when=last.acknowledged_at|company_clock|date:"DATETIME_FORMAT" %}{{ total }}, by {{ who }}, {{ when }}{% endblocktrans %}</dd>{% endif %}
+</dl>
+{% if can_acknowledge %}
+<form method="post" action="{% url 'sensors:kept_loss_ack' %}">{% csrf_token %}
+  <input type="hidden" name="total" value="{{ lost }}">
+  <button type="submit" class="button">{% blocktrans trimmed count n=unacknowledged %}Acknowledge {{ n }} message lost{% plural %}Acknowledge {{ n }} messages lost{% endblocktrans %}</button>
+</form>
+{% endif %}
+{% endblock %}

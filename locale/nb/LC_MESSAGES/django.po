@@ -1799,6 +1799,10 @@ msgstr[0] "%(total)s person"
 msgstr[1] "%(total)s personer"
 
 #, python-format
+msgid "%(total)s, by %(who)s, %(when)s"
+msgstr "%(total)s, av %(who)s, %(when)s"
+
+#, python-format
 msgid "%(unit)s already has a count on %(date)s: void it first to correct it."
 msgstr "%(unit)s har allerede en telling %(date)s: annuller den først for å rette den."
 
@@ -2730,6 +2734,19 @@ msgid "A message has at most %(count)d characters."
 msgstr "En melding har høyst %(count)d tegn."
 
 msgid ""
+"A message kept from a broker session the broker discarded has no other copy than the ingest’s. "
+"One lost before it was written is a gap in the readings that no broker sends again. The ingest’s "
+"log names each loss and when. Once the gap is looked at, acknowledge it: the heartbeat of the "
+"farm’s server and the overview stay red until then, and turn red again when the ingest loses "
+"more."
+msgstr ""
+"En melding beholdt fra en broker-økt som brokeren forkastet, har ingen annen kopi enn "
+"innhentingstjenestens. En som ble tapt før den ble skrevet, er et hull i målingene som ingen "
+"broker sender igjen. Innhentingstjenestens logg nevner hvert tap og når. Når hullet er sett på, "
+"bekreft det: hjerteslaget fra gårdens server og oversikten er røde til da, og blir røde igjen når"
+" innhentingstjenesten taper flere."
+
+msgid ""
 "A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones "
 "per connection and hour the rest are counted on one row, but never one refused as too old: it "
 "holds readings, keeps its whole message on a row of its own and is kept for ever. Readings are "
@@ -3428,6 +3445,12 @@ msgstr "Syre–base og CO₂"
 
 msgid "Acknowledge"
 msgstr "Kvitter"
+
+#, python-format
+msgid "Acknowledge %(n)s message lost"
+msgid_plural "Acknowledge %(n)s messages lost"
+msgstr[0] "Bekreft %(n)s tapt melding"
+msgstr[1] "Bekreft %(n)s tapte meldinger"
 
 msgid "Acknowledged"
 msgstr "Kvittert"
@@ -6992,6 +7015,13 @@ msgstr "Rediger"
 msgid "Edit %(name)s"
 msgstr "Rediger %(name)s"
 
+msgid ""
+"Edit also acknowledges the messages lost while only the ingest held them, once looked at: the "
+"heartbeat of the farm’s server and the Sensors overview stay red until then."
+msgstr ""
+"Endre bekrefter også meldingene som gikk tapt mens bare innhentingstjenesten hadde dem, når de er"
+" sett på: hjerteslaget fra gårdens server og Sensorer-oversikten er røde til da."
+
 msgid "Edit or cancel"
 msgstr "Rediger eller avlys"
 
@@ -9789,6 +9819,9 @@ msgstr "Siste"
 msgid "Last 7 days"
 msgstr "Siste 7 dager"
 
+msgid "Last acknowledged"
+msgstr "Sist bekreftet"
+
 msgid "Last at"
 msgstr "Sist sett"
 
@@ -9833,6 +9866,9 @@ msgstr "Siste kjente posisjon · gammelt: %(values)s"
 
 msgid "Last known position."
 msgstr "Siste kjente posisjon."
+
+msgid "Last loss"
+msgstr "Siste tap"
 
 msgid "Last message at"
 msgstr "Siste melding"
@@ -10159,6 +10195,9 @@ msgstr "Tap"
 msgid "Lost"
 msgstr "Tap"
 
+msgid "Lost since the installation"
+msgstr "Tapt siden installasjonen"
+
 msgid "Lot"
 msgstr "Parti"
 
@@ -10478,6 +10517,9 @@ msgstr "Meldinger"
 
 msgid "Messages lost while only the ingest held them"
 msgstr "Meldinger tapt mens bare innhentingstjenesten hadde dem"
+
+msgid "Messages lost, acknowledged up to"
+msgstr "Tapte meldinger, bekreftet til og med"
 
 #, python-format
 msgid ""
@@ -11640,6 +11682,9 @@ msgstr "Ikke rensefisk"
 msgid "Not a sea-lice medicine"
 msgstr "Ikke et lakselusmiddel"
 
+msgid "Not acknowledged yet"
+msgstr "Ikke bekreftet ennå"
+
 msgid "Not allocated"
 msgstr "Ikke fordelt"
 
@@ -11960,6 +12005,13 @@ msgstr "Ingenting å sammenligne"
 
 msgid "Nothing to show yet"
 msgstr "Ingenting å vise ennå"
+
+msgid ""
+"Nothing was acknowledged: the total shown is no longer the one to acknowledge. Look at the "
+"figures again."
+msgstr ""
+"Ingenting ble bekreftet: summen som ble vist, er ikke lenger den som skal bekreftes. Se på "
+"tallene igjen."
 
 msgid "Nothing was there, and the book had nothing."
 msgstr "Ingenting var der, og registeret hadde ingenting."
@@ -16879,6 +16931,9 @@ msgstr ""
 msgid "The longest distance across the ellipse."
 msgstr "Den lengste avstanden over ellipsen."
 
+msgid "The loss is acknowledged: the heartbeat and the overview are quiet until the ingest loses more."
+msgstr "Tapet er bekreftet: hjerteslaget og oversikten er stille til innhentingstjenesten taper flere."
+
 msgid "The lower weight must be below the upper weight."
 msgstr "Den nedre vekten må være under den øvre vekten."
 
@@ -20322,6 +20377,12 @@ msgstr "en enhet eller en sløyfe"
 
 msgid "a value the chart needs is missing"
 msgstr "en verdi diagrammet trenger, mangler"
+
+msgid "acknowledged loss of kept messages"
+msgstr "bekreftet tap av beholdte meldinger"
+
+msgid "acknowledged losses of kept messages"
+msgstr "bekreftede tap av beholdte meldinger"
 
 msgid "activity log"
 msgstr "aktivitetslogg"

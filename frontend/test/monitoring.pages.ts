@@ -534,7 +534,11 @@ function smallSaid(tab: Page, root = '.monitor-grid'): Promise<string[]> {
         const place = one.querySelector<HTMLElement>('.monitor-place');
         if (name && name.scrollWidth > name.clientWidth + 1 && place && place.getBoundingClientRect().width > 1) wrong.push(`${code}: "${(name.textContent ?? '').trim()}" gives way before the point's name`);
         for (const decided of Array.from(card.querySelectorAll<HTMLElement>('.monitor-decided-words'))) {
-          if (!decided.offsetParent || decided.scrollWidth > decided.clientWidth + 1 || !(decided.getBoundingClientRect().bottom <= frame.bottom + 1)) wrong.push(`${code}: "${(decided.textContent ?? '').trim()}" is not whole`);
+          // (whole, and inside its own cell: never over the next cell's figure)
+          const cell = decided.closest('.w')?.getBoundingClientRect() ?? frame;
+          const box = decided.getBoundingClientRect();
+          if (!decided.offsetParent || decided.scrollWidth > decided.clientWidth + 1 || box.right > cell.right + 1 || box.bottom > cell.bottom + 1
+              || box.bottom > frame.bottom + 1) wrong.push(`${code}: "${(decided.textContent ?? '').trim()}" is not whole in its cell`);
         }
         for (const part of Array.from(one.querySelectorAll<HTMLElement>('.monitor-figure, .monitor-bound'))) {
           const box = part.getBoundingClientRect();

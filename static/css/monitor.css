@@ -566,3 +566,12 @@ html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under-ow
 html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under-decided { display: inline; flex: none; }
 .monitor-decided .monitor-shape { width: .8em; height: .8em; vertical-align: -.05em; }
 .monitor-decided-place { font-weight: 400; }
+/* (on a wall's Small card a cell is narrow: the decided value's words wrap inside it, whole, never over the next cell) */
+html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-decided { flex-wrap: wrap; }
+html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-decided-words { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+/* (and there the line under the figure, the shown value's own source and age, gives way to it: the owner's priority) */
+html[data-wall] .monitor-card.is-fit:not([data-fill]) dd.monitor-under:has(> .monitor-under-decided) { display: none; }
+/* (a card that says a decided value: its rows keep what their widgets need, so the cell takes its line from the pH
+   window's strip, whose size is contained and gives way, never from the figure above it) */
+html[data-wall] .monitor-grid .monitor-card.is-fit:not([data-fill]):has(.monitor-decided) .card-grid { grid-template-rows: repeat(var(--gr), minmax(min-content, 1fr)); }
+html[data-wall] .monitor-grid .monitor-card.is-fit:not([data-fill]):has(.monitor-decided) .card-grid > .w-ph_window { contain: size; }

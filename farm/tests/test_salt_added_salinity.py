@@ -88,16 +88,33 @@ class SaltAddedFreshWaterTests(WaterTestCase):
         self.assertEqual((water.get(OXYGEN_PCT).value, water.get(OXYGEN_PCT).bounds is not None), (None, True))
         self.assertEqual((water.get(NH3).inputs_until['salinity_ppt'], water.get(NH3).bounds is not None), (None, True))
 
-    def test_a_sea_ammonia_the_core_refuses_at_some_salinities_is_judged_on_its_basis_there(self):
-        """Review 4, R4-5: a sea-water sample with a conductivity past the Davies range at the lowest salinities and no
-        salinity measured: where the core refuses, its NH₃ is the basis's (at least, no high bound), so a TAN past the
-        critical limit everywhere is critical, never "cannot be evaluated"."""
+    def test_a_sea_ammonia_with_a_conductivity_is_worked_out_at_its_salinity_from_it(self):
+        """Review 4, R4-5, and review 5, R5-4: a sea-water sample with a conductivity past the Davies range at the lowest
+        salinities and no salinity measured. Its salinity is now worked out from that conductivity (PSS-78: 25.5 ‰,
+        where the core takes it), so its NH₃ is exact: a TAN past the critical limit is critical, never "cannot be
+        evaluated", and not within bounds."""
         Tank.objects.filter(pk=self.t1.pk).update(water_type='saltwater', water_origin=Tank.WaterOrigin.SEAWATER)
         with self.assertRaises(ValueError):
             chemistry.water_equilibria(15.0, 0.0, water_origin='seawater', conductivity_25_us_cm=40000.0)
         self.sample(self.t1, hours=1, conductivity_25_us_cm='40000', **{**SAMPLE, 'tan_mg_l': '5.000', 'ph': '8.00'})
         nh3 = self.unit_water().get(NH3)
-        self.assertEqual((nh3.judged, nh3.bounds[1]), (Status.CRITICAL, None))
+        self.assertEqual((nh3.judged, nh3.bounds, nh3.refused), (Status.CRITICAL, None, ''))
+        self.assertIn('worked out from the conductivity (PSS-78)', nh3.note)
+
+    def test_an_old_fresh_water_basis_is_never_said_where_a_measured_salinity_is_taken(self):
+        """Review 5, nit of R4-6: fresh water's 0 stored while T-01 had nothing added, salt added since, and a salinity
+        measured before the sample (typed later): the sample is worked out with that 3.0 ‰, and its note never says
+        the salinity is fresh water's."""
+        Tank.objects.filter(pk=self.t1.pk).update(water_origin='')
+        sample = self.sample(self.t1, hours=1, **SAMPLE)
+        self.assertEqual(sample.oxygen_basis_salinity_source, 'fresh_water')
+        Tank.objects.filter(pk=self.t1.pk).update(water_origin=Tank.WaterOrigin.SALT_ADDED)
+        self.sample(self.t1, hours=2, salinity_ppt='3.0')
+        water = self.unit_water()
+        percent = water.get(OXYGEN_PCT)
+        self.assertAlmostEqual(float(percent.value), 900 / chemistry.oxygen_solubility(12.0, 3.0, 1.0), delta=0.06)
+        for code in (OXYGEN_PCT, 'oxygen_mg_l'):
+            self.assertNotIn('fresh water', water.get(code).note, code)
 
     def test_with_a_measured_salinity_everything_is_worked_out_and_judged(self):
         self.sample(self.t1, hours=1, salinity_ppt='3.0', **SAMPLE)

@@ -159,6 +159,54 @@ class OxygenBoundsTests(SourcesCase):
         self.assertEqual((reading.judged, reading.through.bounds, reading.through.value),
                          (Status.CRITICAL, None, exact.quantize(D('0.01'))))
 
+    def test_past_warning_everywhere_and_critical_in_part_says_it_may_be_critical(self):
+        """Review 5, R5-6: salt added, no salinity: 58 % at 12 °C is 4.56 to 6.25 mg/L (5.80 at 12 ‰, critical): past the
+        warning limit at every salinity, past the critical one at some. It is at least a warning that may be critical,
+        asking for the salinity, beside the value and in its alarm: never a plain warning."""
+        from alarms import engine
+        from alarms import sources as alarm_sources
+        from alarms.models import Alarm
+        from alarms.tests import ran_clean
+        self.water_of(origin=Tank.WaterOrigin.SALT_ADDED)
+        self.assertLess(mg_l(58, 12, SALINITY_TOP), 6)
+        self.assertLess(mg_l(58, 12, 12), 6)
+        self.assertTrue(6 < mg_l(58, 12, 0) < 7)
+        self.sample(hours=1, oxygen_saturation_pct='58.0', temperature_c='12.0')
+        reading = self.latest().get(PCT)
+        said = str(messages.may_be_worse(Status.WARNING, Status.CRITICAL, (parameters.SALINITY,)))
+        self.assertEqual(said, 'at least warning, may be critical: measure the salinity')
+        self.assertEqual((reading.judged, reading.may_be, reading.through.may_be),
+                         (Status.WARNING, Status.CRITICAL, Status.CRITICAL))
+        self.assertIn(said, reading.note)
+        summary = alarm_sources._summary(self.mid1, reading)
+        self.assertIn(f'({said})', summary)
+        self.assertNotIn('(warning)', summary)
+        for seconds in (0, 31):
+            ran_clean(self, engine.run_once(self.now + timedelta(seconds=seconds)))
+        [alarm] = Alarm.objects.filter(clearance__isnull=True, source='water_limit', parameter=PCT)
+        self.assertEqual(alarm.severity, 'warning')
+        self.assertIn(said, alarm.summary)
+
+    def test_an_exact_conversions_figure_is_in_the_alarm(self):
+        """Review 5, R5-7: fresh water (0 assumed), 40 % at 12 °C is exactly 4.31 mg/L: the alarm says that figure."""
+        from alarms import sources as alarm_sources
+        reading = self.percent(40, 12)
+        exact = mg_l(40, 12, 0).quantize(D('0.01'))
+        self.assertEqual((reading.through.value, reading.through.bounds, reading.judged),
+                         (exact, None, Status.CRITICAL))
+        self.assertIn(f'({exact} mg/L) (critical)', alarm_sources._summary(self.mid1, reading))
+
+    def test_a_sea_units_salinity_is_worked_out_from_its_conductivity(self):
+        """Review 5, R5-4 (the coordinator's call): sea water, no salinity, a conductivity at 25 °C measured with the
+        oxygen: its salinity is PSS-78's (standard sea water, 42.914 mS/cm × r(25) = 53.087 mS/cm, is 35.0 ‰), a measured
+        value said as such, so the other unit is exact."""
+        self.water_of(Tank.WaterType.SALTWATER, Tank.WaterOrigin.SEAWATER)
+        self.sample(hours=1, oxygen_saturation_pct='90.0', temperature_c='12.0', conductivity_25_us_cm='53087')
+        reading = self.latest().get(PCT)
+        self.assertEqual(reading.through.bounds, None)
+        self.assertEqual(reading.through.value, mg_l(90, 12, 35).quantize(D('0.01')))
+        self.assertIn(str(messages.salinity_from_conductivity(D('35.0'))), f'{reading.note} {reading.through.note}')
+
     def test_with_a_row_of_its_own_unit_the_reason_never_says_only(self):
         """Review 4, R4-4: rows in both units, the % OK by its own row and its mg/L across a limit: it cannot be
         evaluated, and the reason says the mg/L limit cannot be checked, never that the fish's limit is in mg/L only."""

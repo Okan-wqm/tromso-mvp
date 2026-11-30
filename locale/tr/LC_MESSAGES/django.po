@@ -814,6 +814,10 @@ msgid "%(days)d d ago"
 msgstr "%(days)d gün önce"
 
 #, python-format
+msgid "%(days)d days"
+msgstr "%(days)d gün"
+
+#, python-format
 msgid "%(days)s day late"
 msgid_plural "%(days)s days late"
 msgstr[0] "%(days)s gün geç"
@@ -2741,12 +2745,14 @@ msgstr "Bir mesaj en fazla %(count)d karakter olabilir."
 
 msgid ""
 "A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones "
-"per connection and hour the rest are counted on one row. Readings are never refused for the dead "
-"letters’ sake. Kept 90 days."
+"per connection and hour the rest are counted on one row, but never one refused as too old: it "
+"holds readings, keeps its whole message on a row of its own and is kept for ever. Readings are "
+"never refused for the dead letters’ sake. The others are kept 90 days."
 msgstr ""
 "Veri alımının saklayamadığı bir mesaj, kaç kez geldiğiyle birlikte burada tutulur. Bağlantı "
-"başına saatte 1000 yeni mesajdan sonrası tek bir satırda sayılır. Okumalar, kaydedilemeyen "
-"mesajlar yüzünden asla reddedilmez. 90 gün saklanır."
+"başına saatte 1000 yeni mesajdan sonrası tek bir satırda sayılır, ama fazla eski diye reddedilen "
+"bir mesaj asla: o okumalar taşır, mesajın tamamını kendi satırında tutar ve sonsuza dek saklanır."
+" Okumalar, kaydedilemeyen mesajlar yüzünden asla reddedilmez. Diğerleri 90 gün saklanır."
 
 msgid "A monthly task repeats on a day of the month; the others on none."
 msgstr "Aylık bir görev ayın bir gününde yinelenir; diğerleri hiçbirinde."
@@ -6778,6 +6784,9 @@ msgstr "Ham verileri indir (CSV)"
 msgid "Download the rows below as CSV, up to %(limit)s rows"
 msgstr "Aşağıdaki satırları CSV olarak indir, en fazla %(limit)s satır"
 
+msgid "Download the whole message"
+msgstr "Mesajın tamamını indir"
+
 msgid "Draft"
 msgstr "Taslak"
 
@@ -10489,6 +10498,14 @@ msgstr "Mesaj silindi"
 msgid "Messages"
 msgstr "Mesajlar"
 
+#, python-format
+msgid ""
+"Messages older than the late limit (%(amount)s) are refused and kept as dead letters: the device "
+"clock is behind, or an old backlog is being replayed"
+msgstr ""
+"Gecikme sınırından (%(amount)s) eski mesajlar reddediliyor ve kaydedilemeyen mesajlar olarak "
+"saklanıyor: cihaz saati geride ya da eski bir birikmiş kuyruk yeniden gönderiliyor"
+
 msgid "Messages the database refused"
 msgstr "Veritabanının reddettiği mesajlar"
 
@@ -12055,11 +12072,11 @@ msgstr "Fuel-oil"
 msgid "Older"
 msgstr "Daha eski"
 
+msgid "Older than the late limit"
+msgstr "Gecikme sınırından eski"
+
 msgid "Older than the newest stored value of the channel when it arrived."
 msgstr "Geldiğinde kanalın saklanan en yeni değerinden daha eski."
-
-msgid "Older than the raw data is kept"
-msgstr "Ham verinin saklanma süresinden daha eski"
 
 #, python-format
 msgid ""
@@ -13517,9 +13534,6 @@ msgstr "Puan"
 
 msgid "Ration"
 msgstr "Rasyon"
-
-msgid "Raw retention (days)"
-msgstr "Ham veri saklama süresi (gün)"
 
 msgid "Read"
 msgstr "Görüntüle"
@@ -21187,6 +21201,9 @@ msgstr "sunulan rapor içeriği"
 msgid "filed report contents"
 msgstr "sunulan rapor içerikleri"
 
+msgid "five-minute summaries"
+msgstr "beş dakikalık özetler"
+
 msgid "flipped on this page"
 msgstr "bu sayfada değiştirildi"
 
@@ -22259,6 +22276,9 @@ msgstr "panonun varsayılanı"
 
 msgid "the close view is the full scale here: the water is far past a limit"
 msgstr "yakın görünüm burada tam ölçek: su bir sınırın çok ötesinde"
+
+msgid "the first 4096 shown"
+msgstr "ilk 4096 gösteriliyor"
 
 #, python-format
 msgid "the fish may leave the farm from %(date)s"

@@ -425,7 +425,7 @@ async fn decode_reads_received_at_in_the_relaxed_rfc3339_form() {
 
 #[tokio::test]
 async fn decode_time_rule_borders_at_microsecond_precision() {
-    let s = state(None); // no configuration: future skew 60 s, late limit 728 days
+    let s = state(None); // no configuration: future skew 60 s, late limit 60 days (timerule::DEFAULT_LIMITS)
     let at = |t: &str| json!({"t": t, "v": 1});
     let r = "2026-11-04T12:00:00Z";
     let suspect = i64::from(crate::quality::CLOCK_SUSPECT);
@@ -434,13 +434,13 @@ async fn decode_time_rule_borders_at_microsecond_precision() {
         stored(&s, "/t", at("2026-11-04T12:01:00.000001Z"), r).await,
         Ok(("2026-11-04T12:00:00Z".into(), suspect))
     );
-    // 728 days before 2026-11-04 is 2024-11-06 (2024-02-29 lies outside the window)
-    assert_eq!(stored(&s, "/t", at("2024-11-06T12:00:00Z"), r).await, Ok(("2024-11-06T12:00:00Z".into(), 0)));
-    assert_eq!(stored(&s, "/t", at("2024-11-06T11:59:59.999999Z"), r).await, Err("[\"too_old\"]".into()));
-    // a window across a leap day: 728 days before 2025-02-28 is 2023-03-03
-    let r = "2025-02-28T00:00:00Z";
-    assert_eq!(stored(&s, "/t", at("2023-03-03T00:00:00Z"), r).await, Ok(("2023-03-03T00:00:00Z".into(), 0)));
-    assert_eq!(stored(&s, "/t", at("2023-03-02T23:59:59.999999Z"), r).await, Err("[\"too_old\"]".into()));
+    // 60 days before 2026-11-04 is 2026-09-05
+    assert_eq!(stored(&s, "/t", at("2026-09-05T12:00:00Z"), r).await, Ok(("2026-09-05T12:00:00Z".into(), 0)));
+    assert_eq!(stored(&s, "/t", at("2026-09-05T11:59:59.999999Z"), r).await, Err("[\"too_old\"]".into()));
+    // a window across a leap day: 60 days before 2024-03-30 is 2024-01-30
+    let r = "2024-03-30T00:00:00Z";
+    assert_eq!(stored(&s, "/t", at("2024-01-30T00:00:00Z"), r).await, Ok(("2024-01-30T00:00:00Z".into(), 0)));
+    assert_eq!(stored(&s, "/t", at("2024-01-29T23:59:59.999999Z"), r).await, Err("[\"too_old\"]".into()));
     // both times are cut to microseconds before they are compared
     let r = "2026-11-04T12:00:00.0000009Z";
     assert_eq!(stored(&s, "/t", at("2026-11-04T12:01:00.0000009Z"), r).await, Ok(("2026-11-04T12:01:00Z".into(), 0)));
@@ -462,19 +462,19 @@ async fn decode_time_rule_limits_beyond_the_representable_range() {
     let now = at(r);
     let far = at("9999-12-31T23:59:59Z");
     // a zero skew accepts up to receipt; a negative one flags even the receive time itself
-    let s = state(Some(config(0, 728)));
+    let s = state(Some(config(0, 60)));
     assert_eq!(stored(&s, "/t", now.clone(), r).await, Ok((r.into(), 0)));
-    let s = state(Some(config(-1, 728)));
+    let s = state(Some(config(-1, 60)));
     assert_eq!(stored(&s, "/t", now.clone(), r).await, Ok((r.into(), suspect)));
     // a skew so far back that the earliest accepted time is not representable: no skew check at all
-    let s = state(Some(config(-9_000_000_000_000, 728)));
+    let s = state(Some(config(-9_000_000_000_000, 60)));
     assert_eq!(stored(&s, "/t", far.clone(), r).await, Ok(("9999-12-31T23:59:59Z".into(), 0)));
     // ... or not even a duration (chrono's limit, i64::MAX milliseconds)
-    let s = state(Some(config(i64::MIN, 728)));
+    let s = state(Some(config(i64::MIN, 60)));
     assert_eq!(stored(&s, "/t", far.clone(), r).await, Ok(("9999-12-31T23:59:59Z".into(), 0)));
-    let s = state(Some(config(i64::MAX, 728)));
+    let s = state(Some(config(i64::MAX, 60)));
     assert_eq!(stored(&s, "/t", far.clone(), r).await, Ok(("9999-12-31T23:59:59Z".into(), 0)));
-    let s = state(Some(config(9_223_372_036_854_775, 728)));
+    let s = state(Some(config(9_223_372_036_854_775, 60)));
     assert_eq!(stored(&s, "/t", far.clone(), r).await, Ok(("9999-12-31T23:59:59Z".into(), 0)));
     // a late limit of 0 refuses anything before receipt; a negative one refuses even the receive time
     let s = state(Some(config(60, 0)));

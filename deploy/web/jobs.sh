@@ -7,7 +7,8 @@
 #   every JOBS_TASKS_SECONDS (3600) generate_tasks: the planned tasks of the recurring tasks; close_probe_days: the
 #                                   temperature probes' days that are over (what a withdrawal's degree-days read
 #                                   of the sensors; a day is closed once, so the hourly turn only finds new ones)
-#   once a day                      sensors_housekeeping: dead letters older than 90 days; clearsessions: expired
+#   once a day                      sensors_housekeeping: dead letters older than 90 days, never one refused as too
+#                                   old (it holds a reading); clearsessions: expired
 #                                   sign-ins (Django's own)
 # A failing job is logged and tried again at its next turn; the loop goes on. /tmp/jobs.alive is touched on a turn
 # only while no job's last run failed: the container's health check fails when it is older than 10 minutes, so a job

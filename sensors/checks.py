@@ -1,4 +1,5 @@
-"""The sensors' checks of the database (`manage.py check --database default`, as core.W003 and core.W004)."""
+"""The sensors' checks of the database (`manage.py check --database default`, as core.W003 and core.W004): channels a
+probe's silence raises no alarm for (sensors.W001), the sensor data's storage (sensors.W002)."""
 from django.core.checks import Tags, Warning, register
 
 # How many channels the warning names; the rest are counted.
@@ -30,3 +31,20 @@ def uncovered_channels(app_configs, **kwargs):
         f'its probe).',
         hint='Switch the quantity\'s default rule on again in Sensors › Alarm rules, or give the channel a "No fresh '
              'value" rule of its own.', id='sensors.W001')]
+
+
+@register(Tags.database)
+def storage(app_configs, **kwargs):
+    """The sensor data's storage as it must be (sensors/storage.py): nothing deletes it by age, every rollup compressed
+    per channel. A warning, not an error: `migrate` runs the database checks before it migrates, and an error would stop
+    the very migrations that put it right (sensors 0017 to 0019). The heartbeat and the go-live stack fail on it
+    (`manage.py sensors_storage --check`)."""
+    from django.db import DatabaseError
+
+    from .storage import problems
+    try:
+        found = problems()
+    except DatabaseError:
+        return []
+    return [Warning(f"The sensor data's storage: {problem}.", hint='Run `manage.py migrate` (README, Sensors, Storage).',
+                    id='sensors.W002') for problem in found]

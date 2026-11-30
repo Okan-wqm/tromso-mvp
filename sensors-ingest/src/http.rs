@@ -74,6 +74,7 @@ async fn healthz(State(state): State<AppState>) -> (StatusCode, Json<serde_json:
         "acked": sh.acked.load(Ordering::SeqCst),
         "queue_depth": sh.queue_depth.load(Ordering::SeqCst),
         "qos0_dropped": sh.qos0_dropped.load(Ordering::SeqCst),
+        "sessions": sh.sessions.load(Ordering::SeqCst),
         "discarded_stale": sh.discarded.load(Ordering::SeqCst),
         "poison": sh.poison.load(Ordering::SeqCst),
         "commit_ms": {"p50": p50, "p99": p99, "max": max, "count": count},
@@ -103,7 +104,7 @@ struct DecodedSample {
 async fn decode(State(state): State<AppState>, Json(req): Json<DecodeRequest>) -> Json<serde_json::Value> {
     let limits = current(&state)
         .map(|c| Limits { future_skew_s: c.contract.future_skew_s, late_limit_days: c.contract.late_limit_days })
-        .unwrap_or(Limits { future_skew_s: 60, late_limit_days: 728 });
+        .unwrap_or(timerule::DEFAULT_LIMITS);
     let received_at = req.received_at.unwrap_or_else(Ts::now);
     let d = crate::decode::decode(&req.format, &req.channels, req.payload.as_bytes());
     let mut faults = d.faults.clone();
@@ -170,6 +171,8 @@ mod tests {
         assert!(body["problems"].to_string().contains("database"), "{body}");
         s.shared.qos0_dropped.store(3, Ordering::SeqCst);
         assert_eq!(call(&s, get("/healthz")).await.1["qos0_dropped"], 3);
+        s.shared.sessions.store(2, Ordering::SeqCst);
+        assert_eq!(call(&s, get("/healthz")).await.1["sessions"], 2);
         for ms in 1..=100u32 {
             s.shared.record_commit(std::time::Duration::from_millis(u64::from(ms)));
         }

@@ -71,10 +71,10 @@
 #       - each scheduled job fails ONCE at the update ("cannot drop portal ... while it is being set up", SQLSTATE
 #         24000: expected), then recovers: every job is made due now and must run with Success within JOB_WAIT_SECONDS.
 #
-# What it deletes: no data of its own. Making every job due runs the retention job (policy_retention) too, which drops
-# what the retention policy drops anyway (sensors_reading's chunks older than 730 days); the revision triggers are
-# dropped and made again (steps 3 and 6). Its files (facts, dumps, roles, the logs) go to BACKUP_DIR, or beside the dump
-# for `back`: nothing goes to a temporary folder.
+# What it deletes: no data of its own (no job deletes sensor data: sensors 0017 removed the readings' retention policy,
+# and `manage.py sensors_storage --check` fails on one); the revision triggers are dropped and made again (steps 3
+# and 6). Its files (facts, dumps, roles, the logs) go to BACKUP_DIR, or beside the dump for `back`: nothing goes to a
+# temporary folder.
 set -eu
 : "${DB_EXEC:?DB_EXEC: how to run a command in the database container}"
 DB_USER=${DB_USER:-balik}

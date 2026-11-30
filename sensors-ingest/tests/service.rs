@@ -93,7 +93,7 @@ impl Harness {
             received_at: t,
         };
         let ack = TestAck { id, log: self.log.clone(), shared: self.shared.clone() };
-        self.tx.send(Envelope { generation, qos0: false, msg, ack: Some(Box::new(ack)) }).await.unwrap();
+        self.tx.send(Envelope { generation, qos0: false, msg, ack: Some(Box::new(ack)), room: None }).await.unwrap();
     }
 
     async fn wait_acked(&self, n: usize) {
@@ -250,6 +250,33 @@ async fn a_message_that_breaks_its_batch_is_isolated_and_dead_lettered_and_the_r
         .unwrap()
         .get(0);
     assert_eq!(anchor, 4.0);
+}
+
+#[tokio::test]
+async fn a_batch_of_large_messages_is_committed_once_its_bytes_reach_the_bound() {
+    // A flood of large messages (a backlog refused as too old, each kept whole) closes its batch by bytes, long before
+    // its count or its time would: the writer's memory and a transaction stay bounded, and the acks keep flowing.
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let (fx, _) = plc(&a).await;
+    let mut s = settings(&url);
+    s.batch_ms = 60_000; // neither time ...
+    s.batch_max = 10_000; // ... nor count cuts these batches
+    s.batch_bytes = 200_000;
+    let mut h = start(s, fx.connection);
+    let (g, cfg) = h.ready().await;
+    let old = t0() - Duration::days(cfg.contract.late_limit_days + 1);
+    let pad = "x".repeat(60_000);
+    for i in 0..8u64 {
+        let at = old + Duration::seconds(i as i64);
+        h.send(g, i, "zz/plc", serde_json::json!({"ts": at.to_string(), "a": 1.0, "pad": pad}), t0()).await;
+    }
+    h.wait_acked(8).await;
+    assert!(h.shared.commits.load(Ordering::SeqCst) >= 2);
+    let log = h.stop().await;
+    assert_eq!(log.ids(), (0..8).collect::<Vec<_>>());
+    assert_eq!(count(&a, "SELECT count(*) FROM sensors_dead_letter WHERE reason = 'too_old'").await, 8);
 }
 
 #[tokio::test]

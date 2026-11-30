@@ -31,6 +31,9 @@ One page per farm, filled in at installation and kept current:
 - backup repository (address, not the keys), where `restic_password` and `django_audit_digest_key` are kept, the date
   of the last restore test and its result;
 - the sensor VPN range and the site gateways' names;
+- the sensor data's week-1 measurement (`manage.py sensors_storage --days 7`, the go-live checklist): the rows a day per
+  channel and for the farm, the bytes a row, the growth a day and the days until the disk reaches 80 %; measured again
+  when channels are added;
 - the go-live checklist, ticked, with the date and who ticked it.
 
 ## Many farms

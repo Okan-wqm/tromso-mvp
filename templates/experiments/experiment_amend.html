@@ -7,8 +7,7 @@
 {% block heading %}{{ heading_text }}{% endblock %}
 {% block content %}
 <div class="confirm">
-  <p class="confirm-question">{% blocktrans trimmed with tank=placement.unit.code replicate=placement.replicate group=placement.replicate.group.name first=placement.from_on|date:"DATE_FORMAT" last=placement.until_on|date:"DATE_FORMAT" %}{{ tank }} is in {{ replicate }} from {{ first }} to {{ last }}.{% endblocktrans %}</p>
-  <p>{% trans "The days it has been in the experiment stay as they are, and what it gave up to its last day stays in the figures. The replicate keeps its number. Its feeding assignment ends with it, and the new tank gets the diet of the group for its days." %}</p>
+  {% include "experiments/_amend_intro.html" %}
   <form method="post" action="{{ request.get_full_path }}" novalidate>
     {% csrf_token %}
     {{ form.version }}

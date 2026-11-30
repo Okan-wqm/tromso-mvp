@@ -1,0 +1,24 @@
+{% extends base_template %}
+{% load i18n %}
+{% comment %} The lead's Sharing page in the new look (experiments.resources.ExperimentSharingView, behind ?ui=next): the
+   classic page's three parts as plates, each the very partial the classic page includes (who may read it, who it is
+   shared with, a new share), so the two looks say the same words from one source. {% endcomment %}
+{% block title %}{% trans "Sharing" %}{% endblock %}
+{% block eyebrow %}{{ group }} · {{ object.code }}{% endblock %}
+{% block heading %}{% trans "Sharing" %}{% endblock %}
+{% block content %}
+<div class="ui-plates">
+<section class="ui-plate" data-span="12" aria-labelledby="sharing-audience">
+  <div class="ui-plate-head"><h2 id="sharing-audience">{% trans "Who may read it" %}</h2></div>
+  <div class="ui-plate-body">{% include "experiments/_sharing_audience.html" %}</div>
+</section>
+<section class="ui-plate" data-span="12" aria-labelledby="sharing-shares">
+  <div class="ui-plate-head"><h2 id="sharing-shares">{% trans "Shared with" %}</h2></div>
+  <div class="ui-plate-body">{% include "experiments/_sharing_shares.html" %}</div>
+</section>
+<section class="ui-plate" data-span="12" aria-labelledby="sharing-new">
+  <div class="ui-plate-head"><h2 id="sharing-new">{% trans "Share a part" %}</h2></div>
+  <div class="ui-plate-body">{% include "experiments/_sharing_form.html" %}</div>
+</section>
+</div>
+{% endblock %}

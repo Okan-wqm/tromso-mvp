@@ -14,11 +14,13 @@ from pathlib import Path
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 
+from ..forms import SystemForm
 from ..models import System, Tank
 from ..water import calculation, chemistry, read, services, sources
 from ..water.evaluate import Status
 from .helpers import point_of
 from .test_stock import make_unit
+from .test_water import WaterTestCase
 from .test_water_sources import SourcesCase
 
 D = Decimal
@@ -54,7 +56,8 @@ class SystemProbeTests(SourcesCase):
         self.provider.history.setdefault(key, {}).setdefault(code, []).append(item)
 
     def record(self, point, **values):
-        return services.record(self.user, point=point, measured_at=self.now - timedelta(minutes=30), source='manual',
+        """A typed sample at `point`, taken as the system's probe reads (fresh at its time), the oxygen basis required."""
+        return services.record(self.user, point=point, measured_at=self.now - timedelta(seconds=5), source='manual',
                                values={code: D(value) for code, value in values.items()}, require_basis=True)
 
     def test_the_write_door_never_stores_the_systems_salinity_for_a_salt_bath(self):
@@ -109,12 +112,14 @@ class SystemProbeTests(SourcesCase):
     def test_the_replay_and_the_trail_ask_the_same_rule(self):
         """(c) `system_salinity_serves`, what sensors/read.py and sensors/trail.py ask: never for the bath of a mixed
         loop, for its fresh unit, for the bath once the loop is all salted; never for a point (no system tier)."""
-        self.assertEqual((read.system_salinity_serves(self.t4), read.system_salinity_serves(self.t3)), (False, True))
+        def serves(unit):
+            return read.system_salinity_serves(Tank.objects.get(pk=unit.pk))
+        self.assertEqual((serves(self.t4), serves(self.t3)), (False, True))
         self.assertFalse(read.system_salinity_serves(self.mid3))
         Tank.objects.filter(pk=self.t3.pk).update(water_origin=Tank.WaterOrigin.SALT_ADDED)
-        self.assertTrue(read.system_salinity_serves(Tank.objects.get(pk=self.t4.pk)))
+        self.assertTrue(serves(self.t4))
         System.objects.filter(pk=self.ras2.pk).update(type=System.Type.FLOW_THROUGH)
-        self.assertFalse(read.system_salinity_serves(Tank.objects.get(pk=self.t3.pk)))
+        self.assertFalse(serves(self.t3))
 
     def test_a_mixed_loops_refusal_names_the_unit_with_no_salt(self):
         """R5-5: the bath's reason names T-03, the unit that keeps the loop's salinity off it."""
@@ -122,6 +127,93 @@ class SystemProbeTests(SourcesCase):
         context = read.Context([self.mid4], self.now - read.WINDOW)
         self.assertEqual(context._salinity_refused(self.mid4),
                          str(messages.salinity_not_assumed(7, ['T-04'], ['T-03'])))
+
+
+class WaterFlowTests(WaterTestCase):
+    """The owner's answer of 2026-11-30: a hatchery (or a nursery, or "other") may be recirculating or flow-through, so
+    its type alone cannot say how its water flows; `System.water_flow` says it (`System.water_layout`). RAS 1 a hatchery,
+    T-01 and T-02 with fish, the loop's salinity 3.0 ‰ measured two hours ago."""
+
+    def setUp(self):
+        super().setUp()
+        self.stock(self.t1)
+        self.stock(self.t2)
+        self.sample(self.loop, hours=2, salinity_ppt='3.0')
+
+    def hatchery(self, flow, salted=()):
+        System.objects.filter(pk=self.ras.pk).update(type=System.Type.HATCHERY, water_flow=flow)
+        Tank.objects.filter(pk__in=[unit.pk for unit in salted]).update(water_origin=Tank.WaterOrigin.SALT_ADDED)
+        return System.objects.get(pk=self.ras.pk)
+
+    def loops_of(self, unit):
+        point = point_of(Tank.objects.get(pk=unit.pk))
+        return read.Context([point], self.now - read.WINDOW).water_loops(point)
+
+    def test_a_recirculating_hatchery_serves_its_loop_salinity_to_every_unit(self):
+        system = self.hatchery(System.WaterFlow.RECIRCULATING)
+        self.assertEqual((system.water_layout, system.salinity_serves_all, system.salt_reaches_all),
+                         (System.Layout.RECIRCULATING, True, True))
+        self.assertEqual((self.loops_of(self.t1), self.loops_of(self.t2)), ([self.loop], [self.loop]))
+        self.sample(self.t1, hours=1, tan_mg_l='0.500', ph='7.00', temperature_c='12.0')
+        nh3 = self.unit_water(Tank.objects.get(pk=self.t1.pk)).get('nh3_n_mg_l')
+        self.assertIsNotNone(nh3.inputs_until['salinity_ppt'])          # the loop's, never fresh water's 0 (None)
+        # under the mixed-loop rule: T-02 salted alone, the loop's salinity is not its bath's
+        self.hatchery(System.WaterFlow.RECIRCULATING, salted=[self.t2])
+        self.assertEqual((self.loops_of(self.t1), self.loops_of(self.t2)), ([self.loop], []))
+
+    def test_a_flow_through_hatchery_keeps_salt_in_its_tank(self):
+        system = self.hatchery(System.WaterFlow.FLOW_THROUGH, salted=[self.t2])
+        self.assertEqual((system.water_layout, system.salinity_serves_all, system.salt_reaches_all),
+                         (System.Layout.SEPARATE, False, False))
+        self.assertEqual(read.assumed_salinities([point_of(Tank.objects.get(pk=self.t1.pk))])[self.mid1.pk], D(0))
+        self.assertEqual(read.one_water([Tank.objects.get(pk=self.t1.pk)]), [Tank.objects.get(pk=self.t1.pk)])
+        self.assertEqual(self.loops_of(self.t1), [])
+
+    def test_a_hatchery_with_nothing_stated_behaves_as_before(self):
+        """Not stated: salt counts as reaching every unit (no 0 assumed beside it), no salinity of the system serves."""
+        system = self.hatchery(System.WaterFlow.NOT_STATED, salted=[self.t2])
+        self.assertEqual((system.water_layout, system.salinity_serves_all, system.salt_reaches_all, system.water_flow_unstated),
+                         (System.Layout.NOT_STATED, False, True, True))
+        self.assertIsNone(read.assumed_salinities([point_of(Tank.objects.get(pk=self.t1.pk))])[self.mid1.pk])
+        self.assertEqual(self.loops_of(self.t1), [])
+
+    def test_the_type_says_it_where_it_means_it(self):
+        """A RAS is recirculating and a raceway separate water whatever `water_flow` holds; the model's clean leaves
+        none on them."""
+        for system_type, layout in ((System.Type.RAS, System.Layout.RECIRCULATING),
+                                    (System.Type.RACEWAY, System.Layout.SEPARATE)):
+            with self.subTest(type=system_type):
+                system = System(type=system_type, water_flow=System.WaterFlow.FLOW_THROUGH if layout ==
+                                System.Layout.RECIRCULATING else System.WaterFlow.RECIRCULATING)
+                self.assertEqual(system.water_layout, layout)
+                system.clean()
+                self.assertEqual(system.water_flow, System.WaterFlow.NOT_STATED)
+                self.assertFalse(system.water_flow_unstated)
+
+    def test_the_form_asks_the_water_flow_where_the_type_leaves_it_open(self):
+        system = System.objects.get(pk=self.ras.pk)
+        for system_type, asked in ((System.Type.HATCHERY, True), (System.Type.NURSERY, True), (System.Type.OTHER, True),
+                                   (System.Type.RAS, False), (System.Type.FLOW_THROUGH, False)):
+            with self.subTest(type=system_type):
+                form = SystemForm({'type': system_type}, instance=system)
+                self.assertEqual('water_flow' in form.fields, asked)
+        self.assertIn('salinity', str(System._meta.get_field('water_flow').help_text))
+
+    def test_the_system_list_asks_to_state_it(self):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+        boss = get_user_model().objects.create_superuser('boss', 'boss@example.com', 'x')
+        self.client.force_login(boss)
+        self.hatchery(System.WaterFlow.NOT_STATED)
+        for ui in ('classic', 'next'):
+            with self.subTest(ui=ui):
+                page = self.client.get(reverse('farm:system_list'), {'ui': ui})
+                self.assertContains(page, 'State the water flow of these systems')
+                self.assertContains(page, 'Water flow not stated')
+        self.hatchery(System.WaterFlow.RECIRCULATING)
+        page = self.client.get(reverse('farm:system_list'), {'ui': 'classic'})
+        self.assertNotContains(page, 'State the water flow of these systems')
+        self.assertContains(page, 'Recirculating')
 
 
 class OneRuleGuardTests(SimpleTestCase):
@@ -154,6 +246,32 @@ class OneRuleGuardTests(SimpleTestCase):
                         and isinstance(node.value, ast.Name) and node.value.id in ('where', 'each', 'places')):
                     found.add(function.name)
         self.assertEqual(found - set(self.READ_SYSTEM_TIER), set())
+
+    def test_nothing_but_the_system_model_switches_on_its_type_for_the_water(self):
+        """The owner's answer of 2026-11-30: the water layout is read of `System.water_layout` (`salt_reaches_all`,
+        `salinity_serves_all`, `separate_water`) only. No code but farm/models/system.py names a type of system
+        (`System.Type.RAS`, ...), its lists of types, or looks a system up by its type (`system__type`); the card rules of
+        a system type (monitoring) choose cards, not water, and name none."""
+        named = {'RECIRCULATING_TYPES', 'SEPARATE_WATER_TYPES', 'FLOW_STATED_TYPES'}
+        members = set(System.Type.names)
+        found = []
+        for path in sorted(ROOT.glob('*/**/*.py')):
+            relative = path.relative_to(ROOT).as_posix()
+            if relative.split('/')[0] in ('.venv', 'node_modules', '.build', '.git'):
+                continue
+            if (relative == 'farm/models/system.py' or '/tests/' in relative or '/migrations/' in relative
+                    or relative.startswith(('.venv/', 'node_modules/', '.build/')) or relative.endswith('tests.py')):
+                continue
+            tree = ast.parse(path.read_text(encoding='utf-8'))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Attribute) and (
+                        node.attr in named or node.attr in members and ast.unparse(node.value).endswith('System.Type')):
+                    found.append(f'{relative}:{node.lineno} {ast.unparse(node)}')
+                if isinstance(node, (ast.keyword, ast.Constant)):
+                    text = node.arg if isinstance(node, ast.keyword) else node.value
+                    if isinstance(text, str) and 'system__type' in text:
+                        found.append(f'{relative}:{getattr(node, "lineno", 0)} {text}')
+        self.assertEqual(found, [])
 
     def test_every_sensors_reader_of_tiers_and_a_salinity_asks_the_rule(self):
         for path in ('sensors/read.py', 'sensors/trail.py'):

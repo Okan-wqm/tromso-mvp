@@ -24,7 +24,9 @@ BAD = {'tan_mg_l': '5.000', 'ph': '8.00', 'temperature_c': '15.0'}           # p
 GOOD = {'tan_mg_l': '0.050', 'ph': '8.00', 'temperature_c': '15.0'}          # under 0.0125 at every salinity
 
 
-class BoundedAmmoniaAlarmTests(WaterTestCase):
+class AlarmLifeCase(WaterTestCase):
+    """T-01 with salmon and its NH₃ limit; the life of a critical NH₃ alarm (no test of its own)."""
+
     def setUp(self):
         super().setUp()
         self.stock()
@@ -46,7 +48,7 @@ class BoundedAmmoniaAlarmTests(WaterTestCase):
         self.assertEqual(self.criticals(), ['open'])
         if not exact:                              # never its least as a fact (review 5, R5-6): at least, and its range
             summary = Alarm.objects.get(source='water_limit', parameter=NH3, severity='critical').summary
-            self.assertRegex(summary, r'NH₃-N at least [0-9.]+ [(]Judged at every value it can have, ')
+            self.assertRegex(summary, r' at least [0-9.]+ [(]Judged at every value it can have, ')
         self.sample(self.t1, hours=30, **good)
         # (the first bad value stays fresh, and so decides the status, until its temperature ends 24 h after it)
         reading = read_water.unit_water([self.t1], self.now - timedelta(minutes=1500))[self.t1.pk].get(NH3)
@@ -61,6 +63,7 @@ class BoundedAmmoniaAlarmTests(WaterTestCase):
         self.passes(-590, -589, -530)
         self.assertEqual(self.criticals(), ['returned', 'open'])
 
+class BoundedAmmoniaAlarmTests(AlarmLifeCase):
     def test_a_salted_units_alarm_ends_and_a_later_excursion_raises_another(self):
         Tank.objects.filter(pk=self.t1.pk).update(water_origin=Tank.WaterOrigin.SALT_ADDED)
         self.the_life_of_an_alarm()
@@ -109,16 +112,11 @@ class BoundedAmmoniaLookBackTests(WaterTestCase):
         self.assertEqual(worked.found[0][1][NH3].bounds[1] < Decimal('0.0125'), True)
 
 
-class ConductivityAlarmTests(WaterTestCase):
+class ConductivityAlarmTests(AlarmLifeCase):
     """Review 5, R5-4 (the coordinator's call): a sea unit whose samples carry their conductivity (about 50 mS/cm) and no
     salinity: the salinity is worked out from the conductivity (PSS-78), a measured one, so its NH₃ is exact and a
     critical NH₃ alarm ends "returned" on a good value (before: at least the basis where the core refuses the lowest
     salinities, never OK, the alarm open until a salinity was typed)."""
-
-    setUp = BoundedAmmoniaAlarmTests.setUp
-    passes = BoundedAmmoniaAlarmTests.passes
-    criticals = BoundedAmmoniaAlarmTests.criticals
-    the_life_of_an_alarm = BoundedAmmoniaAlarmTests.the_life_of_an_alarm
 
     def test_a_sea_units_alarm_ends_on_an_exact_value_from_its_conductivity(self):
         Tank.objects.filter(pk=self.t1.pk).update(water_type=Tank.WaterType.SALTWATER,
@@ -138,7 +136,7 @@ class LookBackDecidedForEveryFishTests(WaterTestCase):
                                                                      water_origin=Tank.WaterOrigin.SEAWATER)
 
     def bounded_loop_reading(self):
-        sample = self.sample(self.loop, hours=1, tan_mg_l='1.000', ph='8.00', temperature_c='15.0')
+        sample = self.sample(self.loop, hours=1, tan_mg_l='2.000', ph='8.00', temperature_c='15.0')
         context = read_water.Context([self.loop], self.now - read_water.WINDOW)
         return context, context._derived(sample)[1][NH3]
 

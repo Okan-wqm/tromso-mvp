@@ -244,6 +244,7 @@ class OneWaterOfASystemTests(WaterTestCase):
         from ..models import System
         from ..water import services
         self.salt_t02(System.Type.RAS)
+        self.stock()                                    # T-01 holds fish: it counts (review 5, R5-5)
         self.sample(self.loop, hours=2, salinity_ppt='3.0')
         with self.assertRaises(ValidationError) as caught:
             services.record(self.user, point=self.mid2, measured_at=self.ago(hours=1), source='manual',
@@ -255,6 +256,7 @@ class OneWaterOfASystemTests(WaterTestCase):
 
     def test_a_salinity_at_the_loop_point_never_serves_a_unit_salt_was_added_to(self):
         from ..models import System
+        self.stock()                                    # T-01 holds fish: it counts (review 5, R5-5)
         self.loop_and_ammonia(self.t2)
         self.assertFalse(self.served_by_the_loop(self.t2, System.Type.RAS))         # T-02's bath is its own
 

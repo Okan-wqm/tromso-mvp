@@ -208,3 +208,54 @@ pub async fn run(opts: Options, mut shutdown: watch::Receiver<bool>) -> Result<(
     );
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn the_kept_wait_does_not_wait_when_nothing_is_kept() {
+        // REVIEW-impl-7 I7-3: a normal stop is not slowed by the wait
+        let shared = Shared::default();
+        let began = tokio::time::Instant::now();
+        assert_eq!(wait_kept(&shared, KEPT_WAIT).await, 0);
+        assert_eq!(began.elapsed(), Duration::ZERO);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_kept_wait_ends_as_soon_as_the_kept_messages_are_written() {
+        let shared = Arc::new(Shared::default());
+        shared.stripped.store(3, Ordering::SeqCst);
+        let writer = shared.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            writer.stripped.store(0, Ordering::SeqCst);
+        });
+        let began = tokio::time::Instant::now();
+        assert_eq!(wait_kept(&shared, KEPT_WAIT).await, 0);
+        let waited = began.elapsed();
+        assert!(waited >= Duration::from_secs(2) && waited <= Duration::from_millis(2100), "waited {waited:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_kept_wait_gives_up_at_its_limit_and_says_how_many_are_left() {
+        let shared = Shared::default();
+        shared.stripped.store(3, Ordering::SeqCst);
+        let began = tokio::time::Instant::now();
+        assert_eq!(wait_kept(&shared, Duration::from_secs(10)).await, 3);
+        let waited = began.elapsed();
+        assert!(waited >= Duration::from_secs(10) && waited <= Duration::from_millis(10_100), "waited {waited:?}");
+    }
+
+    #[tokio::test]
+    async fn the_stop_budget_holds_the_kept_wait_and_the_disconnects() {
+        // REVIEW-impl-7 I7-2: one deadline for the whole stop, inside the container's stop_grace_period (checked
+        // against both compose files by core/tests_deploy.py); the writer gets what the wait leaves, less the
+        // DISCONNECTs' share
+        assert!(KEPT_WAIT + DISCONNECT_TIME < STOP_BUDGET);
+        let now = tokio::time::Instant::now();
+        let deadline = now + STOP_BUDGET;
+        assert_eq!(share(deadline, now, DISCONNECT_TIME), STOP_BUDGET - DISCONNECT_TIME);
+        assert_eq!(share(deadline, deadline, DISCONNECT_TIME), Duration::ZERO, "past the deadline: nothing");
+    }
+}

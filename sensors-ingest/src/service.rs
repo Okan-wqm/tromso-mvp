@@ -719,7 +719,7 @@ mod tests {
         let room = Room::new(1000);
         let msg =
             Msg { connection_id: uuid::Uuid::nil(), topic: "t".into(), payload: vec![0; 600], received_at: Ts::now() };
-        let env = Envelope { generation: 0, qos0: true, msg, ack: None, room: room.take(600).await };
+        let env = Envelope { generation: 0, qos0: true, msg, ack: None, kept: None, room: room.take(600).await };
         assert_eq!(room.free(), 400);
         let mut batch = Batch::default();
         batch.push(env);
@@ -733,5 +733,45 @@ mod tests {
         assert_eq!(Room::new(usize::MAX).free(), usize::try_from(u32::MAX).unwrap());
         assert_eq!(Room::new(10).need(0), 1);
         assert_eq!(Room::new(10).need(50), 10);
+    }
+
+    fn writer(shared: Arc<Shared>) -> Writer {
+        let settings = Settings::new("host=unused");
+        Writer {
+            limiter: DeadLimiter::new(settings.dead_per_hour),
+            settings,
+            shared,
+            events: mpsc::unbounded_channel().0,
+            committed: HashMap::new(),
+            cfg: None,
+            client: None,
+            listener: None,
+            listen_client: None,
+            counter_base: None,
+            notices: None,
+        }
+    }
+
+    fn kept(shared: &Arc<Shared>, n: u8) -> Envelope {
+        let msg = Msg { connection_id: uuid::Uuid::nil(), topic: "t".into(), payload: vec![n], received_at: Ts::now() };
+        Envelope { generation: 0, qos0: false, msg, ack: None, kept: Some(Kept::new(Some(shared.clone()))), room: None }
+    }
+
+    #[test]
+    fn a_kept_message_is_written_with_its_committed_batch_and_lost_with_one_that_is_not() {
+        // REVIEW-impl-7 I7-1: `Shared::stripped` counts a kept message until its batch is committed (`applied`), and a
+        // batch dropped uncommitted (a database failure, a final batch that failed) counts its kept messages lost
+        let shared = Arc::new(Shared::default());
+        let mut committed = Batch::default();
+        committed.push(kept(&shared, 1));
+        let mut failed = Batch::default();
+        failed.push(kept(&shared, 2));
+        failed.push(kept(&shared, 3));
+        assert_eq!((shared.stripped.load(Ordering::SeqCst), failed.kept()), (3, 2));
+        writer(shared.clone()).applied(Output::default(), committed.settles);
+        assert_eq!((shared.stripped.load(Ordering::SeqCst), shared.kept_lost.load(Ordering::SeqCst)), (2, 0));
+        assert_eq!(shared.acked.load(Ordering::SeqCst), 0, "a kept message has no acknowledgement to send");
+        drop(failed);
+        assert_eq!((shared.stripped.load(Ordering::SeqCst), shared.kept_lost.load(Ordering::SeqCst)), (0, 2));
     }
 }

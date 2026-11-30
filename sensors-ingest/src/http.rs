@@ -184,6 +184,7 @@ mod tests {
             ("park_full", &s.shared.park_full),
             ("stale_acks", &s.shared.stale_acks),
             ("stripped", &s.shared.stripped),
+            ("kept_lost", &s.shared.kept_lost),
         ] {
             counter.store(4, Ordering::SeqCst);
             assert_eq!(call(&s, get("/healthz")).await.1[name], 4, "{name}");

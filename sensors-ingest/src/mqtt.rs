@@ -713,6 +713,7 @@ mod tests {
                 received_at: Ts::now(),
             },
             ack: if qos0 { None } else { Some(Box::new(Count(acks.clone()))) },
+            kept: None,
             room: None,
         }
     }
@@ -919,7 +920,7 @@ mod tests {
         let shared = Arc::new(Shared::default());
         let acks = Arc::new(AtomicU64::new(0));
         let (q, mut rx) = queue(1, 1000);
-        let parked = Arc::new(Parked::counted(shared.clone()));
+        let parked = Arc::new(Parked::counted(shared.clone(), Uuid::nil()));
         assert_eq!(parked.offer(&q, sized(false, &acks, 1), first(1), 0, &shared), Forwarded::Queued);
         assert_eq!(parked.offer(&q, sized(false, &acks, 5), first(5), 0, &shared), Forwarded::Parked);
         assert_eq!(parked.session(false), 1);
@@ -929,29 +930,76 @@ mod tests {
         assert_eq!(parked.offer(&q, sized(false, &acks, 5), resent(5), 1, &shared), Forwarded::Parked);
         let m = mover(&parked, &q, &shared);
         drop(rx.recv().await);
-        let (kept, fresh) = (rx.recv().await.unwrap(), rx.recv().await.unwrap());
-        assert!(kept.ack.is_none() && fresh.ack.is_some());
-        assert_eq!(parked.stripped(), 0, "written: no longer counted");
+        let (b, fresh) = (rx.recv().await.unwrap(), rx.recv().await.unwrap());
+        assert!(b.ack.is_none() && b.kept.is_some(), "kept: no acknowledgement, counted as the only copy");
+        assert!(fresh.ack.is_some() && fresh.kept.is_none());
+        assert_eq!(parked.stripped(), 0, "none left on the reader");
+        assert_eq!(shared.stripped.load(Ordering::SeqCst), 1, "queued, not written yet: still counted");
+        b.kept.unwrap().written();
         assert_eq!(shared.stripped.load(Ordering::SeqCst), 0);
         m.abort();
     }
 
     #[test]
-    fn kept_messages_are_counted_for_the_ingest_and_taken_back_when_their_reader_ends() {
+    fn kept_messages_are_counted_for_the_ingest_and_counted_lost_when_their_reader_ends() {
         // REVIEW-impl-6 I6-3: the clean stop waits for `Shared::stripped` to reach 0; a reader that ends (a hard stop)
-        // loses its kept messages and takes them out of the count
+        // loses its kept messages: REVIEW-impl-7 I7-1, they are counted lost (`kept_lost`, on /healthz), not only
+        // taken out of the count
         let shared = Arc::new(Shared::default());
         let acks = Arc::new(AtomicU64::new(0));
         let (q, _rx) = queue(1, 1000);
-        let parked = Parked::counted(shared.clone());
+        let parked = Parked::counted(shared.clone(), Uuid::nil());
         assert_eq!(parked.offer(&q, sized(false, &acks, 1), first(1), 0, &shared), Forwarded::Queued);
         assert_eq!(parked.offer(&q, sized(false, &acks, 2), first(2), 0, &shared), Forwarded::Parked);
         assert_eq!(parked.offer(&q, sized(false, &acks, 3), first(3), 0, &shared), Forwarded::Parked);
         assert_eq!(parked.session(false), 2);
         assert_eq!(parked.session(false), 0, "nothing more to strip");
         assert_eq!(shared.stripped.load(Ordering::SeqCst), 2);
+        assert_eq!(shared.kept_lost.load(Ordering::SeqCst), 0);
         drop(parked);
         assert_eq!(shared.stripped.load(Ordering::SeqCst), 0);
+        assert_eq!(shared.kept_lost.load(Ordering::SeqCst), 2, "lost with their reader, and counted");
+    }
+
+    #[tokio::test]
+    async fn a_kept_message_is_counted_until_its_batch_is_written_not_until_it_is_queued() {
+        // REVIEW-impl-7 I7-1 (b): counted only until queued, a kept message that the final commit then failed, or that
+        // the writer dropped as stale, was gone with nothing said, and the clean stop's wait ended before it was
+        // written. It is counted until written, and counted lost when dropped unwritten.
+        let shared = Arc::new(Shared::default());
+        let acks = Arc::new(AtomicU64::new(0));
+        let (q, mut rx) = queue(1, 1000);
+        let parked = Arc::new(Parked::counted(shared.clone(), Uuid::nil()));
+        assert_eq!(parked.offer(&q, sized(false, &acks, 1), first(1), 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 2), first(2), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 3), first(3), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.session(false), 2);
+        let m = mover(&parked, &q, &shared);
+        drop(rx.recv().await);
+        let b = rx.recv().await.unwrap();
+        let c = rx.recv().await.unwrap();
+        assert_eq!(parked.stripped(), 0, "none left on the reader");
+        assert_eq!(shared.stripped.load(Ordering::SeqCst), 2, "queued, not written: still the only copy");
+        b.kept.unwrap().written(); // its batch committed
+        assert_eq!((shared.stripped.load(Ordering::SeqCst), shared.kept_lost.load(Ordering::SeqCst)), (1, 0));
+        drop(c); // its batch not committed, or dropped as stale
+        assert_eq!((shared.stripped.load(Ordering::SeqCst), shared.kept_lost.load(Ordering::SeqCst)), (0, 1));
+        assert_eq!(acks.load(Ordering::SeqCst), 0, "a kept message is never acknowledged");
+        m.abort();
+    }
+
+    #[test]
+    fn the_parked_bound_is_counted_and_said_once_an_episode() {
+        // REVIEW-impl-7 I7-3 (I6-5): over the bound, under it, over again: one episode until the list is seen empty;
+        // then the next time over is a new one
+        let mut state = Serving { link: 0, open: true, disconnecting: false, at_bound: false };
+        let seen: Vec<Episode> =
+            [(true, false), (true, false), (false, false), (true, false), (false, true), (false, true), (true, false)]
+                .into_iter()
+                .map(|(over, empty)| state.bound(over, empty))
+                .collect();
+        use Episode::{Began, Ended, Same};
+        assert_eq!(seen, [Began, Same, Same, Same, Ended, Same, Began]);
     }
 
     #[tokio::test]
@@ -1141,7 +1189,7 @@ mod tests {
     #[test]
     fn the_parked_gauge_is_taken_back_when_the_reader_ends() {
         let shared = Arc::new(Shared::default());
-        let mut gauge = Gauge { shared: shared.clone(), pick: parked_of, shown: 0 };
+        let mut gauge = Gauge { shared: shared.clone(), shown: 0 };
         gauge.set(5);
         gauge.set(3);
         assert_eq!(shared.parked.load(Ordering::SeqCst), 3);

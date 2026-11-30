@@ -197,6 +197,26 @@ class DeadLetterTests(SensorsCase):
         self.assertEqual(self.client.get(short).content, b'<script>alert(1)</script>\xff')
         self.assertNotContains(self.client.get(reverse('sensors:dead_letters')), short)      # nothing cut: no link
 
+    def test_the_list_fetches_only_the_bytes_it_shows(self):
+        """REVIEW-impl-4 I6: a page of a hundred too-old letters would fetch up to 6.4 MB if each came whole; the list
+        asks the database for the first 4096 bytes and the stored length only."""
+        from django.test.utils import CaptureQueriesContext
+        whole = bytes(range(256)) * 256
+        now = timezone.now()
+        DeadLetter.objects.create(
+            connection_id=self.connection.pk, topic='farm/old', reason='too_old',
+            payload_sha256=hashlib.sha256(whole).hexdigest(), payload=whole, payload_len=len(whole), first_at=now,
+            last_at=now)
+        with CaptureQueriesContext(connection) as seen:
+            self.assertContains(self.client.get(reverse('sensors:dead_letters')), whole[:4096].hex())
+        listed = [query['sql'] for query in seen.captured_queries
+                  if 'FROM "sensors_dead_letter"' in query['sql'] and 'COUNT(' not in query['sql'].upper()]
+        self.assertTrue(listed)
+        for sql in listed:
+            rest = sql.replace('SUBSTRING("sensors_dead_letter"."payload", 1, 4096)', '').replace(
+                'LENGTH("sensors_dead_letter"."payload")', '')
+            self.assertNotIn('"payload"', rest, sql)
+
     def test_the_whole_message_needs_the_right_to_read_dead_letters(self):
         stranger = get_user_model().objects.create_user('stranger', 'stranger@example.com', 'x')
         self.client.force_login(stranger)

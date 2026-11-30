@@ -36,7 +36,9 @@ export function islandPage(name: string, props: unknown, theme: string, language
 
 /** A server of /page/<theme>/<language> (the page `page` gives) and the style sheets, fonts, gallery build and axe. With
  * `posts`, every POST's body is kept there, in the order the server read them, and answered with an empty page: what a
- * browser really sent, whatever the engine (a request the browser cancelled before sending is not there). */
+ * browser really sent, whatever the engine (a request the browser cancelled before sending is not there). A draft refresh
+ * (a body with the `_draft` marker) is answered two seconds late, as on a slow floor network: a press that follows it
+ * meets a draft still loading (review D3-1: Gecko then refuses the press). */
 export function serve(page: (theme: string, language: string) => string, posts?: string[]): Promise<Server> {
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
@@ -46,8 +48,11 @@ export function serve(page: (theme: string, language: string) => string, posts?:
       request.on('data', (chunk: Buffer) => { body += chunk.toString('utf8'); });
       request.on('end', () => {
         posts.push(body);
-        response.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
-        response.end('<!doctype html><title>posted</title><p id="posted">posted</p>');
+        setTimeout(() => {
+          if (response.destroyed) return;
+          response.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
+          response.end('<!doctype html><title>posted</title><p id="posted">posted</p>');
+        }, body.includes('_draft=') ? 2000 : 0);
       });
       return;
     }

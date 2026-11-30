@@ -86,6 +86,7 @@ async function savesWin(t: TestContext, engine: Browser, name: string) {
         const bodies = await saved(page.posted);
         assert.ok(bodies.length, 'a POST reached the server');
         assert.doesNotMatch(bodies.at(-1) ?? '', /_draft=/, `the save is no draft: ${bodies.join(' | ')}`);
+        assert.deepEqual(bodies.filter((body) => body.includes('_draft=')), [], 'no draft started under the press');
         assert.match(bodies.at(-1) ?? '', /avg_weight_g=61/);
       } finally {
         await page.close();
@@ -100,6 +101,7 @@ async function savesWin(t: TestContext, engine: Browser, name: string) {
       const bodies = await saved(page.posted);
       assert.ok(bodies.length, 'a POST reached the server');
       assert.doesNotMatch(bodies.at(-1) ?? '', /_draft=/, `the press is no draft: ${bodies.join(' | ')}`);
+      assert.deepEqual(bodies.filter((body) => body.includes('_draft=')), [], 'no draft started under the press');
       assert.match(bodies.at(-1) ?? '', /add=factor/);
       assert.match(bodies.at(-1) ?? '', /factors-0-name=Diet/);
     } finally {

@@ -15,9 +15,10 @@
 # A job has JOBS_TIMEOUT_SECONDS (300) at most: then it is sent SIGTERM, and SIGKILL KILL_GRACE seconds later, and
 # counts as failed, so a job that hangs holds the others up for that long and no longer. Five minutes: the longest of
 # these jobs is the probe days' catch-up after the jobs were stopped, measured on the go-live stack (deploy/ci/stack.sh
-# catchup: 60 days of one probe read every minute, a course in force judged at every day, closed in one run in 21 s on
-# a GitHub runner, the run's own start included: 353 ms a day, the slowest step 0.2 s, run 46418101504); it stops
-# itself at four fifths of the limit and goes on at the next turn, so no backlog needs more; the closing names each day before it begins and its time after, and a time-out of it says that the day it was
+# catchup: 60 days of one probe read every minute, a course in force judged at every day, closed in one run in 10 to
+# 21 s on GitHub runners, the run's own start included: 160 to 350 ms a day, the slowest step 0.1 to 0.2 s); it stops
+# itself at four fifths of the limit and goes on at the next turn, so no backlog needs more; the closing names each
+# day before it begins and its time after, and a time-out of it says that the day it was
 # in never fits (a single day longer than the limit is rolled back at every turn: the limit must be raised). The limit
 # ends well inside the staleness below, so a hang is said as that job's failure, by name.
 # A failing job (an exit other than 0, or its time up) is logged, its marker written (STATE/jobs.failed.<job>: how it

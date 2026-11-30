@@ -10,13 +10,14 @@ from .equipment import Equipment, EquipmentSystem, EquipmentType, FeederCalibrat
 from .feed import Feed, FeedSuitability
 from .feeding import FeedingRecord
 from .feeding_protocol import FeedingProtocol, ProtocolAssignment, ProtocolBand, ProtocolRate
+from .temperature_profile import TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint
 from .handling import HandlingAcknowledgement, HandlingRule, WithdrawalAcknowledgement
 from .harvest import HandlingPlanItem, HarvestRecord, ProductionPlan, SlaughterFacility
 from .health import HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Treatment, WithdrawalFloor
 from .production_department import ProductionDepartment
 from .site import Site, SiteContact
 from .species import Species
-from .stock import Batch, DeliveryRecord, EscapeRecord, OpeningBalance, StockMovement, StockOperation
+from .stock import Batch, DeliveryRecord, EscapeRecord, OpeningBalance, StockMovement, StockOperation, WeightSource
 from .supplier import Supplier, SupplierContact
 from .system import System
 from .tank import Tank
@@ -29,5 +30,6 @@ __all__ = [
     'HealthEvent', 'LiceCount', 'Medicine', 'MedicineWithdrawal', 'OpeningBalance', 'ProductionDepartment', 'ProductionPlan', 'ProtocolAssignment',
     'ProtocolBand', 'ProtocolRate', 'SamplingPoint', 'Site', 'SiteContact', 'SlaughterFacility', 'Species', 'StockMovement',
     'StockOperation', 'Supplier', 'SupplierContact', 'System', 'Tank', 'Treatment', 'WaterFreshness', 'WaterLimit',
-    'WaterMeasurement', 'WithdrawalAcknowledgement', 'ProbeDay', 'ProbeDayClosing', 'WithdrawalFloor',
+    'TemperatureProfile', 'TemperatureProfileAssignment', 'TemperatureProfilePoint', 'WaterMeasurement', 'WeightSource',
+    'WithdrawalAcknowledgement', 'ProbeDay', 'ProbeDayClosing', 'WithdrawalFloor',
 ]

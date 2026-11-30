@@ -67,6 +67,7 @@ WRITE_PATHS = {
     'core/accountmail.py': "the account e-mails' outbox (README, Email)",
     'core/erasure.py': "a stranger's address erased from the log (manage.py erase_stranger_address, docs/erasure.md)",
     'farm/feeding/protocols.py': 'the feeding protocols and their tables',
+    'farm/feeding/profiles.py': 'the temperature profiles: Duplicate, a draft copy with its points',
     'farm/feeding/assignments.py': "the protocols' assignments",
     'farm/handling/check.py': 'the handling acknowledgements',
     'farm/water/points.py': 'the sampling points',
@@ -78,6 +79,8 @@ WRITE_PATHS = {
 MODEL_WRITERS = ('save', 'delete', 'soft_delete', '_write', 'restore', 'note')
 # (d) {module: (ceiling, reason)}: writes outside (a) to (c), counted per module. Lower a ceiling with a fix, never raise it.
 WRITES_ALLOWED = {
+    'core/versions.py': (2, "the versions brought in step with a kept table's rows after its triggers were gone (resync, "
+                            'run by the repair, manage.py core_rev_repair): the database writes them otherwise'),
     'core/language.py': (1, "a person's language, their own profile's one field (core.language.set_language)"),
     'core/readlog.py': (2, 'the read log (core.AccessEvent): who read which confidential record, its one write path, '
                            'called by core.sealing where a read happens (one row, or one statement for a page)'),
@@ -131,8 +134,8 @@ READS_ALLOWED = {
     ('farm/feeding/read.py', 'Batch'): 4,
     ('farm/feeding/read.py', 'StockMovement'): 4,
     ('farm/feeding/views.py', 'Batch'): 6,
-    ('farm/forms/feeding_protocol.py', 'Batch'): 4,
-    ('farm/forms/feeding_protocol.py', 'StockMovement'): 2,
+    ('farm/forms/assignment.py', 'Batch'): 4,
+    ('farm/forms/assignment.py', 'StockMovement'): 2,
     ('farm/forms/harvest.py', 'Batch'): 5,
     ('farm/forms/health.py', 'HealthEvent'): 1,
     ('farm/forms/stock.py', 'HealthEvent'): 1,
@@ -158,7 +161,7 @@ READS_ALLOWED = {
     ('farm/models/tank.py', 'StockMovement'): 2,
     ('farm/models/water_point.py', 'WaterMeasurement'): 2,
     ('farm/resources/feed.py', 'FeedingRecord'): 2,
-    ('farm/resources/feeding_protocol.py', 'Batch'): 3,
+    ('farm/resources/assignment_tab.py', 'Batch'): 3,
     ('farm/resources/harvest_plan.py', 'StockMovement'): 1,
     ('farm/resources/health_event.py', 'HealthEvent'): 5,
     ('farm/resources/medicine.py', 'Treatment'): 2,
@@ -300,6 +303,8 @@ LOW_LEVEL_ALLOWED = {
     'experiments/services.py': (2, "an experiment's design rows renamed out of the way and touched (_park, _touch), "
                                    'given by model inside save_design'),
     'farm/equipment_types.py': (2, "the equipment types' catalogue on the historical model (a migration's RunPython)"),
+    'farm/feeding/assignments.py': (1, "an assignment row ended (end): a feeding protocol's or a temperature profile's "
+                                       '(the shared farm.models.assignment.TargetedAssignment), neither service-written'),
     'farm/health/withdrawal.py': (2, "the what-if of a moved or restored record: the record's own row put as it would "
                                      'be, through its plain manager, inside a savepoint that is always rolled back '
                                      '(weighing a write, weighing a restore); never a write that stays'),
@@ -652,8 +657,9 @@ LEDGER_COLUMNS = {'count_delta': 'present', 'amount_kg': 'given'}
 NON_LITERAL_SQL = {
     'alarms/changes.py': (1, "the worker's look at the sensors' state (CHANNELS: a SELECT)"),
     'core/database.py': (3, "the database viewer's catalogue reads (COLUMNS_SQL, CONSTRAINTS_SQL, INDEXES_SQL)"),
-    'core/operations.py': (2, "the migration operations' own DDL (Statements, the base of TrackRev, KeepRows and "
-                              "DefinerTrigger), run by migrate"),
+    'core/operations.py': (4, "the migration operations' own DDL (Statements, the base of TrackRev, KeepRows, "
+                              "DefinerTrigger and KeepVersions), and the versions' rewrite (RewriteVersions), run by "
+                              'migrate'),
     'core/rev.py': (2, "the revision triggers' repair replaying the migration's DDL (manage.py core_rev_*), and the "
                        "TimescaleDB update's look for constraint triggers on hypertables (a SELECT)"),
     'sensors/management/commands/sensors_ingest_role.py': (2, "the ingest role's ALTER ROLE through psycopg's sql "

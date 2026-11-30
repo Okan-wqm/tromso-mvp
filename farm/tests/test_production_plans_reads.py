@@ -8,6 +8,7 @@ two of them on different dates, Oslo's midnight on both sides. The farm has fish
 fish held apart (F-05) and moved beside the stock, a species' rule beside the default rule, feedings exactly 30 and 31
 days old, a unit emptied on the day and one filled on it, and purges in degree-days; and the page's queries must not
 grow with its rows (verification of wip/plans-perf, finding 1)."""
+import uuid
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from unittest import mock
@@ -17,6 +18,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from core import platform
+from core.models import PlatformSettings
 from core.testing import FrozenClock
 
 from .. import withdrawal_gate
@@ -26,14 +28,15 @@ from ..handling import check, fasting
 from ..handling.fasting import DAY
 from ..health import services as health_services
 from ..models import (
-    HandlingRule, Medicine, MedicineWithdrawal, ProductionDepartment, ProductionPlan, Site, System, Tank,
-    WaterMeasurement,
+    FeedingProtocol, HandlingPlanItem, HandlingRule, Medicine, MedicineWithdrawal, ProductionDepartment, ProductionPlan,
+    ProtocolAssignment, ProtocolBand, ProtocolRate, Site, StockOperation, System, Tank, TemperatureProfile,
+    TemperatureProfileAssignment, TemperatureProfilePoint, WaterMeasurement,
 )
 from ..models.site import zone_of
 from ..stock import read as stock_read, services as stock_services
 from ..stock.dates import local_today
 from ..water.degree_days import BatchWater
-from .helpers import going_on, may_record, point_of, role
+from .helpers import going_on, may_record, point_of, recorded_at, role
 from .test_feeding import FeedingTestCase
 from .test_harvest import HARVEST_KEEPER
 from .test_stock import make_unit
@@ -332,19 +335,41 @@ del _name, _now, _days
 
 class BudgetTests(Fixtures, FeedingTestCase):
     """The page's queries do not grow with its rows: every unit stocked, fed, measured, held by a degree-day withdrawal
-    and with a target, so each row reads every part (the withdrawal, the purge in degree-days, the last feeding, the
-    forecast)."""
+    and with a target, fed by a feeding protocol and planned at a temperature profile (a unit's row on half the units,
+    a whole batch's on the others), so each row reads every part (the withdrawal, the purge in degree-days, the last
+    feeding, the forecast with its profile)."""
 
-    CEILING = 65          # measured 55 at 3 and at 9 units (2026-11-22); 63 since the degree-days read the closed probe days
-                          # (2026-11-27: the last closing of each clock and the probe days per water read, one water read
-                          # whatever day each batch came, never the sensors' readings); raised with the branch's review
-                          # (REVIEW-2 approved the raise after N-3), never without one
+    # measured 55 at 3 and at 9 units (2026-11-22); 63 since the degree-days read the closed probe days (2026-11-27,
+    # REVIEW-2 of wip/degree-days approved a ceiling of 65). With a feeding protocol and a temperature profile on every
+    # row (main's fixture has neither), measured 68 at 3 and at 9 units on 2026-11-28: flat. Main at 899e07db measures 63
+    # on its fixture; the queries more, each named by its SQL (CI runs 46086880562, main, and 46087652437, this branch):
+    #   +1 temperature_profile_assignments: the profiles' rows in force (read.profile_assignments);
+    #   +1 temperature_profile_points: their points (read.profiles);
+    #   +3 feeding_protocols, feeding_protocol_bands, feeding_protocol_rates: the protocols' tables (read.tables, one
+    #      query and two prefetches; main's fixture assigns no protocol, so it reads no table);
+    #   +1 water_freshness: the freshness rules, read once the protocol's ration asks a day's temperature (main's
+    #      fixture never asks one);
+    #   -1 handling_plan_items: the fasts are read once, by the walk's policy for the days ahead too (main read them a
+    #      second time for its forecasts).
+    # 63 + 6 - 1 = 68, each once a page whatever its rows (review 1 of the production plan, M2). Never raised without a
+    # review.
+    CEILING = 68
 
     def setUp(self):
         super().setUp()
         self.user.groups.add(role('Harvest keeper', *HARVEST_KEEPER))
         self.purge(72, Decimal(30))
         self.slow = self.medicine('Slow vet.', degree_days=150)
+        self.protocol = FeedingProtocol.objects.create(name='Budget plan', species=self.salmon,
+                                                       expected_fcr=Decimal('1.00'), status='active')
+        band = ProtocolBand.objects.create(protocol=self.protocol, min_weight_g=0, max_weight_g=None, feed=self.feed,
+                                           meals_per_day=4)
+        for column, sfr in (('8', '1.00'), ('12', '2.00')):
+            ProtocolRate.objects.create(band=band, temperature_c=Decimal(column), sfr_pct=Decimal(sfr))
+        self.profile = TemperatureProfile.objects.create(name='Budget profile', species=self.salmon, status='active')
+        for weight, temperature in ((0, '9'), (1000, '11')):
+            TemperatureProfilePoint.objects.create(profile=self.profile, weight_g=weight,
+                                                   temperature_c=Decimal(temperature))
 
     def farm_of(self, count, mixed=False):
         """`count` units more, each with its batch: stocked 12 days ago, or with `mixed` the batches of one call each on a
@@ -355,6 +380,12 @@ class BudgetTests(Fixtures, FeedingTestCase):
         for n, unit in enumerate(units):
             batch = self.stock(unit, count=500, weight='100', days_ago=12 + (n if mixed else 0))
             ProductionPlan.objects.create(batch=batch, target_weight_g=Decimal(4000))
+            first = local_today(unit) - timedelta(days=12)
+            ProtocolAssignment.objects.create(protocol=self.protocol, batch=batch, valid_from=first, group_id=uuid.uuid4())
+            even = len(self.made) % 2 == 0
+            TemperatureProfileAssignment.objects.create(profile=self.profile, unit=unit if even else None,
+                                                        batch=None if even else batch, valid_from=first,
+                                                        group_id=uuid.uuid4())
             self.record(kilos='0.2', unit=unit, days_ago=2, time=time(18))
             self.warm(unit, 1, 2, 3)
         self.treat(self.slow, units, 5)
@@ -391,6 +422,84 @@ class BudgetTests(Fixtures, FeedingTestCase):
         decides = {row['earliest'].decides for row in self.client.get(reverse('farm:productionplan_list'))
                    .context['objects'] if row['share'] and row['unit'].pk in made}
         self.assertEqual(decides, {'withdrawal'})
+        # and every row's plan ran on its profile (none stopped before a day was planned)
+        listed = [row for row in self.client.get(reverse('farm:productionplan_list')).context['objects']
+                  if row['share'] and row['unit'].pk in made]
+        self.assertTrue(all(row['forecast'].profiles == (self.profile,) for row in listed))
+
+
+class GrowthPlanBudgetTests(Fixtures, FeedingTestCase):
+    """The growth plan page and its file at a 365-day horizon, from today and from a past start: their queries do not
+    grow with the batch's measured points (review 1, M2) nor with its planned harvests and transports, open or done
+    (review 2, M6: the past start reads their operations once), and the days ahead read nothing (the walk of the days
+    is pure: the temperature is the profile's or the one held). The batch has a temperature profile with its points, so
+    the past start reads the profiles' versions too."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.groups.add(role('Harvest keeper', *HARVEST_KEEPER))
+        PlatformSettings.objects.update(plan_horizon_days=365)
+        self.unit = make_unit('G-01', self.hall)
+        self.fish = self.stock(self.unit, count=1000, weight='50', days_ago=30)
+        protocol = FeedingProtocol.objects.create(name='Budget plan', species=self.salmon,
+                                                  expected_fcr=Decimal('1.00'), status='active')
+        band = ProtocolBand.objects.create(protocol=protocol, min_weight_g=0, max_weight_g=None, feed=self.feed,
+                                           meals_per_day=4)
+        for column, sfr in (('8', '1.00'), ('12', '2.00')):
+            ProtocolRate.objects.create(band=band, temperature_c=Decimal(column), sfr_pct=Decimal(sfr))
+        ProtocolAssignment.objects.create(protocol=protocol, batch=self.fish, valid_from=self.day(30),
+                                          group_id=uuid.uuid4())
+        profile = TemperatureProfile.objects.create(name='Budget profile', species=self.salmon, status='active')
+        for weight, temperature in ((0, '9'), (1000, '11')):
+            TemperatureProfilePoint.objects.create(profile=profile, weight_g=weight, temperature_c=Decimal(temperature))
+        TemperatureProfileAssignment.objects.create(profile=profile, batch=self.fish, valid_from=self.day(30),
+                                                    group_id=uuid.uuid4())
+        self.warm(self.unit, 29, 1)
+        recorded_at(datetime.now(UTC) - timedelta(days=31))   # the protocol and its row as made then (core.versions)
+        self.weighed = []
+
+    def weigh(self, count):
+        for _n in range(count):
+            day = self.day(28 - 3 * len(self.weighed))
+            stock_services.record_weighing(self.user, unit=self.unit, batch=self.fish, day=day,
+                                           avg_weight_g=Decimal(50 + len(self.weighed)))
+            self.weighed.append(day)
+
+    def plan(self, count):
+        """`count` planned transports more, every other one done (its operation recorded), all made 31 days ago."""
+        for _n in range(count):
+            n = HandlingPlanItem.objects.filter(unit=self.unit).count()
+            done = None
+            if n % 2:
+                with withdrawal_gate.opened('test fixture: an operation that fulfils a plan, straight in the database'):
+                    done = StockOperation.objects.create(kind='transfer', date=self.day(-10 - n))
+            HandlingPlanItem.objects.create(kind='transport', date=self.day(-10 - n), unit=self.unit, batch=self.fish,
+                                            operation=done)
+        recorded_at(datetime.now(UTC) - timedelta(days=31))
+
+    def counts(self):
+        url = reverse('farm:production_plan', args=[self.unit.pk, self.fish.pk])
+        found = []
+        for query in ({}, {'format': 'csv'}, {'from': self.weighed[0].isoformat()},
+                      {'from': self.weighed[0].isoformat(), 'format': 'csv'}):
+            self.client.get(url, query)                              # warm what a first request loads once
+            with CaptureQueriesContext(connection) as log:
+                response = self.client.get(url, query)
+            self.assertEqual(response.status_code, 200)
+            found.append(len(log))
+        return found
+
+    def test_the_page_and_its_file_cost_the_same_at_three_and_at_nine_measured_points_and_planned_handlings(self):
+        self.weigh(3)
+        self.plan(2)
+        small = self.counts()
+        self.weigh(6)
+        self.plan(6)
+        large = self.counts()
+        self.assertEqual(small, large)
+        url = reverse('farm:production_plan', args=[self.unit.pk, self.fish.pk])
+        rows = self.client.get(url, {'format': 'csv'}).content.decode().splitlines()
+        self.assertEqual(len(rows), 1 + 1 + 365)                    # the heading, the start, every day of the horizon
 
 
 class WaterOnAnotherClockTests(FrozenClock, FeedingTestCase):

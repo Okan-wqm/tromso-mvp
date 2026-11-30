@@ -63,4 +63,24 @@ SCREENS = {
         read=no('read by the code that proves a stored figure still valid; the database viewer shows the table'),
         columns={'*': system('moved by the revision triggers (core.operations.TrackRev)')},
     ),
+    'RowVersion': Screen(
+        create=no('written by the database: a trigger of each kept table opens a version when a row is made or '
+                  'changed (core.versions)'),
+        edit=no('written by the database: the trigger closes a version when its row is changed or deleted; the app '
+                'may not write the table'),
+        delete=no('kept: what a row was is never forgotten'),
+        read=no('read by the plan from a past start, by the rows\' ids (core.versions.as_of); the database viewer '
+                'shows the table with its values masked and without the versions of a row the viewer may not see'),
+        columns={'*': system('written by the versions\' triggers (core.operations.version_triggers, each function a '
+                             'DefinerTrigger)')},
+    ),
+    'KeptTable': Screen(
+        create=no('written by the migration that keeps a table, once its triggers are made: KeepVersions after '
+                  'core.operations.version_triggers'),
+        edit=no('the moment a table\'s keeping began does not change'),
+        delete=no('removed only by that migration going back'),
+        read=no('read by the plan from a past start, which says where the rows\' history begins '
+                '(core.versions.kept_since)'),
+        columns={'*': system('written by the keeping migration')},
+    ),
 }

@@ -195,9 +195,11 @@ function uncut(tab: Page): Promise<string[]> {
         'h3, .monitor-state-word, dd b, [data-old], dt .monitor-beside, .monitor-figure, .monitor-bound, .monitor-card-fish'))) {
         if (!node.offsetParent) continue;
         // (the other unit and "old" give way WHOLE where a tile's label cannot hold them beside the parameter's name:
-        // wrapped onto the line the label hides, never cut; REVIEW-FINAL-4 F4-5)
+        // wrapped onto the line the label hides, never cut; REVIEW-FINAL-4 F4-5), but never an other unit that carries
+        // the tile's alert (its shape stands before the name): "old" gives way before it (REVIEW-FINAL-5 F5-1)
         const line = node.parentElement?.tagName === 'DT' ? node.parentElement.getBoundingClientRect() : null;
-        if (line && node.getBoundingClientRect().top >= line.bottom - 1) continue;
+        const alerting = node.matches('.monitor-beside') && Boolean(node.parentElement?.querySelector('.monitor-label .monitor-shape'));
+        if (line && !alerting && node.getBoundingClientRect().top >= line.bottom - 1) continue;
         const own = node.getBoundingClientRect();
         const cut = (node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).overflowX !== 'visible')
           || (node.scrollHeight > node.clientHeight + 1 && getComputedStyle(node).overflowY !== 'visible');
@@ -613,6 +615,16 @@ function labelsWhole(tab: Page): Promise<string[]> {
       const tile = label.closest('dl')?.getBoundingClientRect();
       if (label.scrollWidth > label.clientWidth + 1 || (tile && (box.right > tile.right + 1.5 || box.left < tile.left - 1.5))) {
         wrong.push(`${code}: "${(label.textContent ?? '').trim()}" is cut`);
+      }
+      // the other unit that carries the tile's alert (its shape before the name) is in sight, whole (REVIEW-FINAL-5 F5-1:
+      // TW-08's critical 47.5 % gave way on the wall while "old" stayed)
+      const beside = label.parentElement?.querySelector<HTMLElement>(':scope > .monitor-beside');
+      const line = label.parentElement?.getBoundingClientRect();
+      if (beside && label.querySelector('.monitor-shape') && line) {
+        const own = beside.getBoundingClientRect();
+        if (own.top < line.top - 1 || own.bottom > line.bottom + 1 || own.right > line.right + 1.5) {
+          wrong.push(`${code}: its alerting "${(beside.textContent ?? '').trim()}" is not in sight`);
+        }
       }
     }
     return wrong;
@@ -1256,21 +1268,39 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
       await tab.close();
     });
 
-    await t.test('a value tile names its parameter whole: the other unit and "old" give way first (REVIEW-FINAL-4 F4-5)', async () => {
+    await t.test('a value tile names its parameter whole: a neutral other unit, then "old", give way first; an alerting one never (REVIEW-FINAL-4 F4-5, REVIEW-FINAL-5 F5-1)', async () => {
       mode = 'cards';
+      const wrong: string[] = [];
       for (const [key, width, height] of [['small-en', 1440, 900], ['small-en', 1920, 1080], ['small-en', 390, 900],
                                           ['small-nb', 1440, 900], ['small-tr', 1440, 900], ['small-classic-en', 1440, 900],
                                           ['small-classic-en', 390, 900], ['wall-en', 1920, 1080], ['wall-nb', 1920, 1080],
                                           ['wall-classic-en', 1920, 1080], ['wall-board-en', 1920, 1080], ['big-en', 1440, 900],
-                                          ['wall-big-en', 1920, 1080], ['wall-big-classic-en', 1920, 1080]] as const) {
+                                          ['wall-big-en', 1920, 1080], ['wall-big-classic-en', 1920, 1080],
+                                          ['wall-en', 390, 844], ['wall-classic-en', 390, 844]] as const) {
         const { tab } = await open(key, width, height);
         await tab.waitForSelector('.monitor-grid[data-poll-state="live"] > .monitor-card');
-        assert.deepEqual(await labelsWhole(tab), [], `${key} at ${width} px`);
+        wrong.push(...(await labelsWhole(tab)).map((each) => `${key} at ${width} px: ${each}`));
+        if (key.startsWith('wall-') && !key.startsWith('wall-big') && !key.startsWith('wall-board')) {
+          // TW-08: its oxygen old and critical, its saturation the critical figure beside the name (REVIEW-FINAL-5 F5-1)
+          const said = await tab.evaluate(() => {
+            const card = Array.from(document.querySelectorAll<HTMLElement>('.monitor-grid > .monitor-card'))
+              .find((each) => each.querySelector('h3')?.textContent?.trim() === 'TW-08');
+            const label = Array.from(card?.querySelectorAll<HTMLElement>('.w-value dt') ?? []).find((dt) => dt.querySelector('.monitor-beside'));
+            const beside = label?.querySelector<HTMLElement>('.monitor-beside');
+            if (!label || !beside) return 'TW-08: no O₂ label with its saturation';
+            const own = beside.getBoundingClientRect();
+            const line = label.getBoundingClientRect();
+            return own.bottom <= line.bottom + 1 && own.right <= line.right + 1.5 ? '' : `TW-08: "${(beside.textContent ?? '').trim()}" is not in sight`;
+          });
+          if (said) wrong.push(`${key} at ${width} px: ${said}`);
+        }
         await tab.close();
       }
+      assert.deepEqual(wrong, []);
     });
 
     await t.test('Production units and its drawer: the water in sight, a "worst" line never widens a table (REVIEW-FINAL-4 F4-1, F4-2, F4-8)', async () => {
+      const wrong: string[] = [];
       for (const look of ['', '-classic']) {
         for (const width of [1440, 390]) {
           for (const name of ['units', 'units-tw16', 'units-tw12']) {
@@ -1282,14 +1312,15 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
               // the drawer is open, and heads with the alerts the card counts (TW-12: its pH and its missing oxygen)
               await tab.waitForSelector('.drawer .drawer-alerts li');
               const alerts = await tab.locator('.drawer .drawer-alerts li').allTextContents();
-              assert.ok(alerts.length >= 2, `${key}: ${alerts.join(' | ')}`);
-              if (name === 'units-tw12') assert.ok(alerts.some((each) => /oxygen/i.test(each)), `${key}: ${alerts.join(' | ')}`);
+              if (alerts.length < 2) wrong.push(`${key}: ${alerts.join(' | ')}`);
+              if (name === 'units-tw12' && !alerts.some((each) => /oxygen/i.test(each))) wrong.push(`${key}: ${alerts.join(' | ')}`);
             }
-            assert.deepEqual(await unitsInSight(tab, width >= 1100 && name === 'units'), [], `${key} at ${width} px`);
+            wrong.push(...(await unitsInSight(tab, width >= 1100 && name === 'units')).map((each) => `${key} at ${width} px: ${each}`));
             await tab.close();
           }
         }
       }
+      assert.deepEqual(wrong, []);
     });
 
     await t.test('a wide place: a Big card shows the reasons its lines hold before it folds one (REVIEW-FINAL-2 N5)', async () => {

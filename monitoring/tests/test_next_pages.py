@@ -38,6 +38,9 @@ from .golden import Normaliser, Tree, cards_say, multiset_missing
 OUT = Path(settings.BASE_DIR) / '.build' / 'monitor-pages'
 PAGE, CARDS, PANE = reverse('monitoring:monitor'), reverse('monitoring:cards'), reverse('monitoring:pane')
 # The screens the browser test lays out: {name: the page's query}
+# The statements of Production units with a unit's drawer open (REVIEW-FINAL-5 F5-3), measured in the test world: a
+# stocked unit with several points (TW-16) and an empty one (TW-07), the classic look.
+BUDGET_DRAWER_STOCKED, BUDGET_DRAWER_EMPTY = 192, 80      # (measured 186 and 76 at cdda8fb1)
 SCREENS = {'small': {'mode': 'small', 'occupancy': 'all'}, 'simple': {'occupancy': 'all'},
            'detailed': {'mode': 'detailed', 'occupancy': 'all'}, 'big': {'mode': 'big', 'occupancy': 'all'},
            'wall': {'mode': 'small', 'occupancy': 'all', 'wall': '1'},
@@ -523,6 +526,8 @@ class NextPagesTests(FrozenClock, TestCase):
                     start = page.index('"TW-16"')
                     row = page[start:page.index('"TX-01"', start)]
                     self.assertTrue('worst 20.0 · sample' in row or 'worst 20.0 \\u00b7 sample' in row, row[:400])
+                    # (in the decided status's tone, as the classic list's line: REVIEW-FINAL-5 F5-6)
+                    self.assertRegex(row, r'"alert": \{"kind": "critical", "text": "worst 20\.0')
                     self.assertNotRegex(row, r'"critical"[^}]*"13\.0"')
                 else:
                     row = re.search(r'<tr[^>]*>(?:(?!</tr>).)*?>TW-16<.*?</tr>', page, re.S).group(0)
@@ -578,9 +583,29 @@ class NextPagesTests(FrozenClock, TestCase):
         self.assertLessEqual(len(cheap), 48, '\n'.join(query['sql'][:120] for query in cheap.captured_queries))
         for failure in (read.Unavailable('water'), RuntimeError('broken')):
             with self.subTest(failure=type(failure).__name__), mock.patch.object(read, 'cards', side_effect=failure):
-                answer = self.client.get(reverse('farm:production_units'), {'unit': str(unit.pk)})
+                if isinstance(failure, RuntimeError):
+                    # (a failure nothing else logs is logged here, with its traceback: REVIEW-FINAL-5 F5-7)
+                    with self.assertLogs('monitoring.read', 'ERROR') as logged:
+                        answer = self.client.get(reverse('farm:production_units'), {'unit': str(unit.pk)})
+                    self.assertIn('could not be read', logged.output[0])
+                    self.assertIn('RuntimeError: broken', logged.output[0])
+                else:
+                    answer = self.client.get(reverse('farm:production_units'), {'unit': str(unit.pk)})
                 self.assertEqual(answer.status_code, 200)
                 self.assertIn('The alerts could not be read.', answer.content.decode())
+
+    def test_the_whole_drawer_is_read_within_a_budget(self):
+        """REVIEW-FINAL-5 F5-3: the whole page with a unit's drawer open is read within a budget of statements, for a unit
+        with several points and values decided at another (TW-16) and for an empty one (TW-07): the drawer's alerts and
+        its water among its other sections, never a read per value."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        for code, budget in (('TW-16', BUDGET_DRAWER_STOCKED), ('TW-07', BUDGET_DRAWER_EMPTY)):
+            self.ask(reverse('farm:production_units'), {'unit': str(self.units[code].pk)}, look='')     # (warm caches)
+            with CaptureQueriesContext(connection) as seen:
+                self.ask(reverse('farm:production_units'), {'unit': str(self.units[code].pk)}, look='')
+            with self.subTest(unit=code):
+                self.assertLessEqual(len(seen), budget, f'{code}: {len(seen)} statements')
 
     def test_a_decided_value_keeps_the_judgement_worst_fresh_gave_it(self):
         """REVIEW-FINAL-3 F3-4: the colour a value keeps where another fresh value decided its status is the judgement

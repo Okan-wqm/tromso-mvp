@@ -3393,6 +3393,7 @@
         "alarms/tests/__init__.py",
         "alarms/tests/test_acknowledge_rule.py",
         "alarms/tests/test_alarms.py",
+        "alarms/tests/test_bounded_ammonia.py",
         "alarms/tests/test_clock.py",
         "alarms/tests/test_cross_review.py",
         "alarms/tests/test_deadman.py",
@@ -23539,6 +23540,7 @@
         "sensors/tests/test_portable.py",
         "sensors/tests/test_replay.py",
         "sensors/tests/test_water_history.py",
+        "alarms/tests/test_bounded_ammonia.py",
         "alarms/tests/test_cross_review.py",
         "alarms/tests/test_derived_fresh.py",
         "alarms/tests/test_migration_place.py"

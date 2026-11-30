@@ -71,16 +71,43 @@ class StartedClock(FrozenClock):
     RUNS_ON = True
 
 
-# A moment far from every midnight a test reads: 12:00 UTC, 13:00 in Oslo, on a Tuesday.
-MIDDAY = datetime(2026, 11, 10, 12, 0, tzinfo=dt_timezone.utc)
+class NoMidnightInside:
+    """Mixed in before the TestCase (or into a base of many): for a class whose set-up reads today and whose tests let the
+    code read it again (a dialog shown, then posted; a command that dates its records today; a stocking dated today and
+    the day's figures). On the real clock a midnight that fell between the two gave them two days (CI run 46321573773).
+    The class's clock is the run's, unless a midnight of UTC or of the company comes within MARGIN of the class's
+    start: then it starts just after that midnight and runs on from there. So no midnight falls inside a class (none
+    runs for an hour), whenever it runs, and the code's clock is never behind the database's; the midnight check
+    (TEST_MIDNIGHT) leaves such a class on this clock. A class of it that holds a clock of its own (FrozenClock,
+    StartedClock) keeps that one."""
+    MARGIN_MINUTES = 60
 
+    @classmethod
+    def clear_of_midnight(cls, moment):
+        """`moment`, or just after the midnight of UTC or of the company that comes within MARGIN of it."""
+        from datetime import timedelta
 
-class AtMidday(StartedClock):
-    """A StartedClock at MIDDAY: for a class whose set-up reads today and whose tests let the code read it again (a
-    dialog shown, then posted; a command that dates its records today). On the real clock a midnight that fell between
-    the two gave them two days (CI run 46321573773); from MIDDAY none falls inside a class, whenever it runs, and the
-    midnight check (TEST_MIDNIGHT) leaves such a class on its own clock."""
-    NOW = MIDDAY
+        from django.conf import settings
+        from zoneinfo import ZoneInfo
+        start = moment
+        for zone in (dt_timezone.utc, ZoneInfo(settings.COMPANY_TIME_ZONE)):
+            local = moment.astimezone(zone)
+            midnight = datetime.combine(local.date() + timedelta(days=1), datetime.min.time(), tzinfo=zone)
+            if midnight - moment < timedelta(minutes=cls.MARGIN_MINUTES):
+                start = max(start, midnight.astimezone(dt_timezone.utc) + timedelta(seconds=1))
+        return start
+
+    @classmethod
+    def setUpClass(cls):
+        if not issubclass(cls, FrozenClock):
+            from django.utils import timezone
+            # From the clock as the run gives it (the real one, or TEST_CLOCK's), and on at real speed, on a clock of
+            # the class's own: the midnight check's (TEST_MIDNIGHT) is not this class's.
+            start, began = cls.clear_of_midnight(timezone.now()), datetime.now(dt_timezone.utc)
+            clock = mock.patch(CLOCK, side_effect=lambda: start + (datetime.now(dt_timezone.utc) - began))
+            clock.start()
+            cls.addClassCleanup(clock.stop)
+        super().setUpClass()
 
 
 def at_bad_hours(namespace, *cases, moments=BAD_HOURS):
@@ -122,11 +149,17 @@ def run_clock(text=None):
 MIDNIGHTS = ('utc', 'company')
 # The tests left out of a run with a midnight inside each, each with why: {test id or `module.Class`: reason}. Exact
 # names; the list may only shrink (core.tests_testing.MidnightTests holds it to MIDNIGHT_EXEMPT_MOST). A test that reads
-# today in its set-up and again in its body is not exempted: its class starts the clock at a moment of its own
-# (StartedClock at midday, FrozenClock), which this clock never overrides.
+# today in its set-up and again in its body is not exempted: its class keeps a clock of its own (NoMidnightInside,
+# FrozenClock), which this clock never overrides; a row the code judges on the database's clock is written on it
+# (database_now).
+MAKEMIGRATIONS = ('runs makemigrations, which reads the migration files: they name django.utils.timezone.now as a '
+                  'field default, and under this check that name is the check\'s clock, a mock the autodetector cannot '
+                  'deconstruct (ValueError in deep_deconstruct). Not a clock the code reads.')
 MIDNIGHT_EXEMPT = {
+    'core.tests.DatabaseTests.test_the_migrations_match_the_models': MAKEMIGRATIONS,
+    'monitoring.tests.test_boards.MigrationTests.test_the_models_and_the_migration_agree': MAKEMIGRATIONS,
 }
-MIDNIGHT_EXEMPT_MOST = 0
+MIDNIGHT_EXEMPT_MOST = 2
 
 
 class MidnightClock:
@@ -168,11 +201,13 @@ class MidnightClock:
             self._since, self._in_body = self._real(), False
 
 
-def midnight_between(which=None):
+def midnight_between(which=None, again=False):
     """`TEST_MIDNIGHT=utc` or `=company` (scripts/test.sh passes it on; CI runs the suite once with each): every test's
     set-up runs just before a midnight of that clock and its body just after it (MidnightClock), in every worker; the
     tests of MIDNIGHT_EXEMPT are skipped, with their reason. Returns a stop function, or None without one. A class with a
-    clock of its own (FrozenClock, StartedClock, a test's own patch) holds it over this one. Not with TEST_CLOCK."""
+    clock of its own (FrozenClock, StartedClock, NoMidnightInside, a test's own patch) holds it over this one. Not with
+    TEST_CLOCK. Once a process: a worker that finds it there already keeps that one, unless `again` (a test of this
+    function); installed twice, a worker's tests met two clocks (run 46441524117, core.tests_testing)."""
     import unittest
 
     from django.conf import settings
@@ -184,6 +219,8 @@ def midnight_between(which=None):
         raise ValueError(f'TEST_MIDNIGHT {which!r}: one of {", ".join(MIDNIGHTS)}.')
     if os.environ.get('TEST_CLOCK'):
         raise ValueError('TEST_MIDNIGHT and TEST_CLOCK each set the run\'s clock: give one.')
+    if getattr(unittest.TestCase._callTestMethod, 'midnight', None) is not None and not again:
+        return None
     clock_of = MidnightClock(ZoneInfo('UTC' if which == 'utc' else settings.COMPANY_TIME_ZONE))
     clock = mock.patch(CLOCK, side_effect=clock_of.now)
     clock.start()
@@ -199,6 +236,7 @@ def midnight_between(which=None):
             return original(test, method)
         finally:
             clock_of.outside()
+    call.midnight = clock_of
     unittest.TestCase._callTestMethod = call
 
     def stop():

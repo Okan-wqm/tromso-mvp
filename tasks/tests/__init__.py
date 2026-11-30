@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
+from core.testing import NoMidnightInside
 from farm.models import Equipment, EquipmentType, ProductionDepartment, Site, System
 from farm.stock.dates import site_today
 from farm.tests.helpers import leave_without_site, may_record, role
@@ -25,7 +26,7 @@ def person(username, *codenames, **fields):
     return user
 
 
-class TasksTestCase(TestCase):
+class TasksTestCase(NoMidnightInside, TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.boss = person('boss', *SUPERVISOR, first_name='Berit', last_name='Sjef')

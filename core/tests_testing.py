@@ -364,7 +364,7 @@ class MidnightTests(SimpleTestCase):
         left = f'{Left.__module__}.{Left.__qualname__}'
         with mock.patch.dict('os.environ', {'TEST_CLOCK': ''}), \
                 mock.patch.dict(testing.MIDNIGHT_EXEMPT, {left: 'a test of the exemption'}):
-            stop = testing.midnight_between('utc')
+            stop = testing.midnight_between('utc', again=True)
             try:
                 results = [run(Plain), run(Held), run(Left)]
             finally:
@@ -408,3 +408,49 @@ class MidnightTests(SimpleTestCase):
 
 
 ORIGINAL_CALL = unittest.TestCase._callTestMethod
+
+
+class NoMidnightInsideTests(SimpleTestCase):
+    """core.testing.NoMidnightInside: a class's clock is the run's, moved past a midnight that comes within an hour."""
+
+    def test_a_class_starts_past_a_midnight_that_is_near_and_on_the_run_clock_otherwise(self):
+        from core.testing import NoMidnightInside
+        clear = NoMidnightInside.clear_of_midnight
+        noon = datetime(2026, 11, 30, 12, 0, tzinfo=utc.utc)
+        self.assertEqual(clear(noon), noon)
+        # 22:30 UTC in winter: Oslo's midnight in half an hour, UTC's in an hour and a half
+        self.assertEqual(clear(datetime(2026, 11, 30, 22, 30, tzinfo=utc.utc)),
+                         datetime(2026, 11, 30, 23, 0, 1, tzinfo=utc.utc))
+        self.assertEqual(clear(datetime(2026, 11, 30, 23, 40, tzinfo=utc.utc)),
+                         datetime(2026, 12, 1, 0, 0, 1, tzinfo=utc.utc))
+        self.assertEqual(clear(datetime(2026, 11, 30, 21, 59, tzinfo=utc.utc)),
+                         datetime(2026, 11, 30, 21, 59, tzinfo=utc.utc))
+
+    def test_its_classes_see_one_day_under_the_midnight_check_and_a_held_one_keeps_its_own(self):
+        from unittest import mock
+
+        from core import testing
+        seen = {}
+
+        class Own(testing.NoMidnightInside, unittest.TestCase):
+            def setUp(self):
+                seen['set-up'] = timezone.localdate(timezone=utc.utc)
+
+            def test_one(self):
+                seen['body'] = timezone.localdate(timezone=utc.utc)
+
+        class Held(FrozenClock, Own):
+            NOW = THEN
+
+            def test_one(self):
+                seen['held'] = timezone.now()
+
+        with mock.patch.dict('os.environ', {'TEST_CLOCK': ''}):
+            stop = testing.midnight_between('utc', again=True)
+            try:
+                results = [run(Held), run(Own)]                   # Own last: its set-up is the one kept
+            finally:
+                stop()
+        self.assertEqual([(result.errors, result.failures) for result in results], [([], [])] * 2)
+        self.assertEqual(seen['set-up'], seen['body'])
+        self.assertEqual(seen['held'], THEN)

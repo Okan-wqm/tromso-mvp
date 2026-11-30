@@ -159,6 +159,14 @@ class ShareDay:
         return self.meal_kg if self.meals_left and self.meal_kg is not None else None
 
     @property
+    def share_left(self):
+        """The share of the day's ration still to give: its meals not recorded yet ÷ the band's meals (the meal board's
+        rule; 1 without a band: nothing of it is counted as given). What a plan from today plans of today."""
+        if not self.planned_meals:
+            return Decimal(1)
+        return Decimal(self.meals_left) / Decimal(self.planned_meals)
+
+    @property
     def remaining_kg(self):
         return self.meals_left * self.meal_kg if self.meal_kg is not None else None
 

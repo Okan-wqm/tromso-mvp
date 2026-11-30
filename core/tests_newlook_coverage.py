@@ -55,8 +55,8 @@ GAPS = {
     'alarms:recipientrule_list': LIST,
     'alarms:severitypolicy_list': LIST,
     'core:activity_log': LIST,
-    'core:database': LIST,
     'core:database_table': LIST,
+    'core:database': LIST,
     'core:group_list': LIST,
     'core:platformsettings_list': 'C3: a one-record facts page',
     'core:user_list': LIST,
@@ -75,6 +75,7 @@ GAPS = {
     'inventory:receive': DIALOG,
     'inventory:return': DIALOG,
     'inventory:transfer': DIALOG,
+    'inventory:void': DIALOG,
     'inventory:write_off': DIALOG,
     'knowledge:document_detail': READ,
     'knowledge:document_list': LIST,
@@ -87,7 +88,10 @@ GAPS = {
     'messaging:members': 'C4: the members table and the add form as plates',
     'messaging:start': DIALOG,
     'monitoring:cardtemplate_create': DESIGNER,
+    'monitoring:cardtemplate_edit': DESIGNER,
     'password_change': AUTH,
+    'reports:due_close': DIALOG,
+    'reports:duty_done': DIALOG,
     'reports:outside_duties': LIST,
     'reports:report_detail': READ,
     'sensors:device_move': DIALOG,
@@ -106,21 +110,25 @@ FRAGMENT = 'a polled fragment or JSON for a page, not a page'
 FILE = 'a file or CSV download'
 SIGNED_OUT = 'the sign-in frame (C5), or a page shown only after a POST, never linked for a signed-in person'
 RUNNING = "opened from a running experiment's Data tab: the test world has no placed tank (experiments/tests/test_amend.py)"
+POST_BACK = 'a POST action whose GET goes back to a page (checked: a GET is never a page of its own)'
+SHIPPED = "the test world's card templates are the shipped ones, which are not deleted; their edit page is in GAPS"
+SCOPE = ("the test admin's team scope holds the test world's records under Production › Team only (hr:production_…, the "
+         'same views: hr/tests/test_dialogs_next.py); under the HR mount they answer 404, as any record outside the scope')
 MOUNTED = ("the test admin's scope shows the test world's pending request under Production › Team only (hr:production_…, "
            'the same view and dialog: hr/tests/test_dialogs_next.py)')
 UNREACHED = {
     'alarms:alarm_acknowledge': POST,
-    'alarms:alarm_snooze': POST,
     'alarms:alarm_snooze_end': POST,
+    'alarms:alarm_snooze': POST,
     'alarms:alarm_watch_notice': FRAGMENT,
     'core:database_export': FILE,
-    'core:set_language': POST,
+    'core:set_language': POST_BACK,
     'core:set_theme': POST,
     'core:ui_strip': FRAGMENT,
     'core:user_invite': POST,
     'experiments:experiment_release': RUNNING,
     'experiments:experiment_replace': RUNNING,
-    'experiments:experiment_revoke': POST,
+    'experiments:experiment_revoke': POST_BACK,
     'farm:water_calculator_results': FRAGMENT,
     'farm:water_system_chart': FRAGMENT,
     'farm:water_unit_chart': FRAGMENT,
@@ -129,6 +137,7 @@ UNREACHED = {
     'hr:production_punch': POST,
     'hr:production_today_board': FRAGMENT,
     'hr:punch': POST,
+    'hr:shiftassignment_delete': SCOPE,
     'hr:today_board': FRAGMENT,
     'login': SIGNED_OUT,
     'logout': POST,
@@ -140,22 +149,21 @@ UNREACHED = {
     'messaging:set_role': POST,
     'messaging:unread': FRAGMENT,
     'monitoring:cards': FRAGMENT,
+    'monitoring:cardtemplate_delete': SHIPPED,
     'monitoring:cardtemplate_preview': FRAGMENT,
     'monitoring:pane': FRAGMENT,
     'password_change_done': SIGNED_OUT,
-    'password_reset': SIGNED_OUT,
     'password_reset_complete': SIGNED_OUT,
     'password_reset_confirm': SIGNED_OUT,
     'password_reset_done': SIGNED_OUT,
+    'password_reset': SIGNED_OUT,
     'reports:due_reopen': POST,
     'reports:duty_undo': POST,
     'reports:report_correct': POST,
     'reports:report_submit': POST,
-    'sensors:alarm_event_acknowledge': POST,
     'sensors:chart_csv': FILE,
     'sensors:chart_data': FRAGMENT,
     'sensors:dead_letter_payload': FILE,
-    'sensors:dead_letter_resolve': POST,
     'sensors:target_charts': FRAGMENT,
     'sensors:trail': FRAGMENT,
     'tasks:task_note': POST,
@@ -213,6 +221,9 @@ def _seeds():
 # Routes that answered a refusal (403 or 404) at an address the walk opened, each with why: a refusal reached through a
 # link of a page is a broken link unless it is listed here.
 REFUSED = {
+    'hr:leaverequest_approve': SCOPE,
+    'hr:leaverequest_reject': SCOPE,
+    'hr:shiftassignment_edit': SCOPE,
 }
 
 
@@ -280,6 +291,11 @@ class NewLookCoverageTests(FrozenClock, TestCase):
         from alarms.models import RecipientRule
         from django.contrib.auth.models import Group
         RecipientRule.objects.create(role=Group.objects.get(name='Test role'), created_by=cls.admin)
+        # both sites set up for reports from a month back, so reports are owed (Regulatory reports' Close without filing)
+        from datetime import timedelta
+
+        from farm.models import Site
+        Site.objects.update(production_form='matfisk', reports_from=MOMENT.date() - timedelta(days=30))
 
     def walk(self):
         """{route: [(address, what it was: 'new', 'classic' or the status of what is not a page)]}, walked breadth first
@@ -345,6 +361,11 @@ class NewLookCoverageTests(FrozenClock, TestCase):
             answer = self.client.get(address)
             if answer.status_code != 405:
                 problems.append(f'{route} is listed as a POST action, but a GET of {address} answers {answer.status_code}')
+        for route in sorted(route for route, why in UNREACHED.items() if why == POST_BACK):
+            address = reverse(route, kwargs={name: _dummy(converter) for name, converter in patterns[route].items()})
+            answer = self.client.get(address)
+            if answer.status_code == 200:
+                problems.append(f'{route} is listed as a POST action, but a GET of {address} answers a page')
         self.assertFalse(set(GAPS) & set(UNREACHED) or set(RESTYLED) & set(UNREACHED) or set(GAPS) & set(RESTYLED),
                          'a route is in two lists')
         self.assertFalse((set(GAPS) | set(RESTYLED) | set(UNREACHED)) - routes, 'a listed route the URLconf does not have')

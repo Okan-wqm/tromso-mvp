@@ -78,7 +78,9 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings)
         refused = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': ''})
         self.assertEqual(refused.status_code, 422)
-        self.assertTrue(props_of(refused.content.decode(), 'record-form')['form']['errors'])
+        said = props_of(refused.content.decode(), 'record-form')['form']
+        self.assertTrue(said['errors'] or [field for tab in said['tabs'] for fieldset in tab['fieldsets']
+                                           for field in fieldset['fields'] if field['errors']])
         self.assertNotIn('focus', props_of(refused.content.decode(), 'record-form'))
         saved = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60'})
         self.assertEqual(saved.status_code, 302)

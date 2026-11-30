@@ -4129,7 +4129,9 @@ are owed per facility and week from the first week the site reports, and the dut
 (restkontrollforskriften § 9a): a plan item that is not cancelled (still open or already recorded as a harvest) and a harvest
 recorded with no plan at all each owe their week, and a week that has passed stays owed, with its deadline and an Overdue
 mark, until its notice is filed or a person closes it with a reason (*Close without filing*, in the activity log, shown under
-the kind's tab and reopened from there). Escapes and listed diseases, and an increased-mortality event still unexplained 14 days on (no diagnosis, not closed:
+the kind's tab and reopened from there; every row owed for a period has the link, and every link of the index, of
+its tabs and of the pages it leads to opens, in both looks: `reports/tests/test_links.py`, which follows them as a
+browser does, `&amp;` read as `&`). Escapes and listed diseases, and an increased-mortality event still unexplained 14 days on (no diagnosis, not closed:
 dyrehelseforskriften § 7 second paragraph; a welfare notice), from their records since the site's reports-from date until a notice of each is filed (a
 notice told by telephone counts). The days are Oslo's calendar, whatever
 clock the site keeps, and the ISO week of 28 December to 3 January is 2026-W53. The page also lists the **filed reports whose
@@ -7983,6 +7985,13 @@ many connections as before" of that list at once and failed in a whole suite und
 runs alone; the worker had closed its connection every time. A test that asks the database whether a connection is
 gone asks for the clients' connections by their process id, those that were not there before, and waits for the
 answer with a bound; what the code under test has done itself (closed its connection) it asks of that connection.
+The same lag holds a closed session's locks: the alarm worker's takeover test probed the advisory lock with a session
+of its own, closed it and let the worker try at once, and the worker, whose ticks on the test's clock take no real
+time, found the lock still held by the probe for all of them (CI runs 45605660884, 46037386688, 46118443210). A session
+of a test that takes a lock lets it go with `pg_advisory_unlock` before it closes (`alarms.tests.test_worker.let_go`).
+And a test that drops a connection names it: the mail worker's "the database dropped the kept connection" dropped every
+other session of the database and expected to have dropped one, which counted any session still ending; it now drops
+the worker's own, by the process id the worker's connection reports on its own thread.
 
 **Nor on how fast another thread is.** The mail worker's tests (`core/tests_account_mail_worker.py`) wait for a
 thread, an event, a lock or the worker at rest. Each waits for that condition itself, up to one generous bound
@@ -8071,6 +8080,19 @@ every treatment on the company's day (Operations › Health). What holds the cla
   `local_today(unit)` for a site's records, `core.dates.company_today()` for what has no site; never
   `timezone.localdate()`, `date.today()` or `timezone.now().date()` (`core/tests_company_clock.py` refuses them in the
   code and, since this change, in the tests).
+
+**Nor a minute or a midnight that passes while it runs.** A test that reads the clock twice and expects the same answer
+holds the clock between the two. Two renders compared (a page in its two looks, the monitoring grid's first fill and a
+reload, byte for byte) say the minute they were made at, and a minute that rolled over between them made them differ
+(the calculator's report, 46117946195; the overview, 46062378753; the monitoring shell's two fills, 45288102267,
+46120383105, 46264519032): they are rendered and compared inside `core.testing.one_moment()`, and `unsaid` and
+`says_missing` refuse a clock that moves. A test that reads today in its set-up and lets the code read it again later
+(a dialog's warnings shown and then posted, a command that dates its records today) failed when a midnight passed in
+between: CI run 46321573773 ran its tests from 23:37 to 00:49 UTC, and the harvest dialogs' test
+(`farm.tests.test_harvest.AcknowledgementTests`) and the seed fix's (`farm.tests.test_fix_seed_size_mix`) each saw two
+days. Such a class starts the clock at midday and lets it run on (`StartedClock`, `NOW` at 12:00 UTC), so no midnight
+falls inside it. A run that spans a midnight passes one in every worker, so only the tests running at that moment are
+exposed; no sweep looks for the rest (`TEST_CLOCK` starts the run's clock, not each test's).
 
 ## CI and dependency updates
 

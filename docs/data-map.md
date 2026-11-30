@@ -606,7 +606,7 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Administration › platform_settings
 - **forms**: `PlatformSettingsForm`
 - **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_kept (check)
-- **tests that mention it**: `core/testing.py`, `core/tests_kept_rows.py`, `core/tests_platform.py` and 17 more
+- **tests that mention it**: `core/testing.py`, `core/tests_kept_rows.py`, `core/tests_platform.py` and 19 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1203,7 +1203,7 @@ A weight band of a protocol's feeding table: fish from the lower weight up to, n
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › feeding_protocol_bands
 - **forms**: `BandRowForm`
 - **constraints**: chk_feeding_protocol_bands_min_weight (check); chk_feeding_protocol_bands_band (check); chk_feeding_protocol_bands_meals (check); chk_feeding_protocol_bands_expected_fcr (check); chk_feeding_protocol_bands_uneaten (check); chk_feeding_protocol_bands_mortality (check); uq_feeding_protocol_bands_start (unique: protocol, min_weight_g); excl_feeding_protocol_bands_overlap (exclusion: protocol, min_weight_g, max_weight_g)
-- **tests that mention it**: `core/test_world.py`, `farm/tests/test_migration_row_versions.py`, `farm/tests/test_production_plan.py` and 6 more
+- **tests that mention it**: `core/test_world.py`, `farm/tests/test_migration_row_versions.py`, `farm/tests/test_production_plan.py` and 7 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1229,7 +1229,7 @@ One cell of a feeding table: the SFR (% of the body weight a day) of a band at a
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › feeding_protocol_rates
 - **forms**: `ProtocolTableForm`
 - **constraints**: chk_feeding_protocol_rates_temperature (check); chk_feeding_protocol_rates_sfr (check); uq_feeding_protocol_rates_cell (unique: band, temperature_c)
-- **tests that mention it**: `core/test_world.py`, `farm/tests/test_migration_row_versions.py`, `farm/tests/test_production_plan.py` and 5 more
+- **tests that mention it**: `core/test_world.py`, `farm/tests/test_migration_row_versions.py`, `farm/tests/test_production_plan.py` and 6 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1250,7 +1250,7 @@ A feeding table for one species: weight bands with their feed, meals and expecte
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › feeding_protocols
 - **forms**: `ProtocolForm`
 - **constraints**: uq_feeding_protocols_name_live (unique: name); chk_feeding_protocols_status (check); chk_feeding_protocols_expected_fcr (check); chk_feeding_protocols_uneaten (check); chk_feeding_protocols_mortality (check); chk_feeding_protocols_fcr_between (check); chk_feeding_protocols_uneaten_between (check); chk_feeding_protocols_sfr_between (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_formpanels.py`, `core/tests_versions.py` and 14 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_formpanels.py`, `core/tests_versions.py` and 15 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1323,7 +1323,7 @@ A feed the farm uses: its maker, what it is made for, its pellet and its analysi
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › feeds
 - **forms**: `FeedForm`
 - **constraints**: uq_feeds_code_live (unique: code); uq_feeds_name_live (unique: name); chk_feeds_code (check); chk_feeds_feed_type (check); chk_feeds_feed_form (check); chk_feeds_buoyancy (check); chk_feeds_status (check); chk_feeds_pellet_size (check); chk_feeds_protein_pct (check); chk_feeds_fat_pct (check); chk_feeds_nfe_pct (check); chk_feeds_fibre_pct (check); chk_feeds_ash_pct (check); chk_feeds_moisture_pct (check); chk_feeds_phosphorus_pct (check); chk_feeds_gross_energy_mj_kg (check); chk_feeds_digestible_energy_mj_kg (check); chk_feeds_fractions (check); chk_feeds_phosphorus_in_ash (check); chk_feeds_digestible_energy (check); chk_feeds_price (check); chk_feeds_price_currency (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_erasure.py` and 48 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_erasure.py` and 50 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1402,7 +1402,7 @@ A harvest or a transport planned for the fish of one batch in one unit on a day:
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › handling_plan_items
 - **forms**: `HandlingPlanItemForm`
 - **constraints**: chk_handling_plan_items_kind (check); chk_handling_plan_items_destination (check); chk_handling_plan_items_count (check); chk_handling_plan_items_kg (check); chk_handling_plan_items_other_unit (check); uq_handling_plan_items_operation (unique: operation)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/test_cleaner_fish.py` and 20 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/test_cleaner_fish.py` and 21 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1773,7 +1773,7 @@ A production unit within a site: a hatchery hall, a nursery, a grow-out unit.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › production_departments
 - **forms**: `ProductionDepartmentForm`
 - **constraints**: uq_production_departments_code_live (unique: code); uq_production_departments_site_name_live (unique: site, name); chk_production_departments_capacity (check); chk_production_departments_live_on_a_site (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_world.py` and 78 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_world.py` and 79 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1808,7 +1808,7 @@ A batch's target: the average weight it is grown to for harvest.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › production_plans
 - **forms**: `ProductionPlanForm`
 - **constraints**: uq_production_plans_batch (unique: batch); chk_production_plans_target (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/test_harvest.py` and 2 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/test_harvest.py` and 3 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1837,7 +1837,7 @@ A protocol in force for a unit, a whole batch or a batch in one unit, from a day
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › protocol_assignments
 - **forms**: `AssignmentForm`, `NewAssignmentForm`
 - **constraints**: chk_protocol_assignments_target (check); chk_protocol_assignments_period (check); excl_protocol_assignments_unit (exclusion: unit, valid_from, valid_until); excl_protocol_assignments_batch (exclusion: batch, valid_from, valid_until); excl_protocol_assignments_batch_in_unit (exclusion: unit, batch, valid_from, valid_until)
-- **tests that mention it**: `core/test_world.py`, `core/tests_versions.py`, `core/tests_workspaces.py` and 11 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_versions.py`, `core/tests_workspaces.py` and 12 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1896,7 +1896,7 @@ A physical facility (locality).
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › sites
 - **forms**: `SiteForm`
 - **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
-- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 101 more
+- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 102 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2157,7 +2157,7 @@ A company the farm buys from: what it supplies (goods, live fish, services), how
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › suppliers
 - **forms**: `SupplierForm`
 - **constraints**: uq_suppliers_code_live (unique: code); uq_suppliers_name_live (unique: name); uq_suppliers_organisation_number_live (unique: organisation_number); chk_suppliers_code (check); chk_suppliers_organisation_number (check); chk_suppliers_supplies (check); chk_suppliers_supplies_not_empty (check); chk_suppliers_status (check); chk_suppliers_rating (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/test_batch_details.py` and 12 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/test_batch_details.py` and 14 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3022,7 +3022,7 @@ What the store keeps, one row per product: exactly one link, to a feed now (to a
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Storage › inventory_items
 - **forms**: `ReceiptLineForm`, `FoundLotForm`
 - **constraints**: chk_inventory_items_one_link (check); uq_inventory_items_feed_live (unique: feed); chk_inventory_items_unit (check); chk_inventory_items_feed_kg (check)
-- **tests that mention it**: `core/test_world.py`, `inventory/tests/helpers.py`, `inventory/tests/test_pages.py` and 1 more
+- **tests that mention it**: `core/test_world.py`, `inventory/tests/helpers.py`, `inventory/tests/test_feed_plan.py` and 2 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3141,7 +3141,7 @@ Below this quantity of an item in a location the overview says "low stock" (owne
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Storage › inventory_reorder_levels
 - **forms**: `ReorderLevelForm`, `ReorderLevelForm`
 - **constraints**: uq_inventory_reorder_levels_item (unique: location, item); chk_inventory_reorder_levels_level (check)
-- **tests that mention it**: `core/test_world.py`, `inventory/tests/test_pages.py`
+- **tests that mention it**: `core/test_world.py`, `inventory/tests/test_feed_plan.py`, `inventory/tests/test_pages.py`
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3164,7 +3164,7 @@ A place on a site where the farm keeps stock: a feed warehouse, a silo, a cold r
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Storage › storage_locations
 - **forms**: `StorageLocationForm`
 - **constraints**: uq_storage_locations_code_live (unique: code); uq_storage_locations_name_live (unique: site, name); chk_storage_locations_code (check); chk_storage_locations_kind (check); chk_storage_locations_status (check); chk_storage_locations_feeder (check); chk_storage_locations_capacity (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `inventory/tests/helpers.py` and 2 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `inventory/tests/helpers.py` and 3 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

@@ -4989,6 +4989,7 @@
         "farm/tests/helpers.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
+        "farm/tests/test_migration_lead_times.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_second_approval_said_first.py",
@@ -4996,6 +4997,7 @@
         "farm/tests/test_withdrawal_delivery_after.py",
         "farm/tests/test_withdrawal_delivery_paths.py",
         "farm/tests/test_withdrawal_gate.py",
+        "inventory/tests/test_feed_plan.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_review_two.py",
         "alarms/tests/test_freshness.py",
@@ -11088,6 +11090,7 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
+        "inventory/tests/test_feed_plan.py",
         "reports/tests/test_compute.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
@@ -11270,6 +11273,7 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
+        "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_start.py"
@@ -11701,6 +11705,7 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
+        "inventory/tests/test_feed_plan.py",
         "reports/tests/test_compute.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_amend.py",
@@ -12796,6 +12801,7 @@
         "farm/tests/test_feeds.py",
         "farm/tests/test_health.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
+        "farm/tests/test_migration_lead_times.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_private_contacts.py",
         "farm/tests/test_probe_review.py",
@@ -12817,6 +12823,7 @@
         "messaging/tests/test_pages.py",
         "messaging/tests/test_services.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "inventory/tests/test_undelivered_feed.py",
@@ -13676,6 +13683,7 @@
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_withdrawal_wording.py",
+        "inventory/tests/test_feed_plan.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_cross_review.py",
         "reports/tests/test_deadline.py",
@@ -17252,6 +17260,7 @@
         "farm/tests/test_withdrawal_clocks.py",
         "farm/tests/test_withdrawal_locks.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py",
         "reports/tests/helpers.py",
         "tasks/tests/__init__.py",
@@ -17567,7 +17576,8 @@
         "core/tests_workspaces.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_harvest_pages_next.py",
-        "farm/tests/test_production_plans_reads.py"
+        "farm/tests/test_production_plans_reads.py",
+        "inventory/tests/test_feed_plan.py"
       ]
     },
     {
@@ -17955,6 +17965,7 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
+        "inventory/tests/test_feed_plan.py",
         "reports/tests/test_compute.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_design.py",
@@ -18999,6 +19010,7 @@
         "farm/tests/test_withdrawal_clocks.py",
         "farm/tests/test_withdrawal_locks.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_feed_plan.py",
         "reports/tests/helpers.py",
         "reports/tests/test_due.py",
         "reports/tests/test_duties.py",
@@ -22171,10 +22183,12 @@
         "farm/tests/test_feeds.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_migration_lead_times.py",
         "farm/tests/test_private_contacts.py",
         "farm/tests/test_stock.py",
         "farm/tests/test_suppliers.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py",
         "reports/tests/test_cleaner.py",
         "reports/tests/test_compute.py",
@@ -32109,6 +32123,7 @@
       "tests": [
         "core/test_world.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
       ]
@@ -33485,6 +33500,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py"
       ]
     },
@@ -33893,6 +33909,7 @@
         "core/test_world.py",
         "core/tests_workspaces.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
       ]

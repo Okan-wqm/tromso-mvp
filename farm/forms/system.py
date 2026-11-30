@@ -9,15 +9,16 @@ from ..models import ProductionDepartment, Site, System
 
 class SystemForm(CodedFormMixin, TabbedForm):
     tabs = [('details', _('Details'), [
-        'name', 'code', 'type', 'status', 'site', 'production_department', 'parent', 'description',
+        'name', 'code', 'type', 'water_flow', 'status', 'site', 'production_department', 'parent', 'description',
         'total_volume_m3', 'max_biomass_kg',
     ])]
     fixed_after_creation = ('site',)
+    refresh_on = ('type',)
 
     class Meta:
         model = System
         fields = [
-            'name', 'code', 'type', 'status', 'site', 'production_department', 'parent', 'description',
+            'name', 'code', 'type', 'water_flow', 'status', 'site', 'production_department', 'parent', 'description',
             'total_volume_m3', 'max_biomass_kg',
         ]
         localized_fields = ['total_volume_m3', 'max_biomass_kg']
@@ -36,6 +37,10 @@ class SystemForm(CodedFormMixin, TabbedForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # The water flow only where the type leaves it open (a hatchery, a nursery, "other": System.water_layout); a
+        # change of the type renders the form again (refresh_on).
+        if not System.asks_water_flow(self.current('type')):
+            del self.fields['water_flow']
         self.fields['site'].queryset = Site.objects.all()
         self.fields['site'].required = True
         self.fields['site'].empty_label = _('Select a site')

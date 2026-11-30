@@ -221,8 +221,9 @@ class CoverageTests(RefusedSensorPhCase):
         self.assertEqual(set(sources.REFUSABLE), {parameter.code for parameter in parameters.LIMITED})
         found = water_read.unit_water([self.sea], self.now)
         subjects = sources._refused_subjects([self.sea], found, set(), False, self.now)
+        # one subject per quantity: the oxygen in mg/L and in % is one (review 2 of water-owner-keys, R2-4)
         self.assertEqual({subject.key for subject in subjects},
-                         {f'system:unit:{self.sea.pk}:value_unevaluated:{parameter.code}'
+                         {f'system:unit:{self.sea.pk}:value_unevaluated:{sources.slot_of(parameter.code)}'
                           for parameter in parameters.LIMITED})
         self.assertFalse(any(subject.holds for subject in subjects))
 

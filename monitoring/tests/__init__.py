@@ -60,13 +60,16 @@ class MonitoringCase(WorkedExampleTestCase):
         return WaterLimit.objects.create(species=self.salmon, parameter=parameter, water_type='any',
                                          **{name: D(str(value)) for name, value in bounds.items()})
 
-    def farm_of(self, count, prefix='M', fresh=True):
+    def farm_of(self, count, prefix='M', fresh=True, loop=False):
         """`count` more units, each with fish of its own and fresh water at its middle point; returns them with the
-        site's and department's names loaded (what the page's read gives)."""
-        from farm.models import Tank
+        site's and department's names loaded (what the page's read gives). With `loop`, all in one recirculating
+        system of their own (one water, no salinity measured: review 2 of water-owner-keys, R2-3)."""
+        from farm.models import System, Tank
+        system = System.objects.create(name=f'Loop {prefix}', code=f'L{prefix}', site=self.hall.site,
+                                       production_department=self.hall, type=System.Type.RAS) if loop else None
         units = []
         for number in range(count):
-            unit = make_unit(f'{prefix}-{number:03d}', self.hall)
+            unit = make_unit(f'{prefix}-{number:03d}', self.hall, system=system)
             stock_fish(self.user, unit, 500, '50', 10, species=self.salmon)
             if fresh:
                 self.sample(unit, hours=1, temperature_c='9.5', oxygen_mg_l='9', ph='7.2')

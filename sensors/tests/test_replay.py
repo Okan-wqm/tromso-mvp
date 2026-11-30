@@ -530,6 +530,28 @@ class OneRuleTests(ReplayCase):
         temperature = frames.frames[0].inputs['temperature_c']
         self.assertEqual((temperature.origin, temperature.value), (read.MANUAL, 9.0))
 
+    def test_a_salted_units_frames_never_take_a_mixed_loops_salinity(self):
+        """Review 5, R5-1 (c): a recirculating RAS whose salinity probe is on the system reads 0.3 ‰; T-02 is salted and
+        T-01, active, is not: T-02's frames take no salinity of the system's (`water_read.system_salinity_serves`);
+        once T-01 is salted too the loop's salinity is the loop's, and it serves T-02."""
+        System.objects.filter(pk=self.ras.pk).update(type=System.Type.RAS)
+        Tank.objects.filter(pk=self.t1.pk).update(status=Tank.Status.ACTIVE)
+        Tank.objects.filter(pk=self.t2.pk).update(water_origin='salt_added')
+        salinity = make_channel(self.device, 'salinity_ppt')
+        bindings.move(self.user, salinity, system=self.ras, at=START - timedelta(days=1))
+        insert(salinity.channel_no, [(START + timedelta(minutes=m), 0.3) for m in range(60)])
+        self.steady()
+
+        def salinity_of(unit):
+            frames = read.deffeyes_frames(Tank.objects.get(pk=unit.pk), START + timedelta(minutes=10),
+                                          START + timedelta(minutes=11), timedelta(minutes=1))
+            found = frames.frames[0].inputs.get('salinity_ppt')
+            return None if found is None else (found.origin, found.value)
+
+        self.assertIsNone(salinity_of(self.t2))
+        Tank.objects.filter(pk=self.t1.pk).update(water_origin='salt_added')
+        self.assertEqual(salinity_of(self.t2), ('system_sensor', 0.3))
+
     def test_a_probe_on_the_loop_point_stands_in_for_the_unit(self):
         oxygen = make_channel(self.device, 'oxygen_mg_l')
         bindings.move(self.user, oxygen, point=self.loop, at=START - timedelta(days=1))

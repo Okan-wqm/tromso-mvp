@@ -52,6 +52,17 @@ class BudgetTests(Counting, MonitoringCase):
                 self.assertEqual(six, twenty_four)
                 self.assertLessEqual(six, CEILINGS[mode], f'{mode} costs {six} queries')
 
+    def test_a_looped_farm_without_a_salinity_costs_the_same_at_six_and_twenty_four_units(self):
+        """Review 2 of water-owner-keys, R2-3: units of one loop with no salinity measured: the salinity assumed for each
+        unit's chart is its water's, read ONCE for every unit of the wall (read.one_waters), never once per unit."""
+        units = self.farm_of(24, prefix='L', loop=True)
+        for mode in ('small', 'big', 'detailed'):
+            with self.subTest(mode=mode):
+                self.count(units[:6], mode)                           # warm what the first call loads once
+                six, twenty_four = self.count(units[:6], mode), self.count(units, mode)
+                self.assertEqual(six, twenty_four)
+                self.assertLessEqual(six, CEILINGS[mode], f'{mode} costs {six} queries')
+
     def test_the_occupancy_filter_spares_the_heavy_reads_for_units_it_leaves_out(self):
         units = self.farm_of(6)
         with CaptureQueriesContext(connection) as log:

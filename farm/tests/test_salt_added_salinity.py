@@ -140,24 +140,6 @@ class SaltInOneUnitOfALoopTests(WaterTestCase):
         return ([assumed[point.pk] for point in points],
                 [read.scale_origin([units[unit.pk]]) for unit in (self.t1, self.t3)])
 
-    def test_a_fully_salted_loop_serves_its_loop_salinity_to_every_unit(self):
-        """Review 4, R4-2 (decided): every unit of a recirculating loop salted, the salt is the loop's, so the salinity
-        measured at the loop point serves them all: 58 % at 12 °C and 12 ‰ is exactly 5.80 mg/L, critical, no bounds.
-        (A loop where only some units are salted never serves its salted ones: OneWaterOfASystemTests.)"""
-        from ..models import System
-        System.objects.filter(pk=self.ras.pk).update(type=System.Type.RAS)
-        for unit in (self.t1, self.t2):
-            self.origin(unit, Tank.WaterOrigin.SALT_ADDED)
-        self.stock()
-        self.limit('oxygen_mg_l', critical_low='6', warning_low='7')
-        exact = D('58') * D(chemistry.oxygen_solubility(12.0, 12.0, 1.0)) / 100
-        self.assertLess(exact, 6)
-        self.sample(self.loop, hours=2, salinity_ppt='12.0')
-        self.sample(self.t1, hours=1, oxygen_saturation_pct='58.0', temperature_c='12.0')
-        percent = self.unit_water().get(OXYGEN_PCT)
-        self.assertEqual((percent.judged, percent.through.bounds, percent.through.value),
-                         (Status.CRITICAL, None, exact.quantize(D('0.01'))))
-
     def test_salt_in_any_unit_of_a_loop_counts_for_the_whole_loop_both_ways(self):
         self.assertEqual(self.rules(), ([D(0)] * 4, ['', '']))
         self.origin(self.t2, Tank.WaterOrigin.SALT_ADDED)
@@ -236,6 +218,23 @@ class OneWaterOfASystemTests(WaterTestCase):
                                     (System.Type.NURSERY, False), (System.Type.OTHER, False)):
             with self.subTest(type=system_type):
                 self.assertEqual(self.served_by_the_loop(self.t1, system_type), served)
+
+    def test_the_write_door_never_takes_the_loop_salinity_for_a_salted_unit_it_does_not_serve(self):
+        """Review 4: the oxygen basis stored at write follows the same rule as the read (`Context.water_loops`): T-02
+        salted in a loop where T-01 is not, the loop's salinity is never T-02's basis, so the door asks for the measured
+        salinity; for T-01 it is the loop's."""
+        from django.core.exceptions import ValidationError
+        from ..models import System
+        from ..water import services
+        self.salt_t02(System.Type.RAS)
+        self.sample(self.loop, hours=2, salinity_ppt='3.0')
+        with self.assertRaises(ValidationError) as caught:
+            services.record(self.user, point=self.mid2, measured_at=self.ago(hours=1), source='manual',
+                            values={'oxygen_mg_l': D('9.00'), 'temperature_c': D('12.0')}, require_basis=True)
+        self.assertEqual(list(caught.exception.message_dict), ['salinity_ppt'])
+        sample = services.record(self.user, point=self.mid1, measured_at=self.ago(hours=1), source='manual',
+                                 values={'oxygen_mg_l': D('9.00'), 'temperature_c': D('12.0')}, require_basis=True)
+        self.assertEqual(sample.oxygen_basis_salinity_ppt, D('3.0'))
 
     def test_a_salinity_at_the_loop_point_never_serves_a_unit_salt_was_added_to(self):
         from ..models import System

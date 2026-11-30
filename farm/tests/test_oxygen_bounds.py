@@ -145,6 +145,20 @@ class OxygenBoundsTests(SourcesCase):
         self.assertTrue(any(reason.startswith('Oxygen saturation') and 'Critical' in reason
                             for reason in card.state.reasons), card.state.reasons)
 
+    def test_a_fully_salted_loop_serves_its_loop_salinity_to_every_unit(self):
+        """Review 4, R4-2 (decided): every unit of a recirculating loop salted, the salt is the loop's, so the salinity
+        measured at the loop point serves them all: a live 58 % at 12 °C and 12 ‰ is exactly 5.80 mg/L, critical, no
+        bounds. (A loop where only some units are salted never serves its salted ones: OneWaterOfASystemTests.)"""
+        from ..models import System
+        System.objects.filter(pk=self.ras.pk).update(type=System.Type.RAS)
+        Tank.objects.filter(pk__in=[self.t1.pk, self.t2.pk]).update(water_origin=Tank.WaterOrigin.SALT_ADDED)
+        exact = mg_l(58, 12, 12)
+        self.assertLess(exact, 6)
+        self.sample(self.loop, hours=2, salinity_ppt='12.0')
+        reading = self.percent(58, 12)
+        self.assertEqual((reading.judged, reading.through.bounds, reading.through.value),
+                         (Status.CRITICAL, None, exact.quantize(D('0.01'))))
+
     def test_with_a_row_of_its_own_unit_the_reason_never_says_only(self):
         """Review 4, R4-4: rows in both units, the % OK by its own row and its mg/L across a limit: it cannot be
         evaluated, and the reason says the mg/L limit cannot be checked, never that the fish's limit is in mg/L only."""

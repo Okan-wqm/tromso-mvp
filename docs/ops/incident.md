@@ -37,6 +37,11 @@ and the temporary admin deactivated. A break-glass key found in daily use is an 
 - [ ] The database: `dc exec db pg_isready`; disk space `df -h`; `docker system df` (never prune).
 - [ ] Sensors: the ingest's health (`dc exec ingest` has no shell: `docker inspect --format '{{json .State.Health}}'
       <project>-ingest-1`), the Sensors overview page, dead letters.
+- [ ] Messages lost while only the ingest held them (the heartbeat's `ingest:` line, the Sensors overview's tile): its log
+      names each loss and when (`dc logs ingest | grep kept_lost`). Note the gap in the readings for the farm's record,
+      then acknowledge the total (the tile's page, Connections: Edit, or `dc run --rm manage python manage.py
+      ack_kept_loss --by <user>`): the heartbeat fails until then, and again when more are lost. Never restart the
+      ingest while the heartbeat says kept messages wait to be written.
 - [ ] Backups: `dc exec backup sh /usr/local/lib/balik-backup/agent.sh health`, `... snapshots`.
 - [ ] The activity log (Company › Administration › Activity log): who did what, since when.
 

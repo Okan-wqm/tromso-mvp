@@ -12,7 +12,7 @@ therefore reports to a monitor **outside** the server, which alerts a person. `d
 | The scheduled jobs | `jobs.sh health` (the jobs service's health check; the heartbeat reads it too, so a failing job is named at once) | a job's last run failed, **by name** (`sensor_broker_sync`, `generate_tasks`, `close_probe_days`, `sensors_housekeeping`, `clearsessions`), with how (its exit, or its time limit `JOBS_TIMEOUT_SECONDS`, 300 s, up) and when; or the loop has not come round for `JOBS_STALE_SECONDS` (600 s) |
 | The alarms | `manage.py alarm_worker_health` (the alarms service's health check; the heartbeat reads it too) | the alarm worker stopped, no pass of it within its `stale_after` (45 s), its steps fail, its notifications not gone through, or a critical notification cannot be delivered: what the pages say ("The alarms are NOT being checked ..."). And its dead man: `scripts/heartbeat.sh` says when `ALARM_DEADMAN_URL` is unset, a failure from go-live on (`HEARTBEAT_REQUIRE_DEADMAN=1`) |
 | A catch-up of the probe days | `scripts/heartbeat.sh` | one under way (the jobs stopped for a while; its withdrawals wait meanwhile) for more than `HEARTBEAT_CATCHUP_HOURS` (6): it is not getting through |
-| Messages the ingest alone holds | `scripts/heartbeat.sh` (the ingest's status rows, `sensors_ingest_status`) | a message kept from a broker session the broker discarded was lost before it was written within the last `HEARTBEAT_KEPT_LOST_HOURS` (24): a gap in the readings no broker redelivers. The count is kept across the ingest's restarts and crashes (a process that died with kept messages waiting has them counted lost at its next start), so a restart never clears it; it clears once the last loss is older than the window. The ingest's log names each loss (an ERROR line with `kept_lost`), and the Sensors overview shows the total ("Messages lost while only the ingest held them"). Kept messages still waiting to be written are said on a line of their own as a warning, in every case: do not stop or restart the ingest then |
+| Messages the ingest alone holds | `scripts/heartbeat.sh` (the ingest's status rows, `sensors_ingest_status`, and the acknowledgements, `sensors_kept_loss_acks`) | a message kept from a broker session the broker discarded was lost before it was written, and nobody has acknowledged it yet: a gap in the readings no broker redelivers. The count is kept across the ingest's restarts and crashes (a process that died with kept messages waiting has them counted lost at its next start), so neither a restart nor the clock clears it: a person does, once the gap is looked at, on the page the Sensors overview's tile leads to ("Messages lost while only the ingest held them", Connections: Edit) or with `dc run --rm manage python manage.py ack_kept_loss --by <user>` (logged); a later loss fails it again. The ingest's log names each loss (an ERROR line with `kept_lost`). While it fails, a new failure of another check is still alerted (below). Kept messages still waiting to be written are said on a line of their own as a warning, in every case: do not stop or restart the ingest then |
 | TimescaleDB's own jobs | `scripts/heartbeat.sh` | a job of the database's scheduler (the readings' and the rollups' compression, the rollups' refresh) failed its last run, was switched off, is more than `HEARTBEAT_JOB_LATE_MINUTES` (60) past its start (the scheduler is not running: out of background workers, [upgrade.md](upgrade.md)), or has been running for longer than that (a run that hangs, or one cut off without a word: the backup role cannot tell them apart, and a run of the last minutes is never called late). The disk budget depends on them |
 | Backups | `agent.sh health` (the backup service's health check) | a dump, base backup or ship failed last or is overdue; the weekly check or the retention failed; **the database's WAL archiver is failing** (`pg_stat_archiver`); a ship found a WAL segment shorter than 16 MiB; **the owner's monthly prune is overdue** (`prunecheck`) |
 | The disk | `scripts/heartbeat.sh` | the disk Docker keeps the volumes on is over `HEARTBEAT_DISK_PERCENT` (80 %): the database and the WAL archive stop when it is full |
@@ -29,7 +29,16 @@ therefore reports to a monitor **outside** the server, which alerts a person. `d
 
 - all well: requests `HEARTBEAT_URL`; the monitor alerts when these requests **stop** (a dead-man switch: a dead
   server, a dead network, a stopped Docker or a broken script all end them);
-- something wrong: requests `HEARTBEAT_FAIL_URL` at once, with the failing lines as the body.
+- something wrong: requests `HEARTBEAT_FAIL_URL` at once, with the failing lines as the body and, last, a line that
+  names every failing check (`heartbeat: failing: ingest, sensors; newly failing: sensors`).
+
+One failure held for long must not hide the next (REVIEW-followups-2 F2-1): a monitor that alerts only when its state
+changes (healthchecks.io, Uptime Kuma: a `/fail` while the check is down already says nothing) would say nothing of a
+second failure after the first. The heartbeat keeps the names of the failing checks in `HEARTBEAT_STATE_FILE`, and when
+a check fails that did not at the last run, it requests `HEARTBEAT_URL` first and then `HEARTBEAT_FAIL_URL`: the check
+goes up and down again, and the monitor alerts for the new failure (with an "up" notice between, said in the body as
+"newly failing: ..."). A failure that stays the same alerts once. The first run after an installation, with no state
+yet, alerts once.
 
 The requests go from the server straight to the monitor: not through the proxy, not through Cloudflare, so an outage
 of either is reported too. Any monitor with heartbeat ("cron job") checks works (a hosted one such as healthchecks.io,
@@ -46,7 +55,7 @@ HEARTBEAT_JOB_LATE_MINUTES=60
 HEARTBEAT_SILENCE_MINUTES=30
 HEARTBEAT_REQUIRE_DEADMAN=0      # 1 from go-live, once ALARM_DEADMAN_URL is set
 HEARTBEAT_CATCHUP_HOURS=6
-HEARTBEAT_KEPT_LOST_HOURS=24
+HEARTBEAT_STATE_FILE=./state/heartbeat.failing   # the checks failing at the last run (deploy/state, not in git)
 HEARTBEAT_TOO_OLD_MINUTES=60
 ```
 

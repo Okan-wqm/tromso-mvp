@@ -538,7 +538,7 @@ EOF
     || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not say no catch-up is under way"; exit 1; }
   # the ingest's kept messages, read from its status rows (REVIEW-impl-7 I7-1, REVIEW-followups-1 F1-1): none lost, none
   # waiting (its FAIL and WARNING lines are run on canned answers by core/tests_heartbeat.py)
-  grep "^ok    ingest: no message kept from a discarded broker session lost in the last 24 h (0 since the installation)$" \
+  grep "^ok    ingest: no message kept from a discarded broker session lost (0 since the installation)$" \
     "$T/heartbeat.out" || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not read the ingest's counts"; exit 1; }
   grep "^ok    ingest: no kept message waiting to be written$" "$T/heartbeat.out" \
     || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not say the kept messages waiting"; exit 1; }

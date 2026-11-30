@@ -25,7 +25,7 @@ export interface FinishedChart {
   /** the drawing's accessible name */
   label: string;
   span: 12 | 6;
-  axis: { kind: 'time'; zone: string } | ({ kind: 'quantity' } & QuantityAxis);
+  axis: { kind: 'time'; zone: string; daily?: boolean } | ({ kind: 'quantity' } & QuantityAxis);
   unit: string;
   /** a value as the page writes it, '{}' the figure */
   pattern: string;

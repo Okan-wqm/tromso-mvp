@@ -21,7 +21,7 @@ function Drawn({ chart, locale, readout }: { chart: FinishedChart; locale: strin
         interactive={markers.some((marker) => !marker.listed)}>
         <SeriesChart times={chart.times} series={series} unit={chart.unit} decimals={chart.decimals} pattern={chart.pattern}
           locale={locale} readout={readout} emptyLabel={chart.empty} markers={markers} guides={chart.guides} spans={chart.spans}
-          {...(chart.axis.kind === 'time' ? { zone: chart.axis.zone } : {})} {...(axis ? { axis } : {})}
+          {...(chart.axis.kind === 'time' ? { zone: chart.axis.zone, daily: Boolean(chart.axis.daily) } : {})} {...(axis ? { axis } : {})}
           {...(chart.ahead !== null ? { ahead: chart.ahead } : {})} {...(chart.range ? { range: chart.range } : {})}
           {...(envelope ? { envelope } : {})} />
       </ChartFrame>

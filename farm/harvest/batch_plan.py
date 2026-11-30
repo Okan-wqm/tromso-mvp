@@ -138,7 +138,7 @@ def charts(batch, made, plan):
     place = f'{batch.code}'
     empty = str(words.NO_DAY_IS_PLANNED)
     growth = C.chart('units', _('Average weight by unit'), f"{_('Average weight by unit')} · {place}",
-                     axis=C.time_axis(zone), unit='g', value_pattern=C.pattern(_('%(value)s g')),
+                     axis=C.time_axis(zone, daily=True), unit='g', value_pattern=C.pattern(_('%(value)s g')),
                      decimals=weight_decimals(min(weights)) if weights else 1, series=units, keys=keys, guides=guides,
                      markers=markers, empty=empty,
                      said=[(part.unit.code, f'{grams(part.forecast.now_g)} → {_reached(part)}') for part in made],
@@ -165,12 +165,12 @@ def charts(batch, made, plan):
     uses = feed_uses(point for part in made for point in part.points)
     feed_said = '; '.join(f'{use.feed.name}: {feed_kg(use.kg)}' for use in uses)
     feed = C.chart('batch-feed', _('Feed a day by feed, the batch'), f"{_('Feed a day by feed, the batch')} · {place}",
-                   axis=C.time_axis(zone), unit='kg', value_pattern=C.pattern(_('%(value)s kg')), decimals=2,
+                   axis=C.time_axis(zone, daily=True), unit='kg', value_pattern=C.pattern(_('%(value)s kg')), decimals=2,
                    series=feed_series, keys=feed_keys, span=6, empty=empty, said=[(_('Feed by feed'), feed_said)],
                    caption=_('Each day ahead, the feed of the protocol’s band at the fish’s weight in every unit, '
                              'added up per feed product; a fasting day gives none.'))
     to_date_chart = C.chart('batch-feed-to-date', _('Feed to date, the batch'), f"{_('Feed to date, the batch')} · {place}",
-                            axis=C.time_axis(zone), unit='kg', value_pattern=C.pattern(_('%(value)s kg')), decimals=0,
+                            axis=C.time_axis(zone, daily=True), unit='kg', value_pattern=C.pattern(_('%(value)s kg')), decimals=0,
                             series=[C.series('to-date', words.FEED_GIVEN, 1, 'line', to_date)] if to_date else [],
                             keys=[C.key(words.FEED_GIVEN, 1)] if to_date else [], span=6, empty=empty,
                             said=[(words.FEED_TO_DATE, feed_kg(running) if to_date else '')],

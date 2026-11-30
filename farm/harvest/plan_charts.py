@@ -155,7 +155,7 @@ class _Drawing:
         said = list(parts.pop('said', ()))
         if spans:
             said.append((_('Fasting'), self.span_words()))
-        return C.chart(key, title, f'{title} · {self.place}', axis=C.time_axis(self.zone), spans=spans, markers=markers,
+        return C.chart(key, title, f'{title} · {self.place}', axis=C.time_axis(self.zone, daily=True), spans=spans, markers=markers,
                        ahead=self.ahead, said=said, **parts)
 
 

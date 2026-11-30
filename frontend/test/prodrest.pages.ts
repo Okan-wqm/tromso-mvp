@@ -173,6 +173,10 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
           // the finished charts: each drawn (a canvas named by its label) or said empty in words, with its keys
           const charts = chartsOf(kept(key));
           if (charts.length) {
+            // a record page's charts stand on a tab of their own (a feeding table's): it is opened first
+            const panels = ((kept(key).props ?? {}) as { panels?: { label: string | null; blocks: { kind: string }[] }[] }).panels ?? [];
+            const opens = panels.find((panel) => panel.blocks.some((block) => block.kind === 'charts'))?.label;
+            if (opens) await tab.getByRole('tab', { name: opens }).click();
             await tab.waitForSelector('.ui-charts .ui-chart');            // the list page loads the charts on demand
             assert.equal(await tab.locator('.ui-charts .ui-chart').count(), charts.length, 'a frame per chart');
             for (const chart of charts) {

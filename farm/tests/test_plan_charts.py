@@ -92,7 +92,8 @@ class GrowthChartsTests(ChartsTestCase):
             ('FCR', '{}', 2), ('°C', '{} °C', 1)])
         # every chart of the days on the site's clock, on one time axis: from the stocking to the last day planned
         for chart in charts.values():
-            self.assertEqual(chart['axis'], {'kind': 'time', 'zone': self.t1.production_department.site.timezone})
+            self.assertEqual(chart['axis'], {'kind': 'time', 'zone': self.t1.production_department.site.timezone,
+                                             'daily': True})
             self.assertEqual(chart['range'], [self.at(self.day(20)), self.at(self.day(-6))])
             self.assertEqual(chart['ahead'], self.at(self.today))
             self.assertTrue(chart['label'].endswith(f' · T-01 · {self.batch.code}'), chart['label'])

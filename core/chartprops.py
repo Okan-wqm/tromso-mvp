@@ -33,9 +33,10 @@ def moment(day, zone):
     return int(datetime.combine(day, time.min, tzinfo=zone).timestamp())
 
 
-def time_axis(zone):
-    """A time axis on the clock `zone` (a ZoneInfo): dd.mm at a midnight, HH:MM otherwise."""
-    return {'kind': 'time', 'zone': zone.key}
+def time_axis(zone, daily=False):
+    """A time axis on the clock `zone` (a ZoneInfo): dd.mm at a midnight, HH:MM otherwise; `daily`: the times are whole
+    days (a plan's), so it ticks whole days only."""
+    return {'kind': 'time', 'zone': zone.key, 'daily': bool(daily)}
 
 
 def quantity_axis(unit, pattern, decimals, scale='linear'):

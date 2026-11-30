@@ -64,6 +64,10 @@ export interface RecordFormProps {
   grid?: GridPart | null;
   /** a dialog's fields after its rows, next to the submit (the box that goes on past a check's warnings) */
   last?: Field[];
+  /** the field to give the focus to: the one whose change asked for the draft refresh this page answers */
+  focus?: string | null;
+  /** the submit is switched off: the dialog says why (an experiment's design with errors cannot start) */
+  submitDisabled?: boolean;
 }
 
 /** The withdrawal guard's question (core.formpanels.question): the warnings, and the box to go on or why a second person
@@ -238,6 +242,10 @@ function sendDraft(form: HTMLFormElement, marker: string, name: string) {
   input.dataset.sent = '';
   form.append(input);
   form.requestSubmit();
+  // Until the page comes back drawn again, nothing more can be typed into a form that is about to be replaced (what
+  // was typed meanwhile would be lost); it opens again if the page comes back from history instead.
+  form.inert = true;
+  window.addEventListener('pageshow', () => { form.inert = false; }, { once: true });
 }
 
 /** A date box left: its day or moment put dd.mm.yyyy (frontend/date-input.ts), as the old page's date box does. */
@@ -409,7 +417,7 @@ function PanelBlocks({ panel, label, csrfToken, optional }: { panel: Panel; labe
 }
 
 export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErrors, openTab, delete: remove, history,
-  question, panels = [], intro = [], danger = false, grid = null, last = [] }: RecordFormProps) {
+  question, panels = [], intro = [], danger = false, grid = null, last = [], focus = null, submitDisabled = false }: RecordFormProps) {
   const fields = form.tabs.flatMap((tab) => tab.fieldsets.flatMap((fieldset) => fieldset.fields));
   const initialValues: Record<string, string> = {};
   for (const field of fields) {
@@ -425,6 +433,10 @@ export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabe
   const holder = useChange((target) => {
     if (target.name && refresh.has(target.name) && target.form) sendDraft(target.form, '_draft', target.name);
   });
+  // Back from a draft refresh: the field that changed has the focus again, as the classic dialog gave it back.
+  useEffect(() => {
+    if (focus) holder.current?.closest('form')?.querySelector<HTMLElement>(`[name="${CSS.escape(focus)}"]`)?.focus();
+  }, [focus, holder]);
   const left = tidied;
   const fieldOf = (field: Field) => <FieldOf key={field.name} field={field} optional={optional} source={(name) => values[name]} />;
   // A tab is the design's two-column field grid; a group of fields (Fieldset) heads its fields across the grid.
@@ -490,7 +502,7 @@ export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabe
       actions={<>
         {remove ? <LinkButton href={remove.href} variant="danger-text">{remove.label}</LinkButton> : null}
         <LinkButton href={cancel.href}>{cancel.label}</LinkButton>
-        <Button variant={danger ? 'danger' : 'primary'} type="submit">{submit}</Button>
+        <Button variant={danger ? 'danger' : 'primary'} type="submit" isDisabled={submitDisabled}>{submit}</Button>
       </>}>
       {form.hidden.map((hidden) => <input key={hidden.name} type="hidden" name={hidden.name} value={str(hidden.value)} />)}
       {intro.length ? <div data-wide=""><PanelBlocks panel={{ key: 'intro', label: null, tab: null, hasErrors: false, blocks: intro }}

@@ -2,8 +2,9 @@
 replaced, each opened as a page and drawn by the record-form island from the same form, view and address as the classic
 dialog, with what the classic dialog says before its fields read from the very partial it includes
 (experiments/_start_intro.html, _copy_intro.html, _amend_intro.html). Start draws the design's findings as the edit page
-does (`findings_blocks`): the errors, which block starting (the service refuses a start while there are any), and the
-warnings with the box that goes on past them, asked only when there are warnings. An experiment no longer a draft, or a
+does (`findings_blocks`): the errors, which block starting (Start switched off, as in the classic dialog; the service
+refuses a start while there are any), and the warnings with the box that goes on past them, asked only when there are
+warnings. An experiment no longer a draft, or a
 template, keeps the classic page: it says so, with nothing to send."""
 from django.utils.translation import gettext_lazy as _
 
@@ -32,7 +33,8 @@ def start(request, context):
     blocks = [*said(request, 'experiments/_start_intro.html', context), *findings_blocks(findings)]
     if not asks:      # the box's refusal said as the classic dialog says it without the box
         blocks += [formpanels.notice(error, 'warning') for error in form.errors.get('start_ack', ())]
-    return props(request, context, blocks, submit=_('Start'), leave_out=() if asks else ['start_ack'])
+    return props(request, context, blocks, submit=_('Start'), leave_out=() if asks else ['start_ack'],
+                 submit_disabled=bool(findings and findings.errors))
 
 
 @register('experiments/experiment_copy.html')

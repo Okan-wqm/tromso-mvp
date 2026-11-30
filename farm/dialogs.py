@@ -50,9 +50,9 @@ def _dialog(request, context, intro, *, fieldsets=None, grid=None):
 def operation(request, context):
     """A stock operation on one unit (farm/stock_operation.html: a mortality, a weighing, a cull, a harvest, a transfer, a
     grading), its rows (the units a transfer's or a grading's fish go into) posted with it. The classic dialog stays where
-    the island cannot draw it all: no fish to record (its notice and Close), a widget the island does not draw."""
+    the island cannot draw it all: no fish to record (its notice and Close)."""
     form, rows = context.get('form'), context.get('rows')
-    if not form or not dialogs.drawable(form, rows):
+    if not form:
         return None
     grid = dialogs.rows_grid(rows, legend=form.rows_label, add=words.ADD_UNIT) if rows is not None else None
     intro = [*said(request, 'farm/_operation_context.html', context), *said(request, 'farm/_operation_lines.html', context)]
@@ -64,9 +64,7 @@ def stock_input(request, context):
     """A new batch (farm.stock.views.stock_input) or an opening balance (farm.stock.opening): who the fish are, how many
     arrive at what weight, and the units they go into, whose fish add up to the fish arriving (what the classic dialog
     says before its fields, farm/_stock_input_intro.html, and of its units, _stock_input_units.html, in that order)."""
-    form, rows = context['form'], context['rows']
-    if not dialogs.drawable(form, rows):
-        return None
+    rows = context['rows']
     intro = [*said(request, 'farm/_stock_input_intro.html', context), *said(request, 'farm/_stock_input_units.html', context)]
     return dialogs.props(request, context, intro,
                          submit=context.get('submit_label') or _('Stock the batch'),

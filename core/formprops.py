@@ -61,6 +61,12 @@ def drawable(resource, form, extra=(), panels=()):
         return False
 
 
+def drafted(request):
+    """The field whose change asked for the draft refresh a POST is (its marker's value, TabbedForm.refresh_on), or None."""
+    from .crud import DRAFT
+    return (request.POST.get(DRAFT) or None) if request.method == 'POST' else None
+
+
 def record_form_props(request, form, *, action, name, obj, list_url, delete_url, history, history_url, open_tab='',
                       panels=(), question=None):
     """Everything the record-form island draws: the form, its submit and cancel, the question a refused save asks
@@ -77,6 +83,9 @@ def record_form_props(request, form, *, action, name, obj, list_url, delete_url,
         'tabsLabel': _('%(kind)s form sections') % {'kind': str(name)[:1].upper() + str(name)[1:]},
         'hasErrors': _('(has errors)'),
         'openTab': open_tab or None,     # the tab of the field whose change asked for a draft refresh, or of a refused list
+        # that field: it has the focus again on the page drawn from the draft (said only then: the recorded fixtures of
+        # every other page are unchanged)
+        **({'focus': drafted(request)} if drafted(request) else {}),
         'question': question,
         'panels': list(panels),
         'delete': {'href': delete_url, 'label': _('Delete %(name)s') % {'name': name}} if delete_url else None,
@@ -100,7 +109,7 @@ def confirm_delete_props(request, obj, plan, *, name, action, cancel):
 
 
 def dialog_props(request, form, *, action, submit, cancel, intro=(), fieldsets=None, leave_out=(), question=None,
-                 danger=False, grid=None, last=(), cancel_label=None):
+                 danger=False, grid=None, last=(), cancel_label=None, submit_disabled=False):
     """The record-form island's props of a dialog that is not a tab's form (a feeding, a treatment, a void: the classic
     dialog opened as a page in the new look): the form as core.formpayload gives it, posted to `action`, `submit` its
     button's word (the dialog's heading: Record feeding, Void), `cancel` the way back, `intro` the blocks the dialog says
@@ -109,7 +118,8 @@ def dialog_props(request, form, *, action, submit, cancel, intro=(), fieldsets=N
     no group names last; `leave_out`: the fields the classic dialog does not show now (a box not asked for yet), never
     sent; `grid`: the dialog's rows posted with its form (core.formpanels.grid: a transfer's units); `last`: the fields
     drawn after the rows, next to the submit (the boxes that go on past a check's warnings, as the classic dialog's);
-    `cancel_label`: the way back's word where the classic dialog says another than Cancel (a task's Back)."""
+    `cancel_label`: the way back's word where the classic dialog says another than Cancel (a task's Back);
+    `submit_disabled`: the submit switched off, as the classic dialog's (Start while the design has errors)."""
     props = record_form_props(request, form, action=action, name='', obj=None, list_url=cancel, delete_url='',
                               history=(), history_url='', question=question)
     gone, ending = set(leave_out), []
@@ -131,5 +141,5 @@ def dialog_props(request, form, *, action, submit, cancel, intro=(), fieldsets=N
     if cancel_label:
         props['cancel']['label'] = str(cancel_label)
     props.update(submit=str(submit), tabsLabel=str(submit), intro=[block for block in intro if block], danger=bool(danger),
-                 grid=grid, last=ending)
+                 grid=grid, last=ending, **({'submitDisabled': True} if submit_disabled else {}))
     return props

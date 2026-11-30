@@ -8,8 +8,9 @@ dialog. In the new look no link opens the classic dialog (frontend/components.ts
 the classic template in the classic look, else the island with the props of the template's builder. An app registers a
 builder for its dialog's template in its own `dialogs.py` (`@register('tasks/task_action.html')`), found at start
 (CoreConfig.ready: every app's `dialogs` module is imported), so a view never depends on importing it. A builder returns
-the island's props, or None where the island cannot draw the dialog whole (a widget it does not draw, a state the classic
-dialog says with no form): then the classic template is drawn, as before.
+the island's props, or None where the island cannot draw the dialog whole (a state the classic dialog says with no form):
+then the classic template is drawn, as before. A form or rows with a widget the island does not draw keep the classic
+dialog before any builder is asked (`drawable`, one check for all).
 
 What a dialog says before its fields is rendered by the very partial its classic template includes and read as the
 island's blocks (`said`, core.formpanels.blocks_of), so its words have one source. A refused save (422) is drawn again with
@@ -43,7 +44,10 @@ def register(*templates):
 def page(request, template, context, refused=False):
     """The dialog `template` with `context`: classic, or the island in the new look; `refused`: the 422 of a save refused."""
     builder = BUILDERS.get(template)
-    props = builder(request, context) if builder is not None and is_next(request) and not is_modal(request) else None
+    # one check for every builder: a field of a kind the island does not draw keeps the classic dialog, never an error
+    drawn = builder is not None and is_next(request) and not is_modal(request) and drawable(context.get('form'),
+                                                                                           context.get('rows'))
+    props = builder(request, context) if drawn else None
     if props is not None:
         response = render_page(request, 'crud/dialog_next.html', {**context, 'props': props})
     else:
@@ -87,7 +91,7 @@ def rows_grid(rows, *, legend, add):
 
 
 def props(request, context, intro=(), *, submit=None, cancel_label=None, fieldsets=None, danger=False, grid=None,
-          leave_out=(), last=()):
+          leave_out=(), last=(), submit_disabled=False):
     """The island's props of the dialog in `context` (its `form`, `heading` and `back_url`): posted to the page's own
     address, `submit` its button's word (the heading by default), `cancel_label` the way back's word (Cancel by default),
     `intro` its blocks before the fields; the boxes a service asks for drawn last, once the classic dialog shows them."""
@@ -96,7 +100,7 @@ def props(request, context, intro=(), *, submit=None, cancel_label=None, fieldse
                         cancel=context['back_url'], cancel_label=cancel_label, intro=intro, fieldsets=fieldsets,
                         leave_out=[*unshown_acks(form), *leave_out],
                         question=formpanels.question(getattr(form, 'withdrawal_change', None)), danger=danger, grid=grid,
-                        last=[*last, *getattr(form, 'ack_fields', ())])
+                        last=[*last, *getattr(form, 'ack_fields', ())], submit_disabled=submit_disabled)
 
 
 def voiding(partial, submit=_('Void')):

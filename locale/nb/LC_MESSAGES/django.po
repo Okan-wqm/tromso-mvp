@@ -17363,6 +17363,10 @@ msgstr "Saltholdigheten er antatt: ferskvann."
 msgid "The salinity is fresh water’s."
 msgstr "Saliniteten er ferskvannets."
 
+#, python-format
+msgid "The salinity, %(salinity)s ‰, is worked out from the conductivity (PSS-78)."
+msgstr "Saliniteten, %(salinity)s ‰, er regnet ut fra konduktiviteten (PSS-78)."
+
 msgid "The same quantity"
 msgstr "Samme mengde"
 
@@ -20414,6 +20418,10 @@ msgid "at %(point)s"
 msgstr "ved %(point)s"
 
 #, python-format
+msgid "at least %(judged)s, may be %(worse)s: %(measure)s"
+msgstr "minst %(judged)s, kan være %(worse)s: %(measure)s"
+
+#, python-format
 msgid "at least %(value)s"
 msgstr "minst %(value)s"
 
@@ -21424,6 +21432,12 @@ msgstr "maskert"
 msgid "meals done"
 msgstr "måltidene er gitt"
 
+msgid "measure the salinity"
+msgstr "mål saliniteten"
+
+msgid "measure the temperature"
+msgstr "mål temperaturen"
+
 #, python-format
 msgid "measured %(value)s on the %(scale)s"
 msgstr "målt %(value)s på %(scale)s"
@@ -21606,6 +21620,14 @@ msgid ""
 msgstr ""
 "ingen salinitet ble målt her de %(days)d dagene før, og ingen antas: det ble tilsatt salt i "
 "%(units)s i dette vannet; mål saliniteten"
+
+#, python-format
+msgid ""
+"no salinity was measured here in the %(days)d days before, and the loop’s salinity does not serve"
+" it: salt was added to %(units)s in this water but not to %(others)s; measure the salinity here"
+msgstr ""
+"ingen salinitet ble målt her de %(days)d dagene før, og sløyfens salinitet gjelder ikke her: det "
+"ble tilsatt salt i %(units)s i dette vannet, men ikke i %(others)s; mål saliniteten her"
 
 #, python-format
 msgid "no salmonids have been held at %(site)s"

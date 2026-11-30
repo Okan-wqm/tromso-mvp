@@ -148,12 +148,18 @@ def _summary(point, reading, unit=None):
         value = figure_past(shown) or shown.value        # a value judged past a bound says the decimals that prove it
         if reading.value is not None and reading.refused and reading.derived:   # its limits' basis alone (F3-5)
             value = _('at least %(value)s') % {'value': value}
+        elif shown is reading and reading.bounds is not None and reading.bounds_why:
+            # known only within bounds (an NH₃ whose salinity is not known): never its least as the value (R5-6)
+            value = (f"{_('at least %(value)s') % {'value': value}} "
+                     f"({water_messages.judged_within(reading.bounds, reading.parameter.decimals, 'mg/L')})")
         through = reading.through
         if shown is reading and through is not None and (through.value is not None or through.bounds is not None):
             # judged in its other unit (read.Context.judge): its figure, or its range within bounds (reviews 3 and 4, nits)
             unit_said = 'mg/L' if through.code == parameters.OXYGEN_MG_L else '%'
             value = (f'{value} ({figure_past(through) or through.value} {unit_said})' if through.value is not None else
                      f'{value} ({water_messages.judged_within(through.bounds, through.parameter.decimals, unit_said)})')
+        if shown is reading and reading.may_be:
+            status = str(water_messages.may_be_worse(reading.judged, reading.may_be, (reading.through or reading).bounds_for))
         if point is None:                       # a unit read at its system's probes, no point anywhere (M1)
             said = f'{unit.code}, from its system: {label} {value} ({status})'
         else:

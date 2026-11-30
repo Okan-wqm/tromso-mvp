@@ -237,6 +237,13 @@ def tiers(target):
     return [places(target)]
 
 
+def _tier_unit(target):
+    """The unit whose tiers `tiers` reads for a target (a unit, or a unit's middle point), else the target."""
+    if isinstance(target, SamplingPoint) and target.unit_id and target.kind == PointKind.MIDDLE:
+        return target.unit
+    return target
+
+
 def segments(target, quantity, start, end):
     """[Segment] of the channels of `quantity` bound to the target between start and end, in the order they count."""
     return segments_for(places(target)[0], quantity, start, end)
@@ -781,6 +788,9 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
     tier = RAW if step < HOUR else ROLLUP_1H
     page_end = first + count * step
     tiered = tiers(target)
+    # Whether the system tier's salinity serves the unit: the read's one rule (farm.water.read.Context.salinity_serves;
+    # review 5 of water-owner-keys, R5-1). Only a unit has a system tier.
+    system_salinity = water_read.system_salinity_serves(_tier_unit(target))
     flat = [(code, rank, segment) for code in REPLAY_INPUTS for rank, (conditions, _points) in enumerate(tiered)
             for segment in segments_for(conditions, code, first - CARRY, page_end)]
     rows = replay_rows([segment for _code, _rank, segment in flat], first, step, count, tier)
@@ -814,6 +824,8 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
                     if sample is not None and is_fresh(parameters.get(code), sample.at, at):
                         candidates[rank].append(Candidate(sample.at, FrameInput(
                             float(sample.value), MANUAL, (at - sample.at).total_seconds())))
+            if code == parameters.SALINITY and not system_salinity:
+                candidates[1:] = [[] for _tier in candidates[1:]]      # a system's salinity that does not serve it
             picked = choose(candidates, at, lambda candidate: True)
             chosen = picked.input if picked is not None else None
             if chosen is None and code == parameters.SALINITY and assumed is not None:

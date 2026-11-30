@@ -70,10 +70,15 @@ BASIS_ONLY = _('at least: the safe-side basis')
 NO_TEMPERATURE_AT_ITS_TIME = _('no temperature is fresh at its time')
 
 
-def salinity_not_assumed(days, salted=()):
+def salinity_not_assumed(days, salted=(), unsalted=()):
     """Why a value that needs a salinity is refused where none was measured and none is assumed (read.assumed_salinity):
     the words after "cannot be evaluated:", naming the units of its water salt was added to (review 2 of
-    water-owner-keys, R2-7), so a person knows why a fresh-water unit takes no 0."""
+    water-owner-keys, R2-7), so a person knows why a fresh-water unit takes no 0; and, for a salted unit of a loop
+    whose salinity does not serve it, the units with none added that keep it off (review 5, R5-5)."""
+    if salted and unsalted:
+        return _('no salinity was measured here in the %(days)d days before, and the loop’s salinity does not serve '
+                 'it: salt was added to %(units)s in this water but not to %(others)s; measure the salinity here') % {
+            'days': days, 'units': ', '.join(salted), 'others': ', '.join(unsalted)}
     if salted:
         return _('no salinity was measured here in the %(days)d days before, and none is assumed: salt was added to '
                  '%(units)s in this water; measure the salinity') % {'days': days, 'units': ', '.join(salted)}
@@ -107,6 +112,28 @@ def salinity_needed(salted=()):
                  '%(units)s in this water; the oxygen’s other unit is worked out with it.') % {'units': ', '.join(salted)}
     return _('Type the measured salinity: none is fresh here at that time and none is assumed for this water (sea or '
              'brackish water, or salt added to it), and the oxygen’s other unit is worked out with it.')
+
+
+def salinity_from_conductivity(salinity):
+    """What a value worked out with a salinity from the conductivity says (read.Context._from_conductivity, PSS-78;
+    review 5 of water-owner-keys, R5-4)."""
+    return _('The salinity, %(salinity)s ‰, is worked out from the conductivity (PSS-78).') % {
+        'salinity': number_format(salinity, 1)}
+
+
+# The input a value within bounds would need to be known exactly (read.Reading.bounds_for).
+MEASURE_WORDS = {'salinity_ppt': _('measure the salinity'), 'temperature_c': _('measure the temperature')}
+
+
+def may_be_worse(judged, worse, inputs):
+    """What a value judged within bounds at least `judged` and `worse` at some value it can have says, beside it and in
+    its alarm (read.Context.judge; review 5 of water-owner-keys, R5-6): "at least warning, may be critical: measure the
+    salinity"."""
+    from .evaluate import Status
+    return _('at least %(judged)s, may be %(worse)s: %(measure)s') % {
+        'judged': str(Status(judged).label).lower(), 'worse': str(Status(worse).label).lower(),
+        'measure': '; '.join(str(MEASURE_WORDS[code]) for code in inputs if code in MEASURE_WORDS)
+        or str(MEASURE_WORDS['salinity_ppt'])}
 
 
 def limit_unchecked(code, why):

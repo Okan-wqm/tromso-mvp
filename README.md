@@ -1906,20 +1906,39 @@ The judge's rule for each point (`judge.point_verdict`):
     water is in all of it (`read.salt_added`), the one rule for the salinity assumed and for the pH scale
     (`read.scale_origin`): T-02 salted, T-01's own point in the same water assumes none, and a pH on another scale is
     not taken there.
-  - **Does a salinity measured at the loop point serve the units?** (`System.salinity_serves_all`,
-    `Context.water_loops`): only in recirculating water (RAS, biofloc, aquaponics: `System.RECIRCULATING_TYPES`), and
-    never for a unit salt was added to itself (its bath is its own) unless every unit of the loop is salted: then the
-    salt is the loop's and so is its salinity (review 4, R4-2, decided). Looked up after the point and its owner's
-    middle point. A sample's stored fresh-water 0 (written while its water was taken as fresh water with nothing
-    added) is taken only where that is still so; salt added since, today's rule follows (R4-6).
+  - **Does a salinity measured in a system's water serve its units?** ONE rule, `Context.salinity_serves(place,
+    system)` (review 5 of water-owner-keys, R5-1), for every way a system's salinity can reach a unit: a sample at its
+    loop point (`Context.water_loops`, looked up after the point and its owner's middle point), a probe on the loop
+    point or on the system (the A9 system tier: `Places.system_salinity`, set by `Context.flag_places` and read by
+    `_tier_inputs` and `_at_moment`, so the value shown, the card, the chart and the calculator, the write door's
+    stored oxygen basis and a live TAN's or oxygen's work-out all follow it), and the replay and the trail
+    (`read.system_salinity_serves`). It serves only in recirculating water (RAS, biofloc, aquaponics:
+    `System.RECIRCULATING_TYPES`; a hatchery's, a flow-through's or an "other" system's probe never stands in for a
+    unit's salinity), and never for a unit salt was added to itself (its bath is its own) unless every unit of the
+    loop that holds fish today or is active is salted too: then the salt is the loop's and so is its salinity (review
+    4, R4-2, decided; an empty, fallow or inactive tank never counts, R5-5). Where it does not serve, the reason names
+    the units with no salt that keep it off ("… salt was added to T-04 in this water but not to T-03; measure the
+    salinity here"). A guard test (`farm/tests/test_system_salinity.py` OneRuleGuardTests) lists every function of
+    the read that reads a system tier and every sensors function that reads the tiers and a salinity, so a new reader
+    fails until it is reviewed. A sample's stored fresh-water 0 (written while its water was taken as fresh water with
+    nothing added) is taken, and said, only where that is still so; salt added since, today's rule follows (R4-6; its
+    note no longer says "fresh water's" where it was not taken, review 5).
+  - **A conductivity gives the salinity** (review 5, R5-4, the coordinator's call): where no salinity is measured, the
+    conductivity at 25 °C measured with the value, else fresh at its point at its time, is put in PSS-78 (UNESCO 1983:
+    the core's `practical_salinity`, no second formula; the conductivity is stored compensated to 25 °C, so no
+    temperature is needed) and taken as a measured salinity, said beside the value ("The salinity, 35.0 ‰, is worked
+    out from the conductivity (PSS-78)."); without one, the bounds below.
   Where the salinity is still not known, nothing is worked out with a guess: the NH₃ is worked out at every salinity of
   its range (`Context._ammonia_within`: 0, the diluted sea water's breakpoints 1 to 5 ‰, up to 50 ‰; for salted fresh
   water its share barely moves, for an unsalted one it falls as the salinity rises) and judged on those bounds (below),
   its value the least of them, "at least: no salinity measured" (review 3, R3-2: a critical NH₃ stays critical);
   where the core refuses a salinity (a conductivity past the Davies range at the lowest ones), the NH₃ there is its
-  basis's, at least that and no high bound (R4-5). Its alarm ends "returned" once a newer value is within the limits at
-  every salinity, and the judge's look-back settles on such a value judged for the point's fish (R4-1: each costs a
-  call of the core a salinity of its range);
+  basis's, at least that and no high bound (R4-5; with a conductivity its salinity is now PSS-78's, above). Its alarm
+  ends "returned" once a newer value is within the limits at every salinity, and the judge's look-back settles on such
+  a value only where it is decided for every fish of the place that day and the sample's own (the fish and the day the
+  verdict judges with, review 5, R5-3; a record no row judges, no fish or no NH₃ row, is decided too and stops the
+  look-back), each costing a call of the core a salinity of its range (R4-1). The alarm says such a value "at least"
+  with its range, never its least as the value (R5-6);
   across a limit it cannot be evaluated, "… none is assumed: salt was added to T-02 in this water; measure the
   salinity" (the salted units named; sea or brackish water: "… and none is assumed; measure the salinity"), the alarm
   system's warning on the unit (`alarms/sources.py` `_refused_subjects`), in sea and brackish water too (the
@@ -1940,7 +1959,10 @@ The judge's rule for each point (`judge.point_verdict`):
   (R4-4). An NH₃ on its basis alone is moved by the alarm's deadband as the value it is at least (R4-3). It is judged on them by the one bound-judging rule (`evaluate.judge_range`,
   `Limits.assess_range`, `Context._assess`; the NH₃ on its basis and without a salinity are judged by it too): past a
   limit at every value it can have, it is that limit's status, "at least critical" (main's 40 % at 12 °C in salted
-  fresh water stays critical; 40 % without a temperature is critical from 0 °C); within the limits at every value, OK;
+  fresh water stays critical; 40 % without a temperature is critical from 0 °C); past a limit everywhere and a worse
+  one only somewhere, it is the lesser status saying the worse one may be, and what to measure, beside the value and
+  in its alarm: 58 % at 12 °C in salted water with no salinity is 4.56 to 6.25 mg/L, "at least warning, may be
+  critical: measure the salinity" (5.80, critical, at 12 ‰; review 5, R5-6); within the limits at every value, OK;
   only across a limit it cannot be evaluated, saying why ("the fish's limit is set in Dissolved oxygen (mg/L O₂) only,
   and this value cannot be put in it: …"), the alarm system's warning on the unit, ONE per quantity (the oxygen in
   mg/L and in % one subject, R2-4; migration alarms 0028 merged the old per-unit rows, R3-7). The MEASURED value is

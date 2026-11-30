@@ -72,6 +72,18 @@ class StartedClock(FrozenClock):
     RUNS_ON = True
 
 
+# A moment far from every midnight a test reads: 12:00 UTC, 13:00 in Oslo, on a Tuesday.
+MIDDAY = datetime(2026, 11, 10, 12, 0, tzinfo=dt_timezone.utc)
+
+
+class AtMidday(StartedClock):
+    """A StartedClock at MIDDAY: for a class whose set-up reads today and whose tests let the code read it again (a
+    dialog shown, then posted; a command that dates its records today). On the real clock a midnight that fell between
+    the two gave them two days (CI run 46321573773); from MIDDAY none falls inside a class, whenever it runs, and the
+    midnight check (TEST_MIDNIGHT) leaves such a class on its own clock."""
+    NOW = MIDDAY
+
+
 def at_bad_hours(namespace, *cases, moments=BAD_HOURS):
     """Puts into `namespace` (a test module's globals()) one class per test class of `cases` and moment of `moments`:
     the same tests with the clock held at that moment (`<Case>At<Moment>`). The cases are given as attributes of their
@@ -140,8 +152,10 @@ class MidnightClock:
         from datetime import timedelta
         elapsed = (self._real() - self._since).total_seconds()
         if self._in_body:
-            return self.midnight + timedelta(seconds=1 + elapsed)
-        return self.midnight - timedelta(seconds=self.LEAD - (self._spent + elapsed) / 1000)
+            moment = self.midnight + timedelta(seconds=1 + elapsed)
+        else:
+            moment = self.midnight - timedelta(seconds=self.LEAD - (self._spent + elapsed) / 1000)
+        return moment.astimezone(dt_timezone.utc)    # in UTC, as Django's own: code may read its fields (hour, date)
 
     def body(self):
         """A test's body begins: the clock goes past the midnight."""

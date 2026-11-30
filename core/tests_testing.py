@@ -328,6 +328,7 @@ class MidnightTests(SimpleTestCase):
         clock.body()
         real[0] += timedelta(seconds=2)
         self.assertEqual(clock.now(), clock.midnight + timedelta(seconds=3))
+        self.assertIs(clock.now().tzinfo, utc.utc)                  # in UTC, as Django's own clock gives it
         clock.outside()
         self.assertEqual(clock.now(), second)                   # back before it, where it had crawled to
         self.assertEqual((second.astimezone(ZoneInfo('Europe/Oslo')).date(),
@@ -342,10 +343,10 @@ class MidnightTests(SimpleTestCase):
 
         class Plain(unittest.TestCase):
             def setUp(self):
-                seen['set-up'] = timezone.now().date()
+                seen['set-up'] = timezone.localdate(timezone=utc.utc)
 
             def test_one(self):
-                seen['body'] = timezone.now().date()
+                seen['body'] = timezone.localdate(timezone=utc.utc)
 
         class Held(FrozenClock, unittest.TestCase):
             NOW = THEN

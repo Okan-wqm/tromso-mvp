@@ -923,6 +923,54 @@ mod tests {
     }
 
     #[test]
+    fn a_payload_that_is_the_last_slice_of_the_read_buffer_is_copied_to_its_own_length() {
+        // REVIEW-impl-6 I6-1: rumqttc reads several packets out of one buffer; when the reader has moved on, the last
+        // payload is the buffer's only holder, and taking it over whole would keep the whole buffer (here 64 KiB and
+        // more) for a payload of 180 bytes that the room and the parked bound count as 180
+        let mut wire = Default::default(); // rumqttc's read buffer
+        let mut first = Publish::new("farm/x", QoS::AtLeastOnce, vec![1u8; 300]);
+        first.pkid = 1;
+        let mut last = Publish::new("farm/x", QoS::AtLeastOnce, vec![2u8; 180]);
+        last.pkid = 2;
+        Publish::write(&first, &mut wire).unwrap();
+        Publish::write(&last, &mut wire).unwrap();
+        wire.reserve(64 * 1024);
+        let mut read = vec![];
+        for _ in 0..2 {
+            match Packet::read(&mut wire, MAX_PACKET).unwrap() {
+                Packet::Publish(p) => read.push(p),
+                other => panic!("not a PUBLISH: {other:?}"),
+            }
+        }
+        drop(wire); // the reader moved on: the two payloads are all that hold the buffer
+        let (ctl, _asked) = mpsc::unbounded_channel();
+        let last = read.pop().unwrap();
+        let first = read.pop().unwrap();
+        let (a, _) = envelope(Uuid::nil(), 0, 0, &ctl, first);
+        let (b, _) = envelope(Uuid::nil(), 0, 0, &ctl, last);
+        for e in [&a, &b] {
+            assert_eq!(e.msg.payload.capacity(), e.msg.payload.len(), "a payload holds its own length, no buffer");
+        }
+        assert_eq!((a.msg.payload.len(), b.msg.payload.len()), (300, 180));
+    }
+
+    #[tokio::test]
+    async fn a_fresh_message_with_a_parked_ones_id_topic_and_payload_is_not_taken_for_its_copy() {
+        // REVIEW-impl-6 I6-2: a broker restored from an older snapshot numbers new messages again from there; a new
+        // message (DUP 0) that repeats a parked one's id, topic and payload is a message of its own: parked and
+        // written, never merged (merged, its acknowledgement would go out with no row of its own)
+        let shared = Arc::new(Shared::default());
+        let acks = Arc::new(AtomicU64::new(0));
+        let (q, _rx) = queue(1, 1000);
+        let parked = Parked::default();
+        assert_eq!(parked.offer(&q, sized(false, &acks, 1), Some(1), 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 5), Some(5), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.session(true), 0);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 5), Some(5), 1, &shared), Forwarded::Parked);
+        assert_eq!(parked.len(), 2);
+    }
+
+    #[test]
     fn an_acknowledgement_goes_out_only_on_the_connection_its_message_came_on() {
         // REVIEW-impl-5 I5-3 (REVIEW-impl-4 I7)
         let (client, _el) = AsyncClient::new(MqttOptions::new("t", "localhost", 1883), 10);

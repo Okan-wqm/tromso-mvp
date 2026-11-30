@@ -134,6 +134,18 @@ test('the islands\' component library in a browser', { skip: skipWithout(BROWSER
       assert.equal(await tab.locator('#series-full g.ui-chart-mark .ui-chart-mark-label').evaluate((label) => getComputedStyle(label).visibility), 'visible');
       assert.equal(await tab.locator('#series-full .ui-chart-mark-hit').first().evaluate((line) => getComputedStyle(line).pointerEvents), 'none');
       await tab.mouse.move(0, 0);
+      // a plan's chart: its readout says, on the pointer, the day and each value there as the page writes it (nb: a decimal
+      // comma) with the words of a measured point; its words without the pointer; a chart over the weight draws too
+      await tab.waitForSelector('#series-plan canvas');
+      assert.equal(await tab.textContent('#series-plan .ui-chart-readout'), 'Point at the chart to read a day.');
+      assert.equal(await tab.getAttribute('#series-plan .ui-chart-readout', 'aria-hidden'), 'true');
+      const plot = await tab.locator('#series-plan .u-over').boundingBox();
+      assert.ok(plot, 'the plan chart has a plot');
+      await tab.mouse.move(plot.x + 2, plot.y + plot.height / 2);
+      assert.match(await tab.textContent('#series-plan .ui-chart-readout') ?? '', /^01\.01\.1970: Planned 60,0 g · Measured 60,0 g \(Weighed, Manual sample\) · Plan from each measured point 60,0 g$/);
+      await tab.mouse.move(0, 0);
+      await tab.waitForSelector('#series-weight canvas');
+      assert.equal(await tab.locator('#series-plan .ui-chart-mark[aria-hidden="true"]').count(), 1);
       for (const selector of ['#b-primary', '#b-secondary', '#b-ghost', '#b-danger', 'input[name="name"]', 'select[name="site"]']) {
         await tab.focus(selector);
         await tab.keyboard.press('Shift+Tab');

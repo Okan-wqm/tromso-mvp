@@ -10,7 +10,10 @@
 //   - nothing opens the classic dialog;
 //   - a list in groups draws a table per group, a water page of several points a heading per point;
 //   - no CSP violation, no critical or serious axe finding, every text at 4.5:1;
-//   - nothing scrolls sideways.
+//   - nothing scrolls sideways;
+//   - a page's finished charts (core/chartprops.py: the growth plan's, a batch plan's, a feeding table's curves) each
+//     drawn: a chart with values a canvas named by its accessible name, a chart without one its words instead (never
+//     an empty frame), its keys there; a page kept in the classic look (`look: 'classic'`) drawn in the classic frame.
 // With SHOTS=<folder> it writes the screenshots.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -56,10 +59,25 @@ const EXPECTED: Record<string, string[]> = {
     'lice-void', 'harvest', 'transfer', 'stock-void'].map((name) => `dialog-${name}-en`).concat(['dialog-treat-nb', 'dialog-treat-tr']),
   'farm.tests.test_health_pages_next': ['treatments', 'events', 'lice'].flatMap((name) => ['en', 'nb', 'tr']
     .map((language) => `health-${name}-${language}`)),
+  // the growth plan drawn, a batch's plan, a feeding table's curves (farm/harvest/plan_charts.py, batch_plan.py,
+  // farm/feeding/curves.py)
+  'farm.tests.test_plan_charts': ['growth-plan-charts-en', 'growth-plan-charts-nb', 'growth-plan-charts-tr',
+    'growth-plan-classic-en', 'growth-plan-stopped-en', 'batch-plan-en', 'batch-plan-nb', 'batch-plan-tr',
+    'batch-plan-classic-en', 'batch-plan-empty-en'].map((name) => `harvest-${name}`).concat(['feeding-protocol-curves-en']),
 };
 
 /** an island's page ({island, props}), or a page the server draws in the new look ({html}: its <main>, scripts left out) */
-interface Kept { island?: string; props?: unknown; html?: string }
+interface Kept { island?: string; props?: unknown; html?: string; look?: 'classic' }
+interface Chart { label: string; empty: string; keys: unknown[]; series: { values: (number | null)[] }[] }
+interface ChartsProps { charts: Chart[] }
+
+/** The finished charts a kept page draws: a list page's, the charts island's own, or a record page's panels'. */
+function chartsOf(kept: Kept): Chart[] {
+  const props = (kept.props ?? {}) as { charts?: ChartsProps | null; panels?: { blocks: ({ kind: string } & Partial<ChartsProps>)[] }[] };
+  if (kept.island === 'charts') return (kept.props as ChartsProps).charts;
+  if (props.charts) return props.charts.charts;
+  return (props.panels ?? []).flatMap((panel) => panel.blocks.flatMap((block) => (block.kind === 'charts' ? block.charts ?? [] : [])));
+}
 interface Chunk { file: string; css?: string[]; imports?: string[]; name?: string; isEntry?: boolean }
 
 function pages(): string[] {
@@ -80,8 +98,9 @@ function entry(name: string): { file: string; css: string[] } {
 }
 
 function html(key: string): string {
-  const { island, props, html: main } = kept(key);
+  const { island, props, html: main, look } = kept(key);
   const lang = key.split('-').at(-1) ?? 'en';
+  const ui = look === 'classic' ? '' : ' data-ui="next"';
   if (main !== undefined) {
     return `<!doctype html><html lang="${lang}" data-theme="industry" data-ui="next"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>${key}</title>${linksOf('app_base.html')}</head>
@@ -89,7 +108,7 @@ function html(key: string): string {
   }
   if (!island) throw new Error(`${key}: neither an island nor a page`);
   const { file, css } = entry(island);
-  return `<!doctype html><html lang="${lang}" data-theme="industry" data-ui="next"><head><meta charset="utf-8">
+  return `<!doctype html><html lang="${lang}" data-theme="industry"${ui}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>${key}</title>${linksOf('app_base.html')}${css.map((sheet) => `<link rel="stylesheet" href="/islands/${sheet}">`).join('')}</head>
 <body><main class="content" id="content" data-measure="fluid"><div class="page-head ui-head"><div class="page-title"><h1>${key}</h1></div></div>
 <div class="ui-island" data-island="${island}" data-props="island-${island}-1"></div>
@@ -151,6 +170,24 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
           if (given.timeline) assert.equal(await tab.locator('.ui-timeline-track').count(), given.timeline.lanes.length, 'a lane per place');
           if (island === 'list-page' && given.groups?.length) assert.equal(await tab.locator('main table').count(), given.groups.length, 'a table per group');
           if (island === 'water') assert.equal(await tab.locator('.ui-plates-head').count(), (given.places?.length ?? 0) > 1 ? given.places?.length : 0, 'a heading per point');
+          // the finished charts: each drawn (a canvas named by its label) or said empty in words, with its keys
+          const charts = chartsOf(kept(key));
+          if (charts.length) {
+            await tab.waitForSelector('.ui-charts .ui-chart');            // the list page loads the charts on demand
+            assert.equal(await tab.locator('.ui-charts .ui-chart').count(), charts.length, 'a frame per chart');
+            for (const chart of charts) {
+              const drawn = chart.series.some((each) => each.values.some((value) => value !== null));
+              const frame = tab.locator('.ui-chart', { has: tab.locator(`.ui-chart-draw[aria-label="${chart.label.replaceAll('"', '\\"')}"]`) });
+              assert.equal(await frame.count(), 1, `one frame named "${chart.label}"`);
+              if (drawn) {
+                await frame.locator('.ui-series canvas').first().waitFor();
+                assert.equal(await frame.locator('.ui-chart-key').count(), chart.keys.length, `the keys of "${chart.label}"`);
+              } else {
+                assert.equal((await frame.locator('.ui-chart-empty').textContent())?.trim(), chart.empty, `"${chart.label}" says it is empty`);
+                assert.equal(await frame.locator('canvas').count(), 0, `"${chart.label}" draws no empty frame`);
+              }
+            }
+          }
           assert.deepEqual(violations, [], 'CSP violations');
           assert.deepEqual(await lowContrast(tab), [], 'text under 4.5:1');
           assert.deepEqual(await axeFindings(tab, origin), [], 'axe');

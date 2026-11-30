@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { clockText, extent, hasValues, Marks, type Overlay } from './series-parts.js';
+import { clockText, dayText, extent, figure, hasValues, linesOf, Marks, readoutText, type Overlay } from './series-parts.js';
 
 test('the time axis says a day at the site\'s midnight and a time otherwise, never a day twice', () => {
   const midnight = Date.UTC(2026, 10, 20, 23, 0) / 1000;          // 00:00 on 21.11 in Oslo (UTC+1)
@@ -54,4 +54,43 @@ test('a marker listed beside the chart is for the pointer only; the own marker o
   assert.match(html, /<a class="ui-chart-mark" href="\/calibrations\/" aria-label="01:00 · Calibrated">/);
   assert.equal(html.match(/<g class="ui-chart-mark" aria-hidden="true"/g)?.length, 1);
   assert.equal(html.match(/tabindex/g), null);
+});
+
+test('a plain line is cut at the moment the plan is ahead: the past as it is, the plan ahead dashed, both meeting there', () => {
+  const times = [0, 10, 20, 30];
+  const lines = linesOf(times, [
+    { label: 'Planned', series: 1, values: [1, 2, 3, 4] },
+    { label: 'Measured', series: 2, points: true, values: [1, undefined, undefined, undefined] },
+    { label: 'Plan from a weighing', series: 3, thin: true, values: [undefined, 2, 2.5, undefined] },
+  ], 20);
+  assert.deepEqual(lines, [
+    { of: 0, values: [1, 2, 3, null], ahead: false },
+    { of: 0, values: [null, null, 3, 4], ahead: true },
+    { of: 1, values: [1, undefined, undefined, undefined], ahead: false },
+    { of: 2, values: [undefined, 2, 2.5, undefined], ahead: false },
+  ]);
+  // a plan wholly ahead is one dashed line; without `ahead` every series is drawn as it is
+  assert.deepEqual(linesOf(times, [{ label: 'Planned', series: 1, values: [1, 2, 3, 4] }], 0),
+    [{ of: 0, values: [1, 2, 3, 4], ahead: true }]);
+  assert.equal(linesOf(times, [{ label: 'Planned', series: 1, values: [1, 2, 3, 4] }], undefined)[0]?.ahead, false);
+});
+
+test('the readout says the day and each value there as the page writes it, with the words of a measured point', () => {
+  const series = [
+    { label: 'Planned', series: 1 as const, values: [60.8, 61.3] },
+    { label: 'Measured', series: 2 as const, points: true, values: [60, undefined], notes: ['Weighed 20.11.2026, Manual sample', undefined] },
+  ];
+  const format = (value: number) => figure(value, 1, 'nb', '{} g');
+  const at = Date.UTC(2026, 10, 19, 23, 0) / 1000;                  // 00:00 on 20.11 in Oslo
+  assert.equal(readoutText(0, [at, at + 86400], series, format, (x) => dayText(x, 'Europe/Oslo')),
+    '20.11.2026: Planned 60,8 g · Measured 60,0 g (Weighed 20.11.2026, Manual sample)');
+  assert.equal(readoutText(1, [at, at + 86400], series, format, (x) => dayText(x, 'Europe/Oslo')), '21.11.2026: Planned 61,3 g');
+  assert.equal(readoutText(5, [at], series, format, String), '');
+  assert.equal(figure(1234.5, 1, 'tr', '%{}'), '%1.234,5');
+  assert.equal(dayText(at + 5400, 'Europe/Oslo'), '20.11.2026 01:30');
+});
+
+test('a guide counts in the value axis\'s extent, as a limit does', () => {
+  const [, high] = extent([{ label: 'Planned', series: 1, values: [60, 61] }], undefined, [{ value: 63, label: 'Target 63 g' }]);
+  assert.ok(high > 63, String(high));
 });

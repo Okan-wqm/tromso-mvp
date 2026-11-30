@@ -366,6 +366,8 @@ class LookBackBudgetTests(WaterTestCase):
         Tank.objects.filter(pk=self.t1.pk).update(water_type='saltwater', water_origin='seawater')
         self.t1.refresh_from_db()
         template = self.sample(hours=1, tan_mg_l='1.000', ph='7.50', temperature_c='12.0')     # needs the salinity
+        # (a salinity the core refuses, so no sample gives a value: Context._ammonia_within's refusal, review 3 R3-2)
+        self.enterContext(mock.patch.object(read.Context, 'NH3_SALINITIES', (float('nan'),)))
         rows = []
         for index in range(1, 530):
             row = copy.copy(template)
@@ -390,6 +392,8 @@ class LookBackBudgetTests(WaterTestCase):
         self.t1.refresh_from_db()
         self.stock()
         self.limit(NH3, critical_high='0.025', warning_high='0.0125')
+        # (a salinity the core refuses, so no own sample gives a value: Context._ammonia_within's refusal, review 3 R3-2)
+        self.enterContext(mock.patch.object(read.Context, 'NH3_SALINITIES', (float('nan'),)))
         for hour in range(14, 2, -1):
             self.sample(hours=hour, tan_mg_l='1.000', ph='7.50', temperature_c='12.0')       # needs the salinity
         self.sample(self.loop, hours=1, tan_mg_l='1.000', ph='7.50', temperature_c='12.0', salinity_ppt='30.0')
@@ -719,3 +723,29 @@ class PlaceKeyTests(WaterTestCase):
         owners = {row['point'].pk: row['owner'] for row in rows if row['point'] is not None}
         self.assertIsInstance(owners[loop9.pk], System)
         self.assertIsInstance(owners[self.mid1.pk], Tank)
+
+    def test_the_outflow_shares_of_two_kinds_of_owner_with_one_id_are_counted_apart(self):
+        """Review 1 of water-tank-owner, F1: the outlet shares are added up per owner by `owner_key` (points.share_notes),
+        so a unit's 60 % and a system's 40 % are two owners that each add up to something else than 100 %, never one
+        owner at 100 %."""
+        from ..models import System
+        from ..water import points
+        ras9, _loop9 = self.system_with_the_id_of(self.t1)
+        SamplingPoint.objects.create(unit=self.t1, name='Outlet', kind='outlet', flow_share_pct=D('60'))
+        SamplingPoint.objects.create(system=ras9, name='Outlet', kind='outlet', flow_share_pct=D('40'))
+        notes = points.share_notes()
+        self.assertEqual([(type(note.owner), note.owner.pk, note.total) for note in notes],
+                         [(System, ras9.pk, D('40')), (Tank, self.t1.pk, D('60'))])
+
+    def test_a_sample_is_checked_against_its_own_owner_whatever_shares_its_id(self):
+        """F1: the points of a round are locked with their own owners (services._locked_points by `owner_key`): T-01
+        deleted, a live system with T-01's id: a round of T-01's middle point and the system's loop point is refused for
+        T-01 (keyed by a bare id, the system's row stood for both and the deleted unit's point took a sample); the loop
+        point alone takes one."""
+        from ..water import services
+        ras9, loop9 = self.system_with_the_id_of(self.t1)
+        Tank.objects.filter(pk=self.t1.pk).update(is_deleted=True)
+        rows = [(self.mid1, {'ph': D('7.10')}, ''), (loop9, {'ph': D('7.20')}, '')]
+        errors = self.refused(services.record_round, self.user, measured_at=self.ago(hours=1), source='manual', rows=rows)
+        self.assertEqual(errors['point'], ['T-01 is deleted.'])
+        self.assertEqual(self.sample(loop9, hours=1, ph='7.20').point, loop9)

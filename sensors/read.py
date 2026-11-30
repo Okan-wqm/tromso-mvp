@@ -40,8 +40,7 @@ from farm.models.water import NBS
 from farm.water import calculation, deffeyes, messages, parameters, read as water_read
 from farm.water.evaluate import is_fresh
 from farm.water.parameters import PH
-from farm.water.read import (WINDOW, Series as WaterSeries, as_parameter, assumed_salinity, choose,
-                             ph_on_nbs)
+from farm.water.read import (WINDOW, Series as WaterSeries, as_parameter, choose, ph_on_nbs)
 
 from . import quantities
 from .models import Binding, Calibration, Channel, ChannelState, DeviceState, Reduction
@@ -236,6 +235,13 @@ def tiers(target):
                                *([(Q(point=points[0]), SYSTEM_SENSOR)] if points else [])], points))
         return found
     return [places(target)]
+
+
+def _tier_unit(target):
+    """The unit whose tiers `tiers` reads for a target (a unit, or a unit's middle point), else the target."""
+    if isinstance(target, SamplingPoint) and target.unit_id and target.kind == PointKind.MIDDLE:
+        return target.unit
+    return target
 
 
 def segments(target, quantity, start, end):
@@ -760,15 +766,6 @@ def _raw_rows(numbers, starts, ends, fresh, first, last, step, count):
         return found
 
 
-def _water_types(target):
-    """The water types a target's water is in: a unit's own, a system's units' (none: nothing is assumed)."""
-    if isinstance(target, Tank):
-        return {target.water_type}
-    if isinstance(target, System):
-        return set(Tank.objects.filter(system=target).values_list('water_type', flat=True)) or {None}
-    return {None}
-
-
 def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
     """A page of the Frames of a unit's or a system's water from start to end (end not included) every `step` (snapped
     up to the ladder): frames `cursor` on, at most `size`. Per frame and input, by owner rule A9 through the live
@@ -791,12 +788,15 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
     tier = RAW if step < HOUR else ROLLUP_1H
     page_end = first + count * step
     tiered = tiers(target)
+    # Whether the system tier's salinity serves the unit: the read's one rule (farm.water.read.Context.salinity_serves;
+    # review 5 of water-owner-keys, R5-1). Only a unit has a system tier.
+    system_salinity = water_read.system_salinity_serves(_tier_unit(target))
     flat = [(code, rank, segment) for code in REPLAY_INPUTS for rank, (conditions, _points) in enumerate(tiered)
             for segment in segments_for(conditions, code, first - CARRY, page_end)]
     rows = replay_rows([segment for _code, _rank, segment in flat], first, step, count, tier)
     points = list({point.pk: point for _conditions, found in tiered for point in found}.values())
     manual = {code: WaterSeries(points, code, first - WINDOW, page_end) for code in REPLAY_INPUTS}
-    assumed = assumed_salinity(_water_types(target))
+    assumed = calculation.assumed_salinity_of(target)
     limits = {name: float(offer.value) for name, offer in calculation.chart_limits(calculation.fish_limits(target)).items()}
     water_origin = calculation.origin_of(target)  # one a page, as the unit's chart (round 2, R1)
     ph_origin = calculation.scale_origin_of(target)    # whether a pH on another scale is taken (read.scale_origin)
@@ -824,6 +824,8 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
                     if sample is not None and is_fresh(parameters.get(code), sample.at, at):
                         candidates[rank].append(Candidate(sample.at, FrameInput(
                             float(sample.value), MANUAL, (at - sample.at).total_seconds())))
+            if code == parameters.SALINITY and not system_salinity:
+                candidates[1:] = [[] for _tier in candidates[1:]]      # a system's salinity that does not serve it
             picked = choose(candidates, at, lambda candidate: True)
             chosen = picked.input if picked is not None else None
             if chosen is None and code == parameters.SALINITY and assumed is not None:

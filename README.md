@@ -138,6 +138,18 @@ Differences from the source:
   carried over either.
 - A system cannot be moved to another production department while units of another are in it.
 - Code is unique within a site among live systems.
+- **The water flow** (`water_flow`, migration farm 0058; the owner's answer of 2026-11-30): a hatchery, a nursery or an
+  "other" system may be recirculating (a RAS) or flow-through (the water comes in, may pass the oxygenator, goes
+  through the tank and leaves, never coming back), so for these types the form asks it: recirculating, flow-through or
+  not stated (the default; a change of the type renders the form again, and the field is left out for every other
+  type, whose type says it). `System.water_layout` is THE one place the water's rules learn it: RAS, biofloc and
+  aquaponics are recirculating; flow-through, cage, pond and raceway separate water; the three others by their
+  `water_flow`. Recirculating: salt added to one unit reaches every unit, and a salinity measured in the system serves
+  its units under the mixed-loop and active-units rules (below, `Context.salinity_serves`). Flow-through: salt stays in
+  its tank and the system's salinity never serves. Not stated: the safe side as before, salt reaches every unit and the
+  system's salinity never serves. The list says "Water flow not stated" under such a system's type, and a notice
+  above the table asks to state it, naming them. A guard test (`farm/tests/test_system_salinity.py`) fails where any
+  code but the model names a type of system or looks a system up by its type.
 - Deleting a site deletes its systems, a system the systems nested under it, and a production department
   leaves its systems without one, all through the delete plan.
 
@@ -1874,7 +1886,14 @@ The judge's rule for each point (`judge.point_verdict`):
   water stays the point's (before, the unit's took its place). Owners of different kinds never share a key either: a
   map that may hold units, systems and pieces of equipment together keys each by `owner_key` (its kind and id,
   `farm/models/water_point.py`): `read.middle_points`, `read.owner_water` (`unit_water` gives it back by unit id),
-  the Context's middle points and the water page's rows by owner (tested with a system forced to a unit's id).
+  the Context's middle points, the water page's rows by owner, the outflow shares added up per owner
+  (`points.share_notes`) and the owners a sample's point is locked with (`services._locked_points`: a sample is
+  checked against its own owner's deletion), each tested with a system forced to a unit's id. A guard
+  (`farm/tests/test_owner_keys.py`) reads the syntax tree of every module of `farm/water` and refuses an owner's bare
+  id taken from a point in any key position (`x.owner.pk`, a name bound from `x.owner`, `getattr(x,
+  f'{x.owner_type}_id')`), and anywhere one value that is the id of one row or of another (`a.pk if ... else b.pk`:
+  the new-look water page's row key took a point's or a unit's, now a unit's typed key); it found every such shape the
+  reviews found, which its self-test feeds back.
 - **A place's owner is asked of one function.** `read.place_owner(place)` is a point's unit, system or piece of
   equipment, and a unit read without a point of its own is its own owner, with no middle point; every reader asks it
   (the middle point a missing salinity or ionic input is looked up at, `Context.middle_of`; whether a live value is a
@@ -1883,7 +1902,99 @@ The judge's rule for each point (`judge.point_verdict`):
   from an O₂ and a temperature probe with no salinity probe, a system TAN analyser's NH₃, a system pH probe on another
   scale than NBS; the whole read failed with it (the water page, the card, the alarms' water step; review 14 of
   derived-fresh, R14-1, `farm/tests/test_unit_without_point.py`). Now each is worked out as at a unit's own point,
-  with fresh water's salinity of 0 or none.
+  with fresh water's salinity of 0 or none: in sea or brackish water, or fresh water with salt added, with no salinity
+  measured, nothing that needs one is worked out (no other oxygen unit, the NH₃ and a total-scale pH refused for their
+  salinity), as at the unit's own point (tested every way).
+- **Fresh water with salt added is never assumed salt free** (owner decision of 2026-11-29; review 1 of
+  water-tank-owner, F3). `read.assumed_salinity(units)` is the one rule of the salinity assumed where none was measured,
+  asked with the units a value concerns, for points and units alike (the read, the oxygen basis a sample is written
+  with, the round's help, the calculator, the replay and the trail): 0 only when every unit of their water is fresh
+  water and no salt was added to it; else none. A point's replay takes the same rule as the point's chart (fresh
+  water's 0 where it applies; before, a point's replay never assumed one: review 2, R2-10).
+  Two questions about a system, each with its own safe side (review 3, R3-3, decided):
+  - **Can salt added to one unit reach another?** (`System.salt_reaches_all`, `read.one_water`): yes, in every system
+    but those of separate water (flow-through, cage, pond, raceway, or a hatchery, a nursery or "other" stated
+    flow-through: `System.water_layout`); one whose water flow is not stated may be a loop, so salt counts as reaching
+    all of it. Salt added to ONE unit of a
+    water is in all of it (`read.salt_added`), the one rule for the salinity assumed and for the pH scale
+    (`read.scale_origin`): T-02 salted, T-01's own point in the same water assumes none, and a pH on another scale is
+    not taken there.
+  - **Does a salinity measured in a system's water serve its units?** ONE rule, `Context.salinity_serves(place,
+    system)` (review 5 of water-owner-keys, R5-1), for every way a system's salinity can reach a unit: a sample at its
+    loop point (`Context.water_loops`, looked up after the point and its owner's middle point), a probe on the loop
+    point or on the system (the A9 system tier: `Places.system_salinity`, set by `Context.flag_places` and read by
+    `_tier_inputs` and `_at_moment`, so the value shown, the card, the chart and the calculator, the write door's
+    stored oxygen basis and a live TAN's or oxygen's work-out all follow it), and the replay and the trail
+    (`read.system_salinity_serves`). It serves only in recirculating water (RAS, biofloc, aquaponics:
+    `System.water_layout`: RAS, biofloc, aquaponics, or a hatchery, a nursery or an "other" system stated recirculating;
+    a flow-through's, or one whose water flow is not stated, never stands in for a unit's salinity), and never for a unit salt was added to itself (its bath is its own) unless every unit of the
+    loop that holds fish today or is active is salted too: then the salt is the loop's and so is its salinity (review
+    4, R4-2, decided; an empty, fallow or inactive tank never counts, R5-5). Where it does not serve, the reason names
+    the units with no salt that keep it off ("… salt was added to T-04 in this water but not to T-03; measure the
+    salinity here"). A guard test (`farm/tests/test_system_salinity.py` OneRuleGuardTests) lists every function of
+    the read that reads a system tier and every sensors function that reads the tiers and a salinity, so a new reader
+    fails until it is reviewed. A sample's stored fresh-water 0 (written while its water was taken as fresh water with
+    nothing added) is taken, and said, only where that is still so; salt added since, today's rule follows (R4-6; its
+    note no longer says "fresh water's" where it was not taken, review 5).
+  - **A conductivity gives the salinity** (review 5, R5-4, the coordinator's call): where no salinity is measured and
+    none is assumed (sea or brackish water, salt added: where the bounds would stand; fresh water keeps its 0, and a
+    conductivity its fresh path cannot take stays refused there, RC-3), the conductivity at 25 °C measured with the value, else fresh at its point at its time, is put in PSS-78 (UNESCO 1983:
+    the core's `practical_salinity`, no second formula; the conductivity is stored compensated to 25 °C, so no
+    temperature is needed) and taken as a measured salinity, said beside the value ("The salinity, 35.0 ‰, is worked
+    out from the conductivity (PSS-78)."); without one, the bounds below.
+  Where the salinity is still not known, nothing is worked out with a guess: the NH₃ is worked out at every salinity of
+  its range (`Context._ammonia_within`: 0, the diluted sea water's breakpoints 1 to 5 ‰, up to 50 ‰; for salted fresh
+  water its share barely moves, for an unsalted one it falls as the salinity rises) and judged on those bounds (below),
+  its value the least of them, "at least: no salinity measured" (review 3, R3-2: a critical NH₃ stays critical);
+  where the core refuses a salinity (a conductivity past the Davies range at the lowest ones), the NH₃ there is its
+  basis's, at least that and no high bound (R4-5; with a conductivity its salinity is now PSS-78's, above). Its alarm
+  ends "returned" once a newer value is within the limits at every salinity, and the judge's look-back settles on such
+  a value only where it is decided for every fish of the place that day and the sample's own (the fish and the day the
+  verdict judges with, review 5, R5-3; a record no row judges, no fish or no NH₃ row, is decided too and stops the
+  look-back), each costing a call of the core a salinity of its range (R4-1). The alarm says such a value "at least"
+  with its range, never its least as the value (R5-6);
+  across a limit it cannot be evaluated, "… none is assumed: salt was added to T-02 in this water; measure the
+  salinity" (the salted units named; sea or brackish water: "… and none is assumed; measure the salinity"), the alarm
+  system's warning on the unit (`alarms/sources.py` `_refused_subjects`), in sea and brackish water too (the
+  coordinator accepted the loud side, 2026-11-29). Many units' such warnings of one site are one flood kind
+  (alarms/floods.py: the oxygen in mg/L and in % one). The write door asks for the measured salinity, never
+  suggesting 0, and names the salted units (`messages.salinity_needed`, review 3, R3-8). A sensor pH on another scale
+  is refused for its salinity as before. A measured salinity works everything out and judges it
+  (`farm/tests/test_salt_added_salinity.py`: the read, the write door, the chart, the replay and the trail).
+- **An oxygen whose other unit is not known exactly is judged on its bounds** (reviews 2 and 3 of water-owner-keys,
+  R2-2, R3-1, R3-5). Where the salinity or the temperature an oxygen needs to be put in its other unit is not known, that
+  unit is worked out within bounds (`Context._oxygen_within`): at the ends of what is not known, the salinity's entry
+  range (0 to 50 ‰) and the temperature from the water's freezing point at its least salinity (`read.freezing_point`,
+  UNESCO 1983: fresh water's 0 °C) to 40 °C; the solubility only falls as either rises; never a guess. One bound pair
+  per sample: a sample is worked out with its own or stored temperature on every path, a live value with the place's
+  temperature fresh at its time (a sample with neither, only a legacy or hand-made row since both write doors require a
+  basis, is bounded over the whole temperature range: accepted, review 4). With a row of its own unit beside the one it
+  cannot be put in, it says "its limit in … cannot be checked: …", never that the limit is in the other unit only
+  (R4-4). An NH₃ on its basis alone is moved by the alarm's deadband as the value it is at least (R4-3). It is judged on them by the one bound-judging rule (`evaluate.judge_range`,
+  `Limits.assess_range`, `Context._assess`; the NH₃ on its basis and without a salinity are judged by it too): past a
+  limit at every value it can have, it is that limit's status, "at least critical" (main's 40 % at 12 °C in salted
+  fresh water stays critical; 40 % without a temperature is critical from 0 °C); past a limit everywhere and a worse
+  one only somewhere, it is the lesser status saying the worse one may be, and what to measure, beside the value and
+  in its alarm: 58 % at 12 °C in salted water with no salinity is 4.56 to 6.25 mg/L, "at least warning, may be
+  critical: measure the salinity" (5.80, critical, at 12 ‰; review 5, R5-6); within the limits at every value, OK;
+  only across a limit it cannot be evaluated, saying why ("the fish's limit is set in Dissolved oxygen (mg/L O₂) only,
+  and this value cannot be put in it: …"), the alarm system's warning on the unit, ONE per quantity (the oxygen in
+  mg/L and in % one subject, R2-4; migration alarms 0028 merged the old per-unit rows, R3-7). The MEASURED value is
+  judged through its other unit's rows for every fish that has one, beside its own unit's (R3-1): a row past in the
+  unit not measured is said on the value measured, with its figure, its alarm, its card and the overview line, and the
+  alarm's text gives the range ("40.0 (Judged at every value it can have, from 3.15 to 4.31 mg/L.)"). The other unit
+  worked out within bounds has no figure and carries no verdict of its own; `worst_fresh` never takes a figure-less
+  value as the one that decides (R3-4). The other unit's limit rows are its conversion's (`Reading.through`), never in
+  the reading's own `limits`: every row of a reading's `limits` is of its own code, held at the one door
+  (`read.own_rows`, R2-1). An NH₃ on its basis judged OK (no row past it can be) is not "cannot be evaluated" (R3-6).
+  Removing the row a value cannot be evaluated against ends its warning "the water limit was removed" (R2-8). Tested in
+  `farm/tests/test_oxygen_bounds.py` and `farm/tests/test_unit_without_point.py` OxygenLimitInTheOtherUnitTests. The
+  sensor's label (`Observation.origin_label`) keeps the point's own `owner_type`: a sensor bound to a point is only ever
+  observed at a sampling point.
+- **The water's salinity is read once.** The Context reads every place's water when it is made (`read.one_waters`,
+  one query whatever the places), and a wall's charts read their units' waters once for all of them
+  (`calculation.charts_of`, R2-3); `farm/tests/test_charts_of.py` and the monitoring budget hold a looped unit without
+  a salinity.
 - **The late check at entry never blocks the write.** It is one read for all the samples of a write, in a savepoint.
   If it fails, each point is read on its own, so one unreadable point does not strip the others' words. The samples of
   a point that fails are recorded with "Late result: could not be checked" in their entry (tested with an error and
@@ -2531,7 +2642,7 @@ and calculation, from the latest readings of one of the unit's sampling points (
 (temperature, pH, alkalinity, salinity), or says that the unit has no middle point and lists its points, or that
 the pH and the alkalinity cannot go together (`deffeyes.why_impossible`, the calculator's own check). The one
 assumption is a fresh-water unit's salinity of 0 (`read.assumed_salinity`, also the ammonia's rule), shown as
-"assumed". The temperature is the point's own, else (A9) its loop's fresh one when it has none. TAN, oxygen and the site's altitude are drawn
+"assumed"; never for fresh water with salt added (owner decision of 2026-11-29). The temperature is the point's own, else (A9) its loop's fresh one when it has none. TAN, oxygen and the site's altitude are drawn
 when there; no total sulfide or calcium is measured, so there is no H₂S or Ω layer, and a limit the fish do not
 have is said, not drawn. Each reading shows its age, status and point; the chart's SVG ids carry the point
 (`uid`), so several windows on one page never clash. The endpoint needs only the right to read water samples.

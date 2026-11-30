@@ -2,13 +2,15 @@ import uuid
 from decimal import Decimal
 
 from django.conf import settings
-from django.contrib.postgres.fields import ArrayField
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import ArrayField, RangeOperators
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
+from .ranges import InstantRange
 from .sealing import SealedMixin
 
 
@@ -367,6 +369,7 @@ class AccountMail(models.Model):
 WINDOW_DAYS = (1, 3650)           # a day back at least; ten years at most, which keeps every date's arithmetic sane
 CLOCK_TOLERANCE = (0, 3600)          # seconds: at most the sensors' ingest contract's hour
 UNKNOWN_WITHDRAWAL_DAYS = (1, 3650)  # a day at least; ten years at most, as the correction window
+PLAN_HORIZON_DAYS = (7, 3650)        # a week at least; ten years at most (the longest grow-outs are under four)
 # The degree-days' rules (farm/water/degree_days.py), food-safety parameters: changed only through the withdrawal guard.
 SENSOR_DAY_HOURS = (12, 24)          # the hours of a day with a good reading before a probe's day counts
 SENSOR_HOLD_SECONDS = (60, 3600)     # how long one reading stands for the water without a next one: an hour at most
@@ -390,6 +393,8 @@ class PlatformSettings(AuditedModel):
       after the course's last day (or the medicated feeding's day), 180 until the owner sets another. After them the
       fish are not held and the course is listed as unresolved (farm/health/withdrawal.py, rule 8). A change of it
       goes through the withdrawal guard, which asks when it would free fish held today.
+    - How many days ahead a production plan looks (farm/harvest/forecast.py): a target not reached within them is said
+      as not reached, 730 until the owner sets another.
     - The degree-days' rules (farm/water/degree_days.py; the coordinator's decisions of 26.11.2026, food-safety
       parameters, each changed only through the withdrawal guard): how many hours of a day must hold a good reading
       before a probe's day counts (20), how long one reading stands for the water without a next one (3600 s, never
@@ -428,6 +433,9 @@ class PlatformSettings(AuditedModel):
         _('Probe and samples may differ by (°C)'), max_digits=3, decimal_places=1, default=Decimal('1.0'),
         validators=[MinValueValidator(PROBE_SAMPLE_TOLERANCE[0]), MaxValueValidator(PROBE_SAMPLE_TOLERANCE[1])])
 
+    plan_horizon_days = models.PositiveSmallIntegerField(
+        _('A production plan looks ahead (days)'), default=730,
+        validators=[MinValueValidator(PLAN_HORIZON_DAYS[0]), MaxValueValidator(PLAN_HORIZON_DAYS[1])])
     plan_batch_cells = models.PositiveSmallIntegerField(
         _('Days planned in one go on the shift schedule'), default=500,
         validators=[MinValueValidator(PLAN_BATCH_CELLS[0]), MaxValueValidator(PLAN_BATCH_CELLS[1])])
@@ -450,6 +458,10 @@ class PlatformSettings(AuditedModel):
                 condition=models.Q(unknown_withdrawal_days__gte=UNKNOWN_WITHDRAWAL_DAYS[0],
                                    unknown_withdrawal_days__lte=UNKNOWN_WITHDRAWAL_DAYS[1]),
                 name='chk_platform_settings_unknown_withdrawal'),
+            models.CheckConstraint(
+                condition=models.Q(plan_horizon_days__gte=PLAN_HORIZON_DAYS[0],
+                                   plan_horizon_days__lte=PLAN_HORIZON_DAYS[1]),
+                name='chk_platform_settings_plan_horizon'),
             models.CheckConstraint(
                 condition=models.Q(sensor_day_hours__gte=SENSOR_DAY_HOURS[0], sensor_day_hours__lte=SENSOR_DAY_HOURS[1]),
                 name='chk_platform_settings_sensor_day_hours'),
@@ -540,6 +552,64 @@ class Rev(models.Model):
 
     def __str__(self):
         return f'{self.scope}:{self.key}:{self.rev}'
+
+
+class RowVersionManager(SealedMixin, models.Manager):
+    """The versions as the person looking may read them (the database viewer): none of a row whose past or present is
+    hidden from them (core.sealing's ABOUT rule, core.versions.sealed_out)."""
+
+
+class RowVersion(models.Model):
+    """One version of a kept row (core.versions): the row's values, whole, and the moments between which they were the
+    row's. Written by the database only, by the triggers of each kept table (core.operations.version_triggers, each
+    function a DefinerTrigger run as its owner): the app's role may read these rows, never write them
+    (deploy/db/sql/grants.sql). Read by identity, through core.versions.as_of."""
+
+    id = models.BigAutoField(primary_key=True)
+    table_name = models.CharField(_('Table'), max_length=63)
+    row_id = models.CharField(_('Row'), max_length=64)
+    valid_from = models.DateTimeField(_('Valid from'))
+    valid_to = models.DateTimeField(_('Valid to'), null=True, blank=True)
+    data = models.JSONField(_('Values'))
+
+    objects = RowVersionManager()
+
+    class Meta:
+        db_table = 'core_row_versions'
+        verbose_name = _('row version')
+        verbose_name_plural = _('row versions')
+        constraints = [
+            models.CheckConstraint(condition=models.Q(valid_to__isnull=True)
+                                   | models.Q(valid_to__gte=models.F('valid_from')),
+                                   name='chk_core_row_versions_span'),
+            # No two versions of a row overlap (an open one runs to infinity, so a row has one open at most); its
+            # index is the one core.versions.as_of reads a moment's versions of a table by.
+            ExclusionConstraint(name='excl_core_row_versions_span', expressions=[
+                (models.F('table_name'), RangeOperators.EQUAL), (models.F('row_id'), RangeOperators.EQUAL),
+                (InstantRange(models.F('valid_from'), models.F('valid_to'), models.Value('[)')),
+                 RangeOperators.OVERLAPS)]),
+        ]
+
+    def __str__(self):
+        return f'{self.table_name}:{self.row_id}@{self.valid_from:%Y-%m-%d %H:%M:%S}'
+
+
+class KeptTable(models.Model):
+    """Since when a kept table's versions are kept (core.versions): the moment of the migration that made its triggers
+    (core.operations.version_triggers) and gave its rows their first versions (core.operations.KeepVersions). A row's
+    values before it are those it had at that moment (its first version runs from when it was made; an assignment's days
+    from the activity log), so a plan from a start before it says where the history starts."""
+
+    table_name = models.CharField(_('Table'), max_length=63, primary_key=True)
+    kept_since = models.DateTimeField(_('Kept since'))
+
+    class Meta:
+        db_table = 'core_kept_tables'
+        verbose_name = _('kept table')
+        verbose_name_plural = _('kept tables')
+
+    def __str__(self):
+        return self.table_name
 
 
 class AccessKind(models.TextChoices):

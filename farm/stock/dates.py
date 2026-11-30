@@ -52,6 +52,11 @@ def earliest(unit=None):
     return site_earliest(_site(unit))
 
 
+def day_of(moment, unit):
+    """The day `moment` falls on, on the clock of the unit's site (the company's for a unit without one)."""
+    return moment.astimezone(zone_of(_site(unit))).date()
+
+
 def start_of(day, unit):
     """The first moment of `day` on the clock of the unit's site (a handling's day starts its fast count; the day
     after a feeding without a time is when that feeding counts)."""

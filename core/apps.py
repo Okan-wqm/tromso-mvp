@@ -19,6 +19,10 @@ class CoreConfig(AppConfig):
         from .models import AccessEvent, AuditLog, EntryKey
         for model in (AuditLog, AccessEvent, EntryKey):
             sealing.declare(model, mode=sealing.ABOUT, rows=audit.sealed_out)
+        # The versions of a kept row are hidden with it, and with any version of it the viewer may not see (core.versions).
+        from . import versions
+        from .models import RowVersion
+        sealing.declare(RowVersion, mode=sealing.ABOUT, rows=versions.sealed_out)
         if settings.CLOCK_GUARD:            # the tests: |date and |time refuse an aware moment without a clock filter
             from . import clock_guard
             clock_guard.install()

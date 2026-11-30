@@ -62,13 +62,15 @@ class PanelSwitcherTests(WorkspaceTestCase):
         production = self.page(reverse('farm:system_list'))
         self.assertEqual(production.context['workspace']['key'], 'production')
         self.assertEqual(self.labels(production), ['Overview', 'Production units', 'Monitoring', 'Water chemistry', 'Storage', 'Tasks',
-                                        'Recurring tasks', 'Meal board', 'Records', 'Protocols', 'Assignments', 'Harvested',
+                                        'Recurring tasks', 'Meal board', 'Records', 'Protocols', 'Assignments',
+                                        'Temperature profiles', 'Profile assignments', 'Harvested',
                                         'Harvest plan', 'Production plans', 'Treatments', 'Health events', 'Sea-lice counts',
                                         'Experiments', 'Regulatory reports', 'Questions for the authority', 'Messages',
                                         'Today & attendance', 'Shift schedule', 'Leave requests', 'Attendance', 'Team overview',
                                         'Team list', 'Organization chart', 'Production departments', 'Systems', 'Equipment',
                                         'Tanks, ponds & cages', 'Monitoring boards', 'Sampling points', 'Species', 'Feeds',
-                                        'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Card templates',
+                                        'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Weight sources',
+                                        'Card templates',
                                         'Card template rules', 'pH window scales', 'Slaughter facilities', 'Suppliers'])
 
     def test_the_switcher_lists_the_panels_and_marks_the_current_one(self):
@@ -124,13 +126,15 @@ class PanelMemoryTests(WorkspaceTestCase):
         response = self.page(reverse('password_change'))
         self.assertEqual(response.context['workspace']['key'], 'production')
         self.assertEqual(self.labels(response), ['Overview', 'Production units', 'Monitoring', 'Water chemistry', 'Storage', 'Tasks',
-                                        'Recurring tasks', 'Meal board', 'Records', 'Protocols', 'Assignments', 'Harvested',
+                                        'Recurring tasks', 'Meal board', 'Records', 'Protocols', 'Assignments',
+                                        'Temperature profiles', 'Profile assignments', 'Harvested',
                                         'Harvest plan', 'Production plans', 'Treatments', 'Health events', 'Sea-lice counts',
                                         'Experiments', 'Regulatory reports', 'Questions for the authority', 'Messages',
                                         'Today & attendance', 'Shift schedule', 'Leave requests', 'Attendance', 'Team overview',
                                         'Team list', 'Organization chart', 'Production departments', 'Systems', 'Equipment',
                                         'Tanks, ponds & cages', 'Monitoring boards', 'Sampling points', 'Species', 'Feeds',
-                                        'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Card templates',
+                                        'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Weight sources',
+                                        'Card templates',
                                         'Card template rules', 'pH window scales', 'Slaughter facilities', 'Suppliers'])
         self.page(reverse('farm:site_list'))
         self.assertEqual(self.page(reverse('password_change')).context['workspace']['key'], 'company')
@@ -216,6 +220,7 @@ class MenuPlacementTests(TestCase):
             'farm.Medicine': 'Production · Setup · Reference data',
             'farm.SlaughterFacility': 'Production · Setup · Harvest and logistics',
             'farm.HandlingRule': 'Production · Setup · Reference data',
+            'farm.WeightSource': 'Production · Setup · Reference data',
             'monitoring.CardTemplate': 'Production · Setup · Reference data',
             'monitoring.CardTemplateAssignment': 'Production · Setup · Reference data',
             'monitoring.PhWindowScale': 'Production · Setup · Reference data',
@@ -223,6 +228,8 @@ class MenuPlacementTests(TestCase):
             'farm.StockOperation': 'Production · Operations',
             'farm.FeedingRecord': 'Production · Operations · Feeding',
             'farm.FeedingProtocol': 'Production · Operations · Feeding',
+            'farm.TemperatureProfile': 'Production · Operations · Feeding',
+            'farm.TemperatureProfileAssignment': 'Production · Operations · Feeding',
             'farm.ProtocolAssignment': 'Production · Operations · Feeding',
             'farm.WaterMeasurement': 'Production · Operations',
             'inventory.InventoryOperation': 'Production · Operations',

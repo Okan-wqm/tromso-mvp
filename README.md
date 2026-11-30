@@ -1554,19 +1554,47 @@ assignments are stored; every ration, estimate and deviation is computed on read
 open), with its feed (the pellet is the feed's), its meals a day (1–48) and optionally its expected FCR, and per band
 the SFR, % of the body weight a day (0–15; 0 is "do not feed at this temperature"), at each temperature column
 (`feeding_protocol_rates`, −3 to 40 °C). The protocol's own expected FCR (0.50–3.00) is the fallback of a band without
-one, always shown with its source. The bands meet without gaps (checked when the table is saved) and never overlap
+one. The bands meet without gaps (checked when the table is saved) and never overlap
 (an exclusion constraint, `btree_gist`, created by migration 0015); every cell is filled (the grid is saved whole).
-The dialog has a General tab (name, unique among live protocols in any case; species; status; expected FCR;
-notes), the **Feeding table** tab, a grid of the bands by the temperature columns: the columns are typed as
+The dialog has a General tab (name, unique among live protocols in any case; species; status; expected FCR; uneaten
+feed; expected mortality; notes), the **Feeding table** tab, a grid of the bands by the temperature columns: the columns are typed as
 "4 8 12 16", **at least two** (one column gave an SFR at exactly its own temperature and none on every other day, audit
 F-080; a table stored with one keeps that), and changing them renders the grid again with what was entered (`data-refresh`, nothing saved); the
 whole table is saved at once, replacing the stored bands and cells, guarded by the protocol's version and logged on
 the protocol as one change ("Feeding table", before and after). A band whose feed is not listed as suitable for the
 species at its weights is noticed, not refused. Status: a new protocol is a draft; it is set active once it has a
 table; a retired one keeps the days it fed and takes no new assignment, and it cannot be retired while an
-assignment covers today or later. **Once a protocol is assigned its table, species and expected FCR are fixed**
+assignment covers today or later. **Once a protocol is assigned its table, species, expected FCR, uneaten share and expected mortality are fixed**
 (owner decision Q3): the rations of past days are read from it; **Duplicate** makes a draft copy ("… (copy)") with
 its table, to change and assign from a date.
+
+**How feed becomes growth** is one pure rule, `farm/feeding/growth.py` (no database, no clock, no settings; tested on its
+own over whole grids of values, `farm/tests/test_growth.py`), used by the estimate between weighings and by the
+production plan alike; nothing else in the code turns feed into weight.
+- **The FCR entered is the biological FCR**, on the feed eaten. A protocol also has an **uneaten share** of the feed given
+  (`uneaten_pct`, 0–50 %, empty: none), which a band may override like the FCR: growth = feed given × (1 − uneaten) ÷ FCR.
+  The **FCR on feed given** is FCR ÷ (1 − uneaten): computed and shown (the fixed table, the growth plan), never
+  entered. The **economic FCR** is the industry's: feed given ÷ the biomass gained (the biomass at the end less the
+  biomass at the start), so the weight of the fish that die is not gained; it is a plan's whole period's
+  (`growth.Curve.economic_fcr`) and above the FCR on feed given whenever fish die. Both are said in the page's help.
+- **Between two bands each quantity follows the protocol's own rule** (`fcr_between`, `uneaten_between`, `sfr_between`
+  on the General tab; database checks), for the FCR, the uneaten share and the SFR (owner decisions 13 and 14):
+  **Smooth between bands** (a new protocol's): each band's value sits at the middle of the band (a band without an upper
+  weight: at its lower weight), is linear between two neighbouring middles and constant before the first and after the
+  last, so nothing jumps at a band's edge (`growth.interpolate`, the one place; the SFR is read both ways, between two
+  temperature columns and between two bands, never outside the first and last column). **Step at the band edge**: the
+  fish's own band's value, as every table was read before. The feed (its pellet) and the meals a day are always the
+  band's own. Open for the owner: the lower edge instead of the middle as the anchor.
+- **The values used are shown**: under the stored table, "Values used over the fish's weight" lists, at every band's lower
+  weight and at the weight where the band's entered values sit (marked "entered for the band"), the FCR, the uneaten share
+  and the SFR at each temperature column, with the rule of each. They are made by `ration.Table.used`, which calls the
+  very functions the ration and the growth read: there is no second copy of the rule, in Python, SQL or the browser.
+- **An expected mortality** in % a month (`mortality_pct_month`, 0–30, on the protocol and per band, empty: none) is read
+  by the production plan only: it lowers the fish, so the biomass and the feed, never the average weight. A month is
+  30 days, compounded daily.
+- All of these are fixed once the protocol is assigned, like its table (Q3): a change is made on a copy (Duplicate),
+  and the page says so. **The protocols that existed before the rules keep a step for all three** (migration 0054
+  writes it), so nothing an existing protocol gives changed on any day; a protocol made since is smooth.
 
 **An assignment** (table `protocol_assignments`) is one row per target: a unit (the protocol feeds whatever is in
 it), a whole batch (it follows the batch into every unit it is moved to, through transfers and splits) or a batch in
@@ -1582,6 +1610,30 @@ the correction window back (Platform settings). Before its first day a row may c
 (yesterday at the earliest) and notes change, and it is ended, not deleted: the days it fed keep their protocol.
 The list groups the rows of one dialog, filters by site, unit, batch, protocol and in force / starting later /
 ended, and counts the fish each row feeds today after the more specific rows.
+
+**Temperature profiles** (Operations › Feeding › Temperature profiles, table `temperature_profiles` with its points
+`temperature_profile_points`; owner decisions 15–17) are reference data per species like a protocol: points of fish
+weight (g) → water temperature (°C), read in between (smooth, the default) or from each point on (step), the first
+point's before it and the last point's after it (`growth.between`, the protocols' own rule). Draft, active, retired and
+fixed once assigned exactly as a protocol (`farm/models/assignment.py`, `Assignable`: one rule for both); the points
+are a row list (core.crud.RowList, at most 30, a weight once) on their own tab while the profile is not assigned, and
+under them "Temperature over the fish's weight" shows what the profile gives at each point and half way between two,
+by the function the plan reads (`farm/feeding/profiles.py`, `used`); Duplicate makes a draft copy. **Profile
+assignments** (`temperature_profile_assignments`) are the protocols' rows for profiles: the same three targets, the same
+exclusion constraints (`assignment_constraints`), the same dialog (`farm/forms/assignment.py`), the same list
+(`farm/resources/assignment_tab.py`, `templates/farm/assignment_list.html`) and **the one resolver**
+(`farm/feeding/resolve.py`, which the protocols' rows are read by too): batch in unit, then unit, then whole batch, so
+after a grading or a split each part reads the row of its own place without anything entered again (decision 19). A
+profile is read for the days ahead only; the past keeps the temperatures measured.
+
+**The projection as a service** (decision 20): `farm.harvest.forecast.projection(unit id, batch id, start day=None,
+horizon days=None)` is the one read-only entry for planning tools and, later, the AI agents (they interpret and propose;
+they never write a plan). Ids may be UUIDs or their text; anything else, or a unit that does not exist, is a
+`ProjectionError`, never a silent nothing (None only when the batch has no fish in the unit). Its output is plain values
+only, no database records: a dict whose keys a test pins (each day's weight, fish, biomass, feed, eaten, uneaten,
+growth, feed to date, FCR, uneaten share, temperature and its source's name, fasting; the target day, the feed, the FCR
+on feed given and the economic FCR, the protocols and profiles read, the measured points); a test also holds that it
+runs only SELECTs. The numbers come from one pure function, `growth.curve`.
 
 **The ration** of a batch in a unit on a day (`farm/feeding/ration.py`): the protocol by the rule above; the band
 by the fish's **estimated** average (owner decision Q7); the **temperature** of the unit, else of its system's loop,
@@ -1612,8 +1664,8 @@ written back: bFCR, eFCR, density, capacity and the 10 % acknowledgement read th
 the measured value at every stocking, weighing (a grading's remainder too) and fish graded in. Fish that leave take
 the estimate's own average; fish moved by a plain transfer carry their estimated grams and the day of their last
 measured point; graded fish carry their measured weight. **After each feeding** (in the day's order: its time, then
-the order of entry) the batch gains its part of the feed (the record's split by book biomass) × 1000 ÷ the expected
-FCR at its estimated weight then, and the next meal is worked out again from the new estimate (owner decision Q9),
+the order of entry) the batch gains what its part of the feed (the record's split by book biomass) grows by the growth rule: the part eaten
+(less the uneaten share) ÷ the expected FCR, both at its estimated weight then, and the next meal is worked out again from the new estimate (owner decision Q9),
 but growth is credited only up to the day's calculated ration (Q4): feed above it is shown as "over the ration" and
 not counted. Feed of fish without an expected FCR (no protocol, outside the bands) adds nothing and the estimate says
 "incomplete: N feeding days without an expected FCR". A day without a temperature has no ration to cap with, so its
@@ -2951,16 +3003,51 @@ weight, to edit), the batch's expected harvest (entered at stocking: one fact, o
 last fed and a medicine withdrawal; **Plan harvest** starts a planned harvest of the share at the target weight
 (fish = the share's count, round kilos = fish × target, on the day the target is reached). Plans of batches no
 longer in stock follow. **The estimated weight now** is the feeding protocols' estimate (Operations › Feeding);
-**the day the target is reached** walks it forward a day at a time (`farm/harvest/forecast.py`): each day the fish
-eat that day's ration (the protocol in force, the band at the weight reached, its SFR at the unit's latest
-temperature, held constant and shown) and grow by it ÷ the band's expected FCR; a fasting day before a planned
-harvest or transport gives no growth; no protocol, a weight outside the bands or no temperature stops it with the
-reason, never a default, and so does two years without reaching it. Nothing is stored.
+**the plan ahead** walks it forward a day at a time (`farm/harvest/forecast.py`, on `growth.curve`): each day the
+fish alive are given that day's ration (the protocol in force, the band at the weight reached, its SFR at the
+temperature) and grow by the growth rule (the feed less the uneaten share, ÷ the FCR; the three by the protocol's between-band rules); the
+band's expected mortality takes its share of the fish at the day's end; a fasting day before a planned harvest or
+transport gives no feed and no growth; no protocol, a weight outside the bands or no temperature stops it with the
+reason, never a default, and so does the platform owner's horizon (Platform settings, "A production plan looks ahead",
+730 days until they set another). The temperature of a day ahead is the **temperature profile** in force for the batch in the
+unit that day at the fish's projected weight (below), else the unit's latest measured temperature held; each day says
+which (the plan's Temperature column, the file's `temperature_source`), and a temperature held that is not fresh says how
+old it is. The SFR is then read both ways, between two bands over the weight and between two columns over that
+temperature. The row says the day the target is reached, the feed to it and the economic
+FCR on feed given and the economic FCR of those days. Past days are never planned from today: the estimate grows on
+recorded feedings only (a plan from a past start plans the days since as it would have, and says so). A temperature
+profile without points (stored by any path but its form, which refuses it for an active profile) stops the plan with
+its reason, naming the profile; so does a profile temperature outside the protocol's columns.
+Nothing is stored.
+
+**Growth plan** (`/operations/production-plans/growth/<unit>/<batch>/`, the row's link; the production plans' Read) is
+the batch's curve: a row a week and the last day (date, average, fish, biomass, feed that day and to date, eaten,
+uneaten, the FCR in force with the economic one, the temperature) and **every day as a file** (`?format=csv`: English
+column names, a decimal point, ISO dates). Beside it, **Measured against the plan**: every measured point of the batch's
+stay in the unit (its stocking, each weighing) with the estimate the weighing replaced, the difference in g and %, the
+realised bFCR since the previous point against the expected FCR on the feed given, and what the plan said for that
+day. **Plan from** chooses the start: today's estimate, or a measured point (`?from=<day>`), from which the plan is
+worked out again **as it stood that day** (decision 12 as decided after review 1): the weight and fish measured then, only
+the protocol and profile assignment rows, their protocols' tables and their profiles' points, and the planned harvests
+and transports whose fasts the days ask, each **as recorded by the end of that day, found by its id** (`read.as_recorded`,
+Row versions below: a row made later is left out; a row renamed, ended, cancelled or changed since is read as it was;
+another row given an old name since is never taken for it), and the temperature measured by then, held (none by then and no profile: the plan stops and says so; no later reading
+leaks in, and no day's sensor values are read). The page says what the plan holds; a day that is no measured point of the stay shows today's. One page of words for both
+looks (`farm/harvest/plan_page.py`: the classic template draws the props the island draws). A drawn chart of the two
+lines is not built: the page is tables.
+
+**A measured weight names its source** (Setup › Reference data › **Weight sources**, table `weight_sources`): every
+weighing line has one (`stock_movements.weight_source`, a database check; a weighing that names none takes the seeded
+"Manual sample", which is kept), with its sample (fish weighed, their weight) where it has one. The measured points of a
+batch in a unit are read in one place, whatever measured them (`farm.feeding.read.measured_points`, from the walk's own
+points), so a biomass camera is one more row of reference data on a weighing and no second path; the weighing dialog
+asks for the source once there is more than one. No camera is built.
 
 The page reads its rows together, not one by one: the withdrawals in force of every unit shown in one ask of the
 registry (`check.holding_of`), every row's earliest suitable harvest date in one pass (`check.earliest_of`), the last
 feedings of the stock in one read (`feeding.read.last_fed_in`, what the units list says, without walking the
-feedings), and the forecast: one projection walk plus a per-batch walk of up to 730 days for a batch with a target.
+feedings), and the forecast: one projection walk plus a per-batch walk of up to the horizon's days for a batch with a
+target.
 Nothing is kept between requests, so nothing can be stale. Measured on the development data (20 rows, warm median of
 5, on a loaded machine, 22.11.2026): 825 queries and about 10 s before, 131 queries and about 1.8 s after; the page
 is the same byte for byte with the clock pinned, and its query count does not grow with its rows. The tests
@@ -5604,6 +5691,9 @@ The rules the platform owner (the customer the platform is given to) sets for th
   messages name the days it says. The regulatory reports re-read a filed report for changes only inside it.
   (Not this window: the fast's 31-day look-back for the last feeding, longer than the longest handling rule, and the
   31 days one page of feeding records covers.)
+- **A production plan looks ahead (days)**, 7 to 3650, 730 until the owner sets another: how many days ahead a batch's
+  growth is walked (Operations › Harvest › Production plans); a target not reached within them is said as not reached.
+  `core.platform.plan_horizon_days()` is its one reader.
 - **Days planned in one go on the shift schedule**, 1 to 5000, 500 until the owner sets another (the review of the HR
   branch, N-5): how many cells one paint of the week's grid may plan (`core.platform.plan_batch_cells`, asked by
   `hr.services.plan_shifts`); more is refused with the reason. It bounds what one request may ask of the server.
@@ -5821,7 +5911,8 @@ through the ORM.
 
 **Sensitive data.** `config/database.py` lists the masked columns (`auth_user.password`,
 `messages.body`: what people write to each other, see Messages, and `audit_log.changes`: it holds the digests of
-private values, and what changed is read on the activity log page). A masked
+private values, and what changed is read on the activity log page; `core_row_versions.data`: what a kept row was, the
+rows of a sealed unit's records too, see Row versions). A masked
 column is never read from the database: its cells show a placeholder, it cannot be sorted, filtered or
 searched (that would reveal it a character at a time) and the export leaves it out. A column that
 holds a secret belongs in that list; a test fails when a column named like a password, secret, token
@@ -5997,6 +6088,70 @@ A ledger line costs about 30 µs: two note triggers (scopes `batch` and `unit_st
 row, whatever the number of keys; the apply itself writes one row per key. A sample or a reference row costs a fraction
 of a millisecond. The measurement is the temporary test `tests_rev_overhead.py` (kept in the notes, not in the
 repository).
+
+## Row versions (`core_row_versions`, `core/versions.py`)
+
+`core_rev` counts changes and keeps no values. What a row **was** at a past moment is kept for the tables a production
+plan from a past start reads (the plan as it stood that day, decision 12 as decided after review 1): the protocols'
+and the temperature profiles' assignment rows, the feeding protocols with their bands and cells, the temperature
+profiles with their points, the planned harvests and transports, and the handling rules that size their fasts
+(`core.versions.VERSIONED`; farm migration 0056).
+
+- **Written by the database.** Each kept table has three triggers (`core.operations.version_triggers`): an insert opens a
+  version holding the row's values whole (`to_jsonb`), an update that changes anything closes it and opens the next, a
+  delete or a TRUNCATE closes it. A version is valid from `valid_from` up to, not including, `valid_to` (open: the row
+  now). Every writer is covered: the services, `bulk_create`, the admin, raw SQL. The two trigger functions
+  (`core_row_version`, `core_row_versions_truncated`) are each a `core.operations.DefinerTrigger` naming every kept
+  table: run as their owner, callable by no one else (EXECUTE taken from PUBLIC), refusing any table but the kept ones
+  of the public schema (a temporary table of a kept table's name with a trigger of its own forges nothing), the
+  temporary schema last in their search path and the versions table named by its schema (a temporary versions table
+  receives nothing). A table kept later means making both functions again with every table. The app's role may read
+  the table but not insert, change or delete a version, nor make a temporary table (`deploy/db/sql/grants.sql`,
+  roles.sql; `check-roles.sh` tries the direct writes and both ways around the triggers). `KeepVersions` gives the
+  rows already there their first versions. No two versions of a row overlap (an
+  exclusion constraint, whose index is the one a moment's versions are read by).
+- **A transaction's moment.** A version is stamped with its transaction's start (`transaction_timestamp()`), but never
+  more than 5 minutes before the statement that writes it (`core.operations.VERSION_LAG`, in the function run as its
+  owner, which no session can lift: review 3, M1). So a short transaction's changes are read together at any moment (a
+  table saved whole is never read half-saved), except where another transaction changed one of the same rows
+  meanwhile: that row's version then starts at the other's change, and the other's version of it is never read (a rare
+  edge of concurrent writers to one row). No writer dates a change more than 5 minutes into the past, however long it
+  holds its transaction; the app role's sessions are ended besides when idle in a transaction for 5 minutes or in one
+  transaction for an hour (`deploy/db/sql/roles.sql`). A change begun before midnight and committed after it counts for
+  the day it began on, by at most those 5 minutes, and a plan read while it is still uncommitted differs from one read
+  after (no stamp PostgreSQL gives is the commit's).
+- **Read by identity.** `core.versions.as_of(model, moment, **any_of)` gives the rows as they were at `moment`, each
+  found by its primary key, never by a name or a label: a row renamed since, and another given its old name since, are
+  each themselves. A row made after `moment` is not read; one changed or deleted since is read as it was; one
+  soft-deleted then is left out unless asked for. The values are typed as the table types them
+  (`jsonb_populate_record`). The instances are read, never saved (`save` and `delete` raise); a link followed loads
+  the record as it is now (a band's feed). A planned harvest's operation is read once for all, voided as it was at the
+  moment (`stock.read.operations_as_of`: one done then and voided since asks no fast of the past plan).
+- **The seal, by the version and by the row.** For a sealed model the sealed manager's own query is run twice, never a
+  copy of its rules: over the versions valid at the moment (the read names the table by a CTE of its versions, so the
+  seal's condition judges each version's own unit and days) and over the row now. A version dated inside a cell the
+  viewer may not see is not read, though its row was moved out of it since. In the database viewer the table is a
+  row about other records (`core.sealing` ABOUT, `versions.sealed_out`): no version of a row whose past or present the
+  viewer may not see, and the values column is masked.
+- **The rows there before** got one version each when the triggers came, from when they were made (a band and a cell
+  from their protocol's making, since a table is saved whole); a row deleted by then two, as it was before its delete
+  and from it on. An assignment row's earlier first and last days are read from the activity log **by the row's own
+  id** (each update the log keeps of it names its days before and after; its other values are the row's
+  values now). Each table's keeping began at the migration (`core_kept_tables`, `core.versions.kept_since`): a plan from a
+  start before it says "The rows are kept as they were since …", and the service gives that day (`history_from`).
+- **Not kept**: the feeds (a band's feed is a label, never a number), the species, a batch's species and the water (as
+  measured by then, decided: a sample entered late for a day before the start still counts).
+- **Presence and repair, one with the revisions'.** `manage.py check --database default` names a missing or disabled
+  version trigger with the revision triggers (core.W005, `core.rev.declared`), once its table's keeping has begun;
+  `manage.py core_rev_repair` makes them again and brings the versions in step with the rows (`versions.resync`: a row
+  changed meanwhile is kept from then on; the gap's history is unknown).
+- **A schema change of a kept table** rewrites its versions' values in the same migration
+  (`core.operations.RewriteVersions`: add, rename, retype, drop): a version read later is read by the table's columns
+  then, and a key it lacks reads NULL. A test over the migration graph requires it after any column change of a kept
+  table's model, and `manage.py check --database default` counts the versions whose keys are not their table's columns
+  (core.W006: a hand migration, a restore).
+- **No private text** is kept: a test refuses a kept table whose tab declares a person's own words (`private_fields`);
+  the free text the kept tables hold (a plan's notes, a cancellation's reason) is kept for good (docs/erasure.md).
 
 ## Local setup
 
@@ -7518,6 +7673,10 @@ runs the server:
 | `/operations/harvests/` | Operations › Harvest › Harvested: every harvest, the book against the scale, totals per batch and site |
 | `/operations/harvest-plan/` | Operations › Harvest › Harvest plan: planned harvests and transports; `?unit=<id>` one unit's |
 | `/operations/production-plans/` | Operations › Harvest › Production plans: the target weight per batch in stock |
+| `/operations/production-plans/growth/<unit>/<batch>/` | A batch's growth plan: `?from=<day>` from a measured point, `?format=csv` every day as a file |
+| `/weight-sources/` | Setup › Reference data › Weight sources: how an average weight was measured |
+| `/operations/feeding/temperature-profiles/` | Operations › Feeding › Temperature profiles: the water temperature over the fish's weight, per species |
+| `/operations/feeding/profile-assignments/` | Operations › Feeding › Profile assignments: which profile applies to which fish from which day |
 | `/operations/units/<id>/harvest/?plan=<id>` | A harvest (or `transfer/`, a transfer) recorded from its plan; `next=` goes back to the plan |
 | `/slaughter-facilities/` | Harvest and logistics › Slaughter facilities |
 | `/handling-rules/` | Reference data › Handling rules |
@@ -7588,10 +7747,10 @@ runs the server:
 | `core/schema.py` | Fields described by a schema (a type's specifications): the form fields and the check of stored values |
 | `farm/equipment_types.py` | The equipment type catalogue, written into the database by migrations |
 | `alarms/` | Alarms: the append-only rows (`models.py`), what raises them (`sources.py`), who is notified (`routing.py`), the write path (`services.py`), the pass (`engine.py`), the worker (`worker.py`, `manage.py run_alarm_worker`) with its look at what changed (`changes.py`), the outbox's delivery (`outbox.py`) and floods (`floods.py`), whether the alarms are checked (`watch.py`, `{% alarm_watch %}`), the transports (`transports.py`), the pages (`views.py`) |
-| `core/platform.py` | The platform owner's settings as the code reads them: the correction window and second approval |
+| `core/platform.py` | The platform owner's settings as the code reads them: the correction window, second approval and the production plan's horizon |
 | `farm/models/stock.py`, `farm/stock/` | The stock ledger: batches, operations and their lines; the fold (`fold.py`), reading it (`read.py`), the one write path (`services.py`), the integrity check (`integrity.py`, `manage.py check_stock`), the Production units page and dialogs (`views.py`, `farm/forms/stock.py`, `farm/templatetags/stock.py`) |
 | `farm/models/feeding.py`, `farm/feeding/` | The feeding records: the walk of the feed along the stock's timeline (`fold.py`), reading it for the pages, FCR and the feed rate (`read.py`), the one write path (`services.py`), the Meal board, Records and the dialogs (`views.py`, `farm/forms/feeding.py`, `farm/templatetags/feeding.py`); the farm's dates shared with the stock (`farm/stock/dates.py`) |
-| `farm/models/feeding_protocol.py`, `farm/feeding/` | Feeding protocols and assignments: the ration on read (`ration.py`), the estimated weight kept along the walk (`projection.py`), the temperature a ration reads (`temperature.py`), the table's write path and Duplicate (`protocols.py`), the assignments' rows and write path that the dialog and an experiment's start share (`assignments.py`); the tabs (`farm/resources/feeding_protocol.py`, `farm/forms/feeding_protocol.py`) |
+| `farm/models/feeding_protocol.py`, `farm/feeding/` | Feeding protocols and assignments: the one rule that turns feed into growth, pure (`growth.py`), the ration on read (`ration.py`), the estimated weight kept along the walk (`projection.py`), the measured points of a batch in a unit (`read.measured_points`), the temperature a ration reads (`temperature.py`), the table's write path and Duplicate (`protocols.py`), the assignments' rows and write path that the dialog and an experiment's start share (`assignments.py`); the tabs (`farm/resources/feeding_protocol.py`, `farm/forms/feeding_protocol.py`) |
 | `farm/models/health.py`, `farm/health/`, `farm/handling/` | Fish health: medicines, treatments, health events, lice counts; the disease catalogue (`diseases.py`), the statutory lice rules (`lice.py`), the withdrawal worked out on read (`withdrawal.py`), the lice weeks and the records' days (`read.py`), the one write path (`services.py`), the pages and dialogs (`views.py`, `farm/forms/health.py`, `farm/resources/medicine.py`, `farm/resources/health_event.py`, `farm/templatetags/health.py`); the withdrawal registry the harvest side reads (`farm/handling/withdrawal.py`) |
 | `farm/models/water_point.py`, `farm/water/points.py`, `farm/forms/water_point.py`, `farm/resources/water_point.py` | Sampling points: the model with its kinds, flow roles and rules, the default points and the share report, the form and the tab |
 | `farm/models/water.py`, `farm/water/` | Water chemistry: samples and limits; the parameters (`parameters.py`), the chemistry worked out from a sample or the calculator (`chemistry.py`), judging on read (`evaluate.py`), the one read API of the samples: the latest values, the history, a unit's water and where its temperature is read from (`read.py`), the one write path (`services.py`), the Water Quality Management Chart (`deffeyes.py`), the small charts (`charts.py`), the dosing (`dosing.py`), the calculator's one calculation and a point's values for it (`calculation.py`), the page, the calculator and the dialogs (`views.py`, `farm/forms/water.py`, `farm/templatetags/water.py`) |
@@ -7610,6 +7769,7 @@ runs the server:
 | `sensors/` | The Sensors panel: devices, channels and their bindings (`models/`, `bindings.py`), the live water source the farm reads through `farm/water/sources.py` (`provider.py`, `read.py`), alarms and quality (`alarms.py`, `quality.py`), a credential's rotation (`credentials.py`) and a dead letter's resolution (`services.py`), the charts and the trail (`chart.py`, `trail.py`), `sensors/CONTRACT.md`, tests (README, Sensors) |
 | `sensors-ingest/` | The ingest service (Rust): reads the broker's sensor messages and writes the readings (`CONTRACT-REQUESTS.md`, `BENCH.md`) |
 | `core/rev.py`, `core/operations.py`, `core/migrations/0014_rev.py`, `farm/migrations/0050_rev_triggers.py`, `sensors/migrations/0014_rev_triggers.py` | Revisions (`core_rev`): the triggers that move a revision per (scope, key) whenever an input of the water's judgement changes, the `TrackRev` migration operation, the presence check (core.W005), `manage.py core_rev_repair`, `manage.py core_rev_rebuild` and `manage.py core_rev_drop_hypertable_triggers` (README, Revisions) |
+| `core/versions.py`, `core/operations.py` (`version_triggers`, `KeepVersions`, `RewriteVersions`), `core/migrations/0022_row_versions.py`, `farm/migrations/0056_row_versions.py` | Row versions (`core_row_versions`): every version of the rows a production plan from a past start reads, kept by triggers, read by identity at a moment (`as_of`; README, Row versions) |
 | `core/checks.py`, `core/ranges.py`, `core/text.py` | The system checks run at start (the built catalogs and assets); periods as PostgreSQL compares them, for exclusion constraints; lower case in the person's language |
 | `knowledge/` | Knowledge: the library's documents and their pages, the knowledge entries (`models/`), reading a PDF's text (`extraction.py`), the full-text search (`search.py`), the reference in APA form (`citation.py`), the file, text and review views (`views.py`), the review's write (`services.py`), the tabs (`forms/`, `resources/`, `templates/knowledge/`) |
 | `farm/species_catalog.py` | The species catalogue: fills the blank fields of a known species; data in code, no rows |
@@ -7685,7 +7845,7 @@ under the wrong kind, fails.
 | `erase_stranger_address` | core | product | Erases, on the data-protection officer's instruction, an address an invitation was mis-sent to: in `account_mails` and in the activity log's rows of the account (a dry run unless `--apply`; it checks only that no account has the address now) | The database administrator (docs/erasure.md, step 8) |
 | `core_rev_drop_hypertable_triggers` | core | product | Drops the revision triggers of every tracked hypertable before a TimescaleDB update (which cannot rename a chunk's constraint trigger); drops nothing and names it when another constraint trigger sits on a hypertable | `deploy/scripts/timescaledb-move.sh`, before `ALTER EXTENSION timescaledb UPDATE`; `core_rev_repair` after it (Revisions) |
 | `core_rev_rebuild` | core | product | Moves every revision of `core_rev` past every stored figure's stamp and sets the floor for keys seen later, so every stored figure is built again; names a missing or disabled revision trigger | The database administrator, after a restore, a load with the triggers off or a session in replica mode (Revisions) |
-| `core_rev_repair` | core | product | Makes the missing, disabled or replica-only revision triggers (core.W005) again as their migrations made them, then rebuilds every revision; does nothing when none is missing | The database administrator, on core.W005 (Revisions) |
+| `core_rev_repair` | core | product | Makes the missing, disabled or replica-only revision and version triggers (core.W005) again as their migrations made them, then rebuilds every revision and brings a kept table's versions in step with its rows (Row versions); does nothing when none is missing | The database administrator, on core.W005 (Revisions) |
 | `check_stock` | farm | product | Folds the stock ledger from its first line and reports every broken rule; changes nothing | An operator |
 | `rederive_ph` | farm | product | Puts the stored samples' pH measured on the total, seawater or free scale on the NBS scale again by the application's formula, from what was measured, each change logged with its old value (`--dry-run` reads only; check farm.W001) | The database administrator, at a formula change after the backup (Water chemistry, formula 4) |
 | `check_withdrawal` | farm | product | The withdrawals holding fish today, and harvests and live deliveries recorded inside one; changes nothing | An operator |

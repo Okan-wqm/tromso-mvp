@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _, ngettext
 
 from core import listprops as L
 
+from ..models.water_point import owner_key
 from ..stock.units_next import POINT_CHIP, point_said, value_cell
 from ..templatetags.water import sample_clock
 
@@ -53,7 +54,9 @@ def latest_props(request, context):
             **{parameter.code: value_cell(reading, whole=True)
                for parameter, reading in zip(context['columns'], row['cells'])},
         }
-        rows.append(L.row(f'{at}-{point.pk if point else owner.pk}', cells,
+        # A row without a point is a unit's (no middle point): its typed key, never a bare id beside the points' ids.
+        key = point.pk if point is not None else '-'.join(map(str, owner_key(owner)))
+        rows.append(L.row(f'{at}-{key}', cells,
                           [L.link(row['history_url'], _('History'), 'history')],
                           status=water.status if water.status in ALERT_ROWS else None))
     notices = []

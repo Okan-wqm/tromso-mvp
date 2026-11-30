@@ -161,7 +161,8 @@ class ProductionPlanResource(FromAddress, Resource):
     @classmethod
     def filter_list(cls, request, objects):
         """One row per batch in stock in each unit it is in, with its plan (or "Set target"), and the plans of
-        batches no longer in stock. Searched by unit, batch or species; filtered by site."""
+        batches no longer in stock. Searched by unit, batch or species; filtered by site, unit and batch (each in the
+        address, so a filtered view is a link; a value that names nothing offered is dropped)."""
         plans = {plan.batch_id: plan for plan in objects}
         units = list(Tank.objects.select_related('production_department__site').order_by('code'))
         stock = stock_read.stock_of(units)
@@ -171,6 +172,14 @@ class ProductionPlanResource(FromAddress, Resource):
         chosen_site = request.GET.get('site', '')
         if chosen_site not in {str(site.pk) for site in sites}:
             chosen_site = ''
+        in_units = [unit for unit in units if unit.pk in stock and stock[unit.pk].counted]
+        batches = sorted({share.batch.pk: share.batch for item in stock.values() for share in item.counted}.values(),
+                         key=lambda batch: batch.code)
+        chosen_unit, chosen_batch = request.GET.get('unit', ''), request.GET.get('batch', '')
+        if chosen_unit not in {str(unit.pk) for unit in in_units}:
+            chosen_unit = ''
+        if chosen_batch not in {str(batch.pk) for batch in batches}:
+            chosen_batch = ''
         query = request.GET.get('q', '').strip().lower()
         estimates = forecast.forecasts([(item.unit, share) for item in stock.values() for share in item.counted],
                                        {batch_id: plan.target_weight_g for batch_id, plan in plans.items()})
@@ -179,8 +188,12 @@ class ProductionPlanResource(FromAddress, Resource):
             unit = unit_stock.unit
             if chosen_site and str(unit.production_department.site_id) != chosen_site:
                 continue
+            if chosen_unit and str(unit.pk) != chosen_unit:
+                continue
             for share in unit_stock.counted:          # the harvest targets are the production fish's
                 batch = share.batch
+                if chosen_batch and str(batch.pk) != chosen_batch:
+                    continue
                 words = [unit.code, unit.name, batch.code, batch.name, batch.species.common_name,
                          batch.species.local_name]
                 if query and not any(query in word.lower() for word in words if word):
@@ -196,10 +209,11 @@ class ProductionPlanResource(FromAddress, Resource):
             row['forecast'] = estimates.get((unit.pk, share.batch.pk))
             row['forecast_said'] = lists.forecast_said(row['forecast']) if row['forecast'] is not None else None
             rows.append(_plan_date(row))
-        if not chosen_site and not query:
+        if not chosen_site and not query and not chosen_unit and not chosen_batch:
             in_stock = stock_read.batches_in_stock()
             rows += [{'plan': plan, 'share': None} for batch_id, plan in plans.items() if batch_id not in in_stock]
-        return rows, {'sites': sites, 'chosen_site': chosen_site, 'tabs': harvest_views.tabs(request, 'targets')}
+        return rows, {'sites': sites, 'chosen_site': chosen_site, 'units': in_units, 'chosen_unit': chosen_unit,
+                      'batches': batches, 'chosen_batch': chosen_batch, 'tabs': harvest_views.tabs(request, 'targets')}
 
 
 def share_row(request, unit, share, plan, fed, withdrawal, earliest):
@@ -211,7 +225,8 @@ def share_row(request, unit, share, plan, fed, withdrawal, earliest):
     row = {'unit': unit, 'share': share, 'plan': plan, 'last_fed': fed.record.date if fed else None,
            'today': today, 'withdrawal': withdrawal, 'earliest': earliest,
            'expected': share.batch.expected_harvest_date, 'plan_harvest_url': '',
-           'growth_url': reverse('farm:production_plan', args=[unit.pk, share.batch.pk])}
+           'growth_url': reverse('farm:production_plan', args=[unit.pk, share.batch.pk]),
+           'batch_plan_url': f'{reverse("farm:batch_plan")}?{urlencode({"batch": share.batch.pk})}'}
     if request.user.has_perm('farm.add_handlingplanitem'):
         prefill = {'kind': PlanKind.HARVEST, 'unit': unit.pk, 'batch': share.batch.pk,
                    'planned_count': share.count}

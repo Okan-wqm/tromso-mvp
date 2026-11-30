@@ -116,10 +116,14 @@ def plan_items(view, objects, context):
 
 
 def production_filters(view, context):
-    if len(context['sites']) <= 1:
-        return []
-    return [L.choice('site', str(words.SITE), context['chosen_site'],
-                     [('', str(words.ALL_SITES)), *((site.pk, site.name) for site in context['sites'])])]
+    """By site (when there is more than one), by unit and by batch: each a choice of what is in stock now."""
+    sites = [L.choice('site', str(words.SITE), context['chosen_site'],
+                      [('', str(words.ALL_SITES)), *((site.pk, site.name) for site in context['sites'])])]
+    return [*(sites if len(context['sites']) > 1 else []),
+            L.choice('unit', str(words.UNIT), context['chosen_unit'],
+                     [('', str(words.ALL_UNITS)), *((unit.pk, unit.code) for unit in context['units'])]),
+            L.choice('batch', str(words.BATCH), context['chosen_batch'],
+                     [('', str(words.ALL_BATCHES)), *((batch.pk, batch.code) for batch in context['batches'])])]
 
 
 def _forecast(row):
@@ -192,7 +196,8 @@ def production_plans(view, objects, context):
             target = L.cell(str(words.SET_TARGET), href=f"{reverse('farm:productionplan_create')}?batch={batch.pk}") \
                 if can_add else L.cell(DASH)
         weighed = _('weighed %(date)s') % {'date': _day(share.last_weighed)} if share.last_weighed else str(words.AS_STOCKED)
-        actions = [L.link(row['growth_url'], str(words.GROWTH_PLAN), 'chart-line', labelled=True)]
+        actions = [L.link(row['growth_url'], str(words.GROWTH_PLAN), 'chart-line', labelled=True),
+                   L.link(row['batch_plan_url'], str(words.BATCH_PLAN), 'chart-line', labelled=True)]
         if row['plan_harvest_url']:
             actions.append(L.link(row['plan_harvest_url'], str(words.PLAN_HARVEST), 'calendar', labelled=True))
         rows.append(L.row(f"{row['unit'].pk}-{batch.pk}", {

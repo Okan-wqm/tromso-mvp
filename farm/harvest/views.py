@@ -174,3 +174,25 @@ def production_plan(request, unit_pk, batch_pk):
         return render_page(request, 'crud/list_next.html', {**context, 'group': context['eyebrow'],
                                                             'list_above': 'farm/_harvest_tabs.html'})
     return render_page(request, 'farm/production_plan.html', context)
+
+
+# ---- a batch's plan over the units it is in -------------------------------------------------------------------------
+@permission_required(TARGETS, raise_exception=True)
+def batch_plan(request):
+    """Operations › Harvest › Production plans › Batch plan: a batch chosen (`?batch=`, one in stock; another value
+    chooses none), every unit it is in with its plan ahead and the feed it will consume (farm/harvest/batch_plan.py).
+    Read with the production plans' right."""
+    from . import batch_plan as page
+    from .. import words
+    choices = page.batches()
+    batch = next((each for each in choices if str(each.pk) == request.GET.get('batch', '')), None)
+    made, plan = page.parts(request, batch) if batch is not None else ([], None)
+    place = navigation.place(TARGETS)
+    title = (_('Batch plan · %(batch)s') % {'batch': batch.code}) if batch is not None else str(words.BATCH_PLAN)
+    context = {'title': title, 'eyebrow': f'{place.section.label} · {place.group.label} · {place.entry.label}',
+               'batch': batch, 'parts': made, 'plan': plan, 'batches': choices, 'tabs': tabs(request, 'targets')}
+    context['props'] = page.props(request, context)
+    if is_next(request):
+        return render_page(request, 'crud/list_next.html', {**context, 'group': context['eyebrow'],
+                                                            'list_above': 'farm/_harvest_tabs.html'})
+    return render_page(request, 'farm/batch_plan.html', context)

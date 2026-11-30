@@ -1,0 +1,46 @@
+{% extends base_template %}
+{% load i18n assets feeding farm_words %}
+{% comment %} Operations › Harvest › Production plans › Batch plan (farm.harvest.views.batch_plan): a batch chosen, every
+   unit it is in with its plan ahead by its own protocol, the day each reaches the target and the feed each will consume by
+   feed product, the batch's feed by feed product, and the plan drawn (the charts island, the same charts the new look's
+   list page draws). The page draws the same props the new look's island draws (farm/harvest/batch_plan.py), so the two
+   looks say the same.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+{% include "farm/_harvest_tabs.html" %}
+{% with filter=props.toolbar.filters.0 %}
+<form method="get" class="toolbar-filter" role="search" aria-label="{{ props.toolbar.label }}">
+  <label for="batch-filter">{{ filter.label }}</label>
+  <select id="batch-filter" name="{{ filter.name }}" data-autosubmit>
+    {% for option in filter.options %}<option value="{{ option.value }}"{% if option.value == filter.value %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
+  </select>
+  <noscript><button type="submit" class="ui-btn" data-variant="ghost">{{ props.toolbar.submit }}</button></noscript>
+</form>
+{% endwith %}
+{% for notice in props.notices %}<p class="panel-help">{{ notice.text }} <a href="{{ notice.link.href }}">{{ notice.link.label }}</a></p>{% endfor %}
+{% if props.charts %}{% island "charts" props.charts %}{% endif %}
+{% for section in props.sections %}
+<section class="panel" aria-labelledby="section-{{ section.key }}">
+  <h3 class="panel-title" id="section-{{ section.key }}">{{ section.title }}</h3>
+  {% for line in section.lines %}<p class="contact-empty">{{ line }}</p>{% endfor %}
+  {% if section.rows %}{% include "farm/_props_table.html" with columns=section.columns rows=section.rows label=section.title %}{% endif %}
+</section>
+{% endfor %}
+<section class="panel" aria-label="{{ props.table.label }}">
+  {% for line in props.lines %}<p class="panel-help">{{ line }}</p>{% endfor %}
+  {% if props.table.rows %}
+  <div class="ui-table-wrap">
+    <table class="ui-table" aria-label="{{ props.table.label }}">
+      <thead><tr>{% for column in props.table.columns %}<th scope="col"{% if column.numeric %} class="num"{% endif %}>{{ column.label }}</th>{% endfor %}<th scope="col"><span class="sr-only">{{ props.table.actionsLabel }}</span></th></tr></thead>
+      <tbody>
+        {% for row in props.table.rows %}<tr>{% for column in props.table.columns %}{% with cell=row.cells|lookup:column.key %}<td{% if column.numeric %} class="num"{% endif %}>{% if cell.strong %}<span class="row-title">{{ cell.text }}</span>{% else %}{{ cell.text }}{% endif %}{% for line in cell.sub %}<span class="row-sub">{{ line }}</span>{% endfor %}</td>{% endwith %}{% endfor %}
+          <td class="row-actions">{% for action in row.actions %}<a class="ui-btn" href="{{ action.href }}">{{ action.label }}</a>{% endfor %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="contact-empty">{{ props.empty.title }}</p>{% endif %}
+</section>
+{% endblock %}

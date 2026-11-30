@@ -308,4 +308,78 @@ mod tests {
         assert_eq!(share(deadline, now, DISCONNECT_TIME), STOP_BUDGET - DISCONNECT_TIME);
         assert_eq!(share(deadline, deadline, DISCONNECT_TIME), Duration::ZERO, "past the deadline: nothing");
     }
+
+    /// What one run of `stop_within` did, each moment counted from its start: when the writer was told to stop, and
+    /// (start, time given) of each DISCONNECT.
+    #[derive(Default)]
+    struct Seen {
+        writer_told: Option<Duration>,
+        disconnects: Vec<(Duration, Duration)>,
+    }
+
+    /// Runs the stop with a writer that takes `writer` (None: never ends) and three readers whose DISCONNECT takes 2 s.
+    async fn stop_with(stripped: u64, writer_gone: bool, writer: Option<Duration>) -> (Seen, StopReport, Duration) {
+        let shared = Shared::default();
+        shared.stripped.store(stripped, Ordering::SeqCst);
+        let began = Instant::now();
+        let seen = Arc::new(std::sync::Mutex::new(Seen::default()));
+        let told = seen.clone();
+        let writer = async move {
+            match writer {
+                Some(d) => tokio::time::sleep(d).await,
+                None => std::future::pending().await,
+            }
+        };
+        let readers: Vec<_> = (0..3)
+            .map(|_| {
+                let seen = seen.clone();
+                move |time: Duration| async move {
+                    seen.lock().unwrap().disconnects.push((began.elapsed(), time));
+                    tokio::time::sleep(Duration::from_secs(2).min(time)).await;
+                }
+            })
+            .collect();
+        let report = stop_within(
+            &shared,
+            writer_gone,
+            || told.lock().unwrap().writer_told = Some(began.elapsed()),
+            writer,
+            readers,
+        )
+        .await;
+        let took = began.elapsed();
+        let seen = std::mem::take(&mut *seen.lock().unwrap());
+        (seen, report, took)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_stop_disconnects_every_reader_at_once_with_what_is_left_of_its_one_deadline() {
+        // REVIEW-followups-1 F1-4: the order and the shares of `run`'s stop, run here (they were only constants)
+        let (seen, report, took) = stop_with(0, false, Some(Duration::from_secs(1))).await;
+        assert_eq!(seen.writer_told, Some(Duration::ZERO), "nothing kept: no wait before the writer");
+        assert_eq!(seen.disconnects, vec![(Duration::from_secs(1), STOP_BUDGET - Duration::from_secs(1)); 3]);
+        assert_eq!(took, Duration::from_secs(3), "the DISCONNECTs together, not one after another");
+        assert_eq!((report.unwritten, report.writer_timed_out), (0, false));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_writer_that_does_not_stop_gets_the_budget_less_the_disconnects() {
+        let (seen, report, took) = stop_with(0, false, None).await;
+        let writer_share = STOP_BUDGET - DISCONNECT_TIME;
+        assert_eq!(seen.disconnects, vec![(writer_share, DISCONNECT_TIME); 3]);
+        assert!(report.writer_timed_out);
+        assert!(took <= STOP_BUDGET, "{took:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn kept_messages_are_waited_for_first_unless_the_writer_is_gone() {
+        let (seen, report, took) = stop_with(2, false, None).await;
+        assert_eq!(seen.writer_told, Some(KEPT_WAIT));
+        assert_eq!(seen.disconnects, vec![(STOP_BUDGET - DISCONNECT_TIME, DISCONNECT_TIME); 3]);
+        assert_eq!(report.unwritten, 2);
+        assert!(took <= STOP_BUDGET, "{took:?}");
+        let (seen, report, _) = stop_with(2, true, Some(Duration::from_secs(1))).await;
+        assert_eq!(seen.writer_told, Some(Duration::ZERO), "the writer is gone: nothing can be written, no wait");
+        assert_eq!(report.unwritten, 2);
+    }
 }

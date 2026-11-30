@@ -5,6 +5,8 @@ read, so a rule that depends on one cannot read it its own way.
   dates.py applies it; every message that names the days reads it here), and `window_way_out()`, the sentence every
   refusal by the window ends with: whose setting it is and where it is changed;
 - `plan_horizon_days()`: how many days ahead a production plan walks a batch's growth;
+- `feed_plan_rules()`: the feed plan's margin after a target, its days for a batch without a target and its warning days
+  (inventory/feed_plan.py);
 - `clock_tolerance_seconds()`: how far ahead a water value may be stamped and still count as fresh;
 - `plan_batch_cells()`: how many days of the shift schedule one paint may plan (hr.services.plan_shifts);
 - `second_approval_required(kind)`: whether an acknowledgement of that kind waits for a second person (the kinds are
@@ -69,6 +71,14 @@ def unknown_withdrawal_days():
 def plan_horizon_days():
     """How many days ahead a production plan looks (farm/harvest/forecast.py)."""
     return current().plan_horizon_days
+
+
+def feed_plan_rules():
+    """The feed plan's rules (inventory/feed_plan.py) in one read of the row: (the days a batch is fed on after its target
+    weight is reached, the days a batch without a target is counted over, how many days before an order-by day the plan
+    warns)."""
+    row = current()
+    return row.feed_plan_margin_days, row.feed_plan_default_days, row.feed_plan_warning_days
 
 
 def degree_day_rules():

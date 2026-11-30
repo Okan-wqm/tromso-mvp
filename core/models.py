@@ -376,6 +376,11 @@ SENSOR_HOLD_SECONDS = (60, 3600)     # how long one reading stands for the water
 ASSUMPTION_CAP_DAYS = (1, 30)        # the measured days before a gap that cap an assumed temperature
 PROBE_SAMPLE_TOLERANCE = (0, 10)     # °C a probe's day and the day's samples may differ before it is said
 PLAN_BATCH_CELLS = (1, 5000)         # days of the shift schedule planned in one go: one at least; a bound on one request
+# The feed plan (inventory/feed_plan.py): the days a batch is fed on after its target is reached, the days a batch without
+# a target is counted over, and how soon an order-by day is a warning.
+FEED_PLAN_MARGIN_DAYS = (0, 365)
+FEED_PLAN_DEFAULT_DAYS = (1, 3650)
+FEED_PLAN_WARNING_DAYS = (0, 365)
 
 
 class PlatformSettings(AuditedModel):
@@ -403,6 +408,9 @@ class PlatformSettings(AuditedModel):
       differ before the withdrawal's text says so (1.0 °C; said only, the lower always counts).
     - How many days of the shift schedule one paint may plan (hr.services.plan_shifts): 500 until the owner sets
       another, which is a full page of fifty people for a week and some more. It bounds what one request may ask.
+    - The feed plan (inventory/feed_plan.py, the owner's decisions of 30.11.2026): how many days a batch is fed on after
+      the day its target weight is reached (a safety margin, 10), over how many days a batch without a target is
+      counted (90), and how many days before an order-by day the plan warns (7).
     The alarms' rules (delays, escalation, deadbands) are the alarms app's own reference data, per severity and per
     parameter (alarms.SeverityPolicy, alarms.ParameterDeadband)."""
 
@@ -439,6 +447,15 @@ class PlatformSettings(AuditedModel):
     plan_batch_cells = models.PositiveSmallIntegerField(
         _('Days planned in one go on the shift schedule'), default=500,
         validators=[MinValueValidator(PLAN_BATCH_CELLS[0]), MaxValueValidator(PLAN_BATCH_CELLS[1])])
+    feed_plan_margin_days = models.PositiveSmallIntegerField(
+        _('Feed plan: fed on after the target (days)'), default=10,
+        validators=[MinValueValidator(FEED_PLAN_MARGIN_DAYS[0]), MaxValueValidator(FEED_PLAN_MARGIN_DAYS[1])])
+    feed_plan_default_days = models.PositiveSmallIntegerField(
+        _('Feed plan: a batch without a target counts (days)'), default=90,
+        validators=[MinValueValidator(FEED_PLAN_DEFAULT_DAYS[0]), MaxValueValidator(FEED_PLAN_DEFAULT_DAYS[1])])
+    feed_plan_warning_days = models.PositiveSmallIntegerField(
+        _('Feed plan: warn this many days before the order-by day'), default=7,
+        validators=[MinValueValidator(FEED_PLAN_WARNING_DAYS[0]), MaxValueValidator(FEED_PLAN_WARNING_DAYS[1])])
 
     class Meta:
         db_table = 'platform_settings'
@@ -480,6 +497,11 @@ class PlatformSettings(AuditedModel):
             models.CheckConstraint(
                 condition=models.Q(plan_batch_cells__gte=PLAN_BATCH_CELLS[0], plan_batch_cells__lte=PLAN_BATCH_CELLS[1]),
                 name='chk_platform_settings_plan_batch'),
+            *[models.CheckConstraint(
+                condition=models.Q(**{f'{name}__gte': low, f'{name}__lte': high}), name=f'chk_platform_settings_{name}')
+              for name, (low, high) in (('feed_plan_margin_days', FEED_PLAN_MARGIN_DAYS),
+                                        ('feed_plan_default_days', FEED_PLAN_DEFAULT_DAYS),
+                                        ('feed_plan_warning_days', FEED_PLAN_WARNING_DAYS))],
             # Changed, never deleted: a DELETE is refused by the database too (core 0015, KeepRows).
             models.CheckConstraint(condition=models.Q(is_deleted=False), name='chk_platform_settings_kept'),
         ]

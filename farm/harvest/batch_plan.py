@@ -24,7 +24,7 @@ from django.utils.translation import gettext as _, ngettext
 from core import chartprops as C, listprops as L
 
 from .. import words
-from ..models import Batch, ProductionPlan, Tank
+from ..models import ProductionPlan, Tank
 from ..models.site import zone_of
 from ..stock import read as stock_read
 from ..templatetags.feeding import feed_kg
@@ -74,9 +74,8 @@ class Part:
 
 
 def batches():
-    """The batches in stock (the page's choice), by code."""
-    return list(Batch.objects.filter(pk__in=stock_read.present('batch_id').values('batch_id'))
-                .select_related('species').order_by('code'))
+    """The batches in stock (the page's choice), by code: the stock's own readers (stock.read)."""
+    return sorted(stock_read.batches_of(stock_read.batches_in_stock()).values(), key=lambda batch: batch.code)
 
 
 def parts(request, batch):

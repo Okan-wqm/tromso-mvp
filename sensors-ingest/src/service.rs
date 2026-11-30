@@ -141,8 +141,18 @@ pub struct Shared {
     pub commits: AtomicU64,
     pub acked: AtomicU64,
     pub qos0_dropped: AtomicU64,
-    /// Broker sessions begun (CONNACKs) since the ingest started: more than its connections means a reconnect.
+    /// New broker sessions (CONNACKs) since the ingest started, of every reader it ran: a reconnect, a restart of the
+    /// readers (after a database failure, or a changed connection) each add one.
     pub sessions: AtomicU64,
+    /// Of those, the ones the broker resumed (it kept the session and resends what was not acknowledged).
+    pub resumed: AtomicU64,
+    /// QoS 1 messages parked on the readers now, waiting for room on the queue (`mqtt::Parked`).
+    pub parked: AtomicU64,
+    /// Times a reader reached the parked bound and waited for the queue without polling (`mqtt::PARK_MESSAGES`).
+    pub park_full: AtomicU64,
+    /// Acknowledgements not sent because their message came on an earlier broker connection (it is resent, or the
+    /// broker no longer has it).
+    pub stale_acks: AtomicU64,
     pub discarded: AtomicU64,
     pub poison: AtomicU64,
     pub queue_depth: AtomicI64,

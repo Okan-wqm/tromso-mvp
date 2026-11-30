@@ -289,6 +289,11 @@ async fn a_reader_waiting_for_room_keeps_its_session_and_its_acknowledgements_fl
     let shared = Arc::new(Shared::default());
     let again = park_reader(&host, &client_id, &topic, Queue { tx, room: Room::new(1000) }, shared.clone());
     sessions(&shared, 1).await;
+    assert_eq!(
+        shared.resumed.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "the session was resumed: a test that means it"
+    );
     tokio::time::sleep(std::time::Duration::from_secs(3)).await;
     let redelivered: Vec<Vec<u8>> = std::iter::from_fn(|| rx.try_recv().ok()).map(|e| e.msg.payload).collect();
     assert!(redelivered.is_empty(), "redelivered after a resumed session: {redelivered:?}");
@@ -360,6 +365,8 @@ async fn a_resumed_session_while_messages_are_parked_parks_no_second_copy() {
     assert!(take_over(&host, &client_id, false).await, "the broker kept the session: the reader's next one resumes it");
     sessions(&shared, 2).await;
     tokio::time::sleep(std::time::Duration::from_secs(2)).await; // the resumed session resends B and C
+    assert!(shared.resumed.load(std::sync::atomic::Ordering::SeqCst) >= 1, "the reader's session was resumed");
+    assert_eq!(shared.parked.load(std::sync::atomic::Ordering::SeqCst), 2, "B and C parked once, not twice");
     let settled = shared.sessions.load(std::sync::atomic::Ordering::SeqCst);
     tokio::time::sleep(std::time::Duration::from_secs(15)).await; // three keepalives without room
     assert_eq!(shared.sessions.load(std::sync::atomic::Ordering::SeqCst), settled, "the reader kept polling");
@@ -376,6 +383,7 @@ async fn a_resumed_session_while_messages_are_parked_parks_no_second_copy() {
     let shared = Arc::new(Shared::default());
     let again = park_reader(&host, &client_id, &topic, Queue { tx, room: Room::new(1000) }, shared.clone());
     sessions(&shared, 1).await;
+    assert_eq!(shared.resumed.load(std::sync::atomic::Ordering::SeqCst), 1, "resumed");
     let redelivered = drain(&mut rx, 3).await;
     assert!(redelivered.is_empty(), "redelivered after the resumed session: {:?}", bodies(&redelivered));
     again.disconnect(std::time::Duration::from_secs(5)).await;
@@ -407,6 +415,8 @@ async fn a_new_session_keeps_the_parked_messages_and_sends_no_acknowledgement_of
     take_over(&host, &client_id, true).await; // a clean session: the broker discards the reader's
     sessions(&shared, 2).await;
     tokio::time::sleep(std::time::Duration::from_secs(2)).await; // subscribed again
+    assert_eq!(shared.resumed.load(std::sync::atomic::Ordering::SeqCst), 0, "the broker discarded the session");
+    assert_eq!(shared.parked.load(std::sync::atomic::Ordering::SeqCst), 2, "B and C kept");
     drop(hold);
     let got = drain(&mut rx, 3).await;
     assert_eq!(bodies(&got), [&b"b"[..], &b"c"[..]], "kept, in order");
@@ -416,12 +426,14 @@ async fn a_new_session_keeps_the_parked_messages_and_sends_no_acknowledgement_of
     assert_eq!(d.msg.payload, b"d");
     a.ack.take().unwrap().ack(); // A's batch commits late: its acknowledgement belongs to the old session
     tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    assert_eq!(shared.stale_acks.load(std::sync::atomic::Ordering::SeqCst), 1, "A's acknowledgement not sent");
     drop(d); // D not committed: not acknowledged
     reader.disconnect(std::time::Duration::from_secs(5)).await;
     let (tx, mut rx) = mpsc::channel(100);
     let shared = Arc::new(Shared::default());
     let again = park_reader(&host, &client_id, &topic, Queue { tx, room: Room::new(1000) }, shared.clone());
     sessions(&shared, 1).await;
+    assert_eq!(shared.resumed.load(std::sync::atomic::Ordering::SeqCst), 1, "resumed");
     let redelivered = drain(&mut rx, 5).await;
     assert_eq!(bodies(&redelivered), [&b"d"[..]], "D was never acknowledged: it comes again");
     again.disconnect(std::time::Duration::from_secs(5)).await;

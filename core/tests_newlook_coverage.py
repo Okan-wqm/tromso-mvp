@@ -46,7 +46,6 @@ AUTH = 'C5: the auth frame in the new look'
 DIALOG = 'C2: a dialog island of its app (core/dialogs.py)'
 WATER = 'C2: the water dialogs (farm/water/views.py, after wip/ui-big-card: branch 4)'
 DESIGNER = 'owner decision: port the card designer or accept it as a tool page'
-THIS = 'C2: core/dialogs.py, branch newlook-dialogs'
 
 GAPS = {
     'alarms:alarm_detail': READ,
@@ -61,24 +60,14 @@ GAPS = {
     'core:group_list': LIST,
     'core:platformsettings_list': 'C3: a one-record facts page',
     'core:user_list': LIST,
-    'experiments:experiment_copy': THIS,
     'experiments:experiment_detail': READ,
-    'experiments:experiment_sharing': THIS,
-    'experiments:experiment_start': THIS,
-    'farm:opening_balance_create': THIS,
-    'farm:opening_balances': THIS,
-    'farm:stock_batch': THIS,
-    'farm:stock_input': THIS,
-    'farm:stock_weighing': THIS,
     'farm:water_record': WATER,
     'farm:water_round': WATER,
     'farm:water_void': WATER,
     'hr:employee_detail': READ,
     'hr:leaverequest_detail': READ,
     'hr:production_employee_detail': READ,
-    'hr:production_leaverequest_approve': THIS,
     'hr:production_leaverequest_detail': READ,
-    'hr:production_leaverequest_reject': THIS,
     'inventory:count': DIALOG,
     'inventory:issue': DIALOG,
     'inventory:item': LIST,
@@ -102,8 +91,6 @@ GAPS = {
     'reports:outside_duties': LIST,
     'reports:report_detail': READ,
     'sensors:device_move': DIALOG,
-    'tasks:task_cancel': THIS,
-    'tasks:task_complete': THIS,
 }
 
 RESTYLED = {
@@ -120,7 +107,8 @@ FILE = 'a file or CSV download'
 SIGNED_OUT = 'the sign-in frame (C5), or a page shown only after a POST, never linked for a signed-in person'
 NO_RECORD = 'no record of the test world offers the link (its list has none of that kind, or none that may be changed)'
 RUNNING = "opened from a running experiment's Data tab: the test world has no placed tank (experiments/tests/test_amend.py)"
-MOUNTED = 'linked under Production › Team only on the test world (hr:production_…, the same view: hr/tests/test_dialogs_next.py)'
+MOUNTED = ("the test admin's scope shows the test world's pending request under Production › Team only (hr:production_…, "
+           'the same view and dialog: hr/tests/test_dialogs_next.py)')
 SCRIPT = 'the roster island opens an assignment by script, not by a link'
 FORM = 'opened by a GET form of its list page (the period chosen), not by a link'
 UNREACHED = {

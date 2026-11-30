@@ -8207,7 +8207,11 @@ front of its TestCase or its base: the run's clock, moved just past a midnight o
 within an hour of the class's start, running on at real speed; the code's clock is never behind the database's). On it
 are the bases whose classes do so by the dozen: the farm's `StockTestCase` (stocking, feeding, harvest, health,
 withdrawals, production plans, and the experiments built on it), `WaterTestCase`, the tasks', the store's, and the
-classes found one by one (`core.tests_rev.StockTrackingTests`, the experiments' two races at once). A real midnight
+classes found one by one (`core.tests_rev.StockTrackingTests`, the experiments' two races at once). What that trades:
+such a class is out of reach of a run's clock (`TEST_CLOCK`, `TEST_MIDNIGHT`), so the midnight check guards against
+tests that fail by the hour they run at, not against the product reading the wrong day at midnight; that is what the
+explicit classes of `core/tests_day_boundary.py` (`at_bad_hours`, each held at the bad hours) are for, and they are
+only as many as are listed there. A real midnight
 falls inside only the few tests running at that moment, so the class is held by a check that puts one inside every
 test: `TEST_MIDNIGHT=utc` or `=company scripts/test.sh` (`core.testing.midnight_between`) runs each test's class data
 and set-up just before the next midnight of that clock (crawling at a thousandth of real time, so records made one

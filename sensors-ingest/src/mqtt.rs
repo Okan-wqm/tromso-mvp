@@ -1244,4 +1244,19 @@ mod tests {
         assert!(o.request_channel_capacity() >= 20_000);
         assert_eq!(o.credentials().map(|l| (l.username, l.password)), Some(("ingest".to_string(), "pw".to_string())));
     }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_reader_aborted_at_the_stop_has_its_losses_counted_before_it_returns() {
+        // REVIEW-followups-2 F2-6 (F1-6): an abort takes effect at the task's next poll; reaped, the task's kept messages
+        // are counted lost by the time the stop reads its totals
+        let shared = Arc::new(Shared::default());
+        let held = Kept::new(Some(shared.clone()));
+        let task = tokio::spawn(async move {
+            let _held = held;
+            std::future::pending::<()>().await;
+        });
+        tokio::task::yield_now().await; // the task holds it now
+        abort_and_reap(task, Duration::from_secs(1)).await;
+        assert_eq!((shared.kept_lost.load(Ordering::SeqCst), shared.stripped.load(Ordering::SeqCst)), (1, 0));
+    }
 }

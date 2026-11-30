@@ -3,9 +3,8 @@ from today (a record dated at most the correction window back, nothing in the fu
 it, or pass it, by the calendar. `FrozenClock` holds the clock the code reads at one moment for a test class's whole
 life, its class data included. That clock is `django.utils.timezone.now`: the code's days and moments come from it
 (core.dates, farm.stock.dates; core/tests_company_clock.py refuses `date.today()` and the like). Not held: the
-database's own clock (`now()` in SQL), and a model field's `default=timezone.now`, which keeps the real function it was
-given when the model was read (core.AccountMail.alive_at, messaging's created_at): a row made without a value for it
-carries the real moment.
+database's own clock (`now()` in SQL). A model field's default names `core.models.now`, which reads this clock when the
+row is made (a default of `timezone.now` kept the real function and is refused, core/tests_company_clock.py).
 
 Nor must a test read the hour it runs at. The server's day (UTC) and the company's (settings.COMPANY_TIME_ZONE, Oslo)
 differ for an hour or two before every UTC midnight, and a site on a third zone differs for longer: a test that says

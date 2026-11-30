@@ -29,7 +29,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
-from core.models import AuditedModel, SealedManager
+from core.models import AuditedModel, SealedManager, now as core_now
 from core.ranges import DateRange
 from farm.models import FeedingProtocol, Site, Species, System, Tank
 
@@ -505,7 +505,7 @@ class ExperimentShare(models.Model):
     group = models.ForeignKey('auth.Group', null=True, blank=True, on_delete=models.PROTECT,
                               related_name='experiment_shares', verbose_name=_('Role'))
     part = models.CharField(_('Part'), max_length=8, choices=SharePart.choices)
-    valid_from = models.DateTimeField(_('From'), default=timezone.now)
+    valid_from = models.DateTimeField(_('From'), default=core_now)
     valid_until = models.DateTimeField(_('Until'))
     reason = models.CharField(_('Reason'), max_length=300)
     revoked_at = models.DateTimeField(_('Revoked at'), null=True, blank=True)

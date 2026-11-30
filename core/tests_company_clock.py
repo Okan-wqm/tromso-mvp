@@ -162,6 +162,15 @@ class CompanyClockGuardTests(SimpleTestCase):
         ours = {config.name for config in apps.get_app_configs() if Path(settings.BASE_DIR, config.name).is_dir()}
         self.assertEqual(ours - set(APPS), set())
 
+    def test_no_field_of_ours_defaults_to_the_function_timezone_now(self):
+        """A field keeps the function it is given: `default=timezone.now` read the real clock while the code that reads
+        the row read the clock the code reads. A field's default names core.models.now instead."""
+        from django.apps import apps
+        found = [f'{model._meta.label}.{field.name}' for config in apps.get_app_configs() if config.name in APPS
+                 for model in config.get_models() for field in model._meta.concrete_fields
+                 if getattr(field.default, '__module__', None) == 'django.utils.timezone']
+        self.assertEqual(found, [])
+
 
 def fold_checks_outside_core_dates():
     """Each place that works out by itself whether a wall time is skipped or repeated on a clock (`.replace(fold=...)`):

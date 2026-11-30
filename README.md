@@ -1451,6 +1451,10 @@ production plan alike; nothing else in the code turns feed into weight.
   weight and at the weight where the band's entered values sit (marked "entered for the band"), the FCR, the uneaten share
   and the SFR at each temperature column, with the rule of each. They are made by `ration.Table.used`, which calls the
   very functions the ration and the growth read: there is no second copy of the rule, in Python, SQL or the browser.
+  In the new look the same rows are drawn under the table (`farm/feeding/curves.py`): the FCR, the uneaten share and
+  the SFR at each column over the weight (an arcsinh weight axis, so fry and grown fish are both legible), a step at the
+  band's edge where the protocol steps, straight between the anchors where it is smooth, the entered values as points.
+  The classic look opens a protocol in a dialog that runs no script, so it keeps the table only.
 - **An expected mortality** in % a month (`mortality_pct_month`, 0–30, on the protocol and per band, empty: none) is read
   by the production plan only: it lowers the fish, so the biomass and the feed, never the average weight. A month is
   30 days, compounded daily.
@@ -2895,8 +2899,35 @@ and transports whose fasts the days ask, each **as recorded by the end of that d
 Row versions below: a row made later is left out; a row renamed, ended, cancelled or changed since is read as it was;
 another row given an old name since is never taken for it), and the temperature measured by then, held (none by then and no profile: the plan stops and says so; no later reading
 leaks in, and no day's sensor values are read). The page says what the plan holds; a day that is no measured point of the stay shows today's. One page of words for both
-looks (`farm/harvest/plan_page.py`: the classic template draws the props the island draws). A drawn chart of the two
-lines is not built: the page is tables.
+looks (`farm/harvest/plan_page.py`: the classic template draws the props the island draws).
+
+**The growth plan drawn** (`farm/harvest/plan_charts.py`, the owner's question of 2026-11-30): seven charts above the
+tables, on one time axis on the site's clock, every series read from the rows the file writes (`plan_charts.days`, the
+one reader of the plan a day at a time: a test holds every series to the file's column, day for day). **Average
+weight**: the plan (solid up to today, dashed ahead of it), the measured weights as points (the readout under the chart
+says each one's source and sample on the pointer), the plan made again from each measured weight up to the next one
+(thin, dashed: `forecast.Segment`, by the protocols and profiles as assigned now, every start's temperature read in one
+go, so the page costs the same queries whatever its number of weighings; the plan as it stood on a past day is still
+**Plan from**), the target as a labelled line and the day it is reached marked. **Fish** (the expected mortality) and
+**Biomass**, each beside what was measured (the biomass of a weighing drawn hollow: worked out). **Feed a day** (given
+and eaten, the uneaten feed tinted between them) and **Feed to date**. **FCR** (in force and on the feed given) and
+**Temperature** (a line per source: each temperature profile, the measured temperature held; a change of source
+marked). The fasting days are tinted. A chart with nothing to draw says why in words; a chart is named for a screen
+reader and said in words (`ChartFrame` values), and the readout is for the pointer only. The charts are
+`core/chartprops.py`'s finished props drawn by `frontend/islands/ui/Charts.tsx` (ChartFrame and SeriesChart, uPlot): in
+the new look inside the list page (`ListPage` `charts`, loaded only on a page that has them), in the classic look by the
+`charts` island. `?from=` draws the plan from that start.
+
+**Batch plan** (`/operations/production-plans/batch/?batch=<id>`, a row's **Batch plan**; the production plans' Read;
+`farm/harvest/batch_plan.py`): a batch chosen, every unit it is in now, each planned ahead from today's estimate by its
+own protocol and temperature profile (`forecast.forecasts(…, every=True)`: one projection walk for every unit, the plan
+the unit's growth plan shows from today; without a target the whole horizon), the day each reaches the target, the
+expected harvest, links to the unit's growth plan and to **Plan harvest** (the Production plans row's own). The feed it
+will consume up to the target, by feed product as the protocol's bands change feeds (`growth.Point.feed`, the band's
+feed of the day): per unit, and for the batch in a section of its own. Charts: every unit's average weight on one chart
+with the target, the batch's feed a day by feed product and to date, and each unit's growth chart. Feed stock, run-out
+and order dates are not here. The Production plans list filters by **unit** and by **batch** (`?unit=`, `?batch=`, kept
+in the address).
 
 **A measured weight names its source** (Setup › Reference data › **Weight sources**, table `weight_sources`): every
 weighing line has one (`stock_movements.weight_source`, a database check; a weighing that names none takes the seeded
@@ -7624,8 +7655,9 @@ runs the server:
 | `/operations/water/void/<id>/` | Voids a water sample |
 | `/operations/harvests/` | Operations › Harvest › Harvested: every harvest, the book against the scale, totals per batch and site |
 | `/operations/harvest-plan/` | Operations › Harvest › Harvest plan: planned harvests and transports; `?unit=<id>` one unit's |
-| `/operations/production-plans/` | Operations › Harvest › Production plans: the target weight per batch in stock |
-| `/operations/production-plans/growth/<unit>/<batch>/` | A batch's growth plan: `?from=<day>` from a measured point, `?format=csv` every day as a file |
+| `/operations/production-plans/` | Operations › Harvest › Production plans: the target weight per batch in stock; `?unit=<id>`, `?batch=<id>` filter it |
+| `/operations/production-plans/growth/<unit>/<batch>/` | A batch's growth plan, drawn and as tables: `?from=<day>` from a measured point, `?format=csv` every day as a file |
+| `/operations/production-plans/batch/` | A batch's plan over every unit it is in (`?batch=<id>`): growth, target day, feed to the target by feed product |
 | `/weight-sources/` | Setup › Reference data › Weight sources: how an average weight was measured |
 | `/operations/feeding/temperature-profiles/` | Operations › Feeding › Temperature profiles: the water temperature over the fish's weight, per species |
 | `/operations/feeding/profile-assignments/` | Operations › Feeding › Profile assignments: which profile applies to which fish from which day |

@@ -115,6 +115,12 @@ msgid "%(batch)s is %(species)s; the protocol is for %(protocol_species)s."
 msgstr "%(batch)s partisi %(species)s; protokol ise %(protocol_species)s için."
 
 #, python-format
+msgid "%(batch)s is in %(units)d unit with %(fish)s fish."
+msgid_plural "%(batch)s is in %(units)d units with %(fish)s fish."
+msgstr[0] "%(batch)s, %(fish)s balıkla %(units)d birimde."
+msgstr[1] "%(batch)s, %(fish)s balıkla %(units)d birimde."
+
+#, python-format
 msgid "%(batch)s was harvested on %(date)s: cleaner fish are culled, not harvested."
 msgstr "%(batch)s %(date)s tarihinde hasat edilmiş: temizleyici balıklar hasat edilmez, itlaf edilir."
 
@@ -946,6 +952,10 @@ msgid "%(feed)s · %(size)s mm"
 msgstr "%(feed)s · %(size)s mm"
 
 #, python-format
+msgid "%(feed)s: %(kilos)s, %(first)s–%(last)s"
+msgstr "%(feed)s: %(kilos)s, %(first)s–%(last)s"
+
+#, python-format
 msgid "%(females)s adult female · %(mobile)s mobile · %(attached)s attached lice per fish"
 msgstr "balık başına %(females)s ergin dişi · %(mobile)s hareketli · %(attached)s tutunmuş bit"
 
@@ -956,6 +966,10 @@ msgstr "%(field)s “%(record)s” silinmiş."
 #, python-format
 msgid "%(first)s et al."
 msgstr "%(first)s vd."
+
+#, python-format
+msgid "%(first)s on %(start)s to %(last)s on %(end)s"
+msgstr "%(start)s tarihinde %(first)s, %(end)s tarihinde %(last)s"
 
 #, python-format
 msgid "%(first)s to %(last)s"
@@ -1037,6 +1051,10 @@ msgstr "Yalnızca %(formula)s"
 #, python-format
 msgid "%(free)s kg free"
 msgstr "%(free)s kg boş yer"
+
+#, python-format
+msgid "%(given)s given, %(eaten)s eaten, %(uneaten)s uneaten"
+msgstr "%(given)s verilen, %(eaten)s yenen, %(uneaten)s yenmeyen"
 
 #, python-format
 msgid "%(grams)s g"
@@ -1901,6 +1919,10 @@ msgstr ""
 #, python-format
 msgid "%(unit)s is on no site."
 msgstr "%(unit)s hiçbir sahada değil."
+
+#, python-format
+msgid "%(unit)s reaches the target on %(date)s"
+msgstr "%(unit)s hedefe %(date)s tarihinde ulaşır"
 
 #, python-format
 msgid ""
@@ -4625,8 +4647,14 @@ msgstr "Ortalama"
 msgid "Average depth (m)"
 msgstr "Ortalama derinlik (m)"
 
+msgid "Average weight"
+msgstr "Ortalama ağırlık"
+
 msgid "Average weight (g)"
 msgstr "Ortalama ağırlık (g)"
+
+msgid "Average weight by unit"
+msgstr "Birime göre ortalama ağırlık"
 
 msgid "Average weight of the fish that stay (g)"
 msgstr "Kalan balıkların ortalama ağırlığı (g)"
@@ -4759,6 +4787,13 @@ msgstr "Birimdeki parti"
 msgid "Batch number"
 msgstr "Parti no"
 
+msgid "Batch plan"
+msgstr "Parti planı"
+
+#, python-format
+msgid "Batch plan · %(batch)s"
+msgstr "Parti planı · %(batch)s"
+
 msgid "Batches"
 msgstr "Partiler"
 
@@ -4838,6 +4873,9 @@ msgstr "Noktalar arası"
 
 msgid "Between the CO₂ and the NH₃ limit, outside the alkalinity band"
 msgstr "CO₂ ve NH₃ sınırı arasında, alkalinite bandının dışında"
+
+msgid "Between the bands"
+msgstr "Bantlar arasında"
 
 msgid "Between the two doses"
 msgstr "İki doz arasında"
@@ -5318,6 +5356,9 @@ msgstr "Son günü değiştir"
 msgid "Changed"
 msgstr "Değiştirildi"
 
+msgid "Changes"
+msgstr "Değişiklikler"
+
 msgid "Changes faster than"
 msgstr "Daha hızlı değişirse"
 
@@ -5445,6 +5486,9 @@ msgstr "Kimyasallar"
 
 msgid "Chiller"
 msgstr "Soğutucu (chiller)"
+
+msgid "Choose a batch"
+msgstr "Bir parti seçin"
 
 msgid "Choose a conversation"
 msgstr "Bir konuşma seçin"
@@ -6263,6 +6307,10 @@ msgstr "Hasarlı"
 msgid "Danish"
 msgstr "Danca"
 
+#, python-format
+msgid "Dashed: the plan ahead of today (%(date)s)."
+msgstr "Kesikli: bugünden (%(date)s) sonraki plan."
+
 msgid "Data"
 msgstr "Veri"
 
@@ -6915,6 +6963,20 @@ msgstr ""
 msgid "Each day"
 msgstr "Her gün"
 
+msgid ""
+"Each day ahead reads the temperature profile in force at the fish’s weight that day; without one,"
+" the unit’s latest measured temperature, held."
+msgstr ""
+"İleriki her gün, o günkü balık ağırlığında geçerli sıcaklık profilini okur; profil yoksa birimin "
+"son ölçülen sıcaklığı sabit tutulur."
+
+msgid ""
+"Each day ahead, the feed of the protocol’s band at the fish’s weight in every unit, added up per "
+"feed product; a fasting day gives none."
+msgstr ""
+"İleriki her gün, her birimde balık ağırlığındaki protokol bandının yemi, yem ürününe göre "
+"toplanır; aç bırakma günü yem vermez."
+
 msgid "Each point can be listed once."
 msgstr "Her nokta bir kez listelenebilir."
 
@@ -7159,6 +7221,9 @@ msgstr "Elle girildi"
 msgid "Entered here"
 msgstr "Burada girilen"
 
+msgid "Entered, at the band’s anchor weight"
+msgstr "Girilen, bandın dayanak ağırlığında"
+
 msgid "Entries"
 msgstr "Kayıtlar"
 
@@ -7225,6 +7290,9 @@ msgstr "%(date)s tarihinde tahmini %(weight)s"
 
 msgid "Estimated before it"
 msgstr "Ondan önceki tahmin"
+
+msgid "Estimated now"
+msgstr "Şimdiki tahmin"
 
 msgid "Estimated now · target reached"
 msgstr "Şimdiki tahmin · hedefe ulaşma"
@@ -7313,6 +7381,13 @@ msgstr "Her grubun bir adı vardır."
 msgid "Every handling"
 msgstr "Her elleçleme"
 
+msgid ""
+"Every line is the plan ahead from today’s estimate, by the protocol and the temperature profile "
+"in force for the batch in that unit."
+msgstr ""
+"Her çizgi, partinin o birimde geçerli protokolü ve sıcaklık profiline göre bugünkü tahminden "
+"ileriye plandır."
+
 #, python-format
 msgid "Every month on day %(day)d"
 msgid_plural "Every %(count)d months on day %(day)d"
@@ -7358,6 +7433,13 @@ msgid ""
 msgstr ""
 "Balık barındıran her birim listelenir, yumurta ve larvalar dahil; § 58 ilk yemlemeli yavru veya "
 "daha büyük balıkların birimlerini ister (D-8): olmayanları çıkarın."
+
+msgid ""
+"Every unit the batch is in, each planned ahead from today’s estimate by its own protocol and "
+"temperature profile, and the feed it will consume up to the target, by feed product."
+msgstr ""
+"Partinin bulunduğu her birim, her biri kendi protokolü ve sıcaklık profiliyle bugünkü tahminden "
+"ileriye planlanmış, ve hedefe kadar tüketeceği yem, yem ürününe göre."
 
 msgid "Every value"
 msgstr "Her değer"
@@ -7476,6 +7558,9 @@ msgstr "CSV dışa aktar"
 
 msgid "Exported"
 msgstr "Dışa aktarıldı"
+
+msgid "FCR"
+msgstr "FCR"
 
 #, python-format
 msgid "FCR %(fcr)s"
@@ -7647,8 +7732,20 @@ msgstr "Yemlenen, son 7 gün"
 msgid "Feed"
 msgstr "Yem"
 
+msgid "Feed a day"
+msgstr "Günlük yem"
+
+msgid "Feed a day by feed, the batch"
+msgstr "Yeme göre günlük yem, parti"
+
 msgid "Feed above the usual rate"
 msgstr "Olağan oranın üzerinde yem ver"
+
+msgid "Feed by feed"
+msgstr "Yeme göre yem"
+
+msgid "Feed by feed product, the batch"
+msgstr "Yem ürününe göre yem, parti"
 
 msgid "Feed calibration"
 msgstr "Yem kalibrasyonu"
@@ -7676,6 +7773,9 @@ msgstr "Kullanılan yem"
 msgid "Feed on hand"
 msgstr "Eldeki yem"
 
+msgid "Feed over these days"
+msgstr "Bu günlerdeki yem"
+
 #, python-format
 msgid ""
 "Feed over these days: %(feed)s given, %(eaten)s eaten, %(uneaten)s uneaten; FCR on feed given of "
@@ -7700,8 +7800,18 @@ msgstr "Yem boyutu (mm)"
 msgid "Feed that day"
 msgstr "O günün yemi"
 
+#, python-format
+msgid "Feed the batch will consume up to the target: %(kilos)s."
+msgstr "Partinin hedefe kadar tüketeceği yem: %(kilos)s."
+
 msgid "Feed to date"
 msgstr "O güne kadarki yem"
+
+msgid "Feed to date, the batch"
+msgstr "Bugüne kadarki yem, parti"
+
+msgid "Feed to the target"
+msgstr "Hedefe kadar yem"
 
 msgid "Feed today"
 msgstr "Bugün verilen yem"
@@ -8288,6 +8398,10 @@ msgstr "Cuma"
 
 msgid "From"
 msgstr "Başlangıç"
+
+#, python-format
+msgid "From %(date)s: %(source)s"
+msgstr "%(date)s tarihinden itibaren: %(source)s"
 
 #, python-format
 msgid ""
@@ -10411,6 +10525,9 @@ msgstr "Ölçüm tarihi"
 msgid "Measured parameters"
 msgstr "Ölçülen parametreler"
 
+msgid "Measured temperature, held"
+msgstr "Ölçülen sıcaklık, sabit tutulan"
+
 msgid "Measurement range"
 msgstr "Ölçüm aralığı"
 
@@ -11441,6 +11558,11 @@ msgstr "Tank yok"
 
 msgid "No tank is placed."
 msgstr "Yerleştirilmiş tank yok."
+
+msgid ""
+"No target weight is set for the batch: each unit’s plan runs the whole horizon, and its feed is "
+"the feed of those days."
+msgstr "Parti için hedef ağırlık girilmemiş: her birimin planı tüm ufku kapsar ve yemi o günlerin yemidir."
 
 #, python-format
 msgid "No target weight is set: the plan runs %(days)d days ahead."
@@ -12736,6 +12858,10 @@ msgstr "Aşım"
 msgid "Over capacity"
 msgstr "Kapasite üstü"
 
+#, python-format
+msgid "Over the fish’s weight (a scale that spreads the small weights). Between the bands: %(rule)s."
+msgstr "Balık ağırlığına göre (küçük ağırlıkları açan bir ölçek). Bantlar arasında: %(rule)s."
+
 msgid "Over the limit"
 msgstr "Sınırın üstünde"
 
@@ -13102,6 +13228,9 @@ msgstr "Bir deneme planlayın: hipotezi, grupları ve aldıkları tanklar."
 msgid "Plan from"
 msgstr "Planın başlangıcı"
 
+msgid "Plan from each measured point"
+msgstr "Her ölçüm noktasından plan"
+
 msgid "Plan harvest"
 msgstr "Hasat planla"
 
@@ -13166,6 +13295,12 @@ msgstr "Tesisat"
 
 msgid "Point"
 msgstr "Nokta"
+
+msgid "Point at a chart to read a day’s values."
+msgstr "Bir günün değerlerini okumak için grafiğin üzerine gelin."
+
+msgid "Point at a chart to read the values at a weight."
+msgstr "Bir ağırlıktaki değerleri okumak için grafiğin üzerine gelin."
 
 msgid "Pointed at by"
 msgstr "Şunlar tarafından işaret edilir"
@@ -15769,8 +15904,20 @@ msgid "Target"
 msgstr "Hedef"
 
 #, python-format
+msgid "Target %(target)s"
+msgstr "Hedef %(target)s"
+
+#, python-format
 msgid "Target %(target)s: %(why)s"
 msgstr "Hedef %(target)s: %(why)s"
+
+#, python-format
+msgid ""
+"Target %(target)s: reached in %(reached)d of %(units)d units, the first on %(first)s, the last on"
+" %(last)s."
+msgstr ""
+"Hedef %(target)s: %(units)d birimin %(reached)d tanesinde ulaşılıyor, ilki %(first)s, sonuncusu "
+"%(last)s."
 
 #, python-format
 msgid "Target %(target)s: reached on %(date)s."
@@ -15787,6 +15934,13 @@ msgstr "Hedef alkalinite (mg/L CaCO₃ olarak)"
 
 msgid "Target pH (NBS scale)"
 msgstr "Hedef pH (NBS ölçeği)"
+
+msgid "Target reached on"
+msgstr "Hedefe ulaşma"
+
+#, python-format
+msgid "Target reached on %(date)s"
+msgstr "Hedefe %(date)s tarihinde ulaşılır"
 
 msgid "Target weight"
 msgstr "Hedef ağırlık"
@@ -15857,6 +16011,10 @@ msgstr "Balık ağırlığına göre sıcaklık"
 
 msgid "Temperature profile"
 msgstr "Sıcaklık profili"
+
+#, python-format
+msgid "Temperature profile %(name)s"
+msgstr "Sıcaklık profili %(name)s"
 
 msgid "Temperature profiles"
 msgstr "Sıcaklık profilleri"
@@ -16107,8 +16265,15 @@ msgstr ""
 "Ağırlık aralıkları birbirine bitişik olmalı: biri %(start)s g’dan başlıyor, ondan önceki %(end)s "
 "g’da bitiyor."
 
+msgid "The batch is in no unit now."
+msgstr "Parti şu anda hiçbir birimde değil."
+
 msgid "The batch number is given on saving."
 msgstr "Parti numarası kaydedilirken verilir."
+
+#, python-format
+msgid "The batch plan drawn: %(batch)s"
+msgstr "Parti planının grafikleri: %(batch)s"
 
 msgid "The batches in stock with their target weight for harvest."
 msgstr "Stoktaki partiler ve hasat için hedef ağırlıkları."
@@ -16479,6 +16644,9 @@ msgstr[1] "Tahmin eksik: beklenen FCR’si olmayan %(days)s yemleme günü var."
 msgid "The expected harvest comes after the stocking date."
 msgstr "Beklenen hasat stoklama tarihinden sonra gelir."
 
+msgid "The expected mortality of the protocol lowers the fish, never the average weight."
+msgstr "Protokolün beklenen ölümü balık sayısını düşürür, ortalama ağırlığı asla."
+
 msgid "The experiment has a lead: only the lead changes its team."
 msgstr "Deneyin bir yürütücüsü var: ekibini yalnızca o değiştirir."
 
@@ -16653,6 +16821,10 @@ msgstr "%(name)s grup adı çok uzun."
 
 msgid "The groups have different numbers of replicates."
 msgstr "Grupların tekrar sayıları farklı."
+
+#, python-format
+msgid "The growth plan drawn: %(place)s"
+msgstr "Büyüme planının grafikleri: %(place)s"
 
 msgid "The half mesh, from one knot to the next; a stretched mesh is twice as long."
 msgstr "Yarım göz: bir düğümden ötekine; gerilmiş tam göz bunun iki katıdır."
@@ -17953,6 +18125,10 @@ msgstr ""
 msgid "The values to type"
 msgstr "Yazılacak değerler"
 
+#, python-format
+msgid "The values used over the fish’s weight, drawn: %(protocol)s"
+msgstr "Balık ağırlığına göre kullanılan değerlerin grafikleri: %(protocol)s"
+
 msgid "The vet or fish-health biologist, or who observed it."
 msgstr "Veteriner veya balık sağlığı biyoloğu ya da gözlemleyen kişi."
 
@@ -18296,6 +18472,13 @@ msgid ""
 msgstr ""
 "Kalırlar; o silinmişken görünmezler ve geri yüklendiğinde geri gelirler: sensörün orada ölçtüğü "
 "değerler oraya ait olmaya devam eder."
+
+msgid ""
+"Thin dashed: the plan made again from each measured weight up to the next one, by the protocols "
+"and profiles as assigned now."
+msgstr ""
+"İnce kesikli: her ölçülen ağırlıktan bir sonrakine kadar, şu an atanmış protokol ve profillerle "
+"yeniden yapılan plan."
 
 #, python-format
 msgid "This %(name)s cannot be deleted yet."
@@ -18678,6 +18861,9 @@ msgstr "Saat dilimi"
 msgid "Timings"
 msgstr "Süreler"
 
+msgid "Tinted between the lines: the feed given and not eaten."
+msgstr "Çizgiler arası renkli alan: verilen ama yenmeyen yem."
+
 msgid "Title"
 msgstr "Başlık"
 
@@ -18733,6 +18919,10 @@ msgstr "Bugün; gecikmiş görevleri, bugün süresi dolanları ve bugün tamaml
 
 msgid "Today on the farm"
 msgstr "Bugün çiftlikte"
+
+#, python-format
+msgid "Today, %(date)s"
+msgstr "Bugün, %(date)s"
 
 msgid "Today’s estimate"
 msgstr "Bugünkü tahmin"
@@ -19051,6 +19241,9 @@ msgstr "Üst sınır (g)"
 msgid "Up to date"
 msgstr "Güncel"
 
+msgid "Up to the day each unit reaches the target (without a target, the whole horizon)."
+msgstr "Her birimin hedefe ulaştığı güne kadar (hedef yoksa tüm ufuk)."
+
 msgid "Upcoming"
 msgstr "Yaklaşan"
 
@@ -19139,6 +19332,9 @@ msgstr "Eldeki değer"
 
 msgid "Value path"
 msgstr "Değer yolu"
+
+msgid "Value used"
+msgstr "Kullanılan değer"
 
 msgid "Values"
 msgstr "Değerler"
@@ -20036,6 +20232,9 @@ msgid ""
 msgstr ""
 "Birim her kaydedildiğinde boyutlardan ve azami yoğunluktan hesaplanır; son kaydedildiği hâliyle "
 "gösterilir. Azami biyokütle, varsa su hacmini, yoksa hacmi kullanır."
+
+msgid "Worked out from the measured weight"
+msgstr "Ölçülen ağırlıktan hesaplanan"
 
 msgid "Worked out from the values"
 msgstr "Değerlerden hesaplanan"
@@ -21239,6 +21438,10 @@ msgstr "%(first)s tarihinden, son günü olmadan"
 #, python-format
 msgid "from %(start)s to %(end)s"
 msgstr "%(start)s – %(end)s"
+
+#, python-format
+msgid "from %(start)s, %(weight)s on %(date)s"
+msgstr "%(start)s noktasından, %(date)s tarihinde %(weight)s"
 
 #, python-format
 msgid "from %(weight)s g"

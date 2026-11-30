@@ -337,6 +337,24 @@ A_LISTED_DISEASE_IS_SUSPECTED_OR_CONFIRMED = _('A listed disease is suspected or
 NOTIFY_AT_ONCE = _('Notify at once')
 NOTIFY_MATTILSYNET = _('Notify Mattilsynet')
 WHOLE_SITE = _('Whole site')
+# the growth plan's charts (farm/harvest/plan_charts.py) and a feeding table's values over the weight (farm/feeding/curves.py)
+PLAN_FROM_EACH_MEASURED_POINT = _('Plan from each measured point')
+WORKED_OUT_FROM_THE_MEASURED_WEIGHT = _('Worked out from the measured weight')
+VALUE_USED = _('Value used')
+ENTERED_AT_THE_BANDS_ANCHOR = _('Entered, at the band’s anchor weight')
+BETWEEN_THE_BANDS = _('Between the bands')
+# a batch's plan over the units it is in (farm/harvest/batch_plan.py)
+BATCH_PLAN = _('Batch plan')
+CHOOSE_A_BATCH = _('Choose a batch')
+ESTIMATED_NOW = _('Estimated now')
+TARGET_REACHED_ON = _('Target reached on')
+FEED_TO_THE_TARGET = _('Feed to the target')
+FEED_BY_FEED_THE_BATCH = _('Feed by feed product, the batch')
+NO_TARGET_THE_PLANS_RUN_THEIR_HORIZON = _('No target weight is set for the batch: each unit’s plan runs the whole '
+                                          'horizon, and its feed is the feed of those days.')
+THE_BATCH_IS_IN_NO_UNIT_NOW = _('The batch is in no unit now.')
+THE_BATCH_PLAN_SAYS = _('Every unit the batch is in, each planned ahead from today’s estimate by its own protocol and '
+                        'temperature profile, and the feed it will consume up to the target, by feed product.')
 
 # For a template: {name in lower case: the words}, said as the template's trans tag said them (a msgid's per cent signs are
 # doubled, as a template's msgid has them: core.formpanels.said).

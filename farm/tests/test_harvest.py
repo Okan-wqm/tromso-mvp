@@ -3,7 +3,7 @@ acknowledgement and the critical log entry), the harvest's record, the Harvested
 the fasts they ask for, and every new tab created, read, edited and deleted through its pages, each checked
 against the stored rows."""
 import uuid
-from datetime import datetime, time as clock, timedelta
+from datetime import datetime, time as clock, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from unittest import mock
 
@@ -28,7 +28,7 @@ from .helpers import WINDOW_WAY_OUT, correction_window, make_facility, point_of,
 from .test_feeding import FeedingTestCase
 from .test_protocols import ProtocolTestCase
 from farm import withdrawal_gate
-from core.testing import delete_confirmed
+from core.testing import StartedClock, delete_confirmed
 
 HARVEST_KEEPER = ('view_harvestrecord', 'view_handlingplanitem', 'add_handlingplanitem', 'change_handlingplanitem',
                   'delete_handlingplanitem', 'view_productionplan', 'add_productionplan', 'change_productionplan',
@@ -223,7 +223,12 @@ class WithdrawalTests(HarvestTestCase):
         self.assertContains(page, f'Not suitable for harvest — medicine withdrawal of {self.batch.code}: harvest from')
 
 
-class AcknowledgementTests(HarvestTestCase):
+class AcknowledgementTests(StartedClock, HarvestTestCase):
+    """The clock starts at midday and runs on (README, Tests): a test reads today in its set-up and the dialogs read it
+    again later; on the real clock a midnight that passed between the two (CI run 46321573773, its tests 23:37 to 00:49
+    UTC) made the grading's warnings those of another day than the ones shown, and the box was refused (422)."""
+    NOW = datetime(2026, 11, 10, 12, 0, tzinfo=dt_timezone.utc)
+
     def test_going_on_needs_the_box_then_stores_what_was_shown_and_logs_it_critical(self):
         self.fed(1, at=clock(18, 0))
         until = self.day(-14)

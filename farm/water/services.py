@@ -22,9 +22,9 @@ import logging
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
-from time import monotonic
+from time import monotonic, perf_counter
 from zoneinfo import ZoneInfo
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
@@ -489,12 +489,28 @@ def _unwritten(rows):
 
 @dataclass
 class Closed:
-    """What a run of the closing did: the rows written, the closings, the floors, and how many (clock, day) were left
-    for the next run (its budget spent)."""
+    """What a run of the closing did: the rows written, the closings, the floors, how many (clock, day) were left for
+    the next run (its budget spent), and the catch-ups it ended with days of their own not closed (`Unclosed`)."""
     rows: list = field(default_factory=list)
     closings: list = field(default_factory=list)
     floors: list = field(default_factory=list)
     left: int = 0
+    unclosed: list = field(default_factory=list)
+
+
+@dataclass
+class Unclosed:
+    """A catch-up ended with days of its own not closed (review 4, R4-5): its clock, the last of its days, the last day
+    closed on that clock (None: none), and how many baselines it dropped. Its clock has no place now (a site's time zone
+    was changed during the catch-up): what is left of its days is closed later on the new clock, judged afresh."""
+    clock: str
+    through: date
+    closed_through: date | None
+    baselines: int
+
+    def __str__(self):
+        closed = f'closed through {self.closed_through.isoformat()}' if self.closed_through else 'none closed'
+        return f'{self.clock} through {self.through.isoformat()} ({closed})'
 
 
 def close_probe_days(now=None):
@@ -504,7 +520,7 @@ def close_probe_days(now=None):
     return closed.rows, closed.closings, closed.floors
 
 
-def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None):
+def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None, on_step=None):
     """The daily job (manage.py close_probe_days, the server's jobs): for every clock a place is on, closes each day
     that is over on it and not closed yet, oldest first (the first run closes yesterday alone: history is not made
     here, `backfill_probe_days`): writes the probe days of every probe bound at a place that day and the day's
@@ -514,16 +530,25 @@ def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None):
 
     In steps, so that a long catch-up (the jobs stopped for days) keeps what it did: `days` (None: all) are closed per
     transaction, oldest first, each under the closing's lock; once `budget` seconds of `clock` have passed no further
-    step is begun, and the days left are the next run's (`Closed.left`). The judgement of the floors is the one closing
-    those days at once would make, however the catch-up is cut: the days it began with (farm.ClosingCatchUp: the last
-    one pending on each clock) and the withdrawals as they stood then (`_baseline`, farm.ClosingBaseline) are written
-    in the SAME transaction as the first step that leaves days to close; while they exist, only those days are closed,
-    each step of that run or the next judged against the baselines; the step that closes the last of them removes both,
-    and the days that became over since are a catch-up of their own, judged against the withdrawals as the fish were
-    shown them then (the review of the catch-up, N1 and R1). A run stopped, killed or cut off between two steps
-    therefore leaves the judgement on the database with the days it closed, never only in its memory. A course recorded
-    during a catch-up is judged against what it was first seen as. While a withdrawal's baseline exists, the withdrawal
-    waits: no fish are freed on a half-closed state (farm/health/withdrawal.py, R7)."""
+    step is begun, and the days left are the next run's (`Closed.left`). However the catch-up is cut, its floors are
+    the ones the run that began it would have set, had it closed every day then (review 4, R4-4: that run, not one at
+    the time the catch-up ends, is the reference). The days it began with (farm.ClosingCatchUp: the last one pending on
+    each clock) and the withdrawals as they stood then (`_baseline`, farm.ClosingBaseline) are written in the SAME
+    transaction as the first step that leaves days to close; while they exist, only those days are closed, each step
+    of that run or the next judged against the baselines; the step that closes the last of them removes both. The days
+    that became over since are a catch-up of their own, judged against the withdrawals as the catch-up's days left them:
+    what that run would have left, followed by the normal closings (the review of the catch-up, N1 and R1). So nothing
+    is freed earlier than that run, had it finished, followed by the normal closings. A run stopped, killed or cut off
+    between two steps therefore leaves the judgement on the database with the days it closed, never only in its
+    memory. A course recorded during a catch-up is judged against what it was first seen as. While a withdrawal's
+    baseline exists, the withdrawal waits: no fish are freed on a half-closed state (farm/health/withdrawal.py, R7). A
+    catch-up whose days no place's clock has pending any more ends, and one ended with days of its own not closed (its
+    clock has no place now: a site's time zone was changed during it) is logged as an error and listed in
+    `Closed.unclosed` (review 4, R4-5).
+
+    `on_step(step, seconds)`, when given, is called with each step's [(clock, day, places)] before the step begins
+    (`seconds` None) and after it is committed (its time in seconds): a run cut inside a step (the jobs' time limit) has
+    the step it was in named before it (review 4, R4-7)."""
     from farm.health import services as health_services
     now = now or timezone.now()
     clock = clock or monotonic                # read when called: the monotonic clock, or a test's
@@ -538,9 +563,9 @@ def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None):
             pinned = dict(ClosingCatchUp.objects.values_list('timezone', 'through'))
             todo = [each for each in pending if not pinned or each[1] <= pinned.get(each[0], each[1] - DAY)]
             if pinned and not todo:
-                # its days are closed, yet it is there: closed by another way (a run of an older release, a clock no
-                # place is on any more); what is pending now is a catch-up of its own
-                _end_catch_up()
+                # its days are closed, yet it is there: closed by another way (a run of an older release), or a clock
+                # no place is on any more; what is pending now is a catch-up of its own
+                closed.unclosed += _end_catch_up(pinned)
                 continue
             if not todo:
                 return closed
@@ -548,6 +573,9 @@ def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None):
             first = todo[0][1]
             step = [each for each in todo if days is None or each[1] < first + days * DAY]
             left = len(todo) - len(step)
+            if on_step:
+                on_step(step, None)
+            began = perf_counter()
             rows, closings, floors = _close(step, health_services, before)
             if left:
                 _keep_baseline(before)
@@ -557,6 +585,8 @@ def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None):
                         for clock_name in {name for name, _day, _places in todo}])
             elif pinned:
                 _end_catch_up()
+        if on_step:
+            on_step(step, perf_counter() - began)
         closed.rows += rows
         closed.closings += closings
         closed.floors += floors
@@ -566,10 +596,24 @@ def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None):
             return closed
 
 
-def _end_catch_up():
-    """The catch-up's days are closed: its baselines and its days go, in the transaction of its last step."""
-    ClosingBaseline.objects.all().delete()
+def _end_catch_up(pinned=None):
+    """The catch-up's days are closed: its baselines and its days go, in the transaction of its last step. Ended with
+    its days no longer pending (`pinned`, {clock: its last day}), the clocks whose days are not all closed are returned
+    ([Unclosed]) and logged as an error: its baselines are dropped with days of theirs unjudged (review 4, R4-5)."""
+    dropped, _by_model = ClosingBaseline.objects.all().delete()
     ClosingCatchUp.objects.all().delete()
+    if not pinned:
+        return []
+    last = dict(ProbeDayClosing.objects.filter(timezone__in=pinned).values('timezone').annotate(last=Max('day'))
+                .values_list('timezone', 'last'))
+    unclosed = [Unclosed(name, through, last.get(name), dropped) for name, through in sorted(pinned.items())
+                if last.get(name) is None or last[name] < through]
+    if unclosed:
+        logger.error('a catch-up of the probe days ended with days of its own not closed: %s; %d baselines dropped. '
+                     'A clock no place is on any more (a time zone changed during the catch-up): what is left of its '
+                     'days is closed later on the new clock, judged against the withdrawals as they stand then.',
+                     '; '.join(str(each) for each in unclosed), dropped)
+    return unclosed
 
 
 def _baseline():

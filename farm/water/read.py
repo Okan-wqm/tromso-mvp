@@ -67,7 +67,7 @@ from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 from functools import partial
 
 from django.contrib.postgres.aggregates import ArrayAgg
@@ -1570,7 +1570,7 @@ class Context:
         except (ValueError, ArithmeticError):
             return Reading(NH3_N, None, observation, True, self._salinity_missing(), refused=why)
         low, high = min(found), max(found)
-        return Reading(NH3_N, low.quantize(NH3_N.step), observation, True,
+        return Reading(NH3_N, low.quantize(NH3_N.step, rounding=ROUND_FLOOR), observation, True,   # never above the least
                        f'{self._salinity_missing()} {messages.judged_within((low, high), NH3_N.decimals, "mg/L")}',
                        measured=str(messages.WITHIN_SALINITY), exact=low, bounds=(low, high), bounds_why=why)
 

@@ -1,7 +1,7 @@
 """The words of the water-chemistry core's codes (owner amendment B2: the core is language-free; the browser receives
 finished words). One table: code -> the msgid the chart always used, so the EN, TR and NB catalogues carry over
 unchanged. farm/tests/test_native_geometry.py checks that every code the core gives has its words here."""
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
 from django.utils.formats import number_format
 from django.utils.timesince import timesince
@@ -84,7 +84,9 @@ def salinity_not_assumed(days, salted=()):
 def judged_within(bounds, decimals, unit):
     """What a value worked out within bounds says (read.Context._oxygen_within, _ammonia_within): "Judged at every value
     it can have, from 3.15 to 4.31 mg/L." """
-    low, high = (number_format(bound, decimals) for bound in bounds)
+    step = Decimal(1).scaleb(-decimals)                       # rounded outwards: the range said holds the range
+    low, high = (number_format(bound.quantize(step, rounding=rounding), decimals)
+                 for bound, rounding in zip(bounds, (ROUND_FLOOR, ROUND_CEILING)))
     return _('Judged at every value it can have, from %(low)s to %(high)s %(unit)s.') % {
         'low': low, 'high': high, 'unit': unit}
 

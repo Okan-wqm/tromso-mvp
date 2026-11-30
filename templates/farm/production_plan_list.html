@@ -54,7 +54,7 @@
       <tr>
         {% if share %}
         <td><span class="row-title">{{ row.unit.code }}</span><span class="row-sub nowrap">{{ row.unit.production_department.name }}{% if row.unit.production_department.site %} · {{ row.unit.production_department.site.name }}{% endif %}</span></td>
-        <td class="nowrap">{{ share.batch.code }}<span class="row-sub">{{ share.batch.species.common_name }}</span></td>
+        <td class="nowrap"><a href="{{ row.batch_plan_url }}">{{ share.batch.code }}</a><span class="row-sub">{{ share.batch.species.common_name }}</span></td>
         <td class="num">{{ share.count|fish }}</td>
         <td class="num">{{ share.avg_weight_g|grams }}<span class="row-sub">{% if share.last_weighed %}{% blocktrans trimmed with date=share.last_weighed|date:"DATE_FORMAT" %}weighed {{ date }}{% endblocktrans %}{% else %}{{ fw.as_stocked }}{% endif %}</span></td>
         <td class="num">{% if plan %}{% if can_change %}<a href="{% url 'farm:productionplan_edit' plan.pk %}" data-modal>{{ plan.target_weight_g|grams }}</a>{% else %}{{ plan.target_weight_g|grams }}{% endif %}{% elif can_add %}<a href="{% url 'farm:productionplan_create' %}?batch={{ share.batch.pk }}" data-modal>{{ fw.set_target }}</a>{% else %}—{% endif %}</td>
@@ -64,7 +64,6 @@
         <td>{% if row.withdrawal is None %}<span class="muted">{{ fw.not_checked }}</span>{% elif row.withdrawal %}{% for block in row.withdrawal %}<span class="row-line over-text">{{ block.batch.code }}: {{ block|harvest_from }}</span>{% endfor %}{% else %}{{ fw.none }}{% endif %}{% if row.earliest.decides %}<span class="row-sub">{{ row.earliest.text }}</span>{% endif %}</td>
         <td class="row-actions">
           <a class="ui-btn" href="{{ row.growth_url }}">{{ fw.growth_plan }}</a>
-          <a class="ui-btn" href="{{ row.batch_plan_url }}">{{ fw.batch_plan }}</a>
           {% if row.plan_harvest_url %}<a class="button button-ghost" href="{{ row.plan_harvest_url }}" data-modal>{{ fw.plan_harvest }}</a>{% endif %}
           {% if plan and can_delete %}<a class="icon-button icon-button-danger" href="{% url 'farm:productionplan_delete' plan.pk %}" data-modal title="{{ fw.delete }}">{% include "icons/_icon.html" with name="trash" %}<span class="sr-only">{{ fw.delete }}</span></a>{% endif %}
         </td>

@@ -196,13 +196,12 @@ def production_plans(view, objects, context):
             target = L.cell(str(words.SET_TARGET), href=f"{reverse('farm:productionplan_create')}?batch={batch.pk}") \
                 if can_add else L.cell(DASH)
         weighed = _('weighed %(date)s') % {'date': _day(share.last_weighed)} if share.last_weighed else str(words.AS_STOCKED)
-        actions = [L.link(row['growth_url'], str(words.GROWTH_PLAN), 'chart-line', labelled=True),
-                   L.link(row['batch_plan_url'], str(words.BATCH_PLAN), 'chart-line', labelled=True)]
+        actions = [L.link(row['growth_url'], str(words.GROWTH_PLAN), 'chart-line', labelled=True)]
         if row['plan_harvest_url']:
             actions.append(L.link(row['plan_harvest_url'], str(words.PLAN_HARVEST), 'calendar', labelled=True))
         rows.append(L.row(f"{row['unit'].pk}-{batch.pk}", {
             'unit': _unit(row['unit']),
-            'batch': L.cell(batch.code, sub=[batch.species.common_name]),
+            'batch': L.cell(batch.code, href=row['batch_plan_url'], sub=[batch.species.common_name]),
             'fish': L.cell(fish(share.count)),
             'average': L.cell(grams(share.avg_weight_g), sub=[weighed]),
             'target': target,

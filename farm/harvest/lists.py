@@ -213,6 +213,11 @@ def production_plans(view, objects, context):
                     L.column('forecast', str(words.ESTIMATED_NOW_TARGET_REACHED)),
                     L.column('expected', str(words.EXPECTED_HARVEST)), L.column('fed', str(words.LAST_FED)),
                     L.column('withdrawal', str(words.MEDICINE_WITHDRAWAL))],
-        'notices': [L.notice('how', 'neutral', str(words.THE_TARGET_WEIGHT_EACH_BATCH_IS_GROWN))],
+        'notices': [L.notice('how', 'neutral', str(words.THE_TARGET_WEIGHT_EACH_BATCH_IS_GROWN)),
+                    # the feed these batches will eat, against the store (inventory/feed_plan.py), for who may read it
+                    *([L.notice('feed-plan', 'neutral', _('Which feed every batch will eat, when it runs out and when to '
+                                                          'order it:'),
+                                link=(reverse('inventory:feed_plan'), _('Feed plan')))]
+                      if view.request.user.has_perm('inventory.view_inventoryoperation') else [])],
         'rows': rows,
     }

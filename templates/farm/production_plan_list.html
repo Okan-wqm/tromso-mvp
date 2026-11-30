@@ -20,7 +20,8 @@
 </form>
 {% endif %}
 {% endblock %}
-{% block notice %}{% farm_words as fw %}<p class="panel-help">{{ fw.the_target_weight_each_batch_is_grown }}</p>{% endblock %}
+{% block notice %}{% farm_words as fw %}<p class="panel-help">{{ fw.the_target_weight_each_batch_is_grown }}</p>
+{% if perms.inventory.view_inventoryoperation %}<p class="panel-help">{% trans "Which feed every batch will eat, when it runs out and when to order it:" %} <a href="{% url 'inventory:feed_plan' %}">{% trans "Feed plan" %}</a></p>{% endif %}{% endblock %}
 {% block empty_text %}{% trans "The batches in stock with their target weight for harvest." %}{% endblock %}
 {% block items %}{% farm_words as fw %}
 <div class="table-wrap">

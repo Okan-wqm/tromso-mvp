@@ -22,7 +22,9 @@ from farm.models import Feed, FeedingRecord, Site
 from farm.stock.dates import site_earliest, site_today
 
 from .fold import ZERO, Folded, Line, Lot, Op, Place
-from .models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, StorageLocation
+from .models import (
+    InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, ReorderLevel, StorageLocation,
+)
 
 WEEK = 7
 EXPIRING_DAYS = 30
@@ -180,6 +182,32 @@ def buckets(folded=None, *, empty=False, day=None):
     rows.sort(key=lambda row: (row.site.name, row.location.code, str(row.item),
                                row.lot.expiry_date or row.lot.created_at.date(), row.lot.number))
     return rows
+
+
+def site_stock(folded=None):
+    """{(site id, feed id): quantity} on hand at the end of each site's today: the buckets of the site's locations
+    together, the one reader the feed plan reads the store by (inventory/feed_plan.py; the owner's decision 2 of
+    30.11.2026)."""
+    found = defaultdict(lambda: ZERO)
+    for row in buckets(folded):
+        if row.item.feed_id is not None:
+            found[(row.site.pk, row.item.feed_id)] += row.quantity
+    return dict(found)
+
+
+def site_reorder_levels():
+    """{(site id, feed id): level}: the reorder levels of a feed's item in the site's live locations, together (the feed
+    plan's level for a site; a site where none is set has none)."""
+    found = defaultdict(lambda: ZERO)
+    for site_id, feed_id, level in (ReorderLevel.objects.filter(location__is_deleted=False, item__feed__isnull=False)
+                                    .values_list('location__site_id', 'item__feed_id', 'level')):
+        found[(site_id, feed_id)] += level
+    return dict(found)
+
+
+def stocked_feeds():
+    """The ids of the feeds the store keeps an item of (one is made at a feed's first delivery or reorder level)."""
+    return set(InventoryItem.all_objects.filter(feed__isnull=False).values_list('feed_id', flat=True))
 
 
 def holds_stock(location):

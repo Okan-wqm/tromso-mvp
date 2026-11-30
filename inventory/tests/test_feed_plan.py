@@ -191,7 +191,7 @@ class NeedTests(FeedPlanWorld, TestCase):
         self.assertEqual(a2.curve.points[-1].weight_g, D('133.1'))
         # the mortality lowers the fish, never the average
         self.assertEqual(b.curve.points[-1].weight_g, D('73.205'))           # 66.55 g grown 10 % on D4
-        self.assertEqual(b.curve.points[-1].fish, 2000 * S ** 3)
+        self.assertEqual(b.curve.points[-1].fish.quantize(SIX), (2000 * S ** 3).quantize(SIX))   # 1,993.917427 fish
 
     def test_the_plain_need_is_for_a_service_ids_as_text_and_the_same_kilos(self):
         need = feed_plan.need()

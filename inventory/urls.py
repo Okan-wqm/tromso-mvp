@@ -2,7 +2,7 @@ from django.urls import path
 
 from core.crud import Resource
 
-from . import views
+from . import feed_plan_page, views
 
 app_name = 'inventory'
 
@@ -18,4 +18,7 @@ urlpatterns += [
     path('operations/storage/void/<uuid:pk>/', views.void, name='void'),
     path('operations/storage/items/<uuid:pk>/', views.item_page, name='item'),
     path('operations/storage/lots/<uuid:pk>/', views.lot_page, name='lot'),
+    # Operations › Feeding › Feed plan (inventory/feed_plan_page.py): the page, and a feed at a site
+    path('operations/feed-plan/', feed_plan_page.page, name='feed_plan'),
+    path('operations/feed-plan/<uuid:site_pk>/<uuid:feed_pk>/', feed_plan_page.line_page, name='feed_plan_line'),
 ]

@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from core import sealing
 from core.models import AccessEvent, AuditLog
+from core.testing import database_now
 
 from .. import services
 from ..models import Experiment, ExperimentShare, Factor, Member, ReplicateUnit
@@ -53,9 +54,10 @@ class TeamTests(AccessCase):
         self.assertEqual(self.seen(self.researcher, Factor), set())
 
     def test_a_member_whose_window_ended_is_an_outsider(self):
+        # the window is judged by the database's now() (experiments.sealing.live): written on its clock
         Member.objects.create(experiment=self.experiment, user=self.student, role='student',
-                              valid_until=timezone.now() - timedelta(minutes=1),
-                              valid_from=timezone.now() - timedelta(days=3))
+                              valid_until=database_now() - timedelta(minutes=1),
+                              valid_from=database_now() - timedelta(days=3))
         self.assertEqual(self.detail(self.student).status_code, 404)
 
     def test_an_open_experiment_is_read_by_everyone_who_reads_experiments(self):

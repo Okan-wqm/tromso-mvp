@@ -21,6 +21,8 @@ from django.db import OperationalError, connection
 from django.test import TestCase
 from django.utils import timezone
 
+from core.testing import database_now
+
 from .. import engine, watch, worker
 from ..models import Alarm, AlarmWorkerStatus
 from . import AlarmsCase
@@ -285,7 +287,7 @@ class HealthTests(WorkerCase):
         return 0, out.getvalue()
 
     def status(self, seconds_ago, ok_seconds_ago='same', state='running', steps=''):
-        now = timezone.now()
+        now = database_now()                     # the worker's row is judged on the database's clock (alarms.watch)
         at = now - timedelta(seconds=seconds_ago) if seconds_ago is not None else None
         ok = at if ok_seconds_ago == 'same' else (now - timedelta(seconds=ok_seconds_ago) if ok_seconds_ago else None)
         AlarmWorkerStatus.objects.update_or_create(name='alarms', defaults=dict(

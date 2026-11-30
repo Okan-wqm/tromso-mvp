@@ -207,6 +207,16 @@ def midnight_between(which=None):
     return stop
 
 
+def database_now(using=DEFAULT_DB_ALIAS):
+    """The database's own clock (`now()`, the start of the transaction), for the moments a test writes into rows the code
+    judges on that clock and not on the code's: the alarm worker's row (alarms.watch, against `Now()`), a team member's or
+    a share's window (experiments.sealing.live), what a worker in a process of its own reads. Written on the code's clock
+    they were hours off it whenever the two differ (a held clock, the midnight check: run 46418507969)."""
+    with connections[using].cursor() as cursor:
+        cursor.execute('SELECT now()')
+        return cursor.fetchone()[0]
+
+
 @contextmanager
 def one_moment():
     """`timezone.now()` held at the moment the block starts, for the whole block: for a test that renders two things and

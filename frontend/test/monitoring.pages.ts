@@ -596,6 +596,69 @@ function deskDecided(tab: Page): Promise<string[]> {
   });
 }
 
+/** Every value tile's label whose parameter's name is cut ("…") or out of its tile: the name never gives way, the
+ *  same quantity in its other unit and "old" do first (REVIEW-FINAL-4 F4-5: TW-08's O₂ read "⊙… · 47.5 % old" on a
+ *  wall). [] when every one is whole. */
+function labelsWhole(tab: Page): Promise<string[]> {
+  return tab.evaluate(() => {
+    const wrong: string[] = [];
+    for (const label of Array.from(document.querySelectorAll<HTMLElement>('.monitor-card.is-fit .w-value dt > .monitor-label'))) {
+      if (!label.offsetParent) continue;
+      const code = label.closest('article')?.querySelector('h3')?.textContent?.trim() ?? '?';
+      const box = label.getBoundingClientRect();
+      const tile = label.closest('dl')?.getBoundingClientRect();
+      if (label.scrollWidth > label.clientWidth + 1 || (tile && (box.right > tile.right + 1.5 || box.left < tile.left - 1.5))) {
+        wrong.push(`${code}: "${(label.textContent ?? '').trim()}" is cut`);
+      }
+    }
+    return wrong;
+  });
+}
+
+/** Production units, the page the card's "N more alerts" opens (REVIEW-FINAL-4 F4-1, F4-2): its list's water columns
+ *  in sight on a desk, and a value's "worst …" line never the reason the list or the drawer's water table scrolls
+ *  sideways; the drawer's water values in sight beside their row heads. [] when they are. */
+function unitsInSight(tab: Page, desk: boolean): Promise<string[]> {
+  return tab.evaluate((desk) => {
+    const wrong: string[] = [];
+    const scroller = (node: Element | null): HTMLElement | null => {
+      for (let up = node?.parentElement ?? null; up; up = up.parentElement) {
+        if (['auto', 'scroll'].includes(getComputedStyle(up).overflowX)) return up;
+      }
+      return document.scrollingElement as HTMLElement | null;
+    };
+    // (the classic list's own line, or the new look's sub-line that ends with it: the island joins a cell's sub-lines)
+    const worst = (root: Element): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>('.wq-decided, .ui-cell-sub'))
+      .filter((each) => (each.textContent ?? '').includes('worst '));
+    const heads = Array.from(document.querySelectorAll<HTMLElement>('thead th')).filter((th) => /°C\)|O₂/.test(th.textContent ?? ''));
+    const list = heads[0]?.closest('table');
+    if (!list) wrong.push('no list with water columns');
+    else {
+      const wrap = scroller(list);
+      const right = Math.min(innerWidth, wrap ? wrap.getBoundingClientRect().right : innerWidth);
+      if (desk) for (const head of heads) if (head.getBoundingClientRect().right > right + 1) wrong.push(`the list's "${(head.textContent ?? '').trim()}" column is out of sight`);
+      const lines = worst(list);
+      if (!lines.length) wrong.push('the list says no "worst" value');
+      const before = wrap?.scrollWidth ?? 0;
+      for (const line of lines) line.style.display = 'none';
+      const after = wrap?.scrollWidth ?? 0;
+      for (const line of lines) line.style.display = '';
+      if (before > after + 1) wrong.push(`the list's "worst" lines widen it by ${before - after} px`);
+    }
+    const water = document.querySelector<HTMLElement>('.water-drawer');
+    if (water) {
+      const wrap = scroller(water);
+      const box = wrap?.getBoundingClientRect();
+      if (wrap && wrap.scrollWidth > wrap.clientWidth + 1) wrong.push(`the drawer's water table scrolls sideways by ${wrap.scrollWidth - wrap.clientWidth} px`);
+      for (const row of Array.from(water.querySelectorAll<HTMLElement>('tbody tr'))) {
+        const value = row.querySelector<HTMLElement>('td:last-child');
+        if (value && box && value.getBoundingClientRect().right > box.right + 1) wrong.push(`${(row.querySelector('th')?.firstChild?.textContent ?? '').trim()}: its value is out of sight`);
+      }
+    }
+    return wrong;
+  }, desk);
+}
+
 /** The cards of the grid that lie over one another (a Big card drawn over the Small cards under it: review H2). */
 function overlapping(tab: Page): Promise<string[]> {
   return tab.evaluate(() => {
@@ -1187,6 +1250,42 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
       });
       assert.ok(mark?.shown && mark.inside && mark.text, JSON.stringify(mark));
       await tab.close();
+    });
+
+    await t.test('a value tile names its parameter whole: the other unit and "old" give way first (REVIEW-FINAL-4 F4-5)', async () => {
+      mode = 'cards';
+      for (const [key, width, height] of [['small-en', 1440, 900], ['small-en', 1920, 1080], ['small-en', 390, 900],
+                                          ['small-nb', 1440, 900], ['small-tr', 1440, 900], ['small-classic-en', 1440, 900],
+                                          ['small-classic-en', 390, 900], ['wall-en', 1920, 1080], ['wall-nb', 1920, 1080],
+                                          ['wall-classic-en', 1920, 1080], ['wall-board-en', 1920, 1080], ['big-en', 1440, 900],
+                                          ['wall-big-en', 1920, 1080], ['wall-big-classic-en', 1920, 1080]] as const) {
+        const { tab } = await open(key, width, height);
+        await tab.waitForSelector('.monitor-grid[data-poll-state="live"] > .monitor-card');
+        assert.deepEqual(await labelsWhole(tab), [], `${key} at ${width} px`);
+        await tab.close();
+      }
+    });
+
+    await t.test('Production units and its drawer: the water in sight, a "worst" line never widens a table (REVIEW-FINAL-4 F4-1, F4-2, F4-8)', async () => {
+      for (const look of ['', '-classic']) {
+        for (const width of [1440, 390]) {
+          for (const name of ['units', 'units-tw16', 'units-tw12']) {
+            const key = `${name}${look}-en`;
+            const { tab } = await open(key, width, 900);
+            await tab.waitForLoadState('load');
+            await tab.waitForFunction(() => document.querySelectorAll('thead th').length > 0);
+            if (name !== 'units') {
+              // the drawer is open, and heads with the alerts the card counts (TW-12: its pH and its missing oxygen)
+              await tab.waitForSelector('.drawer .drawer-alerts li');
+              const alerts = await tab.locator('.drawer .drawer-alerts li').allTextContents();
+              assert.ok(alerts.length >= 2, `${key}: ${alerts.join(' | ')}`);
+              if (name === 'units-tw12') assert.ok(alerts.some((each) => /oxygen/i.test(each)), `${key}: ${alerts.join(' | ')}`);
+            }
+            assert.deepEqual(await unitsInSight(tab, width >= 1100 && name === 'units'), [], `${key} at ${width} px`);
+            await tab.close();
+          }
+        }
+      }
     });
 
     await t.test('a wide place: a Big card shows the reasons its lines hold before it folds one (REVIEW-FINAL-2 N5)', async () => {

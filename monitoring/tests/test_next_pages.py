@@ -529,6 +529,88 @@ class NextPagesTests(FrozenClock, TestCase):
                     self.assertNotRegex(row, r'<span class="ui-value" data-status="critical"')  # (its value cells; the unit's own chip is critical)
                     self.assertIn(_worst('20.0', 'sample', 'en'), re.sub(r'<[^>]+>', '', row))
 
+    def test_the_drawer_heads_with_the_cards_alerts_outside_its_water(self):
+        """REVIEW-FINAL-4 F4-4: the alerts the card counts (Over capacity and Weigh now among them, never only the
+        water's) head the drawer in a section of their own, "Alerts", not under the Water heading and its water-only
+        status; a person who may not read the water sees the alerts their own card counts there too."""
+        from django.contrib.auth.models import Permission
+        from farm.feeding import services as feeding_services
+        from farm.stock import services as stock_services
+        Tank.objects.filter(pk=self.units['TW-01'].pk).update(max_density_kg_m3=Decimal('0.1'))      # over capacity
+        for look in (ui.NEXT, ''):
+            page = self.unit_page('TW-01', look)
+            alerts = re.search(r'<section class="drawer-section drawer-alerts"[^>]*>(.*?)</section>', page, re.S)
+            with self.subTest(look=look or 'classic'):
+                self.assertIsNotNone(alerts, 'no Alerts section')
+                self.assertIn('Over capacity', alerts.group(1))
+                water = re.search(r'<section class="drawer-section">\s*<h3>Water .*?</section>', page, re.S).group(0)
+                self.assertNotIn('wq-reason', water)
+        person = get_user_model().objects.create_user('no-water-reader', password='x')
+        for permission in (stock_services.VIEW, feeding_services.VIEW):
+            person.user_permissions.add(Permission.objects.get(codename=permission.split('.')[1]))
+        self.client.force_login(person)
+        try:
+            page = self.client.get(reverse('farm:production_units'), {'unit': str(self.units['TW-01'].pk)}).content.decode()
+            card = self.client.get(PANE, {**SCREENS['small'], 'focus': str(self.units['TW-01'].pk)}).content.decode()
+        finally:
+            self.client.force_login(self.admin)
+        self.assertIn('Over capacity', card)
+        alerts = re.search(r'<section class="drawer-section drawer-alerts"[^>]*>(.*?)</section>', page, re.S)
+        self.assertIsNotNone(alerts, 'a person who may not read the water: no Alerts section')
+        self.assertIn('Over capacity', alerts.group(1))
+
+    def test_the_drawers_alerts_are_read_within_a_budget_and_a_failure_says_so(self):
+        """REVIEW-FINAL-4 F4-3: the drawer reads the card's alerts with an empty layout (only the roll-up's sources:
+        no template, no chart, no tasks), within a budget of statements, the same alerts as the card's own template's
+        read; a read that fails says "The alerts could not be read." in the drawer, never nothing, never a 500."""
+        from unittest import mock
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from django.utils import timezone
+        from monitoring import read
+        unit = self.units['TW-16']
+        with CaptureQueriesContext(connection) as cheap:
+            said = read.card_reasons(unit, self.admin, timezone.now())
+        whole = read.cards([unit], self.admin, read.resolve.Choice(), read.ALL, timezone.now())[0].state
+        self.assertEqual([str(reason) for _key, reason in said], [str(reason) for reason in whole.reasons])
+        self.assertLessEqual(len(cheap), 30, '\n'.join(query['sql'][:120] for query in cheap.captured_queries))
+        for failure in (read.Unavailable('water'), RuntimeError('broken')):
+            with self.subTest(failure=type(failure).__name__), mock.patch.object(read, 'cards', side_effect=failure):
+                answer = self.client.get(reverse('farm:production_units'), {'unit': str(unit.pk)})
+                self.assertEqual(answer.status_code, 200)
+                self.assertIn('The alerts could not be read.', answer.content.decode())
+
+    def test_a_decided_value_keeps_the_judgement_worst_fresh_gave_it(self):
+        """REVIEW-FINAL-3 F3-4: the colour a value keeps where another fresh value decided its status is the judgement
+        worst_fresh found on it before the deciding value overwrote it (`Reading.own_judged`), never a second reading of
+        its bounds: an oxygen judged a warning through its other unit, or a value that cannot be evaluated, keeps that
+        though its own figure is past no bound of its own."""
+        import dataclasses
+        from farm.templatetags.water import decided
+        from farm.water import read as water_read
+        from farm.water.evaluate import Status
+        middle = water_read.unit_water([self.units['TW-16']])[self.units['TW-16'].pk]
+        shown = next(reading for reading in middle.readings.values() if reading.code == 'temperature_c')
+        self.assertIsNotNone(shown.worse)
+        self.assertEqual((shown.own_judged, decided(shown).own), (str(Status.OK), str(Status.OK)))
+        self.assertIsNone(water_read.past_bound(shown))
+        for own in (Status.WARNING, Status.UNEVALUATED):
+            again = dataclasses.replace(shown, judged=own, status=own, worse=None, own_judged='', note='')
+            water_read.worst_fresh(again, [shown.worse])
+            with self.subTest(own=str(own)):
+                self.assertEqual(again.own_judged, str(own))
+                self.assertEqual((decided(again).own, decided(again).status), (str(own), str(Status.CRITICAL)))
+
+    def test_a_chart_without_its_safe_zone_says_safe_zone_once(self):
+        """The owner's nit on round 9: TW-01's chart said "No safe zone: Safe zone: not drawn without the TAN.", the zone
+        twice: the core's own sentence already names it; en, nb and tr."""
+        words = {'en': 'safe zone', 'nb': 'trygg', 'tr': 'güvenli bölge'}
+        for language in ('en', 'nb', 'tr'):
+            card = self.big_card('pane', 'TW-01', language)
+            said = re.sub(r'<[^>]+>', '', re.search(r'<figcaption[^>]*>(.*?)</figcaption>', card, re.S).group(1)).strip()
+            with self.subTest(language=language):
+                self.assertEqual(said.lower().count(words[language]), 1, said)
+
     def test_a_value_measured_at_another_point_names_it_on_the_card(self):
         """REVIEW-FINAL-3 F3-8: a value of the card's water measured only at another point (TW-16's TGP, at its side
         outlet) names that point on the card's own row, as its reason does; both looks."""
@@ -722,6 +804,14 @@ class NextPagesTests(FrozenClock, TestCase):
                     'page': self.keep(f'page-{wall}-{language}', classic), 'lang': language,
                     'cards': self.keep(f'cards-{wall}-{language}', self.ask(CARDS, SCREENS[screen], look='', language=language)),
                     'nonce': re.search(r'nonce="([^"]+)"', classic.content.decode()).group(1)}
+        # Production units, the page the card's "N more alerts" opens: its list, and the drawer of TW-16 (a value decided at
+        # a point with a long name) and of TW-12 (its folded oxygen), in both looks (REVIEW-FINAL-4 F4-1, F4-2, F4-8)
+        for look, suffix in ((ui.NEXT, ''), ('', '-classic')):
+            for name, query in (('units', {}), ('units-tw16', {'unit': str(self.units['TW-16'].pk)}),
+                                ('units-tw12', {'unit': str(self.units['TW-12'].pk)})):
+                page = self.ask(reverse('farm:production_units'), query, look=look)
+                index[f'{name}{suffix}-en'] = {'page': self.keep(f'page-{name}{suffix}-en', page), 'lang': 'en',
+                                               'nonce': re.search(r'nonce="([^"]+)"', page.content.decode()).group(1)}
         # the wall of a board that is read from 2 m on a 55" TV: the grid is told its screen and distance
         from monitoring.models import MonitorBoard
         board = MonitorBoard.objects.get(name=TEST_WALL)

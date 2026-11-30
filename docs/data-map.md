@@ -58,7 +58,7 @@ When an alarm stopped holding: the sensor rule's event closed, or a fresh water 
 - **read**: alarms.views.alarm_list (`/alarms/`); alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarm_clearances
 - **constraints**: chk_alarm_clearances_cause (check)
-- **tests that mention it**: `core/tests_data_access.py`, `experiments/tests/test_review.py`, `sensors/tests/test_fresh_rule.py` and 5 more
+- **tests that mention it**: `core/tests_data_access.py`, `experiments/tests/test_review.py`, `sensors/tests/test_fresh_rule.py` and 6 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -338,7 +338,7 @@ The one mutable row of an alarm subject (a unit's parameter at a level: `water:u
 - **delete**: none, by design: a subject's row is kept: its timers survive a restart
 - **read**: none, by design: the loop's own memory; the alarms it opened are on the Alarms page
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarm_subject_state
-- **tests that mention it**: `core/tests_data_access.py`, `alarms/tests/test_cross_review.py`, `alarms/tests/test_defects.py` and 1 more
+- **tests that mention it**: `core/tests_data_access.py`, `alarms/tests/test_cross_review.py`, `alarms/tests/test_defects.py` and 2 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -412,7 +412,7 @@ One time a condition held: a sensor rule's event (mirrored from sensors.AlarmEve
 - **read**: alarms.views.alarm_list (`/alarms/`); alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarms
 - **constraints**: chk_alarms_source (check); chk_alarms_severity (check); chk_alarms_shape (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_matrix_notes.py` and 37 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_matrix_notes.py` and 39 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

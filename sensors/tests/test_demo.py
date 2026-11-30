@@ -28,7 +28,8 @@ class DemoCase(SensorsCase):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        cls.ras = System.objects.create(name='RAS 1', code='R1', site=cls.site, production_department=cls.hall)
+        cls.ras = System.objects.create(name='RAS 1', code='R1', site=cls.site, production_department=cls.hall,
+                                        type=System.Type.RAS)      # recirculating: its probes serve the units
         cls.units = [make_unit(f'T-{number:02d}', cls.hall, system=cls.ras) for number in range(1, 4)]
         cls.middles = [point_of(unit) for unit in cls.units]
         point_of(cls.ras)

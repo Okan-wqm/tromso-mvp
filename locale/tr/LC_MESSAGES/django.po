@@ -5601,6 +5601,9 @@ msgstr ""
 msgid "Choose at least one."
 msgstr "En az birini seçin."
 
+msgid "Choose how the water flows."
+msgstr "Suyun nasıl aktığını seçin."
+
 msgid "Choose one department: a production department or an office department."
 msgstr "Bir departman seçin: üretim departmanı ya da ofis departmanı."
 
@@ -9829,6 +9832,14 @@ msgstr "İşe giriş tarihi"
 msgid "Judged as %(value)s %(unit)s."
 msgstr "%(value)s %(unit)s olarak değerlendirildi."
 
+#, python-format
+msgid "Judged at every value it can have, %(low)s %(unit)s or more."
+msgstr "%(low)s %(unit)s ve üzerindeki olası her değerde değerlendirildi."
+
+#, python-format
+msgid "Judged at every value it can have, from %(low)s to %(high)s %(unit)s."
+msgstr "%(low)s ile %(high)s %(unit)s arasındaki olası her değerde değerlendirildi."
+
 msgid ""
 "Judged on the safe-side basis alone, which needs no conductivity: the judged value is at least "
 "this; the best estimate is not known."
@@ -10964,9 +10975,6 @@ msgid ""
 msgstr ""
 "NBS dışındaki bir ölçekte pH girildiğinde gerekir: çevirme, aynı numunenin sıcaklığını ve "
 "tuzluluğunu kullanır."
-
-msgid "Needed with the oxygen: no fresh salinity here at that time to work the other unit out with."
-msgstr "Oksijenle gerekli: diğer birimi hesaplamak için o zamanda burada güncel tuzluluk yok."
 
 msgid "Needed with the oxygen: no fresh temperature here at that time to work the other unit out with."
 msgstr "Oksijenle gerekli: diğer birimi hesaplamak için o zamanda burada güncel sıcaklık yok."
@@ -13790,6 +13798,9 @@ msgstr "Alıcı"
 msgid "Recipient rule"
 msgstr "Alıcı kuralı"
 
+msgid "Recirculating"
+msgstr "Devridaimli"
+
 msgid "Recirculating aquaculture system"
 msgstr "Devridaimli yetiştiricilik sistemi (RAS)"
 
@@ -14981,6 +14992,9 @@ msgstr "Gönderilme zamanı"
 msgid "Sent to"
 msgstr "Gönderilen adres"
 
+msgid "Separate water"
+msgstr "Ayrı su"
+
 msgid ""
 "Separated by spaces. A temperature between two columns is read in between them; outside the first"
 " and the last there is no ration."
@@ -15573,6 +15587,17 @@ msgstr "Eyalet / il"
 
 msgid "State from"
 msgstr "Durumun kaynağı"
+
+msgid ""
+"State the water flow of these systems, recirculating or flow-through: it decides whether a "
+"salinity measured in the system counts for their units and whether salt added to one unit reaches"
+" the others. Until then salt counts as reaching every unit, and no salinity of the system counts "
+"for them."
+msgstr ""
+"Bu sistemlerin su akışını belirtin, devridaimli ya da akışlı: sistemde ölçülen tuzluluğun "
+"birimleri için geçerli olup olmadığını ve bir birime eklenen tuzun diğerlerine ulaşıp "
+"ulaşmadığını bu belirler. O zamana kadar tuz her birime ulaşmış sayılır ve sistemin hiçbir "
+"tuzluluğu onlar için geçerli olmaz."
 
 msgid "Stated volume (m³)"
 msgstr "Girilen hacim (m³)"
@@ -17587,6 +17612,10 @@ msgstr "Tuzluluk varsayıldı: tatlı su."
 msgid "The salinity is fresh water’s."
 msgstr "Tuzluluk tatlı suyunkidir."
 
+#, python-format
+msgid "The salinity, %(salinity)s ‰, is worked out from the conductivity (PSS-78)."
+msgstr "Tuzluluk, %(salinity)s ‰, iletkenlikten hesaplandı (PSS-78)."
+
 msgid "The same quantity"
 msgstr "Aynı miktar"
 
@@ -19066,6 +19095,21 @@ msgstr "Tür"
 msgid "Type the diagonal of the screen, in inches."
 msgstr "Ekranın köşegenini inç olarak yazın."
 
+msgid ""
+"Type the measured salinity: none is fresh here at that time and none is assumed for this water "
+"(sea or brackish water, or salt added to it), and the oxygen’s other unit is worked out with it."
+msgstr ""
+"Ölçülen tuzluluğu girin: o anda burada geçerli bir tuzluluk yok ve bu su için varsayılmıyor "
+"(deniz ya da acı su veya tuz eklenmiş su); oksijenin diğer birimi onunla hesaplanır."
+
+#, python-format
+msgid ""
+"Type the measured salinity: none is fresh here at that time, and none is assumed, as salt was "
+"added to %(units)s in this water; the oxygen’s other unit is worked out with it."
+msgstr ""
+"Ölçülen tuzluluğu girin: o anda burada geçerli bir tuzluluk yok ve bu suda %(units)s birimlerine "
+"tuz eklendiği için varsayılmıyor; oksijenin diğer birimi onunla hesaplanır."
+
 msgid "Type your new password twice."
 msgstr "Yeni parolanızı iki kez yazın."
 
@@ -19497,6 +19541,12 @@ msgstr "Su derinliği (m)"
 
 msgid "Water environment"
 msgstr "Su ortamı"
+
+msgid "Water flow"
+msgstr "Su akışı"
+
+msgid "Water flow not stated"
+msgstr "Su akışı belirtilmedi"
 
 msgid "Water freshness"
 msgstr "Su tazeliği"
@@ -19971,6 +20021,19 @@ msgstr "“%(query)s” metnin neresinde geçiyor"
 
 msgid "Whether it applies to the permit and county of the farm is unknown (Q9). Not built."
 msgstr "Çiftliğin iznine ve ilçesine uygulanıp uygulanmadığı bilinmiyor (Q9). Yapılmadı."
+
+msgid ""
+"Whether the water of its units comes back to them (recirculating) or passes each tank once and "
+"leaves (flow-through). It decides whether a salinity measured in the system counts for its units "
+"and whether salt added to one unit reaches the others, so their oxygen in its other unit is "
+"worked out with the right salinity. Not stated: salt counts as reaching every unit, and no "
+"salinity of the system counts for them."
+msgstr ""
+"Birimlerin suyunun onlara geri dönüp dönmediği (devridaimli) ya da her tanktan bir kez geçip "
+"çıktığı (akışlı). Sistemde ölçülen tuzluluğun birimleri için geçerli olup olmadığını ve bir "
+"birime eklenen tuzun diğerlerine ulaşıp ulaşmadığını belirler; böylece oksijenin diğer birimi "
+"doğru tuzlulukla hesaplanır. Belirtilmedi: tuz her birime ulaşmış sayılır ve sistemin hiçbir "
+"tuzluluğu onlar için geçerli olmaz."
 
 msgid "Which alarms"
 msgstr "Hangi alarmlar"
@@ -20664,6 +20727,10 @@ msgid "at %(point)s"
 msgstr "%(point)s noktasında"
 
 #, python-format
+msgid "at least %(judged)s, may be %(worse)s: %(measure)s"
+msgstr "en az %(judged)s, %(worse)s olabilir: %(measure)s"
+
+#, python-format
 msgid "at least %(value)s"
 msgstr "en az %(value)s"
 
@@ -20676,6 +20743,9 @@ msgstr "en az alkalinitenin verdiği"
 
 msgid "at least that of the hardness and the alkalinity"
 msgstr "en az sertlik ve alkalinitenin verdiği"
+
+msgid "at least: no salinity measured"
+msgstr "en az: tuzluluk ölçülmedi"
 
 msgid "at least: the safe-side basis"
 msgstr "en az: güvenli taraftaki temel"
@@ -21597,6 +21667,10 @@ msgstr "depo işlemleri"
 msgid "its fish have no such bound"
 msgstr "balıklarının böyle bir sınırı yok"
 
+#, python-format
+msgid "its limit in %(limit)s cannot be checked: %(why)s"
+msgstr "%(limit)s cinsinden sınırı denetlenemiyor: %(why)s"
+
 msgid "just now"
 msgstr "az önce"
 
@@ -21684,6 +21758,12 @@ msgstr "gizli"
 
 msgid "meals done"
 msgstr "öğünler tamamlandı"
+
+msgid "measure the salinity"
+msgstr "tuzluluğu ölçün"
+
+msgid "measure the temperature"
+msgstr "sıcaklığı ölçün"
 
 #, python-format
 msgid "measured %(value)s on the %(scale)s"
@@ -21855,6 +21935,29 @@ msgid "no rule applies"
 msgstr "hiçbir kural geçerli değil"
 
 #, python-format
+msgid ""
+"no salinity was measured here in the %(days)d days before and none is assumed; measure the "
+"salinity"
+msgstr "burada önceki %(days)d günde tuzluluk ölçülmedi ve hiçbiri varsayılmıyor; tuzluluğu ölçün"
+
+#, python-format
+msgid ""
+"no salinity was measured here in the %(days)d days before, and none is assumed: salt was added to"
+" %(units)s in this water; measure the salinity"
+msgstr ""
+"burada önceki %(days)d günde tuzluluk ölçülmedi ve hiçbiri varsayılmıyor: bu suda %(units)s "
+"birimlerine tuz eklendi; tuzluluğu ölçün"
+
+#, python-format
+msgid ""
+"no salinity was measured here in the %(days)d days before, and the loop’s salinity does not serve"
+" it: salt was added to %(units)s in this water but not to %(others)s; measure the salinity here"
+msgstr ""
+"burada önceki %(days)d günde tuzluluk ölçülmedi ve döngünün tuzluluğu burada geçerli değil: bu "
+"suda %(units)s birimlerine tuz eklendi ama %(others)s birimlerine eklenmedi; tuzluluğu burada "
+"ölçün"
+
+#, python-format
 msgid "no salmonids have been held at %(site)s"
 msgstr "%(site)s lokasyonunda hiç salmonid bulunmadı"
 
@@ -21864,6 +21967,9 @@ msgstr "%(date)s tarihinden beri %(site)s lokasyonunda denizde salmonid yok"
 
 msgid "no such row"
 msgstr "böyle bir satır yok"
+
+msgid "no temperature is fresh at its time"
+msgstr "o anda geçerli bir sıcaklık yok"
 
 msgid "no time recorded"
 msgstr "saat kaydedilmemiş"
@@ -22477,6 +22583,10 @@ msgstr "balıklar %(date)s tarihinden itibaren çiftlikten çıkabilir"
 #, python-format
 msgid "the fish may leave the farm from about %(date)s"
 msgstr "balıklar yaklaşık %(date)s tarihinden itibaren çiftlikten çıkabilir"
+
+#, python-format
+msgid "the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s"
+msgstr "balığın sınırı yalnızca %(limit)s cinsinden tanımlı ve bu değer ona çevrilemiyor: %(why)s"
 
 msgid "the layout being designed"
 msgstr "tasarlanan yerleşim"

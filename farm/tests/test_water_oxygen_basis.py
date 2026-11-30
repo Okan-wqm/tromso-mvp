@@ -16,7 +16,7 @@ from django.utils import timezone
 from .. import withdrawal_gate
 from ..feeding.temperature import temperature_for
 from ..models import Tank, WaterMeasurement
-from ..water import parameters, read
+from ..water import parameters, read, services
 from .helpers import point_of
 from .test_water_sources import SourcesCase
 
@@ -117,9 +117,8 @@ class StoredAsProvenanceTests(OxygenBasisCase):
         Tank.objects.filter(pk=self.t1.pk).update(water_type='saltwater')
         self.sample(hours=2, temperature_c='9.5')
         response = self.post(self.url, self.record_data(oxygen_saturation_pct='95'))
-        self.assertEqual(response.context['form'].errors['salinity_ppt'],
-                         ['Needed with the oxygen: no fresh salinity here at that time to work the other unit out '
-                          'with.'])
+        self.assertEqual(response.context['form'].errors['salinity_ppt'],      # never a hint of 0 (review 2, R2-7)
+                         [str(services.BASIS_NEEDED['salinity_ppt'])])
         self.assertFalse(WaterMeasurement.objects.filter(oxygen_saturation_pct__isnull=False).exists())
 
     @withdrawal_gate.opened('test fixture: water samples and points written straight in the database')

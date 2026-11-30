@@ -46,8 +46,8 @@ def key(alarm):
         about = f'rule:{alarm.sensor_event.rule_id}'
     elif alarm.parameter == STEP_FAILED:                              # each failed step its own kind (its name says it),
         about = f'system:{alarm.parameter}:{_digest(alarm.summary)}'  # a digest, so the stored key is never cut (R6)
-    else:
-        about = f'system:{alarm.parameter}'
+    else:                                                             # a water quantity's: the oxygen is one (R2-7)
+        about = f'system:{slot_of(alarm.parameter)}'
     return f'{alarm.site_id or "-"}|{alarm.severity}|{about}'
 
 

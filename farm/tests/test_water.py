@@ -511,14 +511,20 @@ class PointsWaterTests(WaterTestCase):
             self.assertEqual(count([*self.units, self.t4], narrow([*self.units, self.t4])), bare)
 
     def test_the_assumed_salinity_is_one_rule_for_the_calculation_and_the_ammonia(self):
-        fresh, sea = Tank.WaterType.FRESHWATER, Tank.WaterType.SALTWATER
-        self.assertEqual([read.assumed_salinity(types) for types in ({fresh}, [fresh, fresh], {sea}, {fresh, sea}, ())],
-                         [D(0), D(0), None, None, None])
+        """0 only where every unit concerned is fresh water with no salt added (owner decision of 2026-11-29: salt added
+        is never salt free); else none, never a guess."""
+        fresh = Tank(water_type=Tank.WaterType.FRESHWATER)
+        salted = Tank(water_type=Tank.WaterType.FRESHWATER, water_origin=Tank.WaterOrigin.SALT_ADDED)
+        sea, brackish = Tank(water_type=Tank.WaterType.SALTWATER), Tank(water_type=Tank.WaterType.BRACKISH)
+        self.assertEqual([read.assumed_salinity(units) for units in (
+            [fresh], [fresh, fresh], [sea], [brackish], [fresh, sea], [salted], [fresh, salted], [])],
+            [D(0), D(0), None, None, None, None, None, None])
         sample = self.sample(self.t1, hours=1, tan_mg_l='1', ph='7.5', temperature_c='10')
         context = read.Context([self.mid1], self.now - read.WINDOW)
         with mock.patch.object(read, 'assumed_salinity', return_value=D('35')) as rule:
             self.assertEqual(context.salinity_for(sample), D('35'))
-        rule.assert_called_once_with({fresh})
+        rule.assert_called_once()
+        self.assertEqual(rule.call_args.args[0], [self.t1])          # the units the point's water concerns
         self.assertEqual(context.salinity_for(sample), D(0))
 
 
@@ -553,8 +559,12 @@ class DerivedTests(WaterTestCase):
         Tank.objects.filter(pk=self.t1.pk).update(water_type='saltwater')
         self.t1.refresh_from_db()
         self.sample(hours=3, tan_mg_l='1', ph='8', temperature_c='10')
-        self.assertEqual(self.reading('nh3_n_mg_l').note,
-                         'Needs the salinity: none was measured here in the 7 days before.')
+        # none outside fresh water: worked out at every salinity of its range, never with one guessed (review 3, R3-2)
+        nh3 = self.reading('nh3_n_mg_l')
+        self.assertTrue(nh3.note.startswith('Needs the salinity: none was measured here in the 7 days before. Judged '
+                                            'at every value it can have, from '), nh3.note)
+        self.assertEqual((nh3.inputs_until['salinity_ppt'], nh3.value, nh3.bounds[0]), (None, D('0.0127'),
+                                                                                         nh3.exact))
         self.sample(hours=24 * 5, salinity_ppt='35')
         expected = (D(1) * D(chemistry.water_equilibria(10, 35).nh3_share(8))).quantize(D('0.0001'))
         self.assertEqual(self.reading('nh3_n_mg_l').value, expected)
@@ -893,8 +903,9 @@ class PageTests(WaterTestCase):
         response = self.post(url, self.record_data(oxygen_saturation_pct='95'))
         self.assertEqual(response.context['form'].errors['temperature_c'],
                          ['Needed with the oxygen: no fresh temperature here at that time to work the other unit out with.'])
-        self.assertEqual(response.context['form'].errors['salinity_ppt'],
-                         ['Needed with the oxygen: no fresh salinity here at that time to work the other unit out with.'])
+        self.assertEqual(response.context['form'].errors['salinity_ppt'],                  # never a hint of 0 (R2-7)
+                         [str(services.BASIS_NEEDED['salinity_ppt'])])
+        self.assertTrue(response.context['form'].errors['salinity_ppt'][0].startswith('Type the measured salinity'))
         self.assertFalse(WaterMeasurement.objects.exists())
 
     def test_the_worked_out_oxygen_says_what_it_was_worked_out_from(self):

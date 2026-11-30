@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from core import access, audit
 from farm.models import SamplingPoint, Tank
-from farm.models.water_point import EQUIPMENT, OUTLET_KINDS, SYSTEM, UNIT, PointKind, owner_type_of
+from farm.models.water_point import EQUIPMENT, OUTLET_KINDS, SYSTEM, UNIT, PointKind, owner_key, owner_type_of
 
 # [(kind, name)] by what the owner is: a unit's kind, or SYSTEM.
 # Who may create an owner's points: who may create the owner (asked here, whoever calls: the data-layering audit, L-6).
@@ -96,7 +96,7 @@ def share_notes(site=None):
         owner = point.owner
         if site is not None and point.site != site:
             continue
-        total, count = totals.get(owner.pk, (owner, Decimal(0), 0))[1:]
-        totals[owner.pk] = (owner, total + point.flow_share_pct, count + 1)
+        total, count = totals.get(owner_key(owner), (owner, Decimal(0), 0))[1:]
+        totals[owner_key(owner)] = (owner, total + point.flow_share_pct, count + 1)
     notes = [ShareNote(owner, total, count) for owner, total, count in totals.values() if total != 100]
     return sorted(notes, key=lambda note: note.owner.code)

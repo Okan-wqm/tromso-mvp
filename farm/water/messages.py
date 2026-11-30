@@ -126,6 +126,19 @@ CONDUCTIVITY_SAYS_SALT = _('The conductivity says salt in this unit marked fresh
                            'assumed: set the unit’s water origin (salt added, or its water type).')
 
 
+# What a value whose salinity is not known says where the conductivity measured with it lies beyond PSS-78's range
+# (42 ‰: read.BEYOND_PSS78; review 7 of water-owner-keys, N4).
+CONDUCTIVITY_BEYOND_PSS78 = _('the conductivity measured here is beyond the range of PSS-78 (more than 42 ‰), so no '
+                              'salinity is worked out from it and fresh water’s 0 is not taken; measure the salinity')
+
+
+def conductivity_maybe_uncompensated(ratio):
+    """A conductivity probe's value beside a typed one (read._say_if_uncompensated; review 7, R7-5): a data-quality note."""
+    return _('The probe’s conductivity is %(ratio)s× the one typed at this point, as an uncompensated one would be at '
+             'this temperature: check that the probe sends its value compensated to 25 °C.') % {
+        'ratio': number_format(ratio, 2)}
+
+
 def salinity_from_conductivity(salinity):
     """What a value worked out with a salinity from the conductivity says (read.Context._from_conductivity, PSS-78;
     review 5 of water-owner-keys, R5-4)."""

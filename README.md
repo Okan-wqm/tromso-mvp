@@ -1957,18 +1957,31 @@ The judge's rule for each point (`judge.point_verdict`):
     the conductivity is stored compensated to 25 °C, so no temperature is needed) and taken as a measured salinity,
     said beside the value ("The salinity, 35.0 ‰, is worked out from the conductivity (PSS-78)."):
     - where none is assumed (sea or brackish water, salt added), it is the salinity; without one, the bounds below;
-    - where fresh water's 0 is assumed, ordinary fresh water keeps its 0 (1 000 µS/cm is 0.49 ‰, and a conductivity its
-      fresh path cannot take stays refused there, RC-3), but a conductivity that proves salt (PSS-78 at 5 ‰ or more,
-      the core's own line: about 9 000 µS/cm) is never overruled by the assumption: that salinity is taken for the
-      oxygen and the NH₃, saying "The conductivity says salt in this unit marked fresh water …: set the unit's water
-      origin" (R6-1: a trout tank given a salt bath nobody flagged, 58 % at 12 °C with 17 000 µS/cm is 5.87 mg/L,
-      critical, never 6.25 OK);
-    - beyond PSS-78's range (42 ‰, about 61 000 µS/cm) no salinity is taken from it, and no 0 either (N1);
+    - where fresh water's 0 is assumed, ordinary and hard fresh water keeps its 0 (1 500 µS/cm is 0.75 ‰, 3 000 is
+      1.56 ‰; a conductivity the fresh path cannot take, with a salinity of 0 measured, stays refused there, RC-3),
+      but a conductivity that proves salt (`SALT_LINE`, 2 ‰ by PSS-78, about 3 800 µS/cm: PSS-78's own lower bound,
+      where the oxygen's error of taking 0 reaches a probe's accuracy; review 7, R7-3, the coordinator's call) is
+      never overruled by the assumption: that salinity is taken for the oxygen, saying "The conductivity says salt in
+      this unit marked fresh water …: set the unit's water origin" (R6-1: a trout tank given a salt bath nobody
+      flagged, 58 % at 12 °C with 17 000 µS/cm is 5.87 mg/L, critical, never 6.25 OK); its NH₃ is worked out as salt
+      added water (formula 4's Rule S, the safe side: the value it has once the unit is marked so, never the sea
+      path's 17 % lower one; review 7, R7-2, the coordinator's decision: TAN 2.0, pH 7.5, 12 °C is 0.0136, a warning);
+    - the unit's own conductivity that proves salt (with the value, or typed at its own point) outranks a salinity
+      its system or its loop serves and a salinity of its own measured before it; one measured at or after it wins.
+      The write door asks the same rule, so the stored basis, the read and the live value never disagree (review 7,
+      R7-1: a flow-through system's intake probe at 0.1 ‰, a loop-point sample, or the tank's own salinity typed
+      three days before never turn the bath's 5.87 critical into 6.24 OK); a probe's own salinity at the point stays
+      first at the door. A conductivity typed at another point (the loop point) is not looked up (N3);
+    - beyond PSS-78's range (42 ‰, about 61 000 µS/cm) no salinity is taken from it, and no 0 either, the reason
+      saying so (N1; review 7, N4);
     - the write door stores it as the oxygen's basis, source "conductivity (PSS-78)" (migration farm 0059), instead
       of asking for a salinity the read would work out (R6-3);
     - the uncompensated conductivity (`conductivity_us_cm`, at the water's temperature) is a process quantity of the
       sensors, never a water value: it is never put in PSS-78, since its compensation depends on the meter's own
-      coefficient (R6-3).
+      coefficient (R6-3). A probe's conductivity "at 25 °C" that is nearer 1 + 0.02 (T − 25) times a conductivity typed
+      at the same point than the typed one itself, at a water more than 5 °C from 25 °C, says the probe may send
+      uncompensated values: a data-quality note beside it, never a change of value (review 7, R7-5 b). Comparing a
+      device's raw and compensated channels (R7-5 a) is a follow-up of the sensors' health checks.
   Where the salinity is still not known, nothing is worked out with a guess: the NH₃ is worked out at every salinity of
   its range (`Context._ammonia_within`: 0, the diluted sea water's breakpoints 1 to 5 ‰, up to 50 ‰; for salted fresh
   water its share barely moves, for an unsalted one it falls as the salinity rises) and judged on those bounds (below),

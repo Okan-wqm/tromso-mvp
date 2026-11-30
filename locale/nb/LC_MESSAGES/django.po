@@ -17230,6 +17230,14 @@ msgstr "Forhåndsvisningen viser bare det du selv har lov til å lese."
 msgid "The primary endpoint is not chosen."
 msgstr "Det primære endepunktet er ikke valgt."
 
+#, python-format
+msgid ""
+"The probe’s conductivity is %(ratio)s× the one typed at this point, as an uncompensated one would"
+" be at this temperature: check that the probe sends its value compensated to 25 °C."
+msgstr ""
+"Sondens konduktivitet er %(ratio)s× den som er skrevet inn på dette punktet, slik en ukompensert "
+"ville vært ved denne temperaturen: sjekk at sonden sender verdien kompensert til 25 °C."
+
 msgid "The product name, as on the bag, e.g. Nutra Olympic 3 mm."
 msgstr "Produktnavnet, slik det står på sekken, f.eks. Nutra Olympic 3 mm."
 
@@ -22331,6 +22339,13 @@ msgstr "panelets standard"
 
 msgid "the close view is the full scale here: the water is far past a limit"
 msgstr "nærbildet er full skala her: vannet er langt forbi en grense"
+
+msgid ""
+"the conductivity measured here is beyond the range of PSS-78 (more than 42 ‰), so no salinity is "
+"worked out from it and fresh water’s 0 is not taken; measure the salinity"
+msgstr ""
+"konduktiviteten målt her er utenfor området til PSS-78 (mer enn 42 ‰), så ingen salinitet regnes "
+"ut fra den og ferskvannets 0 tas ikke; mål saliniteten"
 
 msgid "the first 4096 shown"
 msgstr "de første 4096 vises"

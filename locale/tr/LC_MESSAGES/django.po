@@ -17274,6 +17274,14 @@ msgstr "Önizleme yalnızca sizin okuyabildiklerinizi gösterir."
 msgid "The primary endpoint is not chosen."
 msgstr "Birincil sonuç değişkeni seçilmedi."
 
+#, python-format
+msgid ""
+"The probe’s conductivity is %(ratio)s× the one typed at this point, as an uncompensated one would"
+" be at this temperature: check that the probe sends its value compensated to 25 °C."
+msgstr ""
+"Sondanın iletkenliği bu noktada girilenin %(ratio)s katı; bu sıcaklıkta kompanze edilmemiş bir "
+"değer böyle olurdu: sondanın değerini 25 °C’ye kompanze ederek gönderdiğini kontrol edin."
+
 msgid "The product name, as on the bag, e.g. Nutra Olympic 3 mm."
 msgstr "Ürün adı, torbada yazdığı gibi, örn. Nutra Olympic 3 mm."
 
@@ -22387,6 +22395,13 @@ msgstr "panonun varsayılanı"
 
 msgid "the close view is the full scale here: the water is far past a limit"
 msgstr "yakın görünüm burada tam ölçek: su bir sınırın çok ötesinde"
+
+msgid ""
+"the conductivity measured here is beyond the range of PSS-78 (more than 42 ‰), so no salinity is "
+"worked out from it and fresh water’s 0 is not taken; measure the salinity"
+msgstr ""
+"burada ölçülen iletkenlik PSS-78’in aralığının dışında (42 ‰’den fazla), bu yüzden ondan tuzluluk"
+" hesaplanmıyor ve tatlı suyun 0’ı alınmıyor; tuzluluğu ölçün"
 
 msgid "the first 4096 shown"
 msgstr "ilk 4096 gösteriliyor"

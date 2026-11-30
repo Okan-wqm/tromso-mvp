@@ -552,6 +552,28 @@ class OneRuleTests(ReplayCase):
         Tank.objects.filter(pk=self.t1.pk).update(water_origin='salt_added')
         self.assertEqual(salinity_of(self.t2), ('system_sensor', 0.3))
 
+    def test_the_rule_of_the_systems_salinity_costs_the_same_for_any_range(self):
+        """Review 6 of water-owner-keys, N4: the replay and the trail read the rule of the system's salinity once per
+        request (`water_read.system_salinity_rule`: one Context, its answer per day kept), never per frame, hour or
+        day: a range of 40 hours over two days asks the database as often as one of 3 hours."""
+        from sensors import trail
+        hour = timedelta(hours=1)
+
+        def replay(hours):
+            read.deffeyes_frames(self.t1, START, START + hours * hour, hour)
+
+        def trail_of(hours):
+            trail.trail(self.t1, START, START + hours * hour)
+
+        for call in (replay, trail_of):
+            with self.subTest(call=call.__name__):
+                call(2)                                                     # what a first call reads once
+                with CaptureQueriesContext(connection) as short:
+                    call(3)
+                with CaptureQueriesContext(connection) as long:
+                    call(40)
+                self.assertEqual(len(long), len(short))
+
     def test_a_probe_on_the_loop_point_stands_in_for_the_unit(self):
         oxygen = make_channel(self.device, 'oxygen_mg_l')
         bindings.move(self.user, oxygen, point=self.loop, at=START - timedelta(days=1))

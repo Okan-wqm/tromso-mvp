@@ -69,18 +69,22 @@ class SystemProbeTests(SourcesCase):
         self.assertEqual(sample.oxygen_basis_salinity_ppt, D('0.3'))
 
     def test_the_baths_own_salinity_gives_5_87_critical_on_the_write_and_the_read_path(self):
-        """The reviewer's numbers: the bath's own 10 ‰ (typed two hours ago), the system's 0.3 ‰ live: 58 % at 12 °C is
-        5.87 mg/L, critical, typed (its stored basis) and live (its worked-out other unit), never 6.24 OK."""
+        """The reviewer's numbers: the bath's own 10 ‰ (its conductivity, 17 000 µS/cm, typed two hours ago: PSS-78
+        9.99 ‰), the system's 0.3 ‰ live: 58 % at 12 °C is 5.87 mg/L, critical, typed (its stored basis, from its
+        conductivity typed in the row) and live (its worked-out other unit), never 6.24 OK (review 6, N2: the bath's
+        salinity from its own conductivity, so the system's 0.3 ‰ is the only salinity measured as such)."""
         exact = mg_l(58, 12, 10)
         self.assertEqual(exact.quantize(D('0.01')), D('5.87'))
         self.assertGreater(mg_l(58, 12, D('0.3')), 6)
         services.record(self.user, point=self.mid4, measured_at=self.now - timedelta(hours=2), source='manual',
-                        values={SALINITY: D('10.0')})
+                        values={'conductivity_25_us_cm': D('17000')})
         self.on(self.mid4, self.value(PCT, 58.0), self.value(TEMPERATURE, 12.0, channel_no=2))
-        live = self.latest(self.mid4).get(MG_L)
+        live = self.latest(self.mid4).get(PCT).through
         self.assertEqual((live.value, live.judged), (D('5.87'), Status.CRITICAL))
-        typed = self.record(self.mid4, oxygen_saturation_pct='58.0', temperature_c='12.0')
-        self.assertEqual(typed.oxygen_basis_salinity_ppt, D('10.0'))
+        typed = self.record(self.mid4, oxygen_saturation_pct='58.0', temperature_c='12.0',
+                            conductivity_25_us_cm='17000')
+        self.assertEqual((typed.oxygen_basis_salinity_ppt, typed.oxygen_basis_salinity_source),
+                         (D('10.0'), 'conductivity'))
 
     def test_the_systems_salinity_is_never_the_baths_shown_value_nor_its_charts(self):
         """(c) The unit's chosen salinity and its chart: the bath shows none of the system's; T-03 shows it."""
@@ -163,11 +167,12 @@ class WaterFlowTests(WaterTestCase):
 
     def test_a_flow_through_hatchery_keeps_salt_in_its_tank(self):
         system = self.hatchery(System.WaterFlow.FLOW_THROUGH, salted=[self.t2])
-        self.assertEqual((system.water_layout, system.salinity_serves_all, system.salt_reaches_all),
-                         (System.Layout.SEPARATE, False, False))
+        self.assertEqual((system.water_layout, system.salinity_serves_all, system.salt_reaches_all,
+                          system.salinity_serves_unsalted), (System.Layout.FLOW_THROUGH, False, False, True))
         self.assertEqual(read.assumed_salinities([point_of(Tank.objects.get(pk=self.t1.pk))])[self.mid1.pk], D(0))
         self.assertEqual(read.one_water([Tank.objects.get(pk=self.t1.pk)]), [Tank.objects.get(pk=self.t1.pk)])
-        self.assertEqual(self.loops_of(self.t1), [])
+        # its unsalted tank takes the system's salinity (the owner, 2026-11-30: review 6, R6-4), the bath never
+        self.assertEqual((self.loops_of(self.t1), self.loops_of(self.t2)), ([self.loop], []))
 
     def test_a_hatchery_with_nothing_stated_behaves_as_before(self):
         """Not stated: salt counts as reaching every unit (no 0 assumed beside it), no salinity of the system serves."""
@@ -279,4 +284,4 @@ class OneRuleGuardTests(SimpleTestCase):
                 text = ast.unparse(function)
                 if 'tiers(' in text and 'SALINITY' in text:
                     with self.subTest(path=path, function=function.name):
-                        self.assertIn('system_salinity_serves(', text)
+                        self.assertIn('system_salinity_rule(', text)

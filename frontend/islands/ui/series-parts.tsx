@@ -188,10 +188,13 @@ export function linesOf(times: number[], series: Series[], ahead: number | undef
       const time = times[index];
       return time !== undefined && keep(time) ? value : (value === undefined ? undefined : null);
     });
-    const before = part((time) => time <= ahead);
-    const after = part((time) => time >= ahead);
-    const has = (values: (number | null | undefined)[]) => values.some((value) => value !== null && value !== undefined);
-    return [...(has(before) ? [{ of, values: before, ahead: false }] : []), ...(has(after) ? [{ of, values: after, ahead: true }] : [])];
+    // a part is drawn when it has a value on its own side of `ahead` (the moment itself only joins the two)
+    const has = (keep: (time: number) => boolean) => each.values.some((value, index) => {
+      const time = times[index];
+      return value !== null && value !== undefined && time !== undefined && keep(time);
+    });
+    return [...(has((time) => time < ahead) ? [{ of, values: part((time) => time <= ahead), ahead: false }] : []),
+      ...(has((time) => time > ahead) ? [{ of, values: part((time) => time >= ahead), ahead: true }] : [])];
   });
 }
 

@@ -271,7 +271,7 @@ class ChartsCostTests(ChartsTestCase):
         self.assertEqual(cost(), before)
 
 
-class ProtocolCurvesTests(PlanTestCase):
+class ProtocolCurvesTests(ChartsTestCase):
     """Decision 14, drawn: the protocol of two bands of test_production_plan.BetweenBandsTests."""
 
     def two_bands(self, **rules):
@@ -428,10 +428,12 @@ class BatchPlanTests(ChartsTestCase):
         self.assertNotIn('charts', empty)
         keep('harvest-batch-plan-empty-en', {'island': 'list-page', 'props': empty})
         self.assertEqual(self.props(batch='nonsense')['empty']['title'], 'Choose a batch')
-        old = self.page('classic', batch=self.batch.pk).content.decode().replace('ui%3Dclassic', 'ui%3Dnext') \
-            .replace('ui=classic', 'ui=next')
-        new = self.page(batch=self.batch.pk).content.decode()
-        self.assertEqual(unsaid(old, props_of(new, 'list-page'), new_html=new), [])
+        from core.testing import one_moment
+        with one_moment():                    # the two looks rendered on one moment (core.pagesays.clock_held)
+            old = self.page('classic', batch=self.batch.pk).content.decode().replace('ui%3Dclassic', 'ui%3Dnext') \
+                .replace('ui=classic', 'ui=next')
+            new = self.page(batch=self.batch.pk).content.decode()
+            self.assertEqual(unsaid(old, props_of(new, 'list-page'), new_html=new), [])
 
     def test_the_page_costs_the_same_with_two_tanks_and_with_three(self):
         def cost():

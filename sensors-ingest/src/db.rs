@@ -179,11 +179,13 @@ const UPSERT_DEAD: &str = "INSERT INTO sensors_dead_letter (connection_id, devic
      resolved_at = CASE WHEN EXCLUDED.last_at > sensors_dead_letter.resolved_at THEN NULL \
      ELSE sensors_dead_letter.resolved_at END";
 
-/// The status rows, upserted. `kept_lost_at` is stamped by the database whenever `kept_lost` grows (a new row starts
-/// without it: a total carried from other rows is not a loss of now).
+/// The status rows, upserted. `kept_lost_at` is stamped by the database whenever `kept_lost` grows: on a row that has
+/// one, above its own total; on a new row, above every row's (a total carried from other rows is not a loss of now,
+/// a loss before the first heartbeat is).
 const UPSERT_STATUS: &str = "INSERT INTO sensors_ingest_status (connection_id, heartbeat_at, version, connected, \
-     queue_depth, last_commit_at, qos0_dropped, poison_total, kept_unwritten, kept_lost) \
-     SELECT c, now(), v, k, q, CASE WHEN $5 THEN now() END, d, p, w, l \
+     queue_depth, last_commit_at, qos0_dropped, poison_total, kept_unwritten, kept_lost, kept_lost_at) \
+     SELECT c, now(), v, k, q, CASE WHEN $5 THEN now() END, d, p, w, l, \
+     CASE WHEN l > (SELECT coalesce(max(kept_lost), 0) FROM sensors_ingest_status) THEN now() END \
      FROM UNNEST($1::uuid[], $2::text[], $3::bool[], $4::int4[], $6::int8[], $7::int8[], $8::int8[], $9::int8[]) \
      AS u(c, v, k, q, d, p, w, l) \
      ON CONFLICT (connection_id) DO UPDATE SET heartbeat_at = now(), version = EXCLUDED.version, \

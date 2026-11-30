@@ -315,14 +315,26 @@ async fn the_heartbeat_writes_status_without_a_commit_time() {
     assert!(!r.get::<_, bool>(1));
     let c = a.query_one("SELECT qos0_dropped, poison_total FROM sensors_ingest_status", &[]).await.unwrap();
     assert_eq!((c.get::<_, i64>(0), c.get::<_, i64>(1)), (5, 2), "the counters reach the overview");
-    // the kept messages (REVIEW-followups-1 F1-1): a new row carries a total without a time; a growth is stamped
-    let kept = "SELECT kept_unwritten, kept_lost, kept_lost_at IS NOT NULL FROM sensors_ingest_status";
-    let r = a.query_one(kept, &[]).await.unwrap();
-    assert_eq!((r.get::<_, i64>(0), r.get::<_, i64>(1), r.get::<_, bool>(2)), (1, 4, false));
+    // the kept messages (REVIEW-followups-1 F1-1): the first row with a total is stamped (a loss before the first
+    // heartbeat is one); the same total again is not, nor a new row carrying the total the others have; a growth
+    // is stamped
+    let kept = "SELECT kept_unwritten, kept_lost, kept_lost_at FROM sensors_ingest_status WHERE connection_id = $1";
+    let r = a.query_one(kept, &[&s.fx.connection]).await.unwrap();
+    let first: Option<Ts> = r.get(2);
+    assert_eq!((r.get::<_, i64>(0), r.get::<_, i64>(1), first.is_some()), (1, 4, true));
+    let client = ingest(&url).await;
+    let other = Uuid::from_u128(0x0E77);
+    let mut both = st.clone();
+    both.push(Status { connection_id: other, ..st[0].clone() });
+    db::write_status(&client, &both).await.unwrap();
+    let r = a.query_one(kept, &[&s.fx.connection]).await.unwrap();
+    assert_eq!(r.get::<_, Option<Ts>>(2), first, "the same total: no new loss");
+    let r = a.query_one(kept, &[&other]).await.unwrap();
+    assert_eq!(r.get::<_, Option<Ts>>(2), None, "a new row carrying the total is not a loss");
     st[0].kept_lost = 5;
-    db::write_status(&ingest(&url).await, &st).await.unwrap();
-    let r = a.query_one(kept, &[]).await.unwrap();
-    assert_eq!((r.get::<_, i64>(1), r.get::<_, bool>(2)), (5, true));
+    db::write_status(&client, &st).await.unwrap();
+    let r = a.query_one(kept, &[&s.fx.connection]).await.unwrap();
+    assert!(r.get::<_, Option<Ts>>(2) > first, "a growth is stamped");
 }
 
 #[tokio::test]

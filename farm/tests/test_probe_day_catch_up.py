@@ -340,8 +340,9 @@ class AssumptionKeptTests(CatchUpCase):
 
 
 class ExactValuesTests(CatchUpCase):
-    """Temperatures with decimals are kept and come back from the baseline exactly (as text, never a float): days counted
-    at 3.37 °C and closed at 3.37 °C did not move, at once, in steps and across runs."""
+    """Temperatures with decimals are kept and come back from the baseline exactly (as text, never a float): the days
+    counted at the sample's 3.4 °C (a sample keeps one decimal) come back as the withdrawal counted them, and the run
+    cut after its first step ends as at once."""
 
     def setUp(self):
         super().setUp()
@@ -350,6 +351,8 @@ class ExactValuesTests(CatchUpCase):
         self.job(7)
         self.probed('3.37', 6, 5, 4, 3, 2, 1)
         self.treatment = self.treat(self.medicine(degree_days=25), 7, 7)
+        self.counted = self.held()[0].accrual.values       # the days as the withdrawal counted them before the catch-up
+        self.assertEqual(set(self.counted.values()), {Decimal('3.4')})
 
     def test_each_way_and_across_runs(self):
         at_once = self.assert_the_same_each_way()[0]
@@ -357,9 +360,8 @@ class ExactValuesTests(CatchUpCase):
         with self.assertRaises(Killed):
             services.catch_up_probe_days(self.at(1), days=1, budget=1000, clock=Cut())
         kept = ClosingBaseline.objects.get(treatment=self.treatment)
-        self.assertEqual(set(kept.accrual['values'].values()), {'3.37'})
-        self.assertEqual(set(withdrawal.from_kept(kept.settled, kept.accrual).accrual.values.values()),
-                         {Decimal('3.37')})
+        self.assertEqual(set(kept.accrual['values'].values()), {'3.4'})
+        self.assertEqual(withdrawal.from_kept(kept.settled, kept.accrual).accrual.values, self.counted)
         services.catch_up_probe_days(self.at(1), days=2)
         self.assertEqual(self.outcome(), at_once)
 
@@ -398,7 +400,7 @@ class DuringTheCatchUpTests(CatchUpCase):
         long = self.treat(self.medicine('Long', degree_days=60), 7, 7)
         at_once = self.each_way()[None][0]
         services.catch_up_probe_days(self.at(1), days=1, budget=5, clock=Ticking(10))
-        late = self.treat(self.medicine('Late', degree_days=40), 7, 7)
+        late = self.treat(self.medicine('Late', degree_days=80), 7, 7)    # its end shown well after today
         shown_late = withdrawal.end_of(late, self.batch.pk).settled
         services.catch_up_probe_days(self.at(1), days=1, budget=5, clock=Ticking(10))
         self.assertTrue(ClosingBaseline.objects.filter(treatment=late).exists())

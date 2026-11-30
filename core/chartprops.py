@@ -80,13 +80,14 @@ def key(label, colour, style='line'):
 
 
 def chart(key, title, label, *, axis, unit, value_pattern, decimals, series, keys=(), said=(), caption='', empty,
-          span=12, band=None, guides=(), markers=(), spans=(), ahead=None, x_range=None):
+          span=12, band=None, guides=(), markers=(), spans=(), ahead=None, x_range=None, floor=None):
     """A finished chart. Its x axis (`axis`, `time_axis` or `quantity_axis`), its values' unit, pattern and decimals,
     its `series` (`series`) put on one axis here: `times` (every x of every series, in order) and each series' `at` (the
     indexes of its points) and `values`. `band`: (lower series key, upper series key, colour, label) tinted between;
     `guides`: (value, label); `markers`: (x, label, listed: for the pointer only, said elsewhere); `spans`: (from, to,
     label); `ahead`: the x from which a line is the plan ahead (drawn dashed); `x_range`: the x axis's ends (charts on one
-    time axis line up). `label` is the drawing's accessible name, `said` the drawing in words."""
+    time axis line up); `floor`: the lowest the value axis goes (0 for a share or an amount). `label` is the drawing's
+    accessible name, `said` the drawing in words."""
     if span not in SPANS:
         raise ValueError(f'no chart span {span!r}')
     xs = sorted({x for each in series for x, _value in each['points']})
@@ -105,6 +106,7 @@ def chart(key, title, label, *, axis, unit, value_pattern, decimals, series, key
         'markers': [{'at': at, 'label': str(text), 'listed': bool(listed)} for at, text, listed in markers],
         'spans': [{'from': start, 'to': end, 'label': str(text)} for start, end, text in spans],
         'ahead': ahead, 'range': list(x_range) if x_range is not None else None,
+        'floor': None if floor is None else float(floor),
         'keys': list(keys), 'said': [[str(term), str(text)] for term, text in said if text],
         'caption': str(caption), 'empty': str(empty),
     }

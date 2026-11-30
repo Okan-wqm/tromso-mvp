@@ -23,7 +23,7 @@ function Drawn({ chart, locale, readout }: { chart: FinishedChart; locale: strin
           locale={locale} readout={readout} emptyLabel={chart.empty} markers={markers} guides={chart.guides} spans={chart.spans}
           {...(chart.axis.kind === 'time' ? { zone: chart.axis.zone, daily: Boolean(chart.axis.daily) } : {})} {...(axis ? { axis } : {})}
           {...(chart.ahead !== null ? { ahead: chart.ahead } : {})} {...(chart.range ? { range: chart.range } : {})}
-          {...(envelope ? { envelope } : {})} />
+          {...(envelope ? { envelope } : {})} {...(typeof chart.floor === 'number' ? { floor: chart.floor } : {})} />
       </ChartFrame>
     </Plate>
   );

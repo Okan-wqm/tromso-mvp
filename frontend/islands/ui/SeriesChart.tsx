@@ -77,6 +77,8 @@ export interface SeriesChartProps {
   pattern?: string;
   /** the times are whole days: the time axis ticks whole days, never hours between them */
   daily?: boolean;
+  /** the lowest the value axis goes (0 for a share or an amount that is never below it) */
+  floor?: number;
 }
 
 function role(element: Element, name: string): string {
@@ -96,18 +98,19 @@ const DAY = 86400;
 // month and 365 as a year, so those land on the first of the month and of the year on the site's clock)
 const DAY_STEPS = [DAY, 2 * DAY, 3 * DAY, 7 * DAY, 14 * DAY, 30 * DAY, 60 * DAY, 90 * DAY, 180 * DAY, 365 * DAY];
 
-/** The value axis's width for its longest figure in the tick's font ("10,400" never runs into the axis's label). */
+/** The value axis's width for its longest figure in the tick's font ("10,400" never runs into the axis's label), never
+ *  narrower than uPlot's own (50 px). */
 function valuesWidth(font: string, texts: string[]): number {
   const context = document.createElement('canvas').getContext('2d');
   if (!context) return 50;
   context.font = font;
-  return Math.ceil(Math.max(...texts.map((text) => context.measureText(text).width))) + 18;
+  return Math.max(50, Math.ceil(Math.max(...texts.map((text) => context.measureText(text).width))) + 26);
 }
 const NO_SPANS: Span[] = [];
 
 export function SeriesChart({ times, series, unit, emptyLabel, height = 220, envelope, zones = NO_ZONES, limits = NO_LIMITS,
   gaps = NO_GAPS, gapLabel = '', markers = NO_MARKERS, marksListed = false, range, zone, decimals, ahead, guides = NO_GUIDES,
-  spans = NO_SPANS, axis, readout, locale, pattern = '{}', daily = false }: SeriesChartProps) {
+  spans = NO_SPANS, axis, readout, locale, pattern = '{}', daily = false, floor }: SeriesChartProps) {
   const box = useRef<HTMLDivElement>(null);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
@@ -123,7 +126,10 @@ export function SeriesChart({ times, series, unit, emptyLabel, height = 220, env
     const axisFont = `600 ${role(element, '--fs-chart-axis')} ${face}`;
     const status = { warning: role(element, '--chart-warn'), critical: role(element, '--chart-crit') };
     const stale = role(element, '--chart-stale');
-    const [low, high] = extent(series, envelope, [...limits, ...guides]);
+    const [lowest, high] = extent(series, envelope, [...limits, ...guides]);
+    const low = floor !== undefined ? Math.max(lowest, floor) : lowest;
+    // a quantity's axis runs over the values' own x (a log scale would round it out to the next power of ten)
+    const xs = axis && times.length ? [times[0] ?? 0, times[times.length - 1] ?? 0] as [number, number] : undefined;
     const lines = linesOf(times, series, ahead);
     const shade = (u: uPlot, colour: string, alpha: number, x0: number, x1: number, y0: number, y1: number) => {
       const ctx = u.ctx;
@@ -269,12 +275,13 @@ export function SeriesChart({ times, series, unit, emptyLabel, height = 220, env
       ...(zone && !axis ? { tzDate: (seconds: number) => uPlot.tzDate(new Date(seconds * 1000), zone) } : {}),
       scales: {
         x: { time: !axis, ...(axis?.scale === 'asinh' ? { distr: 4 as const, asinh: 1, log: 10 as const } : {}),
-          ...(range ? { range: (): uPlot.Range.MinMax => [range[0], range[1]] } : {}) },
+          ...(range ? { range: (): uPlot.Range.MinMax => [range[0], range[1]] }
+            : xs ? { range: (): uPlot.Range.MinMax => [xs[0], xs[1]] } : {}) },
         y: { range: (): uPlot.Range.MinMax => [low, high] },
       },
       axes: [
         axis ? { stroke: ink, font: tick, labelFont: axisFont, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 },
-          space: 56, label: axis.unit, values: (_u: uPlot, splits: number[]) => splits.map((split) => figure(split, axis.decimals, locale ?? 'en')) }
+          space: 56, label: axis.unit, values: (_u: uPlot, splits: (number | null)[]) => splits.map((split) => (split === null ? '' : figure(split, axis.decimals, locale ?? 'en'))) }
           : { stroke: ink, font: tick, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, space: 64,
             ...(daily ? { incrs: DAY_STEPS } : {}),
             values: (_u: uPlot, splits: number[]) => splits.map((split) => clockText(split, zone)) },
@@ -304,7 +311,7 @@ export function SeriesChart({ times, series, unit, emptyLabel, height = 220, env
     resize.observe(element);
     return () => { resize.disconnect(); chart.destroy(); };
   }, [times, series, unit, height, empty, envelope, zones, limits, gaps, gapLabel, markers, range, zone, decimals, ahead, guides,
-    spans, axis, readout, locale, daily]);
+    spans, axis, readout, locale, daily, floor]);
   if (empty) return <p className="ui-empty-text ui-chart-empty">{emptyLabel}</p>;
   const said = readout !== undefined && hovered !== null
     ? readoutText(hovered, times, series, (value) => figure(value, decimals ?? 2, locale ?? 'en', pattern),

@@ -38,6 +38,8 @@ export interface FinishedChart {
   spans: Span[];
   ahead: number | null;
   range: [number, number] | null;
+  /** the lowest the value axis goes (a share or an amount: 0); null: the values' own */
+  floor?: number | null;
   keys: { label: string; colour: SeriesColour | null; style: ChartStyle | 'band' }[];
   said: [string, string][];
   caption: string;

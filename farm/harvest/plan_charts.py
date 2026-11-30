@@ -246,7 +246,7 @@ def _feed(drawing):
         'given': feed_kg(curve.feed_kg), 'eaten': feed_kg(curve.eaten_kg), 'uneaten': feed_kg(curve.uneaten_kg)}
         if days_ahead else '')
     return [
-        drawing.chart('feed', _('Feed a day'), unit='kg', value_pattern=C.pattern(_('%(value)s kg')), decimals=decimals,
+        drawing.chart('feed', _('Feed a day'), unit='kg', floor=0, value_pattern=C.pattern(_('%(value)s kg')), decimals=decimals,
                       series=[C.series('given', words.FEED_GIVEN, 1, 'line', given),
                               C.series('eaten', words.EATEN, 2, 'line', eaten)] if days_ahead else [],
                       band=('eaten', 'given', 3, words.UNEATEN) if days_ahead else None, span=6, fasting=True,

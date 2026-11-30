@@ -164,7 +164,7 @@ def charts(batch, made, plan):
     uses = feed_uses(point for part in made for point in part.points)
     feed_said = '; '.join(f'{use.feed.name}: {feed_kg(use.kg)}' for use in uses)
     feed = C.chart('batch-feed', _('Feed a day by feed, the batch'), f"{_('Feed a day by feed, the batch')} · {place}",
-                   axis=C.time_axis(zone, daily=True), unit='kg', value_pattern=C.pattern(_('%(value)s kg')), decimals=2,
+                   axis=C.time_axis(zone, daily=True), unit='kg', floor=0, value_pattern=C.pattern(_('%(value)s kg')), decimals=2,
                    series=feed_series, keys=feed_keys, span=6, empty=empty, said=[(_('Feed by feed'), feed_said)],
                    caption=_('Each day ahead, the feed of the protocol’s band at the fish’s weight in every unit, '
                              'added up per feed product; a fasting day gives none.'))

@@ -21,7 +21,7 @@ def _anchor_note(used, text):
     return f'{band_range(used.band.min_weight_g, used.band.max_weight_g)}: {text}'
 
 
-def _chart(protocol, key, title, rule, rule_words, lines, unit, value_pattern, decimals, axis, write):
+def _chart(protocol, key, title, rule, rule_words, lines, unit, value_pattern, decimals, axis, write, floor=None):
     """A chart of one quantity: `lines` as (key, label, colour, [(weight, value)], anchors: [(weight, value, Used)])."""
     series, keys, entered = [], [], []
     for line_key, label, colour, points, anchors in lines:
@@ -35,7 +35,7 @@ def _chart(protocol, key, title, rule, rule_words, lines, unit, value_pattern, d
         entered += [_anchor_note(used, write(value)) for _weight, value, used in anchors]
     keys.append(C.key(words.ENTERED_AT_THE_BANDS_ANCHOR, None, 'points'))
     return C.chart(key, title, f'{title} · {protocol.name}', axis=axis, unit=unit, value_pattern=value_pattern,
-                   decimals=decimals, series=series, keys=keys, span=12 if key == 'sfr' else 6,
+                   decimals=decimals, series=series, keys=keys, span=12 if key == 'sfr' else 6, floor=floor,
                    said=[(words.BETWEEN_THE_BANDS, rule_words), (words.ENTERED_AT_THE_BANDS_ANCHOR, '; '.join(entered))],
                    caption=_('Over the fish’s weight (a scale that spreads the small weights). Between the bands: %(rule)s.')
                    % {'rule': rule_words}, empty=str(words.NO_BAND_YET_USE_ADD_BAND))
@@ -63,9 +63,9 @@ def charts(protocol, table):
                [line('fcr', words.VALUE_USED, 1, lambda each: each.fcr)], 'FCR', '{}', 2, axis, fcr),
         _chart(protocol, 'uneaten', words.UNEATEN_FEED, protocol.uneaten_between, protocol.get_uneaten_between_display(),
                [line('uneaten', words.VALUE_USED, 1, lambda each: each.uneaten_pct)], '%',
-               C.pattern(_('%(value)s %%')), 1, axis, lambda value: percent(value, 1)),
+               C.pattern(_('%(value)s %%')), 1, axis, lambda value: percent(value, 1), floor=0),
         _chart(protocol, 'sfr', _('SFR'), protocol.sfr_between, protocol.get_sfr_between_display(), sfr_lines,
-               '%', C.pattern(_('%(value)s %%')), 3, axis, lambda value: percent(value, 3)),
+               '%', C.pattern(_('%(value)s %%')), 3, axis, lambda value: percent(value, 3), floor=0),
     ]
     return C.charts(_('The values used over the fish’s weight, drawn: %(protocol)s') % {'protocol': protocol.name},
                     items, _('Point at a chart to read the values at a weight.'))

@@ -4826,6 +4826,45 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "feed_plan_margin_days",
+          "field": "feed_plan_margin_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Feed plan"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "feed_plan_default_days",
+          "field": "feed_plan_default_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Feed plan"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "feed_plan_warning_days",
+          "field": "feed_plan_warning_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Feed plan"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -4898,6 +4937,24 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_feed_plan_margin_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_feed_plan_default_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_feed_plan_warning_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_kept",
           "kind": "check",
           "fields": [],
@@ -4964,6 +5021,9 @@
             "assumption_cap_days": "Degree-days",
             "probe_sample_tolerance_c": "Degree-days",
             "plan_batch_cells": "Shift schedule",
+            "feed_plan_margin_days": "Feed plan",
+            "feed_plan_default_days": "Feed plan",
+            "feed_plan_warning_days": "Feed plan",
             "version": ""
           }
         }
@@ -12540,6 +12600,19 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "lead_time_days",
+          "field": "lead_time_days",
+          "type": "smallint",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "FeedForm › Price and notes"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -12678,6 +12751,12 @@
           "kind": "check",
           "fields": [],
           "conditional": false
+        },
+        {
+          "name": "chk_feeds_lead_time",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
         }
       ],
       "screens": {
@@ -12771,6 +12850,7 @@
             "digestible_energy_mj_kg": "Analysis",
             "price_per_kg": "Price and notes",
             "currency": "Price and notes",
+            "lead_time_days": "Price and notes",
             "notes": "Price and notes",
             "version": ""
           }
@@ -21998,6 +22078,19 @@
           "why": ""
         },
         {
+          "name": "lead_time_days",
+          "field": "lead_time_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "SupplierForm › Terms and notes"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "notes",
           "field": "notes",
           "type": "varchar(2000)",
@@ -22068,6 +22161,12 @@
         },
         {
           "name": "chk_suppliers_rating",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_suppliers_lead_time",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -22160,6 +22259,7 @@
             "country": "Address",
             "sites": "Sites",
             "payment_terms": "Terms and notes",
+            "lead_time_days": "Terms and notes",
             "notes": "Terms and notes",
             "version": ""
           }

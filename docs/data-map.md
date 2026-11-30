@@ -605,7 +605,7 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **how it works**: The platform owner's rules, read by core.platform only.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Administration › platform_settings
 - **forms**: `PlatformSettingsForm`
-- **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_kept (check)
+- **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_feed_plan_margin_days (check); chk_platform_settings_feed_plan_default_days (check); chk_platform_settings_feed_plan_warning_days (check); chk_platform_settings_kept (check)
 - **tests that mention it**: `core/testing.py`, `core/tests_kept_rows.py`, `core/tests_platform.py` and 19 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
@@ -630,6 +630,9 @@ The rules the platform owner (the customer the platform is given to) sets for th
 | probe_sample_tolerance_c | numeric(3, 1) |  |  | PlatformSettingsForm › Degree-days |
 | plan_horizon_days | smallint |  |  | PlatformSettingsForm › Plans |
 | plan_batch_cells | smallint |  |  | PlatformSettingsForm › Shift schedule |
+| feed_plan_margin_days | smallint |  |  | PlatformSettingsForm › Feed plan |
+| feed_plan_default_days | smallint |  |  | PlatformSettingsForm › Feed plan |
+| feed_plan_warning_days | smallint |  |  | PlatformSettingsForm › Feed plan |
 
 <a id="coreprofile"></a>
 ### core.Profile (`profiles`)
@@ -1322,7 +1325,7 @@ A feed the farm uses: its maker, what it is made for, its pellet and its analysi
 - **read**: feeds tab (`/feeds/`)
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › feeds
 - **forms**: `FeedForm`
-- **constraints**: uq_feeds_code_live (unique: code); uq_feeds_name_live (unique: name); chk_feeds_code (check); chk_feeds_feed_type (check); chk_feeds_feed_form (check); chk_feeds_buoyancy (check); chk_feeds_status (check); chk_feeds_pellet_size (check); chk_feeds_protein_pct (check); chk_feeds_fat_pct (check); chk_feeds_nfe_pct (check); chk_feeds_fibre_pct (check); chk_feeds_ash_pct (check); chk_feeds_moisture_pct (check); chk_feeds_phosphorus_pct (check); chk_feeds_gross_energy_mj_kg (check); chk_feeds_digestible_energy_mj_kg (check); chk_feeds_fractions (check); chk_feeds_phosphorus_in_ash (check); chk_feeds_digestible_energy (check); chk_feeds_price (check); chk_feeds_price_currency (check)
+- **constraints**: uq_feeds_code_live (unique: code); uq_feeds_name_live (unique: name); chk_feeds_code (check); chk_feeds_feed_type (check); chk_feeds_feed_form (check); chk_feeds_buoyancy (check); chk_feeds_status (check); chk_feeds_pellet_size (check); chk_feeds_protein_pct (check); chk_feeds_fat_pct (check); chk_feeds_nfe_pct (check); chk_feeds_fibre_pct (check); chk_feeds_ash_pct (check); chk_feeds_moisture_pct (check); chk_feeds_phosphorus_pct (check); chk_feeds_gross_energy_mj_kg (check); chk_feeds_digestible_energy_mj_kg (check); chk_feeds_fractions (check); chk_feeds_phosphorus_in_ash (check); chk_feeds_digestible_energy (check); chk_feeds_price (check); chk_feeds_price_currency (check); chk_feeds_lead_time (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_erasure.py` and 50 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
@@ -1356,6 +1359,7 @@ A feed the farm uses: its maker, what it is made for, its pellet and its analysi
 | price_per_kg | numeric(10, 2) | yes |  | FeedForm › Price and notes |
 | currency | varchar(3) |  |  | FeedForm › Price and notes |
 | notes | varchar(2000) |  |  | FeedForm › Price and notes |
+| lead_time_days | smallint | yes |  | FeedForm › Price and notes |
 
 <a id="farmhandlingacknowledgement"></a>
 ### farm.HandlingAcknowledgement (`handling_acknowledgements`)
@@ -2156,7 +2160,7 @@ A company the farm buys from: what it supplies (goods, live fish, services), how
 - **read**: suppliers tab (`/suppliers/`)
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › suppliers
 - **forms**: `SupplierForm`
-- **constraints**: uq_suppliers_code_live (unique: code); uq_suppliers_name_live (unique: name); uq_suppliers_organisation_number_live (unique: organisation_number); chk_suppliers_code (check); chk_suppliers_organisation_number (check); chk_suppliers_supplies (check); chk_suppliers_supplies_not_empty (check); chk_suppliers_status (check); chk_suppliers_rating (check)
+- **constraints**: uq_suppliers_code_live (unique: code); uq_suppliers_name_live (unique: name); uq_suppliers_organisation_number_live (unique: organisation_number); chk_suppliers_code (check); chk_suppliers_organisation_number (check); chk_suppliers_supplies (check); chk_suppliers_supplies_not_empty (check); chk_suppliers_status (check); chk_suppliers_rating (check); chk_suppliers_lead_time (check)
 - **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/test_batch_details.py` and 14 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
@@ -2184,6 +2188,7 @@ A company the farm buys from: what it supplies (goods, live fish, services), how
 | city | varchar(100) |  |  | SupplierForm › Address |
 | country | varchar(100) |  |  | SupplierForm › Address |
 | payment_terms | varchar(100) |  |  | SupplierForm › Terms and notes |
+| lead_time_days | smallint |  |  | SupplierForm › Terms and notes |
 | notes | varchar(2000) |  |  | SupplierForm › Terms and notes |
 
 <a id="farmsystem"></a>

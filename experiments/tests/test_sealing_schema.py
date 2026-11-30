@@ -152,7 +152,9 @@ class BookingTests(SchemaCase):
         Tank.objects.filter(pk=self.tanks[4].pk).update(system=free)
 
     def test_a_past_booking_frees_the_system(self):
-        self.booking(first=-30, last=-1)
+        # Past by the database's own day (the guard, tank_system_booked, asks current_date), not the code's
+        today = database_now().date()
+        self.booking(first=(today - self.today).days - 30, last=(today - self.today).days - 1)
         Tank.objects.filter(pk=self.tanks[2].pk).update(system=None)
 
 

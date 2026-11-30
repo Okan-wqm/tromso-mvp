@@ -611,3 +611,28 @@ async fn a_resolved_dead_letter_opens_again_when_its_message_comes_back_later() 
     assert_eq!(count(&a, resolved).await, 0);
     assert_eq!(count(&a, "SELECT count::int8 FROM sensors_dead_letter").await, 3);
 }
+
+#[tokio::test]
+async fn an_unclean_ends_waiting_messages_are_counted_once_at_the_start() {
+    // REVIEW-followups-2 F2-6: the start counts the messages an unclean end left waiting, and in the same statement sets
+    // every row to the new total and none waiting, so a second start (a crash before the first heartbeat) does not
+    // count them again
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let s = setup(&a).await;
+    a.execute(
+        "INSERT INTO sensors_ingest_status (connection_id, heartbeat_at, kept_unwritten, kept_lost) \
+         VALUES ($1, now(), 5, 1)",
+        &[&s.fx.connection],
+    )
+    .await
+    .unwrap();
+    let c = ingest(&url).await;
+    let first = db::status_counters(&c).await.unwrap();
+    assert_eq!((first.kept_lost, first.unclean), (6, 5));
+    let r = a.query_one("SELECT kept_unwritten, kept_lost FROM sensors_ingest_status", &[]).await.unwrap();
+    assert_eq!((r.get::<_, i64>(0), r.get::<_, i64>(1)), (0, 6), "counted on the rows, none waiting");
+    let again = db::status_counters(&c).await.unwrap();
+    assert_eq!((again.kept_lost, again.unclean), (6, 0), "not counted twice");
+}

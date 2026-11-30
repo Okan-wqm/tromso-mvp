@@ -416,10 +416,14 @@ async fn the_heartbeat_keeps_the_status_fresh_while_idle() {
 impl Harness {
     /// A message kept from a discarded broker session (no acknowledgement: its only copy is this one), of `generation`.
     async fn send_kept(&self, generation: u64, t: Ts) {
+        self.send_kept_value(generation, t, 1.0).await;
+    }
+
+    async fn send_kept_value(&self, generation: u64, t: Ts, value: f64) {
         let msg = Msg {
             connection_id: self.conn,
             topic: "zz/plc".into(),
-            payload: serde_json::to_vec(&body(t, 1.0)).unwrap(),
+            payload: serde_json::to_vec(&body(t, value)).unwrap(),
             received_at: t,
         };
         let kept = Some(Kept::new(Some(self.shared.clone())));
@@ -570,4 +574,113 @@ async fn a_database_failure_says_the_kept_messages_it_loses() {
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     assert_eq!(log.kept_lost_said(), 3, "each loss said with its count");
     h.stop().await;
+}
+
+#[tokio::test]
+async fn a_frozen_row_of_a_connection_no_longer_written_is_not_an_unclean_end() {
+    // REVIEW-followups-2 F2-2: a connection taken out of the configuration keeps its last row, written by an earlier
+    // run; its waiting figure is not this ingest's last one, so the start counts only the last writer's rows (as the
+    // heartbeat reads only fresh ones)
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let (fx, _) = plc(&a).await;
+    a.execute(
+        "INSERT INTO sensors_ingest_status (connection_id, heartbeat_at, connected, kept_unwritten) \
+         VALUES ($1, now() - interval '1 hour', true, 5), ($2, now() - interval '1 minute', false, 0)",
+        &[&Uuid::from_u128(0xF20), &fx.connection],
+    )
+    .await
+    .unwrap();
+    let log = Captured::default();
+    let _logging = log.start();
+    let mut h = start(settings(&url), fx.connection);
+    h.ready().await;
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    let r = a
+        .query_one(
+            "SELECT kept_lost, kept_lost_at IS NOT NULL FROM sensors_ingest_status WHERE connection_id = $1",
+            &[&fx.connection],
+        )
+        .await
+        .unwrap();
+    assert_eq!((r.get::<_, i64>(0), r.get::<_, bool>(1)), (0, false), "no loss counted");
+    assert_eq!(log.kept_lost_said(), 0);
+    h.stop().await;
+}
+
+#[tokio::test]
+async fn the_status_committed_with_a_batch_counts_its_kept_messages_written() {
+    // REVIEW-followups-2 F2-3: the status row a batch commits with is the figure a crash right after leaves; it said the
+    // batch's own kept messages waiting, though that very transaction stores them, so the next start counted them lost
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let (fx, _) = plc(&a).await;
+    let mut s = settings(&url);
+    s.heartbeat = std::time::Duration::from_secs(3600); // only the batch writes the status after the first tick
+    let mut h = start(s, fx.connection);
+    let (g, _) = h.ready().await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let parked = Kept::new(Some(h.shared.clone())); // one kept message still on its reader
+    let commits = h.shared.commits.load(Ordering::SeqCst);
+    h.send_kept(g, t0()).await;
+    for _ in 0..200 {
+        if h.shared.commits.load(Ordering::SeqCst) > commits {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let waiting: i64 = a
+        .query_one("SELECT kept_unwritten FROM sensors_ingest_status WHERE connection_id = $1", &[&fx.connection])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(waiting, 1, "the parked one waits; the one this batch stored does not");
+    h.stop().await;
+    drop(parked);
+}
+
+#[tokio::test]
+async fn a_kept_message_refused_with_its_dead_letter_too_is_lost_not_written() {
+    // REVIEW-followups-2 F2-6 (F1-7): nothing of it is stored, and no broker has it
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let (fx, _) = plc(&a).await;
+    a.batch_execute(
+        "CREATE OR REPLACE FUNCTION zz_poison() RETURNS trigger AS $$ BEGIN \
+         RAISE EXCEPTION 'poison' USING ERRCODE = '23514'; END $$ LANGUAGE plpgsql; \
+         DROP TRIGGER IF EXISTS zz_poison ON sensors_reading; \
+         CREATE TRIGGER zz_poison BEFORE INSERT ON sensors_reading FOR EACH ROW WHEN (NEW.value = 666) \
+         EXECUTE FUNCTION zz_poison(); \
+         DROP TRIGGER IF EXISTS zz_poison_letter ON sensors_dead_letter; \
+         CREATE TRIGGER zz_poison_letter BEFORE INSERT ON sensors_dead_letter FOR EACH ROW \
+         WHEN (NEW.reason = 'bad_value') EXECUTE FUNCTION zz_poison();",
+    )
+    .await
+    .unwrap();
+    let log = Captured::default();
+    let _logging = log.start();
+    let mut h = start(settings(&url), fx.connection);
+    let (g, _) = h.ready().await;
+    let poison = h.shared.poison.load(Ordering::SeqCst);
+    h.send_kept_value(g, t0(), 666.0).await;
+    for _ in 0..200 {
+        if h.shared.poison.load(Ordering::SeqCst) > poison {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let shared = h.shared.clone();
+    h.stop().await;
+    a.batch_execute(
+        "DROP TRIGGER zz_poison ON sensors_reading; DROP TRIGGER zz_poison_letter ON sensors_dead_letter; \
+         DROP FUNCTION zz_poison()",
+    )
+    .await
+    .unwrap();
+    assert_eq!(shared.poison.load(Ordering::SeqCst), poison + 1);
+    assert_eq!((shared.kept_lost.load(Ordering::SeqCst), shared.stripped.load(Ordering::SeqCst)), (1, 0));
+    assert_eq!(log.kept_lost_said(), 1, "said where it is dropped");
 }

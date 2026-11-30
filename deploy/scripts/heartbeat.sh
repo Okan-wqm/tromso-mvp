@@ -17,7 +17,7 @@
 #   disk        the disk Docker keeps its volumes on below HEARTBEAT_DISK_PERCENT (80) %
 #   certificates  the console's and the broker's certificate valid for HEARTBEAT_CERT_DAYS (21) days more
 #   backup      the backup service healthy: its last dump, base backup and ship done and none overdue, its archiver ok
-#   timescaledb the database's own jobs (compression, retention, the rollups' refresh): none whose last run failed, none
+#   timescaledb the database's own jobs (compression, the rollups' refresh): none whose last run failed, none
 #               switched off, none more than HEARTBEAT_JOB_LATE_MINUTES (60) past its start (the scheduler not
 #               running, or out of background workers: docs/ops/upgrade.md), none running for longer than that (a run
 #               that hangs, or one cut off without a word); the disk budget depends on them

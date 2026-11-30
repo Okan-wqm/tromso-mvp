@@ -456,13 +456,18 @@ heartbeat() {
   psql_as balik_owner db_owner_password "SELECT delete_job($job)" > /dev/null
   psql_as balik_owner db_owner_password "DROP PROCEDURE stack_job_fails(int, jsonb)"
   COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh
-  say "the scheduler stopped and the readings' retention past its start: named late; started again, it runs and it is green"
-  job=$(psql_as balik_backup db_backup_password "SELECT job_id FROM timescaledb_information.jobs
-    WHERE proc_name = 'policy_retention' AND hypertable_name = 'sensors_reading'")
-  [ -n "$job" ] || { echo "FAIL: no retention policy on sensors_reading"; exit 1; }
+  # The readings' own policy job (sensor data is never dropped by age: its compression), past its start with the
+  # scheduler stopped.
+  say "the scheduler stopped and the readings' policy job past its start: named late; started again, it runs and it is green"
+  local proc
+  read -r job proc <<EOF
+$(psql_as balik_backup db_backup_password "SELECT job_id || ' ' || proc_name FROM timescaledb_information.jobs
+    WHERE proc_name LIKE 'policy_%' AND hypertable_name = 'sensors_reading' ORDER BY job_id LIMIT 1")
+EOF
+  [ -n "$job" ] || { echo "FAIL: no policy job on sensors_reading"; exit 1; }
   psql_as postgres postgres_password "SELECT _timescaledb_functions.stop_background_workers()"
   psql_as balik_owner db_owner_password "SELECT alter_job($job, next_start => now() - interval '2 hours')" > /dev/null
-  heartbeat_red "^FAIL  timescaledb: .*job $job policy_retention on sensors_reading: not run since its start" \
+  heartbeat_red "^FAIL  timescaledb: .*job $job $proc on sensors_reading: not run since its start" \
     "the late job, by name"
   psql_as postgres postgres_password "SELECT _timescaledb_functions.start_background_workers()"
   for _ in $(seq 1 60); do

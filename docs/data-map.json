@@ -6115,6 +6115,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_design.py",
@@ -6703,6 +6704,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_change_token.py",
@@ -7343,6 +7345,7 @@
         "left_out": false
       },
       "tests": [
+        "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_amend.py",
@@ -7616,6 +7619,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_change_token.py",
@@ -8514,6 +8518,7 @@
         "core/tests_formpanels.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
+        "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_amend.py",

@@ -29,14 +29,17 @@ THE NEED, by hand (kg; a day's feed = weight at the day's start × 10 % × fish 
     Tromso F2: D0 22.1 · D1 22.1 · D2 13.31 · D3 14.641 · D4 16.1051 = 88.2561
     Tromso F3: D2 11 · D3 12.08772102 · D4 13.28299995       = 36.37072097
 
-THE PLAN, by hand (projected stock at each day's end = on hand − need to that day):
-  Bergen F1 (40): 25, 10, −6.5 → runs out D2 (2 days left); its own 5 days: order by D−3 → CRITICAL (order now)
+THE PLAN, by hand (projected stock at each day's end = on hand − need to that day, to the last day the feed is eaten;
+order by = runs out − delivery time − the order margin, 1 day here):
+  Bergen F1 (40): 25, 10, −6.5 → runs out D2 (2 days left), last eaten D2; its own 5 days: order by D2 − 5 − 1 = D−4 →
+             CRITICAL (order now)
   Bergen F2 (40): 40, 40, 40, 21.85, 8.54, −6.101 → runs out D5; below the 30 kg reorder level on D3; the supplier's
-             3 days: order by D2 → WARNING (within 7 days)
-  Tromso F3 (never delivered): 0, 0, −11, … → runs out D2; order by D−1 → CRITICAL (never delivered)
-  Tromso F2 (100): 77.9, 55.8, 42.49, 27.849, 11.7439 → not out by D4, its horizon → OK
+             3 days: order by D5 − 3 − 1 = D1 → WARNING (within 7 days: "Order within 1 day.")
+  Tromso F3 (never delivered): 0, 0, −11, … → runs out D2; order by D2 − 3 − 1 = D−2 → CRITICAL (order now; "never
+             delivered" said beside the stock)
+  Tromso F2 (100): 77.9, 55.8, 42.49, 27.849, 11.7439 → not out by D4, its last day eaten → OK
   Tromso F1 (10, needed by no batch there) → OK, not needed
-  Most urgent first: Bergen F1 (order by D−3), Tromso F3 (D−1), Bergen F2 (warning), then Tromso Grower 4, Tromso Start 2."""
+  Most urgent first: Bergen F1 (order by D−4), Tromso F3 (D−2), Bergen F2 (warning), then Tromso Grower 4, Tromso Start 2."""
 import csv
 import io
 import time as clock
@@ -85,7 +88,8 @@ class FeedPlanWorld:
         self.user = get_user_model().objects.create_user('ola', 'ola@example.com', 'eski-sifre-123')
         self.user.groups.add(role('Planner', *STOCK_KEEPER, *READER))
         self.client.force_login(self.user)
-        PlatformSettings.objects.update(feed_plan_margin_days=2, feed_plan_default_days=4, feed_plan_warning_days=7)
+        PlatformSettings.objects.update(feed_plan_margin_days=2, feed_plan_default_days=4, feed_plan_warning_days=7,
+                                        feed_plan_order_margin_days=1)
         self.bergen = Site.objects.create(name='Bergen', code='BG', timezone='UTC')
         self.tromso = Site.objects.create(name='Tromso', code='TR', timezone='UTC')
         hall = ProductionDepartment.objects.create(site=self.bergen, name='Hall A', code='HA')
@@ -196,7 +200,9 @@ class NeedTests(FeedPlanWorld, TestCase):
     def test_the_plain_need_is_for_a_service_ids_as_text_and_the_same_kilos(self):
         need = feed_plan.need()
         plain = need.plain()
-        self.assertEqual(plain['rules'], {'margin_days': 2, 'default_days': 4, 'warning_days': 7})
+        self.assertEqual(plain['rules'], {'margin_days': 2, 'default_days': 4, 'warning_days': 7,
+                                          'order_margin_days': 1})
+        self.assertTrue(plain['complete'])                 # no batch is left out: none is in confidential work
         self.assertEqual(sum((row['kg'] for row in plain['rows']), D(0)),
                          sum((kg for days in need.by_site_feed_day().values() for kg in days.values()), D(0)))
         first = plain['rows'][0]
@@ -219,20 +225,21 @@ class PlanTests(FeedPlanWorld, TestCase):
         plan = feed_plan.plan()
         d = self.ahead
         f1 = self.line(plan, self.bergen, self.f1)
-        self.assertEqual([each.stock_kg for each in f1.days], [D(25), D(10), D('-6.5'), D('-6.5'), D('-6.5'),
-                                                             D('-6.5')])
-        self.assertEqual((f1.on_hand, f1.need_today, f1.need_kg, f1.runs_out, f1.days_left, f1.lead.days,
+        # to the last day it is eaten (D2: batch A eats Grower 4 from 120 g on), not to the batches' last day (FP1-5)
+        self.assertEqual([each.stock_kg for each in f1.days], [D(25), D(10), D('-6.5')])
+        self.assertEqual((f1.on_hand, f1.need_today, f1.need_kg, f1.runs_out, f1.days_left, f1.horizon, f1.lead.days,
                           f1.lead.source, f1.order_by, f1.status),
-                         (D(40), D(15), D('46.5'), d(2), 2, 5, 'feed', d(-3), 'critical'))
+                         (D(40), D(15), D('46.5'), d(2), 2, d(2), 5, 'feed', d(-4), 'critical'))
         self.assertEqual(f1.why, 'Order now: the delivery time is longer than the stock lasts.')
         f2 = self.line(plan, self.bergen, self.f2)
         self.assertEqual([each.stock_kg for each in f2.days][3:], [D('21.85'), D('8.54'), D('-6.101')])
         self.assertEqual((f2.need_today, f2.runs_out, f2.below_reorder, f2.reorder_kg, f2.lead.days, f2.lead.source,
                           f2.order_by, f2.status, f2.why),
-                         (D(0), d(5), d(3), D(30), 3, 'supplier', d(2), 'warning', 'Order within 2 days.'))
+                         (D(0), d(5), d(3), D(30), 3, 'supplier', d(1), 'warning', 'Order within 1 day.'))
         f3 = self.line(plan, self.tromso, self.f3)
         self.assertEqual((f3.on_hand, f3.stocked, f3.runs_out, f3.order_by, f3.status, f3.why),
-                         (D(0), False, d(2), d(-1), 'critical', 'Needed, and never delivered to the store.'))
+                         (D(0), False, d(2), d(-2), 'critical', 'Order now: the delivery time is longer than the stock '
+                                                                'lasts.'))
         tf2 = self.line(plan, self.tromso, self.f2)
         self.assertEqual([each.stock_kg for each in tf2.days], [D('77.9'), D('55.8'), D('42.49'), D('27.849'),
                                                               D('11.7439')])
@@ -256,8 +263,8 @@ class PlanTests(FeedPlanWorld, TestCase):
         Supplier.objects.filter(pk=self.mill.pk).update(lead_time_days=1)
         plan = feed_plan.plan()
         f2 = self.line(plan, self.bergen, self.f2)
-        self.assertEqual((f2.order_by, f2.lead.source), (self.ahead(4), 'supplier'))
-        self.assertEqual(self.line(plan, self.bergen, self.f1).order_by, self.ahead(-3))    # its own 5 days stand
+        self.assertEqual((f2.order_by, f2.lead.source), (self.ahead(3), 'supplier'))       # D5 − 1 − 1
+        self.assertEqual(self.line(plan, self.bergen, self.f1).order_by, self.ahead(-4))    # its own 5 days stand
 
     def test_the_rules_are_the_platform_settings(self):
         PlatformSettings.objects.update(feed_plan_margin_days=0, feed_plan_warning_days=1)
@@ -265,21 +272,41 @@ class PlanTests(FeedPlanWorld, TestCase):
         # batch A now ends on its target day D3: Bergen's Grower 4 needs 18.15 kg and never runs out
         f2 = self.line(plan, self.bergen, self.f2)
         self.assertEqual((f2.need_kg, f2.runs_out, f2.status), (D('18.15'), None, 'ok'))
-        PlatformSettings.objects.update(feed_plan_margin_days=2)
+        PlatformSettings.objects.update(feed_plan_margin_days=2, feed_plan_order_margin_days=0)
         f2 = self.line(feed_plan.plan(), self.bergen, self.f2)
         self.assertEqual((f2.order_by, f2.status), (self.ahead(2), 'ok'))     # two days out, past the 1-day warning
+        PlatformSettings.objects.update(feed_plan_order_margin_days=2)       # the owner's default
+        f2 = self.line(feed_plan.plan(), self.bergen, self.f2)
+        self.assertEqual((f2.order_by, f2.status), (self.ahead(0), 'critical'))   # D5 − 3 − 2: today
+        # a batch without a target is walked no further than the production plans' horizon (FP1-4)
+        PlatformSettings.objects.update(feed_plan_default_days=3650, plan_horizon_days=7)
+        b = next(stay for stay in feed_plan.need().stays if stay.batch == self.b)
+        self.assertEqual(b.end, self.ahead(7))
 
-    def test_a_plan_that_stops_is_counted_to_its_stop_and_said(self):
-        ProtocolAssignment.objects.filter(unit=self.t4).delete()
+    def test_a_plan_that_stops_is_counted_to_its_stop_said_and_its_rows_warned(self):
+        ProtocolAssignment.objects.filter(unit=self.t3).delete()
         plan = feed_plan.plan()
         [stopped] = [stay for stay in plan.need.stays if stay.why]
-        self.assertEqual((stopped.unit, stopped.end, stopped.today_kg), (self.t4, self.today, {}))
+        # T-03's fish have no protocol: today's meals and every day ahead are not counted, and its site's rows say so
+        self.assertEqual((stopped.unit, stopped.end, stopped.today_kg), (self.t3, self.today, {}))
         self.assertEqual(stopped.why, f'Counted to {shown(self.today)} only: No protocol is assigned to these fish.')
         tf2 = self.line(plan, self.tromso, self.f2)
-        self.assertEqual((tf2.need_kg, tf2.incomplete), (D(20), (stopped,)))
+        self.assertEqual((tf2.need_kg, tf2.incomplete, tf2.status, tf2.why),
+                         (D('68.2561'), (stopped,), 'warning', 'Incomplete: a batch here is not counted to its horizon.'))
         self.assertEqual(self.line(plan, self.bergen, self.f2).incomplete, ())
 
-    def test_status_rules_out_today_and_no_delivery_time(self):
+    def test_a_stop_inside_the_safety_margin_is_no_gap(self):
+        # batch C reaches its 140 g target on D2 (146.41 g); a last band ending at 150 g stops it on D4 (161.05 g after
+        # D3): inside the margin, after the target, said as a note, never as "incomplete" (FP1-6)
+        ProtocolBand.objects.filter(protocol__name='Salmon', min_weight_g=120).update(max_weight_g=D(150))
+        plan = feed_plan.plan()
+        c = next(stay for stay in plan.need.stays if stay.batch == self.c)
+        self.assertEqual((c.reached, c.end, c.why), (self.ahead(2), self.ahead(3), ''))
+        self.assertTrue(c.margin_why.startswith(f'Fed on to {shown(self.ahead(3))} only: '), c.margin_why)
+        tf2 = self.line(plan, self.tromso, self.f2)
+        self.assertEqual((tf2.incomplete, tf2.status), ((), 'ok'))
+
+    def test_the_status_follows_the_order_by_day(self):
         line = feed_plan.Line(self.bergen, self.f2, self.today, D(5), True, days=(
             feed_plan.Day(self.today, D(6), D(-1)),))
         self.assertEqual((line.runs_out, line.days_left, line.status, line.why),
@@ -292,9 +319,16 @@ class PlanTests(FeedPlanWorld, TestCase):
         line = feed_plan.Line(self.bergen, self.f2, self.today, D(5), True, days=(
             feed_plan.Day(self.today, D(1), D(4)), feed_plan.Day(self.ahead(1), D(1), D(3))))
         self.assertEqual((line.runs_out, line.days_left, line.status, line.why), (None, None, 'ok', ''))
-        held = feed_plan.Line(self.bergen, self.f2, self.today, D(0), True, days=(
-            feed_plan.Day(self.today, D(1), D(-1)),))
-        self.assertEqual(held.why, 'Needed, and none on hand at this site.')
+        # nothing on hand and first needed on D20: order by D20 − 3 − 1 = D16, past the 7 warning days: not red today
+        far = tuple([feed_plan.Day(self.ahead(day), D(0), D(0)) for day in range(20)] + [
+            feed_plan.Day(self.ahead(20), D(4), D(-4))])
+        line = feed_plan.Line(self.bergen, self.f2, self.today, D(0), False, days=far, order_margin_days=1)
+        self.assertEqual((line.runs_out, line.order_by, line.status, line.why), (self.ahead(20), self.ahead(16), 'ok', ''))
+        # first needed on D8: order by D4, within the 7 warning days
+        near = tuple([feed_plan.Day(self.ahead(day), D(0), D(0)) for day in range(8)] + [
+            feed_plan.Day(self.ahead(8), D(4), D(-4))])
+        line = feed_plan.Line(self.bergen, self.f2, self.today, D(0), False, days=near, order_margin_days=1)
+        self.assertEqual((line.order_by, line.status, line.why), (self.ahead(4), 'warning', 'Order within 4 days.'))
 
 
 @override_settings(ISLANDS_MANIFEST=MANIFEST)
@@ -321,9 +355,9 @@ class PageTests(FeedPlanWorld, TestCase):
             # a notice's lines, never its dict's own items (the template reads them by key)
             self.assertNotIn('(&#x27;tone&#x27;', html)
             self.assertIn(f'<li>T-03 · {self.b.code}</li>' if look == 'classic' else f'T-03 · {self.b.code}', said)
-            for text in ('Start 2', 'Order now: the delivery time is longer than the stock lasts.', '46.5 kg',
-                         shown(self.ahead(2)), shown(self.ahead(-3)), '5 days', 'this feed', 'supplier',
-                         'Needed, and never delivered to the store.', 'Order within 2 days.',
+            for text in ('Start\xa02', 'Order now: the delivery time is longer than the stock lasts.', '46.5 kg',
+                         shown(self.ahead(2)), shown(self.ahead(-4)), '5 days', 'this feed', 'supplier',
+                         'Never delivered to the store', 'Order within 1 day.',
                          f'Below the reorder level on {shown(self.ahead(3))}', 'Beyond the horizon', 'Not needed',
                          'Orders not delivered yet are not counted', 'has no target weight: counted over 4 days.',
                          f'T-03 · {self.b.code}', 'and 2 days more; a batch without a target over 4 days',
@@ -333,10 +367,10 @@ class PageTests(FeedPlanWorld, TestCase):
             self.assertEqual(len(charts['charts']), 4)          # a chart per row with a need (Tromso's Start 2 has none)
             first = charts['charts'][0]
             self.assertEqual((first['title'], first['stock'], first['status'], len(first['times'])),
-                             ('Start 2 · Bergen', [25.0, 10.0, -6.5, -6.5, -6.5, -6.5], 'critical', 6))
+                             ('Start 2 · Bergen', [25.0, 10.0, -6.5], 'critical', 3))
             self.assertEqual([limit['label'] for limit in first['limits']], ['Zero'])
             self.assertEqual([marker['label'] for marker in first['markers']],
-                             [f'Order by {shown(self.ahead(-3))}', f'Runs out on {shown(self.ahead(2))}'])
+                             [f'Order by {shown(self.ahead(-4))}', f'Runs out on {shown(self.ahead(2))}'])
             second = next(each for each in charts['charts'] if each['title'] == 'Grower 4 · Bergen')
             self.assertEqual([(limit['value'], limit['status']) for limit in second['limits']],
                              [(0, 'critical'), (30.0, 'warning')])
@@ -355,7 +389,7 @@ class PageTests(FeedPlanWorld, TestCase):
             (self.ahead(0).isoformat(), '0.000', '0.000'), (self.ahead(1).isoformat(), '0.000', '0.000'),
             (self.ahead(2).isoformat(), '11.000', '-11.000'), (self.ahead(3).isoformat(), '12.088', '-23.088'),
             (self.ahead(4).isoformat(), '13.283', '-36.371')])
-        self.assertEqual(f3[0][8:], ['3', 'supplier', self.ahead(2).isoformat(), self.ahead(-1).isoformat(),
+        self.assertEqual(f3[0][8:], ['3', 'supplier', self.ahead(2).isoformat(), self.ahead(-2).isoformat(),
                                      'critical'])
         self.assertEqual(len(rows) - 1, 5 + 5 + 1)       # Tromso: Grower 6, Grower 4 to D4, Start 2 today only
         unknown = self.client.get(self.url, {'ui': 'classic', 'site': 'not-a-site'})
@@ -371,6 +405,9 @@ class PageTests(FeedPlanWorld, TestCase):
                          f'T-03 · {self.b.code}', '20 kg', 'No target', '11.74 kg', 'Day by day'):
                 self.assertIn(text, said, (look, text))
             self.assertEqual(len(props_of(html, 'feed-plan')['charts']), 1)
+        # the target as entered, to its last decimal (FP1-12)
+        self.assertIn('133.1 g, reached on', self.client.get(reverse(
+            'inventory:feed_plan_line', args=[self.bergen.pk, self.f2.pk]), {'ui': 'classic'}).content.decode())
         rows = list(csv.reader(io.StringIO(self.client.get(url, {'format': 'csv'}).content.decode())))
         self.assertEqual([row[5] for row in rows[1:]], ['77.900', '55.800', '42.490', '27.849', '11.744'])
         self.assertEqual(self.client.get(reverse('inventory:feed_plan_line', args=[self.tromso.pk, self.mill.pk]))
@@ -391,6 +428,26 @@ class PageTests(FeedPlanWorld, TestCase):
         self.assertIn(self.url, str(props['notices']))
         menu = self.client.get(reverse('inventory:storage')).content.decode()
         self.assertIn(f'href="{self.url}"', menu)
+
+    def test_who_has_the_storage_right_alone_sees_no_fish_figures_of_the_batches(self):
+        # FP1-7: the fish, their weight and their target are the production plans' figures
+        keeper = get_user_model().objects.create_user('siri', 'siri@example.com', 'eski-sifre-123')
+        keeper.groups.add(role('Store reader', 'view_inventoryoperation'))
+        self.client.force_login(keeper)
+        url = reverse('inventory:feed_plan_line', args=[self.bergen.pk, self.f2.pk])
+        for look in ('classic', 'next'):
+            html = self.client.get(url, {'ui': look}).content.decode()
+            said = html if look == 'classic' else str(props_of(html, 'list-page'))
+            self.assertIn(f'T-01 · {self.a.code}', said)
+            self.assertIn('40.05 kg', said)
+            for hidden in ('Average now', '1,000', '133.1 g'):
+                self.assertNotIn(hidden, said, (look, hidden))
+
+    def test_cleaner_fish_beside_production_fish_are_said_not_counted(self):
+        for look in ('classic', 'next'):
+            html = self.client.get(self.url, {'ui': look}).content.decode()
+            self.assertIn('The feed of cleaner fish kept beside production fish is not counted yet.',
+                          html if look == 'classic' else str(props_of(html, 'list-page')))
 
     def test_the_page_stays_fast_and_its_queries_do_not_grow_with_its_rows(self):
         started = clock.perf_counter()
@@ -462,9 +519,12 @@ class LeadTimeFormTests(FeedPlanWorld, TestCase):
     def test_the_rules_are_changed_on_the_platform_settings(self):
         url = reverse('core:platformsettings_edit', args=[PlatformSettings.get().pk])
         response = self.client.post(url, platform_settings_data(feed_plan_margin_days=5, feed_plan_default_days=30,
-                                                                feed_plan_warning_days=3))
+                                                                feed_plan_warning_days=3, feed_plan_order_margin_days=4))
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(feed_plan.need().margin_days, 5)
+        need = feed_plan.need()
+        self.assertEqual((need.margin_days, need.default_days, need.warning_days, need.order_margin_days), (5, 30, 3, 4))
+        refused = self.client.post(url, platform_settings_data(feed_plan_order_margin_days=366))
+        self.assertIn('feed_plan_order_margin_days', refused.context['form'].errors)
         refused = self.client.post(url, platform_settings_data(feed_plan_default_days=0))
         self.assertIn('feed_plan_default_days', refused.context['form'].errors)
 
@@ -483,3 +543,110 @@ class KeptPagesTests(FeedPlanWorld, TestCase):
         html = render_next(self.client, reverse('inventory:feed_plan_line', args=[self.bergen.pk, self.f2.pk]),
                            language='en')
         keep('feeding-feed-plan-line-en', {'island': 'list-page', 'props': props_of(html, 'list-page')})
+
+
+class StockTests(FeedPlanWorld, TestCase):
+    """What is on hand: expired lots counted and said, lots that expire before they are eaten said, a transfer between
+    sites moving the stock with it, a batch on two sites drawing on both."""
+
+    def lot(self, kilos, expiry, location, days_ago=5, number=''):
+        services.receive(self.user, supplier=self.mill, day=self.day(days_ago),
+                         lines=[(self.f2, number, expiry, location, D(kilos), None, '')])
+
+    def test_expired_lots_count_and_are_said_and_so_is_a_lot_that_expires_before_it_is_eaten(self):
+        # Tromso's Grower 4: 100 kg without an expiry, 5 kg expired two days ago, 30 kg expiring today. Eaten first
+        # expiring first: today's 22.1 kg comes out of the 30 kg lot, whose 7.9 kg left expire tonight.
+        self.lot(5, self.day(2), self.tromso_store, number='OLD')
+        self.lot(30, self.today, self.tromso_store, number='TODAY')
+        tf2 = self.line(feed_plan.plan(), self.tromso, self.f2)
+        self.assertEqual((tf2.on_hand, tf2.expired_kg, tf2.expiring), (D(135), D(5), (D('7.9'), self.today)))
+        self.assertEqual((tf2.status, tf2.why), ('warning', f'5 kg expired; 7.9 kg expires before it is eaten '
+                                                            f'({shown(self.today)}).'))
+        # a lot expiring after its feed is eaten is no warning
+        bergen = self.line(feed_plan.plan(), self.bergen, self.f1)
+        self.assertEqual((bergen.expired_kg, bergen.expiring), (D(0), None))
+        for look in ('classic', 'next'):
+            html = self.client.get(reverse('inventory:feed_plan'), {'ui': look}).content.decode()
+            said = html if look == 'classic' else str(props_of(html, 'list-page'))
+            self.assertIn('5 kg expired; 7.9 kg expires before it is eaten', said, look)
+
+    def test_a_transfer_between_sites_moves_the_stock_of_both_rows(self):
+        lot = InventoryItem.objects.get(feed=self.f2).lots.get()
+        services.transfer(self.user, source=self.bergen_store, lot=lot, destination=self.tromso_store, day=self.day(0),
+                          quantity=D(15))
+        plan = feed_plan.plan()
+        bergen, tromso = self.line(plan, self.bergen, self.f2), self.line(plan, self.tromso, self.f2)
+        # Bergen 25 kg: 25, 25, 25, 6.85, −6.46 → runs out on D4, a day earlier; Tromso 115 kg
+        self.assertEqual((bergen.on_hand, bergen.runs_out, tromso.on_hand), (D(25), self.ahead(4), D(115)))
+
+    def test_a_batch_on_two_sites_draws_its_need_from_each_site(self):
+        before = feed_plan.need().by_site_feed_day()
+        bergen_unit, tromso_unit = make_unit('T-05', self.t1.production_department), make_unit('T-06',
+                                                                                              self.t3.production_department)
+        for unit in (bergen_unit, tromso_unit):
+            ProtocolAssignment.objects.create(protocol=FeedingProtocol.objects.get(name='Salmon'), unit=unit,
+                                              valid_from=self.day(10))
+            self.water(unit)
+        split = self.stock([(bergen_unit, 100, '100'), (tromso_unit, 200, '100')], self.salmon)
+        after = feed_plan.need().by_site_feed_day()
+        # today's meals: 100 × 100 g × 10 % = 1 kg of Start 2 at Bergen, 2 kg at Tromso
+        self.assertEqual(after[(self.bergen.pk, self.f1.pk)][self.today] - before[(self.bergen.pk, self.f1.pk)][self.today],
+                         D(1))
+        self.assertEqual(after[(self.tromso.pk, self.f1.pk)][self.today], D(2))
+        self.assertEqual({stay.site for stay in feed_plan.need().stays if stay.batch == split}, {self.bergen, self.tromso})
+
+
+@override_settings(ISLANDS_MANIFEST=MANIFEST)
+class ConfidentialTests(FeedPlanWorld, TestCase):
+    """T-04 (batch C) is booked to a sealed experiment (FP1-1, the coordinator's decision of 30.11.2026): its feed is a
+    stock figure, counted for every viewer; who is not in the work sees it only as one anonymous total per site and feed,
+    with no unit, batch or experiment named; and the need a service hands on (`plain`, a later AI agent) leaves it out."""
+
+    def setUp(self):
+        super().setUp()
+        from core.codes import next_code
+        from experiments.models import Experiment, ExperimentGroup, Member, Replicate, ReplicateUnit
+        experiment = Experiment.objects.create(
+            code=next_code(Experiment, f'E-{self.today.year}-'), name='XQZ trial', site=self.tromso, species=self.salmon,
+            duration_days=56, starts_on=self.day(3), hypothesis='XQZ', primary_endpoint='bfcr', notes='')
+        group = ExperimentGroup.objects.create(experiment=experiment, name='XQZ group')
+        replicate = Replicate.objects.create(group=group, number=1)
+        ReplicateUnit.objects.create(replicate=replicate, unit=self.t4, from_on=self.day(3), until_on=self.ahead(53))
+        self.lead = get_user_model().objects.create_user('lead', 'lead@example.com', 'eski-sifre-123')
+        self.lead.groups.add(*self.user.groups.all())          # the planner's rights, and the work's team
+        Member.objects.create(experiment=experiment, user=self.lead, role='lead')
+        self.drill = reverse('inventory:feed_plan_line', args=[self.tromso.pk, self.f2.pk])
+
+    def test_the_sealed_need_is_counted_for_whoever_looks_and_named_only_to_the_team(self):
+        canaries = ('T-04', self.c.code, 'XQZ')
+        for look in ('classic', 'next'):
+            page = self.client.get(reverse('inventory:feed_plan'), {'ui': look})
+            lines = {(line.site, line.feed): line for line in page.context['lines']}
+            # the planner is not in the work: Tromso's Grower 4 still needs C's 68.2561 kg (88.2561 kg in all)
+            self.assertEqual(lines[(self.tromso, self.f2)].need_kg, D('88.2561'))
+            drill = self.client.get(self.drill, {'ui': look}).content.decode()
+            said = drill if look == 'classic' else str(props_of(drill, 'list-page'))
+            self.assertIn('Fish in confidential work', said)
+            self.assertIn('68.26 kg', said)
+            self.assertIn(f'T-03 · {self.b.code}', said)
+            for text in (page.content.decode(), drill):
+                for canary in canaries:
+                    self.assertNotIn(canary, text, (look, canary))
+        for csv_url in (reverse('inventory:feed_plan'), self.drill):
+            body = self.client.get(csv_url, {'format': 'csv'}).content.decode()
+            for canary in canaries:
+                self.assertNotIn(canary, body)
+        # the experiment's lead sees it named
+        self.client.force_login(self.lead)
+        said = self.client.get(self.drill, {'ui': 'classic'}).content.decode()
+        self.assertIn(f'T-04 · {self.c.code}', said)
+        self.assertNotIn('Fish in confidential work', said)
+
+    def test_the_need_a_service_hands_on_leaves_the_sealed_work_out(self):
+        plain = feed_plan.need().plain()
+        self.assertFalse(plain['complete'])
+        self.assertEqual({row['batch'] for row in plain['stays']}, {self.a.code, self.b.code})
+        tromso_f2 = sum((row['kg'] for row in plain['rows'] if row['site'] == 'Tromso' and row['feed'] == 'Grower 4'),
+                        D(0))
+        self.assertEqual(tromso_f2, D(20))                 # B's alone: C's 68.2561 kg is not handed on
+        self.assertNotIn('T-04', str(plain))

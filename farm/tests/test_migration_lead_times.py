@@ -1,6 +1,6 @@
 """Migrations farm/0059 and core/0023 (the feed plan, the owner's decisions of 30.11.2026) on a database that already has
 suppliers and feeds: every supplier there is given 3 delivery days, no feed has its own, the platform settings' row gets
-the feed plan's rules (10, 90 and 7 days), and both migrations go back."""
+the feed plan's rules (10, 90, 7 and 2 days), and both migrations go back."""
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
@@ -35,7 +35,8 @@ class LeadTimeMigrationTests(TransactionTestCase):
         self.assertEqual(new.get_model('farm', 'Supplier').objects.get(pk=mill.pk).lead_time_days, 3)
         self.assertIsNone(new.get_model('farm', 'Feed').objects.get(pk=feed.pk).lead_time_days)
         row = new.get_model('core', 'PlatformSettings').objects.get()
-        self.assertEqual((row.feed_plan_margin_days, row.feed_plan_default_days, row.feed_plan_warning_days), (10, 90, 7))
+        self.assertEqual((row.feed_plan_margin_days, row.feed_plan_default_days, row.feed_plan_warning_days,
+                          row.feed_plan_order_margin_days), (10, 90, 7, 2))
         self.migrate(BEFORE)
         self.assertNotIn('lead_time_days', self.columns('suppliers'))
         self.assertNotIn('lead_time_days', self.columns('feeds'))

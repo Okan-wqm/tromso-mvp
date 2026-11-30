@@ -194,6 +194,15 @@ pub fn options(conn: &ConnCfg, password: Option<String>, queue_capacity: usize) 
     o
 }
 
+/// The envelope of a PUBLISH received on connection `id`: its message and, for QoS 1, its acknowledgement.
+fn envelope(id: Uuid, generation: u64, client: &AsyncClient, p: Publish) -> Envelope {
+    let qos0 = p.qos == QoS::AtMostOnce;
+    let msg = Msg { connection_id: id, topic: p.topic.clone(), payload: p.payload.to_vec(), received_at: Ts::now() };
+    let ack: Option<Box<dyn Acker>> =
+        if qos0 { None } else { Some(Box::new(MqttAck { client: client.clone(), publish: p })) };
+    Envelope { generation, qos0, msg, ack, room: None }
+}
+
 /// Acknowledges through the session the message came on. If that session is gone the broker redelivers the message
 /// to the next one (written again: idempotent rows, a late row for a suppressed sample).
 struct MqttAck {
@@ -336,18 +345,7 @@ async fn read_loop(
                 if shared.current_generation() != generation {
                     continue; // an old session: not queued, not acknowledged (redelivered to the new one)
                 }
-                let qos0 = p.qos == QoS::AtMostOnce;
-                let msg = Msg {
-                    connection_id: id,
-                    topic: p.topic.clone(),
-                    payload: p.payload.to_vec(),
-                    received_at: Ts::now(),
-                };
-                let ack: Option<Box<dyn Acker>> =
-                    if qos0 { None } else { Some(Box::new(MqttAck { client: client.clone(), publish: p })) };
-                if parked.offer(&queue, Envelope { generation, qos0, msg, ack, room: None }, &shared)
-                    == Forwarded::Closed
-                {
+                if parked.offer(&queue, envelope(id, generation, &client, p), &shared) == Forwarded::Closed {
                     tracing::info!(connection = %id, "queue closed: reader ends");
                     return;
                 }
@@ -609,6 +607,20 @@ mod tests {
         };
         assert!(setting("max_inflight_messages ") <= PARK_MESSAGES);
         assert!(setting("max_inflight_bytes ") <= PARK_BYTES);
+    }
+
+    #[test]
+    fn an_envelope_holds_its_payload_once_and_never_the_frame_it_was_read_from() {
+        // REVIEW-impl-5 I5-1: rumqttc's payload is a slice of the connection's read buffer; an envelope (its message
+        // and its acknowledgement) that kept the PUBLISH would hold the payload twice and pin that buffer
+        let (client, _el) = AsyncClient::new(MqttOptions::new("t", "localhost", 1883), 10);
+        let mut p = Publish::new("farm/x", QoS::AtLeastOnce, vec![7u8; 4096]);
+        p.pkid = 9;
+        let frame = p.payload.clone();
+        let env = envelope(Uuid::nil(), 0, &client, p);
+        assert_eq!((env.msg.topic.as_str(), env.msg.payload.as_slice()), ("farm/x", &[7u8; 4096][..]));
+        assert!(env.ack.is_some());
+        assert!(frame.is_unique(), "the envelope still holds the frame the payload was read from");
     }
 
     #[test]

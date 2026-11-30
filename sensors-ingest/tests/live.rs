@@ -295,3 +295,134 @@ async fn a_reader_waiting_for_room_keeps_its_session_and_its_acknowledgements_fl
     again.disconnect(std::time::Duration::from_secs(5)).await;
     poller.abort();
 }
+
+/// Takes the reader's broker session over for a moment with a second client of the same id, as a gateway reboot or a
+/// second ingest would: the broker drops the reader, which reconnects. `clean`: the takeover asks for a clean session,
+/// so the broker discards the reader's session and the reader's next one starts empty. Returns whether the broker
+/// still had the session when the takeover connected. Acknowledges nothing it is sent.
+async fn take_over(host: &str, client_id: &str, clean: bool) -> bool {
+    let mut o = MqttOptions::new(client_id, host, 1883);
+    o.set_credentials("ingest", "ingest-pw").set_clean_session(clean).set_manual_acks(true);
+    let (client, mut el) = AsyncClient::new(o, 100);
+    let present = loop {
+        match tokio::time::timeout(std::time::Duration::from_secs(10), el.poll()).await.expect("takeover in time") {
+            Ok(Event::Incoming(Packet::ConnAck(ack))) => break ack.session_present,
+            Ok(_) => {}
+            Err(e) => panic!("takeover: {e}"),
+        }
+    };
+    client.disconnect().await.unwrap();
+    loop {
+        match tokio::time::timeout(std::time::Duration::from_secs(10), el.poll()).await.expect("takeover ends") {
+            Ok(Event::Outgoing(rumqttc::Outgoing::Disconnect)) | Err(_) => break present,
+            Ok(_) => {}
+        }
+    }
+}
+
+/// What the queue holds within `secs`, in order (the writer's view).
+async fn drain(rx: &mut mpsc::Receiver<Envelope>, secs: u64) -> Vec<Envelope> {
+    let mut got = vec![];
+    while let Ok(Some(e)) = tokio::time::timeout(std::time::Duration::from_secs(secs), rx.recv()).await {
+        got.push(e);
+    }
+    got
+}
+
+fn bodies(envs: &[Envelope]) -> Vec<&[u8]> {
+    envs.iter().map(|e| e.msg.payload.as_slice()).collect()
+}
+
+/// REVIEW-impl-5 I5-2: the broker session is taken over and resumed while B and C are parked. The resumed session
+/// resends them (unacknowledged); they are not parked a second time (the parked list would double and reach its bound,
+/// and the reader would stop polling again). Once there is room they are queued once each, in order; nothing is lost;
+/// the reader keeps polling through a hold of three keepalives; their acknowledgements, sent on the resumed session,
+/// leave nothing to redeliver.
+#[tokio::test]
+async fn a_resumed_session_while_messages_are_parked_parks_no_second_copy() {
+    let _g = serial();
+    let Some(host) = broker() else { return };
+    let topic = format!("live/resume/{}", Uuid::new_v4());
+    let client_id = format!("ingest-resume-{}", Uuid::new_v4());
+    let shared = Arc::new(Shared::default());
+    let room = Room::new(1000);
+    let (tx, mut rx) = mpsc::channel(100);
+    let reader = park_reader(&host, &client_id, &topic, Queue { tx, room: room.clone() }, shared.clone());
+    sessions(&shared, 1).await;
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    publish(&host, &[(topic.clone(), b"a".to_vec())]).await;
+    let mut a = next(&mut rx, 10).await;
+    a.room = None;
+    let hold = room.take(1000).await;
+    publish(&host, &[(topic.clone(), b"b".to_vec()), (topic.clone(), b"c".to_vec())]).await;
+    a.ack.take().unwrap().ack(); // A committed: acknowledged on the session it came on
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    assert!(take_over(&host, &client_id, false).await, "the broker kept the session: the reader's next one resumes it");
+    sessions(&shared, 2).await;
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await; // the resumed session resends B and C
+    let settled = shared.sessions.load(std::sync::atomic::Ordering::SeqCst);
+    tokio::time::sleep(std::time::Duration::from_secs(15)).await; // three keepalives without room
+    assert_eq!(shared.sessions.load(std::sync::atomic::Ordering::SeqCst), settled, "the reader kept polling");
+    assert!(rx.try_recv().is_err(), "no room: still parked");
+    drop(hold);
+    let mut got = drain(&mut rx, 3).await;
+    assert_eq!(bodies(&got), [&b"b"[..], &b"c"[..]], "each once, in order");
+    for e in &mut got {
+        e.ack.take().expect("acknowledged on the resumed session").ack();
+    }
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    reader.disconnect(std::time::Duration::from_secs(5)).await;
+    let (tx, mut rx) = mpsc::channel(100);
+    let shared = Arc::new(Shared::default());
+    let again = park_reader(&host, &client_id, &topic, Queue { tx, room: Room::new(1000) }, shared.clone());
+    sessions(&shared, 1).await;
+    let redelivered = drain(&mut rx, 3).await;
+    assert!(redelivered.is_empty(), "redelivered after the resumed session: {:?}", bodies(&redelivered));
+    again.disconnect(std::time::Duration::from_secs(5)).await;
+}
+
+/// REVIEW-impl-5 I5-2 and I5-3: the broker discards the reader's session while B and C are parked and A is in a batch
+/// being written. The next session starts empty and numbers its messages from 1 again, so no acknowledgement of the
+/// old session may go out on it: B and C are kept (nothing is lost) without their acknowledgements, and A's, sent
+/// late, does not acknowledge D, the new session's message with A's old id. D, unacknowledged, comes again on the
+/// next resumed session.
+#[tokio::test]
+async fn a_new_session_keeps_the_parked_messages_and_sends_no_acknowledgement_of_the_old_one() {
+    let _g = serial();
+    let Some(host) = broker() else { return };
+    let topic = format!("live/fresh/{}", Uuid::new_v4());
+    let client_id = format!("ingest-fresh-{}", Uuid::new_v4());
+    let shared = Arc::new(Shared::default());
+    let room = Room::new(1000);
+    let (tx, mut rx) = mpsc::channel(100);
+    let reader = park_reader(&host, &client_id, &topic, Queue { tx, room: room.clone() }, shared.clone());
+    sessions(&shared, 1).await;
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    publish(&host, &[(topic.clone(), b"a".to_vec())]).await;
+    let mut a = next(&mut rx, 10).await; // the session's first message: packet id 1
+    a.room = None;
+    let hold = room.take(1000).await;
+    publish(&host, &[(topic.clone(), b"b".to_vec()), (topic.clone(), b"c".to_vec())]).await;
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    take_over(&host, &client_id, true).await; // a clean session: the broker discards the reader's
+    sessions(&shared, 2).await;
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await; // subscribed again
+    drop(hold);
+    let got = drain(&mut rx, 3).await;
+    assert_eq!(bodies(&got), [&b"b"[..], &b"c"[..]], "kept, in order");
+    assert!(got.iter().all(|e| e.ack.is_none()), "an acknowledgement of the discarded session would ack another");
+    publish(&host, &[(topic.clone(), b"d".to_vec())]).await; // the new session's first message: packet id 1 again
+    let d = next(&mut rx, 10).await;
+    assert_eq!(d.msg.payload, b"d");
+    a.ack.take().unwrap().ack(); // A's batch commits late: its acknowledgement belongs to the old session
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    drop(d); // D not committed: not acknowledged
+    reader.disconnect(std::time::Duration::from_secs(5)).await;
+    let (tx, mut rx) = mpsc::channel(100);
+    let shared = Arc::new(Shared::default());
+    let again = park_reader(&host, &client_id, &topic, Queue { tx, room: Room::new(1000) }, shared.clone());
+    sessions(&shared, 1).await;
+    let redelivered = drain(&mut rx, 5).await;
+    assert_eq!(bodies(&redelivered), [&b"d"[..]], "D was never acknowledged: it comes again");
+    again.disconnect(std::time::Duration::from_secs(5)).await;
+}

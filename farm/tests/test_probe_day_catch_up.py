@@ -458,11 +458,11 @@ class DuringTheCatchUpTests(CatchUpCase):
 
 
 class ExactCapTests(CatchUpCase):
-    """Review 4, R4-3: a cap taken from a probe day's mean, which keeps two decimals (degree_days.cap, the probe days'
-    0.01 °C), is kept and comes back exactly: the days counted at 4.37 °C come back at 4.37 °C, never at a rounding
-    that would hide their raise to 4.40 °C. The probe read 4.37 °C eight days ago and was silent seven days ago (closed
-    with no row: the days after it are counted at the species' assumed 10 °C, capped by the coldest day before the
-    gap, 4.37 °C); the days since read 4.40 °C."""
+    """Review 4, R4-3: a probe day's mean keeps two decimals (0.01 °C), and it is what caps the days after it
+    (degree_days.cap): the withdrawal's measured day at 4.37 °C is kept and comes back exactly, never at a rounding
+    (4.4) that would hide the raise of the capped days to 4.40 °C. The course ends eight days ago, when the probe read
+    4.37 °C; it was silent seven days ago (closed with no row: the days after it are counted at the species' assumed
+    10 °C, capped by that day, 4.37 °C); the days since read 4.40 °C. (A sample keeps one decimal: ExactValuesTests.)"""
 
     def setUp(self):
         super().setUp()
@@ -471,7 +471,7 @@ class ExactCapTests(CatchUpCase):
         self.job(8)
         self.job(7)
         self.probed('4.40', 6, 5, 4, 3, 2, 1)
-        self.treatment = self.treat(self.medicine(degree_days=25), 7, 7)
+        self.treatment = self.treat(self.medicine(degree_days=40), 8, 8)   # shown ending after today
         self.counted = self.held()[0].accrual.values
         self.assertEqual(set(self.counted.values()), {Decimal('4.37')})
 

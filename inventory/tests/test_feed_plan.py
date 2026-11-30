@@ -355,7 +355,9 @@ class PageTests(FeedPlanWorld, TestCase):
             # a notice's lines, never its dict's own items (the template reads them by key)
             self.assertNotIn('(&#x27;tone&#x27;', html)
             self.assertIn(f'<li>T-03 · {self.b.code}</li>' if look == 'classic' else f'T-03 · {self.b.code}', said)
-            for text in ('Start\xa02', 'Order now: the delivery time is longer than the stock lasts.', '46.5 kg',
+            # the feed's name on one line: its space unbreaking (a dict's text says it as \xa0)
+            self.assertIn('Start\xa02' if look == 'classic' else 'Start\\xa02', said)
+            for text in ('Order now: the delivery time is longer than the stock lasts.', '46.5 kg',
                          shown(self.ahead(2)), shown(self.ahead(-4)), '5 days', 'this feed', 'supplier',
                          'Never delivered to the store', 'Order within 1 day.',
                          f'Below the reorder level on {shown(self.ahead(3))}', 'Beyond the horizon', 'Not needed',
@@ -612,6 +614,9 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
         group = ExperimentGroup.objects.create(experiment=experiment, name='XQZ group')
         replicate = Replicate.objects.create(group=group, number=1)
         ReplicateUnit.objects.create(replicate=replicate, unit=self.t4, from_on=self.day(3), until_on=self.ahead(53))
+        # started past the service, as experiments/tests/world.py does: a draft seals nothing yet
+        Experiment.objects.filter(pk=experiment.pk).update(status='running', allocation_method='manual',
+                                                           allocation_note='XQZ by hand')
         self.lead = get_user_model().objects.create_user('lead', 'lead@example.com', 'eski-sifre-123')
         self.lead.groups.add(*self.user.groups.all())          # the planner's rights, and the work's team
         Member.objects.create(experiment=experiment, user=self.lead, role='lead')

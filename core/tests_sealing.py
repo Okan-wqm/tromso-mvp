@@ -186,6 +186,8 @@ SYSTEM_CALLS = {
     'inventory/read.py:feeding_days': 'the store’s feeding per site, feed and day (its book and overview): a stock '
                                       'figure, every feeding counts',
     'inventory/read.py:undelivered': 'the store’s book, the feed not yet delivered',
+    'inventory/feed_plan.py:need': 'the feed plan’s need: a stock figure, every batch in stock counts whoever looks '
+                                   '(FP1-1); a batch in confidential work is shown to them as one anonymous total',
     'inventory/views.py:_feeding_days': 'the store’s feeding per site, feed and day, the same figure as the book',
     'reports/due.py:due': 'the regulatory due list: a duty is owed whoever looks (a sealed tank’s notifiable '
                           'disease too)',

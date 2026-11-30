@@ -1,27 +1,35 @@
 """Operations › Feed plan: the feed every batch in stock will eat, day by day, against the feed on hand at its site
-(the owner's decisions of 30.11.2026, F:/dev/balik-notes/plan/feed-plan/SPEC.md). Computed on read, once per request;
-nothing derived is stored.
+(the owner's decisions of 30.11.2026, F:/dev/balik-notes/plan/feed-plan/SPEC.md, and his answers to its REVIEW-1).
+Computed on read, once per request; nothing derived is stored.
 
 - **The need** (`need`, THE reader of "the need per site, feed and day"; the page, its file, its charts and a later
   purchasing agent all read it): every batch in stock in every unit (the production fish of the unit, stock.read
-  `counted`), walked ahead by the production plan's one projection (farm/harvest/forecast.py `forecasts`, the growth
-  rule farm/feeding/growth.py: nothing of it is worked out again here). Each day's feed is the day's ration, named by
-  the protocol band at the fish's projected weight that day (`growth.Point.feed`): a fasting day gives none, mortality
-  lowers the fish and so the feed. Today counts the meals still to give today (projection.ShareDay.remaining_kg, the
-  meal board's figure): what was fed today is already out of the store's book. A batch is counted until the day its
-  target weight (ProductionPlan.target_weight_g) is reached and the safety margin after it; a batch without a target
-  over the default horizon, and it is said; both are the platform owner's settings (core.platform.feed_plan_rules),
-  the platform's plan horizon bounding them as it bounds every production plan. A plan that stops (no protocol, a
-  weight outside its bands, no temperature) is counted up to its stop and said, never filled in.
+  `counted`; cleaner fish kept beside them are not counted yet, and the page says so), walked ahead by the production
+  plan's one projection (farm/harvest/forecast.py `forecasts`, the growth rule farm/feeding/growth.py: nothing of it is
+  worked out again here). Each day's feed is the day's ration, named by the protocol band at the fish's projected weight
+  that day (`growth.Point.feed`): a fasting day gives none, mortality lowers the fish and so the feed. Today counts the
+  meals still to give today (projection.ShareDay.remaining_kg, the meal board's figure): what was fed today is already
+  out of the store's book. A batch is counted until the day its target weight (ProductionPlan.target_weight_g) is reached
+  and the safety margin after it; a batch without a target over the default days, and it is said; both are the platform
+  owner's settings (core.platform.feed_plan_rules), the production plans' horizon bounding both. A plan that stops before
+  its target (no protocol, a weight outside its bands, no temperature) is counted up to its stop and said; a stop inside
+  the margin, after the target, is only noted.
+- **Confidential work** (FP1-1): the need is a stock figure, read as the system like the store's book (core.sealing),
+  so a tank booked to a sealed experiment counts for whoever looks. What is shown of it is the viewer's: a batch in a unit
+  they may not see is one anonymous total per site and feed ("Fish in confidential work"), never named; the need handed
+  to a service (`Need.plain`) leaves it out and says it is not complete (the owner: no sealed data to an AI).
 - **The stock** of a feed at a site: the store's fold summed over the site's storage locations at the end of the
-  site's today (inventory/read.py `site_stock`), and its reorder level, the levels of the site's locations together.
-- **Day by day** per site and feed (`plan`): the projected stock at the end of each day = on hand − the need to that day.
-  It runs out on the first day below 0 (none within the horizon: "beyond the horizon"); the order-by day is that day
-  less the feed's delivery time (Feed.lead_time: its own, else its manufacturer's); below the reorder level on the first
+  site's today (inventory/read.py `site_stock`), expired lots included and said, as are the lots that expire before they
+  would be eaten (eaten first expiring first, `Line.expiring`); its reorder level, the site's locations' levels together.
+- **Day by day** per site and feed (`plan`), from today to the last day the feed is eaten: the projected stock at the end
+  of each day = on hand − the need to that day. It runs out on the first day below 0 (none: "beyond the horizon"); the
+  order-by day is that day less the feed's delivery time (Feed.lead_time: its own, else its manufacturer's) and the order
+  margin (a setting: the delivery arrives that many days before the stock is gone); below the reorder level on the first
   day below it. Orders not yet delivered are not counted (there is no record of them yet): the page says so.
-- **Status**: critical when a needed feed has nothing on hand at the site, when it runs out today, or when its order-by
-  day is today or past; warning when the order-by day is within the warning days (a setting) or the feed has no
-  delivery time to order by; otherwise ok."""
+- **Status** follows the order-by day: critical when it is today or past, or the feed runs out today; warning when it is
+  within the warning days, the feed runs out with no delivery time, a batch eating it is not counted to its horizon, or
+  some of it is expired or expires before it is eaten; otherwise OK. A feed first needed far ahead with nothing on hand
+  is not red today."""
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -30,18 +38,23 @@ from decimal import Decimal
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
-from core import platform
+from core import platform, sealing
 from farm.harvest import forecast
 from farm.models import Feed, ProductionPlan, Site, Tank
 from farm.stock import read as stock_read
 from farm.stock.dates import local_today, site_today
 
 from . import read
+from .templatetags.inventory import quantity
 
 ZERO = Decimal(0)
 DAY = timedelta(days=1)
 CRITICAL, WARNING, OK = 'critical', 'warning', 'ok'
 RANK = {CRITICAL: 0, WARNING: 1, OK: 2}
+
+
+def _shown(day):
+    return formats.date_format(day, 'DATE_FORMAT')
 
 
 # ---- the need: THE reader of "the need per site, feed and day" --------------------------------------------------
@@ -58,6 +71,10 @@ class Stay:
     target_g: Decimal = None
     planned: object = None
     today_kg: dict = field(default_factory=dict)
+
+    @property
+    def key(self):
+        return self.unit.pk, self.batch.pk
 
     @property
     def weight_g(self):
@@ -80,14 +97,22 @@ class Stay:
 
     @property
     def why(self):
-        """Why its need is not counted to its horizon ('' when it is): its plan stopped (the projection's own reason),
-        it has no estimate, or its unit has no site to draw feed from."""
+        """Why its need is not counted to its horizon ('' when it is): its plan stopped before the target (the
+        projection's own reason), it has no estimate, or its unit has no site to draw feed from. A stop after the target,
+        inside the safety margin, is no gap (`margin_why`)."""
         if self.site is None:
             return _('Its unit belongs to no site, so its feed is drawn from no store.')
         if self.planned is None:
             return _('No estimate of these fish today.')
-        if self.curve is not None and self.curve.why:
+        if self.curve is not None and self.curve.why and self.reached is None:
             return _('Counted to %(date)s only: %(why)s') % {'date': _shown(self.end), 'why': self.curve.why}
+        return ''
+
+    @property
+    def margin_why(self):
+        """Why the safety margin after a target reached is cut short ('' when it is not): said, never a gap."""
+        if self.curve is not None and self.curve.why and self.reached is not None:
+            return _('Fed on to %(date)s only: %(why)s') % {'date': _shown(self.end), 'why': self.curve.why}
         return ''
 
     @property
@@ -104,10 +129,6 @@ class Stay:
                 yield point.day, point.feed.pk, point.feed_kg
 
 
-def _shown(day):
-    return formats.date_format(day, 'DATE_FORMAT')
-
-
 @dataclass(frozen=True)
 class Need:
     """What the reader read: every Stay, the feeds and the sites named, and the rules in force."""
@@ -117,25 +138,49 @@ class Need:
     margin_days: int
     default_days: int
     warning_days: int
+    order_margin_days: int = 0
 
-    def by_site_feed_day(self):
-        """{(site id, feed id): {day: kg}}: the need summed over every batch in every unit of the site."""
+    def by_site_feed_day(self, stays=None):
+        """{(site id, feed id): {day: kg}}: the need summed over every batch in every unit of the site (or over `stays`)."""
         found = defaultdict(lambda: defaultdict(lambda: ZERO))
-        for stay in self.stays:
+        for stay in self.stays if stays is None else stays:
             if stay.site is None:
                 continue
             for day, feed_id, kg in stay.days():
                 found[(stay.site.pk, feed_id)][day] += kg
         return {key: dict(days) for key, days in found.items()}
 
+    def visible(self):
+        """The keys (unit id, batch id) of the stays whoever is looking may see: their unit read as them (core.sealing
+        narrows a tank booked to confidential work they are not in; a batch in a unit they see is seen with it).
+        Everything, read as the system."""
+        units = set(Tank.objects.filter(pk__in={stay.unit.pk for stay in self.stays}).values_list('pk', flat=True))
+        return frozenset(stay.key for stay in self.stays if stay.unit.pk in units)
+
+    def confidential(self):
+        """The keys of the stays in confidential work for anyone: their unit, or its system, is a sealed cell on some
+        day from today to the last day counted (core.sealing's provider, `cells`; none without one)."""
+        found = sealing.provider()
+        if found is None or not self.stays:
+            return frozenset()
+        cells = list(found.cells().values_list('unit', 'system', 'from_on', 'until_on'))
+        return frozenset(stay.key for stay in self.stays if any(
+            (unit == stay.unit.pk or (system is not None and system == stay.unit.system_id))
+            and first <= stay.end and last >= stay.today for unit, system, first, last in cells))
+
     def plain(self):
         """The need as a service hands it on (a later purchasing agent, which interprets and proposes but never orders):
-        plain values only, ids as text, kilos as Decimal, ordered by site, feed and day.
+        plain values only, ids as text, kilos as Decimal, ordered by site, feed and day. A batch in a tank booked to any
+        confidential work (`confidential`) is left out, its kilos too, whoever asks (the owner: no sealed data to an AI),
+        and `complete` says whether anything was.
           rows: [{site_id, site, feed_id, feed, day, kg}]
           stays: [{unit_id, unit, batch_id, batch, site_id, fish, weight_g, target_g, target_day, last_day, why}]
-          rules: {margin_days, default_days, warning_days}"""
+          rules: {margin_days, default_days, warning_days, order_margin_days}
+          complete: bool"""
+        sealed = self.confidential()
+        stays = [stay for stay in self.stays if stay.key not in sealed]
         rows = []
-        for (site_id, feed_id), days in self.by_site_feed_day().items():
+        for (site_id, feed_id), days in self.by_site_feed_day(stays).items():
             for day, kg in days.items():
                 rows.append({'site_id': str(site_id), 'site': self.sites[site_id].name, 'feed_id': str(feed_id),
                              'feed': self.feeds[feed_id].name, 'day': day, 'kg': kg})
@@ -145,17 +190,20 @@ class Need:
             'stays': [{'unit_id': str(stay.unit.pk), 'unit': stay.unit.code, 'batch_id': str(stay.batch.pk),
                        'batch': stay.batch.code, 'site_id': str(stay.site.pk) if stay.site else None,
                        'fish': stay.fish, 'weight_g': stay.weight_g, 'target_g': stay.target_g,
-                       'target_day': stay.reached, 'last_day': stay.end, 'why': stay.why} for stay in self.stays],
+                       'target_day': stay.reached, 'last_day': stay.end, 'why': stay.why} for stay in stays],
             'rules': {'margin_days': self.margin_days, 'default_days': self.default_days,
-                      'warning_days': self.warning_days},
+                      'warning_days': self.warning_days, 'order_margin_days': self.order_margin_days},
+            'complete': len(stays) == len(self.stays),
         }
 
 
+@sealing.reads_as_system('the feed plan: the need is a stock figure, every batch in stock counts (FP1-1)')
 def need():
     """THE need per site, feed and day (the module's docstring): one read of the stock of every unit, one projection
-    walk for every batch in it (forecast.forecasts), the rules read once. It reads and writes nothing else; a test holds
-    the page's totals to it."""
-    margin_days, default_days, warning_days = platform.feed_plan_rules()
+    walk for every batch in it (forecast.forecasts), the rules read once, all as the system (a stock figure, like the
+    store's book: what a person is shown of it is narrowed later, `Need.visible`). It reads and writes nothing else; a
+    test holds the page's totals to it."""
+    margin_days, default_days, warning_days, order_margin_days = platform.feed_plan_rules()
     units = list(Tank.objects.select_related('production_department__site').order_by('code'))
     stock = stock_read.stock_of(units)
     shares = [(item.unit, share) for item in stock.values() for share in item.counted]
@@ -178,7 +226,7 @@ def need():
     stays.sort(key=lambda stay: (stay.site.name if stay.site else '', stay.unit.code, stay.batch.code))
     feeds = Feed.all_objects.select_related('manufacturer').in_bulk(feed_ids)
     sites = {stay.site.pk: stay.site for stay in stays if stay.site is not None}
-    return Need(tuple(stays), feeds, sites, margin_days, default_days, warning_days)
+    return Need(tuple(stays), feeds, sites, margin_days, default_days, warning_days, order_margin_days)
 
 
 # ---- the plan: day by day per site and feed ----------------------------------------------------------------------
@@ -200,7 +248,7 @@ class Eater:
 
 @dataclass(frozen=True)
 class Line:
-    """A feed at a site, day by day."""
+    """A feed at a site, day by day, from today to the last day it is eaten."""
     site: Site
     feed: Feed
     today: date
@@ -208,9 +256,12 @@ class Line:
     stocked: bool                  # the store keeps an item of this feed
     reorder_kg: Decimal = None     # the reorder levels of the site's locations together; None: none set
     days: tuple = ()               # Day, from today
-    eaters: tuple = ()             # Eater
-    incomplete: tuple = ()         # the stays of the site whose need is not counted to their horizon
+    eaters: tuple = ()             # Eater the person looking may see
+    incomplete: tuple = ()         # the stays not counted to their horizon that eat it (or eat nothing at all) here
     warning_days: int = 7
+    order_margin_days: int = 0
+    hidden_kg: Decimal = ZERO      # the need of the batches in confidential work the person looking is not in
+    lots: tuple = ()               # (expiry date or None, kg) of the lots on hand at the site
 
     @property
     def lead(self):
@@ -226,6 +277,7 @@ class Line:
 
     @property
     def horizon(self):
+        """The last day of the row: the last day the feed is eaten here, else today."""
         return self.days[-1].day if self.days else self.today
 
     @property
@@ -244,12 +296,12 @@ class Line:
 
     @property
     def order_by(self):
-        """The day to order by: the day it runs out less the delivery time (None: it does not run out within the
-        horizon, or the feed has no delivery time)."""
+        """The day to order by: the day it runs out less the delivery time and the order margin (None: it does not run
+        out within the horizon, or the feed has no delivery time)."""
         runs_out, lead = self.runs_out, self.lead
         if runs_out is None or lead.days is None:
             return None
-        return runs_out - timedelta(days=lead.days)
+        return runs_out - timedelta(days=lead.days + self.order_margin_days)
 
     @property
     def days_left(self):
@@ -260,6 +312,33 @@ class Line:
     @property
     def needed(self):
         return self.need_kg > 0
+
+    @property
+    def expired_kg(self):
+        """What is on hand of lots already expired (counted in the stock: the owner's answer; said)."""
+        return sum((kg for expiry, kg in self.lots if expiry is not None and expiry < self.today), ZERO)
+
+    @property
+    def expiring(self):
+        """(kg, first expiry day) of the lots on hand that expire before they are eaten within the horizon, eaten as the
+        store's book draws them (first expiring first, an expired lot last); None when every lot is eaten in time."""
+        left = {index: kg for index, (expiry, kg) in enumerate(self.lots)}
+        for each in self.days:
+            wanted = each.need_kg
+            usable = sorted((index for index, (expiry, _kg) in enumerate(self.lots)
+                             if expiry is None or expiry >= each.day),
+                            key=lambda index: (self.lots[index][0] is None, self.lots[index][0] or date.max))
+            for index in usable:
+                take = min(left[index], wanted)
+                left[index] -= take
+                wanted -= take
+                if wanted <= 0:
+                    break
+        lost = [(self.lots[index][0], kg) for index, kg in left.items() if kg > 0 and self.lots[index][0] is not None
+                and self.today <= self.lots[index][0] < self.horizon]
+        if not lost:
+            return None
+        return sum((kg for _expiry, kg in lost), ZERO), min(expiry for expiry, _kg in lost)
 
     @property
     def status(self):
@@ -273,10 +352,6 @@ class Line:
     @property
     def judged(self):
         today, runs_out, order_by = self.today, self.runs_out, self.order_by
-        if self.needed and self.on_hand <= 0:
-            if not self.stocked:
-                return CRITICAL, _('Needed, and never delivered to the store.')
-            return CRITICAL, _('Needed, and none on hand at this site.')
         if runs_out is not None and runs_out <= today:
             return CRITICAL, _('Runs out today.')
         if order_by is not None and order_by <= today:
@@ -286,6 +361,17 @@ class Line:
         if order_by is not None and order_by <= today + timedelta(days=self.warning_days):
             days = (order_by - today).days
             return WARNING, ngettext('Order within %(days)d day.', 'Order within %(days)d days.', days) % {'days': days}
+        if self.incomplete:
+            return WARNING, _('Incomplete: a batch here is not counted to its horizon.')
+        said = []
+        if self.expired_kg:
+            said.append(_('%(kilos)s expired') % {'kilos': quantity(self.expired_kg)})
+        if self.expiring is not None:
+            kilos, day = self.expiring
+            said.append(_('%(kilos)s expires before it is eaten (%(date)s)') % {'kilos': quantity(kilos),
+                                                                               'date': _shown(day)})
+        if said:
+            return WARNING, '; '.join(said) + '.'
         return OK, ''
 
 
@@ -293,22 +379,27 @@ class Line:
 class FeedPlan:
     lines: tuple                   # Line, the most urgent first
     need: Need
+    shown: frozenset = frozenset()  # the keys of the stays the person looking may see (Need.visible)
 
 
 def plan(found=None):
-    """The FeedPlan of `found` (a Need; None: read now): a Line per site and feed that is needed there or on hand
-    there, the most urgent first."""
+    """The FeedPlan of `found` (a Need; None: read now) for whoever is looking: a Line per site and feed that is needed
+    there or on hand there, the most urgent first. Every kilo counts in every line; the eaters named are those the person
+    may see, the others are the line's `hidden_kg`."""
     found = need() if found is None else found
+    shown = found.visible()
     daily = found.by_site_feed_day()
-    stock = read.site_stock()
+    rows = read.buckets()
+    stock = read.site_stock(rows)
+    lots = read.site_lots(rows)
     reorder = read.site_reorder_levels()
     stocked = read.stocked_feeds()
-    keys = set(daily) | {key for key, quantity in stock.items() if quantity}
+    keys = set(daily) | {key for key, quantity_held in stock.items() if quantity_held}
     # the feeds and sites on hand that nothing needs are read here, the others came with the need
     feeds = {**found.feeds, **Feed.all_objects.select_related('manufacturer').in_bulk(
         {feed_id for _site, feed_id in keys} - set(found.feeds))}
     sites = {**found.sites, **Site.all_objects.in_bulk({site_id for site_id, _feed in keys} - set(found.sites))}
-    eaters = defaultdict(list)
+    eaters, eaten_by = defaultdict(list), defaultdict(set)
     for stay in found.stays:
         if stay.site is None:
             continue
@@ -318,27 +409,29 @@ def plan(found=None):
         for feed_id, days in by_feed.items():
             eaters[(stay.site.pk, feed_id)].append(Eater(stay, sum((kg for _day, kg in days), ZERO),
                                                         min(day for day, _kg in days), max(day for day, _kg in days)))
-    incomplete = defaultdict(list)
-    for stay in found.stays:
-        if stay.site is not None and stay.why:
-            incomplete[stay.site.pk].append(stay)
+            eaten_by[stay.key].add(feed_id)
     lines = []
     for site_id, feed_id in keys:
         site, today = sites[site_id], site_today(sites[site_id])
         on_hand = stock.get((site_id, feed_id), ZERO)
         need_of = daily.get((site_id, feed_id), {})
         here = eaters.get((site_id, feed_id), [])
-        horizon = max((eater.stay.end for eater in here), default=today)
+        last = max((eater.last for eater in here), default=today)
         days, left, day = [], on_hand, today
-        while day <= horizon:
+        while day <= last:
             kg = need_of.get(day, ZERO)
             left -= kg
             days.append(Day(day, kg, left))
             day += DAY
+        # a stay not counted to its horizon: on the rows of what it eats, or, eating nothing, on every row of its site
+        gaps = tuple(stay for stay in found.stays if stay.site is not None and stay.site.pk == site_id and stay.why
+                     and (feed_id in eaten_by[stay.key] or not eaten_by[stay.key]))
+        named = sorted((eater for eater in here if eater.stay.key in shown),
+                       key=lambda eater: (eater.stay.unit.code, eater.stay.batch.code))
         lines.append(Line(site, feeds[feed_id], today, on_hand, feed_id in stocked, reorder.get((site_id, feed_id)),
-                          tuple(days), tuple(sorted(here, key=lambda eater: (eater.stay.unit.code,
-                                                                             eater.stay.batch.code))),
-                          tuple(incomplete.get(site_id, ())), found.warning_days))
+                          tuple(days), tuple(named), gaps, found.warning_days, found.order_margin_days,
+                          sum((eater.kg for eater in here if eater.stay.key not in shown), ZERO),
+                          tuple(lots.get((site_id, feed_id), ()))))
     lines.sort(key=lambda line: (RANK[line.status], line.order_by or line.runs_out or date.max, line.site.name,
                                  line.feed.name))
-    return FeedPlan(tuple(lines), found)
+    return FeedPlan(tuple(lines), found, shown)

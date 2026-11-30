@@ -12,7 +12,7 @@ pages show, all computed on read from the live lines and the feeding records; no
 """
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 
@@ -184,15 +184,27 @@ def buckets(folded=None, *, empty=False, day=None):
     return rows
 
 
-def site_stock(folded=None):
+def site_stock(rows=None):
     """{(site id, feed id): quantity} on hand at the end of each site's today: the buckets of the site's locations
-    together, the one reader the feed plan reads the store by (inventory/feed_plan.py; the owner's decision 2 of
-    30.11.2026)."""
+    together (`rows`: `buckets()`, read once by the caller), expired lots included, the one reader the feed plan reads
+    the store by (inventory/feed_plan.py; the owner's decision 2 of 30.11.2026)."""
     found = defaultdict(lambda: ZERO)
-    for row in buckets(folded):
+    for row in buckets() if rows is None else rows:
         if row.item.feed_id is not None:
             found[(row.site.pk, row.item.feed_id)] += row.quantity
     return dict(found)
+
+
+def site_lots(rows=None):
+    """{(site id, feed id): [(expiry date or None, quantity)]}: what `site_stock` sums, per lot (a lot in two locations
+    of a site counted once, its quantities together), for the feed plan's word on expired and expiring lots."""
+    found = defaultdict(lambda: defaultdict(lambda: ZERO))
+    for row in buckets() if rows is None else rows:
+        if row.item.feed_id is not None:
+            found[(row.site.pk, row.item.feed_id)][(row.lot.pk, row.lot.expiry_date)] += row.quantity
+    return {key: [(expiry, quantity) for (_lot, expiry), quantity in sorted(
+        held.items(), key=lambda entry: (entry[0][1] is None, entry[0][1] or date.max, str(entry[0][0])))]
+        for key, held in found.items()}
 
 
 def site_reorder_levels():

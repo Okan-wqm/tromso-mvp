@@ -158,15 +158,17 @@ def forecasts(shares, targets, beyond_days=0, untargeted_days=None):
     `estimate`, its projection.ShareDay), and, for a batch with a target (`targets`: batch id -> grams), the plan ahead
     to it and `beyond_days` days past it (the feed plan's safety margin), within the platform owner's horizon. A batch
     without a target has no plan ahead, or, with `untargeted_days` (the feed plan's default horizon), a plan of that
-    many days. One projection walk for all."""
+    many days, never past the platform owner's horizon. One projection walk for all."""
     wanted = list(shares)
     if not wanted:
         return {}
     today = {unit.pk: local_today(unit) for unit, _share in wanted}
     horizon_days = platform.plan_horizon_days()
+    if untargeted_days is not None:
+        untargeted_days = min(untargeted_days, horizon_days)
     # one walk, its policy reading the fasts of the days ahead too (one read of the planned harvests and transports)
     projection = feeding_read.project(list(today), [(unit_id, day) for unit_id, day in today.items()],
-                                      ahead_days=max(horizon_days, untargeted_days or 0))
+                                      ahead_days=horizon_days)
     policy = projection.projector.policy
     found = {}
     for unit, share in wanted:

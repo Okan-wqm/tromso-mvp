@@ -7,7 +7,7 @@ mod common;
 use common::*;
 use sensors_ingest::config;
 use sensors_ingest::pipeline::{self, DeadLimiter, Msg};
-use sensors_ingest::service::{self, Acker, Envelope, Event, Settings, Shared};
+use sensors_ingest::service::{self, Acker, Envelope, Event, Kept, Settings, Shared};
 use sensors_ingest::ts::{Duration, Ts};
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
@@ -410,5 +410,164 @@ async fn the_heartbeat_keeps_the_status_fresh_while_idle() {
     let later: Ts = a.query_one("SELECT heartbeat_at FROM sensors_ingest_status", &[]).await.unwrap().get(0);
     assert!(later > first);
     assert!(h.shared.last_db_ok.load(Ordering::SeqCst) > 0);
+    h.stop().await;
+}
+
+impl Harness {
+    /// A message kept from a discarded broker session (no acknowledgement: its only copy is this one), of `generation`.
+    async fn send_kept(&self, generation: u64, t: Ts) {
+        let msg = Msg {
+            connection_id: self.conn,
+            topic: "zz/plc".into(),
+            payload: serde_json::to_vec(&body(t, 1.0)).unwrap(),
+            received_at: t,
+        };
+        let kept = Some(Kept::new(Some(self.shared.clone())));
+        self.tx.send(Envelope { generation, qos0: false, msg, ack: None, kept, room: None }).await.unwrap();
+    }
+
+    async fn until_kept_lost(&self, n: u64) {
+        for _ in 0..400 {
+            if self.shared.kept_lost.load(Ordering::SeqCst) >= n {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        panic!("only {} of {n} kept messages counted lost", self.shared.kept_lost.load(Ordering::SeqCst));
+    }
+}
+
+/// (kept_lost, kept_lost_at set, kept_unwritten) of the status row.
+async fn kept_status(a: &tokio_postgres::Client) -> (i64, bool, i64) {
+    let r = a
+        .query_one("SELECT kept_lost, kept_lost_at IS NOT NULL, kept_unwritten FROM sensors_ingest_status", &[])
+        .await
+        .unwrap();
+    (r.get(0), r.get(1), r.get(2))
+}
+
+/// The log lines of the test's own thread, as JSON (the writer task runs on it: a current-thread runtime).
+#[derive(Clone, Default)]
+struct Captured(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Captured {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(b);
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Captured {
+    fn start(&self) -> tracing::subscriber::DefaultGuard {
+        let me = self.clone();
+        tracing::subscriber::set_default(tracing_subscriber::fmt().json().with_writer(move || me.clone()).finish())
+    }
+
+    /// The sum of `kept_lost` over the ERROR lines that name a loss (the event lines; the backstop's is `kept_lost_total`).
+    fn kept_lost_said(&self) -> u64 {
+        let text = String::from_utf8_lossy(&self.0.lock().unwrap()).to_string();
+        text.lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .filter(|e| e["level"] == "ERROR")
+            .filter_map(|e| e["fields"]["kept_lost"].as_u64())
+            .sum()
+    }
+}
+
+#[tokio::test]
+async fn kept_messages_lost_stay_counted_in_the_status_across_a_restart() {
+    // REVIEW-followups-1 F1-1: the count lived in the process only, so any restart erased the failure. It is kept in
+    // the status rows as poison_total is (continued at the next start), with the time it last grew.
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let (fx, _) = plc(&a).await;
+    let mut h = start(settings(&url), fx.connection);
+    let (g, _) = h.ready().await;
+    for i in 0..2 {
+        h.send_kept(g + 1000, t0() + Duration::seconds(i)).await; // another generation: dropped as stale, lost
+    }
+    h.until_kept_lost(2).await;
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await; // a status heartbeat
+    assert_eq!(kept_status(&a).await, (2, true, 0));
+    h.stop().await;
+    let mut again = start(settings(&url), fx.connection);
+    again.ready().await;
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    assert_eq!(kept_status(&a).await, (2, true, 0), "continued, not started again at 0");
+    again.stop().await;
+}
+
+#[tokio::test]
+async fn an_unclean_end_with_kept_messages_waiting_counts_them_lost_at_the_next_start() {
+    // REVIEW-followups-1 F1-1: a process that dies (OOM, SIGKILL, a panic) runs no destructor: its kept messages are
+    // gone with no count. Its last status row still says how many were waiting: the next start counts them lost.
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let (fx, _) = plc(&a).await;
+    a.execute(
+        "INSERT INTO sensors_ingest_status (connection_id, heartbeat_at, connected, kept_unwritten, kept_lost) \
+         VALUES ($1, now() - interval '1 minute', true, 5, 1)",
+        &[&fx.connection],
+    )
+    .await
+    .unwrap();
+    let log = Captured::default();
+    let _logging = log.start();
+    let mut h = start(settings(&url), fx.connection);
+    h.ready().await;
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    assert_eq!(kept_status(&a).await, (6, true, 0));
+    assert_eq!(log.kept_lost_said(), 5, "the unclean end's loss is said");
+    h.stop().await;
+}
+
+#[tokio::test]
+async fn a_clean_stop_counts_the_kept_messages_still_parked_as_lost() {
+    // REVIEW-followups-1 F1-1: a stop moves no parked message any more; those kept and still parked when the writer
+    // stops are lost with the readers that end after it, so the last status says them lost, none waiting.
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let (fx, _) = plc(&a).await;
+    let mut h = start(settings(&url), fx.connection);
+    h.ready().await;
+    let parked = Kept::new(Some(h.shared.clone())); // a kept message still on its reader
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    assert_eq!(kept_status(&a).await, (0, false, 1), "said waiting while the ingest runs");
+    h.stop().await;
+    assert_eq!(kept_status(&a).await, (1, true, 0));
+    drop(parked);
+}
+
+#[tokio::test]
+async fn a_database_failure_says_the_kept_messages_it_loses() {
+    // REVIEW-followups-1 F1-2: the likeliest loss (a backlog means a slow database, the one most likely to fail) said
+    // where it happens, with how many kept messages each drop loses, not only at power-of-two totals.
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let (fx, _) = plc(&a).await;
+    let log = Captured::default();
+    let _logging = log.start();
+    let mut h = start(settings(&url), fx.connection);
+    let (g1, _) = h.ready().await;
+    a.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'sensors-ingest' AND datname = current_database() AND pid <> pg_backend_pid()", &[])
+        .await
+        .unwrap();
+    for i in 0..3 {
+        h.send_kept(g1, t0() + Duration::seconds(i)).await;
+    }
+    while !matches!(
+        tokio::time::timeout(std::time::Duration::from_secs(30), h.events.recv()).await.unwrap().unwrap(),
+        Event::Ready { .. }
+    ) {}
+    h.until_kept_lost(3).await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert_eq!(log.kept_lost_said(), 3, "each loss said with its count");
     h.stop().await;
 }

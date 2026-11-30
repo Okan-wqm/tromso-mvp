@@ -314,6 +314,23 @@ class IngestCounterTests(SensorsCase):
         self.assertEqual(tiles['QoS 0 messages dropped on a full queue']['count'], 3)
         self.assertEqual(tiles['Messages the database refused']['count'], 2)
 
+    def test_the_overview_shows_the_messages_lost_while_only_the_ingest_held_them(self):
+        # REVIEW-followups-1 F1-1: kept from a discarded broker session and lost before they were written, counted in the
+        # ingest's status rows across its restarts; critical within a day of the last loss, a warning after
+        from sensors import pages
+        admin = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        self.client.force_login(admin)
+        status = IngestStatus.objects.create(connection_id=self.connection.pk, heartbeat_at=timezone.now(),
+                                             connected=True, kept_lost=4, kept_lost_at=timezone.now() - timedelta(hours=2))
+        label = 'Messages lost while only the ingest held them'
+        tiles = {str(tile['label']): tile for tile in self.client.get(reverse('sensors:home')).context['state_tiles']}
+        self.assertEqual(tiles[label]['count'], 4)
+        self.assertEqual(pages._state_tile(tiles[label], timezone.now())['status'], 'critical')
+        status.kept_lost_at = timezone.now() - timedelta(days=2)
+        status.save()
+        tiles = {str(tile['label']): tile for tile in self.client.get(reverse('sensors:home')).context['state_tiles']}
+        self.assertEqual(pages._state_tile(tiles[label], timezone.now())['status'], 'warning')
+
     def test_the_writer_gets_zero_counters_by_default(self):
         with connection.cursor() as cursor:
             cursor.execute('INSERT INTO sensors_ingest_status (connection_id, heartbeat_at) VALUES (%s, now())',

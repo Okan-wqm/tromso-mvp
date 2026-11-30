@@ -152,7 +152,7 @@ async fn config_loads_through_the_view_with_epochs_and_routes() {
     let mut c = ingest(&url).await;
     let cfg = config::load(&mut c).await.unwrap();
     assert!(cfg.rejected.is_empty(), "{:?}", cfg.rejected);
-    assert_eq!(cfg.contract.schema_version, 2);
+    assert_eq!(cfg.contract.schema_version, 3);
     assert_eq!((cfg.contract.future_skew_s, cfg.contract.late_limit_days), (60, 60));
     let mut nos = cfg.channel_nos();
     nos.sort();

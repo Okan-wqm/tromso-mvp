@@ -551,6 +551,7 @@ class SupplierAuditTests(SupplierTestCase):
             'Name': [None, 'Fjord Feed AS'], 'Code': [None, 'FJF'],
             'Supplies': [None, [message('Feed'), message('Wellboat and transport')]],
             'Status': [None, message('Active')], 'Rating': [None, message('3')], 'Sites served': [None, 'Bergen (BG)'],
+            'Delivery time (days)': [None, '3'],
         })
         self.assertEqual(edited.changes, {
             'Supplies': [[message('Feed'), message('Wellboat and transport')],

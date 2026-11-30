@@ -5,8 +5,10 @@
 // A row's title opens the record's own page (the new record form), never the classic dialog. A row action is a link or a
 // small POST form with the page's CSRF token (cancelling a request): the server checks it like the classic page's.
 // Rows may come in groups (`groups`, Live values' one plate per device): each group a plate with its own table of the
-// shared columns; without groups the page is one table, as before.
-import { useId, type FocusEvent, type FormEvent } from 'react';
+// shared columns; without groups the page is one table, as before. A page may draw finished charts above its sections and
+// its table (`charts`, core/chartprops.py: the growth plan's): loaded only on such a page, so a list without charts never
+// loads the chart library.
+import { lazy, Suspense, useId, type FocusEvent, type FormEvent } from 'react';
 
 import { tidy } from '../../date-input.js';
 
@@ -18,10 +20,13 @@ import { Icon, type IconName } from './Icon.js';
 import { Pips, type PipsProps } from './Pips.js';
 import { Plate, Plates } from './Plate.js';
 import { Timeline, type TimelineProps } from './Timeline.js';
-import { EmptyState, Notice, type NoticeTone } from './States.js';
+import { EmptyState, LoadingState, Notice, type NoticeTone } from './States.js';
+import type { ChartsProps } from './charts-parts.js';
 import { LinkTabs, type LinkTab } from './Tabs.js';
 
 export interface ListLink { href: string; label: string }
+
+const Charts = lazy(() => import('./Charts.js').then((module) => ({ default: module.Charts })));
 
 /** One cell: its main text (a link when it opens the record), a sub-line or two, or a status chip. */
 export interface ListCell {
@@ -144,6 +149,8 @@ export interface ListPageProps {
   /** tables of their own above the list, each in a plate of its title with its lines (Sea-lice counts' weekly averages;
    * optional): drawn whether or not the list has rows */
   sections?: ListSection[] | null;
+  /** finished charts above the sections and the table (the growth plan's; optional), drawn whether or not the list has rows */
+  charts?: ChartsProps | null;
   /** a timeline of the listed rows above the table, in a plate of its title (a channel's bindings over time; optional) */
   timeline?: (TimelineProps & { title: string }) | null;
   /** said when there is no row: "No … yet" with what to do, or "No … match" with the way back */
@@ -341,12 +348,13 @@ function RowCards({ label, columns, rows, cards, csrfToken }: {
   );
 }
 
-export function ListPage({ csrfToken, tabs, toolbar, notices, lines, table, groups, cards, sections, timeline, empty, pager }: ListPageProps) {
+export function ListPage({ csrfToken, tabs, toolbar, notices, lines, table, groups, cards, sections, charts, timeline, empty, pager }: ListPageProps) {
   return (
     <>
       {tabs ? <LinkTabs label={tabs.label} tabs={tabs.tabs} /> : null}
       <ListToolbar toolbar={toolbar} />
       {notices.map((notice) => <ListNoticeView key={notice.key} notice={notice} />)}
+      {charts && charts.charts.length ? <Suspense fallback={<LoadingState label={charts.label} />}><Charts {...charts} /></Suspense> : null}
       {sections && sections.length ? (
         <Plates>
           {sections.map((section) => (

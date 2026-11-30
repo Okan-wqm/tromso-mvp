@@ -13,8 +13,14 @@ export interface Series {
   dashed?: boolean;
   /** points drawn hollow (a value worked out per sample, not measured) */
   hollow?: boolean;
+  /** a line worked out again from another start (the plan re-anchored at a measured point): thin and dashed */
+  thin?: boolean;
+  /** a value held up to the next point, then a step (a feeding table read with a step at each band's edge) */
+  step?: boolean;
   /** null: a gap, the line breaks there; undefined: no value of this series at that moment (another series has one) */
   values: (number | null | undefined)[];
+  /** the words of a value, said in the readout when the pointer is at its moment (how a weight was measured) */
+  notes?: (string | null | undefined)[];
 }
 
 export type Severity = 'warning' | 'critical';
@@ -78,8 +84,8 @@ export function clockText(seconds: number, zone: string | undefined): string {
   return time === '00:00' ? day : time;
 }
 
-/** The value axis's extent: the values, and every limit the person must see the values against. */
-export function extent(series: Series[], envelope: Envelope | undefined, limits: Limit[]): [number, number] {
+/** The value axis's extent: the values, and every limit or guide the person must see the values against. */
+export function extent(series: Series[], envelope: Envelope | undefined, limits: (Limit | Guide)[]): [number, number] {
   const values = [...series.flatMap((each) => each.values), ...(envelope ? [...envelope.low, ...envelope.high] : []),
     ...limits.map((limit) => limit.value)].filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
   if (!values.length) return [0, 1];
@@ -124,4 +130,82 @@ export function Marks({ overlay, listed = false }: { overlay: Overlay; listed?: 
       })}
     </svg>
   );
+}
+
+/** A labelled line across the chart at a value (a target weight): in the ink, dotted, its label at the right end. */
+export interface Guide {
+  value: number;
+  label: string;
+}
+
+/** A labelled stretch of the x axis (the fasting days), tinted in the ink behind the values, its label over it when it fits. */
+export interface Span {
+  from: number;
+  to: number;
+  label: string;
+}
+
+/** An x axis of a quantity instead of time (a fish's weight): its unit on the axis, its decimals, its value as the page
+ *  writes it ('{} g'), and its scale (`asinh`: logarithmic away from zero, linear near it, so 0.2 g and 5 kg are both
+ *  legible). */
+export interface QuantityAxis {
+  unit: string;
+  decimals: number;
+  pattern: string;
+  scale?: 'linear' | 'asinh';
+}
+
+/** A figure as the page's language writes it, with its decimals, in its pattern ('{} g', Turkish '%{}'). */
+export function figure(value: number, decimals: number, locale: string, pattern = '{}'): string {
+  const text = new Intl.NumberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value);
+  return pattern.replace('{}', text);
+}
+
+/** A moment as a day on the site's clock, dd.mm.yyyy, with HH:MM when it is not the day's start. */
+export function dayText(seconds: number, zone: string | undefined): string {
+  const date = zone ? uPlot.tzDate(new Date(seconds * 1000), zone) : new Date(seconds * 1000);
+  const day = `${two(date.getDate())}.${two(date.getMonth() + 1)}.${date.getFullYear()}`;
+  const time = `${two(date.getHours())}:${two(date.getMinutes())}`;
+  return time === '00:00' ? day : `${day} ${time}`;
+}
+
+/** One line uPlot draws: a series, or the part of a series' line before or from `ahead`. */
+export interface DrawnLine {
+  /** the index of its series in `series` */
+  of: number;
+  values: (number | null | undefined)[];
+  /** the part ahead of `ahead`: drawn dashed */
+  ahead: boolean;
+}
+
+/** The lines uPlot draws for `series`: a series as it is, but a plain line (not points, not already dashed or thin) is
+ *  cut at `ahead` into the part up to it (drawn as it is) and the part from it on (drawn dashed), the moment `ahead`
+ *  in both so the two parts meet. Nothing is worked out: each part holds the series' own values, the other moments none. */
+export function linesOf(times: number[], series: Series[], ahead: number | undefined): DrawnLine[] {
+  return series.flatMap((each, of): DrawnLine[] => {
+    if (ahead === undefined || each.points || each.dashed || each.thin) return [{ of, values: each.values, ahead: false }];
+    const part = (keep: (time: number) => boolean) => each.values.map((value, index) => {
+      const time = times[index];
+      return time !== undefined && keep(time) ? value : (value === undefined ? undefined : null);
+    });
+    const before = part((time) => time <= ahead);
+    const after = part((time) => time >= ahead);
+    const has = (values: (number | null | undefined)[]) => values.some((value) => value !== null && value !== undefined);
+    return [...(has(before) ? [{ of, values: before, ahead: false }] : []), ...(has(after) ? [{ of, values: after, ahead: true }] : [])];
+  });
+}
+
+/** What the readout under a chart says for the moment at `index`: its x, then each series with a value there, its value
+ *  as the page writes it and the words of that point (how a weight was measured). '' where no series has a value. */
+export function readoutText(index: number, times: number[], series: Series[], format: (value: number) => string,
+  xText: (x: number) => string): string {
+  const x = times[index];
+  if (x === undefined) return '';
+  const said = series.flatMap((each) => {
+    const value = each.values[index];
+    if (value === null || value === undefined) return [];
+    const note = each.notes?.[index];
+    return [`${each.label} ${format(value)}${note ? ` (${note})` : ''}`];
+  });
+  return said.length ? `${xText(x)}: ${said.join(' · ')}` : '';
 }

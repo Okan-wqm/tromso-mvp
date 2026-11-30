@@ -672,6 +672,17 @@ a.ui-tile[data-status="warning"]:focus-visible { box-shadow: var(--ring-focus), 
 .ui-chart-key[data-series="4"] { color: var(--chart-s4); }
 .ui-chart-key[data-series="5"] { color: var(--chart-s5); }
 .ui-chart-key > span { color: var(--text-2); }
+/* a key drawn as its series is (ChartKey style): dashed (the plan ahead, a line worked out again), thin, points, hollow
+   points (worked out from what was measured), a band (a tint between two lines); a key of every colour in the ink */
+.ui-chart-key:not([data-series]) { color: var(--chart-tick-ink); }
+.ui-chart-key[data-mark="dashed"]::before { background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 10px); }
+.ui-chart-key[data-mark="thin"]::before { height: 1px; background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 6px); }
+.ui-chart-key[data-mark="points"]::before { width: 8px; height: 8px; border-radius: 50%; }
+.ui-chart-key[data-mark="hollow"]::before { box-sizing: border-box; width: 8px; height: 8px; border: 2px solid currentColor; border-radius: 50%; background: var(--surface-sheet); }
+.ui-chart-key[data-mark="band"]::before { height: 10px; opacity: .3; }
+/* the readout under a chart: the x the pointer is at and each value there, for the pointer only (aria-hidden: the chart
+   in words and the page's table are the reader's path); its line kept, so the page does not move with the pointer */
+.ui-chart-readout { min-height: 1.5em; margin: 0; padding: var(--space-1) 4px 0; color: var(--text-2); font-size: var(--fs-caption); font-variant-numeric: tabular-nums; }
 .ui-chart-empty { margin: 0; padding: var(--space-5) var(--space-4); }
 .ui-series { position: relative; min-height: 160px; }
 /* A series chart's markers (SeriesChart, Marks): an SVG over the canvas that takes no pointer itself; each mark a handle at

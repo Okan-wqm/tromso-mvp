@@ -47,6 +47,6 @@ test('the band lies between its two series; the keys and the markers as the serv
 test('a key is drawn as its series: its colour, or the ink for a key of every colour, and its style', () => {
   const html = renderToStaticMarkup(<ChartFrame title="Feed" label="Feed" keys={keysOf(CHART)}>x</ChartFrame>);
   assert.match(html, /<li class="ui-chart-key" data-series="1"><span>Feed given<\/span><\/li>/);
-  assert.match(html, /<li class="ui-chart-key" data-series="3" data-style="band"><span>Uneaten<\/span><\/li>/);
-  assert.match(html, /<li class="ui-chart-key" data-style="points"><span>Entered<\/span><\/li>/);
+  assert.match(html, /<li class="ui-chart-key" data-series="3" data-mark="band"><span>Uneaten<\/span><\/li>/);
+  assert.match(html, /<li class="ui-chart-key" data-mark="points"><span>Entered<\/span><\/li>/);
 });

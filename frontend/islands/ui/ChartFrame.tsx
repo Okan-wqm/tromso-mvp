@@ -6,8 +6,11 @@ import { useId, type ReactNode } from 'react';
 
 export interface ChartKey {
   label: ReactNode;
-  /** the categorical series colour 1..5 (--chart-s1 … --chart-s5) */
-  series: 1 | 2 | 3 | 4 | 5;
+  /** the categorical series colour 1..5 (--chart-s1 … --chart-s5); none: the ink (a key of every colour) */
+  series?: 1 | 2 | 3 | 4 | 5;
+  /** how its series is drawn, so the key looks like it: a line (the default), dashed, thin (and dashed), points, hollow
+   *  points, or a band (a tint between two lines) */
+  style?: 'line' | 'dashed' | 'thin' | 'points' | 'hollow' | 'band';
 }
 
 export interface ChartFrameProps {
@@ -41,7 +44,10 @@ export function ChartFrame({ title, now, nowStatus, keys, caption, label, values
       ) : null}
       {keys && keys.length ? (
         <ul className="ui-chart-keys">
-          {keys.map((key) => <li key={key.series} className="ui-chart-key" data-series={String(key.series)}><span>{key.label}</span></li>)}
+          {keys.map((key, index) => (
+            <li key={index} className="ui-chart-key" data-series={key.series === undefined ? undefined : String(key.series)}
+              data-mark={key.style && key.style !== 'line' ? key.style : undefined}><span>{key.label}</span></li>
+          ))}
         </ul>
       ) : null}
       {caption ? <figcaption className="ui-chart-caption">{caption}</figcaption> : null}

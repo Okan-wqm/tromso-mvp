@@ -345,10 +345,12 @@ ENTERED_AT_THE_BANDS_ANCHOR = _('Entered, at the band’s anchor weight')
 BETWEEN_THE_BANDS = _('Between the bands')
 # a batch's plan over the units it is in (farm/harvest/batch_plan.py)
 BATCH_PLAN = _('Batch plan')
+TODAY_IS_PLANNED_TOO = _('Today is planned too: the meals of today’s ration not recorded yet count as given; the meals '
+                         'recorded today grew today’s estimate already.')
+FEED_PLANNED = _('Feed planned')
 CHOOSE_A_BATCH = _('Choose a batch')
 ESTIMATED_NOW = _('Estimated now')
 TARGET_REACHED_ON = _('Target reached on')
-FEED_TO_THE_TARGET = _('Feed to the target')
 FEED_BY_FEED_THE_BATCH = _('Feed by feed product, the batch')
 NO_TARGET_THE_PLANS_RUN_THEIR_HORIZON = _('No target weight is set for the batch: each unit’s plan runs the whole '
                                           'horizon, and its feed is the feed of those days.')

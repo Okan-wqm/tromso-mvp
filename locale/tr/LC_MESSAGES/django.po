@@ -956,6 +956,10 @@ msgid "%(feed)s: %(kilos)s, %(first)s–%(last)s"
 msgstr "%(feed)s: %(kilos)s, %(first)s–%(last)s"
 
 #, python-format
+msgid "%(feed)s: from %(first)s to %(last)s, most on %(peak)s (%(kilos)s)"
+msgstr "%(feed)s: %(first)s tarihinden %(last)s tarihine, en çok %(peak)s (%(kilos)s)"
+
+#, python-format
 msgid "%(females)s adult female · %(mobile)s mobile · %(attached)s attached lice per fish"
 msgstr "balık başına %(females)s ergin dişi · %(mobile)s hareketli · %(attached)s tutunmuş bit"
 
@@ -6975,10 +6979,12 @@ msgstr ""
 
 msgid ""
 "Each day ahead, the feed of the protocol’s band at the fish’s weight in every unit, added up per "
-"feed product; a fasting day gives none."
+"feed product; a fasting day gives none, and a feed no unit is given that day has no value. "
+"Tinted: the days every unit fasts."
 msgstr ""
 "İleriki her gün, her birimde balık ağırlığındaki protokol bandının yemi, yem ürününe göre "
-"toplanır; aç bırakma günü yem vermez."
+"toplanır; aç bırakma günü yem vermez, o gün hiçbir birime verilmeyen yemin değeri yoktur. Renkli:"
+" tüm birimlerin aç bırakıldığı günler."
 
 msgid "Each point can be listed once."
 msgstr "Her nokta bir kez listelenebilir."
@@ -7425,6 +7431,10 @@ msgstr ""
 msgid "Every unit"
 msgstr "Her birim"
 
+#, python-format
+msgid "Every unit is on this chart; the first %(count)d are drawn one by one below."
+msgstr "Tüm birimler bu grafikte; ilk %(count)d tanesi aşağıda ayrı ayrı çizilir."
+
 msgid "Every unit no other rule names gets this template: give the global rule another template first."
 msgstr ""
 "Başka bir kuralın adlandırmadığı her birim bu şablonu alır: önce genel kurala başka bir şablon "
@@ -7790,6 +7800,9 @@ msgstr ""
 msgid "Feed per shot (g)"
 msgstr "Atış başına yem (g)"
 
+msgid "Feed planned"
+msgstr "Planlanan yem"
+
 msgid "Feed rate"
 msgstr "Yemleme oranı"
 
@@ -7804,17 +7817,14 @@ msgid "Feed that day"
 msgstr "O günün yemi"
 
 #, python-format
-msgid "Feed the batch will consume up to the target: %(kilos)s."
-msgstr "Partinin hedefe kadar tüketeceği yem: %(kilos)s."
+msgid "Feed the batch will consume: %(kilos)s, %(covers)s."
+msgstr "Partinin tüketeceği yem: %(kilos)s, %(covers)s."
 
 msgid "Feed to date"
 msgstr "O güne kadarki yem"
 
 msgid "Feed to date, the batch"
 msgstr "Bugüne kadarki yem, parti"
-
-msgid "Feed to the target"
-msgstr "Hedefe kadar yem"
 
 msgid "Feed today"
 msgstr "Bugün verilen yem"
@@ -8495,6 +8505,13 @@ msgstr ""
 "uyarıdan itibaren bir kişi bunlar için tek bir sel mesajı alır. Kritik alarmlar asla böyle "
 "gruplanmaz: bir türün ilki hemen gider, sonrakiler her birini adıyla sayan tek bir takip "
 "mesajıyla gider; onlar için bu değer Alarmlar sayfasında bir seli işaretler. 2 ile 1000 arası."
+
+msgid ""
+"From today, up to the day each unit reaches the target, or its plan stops; without a target, the "
+"whole horizon (the table says each unit’s)."
+msgstr ""
+"Bugünden, her birimin hedefe ulaştığı ya da planının durduğu güne kadar; hedef yoksa tüm ufuk "
+"(tablo her birimi gösterir)."
 
 msgid "Frozen at"
 msgstr "Dondurulma zamanı"
@@ -17383,6 +17400,9 @@ msgstr ""
 "%(date)s tarihindeki haliyle plan: o güne kadar kaydedilen atamalar (%(tables)s) ve o güne kadar "
 "ölçülen sıcaklık; sonradan atanan ya da ölçülen hiçbir şey sayılmaz."
 
+msgid "The plan from a past start reads the records as they stood that day."
+msgstr "Geçmiş bir başlangıçtan plan, kayıtları o günkü halleriyle okur."
+
 #, python-format
 msgid ""
 "The planned harvest of %(unit)s on %(date)s has no planned kilos (Operations › Harvest › Harvest "
@@ -18503,11 +18523,11 @@ msgstr ""
 "değerler oraya ait olmaya devam eder."
 
 msgid ""
-"Thin dashed: the plan made again from each measured weight up to the next one, by the protocols "
-"and profiles as assigned now."
+"Thin dashed: the plan made again from each measured weight up to the next one, each day by the "
+"protocol and the temperature profile recorded for it, as the records stand now."
 msgstr ""
-"İnce kesikli: her ölçülen ağırlıktan bir sonrakine kadar, şu an atanmış protokol ve profillerle "
-"yeniden yapılan plan."
+"İnce kesikli: her ölçülen ağırlıktan bir sonrakine kadar yeniden yapılan plan; her gün, "
+"kayıtların şu anki haliyle o gün için kayıtlı protokol ve sıcaklık profiliyle."
 
 #, python-format
 msgid "This %(name)s cannot be deleted yet."
@@ -18943,6 +18963,13 @@ msgstr "Bugün ve yoklama"
 msgid "Today at the earliest; the last day of the old tank is the day before."
 msgstr "En erken bugün; eski tankın son günü bir önceki gündür."
 
+msgid ""
+"Today is planned too: the meals of today’s ration not recorded yet count as given; the meals "
+"recorded today grew today’s estimate already."
+msgstr ""
+"Bugün de planlanır: bugünkü rasyonun henüz kaydedilmemiş öğünleri verilmiş sayılır; bugün "
+"kaydedilen öğünler bugünkü tahmini zaten büyüttü."
+
 msgid "Today lists the overdue tasks, those due today and those done today."
 msgstr "Bugün; gecikmiş görevleri, bugün süresi dolanları ve bugün tamamlananları listeler."
 
@@ -19284,9 +19311,6 @@ msgstr "Üst sınır (g)"
 
 msgid "Up to date"
 msgstr "Güncel"
-
-msgid "Up to the day each unit reaches the target (without a target, the whole horizon)."
-msgstr "Her birimin hedefe ulaştığı güne kadar (hedef yoksa tüm ufuk)."
 
 msgid "Upcoming"
 msgstr "Yaklaşan"
@@ -20756,6 +20780,9 @@ msgstr "derhal"
 msgid "at the channel’s freshness"
 msgstr "kanalın tazelik süresinde"
 
+msgid "at the target already"
+msgstr "hedefe zaten ulaşıldı"
+
 msgid "attendance outside these days"
 msgstr "bu günlerin dışında devam kaydı"
 
@@ -21514,6 +21541,10 @@ msgid "from %(start)s, %(weight)s on %(date)s"
 msgstr "%(start)s noktasından, %(date)s tarihinde %(weight)s"
 
 #, python-format
+msgid "from %(start)s: not drawn: %(why)s"
+msgstr "%(start)s noktasından: çizilmedi: %(why)s"
+
+#, python-format
 msgid "from %(weight)s g"
 msgstr "%(weight)s g ve üstü"
 
@@ -21990,6 +22021,10 @@ msgstr "şu an güncel değer yok: girin"
 msgid "none measured, taken as 0 (the safe side)"
 msgstr "hiçbir şey ölçülmemiş, 0 alındı (ihtiyatlı taraf)"
 
+#, python-format
+msgid "none planned: %(why)s"
+msgstr "hiçbiri planlanmadı: %(why)s"
+
 msgid "not enforced by the database"
 msgstr "veritabanı tarafından zorunlu kılınmıyor"
 
@@ -22094,6 +22129,13 @@ msgstr "açılış bakiyeleri"
 
 msgid "optional"
 msgstr "isteğe bağlı"
+
+msgid "over the horizon"
+msgstr "ufuk boyunca"
+
+#, python-format
+msgid "over the horizon, to %(date)s"
+msgstr "ufuk boyunca, %(date)s tarihine kadar"
 
 msgid "owed once the month or week now running has closed"
 msgstr "şu an süren ay veya hafta kapandığında gelir"
@@ -22650,6 +22692,14 @@ msgstr "%(unit)s birimine"
 msgid "to the cleaner fish %(kilos)s"
 msgstr "temizleyici balığa %(kilos)s"
 
+#, python-format
+msgid "to the target in %(reached)d of %(units)d units"
+msgstr "%(units)d birimin %(reached)d tanesinde hedefe kadar"
+
+#, python-format
+msgid "to the target on %(date)s"
+msgstr "%(date)s tarihinde hedefe kadar"
+
 msgid "total scale"
 msgstr "toplam ölçekte"
 
@@ -22709,6 +22759,10 @@ msgstr "%(last)s tarihine kadar (%(harvest)s)"
 #, python-format
 msgid "until about %(last)s (%(harvest)s)"
 msgstr "yaklaşık %(last)s tarihine kadar (%(harvest)s)"
+
+#, python-format
+msgid "up to %(date)s, where its plan stops: %(why)s"
+msgstr "planının durduğu %(date)s tarihine kadar: %(why)s"
 
 #, python-format
 msgid "up to %(weight)s g"

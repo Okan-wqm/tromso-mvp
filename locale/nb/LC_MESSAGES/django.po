@@ -953,6 +953,10 @@ msgid "%(feed)s: %(kilos)s, %(first)s–%(last)s"
 msgstr "%(feed)s: %(kilos)s, %(first)s–%(last)s"
 
 #, python-format
+msgid "%(feed)s: from %(first)s to %(last)s, most on %(peak)s (%(kilos)s)"
+msgstr "%(feed)s: fra %(first)s til %(last)s, mest %(peak)s (%(kilos)s)"
+
+#, python-format
 msgid "%(females)s adult female · %(mobile)s mobile · %(attached)s attached lice per fish"
 msgstr "%(females)s voksne hunnlus · %(mobile)s bevegelige · %(attached)s fastsittende lus per fisk"
 
@@ -6956,10 +6960,12 @@ msgstr ""
 
 msgid ""
 "Each day ahead, the feed of the protocol’s band at the fish’s weight in every unit, added up per "
-"feed product; a fasting day gives none."
+"feed product; a fasting day gives none, and a feed no unit is given that day has no value. "
+"Tinted: the days every unit fasts."
 msgstr ""
 "Hver dag framover, fôret i protokollens intervall ved fiskens vekt i hver enhet, lagt sammen per "
-"fôrprodukt; en sultedag gir ingen."
+"fôrprodukt; en sultedag gir ingen, og et fôr ingen enhet får den dagen har ingen verdi. "
+"Skyggelagt: dagene alle enhetene sulter."
 
 msgid "Each point can be listed once."
 msgstr "Hvert punkt kan bare listes én gang."
@@ -7403,6 +7409,10 @@ msgstr ""
 msgid "Every unit"
 msgstr "Alle enheter"
 
+#, python-format
+msgid "Every unit is on this chart; the first %(count)d are drawn one by one below."
+msgstr "Alle enhetene står i dette diagrammet; de første %(count)d er tegnet hver for seg nedenfor."
+
 msgid "Every unit no other rule names gets this template: give the global rule another template first."
 msgstr ""
 "Alle enheter som ingen annen regel nevner får denne malen: gi den globale regelen en annen mal "
@@ -7765,6 +7775,9 @@ msgstr ""
 msgid "Feed per shot (g)"
 msgstr "Fôr per skudd (g)"
 
+msgid "Feed planned"
+msgstr "Planlagt fôr"
+
 msgid "Feed rate"
 msgstr "Fôringsrate"
 
@@ -7779,17 +7792,14 @@ msgid "Feed that day"
 msgstr "Fôr den dagen"
 
 #, python-format
-msgid "Feed the batch will consume up to the target: %(kilos)s."
-msgstr "Fôr gruppen vil bruke fram til målet: %(kilos)s."
+msgid "Feed the batch will consume: %(kilos)s, %(covers)s."
+msgstr "Fôr gruppen vil bruke: %(kilos)s, %(covers)s."
 
 msgid "Feed to date"
 msgstr "Fôr til og med dagen"
 
 msgid "Feed to date, the batch"
 msgstr "Fôr hittil, gruppen"
-
-msgid "Feed to the target"
-msgstr "Fôr til målet"
 
 msgid "Feed today"
 msgstr "Fôr i dag"
@@ -8465,6 +8475,13 @@ msgstr ""
 "flomvinduet får en person én flommelding for dem. Kritiske alarmer grupperes aldri slik: den "
 "første av et slag går med en gang, de neste som én oppfølgingsmelding som nevner hver av dem; for"
 " dem markerer den en flom på alarmsiden. 2 til 1000."
+
+msgid ""
+"From today, up to the day each unit reaches the target, or its plan stops; without a target, the "
+"whole horizon (the table says each unit’s)."
+msgstr ""
+"Fra i dag, fram til dagen hver enhet når målet, eller planen stopper; uten et mål, hele "
+"horisonten (tabellen viser hver enhets)."
 
 msgid "Frozen at"
 msgstr "Frosset"
@@ -17337,6 +17354,9 @@ msgstr ""
 "Planen slik den var %(date)s: tildelingene registrert innen da (%(tables)s) og temperaturen målt "
 "innen da; ingenting som er tildelt eller målt siden teller i den."
 
+msgid "The plan from a past start reads the records as they stood that day."
+msgstr "Planen fra en tidligere start leser registreringene slik de var den dagen."
+
 #, python-format
 msgid ""
 "The planned harvest of %(unit)s on %(date)s has no planned kilos (Operations › Harvest › Harvest "
@@ -18449,11 +18469,11 @@ msgstr ""
 "sensoren målte der, hører fortsatt til der."
 
 msgid ""
-"Thin dashed: the plan made again from each measured weight up to the next one, by the protocols "
-"and profiles as assigned now."
+"Thin dashed: the plan made again from each measured weight up to the next one, each day by the "
+"protocol and the temperature profile recorded for it, as the records stand now."
 msgstr ""
-"Tynn stiplet: planen laget på nytt fra hver målt vekt fram til den neste, etter protokollene og "
-"profilene slik de er tildelt nå."
+"Tynn stiplet: planen laget på nytt fra hver målt vekt fram til den neste, hver dag etter "
+"protokollen og temperaturprofilen som er registrert for den, slik registreringene står nå."
 
 #, python-format
 msgid "This %(name)s cannot be deleted yet."
@@ -18891,6 +18911,13 @@ msgstr "I dag og oppmøte"
 msgid "Today at the earliest; the last day of the old tank is the day before."
 msgstr "I dag på det tidligste; det gamle karets siste dag er dagen før."
 
+msgid ""
+"Today is planned too: the meals of today’s ration not recorded yet count as given; the meals "
+"recorded today grew today’s estimate already."
+msgstr ""
+"I dag er også planlagt: måltidene i dagens rasjon som ikke er registrert ennå, regnes som gitt; "
+"måltidene registrert i dag har allerede økt dagens estimat."
+
 msgid "Today lists the overdue tasks, those due today and those done today."
 msgstr "I dag viser de forfalte oppgavene, dem med frist i dag og dem som er utført i dag."
 
@@ -19233,9 +19260,6 @@ msgstr "Opp til (g)"
 
 msgid "Up to date"
 msgstr "À jour"
-
-msgid "Up to the day each unit reaches the target (without a target, the whole horizon)."
-msgstr "Fram til dagen hver enhet når målet (uten et mål, hele horisonten)."
 
 msgid "Upcoming"
 msgstr "Kommende"
@@ -20703,6 +20727,9 @@ msgstr "straks"
 msgid "at the channel’s freshness"
 msgstr "ved kanalens ferskhet"
 
+msgid "at the target already"
+msgstr "allerede ved målet"
+
 msgid "attendance outside these days"
 msgstr "oppmøte utenfor disse dagene"
 
@@ -21459,6 +21486,10 @@ msgid "from %(start)s, %(weight)s on %(date)s"
 msgstr "fra %(start)s, %(weight)s den %(date)s"
 
 #, python-format
+msgid "from %(start)s: not drawn: %(why)s"
+msgstr "fra %(start)s: ikke tegnet: %(why)s"
+
+#, python-format
 msgid "from %(weight)s g"
 msgstr "fra %(weight)s g"
 
@@ -21934,6 +21965,10 @@ msgstr "ingen fersk nå: skriv den inn"
 msgid "none measured, taken as 0 (the safe side)"
 msgstr "ingenting målt, satt til 0 (den sikre siden)"
 
+#, python-format
+msgid "none planned: %(why)s"
+msgstr "ingenting planlagt: %(why)s"
+
 msgid "not enforced by the database"
 msgstr "ikke håndhevet av databasen"
 
@@ -22038,6 +22073,13 @@ msgstr "åpningsbalanser"
 
 msgid "optional"
 msgstr "valgfritt"
+
+msgid "over the horizon"
+msgstr "over horisonten"
+
+#, python-format
+msgid "over the horizon, to %(date)s"
+msgstr "over horisonten, til %(date)s"
 
 msgid "owed once the month or week now running has closed"
 msgstr "forfaller når måneden eller uken som pågår er over"
@@ -22594,6 +22636,14 @@ msgstr "til %(unit)s"
 msgid "to the cleaner fish %(kilos)s"
 msgstr "til rensefisken %(kilos)s"
 
+#, python-format
+msgid "to the target in %(reached)d of %(units)d units"
+msgstr "til målet i %(reached)d av %(units)d enheter"
+
+#, python-format
+msgid "to the target on %(date)s"
+msgstr "til målet %(date)s"
+
 msgid "total scale"
 msgstr "totalskalaen"
 
@@ -22653,6 +22703,10 @@ msgstr "til og med %(last)s (%(harvest)s)"
 #, python-format
 msgid "until about %(last)s (%(harvest)s)"
 msgstr "til og med omtrent %(last)s (%(harvest)s)"
+
+#, python-format
+msgid "up to %(date)s, where its plan stops: %(why)s"
+msgstr "til %(date)s, der planen stopper: %(why)s"
 
 #, python-format
 msgid "up to %(weight)s g"

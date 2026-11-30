@@ -9,7 +9,7 @@
 #   release    one-shot, before anything serves: check --deploy, migrate, the app role's rights, the static files
 #   web        gunicorn (deploy/web/gunicorn.conf.py) as the app role; no published port
 #   jobs       the scheduled commands (deploy/web/jobs.sh): the broker's users and topics, recurring tasks, housekeeping
-#   alarms     the alarm worker's slot (below, commented): built on its own branch
+#   alarms     the alarm worker (manage.py run_alarm_worker) as the app role: keeps the alarms checked and sends them
 #   proxy      nginx: TLS, HTTP to HTTPS, the static files with a year's cache, rate limits on sign-in and reset
 #   mosquitto  the MQTT broker: TLS on MQTT_BIND_ADDRESS:8883 (the VPN), per-device users and topics
 #   ingest     the Rust MQTT ingest (listen only) as the database role sensors_ingest
@@ -87,6 +87,9 @@ services:
     # name, flushed to disk (sync), renamed and the folder flushed, so a copy cut short (a full disk, a crash, a power cut)
     # is never taken for the segment; a segment already
     # there counts as archived only when it is the same file (the archive is retried after a crash).
+    # A session whose client has gone (a job killed at its time limit: deploy/web/jobs.sh) is found within
+    # client_connection_check_interval even in the middle of a statement, so its transaction is rolled back and its
+    # locks go then, not when the statement would have ended.
     command:
       - postgres
       - -c
@@ -105,6 +108,8 @@ services:
       - shared_buffers=${DB_SHARED_BUFFERS:-1GB}
       - -c
       - log_min_duration_statement=${DB_LOG_SLOW_MS:-2000}
+      - -c
+      - client_connection_check_interval=10s
     volumes:
       - pgdata:/var/lib/postgresql/data
       - wal-archive:/wal-archive
@@ -203,15 +208,23 @@ services:
     environment:
       <<: *app-environment
       SENSORS_BROKER_EXTRA: /run/secrets/mqtt_passwd_extra
+      # a job's time limit and the loop's staleness, when farm.env sets them (deploy/web/jobs.sh holds the defaults and
+      # their reasons; empty is the default)
+      JOBS_TIMEOUT_SECONDS: ${JOBS_TIMEOUT_SECONDS:-}
+      JOBS_STALE_SECONDS: ${JOBS_STALE_SECONDS:-}
     secrets: [django_secret_key, django_audit_digest_key, db_app_password, email_password, mqtt_passwd_extra]
     volumes:
       - broker-auth:/broker-auth
+    # unhealthy while a job's last run failed or the loop has not come round for JOBS_STALE_SECONDS; `jobs.sh health`
+    # says which (scripts/heartbeat.sh reads it too)
     healthcheck:
-      test: ["CMD-SHELL", "test -f /tmp/jobs.alive && test $$(( $$(date +%s) - $$(stat -c %Y /tmp/jobs.alive) )) -lt 600"]
+      test: ["CMD", "sh", "/app/deploy/web/jobs.sh", "health"]
       interval: 60s
       timeout: 10s
       retries: 3
       start_period: 2m
+    # a stop: the job under way gets SIGTERM from the loop and up to its KILL_GRACE (10 s) to end (deploy/web/jobs.sh)
+    stop_grace_period: 30s
     depends_on:
       release:
         condition: service_completed_successfully
@@ -221,18 +234,45 @@ services:
           memory: 1g
           cpus: "1"
 
-  # The alarm worker's slot (plan F:/dev/balik-notes/plan/alarms/PLAN.md: a separate service reacting within 10 s, the
-  # notification queue, the dead-man check). Built on its own branch; when it lands, it fills this in: the web image
-  # (or its own), the app role, restart unless-stopped, a health check that fails when its last pass is older than
-  # its period, and its dead-man signal leaving the server by a path that does not depend on this proxy or Cloudflare.
-  # alarms:
-  #   <<: *app
-  #   command: ["python", "manage.py", "run_alarms", "--loop", "10"]
-  #   restart: unless-stopped
-  #   networks: [data, egress]
-  #   depends_on:
-  #     release:
-  #       condition: service_completed_successfully
+  # The alarm worker (README, Alarms; alarms/worker.py), as the app role: a pass of the alarms within a tick of anything
+  # they read changing and at least every sweep, the outbox sent on a thread of its own, one active worker per database
+  # (a second one would stand by). Its health check is the pages' own verdict (manage.py alarm_worker_health,
+  # alarms/watch.py): unhealthy when no pass has finished within its stale_after, its steps fail, its sender is silent,
+  # or a critical notification cannot be delivered. Docker does not restart an unhealthy container, so the worker ends
+  # itself (exit 1) when it cannot go on, and `restart` starts it again. SIGTERM: the pass under way finishes and its
+  # row says stopped. Its timings are the settings' (ALARM_WORKER_*, config/settings.py). It sends no mail: no mail
+  # password, no mail sign-in. `egress` is its way out for the dead man's ask (ALARM_DEADMAN_URL, an https address of a
+  # service off this server, set at go-live; the only thing that leaves while no transport is connected) and, later,
+  # the notifications' transports; past neither the proxy nor Cloudflare. Never on a restore-test server
+  # (docs/ops/backup-and-restore.md): a copy asking the farm's dead man would keep it quiet while the farm's worker is
+  # dead.
+  alarms:
+    <<: *app
+    command: ["python", "manage.py", "run_alarm_worker"]
+    restart: unless-stopped
+    environment:
+      <<: *app-environment
+      EMAIL_HOST_USER: ""
+      EMAIL_HOST_PASSWORD_FILE: ""
+      ALARM_DEADMAN_URL: ${ALARM_DEADMAN_URL:-}
+    secrets: [django_secret_key, django_audit_digest_key, db_app_password]
+    healthcheck:
+      test: ["CMD", "python", "manage.py", "alarm_worker_health"]
+      interval: 30s
+      timeout: 20s
+      retries: 2
+      start_period: 60s
+    stop_grace_period: 30s
+    depends_on:
+      release:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "1"
+    # data: the database (internal); egress: the way out, as the backup agent's
+    networks: [data, egress]
 
   proxy:
     image: nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
@@ -500,8 +540,8 @@ networks:
     ipam:
       config:
         - subnet: ${MQTT_EDGE_SUBNET:-172.31.252.0/24}
-  # The way out: the web server's mail, the backup repository, cloudflared's tunnel (and, when it lands, the alarm
-  # worker's notifications). Nothing else is on it.
+  # The way out: the web server's mail, the backup repository, cloudflared's tunnel, the alarm worker's dead man and
+  # notifications. Nothing else is on it.
   egress: {}
 
 volumes:

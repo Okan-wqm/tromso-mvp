@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0056_row_versions'),
+        ('farm', '0057_probe_day_catch_ups'),
     ]
 
     operations = [

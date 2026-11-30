@@ -22,10 +22,10 @@ From an empty server to the sign-in page of one farm. Each farm gets its own ser
   address). Set `HTTPS_BIND` to the WireGuard address for VPN access, and to `0.0.0.0` only for public access
   ([access.md](access.md), C). Rules that must hold whatever Docker does go in the `DOCKER-USER` chain.
 - **No way out for the proxy and the broker.** Their networks (`front`, `mqtt-edge`) are not masqueraded
-  (`deploy/compose.yml`), so a packet from them to the internet has no return path; the web server's mail and the
-  backup leave by `egress`. **No masquerade alone stops only the return path, not the sending:** their packets still
-  leave the server with their private source address (seen in the go-live stack: DNS questions from both reached the
-  uplink), so one-way exfiltration is stopped only by the provider's filtering. Two `DOCKER-USER` rules are what stops
+  (`deploy/compose.yml`), so a packet from them to the internet has no return path; the web server's mail, the
+  backup and the alarm worker's dead man and notifications leave by `egress`. **No masquerade alone stops only the
+  return path, not the sending:** their packets still leave the server with their private source address (seen in
+  the go-live stack: DNS questions from both reached the uplink), so one-way exfiltration is stopped only by the provider's filtering. Two `DOCKER-USER` rules are what stops
   their egress; they are not optional. `deploy/scripts/docker-user-rules.sh` puts them in, with the subnets of
   `farm.env` (`EDGE_SUBNET`, `MQTT_EDGE_SUBNET`):
   ```

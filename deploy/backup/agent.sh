@@ -31,6 +31,8 @@
 #   agent.sh restore-dump FILE              pg_restore of a dump into PGDATABASE (an empty farm database made by the
 #                                           database image's first start): as the superuser, `restore` service
 #   agent.sh counts           the row count of every table of PGDATABASE, and its chunks, one "name count" a line
+#                             (a dump's own are taken in the dump's snapshot: equal to its rows however busy the
+#                             database is)
 #   agent.sh verify-counts FILE             compares `counts` now with FILE (a dump's .counts): exit 1 on a difference
 #   agent.sh prepare-pitr BASEDIR WALDIR PGDATA [TARGET_TIME]
 #                             a data folder for a point-in-time restore: the base backup of BASEDIR, the WAL of WALDIR
@@ -107,11 +109,16 @@ keep_newest() {  # keep_newest DIR COUNT SUFFIX: removes all but the COUNT newes
   done
 }
 
-counts() {
+counts() {  # counts [SNAPSHOT]: read now, or in SNAPSHOT (an id pg_export_snapshot gave, held open by its exporter)
   # Every table of the application (a hypertable counts the rows of all its chunks), then each hypertable's chunks.
   # Not compared: what TimescaleDB's own jobs change on their schedule without changing a row (a chunk compressed, a
   # continuous aggregate refreshed into its internal table), which a restored database's jobs may do at once.
-  psql -X -v ON_ERROR_STOP=1 -At -F ' ' <<'SQL'
+  {
+    if [ -n "${1:-}" ]; then
+      echo "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;"
+      echo "SET TRANSACTION SNAPSHOT '$1';"
+    fi
+    cat <<'SQL'
 SELECT format('SELECT %L, count(*) FROM %I.%I', c.relname, n.nspname, c.relname)
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
@@ -120,16 +127,69 @@ ORDER BY c.relname
 SELECT 'chunks:' || hypertable_name, count(*) FROM timescaledb_information.chunks
 WHERE hypertable_schema = 'public' GROUP BY hypertable_name ORDER BY hypertable_name;
 SQL
+    if [ -n "${1:-}" ]; then echo "COMMIT;"; fi
+  } | psql -X -q -v ON_ERROR_STOP=1 -At -F ' '
+}
+
+snapshot_open() {  # opens the holder: a session in a read-only repeatable-read transaction; sets `snapshot`, its id
+  # The holder reads its statements from a pipe (fd 3 of this shell, closed by snapshot_close or by this shell's end,
+  # which ends the session and its transaction with it) and must stay open until every reader has imported the snapshot.
+  # Right after the export it takes ACCESS SHARE on every table and chunk, as pg_dump does: a chunk the retention drops
+  # or a compression rewrites while the counts run then waits for the dump instead of failing it; a lock it cannot
+  # have within 50 s (inside the 60 s wait below) fails it, so it never lingers holding the locks it had. Its files in
+  # /tmp go with this shell, whatever ends it.
+  holder_in=/tmp/dump-holder.$$ holder_out=/tmp/dump-holder.$$.out
+  trap 'rm -f "$holder_in" "$holder_out"' EXIT
+  rm -f "$holder_in" "$holder_out"
+  mkfifo "$holder_in"
+  psql -X -q -At -v ON_ERROR_STOP=1 < "$holder_in" > "$holder_out" 2>&1 &
+  holder=$!
+  exec 3> "$holder_in"
+  rm -f "$holder_in"
+  cat >&3 <<'SQL'
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT pg_export_snapshot();
+SET LOCAL lock_timeout = '50s';
+DO $$ DECLARE t text; BEGIN
+  FOR t IN SELECT format('%I.%I', n.nspname, c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+           WHERE n.nspname IN ('public', '_timescaledb_internal') AND c.relkind IN ('r', 'p') LOOP
+    EXECUTE 'LOCK TABLE ' || t || ' IN ACCESS SHARE MODE';
+  END LOOP;
+END $$;
+SELECT 'locked';
+SQL
+  snapshot="" locked=""
+  for _ in $(seq 1 600); do                       # 60 s for a session, the export and the locks
+    snapshot=$(sed -n 1p "$holder_out" 2>/dev/null || true)
+    locked=$(sed -n 2p "$holder_out" 2>/dev/null || true)
+    if [ "$locked" = locked ] || ! kill -0 "$holder" 2>/dev/null; then break; fi
+    sleep 0.1
+  done
+  case "$snapshot" in
+    *[!0-9A-F-]*|'') die "no snapshot to dump in: $(cat "$holder_out" 2>/dev/null)" ;;
+  esac
+  [ "$locked" = locked ] || die "the snapshot's tables could not be locked: $(cat "$holder_out" 2>/dev/null)"
+}
+
+snapshot_close() {  # ends the holder's transaction and its session; a holder already gone is said, not a broken pipe
+  trap '' PIPE
+  if kill -0 "$holder" 2>/dev/null; then echo "COMMIT;" >&3 2>/dev/null || true; fi
+  exec 3>&-
+  trap - PIPE
+  wait "$holder" || die "the snapshot's session ended before the dump was done with it: $(cat "$holder_out" 2>/dev/null)"
+  rm -f "$holder_out"
 }
 
 dump() {
   mkdir -p "$DUMPS"
   name=$DUMPS/balik-$(stamp).dump
   log "dump of $PGDATABASE into $name"
-  # The counts first, then the dump: on a quiet database (a restore check) they agree row for row; on a busy one they
-  # show what the dump holds within the minutes it took.
-  counts > "$name.counts.part"
-  pg_dump --format=custom --compress=6 --file="$name.part" "$PGDATABASE"
+  # The counts and the dump read one snapshot (snapshot_open): the counts are the dump's rows, row for row, however busy
+  # the database is meanwhile (the ingest, the alarm worker, people), so a restore whose counts differ lost something.
+  snapshot_open
+  counts "$snapshot" > "$name.counts.part"
+  pg_dump --snapshot="$snapshot" --format=custom --compress=6 --file="$name.part" "$PGDATABASE"
+  snapshot_close
   pg_restore --list "$name.part" > /dev/null
   mv "$name.counts.part" "$name.counts"
   mv "$name.part" "$name"

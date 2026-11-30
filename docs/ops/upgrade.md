@@ -24,7 +24,7 @@ WEB_IMAGE=balik-web:<new tag> dc build                             # 4. the new 
                                                                    #    set WEB_IMAGE etc. in farm.env)
 dc run --rm manage python manage.py check_pending_constraints   # 4b. the new CHECK constraints against the
                                                                    #    rows there are: a broken row is named now
-dc stop web jobs ingest                                            # 5. nothing writes while the schema changes
+dc stop web jobs alarms ingest                                     # 5. nothing writes while the schema changes
 dc up -d                                                           # 6. release runs: check --deploy, migrate,
                                                                    #    rights, static files; then everything starts
 dc logs release                                                    #    "release: done"
@@ -95,8 +95,8 @@ first, like a release.
 it, then the checks of "Steps" 7 and 8 above and `sh scripts/heartbeat.sh`.
 
 **A new TimescaleDB:** the image carries the new extension files, and each database's extension moves to them with
-`deploy/scripts/timescaledb-move.sh` (below), after the backup of Steps 1 and with web, jobs and ingest stopped. Never
-with a bare `ALTER EXTENSION timescaledb UPDATE`: an update step renames the constraints of every hypertable chunk and
+`deploy/scripts/timescaledb-move.sh` (below), after the backup of Steps 1 and with web, jobs, alarms and ingest
+stopped. Never with a bare `ALTER EXTENSION timescaledb UPDATE`: an update step renames the constraints of every hypertable chunk and
 cannot rename a constraint trigger, which every revision trigger's `_apply` is (`water_measurements`, README,
 Revisions); the update stops with `constraint "..." does not exist` and leaves the database half-moved (seen from
 2.17.2 to 2.32.1). The script takes those triggers off with the project's own

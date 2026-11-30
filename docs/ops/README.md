@@ -20,21 +20,21 @@ Each farm has **its own server, its own installation and its own database**; not
 ## The pieces
 
 ```
-              browsers                                   site sensors
-                 |  https (Cloudflare Tunnel, VPN or public)    |  MQTT over TLS, inside WireGuard
-            +----v-----+                                  +-----v-----+
-            |  proxy   | nginx: TLS, static files,        | mosquitto | per-device user + certificate,
-            |          | rate limits                      |           | per-device topics (acl)
-            +----+-----+                                  +-----+-----+
-                 | http (compose network only)                  | plain MQTT (compose network only)
-            +----v-----+   +------+   +---------+         +-----v-----+
-            |   web    |   | jobs |   | release |         |  ingest   | role sensors_ingest
-            | gunicorn |   |      |   | one-shot|         |  (Rust)   | (listen only)
-            +----+-----+   +--+---+   +----+----+         +-----+-----+
-                 | balik_app  | balik_app  | balik_owner        |
-            +----v------------v------------v--------------------v-----+
-            |  db: PostgreSQL 17 + TimescaleDB (internal network)     |
-            +----+----------------------------------------------------+
+              browsers                                                  site sensors
+                 |  https (Cloudflare Tunnel, VPN or public)                 |  MQTT over TLS, inside WireGuard
+            +----v-----+                                               +-----v-----+
+            |  proxy   | nginx: TLS, static files,                     | mosquitto | per-device user + certificate,
+            |          | rate limits                                   |           | per-device topics (acl)
+            +----+-----+                                               +-----+-----+
+                 | http (compose network only)                               | plain MQTT (compose network only)
+            +----v-----+   +------+   +--------+   +---------+         +-----v-----+
+            |   web    |   | jobs |   | alarms |   | release |         |  ingest   | role sensors_ingest
+            | gunicorn |   |      |   | worker |   | one-shot|         |  (Rust)   | (listen only)
+            +----+-----+   +--+---+   +---+----+   +----+----+         +-----+-----+
+                 | balik_app  | balik_app | balik_app   | balik_owner        |
+            +----v------------v-----------v-------------v--------------------v-----+
+            |  db: PostgreSQL 17 + TimescaleDB (internal network)                  |
+            +----+-----------------------------------------------------------------+
                  | balik_backup: pg_dump, pg_basebackup, archived WAL
             +----v-----+
             |  backup  | restic: encrypted, off the server
@@ -45,7 +45,8 @@ Each farm has **its own server, its own installation and its own database**; not
   image is the `web` stage of `docker/testrunner.Dockerfile`, the production settings are `config/settings.py`'s
   production block (README, Starting a production server).
 - The proof: `.github/workflows/go-live-stack.yml` builds and starts this stack on a throwaway runner and checks it
-  from outside (`deploy/ci/stack.sh`): health, database roles, HTTPS and headers, the pages, MQTT over TLS, a backup
+  from outside (`deploy/ci/stack.sh`): health, database roles, HTTPS and headers, the pages, the heartbeat red for
+  real failures and green again, the alarm worker as the app role (stopped and started again), MQTT over TLS, a backup
   shipped and restored with every table's row count, a point-in-time restore. Run it before every release:
   `gh workflow run ci.yml --ref <branch> -f stack=true` (or `gh workflow run go-live-stack.yml` once that file is on
   `main`).

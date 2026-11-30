@@ -4795,6 +4795,9 @@ msgstr "Yatak tipi"
 msgid "Before handling"
 msgstr "Elleçlemeden önce"
 
+msgid "Begun at"
+msgstr "Başlangıç"
+
 msgid "Below"
 msgstr "Altında"
 
@@ -9629,6 +9632,9 @@ msgstr ""
 "Mevcut durumu ve geçebileceği durumlar. Aktif ve hasat için birimde balık olmalı; hazırlanıyor, "
 "dinlendirmede, temizlik ve pasif için birim boş olmalı."
 
+msgid "Its end then"
+msgstr "O zamanki bitişi"
+
 #, python-format
 msgid "Its feed conversion leaves out %(tanks)s: no weighing at the move."
 msgstr "Yem dönüşümü %(tanks)s tankını dışarıda bırakır: taşınma anında tartım yok."
@@ -9832,6 +9838,9 @@ msgstr "Son gün"
 
 msgid "Last day in the experiment"
 msgstr "Denemedeki son gün"
+
+msgid "Last day of the catch-up"
+msgstr "Telafinin son günü"
 
 msgid "Last error"
 msgstr "Son hata"
@@ -11670,6 +11679,13 @@ msgid_plural ""
 "are."
 msgstr[0] "Yarından önce değil: %(count)d sensör günü henüz kapatılmadı ve kapatılana kadar balık bekletilir."
 msgstr[1] "Yarından önce değil: %(count)d sensör günü henüz kapatılmadı ve kapatılana kadar balık bekletilir."
+
+msgid ""
+"Not before tomorrow: the closing of the probe days is catching up after a stop, and the fish are "
+"held until it has closed every day."
+msgstr ""
+"Yarından önce değil: sensör günlerinin kapatılması bir duruştan sonra telafi ediliyor; balıklar "
+"her gün kapatılana kadar tutulur."
 
 msgid "Not bound"
 msgstr "Atanmamış"
@@ -19532,6 +19548,9 @@ msgstr ""
 msgid "What happened"
 msgstr "Ne oldu"
 
+msgid "What it had counted"
+msgstr "O zamana kadar saydıkları"
+
 msgid "What it holds"
 msgstr "İçeriği"
 
@@ -20635,6 +20654,18 @@ msgstr "kart şablonları"
 
 msgid "cards of a monitoring board"
 msgstr "izleme panosu kartları"
+
+msgid "catch-up baseline"
+msgstr "telafi başlangıç durumu"
+
+msgid "catch-up baselines"
+msgstr "telafi başlangıç durumları"
+
+msgid "catch-up of probe days"
+msgstr "sensör günlerinin telafisi"
+
+msgid "catch-ups of probe days"
+msgstr "sensör günlerinin telafileri"
 
 #, python-format
 msgid "changed %(moment)s"

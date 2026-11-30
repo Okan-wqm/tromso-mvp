@@ -7,6 +7,7 @@ them it is OK; only where the range straddles a limit it cannot be evaluated, sa
 (evaluate.judge_range, Limits.assess_range) is also the NH₃'s on its basis. The other unit's rows stay on the conversion
 (`Reading.through`), never in the reading's own `limits` (R2-1): every row of a reading's `limits` is of its own code.
 A missing temperature is as loud as a missing salinity (R2-5)."""
+from datetime import timedelta
 from decimal import Decimal
 
 from django.test import SimpleTestCase
@@ -96,18 +97,65 @@ class OxygenBoundsTests(SourcesCase):
         self.assertIsNone(render.bar(render.face(reading, self.now)))
 
     def test_a_missing_temperature_is_as_loud_as_a_missing_salinity(self):
-        """R2-5: a mg/L measured without a temperature, the fish's % limit high only (supersaturation): the % is worked
-        out at every temperature of the range; across the limit it cannot be evaluated, never "not measured"."""
+        """R2-5, R3-1: a mg/L measured without a temperature, the fish's % limit high only (supersaturation) beside the
+        mg/L row: the MEASURED mg/L is judged through the % row too (every fish with a row there, review 3 R3-1), its %
+        worked out at every temperature of the range from fresh water's freezing point (R3-5); across the limit it
+        cannot be evaluated, never "not measured". The figure-less % worked out from it carries no verdict of its own."""
         self.limit(PCT, critical_high='150')
         self.sample(hours=1, oxygen_mg_l='11.0')
-        self.assertLess(100 * D('11.0') / mg_l(100, T_LOW, 0), 150)
+        self.assertLess(100 * D('11.0') / mg_l(100, 0, 0), 150)
         self.assertGreater(100 * D('11.0') / mg_l(100, T_HIGH, 0), 150)
         water = self.latest()
         self.assert_own_rows_only(water)
+        measured = water.get(MG_L)
+        self.assertEqual((measured.judged, measured.refusal),
+                         (Status.UNEVALUATED, str(messages.limit_in_other_unit(PCT, messages.NO_TEMPERATURE_AT_ITS_TIME))))
+        self.assertEqual((water.get(PCT).value, water.get(PCT).judged), (None, Status.NOT_MEASURED))
+
+    def test_a_percent_past_its_mg_l_row_with_a_percent_row_beside_it_is_critical_everywhere(self):
+        """Review 3, R3-1 (a), a typed sample: rows in both units (mg/L critical below 6, % warning above 120), salt
+        added, no salinity: the % is OK by its own row and critical by the mg/L row at every salinity (3.15 to 4.31
+        mg/L at 12 °C): the measured % is critical, said on the overview line, on the card and in a critical alarm."""
+        from django.contrib.auth import get_user_model
+
+        from alarms import engine
+        from alarms.models import Alarm
+        from alarms.tests import ran_clean
+        from monitoring import read as monitoring_read
+        from monitoring.cards import builtin
+        from monitoring.cards.resolve import Choice
+        self.limit(PCT, warning_high='120')
+        self.water_of(origin=Tank.WaterOrigin.SALT_ADDED)
+        self.assertLess(mg_l(40, 12, 0), 6)
+        self.sample(hours=1, oxygen_saturation_pct='40.0', temperature_c='12.0')
+        water = self.latest()
+        self.assert_own_rows_only(water)
         percent = water.get(PCT)
-        self.assertEqual((percent.value, percent.judged), (None, Status.UNEVALUATED))
-        self.assertEqual(percent.refused, str(messages.NO_TEMPERATURE_AT_ITS_TIME))
-        self.assertEqual(water.get(MG_L).judged, Status.OK)
+        self.assertEqual((percent.judged, percent.through.code, percent.through.judged),
+                         (Status.CRITICAL, MG_L, Status.CRITICAL))
+        self.assertEqual((water.worst_alert[0].code, water.worst_alert[1]), (PCT, Status.CRITICAL))
+        self.assertEqual(water.get(MG_L).judged, Status.NOT_MEASURED)          # the figure-less mg/L: no verdict
+        for seconds in (0, 31):
+            ran_clean(self, engine.run_once(self.now + timedelta(seconds=seconds)))
+        self.assertTrue(Alarm.objects.filter(clearance__isnull=True, source='water_limit', severity='critical',
+                                             parameter=PCT, summary__startswith='T-01').exists())
+        boss = get_user_model().objects.create_superuser('boss', 'boss@example.com', 'x')
+        [card] = monitoring_read.cards([self.t1], boss, Choice(view=builtin.SMALL), now=self.now)
+        self.assertEqual(card.state.key, 'critical')
+        self.assertTrue(any('O₂' in reason for reason in card.state.reasons), card.state.reasons)
+
+    def test_without_a_temperature_40_percent_is_critical_from_fresh_waters_freezing_point(self):
+        """Review 3, R3-5: fresh water is never colder than 0 °C, so 40 % is at most 5.85 mg/L: critical, proven."""
+        self.assertLess(mg_l(40, 0, 0), 6)
+        self.assertEqual(self.percent(40).judged, Status.CRITICAL)
+
+    def test_a_sample_has_one_bound_pair_on_both_paths(self):
+        """R3-5: a sample's figure-less other unit and the conversion its measured value is judged through are worked out
+        within the same bounds (its own or stored temperature, never the point's of another moment)."""
+        self.sample(hours=1, oxygen_saturation_pct='75.0')        # written with no temperature: no stored basis
+        self.sample(hours=2, temperature_c='12.0')                # entered later, of an earlier moment
+        water = self.latest()
+        self.assertEqual(water.get(PCT).through.bounds, water.get(MG_L).bounds)
 
 
 class JudgeRangeTests(SimpleTestCase):
@@ -128,6 +176,23 @@ class JudgeRangeTests(SimpleTestCase):
         row = WaterLimit(parameter=MG_L, critical_low=D(6), warning_low=D(7))
         for value in (D(5), D(6), D('6.5'), D(7), D(9)):
             self.assertEqual(evaluate.judge_range(value, value, row), (evaluate.judge(value, row),) * 2)
+
+    def test_a_figure_less_reading_is_never_the_worse_value(self):
+        """Review 3, R3-4: `worst_fresh` takes only a value with a figure as the one that decides (never "reads None")."""
+        row = WaterLimit(parameter=MG_L, critical_low=D(6))
+        mine = read.Reading(parameters.get(MG_L), D('9.00'), None, judged=Status.OK, status=Status.OK, limits=[row])
+        bare = read.Reading(parameters.get(MG_L), None, None, True, judged=Status.CRITICAL, bounds=(D(3), D(4)))
+        self.assertIs(read.worst_fresh(mine, [bare]).worse, None)
+        self.assertEqual(mine.judged, Status.OK)
+
+    def test_judged_ok_on_its_basis_it_is_not_unevaluated(self):
+        """Review 3, R3-6: a refused NH₃ judged on its basis OK (no row past it can be) is not "cannot be evaluated";
+        past a limit (RC-3) or across one it still is."""
+        row = WaterLimit(parameter='nh3_n_mg_l', critical_high=D('0.025'))
+        for judged, unevaluated in ((Status.OK, False), (Status.CRITICAL, True), (Status.UNEVALUATED, True)):
+            reading = read.Reading(parameters.get('nh3_n_mg_l'), D('0.0100'), None, True, refused='Davies',
+                                   limits=[row], judged=judged)
+            self.assertEqual(reading.unevaluated, unevaluated, judged)
 
     def test_a_foreign_row_is_refused_at_the_one_door_of_a_readings_limits(self):
         reading = read.Reading(parameters.get(PCT), D(35), None)

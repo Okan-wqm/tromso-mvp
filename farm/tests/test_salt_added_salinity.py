@@ -12,7 +12,7 @@ from alarms.models import Alarm
 from alarms.tests import ran_clean
 
 from ..models import Tank
-from ..water import messages, read
+from ..water import chemistry, messages, read
 from ..water.evaluate import Status
 from .test_water import WaterTestCase
 
@@ -50,27 +50,31 @@ class SaltAddedFreshWaterTests(WaterTestCase):
         self.assertEqual(read.assumed_salinities([self.mid1, self.loop, self.mid2]),
                          {self.mid1.pk: None, self.loop.pk: None, self.mid2.pk: None})
 
-    def test_without_a_measured_salinity_what_needs_one_cannot_be_evaluated(self):
+    def test_without_a_measured_salinity_what_it_proves_is_judged_on_its_bounds(self):
+        """Never a guessed 0: the NH₃ worked out at every salinity from 0 to the top (review 3, R3-2: for salted water
+        its share barely moves) and the oxygen's % from 9.00 mg/L at 12 °C within its % rows at every salinity: both
+        OK on their bounds, so nothing is "cannot be evaluated" and no warning is raised."""
         self.sample(self.t1, hours=1, **SAMPLE)
         water = self.unit_water()
-        self.assertEqual(water.get('oxygen_mg_l').value, D('9.00'))
-        refused = str(messages.salinity_not_assumed(7, ['T-01']))
-        nh3 = water.get(NH3)
-        self.assertIsNone(nh3.value)
-        self.assertEqual((nh3.refused, nh3.judged), (refused, Status.UNEVALUATED))
-        self.assertIn(str(read.Context._salinity_missing()), nh3.note)
-        # The % from 9.00 mg/L at 12 °C is within the % limits at every salinity from 0 to the top (R2-2): judged OK on
-        # its bounds, never "cannot be evaluated" and never worked out with a guessed 0.
-        percent = water.get(OXYGEN_PCT)
-        self.assertEqual((percent.value, percent.judged, percent.refused), (None, Status.OK, ''))
+        nh3, oxygen = water.get(NH3), water.get('oxygen_mg_l')
+        self.assertEqual((nh3.judged, nh3.refused, nh3.inputs_until['salinity_ppt']), (Status.OK, '', None))
+        self.assertIsNotNone(nh3.value)
+        self.assertEqual((oxygen.value, oxygen.judged, oxygen.refused, oxygen.through.judged),
+                         (D('9.00'), Status.OK, '', Status.OK))
+        self.assertEqual(water.get(OXYGEN_PCT).judged, Status.NOT_MEASURED)    # figure-less: no verdict of its own
         self.passes()
-        found = self.unevaluated_alarms()
-        self.assertEqual(set(found), {NH3})
-        for code, (severity, summary) in found.items():
-            with self.subTest(alarm=code):
-                self.assertEqual(severity, 'warning')
-                self.assertTrue(f'T-01: {messages.unevaluated(water.get(code))}'.startswith(summary), summary)
-                self.assertIn('cannot be evaluated: no salinity was measured', summary)
+        self.assertEqual(self.unevaluated_alarms(), {})
+
+    def test_a_critical_ammonia_without_a_salinity_stays_critical(self):
+        """Review 3, R3-2: an NH₃ past the critical limit at every salinity (salted water: its share barely moves) is
+        critical, as main judged it, never only "cannot be evaluated"."""
+        self.sample(self.t1, hours=1, tan_mg_l='5.000', ph='8.00', temperature_c='15.0')
+        nh3 = self.unit_water().get(NH3)
+        self.assertEqual((nh3.judged, nh3.refused), (Status.CRITICAL, ''))
+        self.passes()
+        self.assertTrue(Alarm.objects.filter(clearance__isnull=True, source='water_limit', severity='critical',
+                                             parameter=NH3, summary__startswith='T-01').exists())
+        self.assertEqual(self.unevaluated_alarms(), {})
 
     def test_with_a_measured_salinity_everything_is_worked_out_and_judged(self):
         self.sample(self.t1, hours=1, salinity_ppt='3.0', **SAMPLE)
@@ -120,21 +124,30 @@ class SaltInOneUnitOfALoopTests(WaterTestCase):
         self.origin(self.t2, '')
         self.assertEqual(self.rules(), ([D(0)] * 4, ['', '']))
 
-    def test_t01s_own_ammonia_is_refused_while_t02_is_salted(self):
+    def test_t01s_own_ammonia_across_a_limit_while_t02_is_salted_names_t02(self):
+        """T-01 (no salt of its own) in a loop where salt was added to T-02, no salinity: its NH₃ share falls as the
+        salinity rises (0 the most, 50 ‰ the least: review 3, R3-2); a TAN whose NH₃ is past the critical limit at 0 ‰
+        but not at 50 ‰ cannot be evaluated, and the reason names T-02."""
         self.stock()
-        self.limit(NH3, critical_high='0.025', warning_high='0.0125')
+        self.limit(NH3, critical_high='0.025', warning_high='0.020')
         self.origin(self.t2, Tank.WaterOrigin.SALT_ADDED)
-        self.sample(self.t1, hours=1, tan_mg_l='0.500', ph='7.00', temperature_c='12.0')
+        share = {salinity: D(chemistry.water_equilibria(15.0, salinity, water_origin='').nh3_share(8.0))
+                 for salinity in (0.0, 50.0)}
+        tan = (D('0.030') / share[0.0]).quantize(D('0.001'))
+        self.assertGreater(tan * share[0.0], D('0.025'))
+        self.assertLess(tan * share[50.0], D('0.020'))
+        self.sample(self.t1, hours=1, tan_mg_l=str(tan), ph='8.00', temperature_c='15.0')
         nh3 = self.unit_water().get(NH3)
-        self.assertEqual((nh3.value, nh3.refused, nh3.judged),
-                         (None, str(messages.salinity_not_assumed(7, ['T-02'])), Status.UNEVALUATED))
+        self.assertEqual((nh3.judged, nh3.refused),
+                         (Status.UNEVALUATED, str(messages.salinity_not_assumed(7, ['T-02']))))
 
 
 class OneWaterOfASystemTests(WaterTestCase):
-    """Review 2 of water-owner-keys, R2-6 (decided): only a system whose units share one water (a recirculating loop:
-    System.shares_water) is one water for the salt rule; the tanks of a flow-through system, a pond, a cage line, a
-    raceway or a hatchery are each their own water. R2-7: a salinity measured at the loop point serves every unit of a
-    loop's water; the reason a unit's value is refused names the unit salt was added to."""
+    """Two questions, each with its own safe side (review 3 of water-owner-keys, R3-3, decided). Can salt added to one
+    unit reach another (`System.salt_reaches_all`)? Yes for every system but those whose type means separate water
+    (flow-through, cage, pond, raceway): a hatchery, a nursery or "other" may be a loop. Does a salinity measured at the
+    loop point serve its units (`System.salinity_serves_all`)? Only in recirculating water (RAS, biofloc, aquaponics),
+    and never a unit salt was added to itself (its bath is its own)."""
 
     def salt_t02(self, system_type):
         from ..models import System
@@ -145,10 +158,9 @@ class OneWaterOfASystemTests(WaterTestCase):
         from ..models import SamplingPoint
         return read.assumed_salinities([SamplingPoint.objects.get(pk=self.mid1.pk)])[self.mid1.pk]
 
-    def test_the_tanks_of_a_system_that_shares_no_water_are_each_their_own_water(self):
+    def test_the_tanks_of_a_system_of_separate_water_are_each_their_own_water(self):
         from ..models import System
-        for system_type in (System.Type.FLOW_THROUGH, System.Type.POND, System.Type.CAGE, System.Type.RACEWAY,
-                            System.Type.HATCHERY):
+        for system_type in (System.Type.FLOW_THROUGH, System.Type.POND, System.Type.CAGE, System.Type.RACEWAY):
             with self.subTest(type=system_type):
                 self.salt_t02(system_type)
                 self.assertEqual(self.assumed_at_t01(), D(0))
@@ -156,22 +168,38 @@ class OneWaterOfASystemTests(WaterTestCase):
 
     def test_a_loop_that_shares_its_water_is_one_water(self):
         from ..models import System
-        for system_type in (System.Type.RAS, System.Type.BIOFLOC, System.Type.AQUAPONICS, System.Type.OTHER):
+        for system_type in (System.Type.RAS, System.Type.BIOFLOC, System.Type.AQUAPONICS, System.Type.HATCHERY,
+                            System.Type.NURSERY, System.Type.OTHER):
             with self.subTest(type=system_type):
                 self.salt_t02(system_type)
                 self.assertIsNone(self.assumed_at_t01())
                 self.assertEqual(read.scale_origin([Tank.objects.get(pk=self.t1.pk)]), Tank.WaterOrigin.SALT_ADDED)
 
-    def test_a_salinity_at_the_loop_point_serves_every_unit_of_the_loop(self):
+    def served_by_the_loop(self, unit, system_type):
+        """Whether `unit`'s NH₃ (its sample an hour ago) is worked out with the loop point's salinity (3.0 ‰, two hours
+        ago), T-02 salted, the system of `system_type`."""
+        self.salt_t02(system_type)
+        nh3 = read.unit_water([Tank.objects.get(pk=unit.pk)])[unit.pk].get(NH3)
+        return nh3.inputs_until.get('salinity_ppt') is not None
+
+    def loop_and_ammonia(self, unit):
+        self.sample(self.loop, hours=2, salinity_ppt='3.0')
+        self.sample(unit, hours=1, tan_mg_l='0.500', ph='7.00', temperature_c='12.0')
+
+    def test_a_salinity_at_the_loop_point_serves_the_units_of_recirculating_water(self):
         from ..models import System
         self.stock()
-        self.limit(NH3, critical_high='0.025', warning_high='0.0125')
-        self.salt_t02(System.Type.RAS)
-        self.sample(self.loop, hours=2, salinity_ppt='3.0')
-        self.sample(self.t1, hours=1, tan_mg_l='0.500', ph='7.00', temperature_c='12.0')
-        nh3 = self.unit_water().get(NH3)
-        self.assertIsNotNone(nh3.value)
-        self.assertEqual((nh3.refused, nh3.inputs_until.get('salinity_ppt') is not None), ('', True))
+        self.loop_and_ammonia(self.t1)
+        for system_type, served in ((System.Type.RAS, True), (System.Type.BIOFLOC, True),
+                                    (System.Type.AQUAPONICS, True), (System.Type.HATCHERY, False),
+                                    (System.Type.NURSERY, False), (System.Type.OTHER, False)):
+            with self.subTest(type=system_type):
+                self.assertEqual(self.served_by_the_loop(self.t1, system_type), served)
+
+    def test_a_salinity_at_the_loop_point_never_serves_a_unit_salt_was_added_to(self):
+        from ..models import System
+        self.loop_and_ammonia(self.t2)
+        self.assertFalse(self.served_by_the_loop(self.t2, System.Type.RAS))         # T-02's bath is its own
 
 
 class EveryDoorInASaltedLoopTests(WaterTestCase):
@@ -197,9 +225,10 @@ class EveryDoorInASaltedLoopTests(WaterTestCase):
             services.record(self.user, point=self.mid1, measured_at=self.now, source='manual',
                             values={'oxygen_mg_l': D('9.00'), 'temperature_c': D('12.0')}, require_basis=True)
         said = caught.exception.message_dict['salinity_ppt']
-        self.assertEqual(said, [str(services.BASIS_NEEDED['salinity_ppt'])])
+        self.assertEqual(said, [str(messages.salinity_needed(['T-02']))])          # names the salted unit (R3-8)
+        self.assertIn('T-02', said[0])
         self.assertTrue(said[0].startswith('Type the measured salinity'), said)
-        self.assertNotIn('0', said[0])
+        self.assertNotRegex(said[0], r'(?<![-\w])0(?![\w.,])')                    # never a hint of 0
 
     def test_the_chart_lacks_the_salinity_in_a_salted_loop_and_assumes_0_in_fresh_water(self):
         from ..water import calculation

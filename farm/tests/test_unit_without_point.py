@@ -141,9 +141,10 @@ class SystemProbesOfAUnitWithoutAPointTests(UnitWithoutPointCase):
 class SystemProbesOfASeaUnitWithoutAPointTests(UnitWithoutPointCase):
     """Review 1 of water-tank-owner, F4 and F3: T-01 and T-03 in sea water, in brackish water or in fresh water with salt
     added (owner decision of 2026-11-29), no salinity probe anywhere and no salinity sample: no salinity is assumed (only
-    fresh water's 0 with nothing added is, `read.assumed_salinity`), so nothing that needs one is worked out at T-03,
-    exactly as at T-01's own point: no other oxygen unit, the NH₃ refused for its salinity, a total-scale pH refused for
-    its salinity. Never invented, never a crash; the water page and the alarms read it."""
+    fresh water's 0 with nothing added is, `read.assumed_salinity`), so what needs one is worked out within bounds at
+    T-03 exactly as at T-01's own point: no other oxygen unit with a figure, the NH₃ judged at every salinity from 0 to
+    the top (review 3 of water-owner-keys, R3-2: OK here at every one of them), a total-scale pH refused for its
+    salinity. Never invented, never a crash; the water page and the alarms read it."""
 
     def salt(self, water_type, origin=Tank.WaterOrigin.SEAWATER):
         Tank.objects.filter(pk__in=[self.t1.pk, self.t3.pk]).update(water_type=water_type, water_origin=origin)
@@ -156,11 +157,10 @@ class SystemProbesOfASeaUnitWithoutAPointTests(UnitWithoutPointCase):
         self.assert_same(own, bare, OXYGEN, TEMPERATURE, TAN, PH)
         for water in (own, bare):
             self.assertIsNone(getattr(water.get(OXYGEN_PCT), 'value', None))
-            self.assertIsNone(water.get(NH3).value)
-            salted = [code for unit, code in ((own, 'T-01'), (bare, 'T-03'))
-                      if origin == Tank.WaterOrigin.SALT_ADDED and water is unit]
-            self.assertEqual(water.get(NH3).refused, str(messages.salinity_not_assumed(7, salted)))
-            self.assertIn(str(read.Context._salinity_missing()), water.get(NH3).note)
+            nh3 = water.get(NH3)
+            self.assertEqual((nh3.judged, nh3.refused, nh3.inputs_until['salinity_ppt']), (Status.OK, '', None))
+            self.assertIsNotNone(nh3.value)
+        self.assertEqual(own.get(NH3).bounds, bare.get(NH3).bounds)
         self.assert_read_everywhere()
 
     def assert_ph_refused_for_its_salinity(self, water_type, origin=Tank.WaterOrigin.SEAWATER):
@@ -260,10 +260,35 @@ class OxygenLimitInTheOtherUnitTests(UnitWithoutPointCase):
         self.sea()
         self.typed_at_t01(oxygen_saturation_pct='75.0', temperature_c='12.0')
         water = read.unit_water([self.t1], self.now)[self.t1.pk]
-        self.assertEqual([water.get(code).judged for code in (OXYGEN, OXYGEN_PCT)], [Status.UNEVALUATED] * 2)
+        # (the figure-less mg/L worked out from it carries no verdict of its own: review 3, R3-1)
+        self.assertEqual([water.get(code).judged for code in (OXYGEN, OXYGEN_PCT)],
+                         [Status.NOT_MEASURED, Status.UNEVALUATED])
         for seconds in (0, 31):
             ran_clean(self, engine.run_once(self.now + timedelta(seconds=seconds)))
         self.assertEqual(len(self.warned().get('T-01', [])), 1)
+
+    def test_a_live_percent_past_its_mg_l_row_with_a_percent_row_beside_it_is_critical(self):
+        """Review 3, R3-1 (b), live probes: rows in both units (mg/L critical below 6, % warning above 120), salt added
+        to T-01 and T-03, no salinity: 40 % at 12 °C is OK by its own row and critical by the mg/L row at every
+        salinity: the measured % is critical, its critical alarm raised and its card critical, at T-01's own point and
+        at T-03 read at its system alike (before: the mg/L row was never judged, silent)."""
+        from django.contrib.auth import get_user_model
+
+        from monitoring import read as monitoring_read
+        from monitoring.cards import builtin
+        from monitoring.cards.resolve import Choice
+        self.limit(OXYGEN_PCT, warning_high='120')
+        Tank.objects.filter(pk__in=[self.t1.pk, self.t3.pk]).update(water_origin=Tank.WaterOrigin.SALT_ADDED)
+        self.probes({OXYGEN_PCT: 40.0, TEMPERATURE: 12.0})
+        self.live()
+        self.assertEqual(self.judged(), [(Status.CRITICAL, '')] * 2)
+        self.assert_read_everywhere()
+        self.assertEqual(sorted(alarm.summary[:4] for alarm in Alarm.objects.filter(
+            clearance__isnull=True, source='water_limit', severity='critical')), ['T-01', 'T-03'])
+        boss = get_user_model().objects.create_superuser('boss', 'boss@example.com', 'x')
+        units = list(Tank.objects.filter(pk__in=[self.t1.pk, self.t3.pk]).order_by('code'))
+        for card in monitoring_read.cards(units, boss, Choice(view=builtin.SMALL), now=self.now):
+            self.assertEqual(card.state.key, 'critical', card.state.reasons)
 
     def test_removing_the_mg_l_row_ends_the_warning_as_a_removed_limit(self):
         """R2-8: the refusal exists only while the other unit's row does; once it is removed the warning ends "the water

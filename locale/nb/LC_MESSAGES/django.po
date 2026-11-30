@@ -1109,6 +1109,14 @@ msgid "%(item)s, lot %(lot)s"
 msgstr "%(item)s, parti %(lot)s"
 
 #, python-format
+msgid "%(kilos)s expired"
+msgstr "%(kilos)s utløpt"
+
+#, python-format
+msgid "%(kilos)s expires before it is eaten (%(date)s)"
+msgstr "%(kilos)s går ut på dato før det blir spist (%(date)s)"
+
+#, python-format
 msgid "%(kilos)s kg"
 msgstr "%(kilos)s kg"
 
@@ -2076,6 +2084,10 @@ msgid "%(weight)s est."
 msgstr "%(weight)s ansl."
 
 #, python-format
+msgid "%(weight)s g"
+msgstr "%(weight)s g"
+
+#, python-format
 msgid "%(weight)s is outside %(protocol)s (%(range)s)."
 msgstr "%(weight)s er utenfor vektklassene i %(protocol)s (%(range)s)."
 
@@ -2260,12 +2272,13 @@ msgstr ""
 #, python-format
 msgid ""
 "A batch in stock is counted until the day its target weight is reached and %(margin)d days more; "
-"a batch without a target over %(default)d days. A warning comes %(warning)d days before the "
-"order-by day. These are set in %(where)s."
+"a batch without a target over %(default)d days. A delivery is to arrive %(order)d days before the"
+" stock runs out, and a warning comes %(warning)d days before the order-by day. These are set in "
+"%(where)s."
 msgstr ""
 "En fiskegruppe på lager telles til dagen målvekten nås og %(margin)d dager til; en fiskegruppe "
-"uten mål over %(default)d dager. Et varsel kommer %(warning)d dager før bestill-innen-dagen. "
-"Dette settes i %(where)s."
+"uten mål over %(default)d dager. En leveranse skal komme %(order)d dager før lageret går tomt, og"
+" et varsel kommer %(warning)d dager før bestill-innen-dagen. Dette settes i %(where)s."
 
 #, python-format
 msgid ""
@@ -3061,6 +3074,15 @@ msgstr ""
 "En regel sier når en kanal trenger tilsyn: ingen fersk verdi, apparatet er frakoblet, en verdi "
 "over eller under en terskel, eller en for rask endring."
 
+msgid ""
+"A safety margin for the order: the feed plan’s order-by day is the day the stock runs out, less "
+"the feed’s delivery time, less this many days, so the delivery arrives before the last feed is "
+"used. 0 to 365; 2 until you set another."
+msgstr ""
+"En sikkerhetsmargin for bestillingen: fôrplanens bestill-innen-dag er dagen lageret går tomt, "
+"minus fôrets leveringstid, minus så mange dager, så leveransen kommer før det siste fôret er "
+"brukt. 0 til 365; 2 til du setter en annen."
+
 msgid "A sample is the number of fish weighed and their weight together."
 msgstr "En prøve er antall fisk veid og samlet vekt."
 
@@ -3205,6 +3227,9 @@ msgstr "Et system blir værende på lokaliteten det ble opprettet på."
 #, python-format
 msgid "A table has at most %(count)d temperature columns."
 msgstr "En tabell har høyst %(count)d temperaturkolonner."
+
+msgid "A tank booked to confidential work you are not in: its need counts, unnamed."
+msgstr "En tank booket til konfidensielt arbeid du ikke er med i: behovet telles, uten navn."
 
 msgid "A tank or a system was booked by another experiment meanwhile: look at the places and try again."
 msgstr ""
@@ -7697,6 +7722,10 @@ msgstr ""
 "Fôret samme dag som håndteringen (%(at)s): ingen sulting før %(day)s; regelen for %(kind)s krever"
 " %(asked)s."
 
+#, python-format
+msgid "Fed on to %(date)s only: %(why)s"
+msgstr "Fôret videre bare til %(date)s: %(why)s"
+
 msgid "Fed to"
 msgstr "Fôret til"
 
@@ -7758,6 +7787,9 @@ msgstr "Fôrplan · %(feed)s · %(site)s"
 
 msgid "Feed plan: a batch without a target counts (days)"
 msgstr "Fôrplan: en fiskegruppe uten mål telles (dager)"
+
+msgid "Feed plan: a delivery arrives this many days before the stock runs out"
+msgstr "Fôrplan: en leveranse kommer så mange dager før lageret går tomt"
 
 msgid "Feed plan: fed on after the target (days)"
 msgstr "Fôrplan: fôres videre etter målet (dager)"
@@ -8013,6 +8045,9 @@ msgstr "Fiskehelse"
 
 msgid "Fish held again by a withdrawal"
 msgstr "Fisk holdt tilbake igjen av en tilbakeholdelsestid"
+
+msgid "Fish in confidential work"
+msgstr "Fisk i konfidensielt arbeid"
 
 msgid "Fish injured"
 msgstr "Skadde fisk"
@@ -9460,8 +9495,8 @@ msgstr "Inaktiv: beholdes på de gamle søknadene, tilbys ikke for nye."
 msgid "Inactive: kept, shown as such, not offered for new placements."
 msgstr "Inaktiv: beholdes, vises som inaktiv og tilbys ikke for nye plasseringer."
 
-msgid "Incomplete: a batch here is not counted to its horizon"
-msgstr "Ufullstendig: en fiskegruppe her er ikke talt til horisonten sin"
+msgid "Incomplete: a batch here is not counted to its horizon."
+msgstr "Ufullstendig: en fiskegruppe her er ikke talt til horisonten sin."
 
 msgid "Increased mortality"
 msgstr "Økt dødelighet"
@@ -10960,12 +10995,6 @@ msgstr ""
 "Trengs med oksygenet: ingen fersk temperatur her på det tidspunktet å regne ut den andre enheten "
 "med."
 
-msgid "Needed, and never delivered to the store."
-msgstr "Trengs, og aldri levert til lageret."
-
-msgid "Needed, and none on hand at this site."
-msgstr "Trengs, og ingenting på lager på denne lokaliteten."
-
 msgid "Needs a fresh pH and temperature from the sensors with the sensor’s TAN."
 msgstr "Trenger fersk pH og temperatur fra sensorene sammen med sensorens TAN."
 
@@ -11757,6 +11786,9 @@ msgstr "Ingen"
 
 msgid "None (bare soil)"
 msgstr "Ingen (bar jord)"
+
+msgid "None on hand here"
+msgstr "Ingenting på lager her"
 
 msgid "None overdue"
 msgstr "Ingen forfalt"
@@ -13572,13 +13604,14 @@ msgid ""
 "Projected stock = on hand at the end of today − the need to that day. The need of a day is every "
 "batch’s ration that day, of the feed its protocol’s band names at the weight the production plan "
 "projects for it (fasting days give none; the expected mortality lowers the fish). Today counts "
-"the meals still to give. Order by = the day it runs out − the feed’s delivery time."
+"the meals still to give. Order by = the day it runs out − the feed’s delivery time − the order "
+"margin. Expired lots are counted in the stock, and said."
 msgstr ""
 "Beregnet lager = på lager ved slutten av i dag − behovet til den dagen. Behovet en dag er hver "
 "fiskegruppes rasjon den dagen, av fôret protokollens vektklasse angir ved vekten "
 "produksjonsplanen beregner for den (sultedager gir ingenting; forventet dødelighet senker antall "
 "fisk). I dag teller måltidene som gjenstår. Bestill innen = dagen det går tomt − fôrets "
-"leveringstid."
+"leveringstid − bestillingsmarginen. Utløpte partier telles med i lageret, og det sies."
 
 #, python-format
 msgid "Projected stock of %(feed)s at %(site)s, day by day"
@@ -16764,6 +16797,9 @@ msgstr ""
 msgid "The feed mill that makes it: a supplier of feed (Purchasing › Suppliers)."
 msgstr "Fôrfabrikken som lager det: en leverandør av fôr (Innkjøp › Leverandører)."
 
+msgid "The feed of cleaner fish kept beside production fish is not counted yet."
+msgstr "Fôret til rensefisk som holdes sammen med produksjonsfisk, er ikke talt med ennå."
+
 msgid ""
 "The feed plan counts a batch’s feed until the day its target weight is reached and this many days"
 " more, a safety margin for a harvest later than planned. 0 to 365; 10 until you set another."
@@ -16773,10 +16809,11 @@ msgstr ""
 
 msgid ""
 "The feed plan counts the feed of a batch without a target weight over this many days, and says "
-"that it has no target. 1 to 3650; 90 until you set another."
+"that it has no target; never past the production plans’ horizon. 1 to 3650; 90 until you set "
+"another."
 msgstr ""
 "Fôrplanen teller fôret til en fiskegruppe uten målvekt over så mange dager, og sier at den "
-"mangler mål. 1 til 3650; 90 til du setter en annen."
+"mangler mål; aldri forbi produksjonsplanenes horisont. 1 til 3650; 90 til du setter en annen."
 
 msgid ""
 "The feed plan warns when a feed’s order-by day is within this many days. 0 to 365; 7 until you "
@@ -17656,6 +17693,12 @@ msgstr ""
 
 msgid "The safe zone lies in this band."
 msgstr "Den trygge sonen ligger i dette båndet."
+
+#, python-format
+msgid "The safety margin of %(count)d batch in a unit is cut short:"
+msgid_plural "The safety margin of %(count)d batches in units is cut short:"
+msgstr[0] "Sikkerhetsmarginen til %(count)d fiskegruppe i en enhet er kortet ned:"
+msgstr[1] "Sikkerhetsmarginen til %(count)d fiskegrupper i enheter er kortet ned:"
 
 #, python-format
 msgid "The salinity is %(source)s."
@@ -22672,6 +22715,10 @@ msgstr "til"
 #, python-format
 msgid "to %(date)s"
 msgstr "til %(date)s"
+
+#, python-format
+msgid "to %(date)s, the last day it is eaten"
+msgstr "til %(date)s, den siste dagen det spises"
 
 #, python-format
 msgid "to %(unit)s"

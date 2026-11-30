@@ -2940,15 +2940,29 @@ from the Storage overview and from Production plans. Computed on read, once per 
 - **The stock**: the store's fold summed over the site's storage locations at the end of the site's today
   (`inventory/read.py` `site_stock`); the reorder level of a site is the levels of its locations together.
 - **Day by day** per site and feed: projected stock = on hand − the need to that day; *runs out on* the first day below
-  0 (else "beyond the horizon"); *order by* = runs out on − the delivery time; the day it falls below the reorder level.
+  0 (else "beyond the horizon"), up to the last day the feed is eaten; *order by* = runs out on − the delivery time −
+  the order margin (a delivery arrives that many days before the stock is gone); the day it falls below the reorder
+  level.
   Orders not delivered yet are not counted: there is no record of them until they are received (the page says so).
 - **Delivery time**: `Supplier.lead_time_days` (Terms and notes tab; 3 for a new supplier, and the migration gave every
   existing supplier 3), inherited by the feeds it makes; `Feed.lead_time_days` (Price and notes tab) only where a feed
   differs. `Feed.lead_time()` is the one rule; the page shows the days and where they come from (supplier / this feed),
   the feed's form the days in force.
-- **Status**: critical when a needed feed has nothing on hand at the site (never delivered, or none here), runs out
-  today, or its order-by day is today or past; warning when the order-by day is within the warning days, or a feed that
-  runs out has no delivery time; otherwise OK. The most urgent row first.
+- **Status** follows the order-by day (the feed plan's REVIEW-1): critical when it is today or past, or the feed runs
+  out today; warning when it is within the warning days, a feed that runs out has no delivery time, a batch eating it
+  (or, eating nothing, a batch of its site) is not counted to its horizon, or some of it is expired or expires before it
+  is eaten; otherwise OK. A feed first needed far ahead with nothing on hand is not red today ("Never delivered to the
+  store" / "None on hand here" is said beside its stock). The most urgent row first.
+- **Confidential work** (FP1-1): the need is read as the system (`sealing.reads_as_system`, a stock figure like the
+  store's book), so a tank booked to a sealed experiment counts for whoever looks; a person outside the work sees its
+  kilos only as one line "Fish in confidential work" per site and feed, never a unit, batch or experiment
+  (`Need.visible`), and `Need.plain()` leaves such batches out whoever asks (`Need.confidential`, the provider's sealed
+  cells; the owner: no sealed data to an AI), saying `complete: False`.
+- **Expiry** (the owner): expired lots are counted in the stock and said ("5 kg expired"), and so are the lots that
+  expire before they would be eaten, eaten first expiring first as the store's book draws them ("7.9 kg expires before
+  it is eaten").
+- Cleaner fish kept beside production fish are not counted yet, and the page says so. The fish, weight and target of
+  the batches eating a feed are shown only to who may read the production plans.
 - **The page**: a row per site and feed (on hand and the reorder level, need today, need to the horizon, days left, runs
   out on, delivery time and its source, order by, status), a site filter, a chart per row (uPlot `SeriesChart`: the
   projected stock against 0 and the reorder level, the order-by day and the run-out day marked; island
@@ -5802,8 +5816,10 @@ The rules the platform owner (the customer the platform is given to) sets for th
   growth is walked (Operations › Harvest › Production plans); a target not reached within them is said as not reached.
   `core.platform.plan_horizon_days()` is its one reader.
 - **Feed plan** (Operations › Feeding › Feed plan): the days a batch is fed on after its target weight is reached (0 to
-  365, 10), the days a batch without a target is counted over (1 to 3650, 90), and how many days before an order-by
-  day the plan warns (0 to 365, 7). `core.platform.feed_plan_rules()` is their one reader.
+  365, 10), the days a batch without a target is counted over (1 to 3650, 90; never past the production plans'
+  horizon), how many days before an order-by day the plan warns (0 to 365, 7), and how many days before the stock runs
+  out a delivery should arrive (0 to 365, 2; the owner's answer to the feed plan's REVIEW-1).
+  `core.platform.feed_plan_rules()` is their one reader.
 - **Days planned in one go on the shift schedule**, 1 to 5000, 500 until the owner sets another (the review of the HR
   branch, N-5): how many cells one paint of the week's grid may plan (`core.platform.plan_batch_cells`, asked by
   `hr.services.plan_shifts`); more is refused with the reason. It bounds what one request may ask of the server.

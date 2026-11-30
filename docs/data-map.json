@@ -4871,6 +4871,19 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "feed_plan_order_margin_days",
+          "field": "feed_plan_order_margin_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Feed plan"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -4961,6 +4974,12 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_feed_plan_order_margin_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_kept",
           "kind": "check",
           "fields": [],
@@ -5030,6 +5049,7 @@
             "feed_plan_margin_days": "Feed plan",
             "feed_plan_default_days": "Feed plan",
             "feed_plan_warning_days": "Feed plan",
+            "feed_plan_order_margin_days": "Feed plan",
             "version": ""
           }
         }

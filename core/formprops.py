@@ -143,6 +143,8 @@ def dialog_props(request, form, *, action, submit, cancel, intro=(), fieldsets=N
                 fieldset['fields'] = [field for field in fieldset['fields'] if field['name'] not in gone]
     if cancel_label:
         props['cancel']['label'] = str(cancel_label)
+    # said, politely, while a draft refresh of the dialog loads (its fields are closed meanwhile)
+    props['updating'] = _('Updating…')
     props.update(submit=str(submit), tabsLabel=str(submit), intro=[block for block in intro if block], danger=bool(danger),
                  grid=grid, last=ending, **({'submitDisabled': True} if submit_disabled else {}))
     return props

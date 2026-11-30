@@ -1519,6 +1519,14 @@ msgstr ""
 "oppgi enhetens vannopprinnelse)"
 
 #, python-format
+msgid ""
+"%(said)s, or state the water flow of %(systems)s: salt counts as reaching every unit of a system "
+"whose water flow is not stated"
+msgstr ""
+"%(said)s, eller oppgi vannstrømmen i %(systems)s: salt regnes som å nå alle enhetene i et system "
+"der vannstrømmen ikke er oppgitt"
+
+#, python-format
 msgid "%(said)s; %(share)d %% seawater constants"
 msgstr "%(said)s; %(share)d %% sjøvannskonstanter"
 
@@ -16229,6 +16237,13 @@ msgid "The company’s office departments (finance, administration), nested unde
 msgstr "Selskapets kontoravdelinger (økonomi, administrasjon), plassert under hverandre."
 
 msgid ""
+"The conductivity says salt in this unit marked fresh water, so fresh water’s 0 is not assumed: "
+"set the unit’s water origin (salt added, or its water type)."
+msgstr ""
+"Konduktiviteten viser salt i denne enheten merket ferskvann, så ferskvannets 0 antas ikke: sett "
+"enhetens vannopprinnelse (tilsatt salt, eller vanntypen)."
+
+msgid ""
 "The consequence of filing late, and whether the API is allowed for it, are unverified (Q6). A "
 "plan is updated when the fallowing or a move changes by more than a month, a move by more than "
 "100 000 fish, a stocking by more than a month or 10 %, a planned move or stocking is not made, "
@@ -20671,6 +20686,9 @@ msgstr "kombinasjon"
 #, python-format
 msgid "computed at %(time)s"
 msgstr "beregnet kl. %(time)s"
+
+msgid "conductivity (PSS-78)"
+msgstr "konduktivitet (PSS-78)"
 
 msgid "connection"
 msgstr "tilkobling"

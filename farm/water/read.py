@@ -153,14 +153,23 @@ def own_rows(reading, rows):
 
 
 class SalinityFound(tuple):
-    """(value, the moment it stops being fresh, where it is from: '' measured, FRESH_WATER_ASSUMED, FROM_CONDUCTIVITY) of
-    `Context.salinity_found`."""
+    """(value, the moment it stops being fresh, where it is from: '' measured, FRESH_WATER_ASSUMED, FROM_CONDUCTIVITY,
+    CONDUCTIVITY_SAYS_SALT, BEYOND_PSS78) of `Context.salinity_found`."""
 
     def __new__(cls, value, until, source=''):
         return super().__new__(cls, (value, until, source))
 
 
 FRESH_WATER_ASSUMED, FROM_CONDUCTIVITY = 'fresh_water', 'conductivity'
+# A fresh-water unit whose own conductivity proves salt (review 6 of water-owner-keys, R6-1): its PSS-78 salinity, never
+# the fresh water's 0 assumed; and a conductivity beyond PSS-78's range (N1): no salinity from it, and no 0 either.
+CONDUCTIVITY_SAYS_SALT, BEYOND_PSS78 = 'conductivity_says_salt', 'beyond_pss78'
+CONDUCTIVITY_25 = 'conductivity_25_us_cm'      # the one conductivity PSS-78 reads: compensated to 25 °C (R6-3)
+# The line from which a conductivity says salt where fresh water is assumed: the core's own (its warning
+# `seawater_conductivity`, "sea water of 5 ‰ or more (PSS-78)"); below it ordinary fresh water keeps its 0.
+SALT_LINE = Decimal(5)
+# PSS-78's range (UNESCO 1983: 2 to 42; Hill et al. below 2): beyond it no salinity is taken from a conductivity.
+PSS78_TOP = Decimal(42)
 
 
 def place_owner(place):
@@ -246,8 +255,9 @@ def one_waters_and_systems(groups):
     same ONE query: what the read's one rule of a system's salinity asks (`Context.salinity_serves`)."""
     groups = {key: list(units) for key, units in groups.items()}
     systems = {unit.system_id for units in groups.values() for unit in units if getattr(unit, 'system_id', None)}
-    loops = list(Tank.objects.filter(system__in=systems).exclude(System.separate_water('system__'))
-                 .select_related('system').order_by('code')) if systems else []
+    # every live unit of their systems, each with its system (its water layout: `System.water_layout`), one query
+    members = list(Tank.objects.filter(system__in=systems).select_related('system').order_by('code')) if systems else []
+    loops = [unit for unit in members if unit.system.salt_reaches_all]
     found = {}
     for key, units in groups.items():
         mine = {getattr(unit, 'system_id', None) for unit in units} - {None}
@@ -256,7 +266,7 @@ def one_waters_and_systems(groups):
             continue
         given = {unit.pk for unit in units}
         found[key] = [*units, *(unit for unit in loops if unit.system_id in mine and unit.pk not in given)]
-    return found, {unit.system_id: unit.system for unit in loops}
+    return found, {unit.system_id: unit.system for unit in members}
 
 
 def assumed_salinities(points):
@@ -1199,37 +1209,68 @@ class Context:
         nothing (review 14, R14-1)."""
         return self.middles.get(owner_key(place_owner(place)))
 
-    def salinity_serves(self, place, system_id):
+    def salinity_serves(self, place, system_id, day=None):
         """THE rule of whether a salinity measured in a system's water (its loop point, or its own probe, or a sample of
-        its loop) serves `place` (a unit's point, a unit read without a point): the system's units share recirculating
-        water (System.salinity_serves_all: RAS, biofloc, aquaponics, or a hatchery, a nursery or an "other" system
-        stated recirculating, `System.water_layout`; review 3, R3-3), and the place is no unit salt was
-        added to, unless every unit of its water that holds fish or is active is salted too (then the salt is the
-        loop's: review 4, R4-2; an empty, fallow or inactive tank never counts: review 5, R5-5). Every reader that
-        takes a system's salinity for a place asks it: the look-up of a sample's salinity (`water_loops`), the place's
-        chosen values (`flag_places`: the page, the card, the chart, the calculator, the write door's basis, a live
-        TAN's or oxygen's work-out) and the replay and the trail (`system_salinity_serves`) (review 5 of
-        water-owner-keys, R5-1)."""
+        its loop) serves `place` (a unit's point, a unit read without a point) on `day` (the day of the value it is
+        taken for; None: today). A place with no salt added: where the system's units share one water, recirculating
+        or flow-through (System.salinity_serves_unsalted: the owner, 2026-11-30, "in normal flow-through systems or
+        in RAS there is one salinity sensor, it is the system's salinity"; review 6, R6-4); never in separate water
+        bodies (cages, ponds, raceways: their salinity is their own) nor where the water flow is not stated. A place
+        salt was added to: only in recirculating water (System.salinity_serves_all; review 3, R3-3), and only where
+        every unit of its water that held fish that day or today, or is active, is salted too (then the salt is the
+        loop's: review 4, R4-2; an empty, fallow or inactive tank never counts: review 5, R5-5; counted on the value's
+        day: review 6, R6-2). Every reader that takes a system's salinity for a place asks it: the look-up of a
+        sample's salinity (`water_loops`), the place's chosen values (`flag_places`: the page, the card, the chart, the
+        calculator, the write door's basis, a live TAN's or oxygen's work-out), a conductivity of the system's that
+        would give the place its salinity (`conductivity_serves`) and the replay and the trail
+        (`system_salinity_rule`) (review 5 of water-owner-keys, R5-1)."""
         system = self._systems.get(system_id)
-        if system is None or not system.salinity_serves_all:
+        if system is None:
             return False
-        key = place_key(place)
-        return not salt_added(self.served.get(key, ())) or not self.unsalted_beside(place)
+        if not salt_added(self.served.get(place_key(place), ())):
+            return system.salinity_serves_unsalted
+        return system.salinity_serves_all and not self.unsalted_beside(place, day)
 
-    def unsalted_beside(self, place):
-        """[unit] of the place's water with no salt added that hold fish today or are active (`salinity_serves`): what
-        makes a loop with salt in part of it, named where its salinity is refused (review 5, R5-5)."""
+    def unsalted_beside(self, place, day=None):
+        """[unit] of the place's water with no salt added that held fish on `day` (the value's day; None: today) or
+        today, or are active (`salinity_serves`): what makes a loop with salt in part of it, named where its salinity is
+        refused (review 5, R5-5). Counted on the value's day and today, as the judge's look-back counts its fish
+        (review 6, R6-2): a unit emptied since still counts for that day's value; `status` has no history, so it is
+        today's."""
         today = local_today()
+        days = {today, day or today}
         return [unit for unit in self._waters.get(place_key(place), ()) if not salt_added([unit])
-                and (unit.status == Tank.Status.ACTIVE or self.book.holds(unit.pk, today))]
+                and (unit.status == Tank.Status.ACTIVE or any(self.book.holds(unit.pk, each) for each in days))]
 
-    def flag_places(self, places):
-        """Says on each Places whether its system tier's salinity serves it (`Places.system_salinity`, `salinity_serves`),
-        what `_tier_inputs` and `_at_moment` read: THE door of a place's chosen values to the rule."""
+    def flag_places(self, places, moment=None):
+        """Says on each Places whether its system tier's salinity serves it (`Places.system_salinity`, `salinity_serves`)
+        on the day of `moment` at the place (the read's moment; None: today), what `_tier_inputs` and `_at_moment` read:
+        THE door of a place's chosen values to the rule."""
         for where in places.values():
-            where.system_salinity = where.system_id is not None and self.salinity_serves(where.place, where.system_id)
+            day = local_time(moment, where.place).date() if moment is not None and where.place is not None else None
+            where.system_salinity = (where.system_id is not None
+                                     and self.salinity_serves(where.place, where.system_id, day))
 
-    def water_loops(self, place):
+    def system_of(self, place):
+        """The system id of the place's own unit (or of a system's point), None for anything else."""
+        owner = place_owner(place)
+        return getattr(owner, 'system_id', None) if isinstance(owner, Tank) else getattr(place, 'system_id', None)
+
+    def conductivity_serves(self, place, observation, day=None):
+        """Whether a conductivity `observation` may give `place` its salinity (`_from_conductivity`, PSS-78): the place's
+        own (its point's, its middle point's), or its system's (a system sensor, its loop point's) only where the system's
+        salinity serves the place (`salinity_serves`): a system's conductivity is the system's salinity by another name
+        (review 6 of water-owner-keys, R6-3)."""
+        if observation is None:
+            return False
+        point = observation.point
+        own = observation.origin != Origin.SYSTEM_SENSOR and not getattr(point, 'system_id', None)
+        if own:
+            return True
+        system_id = getattr(point, 'system_id', None) or self.system_of(place)
+        return system_id is not None and self.salinity_serves(place, system_id, day)
+
+    def water_loops(self, place, day=None):
         """The loop points of the place's water (`one_water`: the systems its units share one water in): where a salinity
         the place and its owner's middle point lack is looked up last, so a salinity measured at the loop point serves
         every unit of the loop (review 2 of water-owner-keys, R2-7): only of recirculating water
@@ -1238,7 +1279,7 @@ class Context:
         water = self._waters.get(place_key(place), ())
         systems = dict.fromkeys(getattr(unit, 'system_id', None) for unit in water)
         return [self._loops[system_id] for system_id in systems
-                if system_id in self._loops and self.salinity_serves(place, system_id)]
+                if system_id in self._loops and self.salinity_serves(place, system_id, day)]
 
     def ionic_inputs_for(self, observation):
         """{code: float or None} of the alkalinity, the conductivity at 25 °C and the hardness a TAN sample's ammonia is
@@ -1272,40 +1313,56 @@ class Context:
         worked out with it takes as that input's end (Reading.inputs_until). The observation's own value its own end
         (`Observation.until`); its oxygen's basis, the basis's time plus the salinity's hours (fresh water's 0: None,
         and only where it is still fresh water's: review 4, R4-6); the point's, the middle point's or its loop's value
-        (`water_loops`), its own end; else fresh water's 0 assumed (None: its end); else, where none is assumed (sea or
+        (`water_loops`, on the observation's day: review 6, R6-2), its own end; else, where none is assumed (sea or
         brackish water, salt added), worked out from the conductivity measured with it or at the point
-        (`_from_conductivity`, PSS-78: a measured salinity, review 5 of water-owner-keys, R5-4: where the bounds would
-        stand; fresh water keeps its 0, and a conductivity the fresh path cannot take stays refused there, RC-3), the
-        conductivity's end; else none: None."""
+        (`_from_conductivity`, PSS-78: a measured salinity, review 5 of water-owner-keys, R5-4), the conductivity's end;
+        else fresh water's 0 assumed (None: its end), unless the place's own conductivity proves salt (PSS-78 at
+        `SALT_LINE`, 5 ‰, or more: review 6, R6-1): then that salinity, saying the unit's water origin is to be set,
+        never the 0 (below the line ordinary fresh water keeps its 0, and a conductivity the fresh path cannot take
+        stays refused there, RC-3); a conductivity beyond PSS-78's range gives none (N1); else none: None."""
         observation = observe(observation)
         if observation.get(parameters.SALINITY) is not None:
             return SalinityFound(observation.get(parameters.SALINITY), observation.until(parameters.SALINITY))
+        point = observation.point
         if parameters.SALINITY in observation.basis:
             basis = observation.basis[parameters.SALINITY]
             if basis.source != BasisSource.FRESH_WATER:
                 return SalinityFound(basis.value, freshness.fresh_until(parameters.SALINITY, basis.at or observation.at))
-            if self.assumed_salinity_at(observation.point) == basis.value:
-                return SalinityFound(basis.value, None, FRESH_WATER_ASSUMED)
+            if self.assumed_salinity_at(point) == basis.value:
+                return self._unless_salt(observation, SalinityFound(basis.value, None, FRESH_WATER_ASSUMED))
             # A 0 stored while its water was taken as fresh water with nothing added, salt added since: never taken
             # where salt is present (the owner's rule; review 4 of water-owner-keys, R4-6): the rule of today follows.
-        point = observation.point
         fresh = freshness.fresh_for(parameters.SALINITY)
-        for where in (point, self.middle_of(point), *self.water_loops(point)):
+        day = local_time(observation.at, point).date()
+        for where in (point, self.middle_of(point), *self.water_loops(point, day)):
             found = None if where is None else self.salinity.latest(place_key(where), observation.at, fresh)
             if found is not None and self.salinity.fresh(found, observation.at):
                 return SalinityFound(found.value, freshness.fresh_until(parameters.SALINITY, found.at, found.fresh_for))
         assumed = self.assumed_salinity_at(point)
         if assumed is not None:
-            return SalinityFound(assumed, None, FRESH_WATER_ASSUMED)
-        return self._from_conductivity(observation) or SalinityFound(None, None, '')
+            return self._unless_salt(observation, SalinityFound(assumed, None, FRESH_WATER_ASSUMED))
+        found = self._from_conductivity(observation)
+        return found if found is not None and found[0] is not None else SalinityFound(None, None, '')
+
+    def _unless_salt(self, observation, assumed):
+        """Fresh water's 0 assumed (`assumed`), unless the conductivity measured with the observation or at its place
+        proves salt (PSS-78 at `SALT_LINE` or more: that salinity, CONDUCTIVITY_SAYS_SALT) or lies beyond PSS-78 (no
+        salinity at all): an assumption never overrules a measurement (review 6 of water-owner-keys, R6-1)."""
+        found = self._from_conductivity(observation)
+        if found is None or (found[0] is not None and found[0] < SALT_LINE):
+            return assumed
+        return SalinityFound(found[0], found[1], CONDUCTIVITY_SAYS_SALT if found[0] is not None else BEYOND_PSS78)
 
     def _from_conductivity(self, observation):
         """The practical salinity (PSS-78, UNESCO 1983: chemcore `practical_salinity`, the core's one formula) of the
-        conductivity at 25 °C measured with the observation, else at its point fresh at its time, as a SalinityFound from
-        the conductivity (its end the conductivity's); None without one. The conductivity is stored compensated to
-        25 °C, so the formula needs no temperature of its own (review 5 of water-owner-keys, R5-4, the coordinator's
-        call)."""
-        code = 'conductivity_25_us_cm'
+        conductivity at 25 °C measured with the observation (a sample's typed one, or a probe's combined with a live
+        value: `_live_worked`, `_in_other_unit`; review 6, R6-3), else at its point fresh at its time, as a SalinityFound
+        from the conductivity (its end the conductivity's); None without one; its value None beyond PSS-78's range
+        (`PSS78_TOP`, 42 ‰: review 6, N1). Only the conductivity compensated to 25 °C is read (`CONDUCTIVITY_25`), so
+        the formula needs no temperature of its own; the uncompensated `conductivity_us_cm` is a process quantity of the
+        sensors, never a water value, and is never taken (its compensation depends on the meter's own coefficient:
+        review 6, R6-3; review 5 of water-owner-keys, R5-4, the coordinator's call)."""
+        code = CONDUCTIVITY_25
         value, until = observation.get(code), observation.until(code) if observation.get(code) is not None else None
         if value is None and self._since is not None:
             series = self._ionic_series(code)
@@ -1318,7 +1375,18 @@ class Context:
             salinity = Decimal(repr(practical_salinity(float(value))))
         except (ValueError, ArithmeticError):
             return None
+        if salinity > PSS78_TOP:
+            return SalinityFound(None, until, BEYOND_PSS78)
         return SalinityFound(salinity.quantize(parameters.get(parameters.SALINITY).step), until, FROM_CONDUCTIVITY)
+
+    @staticmethod
+    def _salinity_said(salinity, source):
+        """[sentence] of a salinity from a conductivity, beside a value worked out with it (R5-4, R6-1)."""
+        if source == FROM_CONDUCTIVITY:
+            return [str(messages.salinity_from_conductivity(salinity))]
+        if source == CONDUCTIVITY_SAYS_SALT:
+            return [str(messages.salinity_from_conductivity(salinity)), str(messages.CONDUCTIVITY_SAYS_SALT)]
+        return []
 
     # -- a sensor's pH on another scale --
     def sensor_ph(self, observation, fresh_live, now, temperature=None, at_moment=None):
@@ -1436,8 +1504,11 @@ class Context:
             unsalted = ([unit.code for unit in self.unsalted_beside(place)]
                         if salt_added(self.served.get(key, ())) and any(
                             self._systems[system_id].salinity_serves_all for system_id in systems) else [])
+            # Salt counted in the whole water only because its system's water flow is not stated (review 6, N5).
+            unstated = [self._systems[system_id].code for system_id in sorted(systems, key=str)
+                        if self._systems[system_id].water_flow_unstated] if salted else []
             self._refusals[key] = str(messages.salinity_not_assumed(freshness.fresh_for(parameters.SALINITY).days,
-                                                                     salted, unsalted))
+                                                                     salted, unsalted, unstated))
         return self._refusals[key]
 
     @staticmethod
@@ -1473,8 +1544,8 @@ class Context:
         ends = {code: end if value is not None else None for code, (value, end) in used.items()}
         for reading in found.values():
             reading.inputs_until = dict(ends)
-            if source == FROM_CONDUCTIVITY and reading.value is not None:
-                said = str(messages.salinity_from_conductivity(salinity))
+            if reading.value is not None and self._salinity_said(salinity, source):
+                said = ' '.join(self._salinity_said(salinity, source))
                 reading.note = f'{reading.note} {said}' if reading.note else said
         return found
 
@@ -1751,8 +1822,7 @@ class Context:
             'pressure': number_format(pressure, 3)}
         if altitude is None:
             note = f'{note} {_("At sea-level pressure: the site has no altitude.")}'
-        note = ' '.join([note, *self._basis_said(observation),
-                         *([str(messages.salinity_from_conductivity(salinity))] if source == FROM_CONDUCTIVITY else [])])
+        note = ' '.join([note, *self._basis_said(observation), *self._salinity_said(salinity, source)])
         said = _('Formula %(formula)d.') % {'formula': chemistry.FORMULA_VERSION}
         # Judged unrounded, shown at the parameter's decimals (`Reading.exact`; the audit of 2026-11-19, F3).
         if missing == OXYGEN_PCT:
@@ -1831,7 +1901,7 @@ class Context:
         return (least if least in ALERTS or least == most else Status.UNEVALUATED), rows
 
     # -- judging --
-    def judge(self, reading, day, now=None, temperature=None, for_point=None):
+    def judge(self, reading, day, now=None, temperature=None, for_point=None, conductivity=None):
         """Sets the reading's judgement, its limit rows and the species no row judges it for (`uncovered`), for the fish
         of `day`, and its status: the judgement, or stale when `now` is given and the value is no longer fresh
         (Reading.fresh); the judgement stays. The dissolved oxygen is one quantity (owner, 2026-11-07): for the fish
@@ -1873,7 +1943,7 @@ class Context:
         through = [(species_id, water_type) for species_id, water_type in exposures
                    if (not reading.derived or species_id in reading.uncovered)
                    and self.limits.applying(species_id, other, water_type)] if other else []
-        converted = self._in_other_unit(reading, temperature) if through else None
+        converted = self._in_other_unit(reading, temperature, conductivity) if through else None
         if converted is not None:
             # The fish whose limit is in the other unit only: the value put in it, exactly or within bounds, judged by
             # those rows; never "no limit", which is silent (the owner's standing rule), and only across a limit
@@ -1925,7 +1995,7 @@ class Context:
         if said not in reading.note:
             reading.note = f'{reading.note} {said}' if reading.note else said
 
-    def _in_other_unit(self, reading, temperature):
+    def _in_other_unit(self, reading, temperature, conductivity=None):
         """An oxygen value in its other unit (mg/L <-> %): the other value of its own observation when that has one,
         else worked out as a sample's is (`_oxygen`: the solubility at the temperature, the salinity and the site's
         pressure) with the observation's own temperature or the point's fresh `temperature` (a Reading); None when it
@@ -1944,6 +2014,14 @@ class Context:
                 and temperature.value is not None and fresh_at(temperature, reading.at):
             alone = replace(temperature.sample, measured={parameters.TEMPERATURE: temperature.value})
             observation = Observation.combined([replace(observation, measured={reading.code: reading.value}), alone])
+        # A live value with the place's conductivity fresh at its time, where it may give the place its salinity (a
+        # probe's: PSS-78; review 6 of water-owner-keys, R6-3); a sample's is looked up at its point (`_from_conductivity`).
+        if observation.live and observation.get(CONDUCTIVITY_25) is None and conductivity is not None \
+                and conductivity.value is not None and fresh_at(conductivity, reading.at) \
+                and self.conductivity_serves(observation.point, conductivity.sample,
+                                             local_time(reading.at, observation.point).date()):
+            measured = replace(conductivity.sample, measured={CONDUCTIVITY_25: conductivity.value})
+            observation = Observation.combined([observation, measured])
         salinity, _until, source = self.salinity_found(observation)
         worked = self._oxygen(observation, self._oxygen_temperature(observation), salinity, source)
         found = worked.get(other)
@@ -2148,6 +2226,10 @@ def _live_worked(fresh_own, fresh_system, fresh_live, context):
         if fresh_tier.get(TAN) is not None:
             inputs = {code: fresh_live[code] for code in (parameters.PH, parameters.TEMPERATURE, parameters.SALINITY)
                       if fresh_live.get(code) is not None}
+            # A conductivity probe's value too, where it may give the place its salinity (PSS-78; review 6, R6-3).
+            place, conductivity = fresh_tier[TAN].point, fresh_live.get(CONDUCTIVITY_25)
+            if context.conductivity_serves(place, conductivity, local_time(fresh_tier[TAN].at, place).date()):
+                inputs[CONDUCTIVITY_25] = conductivity
             together = Observation.combined([fresh_tier[TAN], *inputs.values()])
             salinity, salinity_until, source = context.salinity_found(together)
             found[tier] = (context._ammonia(together, salinity, salinity_until, context.temperature_of(together), source),
@@ -2349,7 +2431,7 @@ def latest(points, now=None, at=None, own=None, units=()):
                  .select_related('production_department__site', 'system')) if units else []
     places, standing, everything = reading_places(points, own, units)
     context = Context(everything, since, units)
-    context.flag_places(places)
+    context.flag_places(places, moment)
     # Every point's worked-out values, looked back at in batches for the judge (Context.prefetch_newest_worked).
     context.until = at
     context.prefetch_newest_worked(everything)
@@ -2401,10 +2483,12 @@ def latest(points, now=None, at=None, own=None, units=()):
                                         worked=worked_here(point) if point is not None else None)
         temperature = resolved.get(parameters.TEMPERATURE)          # what an oxygen value is worked out with
         temperature = temperature if temperature is not None and temperature.fresh(moment) else None
+        conductivity = resolved.get(CONDUCTIVITY_25)                # and its salinity, where none is measured (R6-3)
+        conductivity = conductivity if conductivity is not None and conductivity.fresh(moment) else None
 
         def judged(reading):
             # Each judged on its own copy: a loop's reading stands in for several units, each with its own fish.
-            return context.judge(replace(reading), day, moment, temperature, for_point=place)
+            return context.judge(replace(reading), day, moment, temperature, for_point=place, conductivity=conductivity)
 
         for code, reading in resolved.items():
             reading = judged(reading)
@@ -2500,19 +2584,41 @@ def oxygen_basis(rows, moment):
     # (A system's salinity the read's one rule does not give the point never reaches `latest`'s values:
     # `Context.salinity_serves`, `_tier_inputs`; so it never becomes a stored basis: review 5 of water-owner-keys, R5-1.)
     context = Context(points, moment - WINDOW)
-    assumed = {point.pk: context.assumed_salinity_at(point) for point in points}
     found, missing = defaultdict(dict), defaultdict(list)
     for index, codes in wanted.items():
-        point = rows[index][0]
+        point, values = rows[index]
         for code in codes:
             reading = water[point.pk].get(code)
             if reading is not None and reading.value is not None and not reading.derived and fresh_at(reading, moment):
                 found[index][code] = Basis(reading.value, reading.origin, reading.sample.channel_no, reading.at)
-            elif code == parameters.SALINITY and assumed.get(point.pk) is not None:
-                found[index][code] = Basis(assumed[point.pk], BasisSource.FRESH_WATER)
+            elif code == parameters.SALINITY and (basis := _salinity_basis(context, point, values, water[point.pk],
+                                                                         moment)) is not None:
+                found[index][code] = basis
             else:
                 missing[index].append(code)
     return dict(found), dict(missing)
+
+
+def _salinity_basis(context, point, values, water, moment):
+    """The salinity a row's oxygen is stored with where none is measured there (`oxygen_basis`), by the read's own rule
+    (`Context.salinity_found`): from the conductivity at 25 °C typed in the same row, else the point's fresh at that
+    moment (a sample's, or a probe's the read's rule lets give the point its salinity: `conductivity_serves`), worked
+    out by PSS-78 (review 6 of water-owner-keys, R6-3: a basis from the conductivity, never a refusal the read would not
+    make), and, where fresh water's 0 is assumed, only when it proves salt (R6-1); else fresh water's 0; else None."""
+    measured = {CONDUCTIVITY_25: values[CONDUCTIVITY_25]} if values.get(CONDUCTIVITY_25) is not None else {}
+    probe = water.get(CONDUCTIVITY_25)
+    day = local_time(moment, point).date()
+    if not measured and probe is not None and probe.value is not None and probe.origin not in (Origin.MANUAL, Origin.LAB) \
+            and fresh_at(probe, moment) and context.conductivity_serves(point, probe.sample, day):
+        measured = {CONDUCTIVITY_25: probe.value}
+    salinity, _until, source = context.salinity_found(Observation(point, moment, Origin.MANUAL, measured))
+    if salinity is None:
+        return None
+    if source == FRESH_WATER_ASSUMED:
+        return Basis(salinity, BasisSource.FRESH_WATER)
+    if source in (FROM_CONDUCTIVITY, CONDUCTIVITY_SAYS_SALT):
+        return Basis(salinity, BasisSource.CONDUCTIVITY, None, moment)
+    return None                      # a measured salinity the read found and `latest` did not: asked for, as before
 
 
 def last_own(reading, own, now):
@@ -2683,7 +2789,7 @@ def late_results_of(samples):
     points = list({sample.point_id: sample.point for sample in samples}.values())
     places, standing, everything = reading_places(points)
     context = Context(everything, now - WINDOW)
-    context.flag_places(places)
+    context.flag_places(places, now)
     context.prefetch_newest_worked(everything, late=False)
     live = live_worked_at(points, places, standing, context, now, newest_manuals(everything, now - WINDOW, None, context))
     found = {}
@@ -2890,14 +2996,28 @@ def _tier_inputs(where, answer, manual):
     return _live(where.own_targets, answer), [manual(each) for each in where.own], system_live, system_manual
 
 
-def system_salinity_serves(unit):
-    """Whether the salinity of a unit's system tier serves it (`Context.salinity_serves`), read on its own: what the
-    replay and the trail ask of the system tier (sensors/read.py, sensors/trail.py; review 5, R5-1). False for any
-    other target (it has no system tier)."""
+def system_salinity_rule(unit):
+    """moment -> whether the salinity of a unit's system tier serves it on that moment's day (`Context.salinity_serves`,
+    counted on that day: review 6, R6-2), read once for a whole range (one Context, a constant few queries whatever the
+    frames: N4): what the replay and the trail ask of the system tier (sensors/read.py, sensors/trail.py; review 5,
+    R5-1). Never for any other target (it has no system tier)."""
     if not isinstance(unit, Tank) or not unit.system_id:
-        return False
+        return lambda moment: False
     context = Context([], timezone.now() - WINDOW, units=[unit])
-    return context.salinity_serves(unit, unit.system_id)
+    answers = {}
+
+    def serves(moment):
+        day = local_time(moment, unit).date()
+        if day not in answers:
+            answers[day] = context.salinity_serves(unit, unit.system_id, day)
+        return answers[day]
+    return serves
+
+
+def system_salinity_serves(unit, moment=None):
+    """Whether the salinity of a unit's system tier serves it on the day of `moment` (None: now): `system_salinity_rule`
+    asked once."""
+    return system_salinity_rule(unit)(moment or timezone.now())
 
 
 def _at_moment(where, moment):

@@ -22635,6 +22635,7 @@
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_restore.py",
+        "farm/tests/test_salinity_followups.py",
         "farm/tests/test_salt_added_salinity.py",
         "farm/tests/test_suppliers.py",
         "farm/tests/test_system_salinity.py",
@@ -23745,6 +23746,7 @@
         "farm/tests/test_protocols.py",
         "farm/tests/test_range_deffeyes.py",
         "farm/tests/test_rederive_ph.py",
+        "farm/tests/test_salinity_followups.py",
         "farm/tests/test_salt_added_salinity.py",
         "farm/tests/test_sensor_ph_scale.py",
         "farm/tests/test_setup_lists_next.py",
@@ -26456,7 +26458,8 @@
             "lab",
             "sensor",
             "system_sensor",
-            "fresh_water"
+            "fresh_water",
+            "conductivity"
           ],
           "link": null,
           "on_form": [],
@@ -26506,7 +26509,8 @@
             "lab",
             "sensor",
             "system_sensor",
-            "fresh_water"
+            "fresh_water",
+            "conductivity"
           ],
           "link": null,
           "on_form": [],

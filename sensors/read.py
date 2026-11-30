@@ -790,7 +790,7 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
     tiered = tiers(target)
     # Whether the system tier's salinity serves the unit: the read's one rule (farm.water.read.Context.salinity_serves;
     # review 5 of water-owner-keys, R5-1). Only a unit has a system tier.
-    system_salinity = water_read.system_salinity_serves(_tier_unit(target))
+    system_salinity = water_read.system_salinity_rule(_tier_unit(target))      # on each frame's day (R6-2)
     flat = [(code, rank, segment) for code in REPLAY_INPUTS for rank, (conditions, _points) in enumerate(tiered)
             for segment in segments_for(conditions, code, first - CARRY, page_end)]
     rows = replay_rows([segment for _code, _rank, segment in flat], first, step, count, tier)
@@ -824,7 +824,7 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
                     if sample is not None and is_fresh(parameters.get(code), sample.at, at):
                         candidates[rank].append(Candidate(sample.at, FrameInput(
                             float(sample.value), MANUAL, (at - sample.at).total_seconds())))
-            if code == parameters.SALINITY and not system_salinity:
+            if code == parameters.SALINITY and not system_salinity(at):
                 candidates[1:] = [[] for _tier in candidates[1:]]      # a system's salinity that does not serve it
             picked = choose(candidates, at, lambda candidate: True)
             chosen = picked.input if picked is not None else None

@@ -1526,6 +1526,14 @@ msgstr ""
 "ünitenin su kökenini belirtin)"
 
 #, python-format
+msgid ""
+"%(said)s, or state the water flow of %(systems)s: salt counts as reaching every unit of a system "
+"whose water flow is not stated"
+msgstr ""
+"%(said)s ya da %(systems)s sisteminin su akışını belirtin: su akışı belirtilmemiş bir sistemde "
+"tuz her birime ulaşmış sayılır"
+
+#, python-format
 msgid "%(said)s; %(share)d %% seawater constants"
 msgstr "%(said)s; %%%(share)d deniz suyu sabitleri"
 
@@ -16274,6 +16282,13 @@ msgid "The company’s office departments (finance, administration), nested unde
 msgstr "Şirketin ofis departmanları (finans, idari işler), birbirinin altında."
 
 msgid ""
+"The conductivity says salt in this unit marked fresh water, so fresh water’s 0 is not assumed: "
+"set the unit’s water origin (salt added, or its water type)."
+msgstr ""
+"İletkenlik, tatlı su olarak işaretli bu birimde tuz olduğunu gösteriyor; bu yüzden tatlı suyun "
+"0’ı varsayılmıyor: birimin su kaynağını ayarlayın (tuz eklendi ya da su türü)."
+
+msgid ""
 "The consequence of filing late, and whether the API is allowed for it, are unverified (Q6). A "
 "plan is updated when the fallowing or a move changes by more than a month, a move by more than "
 "100 000 fish, a stocking by more than a month or 10 %, a planned move or stocking is not made, "
@@ -20724,6 +20739,9 @@ msgstr "kombinasyon"
 #, python-format
 msgid "computed at %(time)s"
 msgstr "%(time)s itibarıyla hesaplandı"
+
+msgid "conductivity (PSS-78)"
+msgstr "iletkenlik (PSS-78)"
 
 msgid "connection"
 msgstr "bağlantı"

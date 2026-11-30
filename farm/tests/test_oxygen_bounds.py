@@ -145,6 +145,16 @@ class OxygenBoundsTests(SourcesCase):
         self.assertTrue(any(reason.startswith('Oxygen saturation') and 'Critical' in reason
                             for reason in card.state.reasons), card.state.reasons)
 
+    def test_with_a_row_of_its_own_unit_the_reason_never_says_only(self):
+        """Review 4, R4-4: rows in both units, the % OK by its own row and its mg/L across a limit: it cannot be
+        evaluated, and the reason says the mg/L limit cannot be checked, never that the fish's limit is in mg/L only."""
+        self.limit(PCT, warning_high='120')
+        self.water_of(origin=Tank.WaterOrigin.SALT_ADDED)
+        reading = self.percent(75, 12)
+        self.assertEqual(reading.judged, Status.UNEVALUATED)
+        self.assertEqual(reading.refusal, str(messages.limit_unchecked(MG_L, messages.salinity_not_assumed(7, ['T-01']))))
+        self.assertNotIn(' only', reading.refusal)
+
     def test_without_a_temperature_40_percent_is_critical_from_fresh_waters_freezing_point(self):
         """Review 3, R3-5: fresh water is never colder than 0 °C, so 40 % is at most 5.85 mg/L: critical, proven."""
         self.assertLess(mg_l(40, 0, 0), 6)

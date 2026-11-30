@@ -76,6 +76,29 @@ class SaltAddedFreshWaterTests(WaterTestCase):
                                              parameter=NH3, summary__startswith='T-01').exists())
         self.assertEqual(self.unevaluated_alarms(), {})
 
+    def test_an_old_fresh_water_basis_is_not_taken_where_salt_is_present(self):
+        """Review 4, R4-6 (R2-9): a sample written while T-01 was fresh water with nothing added stored fresh water's 0
+        as its oxygen basis; salt added to T-01 since, that 0 is never taken again: its other oxygen unit and its NH₃
+        are worked out within bounds, as any sample's where no salinity is measured."""
+        Tank.objects.filter(pk=self.t1.pk).update(water_origin='')
+        sample = self.sample(self.t1, hours=1, **SAMPLE)
+        self.assertEqual((sample.oxygen_basis_salinity_ppt, sample.oxygen_basis_salinity_source), (D(0), 'fresh_water'))
+        Tank.objects.filter(pk=self.t1.pk).update(water_origin=Tank.WaterOrigin.SALT_ADDED)
+        water = self.unit_water()
+        self.assertEqual((water.get(OXYGEN_PCT).value, water.get(OXYGEN_PCT).bounds is not None), (None, True))
+        self.assertEqual((water.get(NH3).inputs_until['salinity_ppt'], water.get(NH3).bounds is not None), (None, True))
+
+    def test_a_sea_ammonia_the_core_refuses_at_some_salinities_is_judged_on_its_basis_there(self):
+        """Review 4, R4-5: a sea-water sample with a conductivity past the Davies range at the lowest salinities and no
+        salinity measured: where the core refuses, its NH₃ is the basis's (at least, no high bound), so a TAN past the
+        critical limit everywhere is critical, never "cannot be evaluated"."""
+        Tank.objects.filter(pk=self.t1.pk).update(water_type='saltwater', water_origin=Tank.WaterOrigin.SEAWATER)
+        with self.assertRaises(ValueError):
+            chemistry.water_equilibria(15.0, 0.0, water_origin='seawater', conductivity_25_us_cm=40000.0)
+        self.sample(self.t1, hours=1, conductivity_25_us_cm='40000', **{**SAMPLE, 'tan_mg_l': '5.000', 'ph': '8.00'})
+        nh3 = self.unit_water().get(NH3)
+        self.assertEqual((nh3.judged, nh3.bounds[1]), (Status.CRITICAL, None))
+
     def test_with_a_measured_salinity_everything_is_worked_out_and_judged(self):
         self.sample(self.t1, hours=1, salinity_ppt='3.0', **SAMPLE)
         water = self.unit_water()
@@ -116,6 +139,24 @@ class SaltInOneUnitOfALoopTests(WaterTestCase):
         assumed = read.assumed_salinities(points)          # (each read as a request reads it: its unit as it is now)
         return ([assumed[point.pk] for point in points],
                 [read.scale_origin([units[unit.pk]]) for unit in (self.t1, self.t3)])
+
+    def test_a_fully_salted_loop_serves_its_loop_salinity_to_every_unit(self):
+        """Review 4, R4-2 (decided): every unit of a recirculating loop salted, the salt is the loop's, so the salinity
+        measured at the loop point serves them all: 58 % at 12 °C and 12 ‰ is exactly 5.80 mg/L, critical, no bounds.
+        (A loop where only some units are salted never serves its salted ones: OneWaterOfASystemTests.)"""
+        from ..models import System
+        System.objects.filter(pk=self.ras.pk).update(type=System.Type.RAS)
+        for unit in (self.t1, self.t2):
+            self.origin(unit, Tank.WaterOrigin.SALT_ADDED)
+        self.stock()
+        self.limit('oxygen_mg_l', critical_low='6', warning_low='7')
+        exact = D('58') * D(chemistry.oxygen_solubility(12.0, 12.0, 1.0)) / 100
+        self.assertLess(exact, 6)
+        self.sample(self.loop, hours=2, salinity_ppt='12.0')
+        self.sample(self.t1, hours=1, oxygen_saturation_pct='58.0', temperature_c='12.0')
+        percent = self.unit_water().get(OXYGEN_PCT)
+        self.assertEqual((percent.judged, percent.through.bounds, percent.through.value),
+                         (Status.CRITICAL, None, exact.quantize(D('0.01'))))
 
     def test_salt_in_any_unit_of_a_loop_counts_for_the_whole_loop_both_ways(self):
         self.assertEqual(self.rules(), ([D(0)] * 4, ['', '']))

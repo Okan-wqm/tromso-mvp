@@ -115,6 +115,7 @@ class Terms:
     temperature_c: object = None
     fasting: bool = False
     temperature_from: object = None   # what the temperature was read from: a profile, or None (measured, held)
+    feed: object = None               # the feed the day's band names (the feed plan sums the need by it)
 
 
 @dataclass(frozen=True)
@@ -139,6 +140,7 @@ class Point:
     temperature_c: object = None
     fasting: bool = False
     temperature_from: object = None
+    feed: object = None               # the feed of the day's band; None on a fasting day (nothing is given)
 
     @property
     def biomass_kg(self):
@@ -206,21 +208,24 @@ class Curve:
         return next((point.temperature_c for point in reversed(self.points) if not point.fasting), None)
 
 
-def curve(start, weight_g, fish, target_g, horizon_days, terms_of):
+def curve(start, weight_g, fish, target_g, horizon_days, terms_of, beyond_days=0):
     """The plan ahead from `start`, where the fish weigh `weight_g` on average and number `fish`: each day ahead the
     fish alive are given the day's ration (weight × SFR ÷ 100 each), grow by `step`, and the expected mortality takes
     its share of the count at the day's end. `terms_of(day, weight_g)` gives the day's Terms at the weight reached, or
-    a Stop. It ends on the day the weight reaches `target_g` (None: no target), at a Stop (`why`), or after
-    `horizon_days` days (`horizon`)."""
+    a Stop. It ends `beyond_days` days after the day the weight reaches `target_g` (None: no target; 0, the production
+    plan's: on that day; the feed plan's safety margin: the fish are fed on until they are harvested), at a Stop
+    (`why`), or after `horizon_days` days (`horizon`), whichever comes first; `reached` is that day in every case."""
     start_g, start_fish = weight_g, fish
-    day, points, to_date = start, [], 0
+    day, points, to_date, reached = start, [], 0, None
 
     def ended(**how):
-        return Curve(start, start_g, start_fish, target_g, tuple(points), **how)
+        return Curve(start, start_g, start_fish, target_g, tuple(points), reached=reached, **how)
 
     for ahead in range(horizon_days + 1):
-        if target_g is not None and weight_g >= target_g:
-            return ended(reached=day)
+        if reached is None and target_g is not None and weight_g >= target_g:
+            reached = day
+        if reached is not None and (day - reached).days >= beyond_days:
+            return ended()
         if ahead == horizon_days:
             break
         day += timedelta(days=1)
@@ -237,6 +242,7 @@ def curve(start, weight_g, fish, target_g, horizon_days, terms_of):
         alive = fish * survival_a_day(terms.mortality_pct_month)
         points.append(Point(day, weight_g, alive, fed.given * fish / 1000, fed.eaten * fish / 1000,
                             fed.uneaten * fish / 1000, fed.growth * fish / 1000, to_date, fcr, uneaten_pct,
-                            terms.temperature_c, terms.fasting, terms.temperature_from))
+                            terms.temperature_c, terms.fasting, terms.temperature_from,
+                            None if terms.fasting else terms.feed))
         fish = alive
     return ended(horizon=True)

@@ -56,6 +56,7 @@ class Forecast:
     as_recorded: bool = False     # a plan from a past start: as it stood that day
     # a plan from a start before the rows were kept in every version (core.versions): the day their keeping began
     history_from: date = None
+    estimate: object = None       # today's estimate it starts from (projection.ShareDay): the meals still to give today
 
     @property
     def stale(self):
@@ -106,8 +107,9 @@ class Forecast:
         return [point for index, point in enumerate(points, start=1) if index % WEEK == 0 or index == len(points)]
 
 
-def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, today):
-    """The Forecast from `start`, where the fish weigh `weight_g` and number `fish`. Each day's terms are the policy's
+def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, today, beyond_days=0):
+    """The Forecast from `start`, where the fish weigh `weight_g` and number `fish` (`beyond_days`: growth.curve's, the
+    days fed on after the target is reached). Each day's terms are the policy's
     basis of that day (ration.Policy.basis: the protocol in force, the band, the SFR, the fast a planned harvest or
     transport asks, read with the walk's own reads) at the day's temperature: the temperature profile in force at the
     weight reached (Policy.planned_temperature); without one, from today the unit's own as the ration reads it (its
@@ -143,16 +145,20 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
         if planned is not None and planned.profile not in profiles:
             profiles.append(planned.profile)
         return growth.Terms(basis.sfr.value, basis.fcr, basis.uneaten_pct, basis.mortality_pct_month,
-                            basis.temperature.value_c, temperature_from=planned.profile if planned else None)
+                            basis.temperature.value_c, temperature_from=planned.profile if planned else None,
+                            feed=basis.band.feed)
 
-    curve = growth.curve(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of)
+    curve = growth.curve(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of, beyond_days)
     return Forecast(weight_g, Decimal(fish), start, curve, tuple(profiles), horizon_days, held[0] if held else None,
                     tuple(protocols), past)
 
 
-def forecasts(shares, targets):
-    """{(unit id, batch id): Forecast} of the shares ((unit, stock.read BatchShare) pairs): the estimate now, and,
-    for a batch with a target (`targets`: batch id -> grams), the plan ahead to it. One projection walk for all."""
+def forecasts(shares, targets, beyond_days=0, untargeted_days=None):
+    """{(unit id, batch id): Forecast} of the shares ((unit, stock.read BatchShare) pairs): the estimate now (also as
+    `estimate`, its projection.ShareDay), and, for a batch with a target (`targets`: batch id -> grams), the plan ahead
+    to it and `beyond_days` days past it (the feed plan's safety margin), within the platform owner's horizon. A batch
+    without a target has no plan ahead, or, with `untargeted_days` (the feed plan's default horizon), a plan of that
+    many days. One projection walk for all."""
     wanted = list(shares)
     if not wanted:
         return {}
@@ -160,17 +166,23 @@ def forecasts(shares, targets):
     horizon_days = platform.plan_horizon_days()
     # one walk, its policy reading the fasts of the days ahead too (one read of the planned harvests and transports)
     projection = feeding_read.project(list(today), [(unit_id, day) for unit_id, day in today.items()],
-                                      ahead_days=horizon_days)
+                                      ahead_days=max(horizon_days, untargeted_days or 0))
+    policy = projection.projector.policy
     found = {}
     for unit, share in wanted:
         estimate = _estimate(projection, unit, share.batch, today[unit.pk])
         if estimate is None:
             continue
         target = targets.get(share.batch.pk)
-        found[(unit.pk, share.batch.pk)] = (
-            Forecast(estimate.end_g, Decimal(share.count), today[unit.pk]) if target is None else
-            _ahead(projection.projector.policy, unit, share.batch, today[unit.pk], estimate.end_g, share.count,
-                   target, horizon_days, today[unit.pk]))
+        if target is not None:
+            planned = _ahead(policy, unit, share.batch, today[unit.pk], estimate.end_g, share.count, target,
+                             horizon_days, today[unit.pk], beyond_days)
+        elif untargeted_days is not None:
+            planned = _ahead(policy, unit, share.batch, today[unit.pk], estimate.end_g, share.count, None,
+                             untargeted_days, today[unit.pk])
+        else:
+            planned = Forecast(estimate.end_g, Decimal(share.count), today[unit.pk])
+        found[(unit.pk, share.batch.pk)] = replace(planned, estimate=estimate)
     return found
 
 

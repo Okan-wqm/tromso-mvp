@@ -7081,10 +7081,13 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   box, the withdrawal guard's question and a refused save (422, the reasons on their fields) are the form's. A weighing's
   estimate is drawn again as it is typed: the island posts a draft (`_draft`) and the view draws the page again with the
   estimate, saving nothing; the changed field has the focus again (`focus`, the draft marker's value when it names a
-  field, for every record form). While a draft loads only the fields take no typing (`ServerForm`: never the buttons or
-  Cancel, and the submit stays on); a Save pressed meanwhile, a click or Enter in the field, wins (the draft's marker,
-  `data-draft`, is taken away before the form is read), and Esc, a page back from history or ten seconds without one
-  open the fields again. The classic dialog stays for an X-Modal request, where the
+  field, for every record form). No draft starts while a press is on its way (`ServerForm`, `sendDraft`): a submit
+  button pressed (pointerdown, before the focus leaves the field) or Enter in a field marks the form, and the press is
+  sent with what was typed, never raced by a draft (Gecko refuses a second submission while the first loads; held by the
+  browser tests in Chrome and in Firefox). While a draft loads only the body's controls take no typing, never a submit
+  button or Cancel, the submit stays on, and a polite status line says "Updating…" (a dialog's `updating`); they open
+  again only when no draft load is pending: a page back from history, or Esc, which stops the load first. Esc also stops
+  a save, so a stopped save is not busy for good. The classic dialog stays for an X-Modal request, where the
   dialog has no form (a unit without fish to record, an experiment no longer a draft), and for a form or rows with a
   widget the island does not draw (one check in `core.dialogs.page`, before any builder). In the new look no link opens the classic dialog:
   `frontend/components.ts` does not set it up at all when the page is `data-ui="next"`, so a classic `data-modal` link

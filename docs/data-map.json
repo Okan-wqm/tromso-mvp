@@ -16363,7 +16363,9 @@
         "masked": [],
         "left_out": false
       },
-      "tests": []
+      "tests": [
+        "farm/tests/test_probe_day_catch_up.py"
+      ]
     },
     {
       "app": "farm",

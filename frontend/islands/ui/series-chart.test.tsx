@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { clockText, dayText, extent, figure, hasValues, linesOf, Marks, readoutText, type Overlay } from './series-parts.js';
+import { clockText, dayText, extent, figure, hasValues, linesOf, Marks, pointFill, readoutText, withinScale, type Overlay } from './series-parts.js';
 
 test('the time axis says a day at the site\'s midnight and a time otherwise, never a day twice', () => {
   const midnight = Date.UTC(2026, 10, 20, 23, 0) / 1000;          // 00:00 on 21.11 in Oslo (UTC+1)
@@ -93,4 +93,22 @@ test('the readout says the day and each value there as the page writes it, with 
 test('a guide counts in the value axis\'s extent, as a limit does', () => {
   const [, high] = extent([{ label: 'Planned', series: 1, values: [60, 61] }], undefined, [{ value: 63, label: 'Target 63 g' }]);
   assert.ok(high > 63, String(high));
+});
+
+test('a measured point is filled with its colour, a point worked out hollow (the surface inside)', () => {
+  // P1-5: the key draws a measured point filled; the chart does too, so measured and worked out never look alike
+  assert.equal(pointFill({ label: 'Measured', series: 2, points: true, values: [] }, '#123', '#fff'), '#123');
+  assert.equal(pointFill({ label: 'Worked out', series: 2, points: true, hollow: true, values: [] }, '#123', '#fff'), '#fff');
+});
+
+test('a quantity axis labels no tick below its lowest value (no weight under 0 g)', () => {
+  // P1-6: the arcsinh scale puts ticks either side of 0; only those within the axis are labelled
+  assert.deepEqual(withinScale([-1, 0, 1, 10, 100, null], 0), [null, 0, 1, 10, 100, null]);
+  assert.deepEqual(withinScale([5, 10], undefined), [5, 10]);
+});
+
+test('a plan of whole days reads its day in the readout, never a time of it', () => {
+  const noon = Date.UTC(2026, 10, 20, 11, 0) / 1000;                  // 12:00 on 20.11 in Oslo
+  assert.equal(dayText(noon, 'Europe/Oslo'), '20.11.2026 12:00');
+  assert.equal(dayText(noon, 'Europe/Oslo', true), '20.11.2026');
 });

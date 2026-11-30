@@ -20,20 +20,23 @@ from datetime import date
 from decimal import Decimal
 
 from django.db import connection
+from django.test import SimpleTestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import formats
 
 from core import chartprops
 from core.island_props import keep, props_of
+from core.models import PlatformSettings
 
 from ..feeding.read import tables
-from ..models import HandlingPlanItem, TemperatureProfileAssignment
+from ..models import HandlingPlanItem, ProductionPlan, TemperatureProfileAssignment
 from ..models.site import zone_of
 from ..stock import services as stock_services
 from .test_production_plan import PlanTestCase
 
 D = Decimal
+HALF_DAY = 12 * 3600
 
 
 def shown(day):
@@ -65,15 +68,23 @@ class ChartsTestCase(PlanTestCase):
         found = next(each for each in chart['series'] if each['key'] == key)
         return [(chart['times'][index], value) for index, value in zip(found['at'], found['values'])]
 
+    def noon(self, day):
+        """Where a planned day stands on a chart: the middle of the day (its start is the plan's start)."""
+        return self.at(day) + HALF_DAY
+
     def column(self, rows, name, first=0):
+        """(x, figure) of a column of the file: the start at the start of its day, each planned day at its middle."""
         index = rows[0].index(name)
-        return [(self.at(row[0]), figure(row[index])) for row in rows[1 + first:]]
+        placed = [(self.at(row[0]) if at == 0 else self.noon(row[0]), figure(row[index]))
+                  for at, row in enumerate(rows[1:])]
+        return placed[first:]
 
 
 class GrowthChartsTests(ChartsTestCase):
     def test_every_series_is_a_column_of_the_file_day_for_day(self):
         # The one source: the charts draw the rows the file writes (plan_charts.days), so they cannot differ. The target
-        # 63.5 g is reached on the sixth day ahead (test_production_plan: 0.8 % a day from 60.8 g).
+        # 63.5 g is reached on the sixth day planned, today the first (test_production_plan: 0.8 % a day from 60.8 g).
+        # A planned day stands at the middle of its day, the start (the estimate now) at the start of today.
         self.set_target('63.5')
         rows = self.file()
         charts = self.charts()
@@ -85,7 +96,7 @@ class GrowthChartsTests(ChartsTestCase):
                 ('fcr', 'fcr-given', 'fcr_on_feed_given', 0), ('temperature', 'held', 'temperature_c', 0)):
             with self.subTest(chart=chart, series=series):
                 self.assertEqual(self.series(charts[chart], series), self.column(rows, name, first))
-        self.assertEqual(len(rows), 1 + 1 + 6)                            # the heading, the start, six days
+        self.assertEqual(len(rows), 1 + 1 + 6)                  # the heading, the start, six days (today the first)
         # the figures are written as the table writes them: grams in g with a decimal under 100 g, kg, °C, FCR
         self.assertEqual([(charts[key]['unit'], charts[key]['pattern'], charts[key]['decimals']) for key in charts], [
             ('g', '{} g', 1), ('Fish', '{}', 0), ('kg', '{} kg', 0), ('kg', '{} kg', 2), ('kg', '{} kg', 2),
@@ -94,7 +105,7 @@ class GrowthChartsTests(ChartsTestCase):
         for chart in charts.values():
             self.assertEqual(chart['axis'], {'kind': 'time', 'zone': self.t1.production_department.site.timezone,
                                              'daily': True})
-            self.assertEqual(chart['range'], [self.at(self.day(20)), self.at(self.day(-6))])
+            self.assertEqual(chart['range'], [self.at(self.day(20)), self.noon(self.day(-5))])
             self.assertEqual(chart['ahead'], self.at(self.today))
             self.assertTrue(chart['label'].endswith(f' · T-01 · {self.batch.code}'), chart['label'])
 
@@ -106,7 +117,8 @@ class GrowthChartsTests(ChartsTestCase):
 
     def test_the_measured_weights_the_target_and_its_day_and_today(self):
         # Decisions 10 and 11: the measured weights as points, how each was measured said on the pointer; the target
-        # 62 g as a line and the day it is reached (the third day ahead) marked; today marked for the pointer only.
+        # 62 g as a line and the day it is reached (the third day planned, today the first) marked; today marked for the
+        # pointer only.
         self.set_target('62')
         growth = self.charts()['growth']
         self.assertEqual(self.series(growth, 'measured'), [(self.at(self.day(20)), 50.0), (self.at(self.day(10)), 60.0)])
@@ -116,11 +128,11 @@ class GrowthChartsTests(ChartsTestCase):
         self.assertEqual(growth['guides'], [{'value': 62.0, 'label': 'Target 62.0 g'}])
         self.assertEqual(growth['markers'], [
             {'at': self.at(self.today), 'label': f'Today, {shown(self.today)}', 'listed': True},
-            {'at': self.at(self.day(-3)), 'label': f'Target reached on {shown(self.day(-3))}', 'listed': False}])
+            {'at': self.noon(self.day(-2)), 'label': f'Target reached on {shown(self.day(-2))}', 'listed': False}])
         self.assertEqual([(key['label'], key['colour'], key['style']) for key in growth['keys']],
                          [('Planned', 1, 'line'), ('Measured', 2, 'points')])
         said = dict(growth['said'])
-        self.assertEqual(said['Target'], f'Target 62.0 g · Target reached on {shown(self.day(-3))}')
+        self.assertEqual(said['Target'], f'Target 62.0 g · Target reached on {shown(self.day(-2))}')
         self.assertEqual(said['Measured'], f'Stocked {shown(self.day(20))}: 50.0 g; Weighed {shown(self.day(10))}: 60.0 g')
         self.assertIn(f'Dashed: the plan ahead of today ({shown(self.today)}).', growth['caption'])
         # the fish and the biomass beside what was measured: the count, and the biomass it gives (worked out: hollow)
@@ -136,15 +148,15 @@ class GrowthChartsTests(ChartsTestCase):
         self.set_target('63.5')
         HandlingPlanItem.objects.create(kind='transport', date=self.day(-5), unit=self.t1, batch=self.batch)
         charts = self.charts()
-        span = [{'from': self.at(self.day(-4)) - 43200, 'to': self.at(self.day(-5)) + 43200, 'label': 'Fasting'}]
+        span = [{'from': self.at(self.day(-4)), 'to': self.noon(self.day(-5)) + HALF_DAY, 'label': 'Fasting'}]
         for key in ('growth', 'feed', 'fcr', 'temperature'):
             self.assertEqual(charts[key]['spans'], span, key)
         for key in ('fish', 'biomass', 'feed-to-date'):
             self.assertEqual(charts[key]['spans'], [], key)
         feed = charts['feed']
-        self.assertEqual(dict(self.series(feed, 'given'))[self.at(self.day(-4))], 0.0)
-        self.assertIsNone(dict(self.series(charts['fcr'], 'fcr'))[self.at(self.day(-4))])
-        self.assertIsNone(dict(self.series(charts['temperature'], 'held'))[self.at(self.day(-4))])
+        self.assertEqual(dict(self.series(feed, 'given'))[self.noon(self.day(-4))], 0.0)
+        self.assertIsNone(dict(self.series(charts['fcr'], 'fcr'))[self.noon(self.day(-4))])
+        self.assertIsNone(dict(self.series(charts['temperature'], 'held'))[self.noon(self.day(-4))])
         self.assertEqual(feed['band'], {'low': 'eaten', 'high': 'given', 'colour': 3, 'label': 'Uneaten'})
         self.assertEqual([(key['label'], key['style']) for key in feed['keys']],
                          [('Feed given', 'line'), ('Eaten', 'line'), ('Uneaten', 'band')])
@@ -161,9 +173,9 @@ class GrowthChartsTests(ChartsTestCase):
         self.assertEqual(list(lines), [f'profile-{profile.pk}', 'held'])
         self.assertEqual([lines[key]['label'] for key in lines],
                          ['Temperature profile Hall at 12', 'Measured temperature, held'])
-        self.assertEqual(dict(self.series(temperature, f'profile-{profile.pk}'))[self.at(self.day(-1))], 12.0)
-        self.assertEqual(dict(self.series(temperature, 'held'))[self.at(self.day(-2))], 10.0)
-        self.assertIn({'at': self.at(self.day(-2)), 'label': f'From {shown(self.day(-2))}: Measured temperature, held',
+        self.assertEqual(dict(self.series(temperature, f'profile-{profile.pk}'))[self.noon(self.day(-1))], 12.0)
+        self.assertEqual(dict(self.series(temperature, 'held'))[self.noon(self.day(-2))], 10.0)
+        self.assertIn({'at': self.noon(self.day(-2)), 'label': f'From {shown(self.day(-2))}: Measured temperature, held',
                        'listed': False}, temperature['markers'])
         self.assertEqual([(key['label'], key['colour']) for key in temperature['keys']],
                          [('Temperature profile Hall at 12', 1), ('Measured temperature, held', 2)])
@@ -207,6 +219,11 @@ class PlanAgainstMeasuredChartsTests(ChartsTestCase):
             f'from-{self.day(10).isoformat()}': self.column(from_ten, 'average_weight_g')[:6],
             f'from-{self.day(5).isoformat()}': self.column(from_five, 'average_weight_g')[:6],
         })
+        # P1-9: the caption says what the segments read; the stocking's, which has no day, says why it is not drawn
+        self.assertIn('each day by the protocol and the temperature profile recorded for it, as the records stand now',
+                      growth['caption'])
+        self.assertIn(f'from Stocked {shown(self.day(20))}: not drawn: No protocol is assigned to these fish.',
+                      dict(growth['said'])['Plan from each measured point'])
         lines = [each for each in growth['series'] if each['key'].startswith('from-')]
         self.assertEqual({(each['style'], each['colour'], each['label']) for each in lines},
                          {('thin', 3, 'Plan from each measured point')})
@@ -367,11 +384,26 @@ class BatchPlanTests(ChartsTestCase):
     def props(self, **query):
         return props_of(self.page(**query).content.decode(), 'list-page')
 
+    def feeds_of(self, files):
+        """{feed: [kilos, first day, last day]} of the units' files: a day's feed is the band's at the weight the fish
+        start the day with (the row before); T-02 changes to Grower 6 from 61 g, T-01 stays on Grower 4."""
+        found = {}
+        for code, rows in files.items():
+            body = rows[1:]
+            for before, row in zip(body, body[1:]):
+                feed = 'Grower 6' if code == 'T-02' and D(before[1]) >= 61 else 'Grower 4'
+                was = found.setdefault(feed, [D(0), row[0], row[0]])
+                was[0] += D(row[4])
+                was[1], was[2] = min(was[1], row[0]), max(was[2], row[0])
+        return found
+
     def test_every_tank_the_batch_is_in_with_its_own_plan_target_day_and_links(self):
         from ..harvest import forecast
         props = self.props(batch=self.batch.pk)
         rows = props['table']['rows']
         self.assertEqual([row['cells']['unit']['text'] for row in rows], ['T-01', 'T-02'])
+        # P1-3: the tanks as cards, so a phone reads every figure of a tank (no column hidden behind its actions)
+        self.assertEqual(props['cards'], {'chip': None, 'foot': []})
         for row, unit in zip(rows, (self.t1, self.t2)):
             with self.subTest(unit=unit.code):
                 planned = forecast.plan_of(type(unit).objects.select_related('production_department__site')
@@ -383,44 +415,97 @@ class BatchPlanTests(ChartsTestCase):
                 self.assertEqual(hrefs[0], self.growth_url(unit))
                 self.assertTrue(hrefs[1].startswith(reverse('farm:handlingplanitem_create')), hrefs)
                 self.assertIn(f'date={planned.day.isoformat()}', hrefs[1])
-        # T-02: 60 g × 1.01⁵ = 63.06 g on the fifth day ahead
-        self.assertEqual(rows[1]['cells']['reached']['text'], shown(self.day(-5)))
+                self.assertEqual(row['cells']['feed']['sub'][0], f'to the target on {shown(planned.day)}')
+        # T-02: 60 g × 1.01⁵ = 63.06 g on the fifth day planned, today the first
+        self.assertEqual(rows[1]['cells']['reached']['text'], shown(self.day(-4)))
         self.assertIn('Target 63.0 g: reached in 2 of 2 units', ' '.join(props['lines']))
+        self.assertEqual([column['label'] for column in props['table']['columns']][-1], 'Feed planned')
 
-    def test_the_feed_to_the_target_by_feed_product_per_tank_and_for_the_batch(self):
-        # From each unit's file: a day's feed is the band's at the weight the fish start the day with (the row before).
+    def test_the_feed_planned_by_feed_product_per_tank_and_for_the_batch(self):
         files = {unit.code: self.file(unit) for unit in (self.t1, self.t2)}
-        expected = {'Grower 4': D(0), 'Grower 6': D(0)}
-        for code, rows in files.items():
-            body = rows[1:]
-            for before, row in zip(body, body[1:]):
-                feed = 'Grower 6' if code == 'T-02' and D(before[1]) >= 61 else 'Grower 4'
-                expected[feed] += D(row[4])
-        self.assertTrue(expected['Grower 6'] > 0)
+        expected = self.feeds_of(files)
+        self.assertEqual(sorted(expected), ['Grower 4', 'Grower 6'])
         props = self.props(batch=self.batch.pk)
         section = next(each for each in props['sections'] if each['key'] == 'feeds')
         said = {row['cells']['feed']['text']: D(row['cells']['kg']['text'].removesuffix(' kg').replace(',', ''))
                 for row in section['rows']}
-        self.assertEqual(list(said), list(expected))
-        for name, kilos in expected.items():         # the file rounds each day to the gram, the page the sum: 0.01 kg
+        self.assertEqual(sorted(said), sorted(expected))
+        for name, (kilos, _first, _last) in expected.items():  # the file rounds each day to the gram, the page the sum
             self.assertLessEqual(abs(said[name] - kilos), D('0.01'), name)
+        # P1-1: each feed from the first day any tank is given it to the last day any tank is; the feeds by their first
+        # day (T-01 is on Grower 4 until it reaches the target, T-02 only until it reaches 61 g)
+        self.assertEqual([(row['cells']['feed']['text'], row['cells']['from']['text'], row['cells']['to']['text'])
+                          for row in section['rows']],
+                         [(name, shown(date.fromisoformat(first)), shown(date.fromisoformat(last)))
+                          for name, (_kilos, first, last) in sorted(expected.items(), key=lambda item: item[1][1])])
+        self.assertEqual(expected['Grower 4'][2], files['T-01'][-1][0])
         t2 = props['table']['rows'][1]['cells']['feed']
-        self.assertEqual([line.split(':')[0] for line in t2['sub']], ['Grower 4', 'Grower 6'])
+        self.assertEqual([line.split(':')[0] for line in t2['sub'][1:]], ['Grower 4', 'Grower 6'])
         # the batch's feed a day by feed, and to date, drawn: the sums of the units' days
         charts = {chart['key']: chart for chart in props['charts']['charts']}
         self.assertEqual(sorted(charts), sorted(['units', 'batch-feed', 'batch-feed-to-date',
                                                  f'growth-{self.t1.pk}', f'growth-{self.t2.pk}']))
-        by_feed = {each['label']: sum(D(str(value)) for value in each['values']) for each in charts['batch-feed']['series']}
-        self.assertEqual(list(by_feed), list(expected))
-        for name, kilos in expected.items():
+        by_feed = {each['label']: sum(D(str(value)) for value in each['values'] if value is not None)
+                   for each in charts['batch-feed']['series']}
+        self.assertEqual(sorted(by_feed), sorted(expected))
+        for name, (kilos, _first, _last) in expected.items():
             self.assertLessEqual(abs(by_feed[name] - kilos), D('0.01'), name)
-        self.assertAlmostEqual(self.series(charts['batch-feed-to-date'], 'to-date')[-1][1],
-                               float(sum(expected.values())), delta=0.01)
+        to_date = self.series(charts['batch-feed-to-date'], 'to-date')
+        self.assertEqual(to_date[0], (self.at(self.today), 0.0))        # its 0 at the start, as a unit's own chart
+        self.assertAlmostEqual(to_date[-1][1], float(sum(kilos for kilos, _f, _l in expected.values())), delta=0.01)
+        # P1-7: the decimals by the figures' size, as a unit's own feed charts
+        self.assertEqual((charts['batch-feed']['decimals'], charts['batch-feed-to-date']['decimals']), (2, 2))
+        # P1-11: each feed in words, without a pointer: its first and last day and its biggest day
+        words = dict(charts['batch-feed']['said'])['Feed by feed']
+        for name, (_kilos, first, last) in expected.items():
+            self.assertIn(f'{name}: from {shown(date.fromisoformat(first))} to {shown(date.fromisoformat(last))}', words)
         # every unit's average weight on one chart, each its file's column
         for unit in (self.t1, self.t2):
             self.assertEqual(self.series(charts['units'], f'unit-{unit.pk}'),
                              self.column(files[unit.code], 'average_weight_g'))
         self.assertEqual(charts['units']['guides'], [{'value': 63.0, 'label': 'Target 63.0 g'}])
+
+    def test_a_feed_line_breaks_where_no_tank_is_given_it_and_a_fast_gives_none(self):
+        # P1-2: a transport of T-01 two days on asks its fast the day before and the day (+ 2, + 3): T-01, on Grower 4,
+        # is given none those days, and T-02 is on Grower 6 by then: Grower 4 is 0 there, never a line drawn across.
+        # Grower 6 is given by no tank before T-02 reaches 61 g: no value there (a break), not a line from nowhere.
+        HandlingPlanItem.objects.create(kind='transport', date=self.day(-3), unit=self.t1, batch=self.batch)
+        files = {unit.code: self.file(unit) for unit in (self.t1, self.t2)}
+        self.assertEqual([row[0] for row in files['T-01'][2:] if row[13] == 'yes'],
+                         [self.day(-2).isoformat(), self.day(-3).isoformat()])
+        charts = {chart['key']: chart for chart in self.props(batch=self.batch.pk)['charts']['charts']}
+        lines = {each['label']: dict(self.series(charts['batch-feed'], each['key']))
+                 for each in charts['batch-feed']['series']}
+        self.assertEqual(lines['Grower 4'][self.noon(self.day(-2))], 0.0)
+        self.assertIsNone(lines['Grower 6'][self.noon(self.today)])
+        expected = self.feeds_of(files)
+        first_g6 = date.fromisoformat(expected['Grower 6'][1])
+        self.assertIsNotNone(lines['Grower 6'][self.noon(first_g6)])
+        # a day only one tank fasts is no fasting day of the batch; the tank's own chart tints it
+        self.assertEqual(charts['batch-feed']['spans'], [])
+        self.assertEqual(charts[f'growth-{self.t1.pk}']['spans'],
+                         [{'from': self.at(self.day(-2)), 'to': self.noon(self.day(-3)) + HALF_DAY, 'label': 'Fasting'}])
+
+    def test_the_feed_planned_says_what_it_covers(self):
+        # P1-4: a tank whose plan stops says up to when it is counted and why; without a target, the horizon.
+        from ..handling import check
+        from .test_stock import make_unit
+        t3 = make_unit('T-03', self.t1.production_department)
+        stock_services.record_transfer(self.user, source=self.t1, batch=self.batch, day=self.day(2), legs=[(t3, 1000)],
+                                       reason='density',
+                                       handling_ack=check.assess('transport', self.t1, self.day(2), self.batch).fingerprint)
+        props = self.props(batch=self.batch.pk)
+        cells = {row['cells']['unit']['text']: row['cells'] for row in props['table']['rows']}
+        self.assertEqual(cells['T-03']['feed']['sub'][0], 'none planned: No protocol is assigned to these fish.')
+        said = ' '.join(props['lines'])
+        self.assertIn('to the target in 2 of 3 units; T-03: none planned: No protocol is assigned to these fish.', said)
+        ProductionPlan.objects.all().delete()
+        props = self.props(batch=self.batch.pk)
+        cells = {row['cells']['unit']['text']: row['cells'] for row in props['table']['rows']}
+        horizon = self.day(-(PlatformSettings.get().plan_horizon_days - 1))
+        self.assertEqual(cells['T-02']['feed']['sub'][0], f'over the horizon, to {shown(horizon)}')
+        self.assertIn('over the horizon', ' '.join(props['lines']))
+        self.assertNotIn('to the target', ' '.join(props['lines']))
 
     def test_no_batch_chosen_says_choose_and_both_looks_say_the_same(self):
         from core.pagesays import unsaid
@@ -437,6 +522,7 @@ class BatchPlanTests(ChartsTestCase):
             self.assertEqual(unsaid(old, props_of(new, 'list-page'), new_html=new), [])
 
     def test_the_page_costs_the_same_with_two_tanks_and_with_three(self):
+        # P1-10: the third tank has a protocol and a temperature profile of its own
         def cost():
             query = {'batch': self.batch.pk}
             self.client.get(reverse('farm:batch_plan'), query)
@@ -446,12 +532,19 @@ class BatchPlanTests(ChartsTestCase):
 
         before = cost()
         from ..handling import check
+        from .test_protocols import ProtocolTestCase
         from .test_stock import make_unit
         t3 = make_unit('T-03', self.t1.production_department)
         stock_services.record_transfer(self.user, source=self.t1, batch=self.batch, day=self.day(2), legs=[(t3, 1000)],
                                        reason='density',
                                        handling_ack=check.assess('transport', self.t1, self.day(2), self.batch).fingerprint)
-        self.assertEqual(len(self.props(batch=self.batch.pk)['table']['rows']), 3)
+        own = ProtocolTestCase.make_protocol(self, name='Third tank', bands=((0, None, '1.10'),), columns=('10', '12'),
+                                             sfr=(('0.90', '1.10'),), between='step')
+        ProtocolTestCase.assign(self, own, unit=t3, days_ago=15)
+        self.assign_profile(self.profile_through_its_pages('Third hall', [('0', '11'), ('1000', '11')]), unit=t3)
+        props = self.props(batch=self.batch.pk)
+        self.assertEqual(len(props['table']['rows']), 3)
+        self.assertEqual(props['table']['rows'][2]['cells']['feed']['sub'][0][:17], 'to the target on ')
         self.assertEqual(cost(), before)
 
     def test_the_production_plans_list_filters_by_unit_and_by_batch_in_the_address(self):
@@ -461,7 +554,10 @@ class BatchPlanTests(ChartsTestCase):
         self.assertEqual([row['cells']['unit']['text'] for row in new['table']['rows']], ['T-02'])
         filters = {each['name']: each['value'] for each in new['toolbar']['filters']}
         self.assertEqual((filters['unit'], filters['batch']), (str(self.t2.pk), ''))
-        self.assertIn(plan_url, [action['href'] for action in new['table']['rows'][0]['actions']])
+        # P1-3: the batch opens its plan (its cell a link); the row keeps its two actions, Growth plan and Plan harvest
+        row = new['table']['rows'][0]
+        self.assertEqual(row['cells']['batch']['href'], plan_url)
+        self.assertEqual([action['label'] for action in row['actions']], ['Growth plan', 'Plan harvest'])
         classic = self.client.get(url, {'unit': str(self.t2.pk), 'ui': 'classic'})
         self.assertEqual([row['unit'].code for row in classic.context['objects']], ['T-02'])
         self.assertContains(classic, plan_url)
@@ -470,6 +566,7 @@ class BatchPlanTests(ChartsTestCase):
         self.assertEqual(len(by_batch['table']['rows']), 2)
         stale = props_of(self.client.get(url, {'unit': 'nonsense', 'ui': 'next'}).content.decode(), 'list-page')
         self.assertEqual({each['name']: each['value'] for each in stale['toolbar']['filters']}['unit'], '')
+        keep('harvest-targets-filtered-en', {'island': 'list-page', 'props': by_batch})
 
     def test_the_pages_are_kept_for_the_browser(self):
         from core.language import save_account_language
@@ -481,3 +578,10 @@ class BatchPlanTests(ChartsTestCase):
         self.client.cookies['django_language'] = 'en'
         classic = self.page('classic', batch=self.batch.pk).content.decode()
         keep('harvest-batch-plan-classic-en', {'island': 'charts', 'look': 'classic', 'props': props_of(classic, 'charts')})
+
+
+class FiguresTests(SimpleTestCase):
+    def test_the_feed_charts_decimals_follow_the_figures_size(self):
+        # P1-7: as a feed is written (feeding.amount): to the gram under a kilogram, else two decimals
+        from ..harvest.plan_charts import feed_decimals
+        self.assertEqual((feed_decimals([0.04, 0.2]), feed_decimals([0.04, 6.1]), feed_decimals([])), (3, 2, 2))

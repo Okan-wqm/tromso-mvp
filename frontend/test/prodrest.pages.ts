@@ -63,7 +63,8 @@ const EXPECTED: Record<string, string[]> = {
   // farm/feeding/curves.py)
   'farm.tests.test_plan_charts': ['growth-plan-charts-en', 'growth-plan-charts-nb', 'growth-plan-charts-tr',
     'growth-plan-classic-en', 'growth-plan-stopped-en', 'batch-plan-en', 'batch-plan-nb', 'batch-plan-tr',
-    'batch-plan-classic-en', 'batch-plan-empty-en'].map((name) => `harvest-${name}`).concat(['feeding-protocol-curves-en']),
+    'batch-plan-classic-en', 'batch-plan-empty-en', 'targets-filtered-en'].map((name) => `harvest-${name}`)
+    .concat(['feeding-protocol-curves-en']),
 };
 
 /** an island's page ({island, props}), or a page the server draws in the new look ({html}: its <main>, scripts left out) */
@@ -184,6 +185,18 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
           if (island === 'list-page' && given.groups?.length) assert.equal(await tab.locator('main table').count(), given.groups.length, 'a table per group');
           if (island === 'water') assert.equal(await tab.locator('.ui-plates-head').count(), (given.places?.length ?? 0) > 1 ? given.places?.length : 0, 'a heading per point');
           // the finished charts: each drawn (a canvas named by its label) or said empty in words, with its keys
+          // a batch's plan: every figure of every tank in sight on a phone too (its tanks are cards: no column under
+          // the actions)
+          if (/^harvest-batch-plan-(en|nb|tr)$/.test(key)) {
+            const hidden = await tab.evaluate(() => [...document.querySelectorAll('.ui-list-card dd')].flatMap((cell) => {
+              cell.scrollIntoView({ block: 'center' });
+              const box = cell.getBoundingClientRect();
+              const at = document.elementFromPoint(box.left + Math.min(box.width / 2, 8), box.top + Math.min(box.height / 2, 8));
+              return box.left >= 0 && box.right <= window.innerWidth + 1 && at && cell.contains(at) ? [] : [cell.textContent ?? ''];
+            }));
+            assert.deepEqual(hidden, [], 'every figure of a tank is in sight');
+            assert.ok(await tab.locator('.ui-list-card').count() > 0, 'the tanks as cards');
+          }
           const charts = chartsOf(kept(key));
           if (charts.length) {
             // a record page's charts stand on a tab of their own (a feeding table's): it is opened first

@@ -175,22 +175,23 @@ class GrowthPlanTests(PlanTestCase):
 
     def test_the_plans_page_says_the_day_the_feed_to_the_target_and_the_economic_fcr(self):
         # Proves decision 5 (the reach day, the feed needed, the economic FCR of the period) on Production plans.
-        # From 60.8 g at 1 % a day, 20 % uneaten, FCR 1.00 (0.8 % growth a day), 10,000 fish:
-        #   day 1: given 0.608 g a fish = 6.08 kg; eaten 4.864 kg; 61.2864 g
-        #   day 2: given 0.612864 g = 6.12864 kg; eaten 4.902912 kg; 61.7766912 g
-        #   day 3: given 0.617766912 g = 6.17766912 kg; eaten 4.942135296 kg; 62.2709047296 g ≥ 62 g: reached
+        # From 60.8 g at 1 % a day, 20 % uneaten, FCR 1.00 (0.8 % growth a day), 10,000 fish; the plan starts with today
+        # (the owner, 2026-11-30: today's ration counts as planned, less the meals recorded today: none here):
+        #   today: given 0.608 g a fish = 6.08 kg; eaten 4.864 kg; 61.2864 g
+        #   tomorrow: given 0.612864 g = 6.12864 kg; eaten 4.902912 kg; 61.7766912 g
+        #   the day after: given 0.617766912 g = 6.17766912 kg; eaten 4.942135296 kg; 62.2709047296 g ≥ 62 g: reached
         # Feed to the target 6.08 + 6.12864 + 6.17766912 = 18.38630912 kg; growth 14.709047296 kg; 18.386… ÷ 14.709… = 1.25
         self.set_target('62')
         found = self.row()['forecast']
-        self.assertEqual((found.now_g, found.day, found.temperature_c), (D('60.8'), self.day(-3), D('10.0')))
+        self.assertEqual((found.now_g, found.day, found.temperature_c), (D('60.8'), self.day(-2), D('10.0')))
         # no fish die: the economic FCR (feed ÷ biomass gained: 622.709 kg − 608 kg = 14.709 kg) is the FCR on feed given
         self.assertEqual((found.curve.feed_kg, found.curve.eaten_kg, found.curve.fcr_on_feed_given,
                           found.curve.economic_fcr), (D('18.38630912'), D('14.709047296'), D('1.25'), D('1.25')))
-        self.assertIn(f'date={self.day(-3).isoformat()}', self.row()['plan_harvest_url'])
+        self.assertIn(f'date={self.day(-2).isoformat()}', self.row()['plan_harvest_url'])
         for look in ('classic', 'next'):
             page = self.client.get(reverse('farm:productionplan_list'), {'ui': look})
             said = page.content.decode() if look == 'classic' else str(props_of(page.content.decode(), 'list-page'))
-            for text in (f'target on {shown(self.day(-3))}, at 10.0 °C held',
+            for text in (f'target on {shown(self.day(-2))}, at 10.0 °C held',
                          '18.39 kg of feed to the target · FCR on feed given 1.25 · economic FCR 1.25', 'Growth plan'):
                 self.assertIn(text, said, look)
             self.assertIn(self.growth_url(), said, look)
@@ -204,18 +205,19 @@ class GrowthPlanTests(PlanTestCase):
         self.assertEqual(rows[0], ['date', 'average_weight_g', 'fish', 'biomass_kg', 'feed_kg', 'feed_to_date_kg',
                                    'eaten_kg', 'uneaten_kg', 'fcr', 'fcr_on_feed_given', 'uneaten_pct', 'temperature_c',
                                    'temperature_source', 'fasting'])
-        # the start, then the three days worked out above (biomass = weight × 10,000 ÷ 1000; uneaten = a fifth of the feed)
+        # the start (the estimate now), then the three days worked out above, today the first (biomass = weight ×
+        # 10,000 ÷ 1000; uneaten = a fifth of the feed)
         self.assertEqual(rows[1:], [
             [today.isoformat(), '60.8000', '10000', '608.000', '', '0.000', '', '', '', '', '', '', '', ''],
-            [(today + timedelta(days=1)).isoformat(), '61.2864', '10000', '612.864', '6.080', '6.080', '4.864', '1.216',
+            [today.isoformat(), '61.2864', '10000', '612.864', '6.080', '6.080', '4.864', '1.216',
              '1.000', '1.250', '20.00', '10.0', 'measured, held', ''],
-            [(today + timedelta(days=2)).isoformat(), '61.7767', '10000', '617.767', '6.129', '12.209', '4.903', '1.226',
+            [(today + timedelta(days=1)).isoformat(), '61.7767', '10000', '617.767', '6.129', '12.209', '4.903', '1.226',
              '1.000', '1.250', '20.00', '10.0', 'measured, held', ''],
-            [(today + timedelta(days=3)).isoformat(), '62.2709', '10000', '622.709', '6.178', '18.386', '4.942', '1.236',
+            [(today + timedelta(days=2)).isoformat(), '62.2709', '10000', '622.709', '6.178', '18.386', '4.942', '1.236',
              '1.000', '1.250', '20.00', '10.0', 'measured, held', ''],
         ])
         page = self.client.get(self.growth_url())
-        for text in (f'Growth plan · T-01 · {self.batch.code}', f'Target 62.0 g: reached on {shown(self.day(-3))}.',
+        for text in (f'Growth plan · T-01 · {self.batch.code}', f'Target 62.0 g: reached on {shown(self.day(-2))}.',
                      'Feed over these days: 18.39 kg given, 14.71 kg eaten, 3.68 kg uneaten; FCR on feed given of the period '
                      '1.25, economic FCR 1.25; 10,000 fish and 623 kg at the end.',
                      'Economic FCR, as the industry says it: the feed given divided by the biomass gained',
@@ -226,6 +228,22 @@ class GrowthPlanTests(PlanTestCase):
             self.assertContains(page, text)
         # the page shows one day a week and the last day: here the last day only
         self.assertEqual([row['cells']['weight']['text'] for row in page.context['props']['table']['rows']], ['62.3 g'])
+
+    def test_the_plan_starts_with_today_less_the_meals_recorded_today(self):
+        # The owner, 2026-11-30: the plan ahead starts with today; today's ration counts as planned, less what is
+        # recorded today, as the meal board counts it (the meals left of the band's 4). 2 kg recorded today, one meal:
+        # the estimate now grows by 2 kg × 0.8 ÷ 1.00 = 1.6 kg over 10,000 fish: 60.96 g. Today planned: the 3 meals
+        # left of the ration at 60.96 g, 1 % a day: 60.96 × 0.01 × 3/4 = 0.4572 g a fish, 4.572 kg; eaten 3.6576 kg
+        # (uneaten 0.9144 kg); growth 0.36576 g → 61.32576 g.
+        self.record(kilos='2', days_ago=0)
+        self.set_target('70')
+        rows = self.file()
+        self.assertEqual(rows[1][:2], [self.today.isoformat(), '60.9600'])
+        self.assertEqual(rows[2][:8], [self.today.isoformat(), '61.3258', '10000', '613.258', '4.572', '4.572', '3.658',
+                                       '0.914'])
+        self.assertEqual(rows[3][0], self.day(-1).isoformat())
+        page = self.client.get(self.growth_url())
+        self.assertContains(page, 'Today is planned too: the meals of today’s ration not recorded yet count as given')
 
     def test_both_looks_draw_the_same_growth_plan(self):
         self.set_target('62')
@@ -239,8 +257,8 @@ class GrowthPlanTests(PlanTestCase):
 
     def test_without_a_target_the_plan_runs_its_horizon_and_the_page_shows_a_day_a_week(self):
         # Proves decision 8 (the horizon is the platform owner's reference data, not a constant) and the weekly rows.
-        # Horizon 21 days through Platform settings: 21 daily rows in the file after the start; the page shows days 7, 14
-        # and 21. Day 7: 60.8 × 1.008^7 = 64.2872… g (1.008^7 = 1.057359…).
+        # Horizon 21 days through Platform settings: 21 daily rows in the file after the start, today the first; the page
+        # shows days 7, 14 and 21 (today + 6, + 13, + 20). Day 7: 60.8 × 1.008^7 = 64.2872… g (1.008^7 = 1.057359…).
         row = PlatformSettings.get()
         saved = self.client.post(reverse('core:platformsettings_edit', args=[row.pk]),
                                  platform_settings_data(plan_horizon_days=21))
@@ -250,7 +268,7 @@ class GrowthPlanTests(PlanTestCase):
         self.assertContains(page, 'No target weight is set: the plan runs 21 days ahead.')
         rows = page.context['props']['table']['rows']
         self.assertEqual([row['cells']['date']['text'] for row in rows],
-                         [shown(self.day(-7)), shown(self.day(-14)), shown(self.day(-21))])
+                         [shown(self.day(-6)), shown(self.day(-13)), shown(self.day(-20))])
         self.assertEqual(rows[0]['cells']['weight']['text'], '64.3 g')
         self.set_target('5000')                       # far away: not within 21 days, and the page says so
         self.assertEqual(self.row()['forecast'].why, 'Not reached within 21 days at this rate.')
@@ -260,18 +278,19 @@ class GrowthPlanTests(PlanTestCase):
         self.assertIn('plan_horizon_days', refused.context['form'].errors)
 
     def test_a_fasting_day_ahead_gives_no_feed_and_no_growth(self):
-        # A transport planned five days ahead asks for its fast (the rule's 24 h: the day before and the day). Without
-        # it 62 g is reached on day 3 (above); set the target past day 3 to see the fast: 60.8 × 1.008^6 = 63.7770… g,
-        # so 63.5 g takes six growing days: days 1, 2, 3, then the fast on days 4 and 5, then 6, 7, 8: reached on day 8.
+        # A transport planned five days ahead asks for its fast (the rule's 24 h: the day before and the day). 60.8 ×
+        # 1.008^6 = 63.7774… g, so 63.5 g takes six growing days: without the fast today and the five days after it, so
+        # reached on day + 5; with it today, + 1, + 2, + 3, then the fast on + 4 and + 5, then + 6, + 7: reached on + 7.
         self.set_target('63.5')
-        self.assertEqual(self.row()['forecast'].day, self.day(-6))
+        self.assertEqual(self.row()['forecast'].day, self.day(-5))
         HandlingPlanItem.objects.create(kind='transport', date=self.day(-5), unit=self.t1, batch=self.batch)
-        self.assertEqual(self.row()['forecast'].day, self.day(-8))
+        self.assertEqual(self.row()['forecast'].day, self.day(-7))
         fasted = [row for row in self.file()[2:] if row[13] == 'yes']
         self.assertEqual([row[0] for row in fasted], [self.day(-4).isoformat(), self.day(-5).isoformat()])
-        # nothing fed, nothing grown: the weight of day 3 (62.2709 g) stands, the feed to date too (18.386 kg)
+        # nothing fed, nothing grown: the weight after four growing days (60.8 × 1.008^4 = 62.7691 g) stands, the feed to
+        # date too (6.08 + 6.12864 + 6.17766912 + 6.227090473 = 24.613 kg)
         self.assertEqual([(row[1], row[4], row[5], row[8]) for row in fasted],
-                         [('62.2709', '0.000', '18.386', ''), ('62.2709', '0.000', '18.386', '')])
+                         [('62.7691', '0.000', '24.613', ''), ('62.7691', '0.000', '24.613', '')])
 
     def test_the_plan_stops_where_the_ration_stops_and_says_why(self):
         self.set_target('62')
@@ -373,8 +392,8 @@ class BetweenBandsTests(PlanTestCase):
         self.assertEqual(found.now_g, D('100.8'))
         # Ahead from 100.8 g: FCR = 1.00 + 0.50 × (100.8 − 50) ÷ 100 = 1.254; SFR = 1 + 1 × 50.8 ÷ 100 = 1.508 %:
         # given 100.8 × 1.508 ÷ 100 = 1.5200640 g a fish (1.520064 kg for the 1,000); growth 1.520064 ÷ 1.254 = 1.2122 g
-        # → 102.0122 g ≥ 101.5 g on the first day.
-        self.assertEqual(found.day, self.day(-1))
+        # → 102.0122 g ≥ 101.5 g on the first day planned, today.
+        self.assertEqual(found.day, self.today)
         first = found.curve.points[0]
         self.assertEqual((first.fcr, first.feed_kg), (D('1.254'), D('1.520064')))
         self.assertEqual(first.weight_g, D('100.8') + D('1.520064') / D('1.254'))
@@ -499,24 +518,24 @@ class TemperatureProfileTests(PlanTestCase):
         hall, planned = self.profiles()
         self.assertEqual((hall.temperature_between, planned.temperature_between), ('smooth', 'step'))
         # T-01, 6,000 fish of 40 g, read by Hall A (its unit's row beats the batch's):
-        #   day 1: 10 + 0.02 × 40 = 10.8 °C; SFR 1 + 0.8 × 0.5 = 1.4 %; 40 × 0.014 = 0.56 g a fish, 3.36 kg;
+        #   today: 10 + 0.02 × 40 = 10.8 °C; SFR 1 + 0.8 × 0.5 = 1.4 %; 40 × 0.014 = 0.56 g a fish, 3.36 kg;
         #          growth 0.56 g → 40.56 g; biomass 6,000 × 40.56 g = 243.36 kg
-        #   day 2: 10 + 0.02 × 40.56 = 10.8112 °C; SFR 1.4056 %; 40.56 × 0.014056 = 0.57011136 g, 3.42066816 kg;
+        #   tomorrow: 10 + 0.02 × 40.56 = 10.8112 °C; SFR 1.4056 %; 40.56 × 0.014056 = 0.57011136 g, 3.42066816 kg;
         #          → 41.13011136 g, 246.78066816 kg; feed to date 6.78066816 kg
         rows = self.file(unit=self.t1)
         self.assertEqual(rows[1][:3], [self.today.isoformat(), '40.0000', '6000'])
-        self.assertEqual(rows[2], [self.day(-1).isoformat(), '40.5600', '6000', '243.360', '3.360', '3.360', '3.360',
+        self.assertEqual(rows[2], [self.today.isoformat(), '40.5600', '6000', '243.360', '3.360', '3.360', '3.360',
                                    '0.000', '1.000', '1.000', '0.00', '10.8', 'Hall A', ''])
-        self.assertEqual(rows[3], [self.day(-2).isoformat(), '41.1301', '6000', '246.781', '3.421', '6.781', '3.421',
+        self.assertEqual(rows[3], [self.day(-1).isoformat(), '41.1301', '6000', '246.781', '3.421', '6.781', '3.421',
                                    '0.000', '1.000', '1.000', '0.00', '10.8', 'Hall A', ''])
         # T-02, 4,000 fish of 60 g, graded in: no unit row there, so the whole batch's: Batch plan, a step at 50 g:
-        #   12 °C from 50 g on; SFR 2 %; day 1: 1.2 g a fish, 4.8 kg → 61.2 g, 244.8 kg;
-        #   day 2: 1.224 g, 4.896 kg → 62.424 g, 249.696 kg; feed to date 9.696 kg
+        #   12 °C from 50 g on; SFR 2 %; today: 1.2 g a fish, 4.8 kg → 61.2 g, 244.8 kg;
+        #   tomorrow: 1.224 g, 4.896 kg → 62.424 g, 249.696 kg; feed to date 9.696 kg
         rows = self.file(unit=self.t2)
         self.assertEqual(rows[1][:3], [self.today.isoformat(), '60.0000', '4000'])
-        self.assertEqual(rows[2], [self.day(-1).isoformat(), '61.2000', '4000', '244.800', '4.800', '4.800', '4.800',
+        self.assertEqual(rows[2], [self.today.isoformat(), '61.2000', '4000', '244.800', '4.800', '4.800', '4.800',
                                    '0.000', '1.000', '1.000', '0.00', '12.0', 'Batch plan', ''])
-        self.assertEqual(rows[3], [self.day(-2).isoformat(), '62.4240', '4000', '249.696', '4.896', '9.696', '4.896',
+        self.assertEqual(rows[3], [self.day(-1).isoformat(), '62.4240', '4000', '249.696', '4.896', '9.696', '4.896',
                                    '0.000', '1.000', '1.000', '0.00', '12.0', 'Batch plan', ''])
         # the service's projection (decision 20) gives the same days, read only (no target yet: the whole horizon)
         found = forecast.projection(str(self.t2.pk), str(self.batch.pk))         # ids as text, as a call in JSON
@@ -526,10 +545,10 @@ class TemperatureProfileTests(PlanTestCase):
         empty = make_unit('T-09', self.hall)
         self.assertIsNone(forecast.projection(empty.pk, self.batch.pk))
         # the pages say it: the profile of the days, and the target day of the part that reaches it
-        self.set_target('41.1')                         # T-01 reaches it on day 2 (41.13 g), T-02 is there already
+        self.set_target('41.1')                         # T-01 reaches it tomorrow (41.13 g), T-02 is there already
         for look in ('classic', 'next'):
             page = self.client.get(reverse('farm:productionplan_list'), {'ui': look}).content.decode()
-            self.assertIn(f'target on {shown(self.day(-2))}, on the temperature profile Hall A', page, look)
+            self.assertIn(f'target on {shown(self.day(-1))}, on the temperature profile Hall A', page, look)
         plan = self.client.get(self.growth_url(self.t1), {'ui': 'classic'})
         self.assertContains(plan, 'The temperature of a day is the temperature profile Hall A at the fish’s weight '
                                   'that day.')
@@ -842,7 +861,7 @@ class ReviewOneTests(PlanTestCase):
     def test_the_economic_fcr_counts_the_biomass_lost_to_mortality(self):
         # Economic FCR (decided): feed given ÷ the biomass gained, the dead fish's weight not gained. 1,000 fish of
         # 100 g in T-02 on a protocol with 3 % mortality a month (nothing uneaten, FCR 1.00, SFR 1 % at 10 °C):
-        # day 1: 1 kg fed to the 1,000 fish, 1 kg grown → 101 g; then 1,000 × 0.97^(1/30) = 998.98… fish are left:
+        # today: 1 kg fed to the 1,000 fish, 1 kg grown → 101 g; then 1,000 × 0.97^(1/30) = 998.98… fish are left:
         # biomass 998.98… × 101 g = 100.897… kg: gained 0.897… kg for 1 kg fed: economic FCR 1.114…, FCR on feed
         # given 1.00 (the growth of the fish fed).
         dying = self.protocol_through_its_pages(name='Dying', uneaten_pct='', mortality_pct_month='3', rows=[

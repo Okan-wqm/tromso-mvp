@@ -444,7 +444,7 @@ class NextPagesTests(FrozenClock, TestCase):
 
     def test_the_unit_page_says_where_an_alert_was_decided(self):
         """REVIEW-FINAL-2 N1: the unit's page the folded alerts link to heads its Water section with the card's own
-        reasons, built by the same rule from the same water (monitoring/read.py water_alerts: _alerts and _brief), so
+        reasons, built by the same rule from the same read (monitoring/read.py card_reasons: the card's own state), so
         the card and the page can never disagree: each in one element, its parameter, the value past the bound, the
         point it was taken at and the bound. Its rows say the value that decided a status visibly, with its point
         ("worst 20.0 · sample", the TT-01 tile's one mechanism: farm/templatetags/water.py decided), and the middle
@@ -503,7 +503,7 @@ class NextPagesTests(FrozenClock, TestCase):
                     self.assertEqual(len(named), reasons, named)
                     if code == 'TW-12':
                         said = ' '.join(re.sub(r'<[^>]+>', ' ', each) for each in named)
-                        self.assertIn('O₂ (mg/L)', said)
+                        self.assertIn('oxygen', said.lower())
                         self.assertIn('no recent data', said)
 
     def test_a_value_its_own_limits_judge_keeps_its_own_colour_everywhere_on_the_screen(self):
@@ -516,11 +516,18 @@ class NextPagesTests(FrozenClock, TestCase):
             oxygen = next(tile for tile in re.findall(r'<div class="w w-value [^"]*">(.*?)</dl>', card, re.S) if 'O₂' in tile)
             label = re.search(r'<dt class="([^"]*)"', oxygen).group(1)
             page = self.unit_page('TW-16', look)
-            row = re.search(r'<tr[^>]*>(?:(?!</tr>).)*?>TW-16<.*?</tr>', page, re.S).group(0)
             with self.subTest(look=look or 'classic'):
                 self.assertNotIn('tw:text-crit-text', label)
-                self.assertNotIn('data-status="critical"', row)
-                self.assertIn(_worst('20.0', 'sample', 'en'), re.sub(r'<[^>]+>', '', row))
+                if look:
+                    # (the new look's list is an island: its rows are props, farm/stock/units_next.py value_cell)
+                    start = page.index('"TW-16"')
+                    row = page[start:page.index('"TX-01"', start)]
+                    self.assertTrue('worst 20.0 · sample' in row or 'worst 20.0 \\u00b7 sample' in row, row[:400])
+                    self.assertNotRegex(row, r'"critical"[^}]*"13\.0"')
+                else:
+                    row = re.search(r'<tr[^>]*>(?:(?!</tr>).)*?>TW-16<.*?</tr>', page, re.S).group(0)
+                    self.assertNotRegex(row, r'<span class="ui-value" data-status="critical"')  # (its value cells; the unit's own chip is critical)
+                    self.assertIn(_worst('20.0', 'sample', 'en'), re.sub(r'<[^>]+>', '', row))
 
     def test_a_value_measured_at_another_point_names_it_on_the_card(self):
         """REVIEW-FINAL-3 F3-8: a value of the card's water measured only at another point (TW-16's TGP, at its side

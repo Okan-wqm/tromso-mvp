@@ -1012,7 +1012,9 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
     looks; REVIEW-FINAL-2 N3 to N5): a reason the server folded that the place still holds (a wall's cell is often
     wider than the measure) is shown again while the chart keeps a quarter of a line above its least height; a card
     whose content runs past its box is marked `data-tight`, its chart gives all but its verdict line, and still too full
-    its last shown reason folds (an alert card keeps its worst); the words that count the folded alerts are said again
+    its last shown reason folds (an alert card keeps its worst), and a card still too full when it says only its
+    worst alert is marked `data-overfull` and says so in sight ("Too full to show all it says: open the unit's page",
+    REVIEW-FINAL-3 F3-7); the words that count the folded alerts are said again
     from the server's own two forms (`data-one`, `data-many`), so the count is always true, a data-quality note
     (`data-note`) never counted. Never a value cut silently, with a chart or without one. It re-checks on the first
     paint, when the web fonts are in, after every poll, when the pane opens or closes, on full screen, on a resize and
@@ -4747,11 +4749,17 @@ readings are judged on their own copy, so a loop value standing in for two units
 status another fresh value decided keeps its OWN colour (the limits on its own value: `read.past_bound`), and beside it
 the deciding value in the decided status's tone, "worst 5.00 · sample", with its point where it is another
 (`farm/templatetags/water.py decided`, one rule): on a monitoring card's tile (a line of its own on a Big card and a wall,
-the end of the line under the figure on the desk's Small card, where the shown value's own source and age give way
-first) and in the unit's drawer on Production units, whose Water section heads with the unit's water alerts as its card
-says them (`monitoring.read.water_alerts`: the card's `_alerts` and `_brief` on the card's own read of the water, so the
-page the card's "N more alerts" opens can never disagree with it), each its parameter, the value past the bound, its
-point and the bound; a value measured only at another point names that point in sight. **Computed for the unit,
+the line under the figure on the desk's Small card, whose own source and age give way to it whole, in two lines at most
+(REVIEW-FINAL-3 F3-1)) and in the unit's drawer on Production units, whose Water section heads with the unit's water alerts as its card
+says them (`monitoring.read.card_reasons`: every alert the card says, by the card's own read, `cards`: its water
+values, the oxygen of a unit with fish that has no fresh value, what cannot be evaluated, no recent data, Over capacity,
+Weigh now; never a data-quality note), so the count on the card is the alerts the page the card's "N more alerts" opens
+names (REVIEW-FINAL-3 F3-2), each its parameter, the value past the bound, its point and the bound; a value measured
+only at another point names that point in sight, on the card's water rows too (REVIEW-FINAL-3 F3-8). The same rule
+colours the twin beside a tile's label (the O₂ % beside the mg/L) and the Production units list in both looks
+(`_water_face.html`, `farm/stock/units_next.py value_cell`): its own colour, the deciding value said under it
+(REVIEW-FINAL-3 F3-3). The value's own judgement is the one worst_fresh made before the deciding value overwrote it
+(`Reading.own_judged`, F3-4), so the oxygen's other unit and "cannot be evaluated" read the same. **Computed for the unit,
 measured at the point** (owner, 2026-11-08): a unit's middle point shows the unit's status (`PointWater.status`), and
 the card names the point that drove it ("Carbon dioxide (mg/L free CO₂) (T-01 › East side outlet): Critical"); a count
 of critical sampling points (the water page, the overview tile) counts what was measured at each point

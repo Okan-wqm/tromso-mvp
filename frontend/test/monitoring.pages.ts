@@ -573,9 +573,10 @@ function smallSaid(tab: Page, root = '.monitor-grid'): Promise<string[]> {
   }, root);
 }
 
-/** On the desk's Small cards: every value another fresh value decided says it whole at the end of the line under its
- *  figure, inside its cell, over nothing (the shown value's own source and age give way first), the line one line high
- *  (REVIEW-FINAL-3 F3-1: the words were cut and printed over the shown value's source). [] when every one does. */
+/** On the desk's Small cards: every value another fresh value decided says it whole on the line under its figure,
+ *  inside its cell, over nothing (the shown value's own source and age give way to it), in two lines at most: a desk
+ *  cell is narrower than "worst 4.50 · sample" at 1440 px (REVIEW-FINAL-3 F3-1: the words were cut and printed over
+ *  the shown value's source). [] when every one does. */
 function deskDecided(tab: Page): Promise<string[]> {
   return tab.evaluate(() => {
     const wrong: string[] = [];
@@ -589,7 +590,7 @@ function deskDecided(tab: Page): Promise<string[]> {
       const own = line?.querySelector<HTMLElement>('.monitor-under-own')?.getBoundingClientRect();
       if (words.scrollWidth > words.clientWidth + 1 || (cell && (box.right > cell.right + 1 || box.left < cell.left - 1 || box.bottom > cell.bottom + 1))) wrong.push(`${code}: "${said}" is cut or out of its cell`);
       if (own && own.width > 0 && Math.min(own.right, box.right) - Math.max(own.left, box.left) > 1 && Math.min(own.bottom, box.bottom) - Math.max(own.top, box.top) > 1) wrong.push(`${code}: "${said}" lies over its value's own source`);
-      if (line && line.getBoundingClientRect().height > Number.parseFloat(getComputedStyle(line).lineHeight) * 1.5) wrong.push(`${code}: the line under its figure is more than one line`);
+      if (line && line.getBoundingClientRect().height > Number.parseFloat(getComputedStyle(line).lineHeight) * 2.5) wrong.push(`${code}: the line under its figure is more than two lines`);
     }
     return wrong;
   });

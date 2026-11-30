@@ -193,8 +193,9 @@ class Decided:
     """The fresh value that decided a reading's status where it is not the value the reading shows (the worst fresh
     value decides the status: owner's P2, farm.water.read.worst_fresh): its figure, where it came from in ONE word
     (sample, sensor, calc.), its point where that is not the reading's own, the status it decided, and the shown
-    value's OWN status (its own limits judged it: `past_bound`), so the shown figure never wears a colour that is not
-    its own. What a monitoring card's tile (the owner's decision of 2026-11-29, TT-01: "worst 5.00 · sample") and the
+    value's OWN status (the judgement worst_fresh found on it before the deciding value overwrote it, `own_judged`:
+    through the oxygen's other unit and "cannot be evaluated" too), so the shown figure never wears a colour that is
+    not its own. What a monitoring card's tile (the owner's decision of 2026-11-29, TT-01: "worst 5.00 · sample") and the
     unit's drawer (REVIEW-FINAL-2 N1) both say: one rule."""
 
     def __init__(self, figure, source, place, status, own):

@@ -573,7 +573,9 @@ class NextPagesTests(FrozenClock, TestCase):
             said = read.card_reasons(unit, self.admin, timezone.now())
         whole = read.cards([unit], self.admin, read.resolve.Choice(), read.ALL, timezone.now())[0].state
         self.assertEqual([str(reason) for _key, reason in said], [str(reason) for reason in whole.reasons])
-        self.assertLessEqual(len(cheap), 30, '\n'.join(query['sql'][:120] for query in cheap.captured_queries))
+        # (46 statements measured at TW-16: the roll-up's sources alone, stock, feeding, water, events, the withdrawals
+        # and the clocks; the read with the unit's own Big template was 53, with its chart and its tasks)
+        self.assertLessEqual(len(cheap), 48, '\n'.join(query['sql'][:120] for query in cheap.captured_queries))
         for failure in (read.Unavailable('water'), RuntimeError('broken')):
             with self.subTest(failure=type(failure).__name__), mock.patch.object(read, 'cards', side_effect=failure):
                 answer = self.client.get(reverse('farm:production_units'), {'unit': str(unit.pk)})

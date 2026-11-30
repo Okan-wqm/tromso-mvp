@@ -698,7 +698,7 @@ def _chart_words(chart, analysis, figure):
     if not deffeyes.in_region(figure, 'safe'):
         gaps = deffeyes.safe_zone_gaps(analysis)
         if gaps:
-            return gettext('No safe zone: %(why)s') % {'why': str(gaps[0])}, ''
+            return str(gaps[0]), ''              # (the core's sentence names the zone: "Safe zone: not drawn without …")
         return gettext('Between the CO₂ and the NH₃ limit, outside the alkalinity band'), ''
     if analysis.co2.margin is not None:
         return gettext('In the safe zone · %(margin)s pH to the CO₂ limit') % {

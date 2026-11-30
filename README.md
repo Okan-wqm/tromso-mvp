@@ -1528,7 +1528,8 @@ the screen, `?zoom=<unit>,…` the cards that differ; both are in `Params.canoni
 view. The picture says its view and its magnification, what the farm has not set (no NH₃ limit, no CO₂ limit, no
 alkalinity band: a side that is not drawn never reads as safe), "last known position" when an input is old, and under
 it where the water is, said from the picture itself (the safe zone only when the water lies in the region the core
-drew). Then every value of the middle point, a row each (figure, strip, source in words, arrival as clock time or day
+drew; where the core could not draw it, its own sentence, "Safe zone: not drawn without the TAN.", naming the zone
+once). Then every value of the middle point, a row each (figure, strip, source in words, arrival as clock time or day
 and month, with its age: never cut), every reason in full under the head, the other sampling points, the stock, and the
 dosing box, which in this phase says "No dosing advice" and why. The dev copy's real waters come out at ×5 to ×12 in
 the close view; ×12 is the smallest window, where a water lies within 0.06 mmol/L of its only border.
@@ -4765,19 +4766,26 @@ decides it, the reading says so beside the value on the water page and the card:
 (08.11.2026 12:40): the worst fresh value decides the status" (a sample is named with its point). Each place's
 readings are judged on their own copy, so a loop value standing in for two units carries each unit's own judgement.
 **Where it decided, it is said in sight** (the owner's decision of 2026-11-29, TT-01; REVIEW-FINAL-2 N1): a value whose
-status another fresh value decided keeps its OWN colour (the limits on its own value: `read.past_bound`), and beside it
+status another fresh value decided keeps its OWN colour (the judgement worst_fresh found on it before the deciding value
+overwrote it: `Reading.own_judged`), and beside it
 the deciding value in the decided status's tone, "worst 5.00 · sample", with its point where it is another
 (`farm/templatetags/water.py decided`, one rule): on a monitoring card's tile (a line of its own on a Big card and a wall,
 the line under the figure on the desk's Small card, whose own source and age give way to it whole, in two lines at most
-(REVIEW-FINAL-3 F3-1)) and in the unit's drawer on Production units, whose Water section heads with the unit's water alerts as its card
-says them (`monitoring.read.card_reasons`: every alert the card says, by the card's own read, `cards`: its water
-values, the oxygen of a unit with fish that has no fresh value, what cannot be evaluated, no recent data, Over capacity,
-Weigh now; never a data-quality note), so the count on the card is the alerts the page the card's "N more alerts" opens
-names (REVIEW-FINAL-3 F3-2), each its parameter, the value past the bound, its point and the bound; a value measured
+(REVIEW-FINAL-3 F3-1)) and in the unit's drawer on Production units. The drawer heads with an **Alerts** section of
+its own, above its sections and outside the Water one (REVIEW-FINAL-4 F4-4): every alert the unit's card counts for the
+person who opens it (`monitoring.read.card_reasons`, by the card's own rule: its water values, the oxygen of a unit with
+fish that has no fresh value, what cannot be evaluated, no recent data, Over capacity, Weigh now; never a data-quality
+note; a person who may not read the water gets what their own card counts), read with no widget (`STATE_ONLY`: only the
+roll-up's sources, within a tested budget of statements) and saying "The alerts could not be read." when the read
+fails, never nothing and never an error page (F4-3). So the count on the card is the alerts the drawer the card's "N more
+alerts" opens names (REVIEW-FINAL-3 F3-2), each its parameter, the value past the bound, its point and the bound; a value measured
 only at another point names that point in sight, on the card's water rows too (REVIEW-FINAL-3 F3-8). The same rule
 colours the twin beside a tile's label (the O₂ % beside the mg/L) and the Production units list in both looks
 (`_water_face.html`, `farm/stock/units_next.py value_cell`): its own colour, the deciding value said under it
-(REVIEW-FINAL-3 F3-3). The value's own judgement is the one worst_fresh made before the deciding value overwrote it
+(REVIEW-FINAL-3 F3-3), wrapping in the figure's column and without its point (the classic cell's title has it; the
+drawer and the reason name it), so the list never scrolls sideways for it (REVIEW-FINAL-4 F4-1); the drawer's water row
+heads wrap so their values stay in sight (F4-2). A tile's label never cuts the parameter's name: what does not fit beside
+it gives way whole, the other unit first, then "old" (F4-5). The value's own judgement is the one worst_fresh made before the deciding value overwrote it
 (`Reading.own_judged`, F3-4), so the oxygen's other unit and "cannot be evaluated" read the same. **Computed for the unit,
 measured at the point** (owner, 2026-11-08): a unit's middle point shows the unit's status (`PointWater.status`), and
 the card names the point that drove it ("Carbon dioxide (mg/L free CO₂) (T-01 › East side outlet): Critical"); a count

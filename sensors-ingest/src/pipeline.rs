@@ -14,10 +14,19 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use uuid::Uuid;
 
-/// Bytes of a dead message kept (the table's CHECK).
+/// Bytes of a dead message kept (the table's CHECK), but for one refused as too old (below).
 pub const DEAD_PAYLOAD_MAX: usize = 4096;
-/// New distinct dead letters per connection and hour before they fold into the `overflow` row.
+/// New distinct dead letters per connection and hour before they fold into the `overflow` row, but for those refused as
+/// too old (below).
 pub const DEAD_PER_HOUR: usize = 1000;
+
+/// Whether a dead letter of this reason holds readings: one refused as too old (older than the contract's late limit)
+/// is a real reading the ingest did not store, and no reading is ever lost (the owner's rule): it is kept whole (every
+/// message it decoded is at most `decode::MAX_PAYLOAD`, the table's CHECK for this reason) and never folds into the
+/// `overflow` row, however many come in an hour (a gateway replaying a backlog older than the limit).
+pub fn holds_readings(reason: DeadReason) -> bool {
+    reason == DeadReason::TooOld
+}
 pub const OVERFLOW: &str = "overflow";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -117,7 +126,12 @@ impl Batch<'_> {
     }
 
     fn dead_letter(&mut self, lim: &mut DeadLimiter, m: &Msg, device_id: Option<Uuid>, reason: DeadReason) {
-        let sha = lim.key(m.connection_id, &m.topic, reason, sha256_hex(&m.payload), m.received_at);
+        let whole = holds_readings(reason);
+        let sha = if whole {
+            sha256_hex(&m.payload)
+        } else {
+            lim.key(m.connection_id, &m.topic, reason, sha256_hex(&m.payload), m.received_at)
+        };
         let overflow = sha == OVERFLOW;
         // the column holds 255 characters; MQTT allows 65535 bytes
         let topic: String = m.topic.chars().take(255).collect();
@@ -128,7 +142,13 @@ impl Batch<'_> {
             topic,
             reason,
             payload_sha256: sha,
-            payload: if overflow { Vec::new() } else { m.payload.iter().take(DEAD_PAYLOAD_MAX).copied().collect() },
+            payload: if overflow {
+                Vec::new()
+            } else if whole {
+                m.payload.iter().take(crate::decode::MAX_PAYLOAD).copied().collect()
+            } else {
+                m.payload.iter().take(DEAD_PAYLOAD_MAX).copied().collect()
+            },
             payload_len: if overflow { 0 } else { i32::try_from(m.payload.len()).unwrap_or(i32::MAX) },
             count: 0,
             first_at: m.received_at,
@@ -306,14 +326,14 @@ mod tests {
     }
 
     #[test]
-    fn too_old_is_measured_by_the_late_limit_not_the_retention() {
-        // 729 days: inside the 730-day retention, beyond the 728-day late limit
-        let old = msg(serde_json::json!({"ts": iso(now() - Duration::days(729)), "v1": 1.0}), now());
-        let edge = msg(serde_json::json!({"ts": iso(now() - Duration::days(728)), "v1": 1.0}), now());
+    fn too_old_is_measured_by_the_late_limit() {
+        // 61 days: one day beyond the 60-day late limit
+        let old = msg(serde_json::json!({"ts": iso(now() - Duration::days(61)), "v1": 1.0}), now());
+        let edge = msg(serde_json::json!({"ts": iso(now() - Duration::days(60)), "v1": 1.0}), now());
         let out = process(&cfg(), &HashMap::new(), &mut DeadLimiter::new(10), &[old, edge]);
         assert_eq!(out.dead.iter().map(|d| d.reason).collect::<Vec<_>>(), vec![DeadReason::TooOld]);
         assert_eq!(out.readings.len(), 1);
-        assert_eq!(out.readings[0].row.ts, now() - Duration::days(728));
+        assert_eq!(out.readings[0].row.ts, now() - Duration::days(60));
     }
 
     #[test]
@@ -406,6 +426,48 @@ mod tests {
         next.received_at = now() + Duration::hours(1);
         let later = process(&cfg(), &HashMap::new(), &mut lim, &[next]);
         assert_eq!(later.dead[0].payload_sha256, sha256_hex(b"junk 20"));
+    }
+
+    #[test]
+    fn a_message_refused_as_too_old_is_kept_whole_and_never_folds_into_the_overflow() {
+        // A gateway replaying a backlog older than the late limit: big batches (past 4096 bytes) and more than the hour's
+        // allowance of distinct ones. Each holds readings, so each keeps its own row and its whole message (owner's rule:
+        // no reading is ever lost), and the other reasons keep their cap beside them.
+        let old = now() - Duration::days(61);
+        let msgs: Vec<Msg> = (0..25)
+            .map(|i| {
+                let pad = "x".repeat(6000);
+                msg(serde_json::json!({"ts": iso(old + Duration::seconds(i)), "v1": 1.0, "pad": pad}), now())
+            })
+            .collect();
+        let junk: Vec<Msg> = (0..25)
+            .map(|i| Msg {
+                connection_id: conn(),
+                topic: "farm/plc".into(),
+                payload: format!("junk {i}").into_bytes(),
+                received_at: now(),
+            })
+            .collect();
+        let mut lim = DeadLimiter::new(10);
+        let out = process(&cfg(), &HashMap::new(), &mut lim, &[msgs.clone(), junk].concat());
+        let too_old: Vec<_> = out.dead.iter().filter(|d| d.reason == DeadReason::TooOld).collect();
+        assert_eq!(too_old.len(), 25);
+        for d in &too_old {
+            assert!(d.payload.len() > DEAD_PAYLOAD_MAX);
+            assert_ne!(d.payload_sha256, OVERFLOW);
+            assert_eq!(d.payload.len(), usize::try_from(d.payload_len).unwrap());
+            assert_eq!(d.payload_sha256, sha256_hex(&d.payload));
+        }
+        let mut kept: Vec<Vec<u8>> = too_old.iter().map(|d| d.payload.clone()).collect();
+        let mut sent: Vec<Vec<u8>> = msgs.iter().map(|m| m.payload.clone()).collect();
+        kept.sort();
+        sent.sort();
+        assert_eq!(kept, sent);
+        // the other dead letters still fold at the cap: 10 of their own, the rest on the overflow row
+        let over = out.dead.iter().find(|d| d.payload_sha256 == OVERFLOW).unwrap();
+        assert_eq!((over.reason, over.count), (DeadReason::NotJson, 15));
+        assert!(holds_readings(DeadReason::TooOld));
+        assert!(!holds_readings(DeadReason::NotJson));
     }
 
     #[test]

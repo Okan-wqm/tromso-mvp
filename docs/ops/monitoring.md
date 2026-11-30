@@ -13,6 +13,8 @@ therefore reports to a monitor **outside** the server, which alerts a person. `d
 | The disk | `scripts/heartbeat.sh` | the disk Docker keeps the volumes on is over `HEARTBEAT_DISK_PERCENT` (80 %): the database and the WAL archive stop when it is full |
 | Certificates | `scripts/heartbeat.sh` | the console's or the broker's certificate ends within `HEARTBEAT_CERT_DAYS` (21) days |
 | Sensors | `scripts/heartbeat.sh` | no reading stored for `HEARTBEAT_SILENCE_MINUTES` (30; `0` before the farm has sensors) |
+| Sensor data kept | `scripts/heartbeat.sh` (`manage.py sensors_storage --check` in the jobs service) | a job would delete sensor data by age (a retention policy on the readings or a rollup, a job calling `drop_chunks`); a rollup's refresh or compression policy or the daily late job is missing or failed its last run; the late limit is not inside the refresh window; the readings or a rollup are not compressed per channel (README, Sensors, Storage) |
+| Readings refused as too old | `scripts/heartbeat.sh` (`manage.py sensors_storage --too-old`) | a device's messages were refused as too old (older than the late limit, 60 days) in the last `HEARTBEAT_TOO_OLD_MINUTES` (60; `0` turns it off): each is kept whole as a dead letter but its readings are not stored; the line names the device and topic and how many different messages came in that time (not how often each came). The device's clock alarm says it too, unless good values measure its clock (Alarms, device clock: "Messages older than the late limit (60 days) are refused …: the device clock is behind, or an old backlog is being replayed") |
 | The server itself, its network, Docker | the outside monitor | the heartbeat stops arriving |
 | The console from outside | the outside monitor (an HTTP check) | `https://<SITE_HOST>/accounts/login/` does not answer 200 (only where the monitor can reach it: on the VPN, or through Cloudflare with a service token) |
 
@@ -36,6 +38,7 @@ HEARTBEAT_FAIL_URL=https://<monitor>/ping/<check id>/fail
 HEARTBEAT_DISK_PERCENT=80
 HEARTBEAT_CERT_DAYS=21
 HEARTBEAT_SILENCE_MINUTES=30
+HEARTBEAT_TOO_OLD_MINUTES=60
 ```
 
 The monitor's check: period 5 minutes, grace 10 minutes.

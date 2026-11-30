@@ -1,8 +1,8 @@
 """A sensor chart as server-rendered SVG (no chart library, as the Deffeyes chart): the mean of each bucket as a line,
 its lowest and highest as a band, the gaps shaded (a gap is never bridged: the line breaks there), the manual and lab
 samples as points, the moments a sensor was moved or calibrated as marks, and a header that names what the buckets are
-(stored values, minute or hourly summaries, the site's days). Every word is a translated string; every value the person
-typed (a unit's code) is escaped."""
+(stored values, five-minute or hourly summaries, the site's days). Every word is a translated string; every value
+the person typed (a unit's code) is escaped."""
 from django.utils import formats, timezone
 from django.utils.html import escape
 from django.utils.translation import gettext as _
@@ -16,7 +16,7 @@ LEFT, RIGHT, TOP, BOTTOM = 56, 16, 30, 34
 
 
 def tier_text(tier):
-    return {read.RAW: _('stored values'), read.ROLLUP_1H: _('hourly summaries'),
+    return {read.RAW: _('stored values'), read.ROLLUP_5M: _('five-minute summaries'), read.ROLLUP_1H: _('hourly summaries'),
             read.LOCAL_DAY: _('days on the site’s clock')}[tier]
 
 

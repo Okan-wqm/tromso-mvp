@@ -15,7 +15,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::time::Duration;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, watch};
 use tokio_postgres::{AsyncMessage, Client};
 
 /// Acknowledges one message to its broker. Called only after the message's batch is committed.
@@ -31,6 +31,50 @@ pub struct Envelope {
     pub qos0: bool,
     pub msg: Msg,
     pub ack: Option<Box<dyn Acker>>,
+    /// Its payload's share of the queue's bytes (`Room`), given back when the writer takes it off the queue.
+    pub room: Option<OwnedSemaphorePermit>,
+}
+
+/// The default byte bound of the queue between readers and writer (`INGEST_QUEUE_BYTES`, 64 MiB).
+pub const QUEUE_BYTES: usize = 64 * 1024 * 1024;
+
+/// The queue's bound in payload bytes, beside its bound in messages (`INGEST_QUEUE`). Whatever broker a connection
+/// reads (the bundled one windows each session by `max_inflight_bytes`; another may not window by bytes at all, and
+/// there may be several connections), the queue never holds more than this. A reader takes room for a message before
+/// it queues it: a QoS 1 message finding none is parked on its reader, which keeps polling (`mqtt::Parked`; nothing is
+/// dropped), a QoS 0 one is dropped and counted as on a full queue. The room comes back when the writer takes the message off the queue (`Batch::push`,
+/// or a stale envelope dropped). A message larger than the whole room takes all of it, so it passes alone.
+#[derive(Clone)]
+pub struct Room {
+    bytes: Arc<Semaphore>,
+    size: usize,
+}
+
+impl Room {
+    /// Room for `bytes` payload bytes (at least 1, at most `u32::MAX`).
+    pub fn new(bytes: usize) -> Room {
+        let size = bytes.clamp(1, usize::try_from(u32::MAX).unwrap_or(usize::MAX));
+        Room { bytes: Arc::new(Semaphore::new(size)), size }
+    }
+
+    fn need(&self, len: usize) -> u32 {
+        u32::try_from(len.clamp(1, self.size)).unwrap_or(u32::MAX)
+    }
+
+    /// Waits for room for a payload of `len` bytes (None only if the room were closed, which it never is).
+    pub async fn take(&self, len: usize) -> Option<OwnedSemaphorePermit> {
+        self.bytes.clone().acquire_many_owned(self.need(len)).await.ok()
+    }
+
+    /// Room for a payload of `len` bytes if there is some now.
+    pub fn try_take(&self, len: usize) -> Option<OwnedSemaphorePermit> {
+        self.bytes.clone().try_acquire_many_owned(self.need(len)).ok()
+    }
+
+    /// Payload bytes free on the queue now.
+    pub fn free(&self) -> usize {
+        self.bytes.available_permits()
+    }
 }
 
 /// What the writer tells the supervisor.
@@ -54,6 +98,9 @@ pub struct Settings {
     pub role: Option<String>,
     pub batch_ms: u64,
     pub batch_max: usize,
+    /// A batch is also closed once its messages hold this many payload bytes: a flood of large messages (a backlog
+    /// refused as too old, each kept whole) must never make one transaction, or the writer's memory, unbounded.
+    pub batch_bytes: usize,
     pub heartbeat: Duration,
     pub config_poll: Duration,
     pub version: String,
@@ -68,6 +115,7 @@ impl Settings {
             role: None,
             batch_ms: 250,
             batch_max: 20_000,
+            batch_bytes: BATCH_BYTES,
             heartbeat: Duration::from_secs(10),
             config_poll: Duration::from_secs(30),
             version: env!("CARGO_PKG_VERSION").to_string(),
@@ -75,6 +123,9 @@ impl Settings {
         }
     }
 }
+
+/// The default byte bound of a batch (`Settings::batch_bytes`, `INGEST_BATCH_BYTES`).
+pub const BATCH_BYTES: usize = 32 * 1024 * 1024;
 
 /// Commit durations kept for the percentiles.
 pub const COMMIT_SAMPLES: usize = 10_000;
@@ -90,6 +141,8 @@ pub struct Shared {
     pub commits: AtomicU64,
     pub acked: AtomicU64,
     pub qos0_dropped: AtomicU64,
+    /// Broker sessions begun (CONNACKs) since the ingest started: more than its connections means a reconnect.
+    pub sessions: AtomicU64,
     pub discarded: AtomicU64,
     pub poison: AtomicU64,
     pub queue_depth: AtomicI64,
@@ -172,11 +225,29 @@ enum Served {
     DbFailed,
 }
 
-/// A batch: the messages and, in the same order, their acknowledgements.
+/// A batch: the messages and, in the same order, their acknowledgements, and the bytes of their payloads.
 #[derive(Default)]
 struct Batch {
     msgs: Vec<Msg>,
     acks: Vec<Option<Box<dyn Acker>>>,
+    bytes: usize,
+}
+
+impl Batch {
+    /// Takes a message off the queue into the batch: its room on the queue is given back (the batch has its own
+    /// bound, `full`).
+    fn push(&mut self, e: Envelope) {
+        let Envelope { msg, ack, room, .. } = e;
+        drop(room);
+        self.bytes = self.bytes.saturating_add(msg.payload.len());
+        self.msgs.push(msg);
+        self.acks.push(ack);
+    }
+
+    /// Full by count or by payload bytes (`Settings::batch_max`, `Settings::batch_bytes`).
+    fn full(&self, settings: &Settings) -> bool {
+        self.msgs.len() >= settings.batch_max || self.bytes >= settings.batch_bytes
+    }
 }
 
 struct Writer {
@@ -386,12 +457,11 @@ impl Writer {
                 }
                 env = rx.recv() => match env {
                     Some(e) if e.generation == generation => {
-                        batch.msgs.push(e.msg);
-                        batch.acks.push(e.ack);
+                        batch.push(e);
                         if deadline.is_none() {
                             deadline = Some(tokio::time::Instant::now() + Duration::from_millis(self.settings.batch_ms));
                         }
-                        if batch.msgs.len() >= self.settings.batch_max {
+                        if batch.full(&self.settings) {
                             deadline = None;
                             if !self.flush(std::mem::take(&mut batch)).await { return Served::DbFailed; }
                         }
@@ -584,14 +654,17 @@ impl Writer {
     /// Shutdown: everything already queued is committed and then acknowledged; the status says disconnected.
     async fn stop(&mut self, rx: &mut mpsc::Receiver<Envelope>, mut batch: Batch) -> Served {
         let generation = self.shared.current_generation();
+        let mut committed = true;
         while let Ok(e) = rx.try_recv() {
             if e.generation == generation {
-                batch.msgs.push(e.msg);
-                batch.acks.push(e.ack);
+                batch.push(e);
+                if batch.full(&self.settings) && committed {
+                    committed = self.flush(std::mem::take(&mut batch)).await;
+                }
             }
         }
         let n = batch.msgs.len();
-        if !self.flush(batch).await {
+        if !committed || !self.flush(batch).await {
             tracing::error!(messages = n, "final batch not committed: not acknowledged (the broker redelivers)");
         }
         if let Some(client) = self.client.as_ref() {
@@ -619,5 +692,32 @@ fn failpoint_after_commit(commits: u64) {
         let _ = std::fs::write(marker, b"done");
         tracing::error!(commits, "failpoint: aborting after COMMIT, before the acknowledgements");
         std::process::abort();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ts::Ts;
+
+    #[tokio::test]
+    async fn a_message_taken_into_the_batch_gives_its_room_on_the_queue_back() {
+        let room = Room::new(1000);
+        let msg =
+            Msg { connection_id: uuid::Uuid::nil(), topic: "t".into(), payload: vec![0; 600], received_at: Ts::now() };
+        let env = Envelope { generation: 0, qos0: true, msg, ack: None, room: room.take(600).await };
+        assert_eq!(room.free(), 400);
+        let mut batch = Batch::default();
+        batch.push(env);
+        assert_eq!(room.free(), 1000);
+        assert_eq!((batch.msgs.len(), batch.bytes), (1, 600));
+    }
+
+    #[test]
+    fn the_room_is_at_least_one_byte_and_at_most_what_a_permit_count_holds() {
+        assert_eq!(Room::new(0).free(), 1);
+        assert_eq!(Room::new(usize::MAX).free(), usize::try_from(u32::MAX).unwrap());
+        assert_eq!(Room::new(10).need(0), 1);
+        assert_eq!(Room::new(10).need(50), 10);
     }
 }

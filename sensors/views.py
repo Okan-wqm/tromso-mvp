@@ -10,7 +10,8 @@ from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import F
+from django.db.models import BinaryField, F
+from django.db.models.functions import Length, Substr
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -388,13 +389,19 @@ def _landing(form):
 
 # ---- dead letters ----------------------------------------------------------------------------------------------
 DEAD_PAGE = 100
+# The bytes of a payload a list shows: one refused as too old is kept whole (up to 64 KiB, its readings); the whole one
+# is a download of its own (`dead_letter_payload`), so a page of a hundred stays small.
+DEAD_SHOWN = 4096
 
 
 @permission_required('sensors.view_deadletter', raise_exception=True)
 def dead_letters(request):
     """Sensors › Operations › Dead letters: what the ingest could not store, newest first, the open ones by default; the
-    payload shown as text and as hex, escaped (it is whatever a device sent). A person who may change them resolves one."""
-    letters = DeadLetter.objects.order_by('-last_at')
+    payload shown as text and as hex, escaped (it is whatever a device sent), its first DEAD_SHOWN bytes, the whole one
+    a download. A person who may change them resolves one. Only those first bytes leave the database: a page of a
+    hundred too-old letters would otherwise fetch up to 6.4 MB (REVIEW-impl-4 I6)."""
+    letters = (DeadLetter.objects.defer('payload').order_by('-last_at')
+               .annotate(shown=Substr('payload', 1, DEAD_SHOWN, output_field=BinaryField()), stored=Length('payload')))
     reason = request.GET.get('reason', '')
     if reason in DeadReason.values:
         letters = letters.filter(reason=reason)
@@ -402,9 +409,12 @@ def dead_letters(request):
         letters = letters.filter(resolved_at__isnull=True)
     page = Paginator(letters, DEAD_PAGE).get_page(request.GET.get('page'))
     names = dict(Connection.all_objects.values_list('pk', 'name'))
-    rows = [{'letter': letter, 'connection': names.get(letter.connection_id, '—'),
-             'text': bytes(letter.payload).decode('utf-8', errors='replace'), 'hex': bytes(letter.payload).hex()}
-            for letter in page.object_list]
+    rows = []
+    for letter in page.object_list:
+        shown = bytes(letter.shown)
+        rows.append({'letter': letter, 'connection': names.get(letter.connection_id, '—'),
+                     'text': shown.decode('utf-8', errors='replace'), 'hex': shown.hex(), 'cut': letter.stored > DEAD_SHOWN,
+                     'download': reverse('sensors:dead_letter_payload', args=[letter.pk])})
     kept = request.GET.copy()
     kept.pop('page', None)
     if ui.is_next(request):
@@ -415,6 +425,17 @@ def dead_letters(request):
         'sensors:dead_letters', rows=rows, page=page, reasons=DeadReason.choices, reason=reason,
         show=request.GET.get('show', ''), pager_query=kept.urlencode(),
         can_resolve=request.user.has_perm('sensors.change_deadletter')))
+
+
+@permission_required('sensors.view_deadletter', raise_exception=True)
+def dead_letter_payload(request, pk):
+    """A dead letter's whole stored message as a file (a too_old one is up to 64 KiB, its readings): the bytes as the
+    device sent them, never rendered (a download, its type not sniffed)."""
+    letter = get_object_or_404(DeadLetter, pk=pk)
+    response = HttpResponse(bytes(letter.payload), content_type='application/octet-stream')
+    response['Content-Disposition'] = f'attachment; filename="dead-letter-{letter.pk}.bin"'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @require_POST

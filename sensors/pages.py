@@ -83,19 +83,26 @@ def _by_device(rows):
 
 
 def dead_letters_props(request, rows, *, page, reasons, reason, show, pager_query, can_resolve):
-    """Dead letters: what the ingest could not store, the payload as text (cut, and whole with its hex and size in a
-    closed disclosure, as the classic page's); the payload is whatever a device sent, drawn as text only (React escapes
-    it, as the classic template does). Resolve says its word beside its icon."""
+    """Dead letters: what the ingest could not store, the payload as text (cut, and its first 4096 bytes with their hex
+    and its size in a closed disclosure, as the classic page's; the whole message a download); the payload is whatever
+    a device sent, drawn as text only (React escapes it, as the classic template does). Resolve says its word beside its
+    icon."""
     def payload(row):
         # closed, as the classic page's <details>: a payload may be 4 KB of text and 8 KB of hex
-        return L.cell(details=L.details(truncatechars(row['text'], 60), [row['text'], row['hex'], _('%(size)s bytes') % {
-            'size': row['letter'].payload_len}]))
+        size = _('%(size)s bytes') % {'size': row['letter'].payload_len}
+        if row['cut']:
+            size = f"{size} · {_('the first 4096 shown')}"
+        return L.cell(details=L.details(truncatechars(row['text'], 60), [row['text'], row['hex'], size]))
 
-    def actions(letter):
-        if letter.resolved_at or not can_resolve:
-            return []
-        return [L.post(reverse('sensors:dead_letter_resolve', args=[letter.pk]), _('Resolve'), 'check-circle',
-                       labelled=True)]
+    def actions(row):
+        letter, found = row['letter'], []
+        if row['cut']:
+            # a whole message (a too_old one, up to 64 KiB) is a download, never drawn in the list
+            found.append(L.link(row['download'], _('Download the whole message'), 'download', labelled=True))
+        if not letter.resolved_at and can_resolve:
+            found.append(L.post(reverse('sensors:dead_letter_resolve', args=[letter.pk]), _('Resolve'), 'check-circle',
+                                labelled=True))
+        return found
 
     columns = [L.column('topic', _('Topic')), L.column('reason', _('Reason')), L.column('times', _('Times'), numeric=True),
                L.column('last', _('Last')), L.column('payload', _('Payload'))]
@@ -106,12 +113,14 @@ def dead_letters_props(request, rows, *, page, reasons, reason, show, pager_quer
         'times': L.cell(row['letter'].count),
         'last': L.cell(moment(row['letter'].last_at)),
         'payload': payload(row),
-    }, actions(row['letter'])) for row in rows]
+    }, actions(row)) for row in rows]
     filters = [L.choice('reason', _('Reason'), reason, [('', _('Every reason')), *reasons]),
                L.choice('show', _('Show'), show, [('', _('Open ones')), ('all', _('Resolved ones too'))])]
     notice = L.notice('kept', 'neutral', _(
         'A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones per connection '
-        'and hour the rest are counted on one row. Readings are never refused for the dead letters’ sake. Kept 90 days.'))
+        'and hour the rest are counted on one row, but never one refused as too old: it holds readings, keeps its whole '
+        'message on a row of its own and is kept for ever. Readings are never refused for the dead letters’ sake. The '
+        'others are kept 90 days.'))
     return page_props(request, label=_('Dead letters'), columns=columns, rows=table, filters=filters, notices=[notice],
                       empty=_('No dead letters.'), page=page, pager_query=pager_query)
 

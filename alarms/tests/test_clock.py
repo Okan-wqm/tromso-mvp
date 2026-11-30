@@ -9,11 +9,14 @@ device still decides its unit's status and its alarm is never delayed (cross rev
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.urls import reverse
 
+from core.testing import reads
 from farm.tests.helpers import role
 from sensors import bindings
-from sensors.models import ChannelState
+from sensors import clock as sensor_clock
+from sensors.models import ChannelState, DeadLetter
 from sensors.quality import CLOCK_SUSPECT, RECEIVE_TIME
 from sensors.tests import make_channel, make_connection, make_device, make_format
 
@@ -64,6 +67,31 @@ class ClockSkewAlarmTests(ClockCase):
             self.loop(seconds=seconds)
         self.assertEqual(self.levels(), ['warning'])
         self.assertIn('behind', Alarm.objects.get(parameter='device_clock').summary)
+
+    def test_a_device_whose_messages_are_refused_as_too_old_is_behind_by_more_than_the_late_limit(self):
+        """The review of 2026-11-29, G2: a clock reset to an old date gets every message refused as too old (kept whole
+        as dead letters), so no good value measures it; the letters do: its clock alarm is raised, saying why."""
+        letter = DeadLetter.objects.create(
+            connection_id=self.device.connection_id, device_id=self.device.pk, topic=self.device.topic,
+            reason='too_old', payload_sha256='a' * 64, payload=b'{}', payload_len=2, first_at=self.now,
+            last_at=self.now)
+        for seconds in range(0, 661, 30):                           # the messages keep coming, all refused
+            DeadLetter.objects.filter(pk=letter.pk).update(last_at=self.now + timedelta(seconds=seconds))
+            self.loop(seconds=seconds)
+        self.assertEqual(self.levels(), ['critical', 'warning'])
+        summary = Alarm.objects.filter(parameter='device_clock', severity='critical').get().summary
+        self.assertIn('PROBE-1', summary)
+        self.assertIn('Messages older than the late limit (60 days) are refused and kept as dead letters: the device '
+                      'clock is behind, or an old backlog is being replayed', summary)
+
+    def test_too_old_letters_long_ago_measure_nothing(self):
+        DeadLetter.objects.create(
+            connection_id=self.device.connection_id, device_id=self.device.pk, topic=self.device.topic,
+            reason='too_old', payload_sha256='a' * 64, payload=b'{}', payload_len=2,
+            first_at=self.now - timedelta(days=2), last_at=self.now - timedelta(days=1))
+        for seconds in range(0, 661, 30):
+            self.loop(seconds=seconds)
+        self.assertEqual(self.levels(), [])
 
     def test_it_clears_past_the_deadband_after_the_off_delay(self):
         self.skew(360)
@@ -224,6 +252,19 @@ class ClockNoteTests(ClockCase):
         self.skew(240, received=-1)
         self.assertContains(self.client.get(reverse('sensors:device_list')), 'Device clock is 4 min ahead')
 
+    def test_the_device_list_says_its_messages_are_refused_as_too_old(self):
+        """G2: the device-level warning where the device is listed, from the same measurement as its clock alarm."""
+        from django.utils import timezone
+        viewer = get_user_model().objects.create_user('viewer', 'viewer@example.com', 'x')
+        viewer.groups.add(role('Sensor viewer', 'view_device'))
+        self.client.force_login(viewer)
+        DeadLetter.objects.create(
+            connection_id=self.device.connection_id, device_id=self.device.pk, topic=self.device.topic,
+            reason='too_old', payload_sha256='a' * 64, payload=b'{}', payload_len=2, first_at=timezone.now(),
+            last_at=timezone.now())
+        self.assertContains(self.client.get(reverse('sensors:device_list')),
+                            'Messages older than the late limit (60 days) are refused and kept as dead letters')
+
     def test_the_units_card_says_it_as_a_data_quality_note(self):
         from monitoring import read as monitoring_read
         from monitoring.tests import ALL_RIGHTS, chosen
@@ -233,3 +274,48 @@ class ClockNoteTests(ClockCase):
         self.sample(7.0, hours=0.5)
         card, = monitoring_read.cards([self.t1], reader, chosen({self.t1.pk: 'simple'}), now=self.now)
         self.assertIn('Device clock is 2 min behind (PROBE-1)', monitoring_read.state_of(card).reasons)
+
+
+class TooOldMeasurementTests(ClockCase):
+    """REVIEW-impl-3 H1, H2: the `too_old` letters are kept forever and the alarm pass measures them on every round, so
+    only those received within the device's longest freshness are read (an index range on `last_at`); and a skew
+    measured from good values is never replaced by the too-old guess."""
+
+    def letter(self, last_at, n=0):
+        return DeadLetter.objects.create(
+            connection_id=self.device.connection_id, device_id=self.device.pk, topic=self.device.topic,
+            reason='too_old', payload_sha256=f'{n:064x}', payload=b'{}', payload_len=2, first_at=last_at,
+            last_at=last_at)
+
+    def test_letters_received_before_the_longest_freshness_are_never_read(self):
+        """Five thousand old letters, kept forever, and one new: the measurement reads the new one, not the old, counted by
+        PostgreSQL (core.testing.reads). Without the bound on `last_at` it reads all of them, every alarm pass."""
+        long_ago = [self.now - timedelta(days=1, minutes=n) for n in range(1, 5001)]
+        DeadLetter.objects.bulk_create(
+            DeadLetter(connection_id=self.device.connection_id, device_id=self.device.pk, topic=self.device.topic,
+                       reason='too_old', payload_sha256=f'{n:064x}', payload=b'{}', payload_len=2, first_at=at,
+                       last_at=at)
+            for n, at in enumerate(long_ago, start=1))
+        self.letter(self.now)
+        with connection.cursor() as cursor:
+            cursor.execute('ANALYZE sensors_dead_letter')
+        with reads() as found:
+            skew = sensor_clock.skews(self.now, [self.device.pk])[self.device.pk]
+        self.assertEqual((skew.received_at, skew.at_least), (self.now, True))
+        # a handful of index entries and rows (CI: 3), never the 5000: without the bound it is a scan of all of them
+        self.assertLessEqual(found.read('sensors_dead_letter'), 10, found.described('sensors_dead_letter', 10))
+
+    def test_a_skew_measured_from_good_values_is_kept_beside_too_old_letters(self):
+        """A right clock replaying a backlog older than the late limit: its good values measure it; the too-old letters
+        do not make it a clock 60 days behind."""
+        self.skew(240)
+        self.letter(self.now)
+        skew = sensor_clock.skews(self.now, [self.device.pk])[self.device.pk]
+        self.assertEqual((skew.seconds, skew.at_least), (240, False))
+
+    def test_the_alarm_names_both_causes(self):
+        self.letter(self.now)
+        skew = sensor_clock.skews(self.now, [self.device.pk])[self.device.pk]
+        from ..clock import describe
+        self.assertEqual(describe(skew), 'Messages older than the late limit (60 days) are refused and kept as dead '
+                                         'letters: the device clock is behind, or an old backlog is being replayed')

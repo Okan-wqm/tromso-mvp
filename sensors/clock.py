@@ -10,12 +10,21 @@ broker's delay: seconds, against limits of a minute and more). Nothing is judged
   ahead by more than `sensors_contract.future_skew_s`: measured as that, `at_least`.
 - A channel whose newest good value was received longer ago than the channel's freshness (`fresh_s`) measures nothing
   now: an old skew is not this moment's.
+- A device whose messages are refused as too old (dead letters `too_old`, received within its channels' freshness)
+  and that no good value measures now is taken as behind by more than the contract's late limit, `at_least`: a clock
+  reset to an old date gets every message refused, so no good value measures it (the review of 2026-11-29, G2). It
+  may as well be a right clock replaying a backlog older than the late limit (the alarm says both, alarms/clock.py);
+  a skew measured from good values is never replaced by it. Its messages are kept whole as dead letters; this makes
+  it loud. Only the letters received within the longest of those freshnesses are read (an index range on
+  `last_at`): the `too_old` letters are kept forever, and the alarm pass reads this on every round.
 A device's skew is that of its channel furthest off, either way. `draining`: the ingest reports messages waiting for
 the device's connection (`sensors_ingest_status.queue_depth`), so a value received now may have been taken long ago."""
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from .models import Channel, ChannelState, ChannelStatus, Contract, IngestStatus
+from django.db.models import Max
+
+from .models import Channel, ChannelState, ChannelStatus, Contract, DeadLetter, DeadReason, IngestStatus
 from .quality import CLOCK_SUSPECT, RECEIVE_TIME
 
 
@@ -29,7 +38,8 @@ class Skew:
 
 
 def skews(now, device_ids=None):
-    """{device id: Skew} of the active devices' active channels with a recent good value (three queries)."""
+    """{device id: Skew} of the active devices' active channels with a recent good value, and of those whose messages
+    are refused as too old (four queries)."""
     channels = Channel.objects.filter(state=ChannelStatus.ACTIVE, device__is_active=True, device__is_deleted=False)
     if device_ids is not None:
         channels = channels.filter(device__in=list(device_ids))
@@ -61,4 +71,16 @@ def skews(now, device_ids=None):
         held = found.get(channel.device_id)
         if held is None or abs(skew.seconds) > abs(held.seconds):
             found[channel.device_id] = skew
+    if contract is not None:
+        fresh, connection = {}, {}
+        for channel in channels.values():
+            fresh[channel.device_id] = max(fresh.get(channel.device_id, 0), channel.fresh_s)
+            connection[channel.device_id] = channel.device.connection_id
+        since = now - timedelta(seconds=max(fresh.values()))
+        refused = (DeadLetter.objects.filter(reason=DeadReason.TOO_OLD, device_id__in=list(fresh), last_at__gte=since)
+                   .values('device_id').annotate(last=Max('last_at')).values_list('device_id', 'last'))
+        for device_id, last in refused:
+            if device_id not in found and now - last <= timedelta(seconds=fresh[device_id]):
+                behind = timedelta(days=contract.late_limit_days).total_seconds()
+                found[device_id] = Skew(device_id, -behind, True, last, connection[device_id] in waiting)
     return found

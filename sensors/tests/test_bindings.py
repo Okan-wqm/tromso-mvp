@@ -16,6 +16,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.test import TransactionTestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -39,7 +40,7 @@ BINDER = ('view_binding', 'add_binding', 'change_binding', 'delete_binding', 'vi
 
 def value_at_as_main_asked_it(targets, code, moment):
     """`SensorSource.value_at` as main (56b7ea0) wrote it, verbatim: the bindings, then ONE query of the hypertable for
-    each of them, at the one moment. The oracle of the tests of `values_at` (which asks for several moments in two
+    each of them, at the one moment. The oracle of the tests of `values_at` (which asks for several moments in a few
     queries): nothing of it is shared but the bindings' own query and the value's fields."""
     newest = {}
     found_bindings = _bindings(targets).filter(channel__quantity=code, valid_from__lte=moment)
@@ -221,7 +222,7 @@ class WaterReadTests(BindingCase):
         answer = sources.value_at([(sources.POINT, self.mid1.pk)], 'ph', moment)
         self.assertEqual([value.value for value in answer.values[(sources.POINT, self.mid1.pk)]], [7.1])
 
-    def test_the_values_at_several_moments_are_the_value_at_each_in_two_queries(self):
+    def test_the_values_at_several_moments_are_the_value_at_each_in_three_queries_at_most(self):
         """`values_at` (one ask for the moments a ration walk will look up) says at each moment what `value_at` says
         there: before a sensor came, while it was bound, after it moved on, a bad reading never; and its queries do not
         grow with the moments or the bindings."""
@@ -243,8 +244,9 @@ class WaterReadTests(BindingCase):
                    self.start + timedelta(days=1, hours=3), moved_at - timedelta(minutes=1),
                    moved_at + timedelta(hours=2), moved_at + timedelta(hours=2)]
         each = [value_at_as_main_asked_it(targets, 'ph', moment) for moment in moments]     # main's own, not our reading
-        with self.assertNumQueries(2):
+        with CaptureQueriesContext(connection) as queries:
             together = PROVIDER.values_at(targets, 'ph', moments)
+        self.assertLessEqual(len(queries), 3)         # the bindings, then the look-ups (sensors.read.newest: two at most)
         self.assertEqual(together, each)
         self.assertEqual([PROVIDER.value_at(targets, 'ph', moment) for moment in moments], each)
         self.assertEqual(each[0], {})
@@ -314,8 +316,9 @@ class WaterReadTests(BindingCase):
         answered = 0
         for targets in targets_sets:
             each = [value_at_as_main_asked_it(targets, 'ph', moment) for moment in moments]
-            with self.assertNumQueries(2):
+            with CaptureQueriesContext(connection) as queries:
                 together = PROVIDER.values_at(targets, 'ph', moments)
+            self.assertLessEqual(len(queries), 3)
             self.assertEqual(len(together), len(moments))
             for moment, was, now in zip(moments, each, together):
                 self.assertEqual(now, was, (targets, moment))

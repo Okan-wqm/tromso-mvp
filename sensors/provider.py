@@ -8,8 +8,8 @@ decided by farm/water/read.py, never here.
   the binding held (a probe moved here gives this place nothing until its first value here). Never the hypertable.
 - `value_at`: the channels bound there at any time up to the moment, and for each the newest clean reading at or before
   it taken while the binding held (a sensor moved away keeps its earlier values with the place it was in, and gives none
-  to the place it moved to before it came). One indexed row per binding; `values_at` asks for several moments in the
-  same two queries.
+  to the place it moved to before it came). One indexed row per binding, read by the read API's one look-up
+  (`sensors.read.newest`, with a lower time bound); `values_at` asks for several moments in the same few queries.
 - `covered`: for each span asked at a target (a farm-local day), each channel's time-weighted mean of its clean
   readings taken while it was bound there, the seconds they cover, the hours of the span that hold a clean reading and
   the number of clean readings. A clean reading holds from its time until the channel's NEXT STORED ROW, clean or not
@@ -20,6 +20,8 @@ decided by farm/water/read.py, never here.
   queries whatever the spans; the only read of the hypertable for the degree-days, made when a day is closed
   (farm/water/services.py), never by a page.
 - A pH value says its channel's pH scale and since when it holds (`_scale`): the farm puts it on the NBS scale."""
+from datetime import timedelta
+
 from django.db import connection
 from django.db.models import Q
 
@@ -30,6 +32,7 @@ from farm.water.parameters import PH
 from . import quantities
 from .models import Binding, ChannelState, ChannelStatus
 from .quality import BAD_MASK
+from .read import newest
 
 TARGET_FIELDS = {sources.POINT: 'point_id', sources.SYSTEM: 'system_id'}
 
@@ -89,41 +92,35 @@ class SensorSource:
         return self.values_at(targets, code, [moment])[0]
 
     def values_at(self, targets, code, moments):
-        """`value_at` at each of `moments`, in their order. Two queries whatever the number of bindings and moments: the
-        bindings, then for each binding and each moment it had begun by, its newest clean reading at or before the
-        moment in ONE statement (a LATERAL lookup on the hypertable's (channel_no, ts) key), never a query per binding
-        or per moment."""
+        """`value_at` at each of `moments`, in their order. The bindings in one query, then for each binding and each
+        moment it had begun by, its newest clean reading at or before the moment taken while it held, all of them in
+        one look-up of the read API (`sensors.read.newest`: two statements at most, each a LATERAL look-up on the
+        hypertable's (channel_no, ts) key with a lower time bound), never a query per binding or per moment."""
         moments = list(moments)
         if not moments:
             return []
         bindings = list(_bindings(targets).filter(channel__quantity=code, valid_from__lte=max(moments)))
         if not bindings:
             return [{} for _moment in moments]
-        with connection.cursor() as cursor:
-            cursor.execute(
-                'SELECT b.id, m.n, r.ts, r.value FROM unnest(%s::uuid[], %s::integer[], %s::timestamptz[], '
-                '%s::timestamptz[]) AS b(id, channel_no, valid_from, valid_to) '
-                'CROSS JOIN unnest(%s::timestamptz[]) WITH ORDINALITY AS m(moment, n) '
-                'CROSS JOIN LATERAL (SELECT ts, value FROM sensors_reading WHERE channel_no = b.channel_no '
-                'AND ts >= b.valid_from AND ts <= m.moment AND (b.valid_to IS NULL OR ts < b.valid_to) '
-                f'AND (quality & {BAD_MASK}) = 0 ORDER BY ts DESC LIMIT 1) r WHERE b.valid_from <= m.moment',
-                [[binding.pk for binding in bindings], [binding.channel.channel_no for binding in bindings],
-                 [binding.valid_from for binding in bindings], [binding.valid_to for binding in bindings], moments])
-            rows = {(binding_id, n - 1): (ts, value) for binding_id, n, ts, value in cursor.fetchall()}
+        pairs = [(binding, index) for index, moment in enumerate(moments) for binding in bindings
+                 if binding.valid_from <= moment]
+        found = newest((binding.channel.channel_no, moments[index], binding.valid_from, binding.valid_to)
+                       for binding, index in pairs)
+        rows = {(pairs[number][0].pk, pairs[number][1]): row for number, row in found.items()}
         answers = []
         for index, moment in enumerate(moments):
-            newest = {}
+            chosen = {}
             for binding in bindings:                # in the bindings' own order, as when each was read on its own
                 row = rows.get((binding.pk, index))
                 if binding.valid_from > moment or row is None:
                     continue
                 key = (_target(binding), binding.channel.channel_no)
-                if key not in newest or row[0] > newest[key].at:
-                    newest[key] = sources.SensorValue(code=code, value=row[1], at=row[0],
+                if key not in chosen or row[0] > chosen[key].at:
+                    chosen[key] = sources.SensorValue(code=code, value=row[1], at=row[0],
                                                       fresh_for=binding.channel.fresh_s, role=binding.role,
                                                       channel_no=binding.channel.channel_no, **_scale(binding.channel))
             found = {}
-            for (target, _channel_no), value in newest.items():
+            for (target, _channel_no), value in chosen.items():
                 found.setdefault(target, []).append(value)
             answers.append(found)
         return answers
@@ -131,7 +128,8 @@ class SensorSource:
     def covered(self, asks, code, hold):
         """{index of the ask: [sources.Covered]}: each (target, start, end) of `asks`, every channel of `code` bound at
         the target during the span (module docstring); `hold`: the seconds a reading stands for at most. The bindings
-        in one query, the spans in one statement (a LATERAL window over the hypertable's (channel_no, ts) key)."""
+        in one query, the spans in one statement (a LATERAL window over the hypertable's (channel_no, ts) key, inside
+        one constant time envelope)."""
         asks = list(asks)
         if not asks:
             return {}
@@ -173,9 +171,13 @@ class SensorSource:
                 'FROM sensors_reading WHERE channel_no = w.channel_no '
                 "AND ts >= greatest(w.low - w.hold_s * interval '1 second', w.bound_from) "
                 "AND ts < w.high + 2 * w.hold_s * interval '1 second' "
+                # every span inside one constant envelope: TimescaleDB plans only its chunks (sensors.read.newest_sql)
+                'AND ts >= %s AND ts < %s '
                 f'WINDOW w2 AS (ORDER BY ts), g AS (PARTITION BY (quality & {BAD_MASK}) = 0 ORDER BY ts)) r '
                 'GROUP BY w.i, w.channel_no',
-                [list(column) for column in zip(*spans)])
+                [*(list(column) for column in zip(*spans)),
+                 min(low - timedelta(seconds=hold_s) for _i, _number, low, *_rest, hold_s in spans),
+                 max(high + 2 * timedelta(seconds=hold_s) for _i, _number, _low, high, *_rest, hold_s in spans)])
             rows = cursor.fetchall()
         found, merged = {}, {}
         for index, channel_no, weighted, seconds, hours, readings in rows:

@@ -46,8 +46,10 @@ def on_delay(skew, severity, rules):
 
 
 def amount(skew):
-    """'4 min' or '40 s', the skew's size."""
+    """'60 days', '4 min' or '40 s', the skew's size."""
     size = timedelta(seconds=abs(skew.seconds))
+    if size >= timedelta(days=2):
+        return _('%(days)d days') % {'days': size.days}
     minutes = size // timedelta(minutes=1)
     if minutes:
         return _('%(minutes)d min') % {'minutes': minutes}
@@ -55,7 +57,12 @@ def amount(skew):
 
 
 def describe(skew):
-    """'Device clock is 4 min ahead', 'behind', or 'more than … ahead' when the ingest replaced its time."""
+    """'Device clock is 4 min ahead', 'behind', 'more than … ahead' when the ingest replaced its time, or, when its
+    messages are refused as too old (sensors/clock.py), what that is and both its causes: a clock behind by more than
+    the late limit, or a right clock replaying a backlog older than it (the letters cannot tell them apart)."""
+    if skew.at_least and skew.seconds < 0:
+        return _('Messages older than the late limit (%(amount)s) are refused and kept as dead letters: the device clock '
+                 'is behind, or an old backlog is being replayed') % {'amount': amount(skew)}
     if skew.at_least:
         return _('Device clock is more than %(amount)s ahead') % {'amount': amount(skew)}
     if skew.seconds > 0:

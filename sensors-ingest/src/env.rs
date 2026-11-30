@@ -9,8 +9,10 @@
 //! | `INGEST_MQTT_CA_FILE` | `/etc/ssl/certs/ca-certificates.crt` | CA bundle for TLS connections |
 //! | `INGEST_HTTP` | `0.0.0.0:8080` | /healthz and /decode |
 //! | `INGEST_BATCH_MS` | 250 | longest wait before a batch is committed |
-//! | `INGEST_BATCH_MAX` | 20000 | largest batch |
+//! | `INGEST_BATCH_MAX` | 20000 | largest batch (messages) |
+//! | `INGEST_BATCH_BYTES` | 33554432 | largest batch (payload bytes, 32 MiB): a flood of large messages closes it early |
 //! | `INGEST_QUEUE` | 40000 | queue between readers and writer (>= broker `max_inflight_messages`, 20000) |
+//! | `INGEST_QUEUE_BYTES` | 67108864 | the same queue in payload bytes (64 MiB, at most 4294967295): bounds the ingest's memory whatever the broker |
 
 use crate::service::Settings;
 use crate::supervisor::Options;
@@ -46,7 +48,12 @@ pub fn options(
     settings.password = Some(password);
     settings.batch_ms = num(&var, "INGEST_BATCH_MS", 250u64)?;
     settings.batch_max = num(&var, "INGEST_BATCH_MAX", 20_000usize)?;
+    settings.batch_bytes = num(&var, "INGEST_BATCH_BYTES", crate::service::BATCH_BYTES)?;
     let queue_capacity = num(&var, "INGEST_QUEUE", 40_000usize)?;
+    let queue_bytes = num(&var, "INGEST_QUEUE_BYTES", crate::service::QUEUE_BYTES)?;
+    if u32::try_from(queue_bytes).is_err() {
+        return Err(format!("INGEST_QUEUE_BYTES={queue_bytes} is more than {}", u32::MAX));
+    }
     let http = var("INGEST_HTTP").unwrap_or_else(|| "0.0.0.0:8080".into());
     let http_addr = Some(http.parse().map_err(|e| format!("INGEST_HTTP={http:?}: {e}"))?);
     Ok(Options {
@@ -54,6 +61,7 @@ pub fn options(
         secrets_dir: var("INGEST_SECRETS_DIR").unwrap_or_else(|| "/run/secrets".into()).into(),
         ca_file: var("INGEST_MQTT_CA_FILE").unwrap_or_else(|| "/etc/ssl/certs/ca-certificates.crt".into()),
         queue_capacity,
+        queue_bytes,
         http_addr,
     })
 }
@@ -84,6 +92,8 @@ mod tests {
         assert_eq!(o.settings.role, None);
         // bench: a 20000-message broker window drains 9074 msg/s, a 5000 window 5278 (BENCH.md)
         assert_eq!((o.settings.batch_ms, o.settings.batch_max, o.queue_capacity), (250, 20_000, 40_000));
+        assert_eq!(o.settings.batch_bytes, 32 * 1024 * 1024);
+        assert_eq!(o.queue_bytes, 64 * 1024 * 1024);
         assert_eq!(o.http_addr, Some("0.0.0.0:8080".parse().unwrap()));
         assert_eq!(o.secrets_dir, std::path::PathBuf::from("/run/secrets"));
     }
@@ -99,6 +109,12 @@ mod tests {
         let e = run(&[("INGEST_DB", "host=db"), ("INGEST_QUEUE", "0")], &[("/run/secrets/sensors_ingest_db", "x")])
             .unwrap_err();
         assert!(e.contains("INGEST_QUEUE"), "{e}");
+        let e = run(
+            &[("INGEST_DB", "host=db"), ("INGEST_QUEUE_BYTES", "4294967296")],
+            &[("/run/secrets/sensors_ingest_db", "x")],
+        )
+        .unwrap_err();
+        assert!(e.contains("INGEST_QUEUE_BYTES"), "{e}");
     }
 
     #[test]

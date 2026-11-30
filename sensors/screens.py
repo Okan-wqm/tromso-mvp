@@ -5,7 +5,7 @@ reads them."""
 from core.datamap import Screen, computed, no, system
 
 from .forms import DeviceMoveForm
-from .views import alarm_events, dead_letter_resolve, dead_letters, device_move, home
+from .views import alarm_events, dead_letter_payload, dead_letter_resolve, dead_letters, device_move, home
 
 INGEST = 'written by the ingest service (sensors/CONTRACT.md), never by a page'
 MIGRATION = 'one row written by migration sensors 0001; the contract is changed by a migration, never by a page'
@@ -46,8 +46,9 @@ SCREENS = {
         columns={'*': computed('the ingest service\'s heartbeat per connection')}),
     'DeadLetter': Screen(
         create=no(INGEST), edit=(dead_letter_resolve,),
-        delete=no('pruned after 90 days by manage.py sensors_housekeeping'),
-        read=(dead_letters, home),
+        delete=no('pruned after 90 days by manage.py sensors_housekeeping, but one refused as too old: it holds a '
+                  'reading and is kept for ever'),
+        read=(dead_letters, dead_letter_payload, home),
         note='The message is evidence: only its resolution is set, by a person (logged).',
         columns={'*': computed('what the ingest service could not store, counted'),
                  'resolved_at': system('set when a person marks it resolved'),
@@ -62,7 +63,7 @@ SCREENS = {
                                      'check_sensors')}),
     'Reading': Screen(
         create=no(INGEST), edit=no('a reading is never changed: stored values are calibrated at the device time'),
-        delete=no('dropped with its chunk after the raw retention (730 days), never one by one'),
+        delete=no('kept for ever: sensor data is never deleted by age (sensors 0017), nor one by one'),
         read=no('read through the rollups and the reads of sensors/read.py, never through the database viewer'),
         note='A TimescaleDB hypertable; left out of the database viewer (billions of rows).',
         columns={'*': computed('the stored value of a channel at the device\'s time, with the run it closes')}),

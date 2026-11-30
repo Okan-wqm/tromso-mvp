@@ -309,3 +309,101 @@ class HeldByAFrozenClockTests(FrozenClock, SimpleTestCase):
     def test_a_frozen_clock_holds_the_moment(self):
         from core.testing import held
         self.assertTrue(held())
+
+
+class MidnightTests(SimpleTestCase):
+    """TEST_MIDNIGHT (core.testing.midnight_between): a midnight between every test's set-up and its body."""
+
+    def test_the_clock_crawls_before_the_midnight_and_runs_after_it_and_back(self):
+        from zoneinfo import ZoneInfo
+
+        from core.testing import MidnightClock
+        real = [datetime(2026, 11, 30, 21, 15, tzinfo=utc.utc)]
+        clock = MidnightClock(ZoneInfo('Europe/Oslo'), real=lambda: real[0])
+        self.assertEqual(clock.midnight, datetime(2026, 12, 1, tzinfo=ZoneInfo('Europe/Oslo')))
+        first = clock.now()
+        real[0] += timedelta(seconds=30)                        # half a minute of set-up: 30 ms on the clock
+        second = clock.now()
+        self.assertEqual((clock.midnight - first, second - first), (timedelta(seconds=60), timedelta(milliseconds=30)))
+        clock.body()
+        real[0] += timedelta(seconds=2)
+        self.assertEqual(clock.now(), clock.midnight + timedelta(seconds=3))
+        clock.outside()
+        self.assertEqual(clock.now(), second)                   # back before it, where it had crawled to
+        self.assertEqual((second.astimezone(ZoneInfo('Europe/Oslo')).date(),
+                          (clock.midnight + timedelta(seconds=1)).astimezone(ZoneInfo('Europe/Oslo')).date()),
+                         (datetime(2026, 11, 30).date(), datetime(2026, 12, 1).date()))
+
+    def test_every_test_sees_its_set_up_on_one_day_and_its_body_on_the_next_unless_it_holds_a_clock(self):
+        from unittest import mock
+
+        from core import testing
+        seen = {}
+
+        class Plain(unittest.TestCase):
+            def setUp(self):
+                seen['set-up'] = timezone.now().date()
+
+            def test_one(self):
+                seen['body'] = timezone.now().date()
+
+        class Held(FrozenClock, unittest.TestCase):
+            NOW = THEN
+
+            def setUp(self):
+                seen['held set-up'] = timezone.now()
+
+            def test_one(self):
+                seen['held body'] = timezone.now()
+
+        class Left(unittest.TestCase):
+            def test_one(self):
+                seen['left'] = True
+
+        left = f'{Left.__module__}.{Left.__qualname__}'
+        with mock.patch.dict('os.environ', {'TEST_CLOCK': ''}), \
+                mock.patch.dict(testing.MIDNIGHT_EXEMPT, {left: 'a test of the exemption'}):
+            stop = testing.midnight_between('utc')
+            try:
+                results = [run(Plain), run(Held), run(Left)]
+            finally:
+                stop()
+        self.assertEqual([(result.errors, result.failures) for result in results], [([], [])] * 3)
+        self.assertEqual(seen['body'] - seen['set-up'], timedelta(days=1))
+        self.assertEqual((seen['held set-up'], seen['held body']), (THEN, THEN))
+        self.assertEqual(([reason for _test, reason in results[2].skipped], 'left' in seen),
+                         (['TEST_MIDNIGHT: a test of the exemption'], False))
+        self.assertIs(unittest.TestCase._callTestMethod, ORIGINAL_CALL)
+
+    def test_a_midnight_is_one_of_the_two_and_not_beside_a_run_clock(self):
+        from unittest import mock
+
+        from core.testing import midnight_between
+        self.assertIsNone(midnight_between(''))
+        with self.assertRaises(ValueError):
+            midnight_between('tokyo')
+        with mock.patch.dict('os.environ', {'TEST_CLOCK': '2026-11-10T23:30:00+00:00'}), self.assertRaises(ValueError):
+            midnight_between('utc')
+
+    def test_the_tests_left_out_are_named_exactly_with_why_and_only_fewer(self):
+        import importlib
+
+        from core.testing import MIDNIGHT_EXEMPT, MIDNIGHT_EXEMPT_MOST
+        self.assertLessEqual(len(MIDNIGHT_EXEMPT), MIDNIGHT_EXEMPT_MOST)
+        for name, reason in MIDNIGHT_EXEMPT.items():
+            with self.subTest(name=name):
+                self.assertTrue(reason.strip())
+                parts = name.split('.')
+                for cut in range(len(parts) - 1, 0, -1):         # the module, then the class and the test in it
+                    try:
+                        found = importlib.import_module('.'.join(parts[:cut]))
+                    except ImportError:
+                        continue
+                    for part in parts[cut:]:
+                        found = getattr(found, part)            # an AttributeError: the name is not a test any more
+                    break
+                else:
+                    self.fail(f'{name} is no module')
+
+
+ORIGINAL_CALL = unittest.TestCase._callTestMethod

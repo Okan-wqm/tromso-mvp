@@ -10,7 +10,7 @@ from django.test.utils import override_settings
 from django.utils import timezone
 
 from core import sealing
-from core.testing import run_clock
+from core.testing import midnight_between, run_clock
 
 # Third-party code's own warnings that the strict filters below would otherwise turn into errors: reported (once per
 # place) but not failing the run. Each is (category, module regex, message regex, reason). Only a warning raised inside
@@ -52,13 +52,15 @@ def fresh_rights():
 
 def strict_warnings_in_worker(*args):
     """A parallel worker started by spawn or forkserver gets the filters too (a forked one inherits them), and the run's
-    clock when the run was given one (core.testing.run_clock: a forked worker inherits the parent's, started once); it
-    reads as the system, as the run does (core.sealing)."""
+    clock when the run was given one (core.testing.run_clock, or midnight_between's midnight inside every test: a forked
+    worker inherits the parent's, started once); it reads as the system, as the run does (core.sealing)."""
     strict_warnings()
     sealing.enter_process_system('tests')
     fresh_rights()
-    if os.environ.get('TEST_CLOCK') and not isinstance(timezone.now, mock.NonCallableMock):
+    if (os.environ.get('TEST_CLOCK') or os.environ.get('TEST_MIDNIGHT')) \
+            and not isinstance(timezone.now, mock.NonCallableMock):
         run_clock()
+        midnight_between()
 
 
 def runs_the_scheduler(connection):
@@ -107,6 +109,8 @@ class FastPasswordRunner(DiscoverRunner):
         fresh_rights()
         # TEST_CLOCK: the whole run's clock starts at that moment (core.testing.run_clock; README, Tests).
         self._clock = run_clock()
+        # TEST_MIDNIGHT: a midnight inside every test, between its set-up and its body (core.testing.midnight_between).
+        self._midnight = midnight_between()
         # The account e-mails' jobs run in the request, not on the worker thread (core.accountmail.background): a
         # TestCase's rows are never committed, so no other thread could read them. core.tests_account_mail_worker runs
         # the worker itself.
@@ -117,6 +121,8 @@ class FastPasswordRunner(DiscoverRunner):
     def teardown_test_environment(self, **kwargs):
         self._fast_hasher.disable()
         sealing.leave_process_system()
+        if self._midnight is not None:
+            self._midnight()
         if self._clock is not None:
             self._clock.stop()
         super().teardown_test_environment(**kwargs)

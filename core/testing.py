@@ -106,6 +106,94 @@ def run_clock(text=None):
     return clock
 
 
+# ---- A midnight inside every test ----------------------------------------------------------------------------------
+# The clocks a midnight is put inside every test of: UTC's (the server's) and the company's (settings.COMPANY_TIME_ZONE).
+MIDNIGHTS = ('utc', 'company')
+# The tests left out of a run with a midnight inside each, each with why: {test id or `module.Class`: reason}. Exact
+# names; the list may only shrink (core.tests_testing.MidnightTests holds it to MIDNIGHT_EXEMPT_MOST). A test that reads
+# today in its set-up and again in its body is not exempted: its class starts the clock at a moment of its own
+# (StartedClock at midday, FrozenClock), which this clock never overrides.
+MIDNIGHT_EXEMPT = {
+}
+MIDNIGHT_EXEMPT_MOST = 0
+
+
+class MidnightClock:
+    """The clock of a run with a midnight inside every test (`TEST_MIDNIGHT`): before a test's body (its class's data, its
+    set-up) the clock reads just before the next midnight of `zone` after the run began, crawling (a thousandth of real
+    time, so records made one after the other keep their order and a minute of set-up stays under a midnight that is a
+    minute away for a thousand of them); in the body it reads just after that midnight and runs at real speed from
+    there. So every test whose set-up says "today" while its body lets the code say it again sees two days, at once and
+    every run, not only when a real midnight falls inside it (CI run 46321573773)."""
+    LEAD = 60                   # seconds before the midnight the crawl starts at
+
+    def __init__(self, zone, real=None):
+        from datetime import time as day_time, timedelta
+        self._real = real or (lambda: datetime.now(dt_timezone.utc))
+        local = self._real().astimezone(zone)
+        self.midnight = datetime.combine(local.date() + timedelta(days=1), day_time(0), tzinfo=zone)
+        self._spent = 0.0       # real seconds spent before bodies so far
+        self._since = self._real()
+        self._in_body = False
+
+    def now(self):
+        from datetime import timedelta
+        elapsed = (self._real() - self._since).total_seconds()
+        if self._in_body:
+            return self.midnight + timedelta(seconds=1 + elapsed)
+        return self.midnight - timedelta(seconds=self.LEAD - (self._spent + elapsed) / 1000)
+
+    def body(self):
+        """A test's body begins: the clock goes past the midnight."""
+        if not self._in_body:
+            self._spent += (self._real() - self._since).total_seconds()
+            self._since, self._in_body = self._real(), True
+
+    def outside(self):
+        """A test's body has ended: the clock goes back before the midnight, where it crawled to."""
+        if self._in_body:
+            self._since, self._in_body = self._real(), False
+
+
+def midnight_between(which=None):
+    """`TEST_MIDNIGHT=utc` or `=company` (scripts/test.sh passes it on; CI runs the suite once with each): every test's
+    set-up runs just before a midnight of that clock and its body just after it (MidnightClock), in every worker; the
+    tests of MIDNIGHT_EXEMPT are skipped, with their reason. Returns a stop function, or None without one. A class with a
+    clock of its own (FrozenClock, StartedClock, a test's own patch) holds it over this one. Not with TEST_CLOCK."""
+    import unittest
+
+    from django.conf import settings
+    from zoneinfo import ZoneInfo
+    which = os.environ.get('TEST_MIDNIGHT', '') if which is None else which
+    if not which:
+        return None
+    if which not in MIDNIGHTS:
+        raise ValueError(f'TEST_MIDNIGHT {which!r}: one of {", ".join(MIDNIGHTS)}.')
+    if os.environ.get('TEST_CLOCK'):
+        raise ValueError('TEST_MIDNIGHT and TEST_CLOCK each set the run\'s clock: give one.')
+    clock_of = MidnightClock(ZoneInfo('UTC' if which == 'utc' else settings.COMPANY_TIME_ZONE))
+    clock = mock.patch(CLOCK, side_effect=clock_of.now)
+    clock.start()
+    original = unittest.TestCase._callTestMethod
+
+    def call(test, method):
+        cls = type(test)
+        reason = MIDNIGHT_EXEMPT.get(test.id()) or MIDNIGHT_EXEMPT.get(f'{cls.__module__}.{cls.__qualname__}')
+        if reason:
+            raise unittest.SkipTest(f'TEST_MIDNIGHT: {reason}')
+        clock_of.body()
+        try:
+            return original(test, method)
+        finally:
+            clock_of.outside()
+    unittest.TestCase._callTestMethod = call
+
+    def stop():
+        unittest.TestCase._callTestMethod = original
+        clock.stop()
+    return stop
+
+
 @contextmanager
 def one_moment():
     """`timezone.now()` held at the moment the block starts, for the whole block: for a test that renders two things and

@@ -109,13 +109,9 @@ RESTYLED = {
 POST = 'a POST action: no link leads to it (a GET answers 405, checked)'
 FRAGMENT = 'a polled fragment or JSON for a page, not a page'
 FILE = 'a file or CSV download'
-SIGNED_OUT = 'the sign-in frame (C5), or a page shown only after a POST, never linked for a signed-in person'
+SIGNED_OUT = 'the sign-in frame (C5): signed-out pages, never linked for a signed-in person'
 RUNNING = "opened from a running experiment's Data tab: the test world has no placed tank (experiments/tests/test_amend.py)"
 POST_BACK = 'a POST action whose GET goes back to a page (checked: a GET is never a page of its own)'
-SCOPE = ("the test admin's team scope holds the test world's records under Production › Team only (hr:production_…, the "
-         'same views: hr/tests/test_dialogs_next.py); under the HR mount they answer 404, as any record outside the scope')
-MOUNTED = ("the test admin's scope shows the test world's pending request under Production › Team only (hr:production_…, "
-           'the same view and dialog: hr/tests/test_dialogs_next.py)')
 UNREACHED = {
     'alarms:alarm_acknowledge': POST,
     'alarms:alarm_snooze_end': POST,
@@ -137,7 +133,6 @@ UNREACHED = {
     'hr:production_punch': POST,
     'hr:production_today_board': FRAGMENT,
     'hr:punch': POST,
-    'hr:shiftassignment_delete': SCOPE,
     'hr:today_board': FRAGMENT,
     'login': SIGNED_OUT,
     'logout': POST,

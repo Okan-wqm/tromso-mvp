@@ -7080,8 +7080,11 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   rendered and read as blocks (`core.formpanels.blocks_of`): one source of its words. A handling check's warnings and
   box, the withdrawal guard's question and a refused save (422, the reasons on their fields) are the form's. A weighing's
   estimate is drawn again as it is typed: the island posts a draft (`_draft`) and the view draws the page again with the
-  estimate, saving nothing; the changed field has the focus again (`focus`, the draft marker's value, for every record
-  form), and the form takes no typing while the draft is sent. The classic dialog stays for an X-Modal request, where the
+  estimate, saving nothing; the changed field has the focus again (`focus`, the draft marker's value when it names a
+  field, for every record form). While a draft loads only the fields take no typing (`ServerForm`: never the buttons or
+  Cancel, and the submit stays on); a Save pressed meanwhile, a click or Enter in the field, wins (the draft's marker,
+  `data-draft`, is taken away before the form is read), and Esc, a page back from history or ten seconds without one
+  open the fields again. The classic dialog stays for an X-Modal request, where the
   dialog has no form (a unit without fish to record, an experiment no longer a draft), and for a form or rows with a
   widget the island does not draw (one check in `core.dialogs.page`, before any builder). In the new look no link opens the classic dialog:
   `frontend/components.ts` does not set it up at all when the page is `data-ui="next"`, so a classic `data-modal` link
@@ -7099,9 +7102,10 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   sideways scroll, the screenshots).
 - **The new look's coverage** (`core/tests_newlook_coverage.py`): one ratchet for "a page without the new look". The
   test walks the application as the test admin in the new look on the test world (and its feeding, health, harvest and
-  sensors parts, and one alarm recipient rule), from the home page and the seeds (the addresses of pages no link of the
-  test world reaches: a due report's Close, an annual duty's Record as done, a store void, a card template, an alarm rule,
-  a roster shift, a leave request under the HR mount) through every link of every page and the addresses in its islands'
+  sensors parts, one alarm recipient rule, a copied card template, and the office employee's pending leave and shift),
+  from the home page and the seeds (the addresses of pages no link of the test world reaches: a due report's Close, an
+  annual duty's Record as done, a store void, a card template, an alarm rule, the HR mount's roster shift and leave
+  decision, Password changed) through every link of every page and the addresses in its islands'
   props, opening at most
   two addresses of each route with the same query names (a list, its filters, a unit's or a task's drawer are states of
   one route). Every route of the URLconf outside Django's admin is then in the new look (drawn by an island or as plates
@@ -7109,8 +7113,9 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   exact lists, each route with its reason: `GAPS` (a page still drawn classic, with the component that closes it; it only
   shrinks: a closed gap must leave it, a new classic page fails), `RESTYLED` (a classic template restyled in place: the
   water calculator, the monitor, the report's print) and `UNREACHED` (a POST action, checked to answer a GET with 405;
-  a fragment, a file, a page no link of the test world leads to), and `REFUSED` (a route that answered 403 or 404 on the
-  walk: a broken link unless listed with why). A server error on any page opened fails it with its address.
+  a fragment, a file, a page no link of the test world leads to), and `REFUSED` (a seed's own address that answers a
+  refusal, listed with why; empty today). Any other 4xx but 405, any 5xx and any server error met on the walk fails it
+  with its address: a broken link.
 - **The Setup lists** (each tab's `list_rows` and `list_filters`, the classic list template's words and filters; the
   classic templates unchanged): Company's Sites (the classic page's cards: the list page's `cards`, `listprops.cards`,
   a grid of cards of one size, its head the site's name, code and status chip, its facts Type, Location, Area and

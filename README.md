@@ -8091,8 +8091,16 @@ reload, byte for byte) say the minute they were made at, and a minute that rolle
 between: CI run 46321573773 ran its tests from 23:37 to 00:49 UTC, and the harvest dialogs' test
 (`farm.tests.test_harvest.AcknowledgementTests`) and the seed fix's (`farm.tests.test_fix_seed_size_mix`) each saw two
 days. Such a class starts the clock at midday and lets it run on (`StartedClock`, `NOW` at 12:00 UTC), so no midnight
-falls inside it. A run that spans a midnight passes one in every worker, so only the tests running at that moment are
-exposed; no sweep looks for the rest (`TEST_CLOCK` starts the run's clock, not each test's).
+falls inside it. A real midnight falls inside only the few tests running at that moment, so the class is held by a
+check that puts one inside every test: `TEST_MIDNIGHT=utc` or `=company scripts/test.sh` (`core.testing.midnight_between`)
+runs each test's class data and set-up just before the next midnight of that clock (crawling at a thousandth of real
+time, so records made one after the other keep their order) and its body just after it, at real speed. CI's `midnight`
+jobs run the suite (or the labels) so, once for UTC's midnight and once for the company's, beside the suite on every
+run but a pull request's; a test that fails there fails CI. A class with a clock of its own (FrozenClock, StartedClock,
+a test's own patch) holds it over this one, which is the fix for a class that reads today twice. A test that cannot run
+so for a reason of the check's own making (it compares the database's clock with the code's) is named in
+`core.testing.MIDNIGHT_EXEMPT` with why, by its exact id or class, and skipped there; the list may only shrink
+(`MIDNIGHT_EXEMPT_MOST`, `core.tests_testing.MidnightTests`).
 
 ## CI and dependency updates
 

@@ -115,6 +115,7 @@ class Terms:
     temperature_c: object = None
     fasting: bool = False
     temperature_from: object = None   # what the temperature was read from: a profile, or None (measured, held)
+    feed: object = None               # the feed product given (the band's), carried through to the day; never read here
 
 
 @dataclass(frozen=True)
@@ -139,6 +140,7 @@ class Point:
     temperature_c: object = None
     fasting: bool = False
     temperature_from: object = None
+    feed: object = None           # the feed product given that day (Terms.feed); None on a fasting day
 
     @property
     def biomass_kg(self):
@@ -237,6 +239,7 @@ def curve(start, weight_g, fish, target_g, horizon_days, terms_of):
         alive = fish * survival_a_day(terms.mortality_pct_month)
         points.append(Point(day, weight_g, alive, fed.given * fish / 1000, fed.eaten * fish / 1000,
                             fed.uneaten * fish / 1000, fed.growth * fish / 1000, to_date, fcr, uneaten_pct,
-                            terms.temperature_c, terms.fasting, terms.temperature_from))
+                            terms.temperature_c, terms.fasting, terms.temperature_from,
+                            None if terms.fasting else terms.feed))
         fish = alive
     return ended(horizon=True)

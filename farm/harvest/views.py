@@ -146,16 +146,18 @@ def drawer(request, unit, stock):
 @permission_required(TARGETS, raise_exception=True)
 def production_plan(request, unit_pk, batch_pk):
     """Operations › Harvest › Production plans › Growth plan: a batch in a unit, its plan ahead from today's estimate or
-    (`?from=` a day) from a measured point, the measured weights beside it, and every day as a file (`?format=csv`).
-    Read with the production plans' right. The page's words and the file are farm/harvest/plan_page.py's."""
+    (`?from=` a day) from a measured point, the measured weights beside it, the plan drawn (with the plan re-anchored at
+    each measured point: the segments), and every day as a file (`?format=csv`). Read with the production plans' right.
+    The page's words and the file are farm/harvest/plan_page.py's, its charts farm/harvest/plan_charts.py's."""
     from . import plan_page
     unit = get_object_or_404(Tank.objects.select_related('production_department__site'), pk=unit_pk)
-    found = forecast.plan_of(unit, batch_pk, read_day(request.GET.get('from', '')))
+    as_file = request.GET.get('format') == 'csv'
+    found = forecast.plan_of(unit, batch_pk, read_day(request.GET.get('from', '')), segments=not as_file)
     if found is None:
         raise Http404
     batch = found.batch
     target_g = found.forecast.curve.target_g
-    if request.GET.get('format') == 'csv':
+    if as_file:
         return plan_page.csv_response(unit, batch, found)
     place = navigation.place(TARGETS)
     url = reverse('farm:production_plan', args=[unit.pk, batch.pk])

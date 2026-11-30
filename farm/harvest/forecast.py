@@ -143,16 +143,19 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
         if planned is not None and planned.profile not in profiles:
             profiles.append(planned.profile)
         return growth.Terms(basis.sfr.value, basis.fcr, basis.uneaten_pct, basis.mortality_pct_month,
-                            basis.temperature.value_c, temperature_from=planned.profile if planned else None)
+                            basis.temperature.value_c, temperature_from=planned.profile if planned else None,
+                            feed=basis.band.feed)
 
     curve = growth.curve(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of)
     return Forecast(weight_g, Decimal(fish), start, curve, tuple(profiles), horizon_days, held[0] if held else None,
                     tuple(protocols), past)
 
 
-def forecasts(shares, targets):
+def forecasts(shares, targets, every=False):
     """{(unit id, batch id): Forecast} of the shares ((unit, stock.read BatchShare) pairs): the estimate now, and,
-    for a batch with a target (`targets`: batch id -> grams), the plan ahead to it. One projection walk for all."""
+    for a batch with a target (`targets`: batch id -> grams), the plan ahead to it; with `every`, the plan ahead of a
+    batch without a target too (its whole horizon: a batch's plan, farm/harvest/batch_plan.py). One projection walk for
+    all."""
     wanted = list(shares)
     if not wanted:
         return {}
@@ -168,7 +171,7 @@ def forecasts(shares, targets):
             continue
         target = targets.get(share.batch.pk)
         found[(unit.pk, share.batch.pk)] = (
-            Forecast(estimate.end_g, Decimal(share.count), today[unit.pk]) if target is None else
+            Forecast(estimate.end_g, Decimal(share.count), today[unit.pk]) if target is None and not every else
             _ahead(projection.projector.policy, unit, share.batch, today[unit.pk], estimate.end_g, share.count,
                    target, horizon_days, today[unit.pk]))
     return found
@@ -196,21 +199,37 @@ class Against:
 
 
 @dataclass(frozen=True)
+class Segment:
+    """The plan re-anchored at a measured point (decision 10): from the weight and the fish measured on the day of `point`
+    (a feeding.read.Measured), every day's ration given, up to the day of the next measured point (or today), by the
+    protocols and the temperature profiles as they are assigned (the rows the estimate between weighings reads, read
+    once for every point) and, without a profile, the temperature measured by the end of that day, held: how far the
+    protocol would have grown the fish from each weighing to the next. The plan as it stood on a past day, with the rows
+    recorded by then, is the page's `?from=` (decision 12): the same whenever nothing was assigned or changed since."""
+    point: object
+    forecast: Forecast
+    until: date
+
+
+@dataclass(frozen=True)
 class Plan:
     """A batch in a unit as its plan page shows it: the plan from the chosen start (`chosen`: a measured point, None:
-    today's estimate), the measured points of its stay each beside that plan, and today."""
+    today's estimate), the measured points of its stay each beside that plan, today, and, when asked, the plan
+    re-anchored at each other measured point before today (`segments`: Segment, oldest first)."""
     forecast: Forecast
     measured: tuple               # Against, oldest first
     chosen: object = None
     today: date = None
     batch: object = None
+    segments: tuple = ()
 
 
-def plan(unit, share, target_g, start_day=None, horizon_days=None):
+def plan(unit, share, target_g, start_day=None, horizon_days=None, segments=False):
     """The Plan of a batch in stock in a unit (`share`: its stock.read BatchShare there), from today's estimate or,
     with `start_day`, from the measured point of that day as the plan stood then (a day that is none is today's
     estimate: a stale link shows the plan there is). `horizon_days`: the platform owner's when not given. Without a
-    target the curve runs the whole horizon. None when the batch has no estimate (no fish in the unit today)."""
+    target the curve runs the whole horizon. `segments`: the plan re-anchored at each measured point too (the growth
+    plan's chart, Segment). None when the batch has no estimate (no fish in the unit today)."""
     batch, today = share.batch, local_today(unit)
     # a start is a measured point of the stay: a day outside it is never read (an address is typed by anyone)
     within = start_day is not None and share.since <= start_day < today
@@ -231,14 +250,33 @@ def plan(unit, share, target_g, start_day=None, horizon_days=None):
         forecast = replace(_ahead(recorded, unit, batch, chosen.day, chosen.avg_weight_g, chosen.fish, target_g,
                                   horizon_days, today), history_from=history_from)
     return Plan(forecast, tuple(Against(point, forecast.weight_on(point.day) if point.day > start else None)
-                                for point in points), chosen, today, batch)
+                                for point in points), chosen, today, batch,
+                tuple(_segments(policy, unit, batch, points, start, target_g, today)) if segments else ())
 
 
+def _segments(policy, unit, batch, points, start, target_g, today):
+    """The Segment of each measured point before today but the plan's own start (a stocking, a weighing; a harvest out
+    closes the stay), up to the day of the next measured point, or today after the last; a point whose next one is on
+    the same day has no day to plan. The walk's own policy, its temperatures at the starts read in one go
+    (feeding.read.temperatures_at): the page costs the same whatever the number of points."""
+    starts = [point for point in points
+              if point.kind != PointKind.CLOSE and point.day < today and point.day != start]
+    if not starts:
+        return
+    held = feeding_read.temperatures_at({unit.pk: unit}, [(unit.pk, point.day) for point in starts])
+    walked = replace(policy, temperature=lambda unit_id, day: held[(unit_id, day)])
+    for point in starts:
+        until = next((later.day for later in points if later.day > point.day), today)
+        days = (until - point.day).days
+        if days > 0:
+            yield Segment(point, _ahead(walked, unit, batch, point.day, point.avg_weight_g, point.fish, target_g, days,
+                                        today), until)
 
 
-def plan_of(unit, batch_id, start_day=None, horizon_days=None):
+def plan_of(unit, batch_id, start_day=None, horizon_days=None, segments=False):
     """The Plan of the batch `batch_id` in `unit` (a Tank with its site), with its production plan's target; None when
-    the batch has no fish in the unit today. What the growth plan page and the service both read."""
+    the batch has no fish in the unit today. What the growth plan page and the service both read; the page asks for
+    the `segments` too (`plan`)."""
     from farm.models import ProductionPlan
     from farm.stock import read as stock_read
     stock = stock_read.stock_of([unit]).get(unit.pk)
@@ -246,7 +284,8 @@ def plan_of(unit, batch_id, start_day=None, horizon_days=None):
     if share is None:
         return None
     target = ProductionPlan.objects.filter(batch=share.batch).first()
-    return plan(unit, share, target.target_weight_g if target is not None else None, start_day, horizon_days)
+    return plan(unit, share, target.target_weight_g if target is not None else None, start_day, horizon_days,
+                segments)
 
 
 def _as_recorded(policy, unit, batch, day, horizon_days):

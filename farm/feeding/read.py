@@ -180,6 +180,26 @@ def as_recorded(units, batch_ids, first, last, moment):
             'fasting': lambda unit_id, day: fasts.get((unit_id, day))}
 
 
+def ration_moment(unit, day, now):
+    """The moment a unit's ration of `day` reads its temperature at: `now` for its today (and a day after it), the end of
+    the day for a day before it."""
+    return now if day >= local_today(unit) else end_of(day, unit)
+
+
+def temperatures_at(units, pairs, now=None):
+    """{(unit id, day): Temperature or None} of each (unit id, day) of `pairs`, as the ration of that day reads it
+    (`ration_moment`), all in one read of a TemperatureBook whatever their number (the growth plan's starts at every
+    measured point, harvest.forecast). `units`: Tank by id."""
+    now = now or timezone.now()
+    moments = {(unit_id, day): ration_moment(units[unit_id], day, now) for unit_id, day in pairs}
+    if not moments:
+        return {}
+    first = min(day for _unit_id, day in moments)
+    book = TemperatureBook(units.values(), datetime.combine(first, time.min, tzinfo=UTC) - timedelta(days=1), now)
+    book.prefetch(sorted(set(moments.values())))
+    return {(unit_id, day): book.at(units[unit_id], at) for (unit_id, day), at in moments.items()}
+
+
 def policy(units, batch_ids, first, now, read=(), ahead_days=0):
     """The ration.Policy of these units (Tank, by id) and batches from the day `first` to now: the assignment rows
     in force over those days, their tables, the batches' species and the units' temperatures, read once. `read`: the
@@ -197,8 +217,8 @@ def policy(units, batch_ids, first, now, read=(), ahead_days=0):
     found = {}
 
     def moment(unit_id, day):
-        """Now for the unit's today, the end of the day for a day before it."""
-        return now if day >= today[unit_id] else end_of(day, units[unit_id])
+        """Now for the unit's today, the end of the day for a day before it (`ration_moment`)."""
+        return ration_moment(units[unit_id], day, now)
 
     def temperature(unit_id, day):
         if (unit_id, day) not in found:

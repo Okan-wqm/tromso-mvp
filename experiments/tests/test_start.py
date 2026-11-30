@@ -317,6 +317,28 @@ class StartPageTests(PageTestCase):
         again = self.client.get(self.url, headers={'X-Modal': '1'})
         self.assertContains(again, 'This experiment has started.')
 
+    def test_in_the_new_look_start_is_off_with_errors_and_a_start_goes_on_past_its_warnings_with_the_box(self):
+        from core.island_props import props_of
+
+        def new():
+            return props_of(self.client.get(self.url, {'ui': 'next'}).content.decode(), 'record-form')
+        self.assertTrue(new()['submitDisabled'])
+        self.ready()
+        props = new()
+        self.assertNotIn('submitDisabled', props)
+        version = next(each['value'] for each in props['form']['hidden'] if each['name'] == 'version')
+        fingerprint = self.client.get(self.url, {'ui': 'classic'}).context['findings'].fingerprint
+        self.assertIn(fingerprint, str(props))                        # the box carries the warnings' fingerprint
+        refused = self.client.post(f'{self.url}?ui=next', {'version': version})
+        self.assertEqual(refused.status_code, 422)
+        box = next(field for tab in props_of(refused.content.decode(), 'record-form')['form']['tabs']
+                   for fieldset in tab['fieldsets'] for field in fieldset['fields'] if field['name'] == 'start_ack')
+        self.assertEqual(box['errors'], ['Tick the box to go on despite these warnings.'])
+        self.assertEqual(Experiment.objects.get().status, 'draft')
+        done = self.client.post(f'{self.url}?ui=next', {'version': version, 'start_ack': fingerprint})
+        self.assertRedirects(done, self.edit, fetch_redirect_response=False)
+        self.assertEqual(Experiment.objects.get().status, 'running')
+
     def test_a_stale_page_a_page_for_a_template_and_who_may_start(self):
         self.ready()
         page = self.client.get(self.url)

@@ -74,7 +74,15 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         self.assertEqual(drafted.status_code, 200)
         intro = ' '.join(block.get('text', '') for block in props_of(drafted.content.decode(), 'record-form')['intro'])
         self.assertIn('you entered 60', intro)
+        self.assertEqual(props_of(drafted.content.decode(), 'record-form')['focus'], 'avg_weight_g')
         self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings)
+        refused = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': ''})
+        self.assertEqual(refused.status_code, 422)
+        self.assertTrue(props_of(refused.content.decode(), 'record-form')['form']['errors'])
+        self.assertNotIn('focus', props_of(refused.content.decode(), 'record-form'))
+        saved = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60'})
+        self.assertEqual(saved.status_code, 302)
+        self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings + 1)
 
     def test_a_batchs_details_save_through_the_new_page(self):
         batch = _batch_of(self.tank)

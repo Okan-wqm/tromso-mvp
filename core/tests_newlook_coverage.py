@@ -26,9 +26,9 @@ from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
-from django.urls import Resolver404, URLResolver, get_resolver, resolve
+from django.urls import Resolver404, URLResolver, get_resolver, resolve, reverse
 
-from core.test_world import MOMENT, feeding_ops_world, harvest_ops_world, health_ops_world, world
+from core.test_world import MOMENT, feeding_ops_world, harvest_ops_world, health_ops_world, sensors_world, world
 from core.testing import FrozenClock
 
 PER_STATE = 2
@@ -101,23 +101,18 @@ RESTYLED = {
 
 
 # Why a route is not reached by the walk.
-POST = 'a POST action: no link leads to it'
+POST = 'a POST action: no link leads to it (a GET answers 405, checked)'
 FRAGMENT = 'a polled fragment or JSON for a page, not a page'
 FILE = 'a file or CSV download'
 SIGNED_OUT = 'the sign-in frame (C5), or a page shown only after a POST, never linked for a signed-in person'
-NO_RECORD = 'no record of the test world offers the link (its list has none of that kind, or none that may be changed)'
 RUNNING = "opened from a running experiment's Data tab: the test world has no placed tank (experiments/tests/test_amend.py)"
 MOUNTED = ("the test admin's scope shows the test world's pending request under Production › Team only (hr:production_…, "
            'the same view and dialog: hr/tests/test_dialogs_next.py)')
-SCRIPT = 'the roster island opens an assignment by script, not by a link'
-FORM = 'opened by a GET form of its list page (the period chosen), not by a link'
 UNREACHED = {
     'alarms:alarm_acknowledge': POST,
     'alarms:alarm_snooze': POST,
     'alarms:alarm_snooze_end': POST,
     'alarms:alarm_watch_notice': FRAGMENT,
-    'alarms:recipientrule_delete': NO_RECORD,
-    'alarms:recipientrule_edit': NO_RECORD,
     'core:database_export': FILE,
     'core:set_language': POST,
     'core:set_theme': POST,
@@ -129,17 +124,12 @@ UNREACHED = {
     'farm:water_calculator_results': FRAGMENT,
     'farm:water_system_chart': FRAGMENT,
     'farm:water_unit_chart': FRAGMENT,
-    'hr:leaverequest_approve': MOUNTED,
-    'hr:leaverequest_reject': MOUNTED,
     'hr:leaverequest_shorten': POST,
     'hr:production_leaverequest_shorten': POST,
     'hr:production_punch': POST,
     'hr:production_today_board': FRAGMENT,
     'hr:punch': POST,
-    'hr:shiftassignment_delete': SCRIPT,
-    'hr:shiftassignment_edit': SCRIPT,
     'hr:today_board': FRAGMENT,
-    'inventory:void': NO_RECORD,
     'login': SIGNED_OUT,
     'logout': POST,
     'messaging:add_members': POST,
@@ -150,8 +140,6 @@ UNREACHED = {
     'messaging:set_role': POST,
     'messaging:unread': FRAGMENT,
     'monitoring:cards': FRAGMENT,
-    'monitoring:cardtemplate_delete': NO_RECORD,
-    'monitoring:cardtemplate_edit': NO_RECORD,
     'monitoring:cardtemplate_preview': FRAGMENT,
     'monitoring:pane': FRAGMENT,
     'password_change_done': SIGNED_OUT,
@@ -159,14 +147,11 @@ UNREACHED = {
     'password_reset_complete': SIGNED_OUT,
     'password_reset_confirm': SIGNED_OUT,
     'password_reset_done': SIGNED_OUT,
-    'reports:due_close': FORM,
     'reports:due_reopen': POST,
-    'reports:duty_done': FORM,
     'reports:duty_undo': POST,
     'reports:report_correct': POST,
     'reports:report_submit': POST,
     'sensors:alarm_event_acknowledge': POST,
-    'sensors:alarmrule_delete': NO_RECORD,
     'sensors:chart_csv': FILE,
     'sensors:chart_data': FRAGMENT,
     'sensors:dead_letter_payload': FILE,
@@ -181,16 +166,77 @@ UNREACHED = {
 
 
 
-def route_names(resolver=None, namespace=''):
-    """Every named route of the URLconf outside Django's admin, as 'namespace:name'."""
-    resolver = resolver or get_resolver()
+# Routes a page leads to only from a record or a state the walk's links do not reach on the test world (a report owed in
+# a period, an annual duty, a store operation, a card template, a shift on the roster, a leave request under the HR mount):
+# opened by address, as seeds of the walk, so their look is measured, not assumed. Each builds its address from the test
+# world's records; a seed that finds none fails the test.
+def _due_close():
+    from urllib.parse import urlencode
+
+    from reports import due
+    row = next((row for row in due.due().rows if row.period), None)
+    return row and f"{reverse('reports:due_close')}?{urlencode(row.start_query)}"
+
+
+def _duty_done():
+    from farm.models import Site
+    from reports import duties
+    duty = next(duty for duty in duties.DUTIES if duty.recordable)
+    return f"{reverse('reports:duty_done')}?duty={duty.code}&site={Site.objects.get(code='TSN').pk}&year={MOMENT.year}"
+
+
+def _first(model, route, **filters):
+    found = model.objects.filter(**filters).order_by('pk').first()
+    return found and reverse(route, args=[found.pk])
+
+
+def _seeds():
+    from alarms.models import RecipientRule
+    from hr.models import LeaveRequest, ShiftAssignment
+    from hr.models.leave import LeaveStatus
+    from inventory.models import InventoryOperation
+    from monitoring.models import CardTemplate
+    from sensors.models import AlarmRule
+    return {
+        'reports:due_close': _due_close(),
+        'reports:duty_done': _duty_done(),
+        'alarms:recipientrule_edit': _first(RecipientRule, 'alarms:recipientrule_edit'),
+        'inventory:void': _first(InventoryOperation, 'inventory:void'),
+        'monitoring:cardtemplate_edit': _first(CardTemplate, 'monitoring:cardtemplate_edit'),
+        'sensors:alarmrule_edit': _first(AlarmRule, 'sensors:alarmrule_edit'),
+        'hr:shiftassignment_edit': _first(ShiftAssignment, 'hr:shiftassignment_edit'),
+        'hr:leaverequest_approve': _first(LeaveRequest, 'hr:leaverequest_approve', status=LeaveStatus.PENDING),
+        'hr:leaverequest_reject': _first(LeaveRequest, 'hr:leaverequest_reject', status=LeaveStatus.PENDING),
+    }
+
+
+# Routes that answered a refusal (403 or 404) at an address the walk opened, each with why: a refusal reached through a
+# link of a page is a broken link unless it is listed here.
+REFUSED = {
+}
+
+
+def _dummy(converter):
+    """A value of a route's parameter for the 405 check (a POST-only view answers before it reads a record)."""
+    return {'UUIDConverter': '00000000-0000-0000-0000-000000000000', 'IntConverter': 0}.get(type(converter).__name__, 'x')
+
+
+def route_patterns(resolver=None, namespace='', converters=None):
+    """{'namespace:name': its parameters' converters} of every named route of the URLconf outside Django's admin."""
+    resolver, converters, found = resolver or get_resolver(), converters or {}, {}
     for pattern in resolver.url_patterns:
+        here = {**converters, **pattern.pattern.converters}
         if isinstance(pattern, URLResolver):
-            if pattern.namespace == 'admin':
-                continue
-            yield from route_names(pattern, f'{namespace}{pattern.namespace}:' if pattern.namespace else namespace)
+            if pattern.namespace != 'admin':
+                found.update(route_patterns(pattern, f'{namespace}{pattern.namespace}:' if pattern.namespace else namespace,
+                                            here))
         elif pattern.name:
-            yield namespace + pattern.name
+            found.setdefault(namespace + pattern.name, here)
+    return found
+
+
+def route_names():
+    return iter(route_patterns())
 
 
 def route_of(address):
@@ -229,12 +275,20 @@ class NewLookCoverageTests(FrozenClock, TestCase):
         feeding_ops_world(cls.admin)
         health_ops_world(cls.admin)
         harvest_ops_world(cls.admin)
+        sensors_world(cls.admin)
+        # one alarm recipient rule, so its list leads to its edit and delete pages
+        from alarms.models import RecipientRule
+        from django.contrib.auth.models import Group
+        RecipientRule.objects.create(role=Group.objects.get(name='Test role'), created_by=cls.admin)
 
     def walk(self):
         """{route: [(address, what it was: 'new', 'classic' or the status of what is not a page)]}, walked breadth first
         from the home page."""
         self.client.force_login(self.admin)
-        opened, states, queue, seen = defaultdict(list), defaultdict(int), deque(['/']), {'/'}
+        seeds = _seeds()
+        self.assertEqual([route for route, address in seeds.items() if not address], [], 'a seed found no record')
+        start = ['/', *seeds.values()]
+        opened, states, queue, seen = defaultdict(list), defaultdict(int), deque(start), set(start)
         while queue:
             address = queue.popleft()
             route = route_of(address)
@@ -282,10 +336,20 @@ class NewLookCoverageTests(FrozenClock, TestCase):
         differ('RESTYLED', RESTYLED, {route: address for route, address in classic.items() if route in RESTYLED},
                'restyled classic pages still drawn classic')
         differ('UNREACHED', UNREACHED, {route: '' for route in unreached}, 'routes no link of the test world leads to')
+        refused = {route: next(address for address, what in found if what[:3] in ('403', '404'))
+                   for route, found in opened.items() if any(what[:3] in ('403', '404') for _address, what in found)}
+        differ('REFUSED', REFUSED, refused, 'routes that answered a refusal (403, 404): a broken link unless listed')
+        patterns = route_patterns()
+        for route in sorted(route for route, why in UNREACHED.items() if why == POST):
+            address = reverse(route, kwargs={name: _dummy(converter) for name, converter in patterns[route].items()})
+            answer = self.client.get(address)
+            if answer.status_code != 405:
+                problems.append(f'{route} is listed as a POST action, but a GET of {address} answers {answer.status_code}')
         self.assertFalse(set(GAPS) & set(UNREACHED) or set(RESTYLED) & set(UNREACHED) or set(GAPS) & set(RESTYLED),
                          'a route is in two lists')
         self.assertFalse((set(GAPS) | set(RESTYLED) | set(UNREACHED)) - routes, 'a listed route the URLconf does not have')
-        self.assertTrue(all(str(why).strip() for why in (*GAPS.values(), *RESTYLED.values(), *UNREACHED.values())),
+        self.assertTrue(all(str(why).strip() for why in (*GAPS.values(), *RESTYLED.values(), *UNREACHED.values(),
+                                                         *REFUSED.values())),
                         'every listed route says why')
         new = sorted(route for route, found in opened.items() if all(what == 'new' for _address, what in found))
         if problems:

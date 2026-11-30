@@ -39,6 +39,12 @@ class LeaveDialogsNextTests(DialogPages, FrozenClock, TestCase):
                     for field in fieldset['fields'] if field['name'] == 'note')
         self.assertEqual(note['widget']['attrs'].get('maxlength'), '500')
 
+    def test_a_refused_decision_through_the_new_page_says_why_and_changes_nothing(self):
+        url = reverse('hr:production_leaverequest_approve', args=[self.pending.pk])
+        answer = self.client.post(f'{url}?ui=next', {'note': 'x' * 501}, follow=True)
+        self.assertContains(answer, 'The note is too long.')
+        self.assertEqual(LeaveRequest.objects.get(pk=self.pending.pk).status, LeaveStatus.PENDING)
+
     def test_a_rejection_through_the_new_page_keeps_its_note(self):
         url = reverse('hr:production_leaverequest_reject', args=[self.pending.pk])
         answer = self.client.post(f'{url}?ui=next', {'note': 'Test: the week is full'})

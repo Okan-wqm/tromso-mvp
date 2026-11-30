@@ -100,6 +100,35 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
       }
     });
 
+    await t.test('back from a draft refresh the field that changed has the focus; a switched-off submit cannot be pressed', async () => {
+      const drafted = {
+        ...PROPS, focus: 'avg_weight_g', submitDisabled: true,
+        form: { ...PROPS.form, tabs: [{ key: 'weighing', label: 'Weighing', help: null, hasErrors: false, fieldsets: [{ label: '', help: null, fields: [
+          { ...field('sample_count', 'Fish weighed', 'number'), widget: { kind: 'number', name: 'sample_count', value: '', attrs: { 'data-refresh': '_draft' } } },
+          { ...field('avg_weight_g', 'Average weight (g)', 'text'), widget: { kind: 'text', name: 'avg_weight_g', value: '60', attrs: { 'data-refresh': '_draft' } } },
+        ] }] }] },
+      };
+      const other = await serve((theme, language) => islandPage('recordform', drafted, theme, language, 'Sampling weigh-in'));
+      const where = other.address();
+      const tab = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      try {
+        await tab.goto(`http://127.0.0.1:${typeof where === 'object' && where ? where.port : 0}/page/industry/en`);
+        await tab.waitForSelector('[data-island="recordform"][data-mounted] form');
+        await tab.waitForFunction(() => document.activeElement?.getAttribute('name') === 'avg_weight_g', undefined, { timeout: 5000 });
+        assert.equal(await tab.evaluate(() => (document.querySelector('button[type="submit"]') as HTMLButtonElement).disabled), true);
+        // a change of a refresh field sends the draft and closes the form to typing until the page comes back
+        await tab.evaluate(() => { document.querySelector('form')?.addEventListener('submit', (event) => event.preventDefault()); });
+        await tab.fill('input[name="sample_count"]', '20');
+        await tab.press('input[name="sample_count"]', 'Tab');
+        await tab.waitForFunction(() => (document.querySelector('form') as HTMLFormElement).inert, undefined, { timeout: 5000 });
+        await tab.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+        assert.equal(await tab.evaluate(() => (document.querySelector('form') as HTMLFormElement).inert), false);
+      } finally {
+        await tab.close();
+        other.close();
+      }
+    });
+
     for (const theme of THEMES) {
       await t.test(`${theme}: no CSP violation, no serious axe finding`, async () => {
         const tab = await browser.newPage({ viewport: { width: 1440, height: 900 } });

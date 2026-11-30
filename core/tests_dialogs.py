@@ -33,6 +33,26 @@ class DialogMechanismTests(SimpleTestCase):
         with self.assertRaises(ImproperlyConfigured):
             dialogs.register('tasks/task_action.html')(lambda request, context: None)
 
+    def test_a_form_with_a_widget_the_island_does_not_draw_keeps_the_classic_dialog_before_any_builder(self):
+        from unittest import mock
+
+        from django import forms
+        from django.http import HttpResponse
+        from django.test import RequestFactory
+
+        class Odd(forms.Widget):
+            template_name = 'django/forms/widgets/text.html'
+
+        class OddForm(forms.Form):
+            note = forms.CharField(widget=Odd)
+        asked = []
+        request = RequestFactory().get('/dialog/')
+        request.COOKIES['ui'] = 'next'
+        with mock.patch.dict(dialogs.BUILDERS, {'test/odd.html': lambda request, context: asked.append(1) or {}}), \
+                mock.patch.object(dialogs, 'render_page', side_effect=lambda request, template, context: HttpResponse(template)):
+            answer = dialogs.page(request, 'test/odd.html', {'form': OddForm()})
+        self.assertEqual((answer.content.decode(), asked), ('test/odd.html', []))
+
     def test_no_module_but_core_dialogs_makes_a_dialogs_props(self):
         base, made = Path(settings.BASE_DIR).resolve(), []
         for config in apps.get_app_configs():

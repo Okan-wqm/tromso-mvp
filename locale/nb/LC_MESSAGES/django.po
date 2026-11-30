@@ -5538,6 +5538,9 @@ msgstr ""
 msgid "Choose at least one."
 msgstr "Velg minst én."
 
+msgid "Choose how the water flows."
+msgstr "Velg hvordan vannet strømmer."
+
 msgid "Choose one department: a production department or an office department."
 msgstr "Velg én avdeling: en produksjonsavdeling eller en kontoravdeling."
 
@@ -13608,6 +13611,9 @@ msgstr "Mottaker"
 msgid "Recipient rule"
 msgstr "Mottakerregel"
 
+msgid "Recirculating"
+msgstr "Resirkulerende"
+
 msgid "Recirculating aquaculture system"
 msgstr "Resirkulerende akvakultursystem (RAS)"
 
@@ -14798,6 +14804,9 @@ msgstr "Sendt"
 msgid "Sent to"
 msgstr "Sendt til"
 
+msgid "Separate water"
+msgstr "Eget vann"
+
 msgid ""
 "Separated by spaces. A temperature between two columns is read in between them; outside the first"
 " and the last there is no ration."
@@ -15388,6 +15397,16 @@ msgstr "Fylke"
 
 msgid "State from"
 msgstr "Status fra"
+
+msgid ""
+"State the water flow of these systems, recirculating or flow-through: it decides whether a "
+"salinity measured in the system counts for their units and whether salt added to one unit reaches"
+" the others. Until then salt counts as reaching every unit, and no salinity of the system counts "
+"for them."
+msgstr ""
+"Oppgi vannstrømmen i disse systemene, resirkulerende eller gjennomstrømming: den avgjør om en "
+"salinitet målt i systemet gjelder for enhetene og om salt tilsatt i én enhet når de andre. Til da"
+" regnes salt som å nå alle enhetene, og ingen salinitet i systemet gjelder for dem."
 
 msgid "Stated volume (m³)"
 msgstr "Oppgitt volum (m³)"
@@ -19260,6 +19279,12 @@ msgstr "Vanndybde (m)"
 msgid "Water environment"
 msgstr "Vannmiljø"
 
+msgid "Water flow"
+msgstr "Vannstrøm"
+
+msgid "Water flow not stated"
+msgstr "Vannstrømmen er ikke oppgitt"
+
 msgid "Water freshness"
 msgstr "Vannets ferskhet"
 
@@ -19729,6 +19754,19 @@ msgstr "Hvor «%(query)s» står i teksten"
 
 msgid "Whether it applies to the permit and county of the farm is unknown (Q9). Not built."
 msgstr "Om den gjelder for anleggets tillatelse og fylke er ukjent (Q9). Ikke bygget."
+
+msgid ""
+"Whether the water of its units comes back to them (recirculating) or passes each tank once and "
+"leaves (flow-through). It decides whether a salinity measured in the system counts for its units "
+"and whether salt added to one unit reaches the others, so their oxygen in its other unit is "
+"worked out with the right salinity. Not stated: salt counts as reaching every unit, and no "
+"salinity of the system counts for them."
+msgstr ""
+"Om vannet i enhetene kommer tilbake til dem (resirkulerende) eller går gjennom hvert kar én gang "
+"og renner ut (gjennomstrømming). Det avgjør om en salinitet målt i systemet gjelder for enhetene "
+"og om salt tilsatt i én enhet når de andre, slik at oksygenet i den andre enheten regnes ut med "
+"riktig salinitet. Ikke oppgitt: salt regnes som å nå alle enhetene, og ingen salinitet i systemet"
+" gjelder for dem."
 
 msgid "Which alarms"
 msgstr "Hvilke alarmer"

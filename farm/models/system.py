@@ -11,6 +11,15 @@ from .production_department import ProductionDepartment
 from .site import Site
 
 
+class WaterFlow(models.TextChoices):
+    """How the water of a hatchery's, a nursery's or an "other" system's units flows (the owner, 2026-11-30): such a
+    system may be a loop (RAS) or flow-through, where the water comes in, may pass the oxygenator, goes through the
+    tank and leaves, never coming back. Every other type says it by its name (`water_layout`)."""
+    NOT_STATED = '', _('Not stated')
+    RECIRCULATING = 'recirculating', _('Recirculating')
+    FLOW_THROUGH = 'flow_through', _('Flow-through')
+
+
 class System(CodedMixin, TreeMixin, AuditedModel):
     """A production system of a site: a RAS, a pond, a cage line, a hatchery. Source table: farm.systems.
 
@@ -33,6 +42,14 @@ class System(CodedMixin, TreeMixin, AuditedModel):
         AQUAPONICS = 'aquaponics', _('Aquaponics')
         OTHER = 'other', _('Other')
 
+    WaterFlow = WaterFlow
+
+    class Layout(models.TextChoices):
+        """The water layout of a system's units, what the water's rules read (`water_layout`)."""
+        NOT_STATED = '', _('Not stated')
+        RECIRCULATING = 'recirculating', _('Recirculating')
+        SEPARATE = 'separate', _('Separate water')
+
     class Status(models.TextChoices):
         OPERATIONAL = 'operational', _('Operational')
         MAINTENANCE = 'maintenance', _('Maintenance')
@@ -54,6 +71,14 @@ class System(CodedMixin, TreeMixin, AuditedModel):
     name = models.CharField(_('Name'), max_length=100)
     code = models.CharField(_('Code'), max_length=20)
     type = models.CharField(_('Type'), max_length=20, choices=Type.choices, default=Type.OTHER)
+    water_flow = models.CharField(
+        _('Water flow'), max_length=20, choices=WaterFlow.choices, blank=True, default=WaterFlow.NOT_STATED,
+        help_text=_('Whether the water of its units comes back to them (recirculating) or passes each tank once and '
+                    'leaves (flow-through). It decides whether a salinity measured in the system counts for its units '
+                    'and whether salt added to one unit reaches the others, so their oxygen in its other unit is worked '
+                    'out with the right salinity. Not stated: salt counts as reaching every unit, and no salinity of '
+                    'the system counts for them.'),
+    )
     status = models.CharField(_('Status'), max_length=20, choices=Status.choices, default=Status.OPERATIONAL)
     description = models.CharField(_('Description'), max_length=1000, blank=True)
     total_volume_m3 = models.DecimalField(
@@ -84,6 +109,10 @@ class System(CodedMixin, TreeMixin, AuditedModel):
                 name='chk_systems_max_biomass', violation_error_message=_('The biomass cannot be negative.'),
             ),
             models.CheckConstraint(
+                condition=Q(water_flow__in=WaterFlow.values), name='chk_systems_water_flow',
+                violation_error_message=_('Choose how the water flows.'),
+            ),
+            models.CheckConstraint(
                 condition=Q(parent__isnull=True) | ~Q(parent=F('id')),
                 name='chk_systems_not_its_own_parent',
                 violation_error_message=_('A system cannot be its own parent.'),
@@ -91,27 +120,63 @@ class System(CodedMixin, TreeMixin, AuditedModel):
         ]
         indexes = [models.Index(fields=['type']), models.Index(fields=['status'])]
 
-    # Two questions about a system's units, each with its own safe side (review 3 of water-owner-keys, R3-3, decided):
-    # Can salt added to one unit reach another? Yes, but where the type means separate water: each tank of a
-    # flow-through system, a cage, a pond or a raceway has its own. A hatchery, a nursery or "other" may be a loop: salt
-    # counts as reaching every unit (farm/water/read.py `one_water`: no salinity of 0 is assumed beside salt).
-    SEPARATE_WATER_TYPES = (Type.FLOW_THROUGH, Type.CAGE, Type.POND, Type.RACEWAY)
-    # Does a salinity measured at the system's loop point serve its units? Only in recirculating water, which these types
-    # are by their name (`Context.water_loops`); a hatchery's may be a separate tank's, so it never serves there.
+    # The water layout of a system's units, THE one place the water's rules learn it (review 3 of water-owner-keys, R3-3;
+    # the owner's answer of 2026-11-30): the type says it where it means it, recirculating (RAS, biofloc, aquaponics) or
+    # separate water (each tank of a flow-through system, a cage, a pond, a raceway has its own); a hatchery, a nursery
+    # or "other" is either, so its `water_flow` says it, or it is not stated. Nothing else switches on the type for the
+    # water (farm/tests/test_system_salinity.py, the guard).
     RECIRCULATING_TYPES = (Type.RAS, Type.BIOFLOC, Type.AQUAPONICS)
+    SEPARATE_WATER_TYPES = (Type.FLOW_THROUGH, Type.CAGE, Type.POND, Type.RACEWAY)
+    FLOW_STATED_TYPES = (Type.HATCHERY, Type.NURSERY, Type.OTHER)
+    FLOW_LAYOUT = {WaterFlow.RECIRCULATING: Layout.RECIRCULATING, WaterFlow.FLOW_THROUGH: Layout.SEPARATE}
+
+    @property
+    def water_layout(self):
+        """Recirculating, separate water, or not stated (`Layout`): by the type, else by `water_flow`."""
+        if self.type in self.RECIRCULATING_TYPES:
+            return self.Layout.RECIRCULATING
+        if self.type in self.SEPARATE_WATER_TYPES:
+            return self.Layout.SEPARATE
+        return self.FLOW_LAYOUT.get(self.water_flow, self.Layout.NOT_STATED)
+
+    @classmethod
+    def separate_water(cls, prefix=''):
+        """The Q of the systems whose units each have their own water (`water_layout` SEPARATE), through `prefix` (e.g.
+        'system__'): the database's form of the same rule."""
+        return (Q(**{f'{prefix}type__in': cls.SEPARATE_WATER_TYPES})
+                | Q(**{f'{prefix}type__in': cls.FLOW_STATED_TYPES, f'{prefix}water_flow': cls.WaterFlow.FLOW_THROUGH}))
+
+    @classmethod
+    def asks_water_flow(cls, system_type):
+        """Whether a system of `system_type` states its water flow (`water_flow`): its type leaves it open (the form)."""
+        return system_type in cls.FLOW_STATED_TYPES
+
+    @classmethod
+    def flow_unstated(cls):
+        """The Q of the systems whose type leaves the water flow open and none is stated (`water_flow_unstated`)."""
+        return Q(type__in=cls.FLOW_STATED_TYPES, water_flow=WaterFlow.NOT_STATED)
+
+    @property
+    def water_flow_unstated(self):
+        """Whether its type leaves the water flow open and none is stated: the system list asks to state it."""
+        return self.asks_water_flow(self.type) and not self.water_flow
 
     @property
     def salt_reaches_all(self):
-        """Whether salt added to one of its units counts as in all of them (`SEPARATE_WATER_TYPES`)."""
-        return self.type not in self.SEPARATE_WATER_TYPES
+        """Whether salt added to one of its units counts as in all of them: but in separate water (not stated: yes, the
+        safe side, no salinity of 0 is assumed beside salt; farm/water/read.py `one_water`)."""
+        return self.water_layout != self.Layout.SEPARATE
 
     @property
     def salinity_serves_all(self):
-        """Whether a salinity measured at its loop point serves its units (`RECIRCULATING_TYPES`)."""
-        return self.type in self.RECIRCULATING_TYPES
+        """Whether a salinity measured in its water (its loop point, its probes) serves its units: in recirculating water
+        only (not stated: no, the safe side; `Context.salinity_serves`)."""
+        return self.water_layout == self.Layout.RECIRCULATING
 
     def clean(self):
         super().clean()
+        if not self.asks_water_flow(self.type):
+            self.water_flow = self.WaterFlow.NOT_STATED          # its type says it (`water_layout`)
         errors = {}
         if self.production_department_id and self.site_id and self.production_department.site_id != self.site_id:
             errors['production_department'] = _('The production department belongs to another site.')

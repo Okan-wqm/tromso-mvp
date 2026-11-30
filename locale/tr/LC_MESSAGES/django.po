@@ -5554,6 +5554,9 @@ msgstr ""
 msgid "Choose at least one."
 msgstr "En az birini seçin."
 
+msgid "Choose how the water flows."
+msgstr "Suyun nasıl aktığını seçin."
+
 msgid "Choose one department: a production department or an office department."
 msgstr "Bir departman seçin: üretim departmanı ya da ofis departmanı."
 
@@ -13644,6 +13647,9 @@ msgstr "Alıcı"
 msgid "Recipient rule"
 msgstr "Alıcı kuralı"
 
+msgid "Recirculating"
+msgstr "Devridaimli"
+
 msgid "Recirculating aquaculture system"
 msgstr "Devridaimli yetiştiricilik sistemi (RAS)"
 
@@ -14835,6 +14841,9 @@ msgstr "Gönderilme zamanı"
 msgid "Sent to"
 msgstr "Gönderilen adres"
 
+msgid "Separate water"
+msgstr "Ayrı su"
+
 msgid ""
 "Separated by spaces. A temperature between two columns is read in between them; outside the first"
 " and the last there is no ration."
@@ -15427,6 +15436,17 @@ msgstr "Eyalet / il"
 
 msgid "State from"
 msgstr "Durumun kaynağı"
+
+msgid ""
+"State the water flow of these systems, recirculating or flow-through: it decides whether a "
+"salinity measured in the system counts for their units and whether salt added to one unit reaches"
+" the others. Until then salt counts as reaching every unit, and no salinity of the system counts "
+"for them."
+msgstr ""
+"Bu sistemlerin su akışını belirtin, devridaimli ya da akışlı: sistemde ölçülen tuzluluğun "
+"birimleri için geçerli olup olmadığını ve bir birime eklenen tuzun diğerlerine ulaşıp "
+"ulaşmadığını bu belirler. O zamana kadar tuz her birime ulaşmış sayılır ve sistemin hiçbir "
+"tuzluluğu onlar için geçerli olmaz."
 
 msgid "Stated volume (m³)"
 msgstr "Girilen hacim (m³)"
@@ -19310,6 +19330,12 @@ msgstr "Su derinliği (m)"
 msgid "Water environment"
 msgstr "Su ortamı"
 
+msgid "Water flow"
+msgstr "Su akışı"
+
+msgid "Water flow not stated"
+msgstr "Su akışı belirtilmedi"
+
 msgid "Water freshness"
 msgstr "Su tazeliği"
 
@@ -19780,6 +19806,19 @@ msgstr "“%(query)s” metnin neresinde geçiyor"
 
 msgid "Whether it applies to the permit and county of the farm is unknown (Q9). Not built."
 msgstr "Çiftliğin iznine ve ilçesine uygulanıp uygulanmadığı bilinmiyor (Q9). Yapılmadı."
+
+msgid ""
+"Whether the water of its units comes back to them (recirculating) or passes each tank once and "
+"leaves (flow-through). It decides whether a salinity measured in the system counts for its units "
+"and whether salt added to one unit reaches the others, so their oxygen in its other unit is "
+"worked out with the right salinity. Not stated: salt counts as reaching every unit, and no "
+"salinity of the system counts for them."
+msgstr ""
+"Birimlerin suyunun onlara geri dönüp dönmediği (devridaimli) ya da her tanktan bir kez geçip "
+"çıktığı (akışlı). Sistemde ölçülen tuzluluğun birimleri için geçerli olup olmadığını ve bir "
+"birime eklenen tuzun diğerlerine ulaşıp ulaşmadığını belirler; böylece oksijenin diğer birimi "
+"doğru tuzlulukla hesaplanır. Belirtilmedi: tuz her birime ulaşmış sayılır ve sistemin hiçbir "
+"tuzluluğu onlar için geçerli olmaz."
 
 msgid "Which alarms"
 msgstr "Hangi alarmlar"

@@ -22177,6 +22177,23 @@
           "why": ""
         },
         {
+          "name": "water_flow",
+          "field": "water_flow",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [
+            "",
+            "recirculating",
+            "flow_through"
+          ],
+          "link": null,
+          "on_form": [
+            "SystemForm › Details"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "status",
           "field": "status",
           "type": "varchar(20)",
@@ -22252,6 +22269,12 @@
         },
         {
           "name": "chk_systems_max_biomass",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_systems_water_flow",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -22338,6 +22361,7 @@
             "name": "Details",
             "code": "Details",
             "type": "Details",
+            "water_flow": "Details",
             "status": "Details",
             "site": "Details",
             "production_department": "Details",

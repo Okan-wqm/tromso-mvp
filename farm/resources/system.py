@@ -16,6 +16,12 @@ def _nested(system):
     return f"{chr(0x2003) * (depth - 1)}↳ {system.name}" if depth else system.name
 
 
+# What the list says of the hatcheries, nurseries and "other" systems whose water flow is not stated (System.water_flow).
+FLOW_UNSTATED = _('State the water flow of these systems, recirculating or flow-through: it decides whether a salinity '
+                  'measured in the system counts for their units and whether salt added to one unit reaches the '
+                  'others. Until then salt counts as reaching every unit, and no salinity of the system counts for '
+                  'them.')
+
 # a system's status as its chip in the new look (the classic badge's colour: operational green, the others not)
 SYSTEM_CHIP = {'operational': 'ok', 'maintenance': 'warning', 'offline': 'neutral', 'construction': 'neutral'}
 
@@ -49,6 +55,8 @@ class SystemResource(Resource):
             'sites': sites, 'chosen_site': chosen_site,
             'departments': departments, 'chosen_department': chosen_department, 'none_value': NONE,
             'without_department': System.objects.filter(production_department__isnull=True).count(),
+            # a hatchery's, a nursery's or an "other" system's water flow not stated (System.water_flow_unstated)
+            'flow_unstated': list(System.objects.filter(System.flow_unstated())),
         }
 
     # The list in the new look (core/listprops.py), in the classic list's words (farm/system_list.html), with one action
@@ -95,6 +103,9 @@ class SystemResource(Resource):
                 '%(count)s system is not in any production department.',
                 '%(count)s systems are not in any production department.', count) % {'count': count},
                 link=(f"?{urlencode({'production_department': context['none_value']})}", _('Show them'))))
+        if context['flow_unstated']:
+            notices.append(L.notice('water-flow', 'warning', FLOW_UNSTATED,
+                                    items=[system.name for system in context['flow_unstated']]))
         return {
             'columns': [L.column('system', _('System')), L.column('type', _('Type')), L.column('status', _('Status')),
                         L.column('site', _('Site')), L.column('department', _('Production department')),
@@ -106,7 +117,9 @@ class SystemResource(Resource):
                 # the code and the parent in one line, as the classic page says them; a nested system's depth by "in …"
                 'system': L.title(view, context, system, _nested(system), sub=[' · '.join(
                     [system.code, *([_('in %(name)s') % {'name': system.parent.name}] if system.parent else [])])]),
-                'type': L.cell(system.get_type_display()),
+                'type': L.cell(system.get_type_display(), sub=[
+                    _('Water flow not stated') if system.water_flow_unstated else
+                    system.get_water_flow_display() if System.asks_water_flow(system.type) else '']),
                 'status': L.cell(chip=L.chip(SYSTEM_CHIP.get(system.status, 'neutral'), system.get_status_display())),
                 'site': L.cell(system.site.name),
                 'department': L.cell(system.production_department.name) if system.production_department

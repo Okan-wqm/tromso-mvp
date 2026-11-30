@@ -138,6 +138,18 @@ Differences from the source:
   carried over either.
 - A system cannot be moved to another production department while units of another are in it.
 - Code is unique within a site among live systems.
+- **The water flow** (`water_flow`, migration farm 0057; the owner's answer of 2026-11-30): a hatchery, a nursery or an
+  "other" system may be recirculating (a RAS) or flow-through (the water comes in, may pass the oxygenator, goes
+  through the tank and leaves, never coming back), so for these types the form asks it: recirculating, flow-through or
+  not stated (the default; a change of the type renders the form again, and the field is left out for every other
+  type, whose type says it). `System.water_layout` is THE one place the water's rules learn it: RAS, biofloc and
+  aquaponics are recirculating; flow-through, cage, pond and raceway separate water; the three others by their
+  `water_flow`. Recirculating: salt added to one unit reaches every unit, and a salinity measured in the system serves
+  its units under the mixed-loop and active-units rules (below, `Context.salinity_serves`). Flow-through: salt stays in
+  its tank and the system's salinity never serves. Not stated: the safe side as before, salt reaches every unit and the
+  system's salinity never serves. The list says "Water flow not stated" under such a system's type, and a notice
+  above the table asks to state it, naming them. A guard test (`farm/tests/test_system_salinity.py`) fails where any
+  code but the model names a type of system or looks a system up by its type.
 - Deleting a site deletes its systems, a system the systems nested under it, and a production department
   leaves its systems without one, all through the delete plan.
 
@@ -1901,8 +1913,9 @@ The judge's rule for each point (`judge.point_verdict`):
   water's 0 where it applies; before, a point's replay never assumed one: review 2, R2-10).
   Two questions about a system, each with its own safe side (review 3, R3-3, decided):
   - **Can salt added to one unit reach another?** (`System.salt_reaches_all`, `read.one_water`): yes, in every system
-    but those whose type means separate water (flow-through, cage, pond, raceway: `System.SEPARATE_WATER_TYPES`); a
-    hatchery, a nursery or "other" may be a loop, so salt counts as reaching all of it. Salt added to ONE unit of a
+    but those of separate water (flow-through, cage, pond, raceway, or a hatchery, a nursery or "other" stated
+    flow-through: `System.water_layout`); one whose water flow is not stated may be a loop, so salt counts as reaching
+    all of it. Salt added to ONE unit of a
     water is in all of it (`read.salt_added`), the one rule for the salinity assumed and for the pH scale
     (`read.scale_origin`): T-02 salted, T-01's own point in the same water assumes none, and a pH on another scale is
     not taken there.
@@ -1913,8 +1926,8 @@ The judge's rule for each point (`judge.point_verdict`):
     `_tier_inputs` and `_at_moment`, so the value shown, the card, the chart and the calculator, the write door's
     stored oxygen basis and a live TAN's or oxygen's work-out all follow it), and the replay and the trail
     (`read.system_salinity_serves`). It serves only in recirculating water (RAS, biofloc, aquaponics:
-    `System.RECIRCULATING_TYPES`; a hatchery's, a flow-through's or an "other" system's probe never stands in for a
-    unit's salinity), and never for a unit salt was added to itself (its bath is its own) unless every unit of the
+    `System.water_layout`: RAS, biofloc, aquaponics, or a hatchery, a nursery or an "other" system stated recirculating;
+    a flow-through's, or one whose water flow is not stated, never stands in for a unit's salinity), and never for a unit salt was added to itself (its bath is its own) unless every unit of the
     loop that holds fish today or is active is salted too: then the salt is the loop's and so is its salinity (review
     4, R4-2, decided; an empty, fallow or inactive tank never counts, R5-5). Where it does not serve, the reason names
     the units with no salt that keep it off ("… salt was added to T-04 in this water but not to T-03; measure the
@@ -1923,8 +1936,9 @@ The judge's rule for each point (`judge.point_verdict`):
     fails until it is reviewed. A sample's stored fresh-water 0 (written while its water was taken as fresh water with
     nothing added) is taken, and said, only where that is still so; salt added since, today's rule follows (R4-6; its
     note no longer says "fresh water's" where it was not taken, review 5).
-  - **A conductivity gives the salinity** (review 5, R5-4, the coordinator's call): where no salinity is measured, the
-    conductivity at 25 °C measured with the value, else fresh at its point at its time, is put in PSS-78 (UNESCO 1983:
+  - **A conductivity gives the salinity** (review 5, R5-4, the coordinator's call): where no salinity is measured and
+    none is assumed (sea or brackish water, salt added: where the bounds would stand; fresh water keeps its 0, and a
+    conductivity its fresh path cannot take stays refused there, RC-3), the conductivity at 25 °C measured with the value, else fresh at its point at its time, is put in PSS-78 (UNESCO 1983:
     the core's `practical_salinity`, no second formula; the conductivity is stored compensated to 25 °C, so no
     temperature is needed) and taken as a measured salinity, said beside the value ("The salinity, 35.0 ‰, is worked
     out from the conductivity (PSS-78)."); without one, the bounds below.

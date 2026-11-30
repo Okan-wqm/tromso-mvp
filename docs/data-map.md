@@ -2154,7 +2154,7 @@ A production system of a site: a RAS, a pond, a cage line, a hatchery.
 - **read**: systems tab (`/systems/`)
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › systems
 - **forms**: `SystemForm`
-- **constraints**: uq_systems_site_code_live (unique: site, code); chk_systems_total_volume (check); chk_systems_max_biomass (check); chk_systems_not_its_own_parent (check)
+- **constraints**: uq_systems_site_code_live (unique: site, code); chk_systems_total_volume (check); chk_systems_max_biomass (check); chk_systems_water_flow (check); chk_systems_not_its_own_parent (check)
 - **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_deletepayload.py` and 57 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
@@ -2174,6 +2174,7 @@ A production system of a site: a RAS, a pond, a cage line, a hatchery.
 | name | varchar(100) |  |  | SystemForm › Details |
 | code | varchar(20) |  |  | SystemForm › Details |
 | type | varchar(20) |  |  | SystemForm › Details |
+| water_flow | varchar(20) |  |  | SystemForm › Details |
 | status | varchar(20) |  |  | SystemForm › Details |
 | description | varchar(1000) |  |  | SystemForm › Details |
 | total_volume_m3 | numeric(12, 2) | yes |  | SystemForm › Details |

@@ -25,11 +25,11 @@ from django.contrib.postgres.fields import RangeOperators
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q, Value
-from django.db.models.functions import Lower
+from django.db.models.functions import Lower, Now
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
-from core.models import AuditedModel, SealedManager, now as core_now
+from core.models import AuditedModel, SealedManager
 from core.ranges import DateRange
 from farm.models import FeedingProtocol, Site, Species, System, Tank
 
@@ -505,7 +505,8 @@ class ExperimentShare(models.Model):
     group = models.ForeignKey('auth.Group', null=True, blank=True, on_delete=models.PROTECT,
                               related_name='experiment_shares', verbose_name=_('Role'))
     part = models.CharField(_('Part'), max_length=8, choices=SharePart.choices)
-    valid_from = models.DateTimeField(_('From'), default=core_now)
+    # From the database's now(), the clock the window is judged on (experiments.sealing.live): never the code's.
+    valid_from = models.DateTimeField(_('From'), db_default=Now())
     valid_until = models.DateTimeField(_('Until'))
     reason = models.CharField(_('Reason'), max_length=300)
     revoked_at = models.DateTimeField(_('Revoked at'), null=True, blank=True)

@@ -997,9 +997,8 @@ def share(user, experiment, grantee, parts, until, reason, group=None):
                 revoked_at=now, revoked_by=user)
             try:
                 with transaction.atomic():
-                    made.append(ExperimentShare.objects.create(experiment=experiment, part=part, valid_from=now,
-                                                               valid_until=until, reason=reason, created_by=user,
-                                                               **target))
+                    made.append(ExperimentShare.objects.create(experiment=experiment, part=part, valid_until=until,
+                                                               reason=reason, created_by=user, **target))
             except IntegrityError:
                 raise _refused(_('A share lasts at most two years and ends after it begins.'))
         with audit.source_language():

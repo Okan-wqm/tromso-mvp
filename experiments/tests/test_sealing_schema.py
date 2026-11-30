@@ -6,6 +6,7 @@ from django.contrib.auth.models import Group
 from django.db import connection
 from django.utils import timezone
 
+from core.testing import database_now
 from farm import withdrawal_gate
 from farm.models import System, Tank
 
@@ -93,10 +94,10 @@ class ShareTests(SchemaCase):
         self.refuses(self.share, user=None)                                      # nobody
         self.refuses(self.share, part='all')
         self.refuses(self.share, valid_from=later, valid_until=later)            # ends as it begins
-        self.refuses(self.share, valid_until=timezone.now() + timedelta(days=731))
+        self.refuses(self.share, valid_until=database_now() + timedelta(days=731))
         self.refuses(self.share, reason='')
         self.refuses(self.share, revoked_at=timezone.now())                      # revoked by nobody
-        self.share(valid_until=timezone.now() + timedelta(days=730))
+        self.share(valid_until=database_now() + timedelta(days=730))
 
     def test_one_live_share_a_part_a_grantee_and_a_revoked_one_frees_it(self):
         first = self.share()

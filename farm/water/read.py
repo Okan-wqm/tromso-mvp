@@ -661,6 +661,22 @@ class Found:
     point: object = None
 
 
+def series_together(points, codes, since):
+    """{code: Series} of several parameters' samples at the points since `since`, read in ONE query (samples only, no
+    sensors, no carry): what a Context reads its salinity and its conductivity with (`Context.__init__`)."""
+    chosen = [point.pk for point in points]
+    found = []
+    if chosen:
+        condition = Q()
+        for code in codes:
+            condition |= Q(**{f'{code}__isnull': False})
+        found = list(WaterMeasurement.objects.filter(condition, point__in=chosen, measured_at__gte=since)
+                     .order_by('measured_at').values_list('point_id', 'measured_at', *codes))
+    return {code: Series(points, code, since, rows=[(row[0], row[1], row[2 + index]) for row in found
+                                                     if row[2 + index] is not None])
+            for index, code in enumerate(codes)}
+
+
 class Series:
     """One parameter's values over time at a set of points, read in one query: what "the latest value at a
     moment" is looked up in, for a sample without a salinity here and for a unit's temperature on the day of its
@@ -671,7 +687,7 @@ class Series:
     ids of systems without a loop point whose sensors are read too, under the key SYSTEM_KEY(id), with no point (the
     ration's system tier where the water page reads the system's sensors)."""
 
-    def __init__(self, points, code, since, until=None, live=False, carry=False, systems=()):
+    def __init__(self, points, code, since, until=None, live=False, carry=False, systems=(), rows=None):
         self.code, self.live = code, live
         self.points = {point.pk: point for point in points}
         self.targets = {point.pk: sensor_targets(point) for point in points}
@@ -684,7 +700,11 @@ class Series:
         self.asked = {}                     # moment -> {point id: [Found]} of the sensors
         self.bound = set()                  # the sensor targets with a channel of the parameter bound in the range
         chosen = [pk for pk, point in self.points.items() if point is not None]
-        if chosen:
+        if rows is not None:                    # read with others in one query (`series_together`)
+            for point_id, moment, value in rows:
+                self.moments[point_id].append(moment)
+                self.values[point_id].append(value)
+        elif chosen:
             measured = {f'{code}__isnull': False}
             rows = WaterMeasurement.objects.filter(point__in=chosen, measured_at__gte=since, **measured)
             if until is not None:
@@ -1164,9 +1184,14 @@ class Context:
                                      {unit.system_id for water in self._waters.values() for unit in water
                                       if getattr(unit, 'system_id', None)})
         self._loops = {point.system_id: point for point in self.middles.values() if point.system_id}   # its loop point
-        self.salinity = Series([*points, *self.middles.values()], parameters.SALINITY, since - WINDOW)
+        # The salinity and the conductivity at 25 °C in ONE query: a salinity not measured is looked for in the
+        # conductivity (PSS-78, `_from_conductivity`; review 6 of water-owner-keys, R6-1), never at a query more.
+        together = series_together([*points, *self.middles.values()], (parameters.SALINITY, CONDUCTIVITY_25),
+                                   since - WINDOW)
+        self.salinity = together[parameters.SALINITY]
         self._series_points, self._since = [*points, *self.middles.values()], since - WINDOW
-        self._ionic = {}                                   # code -> Series, read once, when an ammonia needs it
+        # code -> Series, read once, when an ammonia needs it (the conductivity read with the salinity)
+        self._ionic = {CONDUCTIVITY_25: together[CONDUCTIVITY_25]}
 
     @staticmethod
     def _served(points):
@@ -1326,6 +1351,10 @@ class Context:
         point = observation.point
         if parameters.SALINITY in observation.basis:
             basis = observation.basis[parameters.SALINITY]
+            if basis.source == BasisSource.CONDUCTIVITY:          # stored from its conductivity (R6-1, R6-3)
+                source = CONDUCTIVITY_SAYS_SALT if self.assumed_salinity_at(point) is not None else FROM_CONDUCTIVITY
+                return SalinityFound(basis.value, freshness.fresh_until(parameters.SALINITY, basis.at or observation.at),
+                                     source)
             if basis.source != BasisSource.FRESH_WATER:
                 return SalinityFound(basis.value, freshness.fresh_until(parameters.SALINITY, basis.at or observation.at))
             if self.assumed_salinity_at(point) == basis.value:
@@ -1504,9 +1533,9 @@ class Context:
             unsalted = ([unit.code for unit in self.unsalted_beside(place)]
                         if salt_added(self.served.get(key, ())) and any(
                             self._systems[system_id].salinity_serves_all for system_id in systems) else [])
-            # Salt counted in the whole water only because its system's water flow is not stated (review 6, N5).
+            # Salt counted in a unit with none added only because its system's water flow is not stated (review 6, N5).
             unstated = [self._systems[system_id].code for system_id in sorted(systems, key=str)
-                        if self._systems[system_id].water_flow_unstated] if salted else []
+                        if self._systems[system_id].water_flow_unstated]                 if salted and not salt_added(self.served.get(key, ())) else []
             self._refusals[key] = str(messages.salinity_not_assumed(freshness.fresh_for(parameters.SALINITY).days,
                                                                      salted, unsalted, unstated))
         return self._refusals[key]
@@ -2036,7 +2065,9 @@ class Context:
             said.append(_('The temperature is %(source)s.') % {'source': temperature.said(observation.point)})
         salinity = observation.basis.get(parameters.SALINITY)
         if salinity is not None and observation.get(parameters.SALINITY) is None:
-            if salinity.source != BasisSource.FRESH_WATER:
+            if salinity.source == BasisSource.CONDUCTIVITY:
+                pass                    # said as worked out from the conductivity (`_salinity_said`)
+            elif salinity.source != BasisSource.FRESH_WATER:
                 said.append(_('The salinity is %(source)s.') % {'source': salinity.said(observation.point)})
             elif self.assumed_salinity_at(observation.point) == salinity.value:
                 said.append(_('The salinity is fresh water’s.'))

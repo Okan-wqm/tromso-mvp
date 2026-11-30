@@ -37,7 +37,7 @@ import { useEffect, useRef, useState } from 'react';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 
-import { clockText, dayText, extent, figure, hasValues, linesOf, Marks, pointFill, readoutText, withinScale, type Envelope, type Guide, type Limit,
+import { clockText, dayText, extent, figure, hasValues, linesOf, Marks, pointFill, readoutText, spacedLabels, withinScale, type Envelope, type Guide, type Limit,
   type Marker, type Overlay, type QuantityAxis, type Series, type Span, type Zone } from './series-parts.js';
 
 export { clockText, extent, hasValues, Marks };
@@ -100,11 +100,17 @@ const DAY_STEPS = [DAY, 2 * DAY, 3 * DAY, 7 * DAY, 14 * DAY, 30 * DAY, 60 * DAY,
 
 /** The value axis's width for its longest figure in the tick's font ("10,400" never runs into the axis's label), never
  *  narrower than uPlot's own (50 px). */
-function valuesWidth(font: string, texts: string[]): number {
+/** The widths in px of `texts` in `font` (0 each without a canvas). */
+function textWidths(font: string, texts: string[]): number[] {
   const context = document.createElement('canvas').getContext('2d');
-  if (!context) return 50;
+  if (!context) return texts.map(() => 0);
   context.font = font;
-  return Math.max(50, Math.ceil(Math.max(...texts.map((text) => context.measureText(text).width))) + 26);
+  return texts.map((text) => context.measureText(text).width);
+}
+
+function valuesWidth(font: string, texts: string[]): number {
+  const widths = textWidths(font, texts);
+  return widths.every((width) => width === 0) ? 50 : Math.max(50, Math.ceil(Math.max(...widths)) + 26);
 }
 const NO_SPANS: Span[] = [];
 
@@ -282,7 +288,20 @@ export function SeriesChart({ times, series, unit, emptyLabel, height = 220, env
       axes: [
         axis ? { stroke: ink, font: tick, labelFont: axisFont, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 },
           space: 56, label: axis.unit, filter: (u: uPlot, splits: number[]) => withinScale(splits, u.scales.x?.min ?? undefined),
-          values: (_u: uPlot, splits: (number | null)[]) => splits.map((split) => (split === null ? '' : figure(split, axis.decimals, locale ?? 'en'))) }
+          values: (u: uPlot, splits: (number | null)[]) => {
+            // only the labels that can be read (a 1, 2 or 5 × 10ⁿ, none over another), each said on the plot as
+            // [left, right] px (data-x-labels: the browser test holds that none overlap)
+            const texts = splits.map((split) => (split === null ? '' : figure(split, axis.decimals, locale ?? 'en')));
+            const at = splits.map((split) => (split === null ? NaN : u.valToPos(split, 'x')));
+            const widths = textWidths(tick, texts);
+            const shown = spacedLabels(splits, texts, at, widths);
+            element.dataset.xLabels = JSON.stringify(shown.flatMap((text, index) => {
+              const x = at[index] ?? NaN;
+              const half = (widths[index] ?? 0) / 2;
+              return text && Number.isFinite(x) ? [[Math.round(x - half), Math.round(x + half)]] : [];
+            }));
+            return shown;
+          } }
           : { stroke: ink, font: tick, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, space: 64,
             ...(daily ? { incrs: DAY_STEPS } : {}),
             values: (_u: uPlot, splits: number[]) => splits.map((split) => clockText(split, zone)) },
@@ -300,7 +319,7 @@ export function SeriesChart({ times, series, unit, emptyLabel, height = 220, env
             stroke: role(element, `--chart-s${each.series}`),
             width: each.thin ? 1 : 2,
             spanGaps: false,
-            ...(each.dashed || isAhead ? { dash: [6, 4] } : each.thin ? { dash: [3, 3] } : {}),
+            ...(each.dashed || isAhead ? { dash: [6, 4] } : each.thin ? { dash: [3, 3] } : each.dotted ? { dash: [2, 3] } : {}),
             ...(each.points
               ? { paths: () => null, points: { show: true, size: 7, width: 2,
                 fill: pointFill(each, role(element, `--chart-s${each.series}`), role(element, '--surface-sheet')) } }

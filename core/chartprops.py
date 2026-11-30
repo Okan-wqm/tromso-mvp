@@ -11,6 +11,7 @@ bridged. Every series has its style, so a value worked out is never drawn like o
     line     the plan or a value the table gives (the part ahead of `ahead` is drawn dashed)
     dashed   a line worked out again from another start (the plan from each measured point)
     thin     the same, a thin line
+    dotted   a line in its colour's third look (a batch plan's 11th to 15th unit, after the plain and the dashed)
     points   values measured (a weighing)
     hollow   points worked out from what was measured (the biomass of a weighing)
 `notes`, one per point, are the words shown when the pointer is on that point (how a weight was measured). A chart's
@@ -23,7 +24,7 @@ from datetime import datetime, time
 
 from django.utils.translation import get_language
 
-STYLES = {'line', 'dashed', 'thin', 'points', 'hollow'}
+STYLES = {'line', 'dashed', 'dotted', 'thin', 'points', 'hollow'}
 COLOURS = {1, 2, 3, 4, 5}
 SPANS = {12, 6}
 

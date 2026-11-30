@@ -1464,7 +1464,7 @@ production plan alike; nothing else in the code turns feed into weight.
   and the SFR at each temperature column, with the rule of each. They are made by `ration.Table.used`, which calls the
   very functions the ration and the growth read: there is no second copy of the rule, in Python, SQL or the browser.
   In the new look the same rows are drawn under the table (`farm/feeding/curves.py`): the FCR, the uneaten share and
-  the SFR at each column over the weight (an arcsinh weight axis, so fry and grown fish are both legible), a step at the
+  the SFR at each column over the weight (an arcsinh weight axis, so fry and grown fish are both legible; only 1, 2 and 5 × 10ⁿ g labelled, never one label over another, the other ticks a gridline only), a step at the
   band's edge where the protocol steps, straight between the anchors where it is smooth, the entered values as points.
   The classic look opens a protocol in a dialog that runs no script, so it keeps the table only.
 - **An expected mortality** in % a month (`mortality_pct_month`, 0–30, on the protocol and per band, empty: none) is read
@@ -2993,11 +2993,18 @@ old it is. The SFR is then read both ways, between two bands over the weight and
 temperature. The row says the day the target is reached, the feed to it and the economic
 FCR on feed given and the economic FCR of those days. Past days are never planned from today: the estimate grows on
 recorded feedings only (a plan from a past start plans the days since as it would have, and says so). **Today is
-planned too** (the owner, 2026-11-30): a plan from today's estimate has today as its first day, the meals of today's
-ration not recorded yet counted as given (`projection.ShareDay.share_left`, the meal board's rule; the meals recorded
-today grew the estimate already), so the target day and the feed to it count today. The one rule is
-`growth.curve_from_today`, which `forecast._ahead` calls for a plan from today; the file has the start (the estimate
-now) and today's planned row on one date. A temperature
+planned too** (the owner, 2026-11-30): a plan from today's estimate has today as its first day, and plans of it exactly
+what is left of today's ration: the day's calculated ration less the feed recorded today, in kg, never below 0
+(`projection.ShareDay.left_kg`; the feed recorded today grew the estimate already; where the estimate reads no ration of
+its own, a unit with a temperature profile but no temperature measured, the ration the plan reads for today stands for
+it). So today's feed, recorded and
+planned, is the calculated ration, however it was recorded (a meal of another size, rounds that say no meals), and feed
+above the ration is never planned and never growth (Q4); the target day and the feed to it count today, and a horizon
+of N days is today and the N − 1 after it. The one rule is `growth.curve_from_today` (with `curve`'s `beyond_days`,
+the feed plan's margin past the target), which `forecast._ahead` calls for every plan from today: it takes today's
+estimate as a required, named argument, so no caller can plan from tomorrow by forgetting it. Today's expected
+mortality is counted whole beside the deaths recorded today (at 1 % a month, 0.03 % of the fish). The file has the start
+(the estimate now) and today's planned row on one date, told apart by its `row` column (`start`, `planned`). A temperature
 profile without points (stored by any path but its form, which refuses it for an active profile) stops the plan with
 its reason, naming the profile; so does a profile temperature outside the protocol's columns.
 Nothing is stored.
@@ -3005,7 +3012,7 @@ Nothing is stored.
 **Growth plan** (`/operations/production-plans/growth/<unit>/<batch>/`, the row's link; the production plans' Read) is
 the batch's curve: a row a week and the last day (date, average, fish, biomass, feed that day and to date, eaten,
 uneaten, the FCR in force with the economic one, the temperature) and **every day as a file** (`?format=csv`: English
-column names, a decimal point, ISO dates). Beside it, **Measured against the plan**: every measured point of the batch's
+column names, a decimal point, ISO dates; `row` says the start from a day planned). Beside it, **Measured against the plan**: every measured point of the batch's
 stay in the unit (its stocking, each weighing) with the estimate the weighing replaced, the difference in g and %, the
 realised bFCR since the previous point against the expected FCR on the feed given, and what the plan said for that
 day. **Plan from** chooses the start: today's estimate, or a measured point (`?from=<day>`), from which the plan is
@@ -3024,7 +3031,7 @@ weight**: the plan (solid up to today, dashed ahead of it), the measured weights
 says each one's source and sample on the pointer), the plan made again from each measured weight up to the next one
 (thin, dashed: `forecast.Segment`, each day by the protocol and profile recorded for it as the records stand now, every
 start's temperature read in one go, so the page costs the same queries whatever its number of weighings; the plan as it
-stood on a past day is still **Plan from**; a segment that cannot run is said, with its reason, in the chart's words), the target as a labelled line and the day it is reached marked. **Fish** (the expected mortality) and
+stood on a past day is still **Plan from**; a segment that cannot run is said, with its reason, in the chart's caption), the target as a labelled line and the day it is reached marked. **Fish** (the expected mortality) and
 **Biomass**, each beside what was measured (the biomass of a weighing drawn hollow: worked out). **Feed a day** (given
 and eaten, the uneaten feed tinted between them) and **Feed to date**. **FCR** (in force and on the feed given) and
 **Temperature** (a line per source: each temperature profile, the measured temperature held; a change of source
@@ -3038,14 +3045,15 @@ the new look inside the list page (`ListPage` `charts`, loaded only on a page th
 
 **Batch plan** (`/operations/production-plans/batch/?batch=<id>`, a row's batch is its link; the production plans' Read;
 `farm/harvest/batch_plan.py`): a batch chosen, every unit it is in now, each planned ahead from today's estimate by its
-own protocol and temperature profile (`forecast.forecasts(…, every=True)`: one projection walk for every unit, the plan
+own protocol and temperature profile (`forecast.forecasts(…, untargeted_days=<the horizon>)`: one projection walk for every unit, the plan
 the unit's growth plan shows from today; without a target the whole horizon), the day each reaches the target, the
 expected harvest, links to the unit's growth plan and to **Plan harvest** (the Production plans row's own); the units
 are cards, so a phone reads every figure. The **feed planned**, by feed product as the protocol's bands change feeds
 (`growth.Point.feed`, the band's feed of the day): per unit, saying what it covers (to the target on a day; up to the day
 its plan stops, and why; none planned, and why; over the horizon without a target), and for the batch in a section of
-its own, each feed from the first day any unit is given it to the last. Charts: every unit's average weight on one chart
-with the target, the batch's feed a day by feed product (a feed no unit is given that day has no value, a fast gives 0;
+its own, each feed from the first day any unit is given it to the last (its days in one column, so a phone reads the
+table without a sideways scroll). Charts: every unit's average weight on one chart with the target (five colours plain,
+then dashed, then dotted: fifteen units told apart; from the sixteenth the looks repeat, which the chart says), the batch's feed a day by feed product (a feed no unit is given that day has no value, a fast gives 0, also on a unit's first planned day;
 the days every unit fasts tinted; each feed's first, last and biggest day in words) and to date (from 0 at today), and
 the growth chart of each of the first 12 units. Feed stock, run-out
 and order dates are not here. The Production plans list filters by **unit** and by **batch** (`?unit=`, `?batch=`, kept

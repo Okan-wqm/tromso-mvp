@@ -86,7 +86,10 @@ def lines(unit, batch, target_g, found):
         'unit': unit.code, 'batch': batch.code, 'fish': fish(forecast.fish), 'weight': grams(forecast.now_g),
         'date': _day(forecast.start), 'start': start}]
     if target_g is None:
-        said.append(_('No target weight is set: the plan runs %(days)d days ahead.') % {'days': forecast.horizon_days})
+        said.append(_('No target weight is set: the plan runs %(days)d days from today, today the first.') % {
+            'days': forecast.horizon_days} if found.chosen is None else
+            _('No target weight is set: the plan runs %(days)d days after %(date)s.') % {
+                'days': forecast.horizon_days, 'date': _day(forecast.start)})
     elif forecast.reached:
         said.append(_('Target %(target)s: reached on %(date)s.') % {'target': grams(target_g),
                                                                    'date': _day(forecast.day)})

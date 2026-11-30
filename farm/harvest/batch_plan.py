@@ -21,7 +21,7 @@ from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
-from core import chartprops as C, listprops as L
+from core import chartprops as C, listprops as L, platform
 
 from .. import words
 from ..models import ProductionPlan, Tank
@@ -106,7 +106,8 @@ def parts(request, batch):
     shares = [(unit, share) for unit in units for share in (stock[unit.pk].counted if unit.pk in stock else ())
               if share.batch.pk == batch.pk]
     plan = ProductionPlan.objects.filter(batch=batch).first()
-    found = forecasts.forecasts(shares, {batch.pk: plan.target_weight_g} if plan is not None else {}, every=True)
+    found = forecasts.forecasts(shares, {batch.pk: plan.target_weight_g} if plan is not None else {},
+                                untargeted_days=platform.plan_horizon_days())
     made = []
     for unit, share in shares:
         planned = found.get((unit.pk, batch.pk))
@@ -118,10 +119,14 @@ def parts(request, batch):
     return made, plan
 
 
+LOOKS = ('line', 'dashed', 'dotted')     # a colour's looks: five colours in each, so fifteen lines told apart
+
+
 def _colour(index, offset=0):
     """A unit's or a feed's colour (1–5 in order, the feeds from another colour than the first unit's) and its style:
-    from the sixth on the colours come again, dashed."""
-    return (index + offset) % 5 + 1, 'line' if index < 5 else 'dashed'
+    the first five plain, the next five dashed, the next five dotted; from the sixteenth on the looks come again (the
+    chart says so: the cards give each unit)."""
+    return (index + offset) % 5 + 1, LOOKS[index // 5 % len(LOOKS)]
 
 
 def _reached(part):
@@ -133,11 +138,12 @@ def _reached(part):
 
 def _feed_days(made):
     """{day: {feed id: kg}} of the units' planned days, and {feed id: feed}, and the days every unit planned fasts. A unit
-    fasting is given 0 of the feed it was given before (its feed of the days around the fast), so a feed's line falls to
-    0 there; a feed no unit is given on a day has no value that day (a break, never a line drawn across)."""
+    fasting is given 0 of the feed it was given before, or, fasting before it is given any (its first planned day: a
+    harvest or transport tomorrow), of the feed it is given next: its feed of the days around the fast, so a feed's line
+    falls to 0 there; a feed no unit is given on a day has no value that day (a break, never a line drawn across)."""
     given, feeds, fasting = defaultdict(dict), {}, defaultdict(list)
     for part in made:
-        current = None
+        current = next((point.feed for point in part.points if point.feed is not None), None)
         for point in part.points:
             fasting[point.day].append(point.fasting)
             feed = point.feed or (current if point.fasting else None)
@@ -179,6 +185,8 @@ def charts(batch, made, plan):
     empty = str(words.NO_DAY_IS_PLANNED)
     more = (_('Every unit is on this chart; the first %(count)d are drawn one by one below.') % {'count': MAX_SMALL}
             if len(made) > MAX_SMALL else '')
+    repeat = (_('From the 16th unit on, the lines repeat: the cards give each unit.')
+              if len(made) > 5 * len(LOOKS) else '')
     growth = C.chart('units', _('Average weight by unit'), f"{_('Average weight by unit')} · {place}",
                      axis=C.time_axis(zone, daily=True), unit='g', value_pattern=C.pattern(_('%(value)s g')),
                      decimals=weight_decimals(min(weights)) if weights else 1, series=units, keys=keys, guides=guides,
@@ -186,7 +194,7 @@ def charts(batch, made, plan):
                      said=[(part.unit.code, f'{grams(part.forecast.now_g)} → {_reached(part)}') for part in made],
                      caption=' '.join(each for each in (
                          str(_('Every line is the plan ahead from today’s estimate, by the protocol and the temperature '
-                               'profile in force for the batch in that unit.')), str(more)) if each))
+                               'profile in force for the batch in that unit.')), str(more), str(repeat)) if each))
     # the batch's feed a day by feed product, and to date: the sums of the units' own days
     given, feeds, fasting = _feed_days(made)
     days = [day for day, _all in fasting]
@@ -238,6 +246,11 @@ def charts(batch, made, plan):
             item['range'] = [min(times), max(times)]
     return C.charts(_('The batch plan drawn: %(batch)s') % {'batch': batch.code}, items,
                     _('Point at a chart to read a day’s values.'))
+
+
+def _days(use):
+    """A feed's days, first to last, in one cell (a phone reads it without a sideways scroll: it wraps after the dash)."""
+    return _day(use.first) if use.first == use.last else f'{_day(use.first)}–{_day(use.last)}'
 
 
 def _uses_cell(part):
@@ -299,9 +312,9 @@ def props(request, context):
             'kilos': feed_kg(sum((use.kg for use in uses), 0)), 'covers': _covers(made, plan)})
         sections.append(L.section('feeds', words.FEED_BY_FEED_THE_BATCH, [
             L.column('feed', str(words.FEED)), L.column('kg', str(words.FEED_PLANNED), numeric=True),
-            L.column('from', str(words.FROM)), L.column('to', str(words.TO))], [
+            L.column('days', str(words.DAYS))], [
             L.row(f'feed-{use.feed.pk}', {'feed': L.cell(use.feed.name, strong=True), 'kg': L.cell(feed_kg(use.kg)),
-                                          'from': L.cell(_day(use.first)), 'to': L.cell(_day(use.last))})
+                                          'days': L.cell(_days(use))})
             for use in uses], lines=[] if uses else [str(words.NO_DAY_IS_PLANNED)]))
     empty = str(words.CHOOSE_A_BATCH) if batch is None else str(words.THE_BATCH_IS_IN_NO_UNIT_NOW)
     notices = [L.notice('back', 'neutral', str(words.THE_BATCH_PLAN_SAYS),

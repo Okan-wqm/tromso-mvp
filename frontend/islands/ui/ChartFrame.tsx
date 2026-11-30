@@ -8,9 +8,9 @@ export interface ChartKey {
   label: ReactNode;
   /** the categorical series colour 1..5 (--chart-s1 … --chart-s5); none: the ink (a key of every colour) */
   series?: 1 | 2 | 3 | 4 | 5;
-  /** how its series is drawn, so the key looks like it: a line (the default), dashed, thin (and dashed), points, hollow
+  /** how its series is drawn, so the key looks like it: a line (the default), dashed, dotted, thin (and dashed), points, hollow
    *  points, or a band (a tint between two lines) */
-  style?: 'line' | 'dashed' | 'thin' | 'points' | 'hollow' | 'band';
+  style?: 'line' | 'dashed' | 'dotted' | 'thin' | 'points' | 'hollow' | 'band';
 }
 
 export interface ChartFrameProps {

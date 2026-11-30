@@ -33,7 +33,7 @@ from ..templatetags.stock import fish, grams, kilos, weight_decimals
 
 START_WORDS = {PointKind.START: words.STOCKED, PointKind.WEIGHING: words.WEIGHED, PointKind.CLOSE: words.HARVESTED_OUT}
 COLUMNS = ('date', 'average_weight_g', 'fish', 'biomass_kg', 'feed_kg', 'feed_to_date_kg', 'eaten_kg', 'uneaten_kg',
-           'fcr', 'fcr_on_feed_given', 'uneaten_pct', 'temperature_c', 'temperature_source', 'fasting')
+           'fcr', 'fcr_on_feed_given', 'uneaten_pct', 'temperature_c', 'temperature_source', 'fasting', 'row')
 HALF_DAY = 12 * 3600
 
 
@@ -76,12 +76,13 @@ class Day:
 
 def days(forecast):
     """The plan of `forecast` (harvest.forecast.Forecast) a day at a time: its start (the weight and the fish then), then
-    every day ahead. The figures are the file's, rounded as it rounds them."""
+    every day planned. The figures are the file's, rounded as it rounds them; `row` tells the start ('start') from a
+    day planned ('planned'): a plan from today has both on today's date."""
     rows = [Day(forecast.start, {
         'date': forecast.start, 'average_weight_g': rounded(forecast.now_g, 4), 'fish': rounded(forecast.fish, 0),
         'biomass_kg': rounded(forecast.now_g * forecast.fish / 1000, 3), 'feed_kg': None, 'feed_to_date_kg': rounded(0, 3),
         'eaten_kg': None, 'uneaten_kg': None, 'fcr': None, 'fcr_on_feed_given': None, 'uneaten_pct': None,
-        'temperature_c': None, 'temperature_source': '', 'fasting': ''})]
+        'temperature_c': None, 'temperature_source': '', 'fasting': '', 'row': 'start'})]
     for point in (forecast.curve.points if forecast.curve is not None else ()):
         fed = not point.fasting
         rows.append(Day(point.day, {
@@ -93,7 +94,7 @@ def days(forecast):
             'uneaten_pct': rounded(point.uneaten_pct if fed else None, 2), 'temperature_c': rounded(point.temperature_c, 1),
             'temperature_source': ('' if not fed else point.temperature_from.name if point.temperature_from is not None
                                    else 'measured, held'),
-            'fasting': '' if fed else 'yes'}, point))
+            'fasting': '' if fed else 'yes', 'row': 'planned'}, point))
     return rows
 
 
@@ -221,14 +222,15 @@ def _growth(drawing):
             (words.PLAN_FROM_EACH_MEASURED_POINT, '; '.join([
                 *(_('from %(start)s, %(weight)s on %(date)s') % {
                     'start': point_label(segment.point), 'weight': grams(segment.forecast.curve.end_g),
-                    'date': _day(segment.forecast.curve.points[-1].day)} for segment in anchored),
-                *(_('from %(start)s: not drawn: %(why)s') % {
-                    'start': point_label(segment.point), 'why': segment.forecast.why or segment.forecast.curve.why}
-                  for segment in dropped)]))]
+                    'date': _day(segment.forecast.curve.points[-1].day)} for segment in anchored)]))]
     reads = [_('Thin dashed: the plan made again from each measured weight up to the next one, each day by the protocol '
                'and the temperature profile recorded for it, as the records stand now.')] if anchored else []
     if anchored and found.chosen is not None:
         reads.append(_('The plan from a past start reads the records as they stood that day.'))
+    # a segment that cannot run is said on screen, in the caption every reader sees (not only in the chart's words)
+    reads += [_('The plan from %(start)s is not drawn: %(why)s') % {
+        'start': point_label(segment.point), 'why': segment.forecast.why or segment.forecast.curve.why}
+        for segment in dropped]
     return drawing.chart(
         'growth', _('Average weight'), unit='g', value_pattern=C.pattern(_('%(value)s g')),
         decimals=weight_decimals(min(weights)) if weights else 1, series=series, keys=keys, guides=guides,

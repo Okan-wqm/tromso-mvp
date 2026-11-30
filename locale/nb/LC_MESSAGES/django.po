@@ -8446,6 +8446,9 @@ msgstr "Fra lokalitetsnummer"
 msgid "From pH"
 msgstr "Fra pH"
 
+msgid "From the 16th unit on, the lines repeat: the cards give each unit."
+msgstr "Fra den 16. enheten gjentas linjene: kortene viser hver enhet."
+
 msgid "From the backup or the system’s channel"
 msgstr "Fra reserven eller systemets kanal"
 
@@ -11559,8 +11562,12 @@ msgstr ""
 " dagene."
 
 #, python-format
-msgid "No target weight is set: the plan runs %(days)d days ahead."
-msgstr "Ingen målvekt er satt: planen går %(days)d dager framover."
+msgid "No target weight is set: the plan runs %(days)d days after %(date)s."
+msgstr "Ingen målvekt er satt: planen går %(days)d dager etter %(date)s."
+
+#, python-format
+msgid "No target weight is set: the plan runs %(days)d days from today, today the first."
+msgstr "Ingen målvekt er satt: planen går %(days)d dager fra i dag, i dag den første."
 
 msgid "No target, reagent or dosing volume is set for these fish yet."
 msgstr "Ingen mål, reagens eller doseringsvolum er satt for denne fisken ennå."
@@ -17354,6 +17361,10 @@ msgstr ""
 "Planen slik den var %(date)s: tildelingene registrert innen da (%(tables)s) og temperaturen målt "
 "innen da; ingenting som er tildelt eller målt siden teller i den."
 
+#, python-format
+msgid "The plan from %(start)s is not drawn: %(why)s"
+msgstr "Planen fra %(start)s er ikke tegnet: %(why)s"
+
 msgid "The plan from a past start reads the records as they stood that day."
 msgstr "Planen fra en tidligere start leser registreringene slik de var den dagen."
 
@@ -18912,11 +18923,11 @@ msgid "Today at the earliest; the last day of the old tank is the day before."
 msgstr "I dag på det tidligste; det gamle karets siste dag er dagen før."
 
 msgid ""
-"Today is planned too: the meals of today’s ration not recorded yet count as given; the meals "
-"recorded today grew today’s estimate already."
+"Today is planned too: today’s ration less the feed recorded today; the feed recorded today grew "
+"today’s estimate already."
 msgstr ""
-"I dag er også planlagt: måltidene i dagens rasjon som ikke er registrert ennå, regnes som gitt; "
-"måltidene registrert i dag har allerede økt dagens estimat."
+"I dag er også planlagt: dagens rasjon minus fôret registrert i dag; fôret registrert i dag har "
+"allerede økt dagens estimat."
 
 msgid "Today lists the overdue tasks, those due today and those done today."
 msgstr "I dag viser de forfalte oppgavene, dem med frist i dag og dem som er utført i dag."
@@ -21484,10 +21495,6 @@ msgstr "fra %(start)s til %(end)s"
 #, python-format
 msgid "from %(start)s, %(weight)s on %(date)s"
 msgstr "fra %(start)s, %(weight)s den %(date)s"
-
-#, python-format
-msgid "from %(start)s: not drawn: %(why)s"
-msgstr "fra %(start)s: ikke tegnet: %(why)s"
 
 #, python-format
 msgid "from %(weight)s g"

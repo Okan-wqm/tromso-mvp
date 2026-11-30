@@ -8476,6 +8476,9 @@ msgstr "Çıkış lokalitetsnummer"
 msgid "From pH"
 msgstr "Başlangıç pH"
 
+msgid "From the 16th unit on, the lines repeat: the cards give each unit."
+msgstr "16. birimden itibaren çizgiler tekrarlanır: kartlar her birimi ayrı verir."
+
 msgid "From the backup or the system’s channel"
 msgstr "Yedekten veya sistemin kanalından"
 
@@ -11590,8 +11593,12 @@ msgid ""
 msgstr "Parti için hedef ağırlık girilmemiş: her birimin planı tüm ufku kapsar ve yemi o günlerin yemidir."
 
 #, python-format
-msgid "No target weight is set: the plan runs %(days)d days ahead."
-msgstr "Hedef ağırlık belirlenmedi: plan %(days)d gün ileriye yürür."
+msgid "No target weight is set: the plan runs %(days)d days after %(date)s."
+msgstr "Hedef ağırlık belirlenmedi: plan %(date)s tarihinden sonra %(days)d gün sürer."
+
+#, python-format
+msgid "No target weight is set: the plan runs %(days)d days from today, today the first."
+msgstr "Hedef ağırlık belirlenmedi: plan bugünden itibaren %(days)d gün sürer, ilk günü bugün."
 
 msgid "No target, reagent or dosing volume is set for these fish yet."
 msgstr "Bu balıklar için henüz hedef, reaktif veya dozlama hacmi tanımlanmadı."
@@ -17400,6 +17407,10 @@ msgstr ""
 "%(date)s tarihindeki haliyle plan: o güne kadar kaydedilen atamalar (%(tables)s) ve o güne kadar "
 "ölçülen sıcaklık; sonradan atanan ya da ölçülen hiçbir şey sayılmaz."
 
+#, python-format
+msgid "The plan from %(start)s is not drawn: %(why)s"
+msgstr "%(start)s başlangıçlı plan çizilmedi: %(why)s"
+
 msgid "The plan from a past start reads the records as they stood that day."
 msgstr "Geçmiş bir başlangıçtan plan, kayıtları o günkü halleriyle okur."
 
@@ -18964,11 +18975,11 @@ msgid "Today at the earliest; the last day of the old tank is the day before."
 msgstr "En erken bugün; eski tankın son günü bir önceki gündür."
 
 msgid ""
-"Today is planned too: the meals of today’s ration not recorded yet count as given; the meals "
-"recorded today grew today’s estimate already."
+"Today is planned too: today’s ration less the feed recorded today; the feed recorded today grew "
+"today’s estimate already."
 msgstr ""
-"Bugün de planlanır: bugünkü rasyonun henüz kaydedilmemiş öğünleri verilmiş sayılır; bugün "
-"kaydedilen öğünler bugünkü tahmini zaten büyüttü."
+"Bugün de planlanır: bugünkü rasyondan bugün kaydedilen yem düşülür; bugün kaydedilen yem bugünkü "
+"tahmini zaten büyüttü."
 
 msgid "Today lists the overdue tasks, those due today and those done today."
 msgstr "Bugün; gecikmiş görevleri, bugün süresi dolanları ve bugün tamamlananları listeler."
@@ -21539,10 +21550,6 @@ msgstr "%(start)s – %(end)s"
 #, python-format
 msgid "from %(start)s, %(weight)s on %(date)s"
 msgstr "%(start)s noktasından, %(date)s tarihinde %(weight)s"
-
-#, python-format
-msgid "from %(start)s: not drawn: %(why)s"
-msgstr "%(start)s noktasından: çizilmedi: %(why)s"
 
 #, python-format
 msgid "from %(weight)s g"

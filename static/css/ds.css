@@ -676,6 +676,7 @@ a.ui-tile[data-status="warning"]:focus-visible { box-shadow: var(--ring-focus), 
    points (worked out from what was measured), a band (a tint between two lines); a key of every colour in the ink */
 .ui-chart-key:not([data-series]) { color: var(--chart-tick-ink); }
 .ui-chart-key[data-mark="dashed"]::before { background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 10px); }
+.ui-chart-key[data-mark="dotted"]::before { background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px); }
 .ui-chart-key[data-mark="thin"]::before { height: 1px; background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 6px); }
 .ui-chart-key[data-mark="points"]::before { width: 8px; height: 8px; border-radius: 50%; }
 .ui-chart-key[data-mark="hollow"]::before { box-sizing: border-box; width: 8px; height: 8px; border: 2px solid currentColor; border-radius: 50%; background: var(--surface-sheet); }

@@ -4,7 +4,7 @@
 import type { ChartKey } from './ChartFrame.js';
 import type { Envelope, Guide, Marker, QuantityAxis, Series, SeriesColour, Span } from './series-parts.js';
 
-export type ChartStyle = 'line' | 'dashed' | 'thin' | 'points' | 'hollow';
+export type ChartStyle = 'line' | 'dashed' | 'dotted' | 'thin' | 'points' | 'hollow';
 
 export interface FinishedSeries {
   key: string;
@@ -70,6 +70,7 @@ export function seriesOf(chart: FinishedChart, each: FinishedSeries): Series {
     ...(each.style === 'hollow' ? { hollow: true } : {}),
     ...(each.style === 'dashed' ? { dashed: true } : {}),
     ...(each.style === 'thin' ? { thin: true } : {}),
+    ...(each.style === 'dotted' ? { dotted: true } : {}),
     ...(each.step ? { step: true } : {}),
   };
 }

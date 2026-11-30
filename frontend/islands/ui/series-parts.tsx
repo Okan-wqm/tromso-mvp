@@ -15,6 +15,8 @@ export interface Series {
   hollow?: boolean;
   /** a line worked out again from another start (the plan re-anchored at a measured point): thin and dashed */
   thin?: boolean;
+  /** a line in its colour's third look, dotted (a batch plan's 11th to 15th unit, after the plain and the dashed) */
+  dotted?: boolean;
   /** a value held up to the next point, then a step (a feeding table read with a step at each band's edge) */
   step?: boolean;
   /** null: a gap, the line breaks there; undefined: no value of this series at that moment (another series has one) */
@@ -181,6 +183,32 @@ export function withinScale(splits: (number | null)[], lowest: number | undefine
   return splits.map((split) => (split === null || (lowest !== undefined && split < lowest) ? null : split));
 }
 
+/** Whether a split of a log-like axis (arcsinh: uPlot splits it at every 1–9 × 10ⁿ) is a 1, 2 or 5 × 10ⁿ, or 0. */
+function roundSplit(split: number): boolean {
+  if (split === 0) return true;
+  const size = Math.abs(split);
+  const mantissa = size / 10 ** Math.floor(Math.log10(size) + 1e-9);
+  return [1, 2, 5, 10].some((each) => Math.abs(mantissa - each) < 1e-6);
+}
+
+/** The labels of a log-like (arcsinh) axis that can be read (P2-3): only a 1, 2 or 5 × 10ⁿ (or 0) is labelled, and,
+ *  left to right, only one whose label clears the last labelled by `gap` px; the rest '' (uPlot keeps their gridline).
+ *  `at`: each split's x in px (NaN where uPlot has none yet: then the 1, 2 and 5 are labelled as they are); `widths`:
+ *  each label's width in px. */
+export function spacedLabels(splits: (number | null)[], texts: string[], at: number[], widths: number[], gap = 8): string[] {
+  let right = -Infinity;
+  return splits.map((split, index) => {
+    const text = texts[index] ?? '';
+    if (split === null || !text || !roundSplit(split)) return '';
+    const x = at[index] ?? NaN;
+    if (!Number.isFinite(x)) return text;
+    const half = (widths[index] ?? 0) / 2;
+    if (x - half < right + gap) return '';
+    right = x + half;
+    return text;
+  });
+}
+
 /** One line uPlot draws: a series, or the part of a series' line before or from `ahead`. */
 export interface DrawnLine {
   /** the index of its series in `series` */
@@ -195,7 +223,7 @@ export interface DrawnLine {
  *  in both so the two parts meet. Nothing is worked out: each part holds the series' own values, the other moments none. */
 export function linesOf(times: number[], series: Series[], ahead: number | undefined): DrawnLine[] {
   return series.flatMap((each, of): DrawnLine[] => {
-    if (ahead === undefined || each.points || each.dashed || each.thin) return [{ of, values: each.values, ahead: false }];
+    if (ahead === undefined || each.points || each.dashed || each.thin || each.dotted) return [{ of, values: each.values, ahead: false }];
     const part = (keep: (time: number) => boolean) => each.values.map((value, index) => {
       const time = times[index];
       return time !== undefined && keep(time) ? value : (value === undefined ? undefined : null);

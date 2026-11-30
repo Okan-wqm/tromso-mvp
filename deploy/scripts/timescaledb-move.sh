@@ -36,9 +36,10 @@
 #       5. ALTER EXTENSION timescaledb UPDATE in every database that holds it (postgres, template1 and DB_NAME on the
 #          image's own), each as the plain first command of a new session: a DO block, or anything that loads the
 #          extension first, makes PostgreSQL refuse the update ("the old version has already been loaded")
-#       6. manage.py core_rev_repair: the triggers made again as their migrations made them, every revision rebuilt
-#          (the project's check, which would name a missing trigger, core.W005, comes last in step 8: each job fails
-#          once at the update, and a job whose last run failed is a warning of its own, sensors.W002)
+#       6. manage.py core_rev_repair: the triggers made again as their migrations made them, every revision rebuilt;
+#          a trigger it could not make fails it here, by name (REVIEW-impl-7 I7-4), before the dump of step 7 (the
+#          project's whole check comes last in step 8: a job may fail once at the update, and a job whose last run
+#          failed is a warning of its own, sensors.W002)
 #       7. pg_dump on the new release                       -> BACKUP_DIR/LABEL-after-<time>.dump (a way back on the
 #          same release from now on)
 #       8. the checks (below); BACKUP_DIR/LABEL.unfinished removed
@@ -48,8 +49,9 @@
 #     new image already running, a database already on TARGET_VERSION are passed over), to the checks against that
 #     move's facts from before. The other way is back (below).
 #   sh timescaledb-move.sh close BACKUP_DIR LABEL
-#     For a move that stopped in step 8 only (the database is moved; a job had not run again with Success in time):
-#     the checks again against that move's facts, and only when they pass, the record removed. Logged, with the record,
+#     For a move that stopped in step 8 only (the database is moved; a job had not run again with Success in time, or
+#     the project's check was not quiet): the checks again against that move's facts, and only when they pass, the
+#     record removed. It needs MANAGE (the project's check), and fails at once without it. Logged, with the record,
 #     in BACKUP_DIR/LABEL-before-<time>.closed-<now>.log.
 #   sh timescaledb-move.sh back DUMP FACTS_BEFORE OLD_IMAGE NEW_IMAGE VOLUME
 #     (also BACK_NETWORK, BACK_ALIAS, MANAGE; BACK_ROOM_FACTOR, DOCKER_HOST_DRIVE)
@@ -69,8 +71,9 @@
 #       - the version is TARGET_VERSION in every database that holds the extension;
 #       - every hypertable has the rows, chunks and compressed chunks it had, and its compressed chunks are read;
 #       - every job is there (by procedure), every continuous aggregate's jobs are listed under its own name;
-#       - each scheduled job fails ONCE at the update ("cannot drop portal ... while it is being set up", SQLSTATE
-#         24000: expected), then recovers: every job is made due now and must run with Success within JOB_WAIT_SECONDS;
+#       - a scheduled job may fail once at the update ("cannot drop portal ... while it is being set up", SQLSTATE
+#         24000: expected; on some runs none does, total_failures 0), then recovers: every job is made due now and
+#         must run with Success within JOB_WAIT_SECONDS;
 #       - then `manage.py check --database default` must be quiet (MANAGE is needed here too).
 #
 # What it deletes: no data of its own (no job deletes sensor data: sensors 0017 removed the readings' retention policy,
@@ -217,9 +220,11 @@ stopped() {  # the EXIT trap of move and resume
     8.*) cat >&2 <<EOF
 
 FAIL: the move of $label stopped at: $current
-  The database is moved (steps 1 to 7 are done); a check of step 8 failed, often a job that had not yet run again
-  with Success (timescaledb_information.job_errors, job_stats, above). $state records it, and a new move is refused
-  until it is closed. Find the cause; then the checks again, which remove the record only when they pass:
+  The database is moved (steps 1 to 7 are done); a check of step 8 failed: often a job that had not yet run again
+  with Success (timescaledb_information.job_errors, job_stats, above), or the project's check not quiet (its
+  warnings above: a missing revision trigger, core.W005, needs manage.py core_rev_repair first). $state records it,
+  and a new move is refused until it is closed. Find the cause; then the checks again, which remove the record only
+  when they pass:
     $SCRIPT close $dir $label
   (JOB_WAIT_SECONDS gives the jobs more time; resume would do it too, but repeats steps 3 to 7.)
 EOF

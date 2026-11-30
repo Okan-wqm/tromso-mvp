@@ -93,7 +93,10 @@ impl Harness {
             received_at: t,
         };
         let ack = TestAck { id, log: self.log.clone(), shared: self.shared.clone() };
-        self.tx.send(Envelope { generation, qos0: false, msg, ack: Some(Box::new(ack)), room: None }).await.unwrap();
+        self.tx
+            .send(Envelope { generation, qos0: false, msg, ack: Some(Box::new(ack)), kept: None, room: None })
+            .await
+            .unwrap();
     }
 
     async fn wait_acked(&self, n: usize) {

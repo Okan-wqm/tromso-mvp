@@ -17,9 +17,9 @@
 </form>
 {% endfor %}
 {% for notice in props.notices %}
-<div class="notice{% if notice.tone == 'critical' %} notice-error{% elif notice.tone == 'warning' %} notice-warning{% endif %}" role="status">
-  {% if notice.tone == 'critical' or notice.tone == 'warning' %}{% include "icons/_icon.html" with name="alert" %}{% endif %}{{ notice.text }}{% if notice.link %} <a href="{{ notice.link.href }}">{{ notice.link.label }}</a>{% endif %}{% for link in notice.more %} · <a href="{{ link.href }}">{{ link.label }}</a>{% endfor %}
-  {# read by key: `notice.items` would be the dict's own items() #}{% with lines=notice|lookup:"items" %}{% if lines %}<ul>{% for item in lines %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}{% endwith %}
+{# the design system's notice in every tone, as the new look draws it: a frame and an icon, the info ones too (FP1-11) #}
+<div class="ui-notice" data-tone="{{ notice.tone }}" role="status">{% if notice.tone == 'critical' or notice.tone == 'warning' %}{% include "icons/_icon.html" with name="alert" %}{% else %}{% include "icons/_icon.html" with name="info" %}{% endif %}<div class="ui-notice-body">{{ notice.text }}{% if notice.link %} <a href="{{ notice.link.href }}">{{ notice.link.label }}</a>{% endif %}{% for link in notice.more %} · <a href="{{ link.href }}">{{ link.label }}</a>{% endfor %}
+  {# read by key: `notice.items` would be the dict's own items() #}{% with lines=notice|lookup:"items" %}{% if lines %}<ul>{% for item in lines %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}{% endwith %}</div>
 </div>
 {% endfor %}
 {% for line in props.lines %}<p class="panel-help">{{ line }}</p>{% endfor %}

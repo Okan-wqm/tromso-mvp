@@ -25,7 +25,7 @@ from django.utils.translation import gettext as _, ngettext
 
 from core import listprops as L, navigation
 from farm.models.site import zone_of
-from farm.templatetags.stock import DASH, fish, grams
+from farm.templatetags.stock import DASH, fish, grams, number
 
 from . import feed_plan
 from .templatetags.inventory import quantity
@@ -63,6 +63,17 @@ def drill_url(line):
     return f"{reverse('inventory:feed_plan_line', args=[line.site.pk, line.feed.pk])}"
 
 
+def nowrap(text):
+    """A short name kept on one line in a narrow column ("Grower 4", "30 kg"), in both looks: its spaces unbreaking."""
+    return str(text).replace(' ', '\u00a0')
+
+
+def target_text(grams_value):
+    """A target as it was entered, to its last decimal: 133.1 g, 140 g."""
+    exponent = Decimal(grams_value).normalize().as_tuple().exponent
+    return _('%(weight)s g') % {'weight': number(grams_value, max(-exponent, 0))}
+
+
 def growth_url(stay):
     return reverse('farm:production_plan', args=[stay.unit.pk, stay.batch.pk])
 
@@ -81,21 +92,22 @@ def row(line, href=True):
     runs_out_sub = []
     if line.below_reorder is not None:
         runs_out_sub.append(_('Below the reorder level on %(date)s') % {'date': _day(line.below_reorder)})
-    on_hand_sub = [_('Reorder level %(level)s') % {'level': quantity(line.reorder_kg)}] if line.reorder_kg else []
+    on_hand_sub = [_('Reorder level %(level)s') % {'level': nowrap(quantity(line.reorder_kg))}] if line.reorder_kg else []
     if not line.stocked:
         on_hand_sub.append(_('Never delivered to the store'))
+    elif line.on_hand <= 0 and line.needed:
+        on_hand_sub.append(_('None on hand here'))
     feed_sub = [line.feed.code]
-    if line.incomplete:
-        feed_sub.append(_('Incomplete: a batch here is not counted to its horizon'))
     status_sub = [line.why] if line.why else []
     return L.row(f'{line.site.pk}-{line.feed.pk}', {
         'site': L.cell(line.site.name),
-        'feed': L.cell(line.feed.name, href=drill_url(line) if href else None, strong=True, sub=feed_sub),
+        'feed': L.cell(nowrap(line.feed.name), href=drill_url(line) if href else None, strong=True, sub=feed_sub),
         'on_hand': L.cell(quantity(line.on_hand), sub=on_hand_sub),
         'today': L.cell(quantity(line.need_today) if line.need_today else DASH, sub=[_('meals still to give')]
                         if line.need_today else []),
         'need': L.cell(quantity(line.need_kg) if line.needed else DASH,
-                       sub=[_('to %(date)s') % {'date': _day(line.horizon)}] if line.needed else []),
+                       sub=[_('to %(date)s, the last day it is eaten') % {'date': _day(line.horizon)}]
+                       if line.needed else []),
         'left': L.cell(days_left_text(line)),
         'runs_out': L.cell(_day(line.runs_out) if line.runs_out else (_('Beyond the horizon') if line.needed
                                                                        else _('Not needed')),
@@ -109,23 +121,29 @@ def row(line, href=True):
 def rules_line(found):
     trail = navigation.trail('core.view_platformsettings', _('Platform settings'))
     return _('A batch in stock is counted until the day its target weight is reached and %(margin)d days more; a batch '
-             'without a target over %(default)d days. A warning comes %(warning)d days before the order-by day. '
-             'These are set in %(where)s.') % {'margin': found.margin_days, 'default': found.default_days,
-                                               'warning': found.warning_days, 'where': trail}
+             'without a target over %(default)d days. A delivery is to arrive %(order)d days before the stock runs '
+             'out, and a warning comes %(warning)d days before the order-by day. These are set in %(where)s.') % {
+        'margin': found.margin_days, 'default': found.default_days, 'order': found.order_margin_days,
+        'warning': found.warning_days, 'where': trail}
 
 
 def how_line():
     return _('Projected stock = on hand at the end of today − the need to that day. The need of a day is every batch’s '
              'ration that day, of the feed its protocol’s band names at the weight the production plan projects for '
              'it (fasting days give none; the expected mortality lowers the fish). Today counts the meals still to '
-             'give. Order by = the day it runs out − the feed’s delivery time.')
+             'give. Order by = the day it runs out − the feed’s delivery time − the order margin. Expired lots are '
+             'counted in the stock, and said.')
 
 
 def notices(request, plan, site_id=None):
-    """What the plan does not count, the batches counted without a target and those whose need stops early."""
-    stays = [stay for stay in plan.need.stays if site_id is None or (stay.site is not None and stay.site.pk == site_id)]
+    """What the plan does not count, the batches counted without a target and those whose need stops early: of the
+    batches the person may see (`plan.shown`); a batch in confidential work they are not in is never named."""
+    stays = [stay for stay in plan.need.stays if stay.key in plan.shown
+             and (site_id is None or (stay.site is not None and stay.site.pk == site_id))]
     said = [L.notice('orders', 'info', _('Orders not delivered yet are not counted: the store has no record of them '
-                                         'until they are received.'))]
+                                         'until they are received.')),
+            L.notice('cleaner-fish', 'info', _('The feed of cleaner fish kept beside production fish is not counted '
+                                               'yet.'))]
     gaps = [stay for stay in stays if stay.why]
     if gaps:
         said.append(L.notice('incomplete', 'critical', ngettext(
@@ -149,6 +167,12 @@ def notices(request, plan, site_id=None):
             'its end.', '%(count)d batches in units do not reach their target within the production plans’ horizon: '
             'counted to its end.', len(short)) % {'count': len(short)},
             items=[f'{stay.unit.code} · {stay.batch.code}' for stay in short]))
+    margin = [stay for stay in stays if stay.margin_why]
+    if margin:
+        said.append(L.notice('margin', 'info', ngettext(
+            'The safety margin of %(count)d batch in a unit is cut short:',
+            'The safety margin of %(count)d batches in units is cut short:', len(margin)) % {'count': len(margin)},
+            items=[f'{stay.unit.code} · {stay.batch.code}: {stay.margin_why}' for stay in margin]))
     return said
 
 
@@ -226,25 +250,40 @@ def page_props(request, plan, lines, sites, chosen, csv_url):
 
 
 def eaters_section(request, line):
-    can_open = request.user.has_perm(GROWTH)
+    """The batches in units that eat the feed here, with their kilos and days; their fish, weight and target only for
+    who may read the production plans (FP1-7); the batches in confidential work the person is not in, one anonymous
+    line of their kilos."""
+    figures = request.user.has_perm(GROWTH)
     rows = []
     for eater in line.eaters:
         stay = eater.stay
-        target = (_('%(target)s, reached on %(date)s') % {'target': grams(stay.target_g), 'date': _day(stay.reached)}
-                  if stay.reached else grams(stay.target_g) if stay.target_g is not None else _('No target'))
-        rows.append(L.row(f'{stay.unit.pk}-{stay.batch.pk}', {
-            'unit': L.cell(f'{stay.unit.code} · {stay.batch.code}', href=growth_url(stay) if can_open else None,
-                           strong=True, sub=[stay.why] if stay.why else []),
-            'fish': L.cell(fish(stay.fish)), 'weight': L.cell(grams(stay.weight_g)),
-            'target': L.cell(target), 'until': L.cell(_day(stay.end)),
-            'eats': L.cell(f'{_day(eater.first)} – {_day(eater.last)}'),
-            'kg': L.cell(quantity(eater.kg), strong=True)}))
-    return L.section('eaters', _('Batches in units that eat it'), [
-        L.column('unit', _('Unit · batch')), L.column('fish', _('Fish'), numeric=True),
-        L.column('weight', _('Average now'), numeric=True), L.column('target', _('Target')),
-        L.column('until', _('Counted to')), L.column('eats', _('Eats it')),
-        L.column('kg', _('Need of it'), numeric=True)], rows,
-        lines=[] if rows else [_('No batch in stock here eats it within the horizon.')])
+        cells = {
+            'unit': L.cell(f'{stay.unit.code} · {stay.batch.code}', href=growth_url(stay) if figures else None,
+                           strong=True, sub=[stay.why or stay.margin_why] if stay.why or stay.margin_why else []),
+            'until': L.cell(_day(stay.end)), 'eats': L.cell(f'{_day(eater.first)} – {_day(eater.last)}'),
+            'kg': L.cell(quantity(eater.kg), strong=True)}
+        if figures:
+            target = (_('%(target)s, reached on %(date)s') % {'target': target_text(stay.target_g),
+                                                               'date': _day(stay.reached)}
+                      if stay.reached else target_text(stay.target_g) if stay.target_g is not None else _('No target'))
+            cells.update({'fish': L.cell(fish(stay.fish)), 'weight': L.cell(grams(stay.weight_g)),
+                          'target': L.cell(target)})
+        rows.append(L.row(f'{stay.unit.pk}-{stay.batch.pk}', cells))
+    if line.hidden_kg:
+        hidden = {'unit': L.cell(_('Fish in confidential work'), strong=True,
+                                 sub=[_('A tank booked to confidential work you are not in: its need counts, unnamed.')]),
+                  'until': L.cell(DASH), 'eats': L.cell(DASH), 'kg': L.cell(quantity(line.hidden_kg), strong=True)}
+        if figures:
+            hidden.update({'fish': L.cell(DASH), 'weight': L.cell(DASH), 'target': L.cell(DASH)})
+        rows.append(L.row('confidential', hidden))
+    columns = [L.column('unit', _('Unit · batch'))]
+    if figures:
+        columns += [L.column('fish', _('Fish'), numeric=True), L.column('weight', _('Average now'), numeric=True),
+                    L.column('target', _('Target'))]
+    columns += [L.column('until', _('Counted to')), L.column('eats', _('Eats it')),
+                L.column('kg', _('Need of it'), numeric=True)]
+    return L.section('eaters', _('Batches in units that eat it'), columns, rows,
+                     lines=[] if rows else [_('No batch in stock here eats it within the horizon.')])
 
 
 def days_rows(line):

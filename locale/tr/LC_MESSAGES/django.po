@@ -11384,10 +11384,6 @@ msgstr "Eşleşen satır yok."
 msgid "No rows match. <a href=\"%(url)s\">Clear the search and filters</a>."
 msgstr "Eşleşen satır yok. <a href=\"%(url)s\">Aramayı ve filtreleri temizleyin</a>."
 
-#, python-format
-msgid "No safe zone: %(why)s"
-msgstr "Güvenli bölge yok: %(why)s"
-
 msgid "No samples match these filters."
 msgstr "Bu filtrelere uyan numune yok."
 
@@ -16085,6 +16081,9 @@ msgid ""
 msgstr ""
 "Alarmlar %(start)s ile %(end)s arasında denetlenmedi (alarm servisi çalışmıyordu): bu sürede "
 "hiçbir alarm açılmadı ve kimseye haber verilmedi. Çiftliğin o zamanki değerlerine bakın."
+
+msgid "The alerts could not be read."
+msgstr "Alarmlar okunamadı."
 
 msgid ""
 "The amount of a medicinal treatment is the amount used of the product; Mattilsynet asks for the "

@@ -2,10 +2,9 @@
 {% comment %} The Water section of a unit's drawer (farm.water.views.drawer): the latest value of every parameter
    measured in the last 30 days at the unit's middle sampling point (the point that stands for its water),
    worked-out values in italics, its time and age, its status for the fish in the unit now and the limits that
-   judged it; Record water sample and the unit's water history. Headed by the unit's water alerts as its monitoring card
-   says them (monitoring.read.card_reasons: every alert the card counts, by the card's own read; the card's "N more
-   alerts" opens this, REVIEW-FINAL-3 F3-2): each its
-   parameter, the value past the bound, its point and the bound. A value whose status another fresh value decided says
+   judged it; Record water sample and the unit's water history (the alerts the unit's card counts head the drawer, in a
+   section of their own: farm/_unit_drawer.html, REVIEW-FINAL-4 F4-4). A row head wraps, so the value beside it stays
+   in sight (F4-2). A value whose status another fresh value decided says
    that value visibly ("worst 20.0 · sample · <point>": farm/templatetags/water.py decided, the card's tiles' rule) and
    its own figure keeps its own colour; a value measured at another point names it (REVIEW-FINAL-2 N1).{% endcomment %}
 <section class="drawer-section">
@@ -13,7 +12,6 @@
   {% if water_point.point %}<p class="row-sub">{% blocktrans trimmed with point=water_point.point %}at {{ point }}{% endblocktrans %}</p>
   {% elif water_point.standing_said %}<p class="row-sub">{{ water_point.standing_said }}{% if water_points_url %} <a href="{{ water_points_url }}">{% trans "Sampling points" %}</a>{% endif %}</p>
   {% else %}<p class="muted">{% trans "This unit has no active middle sampling point, so no water is shown for it." %}{% if water_points_url %} <a href="{{ water_points_url }}">{% trans "Sampling points" %}</a>{% endif %}</p>{% endif %}
-  {% if water_reasons %}<ul class="wq-reasons" role="list" aria-label="{% trans "Alerts" %}">{% for status, reason in water_reasons %}{% with short=reason.brief %}<li class="wq-reason wq-{{ status }}">{% if short and short.said %}<span class="wq-reason-name">{{ short.name }}</span> <span class="wq-reason-value">{{ short.said }}</span>{% if short.place %} <span class="wq-reason-place">({{ short.place }})</span>{% endif %} <span class="wq-reason-bound">· {{ short.bound }}</span>{% else %}{{ reason }}{% endif %}</li>{% endwith %}{% endfor %}</ul>{% endif %}
   {% if water_readings %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Water" %}">
     <table class="data-table drawer-table water-drawer">

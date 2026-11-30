@@ -702,16 +702,26 @@ def _brief(reading, middle, stale):
                  label, source.judged_value, short, place, str(said))
 
 
+# A card drawn with no widget: `cards` then reads only the roll-up's sources (needs: STOCK, FEEDING, WATER, EVENTS), and no
+# template, chart, task or placement, for a page that wants the card's state alone (REVIEW-FINAL-4 F4-3).
+STATE_ONLY = resolve.Resolved(None, {'widgets': []}, resolve.PREVIEW)
+
+
 def card_reasons(unit, user, now=None):
-    """[(state key, reason)] of every alert the unit's monitoring card says, by the card's own read (`cards`: its state,
-    its rungs, its silent oxygen, what cannot be evaluated, no recent data, Over capacity, Weigh now; never a
-    data-quality note): what the unit's page the card's "N more alerts" opens heads with, so the count on the card is
-    the alerts the page names (REVIEW-FINAL-3 F3-2; a Reason keeps its Brief: its parameter, the value past the bound,
-    its point, the bound). [] when the card says no alert, or its read fails (the page says its own values)."""
+    """[(state key, reason)] of every alert the unit's monitoring card says to `user` (its sections: a person who may
+    not read the water gets the alerts their own card counts), by the card's own rule (`cards`: its state, its rungs,
+    its silent oxygen, what cannot be evaluated, no recent data, Over capacity, Weigh now; never a data-quality note),
+    read with no widget (`STATE_ONLY`: the state does not depend on the template). What the unit's drawer heads with,
+    so the count on the card is the alerts the drawer names (REVIEW-FINAL-3 F3-2, REVIEW-FINAL-4 F4-3, F4-4; a Reason
+    keeps its Brief: its parameter, the value past the bound, its point, the bound). [] when the card says no alert;
+    None when the read fails (the drawer says the alerts could not be read, never nothing; logged)."""
     try:
-        found = cards([unit], user, resolve.Choice(), ALL, now)
+        found = cards([unit], user, resolve.Choice(preview=STATE_ONLY), ALL, now)
     except Unavailable:
-        return []
+        return None
+    except Exception:                                                       # noqa: BLE001 (a drawer, not a 500)
+        logger.exception('the alerts of unit %s could not be read', unit.pk)
+        return None
     if not found or found[0].state.key not in (CRITICAL, WARNING, BLIND):
         return []
     state = found[0].state

@@ -45830,6 +45830,7 @@
         "knowledge/tests/test_extraction.py",
         "experiments/tests/test_overview.py",
         "monitoring/tests/test_bound_text.py",
+        "monitoring/tests/test_next_pages.py",
         "monitoring/tests/test_read.py",
         "monitoring/tests/test_render.py",
         "sensors/tests/test_timescale.py",

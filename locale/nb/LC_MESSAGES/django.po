@@ -11351,10 +11351,6 @@ msgstr "Ingen rader samsvarer."
 msgid "No rows match. <a href=\"%(url)s\">Clear the search and filters</a>."
 msgstr "Ingen rader samsvarer. <a href=\"%(url)s\">Fjern søket og filtrene</a>."
 
-#, python-format
-msgid "No safe zone: %(why)s"
-msgstr "Ingen trygg sone: %(why)s"
-
 msgid "No samples match these filters."
 msgstr "Ingen prøver samsvarer med disse filtrene."
 
@@ -16045,6 +16041,9 @@ msgid ""
 msgstr ""
 "Alarmene ble ikke sjekket fra %(start)s til %(end)s (alarmtjenesten kjørte ikke): ingen alarm ble"
 " utløst og ingen ble varslet i den tiden. Se på anleggets verdier fra den tiden."
+
+msgid "The alerts could not be read."
+msgstr "Varslene kunne ikke leses."
 
 msgid ""
 "The amount of a medicinal treatment is the amount used of the product; Mattilsynet asks for the "

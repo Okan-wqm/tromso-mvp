@@ -891,12 +891,8 @@ def drawer(request, unit):
     if not request.user.has_perm(VIEW):
         return {}
     point_water = read.unit_water([unit])[unit.pk]
-    # (every alert the unit's card says, by the card's own read: the page the card's "N more alerts" opens names each
-    # one the card counts: REVIEW-FINAL-2 N1, REVIEW-FINAL-3 F3-2)
-    from monitoring import read as monitoring_read
     return {
         'water_point': point_water, 'water_readings': _drawer_order(point_water),
-        'water_reasons': monitoring_read.card_reasons(unit, request.user, timezone.now()),
         # the unit's Tank › Water (owner 2026-11-24); in the classic look that address redirects to the old history
         'water_history_url': reverse('farm:tank_water', args=[unit.pk]),
         'water_record_url': _dialog_url('farm:water_record', request, unit) if request.user.has_perm(RECORD) else '',

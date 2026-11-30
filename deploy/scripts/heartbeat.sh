@@ -25,6 +25,8 @@
 # so a hung `docker compose exec` cannot silence the whole heartbeat (the monitor would only see the pings stop).
 #   probe days  no catch-up of the probe days under way for more than HEARTBEAT_CATCHUP_HOURS (6)
 #   sensors     a reading stored within HEARTBEAT_SILENCE_MINUTES (30); 0 turns it off (a farm without sensors yet)
+#   ingest      no message kept from a discarded broker session lost before it was written since the ingest started
+#               (its /healthz `kept_lost`); kept ones waiting to be written (`stripped`) are said, a warning
 #   storage     the sensor data's storage as it must be (manage.py sensors_storage --check, in the jobs service): no job
 #               deletes sensor data by age (no retention policy, no job calling drop_chunks), the rollups' refresh,
 #               compression and daily jobs there and none failing, the late limit inside their window, the readings and
@@ -173,6 +175,27 @@ if [ "$SILENCE_MINUTES" -gt 0 ]; then
     *) if [ "$age" -le "$SILENCE_MINUTES" ]; then ok "sensors: last reading $age min ago"
        else bad "sensors: last reading $age min ago, limit $SILENCE_MINUTES min"; fi ;;
   esac
+fi
+
+# The ingest's own counts (its /healthz, on its loopback: asked inside its container, as its health check asks it).
+# Messages kept from a broker session the broker discarded are the ingest's only copy until written (`stripped`: said,
+# a stop or restart of the ingest now would lose them); one lost before it was written since the ingest started
+# (`kept_lost`) is a gap in the readings no broker redelivers: a failure, until the ingest is restarted
+# (REVIEW-impl-7 I7-1).
+ingest=$(call $COMPOSE exec -T ingest bash -c \
+  'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /healthz HTTP/1.0\r\n\r\n" >&3 && cat <&3')
+kept=$(echo "$ingest" | sed -n 's/.*"stripped":\([0-9][0-9]*\).*/\1/p' | head -n 1)
+kept_lost=$(echo "$ingest" | sed -n 's/.*"kept_lost":\([0-9][0-9]*\).*/\1/p' | head -n 1)
+if [ -z "$kept" ] || [ -z "$kept_lost" ]; then
+  bad "ingest: its counts could not be read ($(echo "$ingest" | tail -n 1))"
+elif [ "$kept_lost" -gt 0 ]; then
+  bad "ingest: $kept_lost messages kept from a discarded broker session were lost before they were written since it" \
+    "started (their only copy): a gap in the readings; its log says when (restart the ingest to clear this)"
+elif [ "$kept" -gt 0 ]; then
+  ok "ingest: WARNING $kept messages kept from a discarded broker session wait to be written (their only copy):" \
+    "do not stop or restart the ingest now"
+else
+  ok "ingest: no message kept from a discarded broker session unwritten, none lost"
 fi
 
 storage=$($COMPOSE exec -T jobs python manage.py sensors_storage --check 2>&1)

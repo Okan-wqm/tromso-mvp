@@ -19,7 +19,7 @@ from django.db import transaction
 from sensors.provider import PROVIDER
 
 from ..health import withdrawal
-from ..models import ClosingBaseline, ProbeDayClosing, WithdrawalFloor
+from ..models import ClosingBaseline, ClosingCatchUp, ProbeDayClosing, WithdrawalFloor
 from ..water import services
 from .helpers import correction_window, point_of
 from .test_degree_days_sources import SourcesCase
@@ -251,11 +251,31 @@ class AcrossRunsTests(CatchUpCase):
             with self.subTest(bad=bad), self.assertRaises(CommandError):
                 call_command('close_probe_days', stdout=StringIO(), **bad)
 
+    def test_the_command_names_each_step_before_it_begins_and_says_how_long_it_took(self):
+        # Review 4, R4-7: a step the jobs' time limit cuts is rolled back and says nothing of its own; its days are
+        # said (and flushed) BEFORE it begins, so the log names the step a time-out cut, and every step's time after
+        # it, so a step growing towards the limit is seen before it reaches it.
+        out, said_before = StringIO(), []
+        real = services._close
+
+        def watched(step, *args, **kwargs):
+            said_before.append(out.getvalue())
+            return real(step, *args, **kwargs)
+
+        with mock.patch.object(services, '_close', side_effect=watched):
+            call_command('close_probe_days', stdout=out)
+        self.assertEqual(len(said_before), 6)                         # a day a step: days 6 to 1
+        self.assertRegex(said_before[0], rf'closing \S+ {self.day(6).isoformat()} \.\.\.\n$')
+        self.assertRegex(said_before[5], rf'closing \S+ {self.day(1).isoformat()} \.\.\.\n$')
+        self.assertRegex(out.getvalue(), rf'closing \S+ {self.day(1).isoformat()} \.\.\.\n  done in \d+\.\d s\n')
+        self.assertRegex(out.getvalue(), r'\nslowest step: \d+\.\d s \(\S+ \d{4}-\d\d-\d\d\)\n')
+
 
 class MidnightTests(CatchUpCase):
     """A catch-up that runs past a midnight (its budget spent, or a step failing for hours): the days it found pending
     are closed against the withdrawals as they stood when it began, and a day that became over after that is a fresh
-    closing, judged against the withdrawals as the fish were shown them that day (the review of the catch-up, R1)."""
+    closing, judged against the withdrawals as the catch-up's days left them (the review of the catch-up, R1): the
+    reference is the run that began the catch-up, had it closed every day then, followed by the normal closings."""
 
     def setUp(self):
         super().setUp()
@@ -411,3 +431,90 @@ class DuringTheCatchUpTests(CatchUpCase):
         self.assertEqual({key: floors[key] for key in (short.pk, long.pk)}, once)
         self.assertEqual(floors.get(late.pk), shown_late)
         self.assertEqual(ClosingBaseline.objects.count(), 0)
+
+    def test_a_course_recorded_during_the_catch_up_is_judged_against_its_row_read_back_at_the_next_run(self):
+        # Review 4, R4-3: the late course's row is written by the step right after it is recorded, and that step
+        # closes its day AT the cap (3 °C: not raised, no floor), while its probe row turns the days after it from
+        # counted into expected (projected at 3 °C). So the step that writes the row cannot tell the row from the
+        # withdrawal as it stands; the next run can: against its row (the days counted at the cap, closed at 10 °C)
+        # the late course is floored at the end it was shown; against how it stands then (projections met by the
+        # water) it would be freed earlier. Only a row read back, and winning over the withdrawal as it stands, holds it.
+        self.assume('10.0')
+        self.temperature(self.t1, 7, '3')
+        self.job(7)                                     # closed with no probe row: the days after it are counted
+        self.probed('3', 5)
+        self.probed('10', 4, 3, 2, 1)
+        first = services.catch_up_probe_days(self.at(1), days=1, budget=5, clock=Ticking(10))
+        self.assertEqual([closing.day for closing in first.closings], [self.day(6)])
+        late = self.treat(self.medicine('Late', degree_days=80), 7, 7)
+        shown_late = withdrawal.end_of(late, self.batch.pk).settled
+        second = services.catch_up_probe_days(self.at(1), days=1, budget=5, clock=Ticking(10))
+        self.assertEqual(([closing.day for closing in second.closings], second.floors), ([self.day(5)], []))
+        self.assertTrue(ClosingBaseline.objects.filter(treatment=late).exists())
+        services.catch_up_probe_days(self.at(1), days=1)
+        floors = {treatment_id: day for treatment_id, _batch, day, _origin in self.outcome()[1]}
+        self.assertEqual(floors, {late.pk: shown_late})
+        self.assertEqual((ClosingBaseline.objects.count(), ClosingCatchUp.objects.count()), (0, 0))
+
+
+class ExactCapTests(CatchUpCase):
+    """Review 4, R4-3: a probe day's mean keeps two decimals (0.01 °C), and it is what caps the days after it
+    (degree_days.cap): the withdrawal's measured day at 4.37 °C is kept and comes back exactly, never at a rounding
+    (4.4) that would hide the raise of the capped days to 4.40 °C. The course ends eight days ago, when the probe read
+    4.37 °C; it was silent seven days ago (closed with no row: the days after it are counted at the species' assumed
+    10 °C, capped by that day, 4.37 °C); the days since read 4.40 °C. (A sample keeps one decimal: ExactValuesTests.)"""
+
+    def setUp(self):
+        super().setUp()
+        self.assume('10.0')
+        self.probed('4.37', 8)
+        self.job(8)
+        self.job(7)
+        self.probed('4.40', 6, 5, 4, 3, 2, 1)
+        self.treatment = self.treat(self.medicine(degree_days=40), 8, 8)   # shown ending after today
+        self.counted = self.held()[0].accrual.values
+        self.assertEqual(set(self.counted.values()), {Decimal('4.37')})
+
+    def test_each_way_and_across_runs(self):
+        at_once = self.assert_the_same_each_way()[0]
+        with self.assertRaises(Killed):
+            services.catch_up_probe_days(self.at(1), days=1, budget=1000, clock=Cut())
+        kept = ClosingBaseline.objects.get(treatment=self.treatment)
+        self.assertEqual(set(kept.accrual['values'].values()), {'4.37'})
+        self.assertEqual(withdrawal.from_kept(kept.settled, kept.accrual).accrual.values, self.counted)
+        services.catch_up_probe_days(self.at(1), days=2)
+        self.assertEqual(self.outcome(), at_once)
+
+
+class EndedUnclosedTests(CatchUpCase):
+    """Review 4, R4-5: a catch-up whose days no place's clock has pending any more ends (its days and its baselines
+    removed), and what is pending then is a catch-up of its own. Its days closed another way, that is quiet; a day of
+    its own NOT closed (its clock has no place any more: a site's time zone was changed during it) is said loudly, in
+    the log and in the command's output: the clock, the days left unclosed and the baselines dropped."""
+
+    def setUp(self):
+        super().setUp()
+        self.probed('4', 7)
+        self.job(7)
+        self.clock = ProbeDayClosing.objects.get().timezone
+
+    def test_a_catch_up_ended_with_days_of_its_own_not_closed_is_said(self):
+        ClosingCatchUp.objects.create(timezone='America/Halifax', through=self.day(3))
+        out = StringIO()
+        with self.assertLogs('farm.water.services', 'ERROR') as logged:
+            call_command('close_probe_days', stdout=out)
+        [line] = logged.output
+        for part in ('America/Halifax', f'through {self.day(3).isoformat()}', 'none closed', '0 baselines dropped'):
+            self.assertIn(part, line)
+        self.assertIn(f'America/Halifax through {self.day(3).isoformat()} (none closed)', out.getvalue())
+        self.assertEqual(ClosingCatchUp.objects.count(), 0)
+        self.assertEqual(sorted(ProbeDayClosing.objects.filter(timezone=self.clock).values_list('day', flat=True)),
+                         [self.day(n) for n in range(7, 0, -1)])    # the places' own days: a catch-up of their own
+
+    def test_a_catch_up_whose_days_were_closed_another_way_ends_quietly(self):
+        ClosingCatchUp.objects.create(timezone=self.clock, through=self.day(7))
+        out = StringIO()
+        with self.assertNoLogs('farm.water.services', 'ERROR'):
+            call_command('close_probe_days', stdout=out)
+        self.assertNotIn('not closed', out.getvalue())
+        self.assertEqual(ClosingCatchUp.objects.count(), 0)

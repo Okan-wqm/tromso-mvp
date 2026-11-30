@@ -135,9 +135,11 @@ snapshot_open() {  # opens the holder: a session in a read-only repeatable-read 
   # The holder reads its statements from a pipe (fd 3 of this shell, closed by snapshot_close or by this shell's end,
   # which ends the session and its transaction with it) and must stay open until every reader has imported the snapshot.
   # Right after the export it takes ACCESS SHARE on every table and chunk, as pg_dump does: a chunk the retention drops
-  # or a compression rewrites while the counts run then waits for the dump instead of failing it; a lock it cannot
-  # have within 50 s (inside the 60 s wait below) fails it, so it never lingers holding the locks it had. Its files in
-  # /tmp go with this shell, whatever ends it.
+  # or a compression rewrites while the counts run then waits for the dump instead of failing it. The whole lock block
+  # has 50 s (statement_timeout, inside the 60 s wait below): tables it could not lock by then fail it, so it never
+  # outlives the dump that gave up on it, holding the locks it had. A lock_timeout alone bounded each LOCK, not the
+  # block: one table had after 40 s and the next waited for, the holder lived on past the wait (review 4, R4-1;
+  # deploy/ci/stack.sh, backup_locked). Its files in /tmp go with this shell, whatever ends it.
   holder_in=/tmp/dump-holder.$$ holder_out=/tmp/dump-holder.$$.out
   trap 'rm -f "$holder_in" "$holder_out"' EXIT
   rm -f "$holder_in" "$holder_out"
@@ -149,13 +151,14 @@ snapshot_open() {  # opens the holder: a session in a read-only repeatable-read 
   cat >&3 <<'SQL'
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SELECT pg_export_snapshot();
-SET LOCAL lock_timeout = '50s';
+SET LOCAL statement_timeout = '50s';
 DO $$ DECLARE t text; BEGIN
   FOR t IN SELECT format('%I.%I', n.nspname, c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
            WHERE n.nspname IN ('public', '_timescaledb_internal') AND c.relkind IN ('r', 'p') LOOP
     EXECUTE 'LOCK TABLE ' || t || ' IN ACCESS SHARE MODE';
   END LOOP;
 END $$;
+SET LOCAL statement_timeout = 0;
 SELECT 'locked';
 SQL
   snapshot="" locked=""

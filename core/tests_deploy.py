@@ -127,3 +127,27 @@ class SecretsTests(SimpleTestCase):
         for host in hosts:
             with self.subTest(host=host):
                 self.assertTrue(host.endswith('.invalid'), host)
+
+
+class IngestStopTests(SimpleTestCase):
+    """REVIEW-impl-7 I7-2: the ingest's clean stop (sensors-ingest/src/supervisor.rs `run`: the wait for the messages
+    kept from a discarded broker session, the writer's final commit and acknowledgements, the DISCONNECTs) runs under
+    one deadline, STOP_BUDGET, which ends inside the stop_grace_period Docker gives the container before its SIGKILL,
+    in the farm's compose file and in the development one, with 10 s to spare (the signal's handling, the exit). A
+    SIGKILL in the middle of the final commit loses the kept messages (their only copy) and has the broker redeliver
+    what was committed."""
+
+    def test_the_ingests_stop_budget_ends_inside_its_grace_in_both_compose_files(self):
+        source = (BASE / 'sensors-ingest' / 'src' / 'supervisor.rs').read_text(encoding='utf-8')
+        found = re.search(r'^pub const STOP_BUDGET: Duration = Duration::from_secs\((\d+)\);$', source, re.M)
+        self.assertIsNotNone(found, 'supervisor.rs names no STOP_BUDGET')
+        budget = int(found.group(1))
+        blocks = {'deploy/compose.yml': services()['ingest'],
+                  'docker-compose.yml': re.search(r'^  sensors-ingest:\n((?:    .*\n|[ \t]*#.*\n|\s*\n)*)',
+                                                  (BASE / 'docker-compose.yml').read_text(encoding='utf-8'),
+                                                  re.M).group(1)}
+        for name, block in blocks.items():
+            with self.subTest(compose=name):
+                grace = re.search(r'^    stop_grace_period: (\d+)s$', block, re.M)
+                self.assertIsNotNone(grace, f'{name}: the ingest has no stop_grace_period')
+                self.assertLessEqual(budget + 10, int(grace.group(1)))

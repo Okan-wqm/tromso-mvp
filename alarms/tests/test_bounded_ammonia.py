@@ -42,9 +42,10 @@ class BoundedAmmoniaAlarmTests(WaterTestCase):
         self.passes(-2990, -2989, -2930)
         self.assertEqual(self.criticals(), ['open'])
         self.sample(self.t1, hours=30, **GOOD)
-        reading = read_water.unit_water([self.t1], self.now - timedelta(minutes=1790))[self.t1.pk].get(NH3)
+        # (the first bad value stays fresh, and so decides the status, until its temperature ends 24 h after it)
+        reading = read_water.unit_water([self.t1], self.now - timedelta(minutes=1500))[self.t1.pk].get(NH3)
         self.assertEqual((reading.judged, reading.inputs_until['salinity_ppt']), (Status.OK, None))   # on its bounds
-        self.passes(-1790, -1789, -1730, -1670, -1190)
+        self.passes(-1500, -1499, -1440, -1380, -900)
         self.assertEqual(self.criticals(), ['returned'])
         self.sample(self.t1, hours=10, **BAD)
         self.passes(-590, -589, -530)

@@ -108,8 +108,8 @@ class OxygenBoundsTests(SourcesCase):
         water = self.latest()
         self.assert_own_rows_only(water)
         measured = water.get(MG_L)
-        self.assertEqual((measured.judged, measured.refusal),
-                         (Status.UNEVALUATED, str(messages.limit_in_other_unit(PCT, messages.NO_TEMPERATURE_AT_ITS_TIME))))
+        self.assertEqual((measured.judged, measured.refusal),                # its own mg/L row judged it (R4-4)
+                         (Status.UNEVALUATED, str(messages.limit_unchecked(PCT, messages.NO_TEMPERATURE_AT_ITS_TIME))))
         self.assertEqual((water.get(PCT).value, water.get(PCT).judged), (None, Status.NOT_MEASURED))
 
     def test_a_percent_past_its_mg_l_row_with_a_percent_row_beside_it_is_critical_everywhere(self):

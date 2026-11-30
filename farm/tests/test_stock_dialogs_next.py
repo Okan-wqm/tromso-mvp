@@ -5,7 +5,7 @@ the same form, view and address as the classic dialog, on THE test world (world(
 its classic dialog says in three languages (core.pagesays), opens no classic dialog, and saves, or says why not, through
 the new page."""
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from core.island_props import keep, props_of
@@ -110,3 +110,21 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         props = self.assert_dialog_says_all('treatment-fast', reverse('farm:treatment_record'), {'unit': str(self.tank.pk)},
                                             languages=('en',), keep=(), ignore={'Before handling'})
         self.assertTrue(any(block['kind'] == 'notices' for block in props['intro']))
+
+
+class HandlingContractTests(SimpleTestCase):
+    """Every kind of handling check a dialog's form carries (`form.handling`: a unit's Assessment, a treatment's over its
+    units) answers what the handling panel of either look asks of it: the classic template reads a missing one as empty,
+    the new look's builder (farm/dialogs.py _handling) raised a server error (TreatmentHandling had no second_person)."""
+
+    ASKED = ('warnings', 'notes', 'fingerprint', 'second_person', 'messages')
+
+    def test_every_handling_check_answers_the_panels_questions(self):
+        from dataclasses import fields
+
+        from farm.handling.check import Assessment
+        from farm.health.services import TreatmentHandling
+        for kind in (Assessment, TreatmentHandling):
+            answers = {field.name for field in fields(kind)} | set(dir(kind))
+            with self.subTest(kind=kind.__name__):
+                self.assertEqual([name for name in self.ASKED if name not in answers], [])

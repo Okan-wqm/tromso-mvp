@@ -68,9 +68,13 @@ class ConductivityProvesSaltTests(SourcesCase):
         self.assertEqual((reading.through.value, reading.judged), (D('5.87'), Status.CRITICAL))
 
     def test_ordinary_fresh_water_keeps_its_0(self):
-        """1 000 µS/cm (PSS-78 0.49 ‰), and 9 000 (5.02 ‰, just at the line) against 8 000 (below it)."""
+        """The line at 2 ‰ (review 7, R7-3): 1 000, 1 500 and 3 000 µS/cm (PSS-78 0.49, 0.75 and 1.56 ‰: ordinary and
+        hard fresh water) and 3 500 (1.83 ‰) keep fresh water's 0; 3 800 (2.00 ‰, at the line) and 4 000 (2.11 ‰) take
+        the conductivity's salinity."""
         for minutes, (conductivity, salinity, source) in enumerate((
-                ('1000', D(0), 'fresh_water'), ('8000', D(0), 'fresh_water'), ('9000', D('5.0'), 'conductivity'))):
+                ('1000', D(0), 'fresh_water'), ('1500', D(0), 'fresh_water'), ('3000', D(0), 'fresh_water'),
+                ('3500', D(0), 'fresh_water'), ('3800', D('2.0'), 'conductivity'),
+                ('4000', D('2.1'), 'conductivity'))):
             with self.subTest(conductivity=conductivity):
                 sample = self.record(60 * (minutes + 1), oxygen_saturation_pct='58.0', temperature_c='12.0',
                                      conductivity_25_us_cm=conductivity)
@@ -78,11 +82,19 @@ class ConductivityProvesSaltTests(SourcesCase):
                                  (salinity, source))
 
     def test_the_ammonia_takes_it_too(self):
+        """Review 7, R7-2 (the coordinator's decision): a unit marked fresh whose own conductivity proves salt is one salt
+        was added to: its NH₃ is worked out as salt-added water (Rule S, the safe side). TAN 2.0 mg/L, pH 7.5, 12 °C,
+        17 000 µS/cm is 0.0136 mg/L, a warning (main's value, and the value once the unit is marked salt added), never
+        0.0113 OK on the sea path."""
         self.limit(NH3, critical_high='0.025', warning_high='0.0125')
-        self.sample(hours=1, tan_mg_l='0.500', ph='7.50', temperature_c='12.0', conductivity_25_us_cm='17000')
+        self.sample(hours=1, tan_mg_l='2.000', ph='7.50', temperature_c='12.0', conductivity_25_us_cm='17000')
         nh3 = self.latest().get(NH3)
         self.assertIsNotNone(nh3.inputs_until[SALINITY])
         self.assertIn(str(messages.CONDUCTIVITY_SAYS_SALT), nh3.note)
+        self.assertEqual((nh3.value, nh3.judged), (D('0.0136'), Status.WARNING))
+        Tank.objects.filter(pk=self.t1.pk).update(water_origin=Tank.WaterOrigin.SALT_ADDED)
+        flagged = self.latest().get(NH3)
+        self.assertEqual((flagged.value, flagged.judged), (nh3.value, Status.WARNING))
 
     def test_beyond_pss78_no_salinity_and_no_0(self):
         """N1: 70 000 µS/cm is 47.9 ‰ by PSS-78, beyond its 42: no salinity from it, and fresh water's 0 is not taken
@@ -90,6 +102,7 @@ class ConductivityProvesSaltTests(SourcesCase):
         self.sample(hours=1, oxygen_saturation_pct='58.0', temperature_c='12.0', conductivity_25_us_cm='70000')
         reading = self.latest().get(PCT)
         self.assertIsNotNone(reading.through.bounds)
+        self.assertEqual(reading.through.bounds_why, str(messages.CONDUCTIVITY_BEYOND_PSS78))      # review 7, N4
         with self.assertRaises(ValidationError) as caught:
             self.record(oxygen_saturation_pct='58.0', temperature_c='12.0', conductivity_25_us_cm='70000')
         self.assertIn(SALINITY, caught.exception.message_dict)
@@ -225,12 +238,18 @@ class CountedOnTheValuesDayTests(WaterTestCase):
                                         cause='unknown')
         Tank.objects.filter(pk=self.t2.pk).update(status=Tank.Status.FALLOW)
 
-    def test_the_value_of_yesterday_counts_the_units_of_yesterday(self):
+    def test_the_rule_counts_on_the_day_it_is_asked(self):
         from ..stock.dates import local_today
         context = read.Context([self.mid1], self.now - read.WINDOW)
         today = local_today()
         self.assertEqual((context.salinity_serves(self.mid1, self.ras.pk, today - timedelta(days=1)),
                           context.salinity_serves(self.mid1, self.ras.pk, today)), (False, True))
+        # the refusal of yesterday's value names the unit that kept the loop mixed then (review 7, N2)
+        self.assertEqual(context._salinity_refused(self.mid1, today - timedelta(days=1)),
+                         str(messages.salinity_not_assumed(7, ['T-01'], ['T-02'])))
+
+    def test_the_value_of_yesterday_counts_the_units_of_yesterday(self):
+        """Only through the read's own path (no new argument: red by its assertion on the code before; review 7, N5)."""
         self.sample(self.loop, hours=30, salinity_ppt='3.0')
         self.sample(self.t1, hours=26, tan_mg_l='0.500', ph='7.00', temperature_c='12.0')      # yesterday's
         nh3 = self.unit_water(Tank.objects.get(pk=self.t1.pk)).get(NH3)
@@ -265,3 +284,77 @@ class StateTheWaterFlowTests(WaterTestCase):
         said = context._salinity_refused(self.mid1)
         self.assertEqual(said, str(messages.salinity_not_assumed(7, ['T-02'], (), ['R1'])))
         self.assertIn('state the water flow of R1', said)
+
+
+class OwnConductivityOutranksTests(SourcesCase):
+    """Review 7, R7-1: a unit marked fresh water given a salt bath nobody flagged (58 % at 12 °C, 17 000 µS/cm typed in
+    the same row: 9.99 ‰ by PSS-78, 5.87 mg/L, critical): its own conductivity outranks a salinity its system or its
+    loop serves and an older salinity of its own, at the write door, on the read and live alike."""
+
+    def setUp(self):
+        super().setUp()
+        self.limit(MG_L, critical_low='6', warning_low='7')
+
+    def record(self, point, **values):
+        return services.record(self.user, point=point, measured_at=self.now - timedelta(seconds=5), source='manual',
+                               values={code: D(value) for code, value in values.items()}, require_basis=True)
+
+    def assert_bath(self, point):
+        sample = self.record(point, oxygen_saturation_pct='58.0', temperature_c='12.0', conductivity_25_us_cm='17000')
+        self.assertEqual((sample.oxygen_basis_salinity_ppt, sample.oxygen_basis_salinity_source),
+                         (D('10.0'), 'conductivity'))
+        reading = self.latest(point).get(PCT)
+        self.assertEqual((reading.through.value, reading.judged), (D('5.87'), Status.CRITICAL))
+
+    def test_a_flow_through_intake_probe(self):
+        """The owner's flow-through system with one salinity probe on its intake, reading 0.1 ‰ (R6-4 serves it)."""
+        ft = System.objects.create(name='FT 1', code='F1', site=self.bergen, production_department=self.hall,
+                                   type=System.Type.FLOW_THROUGH)
+        t3 = make_unit('T-03', self.hall, system=ft)
+        self.stock(t3)
+        mid3 = point_of(t3)
+        key = (sources.SYSTEM, ft.pk)
+        for item in (self.value(SALINITY, 0.1, channel_no=9),):
+            self.provider.now_values.setdefault(key, {}).setdefault(SALINITY, []).append(item)
+            self.provider.history.setdefault(key, {}).setdefault(SALINITY, []).append(item)
+        self.assertEqual(self.latest(mid3).get(SALINITY).value, D('0.1'))          # it serves T-03
+        self.assert_bath(mid3)
+        # and live: the tank's own probes, the same 5.87 critical
+        self.on(mid3, self.value(PCT, 58.0, seconds=1, channel_no=3),
+                self.value(TEMPERATURE, 12.0, seconds=1, channel_no=4), self.value(COND, 17000.0, seconds=1, channel_no=5))
+        live = read.latest([mid3], now=self.now + timedelta(seconds=1))[mid3.pk].get(PCT)
+        self.assertEqual((live.through.value, live.judged), (D('5.87'), Status.CRITICAL))
+
+    def test_a_loop_points_salinity(self):
+        System.objects.filter(pk=self.ras.pk).update(type=System.Type.RAS)
+        self.stock(self.t1)
+        self.stock(self.t2)
+        self.sample(self.loop, hours=2, salinity_ppt='0.3')
+        self.assert_bath(self.mid1)
+
+    def test_an_older_own_salinity(self):
+        """T-01's own 0.2 ‰ typed three days before the bath; one typed after the conductivity still wins."""
+        self.stock(self.t1)
+        self.sample(self.t1, hours=72, salinity_ppt='0.2')
+        self.assert_bath(self.mid1)
+        self.sample(self.t1, hours=0.0005, salinity_ppt='9.5')                # measured after it: the newer wins
+        later = services.record(self.user, point=self.mid1, measured_at=self.now, source='manual',
+                                values={PCT: D('58.0'), TEMPERATURE: D('12.0')}, require_basis=True)
+        self.assertEqual(later.oxygen_basis_salinity_ppt, D('9.5'))
+
+
+class UncompensatedProbeNoteTests(SourcesCase):
+    """Review 7, R7-5 (b): a probe's conductivity "at 25 °C" beside a typed one at the same point, at 12 °C: about 0.74×
+    it, as an in-situ value would be: a data-quality note, never a change of value."""
+
+    def test_a_probe_that_looks_uncompensated_is_said(self):
+        self.sample(hours=1, temperature_c='12.0', conductivity_25_us_cm='20000')
+        self.on(self.mid1, self.value(COND, 14800.0), self.value(TEMPERATURE, 12.0, channel_no=2))
+        reading = self.latest().get(COND)
+        self.assertEqual(reading.value, D('14800'))
+        self.assertIn('check that the probe sends its value compensated to 25', reading.note)
+
+    def test_a_compensated_probe_is_not_said(self):
+        self.sample(hours=1, temperature_c='12.0', conductivity_25_us_cm='20000')
+        self.on(self.mid1, self.value(COND, 19900.0), self.value(TEMPERATURE, 12.0, channel_no=2))
+        self.assertNotIn('compensated to 25', self.latest().get(COND).note)

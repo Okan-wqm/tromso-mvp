@@ -555,7 +555,8 @@ class OneRuleTests(ReplayCase):
     def test_the_rule_of_the_systems_salinity_costs_the_same_for_any_range(self):
         """Review 6 of water-owner-keys, N4: the replay and the trail read the rule of the system's salinity once per
         request (`water_read.system_salinity_rule`: one Context, its answer per day kept), never per frame, hour or
-        day: a range of 40 hours over two days asks the database as often as one of 3 hours."""
+        day: a range of 40 hours over two days asks the database as often as one of 3 hours. (A guard: it passes on the
+        code before the rule was answered per day too, which asked it once; review 7, N5.)"""
         from sensors import trail
         hour = timedelta(hours=1)
 

@@ -72,7 +72,10 @@ class SystemProbeTests(SourcesCase):
         """The reviewer's numbers: the bath's own 10 ‰ (its conductivity, 17 000 µS/cm, typed two hours ago: PSS-78
         9.99 ‰), the system's 0.3 ‰ live: 58 % at 12 °C is 5.87 mg/L, critical, typed (its stored basis, from its
         conductivity typed in the row) and live (its worked-out other unit), never 6.24 OK (review 6, N2: the bath's
-        salinity from its own conductivity, so the system's 0.3 ‰ is the only salinity measured as such)."""
+        salinity from its own conductivity, so the system's 0.3 ‰ is the only salinity measured as such). A bath's typed
+        salinity is tested in farm/tests/test_oxygen_bounds.py (the fully salted loop) and test_salt_added_salinity.py
+        (with a measured salinity everything is worked out); an unflagged bath beside a served system salinity in
+        farm/tests/test_salinity_followups.py OwnConductivityOutranksTests (review 7, R7-1, N5)."""
         exact = mg_l(58, 12, 10)
         self.assertEqual(exact.quantize(D('0.01')), D('5.87'))
         self.assertGreater(mg_l(58, 12, D('0.3')), 6)

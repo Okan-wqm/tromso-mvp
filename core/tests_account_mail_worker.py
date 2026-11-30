@@ -19,6 +19,7 @@ from django.utils import timezone
 from . import accountmail
 from .models import AccountMail, AuditLog
 from .tests import user_data
+from .testing import until
 from .tests_account_mail import BASE, REFUSED
 
 User = get_user_model()
@@ -83,15 +84,6 @@ class WorkerCase(TransactionTestCase):
     def ended(self, thread, what):
         thread.join(timeout=WAIT)
         self.assertFalse(thread.is_alive(), f'not within {WAIT} s: {what}')
-
-    def until(self, condition, what):
-        """Waits until `condition()` is true; returns what it gave. `what`: the words of what was waited for, or a
-        function that gives them (with what was seen instead)."""
-        deadline = time.monotonic() + WAIT
-        while not (found := condition()) and time.monotonic() < deadline:
-            time.sleep(0.01)
-        self.assertTrue(found, f'not within {WAIT} s: {what() if callable(what) else what}')
-        return found
 
     def at_the_mail_server(self):
         self.reached(WaitingBackend.started, 'a mail reached the mail server')
@@ -204,7 +196,7 @@ class AfterTheRequestTests(WorkerCase):
                                        "WHERE datname = current_database() AND pid <> pg_backend_pid()")
                         seen[:] = cursor.fetchall()
                         return sum(1 for row in seen if row[1] == 'Lock') == 2
-                    self.until(waiting, lambda: f'both lookups wait for the lock on the account\'s row; seen: {seen}')
+                    until(waiting, WAIT, lambda: f'both lookups wait for the lock on the account\'s row; seen: {seen}')
             for one in workers:
                 self.ended(one, 'a lookup that waited for the account\'s row')
         self.assertEqual((outcomes(), len(WaitingBackend.sent)), (['sent'], 1))

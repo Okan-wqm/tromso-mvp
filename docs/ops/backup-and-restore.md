@@ -168,12 +168,22 @@ Onto a new or rebuilt server, or into a throwaway server to test (do this at ins
    dc --profile ops run --rm -u root --entrypoint sh restore -c \
      'cp -a /backups/restore/media-ro/. /srv/media/ && chown -R 10002:10002 /srv/media'
    ```
-6. Start everything: `dc up -d`. The release step finds every migration applied (or applies the newer release's).
-   Then `sh scripts/check-roles.sh`, `dc run --rm manage python manage.py check --database default` (quiet: the
-   alarms' two queues, alarms.W001 and W002, among the others), sign in, look at the newest records.
+6. Start it: `dc up -d`. On **a throwaway server that tests the restore**, its `farm.env` first gets
+   ```
+   COMPOSE_FILE=compose.yml:restore-test.yml
+   ```
+   (and no `ALARM_DEADMAN_URL`), from step 1 on: every `dc` there then reads `deploy/restore-test.yml` too, which
+   keeps the alarm worker out of the stack for good (a plain `dc up -d` leaves it out; one that names it starts a
+   container that refuses at once, saying why) and empties the dead man. A copy's
+   worker would ask the farm's dead man and keep it quiet while the farm's own worker is dead, and, once a transport is
+   connected, tell the people on call of a copy's stale data ("The alarms were not checked from ... to ..."). The farm's
+   own server, rebuilt, has no such line. The release step finds every migration applied (or applies the newer
+   release's). Then `sh scripts/check-roles.sh`, `dc run --rm manage python manage.py check --database default`
+   (quiet: the alarms' two queues, alarms.W001 and W002, among the others), sign in, look at the newest records.
 
-On a busy database the counts were taken a moment before the dump: a few rows of the busiest tables may differ, and
-the differences are printed. A restore test on a quiet copy must show none.
+The counts are taken in the dump's own snapshot (`agent.sh dump`: one session holds a read-only transaction and exports
+its snapshot, the counts and `pg_dump --snapshot` both read it), so they are the dump's rows exactly, however busy the
+farm was meanwhile: any difference `verify-counts` prints is a loss, never noise.
 
 ## Restore to a moment (point in time)
 
@@ -202,7 +212,8 @@ plus the archived WAL up to it.
 
 ## Proved
 
-`.github/workflows/go-live-stack.yml` does all of this on every run, with synthetic data: a backup shipped to a
-repository folder, restored into a second installation with every table's row count equal and every migration
-applied, and a point-in-time restore that finds a row written after the base backup (`deploy/ci/stack.sh`, steps
-`backup`, `restore`, `pitr`).
+`.github/workflows/go-live-stack.yml` does all of this on every run, with synthetic data: a backup taken while every
+service runs and a writer adds readings, shipped to a repository folder, restored into a second installation with every
+table's row count equal to the dump's and every migration applied, and a point-in-time restore that finds a row written
+after the base backup (`deploy/ci/stack.sh`, steps `backup`, `restore`, `pitr`). The restore installation never starts
+an alarm worker.

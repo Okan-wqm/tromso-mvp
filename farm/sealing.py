@@ -49,3 +49,6 @@ def declare_all():
     declare(m.ProbeDayClosing, mode=EXEMPT, reason='A day closed on one clock for every place: a date and a time zone, '
                                                    'no unit, system or fish.')
     declare(m.WithdrawalFloor, via=('treatment', 'batch'))
+    declare(m.ClosingBaseline, via=('treatment', 'batch'))
+    declare(m.ClosingCatchUp, mode=EXEMPT, reason='The days a catch-up of probe days began with on one clock: a date '
+                                                  'and a time zone, no unit, system or fish.')

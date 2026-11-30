@@ -13,7 +13,7 @@ from .feeding_protocol import FeedingProtocol, ProtocolAssignment, ProtocolBand,
 from .temperature_profile import TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint
 from .handling import HandlingAcknowledgement, HandlingRule, WithdrawalAcknowledgement
 from .harvest import HandlingPlanItem, HarvestRecord, ProductionPlan, SlaughterFacility
-from .health import HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Treatment, WithdrawalFloor
+from .health import ClosingBaseline, ClosingCatchUp, HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Treatment, WithdrawalFloor
 from .production_department import ProductionDepartment
 from .site import Site, SiteContact
 from .species import Species
@@ -31,5 +31,5 @@ __all__ = [
     'ProtocolBand', 'ProtocolRate', 'SamplingPoint', 'Site', 'SiteContact', 'SlaughterFacility', 'Species', 'StockMovement',
     'StockOperation', 'Supplier', 'SupplierContact', 'System', 'Tank', 'Treatment', 'WaterFreshness', 'WaterLimit',
     'TemperatureProfile', 'TemperatureProfileAssignment', 'TemperatureProfilePoint', 'WaterMeasurement', 'WeightSource',
-    'WithdrawalAcknowledgement', 'ProbeDay', 'ProbeDayClosing', 'WithdrawalFloor',
+    'WithdrawalAcknowledgement', 'ProbeDay', 'ProbeDayClosing', 'WithdrawalFloor', 'ClosingBaseline', 'ClosingCatchUp',
 ]

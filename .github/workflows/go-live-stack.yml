@@ -2,10 +2,15 @@
 # throwaway runner as a farm's server runs it, then checked from outside (deploy/ci/stack.sh, one step each):
 #   roles    the app role refused DDL and TRUNCATE, the ingest and backup roles held to theirs
 #   data     the first admin, a development tool refused, synthetic data (the HR demonstration company by the stack's
-#            own seeder on its marked database, 60 days of readings, compressed chunks)
+#            own seeder on its marked database, a probe on a loop, 60 days of its readings, compressed chunks)
+#   catchup  the probe days of those 60 days closed by one run of the jobs' closing, a day per transaction, timed
 #   smoke    HTTPS, redirects, headers, hashed static files and their cache, sign-in, every reachable page, rate limit
+#   heartbeat  the outside heartbeat green, and red for each real failure made (the WAL archiver, a job of the jobs'
+#            loop, a failed, a late and an overlong TimescaleDB job), then green again
+#   alarms   the alarm worker as the app role: healthy, the stack's own alarms raised, stopped and seen, its gap said
 #   mqtt     the broker's TLS listener with client certificates and per-device passwords
-#   backup   dump, base backup, archived WAL, encrypted and shipped to the "off-server" repository (a runner folder)
+#   backup   dump (its row counts in its own snapshot, a writer busy meanwhile), base backup, archived WAL, encrypted and
+#            shipped to the "off-server" repository (a runner folder)
 #   restore  a second installation restored from the repository, every table's row count equal, migrations applied
 #   pitr     a third server replayed from the base backup and the WAL: the row written after the base backup is there
 # By hand only, never on a pull request: dispatched on its own once this file is on the default branch
@@ -95,10 +100,14 @@ jobs:
         run: bash deploy/ci/stack.sh network
       - name: Synthetic data
         run: bash deploy/ci/stack.sh data
+      - name: Probe days closed after 60 days without the jobs, one run, timed
+        run: bash deploy/ci/stack.sh catchup
       - name: HTTPS smoke test and crawl
         run: bash deploy/ci/stack.sh smoke
-      - name: Heartbeat, and a failing WAL archiver seen
+      - name: Heartbeat, and a failing WAL archiver, job and TimescaleDB job seen
         run: bash deploy/ci/stack.sh heartbeat
+      - name: Alarm worker (the app role, the stack's own alarms, stopped and started again)
+        run: bash deploy/ci/stack.sh alarms
       - name: MQTT over TLS
         run: bash deploy/ci/stack.sh mqtt
       - name: Backup (dump, base backup, WAL, ship)

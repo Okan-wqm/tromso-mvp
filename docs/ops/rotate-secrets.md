@@ -11,10 +11,10 @@ Rotate on a schedule (yearly), when a person who could read a secret leaves, and
 
 | Secret | File | Read by | How to rotate | What it costs |
 |---|---|---|---|---|
-| Database roles | `db_app_password`, `db_owner_password`, `db_ingest_password`, `db_backup_password`, `postgres_password` | web and jobs; release; ingest; backup; restore | `sh scripts/rotate-db-password.sh <role>` (below) | seconds: a new connection of a container not yet recreated is refused |
-| Django's secret key | `django_secret_key` | web, jobs, release | new value (below), recreate web and jobs | everyone is signed out; links in invitations and reset mails already sent stop working (send again) |
-| The log's digest key | `django_audit_digest_key` | web, jobs, release | **only on suspicion** (below) | the private values logged before can no longer be compared with new ones |
-| SMTP password | `email_password` | web, jobs, release | change it at the mail provider, write the file, recreate web and jobs | mails between the two steps fail and show on the user's row |
+| Database roles | `db_app_password`, `db_owner_password`, `db_ingest_password`, `db_backup_password`, `postgres_password` | web, jobs and alarms; release; ingest; backup; restore | `sh scripts/rotate-db-password.sh <role>` (below) | seconds: a new connection of a container not yet recreated is refused |
+| Django's secret key | `django_secret_key` | web, jobs, alarms, release | new value (below), recreate web, jobs and alarms | everyone is signed out; links in invitations and reset mails already sent stop working (send again) |
+| The log's digest key | `django_audit_digest_key` | web, jobs, alarms, release | **only on suspicion** (below) | the private values logged before can no longer be compared with new ones |
+| SMTP password | `email_password` | web, jobs, alarms, release | change it at the mail provider, write the file, recreate web, jobs and alarms | mails between the two steps fail and show on the user's row |
 | Backup repository password | `restic_password` | backup, restore | `restic key add` / `key remove` (below) | none; the old password stops opening the repository |
 | Backup repository access keys | `backup.env` | backup, restore | new key at the provider, write the file, recreate backup, delete the old key at the provider | none |
 | The ingest's broker password | `mqtt_ingest`, `mqtt_passwd_extra` | ingest; jobs (writes the broker's users) | delete both files, `sh scripts/make-secrets.sh`, recreate jobs, then ingest | the ingest reconnects; the broker keeps its queue |
@@ -47,7 +47,7 @@ passes at once.
 
 ```
 cd "$SECRETS_DIR" && openssl rand -base64 96 | tr -d '\n+/=' | cut -c1-64 > .k && chmod 0444 .k && mv -f .k django_secret_key
-dc up -d --no-deps --force-recreate web jobs
+dc up -d --no-deps --force-recreate web jobs alarms
 ```
 
 ## The activity log's digest key

@@ -12,6 +12,7 @@ from django.contrib.auth import get_user_model
 from django.db import OperationalError, connection
 from django.test import TransactionTestCase, override_settings
 
+from core.testing import until
 from farm.tests.helpers import role
 
 from .. import engine, outbox, read, services, watch, worker
@@ -21,7 +22,7 @@ from . import NOTHING_CONNECTED, AlarmsCase
 from .doubles import RecordingTransport
 from .test_reaction import TARGET, Farm, critical_units
 from .test_worker import TIMING, other_session, unlock_all
-from .test_worker_process import START, until
+from .test_worker_process import START
 
 DOUBLES = 'alarms.tests.doubles'
 RECORDING = {'push': f'{DOUBLES}.RecordingTransport'}

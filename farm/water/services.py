@@ -21,8 +21,10 @@ written."""
 import logging
 import uuid
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
+from time import monotonic
 from zoneinfo import ZoneInfo
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
@@ -34,7 +36,8 @@ from django.utils.translation import gettext as _, gettext_lazy
 from core import access, audit, platform
 from core.models import AuditLog, EntryKey
 from farm.health import withdrawal
-from farm.models import Equipment, ProbeDay, ProbeDayClosing, SamplingPoint, System, Tank, WaterMeasurement
+from farm.models import (ClosingBaseline, ClosingCatchUp, Equipment, ProbeDay, ProbeDayClosing, SamplingPoint, System,
+                         Tank, WaterMeasurement)
 from farm.models.health import FloorOrigin
 from farm.models.water import (BASIS_COLUMNS, NBS, PH_SCALE_COLUMNS, PHOSPHATE_UNIT_COLUMNS, PhosphateUnit, PhScale,
                                ProbeDayHow)
@@ -484,23 +487,112 @@ def _unwritten(rows):
     return [row for row in rows if (row.point_id, row.system_id, row.day, row.channel_no) not in taken]
 
 
+@dataclass
+class Closed:
+    """What a run of the closing did: the rows written, the closings, the floors, and how many (clock, day) were left
+    for the next run (its budget spent)."""
+    rows: list = field(default_factory=list)
+    closings: list = field(default_factory=list)
+    floors: list = field(default_factory=list)
+    left: int = 0
+
+
 def close_probe_days(now=None):
+    """The closing of every day that is over, at once (`catch_up_probe_days` with no budget): (the rows written, the
+    closings, the floors)."""
+    closed = catch_up_probe_days(now)
+    return closed.rows, closed.closings, closed.floors
+
+
+def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None):
     """The daily job (manage.py close_probe_days, the server's jobs): for every clock a place is on, closes each day
     that is over on it and not closed yet, oldest first (the first run closes yesterday alone: history is not made
     here, `backfill_probe_days`): writes the probe days of every probe bound at a place that day and the day's
     closing. A write nobody can be asked about (farm.health.services.unattended): a withdrawal in force whose end the
-    closed days would move EARLIER keeps the end it had as a floor. Returns (the rows written, the closings, the
-    floors). SensorsUnread: nothing is written, the days stay not closed (and so pending for the degree-days)."""
+    closed days would move EARLIER keeps the end it had as a floor. SensorsUnread: nothing more is written, the days
+    not closed stay so (and so pending for the degree-days).
+
+    In steps, so that a long catch-up (the jobs stopped for days) keeps what it did: `days` (None: all) are closed per
+    transaction, oldest first, each under the closing's lock; once `budget` seconds of `clock` have passed no further
+    step is begun, and the days left are the next run's (`Closed.left`). The judgement of the floors is the one closing
+    those days at once would make, however the catch-up is cut: the days it began with (farm.ClosingCatchUp: the last
+    one pending on each clock) and the withdrawals as they stood then (`_baseline`, farm.ClosingBaseline) are written
+    in the SAME transaction as the first step that leaves days to close; while they exist, only those days are closed,
+    each step of that run or the next judged against the baselines; the step that closes the last of them removes both,
+    and the days that became over since are a catch-up of their own, judged against the withdrawals as the fish were
+    shown them then (the review of the catch-up, N1 and R1). A run stopped, killed or cut off between two steps
+    therefore leaves the judgement on the database with the days it closed, never only in its memory. A course recorded
+    during a catch-up is judged against what it was first seen as. While a withdrawal's baseline exists, the withdrawal
+    waits: no fish are freed on a half-closed state (farm/health/withdrawal.py, R7)."""
     from farm.health import services as health_services
-    with transaction.atomic():
-        # One closing at a time (REVIEW-2, N-10): a second job waits here, then finds the days closed.
-        with connection.cursor() as cursor:
-            cursor.execute('SELECT pg_advisory_xact_lock(%s)', [CLOSING_LOCK])
-        return _close_probe_days(now or timezone.now(), health_services)
+    now = now or timezone.now()
+    clock = clock or monotonic                # read when called: the monotonic clock, or a test's
+    started = clock()
+    closed = Closed()
+    while True:
+        with transaction.atomic():
+            # One closing at a time (REVIEW-2, N-10): a second job waits here, then finds the days closed.
+            with connection.cursor() as cursor:
+                cursor.execute('SELECT pg_advisory_xact_lock(%s)', [CLOSING_LOCK])
+            pending = _pending(now)
+            pinned = dict(ClosingCatchUp.objects.values_list('timezone', 'through'))
+            todo = [each for each in pending if not pinned or each[1] <= pinned.get(each[0], each[1] - DAY)]
+            if pinned and not todo:
+                # its days are closed, yet it is there: closed by another way (a run of an older release, a clock no
+                # place is on any more); what is pending now is a catch-up of its own
+                _end_catch_up()
+                continue
+            if not todo:
+                return closed
+            before = _baseline()
+            first = todo[0][1]
+            step = [each for each in todo if days is None or each[1] < first + days * DAY]
+            left = len(todo) - len(step)
+            rows, closings, floors = _close(step, health_services, before)
+            if left:
+                _keep_baseline(before)
+                if not pinned:
+                    ClosingCatchUp.objects.bulk_create([
+                        ClosingCatchUp(timezone=clock_name, through=max(day for name, day, _p in todo if name == clock_name))
+                        for clock_name in {name for name, _day, _places in todo}])
+            elif pinned:
+                _end_catch_up()
+        closed.rows += rows
+        closed.closings += closings
+        closed.floors += floors
+        remaining = len(pending) - len(step)
+        if remaining and budget is not None and clock() - started >= budget:
+            closed.left = remaining
+            return closed
 
 
-def _close_probe_days(now, health_services):
-    hours, hold, _cap, _tolerance = platform.degree_day_rules()
+def _end_catch_up():
+    """The catch-up's days are closed: its baselines and its days go, in the transaction of its last step."""
+    ClosingBaseline.objects.all().delete()
+    ClosingCatchUp.objects.all().delete()
+
+
+def _baseline():
+    """{(treatment id, batch id): the withdrawal to judge against}: as it stood when the catch-up began (its
+    ClosingBaseline) where there is one, else as it stands now (`ends_now`): a catch-up's first step, or a course
+    recorded since it began (judged against what it was first seen as: its row is written with that step)."""
+    found = withdrawal.ends_now()
+    for kept in ClosingBaseline.objects.all():
+        found[(kept.treatment_id, kept.batch_id)] = withdrawal.from_kept(kept.settled, kept.accrual)
+    return found
+
+
+def _keep_baseline(before):
+    """The withdrawals of `before` that have no ClosingBaseline yet, written: in the transaction of the step."""
+    have = set(ClosingBaseline.objects.values_list('treatment_id', 'batch_id'))
+    ClosingBaseline.objects.bulk_create([
+        ClosingBaseline(treatment_id=treatment_id, batch_id=batch_id, settled=held.settled,
+                        accrual=withdrawal.kept_accrual(held.accrual))
+        for (treatment_id, batch_id), held in before.items() if (treatment_id, batch_id) not in have])
+
+
+def _pending(now):
+    """[(clock, day, places)] of the days over and not closed yet, oldest first, each clock's in turn on a day."""
     by_clock = defaultdict(list)
     for place in probe_places():
         by_clock[place[3]].append(place)
@@ -512,8 +604,12 @@ def _close_probe_days(now, health_services):
         while day <= yesterday:
             todo.append((clock, day, places))
             day += DAY
-    if not todo:
-        return [], [], []
+    return sorted(todo, key=lambda each: (each[1], each[0]))
+
+
+def _close(todo, health_services, before):
+    """Closes the days of `todo` in the transaction it is called in: (rows, closings, floors)."""
+    hours, hold, _cap, _tolerance = platform.degree_day_rules()
 
     def write():
         written, closings = [], []
@@ -533,7 +629,7 @@ def _close_probe_days(now, health_services):
 
     days = sorted({day for _clock, day, _places in todo})
     reason = f'The probe days of {days[0].isoformat()} to {days[-1].isoformat()} were closed by the daily job.'
-    (written, closings), floors = health_services.unattended(write, FloorOrigin.CLOSING, reason)
+    (written, closings), floors = health_services.unattended(write, FloorOrigin.CLOSING, reason, before=before)
     return written, closings, floors
 
 

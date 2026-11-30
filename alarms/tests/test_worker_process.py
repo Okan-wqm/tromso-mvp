@@ -14,22 +14,13 @@ from django.core.management import call_command
 from django.db import connection
 from django.test import TransactionTestCase
 
+from core.testing import until
+
 from .. import watch, worker
 from ..models import AlarmWorkerStatus
 
 FAST = {'ALARM_WORKER_TICK': '0.2', 'ALARM_WORKER_SWEEP': '1', 'ALARM_WORKER_STALE_AFTER': '3'}
 START = 90                     # seconds a process may take to start (Django's checks on a loaded runner) and pass once
-
-
-def until(found, seconds, what):
-    """found()'s first true value within `seconds`, else the test fails naming `what`."""
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
-        value = found()
-        if value:
-            return value
-        time.sleep(0.1)
-    raise AssertionError(f'not within {seconds} s: {what}')
 
 
 def lock_free():

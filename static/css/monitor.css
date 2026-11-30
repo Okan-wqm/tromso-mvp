@@ -564,7 +564,9 @@ html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-decided 
 /* (a desk cell is narrower than "worst 4.50 · sample" at 1440 px: the shown value's own source and age give way to it
    whole, and its words wrap inside the cell, never cut, never over the cell beside it: REVIEW-FINAL-3 F3-1) */
 html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) dd.monitor-under:has(> .monitor-under-decided) { display: block; min-width: 0; overflow: visible; white-space: normal; text-overflow: clip; }
-html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) dd.monitor-under:has(> .monitor-under-decided) > .monitor-under-own { display: none; }
+html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) dd.monitor-under:has(> .monitor-under-decided) > .monitor-under-own {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;   /* (read, not seen: F4-9) */
+}
 html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under-decided { display: inline; white-space: normal; overflow-wrap: anywhere; }
 .monitor-decided .monitor-shape { width: .8em; height: .8em; vertical-align: -.05em; }
 .monitor-decided-place { font-weight: 400; }
@@ -585,3 +587,6 @@ html[data-wall] .monitor-grid .monitor-card.is-fit:not([data-fill]):has(.monitor
 .monitor-overfull[hidden] { display: none; }
 /* (the point a row's value was measured at, or its deciding value's: whole in the title, it gives way first) */
 .monitor-row-place { display: inline-block; max-width: min(14em, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+/* (a fitted tile's label is one line: what does not fit beside the parameter's name wraps onto a line it hides, whole,
+   the other unit first, then "old"; the name is never cut: REVIEW-FINAL-4 F4-5) */
+.monitor-card.is-fit .w-value dt { flex-wrap: wrap; max-height: 1lh; overflow: hidden; }

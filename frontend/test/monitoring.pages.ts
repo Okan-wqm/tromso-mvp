@@ -194,6 +194,10 @@ function uncut(tab: Page): Promise<string[]> {
       for (const node of Array.from(card.querySelectorAll<HTMLElement>(
         'h3, .monitor-state-word, dd b, [data-old], dt .monitor-beside, .monitor-figure, .monitor-bound, .monitor-card-fish'))) {
         if (!node.offsetParent) continue;
+        // (the other unit and "old" give way WHOLE where a tile's label cannot hold them beside the parameter's name:
+        // wrapped onto the line the label hides, never cut; REVIEW-FINAL-4 F4-5)
+        const line = node.parentElement?.tagName === 'DT' ? node.parentElement.getBoundingClientRect() : null;
+        if (line && node.getBoundingClientRect().top >= line.bottom - 1) continue;
         const own = node.getBoundingClientRect();
         const cut = (node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).overflowX !== 'visible')
           || (node.scrollHeight > node.clientHeight + 1 && getComputedStyle(node).overflowY !== 'visible');

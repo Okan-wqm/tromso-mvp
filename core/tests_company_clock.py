@@ -171,6 +171,14 @@ class CompanyClockGuardTests(SimpleTestCase):
                  if getattr(field.default, '__module__', None) == 'django.utils.timezone']
         self.assertEqual(found, [])
 
+    def test_no_test_stops_every_patch(self):
+        """`mock.patch.stopall()` stops every patch started, the run's clock and a class's own among them (the midnight
+        check went on without its midnight in a worker after core.tests_scope did so, run 46504504048): a test stops
+        its own."""
+        found = [f'{relative}:{node.lineno}' for relative, tree in modules(tests=True) for node in ast.walk(tree)
+                 if isinstance(node, ast.Attribute) and node.attr == 'stopall']
+        self.assertEqual(found, [])
+
 
 def fold_checks_outside_core_dates():
     """Each place that works out by itself whether a wall time is skipped or repeated on a clock (`.replace(fold=...)`):

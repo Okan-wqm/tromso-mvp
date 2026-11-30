@@ -8250,7 +8250,9 @@ the code that reads them read the code's, and default to `core.models.now` (core
 in production; `core.tests_company_clock` refuses the old default); and a worker's failed subtest always reaches the
 run (`config.test_runner.SubtestsKeptResult`): Django pickles a test leaving out what cannot be pickled only while it
 runs, and a test that kept a lambda on `self` made a whole worker's results unsendable, the run ending on
-`MaybeEncodingError` with its failures unsaid. Two tests are left out of the check, each by its exact id and with why
+`MaybeEncodingError` with its failures unsaid. A test stops its own patches, never all of them: `mock.patch.stopall()`
+in one test also stopped the run's clock, and that worker went on without its midnight (`core.tests_company_clock`
+refuses it). Two tests are left out of the check, each by its exact id and with why
 (`core.testing.MIDNIGHT_EXEMPT`, which may only shrink: `MIDNIGHT_EXEMPT_MOST`): the two that run makemigrations, which
 reads migration files that name `django.utils.timezone.now` as a value, under the check a mock it cannot deconstruct.
 

@@ -17,7 +17,8 @@ from farm.models.feeding_protocol import ProtocolStatus
 CHANGE, ADD = 'farm.change_feedingprotocol', 'farm.add_feedingprotocol'
 TABLE = gettext_lazy('Feeding table')
 # The general fields a copy takes over (FeedingProtocol), and how the log names a copy's table.
-COPIED = ('species', 'expected_fcr', 'notes')
+COPIED = ('species', 'expected_fcr', 'uneaten_pct', 'mortality_pct_month', 'fcr_between', 'uneaten_between',
+          'sfr_between', 'notes')
 
 
 def _number(value):
@@ -31,6 +32,10 @@ def describe(protocol):
     for band in protocol.bands.select_related('feed').prefetch_related('rates').order_by('min_weight_g'):
         upper = _number(band.max_weight_g) if band.max_weight_g is not None else '…'
         fcr = f', FCR {_number(band.expected_fcr)}' if band.expected_fcr is not None else ''
+        if band.uneaten_pct is not None:
+            fcr += f', uneaten {_number(band.uneaten_pct)} %'
+        if band.mortality_pct_month is not None:
+            fcr += f', mortality {_number(band.mortality_pct_month)} % a month'
         cells = ', '.join(f'{_number(rate.temperature_c)} °C {_number(rate.sfr_pct)} %'
                           for rate in sorted(band.rates.all(), key=lambda rate: rate.temperature_c))
         lines.append(f'{_number(band.min_weight_g)}–{upper} g: {band.feed.code}, {band.meals_per_day} meals{fcr}; '
@@ -39,10 +44,15 @@ def describe(protocol):
 
 
 def _write(protocol, columns, rows, column_name):
+    """Every band gets a cell in every column (review 1, L2): a table whose bands have other columns is refused, so
+    the SFR between two bands always has both neighbours' cells."""
+    if any(row.get(column_name(temperature)) is None for row in rows for temperature in columns):
+        raise ValidationError({NON_FIELD_ERRORS: _('Every band has an SFR in every temperature column.')})
     for row in rows:
         band = ProtocolBand.objects.create(
             protocol=protocol, min_weight_g=row['min_weight_g'], max_weight_g=row['max_weight_g'], feed=row['feed'],
-            meals_per_day=row['meals_per_day'], expected_fcr=row['expected_fcr'])
+            meals_per_day=row['meals_per_day'], expected_fcr=row['expected_fcr'],
+            uneaten_pct=row.get('uneaten_pct'), mortality_pct_month=row.get('mortality_pct_month'))
         ProtocolRate.objects.bulk_create([ProtocolRate(band=band, temperature_c=temperature,
                                                        sfr_pct=row[column_name(temperature)])
                                           for temperature in columns])

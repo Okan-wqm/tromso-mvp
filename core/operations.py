@@ -9,7 +9,14 @@
   locked from its apply to the end of that COMMIT);
 - `core_rev_<table>_<scope>_trunc`, an AFTER TRUNCATE statement trigger: a TRUNCATE fires no row trigger, so it moves
   every key of the scope at once (`core_rev_truncated`), with the whole history as the day.
-Because they are triggers, every writer is covered: the services, `bulk_create`, the admin, raw SQL and a restore."""
+Because they are triggers, every writer is covered: the services, `bulk_create`, the admin, raw SQL and a restore.
+
+The row versions (core.versions): `version_triggers(tables)` makes the two functions that keep them, each a
+`DefinerTrigger` naming every kept table, with three triggers per table: `core_versions_<table>_row` (an insert opens a
+version, a delete closes it), `core_versions_<table>_upd` (an update that changes anything closes the version open and
+opens one) and `core_versions_<table>_trunc` (a TRUNCATE closes every version open); `KeepVersions` gives a kept
+table's rows their first versions; `RewriteVersions` rewrites the versions with a schema change of the table."""
+import json
 import re
 
 from django.db.migrations.operations.base import Operation
@@ -301,3 +308,170 @@ $f$""",
     @property
     def migration_name_fragment(self):
         return f'definer_{self.function}'
+
+
+# ---- the row versions (core.versions) ---------------------------------------------------------------------------
+# The values a soft-deleted row had before its delete, as far as the base class's columns say (core.models.AuditedModel).
+UNDELETED = """'{"is_deleted": false, "deleted_at": null, "deleted_by_id": null}'::jsonb"""
+# How far before its statement a version may be dated (review 3, M1). A version is stamped with its transaction's start,
+# so that a transaction's changes land together, but never more than this before the statement that writes it: no
+# writer, however long it holds its transaction open (a compromised app role, a session left idle), dates a change
+# further into the past. A writer's own session cannot lift it (it is the function's, run as its owner); the app role's
+# idle_in_transaction_session_timeout and transaction_timeout (deploy/db/sql/roles.sql) end such sessions besides.
+VERSION_LAG = '5 minutes'
+# The moment a change is stamped with (`at`, VERSION_BODY's): its transaction's start, at most VERSION_LAG before the
+# statement.
+STAMP = f"GREATEST(transaction_timestamp(), statement_timestamp() - interval '{VERSION_LAG}')"
+# The body of core_row_version(key): the version open of the row is closed at the change's moment (STAMP; never before
+# its own start; an insert of an id that still has one, rows reloaded with their versions, closes it too: a row has one
+# version at a moment), and an insert or an update opens the next with the row's values whole. `key` (TG_ARGV[0]) is
+# the primary key's column. The versions table is named by its schema.
+VERSION_BODY = """
+    UPDATE public.core_row_versions SET valid_to = GREATEST(at, valid_from)
+     WHERE table_name = TG_TABLE_NAME AND valid_to IS NULL
+       AND row_id = (CASE WHEN TG_OP = 'INSERT' THEN to_jsonb(NEW) ELSE to_jsonb(OLD) END) ->> TG_ARGV[0]
+    RETURNING valid_to INTO began;
+    at := GREATEST(at, began);
+    IF TG_OP <> 'DELETE' THEN
+        INSERT INTO public.core_row_versions (table_name, row_id, valid_from, data)
+        VALUES (TG_TABLE_NAME, to_jsonb(NEW) ->> TG_ARGV[0], at, to_jsonb(NEW));
+    END IF;"""
+VERSION_DECLARE = f'    at timestamptz := {STAMP};\n    began timestamptz;'
+# The body of core_row_versions_truncated(): a TRUNCATE fires no row trigger, so it closes every version open of its
+# table, at the change's moment (STAMP).
+TRUNCATED_BODY = f"""
+    UPDATE public.core_row_versions SET valid_to = GREATEST({STAMP}, valid_from)
+     WHERE table_name = TG_TABLE_NAME AND valid_to IS NULL;"""
+
+
+def version_triggers(tables, key='id'):
+    """The two functions that keep the versions of `tables` and their triggers, each a DefinerTrigger naming every kept
+    table (it refuses any other): `core_row_version` with a row trigger for inserts and deletes and one for updates
+    that change anything on each table (`KeepVersions.names_of`), and `core_row_versions_truncated` with a TRUNCATE
+    trigger on each. A table kept later means making both again with every table (DefinerTrigger)."""
+    tables = sorted(tables)
+    row = [each for table in tables for each in (
+        On(table, KeepVersions.names_of(table)[0], events=('INSERT', 'DELETE'), level='ROW', args=(key,)),
+        On(table, KeepVersions.names_of(table)[1], events=('UPDATE',), level='ROW', when='OLD.* IS DISTINCT FROM NEW.*',
+           args=(key,)))]
+    truncate = [On(table, KeepVersions.names_of(table)[2], events=('TRUNCATE',)) for table in tables]
+    return [DefinerTrigger('core_row_version', VERSION_BODY, row, declare=VERSION_DECLARE),
+            DefinerTrigger('core_row_versions_truncated', TRUNCATED_BODY, truncate)]
+
+
+class KeepVersions(Statements):
+    """Keeps every version of `table`'s rows in core_row_versions (core.versions), once its triggers are there
+    (`version_triggers`, in the same migration, before it): this operation gives the rows already there their versions
+    and notes since when the table is kept (core_kept_tables).
+
+    The rows already there get one version each, from `since`, an SQL expression of the row (`{row}.created_at`, or a
+    parent's) giving the moment its values are known from: before the versions were kept, a row's earlier values are
+    unknown, and its values now are read for every moment since then. With `soft_deleted` (a core.models.AuditedModel
+    table), a row deleted by then gets two: as it was before its delete, up to `deleted_at`, and as it is from then on.
+    `key`: the primary key's column. Going back takes the table's versions and its note away (the triggers go with
+    their DefinerTrigger)."""
+
+    def __init__(self, table, since, soft_deleted=False, key='id'):
+        if not (NAME.match(table) and NAME.match(key)):
+            raise ValueError(f'KeepVersions: {table!r} and {key!r} must be plain lower-case names.')
+        if len(self.names_of(table)[-1]) > LONGEST:
+            raise ValueError(f'KeepVersions: the trigger names of {table!r} would be longer than {LONGEST}.')
+        if '{row}' not in since or "'" in since or ';' in since:
+            raise ValueError("KeepVersions: `since` is an expression of {row}, with no ' and no ;.")
+        self.table, self.since, self.soft_deleted, self.key = table, since, soft_deleted, key
+
+    @staticmethod
+    def names_of(table):
+        """The table's row, update and truncate triggers (made by `version_triggers`)."""
+        return tuple(f'core_versions_{table}_{suffix}' for suffix in ('row', 'upd', 'trunc'))
+
+    def deconstruct(self):
+        return self.__class__.__name__, [self.table, self.since], {'soft_deleted': self.soft_deleted, 'key': self.key}
+
+    def _backfill(self):
+        since = f"COALESCE(({self.since.format(row='r')}), '-infinity'::timestamptz)"
+        head = (f"INSERT INTO public.core_row_versions (table_name, row_id, valid_from, valid_to, data) "
+                f"SELECT '{self.table}', r.{self.key}::text, ")
+        if not self.soft_deleted:
+            return [f'{head}{since}, NULL, to_jsonb(r) FROM public.{self.table} r']
+        deleted = f'r.is_deleted AND r.deleted_at IS NOT NULL AND r.deleted_at >= {since}'
+        return [f'{head}{since}, r.deleted_at, to_jsonb(r) || {UNDELETED} FROM public.{self.table} r WHERE {deleted}',
+                f'{head}CASE WHEN {deleted} THEN r.deleted_at ELSE {since} END, NULL, to_jsonb(r) '
+                f'FROM public.{self.table} r']
+
+    def sql_forwards(self):
+        return [*self._backfill(),
+                f"INSERT INTO public.core_kept_tables (table_name, kept_since) VALUES ('{self.table}', "
+                f'transaction_timestamp())']
+
+    def sql_backwards(self):
+        return [f"DELETE FROM public.core_row_versions WHERE table_name = '{self.table}'",
+                f"DELETE FROM public.core_kept_tables WHERE table_name = '{self.table}'"]
+
+    def describe(self):
+        return f'Keep every version of the rows of {self.table}'
+
+    @property
+    def migration_name_fragment(self):
+        return f'versions_{self.table}'
+
+
+class RewriteVersions(Operation):
+    """Rewrites the kept values of `table`'s versions (core.versions) as a schema change of the table asks, in the same
+    migration as the change: a version read later is read by the table's columns then (jsonb_populate_record), and a
+    column a version lacks would read NULL, a renamed one lose its values, a retyped one fail. `add`: {column: the value
+    every older version had (a JSON value)}; `rename`: {old: new}; `retype`: {column: an SQL expression of `{value}`,
+    the old jsonb value, giving the new one}; `drop`: columns to take away. Going back undoes the renames and drops what
+    was added; a value dropped or retyped is not given back. core/tests_versions.py requires one after any column
+    change of a kept table's model, and `manage.py check --database default` names a table whose versions' keys are
+    not its columns (core.W006)."""
+    reversible = True
+    reduces_to_sql = True
+
+    def __init__(self, table, add=None, rename=None, retype=None, drop=()):
+        add, rename, retype, drop = dict(add or {}), dict(rename or {}), dict(retype or {}), tuple(drop)
+        names = [table, *add, *rename, *rename.values(), *retype, *drop]
+        if any(not NAME.match(name) for name in names):
+            raise ValueError(f'RewriteVersions: {names!r} must be plain lower-case names.')
+        if any('{value}' not in expression or ';' in expression for expression in retype.values()):
+            raise ValueError('RewriteVersions: a retype is an SQL expression of {value}, with no ;.')
+        self.table, self.add, self.rename, self.retype, self.drop = table, add, rename, retype, drop
+
+    def deconstruct(self):
+        return self.__class__.__name__, [self.table], {'add': self.add, 'rename': self.rename, 'retype': self.retype,
+                                                      'drop': self.drop}
+
+    def state_forwards(self, app_label, state):
+        pass
+
+    def _statements(self, add, rename, retype, drop):
+        where = f"WHERE table_name = '{self.table}'"
+        found = []
+        for old, new in rename.items():
+            found.append((f"UPDATE public.core_row_versions SET data = (data - %s) || jsonb_build_object(%s, data -> %s) "
+                          f'{where} AND data ? %s', [old, new, old, old]))
+        for column, expression in retype.items():
+            found.append((f"UPDATE public.core_row_versions SET data = jsonb_set(data, ARRAY[%s], "
+                          f"{expression.format(value='data -> %s')}) {where} AND data ? %s", [column, column, column]))
+        for column, value in add.items():
+            found.append((f'UPDATE public.core_row_versions SET data = data || jsonb_build_object(%s, %s::jsonb) '
+                          f'{where} AND NOT data ? %s', [column, json.dumps(value), column]))
+        for column in drop:
+            found.append((f'UPDATE public.core_row_versions SET data = data - %s {where}', [column]))
+        return found
+
+    def database_forwards(self, app_label, schema_editor, from_state, to_state):
+        for statement, params in self._statements(self.add, self.rename, self.retype, self.drop):
+            schema_editor.execute(statement, params=params)
+
+    def database_backwards(self, app_label, schema_editor, from_state, to_state):
+        undo = {new: old for old, new in self.rename.items()}
+        for statement, params in self._statements({}, undo, {}, tuple(self.add)):
+            schema_editor.execute(statement, params=params)
+
+    def describe(self):
+        return f'Rewrite the kept versions of {self.table} for its new columns'
+
+    @property
+    def migration_name_fragment(self):
+        return f'rewrite_versions_{self.table}'

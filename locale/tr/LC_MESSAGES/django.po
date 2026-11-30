@@ -107,6 +107,10 @@ msgstr ""
 "bekleyecek: %(end)s. %(withdrawal)s"
 
 #, python-format
+msgid "%(batch)s is %(species)s; the profile is for %(protocol_species)s."
+msgstr "%(batch)s %(species)s; profil %(protocol_species)s için."
+
+#, python-format
 msgid "%(batch)s is %(species)s; the protocol is for %(protocol_species)s."
 msgstr "%(batch)s partisi %(species)s; protokol ise %(protocol_species)s için."
 
@@ -458,6 +462,12 @@ msgstr[0] "%(count)d planlanmış hasat veya taşıma onu gösteriyor: “%(cate
 msgstr[1] "%(count)d planlanmış hasat veya taşıma onu gösteriyor: “%(category)s” işaretli kalsın."
 
 #, python-format
+msgid "%(count)d point saved."
+msgid_plural "%(count)d points saved."
+msgstr[0] "%(count)d nokta kaydedildi."
+msgstr[1] "%(count)d nokta kaydedildi."
+
+#, python-format
 msgid "%(count)d record"
 msgid_plural "%(count)d records"
 msgstr[0] "%(count)d kayıt"
@@ -550,6 +560,12 @@ msgid "%(count)d water sample recorded."
 msgid_plural "%(count)d water samples recorded."
 msgstr[0] "%(count)d su numunesi kaydedildi."
 msgstr[1] "%(count)d su numunesi kaydedildi."
+
+#, python-format
+msgid "%(count)d weighing names it: it is kept with them."
+msgid_plural "%(count)d weighings name it: it is kept with them."
+msgstr[0] "%(count)d tartım onu gösteriyor: onlarla birlikte saklanır."
+msgstr[1] "%(count)d tartım onu gösteriyor: onlarla birlikte saklanır."
 
 #, python-format
 msgid "%(count)d withdrawal row saved."
@@ -918,6 +934,10 @@ msgstr ""
 " Yemler)."
 
 #, python-format
+msgid "%(feed)s of feed to the target · FCR on feed given %(fcr)s · economic FCR %(efcr)s"
+msgstr "hedefe kadar %(feed)s yem · verilen yem üzerinden FCR %(fcr)s · ekonomik FCR %(efcr)s"
+
+#, python-format
 msgid "%(feed)s · %(size)s mm"
 msgstr "%(feed)s · %(size)s mm"
 
@@ -969,6 +989,10 @@ msgstr "%(fish)s balık"
 #, python-format
 msgid "%(fish)s fish at %(weight)s est."
 msgstr "%(fish)s balık, tahmini %(weight)s"
+
+#, python-format
+msgid "%(fish)s fish weighed, %(kilos)s"
+msgstr "%(fish)s balık tartıldı, %(kilos)s"
 
 #, python-format
 msgid ""
@@ -1658,6 +1682,10 @@ msgid "%(system)s is on another site than the production department."
 msgstr "%(system)s, üretim departmanından farklı bir sahada."
 
 #, python-format
+msgid "%(table)s is no longer active: it was changed meanwhile."
+msgstr "%(table)s artık etkin değil: bu arada değiştirildi."
+
+#, python-format
 msgid ""
 "%(tank)s already has the feeding protocol %(protocol)s assigned (%(period)s): end it first, for "
 "starting an experiment never ends another record."
@@ -1749,6 +1777,14 @@ msgstr "%(temperature)s °C bu tablonun dışında (%(low)s–%(high)s °C)."
 #, python-format
 msgid "%(temperature)s °C, %(salinity)s ‰"
 msgstr "%(temperature)s °C, %(salinity)s ‰"
+
+#, python-format
+msgid ""
+"%(temperature)s °C, the temperature profile %(profile)s’s at this weight, is outside this table "
+"(%(low)s–%(high)s °C)."
+msgstr ""
+"%(temperature)s °C, %(profile)s sıcaklık profilinin bu ağırlıktaki değeri, bu tablonun dışında "
+"(%(low)s–%(high)s °C)."
 
 #, python-format
 msgid "%(title)s · %(quantity)s · %(tier)s, %(width)s each"
@@ -1912,6 +1948,10 @@ msgid ""
 msgstr ""
 "%(unit)s, %(date)s tarihinde %(species)s tutardı: bir birimde temizleyici balıkların yanında aynı"
 " anda tek üretim balığı türü bulunur."
+
+#, python-format
+msgid "%(unit)s · %(batch)s: %(fish)s fish at %(weight)s on %(date)s (%(start)s)."
+msgstr "%(unit)s · %(batch)s: %(date)s tarihinde %(weight)s ağırlığında %(fish)s balık (%(start)s)."
 
 #, python-format
 msgid "%(unit)s: %(fish)d fish counted on %(date)s, where the regulation asks for %(least)d in this week."
@@ -2184,6 +2224,9 @@ msgid ""
 msgstr ""
 "En fazla %(limit)s büyüklüğünde bir PDF. Metni kaydedilirken sayfa sayfa okunur: arama için ve "
 "ileride yapay zekâ ajanları için."
+
+msgid "A batch alone: the profile follows it into every unit it is moved to."
+msgstr "Yalnızca parti: profil, partiyi taşındığı her birime izler."
 
 msgid "A batch alone: the protocol follows it into every unit it is moved to."
 msgstr "Yalnızca parti: protokol, parti hangi birime taşınırsa onunla birlikte gider."
@@ -2494,6 +2537,9 @@ msgstr "Kütüphanedeki bir belge"
 msgid "A dose needs its unit, and a unit its dose."
 msgstr "Doz birimiyle, birim de dozuyla girilir."
 
+msgid "A draft copy with these points, to change and assign from a date."
+msgstr "Bu noktalarla bir taslak kopya; değiştirip bir tarihten itibaren atamak için."
+
 msgid "A draft copy with this table, to change and assign from a date."
 msgstr "Bu tabloyla bir taslak kopya: değiştirip bir tarihten itibaren atamak için."
 
@@ -2708,6 +2754,9 @@ msgstr "Aylık bir görev ayın bir gününde yinelenir; diğerleri hiçbirinde.
 msgid "A new experiment"
 msgstr "Yeni bir deney"
 
+msgid "A new profile is a draft: give its points, then set it active."
+msgstr "Yeni bir profil taslaktır: noktalarını girin, sonra etkin yapın."
+
 msgid "A new protocol is a draft: fill in its feeding table, then set it active."
 msgstr "Yeni bir protokol taslaktır: yemleme tablosunu doldurun, ardından aktif yapın."
 
@@ -2862,6 +2911,15 @@ msgstr "Proses değeri bir ekipman parçasına veya bir sisteme atanır."
 
 msgid "A production department stays on the site it was created on."
 msgstr "Üretim departmanı, oluşturulduğu sahada kalır."
+
+msgid "A production plan looks ahead (days)"
+msgstr "Üretim planı ileriye bakar (gün)"
+
+#, python-format
+msgid "A profile has at most %(num)d point."
+msgid_plural "A profile has at most %(num)d points."
+msgstr[0] "Bir profilde en fazla %(num)d nokta olur."
+msgstr[1] "Bir profilde en fazla %(num)d nokta olur."
 
 #, python-format
 msgid ""
@@ -3031,6 +3089,9 @@ msgstr ""
 "Vardiya, sahanın duvar saatine göre bir başlangıç ve bitiştir; bir mola içerir. Çizelgenin "
 "kullandığı vardiyaları ekleyin."
 
+msgid "A short name in lower-case letters, digits and hyphens, chosen once."
+msgstr "Küçük harf, rakam ve kısa çizgilerden oluşan, bir kez seçilen kısa bir ad."
+
 msgid "A short rest, a long week or too many days in a row"
 msgstr "Kısa dinlenme, uzun hafta ya da çok fazla art arda gün"
 
@@ -3132,6 +3193,30 @@ msgstr "Bir sıcaklık sütununda en fazla bir ondalık basamak olabilir: %(valu
 #, python-format
 msgid "A temperature column is between %(low)s and %(high)s °C."
 msgstr "Bir sıcaklık sütunu %(low)s ile %(high)s °C arasındadır."
+
+msgid ""
+"A temperature profile gives the water temperature the fish are expected to be kept at as they "
+"grow: points of fish weight and temperature, read in between (smooth) or from each point on "
+"(step), the first point’s before it and the last point’s after it. A production plan reads it for"
+" the days ahead, at the fish’s projected weight each day; the past keeps the temperatures "
+"measured. It is assigned to units, batches or a batch in a unit as a feeding protocol is."
+msgstr ""
+"Bir sıcaklık profili, balıkların büyürken tutulması beklenen su sıcaklığını verir: balık ağırlığı"
+" ve sıcaklık noktaları, arada okunur (yumuşak) ya da her noktadan itibaren (basamak); ilk "
+"noktadan önce ilk noktanınki, son noktadan sonra sonuncununki. Üretim planı bunu ileriki günler "
+"için, her gün balığın öngörülen ağırlığında okur; geçmiş ölçülen sıcaklıkları korur. Yemleme "
+"protokolü gibi birimlere, partilere ya da bir birimdeki bir partiye atanır."
+
+msgid ""
+"A temperature profile is assigned as a feeding protocol is: to units (it applies to whatever is "
+"in them), to a whole batch (it follows the batch into every unit it is moved to) or to a batch in"
+" chosen units. For a batch in a unit the most specific row in force applies: batch in unit, then "
+"unit, then whole batch. A production plan reads it for the days ahead."
+msgstr ""
+"Sıcaklık profili, yemleme protokolü gibi atanır: birimlere (içlerinde ne varsa ona uygulanır), "
+"bütün bir partiye (partiyi taşındığı her birime izler) ya da seçilen birimlerdeki bir partiye. "
+"Bir birimdeki parti için geçerli en özel satır uygulanır: birimdeki parti, sonra birim, sonra "
+"bütün parti. Üretim planı bunu ileriki günler için okur."
 
 msgid "A template"
 msgstr "Bir şablon"
@@ -3464,6 +3549,9 @@ msgstr "Notu ekle"
 msgid "Add person"
 msgstr "Kişi ekle"
 
+msgid "Add point"
+msgstr "Nokta ekle"
+
 msgid "Add species"
 msgstr "Balık türü ekle"
 
@@ -3757,6 +3845,9 @@ msgstr "Tüm üretim"
 msgid "All production departments"
 msgstr "Tüm üretim departmanları"
 
+msgid "All profiles"
+msgstr "Tüm profiller"
+
 msgid "All protocols"
 msgstr "Tüm protokoller"
 
@@ -3907,6 +3998,9 @@ msgstr ""
 "tartılır (derişimine bölün). Parça parça dozlayın ve pH’yi yeniden ölçün: güçlü bir baz ya da "
 "asit girdiği yerde pH’yi hızla değiştirir."
 
+msgid "An active profile has points: set it to draft or retired first to remove them all."
+msgstr "Etkin bir profilin noktaları olur: hepsini kaldırmak için önce taslak ya da emekli yapın."
+
 msgid "An active protocol has a table."
 msgstr "Aktif bir protokolün tablosu olmalı."
 
@@ -3958,6 +4052,10 @@ msgstr "Bir olay kendi tarihinde veya sonrasında kapatılır."
 
 msgid "An expected FCR is between 0.50 and 3.00."
 msgstr "Beklenen FCR 0,50 ile 3,00 arasındadır."
+
+#, python-format
+msgid "An expected mortality is between 0 and 30 %% a month."
+msgstr "Beklenen ölüm oranı ayda %%0 ile %%30 arasındadır."
 
 msgid "An experiment has one diet factor."
 msgstr "Bir denemenin tek bir yem rejimi faktörü vardır."
@@ -4087,6 +4185,9 @@ msgstr "Bu ad başka bir mesaj biçiminde zaten kullanılıyor."
 msgid "Another production department already uses this code."
 msgstr "Bu kodu başka bir üretim departmanı zaten kullanıyor."
 
+msgid "Another profile was assigned to these fish meanwhile: look at the list and try again."
+msgstr "Bu arada bu balıklara başka bir profil atandı: listeye bakıp yeniden deneyin."
+
 msgid "Another protocol is assigned to this batch in this unit on some of these days."
 msgstr "Bu günlerin bazılarında bu birimdeki bu partiye başka bir protokol atanmış."
 
@@ -4156,6 +4257,18 @@ msgstr "Bu kuruluş numarasına sahip başka bir tedarikçi zaten var."
 msgid "Another supplier already uses this code."
 msgstr "Bu kodu başka bir tedarikçi zaten kullanıyor."
 
+msgid "Another temperature profile already has this name."
+msgstr "Başka bir sıcaklık profili zaten bu adı kullanıyor."
+
+msgid "Another temperature profile is assigned to this batch in this unit on some of these days."
+msgstr "Bu birimdeki bu partiye bu günlerin bazılarında başka bir sıcaklık profili atanmış."
+
+msgid "Another temperature profile is assigned to this batch on some of these days."
+msgstr "Bu partiye bu günlerin bazılarında başka bir sıcaklık profili atanmış."
+
+msgid "Another temperature profile is assigned to this unit on some of these days."
+msgstr "Bu birime bu günlerin bazılarında başka bir sıcaklık profili atanmış."
+
 msgid "Another unit already uses this code."
 msgstr "Bu kodu başka bir birim zaten kullanıyor."
 
@@ -4164,6 +4277,12 @@ msgstr "Sahanın başka bir biriminde bu resmî birim numarası zaten var."
 
 msgid "Another user already uses this email."
 msgstr "Bu e-postayı başka bir kullanıcı zaten kullanıyor."
+
+msgid "Another weight source already has this code."
+msgstr "Başka bir ağırlık kaynağı bu kodu zaten kullanıyor."
+
+msgid "Another weight source already has this name."
+msgstr "Başka bir ağırlık kaynağı bu adı zaten kullanıyor."
 
 msgid "Answer"
 msgstr "Yanıt"
@@ -4219,6 +4338,9 @@ msgstr ""
 
 msgid "App"
 msgstr "Uygulama"
+
+msgid "Applies now"
+msgstr "Şu an uygulanan"
 
 msgid "Applies to"
 msgstr "Kapsam"
@@ -4515,6 +4637,9 @@ msgstr "Geri"
 msgid "Back inside the limit"
 msgstr "Limitin içine döndü"
 
+msgid "Back to Production plans"
+msgstr "Üretim planlarına dön"
+
 msgid "Back to draft"
 msgstr "Taslağa geri al"
 
@@ -4698,6 +4823,9 @@ msgstr "0 ile 5000 m arasında: deniz seviyesinden en yüksek çiftliklere kadar
 
 msgid "Between 10 and 600. Empty uses the system’s 15 seconds."
 msgstr "10 ile 600 arasında. Boş bırakılırsa sistemin 15 saniyesi kullanılır."
+
+msgid "Between points"
+msgstr "Noktalar arası"
 
 msgid "Between the CO₂ and the NH₃ limit, outside the alkalinity band"
 msgstr "CO₂ ve NH₃ sınırı arasında, alkalinite bandının dışında"
@@ -5860,6 +5988,10 @@ msgid "Copied as “%(copy)s”: a draft, to change and start."
 msgstr "“%(copy)s” olarak kopyalandı: değiştirilecek ve başlatılacak bir taslak."
 
 #, python-format
+msgid "Copied as “%(profile)s”, a draft: change it, set it active and assign it."
+msgstr "“%(profile)s” olarak kopyalandı, bir taslak: değiştirin, etkin yapın ve atayın."
+
+#, python-format
 msgid "Copied as “%(protocol)s”, a draft: change it, set it active and assign it."
 msgstr "“%(protocol)s” adıyla taslak olarak kopyalandı: değiştirin, aktif yapın ve atayın."
 
@@ -6633,6 +6765,9 @@ msgstr "Kapalı"
 msgid "Download"
 msgstr "İndir"
 
+msgid "Download every day (CSV)"
+msgstr "Her günü indir (CSV)"
+
 msgid "Download the drawn values (CSV)"
 msgstr "Çizilen değerleri indir (CSV)"
 
@@ -6650,6 +6785,11 @@ msgid "Draft: being built. Active: can be assigned. Retired: kept for the days i
 msgstr ""
 "Taslak: hazırlanıyor. Aktif: atanabilir. Kullanımdan kaldırıldı: yemlediği günler için saklanır, "
 "artık atanmaz."
+
+msgid ""
+"Draft: being built. Active: can be assigned. Retired: kept for the days it was read for, assigned"
+" no more."
+msgstr "Taslak: hazırlanıyor. Etkin: atanabilir. Emekli: okunduğu günler için saklanır, artık atanmaz."
 
 msgid "Draw"
 msgstr "Çiz"
@@ -6747,6 +6887,19 @@ msgstr "AB listesinde, C, D ve E kategorileri"
 msgid "EU-listed, category A"
 msgstr "AB listesinde, A kategorisi"
 
+msgid ""
+"Each band’s FCR, uneaten share and SFR sit at the middle of the band (a band without an upper "
+"weight: at its lower weight). With the rule “Smooth between bands” the value of fish between two "
+"middles is read in between, so it does not jump at a band’s edge; with “Step at the band edge” it"
+" is the fish’s own band’s. The rule is chosen per quantity on the General tab. The FCR on feed "
+"given is the FCR divided by the share eaten."
+msgstr ""
+"Her bandın FCR’si, yenmeyen payı ve SFR’si bandın ortasında durur (üst ağırlığı olmayan bantta: "
+"alt ağırlığında). “Bantlar arasında yumuşak” kuralıyla iki orta nokta arasındaki balığın değeri "
+"arada okunur, böylece bant sınırında sıçramaz; “Bant sınırında basamak” kuralıyla balığın kendi "
+"bandının değeridir. Kural her büyüklük için Genel sekmesinde seçilir. Verilen yem üzerinden FCR, "
+"FCR bölü yenen paydır."
+
 msgid "Each day"
 msgstr "Her gün"
 
@@ -6786,6 +6939,9 @@ msgstr ""
 "değerlerini limitsiz gösterir. Her değer hangi numune noktasında alındığını söyler; bir birimin "
 "suyu orta noktasının suyudur."
 
+msgid "Each weight is a point once."
+msgstr "Her ağırlık yalnızca bir kez nokta olur."
+
 msgid "Each widget needs a short name: a lower-case letter, then up to 15 letters, digits, - or _."
 msgstr "Her bileşenin kısa bir adı olmalı: küçük bir harf, ardından en fazla 15 harf, rakam, - veya _."
 
@@ -6813,6 +6969,9 @@ msgstr "Canlı teslimat için en erken uygun tarih: bilinmiyor."
 
 msgid "Earthen"
 msgstr "Toprak"
+
+msgid "Eaten"
+msgstr "Yenen"
 
 msgid "Economic FCR"
 msgstr "Ekonomik FCR"
@@ -7052,6 +7211,9 @@ msgstr[1] "Tahmin eksik: beklenen FCR’si olmayan %(days)s yemleme günü"
 msgid "Estimated %(weight)s on %(date)s"
 msgstr "%(date)s tarihinde tahmini %(weight)s"
 
+msgid "Estimated before it"
+msgstr "Ondan önceki tahmin"
+
 msgid "Estimated now · target reached"
 msgstr "Şimdiki tahmin · hedefe ulaşma"
 
@@ -7073,6 +7235,9 @@ msgstr "Her etkin nokta"
 msgid "Every alarm"
 msgstr "Her alarm"
 
+msgid "Every band has an SFR in every temperature column."
+msgstr "Her bandın her sıcaklık sütununda bir SFR’si olur."
+
 msgid ""
 "Every change anyone made: who, when, which record and the old and new values. Entries cannot be "
 "edited or deleted."
@@ -7088,6 +7253,30 @@ msgid "Every day"
 msgid_plural "Every %(count)d days"
 msgstr[0] "Her gün"
 msgstr[1] "%(count)d günde bir"
+
+msgid ""
+"Every day of the plan counts the day’s ration as given. A past day is never planned: the estimate"
+" between weighings grows on the feedings recorded only, and a day without one adds nothing. A "
+"weighing sets the estimate to the measured weight, and the plan ahead starts again from it."
+msgstr ""
+"Planın her günü, günün rasyonunu verilmiş sayar. Geçmiş bir gün asla planlanmaz: tartımlar "
+"arasındaki tahmin yalnızca kaydedilen yemlemelerle büyür, yemleme kaydı olmayan gün hiçbir şey "
+"eklemez. Tartım, tahmini ölçülen ağırlığa getirir ve ilerideki plan oradan yeniden başlar."
+
+msgid ""
+"Every day of this plan, from its past start on, counts the day’s ration as given, as the plan did"
+" on that day: it is compared with what was measured since, which grew on the feedings recorded."
+msgstr ""
+"Bu planın geçmişteki başlangıcından itibaren her günü, planın o gün yaptığı gibi günün rasyonunu "
+"verilmiş sayar: o günden beri ölçülenlerle karşılaştırılır; onlar kaydedilen yemlemelerle büyüdü."
+
+#, python-format
+msgid ""
+"Every day without a temperature profile at %(temperature)s, the unit’s latest measured "
+"temperature at the start, held."
+msgstr ""
+"Sıcaklık profili olmayan her gün %(temperature)s: birimin başlangıçtaki son ölçülen sıcaklığı "
+"sabit tutulur."
 
 msgid "Every department"
 msgstr "Her departman"
@@ -7239,6 +7428,9 @@ msgstr "Beklenen FCR"
 msgid "Expected harvest"
 msgstr "Beklenen hasat"
 
+msgid "Expected mortality (%/month)"
+msgstr "Beklenen ölüm oranı (%/ay)"
+
 msgid "Experiment"
 msgstr "Deney"
 
@@ -7288,6 +7480,29 @@ msgstr ""
 "FCR ve yem rakamları onsuz yeniden hesaplanır. Bir yemlemeyi düzeltmek için iptal edip yeniden "
 "kaydedin."
 
+msgid "FCR between bands"
+msgstr "Bantlar arasında FCR"
+
+msgid "FCR in force"
+msgstr "Geçerli FCR"
+
+msgid "FCR on feed given"
+msgstr "Verilen yem üzerinden FCR"
+
+msgid ""
+"FCR on feed given: the feed given divided by the growth of the fish fed (the FCR divided by the "
+"share eaten). Economic FCR, as the industry says it: the feed given divided by the biomass "
+"gained, the biomass at the end less the biomass at the start, so the weight of the fish that die "
+"is not gained; it is above the FCR on feed given whenever fish die."
+msgstr ""
+"Verilen yem üzerinden FCR: verilen yem bölü yemlenen balıkların büyümesi (FCR bölü yenen pay). "
+"Ekonomik FCR, sektörün tanımıyla: verilen yem bölü kazanılan biyokütle, yani sondaki biyokütleden"
+" baştakinin çıkarılması; ölen balıkların ağırlığı kazanılmış sayılmaz; balık öldüğünde verilen "
+"yem üzerinden FCR’den yüksektir."
+
+msgid "FCR realised · expected"
+msgstr "FCR gerçekleşen · beklenen"
+
 msgid ""
 "FCR runs from stocking to the last weighing, on weighed biomass only. Dead fish leave at the last"
 " weighed average, so their growth since is not credited: bFCR reads a little high when many die."
@@ -7295,6 +7510,10 @@ msgstr ""
 "FCR stoklamadan son tartıma kadar, yalnızca tartılmış biyokütle üzerinden hesaplanır. Ölü "
 "balıklar son tartılan ortalamayla düşülür, o günden sonraki büyümeleri hesaba katılmaz: çok ölüm "
 "olduğunda bFCR biraz yüksek çıkar."
+
+#, python-format
+msgid "FCR: %(fcr)s · uneaten feed: %(uneaten)s · SFR: %(sfr)s"
+msgstr "FCR: %(fcr)s · yenmeyen yem: %(uneaten)s · SFR: %(sfr)s"
 
 msgid "Facilities"
 msgstr "Tesis özellikleri"
@@ -7445,6 +7664,14 @@ msgstr "Kullanılan yem"
 msgid "Feed on hand"
 msgstr "Eldeki yem"
 
+#, python-format
+msgid ""
+"Feed over these days: %(feed)s given, %(eaten)s eaten, %(uneaten)s uneaten; FCR on feed given of "
+"the period %(fcr)s, economic FCR %(efcr)s; %(fish)s fish and %(biomass)s at the end."
+msgstr ""
+"Bu günlerdeki yem: %(feed)s verildi, %(eaten)s yendi, %(uneaten)s yenmedi; dönemin verilen yem "
+"üzerinden FCR’si %(fcr)s, ekonomik FCR %(efcr)s; sonunda %(fish)s balık ve %(biomass)s."
+
 msgid "Feed per shot (g)"
 msgstr "Atış başına yem (g)"
 
@@ -7457,6 +7684,12 @@ msgstr "Yemleme oranı: son 7 günde günlük biyokütlenin %(rate)s kadarı"
 
 msgid "Feed size (mm)"
 msgstr "Yem boyutu (mm)"
+
+msgid "Feed that day"
+msgstr "O günün yemi"
+
+msgid "Feed to date"
+msgstr "O güne kadarki yem"
 
 msgid "Feed today"
 msgstr "Bugün verilen yem"
@@ -7764,6 +7997,12 @@ msgstr ""
 msgid "Fish weighed"
 msgstr "Tartılan balık"
 
+msgid "Fish weight"
+msgstr "Balık ağırlığı"
+
+msgid "Fish weight (g)"
+msgstr "Balık ağırlığı (g)"
+
 msgid "Fish with no limit"
 msgstr "Sınırı olmayan balıklar"
 
@@ -7796,6 +8035,9 @@ msgstr "Sabit: bu türün balıkları stoklandı, bu yüzden temizleyici balık 
 
 msgid "Fixed: the experiment has started. Copy it to change the design."
 msgstr "Sabit: deney başladı. Tasarımı değiştirmek için kopyalayın."
+
+msgid "Fixed: the profile is assigned. Duplicate it to change it."
+msgstr "Sabit: profil atanmış. Değiştirmek için çoğaltın."
 
 msgid "Fixed: the protocol is assigned. Duplicate it to change it."
 msgstr "Kilitli: protokol atanmış. Değiştirmek için kopyalayın."
@@ -7894,6 +8136,25 @@ msgid ""
 "For example: the slaughter did not take place, or the notice was filed elsewhere. It is kept with"
 " your name and the day."
 msgstr "Örneğin: kesim yapılmadı veya bildirim başka yerde yapıldı. Adınız ve günle birlikte saklanır."
+
+msgid ""
+"For fish between two points. Smooth: read in between, with no jump. Step: the point’s temperature"
+" from its weight on. Before the first point its temperature, after the last point the last one’s."
+msgstr ""
+"İki nokta arasındaki balıklar için. Yumuşak: arada okunur, sıçrama olmaz. Basamak: noktanın "
+"sıcaklığı, ağırlığından itibaren. İlk noktadan önce onun sıcaklığı, son noktadan sonra "
+"sonuncununki."
+
+msgid ""
+"For fish between two weight bands. Smooth: each band’s value sits at the middle of the band and "
+"is read in between, with no jump at a band’s edge. Step: the fish’s own band’s value, changing at"
+" the edge. The Feeding table tab shows the values this gives. The same choice for the uneaten "
+"feed and for the SFR."
+msgstr ""
+"İki ağırlık bandı arasındaki balıklar için. Yumuşak: her bandın değeri bandın ortasında durur ve "
+"arada okunur, bant sınırında sıçrama olmaz. Basamak: balığın kendi bandının değeri, sınırda "
+"değişir. Yemleme tablosu sekmesi bunun verdiği değerleri gösterir. Aynı seçim yenmeyen yem ve SFR"
+" için de yapılır."
 
 msgid "For the calcite and aragonite saturation, in water of 5 to 44 ‰."
 msgstr "Kalsit ve aragonit doygunluğu için, 5 ile 44 ‰ arasındaki suda."
@@ -8220,6 +8481,9 @@ msgstr "İkisini birden verin ya da hiçbirini."
 msgid "Give either the value’s path or the item’s name, one of the two."
 msgstr "Değerin yolunu ya da öğenin adını girin, ikisinden yalnızca birini."
 
+msgid "Give its points first: a profile without them cannot be active."
+msgstr "Önce noktalarını girin: noktasız bir profil etkin olamaz."
+
 msgid "Give the TAN to draw the NH₃ it holds."
 msgstr "İçerdiği NH₃’ü çizmek için TAN’ı girin."
 
@@ -8417,6 +8681,13 @@ msgstr "Büyütme yemi"
 msgid "Growth"
 msgstr "Büyüme"
 
+msgid "Growth plan"
+msgstr "Büyüme planı"
+
+#, python-format
+msgid "Growth plan · %(unit)s · %(batch)s"
+msgstr "Büyüme planı · %(unit)s · %(batch)s"
+
 msgid "Growth stage"
 msgstr "Büyüme evresi"
 
@@ -8510,6 +8781,9 @@ msgstr "Hasat edildi"
 msgctxt "page"
 msgid "Harvested"
 msgstr "Hasat edilenler"
+
+msgid "Harvested out"
+msgstr "Hasatla boşaltıldı"
 
 msgid "Harvesting"
 msgstr "Hasat"
@@ -8689,6 +8963,20 @@ msgstr ""
 "Bir günün su sıcaklığının ilaç bekleme süresi ve arındırma açlığı için nasıl sayıldığı. Bir "
 "bekleme süresini oynatacak bir değişiklik bekleme süresi sorusundan geçer."
 
+msgid ""
+"How an average weight was measured. Every weighing names its source, so a production plan reads "
+"the measured weights one way whatever measured them: a sample weighed by hand today, a biomass "
+"camera when the farm has one. A weighing takes “Manual sample” unless another source is chosen; "
+"the choice is offered in the weighing dialog once there is more than one source."
+msgstr ""
+"Ortalama ağırlığın nasıl ölçüldüğü. Her tartım kaynağını belirtir; böylece üretim planı, ölçülen "
+"ağırlıkları neyle ölçülmüş olursa olsun tek yoldan okur: bugün elle tartılan bir örnek, çiftlikte"
+" olduğunda bir biyokütle kamerası. Başka bir kaynak seçilmedikçe tartım “Manual sample” kaynağını"
+" alır; birden fazla kaynak olduğunda seçim tartım penceresinde sunulur."
+
+msgid "How an average weight was measured: a sample weighed by hand, a biomass camera."
+msgstr "Ortalama ağırlığın nasıl ölçüldüğü: elle tartılan bir örnek, bir biyokütle kamerası."
+
 msgid "How deep the top of the cage can be lowered."
 msgstr "Kafesin üst kısmının ne kadar derine indirilebileceği."
 
@@ -8793,6 +9081,13 @@ msgstr ""
 "süresinin içine sokacak bir değişiklik önce sorar."
 
 msgid ""
+"How many days ahead a production plan walks a batch’s growth. A target weight not reached within "
+"them is said as not reached. 7 to 3650; 730 until you set another."
+msgstr ""
+"Üretim planının bir partinin büyümesini kaç gün ileriye yürüttüğü. Bu süre içinde ulaşılamayan "
+"hedef ağırlık, ulaşılamadı olarak gösterilir. 7 ile 3650 arası; siz değiştirene kadar 730."
+
+msgid ""
 "How many days back a daily record (a stock operation, a feeding, a water sample, a movement of "
 "the store, a plan, a treatment) may be dated, how old a record may be voided, and how long after "
 "its last day an approved leave may still be shortened or cancelled. Older records stay as they "
@@ -8875,6 +9170,9 @@ msgstr ""
 
 msgid "How rations are worked out"
 msgstr "Rasyonlar nasıl hesaplanır"
+
+msgid "How the weight was measured."
+msgstr "Ağırlığın nasıl ölçüldüğü."
 
 msgid "How this was worked out"
 msgstr "Bu nasıl hesaplandı"
@@ -9201,6 +9499,9 @@ msgstr "Başladı: kayıt olarak saklanır. Bunun yerine kapatın."
 msgid "It has started: set its last day instead. The days it fed keep their protocol."
 msgstr "Başladı: bunun yerine son gününü girin. Yemlediği günler protokollerini korur."
 
+msgid "It has started: set its last day instead. The days it planned keep their profile."
+msgstr "Başladı: bunun yerine son gününü belirleyin. Planladığı günler profillerini korur."
+
 msgid "It has stock operations: void them first."
 msgstr "Stok işlemleri var: önce onları iptal edin."
 
@@ -9249,6 +9550,9 @@ msgstr "Tamamlandı: önce onu kaydeden işlemi iptal edin."
 #, python-format
 msgid "It is not ready: %(problems)s"
 msgstr "Hazır değil: %(problems)s"
+
+msgid "It is the source of a weighing that names none: it is kept."
+msgstr "Kaynak belirtmeyen tartımın kaynağıdır: saklanır."
 
 #, python-format
 msgid "It operates %(count)d slaughter facility: keep “%(category)s” ticked."
@@ -9422,6 +9726,9 @@ msgstr ""
 
 msgid "Keep-alive (seconds)"
 msgstr "Keep-alive (saniye)"
+
+msgid "Kept since"
+msgstr "Saklanma başlangıcı"
 
 msgid "Key"
 msgstr "Anahtar"
@@ -10075,6 +10382,9 @@ msgstr ""
 "%(scale)s %(value)s ölçüldü; formül %(formula)d ve numunenin %(temperature)s °C ile %(salinity)s "
 "‰ değerleriyle NBS ölçeğine çevrildi."
 
+msgid "Measured against the plan"
+msgstr "Plana karşı ölçülen"
+
 msgid "Measured at"
 msgstr "Ölçüm zamanı"
 
@@ -10294,6 +10604,9 @@ msgstr "İkiden fazla bileşen büyük: büyükler artık öne çıkmıyor."
 
 msgid "Mortality"
 msgstr "Ölüm"
+
+msgid "Mortality a month"
+msgstr "Aylık ölüm oranı"
 
 #, python-format
 msgid "Mortality recorded: %(count)s fish of %(batch)s in %(unit)s."
@@ -10719,6 +11032,9 @@ msgstr "Bu filtrelere uyan sayım yok."
 msgid "No count recorded yet"
 msgstr "Henüz sayım kaydedilmedi"
 
+msgid "No day is planned."
+msgstr "Planlanan gün yok."
+
 msgid "No dead letters."
 msgstr "Kaydedilemeyen mesaj yok."
 
@@ -10927,6 +11243,9 @@ msgstr "Lot numarası yok"
 msgid "No manager"
 msgstr "Yönetici yok"
 
+msgid "No measured weight in this unit yet."
+msgstr "Bu birimde henüz ölçülmüş ağırlık yok."
+
 msgid "No medicine withdrawal in force."
 msgstr "Yürürlükte ilaç bekleme süresi yok."
 
@@ -10984,6 +11303,9 @@ msgstr "Üst departman yok (en üst düzey)"
 
 msgid "No parent (top-level system)"
 msgstr "Üst sistem yok (en üst düzey sistem)"
+
+msgid "No point yet. Use “Add point” to add a row."
+msgstr "Henüz nokta yok. Satır eklemek için “Nokta ekle”yi kullanın."
 
 msgid "No production department"
 msgstr "Üretim departmanı yok"
@@ -11095,6 +11417,10 @@ msgstr "Tank yok"
 msgid "No tank is placed."
 msgstr "Yerleştirilmiş tank yok."
 
+#, python-format
+msgid "No target weight is set: the plan runs %(days)d days ahead."
+msgstr "Hedef ağırlık belirlenmedi: plan %(days)d gün ileriye yürür."
+
 msgid "No target, reagent or dosing volume is set for these fish yet."
 msgstr "Bu balıklar için henüz hedef, reaktif veya dozlama hacmi tanımlanmadı."
 
@@ -11103,6 +11429,14 @@ msgstr "Henüz tamamlanan veya iptal edilen görev yok"
 
 msgid "No task matches these filters."
 msgstr "Bu filtrelere uyan görev yok."
+
+#, python-format
+msgid ""
+"No temperature had been measured here by %(date)s, and no temperature profile applies: the plan "
+"as it stood then has none to read."
+msgstr ""
+"%(date)s tarihine kadar burada sıcaklık ölçülmemişti ve uygulanan bir sıcaklık profili yok: o "
+"günkü haliyle planın okuyacağı sıcaklık yok."
 
 msgid "No temperature recorded here yet: record one."
 msgstr "Burada henüz sıcaklık kaydedilmedi: bir tane kaydedin."
@@ -11871,6 +12205,15 @@ msgstr "Yem başına bir yeniden sipariş seviyesi."
 msgid "One reorder level per item."
 msgstr "Kalem başına bir yeniden sipariş seviyesi."
 
+msgid ""
+"One row per fish weight (g) with the water temperature (°C) expected then. Between two points the"
+" profile’s rule applies (smooth or a step); before the first point its temperature, after the "
+"last the last one’s. At most 30 points; saved separately from the profile’s details."
+msgstr ""
+"Her balık ağırlığı (g) için o zaman beklenen su sıcaklığıyla (°C) bir satır. İki nokta arasında "
+"profilin kuralı uygulanır (yumuşak ya da basamak); ilk noktadan önce onun sıcaklığı, son noktadan"
+" sonra sonuncununki. En fazla 30 nokta; profilin ayrıntılarından ayrı kaydedilir."
+
 msgid "One row per water parameter is made by the platform; it is changed, never added or deleted."
 msgstr "Platform her su parametresi için bir satır oluşturur; değiştirilir, asla eklenmez ya da silinmez."
 
@@ -11882,14 +12225,18 @@ msgid ""
 "One row per weight band, from its lower weight up to, not including, its upper one; the bands "
 "meet without gaps and only the last may have no upper weight. Fish outside the bands, or in water"
 " outside the first and last temperature column, get no ration. In each cell the SFR, the %% of "
-"the body weight fed a day; 0 means no feeding at that temperature. An empty FCR is the "
-"protocol’s. The table is saved as a whole."
+"the body weight fed a day; 0 means no feeding at that temperature. An empty FCR, uneaten share or"
+" mortality is the protocol’s. How fish between two bands are read (smooth, or a step at the edge)"
+" is chosen on the General tab; the values it gives are shown under the saved table. The table is "
+"saved as a whole."
 msgstr ""
-"Her ağırlık aralığı için bir satır: alt ağırlıktan başlayıp üst ağırlığa kadar, üst ağırlık "
-"hariç; aralıklar boşluksuz birbirine bitişir ve yalnızca sonuncusunun üst ağırlığı olmayabilir. "
-"Aralıkların dışındaki balıklar ya da ilk ve son sıcaklık sütununun dışındaki sudakiler rasyon "
-"almaz. Her hücrede SFR, yani günde verilen yemin vücut ağırlığına oranı (%%); 0, o sıcaklıkta "
-"yemleme yok demektir. Boş bırakılan FCR, protokolün FCR’sidir. Tablo bir bütün olarak kaydedilir."
+"Her ağırlık bandı için bir satır: alt ağırlığından üst ağırlığına kadar (üst ağırlık dahil "
+"değil); bantlar boşluksuz birleşir ve yalnızca sonuncusu üst ağırlıksız olabilir. Bantların "
+"dışındaki ya da ilk ve son sıcaklık sütununun dışındaki sudaki balıklara rasyon verilmez. Her "
+"hücrede SFR, yani günde verilen yemin vücut ağırlığına oranı (%%) bulunur; 0, o sıcaklıkta "
+"yemleme yok demektir. Boş bırakılan FCR, yenmeyen pay ya da ölüm oranı protokolünkidir. İki bant "
+"arasındaki balığın nasıl okunacağı (yumuşak ya da sınırda basamak) Genel sekmesinde seçilir; "
+"verdiği değerler kaydedilen tablonun altında gösterilir. Tablo bütün olarak kaydedilir."
 
 msgid "One rule per severity is made by the platform; it is changed, never added or deleted."
 msgstr ""
@@ -11950,6 +12297,10 @@ msgstr "Yemleme makinesini yalnızca bir silo besler: yemleme makinesini temizle
 #, python-format
 msgid "Only an active protocol can be assigned; this one is %(status)s."
 msgstr "Yalnızca aktif bir protokol atanabilir; bunun durumu: %(status)s."
+
+#, python-format
+msgid "Only an active temperature profile can be assigned; this one is %(status)s."
+msgstr "Yalnızca etkin bir sıcaklık profili atanabilir; bu profil %(status)s."
 
 msgid "Only an open task can be started."
 msgstr "Yalnızca açık bir görev başlatılabilir."
@@ -12716,6 +13067,9 @@ msgstr "Plan"
 msgid "Plan a trial: its hypothesis, its groups and the tanks they get."
 msgstr "Bir deneme planlayın: hipotezi, grupları ve aldıkları tanklar."
 
+msgid "Plan from"
+msgstr "Planın başlangıcı"
+
 msgid "Plan harvest"
 msgstr "Hasat planla"
 
@@ -12760,8 +13114,14 @@ msgstr "Planlanan canlı ağırlık (kg)"
 msgid "Planned slaughter"
 msgstr "Planlı kesim"
 
+msgid "Planned that day"
+msgstr "O gün için planlanan"
+
 msgid "Planned today"
 msgstr "Bugün planlanan"
+
+msgid "Plans"
+msgstr "Planlar"
 
 msgid "Platform admin"
 msgstr "Platform yöneticisi"
@@ -12976,6 +13336,9 @@ msgstr "Üretim birimleri"
 
 msgid "Production units, scrolls sideways"
 msgstr "Üretim birimleri, yana kayar"
+
+msgid "Profile assignments"
+msgstr "Profil atamaları"
 
 #, python-format
 msgid ""
@@ -13482,6 +13845,9 @@ msgstr "Kaldır"
 msgid "Remove the file"
 msgstr "Dosyayı kaldır"
 
+msgid "Rename the profile first: its copies have used every name."
+msgstr "Önce profili yeniden adlandırın: kopyaları tüm adları kullandı."
+
 msgid "Rename the protocol first: its copies have used every name."
 msgstr "Önce protokolün adını değiştirin: kopyaları tüm adları kullanmış."
 
@@ -13775,6 +14141,9 @@ msgstr "SFR (günlük %)"
 msgid "SFR at %(temperature)s"
 msgstr "%(temperature)s sıcaklıkta SFR"
 
+msgid "SFR between bands"
+msgstr "Bantlar arasında SFR"
+
 msgid "Safe"
 msgstr "Güvenli"
 
@@ -13905,6 +14274,9 @@ msgstr "Parolayı kaydet"
 
 msgid "Save places"
 msgstr "Yerleşimi kaydet"
+
+msgid "Save points"
+msgstr "Noktaları kaydet"
 
 msgid "Save reorder levels"
 msgstr "Yeniden sipariş seviyelerini kaydet"
@@ -14144,6 +14516,9 @@ msgstr "Ad, onay numarası, yer veya işletmeciye göre ara"
 msgid "Search by name, code or manufacturer"
 msgstr "Ad, kod ya da üreticiye göre ara"
 
+msgid "Search by name, code or notes"
+msgstr "Ada, koda ya da notlara göre ara"
+
 msgid "Search by name, code or region"
 msgstr "Ada, koda veya bölgeye göre ara"
 
@@ -14179,6 +14554,9 @@ msgstr "Numara, soru veya yanıta göre ara"
 
 msgid "Search by point or owner"
 msgstr "Nokta veya sahibe göre ara"
+
+msgid "Search by profile, unit or batch"
+msgstr "Profile, birime ya da partiye göre ara"
 
 msgid "Search by protocol, unit or batch"
 msgstr "Protokol, birim veya partiye göre ara"
@@ -14357,6 +14735,9 @@ msgstr "Bir su tipi seçin"
 
 msgid "Select a widget to change it."
 msgstr "Değiştirmek için bir bileşen seçin."
+
+msgid "Select an active profile"
+msgstr "Etkin bir profil seçin"
 
 msgid "Select an active protocol"
 msgstr "Aktif bir protokol seçin"
@@ -14730,6 +15111,9 @@ msgstr "Küçük boy"
 msgid "Smolt"
 msgstr "Smolt"
 
+msgid "Smooth between bands"
+msgstr "Bantlar arasında yumuşak"
+
 msgid "Snooze"
 msgstr "Ertele"
 
@@ -15047,6 +15431,9 @@ msgstr "Çelik"
 msgid "Step"
 msgstr "Adım"
 
+msgid "Step at the band edge"
+msgstr "Bant sınırında basamak"
+
 msgid "Still loading? Open the full page"
 msgstr "Hâlâ yükleniyor mu? Tam sayfayı açın"
 
@@ -15352,6 +15739,14 @@ msgstr "Tanklar, havuzlar ve kafesler"
 msgid "Target"
 msgstr "Hedef"
 
+#, python-format
+msgid "Target %(target)s: %(why)s"
+msgstr "Hedef %(target)s: %(why)s"
+
+#, python-format
+msgid "Target %(target)s: reached on %(date)s."
+msgstr "Hedef %(target)s: %(date)s tarihinde ulaşılır."
+
 msgid "Target CO₂"
 msgstr "Hedef CO₂"
 
@@ -15422,8 +15817,20 @@ msgstr "Sıcaklık (°C)"
 msgid "Temperature and oxygen"
 msgstr "Sıcaklık ve oksijen"
 
+msgid "Temperature between points"
+msgstr "Noktalar arası sıcaklık"
+
 msgid "Temperature columns (°C)"
 msgstr "Sıcaklık sütunları (°C)"
+
+msgid "Temperature over the fish’s weight"
+msgstr "Balık ağırlığına göre sıcaklık"
+
+msgid "Temperature profile"
+msgstr "Sıcaklık profili"
+
+msgid "Temperature profiles"
+msgstr "Sıcaklık profilleri"
 
 msgid "Temperature sensor"
 msgstr "Sıcaklık sensörü"
@@ -15505,6 +15912,16 @@ msgstr "Her kesim haftası için ertesi ayın 7’si"
 
 msgid "The English name, e.g. Atlantic salmon."
 msgstr "İngilizce adı, örn. Atlantic salmon."
+
+msgid ""
+"The FCR, the uneaten share and the SFR of fish between two weight bands follow the protocol’s own"
+" rule for each (smooth, or a step at the band’s edge: its Feeding table tab shows the values). A "
+"month of mortality is 30 days; the fish that die are taken to weigh the average."
+msgstr ""
+"İki ağırlık bandı arasındaki balığın FCR’si, yenmeyen payı ve SFR’si, protokolün her biri için "
+"kendi kuralına uyar (yumuşak ya da bant sınırında basamak: değerleri Yemleme tablosu sekmesi "
+"gösterir). Ölüm oranında bir ay 30 gündür; ölen balıkların ortalama ağırlıkta olduğu kabul "
+"edilir."
 
 msgid "The MQTT client id the ingest service connects with; unique among connections."
 msgstr "Veri alım servisinin bağlandığı MQTT istemci kimliği; bağlantılar arasında benzersizdir."
@@ -15876,6 +16293,9 @@ msgstr "Yıllık gün sayısı negatif olamaz."
 msgid "The days are the days the fish leave their units: check they are the slaughter days."
 msgstr "Günler, balıkların birimlerinden ayrıldığı günlerdir: kesim günleri olduklarını kontrol edin."
 
+msgid "The days before yesterday keep their profile: the last day is yesterday at the earliest."
+msgstr "Dünden önceki günler profillerini korur: son gün en erken dündür."
+
 msgid "The days before yesterday keep their protocol: the last day is yesterday at the earliest."
 msgstr "Dünden önceki günler protokollerini korur: son gün en erken dün olabilir."
 
@@ -15975,11 +16395,13 @@ msgid "The diet has no unit: its levels are protocols."
 msgstr "Yem rejiminin birimi yoktur: düzeyleri protokollerdir."
 
 msgid ""
-"The diets’ feeding tables differ in more than the feed (weight bands, meals, expected FCR or "
-"feeding rates): the groups would differ in more than the diet."
+"The diets’ feeding tables differ in more than the feed (weight bands, meals, expected FCR, "
+"uneaten feed, mortality, feeding rates or how they are read between the bands): the groups would "
+"differ in more than the diet."
 msgstr ""
-"Yem rejimlerinin yemleme tabloları yemden fazlasında farklı (ağırlık bantları, öğünler, beklenen "
-"FCR veya yemleme oranları): gruplar yem rejiminden fazlasında farklı olur."
+"Diyetlerin yemleme tabloları yemden fazlasıyla farklı (ağırlık bantları, öğünler, beklenen FCR, "
+"yenmeyen yem, ölüm oranı, yemleme oranları ya da bantlar arasında nasıl okundukları): gruplar "
+"diyetten fazlasıyla farklılaşır."
 
 msgid "The digestible energy cannot be more than the gross energy."
 msgstr "Sindirilebilir enerji brüt enerjiden fazla olamaz."
@@ -16150,6 +16572,9 @@ msgstr[1] "Son tartım %(days)s gün önceydi"
 msgid "The first day away."
 msgstr "Yok olunan ilk gün."
 
+msgid "The first day it applies to, on the farm’s clock."
+msgstr "Uygulandığı ilk gün, çiftliğin saatine göre."
+
 msgid "The first day it feeds by, on the farm’s clock."
 msgstr "Bu protokolle yemlenen ilk gün, çiftliğin saatine göre."
 
@@ -16292,11 +16717,13 @@ msgid "The key values"
 msgstr "Temel değerler"
 
 msgid ""
-"The kg of feed per kg of growth the table expects; a band may have its own. The estimated weight "
-"between weighings grows by the feed divided by it."
+"The kg of feed eaten per kg of growth the table expects (the biological FCR); a band may have its"
+" own. Between two bands it is read in between them, with no jump at a band’s edge. The estimated "
+"weight between weighings and the production plan grow by the feed eaten divided by it."
 msgstr ""
-"Tablonun beklediği, kg büyüme başına kg yem; bir ağırlık aralığının kendi değeri olabilir. "
-"Tartımlar arasında tahmini ağırlık, yemin bu değere bölümü kadar artar."
+"Tablonun kg büyüme başına beklediği yenen yem kg’si (biyolojik FCR); bir bandın kendi değeri "
+"olabilir. İki bant arasında, bant sınırında sıçrama olmadan arada okunur. Tartımlar arasındaki "
+"tahmini ağırlık ve üretim planı, yenen yemin buna bölümü kadar büyür."
 
 #, python-format
 msgid "The kind of factor %(name)s is not one of the two."
@@ -16724,6 +17151,14 @@ msgstr "Suyu dağıtım deliklerinden tanka veren boru."
 
 #, python-format
 msgid ""
+"The plan as it stood on %(date)s: the assignments recorded by then (%(tables)s) and the "
+"temperature measured by then; nothing assigned or measured since counts in it."
+msgstr ""
+"%(date)s tarihindeki haliyle plan: o güne kadar kaydedilen atamalar (%(tables)s) ve o güne kadar "
+"ölçülen sıcaklık; sonradan atanan ya da ölçülen hiçbir şey sayılmaz."
+
+#, python-format
+msgid ""
 "The planned harvest of %(unit)s on %(date)s has no planned kilos (Operations › Harvest › Harvest "
 "plan)."
 msgstr ""
@@ -16744,6 +17179,9 @@ msgid ""
 msgstr ""
 "Planlı kesim bildirimi tesis başına verilir; ayrıca tesis adına bildirimi yapan şirketin "
 "(işletmecisi, Satın alma › Tedarikçiler) 9 haneli bir kuruluş numarası olması gerekir."
+
+msgid "The points can be given once the profile is created."
+msgstr "Noktalar profil oluşturulduktan sonra girilebilir."
 
 #, python-format
 msgid "The points of %(owner)s."
@@ -16782,6 +17220,13 @@ msgid ""
 msgstr ""
 "Üretim balığı veya yanındaki temizleyici balık: her yem kendi balığına gider. “Yemin uygunluğuna "
 "göre” bırakılırsa, yem yalnızca temizleyici balığa uygunsa onunkidir."
+
+msgid ""
+"The profile is assigned, so its points are fixed: the plans of the days it was read for keep "
+"them. To change it, duplicate the profile, change the copy and assign it."
+msgstr ""
+"Profil atanmış, bu yüzden noktaları sabit: okunduğu günlerin planları onları korur. Değiştirmek "
+"için profili çoğaltın, kopyayı değiştirip atayın."
 
 msgid "The protocol is assigned, so its table is fixed: duplicate it to change it."
 msgstr "Protokol atanmış, bu yüzden tablosu kilitli: değiştirmek için kopyalayın."
@@ -16915,6 +17360,14 @@ msgstr "%(name)s grubunun rolü dört roldan biri değil."
 msgid "The row ends on %(day)s already: it is only ever shortened."
 msgstr "Satır zaten %(day)s tarihinde bitiyor: yalnızca kısaltılabilir."
 
+#, python-format
+msgid ""
+"The rows are kept as they were since %(date)s: for a start before it, a row reads as it was on "
+"%(date)s, with the first and last days the activity log gave it."
+msgstr ""
+"Satırlar %(date)s tarihinden beri oldukları gibi saklanıyor: bundan önceki bir başlangıçta bir "
+"satır %(date)s tarihindeki haliyle, ilk ve son günleri etkinlik kaydının verdiği gibi okunur."
+
 msgid ""
 "The rules every daily record follows. Every change is in the activity log with its old and new "
 "value."
@@ -17023,6 +17476,26 @@ msgstr "Sensör kuralı artık geçerli değil"
 #, python-format
 msgid "The sensors at %(place)s: those there now first, then those there before."
 msgstr "%(place)s yerindeki sensörler: önce şu an orada olanlar, sonra daha önce orada olanlar."
+
+#, python-format
+msgid ""
+"The share of the feed given that the fish do not eat, 0 to 50 %%; a band may have its own. Empty:"
+" all of it is eaten. The feed given less this share is what grows the fish; the FCR on the feed "
+"given is worked out from the two and shown, never entered."
+msgstr ""
+"Verilen yemin balıkların yemediği payı, %%0 ile %%50 arası; bir bandın kendi değeri olabilir. "
+"Boş: hepsi yenir. Balığı büyüten, verilen yemden bu payın düşülmüş hâlidir; verilen yem üzerinden"
+" FCR bu ikisinden hesaplanıp gösterilir, asla girilmez."
+
+#, python-format
+msgid ""
+"The share of the fish expected to die in a month (30 days), 0 to 30 %%; a band may have its own. "
+"Empty: none. Read by the production plan only: it lowers the fish, the biomass and the feed "
+"ahead, never the average weight."
+msgstr ""
+"Bir ayda (30 gün) ölmesi beklenen balıkların payı, %%0 ile %%30 arası; bir bandın kendi değeri "
+"olabilir. Boş: yok. Yalnızca üretim planı okur: ilerideki balık sayısını, biyokütleyi ve yemi "
+"düşürür, ortalama ağırlığı asla düşürmez."
 
 msgid "The share was revoked."
 msgstr "Paylaşım geri alındı."
@@ -17152,6 +17625,9 @@ msgstr "Varsa, konu aldığı balık türleri."
 msgid "The species it takes. None ticked: it takes every species."
 msgstr "Aldığı türler. Hiçbiri işaretli değilse: her türü alır."
 
+msgid "The species the profile is for: it is assigned only to fish of this species."
+msgstr "Profilin ait olduğu tür: yalnızca bu türün balıklarına atanır."
+
 msgid "The species the table is for: it is assigned only to fish of this species."
 msgstr "Tablonun yapıldığı balık türü: yalnızca bu türdeki balıklara atanır."
 
@@ -17215,6 +17691,9 @@ msgstr ""
 "Hizmet ettiği sistemler, üretim departmanının sahasında: en az biri ve bunlardan biri birincil "
 "sistemi. Kritiklik, sistemin ona ne kadar bağlı olduğudur: 1 (az) ile 5 (tamamen) arası."
 
+msgid "The table shows one day a week and the last day; the file has every day."
+msgstr "Tablo haftada bir günü ve son günü gösterir; dosyada her gün vardır."
+
 #, python-format
 msgid "The tank is booked until %(day)s already: a placement is only ever shortened."
 msgstr "Tank zaten %(day)s tarihine kadar ayrılmış: bir yerleşim yalnızca kısaltılabilir."
@@ -17245,14 +17724,20 @@ msgstr ""
 
 msgid ""
 "The target weight each batch is grown to for harvest. The estimated weight now is the feeding "
-"protocols’ estimate; the day it reaches the target walks it forward on the ration of each day, at"
-" the unit’s latest temperature held, with no growth on a fasting day. The expected harvest is the"
-" date given when the batch was stocked."
+"protocols’ estimate from the feedings recorded; the plan walks it forward a day at a time, every "
+"day’s ration counted as given: the feed less the protocol’s uneaten share, divided by its FCR, at"
+" the temperature its temperature profile gives the fish’s weight or, without one, the unit’s "
+"latest measured temperature held, with no growth on a fasting day. Growth plan opens the curve, "
+"the feed to the target and the measured weights beside it. The expected harvest is the date given"
+" when the batch was stocked."
 msgstr ""
-"Her partinin hasat için büyütüldüğü hedef ağırlık. Şimdiki tahmini ağırlık yemleme "
-"protokollerinin tahminidir; hedefe ulaşma günü, her günün rasyonuyla, birimin son sıcaklığı sabit"
-" tutularak ileri yürütülür; aç bırakma gününde büyüme olmaz. Beklenen hasat, parti stoklanırken "
-"verilen tarihtir."
+"Her partinin hasat için büyütüldüğü hedef ağırlık. Şimdiki tahmini ağırlık, yemleme "
+"protokollerinin kaydedilen yemlemelerden çıkardığı tahmindir; plan bunu gün gün ileriye yürütür "
+"ve her günün rasyonunu verilmiş sayar: yemden protokolün yenmeyen payı düşülür, FCR’sine bölünür;"
+" sıcaklık profili balığın ağırlığına hangi sıcaklığı veriyorsa o, profil yoksa birimin sabit "
+"tutulan son ölçülen sıcaklığı kullanılır; aç bırakma gününde büyüme olmaz. Büyüme planı eğriyi, "
+"hedefe kadarki yemi ve yanında ölçülen ağırlıkları açar. Beklenen hasat, parti stoklanırken "
+"girilen tarihtir."
 
 #, python-format
 msgid "The task is %(status)s: its checklist can no longer be ticked."
@@ -17270,6 +17755,18 @@ msgstr "Ekibin bir yürütücüsü olmalı."
 #, python-format
 msgid "The temperature is %(source)s."
 msgstr "Sıcaklık: %(source)s."
+
+#, python-format
+msgid "The temperature of a day is the temperature profile %(profile)s at the fish’s weight that day."
+msgstr "Bir günün sıcaklığı, o gün balığın ağırlığında %(profile)s sıcaklık profilinin verdiğidir."
+
+#, python-format
+msgid ""
+"The temperature profile %(profile)s has no points: give its points (Operations › Feeding › "
+"Temperature profiles)."
+msgstr ""
+"%(profile)s sıcaklık profilinin noktası yok: noktalarını girin (Operasyonlar › Yemleme › Sıcaklık"
+" profilleri)."
 
 msgid "The template a card’s flip link shows (Simple flips to Detailed). Empty: no flip link."
 msgstr ""
@@ -17338,6 +17835,10 @@ msgstr ""
 "%(units)s içinde %(start)s – %(end)s arasında %(medicine)s ile yapılan tedavi deniz biti için "
 "değil “%(reason)s” için kaydedildi, bu yüzden bu raporda yok: deniz bitine karşı verildiyse iptal"
 " edip “%(sea_lice)s” nedeniyle yeniden kaydedin."
+
+#, python-format
+msgid "The uneaten share of the feed is between 0 and 50 %%."
+msgstr "Yemin yenmeyen payı %%0 ile %%50 arasındadır."
 
 msgid "The unit factor is a number other than 0."
 msgstr "Birim çarpanı, 0 dışında bir sayıdır."
@@ -17501,6 +18002,13 @@ msgstr "Uygulandığı birimlerin suyu. Birimin su tipine ait satır, her su iç
 
 msgid "The water surface when the pond is full."
 msgstr "Havuz doluyken su yüzeyi."
+
+msgid ""
+"The water temperature the fish are expected to be kept at as they grow, per species: read by the "
+"production plans for the days ahead."
+msgstr ""
+"Balıkların büyürken tutulması beklenen su sıcaklığı, tür başına: üretim planları ileriki günler "
+"için okur."
 
 msgid "The water the amounts are for: a tank or a loop. Empty: the doses per m³ only."
 msgstr "Miktarların ait olduğu su: bir tank ya da bir döngü. Boş: yalnızca m³ başına dozlar."
@@ -18197,6 +18705,9 @@ msgstr "Bugün; gecikmiş görevleri, bugün süresi dolanları ve bugün tamaml
 msgid "Today on the farm"
 msgstr "Bugün çiftlikte"
 
+msgid "Today’s estimate"
+msgstr "Bugünkü tahmin"
+
 msgid "Today’s ration"
 msgstr "Bugünkü rasyon"
 
@@ -18347,7 +18858,9 @@ msgstr ""
 msgid ""
 "Type the measured salinity: none is fresh here at that time, and none is assumed, as salt was "
 "added to %(units)s in this water; the oxygen’s other unit is worked out with it."
-msgstr "Ölçülen tuzluluğu girin: o anda burada geçerli bir tuzluluk yok ve bu suda %(units)s birimlerine tuz eklendiği için varsayılmıyor; oksijenin diğer birimi onunla hesaplanır."
+msgstr ""
+"Ölçülen tuzluluğu girin: o anda burada geçerli bir tuzluluk yok ve bu suda %(units)s birimlerine "
+"tuz eklendiği için varsayılmıyor; oksijenin diğer birimi onunla hesaplanır."
 
 msgid "Type your new password twice."
 msgstr "Yeni parolanızı iki kez yazın."
@@ -18390,6 +18903,18 @@ msgstr "Bugün bekleme süresinde"
 
 msgid "Undo"
 msgstr "Geri al"
+
+msgid "Uneaten"
+msgstr "Yenmeyen"
+
+msgid "Uneaten feed"
+msgstr "Yenmeyen yem"
+
+msgid "Uneaten feed (%)"
+msgstr "Yenmeyen yem (%)"
+
+msgid "Uneaten feed between bands"
+msgstr "Bantlar arasında yenmeyen yem"
 
 msgid "Unique"
 msgstr "Benzersiz"
@@ -18468,6 +18993,13 @@ msgstr "İçinde başka bir üretim departmanının birimleri var: %(units)s. Ö
 
 msgid "Units of reduced capacity"
 msgstr "Azaltılmış kapasiteli birimler"
+
+msgid ""
+"Units only: the profile applies to whatever is in them. With a batch: that batch in these units "
+"only."
+msgstr ""
+"Yalnızca birimler: profil içlerinde ne varsa ona uygulanır. Bir partiyle: yalnızca bu "
+"birimlerdeki o parti."
 
 msgid "Units only: the protocol feeds whatever is in them. With a batch: that batch in these units only."
 msgstr ""
@@ -18562,6 +19094,12 @@ msgstr "Aşılamalar"
 msgid "Vaccine"
 msgstr "Aşı"
 
+msgid "Valid from"
+msgstr "Geçerlilik başlangıcı"
+
+msgid "Valid to"
+msgstr "Geçerlilik bitişi"
+
 msgid "Value"
 msgstr "Değer"
 
@@ -18602,6 +19140,9 @@ msgstr "Özel yapılan değerler"
 
 msgid "Values the chart is drawn from"
 msgstr "Grafiğin çizildiği değerler"
+
+msgid "Values used over the fish’s weight"
+msgstr "Balık ağırlığına göre kullanılan değerler"
 
 msgid "Version"
 msgstr "Sürüm"
@@ -18879,6 +19420,9 @@ msgstr "Tartım"
 msgid "Weighing recorded: %(batch)s in %(unit)s, average %(weight)s g."
 msgstr "Tartım kaydedildi: %(unit)s içinde %(batch)s, ortalama %(weight)s g."
 
+msgid "Weighings"
+msgstr "Tartımlar"
+
 msgid "Weight band"
 msgstr "Ağırlık aralığı"
 
@@ -18890,6 +19434,12 @@ msgstr "Ölü balıkların ağırlığı (kg)"
 
 msgid "Weight of the fish (kg)"
 msgstr "Balıkların ağırlığı (kg)"
+
+msgid "Weight source"
+msgstr "Ağırlık kaynağı"
+
+msgid "Weight sources"
+msgstr "Ağırlık kaynakları"
 
 #, python-format
 msgid "Welcome, %(name)s. The company’s figures will appear here."
@@ -18945,6 +19495,14 @@ msgstr "Neyle ilgili olduğu. Ondan alınan bilgi kayıtlarının kendi konular�
 
 msgid "What it is made for. A medicated feed is given on a vet’s prescription."
 msgstr "Ne için yapıldığı. İlaçlı yem veteriner reçetesiyle verilir."
+
+msgid "What it is, and how far its weights can be trusted."
+msgstr "Ne olduğu ve ağırlıklarına ne kadar güvenilebileceği."
+
+msgid "What measured the weight, as the pages name it: a sample weighed by hand, a biomass camera."
+msgstr ""
+"Ağırlığı neyin ölçtüğü, sayfalarda geçtiği adıyla: elle tartılan bir örnek, bir biyokütle "
+"kamerası."
 
 msgid ""
 "What only the authority can answer, and on which a rule of a report rests. Until a question is "
@@ -19019,6 +19577,15 @@ msgid ""
 msgstr ""
 "Stok kaydının bu balıklar için düştüğü: partinin birimdeki ortalaması, son balıklar kayıtta "
 "kalanın tamamı"
+
+msgid ""
+"What the stored table gives fish of each weight, worked out by the rule the rations and the "
+"production plan use: at each band’s lower weight and at the weight where the band’s entered "
+"values sit."
+msgstr ""
+"Kaydedilen tablonun her ağırlıktaki balığa verdiği değerler; rasyonların ve üretim planının "
+"kullandığı kuralla hesaplanır: her bandın alt ağırlığında ve bandın girilen değerlerinin durduğu "
+"ağırlıkta."
 
 msgid "What the trial tests, before it starts. Needed to start it."
 msgstr "Denemenin başlamadan önce neyi sınadığı. Başlatmak için gereklidir."
@@ -19223,6 +19790,9 @@ msgstr "Her kütüphane belgesinin hangi balık türleriyle ilgili olduğu."
 
 msgid "Which species each slaughter facility takes."
 msgstr "Her kesimhanenin hangi türleri aldığı."
+
+msgid "Which temperature profile applies to which fish, from which day."
+msgstr "Hangi sıcaklık profilinin hangi balığa hangi günden itibaren uygulandığı."
 
 msgid ""
 "Which template a unit’s card gets: a rule for one unit, system, system type, species or kind of "
@@ -20188,6 +20758,9 @@ msgstr ""
 "örn. 10.1016/j.aquaculture.2019.01.001; doi.org bağlantısı DOI olarak okunur. Kütüphanedeki iki "
 "belge aynı DOI’ye sahip olamaz."
 
+msgid "e.g. 12"
+msgstr "ör. 12"
+
 msgid "e.g. 12345"
 msgstr "örn. 12345"
 
@@ -20268,6 +20841,9 @@ msgstr "örn. Aquaculture"
 
 msgid "e.g. Atlantic salmon"
 msgstr "örn. Atlantic salmon"
+
+msgid "e.g. Biomass camera"
+msgstr "ör. Biyokütle kamerası"
 
 msgid "e.g. Carbon dioxide and the growth of Atlantic salmon"
 msgstr "örn. Karbondioksit ve Atlantik somonunun büyümesi"
@@ -20374,6 +20950,9 @@ msgstr "örn. SYS-001"
 msgid "e.g. Salmo salar"
 msgstr "örn. Salmo salar"
 
+msgid "e.g. Salmon smolt, RAS hall A"
+msgstr "ör. Somon smolt, RAS salon A"
+
 msgid "e.g. Salmonidae"
 msgstr "örn. Salmonidae"
 
@@ -20447,9 +21026,15 @@ msgstr "sonu bilinmiyor"
 msgid "ended"
 msgstr "sona erdi"
 
+msgid "entered"
+msgstr "girilen"
+
 #, python-format
 msgid "entered as %(value)s mg/L PO₄"
 msgstr "%(value)s mg/L PO₄ olarak girildi"
+
+msgid "entered for the band"
+msgstr "bant için girilen"
 
 msgid "equals"
 msgstr "eşittir"
@@ -20536,6 +21121,9 @@ msgstr "faktör düzeyi"
 
 msgid "factor levels"
 msgstr "faktör düzeyleri"
+
+msgid "fasting day"
+msgstr "aç bırakma günü"
 
 #, python-format
 msgid "fed %(fed)s, %(remaining)s to go"
@@ -20654,6 +21242,9 @@ msgstr "grup düzeyi"
 
 msgid "group levels"
 msgstr "grup düzeyleri"
+
+msgid "half way"
+msgstr "orta nokta"
 
 msgid "handling acknowledgement"
 msgstr "elleçleme onayı"
@@ -20777,6 +21368,12 @@ msgstr "balıklarının böyle bir sınırı yok"
 msgid "just now"
 msgstr "az önce"
 
+msgid "kept table"
+msgstr "saklanan tablo"
+
+msgid "kept tables"
+msgstr "saklanan tablolar"
+
 msgid "kg"
 msgstr "kg"
 
@@ -20865,6 +21462,9 @@ msgid ""
 "measured before the channel’s pH scale was changed (%(time)s): the scale it was measured on is "
 "not known"
 msgstr "kanalın pH ölçeği değiştirilmeden önce ölçüldü (%(time)s): ölçüldüğü ölçek bilinmiyor"
+
+msgid "measured, held"
+msgstr "ölçülen, sabit"
 
 msgid "medicine"
 msgstr "ilaç"
@@ -21340,6 +21940,12 @@ msgstr "üretim planı"
 msgid "production plans"
 msgstr "üretim planları"
 
+msgid "profile assignment"
+msgstr "profil ataması"
+
+msgid "profile assignments"
+msgstr "profil atamaları"
+
 msgid "protocol assignment"
 msgstr "protokol ataması"
 
@@ -21422,6 +22028,12 @@ msgstr "rol"
 
 msgid "roles"
 msgstr "roller"
+
+msgid "row version"
+msgstr "satır sürümü"
+
+msgid "row versions"
+msgstr "satır sürümleri"
 
 msgid "safe"
 msgstr "güvenli"
@@ -21600,6 +22212,10 @@ msgstr "t"
 msgid "target on %(date)s, at %(temperature)s °C held"
 msgstr "hedefe %(date)s tarihinde, %(temperature)s °C sabit"
 
+#, python-format
+msgid "target on %(date)s, on the temperature profile %(profile)s"
+msgstr "hedef %(date)s, %(profile)s sıcaklık profiliyle"
+
 msgid "target reached"
 msgstr "hedefe ulaşıldı"
 
@@ -21612,8 +22228,23 @@ msgstr "görevler"
 msgid "temperature"
 msgstr "sıcaklık"
 
+msgid "temperature profile"
+msgstr "sıcaklık profili"
+
+msgid "temperature profile point"
+msgstr "sıcaklık profili noktası"
+
+msgid "temperature profile points"
+msgstr "sıcaklık profili noktaları"
+
+msgid "temperature profiles"
+msgstr "sıcaklık profilleri"
+
 msgid "the 7th of the next month"
 msgstr "sonraki ayın 7’si"
+
+msgid "the band’s lower weight"
+msgstr "bandın alt ağırlığı"
 
 msgid "the board’s default"
 msgstr "panonun varsayılanı"
@@ -21825,6 +22456,12 @@ msgstr "su numuneleri"
 #, python-format
 msgid "weighed %(date)s"
 msgstr "%(date)s tartıldı"
+
+msgid "weight source"
+msgstr "ağırlık kaynağı"
+
+msgid "weight sources"
+msgstr "ağırlık kaynakları"
 
 msgid "whatever is in it"
 msgstr "içinde ne varsa"

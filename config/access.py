@@ -24,6 +24,8 @@ AREAS = [
     Area(_('Medicines'), 'farm.Medicine'),
     Area(_('Slaughter facilities'), 'farm.SlaughterFacility'),
     Area(_('Handling rules'), 'farm.HandlingRule'),
+    # How an average weight was measured (a sample by hand, a camera later): what every weighing names.
+    Area(_('Weight sources'), 'farm.WeightSource'),
     # What a monitoring card holds and which unit's card gets which. Reading Monitoring needs neither: a card never asks
     # for a template right.
     Area(_('Card templates'), 'monitoring.CardTemplate'),
@@ -44,6 +46,10 @@ AREAS = [
     # The feeding tables and where they apply (Operations › Feeding › Protocols and Assignments).
     Area(_('Feeding protocols'), 'farm.FeedingProtocol'),
     Area(_('Protocol assignments'), 'farm.ProtocolAssignment'),
+    # The water temperature over the fish's weight and where it applies (Operations › Feeding › Temperature profiles and
+    # Profile assignments), read by the production plans.
+    Area(_('Temperature profiles'), 'farm.TemperatureProfile'),
+    Area(_('Profile assignments'), 'farm.TemperatureProfileAssignment'),
     # Water samples: Read is the Water chemistry page (and a unit's water in the drawer), Create records a
     # sample or a round, Delete voids a sample. Samples are never edited: a correction is a void and a new entry.
     Area(_('Water chemistry'), 'farm.WaterMeasurement', actions=('view', 'add', 'delete')),

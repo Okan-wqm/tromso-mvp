@@ -166,19 +166,36 @@ def rebuild(stamped=()):
     return target
 
 
+def declared():
+    """[(table, trigger name)] of every trigger the database must have, of both families made by migration operations:
+    the revisions' (TRACKED, core.operations.TrackRev) and the row versions' (core.versions.VERSIONED,
+    core.operations.KeepVersions). The presence check and the repair read this one list."""
+    from . import versions
+    from .operations import KeepVersions
+    return ([(table, name) for table, scope in TRACKED for name in trigger_names(table, scope)]
+            + [(table, name) for table in versions.VERSIONED for name in KeepVersions.names_of(table)])
+
+
 def missing():
-    """The names of the declared triggers that are not there or do not fire on a normal write (`manage.py check
-    --database default` warns, core.W005: without them a stored figure could be judged valid after a change). A trigger
+    """The names of the declared triggers (`declared`) that are not there or do not fire on a normal write (`manage.py
+    check --database default` warns, core.W005: without a revision trigger a stored figure could be judged valid after a
+    change; without a version trigger a past plan would read a row's old values as its values). A trigger
     fires on a normal write when it is enabled ('O') or enabled ALWAYS ('A'); one disabled ('D') or enabled for replica
     sessions only ('R') does not.
 
     A TimescaleDB hypertable (water_measurements) keeps its rows in chunks, and a row trigger fires on the chunk the row
-    is in: each chunk must have the note and apply triggers too, and one that has not is named '<trigger> on <chunk>'."""
-    tables, names = [], []
-    for table, scope in TRACKED:
-        for name in trigger_names(table, scope):
-            tables.append(table)
-            names.append(name)
+    is in: each chunk must have the note and apply triggers too, and one that has not is named '<trigger> on <chunk>'. A
+    kept table's triggers are looked for once its keeping has begun (its row in core_kept_tables, made by its
+    migration with the triggers): before that migration nothing is missing."""
+    from . import versions
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT to_regclass('public.core_kept_tables') IS NOT NULL")
+        kept = set()
+        if cursor.fetchone()[0]:
+            cursor.execute('SELECT table_name FROM public.core_kept_tables')
+            kept = {table for (table,) in cursor.fetchall()}
+    pairs = [(table, name) for table, name in declared() if table not in versions.VERSIONED or table in kept]
+    tables, names = [table for table, _name in pairs], [name for _table, name in pairs]
     with connection.cursor() as cursor:
         cursor.execute(
             "WITH wanted AS (SELECT * FROM unnest(%s::text[], %s::text[]) AS w(tbl, tg)), "
@@ -206,21 +223,33 @@ def operations():
 
 def repair():
     """Makes again the triggers `missing()` names (dropped, disabled or replica-only, on a table or a hypertable's
-    chunk): each broken (table, scope) gets its function and its three triggers made anew, exactly as its migration
-    made them (TimescaleDB puts the row triggers on every chunk), then every revision is rebuilt, since changes may have
-    passed unseen while they were gone. Returns the (table, scope) pairs made again; nothing is done when none is
-    missing."""
+    chunk), of both families. Each broken tracked (table, scope) gets its function and its three triggers made anew,
+    exactly as its migration made them (TimescaleDB puts the row triggers on every chunk), then every revision is
+    rebuilt, since changes may have passed unseen while they were gone. Each function of the versions with a broken trigger
+    is made anew with every trigger it serves (core.operations.version_triggers), then each kept table whose trigger was
+    broken has its versions brought in step with its rows (core.versions.resync: a row changed
+    meanwhile is kept from now on, the gap's history unknown). Returns the (table, scope) pairs made again, a kept table
+    as (table, core.versions.SCOPE); nothing is done when none is missing."""
+    from . import versions
     gone = {name.split(' on ')[0] for name in missing()}
     broken = [operation for operation in operations() if gone & set(operation.names())]
-    if not broken:
+    # the versions' functions with every trigger they serve (a DefinerTrigger is made whole), and the tables of the
+    # triggers that were gone, to bring in step
+    functions = [operation for operation in versions.trigger_operations()
+                 if gone & {each.trigger for each in operation.on}]
+    kept = sorted({each.table for operation in functions for each in operation.on if each.trigger in gone})
+    if not broken and not functions:
         return []
     with transaction.atomic():
         with connection.schema_editor(atomic=False) as editor:
-            for operation in broken:
+            for operation in (*broken, *functions):
                 operation.database_backwards('core', editor, None, None)
                 operation.database_forwards('core', editor, None, None)
-        rebuild()
-    return [(operation.table, operation.scope) for operation in broken]
+        for table in kept:
+            versions.resync(table)
+        if broken:
+            rebuild()
+    return [(operation.table, operation.scope) for operation in broken] + [(table, versions.SCOPE) for table in kept]
 
 
 class ForeignConstraintTriggers(Exception):

@@ -1,55 +1,76 @@
 """The forms of Operations › Feeding › Protocols and Assignments: a protocol's general fields (a tab of core.crud), its
 feeding table (a grid of bands by temperature columns, saved whole by farm/feeding/protocols.py) and the assignment
 dialogs (several units at once on create, one row on edit)."""
-from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 
 from django import forms
-from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
-from django.utils.translation import gettext_lazy as _, ngettext
+from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 
 from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, TabbedForm, tab_fields
-from core.widgets import DayInput
 
-from ..feeding import assignments
-from ..models import Batch, Feed, FeedingProtocol, ProtocolAssignment, ProtocolBand, Species, StockMovement, Tank
-from ..models.feeding_protocol import MAX_SFR, TEMPERATURE, ProtocolStatus
-from ..stock.dates import earliest, local_today, too_old
+
+from ..models import Feed, FeedingProtocol, ProtocolAssignment, ProtocolBand, Species
+from ..models.feeding_protocol import (
+    BETWEEN_FIELDS, FIXED_ONCE_ASSIGNED, MAX_SFR, TEMPERATURE, BetweenBands, ProtocolStatus,
+)
+from .assignment import HELP, AssignmentBase, NewAssignmentBase, SubjectChoice, edit_tabs, new_tabs
 
 DECIMAL = {'inputmode': 'decimal'}
 MAX_COLUMNS = 12      # temperature columns a table can have: what a screen shows side by side
 MAX_BANDS = 30
 
-PROTOCOL_TABS = [('general', _('General'), ['name', 'species', 'status', 'expected_fcr', 'notes'])]
+PROTOCOL_TABS = [('general', _('General'), ['name', 'species', 'status', 'expected_fcr', 'uneaten_pct',
+                                             'mortality_pct_month', *BETWEEN_FIELDS, 'notes'])]
 
 
 class ProtocolForm(CodedFormMixin, TabbedForm):
     """A protocol's general fields. Its feeding table is a tab of its own, saved as a whole (ProtocolTableForm). Once
-    it is assigned, its species and expected FCR are fixed and it cannot go back to draft (the model says why)."""
+    it is assigned, its species, expected FCR, uneaten share and expected mortality are fixed and it cannot go back to draft (the model says why)."""
 
     tabs = PROTOCOL_TABS
 
     class Meta:
         model = FeedingProtocol
         fields = tab_fields(PROTOCOL_TABS)
-        localized_fields = ['expected_fcr']
-        widgets = {'expected_fcr': forms.TextInput(attrs=DECIMAL), 'notes': forms.Textarea(attrs={'rows': 3}),
+        localized_fields = ['expected_fcr', 'uneaten_pct', 'mortality_pct_month']
+        widgets = {'expected_fcr': forms.TextInput(attrs=DECIMAL),
+                   'uneaten_pct': forms.TextInput(attrs={**DECIMAL, 'placeholder': _('none')}),
+                   'mortality_pct_month': forms.TextInput(attrs={**DECIMAL, 'placeholder': _('none')}),
+                   'notes': forms.Textarea(attrs={'rows': 3}),
                    'name': forms.TextInput(attrs={'placeholder': _('e.g. Rainbow trout grow-out, RAS')})}
         help_texts = {
             'species': _('The species the table is for: it is assigned only to fish of this species.'),
             'status': _('Draft: being built. Active: can be assigned. Retired: kept for the days it fed, assigned no '
                         'more.'),
-            'expected_fcr': _('The kg of feed per kg of growth the table expects; a band may have its own. The '
-                              'estimated weight between weighings grows by the feed divided by it.'),
+            'expected_fcr': _('The kg of feed eaten per kg of growth the table expects (the biological FCR); a band '
+                              'may have its own. Between two bands it is read in between them, with no jump at a '
+                              'band’s edge. The estimated weight between weighings and the production plan grow '
+                              'by the feed eaten divided by it.'),
+            'uneaten_pct': _('The share of the feed given that the fish do not eat, 0 to 50 %%; a band may have its '
+                             'own. Empty: all of it is eaten. The feed given less this share is what grows the '
+                             'fish; the FCR on the feed given is worked out from the two and '
+                             'shown, never entered.'),
+            'mortality_pct_month': _('The share of the fish expected to die in a month (30 days), 0 to 30 %%; a band '
+                                     'may have its own. Empty: none. Read by the production plan only: it lowers '
+                                     'the fish, the biomass and the feed ahead, never the average weight.'),
+            'fcr_between': _('For fish between two weight bands. Smooth: each band’s value sits at the middle of the '
+                             'band and is read in between, with no jump at a band’s edge. Step: the fish’s own '
+                             'band’s value, changing at the edge. The Feeding table tab shows the values this '
+                             'gives. The same choice for the uneaten feed and for the SFR.'),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['species'].queryset = Species.objects.order_by('common_name')
+        for name in BETWEEN_FIELDS:
+            # one of the two rules, never empty: a form that does not send it keeps the protocol's (a new one: smooth)
+            self.fields[name].required = False
+            self.fields[name].choices = BetweenBands.choices
         self.fields['species'].empty_label = _('Select a species')
         if self.instance.is_assigned():
-            for name in ('species', 'expected_fcr'):
+            for name in FIXED_ONCE_ASSIGNED:
                 self.fields[name].disabled = True
                 self.fields[name].help_text = _('Fixed: the protocol is assigned. Duplicate it to change it.')
             self.fields['status'].choices = [choice for choice in ProtocolStatus.choices
@@ -58,6 +79,14 @@ class ProtocolForm(CodedFormMixin, TabbedForm):
             self.fields['status'].choices = [(ProtocolStatus.DRAFT, ProtocolStatus.DRAFT.label)]
             self.fields['status'].help_text = _('A new protocol is a draft: fill in its feeding table, then set it '
                                                 'active.')
+
+
+    def clean(self):
+        cleaned = super().clean()
+        for name in BETWEEN_FIELDS:
+            if not cleaned.get(name):
+                cleaned[name] = getattr(self.instance, name)
+        return cleaned
 
 
 # ---- the feeding table --------------------------------------------------------------------------------------
@@ -113,14 +142,18 @@ class ProtocolTableForm(forms.Form):
 
 
 class BandRowForm(BoundedModelForm):
-    """A band of the table: its weights, feed, meals, expected FCR and one SFR per temperature column."""
+    """A band of the table: its weights, feed, meals, expected FCR, uneaten share, expected mortality and one SFR per
+    temperature column."""
 
     class Meta:
         model = ProtocolBand
-        fields = ['min_weight_g', 'max_weight_g', 'feed', 'meals_per_day', 'expected_fcr']
-        localized_fields = ['min_weight_g', 'max_weight_g', 'expected_fcr']
+        fields = ['min_weight_g', 'max_weight_g', 'feed', 'meals_per_day', 'expected_fcr', 'uneaten_pct',
+                  'mortality_pct_month']
+        localized_fields = ['min_weight_g', 'max_weight_g', 'expected_fcr', 'uneaten_pct', 'mortality_pct_month']
         widgets = {'min_weight_g': forms.TextInput(attrs=DECIMAL), 'max_weight_g': forms.TextInput(attrs=DECIMAL),
                    'expected_fcr': forms.TextInput(attrs={**DECIMAL, 'placeholder': _('protocol’s')}),
+                   'uneaten_pct': forms.TextInput(attrs={**DECIMAL, 'placeholder': _('protocol’s')}),
+                   'mortality_pct_month': forms.TextInput(attrs={**DECIMAL, 'placeholder': _('protocol’s')}),
                    'meals_per_day': forms.TextInput(attrs={'inputmode': 'numeric'})}
 
     def __init__(self, *args, columns=(), **kwargs):
@@ -195,6 +228,7 @@ def table_forms(protocol, data=None, draft=None):
     columns = sorted({rate.temperature_c for band in bands for rate in band.rates.all()})
     initial = [{'min_weight_g': band.min_weight_g, 'max_weight_g': band.max_weight_g, 'feed': band.feed_id,
                 'meals_per_day': band.meals_per_day, 'expected_fcr': band.expected_fcr,
+                'uneaten_pct': band.uneaten_pct, 'mortality_pct_month': band.mortality_pct_month,
                 **{column_name(rate.temperature_c): rate.sfr_pct for rate in band.rates.all()}} for band in bands]
     form = ProtocolTableForm(initial={'version': protocol.version, 'temperatures': shown_temperatures(columns)})
     return form, BandFormSet(initial=initial, prefix='bands', columns=columns)
@@ -223,161 +257,29 @@ def _drafted_rows(draft, columns):
 
 
 # ---- assignments ------------------------------------------------------------------------------------------
-class UnitChoices(forms.ModelMultipleChoiceField):
-    def label_from_instance(self, unit):
-        place = unit.production_department.name
-        if unit.production_department.site:
-            place = f'{place} · {unit.production_department.site.name}'
-        return f'{unit.code} · {unit.name} · {place}'
+class NewAssignmentForm(NewAssignmentBase):
+    """Assigns an active protocol (farm/forms/assignment.py: the dialog shared with the temperature profiles)."""
 
+    tabs = new_tabs('protocol')
+    select_label = _('Select an active protocol')
+    units_help = _('Units only: the protocol feeds whatever is in them. With a batch: that batch in these units only.')
 
-class BatchChoice(forms.ModelChoiceField):
-    def label_from_instance(self, batch):
-        return f'{batch.code} · {batch.species}' + (f' · {batch.name}' if batch.name else '')
-
-
-class ProtocolChoice(forms.ModelChoiceField):
-    def label_from_instance(self, protocol):
-        return f'{protocol.name} · {protocol.species}'
-
-
-def batches_in_stock():
-    """The live batches with fish now (farm.stock.read.present), the ones a protocol can be assigned to."""
-    from ..stock import read
-    return (Batch.objects.filter(pk__in=read.present('batch_id').values('batch_id')).select_related('species')
-            .order_by('-input_date', '-code'))
-
-
-def within_window(day, stored=None, unit=None):
-    """A first day changed or new is at most the correction window back, as every daily record (farm/stock/dates.py):
-    the days before are history."""
-    if day != stored and day < earliest(unit):
-        raise ValidationError(too_old(_('An assignment can start at most %(days)d days back.')))
-    return day
-
-
-ASSIGNMENT_TABS = [('assignment', _('Assignment'), list(assignments.FIELDS))]
-NEW_ASSIGNMENT_TABS = [('assignment', _('Assignment'),
-                        ['protocol', 'units', 'batch', 'valid_from', 'valid_until', 'notes'])]
-HELP = {
-    'valid_from': _('The first day it feeds by, on the farm’s clock.'),
-    'valid_until': _('Optional: the last day. Empty: until it is ended.'),
-}
-
-
-class NewAssignmentForm(TabbedForm):
-    """Assigns an active protocol: to units (one or more: a row each), to a whole batch (one row, which follows the
-    batch through transfers and splits), or to a batch in chosen units (a row per unit). The units and the batch
-    chosen say which; the rows are written together, with one group (ProtocolAssignment.group_id)."""
-
-    tabs = NEW_ASSIGNMENT_TABS
-    units = UnitChoices(label=_('Units'), queryset=Tank.objects.none(), required=False,
-                        widget=forms.CheckboxSelectMultiple,
-                        help_text=_('Units only: the protocol feeds whatever is in them. With a batch: that batch in '
-                                    'these units only.'))
-
-    class Meta:
+    class Meta(NewAssignmentBase.Meta):
         model = ProtocolAssignment
-        fields = ['protocol', 'batch', 'valid_from', 'valid_until', 'notes']
-        field_classes = {'protocol': ProtocolChoice, 'batch': BatchChoice}
-        widgets = {'valid_from': DayInput(),
-                   'valid_until': DayInput(),
-                   'notes': forms.Textarea(attrs={'rows': 2})}
+        fields = ['protocol', *NewAssignmentBase.Meta.fields]
+        field_classes = {**NewAssignmentBase.Meta.field_classes, 'protocol': SubjectChoice}
         help_texts = {**HELP, 'batch': _('A batch alone: the protocol follows it into every unit it is moved to.')}
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['protocol'].queryset = (FeedingProtocol.objects.filter(status=ProtocolStatus.ACTIVE)
-                                            .select_related('species').order_by('name'))
-        self.fields['protocol'].empty_label = _('Select an active protocol')
-        self.fields['units'].queryset = (Tank.objects.select_related('production_department__site')
-                                         .order_by('code'))
-        self.fields['batch'].queryset = batches_in_stock()
-        self.fields['batch'].empty_label = _('No batch')
-        self.fields['valid_from'].initial = local_today()
-        self.rows = []
-        self.unvisited = []
 
-    def clean_valid_from(self):
-        return within_window(self.cleaned_data['valid_from'])
+class AssignmentForm(AssignmentBase):
+    """One protocol assignment row (farm/forms/assignment.py)."""
 
-    def _check_conditional_constraints(self, cleaned):
-        """The form's own record is not one of the rows it writes (a row per unit chosen): each row is checked
-        against the constraints in clean()."""
+    tabs = edit_tabs('protocol')
 
-    def clean(self):
-        cleaned = super().clean()
-        if self.errors:
-            return cleaned
-        units, batch = list(cleaned.get('units') or []), cleaned.get('batch')
-        if not units and batch is None:
-            self.add_error('units', _('Choose units, a batch, or a batch and units.'))
-            return cleaned
-        self.rows, errors = assignments.rows(cleaned['protocol'], units, batch, cleaned['valid_from'],
-                                             cleaned.get('valid_until'), cleaned.get('notes', ''))
-        for error in errors:
-            # What concerns a field the form shows is said once by the form's own check of the record; what
-            # concerns the row as a whole (another protocol on those days) is said per unit.
-            if error.field != NON_FIELD_ERRORS:
-                continue
-            if error.unit is not None:
-                self.add_error('units', f'{error.unit.code}: {error.message}')
-            else:
-                self.add_error('batch', error.message)
-        if batch is not None:
-            visited = set(StockMovement.objects.filter(batch=batch, operation__is_deleted=False)
-                          .values_list('unit_id', flat=True))
-            self.unvisited = [unit for unit in units if unit.pk not in visited]
-        return cleaned
-
-    def notices(self):
-        """What to tell after saving: units the batch has not been in yet (planning a move is allowed)."""
-        if not self.unvisited:
-            return []
-        batch = self.cleaned_data['batch']
-        return [ngettext('%(batch)s has not been in %(units)s yet: the row applies once it is.',
-                         '%(batch)s has not been in %(units)s yet: the rows apply once it is.', len(self.unvisited))
-                % {'batch': batch.code, 'units': ', '.join(unit.code for unit in self.unvisited)}]
-
-
-class AssignmentForm(TabbedForm):
-    """One assignment row. Its unit and batch are chosen once. Before its first day everything else may change;
-    from then on only its last day and notes (the days it fed keep their protocol), and its last day is yesterday at
-    the earliest (ending it today still feeds today by it)."""
-
-    tabs = ASSIGNMENT_TABS
-    fixed_after_creation = ('unit', 'batch')
-
-    class Meta:
+    class Meta(AssignmentBase.Meta):
         model = ProtocolAssignment
-        fields = tab_fields(ASSIGNMENT_TABS)
-        field_classes = {'protocol': ProtocolChoice, 'batch': BatchChoice}
-        widgets = NewAssignmentForm.Meta.widgets
-        help_texts = HELP
+        fields = tab_fields(edit_tabs('protocol'))
+        field_classes = {**AssignmentBase.Meta.field_classes, 'protocol': SubjectChoice}
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        stored = self.instance
-        self.today = stored.today()
-        protocols = FeedingProtocol.objects.filter(status=ProtocolStatus.ACTIVE)
-        if stored.protocol_id:
-            protocols = protocols | FeedingProtocol.objects.filter(pk=stored.protocol_id)
-        self.fields['protocol'].queryset = protocols.select_related('species').order_by('name')
-        self.fields['batch'].queryset = Batch.all_objects.select_related('species')
-        self.fields['unit'].queryset = Tank.all_objects.all()
-        self.started = stored.pk is not None and stored.valid_from <= self.today
-        if self.started:
-            for name in ('protocol', 'valid_from'):
-                self.fields[name].disabled = True
-                self.fields[name].help_text = _('Fixed: the row has started. End it and add another to change it.')
 
-    def clean_valid_until(self):
-        until = self.cleaned_data.get('valid_until')
-        stored = self.instance.valid_until
-        if self.started and until != stored and until is not None and until < self.today - timedelta(days=1):
-            raise ValidationError(_('The days before yesterday keep their protocol: the last day is yesterday at '
-                                    'the earliest.'))
-        return until
-
-    def clean_valid_from(self):
-        return within_window(self.cleaned_data['valid_from'], self.instance.valid_from, self.instance.unit)
+ASSIGNMENT_TABS = AssignmentForm.tabs

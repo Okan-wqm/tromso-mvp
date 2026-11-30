@@ -65,6 +65,26 @@ def ledger(batch_ids, include_op=None):
     return lines
 
 
+
+class Measured(NamedTuple):
+    """How a measured line of the ledger was measured: a weighing's source (farm.WeightSource) and its sample (fish
+    weighed, their weight together) where it has one; nothing for a stocking or a harvest."""
+    source: object = None
+    sample_count: int = None
+    sample_weight_kg: Decimal = None
+
+
+def how_measured(line_ids):
+    """{line id: Measured} of these ledger lines (the walk's measured points name them, feeding.fold.Point.line_id), in
+    one query: the stock's own read of what measured its lines, whatever the source (a camera is one more row)."""
+    found = {}
+    for line in StockMovement.objects.select_related('weight_source').filter(pk__in=[pk for pk in line_ids if pk]):
+        weighed = line.kind == MovementKind.WEIGHING
+        found[line.pk] = (Measured(line.weight_source, line.sample_count, line.sample_weight_kg) if weighed
+                          else Measured())
+    return found
+
+
 def moved_grams(batch_ids):
     """{line id: the grams it moved} for every live line of these batches: what the fold took out (a harvest
     line's book kilos, beside its weighed kilos) or brought in; None for a weighing, which sets the grams."""
@@ -416,8 +436,7 @@ def left_within(units, first_of, production=False):
             days, counts = presence.timelines[(unit.pk, batch_id)]
             if counts[-1] <= 0 and days[-1] >= first:
                 gone[unit.pk].append((batch_id, days[-1]))
-    batches = Batch.all_objects.select_related('species').in_bulk(
-        {batch_id for found in gone.values() for batch_id, _day in found})
+    batches = batches_of({batch_id for found in gone.values() for batch_id, _day in found})
     shares = {unit_id: sorted((PastShare(batches[batch_id], day) for batch_id, day in found
                                if not (production and batches[batch_id].species.is_cleaner_fish)),
                               key=lambda share: share.batch.code)
@@ -558,6 +577,27 @@ class UnitStock:
         return (today - self.since).days if self.since else None
 
 
+def operations_as_of(operation_ids, moment):
+    """{operation id: StockOperation} of these operations, each voided as it was at `moment`: one voided after it is read
+    as standing then, one voided by then as voided (a void undone since is read as it stands now: an operation keeps no
+    history of its voids). Read, never saved: `save` and `delete` raise."""
+    found = StockOperation.all_objects.in_bulk(list(operation_ids)) if operation_ids else {}
+    for operation in found.values():
+        if operation.is_deleted and operation.deleted_at is not None and operation.deleted_at > moment:
+            operation.is_deleted = False
+        operation.save = operation.delete = _read_only
+    return found
+
+
+def _read_only(*args, **kwargs):
+    raise TypeError('An operation as it stood at a past moment is read, never saved or deleted.')
+
+
+def batches_of(batch_ids):
+    """{batch id: Batch, with its species} of these batches (deleted ones too: a record that names one still names it)."""
+    return Batch.all_objects.select_related('species').in_bulk(batch_ids)
+
+
 def stock_of(units):
     """{unit id: UnitStock} of the units that hold fish now; a unit without fish is left out."""
     batch_ids = {row['batch_id'] for row in present('batch_id', unit_id__in=[unit.pk for unit in units])}
@@ -579,7 +619,7 @@ def stock_on(units, day):
 
 def _unit_stocks(units, shares, batch_ids, lots=None):
     """{unit id: UnitStock} of `units` from the fold's shares: each unit's batches with fish, oldest stay first."""
-    batches = Batch.all_objects.select_related('species').in_bulk(batch_ids)
+    batches = batches_of(batch_ids)
     by_id = {unit.pk: unit for unit in units}
     stock = {}
     for (unit_id, batch_id), share in shares.items():

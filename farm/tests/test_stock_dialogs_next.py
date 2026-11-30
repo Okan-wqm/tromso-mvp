@@ -69,6 +69,7 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         self.assertEqual(fields['avg_weight_g']['widget']['attrs'].get('data-refresh'), '_draft')
         values = {name: field['widget'].get('value') for name, field in fields.items()}
         data = {name: (value[0] if value else '') if isinstance(value, list) else (value or '') for name, value in values.items()}
+        data.update({each['name']: str(each['value']) for each in props['form']['hidden']})   # the token, a lone batch
         weighings = StockOperation.objects.filter(kind='weighing').count()
         drafted = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60', '_draft': 'avg_weight_g'})
         self.assertEqual(drafted.status_code, 200)
@@ -83,14 +84,16 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
                                            for field in fieldset['fields'] if field['errors']])
         self.assertNotIn('focus', props_of(refused.content.decode(), 'record-form'))
         saved = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60'})
-        self.assertEqual(saved.status_code, 302)
+        if saved.status_code != 302:       # the reasons, to say why
+            self.fail(props_of(saved.content.decode(), 'record-form')['form'])
         self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings + 1)
 
     def test_a_batchs_details_save_through_the_new_page(self):
         batch = _batch_of(self.tank)
         url = reverse('farm:stock_batch', args=[batch.pk])
         saved = self.client.post(f'{url}?ui=next&unit={self.tank.pk}', {'year_class': '2025', 'provenance': 'farmed'})
-        self.assertEqual(saved.status_code, 302)
+        if saved.status_code != 302:       # the reasons, to say why
+            self.fail(props_of(saved.content.decode(), 'record-form')['form'])
         batch.refresh_from_db()
         self.assertEqual((batch.year_class, batch.provenance), (2025, 'farmed'))
 

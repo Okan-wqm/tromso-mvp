@@ -34,7 +34,7 @@ from farm.stock.services import AlreadyRecorded
 from farm.stock.views import _is_uuid, _refused
 from farm.templatetags.feeding import amount
 
-from . import read, services
+from . import feed_plan as feed_plan_read, feed_plan_page, read, services
 from .forms import (
     CountForm, CountLineFormSet, FoundLotFormSet, IssueForm, ReceiptForm, ReceiptLineFormSet, ReturnForm,
     TransferForm, WriteOffForm, kept_rows,
@@ -425,3 +425,48 @@ def void(request, pk):
                 return done(request, back)
         return _refused(request, 'inventory/void.html', {**context, 'form': form})
     return render_page(request, 'inventory/void.html', {**context, 'form': VoidForm()})
+
+
+# ---- Operations › Feeding › Feed plan (inventory/feed_plan.py; its props and file: inventory/feed_plan_page.py) ----
+def _feed_plan_page(request, title, context):
+    eyebrow, group = feed_plan_page.eyebrow()
+    context.update(title=title, eyebrow=eyebrow, group=group)
+    return render_page(request, 'inventory/feed_plan_next.html' if is_next(request) else 'inventory/feed_plan.html',
+                       context)
+
+
+@permission_required(VIEW, raise_exception=True)
+def feed_plan(request):
+    """The feed plan: a row per site and feed, the notices, a chart per row; `?format=csv` every day as a file. The plan
+    is read once (feed_plan.plan)."""
+    plan = feed_plan_read.plan()
+    sites = feed_plan_page.sites_of(plan)
+    chosen = request.GET.get('site', '')
+    if chosen not in {str(site.pk) for site in sites}:
+        chosen = ''
+    lines = [line for line in plan.lines if not chosen or str(line.site.pk) == chosen]
+    if request.GET.get('format') == 'csv':
+        return feed_plan_page.csv_response(lines, 'feed-plan.csv')
+    csv_url = f"{reverse('inventory:feed_plan')}?{urlencode({**({'site': chosen} if chosen else {}), 'format': 'csv'})}"
+    return _feed_plan_page(request, _('Feed plan'), {
+        'props': feed_plan_page.page_props(request, plan, lines, sites, chosen, csv_url),
+        'charts': feed_plan_page.charts_props(lines), 'csv_url': csv_url, 'lines': lines})
+
+
+@permission_required(VIEW, raise_exception=True)
+def feed_plan_line(request, site_pk, feed_pk):
+    """A feed at a site: its row, the batches in units that eat it, every day's need and projected stock, its chart;
+    `?format=csv` its days as a file. 404 when the plan has no such row."""
+    site = get_object_or_404(Site.all_objects, pk=site_pk)
+    feed = get_object_or_404(Feed.all_objects, pk=feed_pk)
+    plan = feed_plan_read.plan()
+    line = next((each for each in plan.lines if each.site.pk == site.pk and each.feed.pk == feed.pk), None)
+    if line is None:
+        raise Http404
+    if request.GET.get('format') == 'csv':
+        return feed_plan_page.csv_response([line], f'feed-plan-{site.code}-{feed.code}.csv')
+    title = _('Feed plan · %(feed)s · %(site)s') % {'feed': feed.name, 'site': site.name}
+    csv_url = f"{reverse('inventory:feed_plan_line', args=[site.pk, feed.pk])}?format=csv"
+    return _feed_plan_page(request, title, {
+        'props': feed_plan_page.line_props(request, plan, line, title, csv_url),
+        'charts': feed_plan_page.charts_props([line], height=320), 'csv_url': csv_url, 'line': line})

@@ -318,6 +318,9 @@ class PageTests(FeedPlanWorld, TestCase):
             page = self.client.get(self.url, {'ui': look})
             html = page.content.decode()
             said = html if look == 'classic' else str(props_of(html, 'list-page'))
+            # a notice's lines, never its dict's own items (the template reads them by key)
+            self.assertNotIn('(&#x27;tone&#x27;', html)
+            self.assertIn(f'<li>T-03 · {self.b.code}</li>' if look == 'classic' else f'T-03 · {self.b.code}', said)
             for text in ('Start 2', 'Order now: the delivery time is longer than the stock lasts.', '46.5 kg',
                          shown(self.ahead(2)), shown(self.ahead(-3)), '5 days', 'this feed', 'supplier',
                          'Needed, and never delivered to the store.', 'Order within 2 days.',

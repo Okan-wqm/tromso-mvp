@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n assets %}
+{% load i18n assets feeding %}
 {% comment %} Operations › Feeding › Feed plan, and a feed at a site (inventory/feed_plan_page.py), in the classic look: the
    same props the new look's list page draws (filters, notices, lines, sections, the table), drawn here by the server,
    and the same charts island below them, so the two looks say the same. {% endcomment %}
@@ -19,7 +19,7 @@
 {% for notice in props.notices %}
 <div class="notice{% if notice.tone == 'critical' %} notice-error{% elif notice.tone == 'warning' %} notice-warning{% endif %}" role="status">
   {% if notice.tone == 'critical' or notice.tone == 'warning' %}{% include "icons/_icon.html" with name="alert" %}{% endif %}{{ notice.text }}{% if notice.link %} <a href="{{ notice.link.href }}">{{ notice.link.label }}</a>{% endif %}{% for link in notice.more %} · <a href="{{ link.href }}">{{ link.label }}</a>{% endfor %}
-  {% if notice.items %}<ul>{% for item in notice.items %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+  {# read by key: `notice.items` would be the dict's own items() #}{% with lines=notice|lookup:"items" %}{% if lines %}<ul>{% for item in lines %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}{% endwith %}
 </div>
 {% endfor %}
 {% for line in props.lines %}<p class="panel-help">{{ line }}</p>{% endfor %}

@@ -12,30 +12,24 @@ charts, once for both looks. Every figure is the plan's (one read per request); 
 
 The new look draws the props with the shared list page's island (frontend/islands/list-page.tsx) and the charts with
 its own (frontend/islands/feed-plan.tsx); the classic look draws the same props on the server (inventory/feed_plan.html)
-and mounts the same charts island, so the two looks cannot say different things. Read with the Storage page's right."""
+and mounts the same charts island, so the two looks cannot say different things. The views (inventory/views.py) read the plan once per request and are read with the Storage page's right."""
 import csv
 from datetime import datetime, time
 from decimal import ROUND_HALF_UP, Decimal
 from urllib.parse import urlencode
 
-from django.contrib.auth.decorators import permission_required
-from django.http import Http404, HttpResponse
-from django.shortcuts import get_object_or_404
+from django.http import HttpResponse
 from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
 from core import listprops as L, navigation
-from core.crud import render_page
-from core.ui import is_next
-from farm.models import Feed, Site
 from farm.models.site import zone_of
 from farm.templatetags.stock import DASH, fish, grams
 
 from . import feed_plan
 from .templatetags.inventory import quantity
 
-VIEW = 'inventory.view_inventoryoperation'
 SET_TARGET = 'farm.add_productionplan'
 GROWTH = 'farm.view_productionplan'
 CHIP = {feed_plan.CRITICAL: 'critical', feed_plan.WARNING: 'warning', feed_plan.OK: 'ok'}
@@ -204,30 +198,19 @@ def charts_props(lines, height=None):
                       'open': _('Open the feed’s plan')}}
 
 
-# ---- the pages --------------------------------------------------------------------------------------------------
-def _context(request, title):
+# ---- the pages' props (their views read the plan: inventory/views.py `feed_plan`, `feed_plan_line`) -------------
+def eyebrow():
     place = navigation.page('inventory:feed_plan')
-    return {'title': title, 'eyebrow': f'{place.section.label} · {place.group.label}' if place.group.label
-            else str(place.section.label), 'group': place.heading}
+    return (f'{place.section.label} · {place.group.label}' if place.group.label else str(place.section.label),
+            place.heading)
 
 
-def _sites(plan):
+def sites_of(plan):
     return sorted({line.site for line in plan.lines}, key=lambda site: site.name)
 
 
-@permission_required(VIEW, raise_exception=True)
-def page(request):
-    """The feed plan: a row per site and feed, the notices, a chart per row; `?format=csv` every day as a file."""
-    plan = feed_plan.plan()
-    sites = _sites(plan)
-    chosen = request.GET.get('site', '')
-    if chosen not in {str(site.pk) for site in sites}:
-        chosen = ''
-    lines = [line for line in plan.lines if not chosen or str(line.site.pk) == chosen]
-    if request.GET.get('format') == 'csv':
-        return csv_response(lines, 'feed-plan.csv')
-    context = _context(request, _('Feed plan'))
-    csv_url = f"{reverse('inventory:feed_plan')}?{urlencode({**({'site': chosen} if chosen else {}), 'format': 'csv'})}"
+def page_props(request, plan, lines, sites, chosen, csv_url):
+    """The feed plan's props: the site filter, the notices, the lines, a row per site and feed (`lines`, of `plan`)."""
     filters = [L.choice('site', _('Site'), chosen, [('', _('All sites'))] + [(site.pk, site.name) for site in sites])]
     site_id = next((site.pk for site in sites if str(site.pk) == chosen), None)
     said = notices(request, plan, site_id)
@@ -235,14 +218,11 @@ def page(request):
                             link=(csv_url, _('Download every day (CSV)')),
                             more=[(reverse('inventory:storage'), _('Storage')),
                                   (reverse('farm:productionplan_list'), _('Production plans'))]))
-    context['props'] = L.page_props(
+    return L.page_props(
         request, label=_('Feed plan'), columns=columns(), rows=[row(line) for line in lines], filters=filters,
         notices=said, lines=[how_line(), rules_line(plan.need)],
         empty={'title': _('Nothing to plan yet'), 'text': _('No feed is needed by a batch in stock, and none is on hand '
                                                           'at a site.'), 'link': None, 'add': None})
-    context.update(charts=charts_props(lines), csv_url=csv_url, lines=lines, sites=sites, chosen=chosen)
-    return render_page(request, 'inventory/feed_plan_next.html' if is_next(request) else 'inventory/feed_plan.html',
-                       context)
 
 
 def eaters_section(request, line):
@@ -275,34 +255,18 @@ def days_rows(line):
         else None) for each in line.days]
 
 
-@permission_required(VIEW, raise_exception=True)
-def line_page(request, site_pk, feed_pk):
-    """A feed at a site: its row, the batches in units that eat it, every day's need and projected stock, its chart;
-    `?format=csv` its days as a file."""
-    site = get_object_or_404(Site.all_objects, pk=site_pk)
-    feed = get_object_or_404(Feed.all_objects, pk=feed_pk)
-    plan = feed_plan.plan()
-    line = next((each for each in plan.lines if each.site.pk == site.pk and each.feed.pk == feed.pk), None)
-    if line is None:
-        raise Http404
-    if request.GET.get('format') == 'csv':
-        return csv_response([line], f'feed-plan-{site.code}-{feed.code}.csv')
-    context = _context(request, _('Feed plan · %(feed)s · %(site)s') % {'feed': feed.name, 'site': site.name})
-    url = reverse('inventory:feed_plan_line', args=[site.pk, feed.pk])
-    csv_url = f'{url}?format=csv'
+def line_props(request, plan, line, title, csv_url):
+    """A feed at a site: its row, the batches in units that eat it, every day's need and projected stock."""
     said = [L.notice('file', 'neutral', _('Every day is in the file.'), link=(csv_url, _('Download every day (CSV)')),
-                     more=[(f"{reverse('inventory:feed_plan')}?{urlencode({'site': site.pk})}", _('Back to the feed plan'))])]
-    said += notices(request, plan, site.pk)
+                     more=[(f"{reverse('inventory:feed_plan')}?{urlencode({'site': line.site.pk})}",
+                            _('Back to the feed plan'))])]
+    said += notices(request, plan, line.site.pk)
     summary = L.section('summary', _('Feed plan'), columns(), [row(line, href=False)])
-    context['props'] = L.page_props(
-        request, label=context['title'], columns=[L.column('date', _('Date')),
-                                                  L.column('need', _('Need'), numeric=True),
-                                                  L.column('stock', _('Projected stock'), numeric=True)],
+    return L.page_props(
+        request, label=title, columns=[L.column('date', _('Date')), L.column('need', _('Need'), numeric=True),
+                                       L.column('stock', _('Projected stock'), numeric=True)],
         rows=days_rows(line), notices=said, lines=[how_line()], empty=_('No day is planned.'),
         sections=[summary, eaters_section(request, line)], table_label=_('Day by day'))
-    context.update(charts=charts_props([line], height=320), csv_url=csv_url, line=line)
-    return render_page(request, 'inventory/feed_plan_next.html' if is_next(request) else 'inventory/feed_plan.html',
-                       context)
 
 
 # ---- the file ---------------------------------------------------------------------------------------------------

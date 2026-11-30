@@ -304,11 +304,10 @@ def plan(found=None):
     reorder = read.site_reorder_levels()
     stocked = read.stocked_feeds()
     keys = set(daily) | {key for key, quantity in stock.items() if quantity}
-    feeds = dict(found.feeds)
-    missing = {feed_id for _site, feed_id in keys} - set(feeds)
-    feeds.update(Feed.all_objects.select_related('manufacturer').in_bulk(missing))
-    sites = dict(found.sites)
-    sites.update(Site.all_objects.in_bulk({site_id for site_id, _feed in keys} - set(sites)))
+    # the feeds and sites on hand that nothing needs are read here, the others came with the need
+    feeds = {**found.feeds, **Feed.all_objects.select_related('manufacturer').in_bulk(
+        {feed_id for _site, feed_id in keys} - set(found.feeds))}
+    sites = {**found.sites, **Site.all_objects.in_bulk({site_id for site_id, _feed in keys} - set(found.sites))}
     eaters = defaultdict(list)
     for stay in found.stays:
         if stay.site is None:

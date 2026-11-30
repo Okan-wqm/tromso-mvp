@@ -17,6 +17,10 @@ use std::time::Duration;
 use tokio::sync::{mpsc, watch};
 use uuid::Uuid;
 
+/// How long a clean stop waits for the messages kept from a session the broker discarded to be written (their only
+/// copy is the ingest's; `Shared::stripped`).
+pub const KEPT_WAIT: Duration = Duration::from_secs(10);
+
 #[derive(Debug, Clone)]
 pub struct Options {
     pub settings: Settings,
@@ -174,7 +178,17 @@ pub async fn run(opts: Options, mut shutdown: watch::Receiver<bool>) -> Result<(
             }
         }
     }
-    // clean stop: readers stop queueing, the writer commits and acknowledges what is queued, then DISCONNECT
+    // clean stop: first the messages kept from a session the broker discarded, whose only copy is a reader's, are
+    // given time to be written (REVIEW-impl-6 I6-3); then readers stop queueing, the writer commits and acknowledges
+    // what is queued, then DISCONNECT
+    let kept_until = tokio::time::Instant::now() + KEPT_WAIT;
+    while shared.stripped.load(Ordering::SeqCst) > 0 && tokio::time::Instant::now() < kept_until {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let lost = shared.stripped.load(Ordering::SeqCst);
+    if lost > 0 {
+        tracing::error!(lost, "messages kept from a discarded broker session not written before the stop: lost");
+    }
     shared.stopping.store(true, Ordering::SeqCst);
     let _ = wstop.send(true);
     if tokio::time::timeout(Duration::from_secs(60), writer).await.is_err() {

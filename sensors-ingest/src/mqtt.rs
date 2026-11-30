@@ -14,13 +14,22 @@
 //! Acknowledgements are per broker session (REVIEW-impl-5 I5-3, REVIEW-impl-4 I7). The writer acknowledges a committed
 //! message by telling its reader (`Ctl::Ack`, with the connection it came on); the reader, between polls, sends it only
 //! if that connection is still the current one. A message of an earlier connection is never acknowledged on a later
-//! one: a resumed session resends it and it is acknowledged then (a parked one is not parked twice: the resent copy
-//! gives the parked one its acknowledgement, I5-2); a new session, which numbers its messages from 1 again, would have
-//! the acknowledgement free some other message. The clean stop's DISCONNECT goes the same way, after every
+//! one: a resumed session resends it and it is acknowledged then (a parked one is not parked twice: the resend, DUP
+//! set, gives the parked one its acknowledgement, I5-2, I6-2); a new session, which numbers its messages from 1 again,
+//! would have the acknowledgement free some other message. The clean stop's DISCONNECT goes the same way, after every
 //! acknowledgement before it.
 //!
-//! Only past the parked bound (`PARK_MESSAGES`, `PARK_BYTES`: at least the bundled broker's session window, so never
-//! with it) does a reader wait for the queue without polling; it says so in the log and in `/healthz` (`park_full`).
+//! The check is made when the PUBACK is handed to rumqttc. One handed over on connection N but not yet written when N
+//! fails never reaches N+1 because rumqttc 0.25's `EventLoop::clean` drops the PUBACKs still in its request channel
+//! (it keeps every other request); a unit test pins that (`rumqttc_drops_unsent_acknowledgements_on_a_connection_error`),
+//! so an upgrade that changes it fails there (REVIEW-impl-6 I6-6). After a resumed session a merged parked message is
+//! acknowledged before a resent one that was in the queue ahead of it: PUBACKs are not always in receive order
+//! ([MQTT-4.6.0-2]); brokers match them by packet id (I6-8).
+//!
+//! Only past the parked bound (`PARK_MESSAGES`, `PARK_BYTES`: at least the bundled broker's session window) does a
+//! reader wait for the queue without polling; it says so once an episode in the log and in `/healthz` (`park_full`).
+//! With the bundled broker that happens only when it discarded a session while messages were parked: those are kept
+//! (`stripped`) and the new session's window comes behind them (REVIEW-impl-6 I6-4).
 //!
 //! Subscriptions go through the client, never by cancelling a `poll` in flight.
 
@@ -34,7 +43,7 @@ use rumqttc::{
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tokio::sync::mpsc::error::TrySendError;
@@ -108,6 +117,20 @@ struct Inner {
     /// packet id -> position (`popped` + index) of the parked message with it
     ids: HashMap<u16, u64>,
     popped: u64,
+    /// parked messages without an acknowledgement: kept from a session the broker discarded (always the oldest)
+    stripped: usize,
+}
+
+/// How a QoS 1 message arrived: its packet id, and whether the broker marks it a resend (DUP).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Arrival {
+    pub id: Option<u16>,
+    pub dup: bool,
+}
+
+impl Arrival {
+    /// A QoS 0 message: no packet id.
+    pub const QOS0: Arrival = Arrival { id: None, dup: false };
 }
 
 /// The QoS 1 messages a reader holds, in arrival order and unacknowledged, while the queue has no place or no room
@@ -120,9 +143,28 @@ pub struct Parked {
     more: Notify,
     /// something left: a reader at the bound looks again
     less: Notify,
+    /// where the kept messages are counted (`Shared::stripped`, all readers'): a reader's list; none in a test
+    counted: Option<Arc<Shared>>,
 }
 
 impl Parked {
+    /// A reader's list, its kept messages counted in `shared` as they change and taken back out when it ends.
+    pub fn counted(shared: Arc<Shared>) -> Parked {
+        Parked { inner: Mutex::default(), more: Notify::new(), less: Notify::new(), counted: Some(shared) }
+    }
+
+    fn count(&self, kept_before: usize, kept_now: usize) {
+        if let Some(shared) = &self.counted {
+            let (before, now) =
+                (u64::try_from(kept_before).unwrap_or(u64::MAX), u64::try_from(kept_now).unwrap_or(u64::MAX));
+            if now > before {
+                shared.stripped.fetch_add(now - before, Ordering::SeqCst);
+            } else {
+                shared.stripped.fetch_sub(before - now, Ordering::SeqCst);
+            }
+        }
+    }
+
     fn lock(&self) -> MutexGuard<'_, Inner> {
         match self.inner.lock() {
             Ok(g) => g,
@@ -130,19 +172,21 @@ impl Parked {
         }
     }
 
-    /// A message just received on connection `link` (`id`: its packet id, QoS 1): queued now when there is a place
-    /// and room and nothing parked before it; a resumed session's copy of a message still parked gives that one its
-    /// acknowledgement (`Redelivered`); otherwise a QoS 1 message is parked and a QoS 0 one dropped and counted. Never
-    /// waits.
-    pub fn offer(&self, queue: &Queue, mut env: Envelope, id: Option<u16>, link: u64, shared: &Shared) -> Forwarded {
+    /// A message just received on connection `link`: queued now when there is a place and room and nothing parked
+    /// before it; a resumed session's resend (DUP) of a message still parked, same id, topic and payload, gives that
+    /// one its acknowledgement (`Redelivered`); otherwise a QoS 1 message is parked and a QoS 0 one dropped and
+    /// counted. Never waits. Only a resend is merged (REVIEW-impl-6 I6-2): a broker restored from an older snapshot
+    /// numbers new messages from there again, and a new message (DUP 0) repeating a parked one's id, topic and payload
+    /// is a message of its own, to be written.
+    pub fn offer(&self, queue: &Queue, mut env: Envelope, at: Arrival, link: u64, shared: &Shared) -> Forwarded {
         if shared.stopping.load(Ordering::SeqCst) {
             return Forwarded::Stopping;
         }
         let mut inner = self.lock();
-        if let Some(p) = id {
+        if let (Some(p), true) = (at.id, at.dup) {
             let popped = inner.popped;
-            let at = inner.ids.get(&p).and_then(|pos| usize::try_from(pos.saturating_sub(popped)).ok());
-            if let Some(held) = at.and_then(|i| inner.list.get_mut(i)) {
+            let index = inner.ids.get(&p).and_then(|pos| usize::try_from(pos.saturating_sub(popped)).ok());
+            if let Some(held) = index.and_then(|i| inner.list.get_mut(i)) {
                 if held.link < link && held.env.msg.topic == env.msg.topic && held.env.msg.payload == env.msg.payload {
                     held.env.ack = env.ack.take();
                     held.link = link;
@@ -166,11 +210,11 @@ impl Parked {
             return dropped_qos0(shared);
         }
         let position = inner.popped.saturating_add(u64::try_from(inner.list.len()).unwrap_or(u64::MAX));
-        if let Some(p) = id {
+        if let Some(p) = at.id {
             inner.ids.insert(p, position);
         }
         inner.bytes = inner.bytes.saturating_add(len);
-        inner.list.push_back(Held { env, id, link });
+        inner.list.push_back(Held { env, id: at.id, link });
         drop(inner);
         self.more.notify_one();
         Forwarded::Parked
@@ -178,8 +222,9 @@ impl Parked {
 
     /// A new broker session began. Resumed: the broker resends what is parked, and each copy gives the parked one its
     /// acknowledgement (`offer`). Not resumed: the broker no longer has those messages and numbers the new session's
-    /// from 1 again, so the parked ones are kept (nothing is lost) without their acknowledgements and their packet ids.
-    /// The number of messages stripped.
+    /// from 1 again, so the parked ones are kept without their acknowledgements and their packet ids: the ingest holds
+    /// their only copy (`stripped`; the clean stop waits for them, a hard stop loses them). The number of messages
+    /// stripped now.
     pub fn session(&self, resumed: bool) -> usize {
         if resumed {
             return 0;
@@ -193,7 +238,15 @@ impl Parked {
                 stripped += 1;
             }
         }
+        let before = inner.stripped;
+        inner.stripped = inner.list.len();
+        self.count(before, inner.stripped);
         stripped
+    }
+
+    /// Parked messages kept from a session the broker discarded: their only copy is here.
+    pub fn stripped(&self) -> usize {
+        self.lock().stripped
     }
 
     /// The mover: queues the oldest parked message as soon as it has a place and room, again and again; returns only
@@ -222,6 +275,11 @@ impl Parked {
                 let held = inner.list.pop_front();
                 if let Some(h) = &held {
                     inner.bytes = inner.bytes.saturating_sub(h.env.msg.payload.len());
+                    if h.env.ack.is_none() {
+                        let before = inner.stripped;
+                        inner.stripped = before.saturating_sub(1);
+                        self.count(before, inner.stripped);
+                    }
                     let popped = inner.popped;
                     if let Some(p) = h.id {
                         if inner.ids.get(&p) == Some(&popped) {
@@ -259,6 +317,13 @@ impl Parked {
     }
 }
 
+impl Drop for Parked {
+    fn drop(&mut self) {
+        let kept = self.lock().stripped;
+        self.count(kept, 0);
+    }
+}
+
 /// A QoS 0 message that found no place, no room or messages parked before it: counted and dropped (no redelivery).
 fn dropped_qos0(shared: &Shared) -> Forwarded {
     let n = shared.qos0_dropped.fetch_add(1, Ordering::SeqCst) + 1;
@@ -292,17 +357,19 @@ pub enum Ctl {
     Disconnect,
 }
 
-/// The envelope of a PUBLISH received on connection `link` of connection `id`, and its packet id when it is QoS 1.
-/// The topic and payload are moved out of the PUBLISH and the PUBLISH dropped: its payload is a slice of the
-/// connection's read buffer, which a kept PUBLISH would pin and hold twice (REVIEW-impl-5 I5-1). The acknowledgement
-/// keeps only what a PUBACK needs.
-fn envelope(id: Uuid, generation: u64, link: u64, ctl: &UnboundedSender<Ctl>, p: Publish) -> (Envelope, Option<u16>) {
-    let Publish { qos, topic, pkid, payload, .. } = p;
+/// The envelope of a PUBLISH received on connection `link` of connection `id`, and how it arrived (packet id when
+/// QoS 1, DUP). The topic is moved out and the PUBLISH dropped; the payload is copied to its own length: it is a slice
+/// of the connection's read buffer, which a kept PUBLISH would pin and hold twice (REVIEW-impl-5 I5-1), and which
+/// taking the slice over would keep whole when it is the buffer's last holder (REVIEW-impl-6 I6-1: `Vec::from(Bytes)`
+/// then adopts the whole allocation). The acknowledgement keeps only what a PUBACK needs.
+fn envelope(id: Uuid, generation: u64, link: u64, ctl: &UnboundedSender<Ctl>, p: Publish) -> (Envelope, Arrival) {
+    let Publish { qos, topic, pkid, payload, dup, .. } = p;
     let qos0 = qos == QoS::AtMostOnce;
-    let msg = Msg { connection_id: id, topic, payload: Vec::from(payload), received_at: Ts::now() };
+    let msg = Msg { connection_id: id, topic, payload: payload.to_vec(), received_at: Ts::now() };
+    drop(payload);
     let ack: Option<Box<dyn Acker>> =
         if qos0 { None } else { Some(Box::new(MqttAck { ctl: ctl.clone(), link, pkid, qos })) };
-    (Envelope { generation, qos0, msg, ack, room: None }, (!qos0).then_some(pkid))
+    (Envelope { generation, qos0, msg, ack, room: None }, Arrival { id: (!qos0).then_some(pkid), dup })
 }
 
 /// Asks the reader to acknowledge on the connection the message came on. If that connection is gone the broker
@@ -435,9 +502,11 @@ fn set_connected(shared: &Shared, id: Uuid, up: bool) {
     m.insert(id, up);
 }
 
-/// The reader's parked count in `Shared::parked` (all readers'), taken back out when the reader ends however it ends.
+/// One of the reader's counts in a counter of `Shared` summed over all readers (`parked`), taken back out when the
+/// reader ends however it ends.
 struct Gauge {
     shared: Arc<Shared>,
+    pick: fn(&Shared) -> &AtomicU64,
     shown: u64,
 }
 
@@ -445,17 +514,21 @@ impl Gauge {
     fn set(&mut self, n: usize) {
         let n = u64::try_from(n).unwrap_or(u64::MAX);
         if n > self.shown {
-            self.shared.parked.fetch_add(n - self.shown, Ordering::SeqCst);
+            (self.pick)(&self.shared).fetch_add(n - self.shown, Ordering::SeqCst);
         } else {
-            self.shared.parked.fetch_sub(self.shown - n, Ordering::SeqCst);
+            (self.pick)(&self.shared).fetch_sub(self.shown - n, Ordering::SeqCst);
         }
         self.shown = n;
     }
 }
 
+fn parked_of(shared: &Shared) -> &AtomicU64 {
+    &shared.parked
+}
+
 impl Drop for Gauge {
     fn drop(&mut self) {
-        self.shared.parked.fetch_sub(self.shown, Ordering::SeqCst);
+        (self.pick)(&self.shared).fetch_sub(self.shown, Ordering::SeqCst);
     }
 }
 
@@ -464,7 +537,7 @@ fn control(c: Option<Ctl>, ctx: &Ctx, link: u64, disconnecting: &mut bool) -> bo
     match c {
         Some(Ctl::Ack { link: at, pkid, qos }) if at == link => {
             if let Err(e) = ctx.client.try_ack(&ack_of(pkid, qos)) {
-                tracing::warn!(error = %e, pkid, "acknowledgement not sent: the broker will redeliver");
+                tracing::warn!(error = %e, pkid, "acknowledgement not sent (request channel full): the message stays unacknowledged on the broker until the next connection, which resends it");
             }
             true
         }
@@ -510,22 +583,31 @@ struct Serving {
     link: u64,
     open: bool,
     disconnecting: bool,
+    /// over the parked bound since it was last empty: one warning and one `park_full` an episode, not one a message
+    at_bound: bool,
 }
 
 async fn read_loop(ctx: Ctx, mut el: EventLoop, mut ctl: UnboundedReceiver<Ctl>) {
     let id = ctx.id;
     let mut backoff = Duration::from_millis(500);
-    let parked = Parked::default();
+    let parked = Parked::counted(ctx.shared.clone());
     let mover = parked.run(&ctx.queue, &ctx.shared);
     tokio::pin!(mover);
-    let mut gauge = Gauge { shared: ctx.shared.clone(), shown: 0 };
-    let mut state = Serving { link: 0, open: true, disconnecting: false };
+    let mut gauge = Gauge { shared: ctx.shared.clone(), pick: parked_of, shown: 0 };
+    let mut state = Serving { link: 0, open: true, disconnecting: false, at_bound: false };
     loop {
         gauge.set(parked.len());
+        if state.at_bound && parked.is_empty() {
+            state.at_bound = false;
+            tracing::info!(connection = %id, "parked list empty again: the reader polls throughout");
+        }
         if parked.full() && !state.disconnecting && !ctx.shared.stopping.load(Ordering::SeqCst) {
-            ctx.shared.park_full.fetch_add(1, Ordering::SeqCst);
-            tracing::warn!(connection = %id, parked = parked.len(), bytes = parked.bytes(),
-                "parked bound reached (a broker window larger than PARK_MESSAGES/PARK_BYTES): waiting for the queue without polling");
+            if !state.at_bound {
+                state.at_bound = true;
+                ctx.shared.park_full.fetch_add(1, Ordering::SeqCst);
+                tracing::warn!(connection = %id, parked = parked.len(), bytes = parked.bytes(),
+                    "parked bound reached (a broker window larger than PARK_MESSAGES/PARK_BYTES, or a discarded session's messages kept): waiting for the queue without polling while over it");
+            }
             while parked.full() && !state.disconnecting {
                 tokio::select! {
                     _ = mover.as_mut() => {
@@ -572,8 +654,8 @@ async fn read_loop(ctx: Ctx, mut el: EventLoop, mut ctl: UnboundedReceiver<Ctl>)
                 if ctx.shared.current_generation() != ctx.generation {
                     continue; // an old session: not queued, not acknowledged (redelivered to the new one)
                 }
-                let (env, pkid) = envelope(id, ctx.generation, state.link, &ctx.acks, p);
-                if parked.offer(&ctx.queue, env, pkid, state.link, &ctx.shared) == Forwarded::Closed {
+                let (env, at) = envelope(id, ctx.generation, state.link, &ctx.acks, p);
+                if parked.offer(&ctx.queue, env, at, state.link, &ctx.shared) == Forwarded::Closed {
                     tracing::info!(connection = %id, "queue closed: reader ends");
                     return;
                 }
@@ -644,6 +726,16 @@ mod tests {
         e.msg.payload.len()
     }
 
+    /// A QoS 1 message sent for the first time (DUP 0) with packet id `id`.
+    fn first(id: u16) -> Arrival {
+        Arrival { id: Some(id), dup: false }
+    }
+
+    /// A resend (DUP 1) of packet id `id`.
+    fn resent(id: u16) -> Arrival {
+        Arrival { id: Some(id), dup: true }
+    }
+
     /// The reader's mover on a task of its own (in the reader it shares the reader's task).
     fn mover(p: &Arc<Parked>, q: &Queue, s: &Arc<Shared>) -> tokio::task::JoinHandle<Forwarded> {
         let (p, q, s) = (p.clone(), q.clone(), s.clone());
@@ -660,8 +752,8 @@ mod tests {
         let acks = Arc::new(AtomicU64::new(0));
         let (q, mut rx) = queue(2, 1000);
         let parked = Parked::default();
-        assert_eq!(parked.offer(&q, sized(false, &acks, 300), Some(1), 0, &shared), Forwarded::Queued);
-        assert_eq!(parked.offer(&q, sized(true, &acks, 200), None, 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 300), first(1), 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(true, &acks, 200), Arrival::QOS0, 0, &shared), Forwarded::Queued);
         assert_eq!(q.room.free(), 500);
         assert!(parked.is_empty());
         assert_eq!(rx.recv().await.as_ref().map(payload), Some(300));
@@ -675,9 +767,9 @@ mod tests {
         let acks = Arc::new(AtomicU64::new(0));
         let (q, mut rx) = queue(1, 1000);
         let parked = Arc::new(Parked::default());
-        assert_eq!(parked.offer(&q, sized(false, &acks, 1), Some(1), 0, &shared), Forwarded::Queued);
-        assert_eq!(parked.offer(&q, sized(false, &acks, 2), Some(2), 0, &shared), Forwarded::Parked);
-        assert_eq!(parked.offer(&q, sized(false, &acks, 3), Some(3), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 1), first(1), 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 2), first(2), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 3), first(3), 0, &shared), Forwarded::Parked);
         let m = mover(&parked, &q, &shared);
         settle().await;
         assert_eq!(parked.len(), 2, "no place: both wait, parked");
@@ -698,8 +790,8 @@ mod tests {
         let acks = Arc::new(AtomicU64::new(0));
         let (q, mut rx) = queue(100, 1000);
         let parked = Arc::new(Parked::default());
-        assert_eq!(parked.offer(&q, sized(false, &acks, 800), Some(1), 0, &shared), Forwarded::Queued);
-        assert_eq!(parked.offer(&q, sized(false, &acks, 800), Some(2), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 800), first(1), 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 800), first(2), 0, &shared), Forwarded::Parked);
         let m = mover(&parked, &q, &shared);
         let first = rx.recv().await.unwrap();
         settle().await;
@@ -717,12 +809,12 @@ mod tests {
         let acks = Arc::new(AtomicU64::new(0));
         let (q, mut rx) = queue(100, 1000);
         let parked = Arc::new(Parked::default());
-        assert_eq!(parked.offer(&q, sized(false, &acks, 900), Some(1), 0, &shared), Forwarded::Queued);
-        assert_eq!(parked.offer(&q, sized(false, &acks, 500), Some(2), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 900), first(1), 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 500), first(2), 0, &shared), Forwarded::Parked);
         // room for 10 bytes and a place: still parked behind the 500
-        assert_eq!(parked.offer(&q, sized(false, &acks, 10), Some(3), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 10), first(3), 0, &shared), Forwarded::Parked);
         // a QoS 0 message behind parked ones is dropped and counted, never queued ahead of them
-        assert_eq!(parked.offer(&q, sized(true, &acks, 10), None, 0, &shared), Forwarded::DroppedQos0);
+        assert_eq!(parked.offer(&q, sized(true, &acks, 10), Arrival::QOS0, 0, &shared), Forwarded::DroppedQos0);
         assert_eq!(shared.qos0_dropped.load(Ordering::SeqCst), 1);
         let m = mover(&parked, &q, &shared);
         drop(rx.recv().await);
@@ -739,12 +831,12 @@ mod tests {
         let acks = Arc::new(AtomicU64::new(0));
         let (q, mut rx) = queue(1, 1000);
         let parked = Parked::default();
-        assert_eq!(parked.offer(&q, sized(true, &acks, 900), None, 0, &shared), Forwarded::Queued);
-        assert_eq!(parked.offer(&q, sized(true, &acks, 900), None, 0, &shared), Forwarded::DroppedQos0); // no room
+        assert_eq!(parked.offer(&q, sized(true, &acks, 900), Arrival::QOS0, 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(true, &acks, 900), Arrival::QOS0, 0, &shared), Forwarded::DroppedQos0); // no room
         drop(rx.recv().await);
         let (q2, _rx2) = queue(1, 1000);
-        assert_eq!(parked.offer(&q2, sized(true, &acks, 1), None, 0, &shared), Forwarded::Queued);
-        assert_eq!(parked.offer(&q2, sized(true, &acks, 1), None, 0, &shared), Forwarded::DroppedQos0); // no place
+        assert_eq!(parked.offer(&q2, sized(true, &acks, 1), Arrival::QOS0, 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q2, sized(true, &acks, 1), Arrival::QOS0, 0, &shared), Forwarded::DroppedQos0); // no place
         assert_eq!(shared.qos0_dropped.load(Ordering::SeqCst), 2);
         assert!(parked.is_empty());
         assert_eq!(q.room.free(), 1000, "a dropped message holds no room");
@@ -756,9 +848,9 @@ mod tests {
         let acks = Arc::new(AtomicU64::new(0));
         let (q, mut rx) = queue(100, 10);
         let parked = Arc::new(Parked::default());
-        assert_eq!(parked.offer(&q, sized(false, &acks, 50), Some(1), 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 50), first(1), 0, &shared), Forwarded::Queued);
         assert_eq!(q.room.free(), 0);
-        assert_eq!(parked.offer(&q, sized(false, &acks, 50), Some(2), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 50), first(2), 0, &shared), Forwarded::Parked);
         let m = mover(&parked, &q, &shared);
         drop(rx.recv().await);
         drop(rx.recv().await);
@@ -776,15 +868,15 @@ mod tests {
         let (q, mut rx) = queue(100, 1000);
         let large = Arc::new(Parked::default());
         let small = Parked::default();
-        assert_eq!(large.offer(&q, sized(false, &acks, 500), Some(1), 0, &shared), Forwarded::Queued);
-        assert_eq!(large.offer(&q, sized(false, &acks, 500), Some(2), 0, &shared), Forwarded::Queued);
-        assert_eq!(large.offer(&q, sized(false, &acks, 900), Some(3), 0, &shared), Forwarded::Parked);
+        assert_eq!(large.offer(&q, sized(false, &acks, 500), first(1), 0, &shared), Forwarded::Queued);
+        assert_eq!(large.offer(&q, sized(false, &acks, 500), first(2), 0, &shared), Forwarded::Queued);
+        assert_eq!(large.offer(&q, sized(false, &acks, 900), first(3), 0, &shared), Forwarded::Parked);
         let m = mover(&large, &q, &shared);
         settle().await;
         drop(rx.recv().await); // 500 free: kept for the 900 waiting, not handed to anyone else
         settle().await;
         assert_eq!(q.room.free(), 0);
-        assert_eq!(small.offer(&q, sized(false, &acks, 100), Some(1), 0, &shared), Forwarded::Parked);
+        assert_eq!(small.offer(&q, sized(false, &acks, 100), first(1), 0, &shared), Forwarded::Parked);
         drop(rx.recv().await);
         assert_eq!(rx.recv().await.as_ref().map(payload), Some(900));
         m.abort();
@@ -797,16 +889,16 @@ mod tests {
         let (old, new) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
         let (q, mut rx) = queue(1, 1000);
         let parked = Arc::new(Parked::default());
-        assert_eq!(parked.offer(&q, sized(false, &old, 1), Some(1), 0, &shared), Forwarded::Queued);
-        assert_eq!(parked.offer(&q, sized(false, &old, 5), Some(5), 0, &shared), Forwarded::Parked);
-        assert_eq!(parked.offer(&q, sized(false, &old, 6), Some(6), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &old, 1), first(1), 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &old, 5), first(5), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &old, 6), first(6), 0, &shared), Forwarded::Parked);
         assert_eq!(parked.session(true), 0);
-        assert_eq!(parked.offer(&q, sized(false, &new, 5), Some(5), 1, &shared), Forwarded::Redelivered);
-        assert_eq!(parked.offer(&q, sized(false, &new, 6), Some(6), 1, &shared), Forwarded::Redelivered);
+        assert_eq!(parked.offer(&q, sized(false, &new, 5), resent(5), 1, &shared), Forwarded::Redelivered);
+        assert_eq!(parked.offer(&q, sized(false, &new, 6), resent(6), 1, &shared), Forwarded::Redelivered);
         assert_eq!(parked.len(), 2, "not parked a second time");
         // the same id on the same connection, or with other content, is another message
-        assert_eq!(parked.offer(&q, sized(false, &new, 6), Some(6), 1, &shared), Forwarded::Parked);
-        assert_eq!(parked.offer(&q, sized(false, &new, 9), Some(5), 2, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &new, 6), resent(6), 1, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &new, 9), resent(5), 2, &shared), Forwarded::Parked);
         let m = mover(&parked, &q, &shared);
         drop(rx.recv().await);
         let mut got = vec![];
@@ -827,17 +919,39 @@ mod tests {
         let shared = Arc::new(Shared::default());
         let acks = Arc::new(AtomicU64::new(0));
         let (q, mut rx) = queue(1, 1000);
-        let parked = Arc::new(Parked::default());
-        assert_eq!(parked.offer(&q, sized(false, &acks, 1), Some(1), 0, &shared), Forwarded::Queued);
-        assert_eq!(parked.offer(&q, sized(false, &acks, 5), Some(5), 0, &shared), Forwarded::Parked);
+        let parked = Arc::new(Parked::counted(shared.clone()));
+        assert_eq!(parked.offer(&q, sized(false, &acks, 1), first(1), 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 5), first(5), 0, &shared), Forwarded::Parked);
         assert_eq!(parked.session(false), 1);
+        assert_eq!(parked.stripped(), 1, "its only copy is here now");
+        assert_eq!(shared.stripped.load(Ordering::SeqCst), 1, "counted for the clean stop");
         // the new session's message 5 is another message, not a copy
-        assert_eq!(parked.offer(&q, sized(false, &acks, 5), Some(5), 1, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 5), resent(5), 1, &shared), Forwarded::Parked);
         let m = mover(&parked, &q, &shared);
         drop(rx.recv().await);
         let (kept, fresh) = (rx.recv().await.unwrap(), rx.recv().await.unwrap());
         assert!(kept.ack.is_none() && fresh.ack.is_some());
+        assert_eq!(parked.stripped(), 0, "written: no longer counted");
+        assert_eq!(shared.stripped.load(Ordering::SeqCst), 0);
         m.abort();
+    }
+
+    #[test]
+    fn kept_messages_are_counted_for_the_ingest_and_taken_back_when_their_reader_ends() {
+        // REVIEW-impl-6 I6-3: the clean stop waits for `Shared::stripped` to reach 0; a reader that ends (a hard stop)
+        // loses its kept messages and takes them out of the count
+        let shared = Arc::new(Shared::default());
+        let acks = Arc::new(AtomicU64::new(0));
+        let (q, _rx) = queue(1, 1000);
+        let parked = Parked::counted(shared.clone());
+        assert_eq!(parked.offer(&q, sized(false, &acks, 1), first(1), 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 2), first(2), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 3), first(3), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.session(false), 2);
+        assert_eq!(parked.session(false), 0, "nothing more to strip");
+        assert_eq!(shared.stripped.load(Ordering::SeqCst), 2);
+        drop(parked);
+        assert_eq!(shared.stripped.load(Ordering::SeqCst), 0);
     }
 
     #[tokio::test]
@@ -846,10 +960,10 @@ mod tests {
         let acks = Arc::new(AtomicU64::new(0));
         let (q, mut rx) = queue(1, 1000);
         let parked = Arc::new(Parked::default());
-        assert_eq!(parked.offer(&q, env(false, &acks), Some(1), 0, &shared), Forwarded::Queued);
-        assert_eq!(parked.offer(&q, env(false, &acks), Some(2), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, env(false, &acks), first(1), 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, env(false, &acks), first(2), 0, &shared), Forwarded::Parked);
         shared.stopping.store(true, Ordering::SeqCst);
-        assert_eq!(parked.offer(&q, env(false, &acks), Some(3), 0, &shared), Forwarded::Stopping);
+        assert_eq!(parked.offer(&q, env(false, &acks), first(3), 0, &shared), Forwarded::Stopping);
         let m = mover(&parked, &q, &shared);
         drop(rx.recv().await);
         settle().await;
@@ -866,12 +980,12 @@ mod tests {
         let acks = Arc::new(AtomicU64::new(0));
         let (q, rx) = queue(1, 1000);
         let parked = Arc::new(Parked::default());
-        assert_eq!(parked.offer(&q, env(false, &acks), Some(1), 0, &shared), Forwarded::Queued);
-        assert_eq!(parked.offer(&q, env(false, &acks), Some(2), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, env(false, &acks), first(1), 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, env(false, &acks), first(2), 0, &shared), Forwarded::Parked);
         drop(rx);
         assert_eq!(mover(&parked, &q, &shared).await.unwrap(), Forwarded::Closed);
         let empty = Parked::default();
-        assert_eq!(empty.offer(&q, env(false, &acks), Some(3), 0, &shared), Forwarded::Closed);
+        assert_eq!(empty.offer(&q, env(false, &acks), first(3), 0, &shared), Forwarded::Closed);
     }
 
     #[test]
@@ -915,11 +1029,14 @@ mod tests {
         let (env, pkid) = envelope(Uuid::nil(), 0, 3, &ctl, p);
         assert_eq!((env.msg.topic.as_str(), env.msg.payload.as_slice()), ("farm/x", &[7u8; 4096][..]));
         assert!(frame.is_unique(), "the envelope still holds the frame the payload was read from");
-        assert_eq!(pkid, Some(9));
+        assert_eq!(pkid, first(9));
         env.ack.unwrap().ack();
         assert_eq!(asked.try_recv(), Ok(Ctl::Ack { link: 3, pkid: 9, qos: QoS::AtLeastOnce }));
         let (env, pkid) = envelope(Uuid::nil(), 0, 3, &ctl, Publish::new("farm/x", QoS::AtMostOnce, vec![1]));
-        assert!(env.ack.is_none() && env.qos0 && pkid.is_none());
+        assert!(env.ack.is_none() && env.qos0 && pkid == Arrival::QOS0);
+        let mut again = Publish::new("farm/x", QoS::AtLeastOnce, vec![1]);
+        (again.pkid, again.dup) = (9, true);
+        assert_eq!(envelope(Uuid::nil(), 0, 3, &ctl, again).1, resent(9), "a resend says so");
     }
 
     #[test]
@@ -963,17 +1080,19 @@ mod tests {
         let acks = Arc::new(AtomicU64::new(0));
         let (q, _rx) = queue(1, 1000);
         let parked = Parked::default();
-        assert_eq!(parked.offer(&q, sized(false, &acks, 1), Some(1), 0, &shared), Forwarded::Queued);
-        assert_eq!(parked.offer(&q, sized(false, &acks, 5), Some(5), 0, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 1), first(1), 0, &shared), Forwarded::Queued);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 5), first(5), 0, &shared), Forwarded::Parked);
         assert_eq!(parked.session(true), 0);
-        assert_eq!(parked.offer(&q, sized(false, &acks, 5), Some(5), 1, &shared), Forwarded::Parked);
+        assert_eq!(parked.offer(&q, sized(false, &acks, 5), first(5), 1, &shared), Forwarded::Parked);
         assert_eq!(parked.len(), 2);
     }
 
     #[test]
     fn an_acknowledgement_goes_out_only_on_the_connection_its_message_came_on() {
-        // REVIEW-impl-5 I5-3 (REVIEW-impl-4 I7)
-        let (client, _el) = AsyncClient::new(MqttOptions::new("t", "localhost", 1883), 10);
+        // REVIEW-impl-5 I5-3 (REVIEW-impl-4 I7); REVIEW-impl-6 I6-7: what reaches rumqttc's request channel is looked at,
+        // not only the counter (a channel of one: a request in it makes the next one fail)
+        let (client, mut el) = AsyncClient::new(MqttOptions::new("t", "localhost", 1883), 1);
+        let probe = client.clone();
         let (acks, _rx) = mpsc::unbounded_channel();
         let (q, _qrx) = queue(1, 1);
         let shared = Arc::new(Shared::default());
@@ -989,8 +1108,14 @@ mod tests {
         let mut disconnecting = false;
         assert!(control(Some(Ctl::Ack { link: 1, pkid: 7, qos: QoS::AtLeastOnce }), &ctx, 2, &mut disconnecting));
         assert_eq!(shared.stale_acks.load(Ordering::SeqCst), 1, "an earlier connection's: not sent");
+        assert!(
+            probe.try_subscribe("probe", QoS::AtMostOnce).is_ok(),
+            "the channel was empty: nothing was handed over"
+        );
+        el.clean(); // empties the channel (keeping the probe in `pending`)
         assert!(control(Some(Ctl::Ack { link: 2, pkid: 7, qos: QoS::AtLeastOnce }), &ctx, 2, &mut disconnecting));
-        assert_eq!(shared.stale_acks.load(Ordering::SeqCst), 1, "the current one's: sent");
+        assert_eq!(shared.stale_acks.load(Ordering::SeqCst), 1);
+        assert!(probe.try_subscribe("probe", QoS::AtMostOnce).is_err(), "the current one's PUBACK is in the channel");
         assert!(!disconnecting);
         assert!(control(Some(Ctl::Disconnect), &ctx, 2, &mut disconnecting));
         assert!(disconnecting);
@@ -998,9 +1123,25 @@ mod tests {
     }
 
     #[test]
+    fn rumqttc_drops_unsent_acknowledgements_on_a_connection_error() {
+        // REVIEW-impl-6 I6-6: a PUBACK handed to rumqttc on connection N but not yet written when N fails must never be
+        // written on N+1 (it could acknowledge another message there). rumqttc 0.25's `EventLoop::clean`, which runs on
+        // every connection error, drops them and keeps every other request; an upgrade that keeps them fails here.
+        let (client, mut el) = AsyncClient::new(MqttOptions::new("t", "localhost", 1883), 10);
+        client.try_ack(&ack_of(5, QoS::AtLeastOnce)).unwrap();
+        client.try_subscribe("marker", QoS::AtLeastOnce).unwrap();
+        el.clean();
+        assert!(el.pending.iter().any(|r| matches!(r, rumqttc::Request::Subscribe(_))), "other requests are kept");
+        assert!(
+            !el.pending.iter().any(|r| matches!(r, rumqttc::Request::PubAck(_))),
+            "rumqttc kept an unsent PUBACK across a connection error: it would go out on the next connection"
+        );
+    }
+
+    #[test]
     fn the_parked_gauge_is_taken_back_when_the_reader_ends() {
         let shared = Arc::new(Shared::default());
-        let mut gauge = Gauge { shared: shared.clone(), shown: 0 };
+        let mut gauge = Gauge { shared: shared.clone(), pick: parked_of, shown: 0 };
         gauge.set(5);
         gauge.set(3);
         assert_eq!(shared.parked.load(Ordering::SeqCst), 3);

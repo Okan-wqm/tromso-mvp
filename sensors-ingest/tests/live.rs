@@ -421,6 +421,10 @@ async fn a_new_session_keeps_the_parked_messages_and_sends_no_acknowledgement_of
     let got = drain(&mut rx, 3).await;
     assert_eq!(bodies(&got), [&b"b"[..], &b"c"[..]], "kept, in order");
     assert!(got.iter().all(|e| e.ack.is_none()), "an acknowledgement of the discarded session would ack another");
+    // D is the new session's first message: Mosquitto numbers a new client context from 1 again (its `last_mid`
+    // starts at 0), so D gets A's packet id; the leg below means something only because of that (REVIEW-impl-6 I6-7).
+    // On the code before the fix this test already failed earlier (B and C still had acknowledgements), so this leg
+    // was never seen red on its own; `stale_acks` carries it.
     publish(&host, &[(topic.clone(), b"d".to_vec())]).await; // the new session's first message: packet id 1 again
     let d = next(&mut rx, 10).await;
     assert_eq!(d.msg.payload, b"d");

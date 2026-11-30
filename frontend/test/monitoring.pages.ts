@@ -573,6 +573,28 @@ function smallSaid(tab: Page, root = '.monitor-grid'): Promise<string[]> {
   }, root);
 }
 
+/** On the desk's Small cards: every value another fresh value decided says it whole at the end of the line under its
+ *  figure, inside its cell, over nothing (the shown value's own source and age give way first), the line one line high
+ *  (REVIEW-FINAL-3 F3-1: the words were cut and printed over the shown value's source). [] when every one does. */
+function deskDecided(tab: Page): Promise<string[]> {
+  return tab.evaluate(() => {
+    const wrong: string[] = [];
+    for (const words of Array.from(document.querySelectorAll<HTMLElement>('.monitor-grid > .is-fit:not([data-fill]) .monitor-under-decided'))) {
+      if (!words.offsetParent) { wrong.push('a decided value not shown on the desk'); continue; }
+      const code = words.closest('article')?.querySelector('h3')?.textContent?.trim() ?? '?';
+      const said = (words.textContent ?? '').trim();
+      const box = words.getBoundingClientRect();
+      const cell = words.closest('.w')?.getBoundingClientRect();
+      const line = words.closest('dd');
+      const own = line?.querySelector<HTMLElement>('.monitor-under-own')?.getBoundingClientRect();
+      if (words.scrollWidth > words.clientWidth + 1 || (cell && (box.right > cell.right + 1 || box.left < cell.left - 1 || box.bottom > cell.bottom + 1))) wrong.push(`${code}: "${said}" is cut or out of its cell`);
+      if (own && own.width > 0 && Math.min(own.right, box.right) - Math.max(own.left, box.left) > 1 && Math.min(own.bottom, box.bottom) - Math.max(own.top, box.top) > 1) wrong.push(`${code}: "${said}" lies over its value's own source`);
+      if (line && line.getBoundingClientRect().height > Number.parseFloat(getComputedStyle(line).lineHeight) * 1.5) wrong.push(`${code}: the line under its figure is more than one line`);
+    }
+    return wrong;
+  });
+}
+
 /** The cards of the grid that lie over one another (a Big card drawn over the Small cards under it: review H2). */
 function overlapping(tab: Page): Promise<string[]> {
   return tab.evaluate(() => {
@@ -733,6 +755,7 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
             }
             if (['small', 'big', 'mixed'].includes(screen)) assert.deepEqual(await smallTargets(tab), [], 'every control a 44 px target');
             if (['small', 'mixed'].includes(screen)) assert.deepEqual(await smallSaid(tab), [], 'a Small card never hides that alerts exist');
+            if (['small', 'mixed'].includes(screen)) assert.deepEqual(await deskDecided(tab), [], 'a decided value whole at the end of its line, over nothing');
             if (screen === 'big' && width < 640) {
               // on a phone the chart's frame scrolls: the water's mark is in sight in it (frontend/chartframe.ts)
               const hidden = await tab.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.monitor-chart[tabindex]'))
@@ -1124,6 +1147,45 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
         assert.deepEqual(wrong, [], `${key} ${code}: the chart gave way, nothing else cut`);
         await tab.close();
       }
+    });
+
+    for (const language of LANGUAGES) {
+      for (const width of [1440, 390]) {
+        await t.test(`the CLASSIC desk of Small cards ${language} at ${width} px: a decided value whole at the end of its line (REVIEW-FINAL-3 F3-1)`, async () => {
+          mode = 'cards';
+          const { tab } = await open(`small-classic-${language}`, width, 900);
+          await tab.waitForSelector('.monitor-grid[data-poll-state="live"] > .monitor-card');
+          assert.equal(await tab.evaluate(() => document.documentElement.dataset.ui ?? ''), '', 'the classic look');
+          assert.ok(await tab.locator('.monitor-under-decided').count() >= 1, 'TT-01 says its decided value');
+          assert.deepEqual(await deskDecided(tab), [], 'a decided value whole, over nothing');
+          if (language === 'en' && width === 1440) await shot(tab, 'small-classic-en-1440');
+          await tab.close();
+        });
+      }
+    }
+
+    await t.test('a card still too full when it says only its worst alert says so in sight (REVIEW-FINAL-3 F3-7)', async () => {
+      mode = 'cards';
+      const { tab } = await open('pane-tw15-en', 1440, 900);
+      await tab.waitForSelector('.monitor-dock .monitor-card.is-fit[data-fill]');
+      await tab.evaluate(() => {
+        const card = document.querySelector<HTMLElement>('.monitor-dock .monitor-card.is-fit[data-fill]');
+        const region = card?.querySelector<HTMLElement>('.monitor-reasons');
+        const first = region?.querySelector<HTMLElement>(':scope > li');
+        if (!card || !region || !first) return;
+        card.querySelector('.w-chart')?.remove();
+        first.textContent = 'WWWW MMMM '.repeat(400);              // (its worst alert alone runs past the card)
+        document.dispatchEvent(new CustomEvent('dock:changed'));
+      });
+      await tab.waitForFunction(() => document.querySelector('.monitor-dock .monitor-card.is-fit[data-fill]')?.hasAttribute('data-overfull'));
+      const mark = await tab.evaluate(() => {
+        const said = document.querySelector<HTMLElement>('.monitor-dock .monitor-card.is-fit[data-fill] .monitor-overfull');
+        const card = said?.closest('article')?.getBoundingClientRect();
+        const box = said?.getBoundingClientRect();
+        return said && card && box ? { shown: Boolean(said.offsetParent), inside: box.top >= card.top - 1 && box.bottom <= card.bottom + 1, text: (said.textContent ?? '').trim() } : null;
+      });
+      assert.ok(mark?.shown && mark.inside && mark.text, JSON.stringify(mark));
+      await tab.close();
     });
 
     await t.test('a wide place: a Big card shows the reasons its lines hold before it folds one (REVIEW-FINAL-2 N5)', async () => {

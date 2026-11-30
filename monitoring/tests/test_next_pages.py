@@ -482,6 +482,55 @@ class NextPagesTests(FrozenClock, TestCase):
                 gas = next(node for head, node in rows.items() if head.startswith('Total gas pressure'))
                 self.assertIn('Test outlet sump', spans(gas, 'wq-at'))
 
+    def unit_page(self, code, look):
+        """The unit's page the card's "N more alerts" opens: Production units with the unit's drawer open."""
+        return self.ask(reverse('farm:production_units'), {'unit': str(self.units[code].pk)}, look=look).content.decode()
+
+    def test_the_unit_page_names_every_alert_its_card_counts(self):
+        """REVIEW-FINAL-3 F3-2: the unit's page the card's "N more alerts" opens heads with EVERY reason the card says, by
+        the card's own read (monitoring.read.card_reasons: the card's state, its rungs, its silent oxygen, what cannot be
+        evaluated, no recent data, Over capacity, Weigh now; never a data-quality note), so the count on the card is the
+        alerts the page names. TW-12: its pH and its oxygen that has no fresh value (critical, owner's rule of
+        2026-11-23: the card's "1 more alert"), and the units with many alerts, a blind one, an old critical; both looks."""
+        for look in (ui.NEXT, ''):
+            for code in ('TW-12', 'TW-04', 'TW-08', 'TW-14', 'TW-15', 'TW-16', 'TT-01'):
+                card = self.big_card('pane', code, 'en', look)
+                region = re.search(r'<ul class="monitor-reasons [^"]*"[^>]*>(.*?)</ul>', card, re.S).group(1)
+                reasons = len(re.findall(r'<li [^>]*>', region)) - len(re.findall(r'<li [^>]* data-note', region))
+                page = self.unit_page(code, look)
+                named = re.findall(r'<li class="wq-reason[^"]*">(.*?)</li>', page, re.S)
+                with self.subTest(look=look or 'classic', card=code):
+                    self.assertEqual(len(named), reasons, named)
+                    if code == 'TW-12':
+                        said = ' '.join(re.sub(r'<[^>]+>', ' ', each) for each in named)
+                        self.assertIn('O₂ (mg/L)', said)
+                        self.assertIn('no recent data', said)
+
+    def test_a_value_its_own_limits_judge_keeps_its_own_colour_everywhere_on_the_screen(self):
+        """REVIEW-FINAL-3 F3-3 (the owner's TT-01 rule, one rule): the same quantity's twin beside a tile's label (TT-01's
+        O₂ %: no limit of its own put it past) and the Production units list's values (TW-16's 13.0 and 9.00, which its
+        side outlet's values decided) never wear a critical colour that is not their own; the deciding value is said
+        beside them. Both looks."""
+        for look in (ui.NEXT, ''):
+            card = self.big_card('pane', 'TT-01', 'en', look)
+            oxygen = next(tile for tile in re.findall(r'<div class="w w-value [^"]*">(.*?)</dl>', card, re.S) if 'O₂' in tile)
+            label = re.search(r'<dt class="([^"]*)"', oxygen).group(1)
+            page = self.unit_page('TW-16', look)
+            row = re.search(r'<tr[^>]*>(?:(?!</tr>).)*?>TW-16<.*?</tr>', page, re.S).group(0)
+            with self.subTest(look=look or 'classic'):
+                self.assertNotIn('tw:text-crit-text', label)
+                self.assertNotIn('data-status="critical"', row)
+                self.assertIn(_worst('20.0', 'sample', 'en'), re.sub(r'<[^>]+>', '', row))
+
+    def test_a_value_measured_at_another_point_names_it_on_the_card(self):
+        """REVIEW-FINAL-3 F3-8: a value of the card's water measured only at another point (TW-16's TGP, at its side
+        outlet) names that point on the card's own row, as its reason does; both looks."""
+        for look in (ui.NEXT, ''):
+            card = self.big_card('pane', 'TW-16', 'en', look)
+            row = re.search(r'role="rowheader"[^>]*>TGP \(%\)</span>(.*?)</div>', card, re.S).group(1)
+            with self.subTest(look=look or 'classic'):
+                self.assertIn('Test outlet sump', re.sub(r'<[^>]+>', '', row))
+
     def test_a_value_another_fresh_value_decided_says_so(self):
         """The owner's decision of 2026-11-29 (TT-01): where a tile's status is decided by another fresh value than the one
         it shows (the worst fresh value decides: owner's P2), the tile says so in words a wall can show, "worst 5.00 ·
@@ -660,7 +709,7 @@ class NextPagesTests(FrozenClock, TestCase):
                                                    self.ask(reverse('core:ui_strip'), language=language))
             # the walls of Small and of Big cards in the classic look (the default): no card on them hides that alerts
             # exist, and a Big card's reasons wrap and fold there too (REVIEW-FINAL F10)
-            for wall, screen in (('wall-classic', 'wall'), ('wall-big-classic', 'wall-big')):
+            for wall, screen in (('wall-classic', 'wall'), ('wall-big-classic', 'wall-big'), ('small-classic', 'small')):
                 classic = self.ask(PAGE, SCREENS[screen], look='', language=language)
                 index[f'{wall}-{language}'] = {
                     'page': self.keep(f'page-{wall}-{language}', classic), 'lang': language,

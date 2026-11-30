@@ -216,7 +216,7 @@ first failure:
    `psql -X -U balik -d <database> -c "ALTER EXTENSION timescaledb UPDATE"`. Not inside a `DO` block and not after
    any other statement: once the old library is loaded in the session, PostgreSQL refuses the update;
 6. `manage.py core_rev_repair` (the triggers made again as their migrations made them, every revision rebuilt: every
-   stored figure is built again on its next read), then `manage.py check --database default` must be quiet;
+   stored figure is built again on its next read); the project's check comes last, in step 8;
 7. a second `pg_dump`, now on 2.32.1 (`...-after-<time>.dump`): from here on a way back restores on the same release;
 8. the checks:
    - the version is 2.32.1 in each of those databases;
@@ -228,6 +228,9 @@ first failure:
      waits until each has run again with `Success` (`timescaledb_information.job_stats`), up to `JOB_WAIT_SECONDS`
      (300): that is the recovery. None of them deletes data: sensors 0017 removed the readings' retention policy, and
      `manage.py sensors_storage --check` fails on one.
+   - then `manage.py check --database default` must be quiet. It waits for the jobs: a job whose last run failed (each
+     fails once at the update) is a warning of its own, `sensors.W002`, and a check run before they recover would
+     stop the move for the expected failure.
 
 Then `docker compose up -d db` is no longer harmful; start the dev server (CLAUDE.md), `docker compose --profile
 sensors up -d`, `manage.py check --database default` quiet, and **the ingest writing**: after two minutes

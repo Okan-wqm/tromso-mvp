@@ -36,8 +36,9 @@
 #       5. ALTER EXTENSION timescaledb UPDATE in every database that holds it (postgres, template1 and DB_NAME on the
 #          image's own), each as the plain first command of a new session: a DO block, or anything that loads the
 #          extension first, makes PostgreSQL refuse the update ("the old version has already been loaded")
-#       6. manage.py core_rev_repair: the triggers made again as their migrations made them, every revision rebuilt;
-#          then manage.py check --database default must be quiet (core.W005 would name a missing trigger)
+#       6. manage.py core_rev_repair: the triggers made again as their migrations made them, every revision rebuilt
+#          (the project's check, which would name a missing trigger, core.W005, comes last in step 8: each job fails
+#          once at the update, and a job whose last run failed is a warning of its own, sensors.W002)
 #       7. pg_dump on the new release                       -> BACKUP_DIR/LABEL-after-<time>.dump (a way back on the
 #          same release from now on)
 #       8. the checks (below); BACKUP_DIR/LABEL.unfinished removed
@@ -69,7 +70,8 @@
 #       - every hypertable has the rows, chunks and compressed chunks it had, and its compressed chunks are read;
 #       - every job is there (by procedure), every continuous aggregate's jobs are listed under its own name;
 #       - each scheduled job fails ONCE at the update ("cannot drop portal ... while it is being set up", SQLSTATE
-#         24000: expected), then recovers: every job is made due now and must run with Success within JOB_WAIT_SECONDS.
+#         24000: expected), then recovers: every job is made due now and must run with Success within JOB_WAIT_SECONDS;
+#       - then `manage.py check --database default` must be quiet (MANAGE is needed here too).
 #
 # What it deletes: no data of its own (no job deletes sensor data: sensors 0017 removed the readings' retention policy,
 # and `manage.py sensors_storage --check` fails on one); the revision triggers are dropped and made again (steps 3
@@ -195,6 +197,8 @@ SQL
     WHERE j.job_id >= 1000 ORDER BY j.job_id"
   [ "$pending" = 0 ] || die "$pending job(s) did not run with Success within ${wait}s after the update (JOB_WAIT_SECONDS)"
   echo "ok    every job ran again with Success"
+  say "the project's check quiet, now that every job ran again (a job whose last run failed is a warning: sensors.W002)"
+  quiet_check
 }
 
 # ---- move and resume: BACKUP_DIR/LABEL.unfinished records a move from its first change to its end ----------------
@@ -248,9 +252,8 @@ finish() {  # steps 3 to 8, each safe to run again
   [ "$(image_version)" = "$TARGET_VERSION" ] || die "the server's image carries TimescaleDB $(image_version), not $TARGET_VERSION"
   step "5. ALTER EXTENSION timescaledb UPDATE in every database that holds it"
   update
-  step "6. the revision triggers made again (manage.py core_rev_repair), the project's check quiet"
+  step "6. the revision triggers made again (manage.py core_rev_repair)"
   manage core_rev_repair
-  quiet_check
   step "7. pg_dump on the new release"
   newdump="$dir/$label-after-$(now).dump"
   $DB_EXEC pg_dump -U "$DB_USER" -Fc "$DB_NAME" > "$newdump.partial"
@@ -428,7 +431,6 @@ EOF
     manage core_rev_drop_hypertable_triggers
     update
     manage core_rev_repair
-    quiet_check
     checks "$facts_before"
     docker rm -f timescaledb-back > /dev/null
     trap - EXIT

@@ -1356,9 +1356,9 @@ class Context:
         brackish water, salt added), worked out from the conductivity measured with it or at the point
         (`_from_conductivity`, PSS-78: a measured salinity, review 5 of water-owner-keys, R5-4), the conductivity's end;
         else fresh water's 0 assumed (None: its end), unless the place's own conductivity proves salt (PSS-78 at
-        `SALT_LINE`, 5 ‰, or more: review 6, R6-1): then that salinity, saying the unit's water origin is to be set,
-        never the 0 (below the line ordinary fresh water keeps its 0, and a conductivity the fresh path cannot take
-        stays refused there, RC-3); a conductivity beyond PSS-78's range gives none (N1); else none: None.
+        `SALT_LINE`, 2 ‰, or more: review 6, R6-1; review 7, R7-3): then that salinity, saying the unit's water origin
+        is to be set, never the 0 (below the line ordinary fresh water keeps its 0, and a conductivity the fresh path
+        cannot take stays refused there, RC-3); a conductivity beyond PSS-78's range gives none (N1); else none: None.
 
         THE rule of a unit's own conductivity that proves salt (`_salt_proof`, PSS-78 at `SALT_LINE` or more; review 7
         of water-owner-keys, R7-1): it outranks a salinity the system or the loop serves (`water_loops`), a salinity of

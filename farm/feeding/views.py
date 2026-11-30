@@ -21,12 +21,12 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _, ngettext
 
-from core import navigation
+from core import dialogs, navigation
 from core.crud import done, render_page
 from core.dates import read_day
 from core.ui import is_next
 
-from .. import dialogs, placements
+from .. import placements
 from ..clocks import clocks, own_days
 from ..forms.feeding import FeedingForm, feed_label
 from ..forms.stock import VoidForm

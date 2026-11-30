@@ -2375,12 +2375,21 @@ def oxygen_basis(rows, moment):
         return {}, {}
     points = list({rows[index][0].pk: rows[index][0] for index in wanted}.values())
     water = latest(points, at=min(moment + freshness.tolerance(), timezone.now()))     # one moment for two clocks (fresh_at)
-    assumed = assumed_salinities(points)
+    # Which points' salinity serves a point is the read's one rule (`Context.water_loops`: a loop's salinity serves a
+    # unit of recirculating water, never a salted unit whose loop is not all salted; review 4 of water-owner-keys), so a
+    # system's value the read would not take never becomes a stored basis.
+    context = Context(points, moment - WINDOW)
+    assumed = {point.pk: context.assumed_salinity_at(point) for point in points}
+    served = {point.pk: {each.pk for each in (context.middle_of(point), *context.water_loops(point)) if each is not None}
+              for point in points}
     found, missing = defaultdict(dict), defaultdict(list)
     for index, codes in wanted.items():
         point = rows[index][0]
         for code in codes:
             reading = water[point.pk].get(code)
+            if code == parameters.SALINITY and reading is not None and reading.point is not None \
+                    and getattr(reading.point, 'system_id', None) and reading.point.pk not in served[point.pk]:
+                reading = None                  # a loop's salinity that does not serve this point
             if reading is not None and reading.value is not None and not reading.derived and fresh_at(reading, moment):
                 found[index][code] = Basis(reading.value, reading.origin, reading.sample.channel_no, reading.at)
             elif code == parameters.SALINITY and assumed.get(point.pk) is not None:

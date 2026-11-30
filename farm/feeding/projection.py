@@ -159,14 +159,6 @@ class ShareDay:
         return self.meal_kg if self.meals_left and self.meal_kg is not None else None
 
     @property
-    def share_left(self):
-        """The share of the day's ration still to give: its meals not recorded yet ÷ the band's meals (the meal board's
-        rule; 1 without a band: nothing of it is counted as given). What a plan from today plans of today."""
-        if not self.planned_meals:
-            return Decimal(1)
-        return Decimal(self.meals_left) / Decimal(self.planned_meals)
-
-    @property
     def remaining_kg(self):
         return self.meals_left * self.meal_kg if self.meal_kg is not None else None
 
@@ -175,6 +167,18 @@ class ShareDay:
         """The day's calculated ration: the portions of the meals recorded and the meals to come."""
         remaining = self.remaining_kg
         return self.portions_kg + remaining if remaining is not None else None
+
+    def left_kg(self, ration_kg=None):
+        """What is left of the day's ration (the owner, 2026-11-30): the calculated ration less the feed recorded that
+        day, in kg, never below 0. Where the estimate reads no ration of its own (no temperature measured in the unit,
+        where a temperature profile gives the plan one), `ration_kg`, the day's ration the plan reads, stands for it;
+        with neither, 0. THE rule of today's part of a plan from today (growth.curve_from_today, read by
+        forecast._ahead): with what was recorded it makes the day's ration, so feed above the ration is never planned and
+        never growth (Q4), however the feed was recorded (a meal of another size, rounds that say no meals)."""
+        calculated = self.calculated_kg
+        if calculated is None:
+            calculated = ration_kg
+        return max(ZERO, calculated - self.fed_kg) if calculated is not None else ZERO
 
     @property
     def over_kg(self):

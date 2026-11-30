@@ -14,7 +14,8 @@ measured weights beside it, and the plan as it was from any measured point. Comp
   share there. The day's ration counts as given, and the fish grow by the one growth rule (farm/feeding/growth.py):
   the feed given less the uneaten share, ÷ the FCR. Feed above the ration is never growth (owner decision Q4), and
   past days are not planned: the estimate between weighings grows on recorded feedings only. A plan from today plans
-  today too, its first day: what is left of its ration, the meals not recorded yet (the owner, 2026-11-30).
+  today too, its first day: what is left of its ration, the calculated ration less the feed recorded today
+  (projection.ShareDay.left_kg; the owner, 2026-11-30).
 - The temperature of a day ahead is the temperature profile's in force for the batch in the unit that day, at the
   fish's projected weight (decisions 15-17: resolved as a protocol is, so after a grading each part reads its own);
   without a profile, the unit's latest measured temperature, held (from a past start: the latest measured by then).
@@ -107,15 +108,19 @@ class Forecast:
         return [point for index, point in enumerate(points, start=1) if index % WEEK == 0 or index == len(points)]
 
 
-def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, today, today_share=None):
-    """The Forecast from `start`, where the fish weigh `weight_g` and number `fish`. Each day's terms are the policy's
+def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, today, beyond_days=0, *, estimate):
+    """The Forecast from `start`, where the fish weigh `weight_g` and number `fish` (`beyond_days`: growth.curve's, the
+    feed plan's safety margin past the target). Each day's terms are the policy's
     basis of that day (ration.Policy.basis: the protocol in force, the band, the SFR, the fast a planned harvest or
     transport asks, read with the walk's own reads) at the day's temperature: the temperature profile in force at the
     weight reached (Policy.planned_temperature); without one, from today the unit's own as the ration reads it (its
     latest, held), and from a past start the latest measured by the end of that day, held. A past start reads no
     temperature of a later day: with none measured by then and no profile, its plan stops and says so. From today
-    (`today_share`: the estimate's ShareDay.share_left) today is planned too, what is left of its ration (the owner,
-    2026-11-30); a past start's first day is the day after it."""
+    today is planned too, what is left of its ration: `estimate`, today's projection.ShareDay, gives it (its left_kg,
+    given the ration today's terms read, growth.curve_from_today; the owner, 2026-11-30); it is required and named, so
+    no caller plans from tomorrow by forgetting it. A past start (`estimate` None) plans from the day after it."""
+    if start == today and estimate is None:
+        raise ValueError('A plan from today needs today\'s estimate: what is left of today\'s ration is planned.')
     past = start < today
     then = policy.temperature(unit.pk, start) if past else None
     held, profiles, protocols = [], [], []
@@ -149,37 +154,49 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
                             basis.temperature.value_c, temperature_from=planned.profile if planned else None,
                             feed=basis.band.feed)
 
-    if today_share is not None and start == today:
-        curve = growth.curve_from_today(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of, today_share)
+    if start == today:
+        curve = growth.curve_from_today(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of,
+                                        estimate.left_kg, beyond_days)
     else:
-        curve = growth.curve(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of)
+        curve = growth.curve(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of, beyond_days)
     return Forecast(weight_g, Decimal(fish), start, curve, tuple(profiles), horizon_days, held[0] if held else None,
                     tuple(protocols), past)
 
 
-def forecasts(shares, targets, every=False):
-    """{(unit id, batch id): Forecast} of the shares ((unit, stock.read BatchShare) pairs): the estimate now, and,
-    for a batch with a target (`targets`: batch id -> grams), the plan ahead to it; with `every`, the plan ahead of a
-    batch without a target too (its whole horizon: a batch's plan, farm/harvest/batch_plan.py). One projection walk for
-    all."""
+def forecasts(shares, targets, beyond_days=0, untargeted_days=None):
+    """{(unit id, batch id): Forecast} of the shares ((unit, stock.read BatchShare) pairs): the estimate now, and, for a
+    batch with a target (`targets`: batch id -> grams), the plan ahead to it and `beyond_days` days past it (the feed
+    plan's safety margin), within the platform owner's horizon. A batch without a target has no plan ahead, or, with
+    `untargeted_days` (a batch's plan: the whole horizon; the feed plan's default horizon), a plan of that many days,
+    never past the platform owner's horizon. Every plan has today as its first day, what is left of today's ration
+    (_ahead). The signature wip/feed-plan's `forecasts` has (F:/dev/balik-notes/plan/feed-plan/
+    SWITCH-TO-SHARED-TODAY.md). One projection walk for all."""
     wanted = list(shares)
     if not wanted:
         return {}
     today = {unit.pk: local_today(unit) for unit, _share in wanted}
     horizon_days = platform.plan_horizon_days()
+    if untargeted_days is not None:
+        untargeted_days = min(untargeted_days, horizon_days)
     # one walk, its policy reading the fasts of the days ahead too (one read of the planned harvests and transports)
     projection = feeding_read.project(list(today), [(unit_id, day) for unit_id, day in today.items()],
                                       ahead_days=horizon_days)
+    policy = projection.projector.policy
     found = {}
     for unit, share in wanted:
         estimate = _estimate(projection, unit, share.batch, today[unit.pk])
         if estimate is None:
             continue
         target = targets.get(share.batch.pk)
-        found[(unit.pk, share.batch.pk)] = (
-            Forecast(estimate.end_g, Decimal(share.count), today[unit.pk]) if target is None and not every else
-            _ahead(projection.projector.policy, unit, share.batch, today[unit.pk], estimate.end_g, share.count,
-                   target, horizon_days, today[unit.pk], estimate.share_left))
+        if target is not None:
+            planned = _ahead(policy, unit, share.batch, today[unit.pk], estimate.end_g, share.count, target,
+                             horizon_days, today[unit.pk], beyond_days, estimate=estimate)
+        elif untargeted_days is not None:
+            planned = _ahead(policy, unit, share.batch, today[unit.pk], estimate.end_g, share.count, None,
+                             untargeted_days, today[unit.pk], estimate=estimate)
+        else:
+            planned = Forecast(estimate.end_g, Decimal(share.count), today[unit.pk])
+        found[(unit.pk, share.batch.pk)] = planned
     return found
 
 
@@ -251,11 +268,11 @@ def plan(unit, share, target_g, start_day=None, horizon_days=None, segments=Fals
     policy = projection.projector.policy
     if chosen is None:
         forecast = _ahead(policy, unit, batch, today, estimate.end_g, share.count, target_g, horizon_days, today,
-                          estimate.share_left)
+                          estimate=estimate)
     else:
         recorded, history_from = _as_recorded(policy, unit, batch, chosen.day, horizon_days)
         forecast = replace(_ahead(recorded, unit, batch, chosen.day, chosen.avg_weight_g, chosen.fish, target_g,
-                                  horizon_days, today), history_from=history_from)
+                                  horizon_days, today, estimate=None), history_from=history_from)
     return Plan(forecast, tuple(Against(point, forecast.weight_on(point.day) if point.day > start else None)
                                 for point in points), chosen, today, batch,
                 tuple(_segments(policy, unit, batch, points, start, target_g, today)) if segments else ())
@@ -277,7 +294,7 @@ def _segments(policy, unit, batch, points, start, target_g, today):
         days = (until - point.day).days
         if days > 0:
             yield Segment(point, _ahead(walked, unit, batch, point.day, point.avg_weight_g, point.fish, target_g, days,
-                                        today), until)
+                                        today, estimate=None), until)
 
 
 def plan_of(unit, batch_id, start_day=None, horizon_days=None, segments=False):
@@ -336,7 +353,8 @@ def projection(unit_id, batch_id, start_day=None, horizon_days=None):
       as_recorded (the plan as it stood on a past start), target_g, target_day, why (why the target is not reached),
       feed_kg, eaten_kg, uneaten_kg, fcr_on_feed_given, economic_fcr, protocols, temperature_profiles (names),
       temperature_held_c, history_from (for a start before the rows were kept in every version, the day their
-      keeping began, else None), days (a dict per day ahead: day, weight_g, fish, biomass_kg, feed_kg, eaten_kg, uneaten_kg,
+      keeping began, else None), days (a dict per day planned, today the first from today's estimate (the start and it
+      share a date), the day after the start from a past one: day, weight_g, fish, biomass_kg, feed_kg, eaten_kg, uneaten_kg,
       growth_kg, feed_to_date_kg, fcr, uneaten_pct, temperature_c, temperature_source (a profile's name, None: the
       measured temperature held), fasting), measured (a dict per measured point: day, kind, fish, weight_g, source,
       sample_count, sample_weight_kg, planned_g, difference_g).

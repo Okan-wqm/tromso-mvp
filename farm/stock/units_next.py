@@ -85,11 +85,11 @@ def value_cell(reading, latest=True, whole=False):
     if reading.old_alert:
         sub.insert(0, was_said(reading))
     # (a value whose status another fresh value decided keeps its own tone and says that value: the monitoring cards' and
-    # the drawer's one rule, farm/templatetags/water.py decided; REVIEW-FINAL-3 F3-3)
+    # the drawer's one rule, farm/templatetags/water.py decided; REVIEW-FINAL-3 F3-3), its point left to the drawer and
+    # the reason, which name it, so a long point name never makes the row tall (REVIEW-FINAL-4 F4-7)
     seen = decided(reading)
     if seen is not None:
-        words = _('worst %(value)s · %(source)s') % {'value': seen.figure, 'source': seen.source}
-        sub.append(f'{words} · {seen.place}' if seen.place else words)
+        sub.append(_('worst %(value)s · %(source)s') % {'value': seen.figure, 'source': seen.source})
     tone = VALUE_CHIP.get(seen.own if seen is not None else reading.status)
     return L.cell(chip=L.chip(tone, figure), sub=sub, more=more) if tone else L.cell(figure, sub=sub, more=more)
 

@@ -26,6 +26,15 @@
       "_ui-Ef56Gh78.js"
     ]
   },
+  "frontend/islands/feed-plan.tsx": {
+    "file": "feed-plan-Fp12Ab34.js",
+    "name": "feed-plan",
+    "src": "frontend/islands/feed-plan.tsx",
+    "isEntry": true,
+    "imports": [
+      "_ui-Ef56Gh78.js"
+    ]
+  },
   "frontend/islands/water.tsx": {
     "file": "water-Wa12Ab34.js",
     "name": "water",

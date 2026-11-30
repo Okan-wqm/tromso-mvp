@@ -30,7 +30,7 @@ def supplier_data(**overrides):
     data = {
         'name': 'Fjord Feed AS', 'code': 'fjf', 'organisation_number': '', 'supplies': ['feed'], 'status': 'active',
         'rating': '', 'email': '', 'phone': '', 'website': '', 'street': '', 'postal_code': '', 'city': '',
-        'country': '', 'sites': [], 'payment_terms': '', 'notes': '',
+        'country': '', 'sites': [], 'payment_terms': '', 'lead_time_days': '3', 'notes': '',
     }
     data.update(overrides)
     return data

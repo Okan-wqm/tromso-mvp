@@ -106,14 +106,20 @@ class Limits:
         """The row for the water type, else the row for any water, else None."""
         return self.rows.get((species_id, parameter, water_type)) or self.rows.get((species_id, parameter, ANY_WATER))
 
-    def assess(self, parameter, value, exposures):
-        """(status, the rows that judged it) for a value and the fish it concerns: `exposures` is a list
-        of (species id, water type), one per species in its unit (a loop sample: per unit of the loop)."""
+    def rows(self, parameter, exposures):
+        """The rows that judge `parameter` for the fish of `exposures`, each once: what `assess` and `assess_range` judge
+        by."""
         found = []
         for species_id, water_type in exposures:
             row = self.applying(species_id, parameter, water_type)
             if row is not None and row not in found:
                 found.append(row)
+        return found
+
+    def assess(self, parameter, value, exposures):
+        """(status, the rows that judged it) for a value and the fish it concerns: `exposures` is a list
+        of (species id, water type), one per species in its unit (a loop sample: per unit of the loop)."""
+        found = self.rows(parameter, exposures)
         if not found:
             return Status.NO_LIMIT, []
         return worst(judge(value, row) for row in found), found
@@ -123,11 +129,7 @@ class Limits:
         between `low` and `high` (`judge_range`), for the fish it concerns: each species is at least its row's least
         severe judgement and at most its most severe; the value's are the worst of each. No row: (NO_LIMIT, NO_LIMIT,
         [])."""
-        found = []
-        for species_id, water_type in exposures:
-            row = self.applying(species_id, parameter, water_type)
-            if row is not None and row not in found:
-                found.append(row)
+        found = self.rows(parameter, exposures)
         if not found:
             return Status.NO_LIMIT, Status.NO_LIMIT, []
         ranges = [judge_range(low, high, row) for row in found]

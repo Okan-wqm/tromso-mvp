@@ -9397,8 +9397,8 @@ msgid "Judged as %(value)s %(unit)s."
 msgstr "%(value)s %(unit)s olarak değerlendirildi."
 
 #, python-format
-msgid "Judged as somewhere from %(low)s to %(high)s %(unit)s, every value it can be."
-msgstr "Alabileceği her değer olan %(low)s ile %(high)s %(unit)s arasında bir yerde değerlendirildi."
+msgid "Judged at every value it can have, from %(low)s to %(high)s %(unit)s."
+msgstr "%(low)s ile %(high)s %(unit)s arasındaki olası her değerde değerlendirildi."
 
 msgid ""
 "Judged on the safe-side basis alone, which needs no conductivity: the judged value is at least "
@@ -18343,6 +18343,12 @@ msgstr ""
 "Ölçülen tuzluluğu girin: o anda burada geçerli bir tuzluluk yok ve bu su için varsayılmıyor "
 "(deniz ya da acı su veya tuz eklenmiş su); oksijenin diğer birimi onunla hesaplanır."
 
+#, python-format
+msgid ""
+"Type the measured salinity: none is fresh here at that time, and none is assumed, as salt was "
+"added to %(units)s in this water; the oxygen’s other unit is worked out with it."
+msgstr "Ölçülen tuzluluğu girin: o anda burada geçerli bir tuzluluk yok ve bu suda %(units)s birimlerine tuz eklendiği için varsayılmıyor; oksijenin diğer birimi onunla hesaplanır."
+
 msgid "Type your new password twice."
 msgstr "Yeni parolanızı iki kez yazın."
 
@@ -19885,6 +19891,9 @@ msgstr "en az alkalinitenin verdiği"
 msgid "at least that of the hardness and the alkalinity"
 msgstr "en az sertlik ve alkalinitenin verdiği"
 
+msgid "at least: no salinity measured"
+msgstr "en az: tuzluluk ölçülmedi"
+
 msgid "at least: the safe-side basis"
 msgstr "en az: güvenli taraftaki temel"
 
@@ -21025,7 +21034,7 @@ msgid ""
 " %(units)s in this water; measure the salinity"
 msgstr ""
 "burada önceki %(days)d günde tuzluluk ölçülmedi ve hiçbiri varsayılmıyor: bu suda %(units)s "
-"birimine tuz eklendi; tuzluluğu ölçün"
+"birimlerine tuz eklendi; tuzluluğu ölçün"
 
 #, python-format
 msgid "no salmonids have been held at %(site)s"

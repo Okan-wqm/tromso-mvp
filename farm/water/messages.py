@@ -81,6 +81,29 @@ def salinity_not_assumed(days, salted=()):
         'days': days}
 
 
+def judged_within(bounds, decimals, unit):
+    """What a value worked out within bounds says (read.Context._oxygen_within, _ammonia_within): "Judged at every value
+    it can have, from 3.15 to 4.31 mg/L." """
+    low, high = (number_format(bound, decimals) for bound in bounds)
+    return _('Judged at every value it can have, from %(low)s to %(high)s %(unit)s.') % {
+        'low': low, 'high': high, 'unit': unit}
+
+
+# The few visible words beside an NH₃ judged on its bounds because its salinity is not known (read._ammonia_within).
+WITHIN_SALINITY = _('at least: no salinity measured')
+
+
+def salinity_needed(salted=()):
+    """What the write door says where an oxygen needs a salinity and none is fresh or assumed (services._basis): never a
+    hint of fresh water's 0 (a typed value is stored as a measurement), naming the units of its water salt was added
+    to (review 3 of water-owner-keys, R3-8)."""
+    if salted:
+        return _('Type the measured salinity: none is fresh here at that time, and none is assumed, as salt was added to '
+                 '%(units)s in this water; the oxygen’s other unit is worked out with it.') % {'units': ', '.join(salted)}
+    return _('Type the measured salinity: none is fresh here at that time and none is assumed for this water (sea or '
+             'brackish water, or salt added to it), and the oxygen’s other unit is worked out with it.')
+
+
 def limit_in_other_unit(code, why):
     """Why an oxygen value the fish's limit is set in the other unit only for cannot be evaluated (read.Context.judge;
     coordinator 2026-11-29: never "no limit", which is silent): the reason after "cannot be evaluated:"."""

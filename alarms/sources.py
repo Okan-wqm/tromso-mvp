@@ -148,6 +148,11 @@ def _summary(point, reading, unit=None):
         value = figure_past(shown) or shown.value        # a value judged past a bound says the decimals that prove it
         if reading.value is not None and reading.refused and reading.derived:   # its limits' basis alone (F3-5)
             value = _('at least %(value)s') % {'value': value}
+        through = reading.through
+        if shown is reading and through is not None and through.value is None and through.bounds is not None:
+            # judged in its other unit within bounds (read.Context._oxygen_within): the range said (review 3, nit)
+            unit_said = 'mg/L' if through.code == parameters.OXYGEN_MG_L else '%'
+            value = f'{value} ({water_messages.judged_within(through.bounds, through.parameter.decimals, unit_said)})'
         if point is None:                       # a unit read at its system's probes, no point anywhere (M1)
             said = f'{unit.code}, from its system: {label} {value} ({status})'
         else:
@@ -203,9 +208,10 @@ def _moved(reading, rules):
     """The judgements of a reading's value moved by its parameter's deadband both ways, through its own rows: the value
     the limits judge (`Reading.judged_value`, unrounded where it was worked out; the audit of 2026-11-19, F3)."""
     band = rules.deadband(reading.code)
-    if reading.value is None and reading.bounds is not None:
-        # Known only within bounds (an oxygen's other unit, read.Context._oxygen_within): the most severe judgement of
-        # every value it can be, the bounds moved outwards by the deadband (evaluate.judge_range).
+    if reading.bounds is not None:
+        # Known only within bounds (an oxygen's other unit, read.Context._oxygen_within; an NH₃ whose salinity is not
+        # known, or on its basis): the most severe judgement of every value it can be, the bounds moved outwards by the
+        # deadband (evaluate.judge_range), so it clears only when every one of them is clear (review 3, R3-2).
         low, high = reading.bounds
         return [judge_range(None if low is None else low - band, None if high is None else high + band, row)[1]
                 for row in reading.limits]

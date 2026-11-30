@@ -91,16 +91,24 @@ class System(CodedMixin, TreeMixin, AuditedModel):
         ]
         indexes = [models.Index(fields=['type']), models.Index(fields=['status'])]
 
-    # The types whose units do NOT share one water: each tank of a flow-through system, a pond, a cage line, a raceway
-    # or a hatchery has its own (review 2 of water-owner-keys, R2-6, decided). Every other type is one water (a
-    # recirculating loop: RAS, biofloc, aquaponics), "other" and "nursery" too: not said, the safe side, where salt
-    # added to one unit reaches every unit (farm/water/read.py `one_water`).
-    OWN_WATER_TYPES = (Type.FLOW_THROUGH, Type.POND, Type.CAGE, Type.RACEWAY, Type.HATCHERY)
+    # Two questions about a system's units, each with its own safe side (review 3 of water-owner-keys, R3-3, decided):
+    # Can salt added to one unit reach another? Yes, but where the type means separate water: each tank of a
+    # flow-through system, a cage, a pond or a raceway has its own. A hatchery, a nursery or "other" may be a loop: salt
+    # counts as reaching every unit (farm/water/read.py `one_water`: no salinity of 0 is assumed beside salt).
+    SEPARATE_WATER_TYPES = (Type.FLOW_THROUGH, Type.CAGE, Type.POND, Type.RACEWAY)
+    # Does a salinity measured at the system's loop point serve its units? Only in recirculating water, which these types
+    # are by their name (`Context.water_loops`); a hatchery's may be a separate tank's, so it never serves there.
+    RECIRCULATING_TYPES = (Type.RAS, Type.BIOFLOC, Type.AQUAPONICS)
 
     @property
-    def shares_water(self):
-        """Whether its units are one water (`OWN_WATER_TYPES`)."""
-        return self.type not in self.OWN_WATER_TYPES
+    def salt_reaches_all(self):
+        """Whether salt added to one of its units counts as in all of them (`SEPARATE_WATER_TYPES`)."""
+        return self.type not in self.SEPARATE_WATER_TYPES
+
+    @property
+    def salinity_serves_all(self):
+        """Whether a salinity measured at its loop point serves its units (`RECIRCULATING_TYPES`)."""
+        return self.type in self.RECIRCULATING_TYPES
 
     def clean(self):
         super().clean()

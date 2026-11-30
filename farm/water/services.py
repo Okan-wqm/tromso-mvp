@@ -45,7 +45,7 @@ from farm.stock.services import AlreadyRecorded, lock_fish
 from . import messages, parameters, sources
 from .degree_days import zone_key
 from .read import (POINT_RELATED, Context, gives_value, late_results_of, middle_points, oxygen_basis, ph_on_nbs,
-                   scale_origin, tiers)
+                   salted_in_waters, scale_origin, tiers)
 
 DAY = timedelta(days=1)
 logger = logging.getLogger(__name__)
@@ -181,10 +181,9 @@ def as_p(values, unit):
 BASIS_NEEDED = {
     parameters.TEMPERATURE: gettext_lazy(
         'Needed with the oxygen: no fresh temperature here at that time to work the other unit out with.'),
-    # Never a suggestion of fresh water's 0: a typed salinity is stored as a measurement (review 2, R2-7).
-    parameters.SALINITY: gettext_lazy(
-        'Type the measured salinity: none is fresh here at that time and none is assumed for this water (sea or '
-        'brackish water, or salt added to it), and the oxygen’s other unit is worked out with it.'),
+    # Never a suggestion of fresh water's 0: a typed salinity is stored as a measurement (review 2, R2-7), naming the
+    # units salt was added to (messages.salinity_needed, review 3, R3-8).
+    parameters.SALINITY: messages.salinity_needed(),
 }
 
 
@@ -197,8 +196,11 @@ def _basis(rows, measured_at, by_row=False, required=False):
     found, missing = oxygen_basis(rows, measured_at)
     if missing and required:
         keys = (lambda index, code: f'{index}-{code}') if by_row else (lambda index, code: code)
-        raise ValidationError({keys(index, code): str(BASIS_NEEDED[code]) for index, codes in missing.items()
-                               for code in codes})
+        salted = salted_in_waters([rows[index][0] for index, codes in missing.items()
+                                   if parameters.SALINITY in codes])
+        raise ValidationError({keys(index, code): str(messages.salinity_needed(salted[rows[index][0].pk])
+                                                      if code == parameters.SALINITY else BASIS_NEEDED[code])
+                               for index, codes in missing.items() for code in codes})
     return found
 
 

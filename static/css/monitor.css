@@ -551,7 +551,7 @@ html:not([data-wall]) .monitor-grid .monitor-card .monitor-rows { overflow-x: au
    has given all but its verdict line, a reason more folds; the count says every one. Never a value cut silently. */
 :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > [data-more][data-shown-here] { display: block; }
 :is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > [data-folded-here] { display: none; }
-.monitor-card.is-fit[data-fill] .monitor-reasons-more[hidden] { display: none; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons-more[hidden], .monitor-card.is-fit[data-fill] .monitor-reasons-more[hidden] { display: none; }
 /* (the fold's link: a target of at least 44 px in both looks, its own box drawn around it, taking no room: N7) */
 .monitor-card.is-fit[data-fill] .monitor-reasons-link { position: relative; }
 .monitor-card.is-fit[data-fill] .monitor-reasons-link::after { content: ""; position: absolute; z-index: 1; top: 0; left: 50%; width: max(100%, 46px); height: max(100%, 46px); transform: translateX(-50%); }

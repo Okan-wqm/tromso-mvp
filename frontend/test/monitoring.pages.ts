@@ -496,7 +496,8 @@ function chartAtItsLeast(tab: Page, root: string): Promise<string[]> {
       const region = card.querySelector<HTMLElement>('.monitor-reasons');
       if (!drawing || !chart || !region || !card.getBoundingClientRect().height) continue;
       const code = card.querySelector('h3')?.textContent?.trim() ?? '?';
-      region.style.setProperty('--rl', '40');
+      const before = region.style.minHeight;
+      region.style.minHeight = '40lh';
       const least = Number.parseFloat(getComputedStyle(drawing).minHeight);
       if (Math.abs(drawing.getBoundingClientRect().height - least) > 1) wrong.push(`${code}: the chart did not come down to its least height`);
       const words = Array.from(chart.querySelectorAll('text, .chart-locator')).map((node) => [node.textContent?.trim().slice(0, 16) ?? '', node.getBoundingClientRect()] as const)
@@ -504,7 +505,7 @@ function chartAtItsLeast(tab: Page, root: string): Promise<string[]> {
       words.forEach(([one, a], index) => words.slice(index + 1).forEach(([two, b]) => {
         if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) wrong.push(`${code}: "${one}" lies over "${two}" at the chart's least height`);
       }));
-      region.style.removeProperty('--rl');
+      region.style.minHeight = before;
     }
     return wrong;
   }, root);
@@ -1091,7 +1092,7 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
           const first = region?.querySelector<HTMLElement>(':scope > li');
           if (!card || !region || !first) return '';
           // (reasons the server counted short: six long ones more, as a farm's long point names in capitals might be)
-          for (let n = 0; n < 6; n += 1) {
+          for (let n = 0; n < (chartless ? 20 : 6); n += 1) {      // (a card without a chart has its room to give first)
             const copy = first.cloneNode(true) as HTMLElement;
             copy.removeAttribute('data-more');
             copy.textContent = 'WWWW MMMM '.repeat(14);
@@ -1106,7 +1107,8 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
         assert.ok(code, `${key}: a Big card with a chart on the screen`);
         await tab.waitForFunction((wanted) => Array.from(document.querySelectorAll('.monitor-card.is-fit[data-fill]'))
           .some((card) => card.querySelector('h3')?.textContent?.trim() === wanted
-            && (card.hasAttribute('data-tight') || card.querySelector('[data-folded-here]'))), code);
+            && (card.hasAttribute('data-tight') || card.querySelector('[data-folded-here]'))), code)
+          .catch(() => { throw new Error(`${key}${chartless ? ' without its chart' : ''} ${code}: neither tight nor a reason folded`); });
         // (never cut silently: the card is not tight any more, its folded alerts counted in words)
         assert.equal(await tab.evaluate((wanted) => {
           const card = Array.from(document.querySelectorAll<HTMLElement>('.monitor-card.is-fit[data-fill]')).find((each) => each.querySelector('h3')?.textContent?.trim() === wanted);

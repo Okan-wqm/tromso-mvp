@@ -44,9 +44,20 @@ export function refold(card: HTMLElement): void {
   const items = region ? Array.from(region.querySelectorAll<HTMLElement>(':scope > li')) : [];
   for (const item of items) { item.removeAttribute('data-shown-here'); item.removeAttribute('data-folded-here'); }
   const line = region ? Number.parseFloat(getComputedStyle(region).lineHeight) : 0;
+  // (the page sizes the region by what it shows: the server's lines, counted at the template's measure, are the first
+  // paint's; the place, often wider, holds its reasons in fewer)
+  if (region) region.style.minHeight = '0px';
   const roomy = (): boolean => !tight(card) && (!chart || spare(chart.getBoundingClientRect().height,
     Number.parseFloat(getComputedStyle(chart).minHeight) || 0, line) >= 0.25);
-  // the free lines first: what the server folded and the place still holds
+  const least = ALERTS.has(card.dataset.state ?? '') ? 1 : 0;
+  const foldLast = (): boolean => {
+    const visible = items.filter(shown);
+    const last = visible[visible.length - 1];
+    if (!last || visible.length <= least) return false;
+    last.setAttribute('data-folded-here', '');
+    return true;
+  };
+  // the free lines first: what the server folded and the place still holds, the chart keeping a quarter of a line
   for (const item of items.filter((each) => each.hasAttribute('data-more'))) {
     item.setAttribute('data-shown-here', '');
     if (!roomy()) { item.removeAttribute('data-shown-here'); break; }
@@ -56,13 +67,11 @@ export function refold(card: HTMLElement): void {
     // (the chart gives all but its verdict line, never the words under it)
     const verdict = chart?.querySelector<HTMLElement>('figcaption');
     if (chart && verdict) chart.style.minHeight = `${verdict.getBoundingClientRect().height}px`;
-    const least = ALERTS.has(card.dataset.state ?? '') ? 1 : 0;
-    for (let guard = items.length; guard > 0 && tight(card); guard -= 1) {
-      const visible = items.filter(shown);
-      const last = visible[visible.length - 1];
-      if (!last || visible.length <= least) break;
-      last.setAttribute('data-folded-here', '');
-    }
+    for (let guard = items.length; guard > 0 && tight(card) && foldLast(); guard -= 1) { /* one reason more */ }
+  } else {
+    // (a card that holds what it shows keeps its chart a quarter of a line above its least height: what a tile's
+    // second line, the value another one decided, took from it is given back by a reason folded)
+    for (let guard = items.length; guard > 0 && !roomy() && foldLast(); guard -= 1) { /* one reason more */ }
   }
   const notice = card.querySelector<HTMLElement>('.monitor-reasons-more');
   if (!notice) return;

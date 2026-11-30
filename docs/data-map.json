@@ -4995,6 +4995,7 @@
         "farm/tests/helpers.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
+        "farm/tests/test_plan_charts.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_second_approval_said_first.py",
@@ -17577,6 +17578,7 @@
         "core/tests_workspaces.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_harvest_pages_next.py",
+        "farm/tests/test_plan_charts.py",
         "farm/tests/test_production_plans_reads.py"
       ]
     },

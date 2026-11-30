@@ -69,7 +69,7 @@ const EXPECTED: Record<string, string[]> = {
 
 /** an island's page ({island, props}), or a page the server draws in the new look ({html}: its <main>, scripts left out) */
 interface Kept { island?: string; props?: unknown; html?: string; look?: 'classic' }
-interface Chart { label: string; empty: string; keys: unknown[]; series: { values: (number | null)[] }[] }
+interface Chart { label: string; empty: string; keys: unknown[]; axis: { kind: string }; series: { values: (number | null)[] }[] }
 interface ChartsProps { charts: Chart[] }
 
 /** The finished charts a kept page draws: a list page's, the charts island's own, or a record page's panels'. */
@@ -195,6 +195,10 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
               return box.left >= 0 && box.right <= window.innerWidth + 1 && at && cell.contains(at) ? [] : [cell.textContent ?? ''];
             }));
             assert.deepEqual(hidden, [], 'every figure of a tank is in sight');
+            // and its feed by feed product reads without a sideways scroll (P2-10)
+            const scrolled = await tab.evaluate(() => [...document.querySelectorAll('.ui-table-wrap')]
+              .filter((wrap) => wrap.scrollWidth > wrap.clientWidth + 1).map((wrap) => wrap.textContent?.slice(0, 60)));
+            assert.deepEqual(scrolled, [], 'no table of the batch plan scrolls sideways');
             assert.ok(await tab.locator('.ui-list-card').count() > 0, 'the tanks as cards');
           }
           const charts = chartsOf(kept(key));
@@ -217,6 +221,16 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
                   return Boolean(over && over.bottom <= series.getBoundingClientRect().bottom + 1);
                 }), `the plot of "${chart.label}" stays in its frame`);
                 assert.equal(await frame.locator('.ui-chart-key').count(), chart.keys.length, `the keys of "${chart.label}"`);
+                // a quantity x axis (a weight on an arcsinh scale) labels no tick over another (P2-3): its labels as
+                // drawn, each [left, right] px, said on the plot by SeriesChart
+                if (chart.axis.kind === 'quantity') {
+                  const plot = frame.locator('.ui-series-plot[data-x-labels]').first();
+                  await plot.waitFor();
+                  const labels = JSON.parse((await plot.getAttribute('data-x-labels')) ?? '[]') as [number, number][];
+                  assert.ok(labels.length >= 2, `"${chart.label}" labels its x axis: ${JSON.stringify(labels)}`);
+                  labels.slice(1).forEach(([left], index) => assert.ok(left >= (labels[index]?.[1] ?? 0) + 4,
+                    `"${chart.label}": x labels overlap at ${width} px: ${JSON.stringify(labels)}`));
+                }
               } else {
                 assert.equal((await frame.locator('.ui-chart-empty').textContent())?.trim(), chart.empty, `"${chart.label}" says it is empty`);
                 assert.equal(await frame.locator('canvas').count(), 0, `"${chart.label}" draws no empty frame`);

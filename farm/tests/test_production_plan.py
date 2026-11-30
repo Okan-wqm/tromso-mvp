@@ -8,6 +8,7 @@ The fish: 10,000 salmon of 50 g in T-01, stocked 20 days ago (HarvestTestCase). 
 GR-4, 4 meals, SFR 1 % of the body weight a day at 10 and at 12 °C, FCR 1.00 on the feed eaten, 20 % of the feed given
 left uneaten. So every kilo given grows the fish by 0.8 kg, and a day's ration grows them by 0.8 %."""
 import csv
+import inspect
 import io
 from datetime import timedelta
 from decimal import Decimal
@@ -204,17 +205,17 @@ class GrowthPlanTests(PlanTestCase):
         rows = self.file()
         self.assertEqual(rows[0], ['date', 'average_weight_g', 'fish', 'biomass_kg', 'feed_kg', 'feed_to_date_kg',
                                    'eaten_kg', 'uneaten_kg', 'fcr', 'fcr_on_feed_given', 'uneaten_pct', 'temperature_c',
-                                   'temperature_source', 'fasting'])
+                                   'temperature_source', 'fasting', 'row'])
         # the start (the estimate now), then the three days worked out above, today the first (biomass = weight ×
         # 10,000 ÷ 1000; uneaten = a fifth of the feed)
         self.assertEqual(rows[1:], [
-            [today.isoformat(), '60.8000', '10000', '608.000', '', '0.000', '', '', '', '', '', '', '', ''],
+            [today.isoformat(), '60.8000', '10000', '608.000', '', '0.000', '', '', '', '', '', '', '', '', 'start'],
             [today.isoformat(), '61.2864', '10000', '612.864', '6.080', '6.080', '4.864', '1.216',
-             '1.000', '1.250', '20.00', '10.0', 'measured, held', ''],
+             '1.000', '1.250', '20.00', '10.0', 'measured, held', '', 'planned'],
             [(today + timedelta(days=1)).isoformat(), '61.7767', '10000', '617.767', '6.129', '12.209', '4.903', '1.226',
-             '1.000', '1.250', '20.00', '10.0', 'measured, held', ''],
+             '1.000', '1.250', '20.00', '10.0', 'measured, held', '', 'planned'],
             [(today + timedelta(days=2)).isoformat(), '62.2709', '10000', '622.709', '6.178', '18.386', '4.942', '1.236',
-             '1.000', '1.250', '20.00', '10.0', 'measured, held', ''],
+             '1.000', '1.250', '20.00', '10.0', 'measured, held', '', 'planned'],
         ])
         page = self.client.get(self.growth_url())
         for text in (f'Growth plan · T-01 · {self.batch.code}', f'Target 62.0 g: reached on {shown(self.day(-2))}.',
@@ -229,21 +230,68 @@ class GrowthPlanTests(PlanTestCase):
         # the page shows one day a week and the last day: here the last day only
         self.assertEqual([row['cells']['weight']['text'] for row in page.context['props']['table']['rows']], ['62.3 g'])
 
-    def test_the_plan_starts_with_today_less_the_meals_recorded_today(self):
+    def today_planned(self):
+        """Today's planned row of the file (the start, the estimate now, is the row before it, on the same date)."""
+        rows = self.file()
+        self.assertEqual((rows[1][0], rows[2][0]), (self.today.isoformat(), self.today.isoformat()))
+        return rows[2]
+
+    def test_the_plan_starts_with_today_less_the_feed_recorded_today(self):
         # The owner, 2026-11-30: the plan ahead starts with today; today's ration counts as planned, less what is
-        # recorded today, as the meal board counts it (the meals left of the band's 4). 2 kg recorded today, one meal:
-        # the estimate now grows by 2 kg × 0.8 ÷ 1.00 = 1.6 kg over 10,000 fish: 60.96 g. Today planned: the 3 meals
-        # left of the ration at 60.96 g, 1 % a day: 60.96 × 0.01 × 3/4 = 0.4572 g a fish, 4.572 kg; eaten 3.6576 kg
-        # (uneaten 0.9144 kg); growth 0.36576 g → 61.32576 g.
+        # recorded today, in kg (projection.ShareDay.left_kg). 2 kg recorded today as one meal (the board's meal was
+        # 6.08 ÷ 4 = 1.52 kg): the estimate now grows by 2 kg × 0.8 ÷ 1.00 = 1.6 kg over 10,000 fish: 60.96 g. The day's
+        # calculated ration: the meal recorded, 1.52 kg, and the 3 to come at 60.96 g, 3 × 6.096 ÷ 4 = 4.572 kg: 6.092 kg.
+        # Today planned: 6.092 − 2 = 4.092 kg; eaten 3.2736 kg, uneaten 0.8184 kg; growth 0.32736 g → 61.28736 g. So the
+        # feed of today, recorded and planned, is the day's calculated ration (6.092 kg), and so is its growth (Q4).
         self.record(kilos='2', days_ago=0)
         self.set_target('70')
         rows = self.file()
         self.assertEqual(rows[1][:2], [self.today.isoformat(), '60.9600'])
-        self.assertEqual(rows[2][:8], [self.today.isoformat(), '61.3258', '10000', '613.258', '4.572', '4.572', '3.658',
-                                       '0.914'])
+        self.assertEqual(self.today_planned()[:8], [self.today.isoformat(), '61.2874', '10000', '612.874', '4.092',
+                                                    '4.092', '3.274', '0.818'])
         self.assertEqual(rows[3][0], self.day(-1).isoformat())
+        # P2-4: the file tells its two rows of today apart: the start (the estimate now), then today planned
+        self.assertEqual([row[-1] for row in rows[1:4]], ['start', 'planned', 'planned'])
         page = self.client.get(self.growth_url())
-        self.assertContains(page, 'Today is planned too: the meals of today’s ration not recorded yet count as given')
+        self.assertContains(page, 'Today is planned too: today’s ration less the feed recorded today')
+
+    def test_feedings_recorded_without_meals_leave_today_the_rest_of_its_ration(self):
+        # An automatic feeder records four rounds of 0.3 kg and says no meals: each counts a meal of the band's 4, at the
+        # estimate just before it (+0.024 g each: 0.3 × 0.8 ÷ 10,000 fish): 1.52 + 1.5206 + 1.5212 + 1.5218 = 6.0836 kg,
+        # the day's calculated ration, of which 1.2 kg is given: 4.8836 kg is left, never 0 (the meals are all counted).
+        # Growth 4.8836 × 0.8 = 3.90688 kg: 60.896 + 0.390688 = 61.286688 g.
+        for _round in range(4):
+            self.record(kilos='0.3', days_ago=0)
+        self.assertEqual(self.today_planned()[:5], [self.today.isoformat(), '61.2867', '10000', '612.867', '4.884'])
+
+    def test_feed_above_the_ration_today_leaves_nothing_of_it_and_never_grows_the_fish(self):
+        # 7 kg recorded today, one meal: the estimate credits only the ration, 6.08 kg (Q4): 60.8 + 0.4864 = 61.2864 g.
+        # The calculated ration is now 1.52 + 3 × 6.12864 ÷ 4 = 6.11648 kg, below the 7 kg given: nothing is left today.
+        self.record(kilos='7', days_ago=0)
+        self.assertEqual(self.today_planned()[:8], [self.today.isoformat(), '61.2864', '10000', '612.864', '0.000',
+                                                    '0.000', '0.000', '0.000'])
+
+    def test_every_plan_from_today_plans_what_is_left_of_today(self):
+        # The one rule on every path to a plan from today: forecasts() with a target, with a margin past it, without a
+        # target (the batch plan's and the feed plan's horizon), and plan(). 2 kg recorded today: 4.092 kg left (above).
+        self.record(kilos='2', days_ago=0)
+        share = stock_read.stock_of([self.t1])[self.t1.pk].counted[0]
+        key = (self.t1.pk, self.batch.pk)
+        targeted = forecast.forecasts([(self.t1, share)], {self.batch.pk: D('62')})[key]
+        margin = forecast.forecasts([(self.t1, share)], {self.batch.pk: D('62')}, beyond_days=2)[key]
+        untargeted = forecast.forecasts([(self.t1, share)], {}, untargeted_days=5)[key]
+        found = forecast.plan(self.t1, share, D('62')).forecast
+        for each in (targeted, margin, untargeted, found):
+            first = each.curve.points[0]
+            self.assertEqual((first.day, round(first.feed_kg, 6)), (self.today, D('4.092')))
+        self.assertEqual((margin.day, margin.curve.points[-1].day), (targeted.day, targeted.day + timedelta(days=2)))
+        self.assertEqual(len(untargeted.curve.points), 5)                       # today the first of 5 days
+        self.assertIsNone(forecast.forecasts([(self.t1, share)], {})[key].curve)  # no target, no horizon asked: none
+        # a plan from today cannot be asked without today's estimate: the walk derives what is left of today from it
+        estimate = inspect.signature(forecast._ahead).parameters['estimate']
+        self.assertEqual((estimate.kind, estimate.default), (inspect.Parameter.KEYWORD_ONLY, inspect.Parameter.empty))
+        with self.assertRaises(ValueError):
+            forecast._ahead(None, self.t1, self.batch, self.today, D('60'), 10000, None, 3, self.today, estimate=None)
 
     def test_both_looks_draw_the_same_growth_plan(self):
         self.set_target('62')
@@ -265,7 +313,7 @@ class GrowthPlanTests(PlanTestCase):
         self.assertEqual(saved.status_code, 302)
         self.assertEqual(len(self.file()), 1 + 1 + 21)
         page = self.client.get(self.growth_url())
-        self.assertContains(page, 'No target weight is set: the plan runs 21 days ahead.')
+        self.assertContains(page, 'No target weight is set: the plan runs 21 days from today, today the first.')
         rows = page.context['props']['table']['rows']
         self.assertEqual([row['cells']['date']['text'] for row in rows],
                          [shown(self.day(-6)), shown(self.day(-13)), shown(self.day(-20))])
@@ -317,7 +365,7 @@ class GrowthPlanTests(PlanTestCase):
         found = self.row()['forecast']
         self.assertEqual((found.now_g, found.why), (D(60), 'No protocol is assigned to these fish.'))
         self.assertEqual(self.file()[1:], [[self.today.isoformat(), '60.0000', '10000', '600.000', '', '0.000', '', '',
-                                            '', '', '', '', '', '']])
+                                            '', '', '', '', '', '', 'start']])
 
     def test_an_assigned_protocol_is_fixed(self):
         # Proves decision 9: the new fields follow the rule of an assigned protocol.
@@ -525,18 +573,18 @@ class TemperatureProfileTests(PlanTestCase):
         rows = self.file(unit=self.t1)
         self.assertEqual(rows[1][:3], [self.today.isoformat(), '40.0000', '6000'])
         self.assertEqual(rows[2], [self.today.isoformat(), '40.5600', '6000', '243.360', '3.360', '3.360', '3.360',
-                                   '0.000', '1.000', '1.000', '0.00', '10.8', 'Hall A', ''])
+                                   '0.000', '1.000', '1.000', '0.00', '10.8', 'Hall A', '', 'planned'])
         self.assertEqual(rows[3], [self.day(-1).isoformat(), '41.1301', '6000', '246.781', '3.421', '6.781', '3.421',
-                                   '0.000', '1.000', '1.000', '0.00', '10.8', 'Hall A', ''])
+                                   '0.000', '1.000', '1.000', '0.00', '10.8', 'Hall A', '', 'planned'])
         # T-02, 4,000 fish of 60 g, graded in: no unit row there, so the whole batch's: Batch plan, a step at 50 g:
         #   12 °C from 50 g on; SFR 2 %; today: 1.2 g a fish, 4.8 kg → 61.2 g, 244.8 kg;
         #   tomorrow: 1.224 g, 4.896 kg → 62.424 g, 249.696 kg; feed to date 9.696 kg
         rows = self.file(unit=self.t2)
         self.assertEqual(rows[1][:3], [self.today.isoformat(), '60.0000', '4000'])
         self.assertEqual(rows[2], [self.today.isoformat(), '61.2000', '4000', '244.800', '4.800', '4.800', '4.800',
-                                   '0.000', '1.000', '1.000', '0.00', '12.0', 'Batch plan', ''])
+                                   '0.000', '1.000', '1.000', '0.00', '12.0', 'Batch plan', '', 'planned'])
         self.assertEqual(rows[3], [self.day(-1).isoformat(), '62.4240', '4000', '249.696', '4.896', '9.696', '4.896',
-                                   '0.000', '1.000', '1.000', '0.00', '12.0', 'Batch plan', ''])
+                                   '0.000', '1.000', '1.000', '0.00', '12.0', 'Batch plan', '', 'planned'])
         # the service's projection (decision 20) gives the same days, read only (no target yet: the whole horizon)
         found = forecast.projection(str(self.t2.pk), str(self.batch.pk))         # ids as text, as a call in JSON
         self.assertEqual([(day['weight_g'], day['temperature_c'], day['temperature_source'])
@@ -831,6 +879,8 @@ class ReviewOneTests(PlanTestCase):
             'day', 'kind', 'fish', 'weight_g', 'source', 'sample_count', 'sample_weight_kg', 'planned_g',
             'difference_g']))
         self.assertEqual((len(found['days']), found['horizon_days'], found['unit_id']), (3, 3, str(self.t1.pk)))
+        # from today's estimate, today is the first day planned: the start and it share a date
+        self.assertEqual((found['start_day'], found['days'][0]['day']), (self.today, self.today))
 
         def plain(value):
             if isinstance(value, dict):

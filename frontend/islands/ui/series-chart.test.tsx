@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { clockText, dayText, extent, figure, hasValues, linesOf, Marks, pointFill, readoutText, withinScale, type Overlay } from './series-parts.js';
+import { clockText, dayText, extent, figure, hasValues, linesOf, Marks, pointFill, readoutText, spacedLabels, withinScale, type Overlay } from './series-parts.js';
 
 test('the time axis says a day at the site\'s midnight and a time otherwise, never a day twice', () => {
   const midnight = Date.UTC(2026, 10, 20, 23, 0) / 1000;          // 00:00 on 21.11 in Oslo (UTC+1)
@@ -105,6 +105,25 @@ test('a quantity axis labels no tick below its lowest value (no weight under 0 g
   // P1-6: the arcsinh scale puts ticks either side of 0; only those within the axis are labelled
   assert.deepEqual(withinScale([-1, 0, 1, 10, 100, null], 0), [null, 0, 1, 10, 100, null]);
   assert.deepEqual(withinScale([5, 10], undefined), [5, 10]);
+});
+
+test('a log-like axis labels 1, 2 and 5 times a power of ten only, and none over another', () => {
+  // P2-3: uPlot splits an arcsinh axis at every 1–9 × 10ⁿ; labelled, they ran into one another ("5.06.07.08.09.010.0").
+  // Their gridlines stay; a label is '' where it would not be read.
+  const splits = [null, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 200];
+  const texts = splits.map((split) => (split === null ? '' : String(split)));
+  const wide = splits.map((_split, index) => index * 100);              // plenty of room: every 1, 2, 5 labelled
+  assert.deepEqual(spacedLabels(splits, texts, wide, texts.map(() => 20)),
+    ['', '0', '1', '2', '', '', '5', '', '', '', '', '10', '20', '', '', '50', '', '', '', '', '100', '200']);
+  // crowded: 10 px apart, labels 24 px wide with 8 px between: one in four at most, never two closer than 32 px
+  const near = splits.map((_split, index) => index * 10);
+  const shown = spacedLabels(splits, texts, near, texts.map(() => 24));
+  const at = shown.flatMap((text, index) => (text ? [near[index]] : []));
+  assert.ok(at.length >= 3, shown.join('|'));
+  at.slice(1).forEach((x, index) => assert.ok(x - at[index] >= 32, `${at[index]} → ${x}`));
+  // where uPlot gives no position yet, the 1, 2 and 5 are labelled as they are
+  assert.deepEqual(spacedLabels([1, 3, 5], ['1', '3', '5'], [NaN, NaN, NaN], [9, 9, 9]), ['1', '', '5']);
+  assert.deepEqual(spacedLabels([0.2, 0.25, 0.5], ['0.2', '0.25', '0.5'], [0, 50, 100], [9, 9, 9]), ['0.2', '', '0.5']);
 });
 
 test('a plan of whole days reads its day in the readout, never a time of it', () => {

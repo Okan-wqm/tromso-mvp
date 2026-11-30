@@ -222,8 +222,10 @@ class PlanAgainstMeasuredChartsTests(ChartsTestCase):
         # P1-9: the caption says what the segments read; the stocking's, which has no day, says why it is not drawn
         self.assertIn('each day by the protocol and the temperature profile recorded for it, as the records stand now',
                       growth['caption'])
-        self.assertIn(f'from Stocked {shown(self.day(20))}: not drawn: No protocol is assigned to these fish.',
-                      dict(growth['said'])['Plan from each measured point'])
+        # P2-5: on screen, in the caption (every reader sees it), not only in the chart's words for a screen reader
+        self.assertIn(f'The plan from Stocked {shown(self.day(20))} is not drawn: No protocol is assigned to these fish.',
+                      growth['caption'])
+        self.assertNotIn('not drawn', dict(growth['said'])['Plan from each measured point'])
         lines = [each for each in growth['series'] if each['key'].startswith('from-')]
         self.assertEqual({(each['style'], each['colour'], each['label']) for each in lines},
                          {('thin', 3, 'Plan from each measured point')})
@@ -434,9 +436,10 @@ class BatchPlanTests(ChartsTestCase):
             self.assertLessEqual(abs(said[name] - kilos), D('0.01'), name)
         # P1-1: each feed from the first day any tank is given it to the last day any tank is; the feeds by their first
         # day (T-01 is on Grower 4 until it reaches the target, T-02 only until it reaches 61 g)
-        self.assertEqual([(row['cells']['feed']['text'], row['cells']['from']['text'], row['cells']['to']['text'])
-                          for row in section['rows']],
-                         [(name, shown(date.fromisoformat(first)), shown(date.fromisoformat(last)))
+        # P2-10: its days in one column (three columns: a phone reads them without a sideways scroll)
+        self.assertEqual([column['key'] for column in section['columns']], ['feed', 'kg', 'days'])
+        self.assertEqual([(row['cells']['feed']['text'], row['cells']['days']['text']) for row in section['rows']],
+                         [(name, f'{shown(date.fromisoformat(first))}–{shown(date.fromisoformat(last))}')
                           for name, (_kilos, first, last) in sorted(expected.items(), key=lambda item: item[1][1])])
         self.assertEqual(expected['Grower 4'][2], files['T-01'][-1][0])
         t2 = props['table']['rows'][1]['cells']['feed']
@@ -485,6 +488,40 @@ class BatchPlanTests(ChartsTestCase):
         self.assertEqual(charts['batch-feed']['spans'], [])
         self.assertEqual(charts[f'growth-{self.t1.pk}']['spans'],
                          [{'from': self.at(self.day(-2)), 'to': self.noon(self.day(-3)) + HALF_DAY, 'label': 'Fasting'}])
+
+    def test_a_fast_on_a_units_first_planned_day_gives_0_of_its_feed(self):
+        # P2-7: transports of both tanks tomorrow ask their fasts today and tomorrow: today is planned (the owner,
+        # 2026-11-30) and fasts in every unit, before any of them has been given a feed in the plan. Each unit is given
+        # 0 of the feed it is given next (Grower 4 for both), so the line stands at 0 there, never a break, and tinted.
+        for unit in (self.t1, self.t2):
+            HandlingPlanItem.objects.create(kind='transport', date=self.day(-1), unit=unit, batch=self.batch)
+        charts = {chart['key']: chart for chart in self.props(batch=self.batch.pk)['charts']['charts']}
+        lines = {each['label']: dict(self.series(charts['batch-feed'], each['key']))
+                 for each in charts['batch-feed']['series']}
+        self.assertEqual((lines['Grower 4'][self.noon(self.today)], lines['Grower 4'][self.noon(self.day(-1))]),
+                         (0.0, 0.0))
+        self.assertEqual(charts['batch-feed']['spans'][0]['from'], self.at(self.today))
+
+    def test_up_to_15_units_each_have_their_own_line_and_the_first_12_their_own_chart(self):
+        # P2-6: 16 units: 5 colours in a plain line, then dashed, then dotted (15 looks), the 16th repeating the first,
+        # which the caption says; every unit is on the units' chart, the first 12 each on a chart of its own.
+        from ..handling import check
+        from .test_stock import make_unit
+        more = [make_unit(f'T-{number:02d}', self.t1.production_department) for number in range(3, 17)]
+        stock_services.record_transfer(self.user, source=self.t1, batch=self.batch, day=self.day(2),
+                                       legs=[(unit, 100) for unit in more], reason='density',
+                                       handling_ack=check.assess('transport', self.t1, self.day(2), self.batch).fingerprint)
+        charts = self.props(batch=self.batch.pk)['charts']['charts']
+        units = next(chart for chart in charts if chart['key'] == 'units')
+        looks = [(each['colour'], each['style']) for each in units['series']]
+        self.assertEqual(len(looks), 16)
+        self.assertEqual(len(set(looks[:15])), 15)
+        self.assertEqual({style for _colour, style in looks[:15]}, {'line', 'dashed', 'dotted'})
+        self.assertEqual(looks[15], looks[0])
+        self.assertEqual([(key['colour'], key['style']) for key in units['keys']], looks)
+        self.assertIn('Every unit is on this chart; the first 12 are drawn one by one below.', units['caption'])
+        self.assertIn('From the 16th unit on, the lines repeat: the cards give each unit.', units['caption'])
+        self.assertEqual(len([chart for chart in charts if chart['key'].startswith('growth-')]), 12)
 
     def test_the_feed_planned_says_what_it_covers(self):
         # P1-4: a tank whose plan stops says up to when it is counted and why; without a target, the horizon.

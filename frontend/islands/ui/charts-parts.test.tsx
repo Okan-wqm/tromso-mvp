@@ -50,3 +50,12 @@ test('a key is drawn as its series: its colour, or the ink for a key of every co
   assert.match(html, /<li class="ui-chart-key" data-series="3" data-mark="band"><span>Uneaten<\/span><\/li>/);
   assert.match(html, /<li class="ui-chart-key" data-mark="points"><span>Entered<\/span><\/li>/);
 });
+
+test('a dotted series and its key: the third look of a colour (the 11th to 15th unit of a batch plan)', () => {
+  // P2-6: five colours plain, then dashed, then dotted: fifteen lines told apart before any repeats
+  const dotted = { key: 'unit-11', label: 'T-11', colour: 1 as const, style: 'dotted' as const, step: false, at: [0], values: [60], notes: null };
+  assert.deepEqual([seriesOf(CHART, dotted)?.dotted, seriesOf(CHART, dotted)?.dashed], [true, undefined]);
+  const html = renderToStaticMarkup(<ChartFrame title="Units" label="Units"
+    keys={keysOf({ ...CHART, keys: [{ label: 'T-11', colour: 1, style: 'dotted' }] })}>x</ChartFrame>);
+  assert.match(html, /<li class="ui-chart-key" data-series="1" data-mark="dotted"><span>T-11<\/span><\/li>/);
+});

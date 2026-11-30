@@ -2808,6 +2808,46 @@ Differences from the source (details in the bug document, STR-01 to STR-28):
   ranges, the `hazmat` kind, count approval, a feeding record's lot, silo-first draw through the feeder, spare
   parts (STR-28), barcode scanning.
 
+### Operations › Feeding › Feed plan (`/operations/feed-plan/`)
+
+The feed every batch in stock will eat, day by day, against the feed on hand at its site: which feeds, when each runs
+out and when it must be ordered (the owner's decisions of 30.11.2026, `F:\dev\balik-notes\plan\feed-plan\SPEC.md`;
+the defaults of the open points in `QUESTIONS.md` beside it). Read with the Storage page's right (Storage: Read); linked
+from the Storage overview and from Production plans. Computed on read, once per request; nothing derived is stored.
+
+- **The need** (`inventory/feed_plan.py`, `need()`: THE reader of "the need per site, feed and day", which the page, its
+  file and its charts read, and `Need.plain()` hands on as plain values to a later purchasing agent, which interprets
+  and proposes but never orders): every batch in stock in every unit (the unit's production fish) is walked ahead by the
+  production plan's one projection (`farm/harvest/forecast.py` `forecasts`, the growth rule `farm/feeding/growth.py`),
+  each day's ration attributed to the feed its protocol band names at that day's projected weight (`growth.Point.feed`;
+  a fasting day before a planned harvest or transport gives none; the expected mortality lowers the fish and so the
+  feed). Today counts the meals still to give today (the meal board's remaining ration): what was fed is already out of
+  the store's book. A batch is counted until the day its target weight (Production plans) is reached plus the margin,
+  a batch without a target over the default days and listed with a link to set one (Platform settings › Feed plan); the
+  production plans' horizon bounds both. A plan that stops (no protocol, a weight outside the bands, no temperature) is
+  counted to its stop and listed with the projection's reason; its site's rows say "Incomplete".
+- **The stock**: the store's fold summed over the site's storage locations at the end of the site's today
+  (`inventory/read.py` `site_stock`); the reorder level of a site is the levels of its locations together.
+- **Day by day** per site and feed: projected stock = on hand − the need to that day; *runs out on* the first day below
+  0 (else "beyond the horizon"); *order by* = runs out on − the delivery time; the day it falls below the reorder level.
+  Orders not delivered yet are not counted: there is no record of them until they are received (the page says so).
+- **Delivery time**: `Supplier.lead_time_days` (Terms and notes tab; 3 for a new supplier, and the migration gave every
+  existing supplier 3), inherited by the feeds it makes; `Feed.lead_time_days` (Price and notes tab) only where a feed
+  differs. `Feed.lead_time()` is the one rule; the page shows the days and where they come from (supplier / this feed),
+  the feed's form the days in force.
+- **Status**: critical when a needed feed has nothing on hand at the site (never delivered, or none here), runs out
+  today, or its order-by day is today or past; warning when the order-by day is within the warning days, or a feed that
+  runs out has no delivery time; otherwise OK. The most urgent row first.
+- **The page**: a row per site and feed (on hand and the reorder level, need today, need to the horizon, days left, runs
+  out on, delivery time and its source, order by, status), a site filter, a chart per row (uPlot `SeriesChart`: the
+  projected stock against 0 and the reorder level, the order-by day and the run-out day marked; island
+  `frontend/islands/feed-plan.tsx`, in both looks) and the file of every day (`?format=csv`). A feed at a site
+  (`/operations/feed-plan/<site>/<feed>/`) lists the batches in units that eat it (their kilos and days, their growth
+  plans linked), every day's need and projected stock, its chart and its file. The props are made once
+  (`inventory/feed_plan_page.py`) and drawn by the shared list page in the new look and by the server in the classic.
+- Not built yet (spec item 8): purchase orders and deliveries in transit, the purchasing agent, alarms for an order-by
+  day.
+
 ### Operations › Harvest (`/operations/harvests/`, `/operations/harvest-plan/`, `/operations/production-plans/`), Setup › Harvest and logistics › Slaughter facilities (`/slaughter-facilities/`) and Setup › Reference data › Handling rules (`/handling-rules/`)
 
 What was harvested, where it went, what is planned, and what must be known before fish are handled. Tables
@@ -5650,6 +5690,9 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **A production plan looks ahead (days)**, 7 to 3650, 730 until the owner sets another: how many days ahead a batch's
   growth is walked (Operations › Harvest › Production plans); a target not reached within them is said as not reached.
   `core.platform.plan_horizon_days()` is its one reader.
+- **Feed plan** (Operations › Feeding › Feed plan): the days a batch is fed on after its target weight is reached (0 to
+  365, 10), the days a batch without a target is counted over (1 to 3650, 90), and how many days before an order-by
+  day the plan warns (0 to 365, 7). `core.platform.feed_plan_rules()` is their one reader.
 - **Days planned in one go on the shift schedule**, 1 to 5000, 500 until the owner sets another (the review of the HR
   branch, N-5): how many cells one paint of the week's grid may plan (`core.platform.plan_batch_cells`, asked by
   `hr.services.plan_shifts`); more is refused with the reason. It bounds what one request may ask of the server.

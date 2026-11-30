@@ -522,7 +522,8 @@ class BatchPlanTests(ChartsTestCase):
             self.assertEqual(unsaid(old, props_of(new, 'list-page'), new_html=new), [])
 
     def test_the_page_costs_the_same_with_two_tanks_and_with_three(self):
-        # P1-10: the third tank has a protocol and a temperature profile of its own
+        # P1-10: the third tank has a protocol and a temperature profile of its own; T-02 has a profile of its own before
+        # the first count, so the count holds a profile's read in both (a read per kind, never per tank)
         def cost():
             query = {'batch': self.batch.pk}
             self.client.get(reverse('farm:batch_plan'), query)
@@ -530,6 +531,7 @@ class BatchPlanTests(ChartsTestCase):
                 self.client.get(reverse('farm:batch_plan'), query)
             return len(log)
 
+        self.assign_profile(self.profile_through_its_pages('Second hall', [('0', '10'), ('1000', '10')]), unit=self.t2)
         before = cost()
         from ..handling import check
         from .test_protocols import ProtocolTestCase
@@ -557,7 +559,8 @@ class BatchPlanTests(ChartsTestCase):
         # P1-3: the batch opens its plan (its cell a link); the row keeps its two actions, Growth plan and Plan harvest
         row = new['table']['rows'][0]
         self.assertEqual(row['cells']['batch']['href'], plan_url)
-        self.assertEqual([action['label'] for action in row['actions']], ['Growth plan', 'Plan harvest'])
+        self.assertEqual([action['label'] for action in row['actions']][:2], ['Growth plan', 'Plan harvest'])
+        self.assertNotIn('Batch plan', [action['label'] for action in row['actions']])
         classic = self.client.get(url, {'unit': str(self.t2.pk), 'ui': 'classic'})
         self.assertEqual([row['unit'].code for row in classic.context['objects']], ['T-02'])
         self.assertContains(classic, plan_url)

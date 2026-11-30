@@ -17,7 +17,9 @@
 # these jobs is the probe days' catch-up after the jobs were stopped, measured on the go-live stack (deploy/ci/stack.sh
 # catchup: 60 days of one probe read every minute, a course in force judged at every day, closed in one run in 13 s,
 # about 220 ms a day); it stops itself at four fifths of the limit and goes on at the next turn, so no backlog needs
-# more. The limit ends well inside the staleness below, so a hang is said as that job's failure, by name.
+# more; the closing names each day before it begins and its time after, and a time-out of it says that the day it was
+# in never fits (a single day longer than the limit is rolled back at every turn: the limit must be raised). The limit
+# ends well inside the staleness below, so a hang is said as that job's failure, by name.
 # A failing job (an exit other than 0, or its time up) is logged, its marker written (STATE/jobs.failed.<job>: how it
 # failed and when; written beside and moved into place, so it is never read half written) and tried again at its next
 # turn; the loop goes on, and the job's next success removes the marker. STATE/jobs.alive is touched after every job
@@ -29,7 +31,8 @@
 #
 # STATE is JOBS_STATE_DIR (/tmp: the container's tmpfs, so a restart starts clean and runs every job at once). The loop
 # sleeps JOBS_TURN_SECONDS (15) between its turns. Timings that make no sense are refused, by the loop at its start and
-# by the health check: each a whole number of seconds of at least 1, the timeout and its grace inside the staleness.
+# by the health check: each a whole number of seconds of at least 1, the timeout at least 2 (the closing's budget is
+# four fifths of it in whole seconds) and with its grace inside the staleness.
 # The alarms are not here: they are the alarm worker's (deploy/compose.yml service `alarms`).
 set -u
 STATE=${JOBS_STATE_DIR:-/tmp}
@@ -59,6 +62,9 @@ timings() {  # prints what is wrong with the timings; nothing when they make sen
   [ $(( TIMEOUT + KILL_GRACE )) -lt "$STALE" ] || echo "JOBS_TIMEOUT_SECONDS ($TIMEOUT) and the kill's grace" \
     "($KILL_GRACE) must end inside JOBS_STALE_SECONDS ($STALE)"
   [ "$TURN" -lt "$STALE" ] || echo "JOBS_TURN_SECONDS ($TURN) must be shorter than JOBS_STALE_SECONDS ($STALE)"
+  # four fifths of the timeout in whole seconds is the closing's budget, which must be above 0 (review 4, R4-8)
+  [ "$TIMEOUT" -ge 2 ] || echo "JOBS_TIMEOUT_SECONDS ($TIMEOUT) must be at least 2: the closing of probe days is given" \
+    "four fifths of it, in whole seconds"
 }
 
 health() {
@@ -104,6 +110,14 @@ run() {  # run JOB [ARGUMENT...]: the job, within its time; its marker written w
   esac
   if [ "$status" != 0 ]; then
     echo "$(stamp) jobs: ERROR: $job failed: $why"
+    case "$job:$status" in
+      # a day per transaction, each named before it begins (manage.py close_probe_days): the one cut here is rolled back
+      # and begun again at the next turn, so one that never fits makes no progress at all (review 4, R4-7)
+      close_probe_days:124|close_probe_days:137)
+        echo "$(stamp) jobs: close_probe_days: the step it was in (its last \"closing\" line above) did not end within" \
+          "JOBS_TIMEOUT_SECONDS ($TIMEOUT s) and was rolled back; a step that never fits is begun again at every turn" \
+          "and never gets through: raise JOBS_TIMEOUT_SECONDS" ;;
+    esac
     marker="$STATE/jobs.failed.$job" beside="$STATE/.jobs.failed.$job.tmp"
     if ! { echo "$job: $why, at $(stamp)" > "$beside" && mv -f "$beside" "$marker"; } 2>/dev/null; then
       rm -f "$STATE/jobs.alive"

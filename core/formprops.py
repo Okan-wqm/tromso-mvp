@@ -61,10 +61,13 @@ def drawable(resource, form, extra=(), panels=()):
         return False
 
 
-def drafted(request):
-    """The field whose change asked for the draft refresh a POST is (its marker's value, TabbedForm.refresh_on), or None."""
+def drafted(request, form):
+    """The field of `form` whose change asked for the draft refresh a POST is (its marker's value, TabbedForm.refresh_on),
+    or None: none for another POST, and none for a marker that names no field of the form (a button's own draft, an
+    experiment's Add factor)."""
     from .crud import DRAFT
-    return (request.POST.get(DRAFT) or None) if request.method == 'POST' else None
+    name = request.POST.get(DRAFT) if request.method == 'POST' else None
+    return name if name and name in {bound.html_name for bound in form} else None
 
 
 def record_form_props(request, form, *, action, name, obj, list_url, delete_url, history, history_url, open_tab='',
@@ -85,7 +88,7 @@ def record_form_props(request, form, *, action, name, obj, list_url, delete_url,
         'openTab': open_tab or None,     # the tab of the field whose change asked for a draft refresh, or of a refused list
         # that field: it has the focus again on the page drawn from the draft (said only then: the recorded fixtures of
         # every other page are unchanged)
-        **({'focus': drafted(request)} if drafted(request) else {}),
+        **({'focus': drafted(request, form)} if drafted(request, form) else {}),
         'question': question,
         'panels': list(panels),
         'delete': {'href': delete_url, 'label': _('Delete %(name)s') % {'name': name}} if delete_url else None,

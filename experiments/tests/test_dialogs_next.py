@@ -38,8 +38,7 @@ class ExperimentDialogsNextTests(DialogPages, FrozenClock, TestCase):
     def test_copy_says_everything_the_classic_dialog_says_and_copies(self):
         url = reverse('experiments:experiment_copy', args=[self.trial.pk])
         props = self.assert_dialog_says_all('experiment-copy', url)
-        token = next(field['widget']['value'] for tab in props['form']['tabs'] for fieldset in tab['fieldsets']
-                     for field in fieldset['fields'] if field['name'] == 'token')
+        token = next(field['value'] for field in props['form']['hidden'] if field['name'] == 'token')
         before = Experiment.objects.count()
         made = self.client.post(f'{url}?ui=next', {'token': token, 'name': 'Test diet trial again', 'kind': 'experiment',
                                                    'starts_on': ''})

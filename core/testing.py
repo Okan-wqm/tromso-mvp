@@ -385,17 +385,18 @@ class DialogPages:
         return old, new.content.decode()
 
     def assert_dialog_says_all(self, key, url, query=None, languages=('en', 'nb', 'tr'), keep=('en', 'nb'), ignore=()):
-        """The new look's dialog at `url` in each of `languages`; its props (of the last language) returned."""
+        """The new look's dialog at `url` in each of `languages`; its props in the first of them returned."""
         from core.island_props import keep as kept, props_of
         from core.pagesays import unsaid
-        props = None
+        first = None
         for language in languages:
             with self.subTest(dialog=key, language=language):
                 old, new = self.dialog_pages(url, query, language)
                 props = props_of(new, 'record-form')
+                first = props if first is None else first
                 main = new.split('<main', 1)[1].split('</main>', 1)[0]
                 self.assertNotIn('data-modal', main)
                 self.assertEqual(unsaid(old, props, new_html=new, ignore=ignore), [])
                 if language in keep:
                     kept(f'dialog-{key}-{language}', {'island': 'record-form', 'props': props})
-        return props
+        return first

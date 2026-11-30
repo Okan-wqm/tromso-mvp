@@ -75,6 +75,11 @@ async fn healthz(State(state): State<AppState>) -> (StatusCode, Json<serde_json:
         "queue_depth": sh.queue_depth.load(Ordering::SeqCst),
         "qos0_dropped": sh.qos0_dropped.load(Ordering::SeqCst),
         "sessions": sh.sessions.load(Ordering::SeqCst),
+        "resumed": sh.resumed.load(Ordering::SeqCst),
+        "parked": sh.parked.load(Ordering::SeqCst),
+        "park_full": sh.park_full.load(Ordering::SeqCst),
+        "stale_acks": sh.stale_acks.load(Ordering::SeqCst),
+        "stripped": sh.stripped.load(Ordering::SeqCst),
         "discarded_stale": sh.discarded.load(Ordering::SeqCst),
         "poison": sh.poison.load(Ordering::SeqCst),
         "commit_ms": {"p50": p50, "p99": p99, "max": max, "count": count},
@@ -173,6 +178,16 @@ mod tests {
         assert_eq!(call(&s, get("/healthz")).await.1["qos0_dropped"], 3);
         s.shared.sessions.store(2, Ordering::SeqCst);
         assert_eq!(call(&s, get("/healthz")).await.1["sessions"], 2);
+        for (name, counter) in [
+            ("resumed", &s.shared.resumed),
+            ("parked", &s.shared.parked),
+            ("park_full", &s.shared.park_full),
+            ("stale_acks", &s.shared.stale_acks),
+            ("stripped", &s.shared.stripped),
+        ] {
+            counter.store(4, Ordering::SeqCst);
+            assert_eq!(call(&s, get("/healthz")).await.1[name], 4, "{name}");
+        }
         for ms in 1..=100u32 {
             s.shared.record_commit(std::time::Duration::from_millis(u64::from(ms)));
         }

@@ -1,0 +1,307 @@
+"""The new look's coverage (COVERAGE.md C7): the class "a page without the new look" closed by one ratchet. The test walks
+the application as the test admin in the new look (the `ui` cookie `next`) on THE test world (core/test_world.py, the
+clock at MOMENT), from the home page through every link of every page (the rail's menu, each page's own links, the
+addresses in its islands' props), and opens at most PER_STATE addresses of each route with the same names in its query
+(a list, its filters, its drawer of a unit or a task are states of one route, each opened). Every named route of the URLconf
+outside Django's admin (its own look) ends in exactly one of these:
+
+    new look      a page (200, HTML, with <main>) drawn by an island or as plates (`data-island`, `ui-plates`,
+                  `ui-plate`, `ui-empty` in its <main>) on the new shell (`data-ui="next"`) at every address opened;
+    not a page    a redirect, a file, a fragment without <main>, a refusal (403, 404, 405) at every address opened;
+    GAPS          a page that still draws its classic body at one address at least: listed, with what closes it;
+    RESTYLED      a classic template restyled in place for the new look (its UI_NEXT branches and [data-ui="next"] rules,
+                  COVERAGE.md's NEXT-P): listed, with why it counts as the new look;
+    UNREACHED     a route no link of the test world leads to (a POST action, a page opened from a record the world does
+                  not have): listed, with why.
+
+The three lists are exact: a gap closed must leave GAPS (the list only shrinks), a new page without the new look fails,
+a route that becomes reachable leaves UNREACHED. On a failure the message prints what changed, ready to paste.
+
+What is not held here: whether a classic `data-modal` link of a page could open the classic dialog in the new look. No
+link does: frontend/components.ts does not set the dialog up in the new look (frontend/test/dialog-gate.browser.test.ts)."""
+import re
+from collections import defaultdict, deque
+from html import unescape
+from urllib.parse import parse_qsl, urljoin, urlsplit
+
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase, override_settings
+from django.urls import Resolver404, URLResolver, get_resolver, resolve
+
+from core.test_world import MOMENT, feeding_ops_world, harvest_ops_world, health_ops_world, world
+from core.testing import FrozenClock
+
+PER_STATE = 2
+HREF = re.compile(r'href="([/?][^"#]*)"')
+ISLAND_PROPS = re.compile(r'<script id="island-[^"]+" type="application/json">(.*?)</script>', re.S)
+ADDRESS_IN_PROPS = re.compile(r'"([/?][^"\s]*)"')
+NEW_BODY = re.compile(r'data-island="|class="(?:[^"]*\s)?ui-(?:plates|plate|empty)[\s"]')
+NEW_SHELL = re.compile(r'<html[^>]*\sdata-ui="next"')
+
+# What closes each gap (COVERAGE.md's components): C3 the list island, C4 the read-page plates, C5 the auth frame, C2 a
+# dialog island in its app (branch 2: store, reports, messaging, sensors; branch 4: the water dialogs), C6 the error pages.
+LIST = 'C3: the shared list island (list_rows or a props builder)'
+READ = 'C4: the read-page plates (crud/detail.html)'
+AUTH = 'C5: the auth frame in the new look'
+DIALOG = 'C2: a dialog island of its app (core/dialogs.py)'
+WATER = 'C2: the water dialogs (farm/water/views.py, after wip/ui-big-card: branch 4)'
+DESIGNER = 'owner decision: port the card designer or accept it as a tool page'
+THIS = 'C2: core/dialogs.py, branch newlook-dialogs'
+
+GAPS = {
+    'alarms:alarm_detail': READ,
+    'alarms:alarm_list': LIST,
+    'alarms:alarm_snoozes': LIST,
+    'alarms:parameterdeadband_list': LIST,
+    'alarms:recipientrule_list': LIST,
+    'alarms:severitypolicy_list': LIST,
+    'core:activity_log': LIST,
+    'core:database': LIST,
+    'core:database_table': LIST,
+    'core:group_list': LIST,
+    'core:platformsettings_list': 'C3: a one-record facts page',
+    'core:user_list': LIST,
+    'experiments:experiment_copy': THIS,
+    'experiments:experiment_detail': READ,
+    'experiments:experiment_sharing': THIS,
+    'experiments:experiment_start': THIS,
+    'farm:opening_balance_create': THIS,
+    'farm:opening_balances': THIS,
+    'farm:stock_batch': THIS,
+    'farm:stock_input': THIS,
+    'farm:stock_weighing': THIS,
+    'farm:water_record': WATER,
+    'farm:water_round': WATER,
+    'farm:water_void': WATER,
+    'hr:employee_detail': READ,
+    'hr:leaverequest_detail': READ,
+    'hr:production_employee_detail': READ,
+    'hr:production_leaverequest_approve': THIS,
+    'hr:production_leaverequest_detail': READ,
+    'hr:production_leaverequest_reject': THIS,
+    'inventory:count': DIALOG,
+    'inventory:issue': DIALOG,
+    'inventory:item': LIST,
+    'inventory:lot': LIST,
+    'inventory:receive': DIALOG,
+    'inventory:return': DIALOG,
+    'inventory:transfer': DIALOG,
+    'inventory:write_off': DIALOG,
+    'knowledge:document_detail': READ,
+    'knowledge:document_list': LIST,
+    'knowledge:document_text': 'C4: a prose plate',
+    'knowledge:knowledgeentry_detail': READ,
+    'knowledge:knowledgeentry_list': LIST,
+    'messaging:create_channel': DIALOG,
+    'messaging:delete_message': DIALOG,
+    'messaging:leave': DIALOG,
+    'messaging:members': 'C4: the members table and the add form as plates',
+    'messaging:start': DIALOG,
+    'monitoring:cardtemplate_create': DESIGNER,
+    'password_change': AUTH,
+    'reports:outside_duties': LIST,
+    'reports:report_detail': READ,
+    'sensors:device_move': DIALOG,
+    'tasks:task_cancel': THIS,
+    'tasks:task_complete': THIS,
+}
+
+RESTYLED = {
+    'farm:water_calculator': 'its UI_NEXT branches and the [data-ui="next"] .calc-* rules (NEXT-P)',
+    'monitoring:monitor': 'monitor-next.css and the next cards (NEXT-P; the Big card and wall on wip/ui-big-card)',
+    'reports:report_print': 'a print page: its [data-ui="next"] .report* rules (NEXT-P; the print check is branch 4)',
+}
+
+
+# Why a route is not reached by the walk.
+POST = 'a POST action: no link leads to it'
+FRAGMENT = 'a polled fragment or JSON for a page, not a page'
+FILE = 'a file or CSV download'
+SIGNED_OUT = 'the sign-in frame (C5), or a page shown only after a POST, never linked for a signed-in person'
+NO_RECORD = 'no record of the test world offers the link (its list has none of that kind, or none that may be changed)'
+RUNNING = "opened from a running experiment's Data tab: the test world has no placed tank (experiments/tests/test_amend.py)"
+MOUNTED = 'linked under Production › Team only on the test world (hr:production_…, the same view: hr/tests/test_dialogs_next.py)'
+SCRIPT = 'the roster island opens an assignment by script, not by a link'
+FORM = 'opened by a GET form of its list page (the period chosen), not by a link'
+UNREACHED = {
+    'alarms:alarm_acknowledge': POST,
+    'alarms:alarm_snooze': POST,
+    'alarms:alarm_snooze_end': POST,
+    'alarms:alarm_watch_notice': FRAGMENT,
+    'alarms:recipientrule_delete': NO_RECORD,
+    'alarms:recipientrule_edit': NO_RECORD,
+    'core:database_export': FILE,
+    'core:set_language': POST,
+    'core:set_theme': POST,
+    'core:ui_strip': FRAGMENT,
+    'core:user_invite': POST,
+    'experiments:experiment_release': RUNNING,
+    'experiments:experiment_replace': RUNNING,
+    'experiments:experiment_revoke': POST,
+    'farm:water_calculator_results': FRAGMENT,
+    'farm:water_system_chart': FRAGMENT,
+    'farm:water_unit_chart': FRAGMENT,
+    'hr:leaverequest_approve': MOUNTED,
+    'hr:leaverequest_reject': MOUNTED,
+    'hr:leaverequest_shorten': POST,
+    'hr:production_leaverequest_shorten': POST,
+    'hr:production_punch': POST,
+    'hr:production_today_board': FRAGMENT,
+    'hr:punch': POST,
+    'hr:shiftassignment_delete': SCRIPT,
+    'hr:shiftassignment_edit': SCRIPT,
+    'hr:today_board': FRAGMENT,
+    'inventory:void': NO_RECORD,
+    'login': SIGNED_OUT,
+    'logout': POST,
+    'messaging:add_members': POST,
+    'messaging:inbox_list': FRAGMENT,
+    'messaging:poll': FRAGMENT,
+    'messaging:post': POST,
+    'messaging:remove_member': POST,
+    'messaging:set_role': POST,
+    'messaging:unread': FRAGMENT,
+    'monitoring:cards': FRAGMENT,
+    'monitoring:cardtemplate_delete': NO_RECORD,
+    'monitoring:cardtemplate_edit': NO_RECORD,
+    'monitoring:cardtemplate_preview': FRAGMENT,
+    'monitoring:pane': FRAGMENT,
+    'password_change_done': SIGNED_OUT,
+    'password_reset': SIGNED_OUT,
+    'password_reset_complete': SIGNED_OUT,
+    'password_reset_confirm': SIGNED_OUT,
+    'password_reset_done': SIGNED_OUT,
+    'reports:due_close': FORM,
+    'reports:due_reopen': POST,
+    'reports:duty_done': FORM,
+    'reports:duty_undo': POST,
+    'reports:report_correct': POST,
+    'reports:report_submit': POST,
+    'sensors:alarm_event_acknowledge': POST,
+    'sensors:alarmrule_delete': NO_RECORD,
+    'sensors:chart_csv': FILE,
+    'sensors:chart_data': FRAGMENT,
+    'sensors:dead_letter_payload': FILE,
+    'sensors:dead_letter_resolve': POST,
+    'sensors:target_charts': FRAGMENT,
+    'sensors:trail': FRAGMENT,
+    'tasks:task_note': POST,
+    'tasks:task_reopen': POST,
+    'tasks:task_start': POST,
+    'tasks:task_tick': POST,
+}
+
+
+
+def route_names(resolver=None, namespace=''):
+    """Every named route of the URLconf outside Django's admin, as 'namespace:name'."""
+    resolver = resolver or get_resolver()
+    for pattern in resolver.url_patterns:
+        if isinstance(pattern, URLResolver):
+            if pattern.namespace == 'admin':
+                continue
+            yield from route_names(pattern, f'{namespace}{pattern.namespace}:' if pattern.namespace else namespace)
+        elif pattern.name:
+            yield namespace + pattern.name
+
+
+def route_of(address):
+    """The route name of a local address, or None (not ours, Django's admin, a static file)."""
+    try:
+        match = resolve(urlsplit(address).path)
+    except Resolver404:
+        return None
+    return None if match.namespace.split(':')[0] == 'admin' else match.view_name
+
+
+def addresses_in(html, address):
+    """The local addresses a page at `address` leads to: its links and the addresses in its islands' props, a query of
+    its own (`?task=…`: a drawer) read against the page's path."""
+    found = [unescape(each) for each in HREF.findall(html)]
+    for block in ISLAND_PROPS.findall(html):
+        found += [each.replace('\\u0026', '&') for each in ADDRESS_IN_PROPS.findall(block)]
+    found = [urljoin(address, each) if each.startswith('?') else each for each in found]
+    return [each for each in found if not each.startswith(('/static/', '/media/'))
+            and not any(key == 'ui' for key, _value in parse_qsl(urlsplit(each).query))]
+
+
+def drawn_new(html):
+    main = html[html.find('<main'):html.find('</main>')]
+    return bool(NEW_SHELL.search(html)) and bool(NEW_BODY.search(main))
+
+
+@override_settings(ALLOWED_HOSTS=['localhost', 'testserver'])
+class NewLookCoverageTests(FrozenClock, TestCase):
+    NOW = MOMENT
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
+        world(cls.admin, Client())
+        feeding_ops_world(cls.admin)
+        health_ops_world(cls.admin)
+        harvest_ops_world(cls.admin)
+
+    def walk(self):
+        """{route: [(address, what it was: 'new', 'classic' or the status of what is not a page)]}, walked breadth first
+        from the home page."""
+        self.client.force_login(self.admin)
+        opened, states, queue, seen = defaultdict(list), defaultdict(int), deque(['/']), {'/'}
+        while queue:
+            address = queue.popleft()
+            route = route_of(address)
+            state = (route, tuple(sorted({key for key, _value in parse_qsl(urlsplit(address).query, keep_blank_values=True)})))
+            if route is None or states[state] >= PER_STATE:
+                continue
+            states[state] += 1
+            self.client.cookies['ui'] = 'next'
+            try:
+                answer = self.client.get(address)
+            except Exception as error:   # a server error: said with its address, the walk goes on
+                opened[route].append((address, f'server error {type(error).__name__}: {error}'))
+                continue
+            if answer.status_code in (301, 302, 303, 307, 308):
+                led, what = [answer['Location']], f'redirect {answer.status_code}'
+            elif answer.status_code == 200 and 'html' in answer.get('Content-Type', '') and '<main' in (
+                    html := answer.content.decode()):
+                led, what = addresses_in(html, address), 'new' if drawn_new(html) else 'classic'
+            else:
+                led, what = [], f'{answer.status_code} {answer.get("Content-Type", "")}'.strip()
+            opened[route].append((address, what))
+            for each in led:
+                if each.startswith('/') and each not in seen:
+                    seen.add(each)
+                    queue.append(each)
+        return opened
+
+    def test_every_route_is_in_the_new_look_or_listed(self):
+        opened = self.walk()
+        routes = set(route_names())
+        classic = {route: next(address for address, what in found if what == 'classic')
+                   for route, found in opened.items() if any(what == 'classic' for _address, what in found)}
+        unreached = routes - set(opened)
+        problems = [f'server error at {address}: {what}' for found in opened.values() for address, what in found
+                    if what.startswith('server error')]
+
+        def differ(name, listed, found, why):
+            if set(listed) != set(found):
+                problems.append(f'{name}: {why}\n  newly found (add, with its reason):\n' + ''.join(
+                    f"    '{route}': '',  # {found[route] if isinstance(found, dict) else ''}\n"
+                    for route in sorted(set(found) - set(listed)))
+                    + '  no longer found (remove):\n' + ''.join(f"    '{route}'\n" for route in sorted(set(listed) - set(found))))
+        gaps = {route: address for route, address in classic.items() if route not in RESTYLED}
+        differ('GAPS', GAPS, gaps, 'pages that draw their classic body in the new look')
+        differ('RESTYLED', RESTYLED, {route: address for route, address in classic.items() if route in RESTYLED},
+               'restyled classic pages still drawn classic')
+        differ('UNREACHED', UNREACHED, {route: '' for route in unreached}, 'routes no link of the test world leads to')
+        self.assertFalse(set(GAPS) & set(UNREACHED) or set(RESTYLED) & set(UNREACHED) or set(GAPS) & set(RESTYLED),
+                         'a route is in two lists')
+        self.assertFalse((set(GAPS) | set(RESTYLED) | set(UNREACHED)) - routes, 'a listed route the URLconf does not have')
+        self.assertTrue(all(str(why).strip() for why in (*GAPS.values(), *RESTYLED.values(), *UNREACHED.values())),
+                        'every listed route says why')
+        new = sorted(route for route, found in opened.items() if all(what == 'new' for _address, what in found))
+        if problems:
+            not_pages = sorted(f'{route}: {found}' for route, found in opened.items()
+                               if not any(what in ('new', 'classic') for _address, what in found))
+            self.fail(f'{len(routes)} routes, {len(new)} in the new look, {len(classic)} classic, {len(unreached)} '
+                      f'unreached\n' + '\n'.join(problems) + '\nnot pages (for the record):\n  ' + '\n  '.join(not_pages))

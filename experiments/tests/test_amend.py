@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import translation
 
 from core.models import AuditLog, Profile
+from core.testing import DialogPages, one_moment
 from farm.feeding import assignments
 from farm.models import FeedingProtocol, ProtocolAssignment
 from farm.stock import services as stock_services
@@ -461,3 +462,30 @@ class CopyRaceTests(TransactionTestCase):
                 thread.join(30)
         self.assertEqual(Experiment.objects.filter(copied_from=self.trial).count(), 1)
         self.assertEqual(len(set(results)), 1, results)
+
+
+class AmendNextTests(DialogPages, AmendTestCase):
+    """Release and Replace in the new look (core/dialogs.py, experiments/dialogs.py): opened as a page and drawn by the
+    record-form island from the same form, view and address as the classic dialog; each says everything its classic dialog
+    says in three languages (core.pagesays), and a release made through the new page is made."""
+
+    def setUp(self):
+        super().setUp()
+        self.signed_in = self.user
+        self.data_url = reverse('experiments:experiment_detail', args=[self.trial.pk]) + '?tab=data'
+        placement = self.placed(self.tanks[1]).pk
+        self.release_url = reverse('experiments:experiment_release', args=[self.trial.pk, placement])
+        self.replace_url = reverse('experiments:experiment_replace', args=[self.trial.pk, placement])
+
+    def test_release_and_replace_say_everything_the_classic_dialogs_say(self):
+        with one_moment():
+            release = self.assert_dialog_says_all('experiment-release', self.release_url)
+            replace = self.assert_dialog_says_all('experiment-replace', self.replace_url)
+        self.assertEqual((release['cancel']['href'], replace['cancel']['href']), (self.data_url, self.data_url))
+
+    def test_a_release_through_the_new_page(self):
+        response = self.client.post(f'{self.release_url}?ui=next', {
+            'version': Experiment.objects.get(pk=self.trial.pk).version, 'last_day': self.day(1).isoformat(),
+            'reason': 'Leak'})
+        self.assertRedirects(response, self.data_url, fetch_redirect_response=False)
+        self.assertEqual(self.placed(self.tanks[1]).until_on, self.day(1))

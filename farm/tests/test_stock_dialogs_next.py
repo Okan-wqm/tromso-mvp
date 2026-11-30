@@ -1,0 +1,104 @@
+"""The farm's stock dialogs that were classic in the new look until core/dialogs.py: a weighing (its estimate drawn again
+as its fields change), a new batch and an opening balance (their units as rows), a batch's details, and Company ›
+Administration › Opening balances as the shared list page. Each opened as a page in the new look, drawn by the island from
+the same form, view and address as the classic dialog, on THE test world (world(), clock at MOMENT): it says everything
+its classic dialog says in three languages (core.pagesays), opens no classic dialog, and saves, or says why not, through
+the new page."""
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+
+from core.island_props import keep, props_of
+from core.pagesays import unsaid
+from core.test_world import MOMENT, _batch_of, world
+from core.testing import DialogPages, FrozenClock
+
+from ..models import Batch, StockOperation, Tank
+
+
+@override_settings(ALLOWED_HOSTS=['localhost', 'testserver'])
+class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
+    NOW = MOMENT
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
+        world(cls.admin, Client())
+
+    def setUp(self):
+        self.signed_in = self.admin
+        self.client.force_login(self.admin)
+        self.tank = Tank.objects.get(code='TT-01')
+
+    def dialogs(self):
+        batch = _batch_of(self.tank)
+        return {
+            'weighing': (reverse('farm:stock_weighing', args=[self.tank.pk]), {}),
+            'stock-input': (reverse('farm:stock_input'), {}),
+            'opening': (reverse('farm:opening_balance_create'), {}),
+            'batch': (reverse('farm:stock_batch', args=[batch.pk]), {'unit': str(self.tank.pk)}),
+        }
+
+    def test_each_dialog_says_everything_the_classic_dialog_says(self):
+        for key, (url, query) in self.dialogs().items():
+            self.assert_dialog_says_all(key, url, query)
+
+    def test_a_new_batch_posts_its_units_as_rows_and_a_refused_one_says_why(self):
+        props = self.assert_dialog_says_all('stock-input', reverse('farm:stock_input'), languages=('en',), keep=())
+        self.assertEqual((props['grid']['prefix'], props['submit']), ('units', 'Stock the batch'))
+        self.assertTrue(any(each['name'] == 'units-TOTAL_FORMS' for each in props['grid']['management']))
+        before = Batch.objects.count()
+        refused = self.client.post(f"{reverse('farm:stock_input')}?ui=next", {'units-TOTAL_FORMS': '0',
+                                                                             'units-INITIAL_FORMS': '0'})
+        self.assertEqual(refused.status_code, 422)
+        props = props_of(refused.content.decode(), 'record-form')
+        self.assertTrue([field for tab in props['form']['tabs'] for fieldset in tab['fieldsets']
+                         for field in fieldset['fields'] if field['errors']])
+        self.assertEqual(Batch.objects.count(), before)
+
+    def test_an_opening_balance_is_the_same_form_in_its_own_words(self):
+        props = props_of(self.dialog_pages(reverse('farm:opening_balance_create'))[1], 'record-form')
+        self.assertEqual(props['submit'], 'Register the opening balance')
+        self.assertTrue(props['intro'][0]['text'].startswith('Fish the farm already had when it started using the platform'))
+
+    def test_a_weighing_draws_its_estimate_again_from_a_draft_and_saves_nothing(self):
+        url = reverse('farm:stock_weighing', args=[self.tank.pk])
+        props = props_of(self.dialog_pages(url)[1], 'record-form')
+        fields = {field['name']: field for tab in props['form']['tabs'] for fieldset in tab['fieldsets']
+                  for field in fieldset['fields']}
+        self.assertEqual(fields['avg_weight_g']['widget']['attrs'].get('data-refresh'), '_draft')
+        values = {name: field['widget'].get('value') for name, field in fields.items()}
+        data = {name: (value[0] if value else '') if isinstance(value, list) else (value or '') for name, value in values.items()}
+        weighings = StockOperation.objects.filter(kind='weighing').count()
+        drafted = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60', '_draft': 'avg_weight_g'})
+        self.assertEqual(drafted.status_code, 200)
+        intro = ' '.join(block.get('text', '') for block in props_of(drafted.content.decode(), 'record-form')['intro'])
+        self.assertIn('you entered 60', intro)
+        self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings)
+
+    def test_a_batchs_details_save_through_the_new_page(self):
+        batch = _batch_of(self.tank)
+        url = reverse('farm:stock_batch', args=[batch.pk])
+        saved = self.client.post(f'{url}?ui=next&unit={self.tank.pk}', {'year_class': '2025', 'provenance': 'farmed'})
+        self.assertEqual(saved.status_code, 302)
+        batch.refresh_from_db()
+        self.assertEqual((batch.year_class, batch.provenance), (2025, 'farmed'))
+
+    def test_the_opening_balances_list_is_the_shared_list_page(self):
+        url = reverse('farm:opening_balances')
+        for language in ('en', 'nb', 'tr'):
+            with self.subTest(language=language):
+                old, new = self.dialog_pages(url, language=language)
+                props = props_of(new, 'list-page')
+                self.assertEqual(unsaid(old, props, new_html=new), [])
+                self.assertEqual(props['toolbar']['add']['href'], reverse('farm:opening_balance_create'))
+                if language in ('en', 'nb'):
+                    keep(f'setup-opening-balances-{language}', {'island': 'list-page', 'props': props})
+
+    def test_a_treatment_whose_handling_check_warns_is_drawn(self):
+        """A unit fed the day before (the test world's feeding of TT-01): the treatment's handling check warns of the fast,
+        and the new look draws the warnings and the box (it raised a server error before: farm.health.services
+        TreatmentHandling had no `second_person`, which the handling panel of either look asks)."""
+        props = self.assert_dialog_says_all('treatment-fast', reverse('farm:treatment_record'), {'unit': str(self.tank.pk)},
+                                            languages=('en',), keep=(), ignore={'Before handling'})
+        self.assertTrue(any(block['kind'] == 'notices' for block in props['intro']))

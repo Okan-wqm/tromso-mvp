@@ -37,7 +37,7 @@ import { useEffect, useRef, useState } from 'react';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 
-import { clockText, dayText, extent, figure, hasValues, linesOf, Marks, readoutText, type Envelope, type Guide, type Limit,
+import { clockText, dayText, extent, figure, hasValues, linesOf, Marks, pointFill, readoutText, withinScale, type Envelope, type Guide, type Limit,
   type Marker, type Overlay, type QuantityAxis, type Series, type Span, type Zone } from './series-parts.js';
 
 export { clockText, extent, hasValues, Marks };
@@ -281,7 +281,8 @@ export function SeriesChart({ times, series, unit, emptyLabel, height = 220, env
       },
       axes: [
         axis ? { stroke: ink, font: tick, labelFont: axisFont, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 },
-          space: 56, label: axis.unit, values: (_u: uPlot, splits: (number | null)[]) => splits.map((split) => (split === null ? '' : figure(split, axis.decimals, locale ?? 'en'))) }
+          space: 56, label: axis.unit, filter: (u: uPlot, splits: number[]) => withinScale(splits, u.scales.x?.min ?? undefined),
+          values: (_u: uPlot, splits: (number | null)[]) => splits.map((split) => (split === null ? '' : figure(split, axis.decimals, locale ?? 'en'))) }
           : { stroke: ink, font: tick, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, space: 64,
             ...(daily ? { incrs: DAY_STEPS } : {}),
             values: (_u: uPlot, splits: number[]) => splits.map((split) => clockText(split, zone)) },
@@ -301,7 +302,8 @@ export function SeriesChart({ times, series, unit, emptyLabel, height = 220, env
             spanGaps: false,
             ...(each.dashed || isAhead ? { dash: [6, 4] } : each.thin ? { dash: [3, 3] } : {}),
             ...(each.points
-              ? { paths: () => null, points: { show: true, size: 7, ...(each.hollow ? { fill: role(element, '--surface-sheet'), width: 2 } : {}) } }
+              ? { paths: () => null, points: { show: true, size: 7, width: 2,
+                fill: pointFill(each, role(element, `--chart-s${each.series}`), role(element, '--surface-sheet')) } }
               : { points: { show: false }, ...(each.step && uPlot.paths.stepped ? { paths: uPlot.paths.stepped({ align: 1 }) } : {}) }),
           };
         }),
@@ -315,7 +317,7 @@ export function SeriesChart({ times, series, unit, emptyLabel, height = 220, env
   if (empty) return <p className="ui-empty-text ui-chart-empty">{emptyLabel}</p>;
   const said = readout !== undefined && hovered !== null
     ? readoutText(hovered, times, series, (value) => figure(value, decimals ?? 2, locale ?? 'en', pattern),
-      (x) => (axis ? figure(x, axis.decimals, locale ?? 'en', axis.pattern) : dayText(x, zone)))
+      (x) => (axis ? figure(x, axis.decimals, locale ?? 'en', axis.pattern) : dayText(x, zone, daily)))
     : '';
   return (
     <div className="ui-series">

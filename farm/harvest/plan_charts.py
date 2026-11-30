@@ -98,6 +98,36 @@ def days(forecast):
 
 
 # ---- the charts ---------------------------------------------------------------------------------------------------
+def x_of(row, zone):
+    """Where a row of the plan stands on a time axis: its start at the start of its day (the estimate then, the
+    measured weight), a planned day in the middle of its day (its feed is the day's; a plan from today has its start and
+    its first planned day on one date)."""
+    at = C.moment(row.day, zone)
+    return at if row.point is None else at + HALF_DAY
+
+
+def fasting_spans(days, zone):
+    """The tinted stretches of the fasting days: `days` the planned days in order, (day, fasting); each run of fasting
+    days one stretch, its whole days."""
+    runs, run = [], []
+    for day, fasting in days:
+        if fasting:
+            run.append(day)
+        elif run:
+            runs.append(run)
+            run = []
+    if run:
+        runs.append(run)
+    return [(C.moment(run[0], zone), C.moment(run[-1], zone) + 2 * HALF_DAY, _('Fasting')) for run in runs]
+
+
+def feed_decimals(values):
+    """A feed chart's decimals, as a feed is written (feeding.templatetags.amount): to the gram under a kilogram, two
+    decimals from a kilogram up."""
+    values = [float(value) for value in values if value is not None]
+    return 3 if values and max(values) < 1 else 2
+
+
 class _Drawing:
     """What every chart of one plan shares: the site's clock, the plan's rows, today, and the words."""
 
@@ -111,27 +141,20 @@ class _Drawing:
     def at(self, day):
         return C.moment(day, self.zone)
 
+    def x(self, row):
+        return x_of(row, self.zone)
+
     def plan(self, column):
         """(moment, figure) of the plan's rows for a column of the file."""
-        return [(self.at(row.day), row.values[column]) for row in self.rows]
+        return [(self.x(row), row.values[column]) for row in self.rows]
 
     @property
     def ahead(self):
         return self.at(self.today) if self.rows else None
 
     def spans(self):
-        """The fasting days ahead, each run of them one stretch (from half a day before its first to half a day after its
-        last, so a single day is seen)."""
-        runs, run = [], []
-        for row in self.rows:
-            if row.fasting:
-                run.append(row.day)
-            elif run:
-                runs.append(run)
-                run = []
-        if run:
-            runs.append(run)
-        return [(self.at(run[0]) - HALF_DAY, self.at(run[-1]) + HALF_DAY, _('Fasting')) for run in runs]
+        """The fasting days ahead, each run of them one stretch of whole days."""
+        return fasting_spans([(row.day, row.fasting) for row in self.rows if row.point is not None], self.zone)
 
     def today_marker(self):
         return (self.at(self.today), _('Today, %(date)s') % {'date': _day(self.today)}, True)
@@ -179,13 +202,14 @@ def _growth(drawing):
                                [(at(point.day), rounded(point.avg_weight_g, 4)) for point in measured],
                                notes=[', '.join([point_label(point), *how_measured(point)]) for point in measured]))
     anchored = [segment for segment in found.segments if segment.forecast.planned]
+    dropped = [segment for segment in found.segments if not segment.forecast.planned]
     for segment in anchored:
         series.append(C.series(f'from-{segment.point.day.isoformat()}', words.PLAN_FROM_EACH_MEASURED_POINT, 3, 'thin',
-                               [(at(row.day), row.values['average_weight_g']) for row in days(segment.forecast)]))
+                               [(drawing.x(row), row.values['average_weight_g']) for row in days(segment.forecast)]))
     weights = [float(value) for each in series for _x, value in each['points'] if value is not None]
     target = drawing.target_g
     guides = [(target, _('Target %(target)s') % {'target': grams(target)})] if target is not None else []
-    markers = ([(at(forecast.day), _('Target reached on %(date)s') % {'date': _day(forecast.day)}, False)]
+    markers = ([(at(forecast.day) + HALF_DAY, _('Target reached on %(date)s') % {'date': _day(forecast.day)}, False)]
                if forecast.reached and drawing.rows else [])
     keys = [C.key(words.PLANNED, 1)] if drawing.rows else []
     keys += [C.key(words.MEASURED, 2, 'points')] if measured else []
@@ -194,16 +218,22 @@ def _growth(drawing):
             (_('Target'), guides[0][1] + (f' · {markers[0][1]}' if markers else f' · {forecast.why}' if forecast.why
                                           else '') if guides else ''),
             (words.MEASURED, '; '.join(f'{point_label(point)}: {grams(point.avg_weight_g)}' for point in measured)),
-            (words.PLAN_FROM_EACH_MEASURED_POINT, '; '.join(
-                _('from %(start)s, %(weight)s on %(date)s') % {
+            (words.PLAN_FROM_EACH_MEASURED_POINT, '; '.join([
+                *(_('from %(start)s, %(weight)s on %(date)s') % {
                     'start': point_label(segment.point), 'weight': grams(segment.forecast.curve.end_g),
-                    'date': _day(segment.forecast.curve.points[-1].day)} for segment in anchored))]
+                    'date': _day(segment.forecast.curve.points[-1].day)} for segment in anchored),
+                *(_('from %(start)s: not drawn: %(why)s') % {
+                    'start': point_label(segment.point), 'why': segment.forecast.why or segment.forecast.curve.why}
+                  for segment in dropped)]))]
+    reads = [_('Thin dashed: the plan made again from each measured weight up to the next one, each day by the protocol '
+               'and the temperature profile recorded for it, as the records stand now.')] if anchored else []
+    if anchored and found.chosen is not None:
+        reads.append(_('The plan from a past start reads the records as they stood that day.'))
     return drawing.chart(
         'growth', _('Average weight'), unit='g', value_pattern=C.pattern(_('%(value)s g')),
         decimals=weight_decimals(min(weights)) if weights else 1, series=series, keys=keys, guides=guides,
         markers=markers, said=said, fasting=True, empty=drawing.empty(),
-        caption=drawing.caption(_('Thin dashed: the plan made again from each measured weight up to the next one, by '
-                                  'the protocols and profiles as assigned now.') if anchored else ''))
+        caption=drawing.caption(*reads))
 
 
 def _stock(drawing):
@@ -236,11 +266,9 @@ def _stock(drawing):
 
 def _feed(drawing):
     days_ahead = drawing.rows[1:]
-    at = drawing.at
-    given = [(at(row.day), row.values['feed_kg']) for row in days_ahead]
-    eaten = [(at(row.day), row.values['eaten_kg']) for row in days_ahead]
-    feeds = [float(value) for _x, value in given if value is not None]
-    decimals = 2 if feeds and max(feeds) >= 1 else 3
+    given = [(drawing.x(row), row.values['feed_kg']) for row in days_ahead]
+    eaten = [(drawing.x(row), row.values['eaten_kg']) for row in days_ahead]
+    decimals = feed_decimals(value for _x, value in given)
     curve = drawing.forecast.curve
     totals = (_('%(given)s given, %(eaten)s eaten, %(uneaten)s uneaten') % {
         'given': feed_kg(curve.feed_kg), 'eaten': feed_kg(curve.eaten_kg), 'uneaten': feed_kg(curve.uneaten_kg)}
@@ -275,7 +303,6 @@ def _source(row):
 
 def _conditions(drawing):
     days_ahead = drawing.rows[1:]
-    at = drawing.at
     fcr_series = [C.series('fcr', words.FCR_IN_FORCE, 1, 'line', drawing.plan('fcr')),
                   C.series('fcr-given', words.FCR_ON_FEED_GIVEN, 2, 'line', drawing.plan('fcr_on_feed_given'))] \
         if days_ahead else []
@@ -285,14 +312,14 @@ def _conditions(drawing):
         if source is not None and source not in sources:
             sources.append(source)
     temperature = [C.series(key, said, min(index + 1, 5), 'line',
-                            [(at(row.day), row.values['temperature_c'] if _source(row) == (key, said) else None)
+                            [(drawing.x(row), row.values['temperature_c'] if _source(row) == (key, said) else None)
                              for row in drawing.rows])
                    for index, (key, said) in enumerate(sources)]
     changes, was = [], None
     for row in days_ahead:
         source = _source(row)
         if source is not None and was is not None and source != was:
-            changes.append((at(row.day), _('From %(date)s: %(source)s') % {'date': _day(row.day), 'source': source[1]},
+            changes.append((drawing.x(row), _('From %(date)s: %(source)s') % {'date': _day(row.day), 'source': source[1]},
                             False))
         if source is not None:
             was = source

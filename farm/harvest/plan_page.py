@@ -116,8 +116,10 @@ def lines(unit, batch, target_g, found):
         said.append(_('The rows are kept as they were since %(date)s: for a start before it, a row reads as it was '
                       'on %(date)s, with the first and last days the activity log gave it.') % {
             'date': _day(forecast.history_from)})
-    rules = words.A_PAST_START_PLANS_EVERY_DAY if forecast.as_recorded else words.THE_PLAN_AHEAD_COUNTS
-    return [*(line for line in said if line), str(rules), str(words.THE_FCRS), str(words.THE_SFR_IS_ITS_BANDS)]
+    rules = [words.A_PAST_START_PLANS_EVERY_DAY] if forecast.as_recorded else [words.THE_PLAN_AHEAD_COUNTS,
+                                                                                words.TODAY_IS_PLANNED_TOO]
+    return [*(line for line in said if line), *(str(rule) for rule in rules), str(words.THE_FCRS),
+            str(words.THE_SFR_IS_ITS_BANDS)]
 
 
 def props(request, context):

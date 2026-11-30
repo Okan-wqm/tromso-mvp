@@ -162,11 +162,23 @@ export function figure(value: number, decimals: number, locale: string, pattern 
 }
 
 /** A moment as a day on the site's clock, dd.mm.yyyy, with HH:MM when it is not the day's start. */
-export function dayText(seconds: number, zone: string | undefined): string {
+export function dayText(seconds: number, zone: string | undefined, dateOnly = false): string {
   const date = zone ? uPlot.tzDate(new Date(seconds * 1000), zone) : new Date(seconds * 1000);
   const day = `${two(date.getDate())}.${two(date.getMonth() + 1)}.${date.getFullYear()}`;
   const time = `${two(date.getHours())}:${two(date.getMinutes())}`;
-  return time === '00:00' ? day : `${day} ${time}`;
+  return time === '00:00' || dateOnly ? day : `${day} ${time}`;
+}
+
+/** A point's fill: a value measured filled with its colour (as its key draws it), one worked out hollow, the surface
+ *  inside: the two never look alike. */
+export function pointFill(series: Series, colour: string, surface: string): string {
+  return series.hollow ? surface : colour;
+}
+
+/** A quantity axis's ticks with none below the axis's lowest value labelled (an arcsinh scale puts ticks either side of
+ *  0: no weight under 0 g), null where uPlot labels none. */
+export function withinScale(splits: (number | null)[], lowest: number | undefined): (number | null)[] {
+  return splits.map((split) => (split === null || (lowest !== undefined && split < lowest) ? null : split));
 }
 
 /** One line uPlot draws: a series, or the part of a series' line before or from `ahead`. */

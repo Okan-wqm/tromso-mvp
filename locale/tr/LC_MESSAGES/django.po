@@ -9701,6 +9701,10 @@ msgid "Judged as %(value)s %(unit)s."
 msgstr "%(value)s %(unit)s olarak değerlendirildi."
 
 #, python-format
+msgid "Judged at every value it can have, %(low)s %(unit)s or more."
+msgstr "%(low)s %(unit)s ve üzerindeki olası her değerde değerlendirildi."
+
+#, python-format
 msgid "Judged at every value it can have, from %(low)s to %(high)s %(unit)s."
 msgstr "%(low)s ile %(high)s %(unit)s arasındaki olası her değerde değerlendirildi."
 
@@ -21364,6 +21368,10 @@ msgstr "depo işlemleri"
 
 msgid "its fish have no such bound"
 msgstr "balıklarının böyle bir sınırı yok"
+
+#, python-format
+msgid "its limit in %(limit)s cannot be checked: %(why)s"
+msgstr "%(limit)s cinsinden sınırı denetlenemiyor: %(why)s"
 
 msgid "just now"
 msgstr "az önce"

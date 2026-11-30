@@ -85,6 +85,9 @@ def judged_within(bounds, decimals, unit):
     """What a value worked out within bounds says (read.Context._oxygen_within, _ammonia_within): "Judged at every value
     it can have, from 3.15 to 4.31 mg/L." """
     step = Decimal(1).scaleb(-decimals)                       # rounded outwards: the range said holds the range
+    if bounds[1] is None:                                     # at least, no high bound (on its basis somewhere)
+        return _('Judged at every value it can have, %(low)s %(unit)s or more.') % {
+            'low': number_format(bounds[0].quantize(step, rounding=ROUND_FLOOR), decimals), 'unit': unit}
     low, high = (number_format(bound.quantize(step, rounding=rounding), decimals)
                  for bound, rounding in zip(bounds, (ROUND_FLOOR, ROUND_CEILING)))
     return _('Judged at every value it can have, from %(low)s to %(high)s %(unit)s.') % {
@@ -104,6 +107,12 @@ def salinity_needed(salted=()):
                  '%(units)s in this water; the oxygen’s other unit is worked out with it.') % {'units': ', '.join(salted)}
     return _('Type the measured salinity: none is fresh here at that time and none is assumed for this water (sea or '
              'brackish water, or salt added to it), and the oxygen’s other unit is worked out with it.')
+
+
+def limit_unchecked(code, why):
+    """Why an oxygen value judged by a row of its own unit cannot be evaluated for a row of its other unit it cannot be
+    put in exactly (read.Reading.refusal; review 4 of water-owner-keys, R4-4): the words after "cannot be evaluated:"."""
+    return _('its limit in %(limit)s cannot be checked: %(why)s') % {'limit': parameters.get(code).label, 'why': why}
 
 
 def limit_in_other_unit(code, why):

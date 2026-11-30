@@ -825,6 +825,8 @@ class Reading:
         if self.refused and self.limits and self.judged != Status.OK:
             return self.refused
         if self.through is not None and self.through.unevaluated:
+            if self.limits:                     # a row of its own unit judged it: the other unit's cannot be checked
+                return str(messages.limit_unchecked(self.through.code, self.through.refusal))
             return str(messages.limit_in_other_unit(self.through.code, self.through.refusal))
         return ''
 
@@ -1108,6 +1110,7 @@ class Context:
         self.served.update({place_key(unit): [unit] for unit in units})   # a unit read without a point (`latest`)
         self.until = None                        # a read of the past: the samples up to that moment (`latest`)
         self._waters, self._loops = {}, {}        # place key -> the units of its water; system id -> its loop point
+        self._refusals = {}                       # place key -> why a salinity is not known there (`_salinity_refused`)
         self._worked, self._newest = {}, {}      # a sample's readings; a point's worked-out values (`worked_at`)
         self._samples = {}                        # sample id -> the one object of it in this Context (`_derived`)
         self.since = since                        # the read's window starts here (`latest`: its moment less WINDOW)
@@ -1179,7 +1182,10 @@ class Context:
         every unit of the loop (review 2 of water-owner-keys, R2-7): only of recirculating water
         (System.salinity_serves_all), and never for a unit salt was added to itself, whose bath is its own (review 3,
         R3-3)."""
-        if salt_added(self.served.get(place_key(place), ())):
+        water = self._waters.get(place_key(place), ())
+        if salt_added(self.served.get(place_key(place), ())) and not all(salt_added([unit]) for unit in water):
+            # Salt added to this unit and not to every unit of its water: its bath is its own. Every unit salted: the
+            # salt is the loop's, and so is the salinity measured at its point (review 4, R4-2, decided).
             return []
         systems = dict.fromkeys(getattr(unit, 'system_id', None) for unit in self._waters.get(place_key(place), ()))
         return [self._loops[system_id] for system_id in systems if system_id in self._loops]
@@ -1221,9 +1227,12 @@ class Context:
             return observation.get(parameters.SALINITY), observation.until(parameters.SALINITY)
         if parameters.SALINITY in observation.basis:
             basis = observation.basis[parameters.SALINITY]
-            if basis.source == BasisSource.FRESH_WATER:
+            if basis.source != BasisSource.FRESH_WATER:
+                return basis.value, freshness.fresh_until(parameters.SALINITY, basis.at or observation.at)
+            if self.assumed_salinity_at(observation.point) == basis.value:
                 return basis.value, None
-            return basis.value, freshness.fresh_until(parameters.SALINITY, basis.at or observation.at)
+            # A 0 stored while its water was taken as fresh water with nothing added, salt added since: never taken
+            # where salt is present (the owner's rule; review 4 of water-owner-keys, R4-6): the rule of today follows.
         point = observation.point
         fresh = freshness.fresh_for(parameters.SALINITY)
         for where in (point, self.middle_of(point), *self.water_loops(point)):
@@ -1337,9 +1346,14 @@ class Context:
     def _salinity_refused(self, place):
         """Why a value at `place` that needs a salinity is refused where none was measured and none is assumed
         (`assumed_salinity`): the reason after "cannot be evaluated:", on the page and in the alarm system's warning
-        (owner decision of 2026-11-29), naming the units of its water salt was added to (review 2, R2-7)."""
-        salted = [unit.code for unit in self._waters.get(place_key(place), ()) if salt_added([unit])]
-        return str(messages.salinity_not_assumed(freshness.fresh_for(parameters.SALINITY).days, salted))
+        (owner decision of 2026-11-29), naming the units of its water salt was added to (review 2, R2-7). Once a place
+        and Context (a look-back asks it for every sample)."""
+        key = place_key(place)
+        if key not in self._refusals:
+            salted = [unit.code for unit in self._waters.get(key, ()) if salt_added([unit])]
+            self._refusals[key] = str(messages.salinity_not_assumed(freshness.fresh_for(parameters.SALINITY).days,
+                                                                     salted))
+        return self._refusals[key]
 
     @staticmethod
     def _same_source_missing(observation):
@@ -1454,7 +1468,10 @@ class Context:
           point (a window function), one query each, until the judge says a point is settled (`judge.settled`: its
           evidence value and a candidate of an older minute, or none left) or past its ceiling (`judge.over_ceiling`:
           judge.CEILING candidates and no evidence; the point is then not `complete`, and the judge never takes what was
-          fetched for the whole). A sample that cannot give a value never costs a call of the chemistry core;
+          fetched for the whole). A sample that cannot give a value never costs a call of the chemistry core; one whose
+          salinity is not known costs one a salinity of its range (`_ammonia_within`), and is judged for the point's fish
+          on its day (`bounded_status`: evidence where that judgement is decided, so the look-back settles on it;
+          review 4 of water-owner-keys, R4-1);
         - ONE query for every point's newest sample that cannot give a value (what is said of it);
         - with `late`, ONE query for the late results of every point with evidence (`_late_results`)."""
         points = [point for point in points if point.pk not in self._newest]
@@ -1475,7 +1492,8 @@ class Context:
                 got = by_point.get(pk, [])
                 worked = self._newest[pk]
                 worked.found += [self._derived(sample) for sample in got]
-                records = [record_of(found[NH3_N.code]) for _sample, found in worked.found if NH3_N.code in found]
+                records = [record_of(found[NH3_N.code], status=self.bounded_status(found[NH3_N.code]))
+                           for _sample, found in worked.found if NH3_N.code in found]
                 if judge.settled(records, exhausted=len(got) < size):
                     continue
                 if judge.over_ceiling(records, judge.CEILING):
@@ -1493,6 +1511,16 @@ class Context:
         if late:
             self._late_results(points)
 
+    def bounded_status(self, reading):
+        """The judgement of a reading known only within bounds for an input not known (`bounds_why`), for its point's
+        fish on its own day (a copy judged), what its judge's Record needs to be evidence (`record_of`); None for any
+        other reading, whose Record needs none."""
+        if not reading.bounds_why:
+            return None
+        sample = reading.sample.sample
+        day = _local_day(sample) if sample is not None else local_time(reading.at, reading.point).date()
+        return self.judge(replace(reading), day).judged
+
     def _late_results(self, points):
         """The owner's decision on review 5: a worked-out value measured before the minute of a point's stored evidence but
         entered after it is a late result (the judge says it: `PointVerdict.late`): never a candidate, never an alarm,
@@ -1501,7 +1529,7 @@ class Context:
         and said, never cut silently; review 7, M1)."""
         condition, fetched = Q(), []
         for point in points:
-            evidence = self.verdict(point, NH3_N.code).superseded_by
+            evidence = self.verdict(point, NH3_N.code, status_of=self.bounded_status).superseded_by
             if evidence is not None:
                 condition |= Q(point_id=point.pk, measured_at__lt=judge.minute(evidence.measured_at),
                                created_at__gt=evidence.created_at)
@@ -1561,15 +1589,23 @@ class Context:
         and the most (review 3 of water-owner-keys, R3-2: for salted fresh water the share barely moves with the
         salinity; for an unsalted water it falls as the salinity rises), judged on them (`_assess`): past a limit at
         every one of them that limit's status, within them OK, across one it cannot be evaluated, the reason naming
-        the salted units. Where the core cannot work out one of them: refused."""
+        the salted units. Where the core refuses one of them (a conductivity past the Davies range at the lowest
+        salinities: review 4, R4-5), the NH₃ there is its basis's (`nh3_basis_share`, as `_ammonia_on_basis`): at least
+        that, no high bound. Where it cannot give even the basis: refused."""
         inputs = self.ionic_inputs_for(observation)
         why = self._salinity_refused(observation.point)
-        try:
-            found = [tan * Decimal(chemistry.water_equilibria(float(temperature), float(salinity), **inputs)
-                                   .nh3_share(float(ph))) for salinity in self.NH3_SALINITIES]
-        except (ValueError, ArithmeticError):
-            return Reading(NH3_N, None, observation, True, self._salinity_missing(), refused=why)
-        low, high = min(found), max(found)
+        found, open_high = [], False
+        for salinity in self.NH3_SALINITIES:
+            try:
+                found.append(tan * Decimal(chemistry.water_equilibria(float(temperature), float(salinity), **inputs)
+                                           .nh3_share(float(ph))))
+            except (ValueError, ArithmeticError):
+                share = self.nh3_basis_share(temperature, salinity, ph, inputs.get('water_origin') or '')
+                if share is None:
+                    return Reading(NH3_N, None, observation, True, self._salinity_missing(), refused=why)
+                found.append(tan * share)
+                open_high = True
+        low, high = min(found), None if open_high else max(found)
         return Reading(NH3_N, low.quantize(NH3_N.step, rounding=ROUND_FLOOR), observation, True,   # never above the least
                        f'{self._salinity_missing()} {messages.judged_within((low, high), NH3_N.decimals, "mg/L")}',
                        measured=str(messages.WITHIN_SALINITY), exact=low, bounds=(low, high), bounds_why=why)

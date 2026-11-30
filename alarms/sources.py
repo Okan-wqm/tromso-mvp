@@ -149,10 +149,11 @@ def _summary(point, reading, unit=None):
         if reading.value is not None and reading.refused and reading.derived:   # its limits' basis alone (F3-5)
             value = _('at least %(value)s') % {'value': value}
         through = reading.through
-        if shown is reading and through is not None and through.value is None and through.bounds is not None:
-            # judged in its other unit within bounds (read.Context._oxygen_within): the range said (review 3, nit)
+        if shown is reading and through is not None and (through.value is not None or through.bounds is not None):
+            # judged in its other unit (read.Context.judge): its figure, or its range within bounds (reviews 3 and 4, nits)
             unit_said = 'mg/L' if through.code == parameters.OXYGEN_MG_L else '%'
-            value = f'{value} ({water_messages.judged_within(through.bounds, through.parameter.decimals, unit_said)})'
+            value = (f'{value} ({figure_past(through) or through.value} {unit_said})' if through.value is not None else
+                     f'{value} ({water_messages.judged_within(through.bounds, through.parameter.decimals, unit_said)})')
         if point is None:                       # a unit read at its system's probes, no point anywhere (M1)
             said = f'{unit.code}, from its system: {label} {value} ({status})'
         else:
@@ -208,10 +209,11 @@ def _moved(reading, rules):
     """The judgements of a reading's value moved by its parameter's deadband both ways, through its own rows: the value
     the limits judge (`Reading.judged_value`, unrounded where it was worked out; the audit of 2026-11-19, F3)."""
     band = rules.deadband(reading.code)
-    if reading.bounds is not None:
+    if reading.bounds is not None and None not in reading.bounds:
         # Known only within bounds (an oxygen's other unit, read.Context._oxygen_within; an NH₃ whose salinity is not
-        # known, or on its basis): the most severe judgement of every value it can be, the bounds moved outwards by the
-        # deadband (evaluate.judge_range), so it clears only when every one of them is clear (review 3, R3-2).
+        # known): the most severe judgement of every value it can be, the bounds moved outwards by the deadband
+        # (evaluate.judge_range), so it clears only when every one of them is clear (review 3, R3-2). An NH₃ on its
+        # basis alone (no high bound) is moved as the value it is at least, as it always was (review 4, R4-3).
         low, high = reading.bounds
         return [judge_range(None if low is None else low - band, None if high is None else high + band, row)[1]
                 for row in reading.limits]
@@ -258,7 +260,10 @@ def clear_evidence(reading, severity, rules, last_bad_at, now, own_held=False, u
         # A worked-out value: THE judge says whether its decider may end a level (farm/water/judge.py `clears`: evidence,
         # fresh now by ITS OWN freshness, measured strictly after the last bad value; a tie never clears), its Record
         # built by the one builder (read.record_of; review 6, M1, M2). A refused reading shown says nothing either.
-        return (not reading.refused and water_judge.clears(water_read.record_of(decider, now), last_bad_at)
+        # The decider judged for the place's fish (a copy, `read.latest`): a value known within bounds is evidence
+        # where that judgement is decided (review 4 of water-owner-keys, R4-1), as `_verdicts` builds it.
+        return (not reading.refused and water_judge.clears(water_read.record_of(decider, now, decider.judged),
+                                                           last_bad_at)
                 and judged_clear(reading, rules) not in HOLDS[severity])
     return (reading.status != Status.STALE and not reading.refused and not reading.unevaluated
             and (last_bad_at is None or seen_at(decider, now) > last_bad_at)

@@ -1908,12 +1908,18 @@ The judge's rule for each point (`judge.point_verdict`):
     not taken there.
   - **Does a salinity measured at the loop point serve the units?** (`System.salinity_serves_all`,
     `Context.water_loops`): only in recirculating water (RAS, biofloc, aquaponics: `System.RECIRCULATING_TYPES`), and
-    never for a unit salt was added to itself (its bath is its own). Looked up after the point and its owner's middle
-    point.
+    never for a unit salt was added to itself (its bath is its own) unless every unit of the loop is salted: then the
+    salt is the loop's and so is its salinity (review 4, R4-2, decided). Looked up after the point and its owner's
+    middle point. A sample's stored fresh-water 0 (written while its water was taken as fresh water with nothing
+    added) is taken only where that is still so; salt added since, today's rule follows (R4-6).
   Where the salinity is still not known, nothing is worked out with a guess: the NH₃ is worked out at every salinity of
   its range (`Context._ammonia_within`: 0, the diluted sea water's breakpoints 1 to 5 ‰, up to 50 ‰; for salted fresh
   water its share barely moves, for an unsalted one it falls as the salinity rises) and judged on those bounds (below),
   its value the least of them, "at least: no salinity measured" (review 3, R3-2: a critical NH₃ stays critical);
+  where the core refuses a salinity (a conductivity past the Davies range at the lowest ones), the NH₃ there is its
+  basis's, at least that and no high bound (R4-5). Its alarm ends "returned" once a newer value is within the limits at
+  every salinity, and the judge's look-back settles on such a value judged for the point's fish (R4-1: each costs a
+  call of the core a salinity of its range);
   across a limit it cannot be evaluated, "… none is assumed: salt was added to T-02 in this water; measure the
   salinity" (the salted units named; sea or brackish water: "… and none is assumed; measure the salinity"), the alarm
   system's warning on the unit (`alarms/sources.py` `_refused_subjects`), in sea and brackish water too (the
@@ -1928,7 +1934,10 @@ The judge's rule for each point (`judge.point_verdict`):
   range (0 to 50 ‰) and the temperature from the water's freezing point at its least salinity (`read.freezing_point`,
   UNESCO 1983: fresh water's 0 °C) to 40 °C; the solubility only falls as either rises; never a guess. One bound pair
   per sample: a sample is worked out with its own or stored temperature on every path, a live value with the place's
-  temperature fresh at its time. It is judged on them by the one bound-judging rule (`evaluate.judge_range`,
+  temperature fresh at its time (a sample with neither, only a legacy or hand-made row since both write doors require a
+  basis, is bounded over the whole temperature range: accepted, review 4). With a row of its own unit beside the one it
+  cannot be put in, it says "its limit in … cannot be checked: …", never that the limit is in the other unit only
+  (R4-4). An NH₃ on its basis alone is moved by the alarm's deadband as the value it is at least (R4-3). It is judged on them by the one bound-judging rule (`evaluate.judge_range`,
   `Limits.assess_range`, `Context._assess`; the NH₃ on its basis and without a salinity are judged by it too): past a
   limit at every value it can have, it is that limit's status, "at least critical" (main's 40 % at 12 °C in salted
   fresh water stays critical; 40 % without a temperature is critical from 0 °C); within the limits at every value, OK;

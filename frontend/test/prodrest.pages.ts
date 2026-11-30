@@ -93,8 +93,21 @@ function entry(name: string): { file: string; css: string[] } {
   const manifest = JSON.parse(readFileSync(join(ISLANDS, 'manifest.json'), 'utf8')) as Record<string, Chunk>;
   const found = Object.entries(manifest).find(([, chunk]) => chunk.isEntry && chunk.name === name);
   if (!found) throw new Error(`no island ${name} in static/islands: run npm run build`);
-  const [key, chunk] = found;
-  return { file: chunk.file, css: [...(chunk.css ?? []), ...(manifest[key]?.imports ?? []).flatMap((child) => manifest[child]?.css ?? [])] };
+  const [, chunk] = found;
+  // every stylesheet of the chunks it imports, at any depth, as `{% island %}` links them (core/templatetags/assets.py
+  // `_imports`: uPlot's is two chunks deep under the charts island)
+  const css = [...(chunk.css ?? [])];
+  const seen = new Set<string>();
+  const walk = (keys: string[] = []) => {
+    for (const child of keys) {
+      if (seen.has(child)) continue;
+      seen.add(child);
+      css.push(...(manifest[child]?.css ?? []));
+      walk(manifest[child]?.imports);
+    }
+  };
+  walk(chunk.imports);
+  return { file: chunk.file, css };
 }
 
 function html(key: string): string {
@@ -185,6 +198,11 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
               assert.equal(await frame.count(), 1, `one frame named "${chart.label}"`);
               if (drawn) {
                 await frame.locator('.ui-series canvas').first().waitFor();
+                // the plot stays inside its frame: uPlot's stylesheet is linked (without it the layers stack downwards)
+                assert.ok(await frame.locator('.ui-series').first().evaluate((series) => {
+                  const over = series.querySelector('.u-over')?.getBoundingClientRect();
+                  return Boolean(over && over.bottom <= series.getBoundingClientRect().bottom + 1);
+                }), `the plot of "${chart.label}" stays in its frame`);
                 assert.equal(await frame.locator('.ui-chart-key').count(), chart.keys.length, `the keys of "${chart.label}"`);
               } else {
                 assert.equal((await frame.locator('.ui-chart-empty').textContent())?.trim(), chart.empty, `"${chart.label}" says it is empty`);

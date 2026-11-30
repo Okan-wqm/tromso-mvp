@@ -388,14 +388,15 @@ class DuringTheCatchUpTests(CatchUpCase):
         self.assertEqual(self.outcome(), at_once)
 
     def test_a_course_recorded_during_the_catch_up_and_one_that_ends_inside_it(self):
-        # The counted history (days counted at the cap until closed at 10 °C): a short course ends inside the backlog;
-        # a second course is recorded after the first run stopped. Each is floored at the end it was shown: the first
-        # two at the ends before the catch-up, the late one at the end it was shown when recorded, which its baseline,
-        # written with the next step, keeps.
+        # The counted history (days counted at the cap until closed at 10 °C), the probe silent on the first day of the
+        # backlog (closed with no row, so the days after it stay counted, not expected): a short course ends inside the
+        # backlog; a third course is recorded after the first run stopped. Each is floored at the end it was shown: the
+        # first two at the ends before the catch-up, the late one at the end it was shown when recorded (the days left
+        # counted at the cap then), which its baseline, written with the next step, keeps.
         self.assume('10.0')
         self.temperature(self.t1, 7, '3')
         self.job(7)
-        self.probed('10', 6, 5, 4, 3, 2, 1)
+        self.probed('10', 5, 4, 3, 2, 1)
         short = self.treat(self.medicine('Short', degree_days=22), 7, 7)
         long = self.treat(self.medicine('Long', degree_days=60), 7, 7)
         at_once = self.each_way()[None][0]

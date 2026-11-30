@@ -9028,6 +9028,7 @@
         "farm/tests/test_health.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_opening_balance.py",
+        "farm/tests/test_plan_charts.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_size_mix.py",

@@ -23,7 +23,7 @@
 <p class="notice notice-warning">{% include "icons/_icon.html" with name="alert" %}{% blocktrans trimmed count count=without_department %}{{ count }} system is not in any production department.{% plural %}{{ count }} systems are not in any production department.{% endblocktrans %} <a href="?production_department={{ none_value }}">{% trans "Show them" %}</a></p>
 {% endif %}
 {% if flow_unstated %}
-<p class="notice notice-warning">{% include "icons/_icon.html" with name="alert" %}{% trans "State the water flow of these systems, recirculating or flow-through: it decides whether a salinity measured in the system counts for their units and whether salt added to one unit reaches the others. Until then salt counts as reaching every unit, and no salinity of the system counts for them." %} {% for system in flow_unstated %}{{ system.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+<div class="notice notice-warning"><p>{% include "icons/_icon.html" with name="alert" %}{% trans "State the water flow of these systems, recirculating or flow-through: it decides whether a salinity measured in the system counts for their units and whether salt added to one unit reaches the others. Until then salt counts as reaching every unit, and no salinity of the system counts for them." %}</p><ul>{% for system in flow_unstated %}<li>{{ system.name }}</li>{% endfor %}</ul></div>
 {% endif %}
 {% endblock %}
 {% block empty_text %}{% trans "A system is a RAS, a pond, a cage line or a hatchery on a site; tanks and equipment belong to it." %}{% endblock %}

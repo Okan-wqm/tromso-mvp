@@ -10,6 +10,7 @@ import threading
 from datetime import date, timedelta
 from decimal import Decimal as D
 from io import StringIO
+from unittest import mock
 
 import psycopg
 from django.apps import apps
@@ -636,6 +637,18 @@ class RepairTests(Gate, TestCase):
         out = StringIO()
         call_command('core_rev_repair', stdout=out)
         self.assertIn('nothing was changed', out.getvalue())
+
+    def test_a_trigger_the_repair_could_not_make_fails_the_command_by_name(self):
+        # REVIEW-impl-7 I7-4: the TimescaleDB move's step 6 runs it and stops only on a failure; a trigger still missing
+        # after it (its migration's SQL no longer applies, say) must stop the move there, not pass on to a dump that
+        # lacks it. A repair that made nothing, and one that made some but not all, both fail by name.
+        sql('DROP TRIGGER core_rev_tanks_tanks_note ON tanks')
+        for made in ([], [('sites', 'sites')]):
+            with self.subTest(made=made), mock.patch.object(rev, 'repair', return_value=made), \
+                    self.assertRaisesMessage(CommandError, 'core_rev_tanks_tanks_note'):
+                call_command('core_rev_repair', stdout=StringIO(), stderr=StringIO())
+        call_command('core_rev_repair', stdout=StringIO())
+        self.assertEqual(rev.missing(), [])
 
 
 def hypertables():

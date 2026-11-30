@@ -1,7 +1,7 @@
 """The words of the water-chemistry core's codes (owner amendment B2: the core is language-free; the browser receives
 finished words). One table: code -> the msgid the chart always used, so the EN, TR and NB catalogues carry over
 unchanged. farm/tests/test_native_geometry.py checks that every code the core gives has its words here."""
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
 from django.utils.formats import number_format
 from django.utils.timesince import timesince
@@ -66,10 +66,93 @@ ON_BASIS = _('Judged on the safe-side basis alone, which needs no conductivity: 
 BASIS_ONLY = _('at least: the safe-side basis')
 
 
+# Why an oxygen value cannot be put in its other unit where the fish's limit is (read.Context._in_other_unit).
+NO_TEMPERATURE_AT_ITS_TIME = _('no temperature is fresh at its time')
+
+
+def salinity_not_assumed(days, salted=(), unsalted=()):
+    """Why a value that needs a salinity is refused where none was measured and none is assumed (read.assumed_salinity):
+    the words after "cannot be evaluated:", naming the units of its water salt was added to (review 2 of
+    water-owner-keys, R2-7), so a person knows why a fresh-water unit takes no 0; and, for a salted unit of a loop
+    whose salinity does not serve it, the units with none added that keep it off (review 5, R5-5)."""
+    if salted and unsalted:
+        return _('no salinity was measured here in the %(days)d days before, and the loop’s salinity does not serve '
+                 'it: salt was added to %(units)s in this water but not to %(others)s; measure the salinity here') % {
+            'days': days, 'units': ', '.join(salted), 'others': ', '.join(unsalted)}
+    if salted:
+        return _('no salinity was measured here in the %(days)d days before, and none is assumed: salt was added to '
+                 '%(units)s in this water; measure the salinity') % {'days': days, 'units': ', '.join(salted)}
+    return _('no salinity was measured here in the %(days)d days before and none is assumed; measure the salinity') % {
+        'days': days}
+
+
+def judged_within(bounds, decimals, unit):
+    """What a value worked out within bounds says (read.Context._oxygen_within, _ammonia_within): "Judged at every value
+    it can have, from 3.15 to 4.31 mg/L." """
+    step = Decimal(1).scaleb(-decimals)                       # rounded outwards: the range said holds the range
+    if bounds[1] is None:                                     # at least, no high bound (on its basis somewhere)
+        return _('Judged at every value it can have, %(low)s %(unit)s or more.') % {
+            'low': number_format(bounds[0].quantize(step, rounding=ROUND_FLOOR), decimals), 'unit': unit}
+    low, high = (number_format(bound.quantize(step, rounding=rounding), decimals)
+                 for bound, rounding in zip(bounds, (ROUND_FLOOR, ROUND_CEILING)))
+    return _('Judged at every value it can have, from %(low)s to %(high)s %(unit)s.') % {
+        'low': low, 'high': high, 'unit': unit}
+
+
+# The few visible words beside an NH₃ judged on its bounds because its salinity is not known (read._ammonia_within).
+WITHIN_SALINITY = _('at least: no salinity measured')
+
+
+def salinity_needed(salted=()):
+    """What the write door says where an oxygen needs a salinity and none is fresh or assumed (services._basis): never a
+    hint of fresh water's 0 (a typed value is stored as a measurement), naming the units of its water salt was added
+    to (review 3 of water-owner-keys, R3-8)."""
+    if salted:
+        return _('Type the measured salinity: none is fresh here at that time, and none is assumed, as salt was added to '
+                 '%(units)s in this water; the oxygen’s other unit is worked out with it.') % {'units': ', '.join(salted)}
+    return _('Type the measured salinity: none is fresh here at that time and none is assumed for this water (sea or '
+             'brackish water, or salt added to it), and the oxygen’s other unit is worked out with it.')
+
+
+def salinity_from_conductivity(salinity):
+    """What a value worked out with a salinity from the conductivity says (read.Context._from_conductivity, PSS-78;
+    review 5 of water-owner-keys, R5-4)."""
+    return _('The salinity, %(salinity)s ‰, is worked out from the conductivity (PSS-78).') % {
+        'salinity': number_format(salinity, 1)}
+
+
+# The input a value within bounds would need to be known exactly (read.Reading.bounds_for).
+MEASURE_WORDS = {'salinity_ppt': _('measure the salinity'), 'temperature_c': _('measure the temperature')}
+
+
+def may_be_worse(judged, worse, inputs):
+    """What a value judged within bounds at least `judged` and `worse` at some value it can have says, beside it and in
+    its alarm (read.Context.judge; review 5 of water-owner-keys, R5-6): "at least warning, may be critical: measure the
+    salinity"."""
+    from .evaluate import Status
+    return _('at least %(judged)s, may be %(worse)s: %(measure)s') % {
+        'judged': str(Status(judged).label).lower(), 'worse': str(Status(worse).label).lower(),
+        'measure': '; '.join(str(MEASURE_WORDS[code]) for code in inputs if code in MEASURE_WORDS)
+        or str(MEASURE_WORDS['salinity_ppt'])}
+
+
+def limit_unchecked(code, why):
+    """Why an oxygen value judged by a row of its own unit cannot be evaluated for a row of its other unit it cannot be
+    put in exactly (read.Reading.refusal; review 4 of water-owner-keys, R4-4): the words after "cannot be evaluated:"."""
+    return _('its limit in %(limit)s cannot be checked: %(why)s') % {'limit': parameters.get(code).label, 'why': why}
+
+
+def limit_in_other_unit(code, why):
+    """Why an oxygen value the fish's limit is set in the other unit only for cannot be evaluated (read.Context.judge;
+    coordinator 2026-11-29: never "no limit", which is silent): the reason after "cannot be evaluated:"."""
+    return _('the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s') % {
+        'limit': parameters.get(code).label, 'why': why}
+
+
 def unevaluated(reading):
     """What a page and an alarm say of a value the limits would judge that the core refused to work out
     (read.Reading.refused, its reason): the one wording of it (the verification of 2026-11-18, V-A)."""
-    return _('%(label)s cannot be evaluated: %(why)s.') % {'label': reading.parameter.label, 'why': reading.refused}
+    return _('%(label)s cannot be evaluated: %(why)s.') % {'label': reading.parameter.label, 'why': reading.refusal}
 
 
 # The scales a pH may be measured on besides NBS, as a sentence says them (the core's codes, chemcore/core/src/scale.rs).

@@ -79,13 +79,16 @@ def trail(owner, start, end):
     hours = max(int((end - start) / HOUR), 1)
     end = start + hours * HOUR
     tiered = read.tiers(owner)
+    # Whether the system tier's salinity serves the unit: the read's one rule (farm.water.read.Context.salinity_serves;
+    # review 5 of water-owner-keys, R5-1). Only a unit has a system tier.
+    system_salinity = water_read.system_salinity_serves(owner)
     sensed = [{code: _hourly(owner, conditions, code, start, end) for code in (*INPUTS, *IONS)}
               for conditions, _points in tiered]
     points = list({point.pk: point for _conditions, found in tiered for point in found}.values())
     series = {code: water_read.Series(points, code, start - water_read.WINDOW, end) for code in (*INPUTS, *IONS)}
     units = [owner] if hasattr(owner, 'water_type') else list(owner.tanks.all())
-    water_types = {unit.water_type for unit in units}
     origin = water_read.common_origin(units)
+    assumed = water_read.assumed_salinity(units)       # where no salinity was measured (the one rule)
     ph_origin = water_read.scale_origin(units)        # whether a pH on another scale is taken (read.scale_origin)
     found = Trail(owner, start, end)
     for index in range(hours):
@@ -104,13 +107,15 @@ def trail(owner, start, end):
                     if sample is not None and series[code].fresh(sample, moment):
                         tier.append(Candidate(sample.at, float(sample.value)))
                 candidates.append(tier)
+            if code == parameters.SALINITY and not system_salinity:
+                candidates[1:] = [[] for _tier in candidates[1:]]      # a system's salinity that does not serve it
             picked = water_read.choose(candidates, moment, lambda candidate: True)
             if picked is not None:
                 values[code] = picked.value
                 if picked.ph_scale:
                     scales[code] = picked.ph_scale
-            elif code == parameters.SALINITY and water_read.assumed_salinity(water_types) is not None:
-                values[code] = float(water_read.assumed_salinity(water_types))
+            elif code == parameters.SALINITY and assumed is not None:
+                values[code] = float(assumed)
         if any(code not in values for code in INPUTS):
             found.missing.append(at)
             continue

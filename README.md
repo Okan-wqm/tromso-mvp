@@ -7264,10 +7264,22 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   body's controls take no typing, never a submit button or Cancel, the submit stays on, and a polite status line after
   the buttons says "Updating…" (a dialog's `updating`); they open again only when no draft load is pending: a page back
   from history, or Esc, which stops the load first. Esc also stops a save; then an alert says it may already be recorded
-  and to check the list before saving again (a dialog's `stopped`), and a create's one-time token (the dialogs' `token`,
-  farm.stock.services AlreadyRecorded) records a second press once anyway. The browser tests press as people do (held
-  150 ms, dragged off the button, a tap in a phone's order, Esc while a draft really loads), and each part of the gate
-  is pinned by a mutation that turns its test red. The classic dialog stays for an X-Modal request, where the
+  and to check the list before saving again (`stopped`: a dialog's, a record page's, and through `FormWords` every form
+  of the page's panels). A create's one-time token (the dialogs' `token`) records a second sending once, and the second
+  sending is told what happened (`core.already`, one answer for every create service that raises `AlreadyRecorded`): the
+  view sends its forms inside `already.sending`, which keeps what they held with the record's key (`EntryKey.sent`; free
+  text only as its digest); the same values again say "Already recorded; nothing more was saved", other values (a weight
+  corrected before Save was pressed again) a warning that names the recorded values and that the change was NOT saved;
+  both link to the record's void, where it is corrected. A leave decided already says so, never a bare 403
+  (`hr.services.AlreadyDecided`). An edit crossed by the person's own earlier save (one they stopped after it reached the
+  server) is recognised: the same values are "Already saved", others say their earlier save was recorded and this one
+  was not (`UpdateView.crossed`). The browser tests type and press as people do (typed keys, not a script's value; held
+  150 ms, dragged off the button, a tap in a phone's order, Esc while a draft really loads), in Chrome and in Firefox,
+  where the harness first proves it drafts (Playwright's fill sets a value by script there, which Gecko never takes for
+  the person's change, so a filled field sent no draft and the Firefox tests could not fail). The gate's edges (the press
+  mark, a held draft sent, a pointer cancelled, Enter's keyup and its one-second fallback, an Enter that composes, the
+  primary button, a new press not ended by an old fallback, `window.stop()`, the 300 ms of a released pointer) are each
+  pinned by a mutation that turns its subtest red. The classic dialog stays for an X-Modal request, where the
   dialog has no form (a unit without fish to record, an experiment no longer a draft), and for a form or rows with a
   widget the island does not draw (one check in `core.dialogs.page`, before any builder). In the new look no link opens the classic dialog:
   `frontend/components.ts` does not set it up at all when the page is `data-ui="next"`, so a classic `data-modal` link

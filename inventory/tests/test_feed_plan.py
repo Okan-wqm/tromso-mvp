@@ -547,6 +547,7 @@ class KeptPagesTests(FeedPlanWorld, TestCase):
         keep('feeding-feed-plan-line-en', {'island': 'list-page', 'props': props_of(html, 'list-page')})
 
 
+@override_settings(ISLANDS_MANIFEST=MANIFEST)
 class StockTests(FeedPlanWorld, TestCase):
     """What is on hand: expired lots counted and said, lots that expire before they are eaten said, a transfer between
     sites moving the stock with it, a batch on two sites drawing on both."""

@@ -278,7 +278,10 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
       window.clearTimeout(fallback);
       fallback = window.setTimeout(end, ms);
     };
+    // a new press: a fallback still pending from the one before (a drag off's 300 ms, an Enter whose keyup was lost) is not
+    // this press's end (review D5-6)
     const begin = () => {
+      window.clearTimeout(fallback);
       sent = false;
       element.dataset.pressing = '';
     };

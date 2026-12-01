@@ -16254,13 +16254,11 @@ msgid "The company’s office departments (finance, administration), nested unde
 msgstr "Selskapets kontoravdelinger (økonomi, administrasjon), plassert under hverandre."
 
 msgid ""
-"The conductivity says salt in this unit marked fresh water, so fresh water’s 0 is not assumed: "
-"set the unit’s water origin (salt added, or its water type), or measure the salinity once the "
-"salt is gone."
+"The conductivity says salt in this unit marked fresh water: a bath is a treatment and is not "
+"counted; if salt is added continuously, set the unit’s water origin."
 msgstr ""
-"Konduktiviteten viser salt i denne enheten merket ferskvann, så ferskvannets 0 antas ikke: sett "
-"enhetens vannopprinnelse (tilsatt salt, eller vanntypen), eller mål saliniteten når saltet er "
-"borte."
+"Konduktiviteten viser salt i denne enheten merket ferskvann: et bad er en behandling og regnes "
+"ikke med; tilsettes salt hele tiden, sett enhetens vannopprinnelse."
 
 #, python-format
 msgid ""

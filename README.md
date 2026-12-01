@@ -2102,28 +2102,39 @@ The judge's rule for each point (`judge.point_verdict`):
       1.56 ‰; a conductivity the fresh path cannot take, with a salinity of 0 measured, stays refused there, RC-3),
       but a conductivity that proves salt (`SALT_LINE`, 2 ‰ by PSS-78, about 3 800 µS/cm: PSS-78's own lower bound,
       where the oxygen's error of taking 0 reaches a probe's accuracy; review 7, R7-3, the coordinator's call) is
-      never overruled by the assumption: that salinity is taken for the oxygen, saying "The conductivity says salt in
-      this unit marked fresh water …: set the unit's water origin" (R6-1: a trout tank given a salt bath nobody
-      flagged, 58 % at 12 °C with 17 000 µS/cm is 5.87 mg/L, critical, never 6.25 OK); its NH₃ is worked out as salt
+      never overruled by the assumption for the moment it was measured at: that salinity is taken for the oxygen,
+      saying "The conductivity says salt in this unit marked fresh water: a bath is a treatment and is not counted; if
+      salt is added continuously, set the unit's water origin" (R6-1: a trout tank given a salt bath nobody flagged, 58
+      % at 12 °C with 17 000 µS/cm typed in that row is 5.87 mg/L, critical, never 6.25 OK); its NH₃ is worked out as salt
       added water (formula 4's Rule S, the safe side: the value it has once the unit is marked so, never the sea
       path's 17 % lower one; review 7, R7-2, the coordinator's decision: TAN 2.0, pH 7.5, 12 °C is 0.0136, a warning);
-    - in a unit taken as fresh water only (`Context.taken_as_fresh`: fresh water's 0 is assumed there), its own
-      conductivity that proves salt (with the value, or typed at its own point) outranks a salinity its system or its
-      loop serves, its own salinity probe, and a salinity of its own measured before it; one typed at or after it
-      wins. The write door asks the same rule, so the stored basis, the read and the live value never disagree (review
-      7, R7-1: a flow-through system's intake probe at 0.1 ‰, a loop-point sample, or the tank's own salinity typed
-      three days before never turn the bath's 5.87 critical into 6.24 OK; review 8, R8-2: no own-probe exception at
-      the door). In sea, brackish and salted water a conductivity proves nothing new: the measured salinities keep
+    - in a unit taken as fresh water only (`Context.taken_as_fresh`: fresh water's 0 is assumed there), a conductivity
+      that proves salt applies to its own moment only (`read.conductivity_rule`, the owner's decision of 2026-12-01: a
+      short salt bath in a fresh unit is a treatment, no water chemistry is needed for it; continuous salt addition is
+      marked "salt added" and never taken as 0): the values of the row it was typed in, or a probe's value at its
+      time, never carried to another sample or moment (review 9, R9-1: after the bath's row the next sample converts
+      at 0 again, so 6.3 mg/L at 12 °C is 58.5 %, critical by a % limit). Within its moment it outranks a salinity its
+      system or its loop serves, its own salinity probe, and a salinity of its own measured before it; a salinity typed
+      in the same row wins. The write door, the read, the live values, the chart and the calculator
+      (`PointWater.salinity_rule`), the trail and the range Deffeyes (each hour's or frame's own probe value) ask the
+      same rule, so they never disagree (review 7, R7-1: a flow-through system's intake probe at 0.1 ‰, a loop-point
+      sample, or the tank's own salinity typed three days before never turn the bath row's 5.87 critical into 6.24
+      OK; review 8, R8-2: no own-probe exception at the door; review 9, R9-3, R9-6). In sea, brackish and salted water a conductivity proves nothing new: the measured salinities keep
       their order (own, middle point, loop), the conductivity last (review 8, R8-1: a post-smolt loop lowered from 34
       to 12 ‰ is taken at 12, never at a five-day-old 51 700 µS/cm; an uncompensated handheld's 34 100 µS/cm never
       beats the tank's own 34 ‰). A conductivity typed at another point (the loop point) is not looked up (N3);
-    - where the salinity used and the place's own conductivity contradict each other (the core's own plausibility
-      check, `conductivity_salinity` or `seawater_conductivity`, or a conductivity that proves salt beside a salinity
-      below the line), the value worked out and the salinity shown say "The salinity and the conductivity measured
-      here disagree: check both": a data-quality note, never a change of value (review 8, R8-2: a mis-set own probe,
-      or 0 ‰ typed after a bath);
-    - the unit's chart, its calculator and its trail take the same salinity (`PointWater.salinity_rule`, the trail by
-      the same test), said "from the conductivity", never fresh water's 0 assumed or the system's (review 8, R8-4);
+    - where a salinity and the conductivity measured with it (the same row, or the probes of the same moment) lie
+      apart by more than max(1 ‰, 10 % of the salinity) by PSS-78 (`read.salinity_disagrees`: the 1 ‰ floor is what
+      PSS-78's sea-salt ions misread in hard fresh water and moves the oxygen less than a probe's accuracy; the 10 %
+      is a meter's and a salinity probe's uncertainty with the compensation's), the value worked out and the salinity
+      shown say "The salinity and the conductivity measured here disagree: check both", on that place's own copy only
+      (review 9, R9-2: a loop's shared salinity never carries one unit's note): a data-quality note, never a change of
+      value (review 8, R8-2; review 9, R9-4: 34 ‰ beside an in-situ 34 100 µS/cm, or 3 ‰ beside 50 000, are said;
+      0.1 ‰ beside 1 500 µS/cm is not);
+    - the unit's chart and its calculator take the same salinity (`PointWater.salinity_rule`), said "from the
+      conductivity", never fresh water's 0 assumed or the system's (review 8, R8-4);
+    - a live oxygen's other unit is worked out with the place's probe salinity fresh at its time, as its other live
+      values are (review 9, R9-5: a sea tank whose salinity only its probe gives is never "cannot be evaluated");
     - beyond PSS-78's range (42 ‰, about 61 000 µS/cm) no salinity is taken from it, and no 0 either, the reason
       saying so (N1; review 7, N4);
     - the write door stores it as the oxygen's basis, source "conductivity (PSS-78)" (migration farm 0059), instead

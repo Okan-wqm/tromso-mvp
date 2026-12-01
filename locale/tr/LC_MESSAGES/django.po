@@ -16299,13 +16299,11 @@ msgid "The company’s office departments (finance, administration), nested unde
 msgstr "Şirketin ofis departmanları (finans, idari işler), birbirinin altında."
 
 msgid ""
-"The conductivity says salt in this unit marked fresh water, so fresh water’s 0 is not assumed: "
-"set the unit’s water origin (salt added, or its water type), or measure the salinity once the "
-"salt is gone."
+"The conductivity says salt in this unit marked fresh water: a bath is a treatment and is not "
+"counted; if salt is added continuously, set the unit’s water origin."
 msgstr ""
-"İletkenlik, tatlı su olarak işaretli bu birimde tuz olduğunu gösteriyor; bu yüzden tatlı suyun "
-"0’ı varsayılmıyor: birimin su kaynağını ayarlayın (tuz eklendi ya da su türü) ya da tuz gidince "
-"tuzluluğu ölçün."
+"İletkenlik, tatlı su olarak işaretli bu birimde tuz olduğunu gösteriyor: banyo bir tedavidir ve "
+"hesaba katılmaz; sürekli tuz ekleniyorsa birimin su kaynağını ayarlayın."
 
 #, python-format
 msgid ""

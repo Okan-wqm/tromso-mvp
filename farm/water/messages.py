@@ -122,9 +122,8 @@ def salinity_needed(salted=()):
 
 # What a fresh-water unit's value worked out with the salinity its own conductivity proves says (read.CONDUCTIVITY_SAYS_SALT;
 # review 6 of water-owner-keys, R6-1): the fresh water's 0 is not assumed, and the unit's water origin is to be set.
-CONDUCTIVITY_SAYS_SALT = _('The conductivity says salt in this unit marked fresh water, so fresh water’s 0 is not '
-                           'assumed: set the unit’s water origin (salt added, or its water type), or measure the '
-                           'salinity once the salt is gone.')
+CONDUCTIVITY_SAYS_SALT = _('The conductivity says salt in this unit marked fresh water: a bath is a treatment and is '
+                           'not counted; if salt is added continuously, set the unit’s water origin.')
 
 # What a value worked out with a measured salinity says where the place's own conductivity disagrees with it (read
 # Context.disagrees; review 8 of water-salinity-followups, R8-2): a data-quality note, never a change of value.

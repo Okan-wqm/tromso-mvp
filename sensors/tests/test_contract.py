@@ -135,7 +135,7 @@ class ContractRowTests(TestCase):
     def test_one_row_with_the_version_and_the_defaults(self):
         contract = Contract.objects.get()
         self.assertEqual((contract.pk, contract.schema_version, contract.future_skew_s, contract.late_limit_days),
-                         (1, 2, 60, 60))
+                         (1, 3, 60, 60))       # 3: the ingest's kept messages in its status (sensors 0021)
 
     def test_no_retention_is_promised_and_the_late_limit_stays_inside_the_refresh_window(self):
         # Nothing deletes readings by age (sensors 0017): the contract has no retention. The late limit is the owner's 60
@@ -374,6 +374,7 @@ class RuntimeTableTests(SensorsCase):
         self.assertEqual((state.accepted_total, state.late_total, state.dead_total, state.ignored_total), (0, 0, 0, 0))
         status = IngestStatus.objects.get()
         self.assertEqual((status.connected, status.queue_depth, status.version), (False, 0, ''))
+        self.assertEqual((status.kept_unwritten, status.kept_lost, status.kept_lost_at), (0, 0, None))
 
     def test_the_state_table_is_tuned_for_updates_in_place(self):
         options = one("SELECT reloptions FROM pg_class WHERE relname = 'sensors_channel_state'")

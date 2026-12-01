@@ -141,9 +141,13 @@ class JobsLoopTests(SimpleTestCase):
         self.gone('close_probe_days')
         until(lambda: 'jobs: ERROR: close_probe_days failed: timed out after 2 s' in self.output(loop), WAIT,
               'the time-out in the log')
-        self.assertIn('jobs: close_probe_days: the step it was in (its last "closing" line above) did not end within '
-                      'JOBS_TIMEOUT_SECONDS (2 s) and was rolled back; a step that never fits is begun again at every '
-                      'turn and never gets through: raise JOBS_TIMEOUT_SECONDS', self.output(loop))
+        # the cause read from the job's own last line: a step not done, a wait for the lock (REVIEW-followups-1 F1-5),
+        # or a hang between steps
+        self.assertIn('jobs: close_probe_days: its last line above says where it was cut. A "closing ..." with no '
+                      '"done in": that step did not end within JOBS_TIMEOUT_SECONDS (2 s) and was rolled back; a step '
+                      'that never fits is begun again at every turn and never gets through: raise JOBS_TIMEOUT_SECONDS. '
+                      '"waiting for the closing\'s lock": another closing held it (a manual close_probe_days). A step '
+                      'already "done in": it hung before the next one began (the database)', self.output(loop))
 
     def test_a_job_that_ignores_sigterm_is_killed_after_the_grace_and_counted_as_failed(self):
         self.tell('stubborn', 'sensors_housekeeping')

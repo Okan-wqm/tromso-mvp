@@ -43,8 +43,15 @@ class Command(BaseCommand):
                     slowest = (seconds, _days(step))
             self.stdout.flush()
 
+        def on_wait():
+            # said before the wait, flushed: a run the jobs' time limit cuts while it waits names the wait, not a step
+            # (REVIEW-followups-1 F1-5)
+            self.stdout.write("waiting for the closing's lock (another closing holds it) ...")
+            self.stdout.flush()
+
         try:
-            closed = services.catch_up_probe_days(days=options['days'], budget=options['budget'], on_step=on_step)
+            closed = services.catch_up_probe_days(days=options['days'], budget=options['budget'], on_step=on_step,
+                                                  on_wait=on_wait)
         except services.SensorsUnread as error:
             raise CommandError(f'{error} The days not closed stay so and are tried again at the next run.') from None
         for closing in closed.closings:

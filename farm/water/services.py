@@ -526,7 +526,7 @@ def close_probe_days(now=None):
     return closed.rows, closed.closings, closed.floors
 
 
-def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None, on_step=None):
+def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None, on_step=None, on_wait=None):
     """The daily job (manage.py close_probe_days, the server's jobs): for every clock a place is on, closes each day
     that is over on it and not closed yet, oldest first (the first run closes yesterday alone: history is not made
     here, `backfill_probe_days`): writes the probe days of every probe bound at a place that day and the day's
@@ -550,11 +550,13 @@ def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None, on_step
     baseline exists, the withdrawal waits: no fish are freed on a half-closed state (farm/health/withdrawal.py, R7). A
     catch-up whose days no place's clock has pending any more ends, and one ended with days of its own not closed (its
     clock has no place now: a site's time zone was changed during it) is logged as an error and listed in
-    `Closed.unclosed` (review 4, R4-5).
+    `Closed.unclosed` (review 4, R4-5), whichever step ends it (with two clocks, the step that closes the other
+    clock's last day: REVIEW-followups-1 F1-3).
 
     `on_step(step, seconds)`, when given, is called with each step's [(clock, day, places)] before the step begins
     (`seconds` None) and after it is committed (its time in seconds): a run cut inside a step (the jobs' time limit) has
-    the step it was in named before it (review 4, R4-7)."""
+    the step it was in named before it (review 4, R4-7). `on_wait()`, when given, is called before a step waits for the
+    closing's lock that another closing holds (REVIEW-followups-1 F1-5)."""
     from farm.health import services as health_services
     now = now or timezone.now()
     clock = clock or monotonic                # read when called: the monotonic clock, or a test's
@@ -562,9 +564,14 @@ def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None, on_step
     closed = Closed()
     while True:
         with transaction.atomic():
-            # One closing at a time (REVIEW-2, N-10): a second job waits here, then finds the days closed.
+            # One closing at a time (REVIEW-2, N-10): a second job waits here, then finds the days closed. A wait is said
+            # before it begins (REVIEW-followups-1 F1-5): a run the jobs' time limit cuts there names it, not a step.
             with connection.cursor() as cursor:
-                cursor.execute('SELECT pg_advisory_xact_lock(%s)', [CLOSING_LOCK])
+                cursor.execute('SELECT pg_try_advisory_xact_lock(%s)', [CLOSING_LOCK])
+                if not cursor.fetchone()[0]:
+                    if on_wait:
+                        on_wait()
+                    cursor.execute('SELECT pg_advisory_xact_lock(%s)', [CLOSING_LOCK])
             pending = _pending(now)
             pinned = dict(ClosingCatchUp.objects.values_list('timezone', 'through'))
             todo = [each for each in pending if not pinned or each[1] <= pinned.get(each[0], each[1] - DAY)]
@@ -590,7 +597,9 @@ def catch_up_probe_days(now=None, *, days=None, budget=None, clock=None, on_step
                         ClosingCatchUp(timezone=clock_name, through=max(day for name, day, _p in todo if name == clock_name))
                         for clock_name in {name for name, _day, _places in todo}])
             elif pinned:
-                _end_catch_up()
+                # its last day: a pinned clock with days of its own not closed (no place on it any more) is said here
+                # too, not only when no clock has a day left (REVIEW-followups-1 F1-3)
+                closed.unclosed += _end_catch_up(pinned)
         if on_step:
             on_step(step, perf_counter() - began)
         closed.rows += rows

@@ -175,7 +175,10 @@ async function savesWin(t: TestContext, engine: Browser, name: string) {
       const deadline = Date.now() + 5000;
       while (!page.posted.length && Date.now() < deadline) await pause(100);
       await pause(500);
-      assert.deepEqual(page.posted.map((body) => body.includes('_draft=avg_weight_g')), [true], `one draft: ${page.posted.join(' | ')}`);
+      // nothing is saved, and the draft the press held is sent once. Gecko does not move the focus to a pressed button, so
+      // there the field keeps it, says no change and nothing is held: no draft at all is right too
+      assert.ok(page.posted.every((body) => body.includes('_draft=avg_weight_g')), `no save: ${page.posted.join(' | ')}`);
+      assert.ok(name === 'Firefox' ? page.posted.length <= 1 : page.posted.length === 1, `one draft: ${page.posted.join(' | ')}`);
     } finally {
       await page.close();
     }

@@ -1184,6 +1184,8 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
 
     await t.test('the guard: where a Big card\u2019s reasons take more than the server said, the chart gives way before anything else is cut', async () => {
       mode = 'cards';
+      // (CARDFIT_REPEAT runs the cases again and again, to prove the guard steady: test-reliability REVIEW-1 T1-7)
+      for (let round = 1; round <= Math.max(1, Number(process.env.CARDFIT_REPEAT ?? '1') || 1); round += 1)
       for (const [key, root, width, height, chartless] of [['pane-tw15-en', '.monitor-dock', 1440, 900, false], ['wall-big-classic-en', '.monitor-grid', 1920, 1080, false],
                                                            ['wall-big-en', '.monitor-grid', 1920, 1080, false], ['pane-tw15-en', '.monitor-dock', 1440, 900, true],
                                                            ['wall-big-en', '.monitor-grid', 1920, 1080, true]] as const) {
@@ -1211,20 +1213,33 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
           document.dispatchEvent(new CustomEvent('dock:changed'));
           return card.querySelector('h3')?.textContent?.trim() ?? '?';
         }, [root, chartless] as const);
-        assert.ok(code, `${key}: a Big card with a chart on the screen`);
+        const which = `round ${round}, ${key}${chartless ? ' without its chart' : ''}`;
+        assert.ok(code, `${which}: a Big card with a chart on the screen`);
         await tab.waitForFunction((wanted) => Array.from(document.querySelectorAll('.monitor-card.is-fit[data-fill]'))
           .some((card) => card.querySelector('h3')?.textContent?.trim() === wanted
             && (card.hasAttribute('data-tight') || card.querySelector('[data-folded-here]'))), code)
-          .catch(() => { throw new Error(`${key}${chartless ? ' without its chart' : ''} ${code}: neither tight nor a reason folded`); });
-        // (never cut silently: the card is not tight any more, its folded alerts counted in words)
-        assert.equal(await tab.evaluate((wanted) => {
+          .catch(() => { throw new Error(`${which} ${code}: neither tight nor a reason folded`); });
+        // (never cut silently: the card is not tight any more, its folded alerts counted in words; a failure says the
+        // case and the card's layout as the guard left it: test-reliability REVIEW-1 T1-7)
+        const held = await tab.evaluate((wanted) => {
           const card = Array.from(document.querySelectorAll<HTMLElement>('.monitor-card.is-fit[data-fill]')).find((each) => each.querySelector('h3')?.textContent?.trim() === wanted);
-          return card ? card.scrollHeight > card.clientHeight + 1 : true;
-        }, code), false, `${key} ${code}: the card holds what it shows`);
+          if (!card) return null;
+          const notice = card.querySelector<HTMLElement>('.monitor-reasons-more');
+          const chart = card.querySelector<HTMLElement>('.w-chart');
+          return {
+            over: card.scrollHeight - card.clientHeight, tight: card.hasAttribute('data-tight'), overfull: card.hasAttribute('data-overfull'),
+            notice: notice ? (notice.hidden ? 'hidden' : `shown ${Math.round(notice.getBoundingClientRect().height)} px`) : 'none',
+            folded: card.querySelectorAll('[data-folded-here]').length, shownHere: card.querySelectorAll('[data-shown-here]').length,
+            reasons: card.querySelectorAll('.monitor-reasons > li').length,
+            chart: chart ? `${Math.round(chart.getBoundingClientRect().height)} px, least ${getComputedStyle(chart).minHeight}` : 'none',
+            fonts: document.fonts?.status ?? '?',
+          };
+        }, code);
+        assert.ok(held && held.over <= 1, `${which} ${code}: the card holds what it shows ${JSON.stringify(held)}`);
         // (the chart that gave everything may not read any more: its words may meet; what it gave is what keeps every
         // value whole, the trade the guard makes)
         const wrong = (await bigCards(tab, root, false)).filter((said) => said.startsWith(`${code}:`) && !/its reasons take|in the chart$/.test(said));
-        assert.deepEqual(wrong, [], `${key} ${code}: the chart gave way, nothing else cut`);
+        assert.deepEqual(wrong, [], `${which} ${code}: the chart gave way, nothing else cut`);
         await tab.close();
       }
     });

@@ -108,7 +108,7 @@ class RoundTripTests(BoardCase):
         self.client.post(self.edit(board), self.posted(board, name='Theirs'))
         response = self.client.post(self.edit(board), stale, follow=True)
         self.assertEqual(MonitorBoard.objects.get(pk=board.pk).name, 'Theirs')
-        self.assertContains(response, 'Someone else changed this monitoring board')
+        self.assertContains(response, 'Your earlier save of this monitoring board was recorded')     # the same person's (D5-5)
 
     def test_the_names_rules_reach_the_person_as_messages(self):
         self.board('Hall A wall')

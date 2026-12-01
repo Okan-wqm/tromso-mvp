@@ -80,7 +80,7 @@ class PagesCase(SensorsCase):
         response = self.client.post(url(kind, 'edit', obj.pk), stale, follow=True)
         obj.refresh_from_db()
         self.assertEqual(getattr(obj, field), theirs)
-        self.assertContains(response, 'Someone else changed this')
+        self.assertContains(response, 'Your earlier save of this')       # the same person's save crossed it (D5-5)
 
 
 class ConnectionPageTests(PagesCase):

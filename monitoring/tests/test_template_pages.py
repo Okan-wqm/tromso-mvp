@@ -144,7 +144,7 @@ class TemplateRoundTripTests(PagesCase):
         self.client.post(self.edit(template), self.posted(template, name='Theirs'))
         response = self.client.post(self.edit(template), stale, follow=True)
         self.assertEqual(CardTemplate.objects.get(pk=template.pk).name, 'Theirs')
-        self.assertContains(response, 'Someone else changed this card template')
+        self.assertContains(response, 'Your earlier save of this card template was recorded')     # the same person's (D5-5)
 
     def test_the_names_rule_reaches_the_person(self):
         self.template('Hall view')

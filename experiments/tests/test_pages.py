@@ -168,7 +168,7 @@ class EditTests(PageTestCase):
         self.assertRedirects(response, self.url, fetch_redirect_response=False)
         self.trial.refresh_from_db()
         self.assertEqual((self.trial.name, self.trial.version), ('Mine', 2))
-        self.assertContains(self.client.get(self.url), 'Someone else changed this experiment')
+        self.assertContains(self.client.get(self.url), 'Your earlier save of this experiment was recorded')   # their own (D5-5)
 
     def test_a_started_experiment_fixes_its_design_fields_and_keeps_its_name_and_notes_editable(self):
         self.started(self.trial)

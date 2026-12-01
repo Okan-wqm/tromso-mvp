@@ -19,16 +19,18 @@ from django.urls import path, reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, pgettext_lazy
 
-from core import formpanels, listprops as L, sealing as core_sealing
-from core.crud import DRAFT, Resource, ResourceView, RowList, UpdateView, done, filter_by, render_page
+from core import dialogs, formpanels, listprops as L, sealing as core_sealing
+from core.crud import DRAFT, Resource, ResourceView, RowList, UpdateView, done, filter_by, is_modal, render_page
 from core.models import AccessEvent
 from core.people import person_name
+from core.ui import is_next
 from core.widgets import DayInput
 from farm.models import Site, Species, System, Tank
 from farm.models.site import zone_of
 from farm.stock.dates import site_today
 
 from . import design as design_module, rawdata, read, sealing, services, words
+from .dialogs import findings_blocks
 from .forms import (
     CopyForm, ExperimentForm, MemberFormSet, ReleaseForm, ReplaceForm, StartForm, design_forms, design_rows,
     place_rows, places_forms,
@@ -370,9 +372,7 @@ def design_panel(experiment, extra, copies):
     findings = extra.get('findings')
     columns = list(groups.columns)
     return formpanels.panel('design', title, [
-        formpanels.notices(words.TO_FIX_BEFORE_IT_CAN_START, [each.text for each in findings.errors], 'critical')
-        if findings else None,
-        formpanels.notices(words.TO_READ_BEFORE_IT_STARTS, [each.text for each in findings.warnings]) if findings else None,
+        *findings_blocks(findings),
         None if experiment.is_template else formpanels.link(extra['start_url'], words.START_THE_EXPERIMENT),
         *copies,
         formpanels.help_text(words.A_FACTOR_IS_WHAT_THE_GROUPS),
@@ -546,9 +546,11 @@ class ExperimentStartView(ResourceView):
 
     def page(self, form, experiment, status=200):
         r = self.resource
-        response = render_page(self.request, self.template, self.context(
-            form=form, object=experiment, findings=form.assessment, back_url=reverse(r.url_name('edit'),
-                                                                                    args=[experiment.pk])))
+        context = self.context(form=form, object=experiment, findings=form.assessment,
+                               back_url=reverse(r.url_name('edit'), args=[experiment.pk]))
+        response = dialogs.page(self.request, self.template, {
+            **context, 'heading': gettext('Start %(experiment)s') % {'experiment': experiment},
+            'eyebrow': f'{context["group"]} · {context["title"]}'})
         response.status_code = status
         return response
 
@@ -583,8 +585,10 @@ class ExperimentCopyView(ResourceView):
     template = 'experiments/experiment_copy.html'
 
     def page(self, form, source, status=200):
-        response = render_page(self.request, self.template, self.context(
-            form=form, object=source, back_url=reverse(self.resource.url_name('list'))))
+        context = self.context(form=form, object=source, back_url=reverse(self.resource.url_name('list')))
+        response = dialogs.page(self.request, self.template, {
+            **context, 'heading': gettext('Copy %(experiment)s') % {'experiment': source},
+            'eyebrow': f'{context["group"]} · {context["title"]}'})
         response.status_code = status
         return response
 
@@ -639,9 +643,10 @@ class ExperimentAmendView(ResourceView):
                                  replicate__group__experiment=experiment)
 
     def page(self, form, experiment, placement, status=200):
-        response = render_page(self.request, self.template, self.context(
-            form=form, object=experiment, placement=placement, heading_text=self.heading,
-            back_url=reverse(self.resource.url_name('detail'), args=[experiment.pk]) + '?tab=data'))
+        context = self.context(form=form, object=experiment, placement=placement, heading_text=self.heading,
+                               back_url=reverse(self.resource.url_name('detail'), args=[experiment.pk]) + '?tab=data')
+        response = dialogs.page(self.request, self.template, {
+            **context, 'heading': self.heading, 'eyebrow': f'{context["group"]} · {experiment.code}'})
         response.status_code = status
         return response
 
@@ -743,6 +748,7 @@ class ExperimentSharingView(ResourceView):
 
     action = 'view'
     template = 'experiments/experiment_sharing.html'
+    template_next = 'experiments/experiment_sharing_next.html'
 
     def get_object(self, pk):
         experiment = super().get_object(pk)
@@ -753,7 +759,9 @@ class ExperimentSharingView(ResourceView):
     def page(self, form, experiment, status=200, audience_form=None):
         shares = ExperimentShare.objects.filter(experiment=experiment).select_related('user', 'group', 'revoked_by')
         audience_form = audience_form or AudienceForm(initial={'audience': experiment.audience})
-        response = render_page(self.request, self.template, self.context(
+        # the new look draws the classic page's parts as plates (experiments/experiment_sharing_next.html)
+        template = self.template_next if is_next(self.request) and not is_modal(self.request) else self.template
+        response = render_page(self.request, template, self.context(
             form=form, audience_form=audience_form, object=experiment, shares=shares, now=timezone.now(),
             back_url=reverse(self.resource.url_name('detail'), args=[experiment.pk])))
         response.status_code = status

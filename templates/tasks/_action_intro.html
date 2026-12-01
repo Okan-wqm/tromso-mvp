@@ -1,0 +1,3 @@
+{% load tasks %}{% comment %} The question a task's Complete or Cancel asks, and the task's place and due day (tasks/task_action.html;
+   the new look's dialog reads it, tasks/dialogs.py). {% endcomment %}<p class="confirm-question">{{ question }}</p>
+  <p class="muted">{{ task.place|place_label }} · {{ task.due_date|date:"DATE_FORMAT" }}{% if task.due_time %} {{ task.due_time|time:"TIME_FORMAT" }}{% endif %}</p>

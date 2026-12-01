@@ -1,0 +1,3 @@
+{% load i18n %}{% comment %} What starting an experiment asks and does (experiments/experiment_start.html; the new look's dialog reads it,
+   experiments/dialogs.py). {% endcomment %}<p class="confirm-question">{% blocktrans trimmed with experiment=object %}Start “{{ experiment }}”?{% endblocktrans %}</p>
+  <p>{% trans "Starting fixes the design for ever: the hypothesis, the groups, their levels and replicates, the tanks and the days. For each group with a diet, its feeding protocol is assigned to its tanks for their days (Operations › Feeding › Assignments), so the meal board feeds by it. The figures are read from the farm’s own records over these days." %}</p>

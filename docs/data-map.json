@@ -1763,6 +1763,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "experiments/tests/test_review.py",
         "alarms/tests/__init__.py",
@@ -7873,6 +7874,7 @@
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_collaborator.py",
         "experiments/tests/test_confidential.py",
+        "experiments/tests/test_dialogs_next.py",
         "experiments/tests/test_preflight.py",
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
@@ -8463,6 +8465,7 @@
         "experiments/tests/test_copy.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
+        "experiments/tests/test_dialogs_next.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_overview.py",
         "experiments/tests/test_pages.py",
@@ -9031,6 +9034,7 @@
         "farm/tests/test_protocols.py",
         "farm/tests/test_size_mix.py",
         "farm/tests/test_stock.py",
+        "farm/tests/test_stock_dialogs_next.py",
         "farm/tests/test_window_refusals.py",
         "farm/tests/test_withdrawal_clocks.py",
         "farm/tests/test_withdrawal_combined.py",
@@ -18960,6 +18964,7 @@
         "core/tests_erasure.py",
         "core/tests_formpanels.py",
         "core/tests_formpayload.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_private_log.py",
         "core/tests_query_pages.py",
         "core/tests_rev.py",
@@ -21298,6 +21303,7 @@
         "farm/tests/test_size_mix.py",
         "farm/tests/test_size_mix_review.py",
         "farm/tests/test_stock.py",
+        "farm/tests/test_stock_dialogs_next.py",
         "farm/tests/test_window_refusals.py",
         "farm/tests/test_withdrawal_combined.py",
         "farm/tests/test_withdrawal_delivery.py",
@@ -23753,6 +23759,7 @@
         "farm/tests/test_site_structure.py",
         "farm/tests/test_species_size_limit.py",
         "farm/tests/test_stock.py",
+        "farm/tests/test_stock_dialogs_next.py",
         "farm/tests/test_system_salinity.py",
         "farm/tests/test_system_water_next.py",
         "farm/tests/test_tank_water_page.py",
@@ -28980,6 +28987,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "farm/tests/test_restore.py",
         "hr/tests/helpers_people.py",
@@ -29689,11 +29697,13 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "hr/tests/test_after_create.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
         "hr/tests/test_crew.py",
+        "hr/tests/test_dialogs_next.py",
         "hr/tests/test_employment_bounds.py",
         "hr/tests/test_hardening.py",
         "hr/tests/test_leave.py",
@@ -30019,6 +30029,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
@@ -31433,6 +31444,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "farm/tests/test_restore.py",
         "hr/tests/test_attendance.py",
@@ -31828,6 +31840,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_private_log.py",
         "core/tests_workspaces.py",
         "farm/tests/test_restore.py",
@@ -33320,6 +33333,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_entry_key.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
@@ -37936,6 +37950,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "monitoring/tests/test_copy_service.py",
         "monitoring/tests/test_designer.py",
@@ -41646,6 +41661,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_review.py",
@@ -47975,6 +47991,7 @@
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
         "tasks/tests/__init__.py",
+        "tasks/tests/test_dialogs_next.py",
         "tasks/tests/test_models.py",
         "tasks/tests/test_pages.py",
         "tasks/tests/test_pages_only_read.py",

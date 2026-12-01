@@ -150,6 +150,18 @@ class PageTests(OpeningBalanceTestCase):
         self.assertEqual(page.status_code, 200)
         self.assertNotContains(page, reverse('farm:opening_balance_create'))
 
+    def test_in_the_new_look_it_is_registered_through_the_dialog_page_or_refused_with_the_reason(self):
+        from core.island_props import props_of
+        self.client.force_login(self.owner)
+        url = f"{reverse('farm:opening_balance_create')}?ui=next"
+        refused = self.client.post(url, self.data(document=''))
+        self.assertEqual(refused.status_code, 422)
+        document = next(field for tab in props_of(refused.content.decode(), 'record-form')['form']['tabs']
+                        for fieldset in tab['fieldsets'] for field in fieldset['fields'] if field['name'] == 'document')
+        self.assertTrue(document['errors'])
+        self.assertEqual(self.client.post(url, self.data()).status_code, 302)
+        self.assertEqual(OpeningBalance.objects.count(), 1)
+
     def test_the_form_says_what_is_wrong(self):
         self.client.force_login(self.owner)
         response = self.client.post(reverse('farm:opening_balance_create'), self.data(day=self.day(40).isoformat()))

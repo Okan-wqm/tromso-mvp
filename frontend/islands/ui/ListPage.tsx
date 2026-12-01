@@ -32,6 +32,9 @@ export interface ListCell {
   /** chips after the text (a "Platform admin" mark), each a word of its own */
   chips?: { kind: ChipKind; text: string }[];
   sub?: string[];
+  /** a line of its own under the sub-lines, in its kind's tone: the value that decided a water value's status
+   *  ("worst 20.0 · sample": REVIEW-FINAL-5 F5-6) */
+  alert?: { kind: ChipKind; text: string };
   /** a share drawn as a bar with the share in words beside it (a unit's capacity), under the text and its sub-lines */
   gauge?: GaugeProps | null;
   /** a closed disclosure in place of the text: its summary, and its lines shown when opened (a dead letter's payload) */
@@ -158,7 +161,8 @@ export function Cell({ cell }: { cell: ListCell }) {
     : cell.href ? <a href={cell.href}>{cell.text}</a> : cell.figure ? <span className="ui-readout">{cell.text}</span> : cell.text;
   const chips = cell.chips?.map((each) => <Chip key={each.text} kind={each.kind}>{each.text}</Chip>);
   const sub = cell.sub && cell.sub.length ? cell.sub.join(' · ') : undefined;
-  const lines = <CellLines strong={Boolean(cell.strong)} main={chips && chips.length ? <>{main} {chips}</> : main} sub={sub} />;
+  const said = <CellLines strong={Boolean(cell.strong)} main={chips && chips.length ? <>{main} {chips}</> : main} sub={sub} />;
+  const lines = cell.alert ? <>{said}<span className="ui-cell-sub ui-cell-alert" data-tone={cell.alert.kind}>{cell.alert.text}</span></> : said;
   const more = cell.more ? <Disclosure details={cell.more} className="ui-cell-details ui-cell-more" /> : null;
   if (cell.pips) return <><Pips {...cell.pips} />{lines}{more}</>;
   if (!cell.gauge) return more ? <>{lines}{more}</> : lines;

@@ -12,7 +12,7 @@ therefore reports to a monitor **outside** the server, which alerts a person. `d
 | The scheduled jobs | `jobs.sh health` (the jobs service's health check; the heartbeat reads it too, so a failing job is named at once) | a job's last run failed, **by name** (`sensor_broker_sync`, `generate_tasks`, `close_probe_days`, `sensors_housekeeping`, `clearsessions`), with how (its exit, or its time limit `JOBS_TIMEOUT_SECONDS`, 300 s, up) and when; or the loop has not come round for `JOBS_STALE_SECONDS` (600 s) |
 | The alarms | `manage.py alarm_worker_health` (the alarms service's health check; the heartbeat reads it too) | the alarm worker stopped, no pass of it within its `stale_after` (45 s), its steps fail, its notifications not gone through, or a critical notification cannot be delivered: what the pages say ("The alarms are NOT being checked ..."). And its dead man: `scripts/heartbeat.sh` says when `ALARM_DEADMAN_URL` is unset, a failure from go-live on (`HEARTBEAT_REQUIRE_DEADMAN=1`) |
 | A catch-up of the probe days | `scripts/heartbeat.sh` | one under way (the jobs stopped for a while; its withdrawals wait meanwhile) for more than `HEARTBEAT_CATCHUP_HOURS` (6): it is not getting through |
-| Messages the ingest alone holds | `scripts/heartbeat.sh` (the ingest's `/healthz`, asked inside its container) | a message kept from a broker session the broker discarded was lost before it was written since the ingest started (`kept_lost`: a gap in the readings no broker redelivers; the ingest's log says when, with an ERROR line; a restart of the ingest clears the count). Kept messages still waiting to be written (`stripped`) are said as a warning on a green heartbeat: do not stop or restart the ingest then |
+| Messages the ingest alone holds | `scripts/heartbeat.sh` (the ingest's status rows, `sensors_ingest_status`, and the acknowledgements, `sensors_kept_loss_acks`) | a message kept from a broker session the broker discarded was lost before it was written, and nobody has acknowledged it yet: a gap in the readings no broker redelivers. The count is kept across the ingest's restarts and crashes (a process that died with kept messages waiting has them counted lost at its next start), so neither a restart nor the clock clears it: a person does, once the gap is looked at, on the page the Sensors overview's tile leads to ("Messages lost while only the ingest held them", Connections: Edit) or with `dc run --rm manage python manage.py ack_kept_loss --by <user>` (logged); a later loss fails it again. The ingest's log names each loss (an ERROR line with `kept_lost`). It is said on a monitor check of its own (`HEARTBEAT_KEPT_LOSS_URL`, below), so while it fails a new failure of any other check is still alerted on the main one. Kept messages still waiting to be written are said on a line of their own as a warning, in every case (and as unknown when the ingest's newest status is more than 90 s old): do not stop or restart the ingest then |
 | TimescaleDB's own jobs | `scripts/heartbeat.sh` | a job of the database's scheduler (the readings' and the rollups' compression, the rollups' refresh) failed its last run, was switched off, is more than `HEARTBEAT_JOB_LATE_MINUTES` (60) past its start (the scheduler is not running: out of background workers, [upgrade.md](upgrade.md)), or has been running for longer than that (a run that hangs, or one cut off without a word: the backup role cannot tell them apart, and a run of the last minutes is never called late). The disk budget depends on them |
 | Backups | `agent.sh health` (the backup service's health check) | a dump, base backup or ship failed last or is overdue; the weekly check or the retention failed; **the database's WAL archiver is failing** (`pg_stat_archiver`); a ship found a WAL segment shorter than 16 MiB; **the owner's monthly prune is overdue** (`prunecheck`) |
 | The disk | `scripts/heartbeat.sh` | the disk Docker keeps the volumes on is over `HEARTBEAT_DISK_PERCENT` (80 %): the database and the WAL archive stop when it is full |
@@ -25,21 +25,47 @@ therefore reports to a monitor **outside** the server, which alerts a person. `d
 
 ## The heartbeat
 
-`deploy/scripts/heartbeat.sh` runs every 5 minutes on the host, checks all of the above and:
+`deploy/scripts/heartbeat.sh` runs every 5 minutes on the host, checks all of the above and pings an outside monitor.
+It has two checks there:
 
-- all well: requests `HEARTBEAT_URL`; the monitor alerts when these requests **stop** (a dead-man switch: a dead
-  server, a dead network, a stopped Docker or a broken script all end them);
-- something wrong: requests `HEARTBEAT_FAIL_URL` at once, with the failing lines as the body.
+- **the main check**: all well, it requests `HEARTBEAT_URL`, and the monitor alerts when these requests **stop** (a
+  dead-man switch: a dead server, a dead network, a stopped Docker or a broken script all end them); something wrong,
+  it requests `HEARTBEAT_FAIL_URL` at once, with the failing lines as the body and, last, a line naming every failing
+  check (`heartbeat: failing: jobs close_probe_days, sensors silence`). Every check has a name of its own (the words
+  before the first ":" of its line: `service <name>`, `jobs <job>`, `jobs loop`, `alarms worker`, `alarms dead man`,
+  `sensors silence`, `too old`, ...).
+- **the kept loss's own check**: the messages lost while only the ingest held them are the one failure held on purpose
+  until a person acknowledges it (above). With `HEARTBEAT_KEPT_LOSS_URL` and `HEARTBEAT_KEPT_LOSS_FAIL_URL` both set it
+  is said there, success or failure at every run, and never fails the main check, so a held loss can never hide another
+  failure (REVIEW-followups-3 F3-1). Without them (or with one of the two) the loss fails the main check: the safe side,
+  but then one unacknowledged loss keeps the main check down and a later failure of anything else alerts nobody. **Set
+  both before go-live** (GO-LIVE-CHECKLIST.md).
+
+Nothing pings up and then down to alert again: a monitor can deliver the two notices out of order, close an incident
+someone is working on, or count the "up" as a recovery (REVIEW-followups-3 F3-1).
 
 The requests go from the server straight to the monitor: not through the proxy, not through Cloudflare, so an outage
-of either is reported too. Any monitor with heartbeat ("cron job") checks works (a hosted one such as healthchecks.io,
-or a self-hosted one on another machine, e.g. Uptime Kuma); pick one outside the farm's own network and hosting.
-Its alerts go to two people by two channels (e-mail and SMS or a phone app).
+of either is reported too. Pick a monitor outside the farm's own network and hosting. Its alerts go to two people by two
+channels (e-mail and SMS or a phone app).
+
+**Monitors, as they are known to work** (from their own documentation and source, REVIEW-followups-3):
+
+| Monitor | Success address | Failure address | The body (failing lines) | For the kept-loss check |
+|---|---|---|---|---|
+| healthchecks.io (hosted, or self-hosted) | `https://hc-ping.com/<uuid>` | `https://hc-ping.com/<uuid>/fail` | shown in the alert and the check's log | yes: a second check, its own uuid |
+| Uptime Kuma (push monitor, self-hosted on another machine) | `https://<kuma>/api/push/<token>?status=up&msg=OK` | `https://<kuma>/api/push/<token>?status=down&msg=heartbeat%20failing` (no `/fail` path) | not read: only `msg` is shown, so say which check in it | yes: a second push monitor, its own token |
+| UptimeRobot heartbeat | its one URL | none | none | **no**: no failure address, so it cannot say a held loss apart from a dead server; usable for the main check only as a dead man (a failure is then said only when the pings stop) |
+
+**For the pilot: healthchecks.io**, two checks in one project (`<farm> server` and `<farm> kept loss`), period 5
+minutes, grace 10 minutes, each with e-mail to two people and SMS or the phone app to one. It takes the `/fail`
+addresses and shows the failing lines.
 
 ```
 # farm.env
-HEARTBEAT_URL=https://<monitor>/ping/<check id>
-HEARTBEAT_FAIL_URL=https://<monitor>/ping/<check id>/fail
+HEARTBEAT_URL=https://hc-ping.com/<uuid of the server check>
+HEARTBEAT_FAIL_URL=https://hc-ping.com/<uuid of the server check>/fail
+HEARTBEAT_KEPT_LOSS_URL=https://hc-ping.com/<uuid of the kept-loss check>
+HEARTBEAT_KEPT_LOSS_FAIL_URL=https://hc-ping.com/<uuid of the kept-loss check>/fail
 HEARTBEAT_DISK_PERCENT=80
 HEARTBEAT_CERT_DAYS=21
 HEARTBEAT_JOB_LATE_MINUTES=60
@@ -52,14 +78,12 @@ HEARTBEAT_TOO_OLD_MINUTES=60
 Every call the heartbeat makes into the stack (a container's verdict, a query) has a minute: one that does not answer
 is that check's own failure line ("no answer within 60 s"), so a hung `docker compose exec` never silences the rest.
 
-The monitor's check: period 5 minutes, grace 10 minutes.
-
 A red heartbeat's lines, as the monitor receives them, name what failed. Two of them in the same run are one cause
 seen twice, e.g. while a job keeps failing:
 
 ```
 FAIL  service jobs: running unhealthy 0
-FAIL  jobs: failing: sensor_broker_sync: exit 1, at 2026-11-28T10:15:02Z
+FAIL  jobs sensor_broker_sync: exit 1, at 2026-11-28T10:15:02Z
 ```
 
 The jobs' line comes at once, the service's after its health check has looked three times (about three minutes).
@@ -74,10 +98,12 @@ once a day) and its line goes once a run passes; the other jobs go on meanwhile.
 raised only when a single day takes longer than it: it closes a day per transaction and stops beginning days at four
 fifths of it, so a long catch-up goes on at the next run where this one stopped ("N days left for the next run"). It
 names each day before it begins ("closing <clock> <day> ...") and its time after ("done in 0.2 s", and the slowest
-step at the end), and a time-out of it is followed by `jobs: close_probe_days: the step it was in ... never gets
-through: raise JOBS_TIMEOUT_SECONDS`: a day cut by the limit is rolled back and begun again at every turn. However a
-catch-up is cut (its budget, a failing step, a stop of the container, a kill), the days it began with and the
-withdrawals as they stood then are kept with its first step and judged against until those days are closed, so it
+step at the end), and says "waiting for the closing's lock" before it waits for another closing. A time-out of it is
+followed by `jobs: close_probe_days: its last line above says where it was cut`: a "closing ..." with no "done in" is
+a day cut by the limit, rolled back and begun again at every turn (raise `JOBS_TIMEOUT_SECONDS`); a wait for the lock
+is another closing holding it. However a catch-up is cut (its budget, a failing step, a stop of the container, a
+kill), the days it began with and the withdrawals as they stood then are kept with its first step and judged against
+until those days are closed, so it
 never ends a withdrawal earlier than the run that began it would have, had it closed every day then, followed by the
 normal closings; its withdrawals wait meanwhile, and a floor a person lifts during it is set again by its next step
 (README, Operations › Health, degree-days). A catch-up whose clock no place is on any more (a site's time zone changed

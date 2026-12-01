@@ -212,41 +212,26 @@ pub async fn run(opts: Options, mut shutdown: watch::Receiver<bool>) -> Result<(
             }
         }
     }
-    // clean stop, within one deadline (STOP_BUDGET, REVIEW-impl-7 I7-2): first the messages kept from a session the
-    // broker discarded, whose only copy is the ingest's, are given time to be written (REVIEW-impl-6 I6-3; counted until
-    // their batch is committed, I7-1), unless the writer is gone and nothing can be written (I7-6); then readers stop
-    // queueing, the writer commits and acknowledges what is queued, then DISCONNECT on every session at once
-    let deadline = Instant::now() + STOP_BUDGET;
-    let unwritten = if writer_gone {
-        shared.stripped.load(Ordering::SeqCst)
-    } else {
-        wait_kept(&shared, KEPT_WAIT.min(share(deadline, Instant::now(), DISCONNECT_TIME))).await
-    };
-    if unwritten > 0 {
-        tracing::warn!(
-            unwritten,
-            "messages kept from a discarded broker session not written within the wait: those still parked are lost with the stop, those queued go with the final commit"
-        );
-    }
-    shared.stopping.store(true, Ordering::SeqCst);
-    let _ = wstop.send(true);
-    let writer_time = share(deadline, Instant::now(), DISCONNECT_TIME);
-    if tokio::time::timeout(writer_time, writer).await.is_err() {
-        tracing::error!(
-            seconds = writer_time.as_secs(),
-            "writer did not stop within its share of the stop's budget: what it had not committed is not acknowledged (the broker redelivers it; kept messages among it are lost)"
-        );
-    }
     let readers: Vec<Reader> = sup.readers.drain().map(|(_, r)| r).collect();
-    let disconnect_time = share(deadline, Instant::now(), Duration::ZERO).max(Duration::from_millis(100));
-    futures_util::future::join_all(readers.into_iter().map(|r| r.disconnect(disconnect_time))).await;
+    let stopping = || {
+        shared.stopping.store(true, Ordering::SeqCst);
+        let _ = wstop.send(true);
+    };
+    let report = stop_within(
+        &shared,
+        writer_gone,
+        stopping,
+        writer,
+        readers.into_iter().map(|r| move |time: Duration| r.disconnect(time)).collect(),
+    )
+    .await;
     if let Some(h) = http_task {
-        let _ = tokio::time::timeout(share(deadline, Instant::now(), Duration::ZERO), h).await;
+        let _ = tokio::time::timeout(share(report.deadline, Instant::now(), Duration::ZERO), h).await;
     }
     let kept_lost = shared.kept_lost.load(Ordering::SeqCst);
     if kept_lost > 0 {
         tracing::error!(
-            kept_lost,
+            kept_lost_total = kept_lost,
             "messages kept from a discarded broker session were lost before they were written since the ingest started (their only copy): a gap in the readings"
         );
     }
@@ -257,6 +242,59 @@ pub async fn run(opts: Options, mut shutdown: watch::Receiver<bool>) -> Result<(
         "stopped"
     );
     Ok(())
+}
+
+/// What the clean stop did: its deadline, the kept messages still not written when the writer was told to stop, and
+/// whether the writer outlived its share.
+#[derive(Debug)]
+pub struct StopReport {
+    pub deadline: Instant,
+    pub unwritten: u64,
+    pub writer_timed_out: bool,
+}
+
+/// The clean stop, in order, within one deadline (STOP_BUDGET, REVIEW-impl-7 I7-2), apart from what it stops so that
+/// its order and its shares are tested (REVIEW-followups-1 F1-4): first the messages kept from a session the broker
+/// discarded, whose only copy is the ingest's, are given time to be written (REVIEW-impl-6 I6-3; counted until their
+/// batch is committed, I7-1), unless the writer is gone and nothing can be written (I7-6); then `stop_writer` (readers
+/// stop queueing, the writer commits and acknowledges what is queued), the writer awaited for the deadline less the
+/// DISCONNECTs' share; then each reader's DISCONNECT, all at once, with what is left.
+async fn stop_within<W, R, F>(
+    shared: &Shared,
+    writer_gone: bool,
+    stop_writer: impl FnOnce(),
+    writer: W,
+    readers: Vec<R>,
+) -> StopReport
+where
+    W: Future,
+    R: FnOnce(Duration) -> F,
+    F: Future<Output = ()>,
+{
+    let deadline = Instant::now() + STOP_BUDGET;
+    let unwritten = if writer_gone {
+        shared.stripped.load(Ordering::SeqCst)
+    } else {
+        wait_kept(shared, KEPT_WAIT.min(share(deadline, Instant::now(), DISCONNECT_TIME))).await
+    };
+    if unwritten > 0 {
+        tracing::warn!(
+            unwritten,
+            "messages kept from a discarded broker session not written within the wait: those still parked are lost with the stop, those queued go with the final commit"
+        );
+    }
+    stop_writer();
+    let writer_time = share(deadline, Instant::now(), DISCONNECT_TIME);
+    let writer_timed_out = tokio::time::timeout(writer_time, writer).await.is_err();
+    if writer_timed_out {
+        tracing::error!(
+            seconds = writer_time.as_secs(),
+            "writer did not stop within its share of the stop's budget: what it had not committed is not acknowledged (the broker redelivers it; kept messages among it are lost)"
+        );
+    }
+    let disconnect_time = share(deadline, Instant::now(), Duration::ZERO).max(Duration::from_millis(100));
+    futures_util::future::join_all(readers.into_iter().map(|r| r(disconnect_time))).await;
+    StopReport { deadline, unwritten, writer_timed_out }
 }
 
 #[cfg(test)]
@@ -307,5 +345,79 @@ mod tests {
         let deadline = now + STOP_BUDGET;
         assert_eq!(share(deadline, now, DISCONNECT_TIME), STOP_BUDGET - DISCONNECT_TIME);
         assert_eq!(share(deadline, deadline, DISCONNECT_TIME), Duration::ZERO, "past the deadline: nothing");
+    }
+
+    /// What one run of `stop_within` did, each moment counted from its start: when the writer was told to stop, and
+    /// (start, time given) of each DISCONNECT.
+    #[derive(Default)]
+    struct Seen {
+        writer_told: Option<Duration>,
+        disconnects: Vec<(Duration, Duration)>,
+    }
+
+    /// Runs the stop with a writer that takes `writer` (None: never ends) and three readers whose DISCONNECT takes 2 s.
+    async fn stop_with(stripped: u64, writer_gone: bool, writer: Option<Duration>) -> (Seen, StopReport, Duration) {
+        let shared = Shared::default();
+        shared.stripped.store(stripped, Ordering::SeqCst);
+        let began = Instant::now();
+        let seen = Arc::new(std::sync::Mutex::new(Seen::default()));
+        let told = seen.clone();
+        let writer = async move {
+            match writer {
+                Some(d) => tokio::time::sleep(d).await,
+                None => std::future::pending().await,
+            }
+        };
+        let readers: Vec<_> = (0..3)
+            .map(|_| {
+                let seen = seen.clone();
+                move |time: Duration| async move {
+                    seen.lock().unwrap().disconnects.push((began.elapsed(), time));
+                    tokio::time::sleep(Duration::from_secs(2).min(time)).await;
+                }
+            })
+            .collect();
+        let report = stop_within(
+            &shared,
+            writer_gone,
+            || told.lock().unwrap().writer_told = Some(began.elapsed()),
+            writer,
+            readers,
+        )
+        .await;
+        let took = began.elapsed();
+        let seen = std::mem::take(&mut *seen.lock().unwrap());
+        (seen, report, took)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_stop_disconnects_every_reader_at_once_with_what_is_left_of_its_one_deadline() {
+        // REVIEW-followups-1 F1-4: the order and the shares of `run`'s stop, run here (they were only constants)
+        let (seen, report, took) = stop_with(0, false, Some(Duration::from_secs(1))).await;
+        assert_eq!(seen.writer_told, Some(Duration::ZERO), "nothing kept: no wait before the writer");
+        assert_eq!(seen.disconnects, vec![(Duration::from_secs(1), STOP_BUDGET - Duration::from_secs(1)); 3]);
+        assert_eq!(took, Duration::from_secs(3), "the DISCONNECTs together, not one after another");
+        assert_eq!((report.unwritten, report.writer_timed_out), (0, false));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_writer_that_does_not_stop_gets_the_budget_less_the_disconnects() {
+        let (seen, report, took) = stop_with(0, false, None).await;
+        let writer_share = STOP_BUDGET - DISCONNECT_TIME;
+        assert_eq!(seen.disconnects, vec![(writer_share, DISCONNECT_TIME); 3]);
+        assert!(report.writer_timed_out);
+        assert!(took <= STOP_BUDGET, "{took:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn kept_messages_are_waited_for_first_unless_the_writer_is_gone() {
+        let (seen, report, took) = stop_with(2, false, None).await;
+        assert_eq!(seen.writer_told, Some(KEPT_WAIT));
+        assert_eq!(seen.disconnects, vec![(STOP_BUDGET - DISCONNECT_TIME, DISCONNECT_TIME); 3]);
+        assert_eq!(report.unwritten, 2);
+        assert!(took <= STOP_BUDGET, "{took:?}");
+        let (seen, report, _) = stop_with(2, true, Some(Duration::from_secs(1))).await;
+        assert_eq!(seen.writer_told, Some(Duration::ZERO), "the writer is gone: nothing can be written, no wait");
+        assert_eq!(report.unwritten, 2);
     }
 }

@@ -232,7 +232,8 @@ class StorageMigrationTests(TransactionTestCase):
         self.assertEqual(rows("SELECT job_id FROM timescaledb_information.jobs WHERE proc_name = 'policy_retention' "
                               "AND hypertable_name = 'sensors_reading'"), [])
         self.assertEqual(storage.problems(), [])
-        self.assertEqual(one('SELECT schema_version FROM sensors_contract'), 2)
+        # 0017 made the contract 2; the latest migration's is 3 (sensors 0021: the ingest's kept messages)
+        self.assertEqual(one('SELECT schema_version FROM sensors_contract'), 3)
         self.assertEqual(one('SELECT count(*) FROM sensors_reading WHERE channel_no = 424244'), 1)
 
     def test_going_back_never_puts_the_retention_policy_back(self):

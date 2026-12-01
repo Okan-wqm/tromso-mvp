@@ -128,7 +128,7 @@ class DeviceState(models.Model):
 
 class IngestStatus(models.Model):
     """The ingest service's heartbeat per connection: whether it is connected to the broker, how many messages wait,
-    when it last committed. The Sensors overview says from it whether the ingest is alive."""
+    when it last committed, what it could not keep. The Sensors overview says from it whether the ingest is alive."""
 
     connection_id = models.UUIDField(_('Connection'), primary_key=True)
     heartbeat_at = models.DateTimeField(_('Heartbeat at'))
@@ -138,15 +138,51 @@ class IngestStatus(models.Model):
     last_commit_at = models.DateTimeField(_('Last commit at'), null=True)
     qos0_dropped = models.BigIntegerField(_('QoS 0 messages dropped on a full queue'), db_default=0)
     poison_total = models.BigIntegerField(_('Messages the database refused'), db_default=0)
+    # Messages kept from a broker session the broker discarded (the ingest's only copy; sensors-ingest `service::Kept`),
+    # each the ingest-wide figure, the same on every connection's row (read with max, as qos0_dropped and poison_total):
+    # how many wait to be written now, how many were lost before they were written since the installation (carried over
+    # the ingest's restarts, an unclean end's waiting ones counted lost at the next start) and when that count last grew
+    # (REVIEW-followups-1 F1-1; contract version 3).
+    kept_unwritten = models.BigIntegerField(_('Kept messages not written yet'), db_default=0)
+    kept_lost = models.BigIntegerField(_('Messages lost while only the ingest held them'), db_default=0)
+    kept_lost_at = models.DateTimeField(_('Last such message lost at'), null=True)
 
     class Meta:
         db_table = 'sensors_ingest_status'
         verbose_name = _('ingest status')
         verbose_name_plural = _('ingest statuses')
-        constraints = [models.CheckConstraint(condition=Q(queue_depth__gte=0), name='chk_sensors_ingest_status_queue')]
+        constraints = [models.CheckConstraint(condition=Q(queue_depth__gte=0), name='chk_sensors_ingest_status_queue'),
+                       models.CheckConstraint(condition=Q(kept_unwritten__gte=0, kept_lost__gte=0),
+                                              name='chk_sensors_ingest_status_kept')]
 
     def __str__(self):
         return str(self.connection_id)
+
+
+class KeptLossAck(models.Model):
+    """A person's acknowledgement of the messages lost while only the ingest held them (`IngestStatus.kept_lost`, the
+    ingest-wide total since the installation): the total they looked at, who and when. The farm server's heartbeat fails,
+    and the Sensors overview's tile is critical, while the ingest's total is above the last acknowledged one
+    (deploy/scripts/heartbeat.sh; REVIEW-followups-2 F2-1): a loss is cleared by a person, never by the clock or a
+    restart. Written by sensors.services.ack_kept_loss (the page the tile leads to, manage.py ack_kept_loss), logged;
+    never changed, never deleted. Django's own: the ingest never reads it."""
+
+    id = models.BigAutoField(primary_key=True)
+    total = models.BigIntegerField(_('Messages lost, acknowledged up to'))
+    acknowledged_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL,
+                                        related_name='+', verbose_name=_('Acknowledged by'))
+    acknowledged_at = models.DateTimeField(_('Acknowledged at'), auto_now_add=True)
+
+    class Meta:
+        db_table = 'sensors_kept_loss_acks'
+        ordering = ['-id']
+        verbose_name = _('acknowledged loss of kept messages')
+        verbose_name_plural = _('acknowledged losses of kept messages')
+        default_permissions = ()             # written by its service only, under Connections: Edit
+        constraints = [models.CheckConstraint(condition=Q(total__gte=1), name='chk_sensors_kept_loss_acks_total')]
+
+    def __str__(self):
+        return f'{self.total} · {self.acknowledged_at:%Y-%m-%d %H:%M}'
 
 
 class DeadReason(models.TextChoices):

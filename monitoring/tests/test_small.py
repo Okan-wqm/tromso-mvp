@@ -35,8 +35,12 @@ SMALL = {'mode': 'small'}
 # water history (Tank › Water, monitoring/_water_link.html: the address, the chart icon and its name, about 320 bytes;
 # T-02 here weighed 7,033 with it). Raised by 100 on 2026-11-24 (review round 2, B2): the saturation beside a label and
 # the reason's figure and bound in slots of their own, named so the page test can hold them whole (T-02: 7,248 before
-# the dot went back into the saturation's own span).
-SMALL_CARD_BYTES = 7300
+# the dot went back into the saturation's own span). Raised by 200 on 2026-11-29 (REVIEW-FINAL F2, F6): the folded
+# alerts' words a link to the unit's page (its address, about 100 bytes) and a water reason in its parts, the name and
+# the value in spans of their own (T-02 here weighed 7,445 with them). Raised by 300 on 2026-11-29 (the owner's TT-01
+# decision, REVIEW-FINAL-2 N1): the value another fresh value decided, said in sight, the line under each figure in its
+# parts (T-02 weighed 7,612 with them).
+SMALL_CARD_BYTES = 7800
 
 
 def card_of(html, unit):
@@ -206,7 +210,9 @@ class SmallCardTests(SmallCase):
         self.assertEqual(first.attrs['title'], 'Dissolved oxygen (mg/L O₂): Critical')
         self.assertTrue(text(first).startswith('O₂ (mg/L) 5.00 · critical limit 6.00'))
         self.assertIn('tw:text-crit-text', first.classes)
-        self.assertIn('+1', text(more))
+        # (an alert it folds is said in words, in its tone: never a bare "+1", in the classic look too)
+        self.assertIn('1 more alert', text(more))
+        self.assertIn('is-alert', more.classes)
         self.assertEqual(more.attrs['title'], 'pH (NBS scale): Critical')
         # every reason is on the card in full, for a screen reader and a pointer; none is only a count
         for reason in read.cards([self.t2], self.reader, read.resolve.Choice(view=builtin.SMALL))[0].state.reasons:

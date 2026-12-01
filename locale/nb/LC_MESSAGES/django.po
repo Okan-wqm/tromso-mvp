@@ -633,6 +633,12 @@ msgstr[0] "%(count)s medlem"
 msgstr[1] "%(count)s medlemmer"
 
 #, python-format
+msgid "%(count)s more alert"
+msgid_plural "%(count)s more alerts"
+msgstr[0] "%(count)s varsel til"
+msgstr[1] "%(count)s varsler til"
+
+#, python-format
 msgid "%(count)s more sampling point on Water chemistry"
 msgid_plural "%(count)s more sampling points on Water chemistry"
 msgstr[0] "%(count)s prøvepunkt til under Vannkjemi"
@@ -3747,6 +3753,9 @@ msgstr "Alarmer"
 
 msgid "Alarms in the flood message"
 msgstr "Alarmer i flommeldingen"
+
+msgid "Alerts"
+msgstr "Varsler"
 
 msgid "Alive"
 msgstr "I live"
@@ -11011,6 +11020,9 @@ msgstr "Ingen kanaler ennå: legg dem til på Kanaler-siden."
 msgid "No chart"
 msgstr "Ingen diagram"
 
+msgid "No chart: there is no fish in this unit."
+msgstr "Ingen diagram: det er ingen fisk i denne enheten."
+
 msgid "No check"
 msgstr "Ingen kontroll"
 
@@ -11116,6 +11128,9 @@ msgstr "Ingen fil"
 msgid "No file."
 msgstr "Ingen fil."
 
+msgid "No fish"
+msgstr "Ingen fisk"
+
 #, python-format
 msgid ""
 "No fish are in %(unit)s, and none were in it in the last %(days)s day: there is nothing to record"
@@ -11156,6 +11171,9 @@ msgstr "Det er ingen fisk av %(batch)s å veie i %(unit)s %(date)s."
 #, python-format
 msgid "No fish of %(batch)s are in %(unit)s on %(date)s."
 msgstr "Det er ingen fisk av %(batch)s i %(unit)s %(date)s."
+
+msgid "No fish: nothing to dose."
+msgstr "Ingen fisk: ingenting å dosere."
 
 msgid "No flip link"
 msgstr "Ingen byttelenke"
@@ -11346,10 +11364,6 @@ msgstr "Ingen rader samsvarer."
 #, python-format
 msgid "No rows match. <a href=\"%(url)s\">Clear the search and filters</a>."
 msgstr "Ingen rader samsvarer. <a href=\"%(url)s\">Fjern søket og filtrene</a>."
-
-#, python-format
-msgid "No safe zone: %(why)s"
-msgstr "Ingen trygg sone: %(why)s"
 
 msgid "No samples match these filters."
 msgstr "Ingen prøver samsvarer med disse filtrene."
@@ -16058,6 +16072,9 @@ msgstr ""
 "Alarmene ble ikke sjekket fra %(start)s til %(end)s (alarmtjenesten kjørte ikke): ingen alarm ble"
 " utløst og ingen ble varslet i den tiden. Se på anleggets verdier fra den tiden."
 
+msgid "The alerts could not be read."
+msgstr "Varslene kunne ikke leses."
+
 msgid ""
 "The amount of a medicinal treatment is the amount used of the product; Mattilsynet asks for the "
 "amount of the active substance: confirm which it wants."
@@ -18755,6 +18772,9 @@ msgstr "Dagens rasjon"
 
 msgid "Tone"
 msgstr "Farge"
+
+msgid "Too full to show all it says: open the unit’s page"
+msgstr "For fullt til å vise alt: åpne enhetens side"
 
 msgid "Too many mails are waiting to be sent."
 msgstr "For mange e-poster venter på å bli sendt."
@@ -22610,6 +22630,10 @@ msgstr "regnet ut fra prøven"
 
 msgid "worked out from the sensors"
 msgstr "beregnet fra sensorene"
+
+#, python-format
+msgid "worst %(value)s · %(source)s"
+msgstr "verst %(value)s · %(source)s"
 
 msgid "yes"
 msgstr "ja"

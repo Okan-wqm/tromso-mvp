@@ -809,7 +809,8 @@ data share one, and those with a value no limit judges another. The server caps 
 silently. The short form of a reason is its `Brief` (`read.brief_of`): the water's own answer to "which value is past
 which bound" (`farm.water.read.crossed`, `evaluate.crossed`: the bound `judge` judged it by, the worse fresh value when
 that decided the status, the oxygen's other unit when a row on that unit judged it), never a second judgement; a reason
-that is not a value against a bound is said whole. A value worked out (the oxygen in its other unit, the NH₃-N) is judged
+that is not a value against a bound is said whole. A reason whose short form would repeat another's word for word (the oxygen's % judged through its mg/L
+row: one quantity, the same crossing) is said whole, so a card never says one figure and bound twice (`read._alerts`). A value worked out (the oxygen in its other unit, the NH₃-N) is judged
 unrounded (`Reading.exact`) and shown at its parameter's decimals, so a true 59.988 % of saturation, critical against 60.0,
 is shown 60.0; a sentence that sets such a value beside its bound never reads as on it or inside it: where the shown value
 would, it says the exact value with the fewest extra decimals that read past ("O₂ (%) 59.99 < critical limit 60.0"; at
@@ -900,12 +901,21 @@ updated), an optional one says "Could not be read: Tasks" on the frame, where no
 
 **In the new look** (`?ui=next`, see The new look; 2026-11-24). The same page, the same card read (`read.cards`,
 `_ladder`, `water_rungs`), the same templates, fragment, pane and polls (poll.ts's start-up gate, the merge by key, the
-announcer). A fitted card (Small, Big, the pane's, a wall's) is the same markup in both looks, byte for byte; a card that
+announcer). A fitted card (Small, Big, the pane's, a wall's) is the same markup in both looks, byte for byte (but an empty
+unit's Big card, which says more in the new look, the other points' ages, the chart's frame, a stop of the keyboard,
+and a full-height card's region of reasons and the chart's least height: below); a card that
 FLOWS (Simple, every unit's default; Detailed; Operator view; a farm's template without a measure) is the design's card
 in the new look (2026-11-25: the owner saw "the old cards"): `templates/monitoring/_card.html` includes
 `monitoring/_card_next.html` in its place when `UI_NEXT` (`core.ui.is_next`, which `monitoring/views.py` gives the
-fragment and the pane; the page has it from the context processor), and the classic card is untouched by it
-(`scripts/classic_snapshot.py --monitoring` renders every screen's classic cards, the page and the pane in three languages
+fragment and the pane; the page has it from the context processor), and the classic card is untouched by it, but for
+deliberate changes for safety (the coordinator's rules of 2026-11-28 and REVIEW-FINAL, which beat "classic
+unchanged"; the classic look is the default, and a wall nobody can hover is one): a Small card that folds alerts says
+"N more alerts" in words, bold and in the card's tone, as a link to the unit's page, where it said a grey "+N"
+(`monitoring/tests/golden_cards.json` recorded again for those lines only); a Small card's water reason is its parts,
+the parameter's name and the point the ones that give way on a wall (F6); and a full-height card drawn at the size of
+its place (a wall, the pane) folds its reasons, holds them in a region of lines and lets its chart give way, as the new
+look's does (F10: the classic card ran a long reason past its edge and pushed its grid). The wall's alarm notices are
+one size in both looks (`scripts/classic_snapshot.py --monitoring` renders every screen's classic cards, the page and the pane in three languages
 to compare before and after a change; `monitoring/tests/test_golden.py` holds the classic card to its golden file). The
 design's card is the same frame and the same widgets in the same reading order on the same grid; a widget keeps its
 classic markup there, restyled, unless the design draws it otherwise (`render.WidgetView.next_renderer`, `render.NEXT_LOOK`:
@@ -936,30 +946,143 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
 - **One size per mode** (owner, 2026-11-24: "a card grows taller when a warning appears"). The Small card on the desk page
   is the design's: a regular grid of equal cards (three to a row at 1440 px: at four the oxygen's saturation beside its
   label was cut; four at 1920), with fixed slots: the head (the code, the name cut with an ellipsis and whole in its
-  title, the state's glyph and word, never cut), TWO lines of reason (the first in short and "+N"; the reason's figure
+  title, the state's glyph and word, never cut), TWO lines of reason (the worst first in short, then how many more:
+  "4 more alerts" in words, bold, in the card's tone, for a critical, warning or no-recent-data card, a link to the
+  unit's page (the coordinator's rules of 2026-11-28: a Small card never hides that alerts exist, IN BOTH LOOKS: the
+  classic look is the default and a wall nobody can hover is one; `render.fold`, the same rule as the Big card's; in
+  Turkish "alarm", never the warning's word: REVIEW-FINAL F3), "+N" for notes; a water reason in its parts, so on a
+  wall's one line the parameter's name and the point give way, never the value or the bound (F6); the reason's figure
   and the bound it is past never cut, its own words past two lines end in an ellipsis; every reason in full in its title,
   for a screen reader, in the band's chips and on the pane's card; the fish line where there is no reason), the link to
   the water at its end, then the four cells (a label of two lines, its name and "old" then the oxygen's saturation, a
   figure in a slot of its own in `_value_fit.html`: only the name gives way, whole in its title; the figure never cut,
   sized to its cell; where it came from and how old, cut with an ellipsis and whole in its title). The pH window is not in the design's Small card: it stays in the markup and on the wall, in the pane and
   on the Big screen. An empty unit's card says the unit in four cells (status, volume, max density, max biomass:
-  `monitoring/_empty_cells.html`). Big cards on a desk (from 1100 px) are each at the Big template's proportion, as in the
-  pane; the cards that flow (Simple, Detailed, Operator view) are as tall as the longest of them (rows of one fraction:
+  `monitoring/_empty_cells.html`). A grid with Big cards (the Big screen, a board that mixes them) is rows each as high as
+  their own cards, a stocked unit's Big cards of a row one size (below); the cards that flow (Simple, Detailed, Operator view) are as tall as the longest of them (rows of one fraction:
   nothing of a longer card is cut), their foot at the bottom, wherever they stand side by side (from 640 px; on a
   phone each card is as tall as what it says). On a wall the cards are the fitted ones, sized by the slot rule.
 - **The toolbar and the band**: on the desk page the search first, the filters named for a screen reader only (each
   select says its choice: "No board", "All sites"), the wall's buttons at the end (a wall keeps its own toolbar, the two
   buttons fixed at the band's end: the page test checks that nothing lies over the band, a state word or the buttons); the band a plate on the desk page with the switch of
   the cards as a segmented control on the right, the current one bold and underlined, not only tinted.
-- **The Big card's boxes** (dosing, other points, stock) say their names where their place has the room
-  (`render._titled`, from the validator's `fitted_place`).
+- **The Big card** (2026-11-27: the owner saw the Big cards still in the classic style; the weak points closed after the
+  review, REVIEW-1): the design's Big card (`static/css/monitor-next.css`, "the Big card"; every rule under the new look,
+  on the classic card's markup and in its unit, so the slot rule, the pane's width and the wall's pages are as they
+  were). Its head over a hairline (on a card narrower than 30 rem its right side on a line of its own: never over the
+  code), the reasons under it with the state's glyph in the state's tone; its four first values as the design's hairline
+  tiles sharing their lines; the chart on the sheet in a hairline frame, a region past a limit in the design's toxic tone
+  (`--zone-toxic`), faint, the region the water is in HATCHED in the critical colour (one pattern for the page,
+  `#monitor-hatch` in `templates/monitoring/monitor.html`, its stripes upright, so their angle is the same whatever the
+  shape the plot is stretched to; at its full tone on an old chart too; its stripe at 3:1 or more on its ground in the
+  six themes), its border and the water's mark critical, but an OLD mark stays hollow and dashed, the last known
+  position, in a region or not (TW-12: an old sample in the CO₂ region; TW-13: the same water fresh); in high contrast
+  (forced colours) the classic look's Canvas and CanvasText, a fresh critical mark in the system's text colour and an
+  old one hollow (a browser test emulates forced colours); the pH lines dashed, a chart that cannot be drawn a dashed
+  box with its reason. The sheet judges and counts nothing: it reads the
+  server's `in-co2`, `in-nh3`, `is-critical`, `is-old`, `data-fill`, `data-state` and `data-tiles`.
+  - **Its water** is the design's tiles where the server says they fit: `monitoring/cards/render.py tiled` (the one rule:
+    ONE column of at most `WATER_TILES` values, on a full-height card whose template gives the water a place that holds
+    the lines of tiles; the water's `tiles` (4 to a line, 2 lines) and `tile_units` (one tile's least width and height)
+    in the catalogue, stated there once, `WATER_TILES` their product, the place measured as the validator measures one,
+    `fitted_place`; `monitoring/tests/test_tiles.py` holds each threshold on either side), said on the rows' frame as
+    `data-tiles="4"` in both looks (the classic HTML gains that attribute, its sheet reads nothing of it; the new look's
+    sheet has a rule for that count only, any other is drawn as rows). Four tiles to a line (two on a phone), each its
+    name, its figure in the display face beside its strip against the limits, where it came from and when it arrived
+    with its age, whole (it wraps, never cut); the table's head, wherever it stands, for a screen reader. Else a row a
+    value, as classic: more than eight values (TW-09), a farm's own full-height template with a low water place
+    (`TEST_LOW_WATER` on the mixed board). **One column of rows or two** is the server's answer too
+    (`render.columns_for`): two only for more than fourteen values AND where the place holds two side by side (the
+    water's `rows_units`, one column's least width); the Big card's water holds one, so 15 and 17 values (TW-10, TW-11)
+    stand in one column of rows, in both looks (two columns there lay over each other, ages under names and cut at the
+    card's edge: review 2, N1). A table of rows is as wide as its rows (its frame scrolls on a narrow desk card).
+  - What to dose, the other points and the stock in three hairline boxes with their names (`render._titled`). Each
+    other point says its age beside its name, once: the oldest of its values (`render.other_points`, never fresher
+    than any of them), an old one with the clock ("old" for a screen reader), the name giving way first, whole in its
+    title, a point with no value "no data" once across its values' place (`_points.html`, the new look's only; three ages
+    beside a point's name do not fit the box on a wall or in the pane). OTHER_POINTS in the test world: TW-01's inlet
+    fresh, TW-08's bottom drain 30 hours old.
+  - **Its reasons where it is drawn at the size of its place** (the pane, a wall), where nobody can hover
+    (`render.fold`, `_card_fit.html`, BOTH LOOKS since REVIEW-FINAL F10; one rule for every size of card, `HOLDS`; the
+    coordinator's rules of 2026-11-27 and -28): an ALERT (a reason of a critical, warning or no-recent-data card) is
+    never folded while the card holds it, and past that the rest are counted in words in the card's tone ("9 more
+    alerts"), a LINK to the unit's page (Production units, its drawer open), whose Water section says every one with its
+    value and its limits (the owner's decision on REVIEW-FINAL F2: the words said "see the band", and the band shows
+    only each unit's first reason); never hidden silently. NOTES (no limit, a note) fold into "+N", whole in its title
+    and for a screen reader; a data-quality note (a device whose clock is off) is never counted among the alerts (F7).
+    The reasons come worst first, then a fresh one before an old one, then the newest (F8). What the card holds is
+    LINES, not reasons: a reason's lines are counted WORD BY WORD from its words and the card's measure
+    (`render.reason_lines`, 0.6 em a glyph and 1.5 card units of inset, so a farm's names in capitals are not
+    undercounted: F4), `FIT_ALERTS` (five) of an alert card's and `FIT_NOTES` (three) of a note card's, the line that
+    says how many more among them, fewer by what the card's water takes beyond its place (`render.water_lines`: rows
+    past what two lines of tiles need) and in proportion to what its template's chart can give (`render.gives`: a
+    farm's template without a chart gives nothing, so its card says its worst alert and counts the rest: F5). The
+    reasons are a REGION of their own, as many lines as the fold shows (the class `rl-N`), and what they take the
+    CHART gives first: every row of the card's grid keeps what its widgets need and they share the rest, the chart's
+    size contained down to its least height (`cm-N` in half units, the catalogue's `give_units`, 24.5 card units: the
+    test world's charts' words first meet at 24.1, TW-12's "pH 6.25" and "last known position" in the pane), so a
+    value's tile and a reason are never cut. The page re-folds each card where it stands (`frontend/cardfit.ts`, both
+    looks; REVIEW-FINAL-2 N3 to N5): a reason the server folded that the place still holds (a wall's cell is often
+    wider than the measure) is shown again while the chart keeps a quarter of a line above its least height; a card
+    whose content runs past its box is marked `data-tight`, its chart gives all but its verdict line, and still too full
+    its last shown reason folds (an alert card keeps its worst), and a card still too full when it says only its
+    worst alert is marked `data-overfull` and says so in sight ("Too full to show all it says: open the unit's page",
+    REVIEW-FINAL-3 F3-7); the words that count the folded alerts are said again
+    from the server's own two forms (`data-one`, `data-many`), so the count is always true, a data-quality note
+    (`data-note`) never counted. Never a value cut silently, with a chart or without one. It re-checks on the first
+    paint, when the web fonts are in, after every poll, when the pane opens or closes, on full screen, on a resize and
+    when a card's own size changes. The fold's words are its link's accessible name ("9 more alerts", then the folded
+    reasons for a screen reader) and a 44 px target in both looks (N7). `FIT_ALERTS` is MEASURED: at five lines the chart keeps nearly a line above its least height in the
+    pane and on a wall, 1080p and 4K, en, nb and tr. The browser test holds every Big card there, in both looks, to a
+    quarter of a line, the reasons' region to the lines the server said, every widget's words in its place, the chart
+    at its least height still reading, and the guard. TW-14: five criticals, all; TW-15: ten, and more water values
+    than a column of rows (F9), folded; TW-16: five of two lines (its side outlet's long name), folded; TW-11: notes,
+    its seventeen rows leave none ("+N"). On the desk the card flows and shows every one. Where a card is wider than
+    its measure (a wall's cell wider than the Big card's proportion) a two-line reason fits one line, and its region
+    keeps the second blank.
+  - **The chart on a phone** (a card narrower than 30 rem): the picture keeps the width at which the server's labels stand
+    apart (`--fit-min`) and scrolls sideways in its own frame, which is a stop of the keyboard with an id of its own in
+    the new look (`_chart.html`), scrolled on load so the water's mark stands in its middle (`frontend/chartframe.ts`);
+    at 390 px "pH 8.25" lay over "pH 8.75" and the axis's name.
+  - **An empty unit's Big card** says the unit in four cells, as the Small card of an empty unit does, then what the
+    design draws on it with the template's own widgets (`render.shown`, the new look's only: the catalogue's
+    `on_empty_next`): the chart's place saying "No chart: there is no fish in this unit." once (no chart is drawn:
+    `render.chart`), what to dose ("No fish: nothing to dose."), the other sampling points (their water as the card
+    read it: no read is added) and the stock ("No fish"). On the desk it is as
+    tall as what it says, never a screen of blank. The classic Big card of an empty unit is as it was.
+  - **On the desk, at every width**, one rule for any grid that holds Big cards or mixes kinds of card (the Big screen, a
+    board of Small, Big and Simple cards: `TEST_MIXED_BOARD`; review 2, N8: a Simple card in a Small card's 11.5em row
+    ran over the cards under it below 640 px): columns of at least the fitted cards' least width (`--fit-min`, written
+    once in monitor.css), rows each as high as their own cards, a stocked unit's Big cards and the cards that flow of a
+    row one size, an empty unit's card and a Small card at their own height at the top of the row (the Small card its
+    one height, `--small-h`, written once). A grid of Small cards alone is rows of that height; of cards that flow
+    alone, rows of one fraction, as before. In the card the template's
+    columns, rows and spans (a farm's own full-height template keeps its shape), each row as high as what it says; the
+    chart at the proportion of its place on the template (from the card's measure and the place's columns and rows,
+    no number of the sheet's own); below 30 rem of card one column in reading order. Two Big cards of a 1440 px window
+    are narrower than the template's 48 units at the 14 px floor, so the desk does not hold a card to its measure's
+    proportion (rows sharing a proportional height let the dosing box run into the foot). The pane and the wall keep the
+    card fitted.
+  - **Every control a 44 px target** (the brief's): the Big card's code, water history, flip and chart-view links, the
+    overview's code links that open the pane, the pane's Close, the band's card and chart switches; each link's box is
+    drawn around it by its own `::after`, from its top down (never above a fitted card's edge, which clips), taking no
+    room, so no length of the card's type changes. The band's chips are a row of codes closer than 44 px and keep their
+    own size.
+  - It keeps the template's reading order (the four first values above the chart, owner decisions 10 to 12), where the
+    design puts the chart first; the design's pH window under the chart is not on it (it is not in the Big template, and
+    reading the farm's pH scales for it would add a query to every wall of Big cards).
+- **The pane beside the overview** (the design's "Focus · the big card beside the overview"): on a desk of 1400 px and
+  more the page is two columns while a pane is open, the cards on the left and the pane on the right at five twelfths,
+  never narrower than its card's least width (at 1440 px one column of Small cards beside it); the pane stays first in the
+  page, and a narrower window keeps it above the cards. It does not stick in sight while the cards scroll, as the
+  design's does: at its least unit the Big card is higher than a 900 px window.
 
 No safety word or figure is cut or faded: the page test holds every code, state word, figure, saturation, "old", and the
 first reason's figure and bound whole (en, nb, tr at 390, 1440 and 1920 px), the cards of one kind one size, and the wall's
 browser test runs every case again in the new look (`frontend/test/wall.browser.test.ts`, the parts of `manage.py
 layout_pages` under the new look's sheets). What the desk's Small card does NOT show, by the design (owner, 2026-11-24):
 the flip link to the other card, the pH window and its sentences ("The pH window cannot be drawn: ...", "no CO₂ limit"),
-the second and later reasons but for their count ("+N"), and the end of a long name, source line or reason sentence: they
+the second and later reasons but for their count ("+N" for notes, "N more alerts" for alerts), and the end of a long name, source line or reason sentence: they
 stay in the markup (so for a screen reader too, but for the flip link and the pH window, which are not displayed), in the
 titles, on the pane's Big card and on the wall.
 
@@ -971,11 +1094,14 @@ reader, name the unit. Tank › Water in the new look, the unit's history on Wat
 redirects there).
 
 Held by `monitoring/tests/test_next_pages.py` on THE test world (`core/test_world.py` `monitoring_world`: a unit in each
-of the seven states and an old critical one, and a wall board read from 2 m): each card says in the new look what it says
+of the seven states, an old critical one, units of 10, 15 and 17 values, an old and a fresh sample in the CO₂ region,
+samples at two units' other points, a wall board read from 2 m, and a board that mixes Small, Big and Simple cards with
+a farm's own full-height template, made through the template service and checked by the validator: `mixed_board`): each card says in the new look what it says
 in the classic one (the golden extractor: state, reasons, every labelled figure and link equal, no text or title gone) on
 the Small, Simple, Detailed, Big and Operator view cards (`operator_board`, a board whose default template is the
 Operator view) and in the pane, in English, Norwegian and Turkish; the cards that flow are the design's card in the new
-look and never in the classic one, the fitted ones the same markup, and each look's token its own; the link resolves, and
+look and never in the classic one, the fitted ones the same markup (an empty unit's Big card says more in the new look
+only), the water's tiles the server's answer (`data-tiles`), and each look's token its own; the link resolves, and
 is absent for a person without the water right. `monitoring/tests/test_shell.py` holds the shell with its first answers
 to the full page in the new look too. And by `frontend/test/monitoring.pages.ts` (`npm run test:pages`, on the
 pages that test keeps in `.build/monitor-pages`): the shell as the server prints it under the product's policy and
@@ -983,7 +1109,17 @@ nonce, its polls answered with the real fragments, at 1440, 1920 and 390 px (no 
 card text at 4.5:1, no sideways scroll, a glyph and a link on every card, the design's card with its Deffeyes chart's
 button on every card that flows (Simple in the three languages, Detailed, Operator view), nothing safety-relevant cut, one size per mode,
 the rail at its width beside a long strip), each state's edge style, the stale strip, one glyph per state and the classic
-shapes without `glyphs.css`, the hatch in six themes, the pane, the wall at 1920×1080 and 3840×2160 and a board's wall
+shapes without `glyphs.css`, the hatch in six themes, the Big screen in the three languages as the design's Big card
+(`bigCards`: the hairlines, the tiles four to a line, nothing of a tile cut or out of its place, its text at 4.5:1 in the six
+themes, its foot inside the card, the region the water is in hatched and an old mark hollow, an empty unit's card no
+taller than what it says, the tiles what the server said with the table's head last or missing, every water cell inside
+its table and two tables never over each other, each other point's name, age and values whole in their box), no word
+of a card outside it (`spills`), the mixed board at 390, 640, 1024, 1440 and 1920 px (no card over another, the Small
+cards one size), every control a 44 px target (found as a tap finds it), forced colours emulated (the fresh critical
+mark CanvasText, the old one Canvas), on a phone the chart's mark in sight in its scrolled frame, the pane beside the
+cards at 1440 and 1920 px and the panes of TW-01, TW-08 to TW-12 in the three languages, the wall of Big cards with the
+alarms' notices (1920×1080 in the three languages and 3840×2160, every page turned: the notices a row above the grid,
+nothing scrolls, every card of every page whole, its foot in sight), the wall at 1920×1080 and 3840×2160 and a board's wall
 read from 2 m, a card that gets worse said aloud, a failed poll marked and "Updated again." after it, a first answer that
 fails said as "cannot be read".
 
@@ -1000,7 +1136,11 @@ without a request, so the shell's context (the menu, the unread count) is never 
 polls keep the session alive once a day (the default session is two weeks and a wall must not sign itself out); the grid prints a
 large notice from `data-poll-state` when the server cannot be reached or cannot read the cards, or the person is signed out,
 and the announcer says it aloud (and says when the grid is updated again). A wall of cards that flow (Simple, Detailed, a
-template without a measure) is as it was: larger figures, and the page scrolls.
+template without a measure) is as it was: larger figures, and the page scrolls. The alarms' notices (whether they are
+checked and sent) are a row of their own above the grid, each one line at the band's size, as wide as the screen
+(`monitor.css`): at 1920×1080 two notices at the page's own size took a seventh of the screen and cut every Big card's
+foot (both looks: a fix of the wall, not of a look; `frontend/test/wall.browser.test.ts` sets the real notices,
+`frontend/test/pages/alarm-watch.html` from `templates/alarms/_watch.html`, above the wall in both looks).
 
 **The wall of fitted cards** (`?wall=1&mode=small`; `static/css/monitor.css`, `frontend/wall.ts`). A template with a
 **measure** (its card's width and height in the card's own unit: Small is 31 by 10) is FITTED: the card is drawn at the
@@ -1401,7 +1541,8 @@ the screen, `?zoom=<unit>,…` the cards that differ; both are in `Params.canoni
 view. The picture says its view and its magnification, what the farm has not set (no NH₃ limit, no CO₂ limit, no
 alkalinity band: a side that is not drawn never reads as safe), "last known position" when an input is old, and under
 it where the water is, said from the picture itself (the safe zone only when the water lies in the region the core
-drew). Then every value of the middle point, a row each (figure, strip, source in words, arrival as clock time or day
+drew; where the core could not draw it, its own sentence, "Safe zone: not drawn without the TAN.", naming the zone
+once). Then every value of the middle point, a row each (figure, strip, source in words, arrival as clock time or day
 and month, with its age: never cut), every reason in full under the head, the other sampling points, the stock, and the
 dosing box, which in this phase says "No dosing advice" and why. The dev copy's real waters come out at ×5 to ×12 in
 the close view; ×12 is the smallest window, where a water lies within 0.06 mmol/L of its only border.
@@ -4794,7 +4935,33 @@ and so the card's state and alarm, is the worst judgement among every fresh valu
 system's, each judged for the unit's fish; never an inlet's, never a stale one) (`read.worst_fresh`). When another value
 decides it, the reading says so beside the value on the water page and the card: "system sensor #1 reads 3.00
 (08.11.2026 12:40): the worst fresh value decides the status" (a sample is named with its point). Each place's
-readings are judged on their own copy, so a loop value standing in for two units carries each unit's own judgement. **Computed for the unit,
+readings are judged on their own copy, so a loop value standing in for two units carries each unit's own judgement.
+**Where it decided, it is said in sight** (the owner's decision of 2026-11-29, TT-01; REVIEW-FINAL-2 N1): a value whose
+status another fresh value decided keeps its OWN colour (the judgement worst_fresh found on it before the deciding value
+overwrote it: `Reading.own_judged`), and beside it
+the deciding value in the decided status's tone, "worst 5.00 · sample", with its point where it is another
+(`farm/templatetags/water.py decided`, one rule): on a monitoring card's tile (a line of its own on a Big card and a wall,
+the line under the figure on the desk's Small card, whose own source and age give way to it whole, in two lines at most
+(REVIEW-FINAL-3 F3-1)) and in the unit's drawer on Production units. The drawer heads with an **Alerts** section of
+its own, above its sections and outside the Water one (REVIEW-FINAL-4 F4-4): every alert the unit's card counts for the
+person who opens it (`monitoring.read.card_reasons`, by the card's own rule: its water values, the oxygen of a unit with
+fish that has no fresh value, what cannot be evaluated, no recent data, Over capacity, Weigh now; never a data-quality
+note; a person who may not read the water gets what their own card counts), read with no widget (`STATE_ONLY`: only the
+roll-up's sources, 46 statements at TW-16 against 53 with the unit's Big template: the roll-up's own reads are the cost,
+and the whole page with the drawer open has a tested budget too, REVIEW-FINAL-5 F5-3) and saying "The alerts could not be read." when the read
+fails, never nothing and never an error page (F4-3). So the count on the card is the alerts the drawer the card's "N more
+alerts" opens names (REVIEW-FINAL-3 F3-2), each its parameter, the value past the bound, its point and the bound; a value measured
+only at another point names that point in sight, on the card's water rows too (REVIEW-FINAL-3 F3-8). The same rule
+colours the twin beside a tile's label (the O₂ % beside the mg/L) and the Production units list in both looks
+(`_water_face.html`, `farm/stock/units_next.py value_cell`): its own colour, the deciding value said under it
+(REVIEW-FINAL-3 F3-3), wrapping in the figure's column and without its point (the classic cell's title has it; the
+drawer and the reason name it), so the list never scrolls sideways for it (REVIEW-FINAL-4 F4-1); the drawer's water row
+heads wrap so their values stay in sight (F4-2). A tile's label never cuts the parameter's name: what does not fit beside
+it gives way whole, the other unit first, then "old" (F4-5); but an other unit that carries the tile's alert (the oxygen
+judged through its saturation) never gives way, "old" does first (REVIEW-FINAL-5 F5-1), and a tile bound to another
+point says the point after the name, cut first (F5-2). The new look's units list says its "worst" line in the decided
+status's tone (F5-6). The value's own judgement is the one worst_fresh made before the deciding value overwrote it
+(`Reading.own_judged`, F3-4), so the oxygen's other unit and "cannot be evaluated" read the same. **Computed for the unit,
 measured at the point** (owner, 2026-11-08): a unit's middle point shows the unit's status (`PointWater.status`), and
 the card names the point that drove it ("Carbon dioxide (mg/L free CO₂) (T-01 › East side outlet): Critical"); a count
 of critical sampling points (the water page, the overview tile) counts what was measured at each point
@@ -6741,6 +6908,10 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   band's buttons, "2 / 3"; it opens on the page of the worst card), laid out again after a poll or a resize. It sets
   custom properties and attributes on the grid through the CSSOM (`--cols`, `--rows`, `--mh`, `data-page`),
   never on a card. A wall of cards that flow is left alone.
+- `chartframe.ts` the new look's Big card on a phone: its Deffeyes chart keeps the width at which its labels stand apart
+  and scrolls sideways in its own frame (`.monitor-chart[tabindex]`); this scrolls each such frame so the water's mark
+  stands in its middle, once per frame the server drew (on the first paint and after a poll's `poll:merged`), never
+  again on one the person scrolled; `centred` is the arithmetic (`chartframe.test.ts`).
 - `windows.ts` movable, non-modal windows (the monitoring cards' Deffeyes chart) and the full-screen button
   of a wall: `<button data-window="<url>" data-window-title>` opens the fragment in a `section[role=dialog]`
   made from the server-rendered `#monitor-window-template` (templates/monitoring/_windows.html, in the

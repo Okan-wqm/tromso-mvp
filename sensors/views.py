@@ -458,7 +458,8 @@ def kept_loss(request):
     lost, acknowledged, last = services.kept_loss()
     lost_at = IngestStatus.objects.exclude(kept_lost_at=None).order_by('-kept_lost_at').values_list(
         'kept_lost_at', flat=True).first()
-    return render_page(request, 'sensors/kept_loss.html', {
+    template = 'sensors/kept_loss_next.html' if ui.is_next(request) else 'sensors/kept_loss.html'
+    return render_page(request, template, {
         'title': _('Messages lost while only the ingest held them'), 'eyebrow': _('Sensors'),
         'lost': lost, 'unacknowledged': lost - acknowledged, 'last': last, 'lost_at': lost_at,
         'can_acknowledge': request.user.has_perm(services.ACK_KEPT_LOSS) and lost > acknowledged})

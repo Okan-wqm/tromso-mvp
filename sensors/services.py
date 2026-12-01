@@ -45,11 +45,12 @@ def kept_loss():
     return lost, (last.total if last else 0), last
 
 
-def ack_kept_loss(user, total):
+def ack_kept_loss(user, total, through='the Sensors page'):
     """`user` acknowledges the messages lost while only the ingest held them, up to `total`, the total they saw
     (REVIEW-followups-2 F2-1): the heartbeat and the overview's tile are quiet until the ingest loses more. Refused
     (NothingToAcknowledge) for a total above the ingest's (not seen), or not above the last acknowledged one. Needs
-    Connections: Edit. Logged. Returns the KeptLossAck."""
+    Connections: Edit. Logged, with `through`: the page, or the command that names its person (REVIEW-followups-3 F3-6).
+    Returns the KeptLossAck."""
     access.require(user, ACK_KEPT_LOSS)
     with transaction.atomic():
         # one acknowledgement at a time: two people acknowledging the same total make one row
@@ -63,6 +64,8 @@ def ack_kept_loss(user, total):
         ack = KeptLossAck.objects.create(total=total, acknowledged_by=user)
         with audit.source_language():
             audit.record_create(user, ack, {'Messages lost, acknowledged up to': total,
-                                            'Acknowledged before': acknowledged},
+                                            'Acknowledged before': acknowledged,
+                                            # the page or the command: a command names anyone (REVIEW-followups-3 F3-6)
+                                            'Through': through},
                                 label=f'Messages lost while only the ingest held them: {total}')
     return ack

@@ -26,7 +26,7 @@ class Command(BaseCommand):
             raise CommandError(f'The ingest lost {lost} messages since the installation, all of them acknowledged: '
                                'nothing new to acknowledge.')
         try:
-            services.ack_kept_loss(user, lost)
+            services.ack_kept_loss(user, lost, through='manage.py ack_kept_loss')
         except PermissionDenied:
             raise CommandError(f'{user.get_username()} may not acknowledge it: that needs Connections: Edit.') from None
         except services.NothingToAcknowledge as refused:

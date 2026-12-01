@@ -88,10 +88,14 @@ def value_cell(reading, latest=True, whole=False):
     # the drawer's one rule, farm/templatetags/water.py decided; REVIEW-FINAL-3 F3-3), its point left to the drawer and
     # the reason, which name it, so a long point name never makes the row tall (REVIEW-FINAL-4 F4-7)
     seen = decided(reading)
+    alert = None
     if seen is not None:
-        sub.append(_('worst %(value)s · %(source)s') % {'value': seen.figure, 'source': seen.source})
+        # (in the decided status's tone, as the classic list's line: REVIEW-FINAL-5 F5-6)
+        alert = L.chip(VALUE_CHIP.get(seen.status, 'neutral'),
+                       _('worst %(value)s · %(source)s') % {'value': seen.figure, 'source': seen.source})
     tone = VALUE_CHIP.get(seen.own if seen is not None else reading.status)
-    return L.cell(chip=L.chip(tone, figure), sub=sub, more=more) if tone else L.cell(figure, sub=sub, more=more)
+    return (L.cell(chip=L.chip(tone, figure), sub=sub, more=more, alert=alert) if tone
+            else L.cell(figure, sub=sub, more=more, alert=alert))
 
 
 def unit_cell(row):

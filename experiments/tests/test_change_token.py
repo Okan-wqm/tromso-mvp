@@ -155,7 +155,7 @@ class MovesTests(TokenCase):
                                                valid_until=timezone.now() + timedelta(days=30), reason='test')
         granted = self.token(self.researcher)
         rows = AuditLog.objects.count()
-        ended = database_now()                   # the window is judged by the database's now() (experiments.sealing.live)
+        ended = database_now()                   # the window is judged on the database's clock (sealing.live)
         ExperimentShare.objects.filter(pk=share.pk).update(valid_from=ended - timedelta(days=2),
                                                             valid_until=ended - timedelta(seconds=1))
         self.assertEqual(AuditLog.objects.count(), rows)

@@ -909,7 +909,7 @@ A part of an experiment given by its lead to a person or a role outside its team
 | user_id | integer | yes | auth_user (PROTECT) | ShareForm.person |
 | group_id | integer | yes | auth_group (PROTECT) | ShareForm.role |
 | part | varchar(8) |  |  | ShareForm.parts |
-| valid_from | timestamp with time zone |  |  | system: the moment the share is given |
+| valid_from | timestamp with time zone |  |  | system: the moment the share is given, on the database's clock (statement time) |
 | valid_until | timestamp with time zone |  |  | ShareForm.until |
 | reason | varchar(300) |  |  | ShareForm |
 | revoked_at | timestamp with time zone | yes |  | system: the moment the lead revokes it (Revoke on the Sharing page) |

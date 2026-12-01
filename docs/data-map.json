@@ -7660,7 +7660,7 @@
           "link": null,
           "on_form": [],
           "how": "system",
-          "why": "the moment the share is given"
+          "why": "the moment the share is given, on the database's clock (statement time)"
         },
         {
           "name": "valid_until",

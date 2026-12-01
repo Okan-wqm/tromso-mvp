@@ -129,9 +129,9 @@ def run_clock(text=None):
     The database's clock stays the real one, so a test that compares the two fails in such a run: it is a way to look
     for tests that read the hour, the day or the year they run in, not a way to run the suite. What fails by the run's
     own making, and says nothing of the code: the tests of this module (they compare with the real clock), a test that
-    runs makemigrations (the clock is a mock where a migration names `timezone.now`), and the account mails' lease,
-    whose rows carry the real moment from their field's default (the module's docstring) while the sweep reads the
-    run's."""
+    runs makemigrations (the clock is a mock where a migration names `timezone.now`), and a test that writes a row the
+    product judges on the database's clock on the code's (core.testing.database_now is the way). The account mails'
+    lease no longer does: its rows' default is core.models.now, the run's clock (core 0023)."""
     text = os.environ.get('TEST_CLOCK', '') if text is None else text
     if not text:
         return None
@@ -246,12 +246,15 @@ def midnight_between(which=None, again=False):
 
 
 def database_now(using=DEFAULT_DB_ALIAS):
-    """The database's own clock (`now()`, the start of the transaction), for the moments a test writes into rows the code
-    judges on that clock and not on the code's: the alarm worker's row (alarms.watch, against `Now()`), a team member's or
-    a share's window (experiments.sealing.live), what a worker in a process of its own reads. Written on the code's clock
-    they were hours off it whenever the two differ (a held clock, the midnight check: run 46418507969)."""
+    """The database's own clock as the product's checks read it: `statement_timestamp()`, which Django's `Now()` is on
+    PostgreSQL (never `now()`, the transaction's start: a TestCase's transaction starts at its class's first query, so a
+    row written "N s ago" on it would be N s plus the class's age old when the product reads it). For the moments a test
+    writes into rows the code judges on that clock and not on the code's: the alarm worker's row (alarms.watch, against
+    `Now()`), a team member's or a share's window (experiments.sealing.live, `Now()`), what a worker in a process of its
+    own reads. Written on the code's clock they were hours off it whenever the two differ (a held clock, the midnight
+    check: run 46418507969)."""
     with connections[using].cursor() as cursor:
-        cursor.execute('SELECT now()')
+        cursor.execute('SELECT statement_timestamp()')
         return cursor.fetchone()[0]
 
 

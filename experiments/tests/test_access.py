@@ -54,7 +54,7 @@ class TeamTests(AccessCase):
         self.assertEqual(self.seen(self.researcher, Factor), set())
 
     def test_a_member_whose_window_ended_is_an_outsider(self):
-        # the window is judged by the database's now() (experiments.sealing.live): written on its clock
+        # the window is judged on the database's clock (Now(), experiments.sealing.live): written on it
         Member.objects.create(experiment=self.experiment, user=self.student, role='student',
                               valid_until=database_now() - timedelta(minutes=1),
                               valid_from=database_now() - timedelta(days=3))

@@ -1021,8 +1021,15 @@ class UpdateView(FormView):
         r = self.resource
         current = self.get_object(pk)
         if getattr(current, 'updated_by_id', None) == request.user.pk:
-            again = r.form(request, request.POST, request.FILES, instance=current)
-            if again.is_valid() and not [name for name in again.changed_data if name != 'version']:
+            # what the sending would store, against what is stored: the record's snapshot as the log compares it, and its
+            # lists of choices (kept apart from the record)
+            again = r.form(request, request.POST, request.FILES, instance=self.get_object(pk))
+            same = again.is_valid() and r.recorded(again.instance) == r.recorded(current) and all(
+                {str(each.pk) for each in again.cleaned_data.get(name) or ()}
+                == {str(each.pk) for each in getattr(current, name).all()}
+                for name, field in again.fields.items()
+                if isinstance(field, forms.ModelMultipleChoiceField) and hasattr(getattr(current, name, None), 'all'))
+            if same:
                 messages.info(request, _('Already saved; nothing more was saved.'))
                 return done(request, self.url('list'))
             messages.warning(request, own_save_crossed(r.name))

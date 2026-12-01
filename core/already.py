@@ -182,7 +182,7 @@ def answer(request, already, *forms_, back, shown_at):
     record = already.record
     record_url = f'{reverse(shown_at, args=[record.pk])}?{urlencode({"next": back})}'
     key = (EntryKey.objects.filter(entity_type=record._meta.label_lower, entity_id=str(record.pk))
-           .exclude(sent=None).first())
+           .filter(sent__isnull=False).first())
     link = format_html(' <a href="{}">{}</a>', record_url, _('Open the record'))
     if key is None:
         messages.warning(request, format_html('{}{}', _('Already recorded; nothing more was saved. Check that it holds what '

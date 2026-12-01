@@ -7098,24 +7098,67 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   once" in a critical chip, a weekly lice average at or over the limit "Over the limit" in a critical chip. The words
   these builders share with the classic templates are `farm/words.py` constants (the templates say `{{ fw.name }}`, the
   builders `str(words.NAME)`; sentences with values in them are still the templates' msgids said again in Python).
-- **The farm's operation dialogs** (`farm/dialogs.py`): Record feeding or a meal, a treatment, its last day, a sea-lice
-  count, a stock operation (a mortality, a cull, a harvest or a transfer, from its plan too, a transfer's or a
-  grading's units posted with it as rows) and the voids of a feeding, a treatment, a health event, a count and a stock
-  operation, opened as a page in the new look (the islands' links have no `data-modal`) and drawn by the record-form
-  island from the same form, view, address and context (`core.formprops.dialog_props`: the dialog's submit word, its
-  intro blocks before the fields, a Void as the danger button, its rows as `grid`). What a dialog says before its fields
-  is the partial its classic template includes (`farm/_operation_context.html`, `_operation_lines.html`,
-  `_feeding_intro.html`, `_treatment_intro.html`, a void's `_…_entry.html`), rendered and read as blocks
-  (`core.formpanels.blocks_of`): one source of its words. A handling check's warnings and box, the withdrawal guard's
-  question and a refused save (422, the reasons on their fields) are the form's. The classic dialog stays for an
-  X-Modal request (a drawer's link), a weighing (its estimate is drawn again as it is typed) and a unit without fish to
-  record. Record feeding's unit choice is a list page (`farm/feeding/pages.py choose_props`). Held:
-  `farm/tests/test_farm_dialogs_next.py` (each dialog against its classic one, a save and a refused save through the
-  new page, the classic dialog for X-Modal) and the browser test's `dialog-*` pages. Held, the lists: `farm/tests/test_feeding_pages_next.py`, `test_harvest_pages_next.py`,
+- **The dialogs in the new look** (`core/dialogs.py`, one mechanism for every app): a dialog that is not a tab's form
+  is opened as a page in the new look and drawn by the record-form island from the same form, view, address and context
+  (`core.formprops.dialog_props`: the dialog's submit word, its intro blocks before the fields, a Void as the danger
+  button, its rows as `grid`, its way back's word). A view calls `core.dialogs.page(request, template, context)` where it
+  rendered its classic dialog's template; an app registers a builder for that template in its own `dialogs.py`
+  (`@register('tasks/task_action.html')`), found at start (`CoreConfig.ready` imports every app's `dialogs` module), and
+  `core/tests_dialogs.py` holds that every builder is found, each template has one, and no app makes a dialog's props
+  itself. The farm's (`farm/dialogs.py`): Record feeding or a meal, a treatment, its last day, a sea-lice count, a stock
+  operation (a mortality, a weighing, a cull, a harvest or a transfer, from its plan too, a transfer's or a grading's units
+  posted with it as rows), a new batch and an opening balance (their units as rows), a batch's details, and the voids of a
+  feeding, a treatment, a health event, a count and a stock operation (`core.dialogs.voiding`). Tasks' Complete and Cancel
+  (`tasks/dialogs.py`: Back as the way back, Cancel task the danger button), HR's leave Approve and Reject under HR and
+  Production › Team (`hr/dialogs.py`, the note as `hr.forms.leave.LeaveDecisionForm`), and an experiment's Start, Copy,
+  Release and Replace (`experiments/dialogs.py`; Start draws the design's findings as the edit page does,
+  `findings_blocks`, and its Start is switched off while the design has errors, as in the classic dialog:
+  `submitDisabled`). What a dialog
+  says before its fields is the partial its classic template includes (`farm/_operation_context.html`,
+  `_operation_lines.html`, `_feeding_intro.html`, `_treatment_intro.html`, `_stock_input_intro.html`, `_batch_intro.html`,
+  a void's `_…_entry.html`, `tasks/_action_intro.html`, `hr/_leave_decision.html`, `experiments/_start_intro.html` …),
+  rendered and read as blocks (`core.formpanels.blocks_of`): one source of its words. A handling check's warnings and
+  box, the withdrawal guard's question and a refused save (422, the reasons on their fields) are the form's. A weighing's
+  estimate is drawn again as it is typed: the island posts a draft (`_draft`) and the view draws the page again with the
+  estimate, saving nothing; the changed field has the focus again (`focus`, the draft marker's value when it names a
+  field, for every record form). No draft starts while a press is on its way (`ServerForm`, `sendDraft`): a submit
+  button pressed (pointerdown, before the focus leaves the field) or Enter in a field marks the form, and the press is
+  sent with what was typed, never raced by a draft (Gecko refuses a second submission while the first loads; held by the
+  browser tests in Chrome and in Firefox). While a draft loads only the body's controls take no typing, never a submit
+  button or Cancel, the submit stays on, and a polite status line says "Updating…" (a dialog's `updating`); they open
+  again only when no draft load is pending: a page back from history, or Esc, which stops the load first. Esc also stops
+  a save, so a stopped save is not busy for good. The classic dialog stays for an X-Modal request, where the
+  dialog has no form (a unit without fish to record, an experiment no longer a draft), and for a form or rows with a
+  widget the island does not draw (one check in `core.dialogs.page`, before any builder). In the new look no link opens the classic dialog:
+  `frontend/components.ts` does not set it up at all when the page is `data-ui="next"`, so a classic `data-modal` link
+  (the Production units drawer's operations, Tank › Water's Record water sample, a classic list in the new shell) opens
+  its page (`frontend/test/dialog-gate.browser.test.ts`). An experiment's Sharing page is drawn as plates of the classic
+  page's own parts (`experiments/experiment_sharing_next.html`, the `_sharing_*.html` partials), and Company ›
+  Administration › Opening balances as the shared list page (`farm/stock/opening.py`). Held:
+  `farm/tests/test_farm_dialogs_next.py`, `test_stock_dialogs_next.py`, `tasks/tests/test_dialogs_next.py`,
+  `hr/tests/test_dialogs_next.py`, `experiments/tests/test_dialogs_next.py` and `test_amend.py` (each dialog against
+  its classic one in three languages, a save and a refused save through the new page, the classic dialog for X-Modal)
+  and the browser test's `dialog-*` pages. Held, the lists: `farm/tests/test_feeding_pages_next.py`, `test_harvest_pages_next.py`,
   `test_health_pages_next.py` (every page against its classic page on the test world plus `feeding_ops_world`,
   `health_ops_world` and `harvest_ops_world`, in three languages; Harvested's three views together against the classic
   page; the safety facts) and `frontend/test/prodrest.pages.ts` (each page at 1440 and 390: CSP, axe, 4.5:1, no
   sideways scroll, the screenshots).
+- **The new look's coverage** (`core/tests_newlook_coverage.py`): one ratchet for "a page without the new look". The
+  test walks the application as the test admin in the new look on the test world (and its feeding, health, harvest and
+  sensors parts, one alarm recipient rule, a copied card template, and the office employee's pending leave and shift),
+  from the home page and the seeds (the addresses of pages no link of the test world reaches: a due report's Close, an
+  annual duty's Record as done, a store void, a card template, an alarm rule, the HR mount's roster shift and leave
+  decision, Password changed) through every link of every page and the addresses in its islands'
+  props, opening at most
+  two addresses of each route with the same query names (a list, its filters, a unit's or a task's drawer are states of
+  one route). Every route of the URLconf outside Django's admin is then in the new look (drawn by an island or as plates
+  on the new shell at every address opened), not a page (a redirect, a file, a fragment, a 405), or in one of four
+  exact lists, each route with its reason: `GAPS` (a page still drawn classic, with the component that closes it; it only
+  shrinks: a closed gap must leave it, a new classic page fails), `RESTYLED` (a classic template restyled in place: the
+  water calculator, the monitor, the report's print) and `UNREACHED` (a POST action, checked to answer a GET with 405;
+  a fragment, a file, a page no link of the test world leads to), and `REFUSED` (a seed's own address that answers a
+  refusal, listed with why; empty today). Any other 4xx but 405, any 5xx and any server error met on the walk fails it
+  with its address: a broken link.
 - **The Setup lists** (each tab's `list_rows` and `list_filters`, the classic list template's words and filters; the
   classic templates unchanged): Company's Sites (the classic page's cards: the list page's `cards`, `listprops.cards`,
   a grid of cards of one size, its head the site's name, code and status chip, its facts Type, Location, Area and

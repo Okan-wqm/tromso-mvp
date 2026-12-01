@@ -364,3 +364,39 @@ def until(found, seconds, what):
     if not value:
         raise AssertionError(f'not within {seconds} s: {what() if callable(what) else what}')
     return value
+
+
+class DialogPages:
+    """For the tests of the new look's dialogs (core/dialogs.py), mixed into a TestCase whose signed-in person is
+    `self.signed_in`: the classic dialog and the new look's page at an address, in a language, and the check every such
+    test makes: the page is drawn by the record-form island, opens no classic dialog in its <main>, and says everything
+    the classic dialog says (core.pagesays.unsaid, the clock held); its props kept for the browser tests (`keep`: the
+    languages kept as dialog-<key>-<language>, frontend/test/prodrest.pages.ts)."""
+
+    def dialog_pages(self, url, query=None, language='en'):
+        from core.language import save_account_language
+        save_account_language(self.signed_in, language)
+        self.client.cookies['django_language'] = language
+        old = self.client.get(url, {**(query or {}), 'ui': 'classic'})
+        new = self.client.get(url, {**(query or {}), 'ui': 'next'})
+        self.assertEqual((old.status_code, new.status_code), (200, 200), url)
+        # the classic page's own links name its look (a `next` back to it): the same address in the other look
+        old = old.content.decode().replace('ui%3Dclassic', 'ui%3Dnext').replace('ui=classic', 'ui=next')
+        return old, new.content.decode()
+
+    def assert_dialog_says_all(self, key, url, query=None, languages=('en', 'nb', 'tr'), keep=('en', 'nb'), ignore=()):
+        """The new look's dialog at `url` in each of `languages`; its props in the first of them returned."""
+        from core.island_props import keep as kept, props_of
+        from core.pagesays import unsaid
+        first = None
+        for language in languages:
+            with self.subTest(dialog=key, language=language):
+                old, new = self.dialog_pages(url, query, language)
+                props = props_of(new, 'record-form')
+                first = props if first is None else first
+                main = new.split('<main', 1)[1].split('</main>', 1)[0]
+                self.assertNotIn('data-modal', main)
+                self.assertEqual(unsaid(old, props, new_html=new, ignore=ignore), [])
+                if language in keep:
+                    kept(f'dialog-{key}-{language}', {'island': 'record-form', 'props': props})
+        return first

@@ -1,0 +1,13 @@
+{% extends base_template %}
+{% load i18n assets %}
+{% comment %} A dialog in the new look (core/dialogs.py: a stock operation, a feeding, a void, a task's completion, a leave
+   decision, an experiment's start …), opened as a page: the record-form island draws the dialog's form, posted to the same
+   address, with what the classic dialog says before its fields. The classic dialog is its own template
+   (farm/feeding_form.html, tasks/task_action.html …). {% endcomment %}
+{% block title %}{{ heading }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block measure %}form{% endblock %}
+{% block content %}
+{% trans "Loading the form…" as loading %}{% island "record-form" props label=loading %}
+{% endblock %}

@@ -5,7 +5,7 @@
 // Test code only.
 import { existsSync } from 'node:fs';
 
-import { chromium, type Browser } from 'playwright-core';
+import { chromium, firefox, type Browser } from 'playwright-core';
 
 export const BROWSERS = [
   process.env.CHROME_PATH ?? '',
@@ -31,4 +31,21 @@ export async function browser(): Promise<Browser> {
     throw new Error('CI needs Chrome or Edge for the browser tests: set CHROME_PATH or install one.');
   }
   return chromium.launch({ executablePath: BROWSERS[0], headless: true });
+}
+
+// Firefox for the tests of what an engine decides on its own (two submissions of one form: Gecko refuses the second while
+// the first loads, review D3-1): the machine's own Firefox, driven over WebDriver BiDi (Playwright's channel moz-firefox,
+// nothing downloaded). The same rule: skipped where there is none, a failure in CI.
+export const FIREFOXES = [
+  process.env.FIREFOX_PATH ?? '',
+  'C:/Program Files/Mozilla Firefox/firefox.exe',
+  '/usr/bin/firefox', '/usr/lib/firefox/firefox', '/snap/bin/firefox',
+].filter((path) => path && existsSync(path));
+
+/** The first Firefox found, headless; under CI=1 without one, a failure that says what is missing. */
+export async function firefoxBrowser(): Promise<Browser> {
+  if (!FIREFOXES.length) {
+    throw new Error('CI needs Firefox for the form tests: set FIREFOX_PATH or install it.');
+  }
+  return firefox.launch({ channel: 'moz-firefox', executablePath: FIREFOXES[0], headless: true });
 }

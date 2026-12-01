@@ -27,7 +27,7 @@ def upcoming_props(upcoming):
     items = []
     for line in upcoming['duties']:
         overdue = line.status == 'overdue'
-        items.append({'key': f'duty-{line.duty.pk}-{line.site.pk}-{line.year}', 'status': 'critical' if overdue else None,
+        items.append({'key': f'duty-{line.duty.code}-{line.site.pk}-{line.year}', 'status': 'critical' if overdue else None,
                       'text': f'{line.duty.title} · {line.site.name} · {line.year}',
                       'sub': [formats.date_format(line.deadline, 'DATE_FORMAT'), *([_('Overdue')] if overdue else [])],
                       'link': {'href': upcoming['duties_url'], 'label': _('Outside this system')}})

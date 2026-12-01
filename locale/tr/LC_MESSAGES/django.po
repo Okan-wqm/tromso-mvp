@@ -19133,6 +19133,9 @@ msgstr "Güncellenme zamanı"
 msgid "Updated by"
 msgstr "Güncelleyen"
 
+msgid "Updating…"
+msgstr "Güncelleniyor…"
+
 msgid "Urgent"
 msgstr "Acil"
 

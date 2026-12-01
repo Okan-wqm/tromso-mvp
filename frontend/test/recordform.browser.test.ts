@@ -170,7 +170,7 @@ async function savesWin(t: TestContext, engine: Browser, name: string) {
       await page.tab.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.tab.mouse.down();
       await pause(150);
-      await page.tab.mouse.move(box.x + box.width / 2, box.y - 300, { steps: 5 });
+      await page.tab.mouse.move(20, 20, { steps: 5 });              // off the button, inside the page
       await page.tab.mouse.up();
       const deadline = Date.now() + 5000;
       while (!page.posted.length && Date.now() < deadline) await pause(100);
@@ -186,7 +186,10 @@ async function savesWin(t: TestContext, engine: Browser, name: string) {
       const box = await page.tab.locator('button[type="submit"]').boundingBox();
       if (!box) throw new Error('no submit');
       await page.tab.fill('input[name="avg_weight_g"]', '64');
-      void page.tab.press('input[name="avg_weight_g"]', 'Tab').catch(() => undefined);   // not awaited: see above
+      // the field says it changed (as leaving it does): the draft starts; not awaited, the page navigates
+      void page.tab.evaluate(() => {
+        document.querySelector('input[name="avg_weight_g"]')?.dispatchEvent(new Event('change', { bubbles: true }));
+      }).catch(() => undefined);
       await drafted(page.posted);                       // at the server, answered two seconds late: still loading
       // a click by raw input: the page cannot be read while its draft navigates
       await page.tab.mouse.click(box.x + box.width / 2, box.y + box.height / 2);

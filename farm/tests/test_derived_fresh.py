@@ -230,13 +230,10 @@ class RecordedInputsTests(WaterTestCase):
 
     def test_an_input_looked_up_from_the_point_is_recorded(self):
         """The salinity dropped from the sample, the point's earlier salinity stands in: the value is the same, and the
-        input recorded is that salinity, with its own end (a missing stamp would read None). (Without the sample's own
-        conductivity: one measured with it would outrank the earlier salinity, review 7 of water-salinity-followups,
-        R7-1.)"""
+        input recorded is that salinity, with its own end (a missing stamp would read None)."""
         earlier = self.sample(hours=20, salinity_ppt='30.0')
-        every = {key: value for key, value in EVERY.items() if key != 'conductivity_25_us_cm'}
-        full = self.worked(every)[NH3]
-        found = self.worked({key: value for key, value in every.items() if key != SALINITY})[NH3]
+        full = self.worked(EVERY)[NH3]
+        found = self.worked({key: value for key, value in EVERY.items() if key != SALINITY})[NH3]
         self.assertEqual(found.exact, full.exact)
         self.assertEqual(found.inputs_until[SALINITY], earlier.measured_at + timedelta(hours=168))
         self.assertEqual(full.inputs_until[SALINITY], self.ago(hours=1) + timedelta(hours=168))

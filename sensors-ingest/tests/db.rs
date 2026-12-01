@@ -63,6 +63,8 @@ fn status(fx: &Fx) -> Vec<Status> {
         version: "test".into(),
         qos0_dropped: 5,
         poison_total: 2,
+        kept_unwritten: 1,
+        kept_lost: 4,
     }]
 }
 
@@ -152,7 +154,7 @@ async fn config_loads_through_the_view_with_epochs_and_routes() {
     let mut c = ingest(&url).await;
     let cfg = config::load(&mut c).await.unwrap();
     assert!(cfg.rejected.is_empty(), "{:?}", cfg.rejected);
-    assert_eq!(cfg.contract.schema_version, 2);
+    assert_eq!(cfg.contract.schema_version, 3);
     assert_eq!((cfg.contract.future_skew_s, cfg.contract.late_limit_days), (60, 60));
     let mut nos = cfg.channel_nos();
     nos.sort();
@@ -313,6 +315,26 @@ async fn the_heartbeat_writes_status_without_a_commit_time() {
     assert!(!r.get::<_, bool>(1));
     let c = a.query_one("SELECT qos0_dropped, poison_total FROM sensors_ingest_status", &[]).await.unwrap();
     assert_eq!((c.get::<_, i64>(0), c.get::<_, i64>(1)), (5, 2), "the counters reach the overview");
+    // the kept messages (REVIEW-followups-1 F1-1): the first row with a total is stamped (a loss before the first
+    // heartbeat is one); the same total again is not, nor a new row carrying the total the others have; a growth
+    // is stamped
+    let kept = "SELECT kept_unwritten, kept_lost, kept_lost_at FROM sensors_ingest_status WHERE connection_id = $1";
+    let r = a.query_one(kept, &[&s.fx.connection]).await.unwrap();
+    let first: Option<Ts> = r.get(2);
+    assert_eq!((r.get::<_, i64>(0), r.get::<_, i64>(1), first.is_some()), (1, 4, true));
+    let client = ingest(&url).await;
+    let other = Uuid::from_u128(0x0E77);
+    let mut both = st.clone();
+    both.push(Status { connection_id: other, ..st[0].clone() });
+    db::write_status(&client, &both).await.unwrap();
+    let r = a.query_one(kept, &[&s.fx.connection]).await.unwrap();
+    assert_eq!(r.get::<_, Option<Ts>>(2), first, "the same total: no new loss");
+    let r = a.query_one(kept, &[&other]).await.unwrap();
+    assert_eq!(r.get::<_, Option<Ts>>(2), None, "a new row carrying the total is not a loss");
+    st[0].kept_lost = 5;
+    db::write_status(&client, &st).await.unwrap();
+    let r = a.query_one(kept, &[&s.fx.connection]).await.unwrap();
+    assert!(r.get::<_, Option<Ts>>(2) > first, "a growth is stamped");
 }
 
 #[tokio::test]
@@ -588,4 +610,29 @@ async fn a_resolved_dead_letter_opens_again_when_its_message_comes_back_later() 
     db::write_batch(&mut c, &out(vec![bad(t + Duration::seconds(60))]), &status(&s.fx)).await.unwrap();
     assert_eq!(count(&a, resolved).await, 0);
     assert_eq!(count(&a, "SELECT count::int8 FROM sensors_dead_letter").await, 3);
+}
+
+#[tokio::test]
+async fn an_unclean_ends_waiting_messages_are_counted_once_at_the_start() {
+    // REVIEW-followups-2 F2-6: the start counts the messages an unclean end left waiting, and in the same statement sets
+    // every row to the new total and none waiting, so a second start (a crash before the first heartbeat) does not
+    // count them again
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let s = setup(&a).await;
+    a.execute(
+        "INSERT INTO sensors_ingest_status (connection_id, heartbeat_at, kept_unwritten, kept_lost) \
+         VALUES ($1, now(), 5, 1)",
+        &[&s.fx.connection],
+    )
+    .await
+    .unwrap();
+    let c = ingest(&url).await;
+    let first = db::status_counters(&c).await.unwrap();
+    assert_eq!((first.kept_lost, first.unclean), (6, 5));
+    let r = a.query_one("SELECT kept_unwritten, kept_lost FROM sensors_ingest_status", &[]).await.unwrap();
+    assert_eq!((r.get::<_, i64>(0), r.get::<_, i64>(1)), (0, 6), "counted on the rows, none waiting");
+    let again = db::status_counters(&c).await.unwrap();
+    assert_eq!((again.kept_lost, again.unclean), (6, 0), "not counted twice");
 }

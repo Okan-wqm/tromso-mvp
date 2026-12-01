@@ -1,0 +1,23 @@
+{% extends base_template %}
+{% load i18n dates %}
+{% comment %} Sensors › the messages lost while only the ingest held them in the new look (sensors.views.kept_loss behind
+   ?ui=next): the classic page's figures (sensors/kept_loss.html) as a plate of tiles, and for Connections: Edit the
+   button that acknowledges the total shown (REVIEW-followups-2 F2-1, REVIEW-followups-3 F3-5). {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+<div class="ui-plates">
+<section class="ui-plate" data-span="12" aria-labelledby="kept-loss">
+  <div class="ui-plate-head"><h2 id="kept-loss">{{ title }}</h2></div>
+  <div class="ui-plate-body"><p class="ui-empty-text">{% trans "A message kept from a broker session the broker discarded has no other copy than the ingest’s. One lost before it was written is a gap in the readings that no broker sends again. The ingest’s log names each loss and when. Once the gap is looked at, acknowledge it: the heartbeat of the farm’s server and the overview stay red until then, and turn red again when the ingest loses more." %}</p></div>
+  <div class="ui-tiles" data-fixed data-columns="4" role="group" aria-labelledby="kept-loss">
+    <div class="ui-tile"><span class="ui-tile-label">{% trans "Lost since the installation" %}</span><span class="ui-tile-figure" data-figure>{{ lost }}</span></div>
+    <div class="ui-tile"{% if unacknowledged %} data-status="critical"{% endif %}><span class="ui-tile-label">{% if unacknowledged %}{% include "icons/_icon.html" with name="alert" %}<span class="sr-only">{% trans "Critical" %}: </span>{% endif %}{% trans "Not acknowledged yet" %}</span><span class="ui-tile-figure" data-figure>{{ unacknowledged }}</span></div>
+    <div class="ui-tile"><span class="ui-tile-label">{% trans "Last loss" %}</span><span class="ui-tile-value">{% if lost_at %}{{ lost_at|company_clock|date:"DATETIME_FORMAT" }}{% else %}–{% endif %}</span></div>
+    <div class="ui-tile"><span class="ui-tile-label">{% trans "Last acknowledged" %}</span><span class="ui-tile-value">{% if last %}{% blocktrans trimmed with total=last.total who=last.acknowledged_by|default_if_none:"?" when=last.acknowledged_at|company_clock|date:"DATETIME_FORMAT" %}{{ total }}, by {{ who }}, {{ when }}{% endblocktrans %}{% else %}–{% endif %}</span></div>
+  </div>
+  {% if can_acknowledge %}<div class="ui-plate-body"><form method="post" action="{% url 'sensors:kept_loss_ack' %}">{% csrf_token %}<input type="hidden" name="total" value="{{ lost }}"><button type="submit" class="ui-btn" data-variant="primary">{% blocktrans trimmed count n=unacknowledged %}Acknowledge {{ n }} message lost{% plural %}Acknowledge {{ n }} messages lost{% endblocktrans %}</button></form></div>{% endif %}
+</section>
+</div>
+{% endblock %}

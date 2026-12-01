@@ -12,7 +12,9 @@ rations sized on biomass that feed itself raised (FP-01) cannot happen.
 - After each feeding of the day (in their order: time, then entry), the batch gains what its part of the feed grows
   by the one growth rule (farm/feeding/growth.py, `step`): the part eaten (the feed less the protocol's uneaten
   share) ÷ the expected FCR, both read at its estimated weight then (Q7, Q9; ration.Basis), but only up to the day's
-  calculated ration (Q4): feed above it is "over the ration" and not growth. The next meal is read at the new
+  calculated ration (Q4): feed above it is "over the ration" and not growth. That cap holds where the ration is read
+  at a measured temperature or a temperature profile's; read at a stand-in (the species' optimum, the default setting:
+  nothing measured and no profile), the feed recorded all counts as growth (the owner, 2026-12-01). The next meal is read at the new
   estimate. A day without a recorded feeding adds nothing: only the plan ahead (farm/harvest/forecast.py) counts a
   ration as given.
 - A feeding of fish without an expected FCR (no protocol, a weight outside its bands) adds nothing and is counted:
@@ -168,19 +170,16 @@ class ShareDay:
         remaining = self.remaining_kg
         return self.portions_kg + remaining if remaining is not None else None
 
-    def left_kg(self, ration_kg=None):
+    @property
+    def left_kg(self):
         """What is left of the day's ration (the owner, 2026-11-30): the calculated ration less the feed recorded that
-        day, in kg, never below 0. Where the estimate reads no ration of its own (no temperature measured in the unit,
-        where a temperature profile gives the plan one), `ration_kg`, the day's ration the plan reads, stands for it;
-        with neither, 0. THE rule of today's part of a plan from today (growth.curve_from_today, read by
-        forecast._ahead): with what was recorded it makes the day's ration, so feed above the ration is never planned,
-        however the feed was recorded (a meal of another size, rounds that say no meals). Where the estimate reads a ration
-        it is never growth either (Q4: `feed` credits up to the ration); where it reads none (`ration_kg` stands in),
-        `feed` credits all the feed recorded, so feed above the plan's ration still grew the fish (an owner question,
-        F:/dev/balik-notes/plan/MVP-READY.md)."""
+        day, in kg, never below 0; 0 without a ration (no protocol, a fast, outside the table). THE rule of today's part
+        of a plan from today (growth.curve_from_today, read by forecast._ahead): with what was recorded it makes the
+        day's ration, so feed above the ration is never planned, however the feed was recorded (a meal of another size,
+        rounds that say no meals). The ration is the meal board's, read by the one temperature rule (ration.Policy.basis:
+        measured, a profile's, the species' optimum, the default setting), so the board, the estimate and the plan read
+        the same one; feed above it is never growth where the ration caps it (Basis.caps_growth: measured or a profile)."""
         calculated = self.calculated_kg
-        if calculated is None:
-            calculated = ration_kg
         return max(ZERO, calculated - self.fed_kg) if calculated is not None else ZERO
 
     @property
@@ -271,7 +270,8 @@ def feed(track, fish, measured_g, last_weighed, day, parts, basis_of):
         if basis.has_ration:
             ration, meals = basis.ration_kg(track.grams / 1000), basis.meals
             planned = result.portions_kg + max(0, meals - result.meals) * ration / meals
-            credit = min(part, max(ZERO, planned - result.credited_kg))
+            # Q4: never growth above the ration, where the ration caps it (measured or a profile's temperature)
+            credit = min(part, max(ZERO, planned - result.credited_kg)) if basis.caps_growth else part
             taken = min(feeding.meals or 1, max(0, meals - result.meals))
             result.portions_kg += taken * ration / meals
             result.meals += taken

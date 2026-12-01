@@ -639,7 +639,8 @@ class TemperatureProfileTests(PlanTestCase):
         rows = self.file(unit=self.t2)
         self.assertEqual((rows[1][1], rows[2][4]), ('61.2000', '0.000'))
         # A profile and no measured temperature: T-01, 6,000 fish of 40 g, Hall A gives 10.8 °C, SFR 1.4 %: 3.36 kg;
-        # 10 kg recorded today: 3.36 kg credited, 0.56 g: 40.56 g. The meal board reads that ration, and says so.
+        # 10 kg recorded today: 3.36 kg credited, 0.56 g: 40.56 g. The meal board reads the profile's ration at the
+        # estimate now, and says so: 10 + 0.02 × 40.56 = 10.8112 °C, SFR 1.4056 %, 40.56 × 0.014056 × 6 = 3.42066816 kg.
         self.profiles()
         self.record(kilos='10', days_ago=0, unit=self.t1)
         rows = self.file(unit=self.t1)
@@ -647,7 +648,7 @@ class TemperatureProfileTests(PlanTestCase):
         board = feeding_read.project([self.t1.pk], [(self.t1.pk, self.today)]).days[(self.t1.pk, self.today)]
         line = board.production[0]
         self.assertEqual((round(line.ration_kg, 6), line.end.temperature_said),
-                         (D('3.36'), 'at 10.8 °C, temperature profile Hall A'))
+                         (D('3.420668'), 'at 10.8 °C, temperature profile Hall A'))
 
     def test_after_a_grading_each_part_follows_its_own_profile_by_hand(self):
         # Proves decisions 15 (a profile made in both looks), 16 (assigned to a unit and to a batch, the most specific

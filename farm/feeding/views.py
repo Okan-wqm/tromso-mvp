@@ -272,7 +272,9 @@ def meal_board(request):
         unit_day = projection.days.get((unit.pk, today[unit.pk]))
         batches = {share.batch.pk: share.batch for share in stock[unit.pk].shares}
         lines = read.meal_lines(unit_day, batches, today[unit.pk])
-        temperature = next((line['share'].end.temperature for line in lines if line['share'].end.temperature), None)
+        # the Water column: a temperature measured (a profile's or a stand-in is said beside the ration, not as water)
+        temperature = next((line['share'].end.measured_temperature for line in lines
+                            if line['share'].end.measured_temperature), None)
         # The chip compares the weights the lines show: the estimate where feed was credited since the measured point.
         factors = {line['share'].batch_id: line['share'].end_g / line['share'].measured_g for line in lines
                    if line['share'].fed_since_kg > 0 and line['share'].measured_g}

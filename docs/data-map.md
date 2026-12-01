@@ -605,8 +605,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **how it works**: The platform owner's rules, read by core.platform only.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Administration › platform_settings
 - **forms**: `PlatformSettingsForm`
-- **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_kept (check)
-- **tests that mention it**: `core/testing.py`, `core/tests_kept_rows.py`, `core/tests_platform.py` and 18 more
+- **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_ration_temperature (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_kept (check)
+- **tests that mention it**: `core/testing.py`, `core/tests_kept_rows.py`, `core/tests_platform.py` and 19 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -629,6 +629,7 @@ The rules the platform owner (the customer the platform is given to) sets for th
 | assumption_cap_days | smallint |  |  | PlatformSettingsForm › Degree-days |
 | probe_sample_tolerance_c | numeric(3, 1) |  |  | PlatformSettingsForm › Degree-days |
 | plan_horizon_days | smallint |  |  | PlatformSettingsForm › Plans |
+| ration_default_temperature_c | numeric(3, 1) |  |  | PlatformSettingsForm › Plans |
 | plan_batch_cells | smallint |  |  | PlatformSettingsForm › Shift schedule |
 
 <a id="coreprofile"></a>
@@ -2008,7 +2009,7 @@ A species the farm grows or stocks, with its names, codes and the water it lives
 - **read**: species tab (`/species/`)
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › species
 - **forms**: `SpeciesForm`
-- **constraints**: uq_species_code_live (unique: code); uq_species_scientific_name_live (unique: scientific_name); chk_species_scientific_name (check); chk_species_code (check); chk_species_official_code (check); chk_species_category (check); chk_species_status (check); chk_species_cleaner_fish_type (check); chk_species_withdrawal_temperature (check); chk_species_max_weight_ratio (check); chk_species_water (check)
+- **constraints**: uq_species_code_live (unique: code); uq_species_scientific_name_live (unique: scientific_name); chk_species_scientific_name (check); chk_species_code (check); chk_species_official_code (check); chk_species_category (check); chk_species_status (check); chk_species_cleaner_fish_type (check); chk_species_withdrawal_temperature (check); chk_species_optimum_temperature (check); chk_species_max_weight_ratio (check); chk_species_water (check)
 - **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_rev.py` and 33 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
@@ -2036,6 +2037,7 @@ A species the farm grows or stocks, with its names, codes and the water it lives
 | status | varchar(20) |  |  | SpeciesForm › Status and notes |
 | cleaner_fish_type | varchar(20) |  |  | SpeciesForm › Regulatory |
 | withdrawal_temperature_c | numeric(4, 1) | yes |  | SpeciesForm › Regulatory |
+| optimum_temperature_c | numeric(4, 1) | yes |  | SpeciesForm › Stocking |
 | max_weight_ratio | numeric(6, 2) | yes |  | SpeciesForm › Stocking |
 | notes | varchar(2000) |  |  | SpeciesForm › Status and notes |
 

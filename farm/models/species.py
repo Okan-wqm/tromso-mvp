@@ -72,6 +72,11 @@ class Species(CodedMixin, AuditedModel):
     projected at when no temperature was measured at all (farm/health/withdrawal.py). Empty counts a missing day
     as 0 °C and leaves a projection without a temperature unknown. The catalogue never fills it in.
 
+    The optimum temperature (`optimum_temperature_c`, 0 to 40 °C, a database check; empty: none given) is what a ration
+    of the species is read at where no water temperature is measured and no temperature profile is in force (the owner,
+    2026-12-01; farm/feeding/ration.py StandIn); empty: the platform's default temperature for rations. Feed recorded
+    above a ration read at it still counts as growth. The catalogue never fills it in.
+
     The size limit (`max_weight_ratio`, 1 to 1000, a database check; empty: no check) is the farm's own rule too, the
     owner's "fish of very different weights of the same species must not be in the same tank": how many times heavier,
     on average, one batch of the species may be than another sharing a unit with it. A stocking, transfer or grading
@@ -129,6 +134,10 @@ class Species(CodedMixin, AuditedModel):
         _('Assumed water temperature for withdrawal (°C)'), max_digits=4, decimal_places=1, null=True, blank=True,
         validators=[MinValueValidator(0), MaxValueValidator(MAX_WITHDRAWAL_TEMPERATURE_C)],
     )
+    optimum_temperature_c = models.DecimalField(
+        _('Optimum temperature for rations (°C)'), max_digits=4, decimal_places=1, null=True, blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(MAX_WITHDRAWAL_TEMPERATURE_C)],
+    )
     max_weight_ratio = models.DecimalField(
         _('Max weight ratio of batches in one unit'), max_digits=6, decimal_places=2, null=True, blank=True,
         validators=[MinValueValidator(MIN_WEIGHT_RATIO), MaxValueValidator(MAX_WEIGHT_RATIO)],
@@ -172,6 +181,10 @@ class Species(CodedMixin, AuditedModel):
             models.CheckConstraint(
                 condition=Q(withdrawal_temperature_c__gte=0, withdrawal_temperature_c__lte=MAX_WITHDRAWAL_TEMPERATURE_C),
                 name='chk_species_withdrawal_temperature',      # empty passes: a check on NULL is unknown, not false
+            ),
+            models.CheckConstraint(
+                condition=Q(optimum_temperature_c__gte=0, optimum_temperature_c__lte=MAX_WITHDRAWAL_TEMPERATURE_C),
+                name='chk_species_optimum_temperature',         # empty passes: none given
             ),
             models.CheckConstraint(
                 condition=Q(max_weight_ratio__gte=MIN_WEIGHT_RATIO, max_weight_ratio__lte=MAX_WEIGHT_RATIO),

@@ -4822,6 +4822,19 @@
           "why": ""
         },
         {
+          "name": "ration_default_temperature_c",
+          "field": "ration_default_temperature_c",
+          "type": "numeric(3, 1)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Plans"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "plan_batch_cells",
           "field": "plan_batch_cells",
           "type": "smallint",
@@ -4870,6 +4883,12 @@
         },
         {
           "name": "chk_platform_settings_plan_horizon",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_ration_temperature",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -4966,6 +4985,7 @@
             "unknown_withdrawal_days": "Records",
             "clock_tolerance_seconds": "Clocks",
             "plan_horizon_days": "Plans",
+            "ration_default_temperature_c": "Plans",
             "sensor_day_hours": "Degree-days",
             "sensor_hold_seconds": "Degree-days",
             "assumption_cap_days": "Degree-days",
@@ -4999,6 +5019,7 @@
         "farm/tests/test_plan_charts.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
+        "farm/tests/test_protocols.py",
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_delivery_after.py",
@@ -19937,6 +19958,19 @@
           "why": ""
         },
         {
+          "name": "optimum_temperature_c",
+          "field": "optimum_temperature_c",
+          "type": "numeric(4, 1)",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "SpeciesForm › Stocking"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "max_weight_ratio",
           "field": "max_weight_ratio",
           "type": "numeric(6, 2)",
@@ -20018,6 +20052,12 @@
         },
         {
           "name": "chk_species_withdrawal_temperature",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_species_optimum_temperature",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -20120,6 +20160,7 @@
             "official_code": "Regulatory",
             "cleaner_fish_type": "Regulatory",
             "withdrawal_temperature_c": "Regulatory",
+            "optimum_temperature_c": "Stocking",
             "max_weight_ratio": "Stocking",
             "status": "Status and notes",
             "notes": "Status and notes",

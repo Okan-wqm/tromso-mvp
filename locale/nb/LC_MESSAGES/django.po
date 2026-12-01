@@ -1795,6 +1795,10 @@ msgid "%(temperature)s °C, %(salinity)s ‰"
 msgstr "%(temperature)s °C, %(salinity)s ‰"
 
 #, python-format
+msgid "%(temperature)s °C, the %(source)s, is outside this table (%(low)s–%(high)s °C)."
+msgstr "%(temperature)s °C, %(source)s, er utenfor denne tabellen (%(low)s–%(high)s °C)."
+
+#, python-format
 msgid ""
 "%(temperature)s °C, the temperature profile %(profile)s’s at this weight, is outside this table "
 "(%(low)s–%(high)s °C)."
@@ -6448,6 +6452,12 @@ msgstr "Standard 2 µg/L, US EPAs kriterium for uionisert H₂S (1986)."
 msgid "Default rule"
 msgstr "Standardregel"
 
+msgid "Default temperature for rations"
+msgstr "Standardtemperatur for rasjoner"
+
+msgid "Default temperature for rations (°C)"
+msgstr "Standardtemperatur for rasjoner (°C)"
+
 msgid "Defaults"
 msgstr "Standardverdier"
 
@@ -6953,10 +6963,12 @@ msgstr "Hver dag"
 
 msgid ""
 "Each day ahead reads the temperature profile in force at the fish’s weight that day; without one,"
-" the unit’s latest measured temperature, held."
+" the unit’s latest measured temperature, held; without either, the species’ optimum temperature, "
+"else the default temperature for rations."
 msgstr ""
 "Hver dag framover leser temperaturprofilen som gjelder ved fiskens vekt den dagen; uten en, "
-"enhetens siste målte temperatur, holdt."
+"enhetens siste målte temperatur, holdt; uten noen av dem, artens optimale temperatur, ellers "
+"standardtemperaturen for rasjoner."
 
 msgid ""
 "Each day ahead, the feed of the protocol’s band at the fish’s weight in every unit, added up per "
@@ -7345,6 +7357,22 @@ msgid ""
 msgstr ""
 "Hver dag uten temperaturprofil ved %(temperature)s, enhetens siste målte temperatur ved starten, "
 "holdt fast."
+
+#, python-format
+msgid ""
+"Every day without a temperature profile or a measured temperature at %(temperature)s, the default"
+" temperature for rations (Platform settings)."
+msgstr ""
+"Hver dag uten temperaturprofil eller målt temperatur ved %(temperature)s, standardtemperaturen "
+"for rasjoner (Plattforminnstillinger)."
+
+#, python-format
+msgid ""
+"Every day without a temperature profile or a measured temperature at %(temperature)s, the "
+"species’ optimum temperature."
+msgstr ""
+"Hver dag uten temperaturprofil eller målt temperatur ved %(temperature)s, artens optimale "
+"temperatur."
 
 msgid "Every department"
 msgstr "Alle avdelinger"
@@ -12632,6 +12660,9 @@ msgstr "Driftsselskap"
 msgid "Operator view"
 msgstr "Operatørvisning"
 
+msgid "Optimum temperature for rations (°C)"
+msgstr "Optimal temperatur for rasjoner (°C)"
+
 msgid "Optional"
 msgstr "Valgfritt"
 
@@ -13679,6 +13710,9 @@ msgstr "Vurdering"
 
 msgid "Ration"
 msgstr "Rasjon"
+
+msgid "Rations"
+msgstr "Rasjoner"
 
 msgid "Read"
 msgstr "Les"
@@ -15438,6 +15472,9 @@ msgstr "Arter og fiskevekter kan legges til når fôret er opprettet."
 
 msgid "Species it takes"
 msgstr "Arter det tar imot"
+
+msgid "Species optimum"
+msgstr "Artens optimum"
 
 msgid ""
 "Specific conductance: the meter’s reading compensated to 25 °C (the meter’s temperature "
@@ -18221,6 +18258,25 @@ msgid "The water surface when the pond is full."
 msgstr "Vannflaten når dammen er full."
 
 msgid ""
+"The water temperature a ration is read at where none is measured, no temperature profile is in "
+"force and the species has no optimum temperature of its own (Setup › Reference data › Species). "
+"Feed recorded above a ration read at it still counts as growth. 0 to 40 °C; 10.0 until you set "
+"another."
+msgstr ""
+"Vanntemperaturen en rasjon leses ved der ingen er målt, ingen temperaturprofil gjelder og arten "
+"ikke har en egen optimal temperatur (Oppsett › Referansedata › Arter). Fôr registrert over en "
+"rasjon lest ved den teller likevel som vekst. 0 til 40 °C; 10,0 til du setter en annen."
+
+msgid ""
+"The water temperature a ration of this species is read at where none is measured and no "
+"temperature profile is in force. Feed recorded above such a ration still counts as growth. Empty:"
+" the default temperature for rations (Platform settings). 0 to 40 °C."
+msgstr ""
+"Vanntemperaturen en rasjon for denne arten leses ved der ingen er målt og ingen temperaturprofil "
+"gjelder. Fôr registrert over en slik rasjon teller likevel som vekst. Tom: standardtemperaturen "
+"for rasjoner (Plattforminnstillinger). 0 til 40 °C."
+
+msgid ""
 "The water temperature the fish are expected to be kept at as they grow, per species: read by the "
 "production plans for the days ahead."
 msgstr ""
@@ -20717,6 +20773,10 @@ msgid "at %(point)s"
 msgstr "ved %(point)s"
 
 #, python-format
+msgid "at %(temperature)s °C, %(source)s"
+msgstr "ved %(temperature)s °C, %(source)s"
+
+#, python-format
 msgid "at least %(judged)s, may be %(worse)s: %(measure)s"
 msgstr "minst %(judged)s, kan være %(worse)s: %(measure)s"
 
@@ -20975,6 +21035,9 @@ msgstr "ulagret melding"
 
 msgid "dead letters"
 msgstr "ulagrede meldinger"
+
+msgid "default setting"
+msgstr "standardinnstilling"
 
 msgid "deleted"
 msgstr "slettet"
@@ -21759,6 +21822,9 @@ msgstr "mål saliniteten"
 msgid "measure the temperature"
 msgstr "mål temperaturen"
 
+msgid "measured"
+msgstr "målt"
+
 #, python-format
 msgid "measured %(value)s on the %(scale)s"
 msgstr "målt %(value)s på %(scale)s"
@@ -22467,6 +22533,9 @@ msgctxt "plural"
 msgid "species"
 msgstr "arter"
 
+msgid "species optimum"
+msgstr "artens optimum"
+
 msgid "stale"
 msgstr "utdatert"
 
@@ -22538,6 +22607,14 @@ msgid "target on %(date)s, at %(temperature)s °C held"
 msgstr "målet nås %(date)s, ved %(temperature)s °C holdt fast"
 
 #, python-format
+msgid "target on %(date)s, at %(temperature)s °C, the default temperature for rations"
+msgstr "mål %(date)s, ved %(temperature)s °C, standardtemperaturen for rasjoner"
+
+#, python-format
+msgid "target on %(date)s, at %(temperature)s °C, the species’ optimum temperature"
+msgstr "mål %(date)s, ved %(temperature)s °C, artens optimale temperatur"
+
+#, python-format
 msgid "target on %(date)s, on the temperature profile %(profile)s"
 msgstr "mål %(date)s, etter temperaturprofilen %(profile)s"
 
@@ -22555,6 +22632,10 @@ msgstr "temperatur"
 
 msgid "temperature profile"
 msgstr "temperaturprofil"
+
+#, python-format
+msgid "temperature profile %(profile)s"
+msgstr "temperaturprofil %(profile)s"
 
 msgid "temperature profile point"
 msgstr "temperaturprofilpunkt"

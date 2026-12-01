@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 from core import listprops as L
 
 from .. import words
+from ..feeding.ration import SPECIES_OPTIMUM
 from ..models.harvest import PlanKind, PlanStatus
 from ..templatetags.feeding import fed_on
 from ..templatetags.health import harvest_from
@@ -146,9 +147,14 @@ def forecast_said(forecast):
     elif not forecast.reached:
         said['lines'], said['warn'] = ([str(forecast.why)] if forecast.why else []), True
     else:
-        if forecast.profiles and forecast.held is None:
+        if forecast.profiles and forecast.held is None and forecast.stand_in is None:
             reached = _('target on %(date)s, on the temperature profile %(profile)s') % {
                 'date': _day(forecast.day), 'profile': ', '.join(profile.name for profile in forecast.profiles)}
+        elif forecast.held is None and forecast.stand_in is not None:
+            reached = (_('target on %(date)s, at %(temperature)s °C, the species’ optimum temperature')
+                       if forecast.stand_in.kind == SPECIES_OPTIMUM else
+                       _('target on %(date)s, at %(temperature)s °C, the default temperature for rations')) % {
+                'date': _day(forecast.day), 'temperature': floatformat(forecast.stand_in.value_c, '1')}
         else:
             reached = _('target on %(date)s, at %(temperature)s °C held') % {
                 'date': _day(forecast.day), 'temperature': floatformat(forecast.temperature_c, '1')}

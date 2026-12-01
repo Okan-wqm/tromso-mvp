@@ -251,10 +251,10 @@ def curve(start, weight_g, fish, target_g, horizon_days, terms_of, beyond_days=0
     return ended(horizon=True)
 
 
-def curve_from_today(start, weight_g, fish, target_g, horizon_days, terms_of, left_of, beyond_days=0):
-    """`curve` with `start` (today) planned too, its first day (the owner, 2026-11-30): `left_of(ration_kg)`, what is
-    left of today's ration given the whole ration today's terms give (projection.ShareDay.left_kg: the calculated
-    ration less the feed recorded today, which grew `weight_g` already), is exactly today's feed; the days after it as
+def curve_from_today(start, weight_g, fish, target_g, horizon_days, terms_of, today_kg, beyond_days=0):
+    """`curve` with `start` (today) planned too, its first day (the owner, 2026-11-30): `today_kg`, what is left of
+    today's ration (projection.ShareDay.left_kg: the meal board's calculated ration less the feed recorded today, which
+    grew `weight_g` already), is exactly today's feed; the days after it as
     `curve` plans them, `horizon_days` days in all, today the first, and `beyond_days` past the target (`curve`'s).
     Today's terms are read at `weight_g` (its FCR, uneaten share, feed, temperature); only its feed is what is left, so
     the plan is `curve`'s own walk begun a day earlier. Today's expected mortality is counted whole, on top of the
@@ -268,8 +268,7 @@ def curve_from_today(start, weight_g, fish, target_g, horizon_days, terms_of, le
             return terms
         # the SFR that gives the fish now exactly what is left of today's ration (none when there are no fish to feed)
         given = weight * fish
-        left = left_of(given * terms.sfr_pct / 100000)
-        return replace(terms, sfr_pct=left * 100000 / given if given else weight * 0)
+        return replace(terms, sfr_pct=today_kg * 100000 / given if given else weight * 0)
 
     yesterday = start - timedelta(days=1)
     if target_g is not None and weight_g >= target_g:

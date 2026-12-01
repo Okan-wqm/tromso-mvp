@@ -24,7 +24,8 @@ from ..feeding.fold import PointKind
 from ..feeding.growth import fcr_on_feed_given
 from ..templatetags.feeding import celsius, difference, fcr, feed_kg
 from ..templatetags.stock import fish, grams, kilos
-from .plan_charts import COLUMNS, charts, days, how_measured, point_label
+from ..feeding.ration import SPECIES_OPTIMUM
+from .plan_charts import COLUMNS, charts, days, how_measured, point_label, temperature_source
 
 DASH = '—'
 
@@ -60,7 +61,7 @@ def temperature_from(point):
     day, which reads none)."""
     if point.fasting:
         return ''
-    return point.temperature_from.name if point.temperature_from is not None else str(words.MEASURED_HELD)
+    return temperature_source(point)[2]
 
 
 def _plan_row(point):
@@ -115,6 +116,14 @@ def lines(unit, batch, target_g, found):
             said.append(_('Every day without a temperature profile at %(temperature)s, the unit’s latest measured '
                           'temperature at the start, held.') % {'temperature': celsius(forecast.temperature_c)})
             said.append(forecast.stale)             # "Based on the temperature from … (N days old)", or nothing
+        stand_in = forecast.stand_in
+        if stand_in is not None and stand_in.kind == SPECIES_OPTIMUM:
+            said.append(_('Every day without a temperature profile or a measured temperature at %(temperature)s, the '
+                          'species’ optimum temperature.') % {'temperature': celsius(stand_in.value_c)})
+        elif stand_in is not None:
+            said.append(_('Every day without a temperature profile or a measured temperature at %(temperature)s, the '
+                          'default temperature for rations (Platform settings).') % {
+                'temperature': celsius(stand_in.value_c)})
     if forecast.as_recorded:
         said.append(_('The plan as it stood on %(date)s: the assignments recorded by then (%(tables)s) and the '
                       'temperature measured by then; nothing assigned or measured since counts in it.') % {

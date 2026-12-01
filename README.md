@@ -1522,8 +1522,14 @@ fresh is the temperature parameter's 24 h. **However old, the newest temperature
 A11, 2026-11-08, the one explicit exception to A9.3; it replaced decision Q5's 7-day cut-off; with nothing fresh, the
 MOST RECENTLY entered temperature across every tier, so a 2-day-old loop value beats an 8-day-old own one): a stale one
 says so on
-the meal board, "Based on the temperature from 03.11.2026 07:40 (5 days old)"; only a unit where no temperature was ever
-recorded has no ration ("No temperature recorded here yet: record one."); the moment is now for today and the end of the day for a past day.
+the meal board, "Based on the temperature from 03.11.2026 07:40 (5 days old)". **Where no temperature was ever recorded** (the owner,
+2026-12-01) the ration is read at the temperature profile in force at the fish's weight, else at a stand-in
+(`ration.StandIn`): the species' **optimum temperature** (Setup › Reference data › Species, Stocking tab, 0–40 °C, empty
+by default), else the platform's **default temperature for rations** (Platform settings › Plans, 10.0 °C until the owner
+sets another). The meal board says which beside the ration ("at 12.0 °C, species optimum", "…, temperature profile
+Hall A", "…, measured"), and its Water column shows only a measured temperature. Feed recorded above a ration read at a
+measured temperature or a profile's is never growth (Q4); above one read at a stand-in it still counts as growth
+(`Basis.caps_growth`). The moment is now for today and the end of the day for a past day.
 The sensors are read at every moment a walk may ask (each feeding day and each day asked, on its unit's clock, that a
 protocol assignment covers: a day no row covers asks no temperature) in ONE ask before the walk (`Series.prefetch`,
 `sources.values_at`: the bindings, then one statement with a LATERAL lookup per binding and moment on the hypertable's
@@ -1534,7 +1540,7 @@ fail-open one, samples only, and the log says so); those moments are then asked 
 costs only the moments it hits. Nothing of it is kept after the request. The SFR is
 the band's cell at that temperature, **interpolated linearly between two columns and never extrapolated** (owner
 decision Q1): outside the first and last column, or a fish outside the bands, there is no ration and the page says
-why; never a default temperature or rate. The day's ration R = estimated biomass × SFR / 100, a meal R ÷ the band's
+why; never a default rate, and a stand-in temperature only as above, named. The day's ration R = estimated biomass × SFR / 100, a meal R ÷ the band's
 meals a day, at full precision (rounded only for display).
 
 **The estimated weight** (`farm/feeding/projection.py`, kept by the feeding walk itself, `farm/feeding/fold.py`, never
@@ -2984,20 +2990,21 @@ longer in stock follow. **The estimated weight now** is the feeding protocols' e
 fish alive are given that day's ration (the protocol in force, the band at the weight reached, its SFR at the
 temperature) and grow by the growth rule (the feed less the uneaten share, ÷ the FCR; the three by the protocol's between-band rules); the
 band's expected mortality takes its share of the fish at the day's end; a fasting day before a planned harvest or
-transport gives no feed and no growth; no protocol, a weight outside the bands or no temperature stops it with the
-reason, never a default, and so does the platform owner's horizon (Platform settings, "A production plan looks ahead",
+transport gives no feed and no growth; no protocol, a weight outside the bands or a temperature outside the table stops
+it with the reason, never a default rate, and so does the platform owner's horizon (Platform settings, "A production plan looks ahead",
 730 days until they set another). The temperature of a day ahead is the **temperature profile** in force for the batch in the
-unit that day at the fish's projected weight (below), else the unit's latest measured temperature held; each day says
-which (the plan's Temperature column, the file's `temperature_source`), and a temperature held that is not fresh says how
+unit that day at the fish's projected weight (below), else the unit's latest measured temperature held, else the
+species' optimum, else the default temperature for rations (as the ration reads it, above); each day says which (the
+plan's Temperature column, the file's `temperature_source`: a profile's name, `measured, held`, `species optimum`,
+`default setting`; the chart a line per source), and a temperature held that is not fresh says how
 old it is. The SFR is then read both ways, between two bands over the weight and between two columns over that
 temperature. The row says the day the target is reached, the feed to it and the economic
 FCR on feed given and the economic FCR of those days. Past days are never planned from today: the estimate grows on
 recorded feedings only (a plan from a past start plans the days since as it would have, and says so). **Today is
 planned too** (the owner, 2026-11-30): a plan from today's estimate has today as its first day, and plans of it exactly
 what is left of today's ration: the day's calculated ration less the feed recorded today, in kg, never below 0
-(`projection.ShareDay.left_kg`; the feed recorded today grew the estimate already; where the estimate reads no ration of
-its own, a unit with a temperature profile but no temperature measured, the ration the plan reads for today stands for
-it). So today's feed, recorded and
+(`projection.ShareDay.left_kg`, of the meal board's ration, so the board, the estimate and the plan read one ration;
+the feed recorded today grew the estimate already). So today's feed, recorded and
 planned, is the calculated ration, however it was recorded (a meal of another size, rounds that say no meals), and feed
 above the ration is never planned (and, where the estimate reads a ration, never growth: Q4); the target day and the
 feed to it count today, and a horizon of N days is today and the N − 1 after it. Where the meal board has a ration,
@@ -5822,6 +5829,10 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **A production plan looks ahead (days)**, 7 to 3650, 730 until the owner sets another: how many days ahead a batch's
   growth is walked (Operations › Harvest › Production plans); a target not reached within them is said as not reached.
   `core.platform.plan_horizon_days()` is its one reader.
+- **Default temperature for rations (°C)**, 0 to 40, 10.0 until the owner sets another (the owner, 2026-12-01): what a
+  ration is read at where no temperature is measured, no temperature profile is in force and the species has no optimum
+  temperature of its own (Species › Stocking); feed recorded above such a ration still counts as growth.
+  `core.platform.ration_default_temperature_c()` is its one reader, through `farm/feeding/read.py` `policy`.
 - **Days planned in one go on the shift schedule**, 1 to 5000, 500 until the owner sets another (the review of the HR
   branch, N-5): how many cells one paint of the week's grid may plan (`core.platform.plan_batch_cells`, asked by
   `hr.services.plan_shifts`); more is refused with the reason. It bounds what one request may ask of the server.

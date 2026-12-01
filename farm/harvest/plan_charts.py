@@ -27,6 +27,7 @@ from core import chartprops as C
 from .. import words
 from ..feeding.fold import PointKind
 from ..feeding.growth import fcr_on_feed_given
+from ..feeding.ration import SPECIES_OPTIMUM, StandIn
 from ..models.site import zone_of
 from ..templatetags.feeding import celsius, fcr, feed_kg
 from ..templatetags.stock import fish, grams, kilos, weight_decimals
@@ -53,6 +54,19 @@ def how_measured(point):
         how.append(_('%(fish)s fish weighed, %(kilos)s') % {'fish': fish(point.sample_count),
                                                            'kilos': kilos(point.sample_weight_kg)})
     return how
+
+
+def temperature_source(point):
+    """What a planned day's temperature was read from (growth.Point.temperature_from), once for the file, the table and
+    the chart: (a key, the chart's words, the table's words, the file's plain words). A temperature profile; a stand-in
+    (ration.StandIn: the species' optimum, the default setting; the owner, 2026-12-01); or measured, held."""
+    found = point.temperature_from
+    if isinstance(found, StandIn):
+        chart = _('Species optimum') if found.kind == SPECIES_OPTIMUM else _('Default temperature for rations')
+        return found.kind, chart, str(found.label), found.name
+    if found is not None:
+        return f'profile-{found.pk}', _('Temperature profile %(name)s') % {'name': found.name}, found.name, found.name
+    return 'held', _('Measured temperature, held'), str(words.MEASURED_HELD), 'measured, held'
 
 
 # ---- the plan a day at a time -------------------------------------------------------------------------------------
@@ -92,8 +106,7 @@ def days(forecast):
             'uneaten_kg': rounded(point.uneaten_kg, 3), 'fcr': rounded(point.fcr, 3),
             'fcr_on_feed_given': rounded(fcr_on_feed_given(point.fcr, point.uneaten_pct) if fed else None, 3),
             'uneaten_pct': rounded(point.uneaten_pct if fed else None, 2), 'temperature_c': rounded(point.temperature_c, 1),
-            'temperature_source': ('' if not fed else point.temperature_from.name if point.temperature_from is not None
-                                   else 'measured, held'),
+            'temperature_source': temperature_source(point)[3] if fed else '',
             'fasting': '' if fed else 'yes', 'row': 'planned'}, point))
     return rows
 
@@ -297,10 +310,7 @@ def _source(row):
     """What a day's temperature was read from: (a key, its words); None on the start and on a fasting day (no reading)."""
     if row.point is None or row.fasting:
         return None
-    profile = row.point.temperature_from
-    if profile is not None:
-        return (f'profile-{profile.pk}', _('Temperature profile %(name)s') % {'name': profile.name})
-    return ('held', _('Measured temperature, held'))
+    return temperature_source(row.point)[:2]
 
 
 def _conditions(drawing):
@@ -343,7 +353,8 @@ def _conditions(drawing):
                       empty=drawing.empty(),
                       caption=drawing.caption(_('Each day ahead reads the temperature profile in force at the fish’s '
                                                 'weight that day; without one, the unit’s latest measured temperature, '
-                                                'held.'), held)),
+                                                'held; without either, the species’ optimum temperature, else the '
+                                                'default temperature for rations.'), held)),
     ]
 
 

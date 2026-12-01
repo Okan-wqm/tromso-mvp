@@ -22,6 +22,7 @@ SPECIES_FORM_TABS = [
         Fieldset(_('Medicine withdrawal'), ['withdrawal_temperature_c']),
     ]),
     ('stocking', _('Stocking'), [
+        Fieldset(_('Rations'), ['optimum_temperature_c']),
         Fieldset(_('Batches of different sizes'), ['max_weight_ratio'],
                  _('Fish of very different weights of the same species are not kept in one unit: the bigger ones '
                    'outcompete the smaller at feeding.')),
@@ -53,7 +54,7 @@ class SpeciesForm(CodedFormMixin, TabbedForm):
     class Meta:
         model = Species
         fields = tab_fields(SPECIES_FORM_TABS)
-        localized_fields = ['withdrawal_temperature_c', 'max_weight_ratio']
+        localized_fields = ['withdrawal_temperature_c', 'optimum_temperature_c', 'max_weight_ratio']
         help_texts = {
             'common_name': _('The English name, e.g. Atlantic salmon.'),
             'local_name': _('The name in the farm’s own language, e.g. Laks.'),
@@ -70,6 +71,10 @@ class SpeciesForm(CodedFormMixin, TabbedForm):
                                           'it when none was measured at all. A mean of 0 °C or below adds nothing. It '
                                           'is the farm’s own assumption: a low value is the conservative choice. '
                                           'Empty: such a day counts as 0 °C. 0 to 40 °C.'),
+            'optimum_temperature_c': _('The water temperature a ration of this species is read at where none is '
+                                       'measured and no temperature profile is in force. Feed recorded above such a '
+                                       'ration still counts as growth. Empty: the default temperature for rations '
+                                       '(Platform settings). 0 to 40 °C.'),
             'max_weight_ratio': _('How many times heavier, on average, one batch of this species may be than another '
                                   'in the same unit, e.g. 2: fish of 100 g and of 200 g may share a unit. A stocking, '
                                   'transfer or grading beyond it asks for an acknowledgement first. Empty: no check.'),
@@ -84,6 +89,7 @@ class SpeciesForm(CodedFormMixin, TabbedForm):
             'official_code': forms.TextInput(attrs={'placeholder': _('e.g. SAL'), 'data-uppercase': ''}),
             'family': forms.TextInput(attrs={'placeholder': _('e.g. Salmonidae')}),
             'withdrawal_temperature_c': forms.TextInput(attrs={'inputmode': 'decimal', 'placeholder': _('e.g. 8')}),
+            'optimum_temperature_c': forms.TextInput(attrs={'inputmode': 'decimal', 'placeholder': _('e.g. 12')}),
             'max_weight_ratio': forms.TextInput(attrs={'inputmode': 'decimal', 'placeholder': _('e.g. 2')}),
             'description': forms.Textarea(attrs={'rows': 3}),
             'notes': forms.Textarea(attrs={'rows': 3}),

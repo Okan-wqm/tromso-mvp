@@ -129,8 +129,10 @@ class GrowthChartsTests(ChartsTestCase):
         self.assertEqual(growth['markers'], [
             {'at': self.at(self.today), 'label': f'Today, {shown(self.today)}', 'listed': True},
             {'at': self.noon(self.day(-2)), 'label': f'Target reached on {shown(self.day(-2))}', 'listed': False}])
+        # the plan from the weighing (no temperature measured by then: the default temperature for rations, the owner,
+        # 2026-12-01) is drawn too
         self.assertEqual([(key['label'], key['colour'], key['style']) for key in growth['keys']],
-                         [('Planned', 1, 'line'), ('Measured', 2, 'points')])
+                         [('Planned', 1, 'line'), ('Measured', 2, 'points'), ('Plan from each measured point', 3, 'thin')])
         said = dict(growth['said'])
         self.assertEqual(said['Target'], f'Target 62.0 g · Target reached on {shown(self.day(-2))}')
         self.assertEqual(said['Measured'], f'Stocked {shown(self.day(20))}: 50.0 g; Weighed {shown(self.day(10))}: 60.0 g')

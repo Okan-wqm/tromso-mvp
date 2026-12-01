@@ -11,7 +11,10 @@ walk (farm/feeding/fold.py) asks it at every feeding, so the projected growth an
   lumpfish) are its production fish: no protocol is a gap, said as for any fish.
 - The band: the one with lower weight ≤ W < upper weight, W the fish's estimated average (owner decision Q7).
   None: the fish are outside the protocol, no ration (the source fed the first or last band, FP-03).
-- The temperature: farm/feeding/temperature.py. None: no ration.
+- The temperature (the owner, 2026-12-01): the unit's measured one (farm/feeding/temperature.py); without one, the
+  temperature profile in force at the fish's weight; without either, a stand-in (`StandIn`): the species' optimum
+  temperature, else the platform's default temperature for rations. A ration read at a measured temperature or a
+  profile's caps growth (feed above it is never growth, Q4); one read at a stand-in does not (`Basis.caps_growth`).
 - The SFR at a temperature: the band's cell there; between two columns c1 < T < c2 it is interpolated,
   SFR(c1) + (SFR(c2) − SFR(c1)) × (T − c1) / (c2 − c1); outside the first and last column there is none (no
   extrapolation, owner decision Q1): a cold or a hot unit is not fed at the edge's rate.
@@ -196,11 +199,35 @@ NO_PROTOCOL, SPECIES, OUTSIDE_BANDS, NO_TEMPERATURE, OUTSIDE_TABLE, FASTING, CLE
     'no_protocol', 'species', 'outside_bands', 'no_temperature', 'outside_table', 'fasting', 'cleaner_fish')
 
 
+SPECIES_OPTIMUM, DEFAULT_SETTING = 'species', 'default'
+
+
+@dataclass(frozen=True)
+class StandIn:
+    """The temperature a ration is read at where none is measured and no temperature profile is in force (the owner,
+    2026-12-01): the species' optimum (`SPECIES_OPTIMUM`, farm.Species.optimum_temperature_c), else the platform's
+    default temperature for rations (`DEFAULT_SETTING`, core PlatformSettings). Feed above a ration read at it still
+    counts as growth (`Basis.caps_growth`)."""
+    value_c: Decimal
+    kind: str
+    warning = ''                  # never stale: nothing was measured
+
+    @property
+    def name(self):
+        """Its source in a file's plain English (the growth plan's CSV, the projection service)."""
+        return 'species optimum' if self.kind == SPECIES_OPTIMUM else 'default setting'
+
+    @property
+    def label(self):
+        """Its source in the page's words."""
+        return _('species optimum') if self.kind == SPECIES_OPTIMUM else _('default setting')
+
+
 @dataclass(frozen=True)
 class Basis:
     """What a batch's ration in a unit on a day rests on: the protocol and the assignment row (its scope), the band
     at the fish's weight, the temperature and the SFR there. `missing` says what stops the ration; the expected
-    FCR needs the band only, so the projection still credits growth on a day without a temperature."""
+    FCR needs the band only, so the projection still credits growth on a day without a ration."""
     weight_g: Decimal
     table: Table = None
     assignment: object = None
@@ -248,6 +275,33 @@ class Basis:
         return self.sfr is not None
 
     @property
+    def caps_growth(self):
+        """Whether feed above this ration is never growth (Q4): a ration read at a measured temperature or a temperature
+        profile's; one read at a stand-in (the species' optimum, the default setting) caps nothing (the owner,
+        2026-12-01)."""
+        return self.has_ration and not isinstance(self.temperature, StandIn)
+
+    @property
+    def measured_temperature(self):
+        """The temperature when it was measured (the Water column's); None for a profile's or a stand-in."""
+        return None if isinstance(self.temperature, (StandIn, PlannedTemperature)) else self.temperature
+
+    @property
+    def temperature_said(self):
+        """The temperature the ration is read at and its source, in words ('' without one): at 12.0 °C, measured; …,
+        temperature profile Hall A; …, species optimum; …, default setting."""
+        found = self.temperature
+        if found is None:
+            return ''
+        if isinstance(found, StandIn):
+            source = found.label
+        elif isinstance(found, PlannedTemperature):
+            source = _('temperature profile %(profile)s') % {'profile': found.profile.name}
+        else:
+            source = _('measured')
+        return _('at %(temperature)s °C, %(source)s') % {'temperature': number(found.value_c, 1), 'source': source}
+
+    @property
     def cleaner_fish(self):
         """Cleaner fish without a feeding table of their own: no ration, and nothing wrong (D-1)."""
         return self.missing == CLEANER_FISH
@@ -281,6 +335,10 @@ class Basis:
         if self.missing == OUTSIDE_TABLE:
             cells = self.band.cells
             profile = getattr(self.temperature, 'profile', None)
+            if isinstance(self.temperature, StandIn):
+                return _('%(temperature)s °C, the %(source)s, is outside this table (%(low)s–%(high)s °C).') % {
+                    'temperature': number(self.temperature.value_c, 1), 'source': self.temperature.label,
+                    'low': number(cells[0].temperature_c, 1), 'high': number(cells[-1].temperature_c, 1)}
             if profile is not None:
                 return _('%(temperature)s °C, the temperature profile %(profile)s’s at this weight, is outside this table '
                          '(%(low)s–%(high)s °C).') % {
@@ -300,7 +358,7 @@ def band_range(lower, upper):
                                      'high': number(upper, 2 if upper % 1 else 0)}
 
 
-READ = object()     # Policy.basis: read the unit's own temperature of the day
+READ = object()     # Policy.basis: the day's temperature by the one rule (measured, a profile's, a stand-in)
 
 
 @dataclass(frozen=True)
@@ -339,7 +397,9 @@ class Policy:
     """The assignments, tables and temperatures a walk reads, loaded once (read.policy). `temperature(unit id,
     day)` gives the Temperature of a unit for the ration of that day. `profile_rows` and `profiles` (profile id ->
     Profile): the temperature profiles' rows and points, which the plan ahead reads (`planned_temperature`). Both kinds
-    of rows are resolved by the one resolver (farm/feeding/resolve.py)."""
+    of rows are resolved by the one resolver (farm/feeding/resolve.py). `load_profiles`: () -> (profile_rows, profiles),
+    read the first time a day asks a profile (a walk of the past asks one only on a day without a measured temperature).
+    `stand_in(batch id)`: the StandIn of a batch, the temperature without a measured one or a profile's."""
     assignments: list
     tables: dict                  # protocol id -> Table
     species: dict                 # batch id -> species id
@@ -348,19 +408,29 @@ class Policy:
     cleaner: frozenset = frozenset()   # the ids of the batches of a cleaner-fish species
     profile_rows: list = field(default_factory=list)
     profiles: dict = field(default_factory=dict)
+    load_profiles: object = None
+    stand_in: object = None
 
     def __post_init__(self):
         self._protocols = Resolver(self.assignments, 'protocol',
                                    {pk: table.protocol.species_id for pk, table in self.tables.items()}, self.species)
-        self._profiles = Resolver(self.profile_rows, 'profile',
-                                  {pk: found.profile.species_id for pk, found in self.profiles.items()}, self.species)
+        self._profiles = None
+
+    def _profile_resolver(self):
+        if self._profiles is None:
+            if self.load_profiles is not None:
+                self.profile_rows, self.profiles = self.load_profiles()
+                self.load_profiles = None
+            self._profiles = Resolver(self.profile_rows, 'profile',
+                                      {pk: found.profile.species_id for pk, found in self.profiles.items()}, self.species)
+        return self._profiles
 
     def recorded(self, assignments, tables, profile_rows, profiles, fasting):
         """The same policy over the rows as they were recorded on a past day (read.as_recorded): the assignments with
         their tables and profiles, and the fasts the plans of then asked. The temperatures and the species stay this
         policy's."""
         return replace(self, assignments=assignments, tables=tables, profile_rows=profile_rows, profiles=profiles,
-                       fasting=fasting)
+                       fasting=fasting, load_profiles=None)
 
     def resolve(self, unit_id, batch_id, day):
         """(the protocol's assignment row in force, a unit's row of another species read past)."""
@@ -370,7 +440,7 @@ class Policy:
         """The PlannedTemperature of a day ahead: the temperature profile in force for the batch in the unit that day
         at the fish's weight; None without one (the plan then holds the unit's measured temperature, and says so); a
         ProfileGap when the profile gives none."""
-        row, _skipped = self._profiles.resolve(unit_id, batch_id, day)
+        row, _skipped = self._profile_resolver().resolve(unit_id, batch_id, day)
         if row is None:
             return None
         found = self.profiles.get(row.profile_id)
@@ -382,8 +452,10 @@ class Policy:
     def basis(self, unit_id, batch_id, day, weight_g, beside=False, temperature=READ):
         """The Basis of the batch's ration in the unit on `day`, for fish of `weight_g` on average. `beside`: the unit
         holds production fish that day, so cleaner fish there are cleaning them (D-1); cleaner fish without production
-        fish (a hatchery tank of lumpfish) are that unit's production fish, and a missing table is a gap. `temperature`: the one to read the SFR at
-        instead of the unit's own (the plan ahead: a profile's, or a temperature held)."""
+        fish (a hatchery tank of lumpfish) are that unit's production fish, and a missing table is a gap. `temperature`: the
+        one to read the SFR at (the plan ahead: a profile's, or a temperature held); READ: the day's by the one rule, the
+        unit's measured temperature, else the profile in force at the fish's weight; with neither (or None given), the
+        batch's stand-in (the owner, 2026-12-01)."""
         assignment, skipped = self.resolve(unit_id, batch_id, day)
         if assignment is None:
             if batch_id in self.cleaner and beside:
@@ -396,6 +468,11 @@ class Policy:
             return Basis(weight_g, table, assignment, missing=OUTSIDE_BANDS)
         if temperature is READ:
             temperature = self.temperature(unit_id, day)
+            if temperature is None:
+                planned = self.planned_temperature(unit_id, batch_id, day, weight_g)
+                temperature = planned if isinstance(planned, PlannedTemperature) else None
+        if temperature is None and self.stand_in is not None:
+            temperature = self.stand_in(batch_id)
         # A fasting day before a planned harvest or transport has no ration; the band stays, so a feeding given
         # anyway is still credited at the band's expected FCR, and the water's temperature stays on the line
         # (the board's Water column reads it from here: a fasting unit still has water to watch).

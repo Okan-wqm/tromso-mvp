@@ -18,13 +18,15 @@ measured weights beside it, and the plan as it was from any measured point. Comp
   (projection.ShareDay.left_kg; the owner, 2026-11-30).
 - The temperature of a day ahead is the temperature profile's in force for the batch in the unit that day, at the
   fish's projected weight (decisions 15-17: resolved as a protocol is, so after a grading each part reads its own);
-  without a profile, the unit's latest measured temperature, held (from a past start: the latest measured by then).
-  Each day says which (its `temperature_from`), and a temperature held that is not fresh says how old it is.
+  without a profile, the unit's latest measured temperature, held (from a past start: the latest measured by then);
+  without either, the species' optimum, else the platform's default temperature for rations (ration.StandIn; the
+  owner, 2026-12-01). Today is the meal board's day (_ahead). Each day says which (its `temperature_from`: a profile,
+  a StandIn, or None for measured), and a temperature held that is not fresh says how old it is.
 - The expected mortality a month of the band (else the protocol's, else none) lowers the fish, so the biomass and the
   feed, never the average weight.
 - A fasting day ahead (a planned harvest or transport, farm/handling/fasting.py) gives no feed and no growth.
-- No protocol, a weight outside its bands, no temperature or one outside its table stops the walk: the page shows
-  the basis's reason, never a default. The platform owner's horizon (core.platform.plan_horizon_days) stops it too."""
+- No protocol, a weight outside its bands or a temperature outside its table stops the walk: the page shows the
+  basis's reason, never a default FCR or SFR. The platform owner's horizon (core.platform.plan_horizon_days) stops it too."""
 import uuid
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
@@ -58,6 +60,9 @@ class Forecast:
     as_recorded: bool = False     # a plan from a past start: as it stood that day
     # a plan from a start before the rows were kept in every version (core.versions): the day their keeping began
     history_from: date = None
+    # the stand-in temperature its days without a measured temperature or a profile read (ration.StandIn: the species'
+    # optimum, else the default setting; the owner, 2026-12-01)
+    stand_in: object = None
 
     @property
     def stale(self):
@@ -134,7 +139,7 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
         raise ValueError('A plan from today needs today\'s estimate: what is left of today\'s ration is planned.')
     past = start < today
     then = policy.temperature(unit.pk, start) if past else None
-    held, profiles, protocols = [], [], []
+    held, profiles, protocols, stand_ins = [], [], [], []
     boards_today = start == today and estimate.calculated_kg is not None
 
     def terms_of(day, weight):
@@ -159,13 +164,22 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
             return growth.Terms(mortality_pct_month=basis.mortality_pct_month, fasting=True)
         if not basis.has_ration or basis.fcr is None:
             return growth.Stop(basis.why(batch))
-        if planned is None and not held and not board:
-            held.append(basis.temperature)
-        if planned is not None and planned.profile not in profiles:
-            profiles.append(planned.profile)
-        return growth.Terms(basis.sfr.value, basis.fcr, basis.uneaten_pct, basis.mortality_pct_month,
-                            basis.temperature.value_c, temperature_from=planned.profile if planned else None,
-                            feed=basis.band.feed)
+        # what the day's temperature was read from: a profile's, a stand-in, or measured (held over the days ahead)
+        read = basis.temperature
+        if isinstance(read, ration.PlannedTemperature):
+            source = read.profile
+            if source not in profiles:
+                profiles.append(source)
+        elif isinstance(read, ration.StandIn):
+            source = read
+            if not stand_ins:
+                stand_ins.append(read)
+        else:
+            source = None
+            if not held and not board:
+                held.append(read)
+        return growth.Terms(basis.sfr.value, basis.fcr, basis.uneaten_pct, basis.mortality_pct_month, read.value_c,
+                            temperature_from=source, feed=basis.band.feed)
 
     if start == today:
         curve = growth.curve_from_today(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of,
@@ -173,7 +187,7 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
     else:
         curve = growth.curve(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of, beyond_days)
     return Forecast(weight_g, Decimal(fish), start, curve, tuple(profiles), horizon_days, held[0] if held else None,
-                    tuple(protocols), past)
+                    tuple(protocols), past, stand_in=stand_ins[0] if stand_ins else None)
 
 
 def forecasts(shares, targets, beyond_days=0, untargeted_days=None):

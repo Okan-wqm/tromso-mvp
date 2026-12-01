@@ -20,7 +20,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core import access, database, navigation
-from core.models import AuditLog, Profile
+from core.models import AuditLog, PlatformSettings, Profile
 
 from ..feeding import ration, read
 from ..feeding.fold import Feeding, walk
@@ -452,11 +452,15 @@ class BoardTests(WorkedExampleTestCase):
         self.assertEqual((temperature.value_c, temperature.fresh), (D('13.0'), False))
         self.assertIn('(8 days old)', temperature.warning)
         # none ever recorded and no profile: the ration at the platform's default temperature for rations (the owner,
-        # 2026-12-01), said beside it; the Water column shows no measured temperature
+        # 2026-12-01), named; 10.0 °C is outside this table (12–14 °C), and the board says so; at 13 °C it gives a ration,
+        # said beside it; the Water column shows no measured temperature
         WaterMeasurement.all_objects.all().delete()
+        self.assertEqual(self.board_line()[2]['why'],
+                         '10.0 °C, the default setting, is outside this table (12.0–14.0 °C).')
+        PlatformSettings.objects.update(ration_default_temperature_c=D('13'))
         _response, row, line = self.board_line()
         self.assertEqual((line['why'], line['share'].end.temperature_said, row['temperature']),
-                         ('', 'at 10.0 °C, default setting', None))
+                         ('', 'at 13.0 °C, default setting', None))
 
     @withdrawal_gate.opened('test fixture: withdrawal inputs written straight in the database')
     def test_the_board_prints_a_stale_temperatures_age_warning_under_its_chip(self):
@@ -510,10 +514,11 @@ class RecordsByDayTests(WorkedExampleTestCase):
         self.assertContains(response, f'{self.fish.code} weighed at 94.0 g, estimated 97.5 g')
         self.assertContains(response, '−3.5 g (−3.6 %, −42 kg)')
         self.assertContains(response, 'FCR 1.39 realised, 1.00 expected')
-        # A past day: no temperature recorded by its end, so no calculated ration; the feed given is listed.
+        # A past day: no temperature recorded by its end, so the default temperature for rations (the owner, 2026-12-01),
+        # 10.0 °C, outside this table: no calculated ration, said; the feed given is listed.
         yesterday = rows[self.day(1)]
         self.assertEqual((yesterday['given_kg'], yesterday['unit_day'].calculated_kg), (D(10), None))
-        self.assertIn('No temperature', yesterday['shares'][0]['why'])
+        self.assertIn('the default setting, is outside this table', yesterday['shares'][0]['why'])
 
     def test_the_list_is_a_view_of_records(self):
         listing = self.client.get(reverse('farm:feeding_records'))
@@ -1139,7 +1144,8 @@ class SensorRationTemperatureTests(WorkedExampleTestCase):
             many, days = self.figures('many')[0], self.days('many')
             main_days = self.days('one_by_one', as_main=True)
         self.assertEqual(days, main_days)
-        missing = [back for back in range(16) if days[(self.t2.pk, self.day(back))].shares[0].end.temperature is None]
+        missing = [back for back in range(16)
+                   if days[(self.t2.pk, self.day(back))].shares[0].end.measured_temperature is None]
         self.assertEqual(missing, [3])                                 # that day alone has no sensor temperature
         self.assertIsNotNone(self.temperature_of(days, 2))
         self.assertIsNotNone(self.temperature_of(days, 4))

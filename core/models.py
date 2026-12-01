@@ -375,6 +375,7 @@ SENSOR_DAY_HOURS = (12, 24)          # the hours of a day with a good reading be
 SENSOR_HOLD_SECONDS = (60, 3600)     # how long one reading stands for the water without a next one: an hour at most
 ASSUMPTION_CAP_DAYS = (1, 30)        # the measured days before a gap that cap an assumed temperature
 PROBE_SAMPLE_TOLERANCE = (0, 10)     # °C a probe's day and the day's samples may differ before it is said
+RATION_TEMPERATURE = (0, 40)         # °C a ration may be read at without a measured one: any water a farm holds fish in
 PLAN_BATCH_CELLS = (1, 5000)         # days of the shift schedule planned in one go: one at least; a bound on one request
 
 
@@ -395,6 +396,9 @@ class PlatformSettings(AuditedModel):
       goes through the withdrawal guard, which asks when it would free fish held today.
     - How many days ahead a production plan looks (farm/harvest/forecast.py): a target not reached within them is said
       as not reached, 730 until the owner sets another.
+    - The default temperature for rations (the owner, 2026-12-01; farm/feeding/ration.py StandIn): what a ration is read
+      at where no temperature is measured, no temperature profile is in force and the species has no optimum of its own;
+      10.0 °C until the owner sets another. Feed above a ration read at it still counts as growth.
     - The degree-days' rules (farm/water/degree_days.py; the coordinator's decisions of 26.11.2026, food-safety
       parameters, each changed only through the withdrawal guard): how many hours of a day must hold a good reading
       before a probe's day counts (20), how long one reading stands for the water without a next one (3600 s, never
@@ -436,6 +440,9 @@ class PlatformSettings(AuditedModel):
     plan_horizon_days = models.PositiveSmallIntegerField(
         _('A production plan looks ahead (days)'), default=730,
         validators=[MinValueValidator(PLAN_HORIZON_DAYS[0]), MaxValueValidator(PLAN_HORIZON_DAYS[1])])
+    ration_default_temperature_c = models.DecimalField(
+        _('Default temperature for rations (°C)'), max_digits=3, decimal_places=1, default=Decimal('10.0'),
+        validators=[MinValueValidator(RATION_TEMPERATURE[0]), MaxValueValidator(RATION_TEMPERATURE[1])])
     plan_batch_cells = models.PositiveSmallIntegerField(
         _('Days planned in one go on the shift schedule'), default=500,
         validators=[MinValueValidator(PLAN_BATCH_CELLS[0]), MaxValueValidator(PLAN_BATCH_CELLS[1])])
@@ -462,6 +469,10 @@ class PlatformSettings(AuditedModel):
                 condition=models.Q(plan_horizon_days__gte=PLAN_HORIZON_DAYS[0],
                                    plan_horizon_days__lte=PLAN_HORIZON_DAYS[1]),
                 name='chk_platform_settings_plan_horizon'),
+            models.CheckConstraint(
+                condition=models.Q(ration_default_temperature_c__gte=RATION_TEMPERATURE[0],
+                                   ration_default_temperature_c__lte=RATION_TEMPERATURE[1]),
+                name='chk_platform_settings_ration_temperature'),
             models.CheckConstraint(
                 condition=models.Q(sensor_day_hours__gte=SENSOR_DAY_HOURS[0], sensor_day_hours__lte=SENSOR_DAY_HOURS[1]),
                 name='chk_platform_settings_sensor_day_hours'),

@@ -84,7 +84,7 @@ def _ration(line):
         return L.cell(str(words.NO_DATA))
     sfr = basis.sfr
     sub = [_('%(meals)s × %(meal)s') % {'meals': share.planned_meals, 'meal': feed_kg(share.meal_kg)},
-           f"{str(words.SFR)} {percent(sfr.value, 2)}"]
+           f"{str(words.SFR)} {percent(sfr.value, 2)}", str(basis.temperature_said)]
     if sfr.interpolated:
         sub.append(_('%(low)s at %(low_t)s, %(high)s at %(high_t)s') % {
             'low': percent(sfr.low.sfr_pct, 2), 'low_t': celsius(sfr.low.temperature_c),

@@ -1805,6 +1805,10 @@ msgid "%(temperature)s °C, %(salinity)s ‰"
 msgstr "%(temperature)s °C, %(salinity)s ‰"
 
 #, python-format
+msgid "%(temperature)s °C, the %(source)s, is outside this table (%(low)s–%(high)s °C)."
+msgstr "%(temperature)s °C, %(source)s, bu tablonun dışında (%(low)s–%(high)s °C)."
+
+#, python-format
 msgid ""
 "%(temperature)s °C, the temperature profile %(profile)s’s at this weight, is outside this table "
 "(%(low)s–%(high)s °C)."
@@ -6470,6 +6474,12 @@ msgstr "Varsayılan 2 µg/L, iyonize olmamış H₂S için ABD EPA ölçütü (1
 msgid "Default rule"
 msgstr "Varsayılan kural"
 
+msgid "Default temperature for rations"
+msgstr "Rasyonlar için varsayılan sıcaklık"
+
+msgid "Default temperature for rations (°C)"
+msgstr "Rasyonlar için varsayılan sıcaklık (°C)"
+
 msgid "Defaults"
 msgstr "Varsayılanlar"
 
@@ -6972,10 +6982,12 @@ msgstr "Her gün"
 
 msgid ""
 "Each day ahead reads the temperature profile in force at the fish’s weight that day; without one,"
-" the unit’s latest measured temperature, held."
+" the unit’s latest measured temperature, held; without either, the species’ optimum temperature, "
+"else the default temperature for rations."
 msgstr ""
-"İleriki her gün, o günkü balık ağırlığında geçerli sıcaklık profilini okur; profil yoksa birimin "
-"son ölçülen sıcaklığı sabit tutulur."
+"İlerideki her gün, o günkü balık ağırlığında geçerli sıcaklık profilini okur; profil yoksa "
+"birimin en son ölçülen sıcaklığını sabit tutar; ikisi de yoksa türün optimum sıcaklığını, o da "
+"yoksa rasyonlar için varsayılan sıcaklığı."
 
 msgid ""
 "Each day ahead, the feed of the protocol’s band at the fish’s weight in every unit, added up per "
@@ -7366,6 +7378,20 @@ msgid ""
 msgstr ""
 "Sıcaklık profili olmayan her gün %(temperature)s: birimin başlangıçtaki son ölçülen sıcaklığı "
 "sabit tutulur."
+
+#, python-format
+msgid ""
+"Every day without a temperature profile or a measured temperature at %(temperature)s, the default"
+" temperature for rations (Platform settings)."
+msgstr ""
+"Sıcaklık profili ve ölçülen sıcaklık olmayan her gün %(temperature)s, rasyonlar için varsayılan "
+"sıcaklık (Platform ayarları)."
+
+#, python-format
+msgid ""
+"Every day without a temperature profile or a measured temperature at %(temperature)s, the "
+"species’ optimum temperature."
+msgstr "Sıcaklık profili ve ölçülen sıcaklık olmayan her gün %(temperature)s, türün optimum sıcaklığı."
 
 msgid "Every department"
 msgstr "Her departman"
@@ -12665,6 +12691,9 @@ msgstr "İşletmeci"
 msgid "Operator view"
 msgstr "Operatör görünümü"
 
+msgid "Optimum temperature for rations (°C)"
+msgstr "Rasyonlar için optimum sıcaklık (°C)"
+
 msgid "Optional"
 msgstr "İsteğe bağlı"
 
@@ -13712,6 +13741,9 @@ msgstr "Puan"
 
 msgid "Ration"
 msgstr "Rasyon"
+
+msgid "Rations"
+msgstr "Rasyonlar"
 
 msgid "Read"
 msgstr "Görüntüle"
@@ -15473,6 +15505,9 @@ msgstr "Balık türleri ve balık ağırlıkları yem oluşturulduktan sonra ekl
 
 msgid "Species it takes"
 msgstr "Aldığı türler"
+
+msgid "Species optimum"
+msgstr "Tür optimumu"
 
 msgid ""
 "Specific conductance: the meter’s reading compensated to 25 °C (the meter’s temperature "
@@ -18269,6 +18304,26 @@ msgid "The water surface when the pond is full."
 msgstr "Havuz doluyken su yüzeyi."
 
 msgid ""
+"The water temperature a ration is read at where none is measured, no temperature profile is in "
+"force and the species has no optimum temperature of its own (Setup › Reference data › Species). "
+"Feed recorded above a ration read at it still counts as growth. 0 to 40 °C; 10.0 until you set "
+"another."
+msgstr ""
+"Ölçülen sıcaklık olmayan, geçerli sıcaklık profili bulunmayan ve türün kendi optimum sıcaklığı "
+"olmayan yerlerde rasyonun okunduğu su sıcaklığı (Kurulum › Referans veriler › Türler). Bu "
+"sıcaklıkta okunan rasyonun üzerinde kaydedilen yem yine de büyüme sayılır. 0 ile 40 °C; siz başka"
+" bir değer verene kadar 10,0."
+
+msgid ""
+"The water temperature a ration of this species is read at where none is measured and no "
+"temperature profile is in force. Feed recorded above such a ration still counts as growth. Empty:"
+" the default temperature for rations (Platform settings). 0 to 40 °C."
+msgstr ""
+"Ölçülen sıcaklık ve geçerli sıcaklık profili olmayan yerlerde bu türün rasyonunun okunduğu su "
+"sıcaklığı. Böyle bir rasyonun üzerinde kaydedilen yem yine de büyüme sayılır. Boş: rasyonlar için"
+" varsayılan sıcaklık (Platform ayarları). 0 ile 40 °C."
+
+msgid ""
 "The water temperature the fish are expected to be kept at as they grow, per species: read by the "
 "production plans for the days ahead."
 msgstr ""
@@ -20772,6 +20827,10 @@ msgid "at %(point)s"
 msgstr "%(point)s noktasında"
 
 #, python-format
+msgid "at %(temperature)s °C, %(source)s"
+msgstr "%(temperature)s °C, %(source)s"
+
+#, python-format
 msgid "at least %(judged)s, may be %(worse)s: %(measure)s"
 msgstr "en az %(judged)s, %(worse)s olabilir: %(measure)s"
 
@@ -21030,6 +21089,9 @@ msgstr "kaydedilemeyen mesaj"
 
 msgid "dead letters"
 msgstr "kaydedilemeyen mesajlar"
+
+msgid "default setting"
+msgstr "varsayılan ayar"
 
 msgid "deleted"
 msgstr "silindi"
@@ -21816,6 +21878,9 @@ msgstr "tuzluluğu ölçün"
 msgid "measure the temperature"
 msgstr "sıcaklığı ölçün"
 
+msgid "measured"
+msgstr "ölçülen"
+
 #, python-format
 msgid "measured %(value)s on the %(scale)s"
 msgstr "%(scale)s %(value)s ölçüldü"
@@ -22525,6 +22590,9 @@ msgctxt "plural"
 msgid "species"
 msgstr "balık türleri"
 
+msgid "species optimum"
+msgstr "tür optimumu"
+
 msgid "stale"
 msgstr "eski"
 
@@ -22596,6 +22664,14 @@ msgid "target on %(date)s, at %(temperature)s °C held"
 msgstr "hedefe %(date)s tarihinde, %(temperature)s °C sabit"
 
 #, python-format
+msgid "target on %(date)s, at %(temperature)s °C, the default temperature for rations"
+msgstr "hedef %(date)s, %(temperature)s °C, rasyonlar için varsayılan sıcaklık"
+
+#, python-format
+msgid "target on %(date)s, at %(temperature)s °C, the species’ optimum temperature"
+msgstr "hedef %(date)s, %(temperature)s °C, türün optimum sıcaklığı"
+
+#, python-format
 msgid "target on %(date)s, on the temperature profile %(profile)s"
 msgstr "hedef %(date)s, %(profile)s sıcaklık profiliyle"
 
@@ -22613,6 +22689,10 @@ msgstr "sıcaklık"
 
 msgid "temperature profile"
 msgstr "sıcaklık profili"
+
+#, python-format
+msgid "temperature profile %(profile)s"
+msgstr "sıcaklık profili %(profile)s"
 
 msgid "temperature profile point"
 msgstr "sıcaklık profili noktası"

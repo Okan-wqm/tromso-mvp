@@ -7035,13 +7035,6 @@ msgstr "Düzenle"
 msgid "Edit %(name)s"
 msgstr "Düzenle: %(name)s"
 
-msgid ""
-"Edit also acknowledges the messages lost while only the ingest held them, once looked at: the "
-"heartbeat of the farm’s server and the Sensors overview stay red until then."
-msgstr ""
-"Düzenleme, yalnızca veri alım servisi tutarken kaybolan mesajları da bakıldıktan sonra onaylar: "
-"çiftlik sunucusunun kalp atışı ve Sensörler genel bakışı o zamana kadar kırmızı kalır."
-
 msgid "Edit or cancel"
 msgstr "Düzenle veya iptal et"
 

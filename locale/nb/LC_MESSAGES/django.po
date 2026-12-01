@@ -7015,13 +7015,6 @@ msgstr "Rediger"
 msgid "Edit %(name)s"
 msgstr "Rediger %(name)s"
 
-msgid ""
-"Edit also acknowledges the messages lost while only the ingest held them, once looked at: the "
-"heartbeat of the farm’s server and the Sensors overview stay red until then."
-msgstr ""
-"Endre bekrefter også meldingene som gikk tapt mens bare innhentingstjenesten hadde dem, når de er"
-" sett på: hjerteslaget fra gårdens server og Sensorer-oversikten er røde til da."
-
 msgid "Edit or cancel"
 msgstr "Rediger eller avlys"
 

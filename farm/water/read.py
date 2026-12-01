@@ -2688,9 +2688,12 @@ def latest(points, now=None, at=None, own=None, units=()):
         # The salinity the read's rule takes for the place where none is measured with a value (`salinity_found`): what
         # its chart, its calculator and its trail take too (review 8, R8-4); and a shown salinity of its own that its
         # own conductivity contradicts says so (R8-2).
-        rule_input = ({CONDUCTIVITY_25: conductivity.value} if conductivity is not None and conductivity.value is not None
-                      and conductivity.origin in LIVE and context.conductivity_serves(place, conductivity.sample, day)
-                      else {})            # a typed one is looked up at its own time (`_conductivity_found`)
+        # The place's newest fresh probe conductivity that may give it its salinity: the moment's own (a typed one counts
+        # for its own row only: review 9, R9-1).
+        probe = max((each for each in candidates.get(CONDUCTIVITY_25, []) if each.origin in LIVE and each.value is not None
+                     and each.fresh(moment) and context.conductivity_serves(place, each.sample, day)),
+                    key=lambda each: each.at, default=None)
+        rule_input = {CONDUCTIVITY_25: probe.value} if probe is not None else {}
         point_water.salinity_rule = context.salinity_found(Observation(place, moment, Origin.MANUAL, rule_input))
         shown = resolved.get(parameters.SALINITY)
         if shown is not None and shown.value is not None and context.disagrees(

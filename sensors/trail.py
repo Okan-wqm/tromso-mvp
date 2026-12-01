@@ -120,12 +120,12 @@ def trail(owner, start, end):
                 probe_conductivity = sensed[0][code][at]          # the unit's own probe, that hour (mean, last, scale)
         # The read's one rule at the hour (farm.water.read.conductivity_rule; review 8, R8-4; review 9, R9-3): in a unit
         # taken as fresh water, its own probe's conductivity of that hour that proves salt gives the hour's salinity.
-        found = water_read.conductivity_rule(assumed is not None, probe_conductivity[0] if probe_conductivity else None)
-        if found is not None:
-            if found[0] is None:
+        by_rule = water_read.conductivity_rule(assumed is not None, probe_conductivity[0] if probe_conductivity else None)
+        if by_rule is not None:
+            if by_rule[0] is None:
                 values.pop(parameters.SALINITY, None)
             else:
-                values[parameters.SALINITY] = float(found[0])
+                values[parameters.SALINITY] = float(by_rule[0])
         if any(code not in values for code in INPUTS):
             found.missing.append(at)
             continue

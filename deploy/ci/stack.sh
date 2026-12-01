@@ -548,6 +548,10 @@ EOF
   kept_waiting "now() - interval '5 minutes'" 3 \
     "^ok    kept waiting: WARNING the ingest's status is 3[0-9][0-9] s old (status unknown; 3 waited then): do not stop "
   kept_waiting "now()" 0 "^ok    kept waiting: no kept message waiting to be written$"
+  # a status left behind by a connection switched off (REVIEW-followups-4 F4-6): past an hour, none waiting at its last,
+  # the warning ends
+  kept_waiting "now() - interval '2 hours'" 0 \
+    "^ok    kept waiting: no status from the ingest for 1[12][0-9] min, none waiting at its last: no connection reports, "
   psql_as balik_owner db_owner_password "DELETE FROM sensors_ingest_status
     WHERE connection_id = '00000000-0000-4000-8000-00000000c1e7'" > /dev/null
 }

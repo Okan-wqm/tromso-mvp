@@ -29,7 +29,18 @@ class ScopeVersionTests(LiceTestCase):
     def test_a_filing_keeps_the_scope_version_it_was_fingerprinted_with(self):
         snapshot = self.file()
         self.assertEqual(snapshot.scope_version, compute.SCOPE_VERSIONS['sea_lice'])
-        self.assertEqual(compute.SCOPE_VERSIONS, {'sea_lice': 2, 'slaughter_planned': 2})
+        self.assertEqual(compute.SCOPE_VERSIONS, {'sea_lice': 2, 'slaughter_planned': 2, 'biomass': 2})
+
+    def test_the_biomass_report_reads_the_temperature_profiles_from_version_2(self):
+        # REVIEW-4 P4-4: its PROJECTED figure is the estimate, which a temperature profile caps where nothing is measured
+        # (the owner, 2026-12-01); a report filed under version 1 is compared without them
+        from datetime import date
+        from .. import periods
+        report = Report(kind=Report.Kind.BIOMASS, site=self.sea, period_start=date(2026, 10, 1))
+        names = {version: [name for name, _rows in compute.scope(report, version=version)] for version in (1, 2)}
+        self.assertEqual(sorted(set(names[2]) - set(names[1])),
+                         ['temperature_profile_assignments', 'temperature_profile_points'])
+        self.assertEqual(report.period, periods.Period(periods.MONTH, date(2026, 10, 1)))
 
     def test_a_report_filed_under_the_old_scope_is_compared_with_it(self):
         self.draft.delete()                                 # the week's report is the one filed before

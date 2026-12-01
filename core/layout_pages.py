@@ -114,14 +114,23 @@ def _report_tabs():
 
 def _meal():
     """The meal board's table with the seeded farm's longest lines: a trial's placement chip, an estimate to weigh
-    soon and an incomplete one, a temperature read through a loop and stale, a line whose ration cannot be worked out."""
+    soon and an incomplete one, a temperature read through a loop and stale, a line whose ration cannot be worked out,
+    a ration read at a temperature profile with a long name, and one read at a stand-in with its warning (no temperature
+    measured, a profile in force without points: farm/feeding/ration.py Basis.temperature_said, stand_in_note)."""
     department = N(name='Hatchery hall A', site=N(name='Bergen Hatchery'))
     feed = N(code='SGR-3', pellet_size_mm=Decimal('3'))
     band = N(min_weight_g=Decimal('0'), max_weight_g=Decimal('100'), feed=feed)
     sfr = N(value=Decimal('1.56'), interpolated=False)
 
-    def basis(protocol='Salmon smolt RAS, standard', missing=''):
-        return N(protocol=N(name=protocol), scope='batch', band=band, fcr=Decimal('1.00'), sfr=sfr, missing=missing)
+    profile = 'Hatchery hall A, winter grow-out'
+
+    def basis(protocol='Salmon smolt RAS, standard', missing='', stand_in=False):
+        said = (f'at 10.0 °C, default setting; the temperature profile {profile} has no points' if stand_in else
+                f'at 11.6 °C, temperature profile {profile}')
+        note = (f'no temperature measured: ration at 10.0 °C, the default setting — record a temperature; the '
+                f'temperature profile {profile} has no points') if stand_in else ''
+        return N(protocol=N(name=protocol), scope='batch', band=band, fcr=Decimal('1.00'), sfr=sfr, missing=missing,
+                 temperature_said=said, stand_in_note=note)
 
     def share(next_kg, fish=15830, blind=0, end=None):
         return N(fish=fish, biomass_kg=Decimal('1048.3'), end_g=Decimal('66.2'), measured_g=Decimal('66.0'),
@@ -150,7 +159,7 @@ def _meal():
          'day': day, 'temperature': temperature, 'record_url': '#', 'water_url': '#',
          'placements': [N(url='#', title='Experiment E-2026-002', label='E-2026-002 · EPA+DHA 1.0 %, low density · R1')],
          'lines': [line('B-2026-003', share(Decimal('0.025'), fish=100,
-                                            end=basis('R&D diet trial – EPA+DHA 1.0 %, low density')))]},
+                                            end=basis('R&D diet trial – EPA+DHA 1.0 %, low density', stand_in=True)))]},
     ]
     return render_to_string('farm/_meal_board_table.html', {'rows': rows})
 

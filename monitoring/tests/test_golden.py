@@ -28,8 +28,11 @@ PAGE, CARDS = reverse('monitoring:monitor'), reverse('monitoring:cards')
 RECORDED_GREY = frozenset({'T-01', 'G-03', 'G-04'})
 # Texts the recording holds that a card no longer says by an owner's decision, not by a template: a ration without a
 # measured temperature reads the temperature profile, the species' optimum or the default temperature for rations (the
-# owner, 2026-12-01; farm/feeding/ration.py StandIn), so G-04's batch, never sampled, has a ration instead of this.
-RETIRED = frozenset({'<batch-6>: No temperature recorded here yet: record one.'})
+# owner, 2026-12-01; farm/feeding/ration.py StandIn), so G-04's batch, never sampled, has a ration instead of this. Each
+# entry: (the card, the text), and the text the card says in its place, which the test asserts (REVIEW-4 P4-5): a text is
+# retired only by an owner's decision, cited here.
+RETIRED = {('G-04', '<batch-6>: No temperature recorded here yet: record one.'):
+           '<batch-6>: no temperature measured: ration at 10.0 °C, the default setting — record a temperature'}
 
 
 class GoldenFarm(MonitoringCase):
@@ -163,8 +166,12 @@ class GoldenTests(GoldenFarm):
                     self.assertEqual(now['reasons'], was['reasons'], f'{where}: reasons')
                     self.assertEqual(now['pairs'], was['pairs'], f'{where}: the labelled figures')
                     self.assertEqual(now['links'], was['links'], f'{where}: the links')
-                    self.assertEqual([text for text in multiset_missing(was['texts'], now['texts']) if text not in RETIRED],
-                                     [], f'{where}: texts that are gone')
+                    gone = multiset_missing(was['texts'], now['texts'])
+                    self.assertEqual([text for text in gone if (code, text) not in RETIRED], [],
+                                     f'{where}: texts that are gone')
+                    for text in gone:
+                        if (code, text) in RETIRED:
+                            self.assertIn(RETIRED[(code, text)], now['texts'], f'{where}: what took its place')
                     self.assertEqual(multiset_missing(was['titles'], now['titles']), [], f'{where}: titles that are gone')
 
     def test_the_farm_has_every_state_a_card_can_be_in(self):

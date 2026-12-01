@@ -10,6 +10,7 @@ left uneaten. So every kilo given grows the fish by 0.8 kg, and a day's ration g
 import csv
 import inspect
 import io
+import json
 from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -623,6 +624,16 @@ class TemperatureProfileTests(PlanTestCase):
         self.record(kilos='10', days_ago=0, unit=self.t2)
         rows = self.file(unit=self.t2)
         self.assertEqual((rows[1][1], rows[2][4]), ('62.5000', '0.000'))
+        # REVIEW-4 P4-1: every page that shows the ration says it is read at a stand-in, as a warning to record a
+        # temperature: the meal board, the Production units drawer and the feeding days, in both looks
+        note = 'no temperature measured: ration at 12.0 °C, the species optimum — record a temperature'
+        for look in ('classic', 'next'):
+            for page in (self.client.get(reverse('farm:meal_board'), {'ui': look}),
+                         self.client.get(reverse('farm:production_units'), {'unit': self.t2.pk, 'ui': look}),
+                         self.client.get(reverse('farm:feeding_records'), {'view': 'days', 'unit': self.t2.pk,
+                                                                            'ui': look})):
+                html = page.content.decode()           # the new look's props are JSON, its non-ASCII escaped
+                self.assertTrue(note in html or json.dumps(note)[1:-1] in html, f'{look} {page.request["PATH_INFO"]}')
         # the settings and the species keep the values through their forms, and refuse what is out of range
         refused = self.client.post(reverse('core:platformsettings_edit', args=[PlatformSettings.get().pk]),
                                    platform_settings_data(ration_default_temperature_c='41'))
@@ -649,6 +660,11 @@ class TemperatureProfileTests(PlanTestCase):
         line = board.production[0]
         self.assertEqual((round(line.ration_kg, 6), line.end.temperature_said),
                          (D('3.420668'), 'at 10.8 °C, temperature profile Hall A'))
+        # a profile's ration says the profile wherever the ration is shown, without the stand-in's warning
+        self.assertEqual((line.end.profile_said, line.end.stand_in_note), ('at 10.8 °C, temperature profile Hall A', ''))
+        drawer = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk, 'ui': 'classic'})
+        self.assertContains(drawer, 'at 10.8 °C, temperature profile Hall A')
+        self.assertNotContains(drawer, 'no temperature measured')
 
     def test_after_a_grading_each_part_follows_its_own_profile_by_hand(self):
         # Proves decisions 15 (a profile made in both looks), 16 (assigned to a unit and to a batch, the most specific
@@ -888,9 +904,10 @@ class ReviewOneTests(PlanTestCase):
         water_services.record(self.user, point=point_of(unit), measured_at=timezone.now() - timedelta(days=days_ago),
                               source='manual', values={'temperature_c': D(value)})
 
-    def test_an_active_profile_keeps_its_points_and_a_profile_without_any_stops_the_plan_never_the_page(self):
-        # H1: the points of an active profile cannot all be removed (the write path); and a profile without points
-        # stored by any other path stops the plan with its reason naming the profile (the read never raises).
+    def test_an_active_profile_keeps_its_points_and_a_profile_without_any_is_read_past_and_said(self):
+        # H1: the points of an active profile cannot all be removed (the write path); a profile without points stored by
+        # any other path is no profile, the same on the board, in the estimate and in the plan (REVIEW-4 P4-6): the
+        # measured temperature, else the stand-in; and every page names the profile (the read never raises).
         profile = self.profile_through_its_pages('Hall B', [('0', '10'), ('100', '12')])
         emptied = self.client.post(reverse('farm:temperatureprofile_points', args=[profile.pk]),
                                    rows_data('points', [], record=profile))
@@ -904,7 +921,19 @@ class ReviewOneTests(PlanTestCase):
         self.assertEqual(listed.status_code, 200)
         why = ('The temperature profile Hall B has no points: give its points (Operations › Feeding › Temperature '
                'profiles).')
-        self.assertEqual(self.row()['forecast'].why, why)
+        # the unit's water, 10 °C two hours ago, holds every day: the plan runs and reaches its target, and says why the
+        # profile is not read
+        self.assertEqual(self.row()['forecast'].why, '')
+        self.assertEqual({row[12] for row in self.file()[2:]}, {'measured, held'})
+        self.assertContains(self.client.get(self.growth_url(), {'ui': 'classic'}), why)
+        # no water either: the default temperature for rations, on the board as in the plan, the profile named
+        from ..models import WaterMeasurement
+        WaterMeasurement.all_objects.all().delete()
+        board = feeding_read.project([self.t1.pk], [(self.t1.pk, self.today)]).days[(self.t1.pk, self.today)]
+        self.assertEqual(board.production[0].end.stand_in_note,
+                         'no temperature measured: ration at 10.0 °C, the default setting — record a temperature; the '
+                         'temperature profile Hall B has no points')
+        self.assertEqual({row[12] for row in self.file()[2:]}, {'default setting'})
         self.assertContains(self.client.get(self.growth_url(), {'ui': 'classic'}), why)
 
     def test_a_plan_from_a_past_start_is_the_plan_as_it_stood_that_day(self):
@@ -918,6 +947,10 @@ class ReviewOneTests(PlanTestCase):
         found = forecast.projection(self.t1.pk, self.batch.pk, start)
         self.assertEqual({(day['temperature_c'], day['temperature_source']) for day in found['days']},
                          {(D('10.0'), 'default setting')})
+        # REVIEW-4 P4-3: the plan as it stood says that the stand-in it reads is today's, not as it stood then
+        self.assertContains(self.client.get(self.growth_url(), {'from': start.isoformat(), 'ui': 'classic'}),
+                            'Its days without a temperature measured by then or a temperature profile read the default '
+                            'temperature for rations as it is today, 10.0 °C.')
         # a sample taken the day before the start, at 12 °C: held for every day of that plan (the later 10 °C is not)
         self.water_on(self.t1, 11, '12')
         found = forecast.projection(self.t1.pk, self.batch.pk, start)

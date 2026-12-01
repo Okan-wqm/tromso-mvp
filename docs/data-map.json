@@ -26967,6 +26967,7 @@
         "farm/tests/test_ph_scale_salt_added.py",
         "farm/tests/test_phosphate.py",
         "farm/tests/test_phosphate_unit.py",
+        "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_rederive_ph.py",

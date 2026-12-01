@@ -94,7 +94,7 @@ def trail(owner, start, end):
     for index in range(hours):
         at = start + index * HOUR
         moment = at + HOUR
-        values, scales = {}, {}
+        values, scales, own = {}, {}, {}
         for code in (*INPUTS, *IONS):
             candidates = []
             for rank, (_conditions, tier_points) in enumerate(tiered):
@@ -116,6 +116,18 @@ def trail(owner, start, end):
                     scales[code] = picked.ph_scale
             elif code == parameters.SALINITY and assumed is not None:
                 values[code] = float(assumed)
+            own[code] = water_read.choose(candidates[:1], moment, lambda candidate: True)
+        # The read's rule (review 8, R8-4; farm.water.read.Context.salinity_found): in a unit taken as fresh water, its
+        # own conductivity that proves salt outranks the system's salinity, an older own one and fresh water's 0.
+        proof = own.get('conductivity_25_us_cm')
+        if assumed is not None and proof is not None and water_read.Context.proves_salt(proof.value):
+            mine = own.get(parameters.SALINITY)
+            if mine is None or mine.at < proof.at:
+                salinity = water_read.Context.pss78(proof.value)
+                if salinity is None:
+                    values.pop(parameters.SALINITY, None)
+                else:
+                    values[parameters.SALINITY] = float(salinity)
         if any(code not in values for code in INPUTS):
             found.missing.append(at)
             continue

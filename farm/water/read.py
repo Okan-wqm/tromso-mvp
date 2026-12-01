@@ -169,8 +169,12 @@ CONDUCTIVITY_25 = 'conductivity_25_us_cm'      # the one conductivity PSS-78 rea
 # 2 ‰ by PSS-78, about 3 800 µS/cm at 25 °C: PSS-78's own lower bound of validity, and where the oxygen's error of
 # taking 0 reaches an oxygen probe's accuracy (1.25 % of the solubility). Below it ordinary and hard fresh water keeps its
 # 0 (1 500 µS/cm is 0.75 ‰, 3 000 is 1.56 ‰); from it the conductivity's salinity is taken, never fresh water's 0, and
-# it outranks a salinity the system or the loop serves and an older salinity of the unit's own (R6-1, R7-1).
+# it outranks a salinity the system or the loop serves and an older salinity of the unit's own (R6-1, R7-1): only in a
+# unit taken as fresh water (review 8, R8-1). Compared at the salinity's step (0.1 ‰): 3 790 µS/cm, 1.997 ‰, is 2.0.
 SALT_LINE = Decimal(2)
+# PSS-78's range (UNESCO 1983: 2 to 42; Hill et al. below 2): beyond it no salinity is taken from a conductivity.
+PSS78_TOP = Decimal(42)
+
 
 
 @dataclass(frozen=True)
@@ -181,8 +185,7 @@ class SaltProof:
     found: tuple
     at: datetime
     in_row: bool
-# PSS-78's range (UNESCO 1983: 2 to 42; Hill et al. below 2): beyond it no salinity is taken from a conductivity.
-PSS78_TOP = Decimal(42)
+
 
 
 def place_owner(place):
@@ -1010,6 +1013,9 @@ class PointWater:
     silent_oxygen: object = None    # Silence: the unit holds fish and its oxygen has no fresh value (`latest`)
     targets: frozenset = frozenset()    # the sensor targets its place reads (own, then its system's)
     system_point: object = None     # a unit without a point of its own: its system's loop point it is read at, if any
+    # The salinity the read's rule takes for the place where none is measured with a value (`Context.salinity_found`,
+    # SalinityFound): what the chart, the calculator and the trail take (review 8, R8-4). None where not read.
+    salinity_rule: object = None
     standing_place: object = None   # a unit without a point of its own: where it is read (its loop point, else system)
     # {code: Reading}: an own point's sample newer than its newest worked-out value that the core refused to work out
     # (judged for the place's fish). Never the value shown (review 4 of the branch, L5), but never silent: it is
@@ -1404,18 +1410,32 @@ class Context:
         return found if found is not None and found[0] is not None else SalinityFound(None, None, '')
 
     def _salt_proof(self, observation):
-        """The place's own conductivity (`_conductivity_found`) where it proves salt: PSS-78 at `SALT_LINE` or more, or
-        beyond PSS-78's range (no salinity from it, and no fresh water's 0), as a SaltProof; None below the line or
-        without one (review 6, R6-1; review 7, R7-1, R7-3)."""
+        """The place's own conductivity (`_conductivity_found`) where it proves salt in a unit taken as fresh water
+        (`taken_as_fresh`): PSS-78 at `SALT_LINE` or more, or beyond PSS-78's range (no salinity from it, and no fresh
+        water's 0), as a SaltProof; None below the line, without one, or in sea, brackish or salted water, where a
+        conductivity proves nothing new and the measured salinities keep their order (review 6, R6-1; review 7, R7-1,
+        R7-3; review 8, R8-1)."""
+        if not self.taken_as_fresh(observation.point):
+            return None
         found = self._conductivity_found(observation)
         if found is None:
             return None
         salinity, until, at, in_row = found
         if salinity is not None and salinity < SALT_LINE:
             return None
-        source = (BEYOND_PSS78 if salinity is None else
-                  CONDUCTIVITY_SAYS_SALT if self.assumed_salinity_at(observation.point) is not None else FROM_CONDUCTIVITY)
-        return SaltProof(SalinityFound(salinity, until, source), at, in_row)
+        return SaltProof(SalinityFound(salinity, until, CONDUCTIVITY_SAYS_SALT if salinity is not None else BEYOND_PSS78),
+                         at, in_row)
+
+    def taken_as_fresh(self, place):
+        """Whether the place's water is taken as fresh water (fresh water's 0 is assumed there: `assumed_salinity`): THE
+        one test of where a unit's own conductivity that proves salt outranks the salinities measured elsewhere or
+        before (review 8, R8-1)."""
+        return self.assumed_salinity_at(place) is not None
+
+    def proves_salt_at(self, place, conductivity):
+        """Whether a conductivity at 25 °C of the place's own proves salt there: in a unit taken as fresh water only
+        (`taken_as_fresh`), at `SALT_LINE` or more by PSS-78, or beyond it (review 8, R8-1)."""
+        return self.taken_as_fresh(place) and self.proves_salt(conductivity)
 
     @staticmethod
     def pss78(conductivity):
@@ -1428,9 +1448,11 @@ class Context:
             return None
         return None if salinity > PSS78_TOP else salinity.quantize(parameters.get(parameters.SALINITY).step)
 
-    def proves_salt(self, conductivity):
-        """Whether a conductivity at 25 °C proves salt (`SALT_LINE` or more by PSS-78, or beyond it)."""
-        salinity = self.pss78(conductivity)
+    @staticmethod
+    def proves_salt(conductivity):
+        """Whether a conductivity at 25 °C proves salt (`SALT_LINE` or more by PSS-78, or beyond it), wherever it was
+        measured: `proves_salt_at` says where it outranks (review 8, R8-1)."""
+        salinity = Context.pss78(conductivity)
         return salinity is None or salinity >= SALT_LINE
 
     def _from_conductivity(self, observation):
@@ -1469,6 +1491,31 @@ class Context:
         except (ValueError, ArithmeticError):
             return None
         return self.pss78(value), until, at, in_row
+
+    def disagrees(self, observation, salinity):
+        """Whether a measured `salinity` used for an observation and the conductivity at 25 °C of the observation's own
+        place (`_conductivity_found`) disagree (review 8, R8-2): by the core's own check (`water_equilibria`'s warnings
+        `conductivity_salinity`, `seawater_conductivity`: the plausibility of the two together), or where the
+        conductivity proves salt (`SALT_LINE`) while the salinity is below the line. A data-quality note, never a
+        change of value."""
+        found = self._conductivity_found(observation) if salinity is not None else None
+        if found is None:
+            return False
+        proved, conductivity = found[0], observation.get(CONDUCTIVITY_25)
+        if conductivity is None and self._since is not None:
+            hit = self._ionic_series(CONDUCTIVITY_25).latest(place_key(observation.point), observation.at,
+                                                             freshness.fresh_for(CONDUCTIVITY_25))
+            conductivity = hit.value if hit is not None else None
+        if (proved is None or proved >= SALT_LINE) and salinity < SALT_LINE:
+            return True
+        if conductivity is None:
+            return False
+        try:
+            warnings = chemistry.water_equilibria(12.0, float(salinity),
+                                                  conductivity_25_us_cm=float(conductivity)).warnings
+        except (ValueError, ArithmeticError):
+            return False
+        return bool({'conductivity_salinity', 'seawater_conductivity'} & set(warnings))
 
     @staticmethod
     def _salinity_said(salinity, source):
@@ -1929,7 +1976,9 @@ class Context:
             'pressure': number_format(pressure, 3)}
         if altitude is None:
             note = f'{note} {_("At sea-level pressure: the site has no altitude.")}'
-        note = ' '.join([note, *self._basis_said(observation), *self._salinity_said(salinity, source)])
+        note = ' '.join([note, *self._basis_said(observation), *self._salinity_said(salinity, source),
+                         *([str(messages.SALINITY_CONDUCTIVITY_DISAGREE)] if source == '' and
+                           self.disagrees(observation, salinity) else [])])
         said = _('Formula %(formula)d.') % {'formula': chemistry.FORMULA_VERSION}
         # Judged unrounded, shown at the parameter's decimals (`Reading.exact`; the audit of 2026-11-19, F3).
         if missing == OXYGEN_PCT:
@@ -2342,7 +2391,7 @@ def _live_worked(fresh_own, fresh_system, fresh_live, context):
             # The system's salinity never outranks the place's own conductivity that proves salt (review 7, R7-1).
             own = fresh_own.get(CONDUCTIVITY_25)
             if parameters.SALINITY in inputs and fresh_own.get(parameters.SALINITY) is None and own is not None \
-                    and context.proves_salt(own.get(CONDUCTIVITY_25)):
+                    and context.proves_salt_at(place, own.get(CONDUCTIVITY_25)):
                 del inputs[parameters.SALINITY]
             together = Observation.combined([fresh_tier[TAN], *inputs.values()])
             salinity, salinity_until, source = context.salinity_found(together)
@@ -2601,6 +2650,17 @@ def latest(points, now=None, at=None, own=None, units=()):
         conductivity = conductivity if conductivity is not None and conductivity.fresh(moment) else None
         if conductivity is not None and temperature is not None:
             _say_if_uncompensated(conductivity, candidates.get(CONDUCTIVITY_25, []), temperature.value, moment)
+        # The salinity the read's rule takes for the place where none is measured with a value (`salinity_found`): what
+        # its chart, its calculator and its trail take too (review 8, R8-4); and a shown salinity of its own that its
+        # own conductivity contradicts says so (R8-2).
+        rule_input = ({CONDUCTIVITY_25: conductivity.value} if conductivity is not None and conductivity.value is not None
+                      and context.conductivity_serves(place, conductivity.sample, day) else {})
+        point_water.salinity_rule = context.salinity_found(Observation(place, moment, Origin.MANUAL, rule_input))
+        shown = resolved.get(parameters.SALINITY)
+        if shown is not None and shown.value is not None and context.disagrees(
+                Observation(place, moment, Origin.MANUAL, rule_input), shown.value):
+            said = str(messages.SALINITY_CONDUCTIVITY_DISAGREE)
+            shown.note = f'{shown.note} {said}' if shown.note and said not in shown.note else shown.note or said
 
         def judged(reading):
             # Each judged on its own copy: a loop's reading stands in for several units, each with its own fish.
@@ -2708,13 +2768,13 @@ def oxygen_basis(rows, moment):
             chosen = (reading if reading is not None and reading.value is not None and not reading.derived
                       and fresh_at(reading, moment) else None)
             if code == parameters.SALINITY:
-                # The read's own rule (`Context.salinity_found`): a salinity the unit's own conductivity proves outranks
-                # the one `latest` chose from the system or an older sample (review 7, R7-1); a probe of the point's
-                # own, fresh at that moment, stays first.
+                # The read's own rule (`Context.salinity_found`): in a unit taken as fresh water, a salinity its own
+                # conductivity proves outranks the one `latest` chose (the system's, an older sample, its own probe), so
+                # the stored basis is what the read uses (review 7, R7-1; review 8, R8-1, R8-2).
                 proved = _salinity_basis(context, point, values, water[point.pk], moment)
                 if proved is not None and (chosen is None or (
                         proved.source == BasisSource.CONDUCTIVITY and proved.value >= SALT_LINE
-                        and not _own_probe(chosen, point))):
+                        and context.taken_as_fresh(point))):
                     found[index][code] = proved
                     continue
             if chosen is not None:
@@ -2733,20 +2793,23 @@ def _say_if_uncompensated(chosen, candidates, temperature, moment):
     if abs(temperature - 25) <= 5:
         return
     fresh = [each for each in candidates if each.value and each.fresh(moment) and each.point is not None]
+    expected = 1 + Decimal('0.02') * (temperature - 25)
     for probe in (each for each in fresh if each.origin == Origin.SENSOR):
         for typed in (each for each in fresh if each.origin in (Origin.MANUAL, Origin.LAB)
-                      and each.point.pk == probe.point.pk):
-            ratio, expected = probe.value / typed.value, 1 + Decimal('0.02') * (temperature - 25)
-            if abs(ratio - expected) < abs(ratio - 1):
+                      and each.point.pk == probe.point.pk
+                      and local_time(each.at, each.point).date() == local_time(probe.at, probe.point).date()):
+            # Close to the compensation's factor, and far from 1 (review 8, R8-3): a fall of the water's own
+            # conductivity (after a bath, an exchange, melt water) is neither.
+            ratio = probe.value / typed.value
+            said = None
+            if abs(ratio - expected) <= Decimal('0.06') and abs(ratio - 1) >= Decimal('0.15'):
                 said = str(messages.conductivity_maybe_uncompensated(ratio))
-                if said not in chosen.note:
-                    chosen.note = f'{chosen.note} {said}' if chosen.note else said
+            elif abs(ratio - 1 / expected) <= Decimal('0.06') and abs(ratio - 1) >= Decimal('0.15'):
+                said = str(messages.typed_conductivity_maybe_uncompensated(1 / ratio))      # the typed one in situ
+            if said is not None and said not in chosen.note:
+                chosen.note = f'{chosen.note} {said}' if chosen.note else said
+            if said is not None:
                 return
-
-
-def _own_probe(reading, point):
-    """Whether a reading is a probe's bound to the point itself (a salinity measured there and then)."""
-    return reading.origin == Origin.SENSOR and reading.point is not None and reading.point.pk == point.pk
 
 
 def _salinity_basis(context, point, values, water, moment):

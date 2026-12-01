@@ -1966,21 +1966,34 @@ The judge's rule for each point (`judge.point_verdict`):
       flagged, 58 % at 12 °C with 17 000 µS/cm is 5.87 mg/L, critical, never 6.25 OK); its NH₃ is worked out as salt
       added water (formula 4's Rule S, the safe side: the value it has once the unit is marked so, never the sea
       path's 17 % lower one; review 7, R7-2, the coordinator's decision: TAN 2.0, pH 7.5, 12 °C is 0.0136, a warning);
-    - the unit's own conductivity that proves salt (with the value, or typed at its own point) outranks a salinity
-      its system or its loop serves and a salinity of its own measured before it; one measured at or after it wins.
-      The write door asks the same rule, so the stored basis, the read and the live value never disagree (review 7,
-      R7-1: a flow-through system's intake probe at 0.1 ‰, a loop-point sample, or the tank's own salinity typed
-      three days before never turn the bath's 5.87 critical into 6.24 OK); a probe's own salinity at the point stays
-      first at the door. A conductivity typed at another point (the loop point) is not looked up (N3);
+    - in a unit taken as fresh water only (`Context.taken_as_fresh`: fresh water's 0 is assumed there), its own
+      conductivity that proves salt (with the value, or typed at its own point) outranks a salinity its system or its
+      loop serves, its own salinity probe, and a salinity of its own measured before it; one typed at or after it
+      wins. The write door asks the same rule, so the stored basis, the read and the live value never disagree (review
+      7, R7-1: a flow-through system's intake probe at 0.1 ‰, a loop-point sample, or the tank's own salinity typed
+      three days before never turn the bath's 5.87 critical into 6.24 OK; review 8, R8-2: no own-probe exception at
+      the door). In sea, brackish and salted water a conductivity proves nothing new: the measured salinities keep
+      their order (own, middle point, loop), the conductivity last (review 8, R8-1: a post-smolt loop lowered from 34
+      to 12 ‰ is taken at 12, never at a five-day-old 51 700 µS/cm; an uncompensated handheld's 34 100 µS/cm never
+      beats the tank's own 34 ‰). A conductivity typed at another point (the loop point) is not looked up (N3);
+    - where the salinity used and the place's own conductivity contradict each other (the core's own plausibility
+      check, `conductivity_salinity` or `seawater_conductivity`, or a conductivity that proves salt beside a salinity
+      below the line), the value worked out and the salinity shown say "The salinity and the conductivity measured
+      here disagree: check both": a data-quality note, never a change of value (review 8, R8-2: a mis-set own probe,
+      or 0 ‰ typed after a bath);
+    - the unit's chart, its calculator and its trail take the same salinity (`PointWater.salinity_rule`, the trail by
+      the same test), said "from the conductivity", never fresh water's 0 assumed or the system's (review 8, R8-4);
     - beyond PSS-78's range (42 ‰, about 61 000 µS/cm) no salinity is taken from it, and no 0 either, the reason
       saying so (N1; review 7, N4);
     - the write door stores it as the oxygen's basis, source "conductivity (PSS-78)" (migration farm 0059), instead
       of asking for a salinity the read would work out (R6-3);
     - the uncompensated conductivity (`conductivity_us_cm`, at the water's temperature) is a process quantity of the
       sensors, never a water value: it is never put in PSS-78, since its compensation depends on the meter's own
-      coefficient (R6-3). A probe's conductivity "at 25 °C" that is nearer 1 + 0.02 (T − 25) times a conductivity typed
-      at the same point than the typed one itself, at a water more than 5 °C from 25 °C, says the probe may send
-      uncompensated values: a data-quality note beside it, never a change of value (review 7, R7-5 b). Comparing a
+      coefficient (R6-3). A probe's conductivity "at 25 °C" within 0.06 of 1 + 0.02 (T − 25) times a conductivity typed
+      at the same point the same day, and at least 0.15 from 1, at a water more than 5 °C from 25 °C, says the probe
+      may send uncompensated values; the mirror (the typed value 1 + 0.02 (T − 25) times the probe's) says the typed
+      one may be in situ: data-quality notes beside it, never a change of value (review 7, R7-5 b; review 8, R8-3: a
+      fall of the water's own conductivity, after a bath or an exchange, is never taken for it). Comparing a
       device's raw and compensated channels (R7-5 a) is a follow-up of the sensors' health checks.
   Where the salinity is still not known, nothing is worked out with a guess: the NH₃ is worked out at every salinity of
   its range (`Context._ammonia_within`: 0, the diluted sea water's breakpoints 1 to 5 ‰, up to 50 ‰; for salted fresh

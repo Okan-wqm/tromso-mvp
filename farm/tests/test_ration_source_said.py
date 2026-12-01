@@ -19,8 +19,9 @@ ROOT = Path(__file__).resolve().parents[2]
 READS_ITS_FIGURE = re.compile(r'(basis|end)\.temperature\.value_c')
 # the modules that compute the ration and its words, not pages: they read the figure to work with it
 COMPUTE = {'farm/feeding/ration.py', 'farm/feeding/projection.py', 'farm/harvest/forecast.py'}
-# a page of fixed lines for the layout guard: its stand-ins carry the attributes the template reads (core/layout_pages.py)
-NOT_A_PAGE = {'core/layout_pages.py'}
+# not pages: the layout guard's fixed lines carry the attributes the template reads (core/layout_pages.py); the feeding
+# views put the next meal's kilos in the record dialog's amount, and the board's template says its source
+NOT_A_PAGE = {'core/layout_pages.py', 'farm/feeding/views.py'}
 
 
 def sources():
@@ -38,8 +39,8 @@ class SourceSaidTests(SimpleTestCase):
         self.assertEqual(bare, [], 'a page reads the ration temperature\'s figure alone: use Basis.temperature_said')
 
     def test_every_page_that_shows_a_ration_warns_of_a_stand_in(self):
-        silent = [path for path, text in sources() if path not in COMPUTE | NOT_A_PAGE and 'ration_kg' in text
-                  and 'stand_in_note' not in text]
+        silent = [path for path, text in sources() if path not in COMPUTE | NOT_A_PAGE
+                  and ('ration_kg' in text or 'next_meal_kg' in text) and 'stand_in_note' not in text]
         self.assertEqual(silent, [], 'a page shows a ration and not the stand-in warning (Basis.stand_in_note)')
 
 
@@ -53,10 +54,8 @@ class Named:
 
 
 def basis(temperature):
-    cells = (ration.Cell(Decimal(4), Decimal('0.4')), ration.Cell(Decimal(14), Decimal('1.4')))
-    band = ration.Band(1, Decimal(0), None, None, 4, Decimal(1), cells)
-    table = ration.Table(None, (band,))
-    return ration.Basis(Decimal(50), table, None, band, temperature, table.sfr_at(Decimal(50), temperature.value_c))
+    """A basis with a ration read at `temperature` (its SFR's figure is not read here)."""
+    return ration.Basis(Decimal(50), temperature=temperature, sfr=ration.Sfr(Decimal('1.2'), Decimal(10), None, None))
 
 
 class WordsTests(SimpleTestCase):

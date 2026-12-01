@@ -1551,7 +1551,9 @@ every state (critical, warning, no recent data, note, OK, empty; over capacity, 
 an event, the saturation instead of mg/L) on eight screens (simple, detailed, all units, flipped, a board's mixed modes, the
 fragment, and two people who may not read every section) and compares what each card says with `golden_cards.json`
 (`monitoring/tests/golden.py`: the state word, the reasons, every labelled figure, the links, and every text and title, which a
-card may add to but never lose; ids, dates and ages normalised). The card read's queries were recorded at 6, 24 and 200 units:
+card may add to but never lose; ids, dates and ages normalised). A text a card may lose is named in the test's `RETIRED`
+only by an owner's decision cited beside it, per card, with the text that took its place, which the test asserts (G-04's
+"No temperature recorded here yet" became its ration's stand-in warning, the owner's decision of 2026-12-01). The card read's queries were recorded at 6, 24 and 200 units:
 35 simple, 42 detailed, 42 mixed, equal at every size (`RecordedCountsTests`).
 
 ### Operations › Feeding: Meal board, Records, Protocols and Assignments
@@ -3147,7 +3149,8 @@ what is left of today's ration: the day's calculated ration less the feed record
 (`projection.ShareDay.left_kg`, of the meal board's ration, so the board, the estimate and the plan read one ration;
 the feed recorded today grew the estimate already). So today's feed, recorded and
 planned, is the calculated ration, however it was recorded (a meal of another size, rounds that say no meals), and feed
-above the ration is never planned (and, where the estimate reads a ration, never growth: Q4); the target day and the
+above the ration is never planned (and never growth where the temperature is measured or a profile's, Q4; at the
+species' optimum or the default it is); the target day and the
 feed to it count today, and a horizon of N days is today and the N − 1 after it. Where the meal board has a ration,
 today is read as it reads it, at the unit's measured temperature, even where a temperature profile is in force: today's
 row says that temperature (`measured, held`) and the ration the staff are given, and the profile rules from tomorrow

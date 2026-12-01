@@ -904,6 +904,7 @@ class ReviewOneTests(PlanTestCase):
         water_services.record(self.user, point=point_of(unit), measured_at=timezone.now() - timedelta(days=days_ago),
                               source='manual', values={'temperature_c': D(value)})
 
+    @withdrawal_gate.opened('test fixture: the unit\'s water samples removed straight in the database')
     def test_an_active_profile_keeps_its_points_and_a_profile_without_any_is_read_past_and_said(self):
         # H1: the points of an active profile cannot all be removed (the write path); a profile without points stored by
         # any other path is no profile, the same on the board, in the estimate and in the plan (REVIEW-4 P4-6): the

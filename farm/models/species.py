@@ -19,6 +19,7 @@ SCIENTIFIC_NAME_MESSAGE = _('Write the genus and the species in Latin letters, e
 OFFICIAL_CODE_MESSAGE = _('The official code is three capital letters, e.g. SAL.')
 WATER_MESSAGE = _('Tick at least one water environment.')
 MAX_WITHDRAWAL_TEMPERATURE_C = 40       # far above any water a farm holds fish in: a typing slip, not an assumption
+MAX_OPTIMUM_TEMPERATURE_C = 40          # the same bound for the optimum temperature for rations (migration 0059's check)
 # The size limit's bounds: 1 (only batches of the same average) to 1000 (a typing slip beyond it, never a farm's rule).
 MIN_WEIGHT_RATIO, MAX_WEIGHT_RATIO = 1, 1000
 
@@ -136,7 +137,7 @@ class Species(CodedMixin, AuditedModel):
     )
     optimum_temperature_c = models.DecimalField(
         _('Optimum temperature for rations (°C)'), max_digits=4, decimal_places=1, null=True, blank=True,
-        validators=[MinValueValidator(0), MaxValueValidator(MAX_WITHDRAWAL_TEMPERATURE_C)],
+        validators=[MinValueValidator(0), MaxValueValidator(MAX_OPTIMUM_TEMPERATURE_C)],
     )
     max_weight_ratio = models.DecimalField(
         _('Max weight ratio of batches in one unit'), max_digits=6, decimal_places=2, null=True, blank=True,
@@ -183,7 +184,7 @@ class Species(CodedMixin, AuditedModel):
                 name='chk_species_withdrawal_temperature',      # empty passes: a check on NULL is unknown, not false
             ),
             models.CheckConstraint(
-                condition=Q(optimum_temperature_c__gte=0, optimum_temperature_c__lte=MAX_WITHDRAWAL_TEMPERATURE_C),
+                condition=Q(optimum_temperature_c__gte=0, optimum_temperature_c__lte=MAX_OPTIMUM_TEMPERATURE_C),
                 name='chk_species_optimum_temperature',         # empty passes: none given
             ),
             models.CheckConstraint(

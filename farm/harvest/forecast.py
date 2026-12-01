@@ -32,7 +32,6 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.utils import formats
 from django.utils.translation import gettext as _
 
 from core import platform, versions
@@ -63,6 +62,8 @@ class Forecast:
     # the stand-in temperature its days without a measured temperature or a profile read (ration.StandIn: the species'
     # optimum, else the default setting; the owner, 2026-12-01)
     stand_in: object = None
+    # the temperature profiles in force without points its days read past (REVIEW-4 P4-6), in the order first met
+    gaps: tuple = ()
 
     @property
     def stale(self):
@@ -126,36 +127,38 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
     basis of that day (ration.Policy.basis: the protocol in force, the band, the SFR, the fast a planned harvest or
     transport asks, read with the walk's own reads) at the day's temperature: the temperature profile in force at the
     weight reached (Policy.planned_temperature); without one, from today the unit's own as the ration reads it (its
-    latest, held), and from a past start the latest measured by the end of that day, held. A past start reads no
-    temperature of a later day: with none measured by then and no profile, its plan stops and says so. From today
+    latest, held), and from a past start the latest measured by the end of that day, held; without either, the stand-in
+    as it is today (the species' optimum, else the default temperature for rations: ration.StandIn, the owner,
+    2026-12-01; the page says it is today's). A past start reads no temperature measured on a later day. A profile in
+    force without points is no profile (REVIEW-4 P4-6), the same as on the meal board: the day reads past it, and the
+    profile is named (`gaps`). From today
     today is planned too, what is left of its ration: `estimate`, today's projection.ShareDay, gives it (its left_kg,
     given the ration today's terms read, growth.curve_from_today; the owner, 2026-11-30); it is required and named, so
     no caller plans from tomorrow by forgetting it. A past start (`estimate` None) plans from the day after it. Where
-    the estimate reads a ration of its own (the meal board's), today is read as it reads it, at the unit's own measured temperature, even where a
-    temperature profile is in force (REVIEW-3 P3-1): today's row then says the temperature and the ration the staff are
-    given; the profile rules from tomorrow on (decision 17). Only where the board has no ration is today read like the
-    days ahead."""
+    the estimate reads a ration of its own (the meal board's), today is read as it reads it (ration.Policy.basis, the one
+    temperature rule: measured, a profile's, the stand-in), even where a temperature profile is in force (REVIEW-3
+    P3-1): today's row then says the temperature and the ration the staff are given; the profile rules from tomorrow on
+    (decision 17). Only where the board has no ration is today read like the days ahead."""
     if start == today and estimate is None:
         raise ValueError('A plan from today needs today\'s estimate: what is left of today\'s ration is planned.')
     past = start < today
     then = policy.temperature(unit.pk, start) if past else None
-    held, profiles, protocols, stand_ins = [], [], [], []
+    held, profiles, protocols, stand_ins, gaps = [], [], [], [], []
     boards_today = start == today and estimate.calculated_kg is not None
 
     def terms_of(day, weight):
         board = boards_today and day == today
         planned = None if board else policy.planned_temperature(unit.pk, batch.pk, day, weight)
         if isinstance(planned, ration.ProfileGap):
-            return growth.Stop(planned.why())
+            # no profile (REVIEW-4 P4-6): the measured temperature, else the stand-in, as the board reads it; named
+            if planned.profile not in gaps:
+                gaps.append(planned.profile)
+            planned = None
         if planned is not None:
             basis = policy.basis(unit.pk, batch.pk, day, weight, temperature=planned)
         elif past:
-            # the temperature measured by then (None: no reading of a later day is ever asked instead)
+            # the temperature measured by then, else the stand-in (no reading of a later day is ever asked instead)
             basis = policy.basis(unit.pk, batch.pk, day, weight, temperature=then)
-            if basis.missing == ration.NO_TEMPERATURE:
-                return growth.Stop(_('No temperature had been measured here by %(date)s, and no temperature profile '
-                                     'applies: the plan as it stood then has none to read.') % {
-                    'date': formats.date_format(start, 'DATE_FORMAT')})
         else:
             basis = policy.basis(unit.pk, batch.pk, day, weight)
         if basis.protocol is not None and basis.protocol not in protocols:
@@ -187,7 +190,7 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
     else:
         curve = growth.curve(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of, beyond_days)
     return Forecast(weight_g, Decimal(fish), start, curve, tuple(profiles), horizon_days, held[0] if held else None,
-                    tuple(protocols), past, stand_in=stand_ins[0] if stand_ins else None)
+                    tuple(protocols), past, stand_in=stand_ins[0] if stand_ins else None, gaps=tuple(gaps))
 
 
 def forecasts(shares, targets, beyond_days=0, untargeted_days=None):

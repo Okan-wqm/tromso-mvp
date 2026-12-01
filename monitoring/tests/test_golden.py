@@ -28,11 +28,13 @@ PAGE, CARDS = reverse('monitoring:monitor'), reverse('monitoring:cards')
 RECORDED_GREY = frozenset({'T-01', 'G-03', 'G-04'})
 # Texts the recording holds that a card no longer says by an owner's decision, not by a template: a ration without a
 # measured temperature reads the temperature profile, the species' optimum or the default temperature for rations (the
-# owner, 2026-12-01; farm/feeding/ration.py StandIn), so G-04's batch, never sampled, has a ration instead of this. Each
+# owner, 2026-12-01; farm/feeding/ration.py StandIn), so G-04's batch, never sampled, reads the default 10.0 °C, which
+# its table (12–14 °C) does not hold: its card says that, and how to give it a ration, instead of this. Each
 # entry: (the card, the text), and the text the card says in its place, which the test asserts (REVIEW-4 P4-5): a text is
 # retired only by an owner's decision, cited here.
 RETIRED = {('G-04', '<batch-6>: No temperature recorded here yet: record one.'):
-           '<batch-6>: no temperature measured: ration at 10.0 °C, the default setting — record a temperature'}
+           '<batch-6>: 10.0 °C, the default setting, is outside this table (12.0–14.0 °C): record a temperature, or set '
+           'the species’ optimum temperature (Setup › Reference data › Species).'}
 
 
 class GoldenFarm(MonitoringCase):

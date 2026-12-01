@@ -89,7 +89,9 @@ def _ration(line):
         sub.append(_('%(low)s at %(low_t)s, %(high)s at %(high_t)s') % {
             'low': percent(sfr.low.sfr_pct, 2), 'low_t': celsius(sfr.low.temperature_c),
             'high': percent(sfr.high.sfr_pct, 2), 'high_t': celsius(sfr.high.temperature_c)})
-    return L.cell(feed_kg(share.ration_kg), sub=sub)
+    # a ration read at a stand-in says so as a warning (REVIEW-4 P4-1)
+    note = basis.stand_in_note
+    return L.cell(feed_kg(share.ration_kg), sub=sub, alert=L.chip('warning', note) if note else None)
 
 
 def _batch(line):
@@ -305,13 +307,15 @@ def _shares(row):
         elif item['why']:
             said = str(item['why'])
         else:
-            said = ngettext('%(protocol)s: %(sfr)s at %(temperature)s, %(meals)s meal',
-                            '%(protocol)s: %(sfr)s at %(temperature)s, %(meals)s meals', share.planned_meals) % {
+            said = ngettext('%(protocol)s: %(sfr)s %(said)s, %(meals)s meal',
+                            '%(protocol)s: %(sfr)s %(said)s, %(meals)s meals', share.planned_meals) % {
                 'protocol': basis.protocol.name, 'sfr': percent(basis.sfr.value, 2),
-                'temperature': celsius(basis.temperature.value_c), 'meals': share.planned_meals}
+                'said': basis.temperature_said, 'meals': share.planned_meals}
             if share.over_kg > 0:
                 said += ' · ' + _('%(kilos)s over the ration') % {'kilos': feed_kg(share.over_kg)}
         lines += [head, said]
+        if basis.stand_in_note and not item['why']:
+            lines.append(str(basis.stand_in_note))           # a ration read at a stand-in, said (REVIEW-4 P4-1)
     return lines
 
 

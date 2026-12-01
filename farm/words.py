@@ -57,17 +57,25 @@ FISH_UNDER_A_MEDICINE_WITHDRAWAL_MUST = _('Fish under a medicine withdrawal must
 A_PROTOCOL_GIVES_PER_WEIGHT_BAND = _('A protocol gives, per weight band of the fish, the feed, the meals a day and the '
                                      'specific feeding rate (SFR, %% of the body weight a day) at each temperature column, '
                                      'with the FCR it expects. A ration is worked out from it on read: the fish, their '
-                                     'estimated weight and the unit’s temperature (Meal board).')
+                                     'estimated weight and the day’s water temperature, the unit’s measured one, else '
+                                     'the temperature profile in force, else the species’ optimum or the default '
+                                     'temperature for rations (Meal board).')
 
 # The words of Operations › Feeding, Harvest and Health (farm/feeding/pages.py and lists.py, farm/harvest/…, farm/health/…
 # and the classic list pages they mirror): each the msgid its classic template said.
+# The growth cap in words: as ration.Basis.caps_growth applies it (the owner, 2026-12-01; a test pins the two together).
 THE_RATION_IS_THE_ESTIMATED_BIOMASS_TIMES = _('The ration is the estimated biomass times the SFR of the '
-                                              'protocol’s band at the unit’s temperature, read between the '
-                                              'table’s columns. The estimated weight is the last measured one '
-                                              'plus the feed given since, divided by the expected FCR (feed '
-                                              'above a day’s ration is not counted as growth); after each meal '
-                                              'the next one is worked out again. Over- and underfeeding are not '
-                                              'flagged yet: compare the fed and remaining amounts.')
+                                              'protocol’s band at the day’s water temperature, read between the '
+                                              'table’s columns: the unit’s measured one; without one, the '
+                                              'temperature profile in force; without either, the species’ optimum '
+                                              'or the default temperature for rations (each said beside the '
+                                              'ration). The estimated weight is the last measured one plus the '
+                                              'feed given since, divided by the expected FCR; feed above a day’s '
+                                              'ration is not counted as growth where the temperature is measured '
+                                              'or a profile’s, and at the species’ optimum or the default it is, so '
+                                              'the next ration follows it. After each meal the next one is worked '
+                                              'out again. Over- and underfeeding are not flagged yet: compare the '
+                                              'fed and remaining amounts.')
 NO_DATA = _('no data')
 RECORDS = _('Records')
 NO_UNIT_HELD_FISH_ON_THESE_DAYS = _('No unit held fish on these days.')

@@ -207,9 +207,11 @@ class StandIn:
     """The temperature a ration is read at where none is measured and no temperature profile is in force (the owner,
     2026-12-01): the species' optimum (`SPECIES_OPTIMUM`, farm.Species.optimum_temperature_c), else the platform's
     default temperature for rations (`DEFAULT_SETTING`, core PlatformSettings). Feed above a ration read at it still
-    counts as growth (`Basis.caps_growth`)."""
+    counts as growth (`Basis.caps_growth`). `gap`: a temperature profile in force without points, read past as no
+    profile (REVIEW-4 P4-6) and named wherever the stand-in is said."""
     value_c: Decimal
     kind: str
+    gap: object = None
     warning = ''                  # never stale: nothing was measured
 
     @property
@@ -289,7 +291,8 @@ class Basis:
     @property
     def temperature_said(self):
         """The temperature the ration is read at and its source, in words ('' without one): at 12.0 °C, measured; …,
-        temperature profile Hall A; …, species optimum; …, default setting."""
+        temperature profile Hall A; …, species optimum; …, default setting (and a profile in force without points,
+        named). Every page that shows a ration says it (farm/tests/test_ration_source_said.py)."""
         found = self.temperature
         if found is None:
             return ''
@@ -299,7 +302,29 @@ class Basis:
             source = _('temperature profile %(profile)s') % {'profile': found.profile.name}
         else:
             source = _('measured')
-        return _('at %(temperature)s °C, %(source)s') % {'temperature': number(found.value_c, 1), 'source': source}
+        said = _('at %(temperature)s °C, %(source)s') % {'temperature': number(found.value_c, 1), 'source': source}
+        return f'{said}; {self._gap_said()}' if self._gap_said() else said
+
+    def _gap_said(self):
+        gap = getattr(self.temperature, 'gap', None)
+        return _('the temperature profile %(profile)s has no points') % {'profile': gap.name} if gap is not None else ''
+
+    @property
+    def stand_in_note(self):
+        """A ration read at a stand-in, as the warning every page that shows a ration prints beside it ('' otherwise): no
+        temperature measured: ration at 10.0 °C, the default setting — record a temperature (REVIEW-4 P4-1: FP-02, a
+        silent default, never comes back)."""
+        found = self.temperature
+        if not self.has_ration or not isinstance(found, StandIn):
+            return ''
+        note = _('no temperature measured: ration at %(temperature)s °C, the %(source)s — record a temperature') % {
+            'temperature': number(found.value_c, 1), 'source': found.label}
+        return f'{note}; {self._gap_said()}' if self._gap_said() else note
+
+    @property
+    def profile_said(self):
+        """A ration read at a temperature profile's temperature, in words ('' otherwise): what a card says under it."""
+        return self.temperature_said if isinstance(self.temperature, PlannedTemperature) else ''
 
     @property
     def cleaner_fish(self):
@@ -336,7 +361,8 @@ class Basis:
             cells = self.band.cells
             profile = getattr(self.temperature, 'profile', None)
             if isinstance(self.temperature, StandIn):
-                return _('%(temperature)s °C, the %(source)s, is outside this table (%(low)s–%(high)s °C).') % {
+                return _('%(temperature)s °C, the %(source)s, is outside this table (%(low)s–%(high)s °C): record a '
+                         'temperature, or set the species’ optimum temperature (Setup › Reference data › Species).') % {
                     'temperature': number(self.temperature.value_c, 1), 'source': self.temperature.label,
                     'low': number(cells[0].temperature_c, 1), 'high': number(cells[-1].temperature_c, 1)}
             if profile is not None:
@@ -472,7 +498,9 @@ class Policy:
                 planned = self.planned_temperature(unit_id, batch_id, day, weight_g)
                 temperature = planned if isinstance(planned, PlannedTemperature) else None
         if temperature is None and self.stand_in is not None:
-            temperature = self.stand_in(batch_id)
+            # a profile in force without points is no profile (REVIEW-4 P4-6): the stand-in, the profile named
+            planned = self.planned_temperature(unit_id, batch_id, day, weight_g)
+            temperature = replace(self.stand_in(batch_id), gap=planned.profile if isinstance(planned, ProfileGap) else None)
         # A fasting day before a planned harvest or transport has no ration; the band stays, so a feeding given
         # anyway is still credited at the band's expected FCR, and the water's temperature stays on the line
         # (the board's Water column reads it from here: a fasting unit still has water to watch).

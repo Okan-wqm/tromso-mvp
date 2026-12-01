@@ -31,13 +31,14 @@ COMPUTE = {
 # the rule flags no filing that was made under the old one (cross-review 2, 12). The version is the module's own
 # (SCOPE_VERSION, with what changed), the default of its scope(): one source (cross-review 3, 7).
 SCOPE_VERSIONS = {ReportKind.SEA_LICE.value: lice.SCOPE_VERSION,
-                  ReportKind.SLAUGHTER_PLANNED.value: slaughter.SCOPE_VERSION}
+                  ReportKind.SLAUGHTER_PLANNED.value: slaughter.SCOPE_VERSION,
+                  ReportKind.BIOMASS.value: biomass.SCOPE_VERSION}
 
 SCOPE = {
     ReportKind.SEA_LICE: lambda report, version: lice.scope(report.site, report.period, version=version),
     ReportKind.SMOLT: lambda report, version: smolt.scope(report.site, report.period),
     ReportKind.CLEANER_FISH: lambda report, version: cleaner.scope(report.site, report.period),
-    ReportKind.BIOMASS: lambda report, version: biomass.scope(report.site, report.period),
+    ReportKind.BIOMASS: lambda report, version: biomass.scope(report.site, report.period, version=version),
     ReportKind.SLAUGHTER_PLANNED: lambda report, version: slaughter.scope(report.facility, report.period,
                                                                           version=version),
     ReportKind.LAND_STOCK: lambda report, version: notices.land_stock_scope(report),

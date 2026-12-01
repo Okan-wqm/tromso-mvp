@@ -39,7 +39,7 @@ class ScopeVersionTests(LiceTestCase):
         report = Report(kind=Report.Kind.BIOMASS, site=self.sea, period_start=date(2026, 10, 1))
         names = {version: [name for name, _rows in compute.scope(report, version=version)] for version in (1, 2)}
         self.assertEqual(sorted(set(names[2]) - set(names[1])),
-                         ['temperature_profile_assignments', 'temperature_profile_points'])
+                         ['temperature_profile_assignments', 'temperature_profile_points', 'temperature_profiles'])
         self.assertEqual(report.period, periods.Period(periods.MONTH, date(2026, 10, 1)))
 
     def test_a_report_filed_under_the_old_scope_is_compared_with_it(self):

@@ -456,7 +456,8 @@ class BoardTests(WorkedExampleTestCase):
         # said beside it; the Water column shows no measured temperature
         WaterMeasurement.all_objects.all().delete()
         self.assertEqual(self.board_line()[2]['why'],
-                         '10.0 °C, the default setting, is outside this table (12.0–14.0 °C).')
+                         '10.0 °C, the default setting, is outside this table (12.0–14.0 °C): record a '
+                         'temperature, or set the species’ optimum temperature (Setup › Reference data › Species).')
         PlatformSettings.objects.update(ration_default_temperature_c=D('13'))
         _response, row, line = self.board_line()
         self.assertEqual((line['why'], line['share'].end.temperature_said, row['temperature']),
@@ -545,7 +546,7 @@ class WeighingDialogTests(WorkedExampleTestCase):
         stock_services.record_weighing(self.user, unit=self.t2, batch=self.fish, day=self.today, avg_weight_g=D(94))
         response = self.client.get(reverse('farm:production_units'), {'unit': self.t2.pk})
         self.assertContains(response, 'Today’s ration')
-        self.assertContains(response, '1.22 % at 13.2 °C: 13.76 kg a day, 4 × 3.44 kg')
+        self.assertContains(response, '1.22 % at 13.2 °C, measured: 13.76 kg a day, 4 × 3.44 kg')
         self.assertContains(response, f'{self.fish.code} weighed at 94.0 g, estimated 97.5 g')
 
 

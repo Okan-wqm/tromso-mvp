@@ -20196,6 +20196,7 @@
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_migration_withdrawals.py",
         "farm/tests/test_production_plan.py",
+        "farm/tests/test_protocols.py",
         "farm/tests/test_restore.py",
         "farm/tests/test_size_mix.py",
         "farm/tests/test_size_mix_review.py",

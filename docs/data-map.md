@@ -3563,7 +3563,7 @@ The monitoring card templates: a name, the widgets of the card as a layout and t
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Monitoring › monitor_card_templates
 - **forms**: `CardTemplateForm`
 - **constraints**: uq_monitor_card_templates_name_live (unique: name); chk_monitor_card_templates_name (check); chk_monitor_card_templates_schema (check); chk_monitor_card_templates_object (check); chk_monitor_card_templates_widgets (check); chk_monitor_card_templates_count (check); chk_monitor_card_templates_bytes (check); chk_monitor_card_templates_stamp (check); chk_monitor_card_templates_expanded (check); chk_monitor_card_templates_builtin (check); chk_monitor_card_templates_measure (check)
-- **tests that mention it**: `core/tests_newlook_coverage.py`, `core/tests_workspaces.py`, `monitoring/tests/test_copy_service.py` and 8 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_coverage.py`, `core/tests_workspaces.py` and 9 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -4213,7 +4213,7 @@ A field device that publishes on one topic of a connection: a probe, a PLC, a ga
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_device
 - **forms**: `DeviceForm`
 - **constraints**: uq_sensors_device_code_live (unique: connection, code); uq_sensors_device_topic_live (unique: connection, topic); chk_sensors_device_code (check); chk_sensors_device_name (check); chk_sensors_device_interval (check); chk_sensors_device_topic_given (check); chk_sensors_device_topic_hash (check); chk_sensors_device_topic_system (check); chk_sensors_device_topic_plus (check); chk_sensors_device_topic_level (check); chk_sensors_device_topic_plain (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `sensors/tests/__init__.py` and 9 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `monitoring/tests/test_tiles.py` and 10 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -4353,7 +4353,7 @@ One stored value of a channel at the device's time: the hypertable `sensors_read
 - **how it works**: A TimescaleDB hypertable; left out of the database viewer (billions of rows).
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: left out on purpose (config/database.py)
 - **constraints**: chk_sensors_reading_value (check); chk_sensors_reading_quality (check); chk_sensors_reading_run (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_text.py`, `core/tests_data_access.py` and 16 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_text.py`, `core/tests_data_access.py` and 17 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

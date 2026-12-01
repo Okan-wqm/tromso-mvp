@@ -540,6 +540,21 @@ class WorkedOutReasonTests(TestCase):
                                                     parameters.OXYGEN_PCT: parameters.OXYGEN_MG_L})
 
 
+class ReasonOrderTests(TestCase):
+    # (a TestCase: the water's freshness rules are the rows the migrations seed)
+    def test_the_worst_first_then_the_newest(self):
+        """REVIEW-FINAL F8: a card's reasons are its alerts worst first (critical, then warning), and among them a fresh
+        one before an old one, then the newest first: the Small card's one line and the band's chip are never an old
+        critical while a fresh one is folded."""
+        old = reading('temperature_c', 20, hours=30, status=Status.STALE, judged=Status.CRITICAL)
+        older = reading('ph', 8.5, hours=3, status=Status.CRITICAL)
+        newer = reading('oxygen_mg_l', 4.5, hours=1, status=Status.CRITICAL)
+        reasons = [str(reason) for reason in card(water=(water(old, older, newer),)).state.reasons]
+        labels = [reason.split(':')[0] for reason in reasons]
+        self.assertEqual(labels[:3], [parameters.get('oxygen_mg_l').label, parameters.get('ph').label,
+                                      parameters.get('temperature_c').label], reasons)
+
+
 class RefusedWaterLadderTests(SimpleTestCase):
     def test_a_value_less_reading_another_fresh_value_judged_critical_makes_the_card_critical(self):
         """The re-check's RC-2 on the card: the unit's own NH₃ refused without a value, its loop's fresh value critical

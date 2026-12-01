@@ -241,6 +241,7 @@ class State:
     reasons: tuple = ()
     basis: tuple = ()
     stale: tuple = ()      # the reasons that are missing or old data: a blind card's, an old critical or warning value
+    notes: int = 0         # how many of `reasons`, at their end, are data-quality notes, never alerts (REVIEW-FINAL F7)
 
     @property
     def word(self):
@@ -334,7 +335,9 @@ def _log_failure(name, message):
 
 def _required(name, loader, *args):
     """A source the roll-up needs: its answer, or Unavailable when it raises, logged with its name and cause (the screens
-    keep their last picture and say they are not updated; the log says why). No savepoint: nothing is read after it."""
+    keep their last picture and say they are not updated; the log says why). No savepoint: a screen reads nothing after
+    it; the unit drawer's alerts (card_reasons) answer None and the drawer reads its other sections, which the project
+    allows as it runs without ATOMIC_REQUESTS (core/atomic.py)."""
     try:
         return loader(*args)
     except Exception as error:
@@ -581,7 +584,10 @@ def _alerts(middle, now):
     last word there is about the water; it is never dropped for being old). The values and the words are the water
     page's one rule, farm.water.read.PointWater.alerts."""
     critical, warning, old = [], [], []
-    alerts = list(middle.alerts if middle is not None else ())
+    # (worst first, then newest: a fresh alert before an old one, the newest value first, so a card's first reason, the
+    # Small card's one line and the band's chip, is never an old one while a fresh one is folded: REVIEW-FINAL F8)
+    alerts = sorted(middle.alerts if middle is not None else (),
+                    key=lambda found: (bool(found[2]), -(found[0].worse or found[0]).at.timestamp()))
     # (a worked-out value is the same QUANTITY as a measured one of its sample only where parameters.SAME_QUANTITY says
     # so: the % of saturation and the mg/L; the NH₃ worked out of a sample whose temperature is critical is a reason of
     # its own, never left out for sharing a sample with another alert. And it is left out only where the measured one
@@ -608,7 +614,13 @@ def _alerts(middle, now):
             text = '{}: {}'.format(label, status)
         else:
             text = '{}: {}'.format(label, _('%(status)s, no recent data') % {'status': status})
-        text = Reason(text, _brief(reading, middle, stale))
+        brief = _brief(reading, middle, stale)
+        if brief is not None and any(said.brief == brief for said in (*critical, *warning)):
+            # the same crossing said again (a % of saturation judged through the mg/L row says the mg/L's figure and
+            # bound: one quantity, owner 2026-11-07): its short form would repeat the other's word for word, so this
+            # one is said whole (review 2, N10: "O2 (mg/L) 5.00 · critical limit 6.00" twice on TT-01)
+            brief = None
+        text = Reason(text, brief)
         if stale:
             old.append(text)
         (critical if judged == Status.CRITICAL else warning).append(text)
@@ -628,6 +640,12 @@ class Brief:
     old: bool = False
     label: str = ''          # what the figure is of ('O₂ (mg/L)'): units past the same bound of it share a chip
     amount: object = None    # the figure as a number, unrounded where it was worked out: the worst of a chip's units is the one it says
+    # The figure in its parts ('Temp. (°C)', '20.0', and the point where another point of the unit's water decided it):
+    # a Small card's line says the point's name LAST, and the parameter's name and the point are what give way (whole in
+    # the reason's title), never the value or the bound (REVIEW-FINAL F6; a farm's point may have a long name: TW-16's)
+    name: str = ''
+    place: str = ''
+    said: str = ''
 
     @property
     def sentence(self):
@@ -671,16 +689,46 @@ def _brief(reading, middle, stale):
     if found is None:
         return None
     source, name, bound = found
-    label = str(catalogue.REASON_LABELS.get(source.code, source.parameter.short))
+    label = short = str(catalogue.REASON_LABELS.get(source.code, source.parameter.short))
+    place = ''
     if source.point is not None and middle.point is not None and source.point != middle.point:
-        label = f'{label} ({source.point})'
+        place = str(source.point)
+        label = f'{label} ({place})'
     limit = water_value(bound, source.code)
     words = BOUND_WORDS[Status(reading.judged)] % {'bound': limit}
     if stale:
         words = _('%(bound)s, no recent data') % {'bound': words}
     below = name.endswith('low')
-    return Brief(f'{label} {value_past(source, bound, below)}', '<' if below else '>', str(words),
-                 limit, reading.judged == Status.CRITICAL, stale, label, source.judged_value)
+    said = value_past(source, bound, below)
+    return Brief(f'{label} {said}', '<' if below else '>', str(words), limit, reading.judged == Status.CRITICAL, stale,
+                 label, source.judged_value, short, place, str(said))
+
+
+# A card drawn with no widget: `cards` then reads only the roll-up's sources (needs: STOCK, FEEDING, WATER, EVENTS), and no
+# template, chart, task or placement, for a page that wants the card's state alone (REVIEW-FINAL-4 F4-3).
+STATE_ONLY = resolve.Resolved(None, {'widgets': []}, resolve.PREVIEW)
+
+
+def card_reasons(unit, user, now=None):
+    """[(state key, reason)] of every alert the unit's monitoring card says to `user` (its sections: a person who may
+    not read the water gets the alerts their own card counts), by the card's own rule (`cards`: its state, its rungs,
+    its silent oxygen, what cannot be evaluated, no recent data, Over capacity, Weigh now; never a data-quality note),
+    read with no widget (`STATE_ONLY`: the state does not depend on the template). What the unit's drawer heads with,
+    so the count on the card is the alerts the drawer names (REVIEW-FINAL-3 F3-2, REVIEW-FINAL-4 F4-3, F4-4; a Reason
+    keeps its Brief: its parameter, the value past the bound, its point, the bound). [] when the card says no alert;
+    None when the read fails (the drawer says the alerts could not be read, never nothing; logged)."""
+    try:
+        found = cards([unit], user, resolve.Choice(preview=STATE_ONLY), ALL, now)
+    except Unavailable:
+        return None
+    except Exception:                                                       # noqa: BLE001 (a drawer, not a 500)
+        logger.exception('the alerts of unit %s could not be read', unit.pk)
+        return None
+    if not found or found[0].state.key not in (CRITICAL, WARNING, BLIND):
+        return []
+    state = found[0].state
+    said = state.reasons[:len(state.reasons) - state.notes] if state.notes else state.reasons
+    return [(state.key, reason) for reason in said]
 
 
 @dataclass(frozen=True)
@@ -743,7 +791,8 @@ def state_of(card):
     state = _ladder(card)
     if not card.clock or state.key == EMPTY_STATE:
         return state
-    return State(NOTE if state.key == OK else state.key, state.reasons + card.clock, state.basis, state.stale)
+    return State(NOTE if state.key == OK else state.key, state.reasons + card.clock, state.basis, state.stale,
+                 len(card.clock))
 
 
 def upper_state(rungs, over_capacity, drift, water=True, basis=()):

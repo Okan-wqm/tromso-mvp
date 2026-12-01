@@ -467,6 +467,9 @@
 tr[data-status="critical"] .ui-row-status { color: var(--crit); }
 tr[data-status="warning"] .ui-row-status { color: var(--warn); }
 .ui-cell-sub { display: block; color: var(--text-3); font-size: var(--fs-small); font-weight: 400; white-space: normal; }
+.ui-cell-alert { font-weight: 600; }
+.ui-cell-alert[data-tone="critical"] { color: var(--crit-text); }
+.ui-cell-alert[data-tone="warning"] { color: var(--warn-text); }
 /* a cell's closed disclosure (a dead letter's payload): the summary in the cell's text, the lines when opened, a long
    run without spaces (hex) broken anywhere so it never widens the table */
 .ui-cell-details > summary { cursor: pointer; overflow-wrap: anywhere; }

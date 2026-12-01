@@ -53,7 +53,7 @@ def chip(kind, text):
 
 
 def cell(text=None, *, href=None, strong=False, sub=(), chip=None, chips=(), gauge=None, details=None, pips=None,
-         figure=False, more=None):
+         figure=False, more=None, alert=None):
     """One cell: its text (a link to `href`), a sub-line per item of `sub` (empty items left out), or a `chip`; a `gauge`
     (below) is drawn under the text; `details` (below) is drawn in place of the text, closed; `pips` (below) before it;
     `figure`: the text is the row's figure, drawn large (the meal board's next meal); `more` (a `details` too) is drawn
@@ -70,6 +70,8 @@ def cell(text=None, *, href=None, strong=False, sub=(), chip=None, chips=(), gau
         said['figure'] = True
     if more is not None:
         said['more'] = more
+    if alert is not None:
+        said['alert'] = alert          # a `chip`: a line of its own under the sub-lines, in its kind's tone (not a chip)
     return said
 
 

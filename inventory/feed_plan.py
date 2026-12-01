@@ -301,7 +301,7 @@ class Line:
         runs_out, lead = self.runs_out, self.lead
         if runs_out is None or lead.days is None:
             return None
-        return runs_out - timedelta(days=lead.days + self.order_margin_days)
+        return runs_out - timedelta(days=lead.days)
 
     @property
     def days_left(self):

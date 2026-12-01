@@ -13,8 +13,8 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, ngettext
 from django.views.decorators.http import require_POST
 
-from core import navigation, query, stack
-from core.crud import done, mount_of, mounted_name, render_page
+from core import dialogs, navigation, query, stack
+from core.crud import done, mount_of, mounted_name
 from core.dates import read_day
 from core.ui import is_next
 from farm.stock.dates import site_today
@@ -127,6 +127,14 @@ def _run(request, call, done_message):
     return _back(request)
 
 
+def _decision(request, template, item, decision, title, **extra):
+    """The dialog of an approval or a rejection: classic, or drawn by the record-form island in the new look (hr/dialogs.py)."""
+    from .forms.leave import LeaveDecisionForm
+    return dialogs.page(request, template, {
+        'object': item, 'title': title, 'group': _('Leave requests'), 'heading': title, 'eyebrow': _('Leave requests'),
+        'decision': decision, 'form': LeaveDecisionForm(), 'back_url': _here(request, 'hr:leaverequest_list'), **extra})
+
+
 def approve(request, pk):
     """GET: the dialog that lists the person's planned shifts inside the request (hr.read.leave_impact), to replace them;
     POST: approves the request. The shifts never block the approval."""
@@ -136,9 +144,8 @@ def approve(request, pk):
                     _('The request was approved.'))
     if not services.can_decide(request.user, item):
         raise PermissionDenied
-    return render_page(request, 'hr/leave_approve.html', {'object': item, 'title': _('Approve the request'),
-                                                          'group': _('Leave requests'),
-                                                          'impact': read.leave_impact(request.user, item)})
+    return _decision(request, 'hr/leave_approve.html', item, 'approve', _('Approve the request'),
+                     impact=read.leave_impact(request.user, item))
 
 
 def reject(request, pk):
@@ -149,8 +156,7 @@ def reject(request, pk):
                     _('The request was rejected.'))
     if not services.can_decide(request.user, item):
         raise PermissionDenied
-    return render_page(request, 'hr/leave_reject.html', {'object': item, 'title': _('Reject the request'),
-                                                         'group': _('Leave requests')})
+    return _decision(request, 'hr/leave_reject.html', item, 'reject', _('Reject the request'))
 
 
 @require_POST

@@ -179,17 +179,59 @@ export interface ServerFormProps {
   /** leave every check to the server, as the old page's novalidate (a form over several tabs: the browser cannot point at
    * a field on a hidden tab) */
   noValidate?: boolean | undefined;
+  /** what a polite status line says while a draft refresh loads (the server's word: Updating…) */
+  updating?: string | undefined;
 }
+
+/** A draft refresh (a field that changes the form itself, data-refresh): the form posted again with its marker (`name`:
+ * the field that changed), nothing saved. The marker is one sending's (data-sent; ServerForm takes it away when the page
+ * comes back from history, so the next Save saves, review B2) and a draft's (data-draft). No draft starts while a press of
+ * the form's submit or Enter in one of its fields is on its way (data-pressing, set by ServerForm): that press is sent
+ * instead, with what was typed (reviews D2-1, D3-1: Gecko refuses a second submission while the first loads, so a press
+ * must never race a draft). The draft is held, and sent if the press ends without sending anything. A draft already in
+ * the form is not sent again: closing the fields takes the focus out of the one typed in, and the browser then says it
+ * changed a second time. */
+export function sendDraft(form: HTMLFormElement, marker: string, name: string) {
+  if (form.dataset.pressing !== undefined) {
+    form.dataset.held = JSON.stringify([marker, name]);
+    return;
+  }
+  if (form.querySelector('input[data-draft]')) return;
+  const input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = marker;
+  input.value = name;
+  input.dataset.sent = '';
+  input.dataset.draft = '';
+  form.append(input);
+  form.requestSubmit();
+}
+
+// What a draft closes while it loads: every control of the form's body but its submit buttons (Add factor stays live).
+const CONTROLS = 'input:not([type="hidden"]), select, textarea, button:not([type="submit"]), [role="combobox"], [contenteditable="true"]';
 
 /** A form Django receives and validates. Comes the page back with errors, the focus goes to the first invalid field. While
  * it is posting, it is busy: its submit buttons are switched off and say so (aria-busy), and a second press sends nothing;
  * the pressed button's name and value still go (a hidden copy: a switched-off button is not sent, and the busy state
  * switches it off before the browser reads the form), so a form with several buttons (Randomise, Add factor) says which.
  * Coming back to the page from the browser's history (bfcache, pageshow) makes it ready again and takes away every input
- * added for one sending (`data-sent`: that copy, a draft refresh's marker), so the next press sends only what it says. */
-export function ServerForm({ action, csrfToken, formErrors, children, actions, method = 'post', label, multipart, noValidate = false }: ServerFormProps) {
+ * added for one sending (`data-sent`: that copy, a draft refresh's marker), so the next press sends only what it says;
+ * so does Esc, which stops the load (window.stop()), so a stopped save is not busy for good.
+ * A draft refresh (`sendDraft`: its marker `data-draft`, no submitter) is not a save: it does not make the form busy; it
+ * closes the body's controls while it loads (what is typed would be lost with the page), never a submit button or the way
+ * back, and says so in a polite status line (`updating`). The controls open again only when no draft load is pending:
+ * a page back from history, or Esc, which stops the load first. A press of a submit (pointerdown, before the focus moves)
+ * or Enter in a field marks the form (`data-pressing`) until the press is over, so no draft starts under it. */
+export function ServerForm({ action, csrfToken, formErrors, children, actions, method = 'post', label, multipart, noValidate = false,
+  updating }: ServerFormProps) {
   const form = useRef<HTMLFormElement>(null);
+  const fields = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  // A draft being loaded: what opens the controls it closed (`reopen`).
+  const drafting = useRef<(() => void) | null>(null);
+  const reopen = () => drafting.current?.();
+  useEffect(() => () => reopen(), []);
   useEffect(() => {
     // the first invalid field; a group of boxes (a fieldset: a box group, the matrix, a link list) is not focusable, so its
     // first control takes the focus and the group's legend and errors are read with it
@@ -197,14 +239,69 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
     const target = first?.matches('fieldset') ? first.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, button') : first;
     target?.focus();
   }, []);
+  const settle = () => {
+    reopen();
+    form.current?.querySelectorAll('input[data-sent]').forEach((input) => input.remove());
+    setBusy(false);
+  };
   useEffect(() => {
-    const ready = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
-      form.current?.querySelectorAll('input[data-sent]').forEach((input) => input.remove());
-      setBusy(false);
-    };
+    const ready = (event: PageTransitionEvent) => { if (event.persisted) settle(); };
     window.addEventListener('pageshow', ready);
     return () => window.removeEventListener('pageshow', ready);
+  }, []);
+  // A press on its way: a submit button pressed (the press ends after its click) or Enter in a field (its submission runs in
+  // the same task). While it lasts no draft starts; a draft held meanwhile is sent if the press sent nothing.
+  useEffect(() => {
+    const element = form.current;
+    if (!element) return undefined;
+    let sent = false;
+    const release = () => window.setTimeout(() => {
+      if (element.dataset.pressing === undefined) return;
+      delete element.dataset.pressing;
+      const held = element.dataset.held;
+      delete element.dataset.held;
+      if (held && !sent) {
+        const [marker, name] = JSON.parse(held) as [string, string];
+        sendDraft(element, marker, name);
+      }
+    }, 0);
+    const press = (event: PointerEvent) => {
+      if ((event.target as Element | null)?.closest('button[type="submit"]')) {
+        sent = false;
+        element.dataset.pressing = '';
+      }
+    };
+    const enter = (event: KeyboardEvent) => {
+      const target = event.target as Element | null;
+      if (event.key === 'Enter' && target instanceof HTMLInputElement && target.type !== 'checkbox' && target.type !== 'radio') {
+        sent = false;
+        element.dataset.pressing = '';
+        release();
+      }
+    };
+    const submitted = () => { sent = true; };
+    element.addEventListener('pointerdown', press, true);
+    element.addEventListener('keydown', enter, true);
+    element.addEventListener('submit', submitted, true);
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
+    return () => {
+      element.removeEventListener('pointerdown', press, true);
+      element.removeEventListener('keydown', enter, true);
+      element.removeEventListener('submit', submitted, true);
+      window.removeEventListener('pointerup', release, true);
+      window.removeEventListener('pointercancel', release, true);
+    };
+  }, []);
+  // Esc stops what the form is loading (a save, a draft) and makes it ready again: nothing stays busy or closed for good.
+  useEffect(() => {
+    const stop = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !(drafting.current || form.current?.getAttribute('aria-busy'))) return;
+      window.stop();
+      settle();
+    };
+    window.addEventListener('keydown', stop);
+    return () => window.removeEventListener('keydown', stop);
   }, []);
   // The submit buttons this form switched off while busy: only they are switched on again; a button that is off of its own
   // (a delete a plan blocks) stays off.
@@ -230,6 +327,29 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
       return;
     }
     const pressed = (event.nativeEvent as SubmitEvent).submitter;
+    const draft = event.currentTarget.querySelector('input[data-draft]');
+    if (draft && !pressed) {
+      // a draft refresh: the body's controls closed until a page comes, or the person stops it
+      if (!drafting.current && fields.current) {
+        const closed = [...fields.current.querySelectorAll<HTMLElement>(CONTROLS)].filter((control) => !control.inert);
+        for (const control of closed) control.inert = true;
+        setLoading(true);
+        drafting.current = () => {
+          for (const control of closed) control.inert = false;
+          form.current?.querySelectorAll('input[data-draft]').forEach((input) => input.remove());
+          drafting.current = null;
+          setLoading(false);
+        };
+      }
+      return;
+    }
+    // a save: a draft still in the form gives way (its marker would make this a draft too)
+    event.currentTarget.querySelectorAll('input[data-draft]').forEach((input) => input.remove());
+    if (drafting.current) {
+      const open = drafting.current;
+      drafting.current = null;
+      open();
+    }
     if ((pressed instanceof HTMLButtonElement || pressed instanceof HTMLInputElement) && pressed.name) {
       const copy = document.createElement('input');
       copy.type = 'hidden';
@@ -250,8 +370,11 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
           <ul className="ui-notice-body errorlist">{formErrors.map((message) => <li key={message}>{message}</li>)}</ul>
         </div>
       ) : null}
-      <div className="ui-form-grid">{children}</div>
-      <div className="ui-form-actions">{actions}</div>
+      <div className="ui-form-grid" ref={fields}>{children}</div>
+      <div className="ui-form-actions">
+        {updating ? <p className="help" role="status">{loading ? updating : ''}</p> : null}
+        {actions}
+      </div>
     </form>
   );
 }

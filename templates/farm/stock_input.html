@@ -12,14 +12,14 @@
   {{ form.token }}
   {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
   {% include "farm/_withdrawal_change.html" with withdrawal_change=form.withdrawal_change %}
-  <p class="panel-help">{% if intro %}{{ intro }}{% else %}{% trans "The batch number is given on saving." %}{% endif %}</p>
+  {% include "farm/_stock_input_intro.html" %}
   <div class="form-grid">
     {% for field in form.visible_fields %}{% if field.name in form.ack_fields %}{% else %}{% include "registration/_field.html" %}{% endif %}{% endfor %}
   </div>
 
   <fieldset class="form-fieldset" data-formset>
     <legend>{% trans "Units" %}</legend>
-    <p class="panel-help">{% trans "The units the fish go into and how many each takes; together they take every fish arriving." %}</p>
+    {% include "farm/_stock_input_units.html" %}
     {{ rows.management_form }}
     {% if rows.non_form_errors %}<div class="form-error" role="alert">{{ rows.non_form_errors }}</div>{% endif %}
     <div class="contact-rows" data-rows>

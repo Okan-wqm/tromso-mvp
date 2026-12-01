@@ -10,8 +10,8 @@ from django.urls import reverse
 from django.utils.translation import gettext as _, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core import navigation
-from core.crud import done, render_page
+from core import dialogs, navigation
+from core.crud import done
 
 from . import read, services
 from .forms import CancelForm, CompleteForm, NoteForm
@@ -93,7 +93,7 @@ def add_note(request, pk):
 
 def _dialog(request, task, form, *, heading, question, submit, danger, field):
     place = navigation.place(VIEW)
-    return render_page(request, 'tasks/task_action.html', {
+    return dialogs.page(request, 'tasks/task_action.html', {
         'title': heading, 'eyebrow': f'{place.section.label} · {place.entry.label}', 'heading': heading,
         'task': task, 'form': form, 'question': question, 'submit': submit, 'danger': danger,
         'field': form[field], 'back_url': _back(request, task),

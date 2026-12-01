@@ -166,6 +166,12 @@ class TreatmentHandling:
     def messages(self):
         return [warning.message() for warning in self.warnings]
 
+    @property
+    def second_person(self):
+        """Why these warnings cannot be gone past by a tick, or '' (check.needs_second_person, as an Assessment says it):
+        the handling panel of either look asks it of every handling check it draws."""
+        return check.second_person_text() if check.needs_second_person(self) else ''
+
 
 @dataclass(frozen=True)
 class LeftOutOfLiceReport:

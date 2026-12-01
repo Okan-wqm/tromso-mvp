@@ -1184,7 +1184,9 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
 
     await t.test('the guard: where a Big card\u2019s reasons take more than the server said, the chart gives way before anything else is cut', async () => {
       mode = 'cards';
-      // (CARDFIT_REPEAT runs the cases again and again, to prove the guard steady: test-reliability REVIEW-1 T1-7)
+      // (CARDFIT_REPEAT runs the cases again and again, to prove the guard steady, every failure said together:
+      // test-reliability REVIEW-1 T1-7)
+      const failures: string[] = [];
       for (let round = 1; round <= Math.max(1, Number(process.env.CARDFIT_REPEAT ?? '1') || 1); round += 1)
       for (const [key, root, width, height, chartless] of [['pane-tw15-en', '.monitor-dock', 1440, 900, false], ['wall-big-classic-en', '.monitor-grid', 1920, 1080, false],
                                                            ['wall-big-en', '.monitor-grid', 1920, 1080, false], ['pane-tw15-en', '.monitor-dock', 1440, 900, true],
@@ -1235,13 +1237,14 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
             fonts: document.fonts?.status ?? '?',
           };
         }, code);
-        assert.ok(held && held.over <= 1, `${which} ${code}: the card holds what it shows ${JSON.stringify(held)}`);
+        if (!(held && held.over <= 1)) failures.push(`${which} ${code}: the card holds what it shows ${JSON.stringify(held)}`);
         // (the chart that gave everything may not read any more: its words may meet; what it gave is what keeps every
         // value whole, the trade the guard makes)
         const wrong = (await bigCards(tab, root, false)).filter((said) => said.startsWith(`${code}:`) && !/its reasons take|in the chart$/.test(said));
-        assert.deepEqual(wrong, [], `${which} ${code}: the chart gave way, nothing else cut`);
+        failures.push(...wrong.map((said) => `${which}: the chart gave way, nothing else cut: ${said}`));
         await tab.close();
       }
+      assert.deepEqual(failures, []);
     });
 
     for (const language of LANGUAGES) {

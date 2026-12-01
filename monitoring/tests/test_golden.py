@@ -26,6 +26,10 @@ PAGE, CARDS = reverse('monitoring:monitor'), reverse('monitoring:cards')
 # The units with fish the recording says grey "no recent data" for a missing or old oxygen (T-01: no water; G-03: its
 # water 30 h old; G-04: never sampled): red since the owner's decision of 2026-11-23 (`GoldenFarm.setUp`).
 RECORDED_GREY = frozenset({'T-01', 'G-03', 'G-04'})
+# Texts the recording holds that a card no longer says by an owner's decision, not by a template: a ration without a
+# measured temperature reads the temperature profile, the species' optimum or the default temperature for rations (the
+# owner, 2026-12-01; farm/feeding/ration.py StandIn), so G-04's batch, never sampled, has a ration instead of this.
+RETIRED = frozenset({'<batch-6>: No temperature recorded here yet: record one.'})
 
 
 class GoldenFarm(MonitoringCase):
@@ -159,7 +163,8 @@ class GoldenTests(GoldenFarm):
                     self.assertEqual(now['reasons'], was['reasons'], f'{where}: reasons')
                     self.assertEqual(now['pairs'], was['pairs'], f'{where}: the labelled figures')
                     self.assertEqual(now['links'], was['links'], f'{where}: the links')
-                    self.assertEqual(multiset_missing(was['texts'], now['texts']), [], f'{where}: texts that are gone')
+                    self.assertEqual([text for text in multiset_missing(was['texts'], now['texts']) if text not in RETIRED],
+                                     [], f'{where}: texts that are gone')
                     self.assertEqual(multiset_missing(was['titles'], now['titles']), [], f'{where}: titles that are gone')
 
     def test_the_farm_has_every_state_a_card_can_be_in(self):

@@ -20216,6 +20216,7 @@
         "hr/tests/test_production_permissions.py",
         "experiments/tests/test_pages.py",
         "experiments/tests/world.py",
+        "monitoring/tests/test_golden.py",
         "monitoring/tests/test_templates_db.py"
       ]
     },

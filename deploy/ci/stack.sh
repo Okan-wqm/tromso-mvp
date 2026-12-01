@@ -536,12 +536,29 @@ EOF
     || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat red once the catch-up was gone"; exit 1; }
   grep "^ok    probe days: no catch-up under way$" "$T/heartbeat.out" \
     || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not say no catch-up is under way"; exit 1; }
-  # the ingest's kept messages, read from its status rows (REVIEW-impl-7 I7-1, REVIEW-followups-1 F1-1): none lost, none
-  # waiting (its FAIL and WARNING lines are run on canned answers by core/tests_heartbeat.py)
+  # the ingest's kept messages, read from its status rows (REVIEW-impl-7 I7-1, REVIEW-followups-1 F1-1): none lost; the
+  # stack's ingest has no broker connection, so no status row: said as no status, never as nothing waiting
+  # (REVIEW-followups-3 F3-4; its FAIL lines are run on canned answers by core/tests_heartbeat.py)
   grep "^ok    kept loss: no message kept from a discarded broker session lost (0 since the installation)$" \
     "$T/heartbeat.out" || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not read the ingest's counts"; exit 1; }
-  grep "^ok    kept waiting: no kept message waiting to be written$" "$T/heartbeat.out" \
-    || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not say the kept messages waiting"; exit 1; }
+  grep "^ok    kept waiting: no status of the ingest yet$" "$T/heartbeat.out" \
+    || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not say the ingest has no status yet"; exit 1; }
+  say "the kept messages waiting, read from status rows the ingest's role writes: waiting, unknown when old, none"
+  kept_waiting "now()" 3 "^ok    kept waiting: WARNING 3 messages kept from a discarded broker session wait to be written "
+  kept_waiting "now() - interval '5 minutes'" 3 \
+    "^ok    kept waiting: WARNING the ingest's status is 3[0-9][0-9] s old (status unknown; 3 waited then): do not stop "
+  kept_waiting "now()" 0 "^ok    kept waiting: no kept message waiting to be written$"
+  psql_as balik_owner db_owner_password "DELETE FROM sensors_ingest_status
+    WHERE connection_id = '00000000-0000-4000-8000-00000000c1e7'" > /dev/null
+}
+
+kept_waiting() {  # kept_waiting HEARTBEAT_AT WAITING LINE: one status row so, then the heartbeat green and saying LINE
+  psql_as sensors_ingest db_ingest_password "INSERT INTO sensors_ingest_status (connection_id, heartbeat_at,
+      kept_unwritten) VALUES ('00000000-0000-4000-8000-00000000c1e7', $1, $2) ON CONFLICT (connection_id)
+      DO UPDATE SET heartbeat_at = EXCLUDED.heartbeat_at, kept_unwritten = EXCLUDED.kept_unwritten" > /dev/null
+  COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh > "$T/heartbeat.out" \
+    || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat red for kept messages waiting"; exit 1; }
+  grep "$3" "$T/heartbeat.out" || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not say: $3"; exit 1; }
 }
 
 catchup_heartbeat() {  # catchup_heartbeat BEGUN red|green: a catch-up begun at BEGUN (SQL), and what the heartbeat says

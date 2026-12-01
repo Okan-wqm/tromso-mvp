@@ -22,6 +22,12 @@
   </div>
 
   <div class="drawer-body">
+    {% comment %} Every alert the unit's monitoring card counts for this person, as the card says it (monitoring.read.
+       card_reasons): the card's "N more alerts" opens this drawer; each its parameter, the value past the bound, its
+       point and the bound, or the card's own sentence (Over capacity, Weigh now, no recent data); a read that failed
+       says so (REVIEW-FINAL-3 F3-2, REVIEW-FINAL-4 F4-3, F4-4).{% endcomment %}
+    {% if drawer_alerts is None %}<section class="drawer-section drawer-alerts"><h3>{% trans "Alerts" %}</h3><p class="muted">{% trans "The alerts could not be read." %}</p></section>
+    {% elif drawer_alerts %}<section class="drawer-section drawer-alerts"><h3>{% trans "Alerts" %}</h3><ul class="wq-reasons" role="list">{% for status, reason in drawer_alerts %}{% with short=reason.brief %}<li class="wq-reason wq-{{ status }}">{% if short and short.said %}<span class="wq-reason-name">{{ short.name }}</span> <span class="wq-reason-value">{{ short.said }}</span>{% if short.place %} <span class="wq-reason-place">({{ short.place }})</span>{% endif %} <span class="wq-reason-bound">· {{ short.bound }}</span>{% else %}{{ reason }}{% endif %}</li>{% endwith %}{% endfor %}</ul></section>{% endif %}
     {% if stock %}
     {% include "farm/_unit_metrics.html" with conversion=feeding.conversion %}
 

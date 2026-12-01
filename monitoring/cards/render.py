@@ -17,7 +17,7 @@ from django.utils.translation import gettext
 from core import text
 from core.dates import company_zone
 from farm.templatetags.stock import number, percent
-from farm.templatetags.water import proof_of, reading_figure, water_value
+from farm.templatetags.water import decided, proof_of, reading_figure, water_value
 from farm.water import calculation, deffeyes, parameters, read as water_read
 from farm.water.evaluate import ALERTS, Status, judge
 
@@ -47,11 +47,18 @@ class WidgetView:
     failed: bool         # a source of it could not be read: it says "no data"
     dom_id: str          # w-<unit>-<widget id>: what a focusable element in it is called (poll.ts restores focus by id)
     titled: bool = False  # it says its name over what it shows (a box of the Big card), where its place has the room
+    gives: int = 0       # on a full-height card, the least height in HALF card units it gives way to (give_units)
 
     @property
     def place(self):
         """The classes of its cell and size: 'gx-0 gy-3 gw-6 gh-2' (static/css/card-grid.css)."""
         return f'gx-{self.x} gy-{self.y} gw-{self.w} gh-{self.h}'
+
+    @property
+    def give(self):
+        """The class of the least height it gives way to on a full-height card, in half card units ('cm-49': 24.5
+        units), '' when it never gives way."""
+        return f'cm-{self.gives}' if self.gives else ''
 
     @property
     def large(self):
@@ -102,13 +109,18 @@ def _titled(spec, widget, rows, measure):
 def build(card):
     """The card's widgets to draw, in reading order; on the card of a unit with no fish, only the ones that belong
     there (the experiments' chips, the Deffeyes chart button)."""
+    return _views(card, lambda spec: card.stock is not None or spec.on_empty)
+
+
+def _views(card, drawn):
+    """The WidgetViews of the card's template whose spec `drawn` keeps, in reading order (y, then x)."""
     views = []
     widgets = sorted(card.template.layout['widgets'], key=lambda widget: (widget['y'], widget['x']))
     rows = max((widget['y'] + widget['h'] for widget in widgets), default=0)
     measure = getattr(card.template, 'measure', None)
     for widget in widgets:
         spec = catalogue.WIDGETS[widget['type']]
-        if card.stock is None and not spec.on_empty:
+        if not drawn(spec):
             continue
         hidden = _hidden(spec, card.sections)
         if hidden and not spec.says_hidden:
@@ -117,8 +129,27 @@ def build(card):
             widget['id'], spec.type, widget['x'], widget['y'], widget['w'], widget['h'], spec.renderer,
             widget.get('opts', {}), widget.get('bind', {}), hidden,
             any(source in card.failed for source in spec.sources), f'w-{card.unit.pk}-{widget["id"]}',
-            _titled(spec, widget, rows, measure)))
+            _titled(spec, widget, rows, measure), _gives(spec, widget, rows, measure, card.template)))
     return tuple(views)
+
+
+def _gives(spec, widget, rows, measure, template):
+    """The least height, in half card units, a widget gives way to on a full-height card (WidgetSpec.give_units, never
+    more than its place: validate.fitted_place), 0 when it never gives way."""
+    if not spec.give_units or not measure or not getattr(template, 'fill', False):
+        return 0
+    from .validate import fitted_place
+    return int(2 * min(spec.give_units, fitted_place(widget, rows, measure)[1]))
+
+
+def shown(card, next_look):
+    """The widgets a fitted card draws: its template's (`build`), and in the new look, on a full-height card of a unit
+    with no fish, the widgets the catalogue draws there too (WidgetSpec.on_empty_next: the design's Big card of an empty
+    unit, the chart's place saying there is no fish, what to dose, the other points and the stock), in reading order.
+    The classic look's are `build`'s, unchanged."""
+    if not next_look or card.stock is not None or not card.template.fill:
+        return card.widgets
+    return _views(card, lambda spec: spec.on_empty or spec.on_empty_next)
 
 
 # ---- one value -------------------------------------------------------------------------------------------------
@@ -139,6 +170,14 @@ class Face:
     # What was measured where the value is stored converted (a pH on another scale than NBS, a phosphate entered as PO₄)
     # or is the safe-side basis alone: read.Reading.measured, the few words every page prints visibly beside the number.
     measured: str = ''
+    # The other fresh value that decided its status, where it is not this one (farm/templatetags/water.py Decided: the
+    # owner's decision of 2026-11-29, TT-01's tile said a red 8.40 while a sample of 5.00 decided it), else None
+    decided: object = None
+
+    @property
+    def tone(self):
+        """The status its figure is drawn in: its own value's (a status another value decided is said beside it)."""
+        return self.decided.own if self.decided is not None else self.status
 
 
 def age_text(seconds):
@@ -191,7 +230,7 @@ def face(reading, now, parameter=None):
                 not reading.fresh(now), missing, reading,
                 ' '.join(str(said) for said in (reading.note, reading.provenance) if said),
                 gettext('sample') if sample is not None else gettext('sensor'), age_short(seconds),
-                str(reading.measured or ''))
+                str(reading.measured or ''), decided(reading))
 
 
 def reading_at(card, code, point_kind):
@@ -318,6 +357,7 @@ class Tile:
     alert: str           # 'critical' or 'warning' when the limits say so of the value (an old one too), else ''
     beside: str          # the same quantity in its other unit, said in the label: '98.0 %' beside the oxygen's mg/L
     beside_alert: str
+    place: str = ''      # the point a tile bound to another than the middle reads, said after the name (REVIEW-FINAL-5 F5-2)
 
 
 def tile(card, view):
@@ -325,18 +365,19 @@ def tile(card, view):
     point = view.bind.get('point', water_read.MIDDLE)
     said = bound(card, view)
     named = catalogue.described(code)
-    label, title = str(catalogue.TILE_LABELS.get(code, named.short)), str(named.label)
+    label, title, place = str(catalogue.TILE_LABELS.get(code, named.short)), str(named.label), ''
     if point != water_read.MIDDLE:
-        where = said.reading.point.name if said.reading is not None and said.reading.point is not None else point
-        label, title = f'{label} · {where}', f'{title} · {where}'
+        place = str(said.reading.point.name if said.reading is not None and said.reading.point is not None else point)
+        title = f'{title} · {place}'
     other = parameters.SAME_QUANTITY.get(code)
     twin = reading_at(card, other, point) if other else None
     beside = beside_alert = ''
     if twin is not None and twin.value is not None:
         beside = (percent(*(proof_of(twin) or (twin.value, 1))) if other == parameters.OXYGEN_PCT
                   else f'{reading_figure(twin)} mg/L')
-        beside_alert = str(twin.old_alert or twin.status)
-    return Tile(label, title, said, alert_of(said.status), beside, alert_of(beside_alert))
+        seen = decided(twin)              # (its own colour where another value decided it: REVIEW-FINAL-3 F3-3)
+        beside_alert = seen.own if seen is not None else str(twin.old_alert or twin.status)
+    return Tile(label, title, said, alert_of(said.tone), beside, alert_of(beside_alert), place)
 
 
 def alert_of(status):
@@ -658,7 +699,7 @@ def _chart_words(chart, analysis, figure):
     if not deffeyes.in_region(figure, 'safe'):
         gaps = deffeyes.safe_zone_gaps(analysis)
         if gaps:
-            return gettext('No safe zone: %(why)s') % {'why': str(gaps[0])}, ''
+            return str(gaps[0]), ''              # (the core's sentence names the zone: "Safe zone: not drawn without …")
         return gettext('Between the CO₂ and the NH₃ limit, outside the alkalinity band'), ''
     if analysis.co2.margin is not None:
         return gettext('In the safe zone · %(margin)s pH to the CO₂ limit') % {
@@ -672,6 +713,10 @@ def chart(card):
     this water share, card.chart_extent). Drawn from the LATEST values received (owner decision 1): old inputs are
     said on the picture and under it, never silently. Phase 1: no dosing target is active."""
     made = card.chart
+    if card.stock is None:
+        # (the design's Big card of an empty unit, the new look's only: shown) the chart is the water against the limits
+        # of the fish in it, and there are none: nothing is drawn, and the place says why, once
+        return DrawnChart(refused=gettext('No chart: there is no fish in this unit.'))
     if made is None:
         return DrawnChart(refused=gettext('no data'), title=gettext('The chart cannot be drawn'))
     if not isinstance(made, calculation.UnitChart):
@@ -756,26 +801,206 @@ class WaterRow:
     bar: object
     arrived: str
     alert: str
+    place: str = ''      # the point it was measured at, where that is not the card's middle (REVIEW-FINAL-3 F3-8)
 
 
-# More rows than this stand in two columns: a row is never lower than a line of the card's small text.
+# The reasons a fitted card shows (templates/monitoring/_card_fit.html), one rule for every size of card and both looks:
+# an ALERT, a reason of a critical, warning or no-recent-data card, is never folded away while the card holds it, and
+# what it cannot hold is counted in words in the card's tone ("9 more alerts", a link to the unit's page, on a Big card
+# and a Small one), never a bare "+N" and never hidden silently; NOTES (no limit, a note) fold into "+N", whole in its
+# title, for a screen reader and in the band's chips. The coordinator's rules of 2026-11-27 and -28: a critical or a
+# warning is never folded away where nobody can hover, and a Small card never hides that there are more, in the classic
+# look (the default) too.
+# A Small card's one line holds the worst reason. A Big card drawn at the size of its place (the pane, a wall; on the
+# desk it flows and shows every one) holds LINES of reasons: FIT_ALERTS of an alert card's, FIT_NOTES of a note card's,
+# the line that says how many more among them. Its reasons are a region of their own, as high as the lines the fold
+# shows (`Folded.lines`, the class rl-N: static/css/monitor.css, both looks), and the page re-folds it where the place
+# holds more or fewer lines than the server counted (frontend/cardfit.ts: REVIEW-FINAL-2 N3, N5), and what they take the CHART gives (it gives way
+# first, down to WidgetSpec.give_units; a value's tile and a reason are never cut). A reason's lines are counted from
+# its words and the card's measure (`reason_lines`). FIT_ALERTS is MEASURED, not guessed: the most lines with which the
+# chart keeps a quarter of a line above its least height in the pane and on a wall, at 1080p and 4K, in en, nb and tr
+# (frontend/test/monitoring.pages.ts holds every card to it; TW-15 ten criticals, TW-16 six of two lines).
+FIT_NOTES = 3
+FIT_ALERTS = 5
+HOLDS = {'big': (FIT_ALERTS, FIT_NOTES), 'small': (1, 1)}
+ALERT_STATES = frozenset({'critical', 'warning', 'blind'})
+# A reason's line on a Big card: what its shape, its gap and the bound's gap take, in card units, and the widest its words
+# run, in em of its text (the test world's reasons in en, nb and tr: 0.54 at most; a farm's names in capitals or wide
+# glyphs run wider: REVIEW-FINAL F4); a line's height in card units.
+REASON_INSET = 1.5
+REASON_CHAR_EM = 0.6
+LINE_UNITS = 1.3
+# What the card's water needs of the grid, in card units (measured: two lines of tiles 9.9, a row of the rows 1.06,
+# their head a row), and the room its place still has when the reasons fill FIT_ALERTS lines on the built-in Big card
+# (11.0): a water that needs more takes it from the chart, so the card's reasons hold that many lines fewer
+# (`water_lines`; TW-15's fourteen rows, TW-10's fifteen and TW-11's seventeen).
+WATER_TILES_UNITS = 9.9
+WATER_ROW_UNITS = 1.06
+WATER_AT_LIMIT = 11.0
+
+
+def reason_lines(reason, width):
+    """How many lines a reason takes on a Big card `width` card units wide: its short form (a value against the bound
+    it is past) or its whole sentence, laid out WORD BY WORD in lines of the card's width (a line breaks at a space:
+    REVIEW-FINAL F4), a word longer than a line taking the lines it needs."""
+    from .. import read
+    short = read.brief_of(reason)
+    words = (short.figure + (f' · {short.bound}' if short.bound else '')).split()
+    per_line = max(int((width - REASON_INSET) / REASON_CHAR_EM), 1)
+    lines, used = 0, per_line + 1
+    for word in words:
+        if len(word) > per_line:
+            lines += -(-len(word) // per_line)
+            used = len(word) % per_line or per_line
+        elif used + 1 + len(word) > per_line:
+            lines, used = lines + 1, len(word)
+        else:
+            used += 1 + len(word)
+    return max(1, lines)
+
+
+@dataclass(frozen=True)
+class Folded:
+    """What a fitted card shows of its state's reasons: the first `shown`, and `rest` folded; `alerts`: they are alerts
+    (the card's state is critical, a warning or no recent data), said in words when folded; `lines`: the lines the
+    shown ones take on a Big card (its reasons' region)."""
+    shown: int
+    rest: tuple
+    alerts: bool
+    lines: int = 1
+    counted: int = 0         # of `rest`, the alerts (never a data-quality note: REVIEW-FINAL F7), said in words
+
+
+def water_lines(card):
+    """How many lines of reasons a full-height card holds fewer for its water: what its rows need beyond the room their
+    place has when the reasons fill FIT_ALERTS lines (WATER_AT_LIMIT, in proportion to the place), in lines."""
+    view = next((each for each in getattr(card, 'widgets', ()) if each.type == 'water_table'), None)
+    if view is None or not card.template.fill:
+        return 0
+    columns = water_rows(card, view)
+    if not columns:
+        return 0
+    need = (WATER_TILES_UNITS if tiled(card, view, columns)
+            else (max(len(column) for column in columns) + 1) * WATER_ROW_UNITS)
+    from .builtin import BIG_LAYOUT, BIG_MEASURE
+    from .validate import fitted_place
+    rows = max(widget['y'] + widget['h'] for widget in BIG_LAYOUT['widgets'])
+    built_in = next(widget for widget in BIG_LAYOUT['widgets'] if widget['type'] == 'water_table')
+    room = WATER_AT_LIMIT * _place(card, view)[1] / fitted_place(built_in, rows, BIG_MEASURE)[1]
+    return max(0, -int(-(need - room) // LINE_UNITS))
+
+
+def gives(card):
+    """What a full-height card's template can give its reasons, as a share of the built-in Big card's, where FIT_ALERTS
+    was measured: the room its widgets that give way (the chart, WidgetSpec.give_units) have above their least height
+    (REVIEW-FINAL F5: a farm's template without a chart gives nothing, so it says its worst alert and counts the rest)."""
+    from .builtin import BIG_LAYOUT, BIG_MEASURE
+    from .validate import fitted_place
+
+    def room(layout, rows, measure):
+        return sum(max(0.0, fitted_place(widget, rows, measure)[1] - catalogue.WIDGETS[widget['type']].give_units)
+                   for widget in layout['widgets'] if catalogue.WIDGETS[widget['type']].give_units)
+
+    template = card.template
+    if not getattr(template, 'measure', None):
+        return 1.0
+    built_in = room(BIG_LAYOUT, max(widget['y'] + widget['h'] for widget in BIG_LAYOUT['widgets']), BIG_MEASURE)
+    return room(template.layout, template.rows, template.measure) / built_in
+
+
+def fold(state, size='big', card=None):
+    """The Folded of a card's state on a card of that size ('big' or 'small': HOLDS); a Big card's lines are its
+    template's width's (`reason_lines`), fewer by what its water takes (`water_lines`); without a card, the built-in
+    Big card's with a water that fits its place."""
+    alerts = state.key in ALERT_STATES
+    held = HOLDS[size][0 if alerts else 1]
+    notes = getattr(state, 'notes', 0)
+
+    def folded(shown, used):
+        rest = tuple(state.reasons[shown:])
+        return Folded(shown, rest, alerts, used, len(rest) - min(notes, len(rest)) if alerts else 0)
+
+    if size == 'small':
+        return folded(held, held)
+    from .builtin import BIG_MEASURE
+    measure = getattr(getattr(card, 'template', None), 'measure', None) or BIG_MEASURE
+    if card is not None:
+        held = min(held, int(FIT_ALERTS * gives(card) + 1e-9) - water_lines(card))
+    lines = [reason_lines(reason, measure[0]) for reason in state.reasons]
+    if sum(lines) <= held:
+        return folded(len(lines), sum(lines))
+    # (one line of the held is the words that say how many more; an alert card says its worst whatever its water takes,
+    # a note card whose water takes the room folds every note into "+N")
+    least = 1 if alerts else 0
+    shown = used = 0
+    for each in lines:
+        if shown >= least and used + each > held - 1:
+            break
+        shown, used = shown + 1, used + each
+    return folded(shown, used)
+
+
+# More rows than this stand in two columns where two fit side by side (the water's rows_units): a row is never lower
+# than a line of the card's small text.
 WATER_ROWS = 14
+# At most this many values of a full-height card's water are the design's tiles in the new look: the catalogue's lines of
+# tiles, each of so many (catalogue water_table tiles), stated there once.
+WATER_TILES = catalogue.WIDGETS['water_table'].tiles[0] * catalogue.WIDGETS['water_table'].tiles[1]
+# Between two columns of rows, in card units (the template's gap-x-8: two units).
+ROWS_GAP = 2.0
 
 
-def water_rows(card):
+def water_rows(card, view=None):
     """((WaterRow, ...), ...): every value of the card's middle point in one column of rows, or in two when there are
-    more than WATER_ROWS; () when the unit has no middle point or it has no value."""
+    more than WATER_ROWS AND the widget's place on the card holds two columns of rows side by side (the water's
+    catalogue rows_units, measured as the validator measures a place: two columns were set whatever the place's width,
+    and on a Big card their cells lay over each other: review 2, N1); () when the unit has no middle point or it has no
+    value."""
     water = card.middle_water
     if water is None:
         return ()
     rows = []
     for reading in water.readings.values():
         said = face(reading, card.now)
-        rows.append(WaterRow(said, bar(said), arrived(reading.at, card.now), alert_of(said.status)))
+        place = str(reading.point) if reading.point is not None and water.point is not None and reading.point != water.point else ''
+        rows.append(WaterRow(said, bar(said), arrived(reading.at, card.now), alert_of(said.tone), place))
     if not rows:
         return ()
-    per = (len(rows) + 1) // 2 if len(rows) > WATER_ROWS else len(rows)
+    per = (len(rows) + 1) // 2 if columns_for(card, view, len(rows)) == 2 else len(rows)
     return tuple(tuple(rows[start:start + per]) for start in range(0, len(rows), per))
+
+
+def columns_for(card, view, count):
+    """1 or 2: the columns of rows `count` values stand in on the card: two only for more than WATER_ROWS of them and
+    where the widget's place holds two columns side by side (the water's catalogue rows_units, and the gap between)."""
+    wide = 2 * catalogue.WIDGETS['water_table'].rows_units + ROWS_GAP
+    return 2 if count > WATER_ROWS and _place(card, view)[0] >= wide else 1
+
+
+def _place(card, view):
+    """(width, height) in card units of a widget's place on a fitted card (validate.fitted_place), or (0, 0) when the
+    card flows or the widget is not on its template."""
+    template = card.template
+    widget = None if view is None else next((each for each in template.layout['widgets'] if each['id'] == view.id), None)
+    if widget is None or not template.measure:
+        return 0.0, 0.0
+    from .validate import fitted_place
+    return fitted_place(widget, template.rows, template.measure)
+
+
+def tiled(card, view, columns):
+    """How many of the design's tiles a full-height card's water (`columns`: water_rows') stands in to a line, or 0 for
+    a row a value: ONE column of at most WATER_TILES values, on a full-height card whose template gives the water a
+    place that holds the catalogue's lines of tiles (the water's tiles and tile_units, measured as the validator
+    measures a place: validate.fitted_place). The server's one answer, said on the rows' frame (`data-tiles="4"`, in
+    both looks: the classic sheet reads nothing of it), which the new look's sheet draws for that count only
+    (static/css/monitor-next.css): a count it has no rule for is drawn as rows, never as tiles of another width."""
+    spec = catalogue.WIDGETS['water_table']
+    if not card.template.fill or len(columns) != 1 or len(columns[0]) > WATER_TILES:
+        return 0
+    (per, lines), (wide, high) = spec.tiles, spec.tile_units
+    place = _place(card, view)
+    return per if place[0] >= per * wide and place[1] >= lines * high else 0
 
 
 # What a card says of each of the unit's other sampling points.
@@ -783,10 +1008,18 @@ POINT_VALUES = (parameters.OXYGEN_MG_L, parameters.TEMPERATURE, parameters.PH)
 
 
 def other_points(card):
-    """((name, (Face, Face, Face)), ...): the unit's sampling points other than its middle one, each with its oxygen,
-    temperature and pH as a card says a value."""
-    return tuple((water.point.name, tuple(face(water.get(code), card.now, parameters.get(code)) for code in POINT_VALUES))
-                 for water in card.water if water.point is not None and water.point.kind != water_read.MIDDLE)
+    """((name, (Face, Face, Face), oldest), ...): the unit's sampling points other than its middle one, each with its
+    oxygen, temperature and pH as a card says a value, and the Face of the OLDEST of them (None when it has none): a
+    point's age said once, never fresher than any of its values (the new look's box, where three ages do not fit beside
+    a point's name: review 2, N2)."""
+    found = []
+    for water in card.water:
+        if water.point is None or water.point.kind == water_read.MIDDLE:
+            continue
+        faces = tuple(face(water.get(code), card.now, parameters.get(code)) for code in POINT_VALUES)
+        said = [each for each in faces if not each.missing]
+        found.append((water.point.name, faces, min(said, key=lambda each: each.reading.at) if said else None))
+    return tuple(found)
 
 
 def grid_css():
@@ -804,4 +1037,8 @@ def grid_css():
     lines += [f'.gr-{rows}{{--gr:{rows}}}' for rows in range(1, catalogue.FIT_ROWS + 1)]
     lines += [f'.mw-{width}{{--mw:{width}}}' for width in range(catalogue.MEASURE_W[0], catalogue.MEASURE_W[1] + 1)]
     lines += [f'.mh-{height}{{--mh:{height}}}' for height in range(catalogue.MEASURE_H[0], catalogue.MEASURE_H[1] + 1)]
+    # A full-height card's reasons: the lines their region takes (render.fold), and the least height in card units a
+    # widget gives way to, in half card units (WidgetSpec.give_units).
+    lines += [f'.rl-{count}{{--rl:{count}}}' for count in range(catalogue.FIT_ROWS + 1)]
+    lines += [f'.cm-{halves}{{--cm:{halves}}}' for halves in range(1, 2 * catalogue.MEASURE_H[1] + 1)]
     return '\n'.join(lines) + '\n'

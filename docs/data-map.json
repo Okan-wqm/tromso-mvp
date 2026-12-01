@@ -37949,6 +37949,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_world.py",
         "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "monitoring/tests/test_copy_service.py",
@@ -44933,6 +44934,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "monitoring/tests/test_tiles.py",
         "sensors/tests/__init__.py",
         "sensors/tests/test_chart_data.py",
         "sensors/tests/test_contract.py",
@@ -45890,6 +45892,7 @@
         "knowledge/tests/test_extraction.py",
         "experiments/tests/test_overview.py",
         "monitoring/tests/test_bound_text.py",
+        "monitoring/tests/test_next_pages.py",
         "monitoring/tests/test_read.py",
         "monitoring/tests/test_render.py",
         "sensors/tests/test_timescale.py",

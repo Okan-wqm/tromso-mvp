@@ -316,7 +316,7 @@ impl Drop for Parked {
         if kept > 0 && self.counted.is_some() {
             tracing::error!(
                 connection = %self.connection,
-                lost = kept,
+                kept_lost = kept,
                 "messages kept from a discarded broker session lost with their reader before they were written (their only copy): a gap in the readings"
             );
         }
@@ -436,7 +436,7 @@ impl Reader {
         let mut task = self.task;
         if tokio::time::timeout(timeout, &mut task).await.is_err() {
             tracing::warn!(connection = %self.connection_id, "disconnect not confirmed in time; closing");
-            task.abort();
+            abort_and_reap(task, Duration::from_secs(1)).await;
         }
     }
 
@@ -445,6 +445,14 @@ impl Reader {
     pub fn abort(self) {
         self.task.abort();
     }
+}
+
+/// Aborts a reader's task and waits for it, at most `limit`: an abort takes effect at the task's next poll, so awaited,
+/// its parked list, and the kept messages it loses, are counted before the stop says its totals (REVIEW-followups-1
+/// F1-6; tested on its own, REVIEW-followups-2 F2-6).
+async fn abort_and_reap(task: tokio::task::JoinHandle<()>, limit: Duration) {
+    task.abort();
+    let _ = tokio::time::timeout(limit, task).await;
 }
 
 fn tls(ca_file: &str) -> Result<Transport, String> {
@@ -1240,5 +1248,20 @@ mod tests {
         assert_eq!(o.max_packet_size(), MAX_PACKET);
         assert!(o.request_channel_capacity() >= 20_000);
         assert_eq!(o.credentials().map(|l| (l.username, l.password)), Some(("ingest".to_string(), "pw".to_string())));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_reader_aborted_at_the_stop_has_its_losses_counted_before_it_returns() {
+        // REVIEW-followups-2 F2-6 (F1-6): an abort takes effect at the task's next poll; reaped, the task's kept messages
+        // are counted lost by the time the stop reads its totals
+        let shared = Arc::new(Shared::default());
+        let held = Kept::new(Some(shared.clone()));
+        let task = tokio::spawn(async move {
+            let _held = held;
+            std::future::pending::<()>().await;
+        });
+        tokio::task::yield_now().await; // the task holds it now
+        abort_and_reap(task, Duration::from_secs(1)).await;
+        assert_eq!((shared.kept_lost.load(Ordering::SeqCst), shared.stripped.load(Ordering::SeqCst)), (1, 0));
     }
 }

@@ -171,7 +171,7 @@ def alarm_events_props(request, events, *, page, connected, acknowledgeable):
 
 
 # The design's order of the state tiles (the ingest, then what needs a look, then what the ingest could not keep).
-STATE_ORDER = ('ingest', 'online', 'stale', 'alarms', 'dead', 'qos0', 'refused', 'unplaced')
+STATE_ORDER = ('ingest', 'online', 'stale', 'alarms', 'dead', 'qos0', 'refused', 'kept_lost', 'unplaced')
 
 
 def _state_tile(each, now):
@@ -193,6 +193,10 @@ def _state_tile(each, now):
         # said so under it; red while one of them is critical, a warning while only warnings are open
         sub = _('Sensor alarm events')
         status = 'critical' if each.get('critical') else ('warning' if count else None)
+    elif key == 'kept_lost':
+        # a gap in the readings no broker fills: critical until a person acknowledges it, as the heartbeat fails until
+        # then (REVIEW-followups-2 F2-1); never cleared by the clock
+        status = 'critical' if each.get('unacknowledged') else None
     elif key in ('stale', 'dead', 'qos0', 'refused', 'unplaced'):
         status = 'warning' if count and key != 'unplaced' else None
     return {'key': key, 'label': str(each['label']), 'figure': str(count), 'href': each['url'], 'sub': sub,

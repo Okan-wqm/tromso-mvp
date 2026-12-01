@@ -11,6 +11,14 @@
 - Tell the farm: the console is away for 5 to 15 minutes. Sensor readings are not lost meanwhile: the broker keeps
   the ingest's session and its queue (README, Sensors), and the devices keep publishing.
 - Pick a quiet hour (not feeding time, not a harvest).
+- **A release that raises the sensors contract** (`sensors_contract.schema_version`: sensors 0017 made it 2, sensors
+  0021 makes it 3, the ingest's messages kept and lost in its status rows) ties the ingest image to that migration. An
+  ingest refuses any other version ("contract schema_version 3, this ingest understands 2") and ingests nothing until
+  the two match again; the broker keeps its session only up to its window meanwhile. So build every image of the
+  release (step 4), never roll back or pin the ingest image alone (`INGEST_IMAGE`), and never run `migrate` by hand
+  with the old ingest left running (it refuses at its next reconnect). The steps below are the order: the ingest is
+  stopped before the schema changes, and the release migrates before the new ingest starts. Going back is the restore
+  of the dump of step 1 with the old images (below), which brings the old contract and the old ingest back together.
 
 ## Steps
 

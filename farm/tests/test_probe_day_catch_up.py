@@ -7,6 +7,7 @@ they stood before its first step are written with that step (farm.ClosingBaselin
 The histories are a week's backlog after a closed day: days the probe is still expected for (projected until closed:
 no floor at once, none in steps), days it was silent before (counted at the cap until closed, then higher: floored at
 once and in steps), and a first day at the cap whose probe row turns the rest from counted to projected."""
+import threading
 from datetime import datetime, time
 from decimal import Decimal
 from io import StringIO
@@ -14,7 +15,10 @@ from unittest import mock
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import transaction
+from django.db import connection, connections, transaction
+from django.test import TestCase
+
+from core.testing import until
 
 from sensors.provider import PROVIDER
 
@@ -518,3 +522,50 @@ class EndedUnclosedTests(CatchUpCase):
             call_command('close_probe_days', stdout=out)
         self.assertNotIn('not closed', out.getvalue())
         self.assertEqual(ClosingCatchUp.objects.count(), 0)
+
+    def test_with_two_clocks_the_step_that_ends_the_catch_up_says_the_moved_clocks_days(self):
+        # REVIEW-followups-1 F1-3: a catch-up pinned on two clocks, one of which no place is on any more (its site's
+        # time zone changed during it): the other clock's days are still pending, so the catch-up ends with the step
+        # that closes the last of them, not in the "no day left" branch. That step must say the moved clock's days it
+        # leaves unclosed, as that branch does; the clock it closed is not said.
+        ClosingCatchUp.objects.bulk_create([ClosingCatchUp(timezone=self.clock, through=self.day(1)),
+                                            ClosingCatchUp(timezone='America/Halifax', through=self.day(3))])
+        out = StringIO()
+        with self.assertLogs('farm.water.services', 'ERROR') as logged:
+            call_command('close_probe_days', stdout=out)
+        [line] = logged.output
+        self.assertIn(f'America/Halifax through {self.day(3).isoformat()} (none closed)', line)
+        self.assertNotIn(self.clock, line.split('not closed:')[1])
+        self.assertIn(f'America/Halifax through {self.day(3).isoformat()} (none closed)', out.getvalue())
+        self.assertEqual(ClosingCatchUp.objects.count(), 0)
+        self.assertEqual(sorted(ProbeDayClosing.objects.filter(timezone=self.clock).values_list('day', flat=True)),
+                         [self.day(n) for n in range(7, 0, -1)])
+
+
+class LockWaitTests(TestCase):
+    """REVIEW-followups-1 F1-5: a run that has to wait for the closing's lock (another closing holds it: a manual
+    `close_probe_days`, or the jobs' own run still going) says so before it waits, so a time-out there is not read as a
+    step that never fits (deploy/web/jobs.sh names the last line above as the cause)."""
+
+    def test_a_run_waiting_for_the_closings_lock_says_so_before_it_waits(self):
+        with connection.cursor() as cursor:                  # another closing holds the lock (this test's session)
+            cursor.execute('SELECT pg_advisory_lock(%s)', [services.CLOSING_LOCK])
+        out = StringIO()
+
+        def run():
+            try:
+                call_command('close_probe_days', stdout=out)
+            finally:
+                connections.close_all()                      # this thread's own connection
+
+        waiting = threading.Thread(target=run)
+        waiting.start()
+        try:
+            until(lambda: "waiting for the closing's lock" in out.getvalue(), 60, 'the wait said')
+            self.assertTrue(waiting.is_alive(), 'it waits for the lock')
+        finally:
+            with connection.cursor() as cursor:
+                cursor.execute('SELECT pg_advisory_unlock(%s)', [services.CLOSING_LOCK])
+            waiting.join(60)
+        self.assertFalse(waiting.is_alive())
+        self.assertRegex(out.getvalue(), r"^waiting for the closing's lock \(another closing holds it\) \.\.\.\n")

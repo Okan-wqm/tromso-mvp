@@ -1815,6 +1815,10 @@ msgstr[0] "%(total)s kişi"
 msgstr[1] "%(total)s kişi"
 
 #, python-format
+msgid "%(total)s, by %(who)s, %(when)s"
+msgstr "%(total)s, %(who)s tarafından, %(when)s"
+
+#, python-format
 msgid "%(unit)s already has a count on %(date)s: void it first to correct it."
 msgstr "%(unit)s için %(date)s tarihinde zaten bir sayım var: düzeltmek için önce onu iptal edin."
 
@@ -2750,6 +2754,19 @@ msgid "A message has at most %(count)d characters."
 msgstr "Bir mesaj en fazla %(count)d karakter olabilir."
 
 msgid ""
+"A message kept from a broker session the broker discarded has no other copy than the ingest’s. "
+"One lost before it was written is a gap in the readings that no broker sends again. The ingest’s "
+"log names each loss and when. Once the gap is looked at, acknowledge it: the heartbeat of the "
+"farm’s server and the overview stay red until then, and turn red again when the ingest loses "
+"more."
+msgstr ""
+"Broker’ın attığı bir oturumdan tutulan bir mesajın veri alım servisininkinden başka kopyası "
+"yoktur. Yazılmadan önce kaybolan biri, hiçbir broker’ın yeniden göndermediği bir ölçüm "
+"boşluğudur. Veri alım servisinin günlüğü her kaybı ve zamanını adlandırır. Boşluğa bakıldıktan "
+"sonra onu onaylayın: çiftlik sunucusunun kalp atışı ve genel bakış o zamana kadar kırmızı kalır "
+"ve veri alım servisi yeni mesajlar kaybettiğinde yeniden kırmızıya döner."
+
+msgid ""
 "A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones "
 "per connection and hour the rest are counted on one row, but never one refused as too old: it "
 "holds readings, keeps its whole message on a row of its own and is kept for ever. Readings are "
@@ -3444,6 +3461,12 @@ msgstr "Asit–baz ve CO₂"
 
 msgid "Acknowledge"
 msgstr "Onayla"
+
+#, python-format
+msgid "Acknowledge %(n)s message lost"
+msgid_plural "Acknowledge %(n)s messages lost"
+msgstr[0] "Kaybolan %(n)s mesajı onayla"
+msgstr[1] "Kaybolan %(n)s mesajı onayla"
 
 msgid "Acknowledged"
 msgstr "Onaylandı"
@@ -9767,6 +9790,9 @@ msgstr ""
 msgid "Keep-alive (seconds)"
 msgstr "Keep-alive (saniye)"
 
+msgid "Kept messages not written yet"
+msgstr "Henüz yazılmamış tutulan mesajlar"
+
 msgid "Kept since"
 msgstr "Saklanma başlangıcı"
 
@@ -9842,6 +9868,9 @@ msgstr "Son"
 msgid "Last 7 days"
 msgstr "Son 7 gün"
 
+msgid "Last acknowledged"
+msgstr "Son onaylanan"
+
 msgid "Last at"
 msgstr "Son görülme"
 
@@ -9887,6 +9916,9 @@ msgstr "Son bilinen konum · eski: %(values)s"
 msgid "Last known position."
 msgstr "Son bilinen konum."
 
+msgid "Last loss"
+msgstr "Son kayıp"
+
 msgid "Last message at"
 msgstr "Son mesaj zamanı"
 
@@ -9916,6 +9948,9 @@ msgstr "Son sıra numarası"
 
 msgid "Last sign-in"
 msgstr "Son giriş"
+
+msgid "Last such message lost at"
+msgstr "Böyle son mesajın kaybolduğu zaman"
 
 #, python-format
 msgid "Last value at %(point)s %(value)s %(status)s on %(time)s, no recent data: measure there"
@@ -10210,6 +10245,9 @@ msgstr "Kayıplar"
 
 msgid "Lost"
 msgstr "Kayıp"
+
+msgid "Lost since the installation"
+msgstr "Kurulumdan bu yana kaybolan"
 
 msgid "Lot"
 msgstr "Lot"
@@ -10527,6 +10565,12 @@ msgstr "Mesaj silindi"
 
 msgid "Messages"
 msgstr "Mesajlar"
+
+msgid "Messages lost while only the ingest held them"
+msgstr "Yalnızca veri alım servisi tutarken kaybolan mesajlar"
+
+msgid "Messages lost, acknowledged up to"
+msgstr "Kaybolan mesajlar, şu toplama kadar onaylandı"
 
 #, python-format
 msgid ""
@@ -11689,6 +11733,9 @@ msgstr "Temizleyici balık değil"
 msgid "Not a sea-lice medicine"
 msgstr "Deniz biti ilacı değil"
 
+msgid "Not acknowledged yet"
+msgstr "Henüz onaylanmadı"
+
 msgid "Not allocated"
 msgstr "Dağıtılmadı"
 
@@ -12007,6 +12054,11 @@ msgstr "Karşılaştırılacak bir şey yok"
 
 msgid "Nothing to show yet"
 msgstr "Henüz gösterilecek bir şey yok"
+
+msgid ""
+"Nothing was acknowledged: the total shown is no longer the one to acknowledge. Look at the "
+"figures again."
+msgstr "Hiçbir şey onaylanmadı: gösterilen toplam artık onaylanacak toplam değil. Rakamlara yeniden bakın."
 
 msgid "Nothing was there, and the book had nothing."
 msgstr "Orada hiçbir şey yoktu, kayıtta da yoktu."
@@ -16757,11 +16809,11 @@ msgstr ""
 "ulaşılır."
 
 msgid ""
-"The ingest service’s heartbeat per broker connection: connected or not, messages waiting and its "
-"last commit."
+"The ingest service’s heartbeat per broker connection: connected or not, messages waiting, its "
+"last commit, and the messages it alone held: waiting or lost."
 msgstr ""
-"Veri alım servisinin her broker bağlantısı için nabzı: bağlı olup olmadığı, bekleyen mesajlar ve "
-"son commit’i."
+"Veri alım servisinin her broker bağlantısı için nabzı: bağlı olup olmadığı, bekleyen mesajlar, "
+"son commit’i ve yalnızca onun tuttuğu mesajlar: bekleyen ya da kaybolan."
 
 msgid "The ingest service’s own user name at the broker."
 msgstr "Veri alım servisinin broker’daki kendi kullanıcı adı."
@@ -16942,6 +16994,11 @@ msgstr ""
 
 msgid "The longest distance across the ellipse."
 msgstr "Elipsin en uzun çapı."
+
+msgid "The loss is acknowledged: the heartbeat and the overview are quiet until the ingest loses more."
+msgstr ""
+"Kayıp onaylandı: veri alım servisi yeni mesajlar kaybedene kadar kalp atışı ve genel bakış sessiz"
+" kalır."
 
 msgid "The lower weight must be below the upper weight."
 msgstr "Alt ağırlık üst ağırlıktan küçük olmalı."
@@ -20436,6 +20493,12 @@ msgstr "bir birim veya döngü"
 
 msgid "a value the chart needs is missing"
 msgstr "grafiğin gerektirdiği bir değer eksik"
+
+msgid "acknowledged loss of kept messages"
+msgstr "tutulan mesajların onaylanmış kaybı"
+
+msgid "acknowledged losses of kept messages"
+msgstr "tutulan mesajların onaylanmış kayıpları"
 
 msgid "activity log"
 msgstr "etkinlik günlüğü"

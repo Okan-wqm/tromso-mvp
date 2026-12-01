@@ -10,7 +10,7 @@ use thiserror::Error;
 use uuid::Uuid;
 
 /// The contract version this build understands (`sensors_contract.schema_version`).
-pub const SCHEMA_VERSION: i32 = 2;
+pub const SCHEMA_VERSION: i32 = 3;
 
 /// The view's columns, in order: the ingest's copy of the contract, compared with the database by a test.
 pub const VIEW_COLUMNS: [&str; 36] = [
@@ -446,7 +446,7 @@ pub(crate) mod tests {
     use super::*;
 
     pub fn contract() -> Contract {
-        Contract { schema_version: 2, config_epoch: 7, future_skew_s: 60, late_limit_days: 60 }
+        Contract { schema_version: 3, config_epoch: 7, future_skew_s: 60, late_limit_days: 60 }
     }
 
     pub fn row(conn: u128, device: u128, topic: &str, channel_no: i32) -> ViewRow {
@@ -587,8 +587,8 @@ pub(crate) mod tests {
     #[test]
     fn another_contract_version_refuses_to_run() {
         let mut c = contract();
-        c.schema_version = 3;
-        assert!(matches!(build(c, vec![]), Err(ConfigError::Version { found: 3, expected: 2 })));
+        c.schema_version = 4;
+        assert!(matches!(build(c, vec![]), Err(ConfigError::Version { found: 4, expected: 3 })));
     }
 
     #[test]

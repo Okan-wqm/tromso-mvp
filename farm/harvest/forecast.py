@@ -94,6 +94,13 @@ class Forecast:
         """Whether a day ahead was planned at all: there is feed and an economic FCR to say."""
         return self.curve is not None and bool(self.curve.points)
 
+    @property
+    def at_target_already(self):
+        """The fish weigh the target at the start already (a plan from today still feeds them today: growth.
+        curve_from_today)."""
+        target = self.curve.target_g if self.curve is not None else None
+        return target is not None and self.now_g >= target
+
     def weight_on(self, day):
         """The planned average on `day`: the start's own on the start, a planned day's, else None."""
         if self.curve is None:
@@ -118,15 +125,21 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
     temperature of a later day: with none measured by then and no profile, its plan stops and says so. From today
     today is planned too, what is left of its ration: `estimate`, today's projection.ShareDay, gives it (its left_kg,
     given the ration today's terms read, growth.curve_from_today; the owner, 2026-11-30); it is required and named, so
-    no caller plans from tomorrow by forgetting it. A past start (`estimate` None) plans from the day after it."""
+    no caller plans from tomorrow by forgetting it. A past start (`estimate` None) plans from the day after it. Where
+    the estimate reads a ration of its own (the meal board's), today is read as it reads it, at the unit's own measured temperature, even where a
+    temperature profile is in force (REVIEW-3 P3-1): today's row then says the temperature and the ration the staff are
+    given; the profile rules from tomorrow on (decision 17). Only where the board has no ration is today read like the
+    days ahead."""
     if start == today and estimate is None:
         raise ValueError('A plan from today needs today\'s estimate: what is left of today\'s ration is planned.')
     past = start < today
     then = policy.temperature(unit.pk, start) if past else None
     held, profiles, protocols = [], [], []
+    boards_today = start == today and estimate.calculated_kg is not None
 
     def terms_of(day, weight):
-        planned = policy.planned_temperature(unit.pk, batch.pk, day, weight)
+        board = boards_today and day == today
+        planned = None if board else policy.planned_temperature(unit.pk, batch.pk, day, weight)
         if isinstance(planned, ration.ProfileGap):
             return growth.Stop(planned.why())
         if planned is not None:
@@ -146,7 +159,7 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
             return growth.Terms(mortality_pct_month=basis.mortality_pct_month, fasting=True)
         if not basis.has_ration or basis.fcr is None:
             return growth.Stop(basis.why(batch))
-        if planned is None and not held:
+        if planned is None and not held and not board:
             held.append(basis.temperature)
         if planned is not None and planned.profile not in profiles:
             profiles.append(planned.profile)

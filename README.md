@@ -1464,7 +1464,7 @@ production plan alike; nothing else in the code turns feed into weight.
   and the SFR at each temperature column, with the rule of each. They are made by `ration.Table.used`, which calls the
   very functions the ration and the growth read: there is no second copy of the rule, in Python, SQL or the browser.
   In the new look the same rows are drawn under the table (`farm/feeding/curves.py`): the FCR, the uneaten share and
-  the SFR at each column over the weight (an arcsinh weight axis, so fry and grown fish are both legible; only 1, 2 and 5 × 10ⁿ g labelled, never one label over another, the other ticks a gridline only), a step at the
+  the SFR at each column over the weight (an arcsinh weight axis, so fry and grown fish are both legible; only 1, 2 and 5 × 10ⁿ g labelled, the top of the range first, then the powers of ten, the 5s and the 2s, never one label over another, the other ticks a gridline only; a browser test reads the labels from the pixels drawn), a step at the
   band's edge where the protocol steps, straight between the anchors where it is smooth, the entered values as points.
   The classic look opens a protocol in a dialog that runs no script, so it keeps the table only.
 - **An expected mortality** in % a month (`mortality_pct_month`, 0–30, on the protocol and per band, empty: none) is read
@@ -2999,8 +2999,12 @@ what is left of today's ration: the day's calculated ration less the feed record
 its own, a unit with a temperature profile but no temperature measured, the ration the plan reads for today stands for
 it). So today's feed, recorded and
 planned, is the calculated ration, however it was recorded (a meal of another size, rounds that say no meals), and feed
-above the ration is never planned and never growth (Q4); the target day and the feed to it count today, and a horizon
-of N days is today and the N − 1 after it. The one rule is `growth.curve_from_today` (with `curve`'s `beyond_days`,
+above the ration is never planned (and, where the estimate reads a ration, never growth: Q4); the target day and the
+feed to it count today, and a horizon of N days is today and the N − 1 after it. Where the meal board has a ration,
+today is read as it reads it, at the unit's measured temperature, even where a temperature profile is in force: today's
+row says that temperature (`measured, held`) and the ration the staff are given, and the profile rules from tomorrow
+(the page says so). Fish at the target already are still fed today (the plan has today, nothing after it; the pages
+say they are there already). The one rule is `growth.curve_from_today` (with `curve`'s `beyond_days`,
 the feed plan's margin past the target), which `forecast._ahead` calls for every plan from today: it takes today's
 estimate as a required, named argument, so no caller can plan from tomorrow by forgetting it. Today's expected
 mortality is counted whole beside the deaths recorded today (at 1 % a month, 0.03 % of the fish). The file has the start

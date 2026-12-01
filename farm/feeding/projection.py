@@ -173,8 +173,11 @@ class ShareDay:
         day, in kg, never below 0. Where the estimate reads no ration of its own (no temperature measured in the unit,
         where a temperature profile gives the plan one), `ration_kg`, the day's ration the plan reads, stands for it;
         with neither, 0. THE rule of today's part of a plan from today (growth.curve_from_today, read by
-        forecast._ahead): with what was recorded it makes the day's ration, so feed above the ration is never planned and
-        never growth (Q4), however the feed was recorded (a meal of another size, rounds that say no meals)."""
+        forecast._ahead): with what was recorded it makes the day's ration, so feed above the ration is never planned,
+        however the feed was recorded (a meal of another size, rounds that say no meals). Where the estimate reads a ration
+        it is never growth either (Q4: `feed` credits up to the ration); where it reads none (`ration_kg` stands in),
+        `feed` credits all the feed recorded, so feed above the plan's ration still grew the fish (an owner question,
+        F:/dev/balik-notes/plan/MVP-READY.md)."""
         calculated = self.calculated_kg
         if calculated is None:
             calculated = ration_kg

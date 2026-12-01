@@ -257,9 +257,10 @@ def curve_from_today(start, weight_g, fish, target_g, horizon_days, terms_of, le
     ration less the feed recorded today, which grew `weight_g` already), is exactly today's feed; the days after it as
     `curve` plans them, `horizon_days` days in all, today the first, and `beyond_days` past the target (`curve`'s).
     Today's terms are read at `weight_g` (its FCR, uneaten share, feed, temperature); only its feed is what is left, so
-    the plan is `curve`'s own walk begun a day earlier. Today's expected mortality is counted whole, on top of the deaths recorded today (at 1 % a month, 0.03 % of
-    the fish). Fish at the target already are reached today: nothing more is planned, or, with a margin, today and the
-    margin's days are fed."""
+    the plan is `curve`'s own walk begun a day earlier. Today's expected mortality is counted whole, on top of the
+    deaths recorded today (at 1 % a month, 0.03 % of the fish). Fish at the target already are reached today and still
+    fed today, what is left of its ration (the feed plan never loses today's need; REVIEW-3 P3-3), and, with a margin,
+    the margin's days too."""
 
     def terms_today(day, weight):
         terms = terms_of(day, weight)
@@ -272,8 +273,6 @@ def curve_from_today(start, weight_g, fish, target_g, horizon_days, terms_of, le
 
     yesterday = start - timedelta(days=1)
     if target_g is not None and weight_g >= target_g:
-        if not beyond_days:
-            return curve(start, weight_g, fish, target_g, horizon_days, terms_of)    # reached today, nothing more
         fed_on = curve(yesterday, weight_g, fish, None, min(beyond_days + 1, horizon_days), terms_today)
         return replace(fed_on, start=start, target_g=target_g, reached=start,
                        horizon=fed_on.horizon and beyond_days + 1 > horizon_days)

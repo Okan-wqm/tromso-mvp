@@ -141,8 +141,8 @@ def forecast_said(forecast):
     FCR of those days; why it is not reached (`warn`); or that the fish are there already (`reached_already`)."""
     from ..templatetags.feeding import fcr, feed_kg
     said = {'lines': [], 'reached_already': False, 'warn': False}
-    if forecast.reached and not forecast.planned:
-        said['reached_already'] = True
+    if forecast.reached and (not forecast.planned or forecast.at_target_already):
+        said['reached_already'] = True             # there already (still fed today: the plan has today, nothing more)
     elif not forecast.reached:
         said['lines'], said['warn'] = ([str(forecast.why)] if forecast.why else []), True
     else:

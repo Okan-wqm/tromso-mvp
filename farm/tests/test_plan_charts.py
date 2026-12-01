@@ -163,22 +163,26 @@ class GrowthChartsTests(ChartsTestCase):
         self.assertIn(['Fasting', f'{shown(self.day(-4))}, {shown(self.day(-5))}'], feed['said'])
 
     def test_a_change_of_the_temperatures_source_is_a_line_of_its_own_and_marked(self):
-        # Decisions 17 and 18: a profile in force up to tomorrow, then the unit's measured temperature held.
+        # Decisions 17 and 18: a profile in force up to tomorrow, then the unit's measured temperature held. Today is the
+        # meal board's day, at the unit's measured temperature (REVIEW-3 P3-1): the measured line first, then the
+        # profile's from tomorrow, then the measured one again.
         profile = self.profile_through_its_pages('Hall at 12', [('0', '12'), ('1000', '12')])
         TemperatureProfileAssignment.objects.create(profile=profile, unit=self.t1, valid_from=self.day(15),
                                                     valid_until=self.day(-1))
         self.set_target('63')
         temperature = self.charts()['temperature']
         lines = {each['key']: each for each in temperature['series']}
-        self.assertEqual(list(lines), [f'profile-{profile.pk}', 'held'])
+        self.assertEqual(list(lines), ['held', f'profile-{profile.pk}'])
         self.assertEqual([lines[key]['label'] for key in lines],
-                         ['Temperature profile Hall at 12', 'Measured temperature, held'])
+                         ['Measured temperature, held', 'Temperature profile Hall at 12'])
+        held = dict(self.series(temperature, 'held'))
+        self.assertEqual((held[self.noon(self.today)], held[self.noon(self.day(-2))]), (10.0, 10.0))
         self.assertEqual(dict(self.series(temperature, f'profile-{profile.pk}'))[self.noon(self.day(-1))], 12.0)
-        self.assertEqual(dict(self.series(temperature, 'held'))[self.noon(self.day(-2))], 10.0)
-        self.assertIn({'at': self.noon(self.day(-2)), 'label': f'From {shown(self.day(-2))}: Measured temperature, held',
-                       'listed': False}, temperature['markers'])
+        for day, label in ((self.day(-1), 'Temperature profile Hall at 12'), (self.day(-2), 'Measured temperature, held')):
+            self.assertIn({'at': self.noon(day), 'label': f'From {shown(day)}: {label}', 'listed': False},
+                          temperature['markers'])
         self.assertEqual([(key['label'], key['colour']) for key in temperature['keys']],
-                         [('Temperature profile Hall at 12', 1), ('Measured temperature, held', 2)])
+                         [('Measured temperature, held', 1), ('Temperature profile Hall at 12', 2)])
 
     def test_charts_in_three_languages(self):
         self.set_target('62')

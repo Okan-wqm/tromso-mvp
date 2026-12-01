@@ -18923,6 +18923,11 @@ msgid "Today at the earliest; the last day of the old tank is the day before."
 msgstr "I dag på det tidligste; det gamle karets siste dag er dagen før."
 
 msgid ""
+"Today at the unit’s measured temperature, as the meal board feeds it; from tomorrow, the "
+"temperature profile’s."
+msgstr "I dag ved enhetens målte temperatur, slik måltidstavlen fôrer; fra i morgen temperaturprofilens."
+
+msgid ""
 "Today is planned too: today’s ration less the feed recorded today; the feed recorded today grew "
 "today’s estimate already."
 msgstr ""
@@ -20740,6 +20745,9 @@ msgstr "ved kanalens ferskhet"
 
 msgid "at the target already"
 msgstr "allerede ved målet"
+
+msgid "at the target already: today only"
+msgstr "allerede ved målet: bare i dag"
 
 msgid "attendance outside these days"
 msgstr "oppmøte utenfor disse dagene"

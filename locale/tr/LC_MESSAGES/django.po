@@ -18975,6 +18975,13 @@ msgid "Today at the earliest; the last day of the old tank is the day before."
 msgstr "En erken bugün; eski tankın son günü bir önceki gündür."
 
 msgid ""
+"Today at the unit’s measured temperature, as the meal board feeds it; from tomorrow, the "
+"temperature profile’s."
+msgstr ""
+"Bugün birimin ölçülen sıcaklığında, öğün panosunun yemlediği gibi; yarından itibaren sıcaklık "
+"profilininkinde."
+
+msgid ""
 "Today is planned too: today’s ration less the feed recorded today; the feed recorded today grew "
 "today’s estimate already."
 msgstr ""
@@ -20793,6 +20800,9 @@ msgstr "kanalın tazelik süresinde"
 
 msgid "at the target already"
 msgstr "hedefe zaten ulaşıldı"
+
+msgid "at the target already: today only"
+msgstr "hedefte zaten: yalnız bugün"
 
 msgid "attendance outside these days"
 msgstr "bu günlerin dışında devam kaydı"

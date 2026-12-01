@@ -97,6 +97,11 @@ def lines(unit, batch, target_g, found):
         said.append(_('Target %(target)s: %(why)s') % {'target': grams(target_g), 'why': forecast.why})
     if target_g is None and curve.why:
         said.append(curve.why)
+    points = curve.points if curve is not None else ()
+    if (found.chosen is None and points and points[0].temperature_from is None and not points[0].fasting
+            and any(point.temperature_from is not None for point in points[1:])):
+        said.append(_('Today at the unit’s measured temperature, as the meal board feeds it; from tomorrow, the '
+                      'temperature profile’s.'))
     if forecast.planned:
         said.append(_('Feed over these days: %(feed)s given, %(eaten)s eaten, %(uneaten)s uneaten; FCR on feed given of '
                       'the period %(fcr)s, economic FCR %(efcr)s; %(fish)s fish and %(biomass)s at the end.') % {

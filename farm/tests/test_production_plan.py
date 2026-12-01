@@ -591,8 +591,8 @@ class TemperatureProfileTests(PlanTestCase):
         self.assertEqual(round(board.production[0].ration_kg, 6), D('2.4'))
         # the page says why tomorrow's ration differs; the list still names the profile the days ahead read
         page = self.client.get(self.growth_url(self.t1))
-        self.assertContains(page, 'Today at the unit’s measured temperature, as the meal board feeds it; from tomorrow, '
-                                  'the temperature profile’s.')
+        self.assertIn('Today at the unit’s measured temperature, as the meal board feeds it; from tomorrow, the '
+                      'temperature profile’s.', page.context['props']['lines'])
         self.set_target('41.5')
         self.assertIn('on the temperature profile Hall A',
                       ' '.join(self.client.get(reverse('farm:productionplan_list'), {'ui': 'classic'})

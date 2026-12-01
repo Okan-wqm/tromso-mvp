@@ -83,6 +83,8 @@ class Part:
         points, forecast = self.points, self.forecast
         if forecast.reached and not points:
             return _('at the target already')
+        if forecast.at_target_already:
+            return _('at the target already: today only')
         if forecast.reached:
             return _('to the target on %(date)s') % {'date': _day(forecast.day)}
         if not points:

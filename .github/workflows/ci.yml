@@ -13,6 +13,8 @@
 #   security  pip-audit, the Python licence gate, npm audit
 #   go-live-stack  by hand only, with the input `stack`: the production stack of deploy/compose.yml
 #             (.github/workflows/go-live-stack.yml, which is also dispatched on its own once it is on main)
+#   midnight  nightly, and by hand with the input `midnight`: the suite (or the labels) with a midnight inside every
+#             test, UTC's and the company's (TEST_MIDNIGHT)
 # No secret is used: the database passwords are throwaway values that live only inside a job, and the layer cache is
 # GitHub's own (the job's token, nothing configured).
 name: CI
@@ -39,6 +41,11 @@ on:
         default: ""
       stack:
         description: "Also prove the production stack (go-live-stack.yml): build, start, roles, HTTPS, MQTT, backup, restore"
+        type: boolean
+        required: false
+        default: false
+      midnight:
+        description: "Also run the suite (or the labels) with a midnight inside every test, UTC's and the company's (the nightly runs it always)"
         type: boolean
         required: false
         default: false
@@ -175,11 +182,13 @@ jobs:
   # The suite (or the labels) again with a midnight inside every test, UTC's and the company's (Oslo's): each test's
   # set-up runs just before it and its body just after (TEST_MIDNIGHT, core.testing.midnight_between; README, Tests). A
   # test that reads today in its set-up and lets the code read it again later fails here at once, not only on the night
-  # a real midnight falls inside it (CI run 46321573773). Beside the suite, wherever the suite runs (not on a pull
-  # request); the image comes from the python job's layer cache.
+  # a real midnight falls inside it (CI run 46321573773). In the nightly only, and by hand with the input `midnight`:
+  # its two legs are about 2.7 runner-hours a run, and on every push and dispatch they kept other branches' runs waiting
+  # for the account's concurrent jobs (REVIEW-1 T1-5); what it finds is test hygiene, which a night finds within a day.
+  # The image comes from the python job's layer cache.
   midnight:
     name: The whole suite with a midnight inside every test (${{ matrix.midnight }})
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.midnight)
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:

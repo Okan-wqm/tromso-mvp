@@ -8461,14 +8461,17 @@ falls inside only the few tests running at that moment, so the class is held by 
 test: `TEST_MIDNIGHT=utc` or `=company scripts/test.sh` (`core.testing.midnight_between`) runs each test's class data
 and set-up just before the next midnight of that clock (crawling at a thousandth of real time, so records made one
 after the other keep their order) and its body just after it, at real speed. CI's `midnight` jobs run the suite (or the
-labels) so, once for UTC's midnight and once for the company's, beside the suite on every run but a pull request's; a
-test that fails there fails CI. A class with a clock of its own (FrozenClock, StartedClock, NoMidnightInside, a test's
-own patch) holds it over this one. What the check found that was not a class reading today twice was closed at its
+labels) so, once for UTC's midnight and once for the company's, in the nightly (it counts in its green nights) and
+by hand with the input `midnight` (`gh workflow run ci.yml -f midnight=true`), never on a push or every dispatch: its two
+legs are about 2.7 runner-hours a run (REVIEW-1 T1-5); a test that fails there fails that run. A class with a clock of
+its own (FrozenClock, StartedClock, NoMidnightInside, a test's own patch) holds it over this one. What the check found
+that was not a class reading today twice was closed at its
 cause: a row the code judges on the database's clock (the alarm worker's row against `Now()`, a team member's or a
 share's window in `experiments.sealing.live`, what a worker in a process of its own reads) is written by the tests on
-that clock (`core.testing.database_now`); a share starts at the database's `now()` (`db_default`, experiments 0009),
-the clock its window is judged on, where the service had read the code's; three fields whose default was
-`timezone.now` (the account mail's `alive_at`, the read log's `at`, a message's `created_at`) kept the real clock while
+that clock (`core.testing.database_now`, statement time, as Django's `Now()`); a share starts at the database's clock
+(`db_default=Now()`, experiments 0009), the clock its window is judged on, where the service had read the code's;
+three fields whose default was `timezone.now` (the account mail's `alive_at`, the read log's `at`, a message's
+`created_at`) kept the real clock while
 the code that reads them read the code's, and default to `core.models.now` (core 0023, messaging 0002; the same moment
 in production; `core.tests_company_clock` refuses the old default); and a worker's failed subtest always reaches the
 run (`config.test_runner.SubtestsKeptResult`): Django pickles a test leaving out what cannot be pickled only while it

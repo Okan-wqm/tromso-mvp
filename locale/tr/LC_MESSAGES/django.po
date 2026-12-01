@@ -3942,6 +3942,15 @@ msgstr "İzin verilen ileri zaman sapması (saniye)"
 msgid "Allows"
 msgstr "İzin verir"
 
+msgid "Already recorded; nothing more was saved."
+msgstr "Zaten kaydedilmiş; başka bir şey kaydedilmedi."
+
+msgid "Already recorded; nothing more was saved. Check that it holds what you meant."
+msgstr "Zaten kaydedilmiş; başka bir şey kaydedilmedi. Kaydın kastettiğiniz gibi olduğunu kontrol edin."
+
+msgid "Already saved; nothing more was saved."
+msgstr "Zaten kaydedilmiş; başka bir şey kaydedilmedi."
+
 msgid "Also list"
 msgstr "Ayrıca listele"
 
@@ -12482,6 +12491,9 @@ msgstr "Büyük kartı genel görünümün yanında aç"
 msgid "Open the draft"
 msgstr "Taslağı aç"
 
+msgid "Open the record"
+msgstr "Kaydı aç"
+
 msgid "Open this link to set a new password:"
 msgstr "Yeni parola belirlemek için bu bağlantıyı açın:"
 
@@ -14161,6 +14173,10 @@ msgstr "Günde alabileceği canlı ağırlık, ton olarak."
 
 msgid "Row"
 msgstr "Satır"
+
+#, python-format
+msgid "Row %(number)d, %(field)s"
+msgstr "Satır %(number)d, %(field)s"
 
 msgid "Rows"
 msgstr "Satırlar"
@@ -18551,6 +18567,16 @@ msgstr "Bu rapor bu dönem için zaten başlatılmış: listeden açın."
 msgid "This report is closed already."
 msgstr "Bu rapor zaten kapatıldı."
 
+#, python-format
+msgid "This request is no longer pending (%(status)s); nothing was saved."
+msgstr "Bu talep artık beklemede değil (%(status)s); hiçbir şey kaydedilmedi."
+
+msgid "This request was already approved; nothing more was saved."
+msgstr "Bu talep zaten onaylanmış; başka bir şey kaydedilmedi."
+
+msgid "This request was already rejected; nothing more was saved."
+msgstr "Bu talep zaten reddedilmiş; başka bir şey kaydedilmedi."
+
 msgid "This role already holds this part."
 msgstr "Bu rol bu bölüme zaten sahip."
 
@@ -18633,6 +18659,12 @@ msgstr "Bu birimde şu anda balık yok: kaydın ait olduğu gün birimde bulunan
 
 msgid "This unit is booked to another experiment on some of these days."
 msgstr "Bu birim, bu günlerin bazılarında başka bir denemeye ayrılmış."
+
+#, python-format
+msgid ""
+"This was already recorded with %(values)s; your change was NOT saved. Open the record to correct "
+"it."
+msgstr "Bu zaten şu değerlerle kaydedilmişti: %(values)s; değişikliğiniz KAYDEDİLMEDİ. Düzeltmek için kaydı açın."
 
 msgid "Three letters, e.g. NOK."
 msgstr "Üç harf, örn. NOK."
@@ -20302,6 +20334,13 @@ msgstr ""
 "çıkış sayılıyor. Sorumlunuzdan veya yoklamanızı tutan kişiden, Yoklama sayfasında gerçekten "
 "ayrıldığınız saatle kapatmasını isteyin; ardından yeniden giriş yapabilirsiniz."
 
+#. Translators: %(name)s is the kind of record in lower case (e.g. site).
+#, python-format
+msgid ""
+"Your earlier save of this %(name)s was recorded (a save you stopped may still have reached the "
+"server), so this one was not. The form now shows what is saved; make your changes again."
+msgstr "Bu kayıt (%(name)s) için önceki kaydetmeniz kaydedildi (durdurduğunuz bir kaydetme yine de sunucuya ulaşmış olabilir), bu yüzden bu kaydetme yapılmadı. Form artık kayıtlı olanı gösteriyor; değişikliklerinizi yeniden yapın."
+
 msgid "Your farm console account: set your password"
 msgstr "Çiftlik konsolu hesabınız: parolanızı belirleyin"
 
@@ -20524,6 +20563,9 @@ msgstr "ve %(count)s tane daha: tüm raporlar"
 #, python-format
 msgid "and %(kilos)s to the cleaner fish"
 msgstr "ve temizleyici balığa %(kilos)s"
+
+msgid "another text"
+msgstr "başka bir metin"
 
 msgid "as P (PO₄-P): mg/L of phosphorus"
 msgstr "P olarak (PO₄-P): mg/L fosfor"
@@ -21836,6 +21878,9 @@ msgstr "hiçbir pH'de ulaşılmaz"
 
 msgid "not reached in the chart's range (4 to 12.5)"
 msgstr "çizelgenin aralığında ulaşılmaz (4 ile 12,5)"
+
+msgid "nothing"
+msgstr "hiçbir şey"
 
 msgid "now"
 msgstr "şimdi"

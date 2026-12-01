@@ -272,7 +272,7 @@ async function gateParts(t: TestContext, engine: Browser, name: string) {
           if (step === 'down') button.dispatchEvent(pointer('pointerdown'));
           else if (step === 'secondary down') button.dispatchEvent(pointer('pointerdown', { isPrimary: false, pointerType: 'touch' }));
           else if (step === 'right down') button.dispatchEvent(pointer('pointerdown', { button: 2 }));
-          else if (step === 'up') button.dispatchEvent(pointer('pointerup'));
+          else if (step === 'up') document.body.dispatchEvent(pointer('pointerup'));     // released off the button
           else if (step === 'cancel') button.dispatchEvent(pointer('pointercancel'));
           else if (step === 'change') {
             field.value = String(Number(field.value || 0) + 1);

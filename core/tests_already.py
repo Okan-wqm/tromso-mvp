@@ -108,7 +108,7 @@ class AnswerTests(TestCase):
     def answered(self, weight):
         request = self.request()
         response = already.answer(request, already.AlreadyRecorded(self.record), self.form(weight), back='/back/',
-                                  shown_at='farm:site_detail')
+                                  shown_at='farm:site_edit')
         return response, [(message.level_tag, str(message)) for message in get_messages(request)]
 
     def test_the_first_sending_keeps_its_values_with_its_key(self):
@@ -122,7 +122,7 @@ class AnswerTests(TestCase):
             EntryKey.note(self.token, self.record)
         response, said = self.answered('60.00')
         self.assertEqual((response.status_code, response['Location']), (302, '/back/'))
-        link = f'<a href="{reverse("farm:site_detail", args=[self.record.pk])}?next=%2Fback%2F">Open the record</a>'
+        link = f'<a href="{reverse("farm:site_edit", args=[self.record.pk])}?next=%2Fback%2F">Open the record</a>'
         self.assertEqual(said, [('info', f'Already recorded; nothing more was saved. {link}')])
 
     def test_a_changed_value_is_said_not_saved_with_the_recorded_value(self):
@@ -149,7 +149,7 @@ class AnswerTests(TestCase):
         form = Weighing({'token': str(self.token), 'site': str(other.pk), 'avg_weight_g': '60', 'kind': 'sample'})
         self.assertTrue(form.is_valid())
         request = self.request()
-        already.answer(request, already.AlreadyRecorded(self.record), form, back='/back/', shown_at='farm:site_detail')
+        already.answer(request, already.AlreadyRecorded(self.record), form, back='/back/', shown_at='farm:site_edit')
         text = str(next(iter(get_messages(request))))
         self.assertIn('Site: &lt;b&gt;Test&lt;/b&gt;', text)
         self.assertNotIn('<b>', text)
@@ -199,6 +199,7 @@ class OwnSaveCrossedTests(TestCase):
         self.url = reverse('farm:site_edit', args=[self.site.pk])
         saved = self.client.post(self.url, site_data(name='Renamed', code='SA', version='1'))
         self.assertEqual(saved.status_code, 302)
+        self.client.get(saved['Location'])          # its flash read, so that each answer below is said alone
 
     def said(self, response):
         return [(message.level_tag, str(message)) for message in get_messages(response.wsgi_request)]

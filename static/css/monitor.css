@@ -590,3 +590,6 @@ html[data-wall] .monitor-grid .monitor-card.is-fit:not([data-fill]):has(.monitor
 /* (a fitted tile's label is one line: what does not fit beside the parameter's name wraps onto a line it hides, whole,
    the other unit first, then "old"; the name is never cut: REVIEW-FINAL-4 F4-5) */
 .monitor-card.is-fit .w-value dt { flex-wrap: wrap; max-height: 1lh; overflow: hidden; }
+/* (the point a tile bound to another point reads, after the parameter's name: it takes what the line has left and gives way
+   first, cut with its "…", whole in the label's title: REVIEW-FINAL-5 F5-2) */
+.monitor-card.is-fit .w-value dt > .monitor-label-place { flex: 1 1 0%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

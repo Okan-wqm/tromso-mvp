@@ -357,6 +357,7 @@ class Tile:
     alert: str           # 'critical' or 'warning' when the limits say so of the value (an old one too), else ''
     beside: str          # the same quantity in its other unit, said in the label: '98.0 %' beside the oxygen's mg/L
     beside_alert: str
+    place: str = ''      # the point a tile bound to another than the middle reads, said after the name (REVIEW-FINAL-5 F5-2)
 
 
 def tile(card, view):
@@ -364,10 +365,10 @@ def tile(card, view):
     point = view.bind.get('point', water_read.MIDDLE)
     said = bound(card, view)
     named = catalogue.described(code)
-    label, title = str(catalogue.TILE_LABELS.get(code, named.short)), str(named.label)
+    label, title, place = str(catalogue.TILE_LABELS.get(code, named.short)), str(named.label), ''
     if point != water_read.MIDDLE:
-        where = said.reading.point.name if said.reading is not None and said.reading.point is not None else point
-        label, title = f'{label} · {where}', f'{title} · {where}'
+        place = str(said.reading.point.name if said.reading is not None and said.reading.point is not None else point)
+        title = f'{title} · {place}'
     other = parameters.SAME_QUANTITY.get(code)
     twin = reading_at(card, other, point) if other else None
     beside = beside_alert = ''
@@ -376,7 +377,7 @@ def tile(card, view):
                   else f'{reading_figure(twin)} mg/L')
         seen = decided(twin)              # (its own colour where another value decided it: REVIEW-FINAL-3 F3-3)
         beside_alert = seen.own if seen is not None else str(twin.old_alert or twin.status)
-    return Tile(label, title, said, alert_of(said.tone), beside, alert_of(beside_alert))
+    return Tile(label, title, said, alert_of(said.tone), beside, alert_of(beside_alert), place)
 
 
 def alert_of(status):

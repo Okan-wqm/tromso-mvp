@@ -379,7 +379,8 @@ class KeptLossAckTests(SensorsCase):
         self.assertRedirects(answer, reverse('sensors:kept_loss'), fetch_redirect_response=False)
         ack = KeptLossAck.objects.get()
         self.assertEqual((ack.total, ack.acknowledged_by), (4, self.admin))
-        self.assertTrue(AuditLog.objects.filter(entity_id=str(ack.pk), user=self.admin).exists())
+        logged = AuditLog.objects.get(entity_id=str(ack.pk), user=self.admin)
+        self.assertEqual(logged.changes['Through'], [None, 'the Sensors page'])      # REVIEW-followups-3 F3-6
         self.assertIsNone(self.tile(self.admin)['status'])
         self.status.kept_lost = 6
         self.status.save()
@@ -405,6 +406,8 @@ class KeptLossAckTests(SensorsCase):
         ack = KeptLossAck.objects.get()
         self.assertEqual((ack.total, ack.acknowledged_by), (4, self.admin))
         self.assertIn('Acknowledged 4 messages lost', out.getvalue())
+        self.assertEqual(AuditLog.objects.get(entity_id=str(ack.pk)).changes['Through'],
+                         [None, 'manage.py ack_kept_loss'])        # REVIEW-followups-3 F3-6: not a click on the page
         with self.assertRaisesMessage(CommandError, 'nothing new to acknowledge'):
             call_command('ack_kept_loss', '--by', 'admin', stdout=StringIO())
         self.status.kept_lost = 5
@@ -413,3 +416,14 @@ class KeptLossAckTests(SensorsCase):
             call_command('ack_kept_loss', '--by', 'viewer', stdout=StringIO())
         with self.assertRaisesMessage(CommandError, 'nobody'):
             call_command('ack_kept_loss', '--by', 'nobody', stdout=StringIO())
+
+    def test_the_page_in_the_new_look_is_drawn_as_plates(self):
+        # REVIEW-followups-3 F3-5: no new classic page; the figures and the one button as plates
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse('sensors:kept_loss'), {'ui': 'next'})
+        self.assertContains(page, 'class="ui-plates"')
+        self.assertContains(page, 'name="total" value="4"')
+        self.assertContains(page, 'class="ui-btn" data-variant="primary"')
+        self.client.force_login(self.viewer)
+        self.assertNotContains(self.client.get(reverse('sensors:kept_loss'), {'ui': 'next'}),
+                               reverse('sensors:kept_loss_ack'))

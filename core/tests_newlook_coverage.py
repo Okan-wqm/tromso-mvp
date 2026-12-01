@@ -96,8 +96,6 @@ GAPS = {
     'reports:outside_duties': LIST,
     'reports:report_detail': READ,
     'sensors:device_move': DIALOG,
-    'sensors:kept_loss': 'C4: a facts plate and its one button (the messages lost while only the ingest held them, '
-                         'REVIEW-followups-2 F2-1)',
 }
 
 RESTYLED = {

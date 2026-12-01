@@ -1,0 +1,2 @@
+{% load i18n %}{% comment %} The batch and why its details are asked (farm/stock_batch.html; the new look's dialog reads it, farm/dialogs.py). {% endcomment %}<p>{% blocktrans trimmed with batch=batch.code species=batch.species date=batch.input_date|date:"DATE_FORMAT" %}{{ batch }} · {{ species }} · stocked {{ date }}.{% endblocktrans %}</p>
+  <p>{% trans "The year class and whether the fish are farmed or wild-caught are what the reports ask of a batch. A change is logged on the batch." %}</p>

@@ -1,5 +1,7 @@
 // Shared page behaviour, driven by data attributes so every tab uses the same parts:
-//   data-modal            a link that opens its page in the dialog (core.crud.render_page)
+//   data-modal            a link that opens its page in the dialog (core.crud.render_page); in the new look
+//                         (data-ui="next") a plain link: its page opens as a page, drawn by the new look's dialog
+//                         island where it has one (core/dialogs.py), never in the classic dialog
 //   data-modal-close      closes the dialog (a plain link when the page is not in a dialog)
 //   data-tabs/-tab/-panel inner tabs; without this script every panel simply shows
 //   data-uppercase        upper-cases a text input while typing
@@ -386,7 +388,9 @@ class Modal {
   }
 }
 
-const dialog = document.querySelector<HTMLDialogElement>('dialog#modal');
+// The classic dialog belongs to the classic look. In the new look it is not set up at all, so no link of a page (a classic
+// template drawn in the new shell, the Production units drawer) can open it: one rule, here, not one per template.
+const dialog = document.documentElement.dataset.ui === 'next' ? null : document.querySelector<HTMLDialogElement>('dialog#modal');
 const modal = dialog ? new Modal(dialog) : null;
 initTabLinks();
 init(document);

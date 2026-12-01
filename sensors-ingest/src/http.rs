@@ -80,6 +80,7 @@ async fn healthz(State(state): State<AppState>) -> (StatusCode, Json<serde_json:
         "park_full": sh.park_full.load(Ordering::SeqCst),
         "stale_acks": sh.stale_acks.load(Ordering::SeqCst),
         "stripped": sh.stripped.load(Ordering::SeqCst),
+        "kept_lost": sh.kept_lost.load(Ordering::SeqCst),
         "discarded_stale": sh.discarded.load(Ordering::SeqCst),
         "poison": sh.poison.load(Ordering::SeqCst),
         "commit_ms": {"p50": p50, "p99": p99, "max": max, "count": count},
@@ -184,6 +185,7 @@ mod tests {
             ("park_full", &s.shared.park_full),
             ("stale_acks", &s.shared.stale_acks),
             ("stripped", &s.shared.stripped),
+            ("kept_lost", &s.shared.kept_lost),
         ] {
             counter.store(4, Ordering::SeqCst);
             assert_eq!(call(&s, get("/healthz")).await.1[name], 4, "{name}");

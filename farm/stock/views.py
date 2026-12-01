@@ -25,7 +25,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext, pgettext
 
-from core import navigation
+from core import dialogs, navigation
 from core.ui import is_next
 from core.crud import DRAFT, done, render_page
 from core.platform import correction_window_days
@@ -37,7 +37,7 @@ from ..forms.stock import (
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, kept_rows, stockable_units,
 )
 from ..harvest import read as harvest_read, views as harvest_views
-from .. import dialogs, placements
+from .. import placements
 from ..handling import check
 from ..models import Batch, HandlingPlanItem, StockMovement, StockOperation, Tank
 from ..models.stock import takes_fish
@@ -308,13 +308,13 @@ def stock_input(request):
                     'batch': batch.code, 'count': number(form.cleaned_data['count']),
                     'units': ', '.join(unit.code for unit, _count in lines)})
                 return done(request, _back(request, lines[0][0]))
-        return _refused(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading,
-                                                                   back_url=_back(request)))
+        return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading,
+                                                                       back_url=_back(request)), refused=True)
     form = BatchInputForm(unit=preselected)
     initial = [{'unit': preselected.pk}] if preselected and takes_fish(preselected) else []
     rows = InputLineFormSet(initial=initial, **kwargs)
-    return render_page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading,
-                                                                  back_url=_back(request)))
+    return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading,
+                                                                   back_url=_back(request)))
 
 
 def _is_uuid(value):
@@ -536,8 +536,8 @@ def batch_details(request, pk):
             else:
                 messages.success(request, _('Batch details saved: %(batch)s.') % {'batch': batch.code})
                 return done(request, _back(request, unit))
-        return _refused(request, 'farm/stock_batch.html', {**context, 'form': form})
-    return render_page(request, 'farm/stock_batch.html', {**context, 'form': BatchDetailsForm(instance=batch)})
+        return dialogs.page(request, 'farm/stock_batch.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'farm/stock_batch.html', {**context, 'form': BatchDetailsForm(instance=batch)})
 
 
 @permission_required(VOID, raise_exception=True)

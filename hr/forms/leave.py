@@ -92,3 +92,13 @@ class LeaveRequestForm(TabbedForm):
                 for field, messages in error.message_dict.items():
                     self.add_error(field, messages)
         return cleaned
+
+
+class LeaveDecisionForm(forms.Form):
+    """The note of a leave request's approval or rejection (hr.views.approve, reject), as the classic dialog asks it
+    (hr/leave_approve.html, leave_reject.html): seen by the person, not written to the log. Its length is the request's
+    column's; a longer note is refused by services.decide_leave, which reads the posted note."""
+
+    note = forms.CharField(label=_('Note'), required=False, widget=forms.Textarea(attrs={'rows': 3}),
+                           max_length=LeaveRequest._meta.get_field('decision_note').max_length,
+                           help_text=_('Seen by the person; it is not written to the log.'))

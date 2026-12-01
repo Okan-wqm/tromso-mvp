@@ -19374,6 +19374,9 @@ msgstr "Oppdatert"
 msgid "Updated by"
 msgstr "Oppdatert av"
 
+msgid "Updating…"
+msgstr "Oppdaterer …"
+
 msgid "Urgent"
 msgstr "Haster"
 

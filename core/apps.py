@@ -23,6 +23,10 @@ class CoreConfig(AppConfig):
         from . import versions
         from .models import RowVersion
         sealing.declare(RowVersion, mode=sealing.ABOUT, rows=versions.sealed_out)
+        # The new look's dialog builders of every app (an app's `dialogs` module registers them, core/dialogs.py): found
+        # here, so a view's dialog never depends on whether that module was imported before.
+        from django.utils.module_loading import autodiscover_modules
+        autodiscover_modules('dialogs')
         if settings.CLOCK_GUARD:            # the tests: |date and |time refuse an aware moment without a clock filter
             from . import clock_guard
             clock_guard.install()

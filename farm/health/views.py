@@ -19,7 +19,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, ngettext
 
-from core import navigation
+from core import dialogs, navigation
 from core.crud import done, render_page
 from core.dates import read_day
 from core.ui import is_next
@@ -32,7 +32,6 @@ from ..models.health import MedicineKind
 from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, shown_date
 from ..stock.services import AlreadyRecorded
-from .. import dialogs
 from . import notices, pages, read, services, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS

@@ -6,7 +6,7 @@
 {% block content %}
 <form method="post" action="{% url 'hr:leaverequest_reject'|mounted:request object.pk %}" class="form">
   {% csrf_token %}
-  <p>{% blocktrans trimmed with name=object.employee.full_name first=object.first_day|date:"DATE_FORMAT" last=object.last_day|date:"DATE_FORMAT" %}Reject the request of {{ name }}, {{ first }} to {{ last }}?{% endblocktrans %}</p>
+  {% include "hr/_leave_decision.html" with decision="reject" %}
   <div class="field">
     <label for="note">{% trans "Note" %}</label>
     <textarea id="note" name="note" rows="3" maxlength="500"></textarea>

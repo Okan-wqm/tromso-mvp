@@ -8,15 +8,7 @@
 {% block content %}
 <form method="post" action="{% url 'hr:leaverequest_approve'|mounted:request object.pk %}" class="form">
   {% csrf_token %}
-  <p>{% blocktrans trimmed with name=object.employee.full_name first=object.first_day|date:"DATE_FORMAT" last=object.last_day|date:"DATE_FORMAT" %}Approve the request of {{ name }}, {{ first }} to {{ last }}?{% endblocktrans %}</p>
-  {% if impact %}
-  <p>{% blocktrans trimmed count shifts=impact|length %}One planned shift of the person in these days must be covered by someone else:{% plural %}{{ shifts }} planned shifts of the person in these days must be covered by someone else:{% endblocktrans %}</p>
-  <ul class="plain-list">
-    {% for day, shift in impact %}<li>{{ day|date:"D" }} {{ day|date:"MONTH_DAY_FORMAT" }}: <span class="shift-chip tone-{{ shift.tone }}">{{ shift.code }}</span> {{ shift.starts_at|time:"TIME_FORMAT" }}–{{ shift.ends_at|time:"TIME_FORMAT" }}</li>{% endfor %}
-  </ul>
-  {% else %}
-  <p class="muted">{% trans "The person has no planned shifts in these days." %}</p>
-  {% endif %}
+  {% include "hr/_leave_decision.html" with decision="approve" %}
   <div class="field">
     <label for="note">{% trans "Note" %}</label>
     <textarea id="note" name="note" rows="3" maxlength="500"></textarea>

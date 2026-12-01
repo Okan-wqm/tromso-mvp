@@ -1,0 +1,10 @@
+{% load i18n dates %}{% comment %} A new share: a person or a role, the parts, the last day and why (experiments.resources.ExperimentSharingView), drawn in the classic page
+   (experiments/experiment_sharing.html) and in the new look's plates (experiment_sharing_next.html). {% endcomment %}<form method="post" action="{{ request.path }}" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="form-grid">{% for field in form.visible_fields %}{% include "registration/_field.html" %}{% endfor %}</div>
+    <div class="form-actions">
+      <a class="ui-btn" href="{{ back_url }}">{% trans "Back" %}</a>
+      <button type="submit" class="ui-btn" data-variant="primary">{% trans "Share" %}</button>
+    </div>
+  </form>

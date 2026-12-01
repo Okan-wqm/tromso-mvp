@@ -250,8 +250,9 @@ sh deploy/scripts/timescaledb-move.sh resume F:/dev/balik-backups/timescaledb ba
 with the same settings. `resume` runs steps 3 to 8 again from the start, each of them safe to repeat, and checks
 against that move's own facts from before. Mend the cause first (the output above the stop names it); do not start
 the dev server while a move is unfinished (the revision triggers may be off). **A stop in step 8** (the database is
-moved; a job had not run again with `Success` in time, or failed for its own reasons) is closed instead, once the
-cause is clear: `sh deploy/scripts/timescaledb-move.sh close F:/dev/balik-backups/timescaledb
+moved; a job had not run again with `Success` in time, or failed for its own reasons, or the project's check was
+not quiet) is closed instead, once the cause is clear (`close` needs `MANAGE`, as `move` does, and fails at once
+without it): `sh deploy/scripts/timescaledb-move.sh close F:/dev/balik-backups/timescaledb
 balik-timescaledb-2.32.1` runs the checks again (`JOB_WAIT_SECONDS` for more time) and removes the record only when
 they pass, logging it beside the facts (`...-before-<time>.closed-<time>.log`). The other way out is the way back
 (below), from that move's `...-before-<time>.dump`.

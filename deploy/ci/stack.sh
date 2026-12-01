@@ -12,25 +12,29 @@
 #            the app role, DEBUG off), with a temperature probe bound to a loop; 60 days of its readings written as the
 #            ingest role, the old chunks compressed
 #   catchup  the jobs stopped for 60 days, as the closing of probe days sees it: the days since closed by one run of
-#            close_probe_days, a day per transaction, timed (the number deploy/web/jobs.sh's time limit rests on)
+#            close_probe_days, a day per transaction, timed (the number deploy/web/jobs.sh's time limit rests on); its
+#            days and baseline written and all removed
 #   smoke    deploy/ci/smoke.py: HTTPS, redirects, headers, hashed static files and their cache, the sign-in, every page
 #            reachable from the home page answered without a server error, the sign-in rate limit
 #   heartbeat  scripts/heartbeat.sh green; then red and green again, each for its own real failure: a WAL segment that
 #            cannot be archived; a job of the jobs' loop failing (named, then the container unhealthy); a TimescaleDB job
 #            that failed, one late with the scheduler stopped, and one running past the late limit (green while it runs
-#            within it)
+#            within it); a catch-up of the probe days under way for 7 hours (red, by name) and one just begun (green);
+#            the ingest's kept and lost messages read from its /healthz
 #   alarms   the alarm worker: healthy, as the app role, holding its lock; the stack's own state evaluated (the alarm
 #            system's critical alarms of a farm with no channel and no recipient rule open); no dead man said, and red
 #            once required; stopped, the heartbeat red; started again after its stale_after, it raises the alarm that
 #            names the stretch nobody checked
 #   mqtt     the broker's TLS listener: refused without a client certificate, refused with a certificate and a wrong
 #            password, accepted with a certificate and the right one
-#   backup   a dump, a base backup and a ship now while a writer adds readings and every service runs (the dump's row
-#            counts are its own snapshot's, which the restore compares); then a marker row, its WAL archived and shipped
-#            (for the PITR step)
+#   backup   a dump whose tables stay locked gives up within its wait and leaves no holder behind; a dump, a base
+#            backup and a ship now while a writer adds readings and every service runs (the dump's row counts are its
+#            own snapshot's, which the restore compares); then a marker row, its WAL archived and shipped (for the PITR
+#            step)
 #   restore  a second, empty installation (project farm-restore): the latest snapshot fetched from the repository,
 #            the dump restored, every table's row count equal to the backup's, the application's migrations all applied,
-#            the stack's mark not carried (its seeder refused there)
+#            the stack's mark not carried (its seeder refused there); its alarm worker, named to `run` or to `up -d`,
+#            refuses, and is not started again
 #   pitr     the base backup and the archived WAL of that snapshot replayed into a third server: the marker row is there
 #   network  who reaches whom, outside names, the way out of every service, and no packet out of the proxy's and the
 #            broker's networks (a capture on the runner's uplink)
@@ -369,10 +373,23 @@ catchup() {
   counting=$(psql_as balik_backup db_backup_password "SELECT count(*) FILTER (WHERE counts) FROM probe_days
     WHERE how = 'closed'")
   [ "$counting" -ge 58 ] || { echo "FAIL: only $counting of the closed days count (the probe's days should)"; exit 1; }
-  say "the catch-up judged the course in force on the probed loop; its baseline gone with its last day"
+  say "the catch-up judged the course in force on the probed loop; its days and its baseline written, then gone with its last day"
   psql_as balik_backup db_backup_password "SELECT count(*) FROM treatments" | sed 's/^/courses: /'
-  [ "$(psql_as balik_backup db_backup_password "SELECT count(*) FROM probe_day_baselines")" = 0 ] \
-    || { echo "FAIL: a catch-up baseline was left after the last day"; exit 1; }
+  # written and removed: the tables' own counts of rows inserted and deleted (the run's session has ended, so its
+  # counts are in), at least one each, every one removed (review 4, R4-2)
+  local table written
+  for table in probe_day_catch_ups probe_day_baselines; do
+    written=$(psql_as balik_backup db_backup_password "SELECT n_tup_ins || ' ' || n_tup_del || ' ' || n_live_tup
+      FROM pg_stat_user_tables WHERE relname = '$table'")
+    echo "$table: inserted, deleted, live: $written"
+    case "$written" in
+      0\ *|'') echo "FAIL: the catch-up wrote no row to $table"; exit 1 ;;
+    esac
+    [ "${written%% *}" = "$(echo "$written" | cut -d ' ' -f 2)" ] \
+      || { echo "FAIL: the catch-up left rows in $table"; exit 1; }
+    [ "$(psql_as balik_backup db_backup_password "SELECT count(*) FROM $table")" = 0 ] \
+      || { echo "FAIL: the catch-up left rows in $table after its last day"; exit 1; }
+  done
   psql_as balik_backup db_backup_password "SELECT count(*) FROM withdrawal_floors" | sed 's/^/floors: /'
 }
 
@@ -507,6 +524,50 @@ EOF
   psql_as balik_owner db_owner_password "SELECT delete_job($job)" > /dev/null
   psql_as balik_owner db_owner_password "DROP PROCEDURE stack_job_runs(int, jsonb)"
   COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh
+
+  # A catch-up of the probe days under way (farm.ClosingCatchUp; review 4, R4-2: the stack's own catch-up is over before
+  # any heartbeat, so only "none" had been seen): one begun 7 hours ago is red by name, past HEARTBEAT_CATCHUP_HOURS (6);
+  # one begun now is said, green; none again once it is gone.
+  say "a catch-up of the probe days under way for 7 hours turns the heartbeat red, by name; one just begun is said, green"
+  catchup_heartbeat "now() - interval '7 hours'" red
+  catchup_heartbeat "now()" green
+  psql_as balik_owner db_owner_password "DELETE FROM probe_day_catch_ups" > /dev/null
+  COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh > "$T/heartbeat.out" \
+    || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat red once the catch-up was gone"; exit 1; }
+  grep "^ok    probe days: no catch-up under way$" "$T/heartbeat.out" \
+    || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not say no catch-up is under way"; exit 1; }
+  # the ingest's counts, read from its /healthz inside its container (REVIEW-impl-7 I7-1): nothing kept, nothing lost
+  grep "^ok    ingest: no message kept from a discarded broker session unwritten, none lost$" "$T/heartbeat.out" \
+    || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not read the ingest's counts"; exit 1; }
+}
+
+catchup_heartbeat() {  # catchup_heartbeat BEGUN red|green: a catch-up begun at BEGUN (SQL), and what the heartbeat says
+  # Its row is written as the owner. The jobs' hourly closing ends a catch-up whose days are all closed (as this one's
+  # are): should it run during the heartbeat and remove the row, the heartbeat is asked again.
+  local try verdict=""
+  for try in 1 2 3; do
+    psql_as balik_owner db_owner_password "DELETE FROM probe_day_catch_ups; INSERT INTO probe_day_catch_ups
+      (created_at, timezone, through) VALUES ($1, 'Europe/Oslo', (now() AT TIME ZONE 'Europe/Oslo')::date - 1)" > /dev/null
+    if COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh > "$T/heartbeat.out"; then
+      verdict=green
+    else
+      verdict=red
+    fi
+    [ "$(psql_as balik_backup db_backup_password "SELECT count(*) FROM probe_day_catch_ups")" = 1 ] && break
+    echo "the jobs' closing ended the catch-up during heartbeat $try: asked again"
+    verdict=""
+  done
+  case "$2" in
+    red)
+      [ "$verdict" = red ] || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat passed; expected it red for a catch-up of 7 h"; exit 1; }
+      grep FAIL "$T/heartbeat.out" | sed "s/^/expected: /"
+      grep -q "^FAIL  probe days: a catch-up under way since [0-9-]* [0-9:]* UTC, more than 6 h: its withdrawals wait$" \
+        "$T/heartbeat.out" || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat was red, but not for the catch-up"; exit 1; } ;;
+    green)
+      [ "$verdict" = green ] || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat red for a catch-up just begun"; exit 1; }
+      grep "^ok    probe days: a catch-up under way since [0-9-]* [0-9:]* UTC (its withdrawals wait meanwhile)$" \
+        "$T/heartbeat.out" || { cat "$T/heartbeat.out"; echo "FAIL: the catch-up under way was not said"; exit 1; } ;;
+  esac
 }
 
 heartbeat_red() {  # heartbeat_red LINE WHAT: the heartbeat must fail, with a line matching LINE among its FAIL lines
@@ -626,6 +687,7 @@ backup() {
   fi
   grep 'not 16 MiB' "$T/short.out"
   "${DC[@]}" exec -T -u root db rm -f /wal-archive/0000000100000000000000FE
+  backup_locked
   # The dump's row counts are taken in the dump's own snapshot (deploy/backup/agent.sh dump), so they are its rows
   # however busy the database is: every service runs, and a writer adds a reading every few milliseconds meanwhile.
   # The restore step compares them with the restored rows; counts taken beside the snapshot would differ there.
@@ -666,6 +728,55 @@ backup() {
   "${DC[@]}" exec -T backup sh /usr/local/lib/balik-backup/agent.sh health
 }
 
+backup_locked() {
+  # The dump's holder (deploy/backup/agent.sh snapshot_open) takes ACCESS SHARE on every table in one DO block, within
+  # the 60 s the dump waits for it. A table it cannot have ends the block, and the whole block, not each LOCK alone,
+  # must end inside that wait, so a holder never outlives the dump that gave up on it, holding the locks it had
+  # (review 4, R4-1). Two tables of the stack's own, the first the holder's loop meets held by another session for
+  # 40 s and the second for 100 s: the holder has the first at 40 s and then waits for the second. The dump fails, its
+  # holder cut by the block's time limit (named in the failure), and no session of the holder is left behind.
+  say "a dump whose tables stay locked gives up within its wait, and leaves no session holding their locks"
+  psql_as balik_owner db_owner_password "CREATE TABLE stack_lock_one (id int); CREATE TABLE stack_lock_two (id int)" > /dev/null
+  local first second one two took left
+  # in the order the holder's loop meets them: pg_class's own order (its rows' places), which its scan follows
+  first=$(psql_as postgres postgres_password "SELECT relname FROM pg_class
+    WHERE relname IN ('stack_lock_one', 'stack_lock_two') ORDER BY ctid LIMIT 1")
+  second=$(psql_as postgres postgres_password "SELECT relname FROM pg_class
+    WHERE relname IN ('stack_lock_one', 'stack_lock_two') ORDER BY ctid OFFSET 1")
+  echo "held: $first for 40 s, then $second for 100 s"
+  psql_as balik_owner db_owner_password "BEGIN; LOCK TABLE $first IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(40); COMMIT" \
+    > /dev/null 2>&1 &
+  one=$!
+  psql_as balik_owner db_owner_password "BEGIN; LOCK TABLE $second IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(100); COMMIT" \
+    > /dev/null 2>&1 &
+  two=$!
+  for _ in $(seq 1 30); do
+    [ "$(psql_as postgres postgres_password "SELECT count(*) FROM pg_locks l JOIN pg_class c ON c.oid = l.relation
+      WHERE c.relname IN ('stack_lock_one', 'stack_lock_two') AND l.mode = 'AccessExclusiveLock' AND l.granted")" = 2 ] \
+      && break
+    sleep 1
+  done
+  took=$(date +%s)
+  if "${DC[@]}" exec -T backup sh /usr/local/lib/balik-backup/agent.sh dump > "$T/locked-dump.out" 2>&1; then
+    cat "$T/locked-dump.out"; echo "FAIL: a dump ran while its tables stayed locked"; exit 1
+  fi
+  took=$(( $(date +%s) - took ))
+  left=$(psql_as postgres postgres_password "SELECT count(*) FROM pg_stat_activity
+    WHERE pid <> pg_backend_pid() AND query LIKE 'DO \$\$ DECLARE t text;%' AND state = 'active'")
+  sed 's/^/expected: /' "$T/locked-dump.out"
+  echo "the dump gave up after $took s; holder sessions left: $left"
+  psql_as postgres postgres_password "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity
+    WHERE pid <> pg_backend_pid() AND (query LIKE '%pg_sleep(100)%' OR query LIKE 'DO \$\$ DECLARE t text;%')" > /dev/null
+  wait "$one" || true
+  wait "$two" || true
+  psql_as balik_owner db_owner_password "DROP TABLE stack_lock_one, stack_lock_two" > /dev/null
+  [ "$left" = 0 ] || { echo "FAIL: the dump's holder outlived the dump, holding its locks"; exit 1; }
+  grep -q "the snapshot's tables could not be locked" "$T/locked-dump.out" \
+    && grep -q "canceling statement due to statement timeout" "$T/locked-dump.out" \
+    || { echo "FAIL: the holder was not ended by its block's time limit"; exit 1; }
+  [ "$took" -le 75 ] || { echo "FAIL: the dump took $took s to give up (its wait is 60 s)"; exit 1; }
+}
+
 restore() {
   say "a server that tests a restore (deploy/restore-test.yml laid over): no alarm worker to start, ever"
   if "${RC[@]}" config --services | grep -x alarms > /dev/null; then echo "FAIL: a restore-test server would start the alarm worker"; exit 1; fi
@@ -682,6 +793,24 @@ restore() {
   fi
   echo "$refused_out" | grep "runs no alarm worker" | sed 's/^/expected: /'
   echo "$refused_out" | grep -q "runs no alarm worker" || { echo "$refused_out"; echo "FAIL: not refused as such"; exit 1; }
+  # and started the way the docs start it (`dc up -d alarms`): `run` never reads `restart:`, `up` does; the container
+  # refuses, ends with 1 and is not started again (review 4, R4-6)
+  say "a worker started with up -d on a restore-test server refuses, ends with 1 and is not started again"
+  (cd deploy && docker compose --env-file "$T/restore-test.env" up -d --no-deps alarms)
+  local state=""
+  for _ in $(seq 1 30); do
+    state=$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.RestartCount}}' farm-restore-alarms-1 2>/dev/null \
+      || echo missing)
+    case "$state" in exited\ *) break ;; esac
+    sleep 1
+  done
+  sleep 10                                     # time for a restart policy to start it again, were there one
+  state=$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.RestartCount}}' farm-restore-alarms-1)
+  echo "the worker container: status, exit code, restarts: $state"
+  [ "$state" = "exited 1 0" ] || { echo "FAIL: expected it exited with 1 and never restarted"; exit 1; }
+  docker logs farm-restore-alarms-1 2>&1 | grep "runs no alarm worker" | sed 's/^/expected: /'
+  docker logs farm-restore-alarms-1 2>&1 | grep -q "runs no alarm worker" || { echo "FAIL: it did not say why"; exit 1; }
+  docker rm -f farm-restore-alarms-1 > /dev/null
   say "a second, empty installation: its database made by the image's first start"
   "${RC[@]}" up -d --wait db
   say "the latest snapshot fetched from the repository (decrypted with the repository's password)"

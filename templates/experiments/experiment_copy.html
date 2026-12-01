@@ -7,7 +7,7 @@
 {% block heading %}{% blocktrans trimmed with experiment=object %}Copy {{ experiment }}{% endblocktrans %}{% endblock %}
 {% block content %}
 <div class="confirm">
-  <p>{% trans "The copy is a draft with the same design: the factors and their levels (the same feeding protocols, so a repeat feeds identically), the groups, the replicates as empty places, the hypothesis and the duration. It has no tanks, no allocation and no team but you: place the tanks again, and start it when it is ready." %}</p>
+  {% include "experiments/_copy_intro.html" %}
   <form method="post" action="{{ request.get_full_path }}" novalidate>
     {% csrf_token %}
     {{ form.token }}

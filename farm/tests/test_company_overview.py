@@ -6,7 +6,7 @@ from decimal import Decimal as D
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
@@ -293,3 +293,22 @@ class WaterChipTests(CompanyFixture):
         reading, judged, old = water.worst_alert
         self.assertEqual((reading.code, judged, old), ('oxygen_mg_l', Status.WARNING, False))
         self.assertIsNone(latest([self.loop])[self.loop.pk].worst_alert)
+
+
+class UpcomingDutiesTests(SimpleTestCase):
+    """The new look's home page lists an annual duty outside the system by its code (reports.duties.Duty has no pk): it
+    raised a server error for every company with a duty due or overdue (found by the new look's coverage walk)."""
+
+    def test_a_duty_line_is_keyed_by_its_code(self):
+        from datetime import date
+        from types import SimpleNamespace
+
+        from config.company_props import upcoming_props
+        from reports import duties
+        duty = next(each for each in duties.DUTIES if each.recordable)
+        line = duties.DutyLine(duty, SimpleNamespace(pk='s1', name='Test Site North'), 2026, date(2026, 12, 31),
+                               duties.OVERDUE)
+        props = upcoming_props({'duties': [line], 'rows': [], 'duties_url': '/reports/duties/', 'url': '/reports/',
+                                'more': 0, 'overdue': 1, 'not_set_up': []})
+        self.assertEqual(props['items'][0]['key'], f'duty-{duty.code}-s1-2026')
+        self.assertEqual(props['items'][0]['status'], 'critical')

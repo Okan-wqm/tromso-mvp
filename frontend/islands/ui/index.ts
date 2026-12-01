@@ -8,7 +8,7 @@ export { Plate, Plates, type PlateProps, type Span } from './Plate.js';
 export { Tile, Tiles, type TileProps } from './Tiles.js';
 export { Table, CellLines, type Column, type TableProps } from './Table.js';
 export { Tabs, LinkTabs, type TabItem, type LinkTab } from './Tabs.js';
-export { TextField, SelectField, CheckboxGroup, FixedField, ServerForm, FieldMark } from './Field.js';
+export { TextField, SelectField, CheckboxGroup, FixedField, ServerForm, FieldMark, sendDraft } from './Field.js';
 export {
   Checkbox, RadioGroup, FileField, Acknowledge, PermissionMatrix, LinkList, type ChoiceOption, type MatrixArea,
   type MatrixCell, type LinkRow,

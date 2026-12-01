@@ -241,7 +241,7 @@ class CountedOnTheValuesDayTests(WaterTestCase):
     def test_the_rule_counts_on_the_day_it_is_asked(self):
         from ..stock.dates import local_today
         context = read.Context([self.mid1], self.now - read.WINDOW)
-        today = local_today()
+        today = local_today(self.t2)                          # the day T-02's fish died, on its site's clock
         self.assertEqual((context.salinity_serves(self.mid1, self.ras.pk, today - timedelta(days=1)),
                           context.salinity_serves(self.mid1, self.ras.pk, today)), (False, True))
         # the refusal of yesterday's value names the unit that kept the loop mixed then (review 7, N2)

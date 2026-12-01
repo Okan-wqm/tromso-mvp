@@ -17462,6 +17462,9 @@ msgstr "Samme mengde"
 msgid "The sample of %(time)s at %(point)s gives no value (%(why)s): measure there again."
 msgstr "Prøven fra %(time)s ved %(point)s gir ingen verdi (%(why)s): mål der igjen."
 
+msgid "The save was stopped; it may already be recorded: check the list before saving again."
+msgstr "Lagringen ble stoppet; den kan allerede være registrert: sjekk listen før du lagrer igjen."
+
 msgid "The scale must span at least half a pH unit, from the lower end to the higher."
 msgstr "Skalaen må spenne over minst en halv pH-enhet, fra den nedre enden til den øvre."
 

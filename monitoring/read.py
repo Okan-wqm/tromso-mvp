@@ -335,7 +335,9 @@ def _log_failure(name, message):
 
 def _required(name, loader, *args):
     """A source the roll-up needs: its answer, or Unavailable when it raises, logged with its name and cause (the screens
-    keep their last picture and say they are not updated; the log says why). No savepoint: nothing is read after it."""
+    keep their last picture and say they are not updated; the log says why). No savepoint: a screen reads nothing after
+    it; the unit drawer's alerts (card_reasons) answer None and the drawer reads its other sections, which the project
+    allows as it runs without ATOMIC_REQUESTS (core/atomic.py)."""
     try:
         return loader(*args)
     except Exception as error:

@@ -4894,7 +4894,8 @@ its own, above its sections and outside the Water one (REVIEW-FINAL-4 F4-4): eve
 person who opens it (`monitoring.read.card_reasons`, by the card's own rule: its water values, the oxygen of a unit with
 fish that has no fresh value, what cannot be evaluated, no recent data, Over capacity, Weigh now; never a data-quality
 note; a person who may not read the water gets what their own card counts), read with no widget (`STATE_ONLY`: only the
-roll-up's sources, within a tested budget of statements) and saying "The alerts could not be read." when the read
+roll-up's sources, 46 statements at TW-16 against 53 with the unit's Big template: the roll-up's own reads are the cost,
+and the whole page with the drawer open has a tested budget too, REVIEW-FINAL-5 F5-3) and saying "The alerts could not be read." when the read
 fails, never nothing and never an error page (F4-3). So the count on the card is the alerts the drawer the card's "N more
 alerts" opens names (REVIEW-FINAL-3 F3-2), each its parameter, the value past the bound, its point and the bound; a value measured
 only at another point names that point in sight, on the card's water rows too (REVIEW-FINAL-3 F3-8). The same rule
@@ -4903,7 +4904,10 @@ colours the twin beside a tile's label (the O₂ % beside the mg/L) and the Prod
 (REVIEW-FINAL-3 F3-3), wrapping in the figure's column and without its point (the classic cell's title has it; the
 drawer and the reason name it), so the list never scrolls sideways for it (REVIEW-FINAL-4 F4-1); the drawer's water row
 heads wrap so their values stay in sight (F4-2). A tile's label never cuts the parameter's name: what does not fit beside
-it gives way whole, the other unit first, then "old" (F4-5). The value's own judgement is the one worst_fresh made before the deciding value overwrote it
+it gives way whole, the other unit first, then "old" (F4-5); but an other unit that carries the tile's alert (the oxygen
+judged through its saturation) never gives way, "old" does first (REVIEW-FINAL-5 F5-1), and a tile bound to another
+point says the point after the name, cut first (F5-2). The new look's units list says its "worst" line in the decided
+status's tone (F5-6). The value's own judgement is the one worst_fresh made before the deciding value overwrote it
 (`Reading.own_judged`, F3-4), so the oxygen's other unit and "cannot be evaluated" read the same. **Computed for the unit,
 measured at the point** (owner, 2026-11-08): a unit's middle point shows the unit's status (`PointWater.status`), and
 the card names the point that drove it ("Carbon dioxide (mg/L free CO₂) (T-01 › East side outlet): Critical"); a count

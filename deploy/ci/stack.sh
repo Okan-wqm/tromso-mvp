@@ -438,12 +438,12 @@ heartbeat() {
   done
   echo "jobs health: $out"
   case "$out" in *"sensor_broker_sync: exit 1, at "*) ;; *) echo "FAIL: the failing job was not named"; exit 1 ;; esac
-  heartbeat_red "^FAIL  jobs: .*sensor_broker_sync: exit 1, at " "the failing job, by name"
+  heartbeat_red "^FAIL  jobs sensor_broker_sync: exit 1, at " "the failing job, by name"
   say "while it keeps failing, the container turns unhealthy (three looks of its health check, a minute apart)"
   for _ in $(seq 1 72); do [ "$(health farm-ci-jobs-1)" = unhealthy ] && break; sleep 5; done
   [ "$(health farm-ci-jobs-1)" = unhealthy ] || { echo "FAIL: jobs is $(health farm-ci-jobs-1), not unhealthy"; exit 1; }
   heartbeat_red "^FAIL  service jobs: running unhealthy" "the jobs service unhealthy"
-  grep -q "^FAIL  jobs: .*sensor_broker_sync: exit 1, at " "$T/heartbeat.out" \
+  grep -q "^FAIL  jobs sensor_broker_sync: exit 1, at " "$T/heartbeat.out" \
     || { echo "FAIL: the unhealthy jobs service was not said with its failing job"; exit 1; }
   say "the folder writable again: the next run passes, its marker goes, jobs is healthy, the heartbeat green"
   "${DC[@]}" exec -T jobs chmod "$mode" /broker-auth
@@ -538,9 +538,9 @@ EOF
     || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not say no catch-up is under way"; exit 1; }
   # the ingest's kept messages, read from its status rows (REVIEW-impl-7 I7-1, REVIEW-followups-1 F1-1): none lost, none
   # waiting (its FAIL and WARNING lines are run on canned answers by core/tests_heartbeat.py)
-  grep "^ok    ingest: no message kept from a discarded broker session lost (0 since the installation)$" \
+  grep "^ok    kept loss: no message kept from a discarded broker session lost (0 since the installation)$" \
     "$T/heartbeat.out" || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not read the ingest's counts"; exit 1; }
-  grep "^ok    ingest: no kept message waiting to be written$" "$T/heartbeat.out" \
+  grep "^ok    kept waiting: no kept message waiting to be written$" "$T/heartbeat.out" \
     || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not say the kept messages waiting"; exit 1; }
 }
 
@@ -617,18 +617,18 @@ alarms() {
     || { echo "FAIL: expected both open and critical: $no_channel, $no_rules"; exit 1; }
   say "no dead man set on the stack: said, and a failure once go-live requires one"
   COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh | tee "$T/heartbeat.out"
-  grep -q "^ok    alarms: no dead man yet" "$T/heartbeat.out" || { echo "FAIL: the missing dead man was not said"; exit 1; }
+  grep -q "^ok    alarms dead man: none yet" "$T/heartbeat.out" || { echo "FAIL: the missing dead man was not said"; exit 1; }
   if COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" HEARTBEAT_REQUIRE_DEADMAN=1 sh deploy/scripts/heartbeat.sh \
       > "$T/heartbeat.out"; then
     cat "$T/heartbeat.out"; echo "FAIL: a required dead man missing was not a failure"; exit 1
   fi
   grep FAIL "$T/heartbeat.out" | sed "s/^/expected: /"
-  grep -q "^FAIL  alarms: no dead man" "$T/heartbeat.out" || { echo "FAIL: red, but not for the dead man"; exit 1; }
+  grep -q "^FAIL  alarms dead man: none" "$T/heartbeat.out" || { echo "FAIL: red, but not for the dead man"; exit 1; }
   say "the worker stopped: its service and its verdict red in the heartbeat"
   stopped=$(psql_as postgres postgres_password "SELECT now()")
   "${DC[@]}" stop alarms
   heartbeat_red "^FAIL  service alarms: exited" "the alarm worker stopped"
-  grep -q "^FAIL  alarms: " "$T/heartbeat.out" || { echo "FAIL: the alarm worker's verdict was not said"; exit 1; }
+  grep -q "^FAIL  alarms worker: " "$T/heartbeat.out" || { echo "FAIL: the alarm worker's verdict was not said"; exit 1; }
   say "no pass for longer than its stale_after; started again, its first pass raises the alarm naming the stretch"
   for _ in $(seq 1 60); do
     [ "$(psql_as postgres postgres_password "SELECT now() - last_pass_at > make_interval(secs => stale_after_seconds)

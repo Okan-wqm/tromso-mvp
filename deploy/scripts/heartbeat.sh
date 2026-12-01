@@ -3,11 +3,17 @@
 # systemd timer, from deploy/. It checks what must never fail silently, prints one line per check, and:
 #   - every check passes: asks HEARTBEAT_URL (the monitor's ping address, kept in farm.env), so the monitor hears the
 #     server is well; when the pings stop (the server, its network, Docker or this script are down) the monitor alerts;
-#   - a check fails: asks HEARTBEAT_FAIL_URL if set (most monitors take <ping address>/fail), so the alert comes at once,
-#     with the failing lines as the request's body.
-# The ping goes from the server straight to the monitor, past neither the proxy nor Cloudflare. Exit 1 on a failure.
+#   - a check fails: asks HEARTBEAT_FAIL_URL if set, so the alert comes at once, with the failing lines as the request's
+#     body (a monitor that reads it shows them) and a last line naming every failing check;
+#   - the messages lost while only the ingest held them, the one failure held on purpose until a person acknowledges it,
+#     have a check of their own when HEARTBEAT_KEPT_LOSS_URL and HEARTBEAT_KEPT_LOSS_FAIL_URL are both set: asked at
+#     every run, the one or the other, and never part of the main check, so a held loss can never hide another failure
+#     (REVIEW-followups-3 F3-1). Without them the loss fails the main check, the safe side.
+# Which monitors take which addresses: docs/ops/monitoring.md. The ping goes from the server straight to the monitor,
+# past neither the proxy nor Cloudflare. Exit 1 on a failure of the main check.
 #
-# Checks (each threshold from farm.env):
+# Checks (each threshold from farm.env), each line named by the words before its first ":", a name of its own per check
+# (REVIEW-followups-3 F3-2: `service <name>`, `jobs <job>` and `jobs loop`, `alarms worker`, `alarms dead man`, ...):
 #   services    every service of the stack running and healthy (release: exited 0)
 #   jobs        the jobs' own verdict (deploy/web/jobs.sh health): every job's last run passed (each one that did not
 #               named), the loop going; said at once, before the container's health check turns
@@ -24,11 +30,12 @@
 # Every call into the stack has CALL_SECONDS: one that has not answered by then is that check's failure, said by name,
 # so a hung `docker compose exec` cannot silence the whole heartbeat (the monitor would only see the pings stop).
 #   probe days  no catch-up of the probe days under way for more than HEARTBEAT_CATCHUP_HOURS (6)
-#   sensors     a reading stored within HEARTBEAT_SILENCE_MINUTES (30); 0 turns it off (a farm without sensors yet)
-#   ingest      no message kept from a discarded broker session lost before it was written since the last total a
+#   sensors silence  a reading stored within HEARTBEAT_SILENCE_MINUTES (30); 0 turns it off (a farm without sensors yet)
+#   kept loss   no message kept from a discarded broker session lost before it was written since the last total a
 #               person acknowledged (manage.py ack_kept_loss, or the Sensors overview), as the ingest's status rows
-#               keep the count across its restarts and crashes; kept ones waiting to be written are said, a warning,
-#               on a line of their own
+#               keep the count across its restarts and crashes; on its own monitor check when one is set
+#   kept waiting  kept messages waiting to be written, said as a warning on a line of their own (unknown when the
+#               ingest's newest status is more than 90 s old)
 #   storage     the sensor data's storage as it must be (manage.py sensors_storage --check, in the jobs service): no job
 #               deletes sensor data by age (no retention policy, no job calling drop_chunks), the rollups' refresh,
 #               compression and daily jobs there and none failing, the late limit inside their window, the readings and
@@ -52,10 +59,13 @@ JOB_LATE_MINUTES=$(setting HEARTBEAT_JOB_LATE_MINUTES 60)
 SILENCE_MINUTES=$(setting HEARTBEAT_SILENCE_MINUTES 30)
 REQUIRE_DEADMAN=$(setting HEARTBEAT_REQUIRE_DEADMAN 0)
 CATCHUP_HOURS=$(setting HEARTBEAT_CATCHUP_HOURS 6)
-STATE_FILE=$(setting HEARTBEAT_STATE_FILE ./state/heartbeat.failing)
 TOO_OLD_MINUTES=$(setting HEARTBEAT_TOO_OLD_MINUTES 60)
 URL=$(setting HEARTBEAT_URL '')
 FAIL_URL=$(setting HEARTBEAT_FAIL_URL '')
+KEPT_URL=$(setting HEARTBEAT_KEPT_LOSS_URL '')
+KEPT_FAIL_URL=$(setting HEARTBEAT_KEPT_LOSS_FAIL_URL '')
+# the kept loss's own check: both addresses, or none (half of one is no check: the loss then fails the main one)
+if [ -n "$KEPT_URL" ] && [ -n "$KEPT_FAIL_URL" ]; then kept_check=1; else kept_check=0; fi
 report=""
 failed=0
 ok() { report="${report}ok    $*
@@ -86,28 +96,44 @@ for service in db web jobs alarms proxy mosquitto ingest backup; do
 done
 case "$(echo "$states" | grep '^release ' | head -n 1)" in
   'release exited '*' 0') ok "release exited 0" ;;
-  *) bad "release did not end well: $(echo "$states" | grep '^release ')" ;;
+  *) bad "release: did not end well: $(echo "$states" | grep '^release ')" ;;
 esac
 
+# The jobs' verdict, a line for each failing job (`jobs <job>`) and one for the loop itself (`jobs loop`): every check
+# has a name of its own (REVIEW-followups-3 F3-2), so the last line tells one job's failure from another's.
 jobs=$(call $COMPOSE exec -T jobs sh /app/deploy/web/jobs.sh health)
-if [ "$jobs" = ok ]; then ok "jobs: every job's last run passed, the loop going"; else bad "jobs: $jobs"; fi
+if [ "$jobs" = ok ]; then
+  ok "jobs: every job's last run passed, the loop going"
+else
+  case "$jobs" in
+    *'failing: '*) loop_part=${jobs%%failing: *}; failing_part=${jobs#*failing: } ;;
+    *) loop_part=$jobs; failing_part='' ;;
+  esac
+  loop_part=$(printf '%s' "$loop_part" | sed 's/; *$//')
+  [ -z "$loop_part" ] || bad "jobs loop: $loop_part"
+  while [ -n "$failing_part" ]; do
+    item=${failing_part%%; *}
+    bad "jobs ${item%%: *}: ${item#*: }"
+    case "$failing_part" in *'; '*) failing_part=${failing_part#*; } ;; *) failing_part='' ;; esac
+  done
+fi
 
 if alarms=$(call $COMPOSE exec -T alarms python manage.py alarm_worker_health); then
-  ok "alarms: $(echo "$alarms" | tail -n 1)"
+  ok "alarms worker: $(echo "$alarms" | tail -n 1)"
 else
-  bad "alarms: $(echo "$alarms" | tail -n 1)"
+  bad "alarms worker: $(echo "$alarms" | tail -n 1)"
 fi
 # the worker's own setting as it runs (not farm.env's, which may not have been applied yet); the address is not printed
 if deadman=$(call $COMPOSE exec -T alarms printenv ALARM_DEADMAN_URL); then
   if [ -n "$deadman" ]; then
-    ok "alarms: its dead man is set (asked after each good pass, from off the server)"
+    ok "alarms dead man: set (asked after each good pass, from off the server)"
   elif [ "$REQUIRE_DEADMAN" = 1 ]; then
-    bad "alarms: no dead man (ALARM_DEADMAN_URL unset): nobody is called when the server or the worker dies"
+    bad "alarms dead man: none (ALARM_DEADMAN_URL unset): nobody is called when the server or the worker dies"
   else
-    ok "alarms: no dead man yet (ALARM_DEADMAN_URL unset; from go-live HEARTBEAT_REQUIRE_DEADMAN=1 fails here)"
+    ok "alarms dead man: none yet (ALARM_DEADMAN_URL unset; from go-live HEARTBEAT_REQUIRE_DEADMAN=1 fails here)"
   fi
 else
-  bad "alarms: its dead man could not be read ($(echo "$deadman" | tail -n 1))"
+  bad "alarms dead man: could not be read ($(echo "$deadman" | tail -n 1))"
 fi
 
 if root=$(call docker info --format '{{.DockerRootDir}}'); then
@@ -173,10 +199,10 @@ if [ "$SILENCE_MINUTES" -gt 0 ]; then
   age=$(ask_db "SELECT coalesce(floor(extract(epoch FROM now() - max(ts)) / 60)::int, -1)
     FROM sensors_reading WHERE ts > now() - interval '7 days'")
   case "$age" in
-    -1) bad "sensors: no reading stored for 7 days" ;;
-    ''|*[!0-9]*) bad "sensors: the database could not be asked ($age)" ;;
-    *) if [ "$age" -le "$SILENCE_MINUTES" ]; then ok "sensors: last reading $age min ago"
-       else bad "sensors: last reading $age min ago, limit $SILENCE_MINUTES min"; fi ;;
+    -1) bad "sensors silence: no reading stored for 7 days" ;;
+    ''|*[!0-9]*) bad "sensors silence: the database could not be asked ($age)" ;;
+    *) if [ "$age" -le "$SILENCE_MINUTES" ]; then ok "sensors silence: last reading $age min ago"
+       else bad "sensors silence: last reading $age min ago, limit $SILENCE_MINUTES min"; fi ;;
   esac
 fi
 
@@ -184,38 +210,52 @@ fi
 # its status rows keep them across its restarts (sensors_ingest_status; REVIEW-followups-1 F1-1): `kept_lost` since the
 # installation (a process that died with kept messages waiting has them counted at its next start), against the last
 # total a person acknowledged (sensors_kept_loss_acks: the Sensors overview's tile leads to it, or manage.py
-# ack_kept_loss); `kept_unwritten` waiting now, from rows of the last 90 s (a connection gone keeps an old row, a dead
-# process its last). A loss not acknowledged is a failure until it is: never cleared by the clock or by a restart
-# (REVIEW-followups-2 F2-1), and a new failure of another check is still alerted (below). Messages waiting are said on a
-# line of their own in every case, and nothing here advises a restart (a stop or a restart now would lose them).
+# ack_kept_loss). A loss not acknowledged is a failure until it is: never cleared by the clock or by a restart
+# (REVIEW-followups-2 F2-1). It is the one failure held on purpose, so it is said on a check of its own when one is set
+# (HEARTBEAT_KEPT_LOSS_URL and its fail address, below), and then never fails the main check (REVIEW-followups-3 F3-1).
+# `kept_unwritten` waiting now: from the last writer's rows (within 90 s of the newest), and only while the newest is
+# itself less than 90 s old; an older status (a commit that runs long, the ingest down) is said unknown, never "none
+# waiting" (F3-4). Messages waiting are said on a line of their own in every case, and nothing here advises a restart
+# (a stop or a restart now would lose them).
 kept=$(ask_db "SELECT coalesce(max(kept_lost), 0) || ' '
-    || coalesce(max(kept_unwritten) FILTER (WHERE heartbeat_at > now() - interval '90 seconds'), 0) || ' '
+    || coalesce(max(kept_unwritten) FILTER (WHERE heartbeat_at >= (SELECT max(heartbeat_at) FROM sensors_ingest_status)
+       - interval '90 seconds'), 0) || ' '
     || (SELECT coalesce(max(total), 0) FROM sensors_kept_loss_acks) || ' '
-    || coalesce(to_char(max(kept_lost_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI\"Z\"'), 'never')
+    || coalesce(to_char(max(kept_lost_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI\"Z\"'), 'never') || ' '
+    || coalesce(floor(extract(epoch FROM now() - max(heartbeat_at)))::int, -1)
   FROM sensors_ingest_status")
 kept_status=$?
-# shellcheck disable=SC2086 # four words, split on purpose
+kept_line=''
+# shellcheck disable=SC2086 # five words, split on purpose
 set -- $kept
-if [ "$kept_status" != 0 ] || [ $# != 4 ] || ! [ "$1" -ge 0 ] 2>/dev/null || ! [ "$2" -ge 0 ] 2>/dev/null \
-    || ! [ "$3" -ge 0 ] 2>/dev/null; then
-  bad "ingest: its counts could not be read ($(echo "$kept" | tail -n 1))"
+if [ "$kept_status" != 0 ] || [ $# != 5 ] || ! [ "$1" -ge 0 ] 2>/dev/null || ! [ "$2" -ge 0 ] 2>/dev/null \
+    || ! [ "$3" -ge 0 ] 2>/dev/null || ! [ "$5" -ge -1 ] 2>/dev/null; then
+  bad "kept loss: its counts could not be read ($(echo "$kept" | tail -n 1))"
+  kept_check=0                                     # its own check is not asked: its monitor says no ping came
 else
   if [ "$1" -gt "$3" ]; then
-    bad "ingest: $(( $1 - $3 )) messages kept from a discarded broker session were lost before they were written" \
-      "since the last acknowledgement ($1 since the installation, the last at $4): a gap in the readings no broker" \
-      "redelivers; the ingest's log names each loss. Once looked at, acknowledge it on the Sensors overview or with" \
-      "manage.py ack_kept_loss"
+    kept_line="kept loss: $(( $1 - $3 )) messages kept from a discarded broker session were lost before they were"
+    kept_line="$kept_line written since the last acknowledgement ($1 since the installation, the last at $4): a gap in"
+    kept_line="$kept_line the readings no broker redelivers; the ingest's log names each loss. Once looked at,"
+    kept_line="$kept_line acknowledge it on the Sensors overview or with manage.py ack_kept_loss"
+    if [ "$kept_check" = 1 ]; then ok "kept loss: WARNING ${kept_line#kept loss: } (its own check fails)"
+    else bad "$kept_line"; fi
   elif [ "$1" -gt 0 ]; then
-    ok "ingest: no message kept from a discarded broker session lost since the last acknowledgement ($1 since the" \
-      "installation, the last at $4, acknowledged)"
+    ok "kept loss: no message kept from a discarded broker session lost since the last acknowledgement ($1 since" \
+      "the installation, the last at $4, acknowledged)"
   else
-    ok "ingest: no message kept from a discarded broker session lost (0 since the installation)"
+    ok "kept loss: no message kept from a discarded broker session lost (0 since the installation)"
   fi
-  if [ "$2" -gt 0 ]; then
-    ok "ingest: WARNING $2 messages kept from a discarded broker session wait to be written (their only copy):" \
-      "do not stop or restart the ingest until this is 0"
+  if [ "$5" -lt 0 ]; then
+    ok "kept waiting: no status of the ingest yet"
+  elif [ "$5" -gt 90 ]; then
+    ok "kept waiting: WARNING the ingest's status is $5 s old (status unknown; $2 waited then): do not stop or" \
+      "restart the ingest until it reports again"
+  elif [ "$2" -gt 0 ]; then
+    ok "kept waiting: WARNING $2 messages kept from a discarded broker session wait to be written (their only" \
+      "copy): do not stop or restart the ingest until this is 0"
   else
-    ok "ingest: no kept message waiting to be written"
+    ok "kept waiting: no kept message waiting to be written"
   fi
 fi
 
@@ -228,38 +268,33 @@ esac
 if [ "$TOO_OLD_MINUTES" -gt 0 ]; then
   too_old=$(call $COMPOSE exec -T jobs python manage.py sensors_storage --too-old "$TOO_OLD_MINUTES")
   case "$too_old" in
-    ok*) ok "sensors: no message refused as too old in the last $TOO_OLD_MINUTES min" ;;
-    *) bad "sensors: readings refused as too old: $(echo "$too_old" | grep -v '^$' | tr '\n' ' ')" ;;
+    ok*) ok "too old: no message refused as too old in the last $TOO_OLD_MINUTES min" ;;
+    *) bad "too old: readings refused: $(echo "$too_old" | grep -v '^$' | tr '\n' ' ')" ;;
   esac
 fi
 
-# What fails, by name (the words before the first ":" of each FAIL line), and what fails now that did not at the last
-# run (HEARTBEAT_STATE_FILE keeps the names). One failure held for long, a kept loss not yet acknowledged say, must not
-# hide the next (REVIEW-followups-2 F2-1): the last line and the body sent to HEARTBEAT_FAIL_URL name every failing check
-# and the new ones, and a check failing anew first asks HEARTBEAT_URL, so a monitor that alerts only when its state
-# changes (healthchecks.io, Uptime Kuma: a failure while already down says nothing) goes up and down again and alerts
-# for it (docs/ops/monitoring.md). The first run, with no state yet, alerts once.
-failing=$(printf '%s' "$report" | sed -n 's/^FAIL  \([^:]*\):.*/\1/p' | sort -u)
-newly=""
-if [ -f "$STATE_FILE" ]; then
-  newly=$(printf '%s\n' "$failing" | grep -vxF -f "$STATE_FILE" | grep -v '^$' || true)
+# The kept loss's own check (when both of its addresses are set): its failure, or its success, every run, before the
+# main check's ping. Nothing here pings up and then down to alert again: a monitor can deliver the two out of order, or
+# resolve an incident someone works on (REVIEW-followups-3 F3-1).
+if [ "$kept_check" = 1 ]; then
+  if [ -n "$kept_line" ]; then
+    printf 'FAIL  %s\n' "$kept_line" | curl -fsS -m 10 --retry 3 -o /dev/null --data-binary @- "$KEPT_FAIL_URL" \
+      || echo "the kept loss could not be reported to its monitor check"
+  else
+    curl -fsS -m 10 --retry 3 -o /dev/null "$KEPT_URL" || echo "the kept loss's check could not reach its monitor"
+  fi
 fi
-mkdir -p "$(dirname "$STATE_FILE")" 2>/dev/null
-{ printf '%s\n' "$failing" > "$STATE_FILE.tmp" && mv -f "$STATE_FILE.tmp" "$STATE_FILE"; } 2>/dev/null \
-  || echo "the failing checks could not be kept in $STATE_FILE: a new failure may not be alerted again"
-names=$(printf '%s\n' "$failing" | grep -v '^$' | paste -sd ',' - | sed 's/,/, /g')
-fresh=$(printf '%s\n' "$newly" | grep -v '^$' | paste -sd ',' - | sed 's/,/, /g')
+# The main check. Its last line names every failing check (the words before the first ":" of each FAIL line, a name of
+# its own for each check: REVIEW-followups-3 F3-2), so the body a monitor shows says what fails without reading it all.
+names=$(printf '%s' "$report" | sed -n 's/^FAIL  \([^:]*\):.*/\1/p' | LC_ALL=C sort -u | paste -sd ',' - \
+  | sed 's/,/, /g')
 printf '%s' "$report"
 if [ "$failed" = 0 ]; then
   [ -z "$URL" ] || curl -fsS -m 10 --retry 3 -o /dev/null "$URL" || echo "the heartbeat could not reach the monitor"
   echo "heartbeat: every check passed"
 else
-  summary="heartbeat: failing: $names${fresh:+; newly failing: $fresh}"
-  if [ -n "$fresh" ] && [ -n "$URL" ] && [ -n "$FAIL_URL" ]; then
-    # up, then down again: the monitor's own change of state is the new alert
-    curl -fsS -m 10 --retry 3 -o /dev/null "$URL" || echo "the heartbeat could not reach the monitor"
-  fi
-  [ -z "$FAIL_URL" ] || printf '%s%s\n%s\n' "$report" "${fresh:+newly failing: $fresh}" "$summary" \
+  summary="heartbeat: failing: $names"
+  [ -z "$FAIL_URL" ] || printf '%s%s\n' "$report" "$summary" \
     | curl -fsS -m 10 --retry 3 -o /dev/null --data-binary @- "$FAIL_URL" \
     || echo "the failure could not be reported to the monitor"
   echo "$summary"

@@ -94,6 +94,11 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
       5 minutes, grace 10, alerting two people by two channels ([monitoring.md](monitoring.md)).
 - [ ] `HEARTBEAT_URL` and `HEARTBEAT_FAIL_URL` in `farm.env`; the systemd timer enabled; `sh scripts/heartbeat.sh`
       prints every check ok, and the monitor shows the ping.
+- [ ] The kept loss's own check: a second check on the same monitor (for the pilot, healthchecks.io: `<farm> kept
+      loss`), its `HEARTBEAT_KEPT_LOSS_URL` and `HEARTBEAT_KEPT_LOSS_FAIL_URL` both in `farm.env` (with only one, or none,
+      an unacknowledged loss holds the main check down and hides every later failure). `sh scripts/heartbeat.sh` pings
+      it, and the monitor shows that ping ([monitoring.md](monitoring.md), the monitors that work: UptimeRobot's
+      heartbeat has no failure address and cannot be this check).
 - [ ] Tested: stop one service (`dc stop jobs`), the monitor alerts within 15 minutes; start it again. The same with
       `dc stop alarms`: the alert's lines name the alarm worker.
 

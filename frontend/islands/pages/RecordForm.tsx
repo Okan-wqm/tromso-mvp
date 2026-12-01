@@ -74,6 +74,8 @@ export interface RecordFormProps {
   submitDisabled?: boolean;
   /** what the form says while a draft refresh loads (Updating…) */
   updating?: string;
+  /** what the form says when Esc stopped its save (it may already be recorded) */
+  stopped?: string;
 }
 
 /** The withdrawal guard's question (core.formpanels.question): the warnings, and the box to go on or why a second person
@@ -410,7 +412,7 @@ function PanelBlocks({ panel, label, csrfToken, optional }: { panel: Panel; labe
 }
 
 export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErrors, openTab, delete: remove, history,
-  question, panels = [], intro = [], danger = false, grid = null, last = [], focus = null, submitDisabled = false, updating }: RecordFormProps) {
+  question, panels = [], intro = [], danger = false, grid = null, last = [], focus = null, submitDisabled = false, updating, stopped }: RecordFormProps) {
   const fields = form.tabs.flatMap((tab) => tab.fieldsets.flatMap((fieldset) => fieldset.fields));
   const initialValues: Record<string, string> = {};
   for (const field of fields) {
@@ -492,7 +494,7 @@ export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabe
   const tabbed = items.length > 1;
   const recordForm = (body: ReactNode) => (
     <ServerForm action={form.action} csrfToken={csrfToken} formErrors={form.errors} label={submit} multipart={form.multipart} noValidate
-      updating={updating} actions={<>
+      updating={updating} stopped={stopped} actions={<>
         {remove ? <LinkButton href={remove.href} variant="danger-text">{remove.label}</LinkButton> : null}
         <LinkButton href={cancel.href}>{cancel.label}</LinkButton>
         <Button variant={danger ? 'danger' : 'primary'} type="submit" isDisabled={submitDisabled}>{submit}</Button>

@@ -78,6 +78,8 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         self.assertIn('you entered 60', intro)
         self.assertEqual(props_of(drafted.content.decode(), 'record-form')['focus'], 'avg_weight_g')
         self.assertEqual(props['updating'], 'Updating…')       # said while a draft loads (role status)
+        self.assertEqual(props['stopped'], 'The save was stopped; it may already be recorded: check the list before saving '
+                                           'again.')                # said when Esc stops a save (role alert)
         # a draft marker that names no field of the form (a button's, as an experiment's Add factor) says no focus
         other = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60', '_draft': 'add_factor'})
         self.assertNotIn('focus', props_of(other.content.decode(), 'record-form'))
@@ -91,6 +93,11 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         saved = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60'})
         if saved.status_code != 302:       # the reasons, to say why
             self.fail(props_of(saved.content.decode(), 'record-form')['form'])
+        self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings + 1)
+        # the same form sent again (a second press after Esc stopped the first, a retried request): one weighing, by
+        # its one-time token (farm.stock.services AlreadyRecorded), and the way back as for a save
+        again = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60'})
+        self.assertEqual(again.status_code, 302)
         self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings + 1)
 
     def test_a_batchs_details_save_through_the_new_page(self):

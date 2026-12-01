@@ -17706,6 +17706,9 @@ msgstr "Aynı miktar"
 msgid "The sample of %(time)s at %(point)s gives no value (%(why)s): measure there again."
 msgstr "%(point)s noktasındaki %(time)s numunesi değer vermiyor (%(why)s): orayı yeniden ölçün."
 
+msgid "The save was stopped; it may already be recorded: check the list before saving again."
+msgstr "Kaydetme durduruldu; zaten kaydedilmiş olabilir: yeniden kaydetmeden önce listeyi kontrol edin."
+
 msgid "The scale must span at least half a pH unit, from the lower end to the higher."
 msgstr "Ölçek, alt uçtan üst uca en az yarım pH birimi kapsamalıdır."
 

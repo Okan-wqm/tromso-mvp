@@ -28,10 +28,12 @@ from django import forms
 from django.contrib import messages
 from django.db import models
 from django.urls import reverse
-from django.utils import formats, timezone
+from django.utils import formats
 from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.translation import gettext as _
+
+from core.dates import read_day, show_day, stored_moment
 
 
 class AlreadyRecorded(Exception):
@@ -134,7 +136,7 @@ def _shown(field, value):
     if isinstance(value, list):
         return ', '.join(_shown(field, item) for item in value) or _('nothing')
     if isinstance(field, forms.ModelChoiceField):
-        found = field.queryset.model._base_manager.filter(pk=value).first()
+        found = field.queryset.filter(pk=value).first()        # as the form offers it (a record gone from it: its key)
         return field.label_from_instance(found) if found is not None else value
     if isinstance(field, forms.ChoiceField):
         flat = {}
@@ -147,9 +149,10 @@ def _shown(field, value):
     if isinstance(field, (forms.DecimalField, forms.FloatField, forms.IntegerField)):
         return formats.number_format(Decimal(value), use_l10n=True)
     if isinstance(field, forms.DateTimeField):
-        return formats.date_format(timezone.localtime(datetime.datetime.fromisoformat(value)), 'SHORT_DATETIME_FORMAT')
+        moment = stored_moment(value)                        # on the clock it was typed on (its offset)
+        return formats.date_format(moment, 'SHORT_DATETIME_FORMAT') if moment else value
     if isinstance(field, forms.DateField):
-        return formats.date_format(datetime.date.fromisoformat(value), 'SHORT_DATE_FORMAT')
+        return show_day(read_day(value)) or value
     return str(value)
 
 

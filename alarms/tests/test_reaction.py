@@ -19,7 +19,6 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
 from django.test import SimpleTestCase, TransactionTestCase
-from django.utils import timezone
 
 from core.testing import database_now, until
 from farm.models import ProductionDepartment, Site, System, WaterLimit
@@ -60,7 +59,8 @@ class Farm:
         self.points = [point_of(unit) for unit in self.units]
 
     def sample(self, point, ph):
-        return water.record(self.keeper, point=point, measured_at=timezone.now() - timedelta(minutes=1),
+        # measured on the clock of the worker that judges it: a process of its own, on the real clock
+        return water.record(self.keeper, point=point, measured_at=database_now() - timedelta(minutes=1),
                             source='manual', values={'ph': D(str(ph))})
 
 

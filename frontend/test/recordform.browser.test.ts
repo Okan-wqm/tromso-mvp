@@ -133,6 +133,34 @@ async function savesWin(t: TestContext, engine: Browser, name: string) {
       await page.close();
     }
   });
+  await t.test(`${name}: a tap ordered as a phone orders it (the focus moves and the click comes after the touch ends) saves, no draft (D4-1)`, async () => {
+    const page = await opened(engine, weighing());
+    try {
+      await page.tab.fill('input[name="avg_weight_g"]', '66');
+      // Chrome Android and iOS Safari: pointerdown and pointerup with the touch, then, in a later task, the focus change
+      // (the field's change) and the click (headless taps run them all in one task, so they cannot show it)
+      const drafting = await page.tab.evaluate(() => new Promise<boolean>((done) => {
+        const button = document.querySelector('button[type="submit"]') as HTMLButtonElement;
+        const field = document.querySelector('input[name="avg_weight_g"]') as HTMLInputElement;
+        const touch = { bubbles: true, composed: true, isPrimary: true, button: 0, pointerType: 'touch' };
+        button.dispatchEvent(new PointerEvent('pointerdown', touch));
+        button.dispatchEvent(new PointerEvent('pointerup', { ...touch, button: 0 }));
+        setTimeout(() => {
+          field.blur();                     // the focus leaves the field: its change
+          // what the page sent at that moment: a draft submit here is the race (it may lose or win against the click)
+          const raced = (window as unknown as { __submits: { draft: boolean }[] }).__submits.some((each) => each.draft);
+          button.click();                   // the tap's click
+          done(raced);
+        }, 30);
+      }));
+      assert.equal(drafting, false, 'no draft submit fired between the touch and its click');
+      const bodies = await saved(page.posted);
+      assert.deepEqual(bodies.filter((body) => body.includes('_draft=')), [], `no draft: ${bodies.join(' | ')}`);
+      assert.match(bodies.at(-1) ?? '', /avg_weight_g=66/);
+    } finally {
+      await page.close();
+    }
+  });
   await t.test(`${name}: a press dragged off Save sends nothing but the draft it held, once (D4-2)`, async () => {
     const page = await opened(engine, weighing());
     try {

@@ -23,7 +23,7 @@ from farm.tests.helpers import role
 from sensors import credentials
 from sensors.models import ChannelState, Credential, DeadLetter, Device, DeviceState, IngestStatus
 
-from . import SensorsCase, make_device
+from . import SensorsCase, make_connection, make_device
 
 
 class BrokerSyncTests(SensorsCase):
@@ -314,9 +314,116 @@ class IngestCounterTests(SensorsCase):
         self.assertEqual(tiles['QoS 0 messages dropped on a full queue']['count'], 3)
         self.assertEqual(tiles['Messages the database refused']['count'], 2)
 
+    def test_every_status_row_carries_the_one_ingest_wide_figure_read_once(self):
+        # REVIEW-followups-2 F2-5: the ingest writes the same totals on every connection's row; two connections showed
+        # them twice
+        admin = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        self.client.force_login(admin)
+        other = make_connection(name='Broker 2')
+        for connection_id in (self.connection.pk, other.pk):
+            IngestStatus.objects.create(connection_id=connection_id, heartbeat_at=timezone.now(), connected=True,
+                                        qos0_dropped=3, poison_total=2, kept_lost=4)
+        tiles = {str(tile['label']): tile for tile in self.client.get(reverse('sensors:home')).context['state_tiles']}
+        self.assertEqual((tiles['QoS 0 messages dropped on a full queue']['count'],
+                          tiles['Messages the database refused']['count'],
+                          tiles['Messages lost while only the ingest held them']['count']), (3, 2, 4))
+
+
     def test_the_writer_gets_zero_counters_by_default(self):
         with connection.cursor() as cursor:
             cursor.execute('INSERT INTO sensors_ingest_status (connection_id, heartbeat_at) VALUES (%s, now())',
                            [self.connection.pk])
         status = IngestStatus.objects.get()
         self.assertEqual((status.qos0_dropped, status.poison_total), (0, 0))
+
+class KeptLossAckTests(SensorsCase):
+    """REVIEW-followups-2 F2-1: the messages lost while only the ingest held them are acknowledged by a person (who, which
+    total, when: sensors.KeptLossAck, logged), on the page the overview's tile leads to or with manage.py
+    ack_kept_loss; the heartbeat fails, and the tile is critical, while the ingest's total is above the last
+    acknowledged one. Never cleared by time or by a restart. Acknowledging needs Connections: Edit."""
+
+    LABEL = 'Messages lost while only the ingest held them'
+
+    def setUp(self):
+        super().setUp()
+        self.status = IngestStatus.objects.create(connection_id=self.connection.pk, heartbeat_at=timezone.now(),
+                                                  connected=True, kept_lost=4, kept_lost_at=timezone.now())
+        self.admin = get_user_model().objects.create_user('admin', 'admin@example.com', 'x')
+        self.admin.groups.add(role('Sensors admin', 'view_connection', 'change_connection'))
+        self.viewer = get_user_model().objects.create_user('viewer', 'viewer@example.com', 'x')
+        self.viewer.groups.add(role('Sensors viewer', 'view_connection'))
+
+    def tile(self, user):
+        from sensors import pages
+        self.client.force_login(user)
+        tiles = {str(tile['label']): tile for tile in self.client.get(reverse('sensors:home')).context['state_tiles']}
+        return pages._state_tile(tiles[self.LABEL], timezone.now())
+
+    def test_a_loss_not_acknowledged_is_critical_whatever_its_age_and_leads_to_the_page_that_acknowledges_it(self):
+        self.status.kept_lost_at = timezone.now() - timedelta(days=30)
+        self.status.save()
+        tile = self.tile(self.admin)
+        self.assertEqual((tile['figure'], tile['status'], tile['href']), ('4', 'critical', reverse('sensors:kept_loss')))
+        page = self.client.get(reverse('sensors:kept_loss'))
+        self.assertContains(page, 'name="total" value="4"')
+        self.assertContains(page, reverse('sensors:kept_loss_ack'))
+        self.client.force_login(self.viewer)
+        page = self.client.get(reverse('sensors:kept_loss'))
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, reverse('sensors:kept_loss_ack'))     # no button without Connections: Edit
+
+    def test_the_page_acknowledges_the_total_seen_logged_and_the_tile_is_quiet_until_the_next_loss(self):
+        from sensors.models import KeptLossAck
+        self.client.force_login(self.admin)
+        answer = self.client.post(reverse('sensors:kept_loss_ack'), {'total': '4'})
+        self.assertRedirects(answer, reverse('sensors:kept_loss'), fetch_redirect_response=False)
+        ack = KeptLossAck.objects.get()
+        self.assertEqual((ack.total, ack.acknowledged_by), (4, self.admin))
+        logged = AuditLog.objects.get(entity_id=str(ack.pk), user=self.admin)
+        self.assertEqual(logged.changes['Through'], [None, 'the Sensors page'])      # REVIEW-followups-3 F3-6
+        self.assertIsNone(self.tile(self.admin)['status'])
+        self.status.kept_lost = 6
+        self.status.save()
+        self.assertEqual(self.tile(self.admin)['status'], 'critical')    # a growth past it: critical again
+
+    def test_a_total_not_seen_or_already_acknowledged_is_refused_and_a_viewer_may_not(self):
+        from sensors.models import KeptLossAck
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.post(reverse('sensors:kept_loss_ack'), {'total': '4'}).status_code, 403)
+        self.client.force_login(self.admin)
+        for total in ('5', '0', 'x'):                  # more than the ingest lost, nothing, nonsense
+            with self.subTest(total=total):
+                self.client.post(reverse('sensors:kept_loss_ack'), {'total': total})
+                self.assertFalse(KeptLossAck.objects.exists())
+        self.client.post(reverse('sensors:kept_loss_ack'), {'total': '4'})
+        self.client.post(reverse('sensors:kept_loss_ack'), {'total': '4'})        # again: nothing new
+        self.assertEqual(KeptLossAck.objects.count(), 1)
+
+    def test_the_command_acknowledges_the_total_now_by_a_named_person(self):
+        from sensors.models import KeptLossAck
+        out = StringIO()
+        call_command('ack_kept_loss', '--by', 'admin', stdout=out)
+        ack = KeptLossAck.objects.get()
+        self.assertEqual((ack.total, ack.acknowledged_by), (4, self.admin))
+        self.assertIn('Acknowledged 4 messages lost', out.getvalue())
+        self.assertEqual(AuditLog.objects.get(entity_id=str(ack.pk)).changes['Through'],
+                         [None, 'manage.py ack_kept_loss'])        # REVIEW-followups-3 F3-6: not a click on the page
+        with self.assertRaisesMessage(CommandError, 'nothing new to acknowledge'):
+            call_command('ack_kept_loss', '--by', 'admin', stdout=StringIO())
+        self.status.kept_lost = 5
+        self.status.save()
+        with self.assertRaisesMessage(CommandError, 'Connections: Edit'):
+            call_command('ack_kept_loss', '--by', 'viewer', stdout=StringIO())
+        with self.assertRaisesMessage(CommandError, 'nobody'):
+            call_command('ack_kept_loss', '--by', 'nobody', stdout=StringIO())
+
+    def test_the_page_in_the_new_look_is_drawn_as_plates(self):
+        # REVIEW-followups-3 F3-5: no new classic page; the figures and the one button as plates
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse('sensors:kept_loss'), {'ui': 'next'})
+        self.assertContains(page, 'class="ui-plates"')
+        self.assertContains(page, 'name="total" value="4"')
+        self.assertContains(page, 'class="ui-btn" data-variant="primary"')
+        self.client.force_login(self.viewer)
+        self.assertNotContains(self.client.get(reverse('sensors:kept_loss'), {'ui': 'next'}),
+                               reverse('sensors:kept_loss_ack'))

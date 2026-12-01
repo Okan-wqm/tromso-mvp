@@ -5,7 +5,8 @@ reads them."""
 from core.datamap import Screen, computed, no, system
 
 from .forms import DeviceMoveForm
-from .views import alarm_events, dead_letter_payload, dead_letter_resolve, dead_letters, device_move, home
+from .views import (alarm_events, dead_letter_payload, dead_letter_resolve, dead_letters, device_move, home, kept_loss,
+                    kept_loss_ack)
 
 INGEST = 'written by the ingest service (sensors/CONTRACT.md), never by a page'
 MIGRATION = 'one row written by migration sensors 0001; the contract is changed by a migration, never by a page'
@@ -44,6 +45,13 @@ SCREENS = {
     'IngestStatus': Screen(
         create=no(INGEST), edit=no(INGEST), delete=no(INGEST), read=(home,),
         columns={'*': computed('the ingest service\'s heartbeat per connection')}),
+    'KeptLossAck': Screen(
+        create=(kept_loss_ack,), edit=no('never changed: a later loss is a new acknowledgement'),
+        delete=no('never deleted: the heartbeat compares the ingest\'s total with the last one'), read=(kept_loss,),
+        note='A person\'s acknowledgement of the messages lost while only the ingest held them, up to a total '
+             '(also manage.py ack_kept_loss); logged.',
+        columns={'total': computed('the total of the ingest the person saw on the page, or its total now for the command'),
+                 'acknowledged_by': system('the person who acknowledged it')}),
     'DeadLetter': Screen(
         create=no(INGEST), edit=(dead_letter_resolve,),
         delete=no('pruned after 90 days by manage.py sensors_housekeeping, but one refused as too old: it holds a '

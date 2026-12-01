@@ -45128,7 +45128,7 @@
       "app": "sensors",
       "model": "IngestStatus",
       "table": "sensors_ingest_status",
-      "description": "The ingest service’s heartbeat per broker connection: connected or not, messages waiting and its last commit.",
+      "description": "The ingest service’s heartbeat per broker connection: connected or not, messages waiting, its last commit, and the messages it alone held: waiting or lost.",
       "columns": [
         {
           "name": "connection_id",
@@ -45217,11 +45217,50 @@
           "on_form": [],
           "how": "computed",
           "why": "the ingest service's heartbeat per connection"
+        },
+        {
+          "name": "kept_unwritten",
+          "field": "kept_unwritten",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the ingest service's heartbeat per connection"
+        },
+        {
+          "name": "kept_lost",
+          "field": "kept_lost",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the ingest service's heartbeat per connection"
+        },
+        {
+          "name": "kept_lost_at",
+          "field": "kept_lost_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the ingest service's heartbeat per connection"
         }
       ],
       "constraints": [
         {
           "name": "chk_sensors_ingest_status_queue",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_sensors_ingest_status_kept",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -45280,6 +45319,130 @@
         "sensors/tests/test_pages_next.py",
         "alarms/tests/test_clock.py",
         "alarms/tests/test_review_fixes.py"
+      ]
+    },
+    {
+      "app": "sensors",
+      "model": "KeptLossAck",
+      "table": "sensors_kept_loss_acks",
+      "description": "A person's acknowledgement of the messages lost while only the ingest held them (`IngestStatus.kept_lost`, the ingest-wide total since the installation): the total they looked at, who and when.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "total",
+          "field": "total",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the total of the ingest the person saw on the page, or its total now for the command"
+        },
+        {
+          "name": "acknowledged_by_id",
+          "field": "acknowledged_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "the person who acknowledged it"
+        },
+        {
+          "name": "acknowledged_at",
+          "field": "acknowledged_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "set when saved"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "chk_sensors_kept_loss_acks_total",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "sensors.views.kept_loss_ack",
+              "url_names": [
+                "sensors:kept_loss_ack"
+              ],
+              "routes": [
+                "/sensors/kept-loss/acknowledge/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "never changed: a later loss is a new acknowledgement"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "never deleted: the heartbeat compares the ingest's total with the last one"
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "sensors.views.kept_loss",
+              "url_names": [
+                "sensors:kept_loss"
+              ],
+              "routes": [
+                "/sensors/kept-loss/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "A person's acknowledgement of the messages lost while only the ingest held them, up to a total (also manage.py ack_kept_loss); logged.",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Sensors",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "sensors/tests/test_operations.py"
       ]
     },
     {

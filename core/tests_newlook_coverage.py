@@ -157,6 +157,7 @@ UNREACHED = {
     'sensors:chart_csv': FILE,
     'sensors:chart_data': FRAGMENT,
     'sensors:dead_letter_payload': FILE,
+    'sensors:kept_loss_ack': POST,
     'sensors:target_charts': FRAGMENT,
     'sensors:trail': FRAGMENT,
     'tasks:task_note': POST,

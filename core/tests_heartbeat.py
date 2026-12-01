@@ -157,7 +157,7 @@ class KeptLossTests(HeartbeatCase):
                          'connection reports, nothing it kept waits')
         self.assertEqual(self.kept_lines('0 3 0 never 4000')[1],
                          'ok    kept waiting: WARNING the ingest has not reported for 66 min (3 waited then): they are '
-                         'written only if it reports again (docs/ops/incident.md, Sensors)')
+                         'written only if it reports again (docs/ops/incident.md, the messages the ingest alone held)')
         for answer in ('0 0 0 never 4000', '0 3 0 never 4000'):
             said = ' '.join(line for line in self.kept_lines(answer) if 'do not stop or restart' not in line)
             self.assertNotIn('restart', said)

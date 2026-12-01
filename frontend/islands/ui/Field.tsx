@@ -3,7 +3,7 @@
 // errors; ServerForm puts the focus on the first invalid field when the page comes back with errors. Nothing is checked
 // again in the browser beyond what the server put on the control (required, min, max, step). The markup is the server's
 // own field (templates/registration/_field.html): .field, the label, the control, .help, .errorlist.
-import { type FormEvent, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, type FormEvent, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { Icon } from './Icon.js';
 
@@ -181,9 +181,13 @@ export interface ServerFormProps {
   noValidate?: boolean | undefined;
   /** what a polite status line says while a draft refresh loads (the server's word: Updating…) */
   updating?: string | undefined;
-  /** what an alert says when Esc stopped a save (it may already be recorded) */
+  /** what an alert says when Esc stopped a save (it may already be recorded); none given, the page's (`FormWords`) */
   stopped?: string | undefined;
 }
+
+/** The words a page gives every server form in it that does not bring its own: a record page's for the forms of its
+ * panels (an own form, a row list), which have no props of their own for them (review D5-5). */
+export const FormWords = createContext<{ stopped?: string | undefined }>({});
 
 /** A draft refresh (a field that changes the form itself, data-refresh): the form posted again with its marker (`name`:
  * the field that changed), nothing saved. The marker is one sending's (data-sent; ServerForm takes it away when the page
@@ -225,7 +229,9 @@ const CONTROLS = 'input:not([type="hidden"]), select, textarea, button:not([type
  * a page back from history, or Esc, which stops the load first. A press of a submit (pointerdown, before the focus moves)
  * or Enter in a field marks the form (`data-pressing`) until the press is over, so no draft starts under it. */
 export function ServerForm({ action, csrfToken, formErrors, children, actions, method = 'post', label, multipart, noValidate = false,
-  updating, stopped }: ServerFormProps) {
+  updating, stopped: own }: ServerFormProps) {
+  const words = useContext(FormWords);
+  const stopped = own ?? words.stopped;
   const form = useRef<HTMLFormElement>(null);
   const fields = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);

@@ -47,7 +47,7 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 
 from . import audit, formpanels, formpayload, formprops, listprops, navigation, softdelete
-from .confirmed import ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, unchanged
+from .confirmed import ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, own_save_crossed, unchanged
 from .models import AuditedModel, AuditLog, EntryKey, violated_constraint
 from .softdelete import plan_delete
 from .ui import is_next
@@ -1013,6 +1013,23 @@ class UpdateView(FormView):
         obj = self.get_object(pk)
         return self.page(self.resource.form(request, instance=obj), obj)
 
+    def crossed(self, request, pk):
+        """An edit whose record changed since its form was opened. When the person changed it last themselves, it is
+        most likely their own earlier save of this form, one they stopped (Esc) after it had reached the server (review
+        D5-5): what they send now is what is stored, "already saved", and back to the list as a save is; or it differs,
+        and the form shows their stored version to make the change again. A change by anyone else is said as before."""
+        r = self.resource
+        current = self.get_object(pk)
+        if getattr(current, 'updated_by_id', None) == request.user.pk:
+            again = r.form(request, request.POST, request.FILES, instance=current)
+            if again.is_valid() and not [name for name in again.changed_data if name != 'version']:
+                messages.info(request, _('Already saved; nothing more was saved.'))
+                return done(request, self.url('list'))
+            messages.warning(request, own_save_crossed(r.name))
+            return done(request, self.url('edit', pk))
+        messages.error(request, changed_meanwhile(r.name))
+        return done(request, self.url('edit', pk))
+
     def post(self, request, pk):
         r = self.resource
         obj = self.get_object(pk)
@@ -1064,8 +1081,7 @@ class UpdateView(FormView):
         except Clashed:
             return self.page(form, self.get_object(pk))
         except Crossed:
-            messages.error(request, changed_meanwhile(r.name))
-            return done(request, self.url('edit', pk))
+            return self.crossed(request, pk)
         except ValidationError as error:
             # The save asked something first (Resource.edited), or the service refused it: the form again with the
             # question or the reason, nothing saved.

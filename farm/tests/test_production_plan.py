@@ -26,8 +26,8 @@ from .. import withdrawal_gate
 from ..feeding import read as feeding_read
 from ..harvest import forecast
 from ..models import (
-    FeedingProtocol, HandlingPlanItem, ProtocolAssignment, ProtocolBand, ProtocolRate, StockMovement, StockOperation,
-    TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint, WeightSource,
+    FeedingProtocol, HandlingPlanItem, ProtocolAssignment, ProtocolBand, ProtocolRate, Species, StockMovement,
+    StockOperation, TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint, WeightSource,
 )
 from ..stock import read as stock_read, services as stock_services
 from .helpers import recorded_at, role, rows_data
@@ -371,13 +371,13 @@ class GrowthPlanTests(PlanTestCase):
         self.assertEqual(found.why, '61.0 g is outside Narrow (0–61 g).')
         self.assertContains(self.client.get(self.growth_url()), 'Target 62.0 g: 61.0 g is outside Narrow (0–61 g).')
         ProtocolAssignment.objects.filter(protocol=narrow).delete()
-        # no temperature: fish in T-02, fed by the same protocol, where no water was ever sampled
+        # no temperature: fish in T-02, fed by the same protocol, where no water was ever sampled: no stop (the owner,
+        # 2026-12-01): read at the platform's default temperature for rations, and said
         other = self.stock(self.t2, count=1000, weight='55', days_ago=5)
         self.assign_through_the_dialog(self.protocol, unit=self.t2)
         self.set_target('70', batch=other)
-        self.assertEqual(self.row(other)['forecast'].why, 'No temperature recorded here yet: record one.')
-        self.assertContains(self.client.get(self.growth_url(self.t2, other)),
-                            'Target 70.0 g: No temperature recorded here yet: record one.')
+        self.assertEqual(self.row(other)['forecast'].why, '')
+        self.assertContains(self.client.get(self.growth_url(self.t2, other)), 'the default temperature for rations')
         # no protocol
         ProtocolAssignment.objects.all().delete()
         found = self.row()['forecast']
@@ -598,14 +598,65 @@ class TemperatureProfileTests(PlanTestCase):
                       ' '.join(self.client.get(reverse('farm:productionplan_list'), {'ui': 'classic'})
                                .context['objects'][0]['forecast_said']['lines']))
 
+    def test_without_a_profile_or_a_measured_temperature_the_ration_is_read_at_a_stand_in(self):
+        # The owner, 2026-12-01 (REVIEW-3 P3-2): T-02, 4,000 fish of 60 g, no water sample and no profile yet. The
+        # protocol: SFR 1 % at 10 °C, 2 % at 12 °C (0.5 % a degree), FCR 1.00, nothing uneaten.
+        # 1. The species has no optimum: the platform's default temperature for rations, here 11 °C: SFR 1.5 %,
+        #    60 × 0.015 × 4,000 = 3.6 kg today, and the meal board reads the same, saying where it comes from.
+        saved = self.client.post(reverse('core:platformsettings_edit', args=[PlatformSettings.get().pk]),
+                                 platform_settings_data(ration_default_temperature_c='11.0'))
+        self.assertEqual(saved.status_code, 302)
+        self.assertEqual(self.file(unit=self.t2)[2][4:5] + self.file(unit=self.t2)[2][11:13],
+                         ['3.600', '11.0', 'default setting'])
+        board = feeding_read.project([self.t2.pk], [(self.t2.pk, self.today)]).days[(self.t2.pk, self.today)]
+        line = board.production[0]
+        self.assertEqual((round(line.ration_kg, 6), line.end.temperature_said), (D('3.6'), 'at 11.0 °C, default setting'))
+        self.assertContains(self.client.get(self.growth_url(self.t2)), 'Every day without a temperature profile or a '
+                            'measured temperature at 11.0 °C, the default temperature for rations (Platform settings).')
+        # 2. The species' optimum, 12 °C, wins over the default: SFR 2 %, 4.8 kg.
+        Species.objects.filter(pk=self.salmon.pk).update(optimum_temperature_c=D('12'))
+        self.assertEqual(self.file(unit=self.t2)[2][4:5] + self.file(unit=self.t2)[2][11:13],
+                         ['4.800', '12.0', 'species optimum'])
+        self.assertContains(self.client.get(self.growth_url(self.t2)), 'the species’ optimum temperature')
+        # 3. Feed recorded above a stand-in's ration still counts as growth: 10 kg today, 10 × 1.00 ÷ 4,000 = 2.5 g:
+        #    62.5 g, and nothing is left of today's ration.
+        self.record(kilos='10', days_ago=0, unit=self.t2)
+        rows = self.file(unit=self.t2)
+        self.assertEqual((rows[1][1], rows[2][4]), ('62.5000', '0.000'))
+        # the settings and the species keep the values through their forms, and refuse what is out of range
+        refused = self.client.post(reverse('core:platformsettings_edit', args=[PlatformSettings.get().pk]),
+                                   platform_settings_data(ration_default_temperature_c='41'))
+        self.assertIn('ration_default_temperature_c', refused.context['form'].errors)
+        from ..forms.species import SpeciesForm
+        self.assertIn('optimum_temperature_c', SpeciesForm.base_fields)
+
+    def test_with_a_measured_temperature_or_a_profile_feed_above_the_ration_is_no_growth(self):
+        # The owner, 2026-12-01: the Q4 cap stays wherever the temperature is measured or a profile's.
+        # Measured: T-02's water at 12 °C: ration 60 × 0.02 × 4,000 = 4.8 kg; 10 kg recorded today: 4.8 kg credited,
+        # 4.8 ÷ 4,000 = 1.2 g: 61.2 g.
+        ProtocolTestCase.water(self, '12', unit=self.t2)
+        self.record(kilos='10', days_ago=0, unit=self.t2)
+        rows = self.file(unit=self.t2)
+        self.assertEqual((rows[1][1], rows[2][4]), ('61.2000', '0.000'))
+        # A profile and no measured temperature: T-01, 6,000 fish of 40 g, Hall A gives 10.8 °C, SFR 1.4 %: 3.36 kg;
+        # 10 kg recorded today: 3.36 kg credited, 0.56 g: 40.56 g. The meal board reads that ration, and says so.
+        self.profiles()
+        self.record(kilos='10', days_ago=0, unit=self.t1)
+        rows = self.file(unit=self.t1)
+        self.assertEqual((rows[1][1], rows[2][4]), ('40.5600', '0.000'))
+        board = feeding_read.project([self.t1.pk], [(self.t1.pk, self.today)]).days[(self.t1.pk, self.today)]
+        line = board.production[0]
+        self.assertEqual((round(line.ration_kg, 6), line.end.temperature_said),
+                         (D('3.36'), 'at 10.8 °C, temperature profile Hall A'))
+
     def test_after_a_grading_each_part_follows_its_own_profile_by_hand(self):
         # Proves decisions 15 (a profile made in both looks), 16 (assigned to a unit and to a batch, the most specific
         # row wins), 17 (the temperature of a day ahead is the profile's at the projected weight), 18 (SFR bilinear,
         # feed, eaten, growth), 19 (each part of the graded batch follows the row resolved for its own place) and 20
         # (the service's projection gives the same days).
         # Before any profile: T-02 holds no temperature measured, so its plan stops and says why.
-        self.assertContains(self.client.get(self.growth_url(self.t2)),
-                            'No temperature recorded here yet: record one.')
+        # (the owner, 2026-12-01: no stop, the default temperature for rations, said)
+        self.assertContains(self.client.get(self.growth_url(self.t2)), 'the default temperature for rations')
         hall, planned = self.profiles()
         self.assertEqual((hall.temperature_between, planned.temperature_between), ('smooth', 'step'))
         # T-01, 6,000 fish of 40 g, read by Hall A (its unit's row beats the batch's):
@@ -861,11 +912,11 @@ class ReviewOneTests(PlanTestCase):
         stock_services.record_weighing(self.user, unit=self.t1, batch=self.batch, day=self.day(5), avg_weight_g=D(62))
         self.recorded_back(16)
         start = self.day(10)
-        # no temperature measured by the start (the only sample is two hours old) and no profile: the plan says so
+        # no temperature measured by the start (the only sample is two hours old) and no profile: the default
+        # temperature for rations (the owner, 2026-12-01), said on every day
         found = forecast.projection(self.t1.pk, self.batch.pk, start)
-        self.assertEqual(found['days'], [])
-        self.assertEqual(found['why'], f'No temperature had been measured here by {shown(start)}, and no temperature '
-                                       'profile applies: the plan as it stood then has none to read.')
+        self.assertEqual({(day['temperature_c'], day['temperature_source']) for day in found['days']},
+                         {(D('10.0'), 'default setting')})
         # a sample taken the day before the start, at 12 °C: held for every day of that plan (the later 10 °C is not)
         self.water_on(self.t1, 11, '12')
         found = forecast.projection(self.t1.pk, self.batch.pk, start)

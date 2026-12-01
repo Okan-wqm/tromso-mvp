@@ -451,8 +451,12 @@ class BoardTests(WorkedExampleTestCase):
         temperature = self.board_line()[1]['temperature']
         self.assertEqual((temperature.value_c, temperature.fresh), (D('13.0'), False))
         self.assertIn('(8 days old)', temperature.warning)
-        WaterMeasurement.all_objects.all().delete()                        # none ever recorded: no ration
-        self.assertEqual(self.board_line()[2]['why'], 'No temperature recorded here yet: record one.')
+        # none ever recorded and no profile: the ration at the platform's default temperature for rations (the owner,
+        # 2026-12-01), said beside it; the Water column shows no measured temperature
+        WaterMeasurement.all_objects.all().delete()
+        _response, row, line = self.board_line()
+        self.assertEqual((line['why'], line['share'].end.temperature_said, row['temperature']),
+                         ('', 'at 10.0 °C, default setting', None))
 
     @withdrawal_gate.opened('test fixture: withdrawal inputs written straight in the database')
     def test_the_board_prints_a_stale_temperatures_age_warning_under_its_chip(self):

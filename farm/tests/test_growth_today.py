@@ -22,14 +22,9 @@ def terms(day, weight_g):
     return growth.Terms(D(10), D(1), D(0), feed='small' if weight_g < 120 else 'large')
 
 
-def left(kilos):
-    """What is left of today's ration, whatever the ration (projection.ShareDay.left_kg, worked out by its caller)."""
-    return lambda ration_kg: D(kilos)
-
-
 def plan(weight_g='100', target_g=None, horizon_days=30, today_kg='10', **more):
     return growth.curve_from_today(TODAY, D(weight_g), D(1000), None if target_g is None else D(target_g),
-                                   horizon_days, terms, left(today_kg), **more)
+                                   horizon_days, terms, D(today_kg), **more)
 
 
 class TodayTests(SimpleTestCase):
@@ -47,7 +42,7 @@ class TodayTests(SimpleTestCase):
                          [(D(0), D(0), D(100)), (D(10), D(10), D(110))])
 
     def test_a_fast_today_gives_nothing_whatever_is_left(self):
-        found = growth.curve_from_today(date(2026, 12, 3), D(100), D(1000), None, 2, terms, left('7'))
+        found = growth.curve_from_today(date(2026, 12, 3), D(100), D(1000), None, 2, terms, D(7))
         self.assertEqual([(point.feed_kg, point.feed, point.fasting) for point in found.points],
                          [(D(0), None, True), (D(10), 'small', False)])
 
@@ -84,14 +79,7 @@ class TodayTests(SimpleTestCase):
         curve = plan(weight_g='130', target_g='121', today_kg='5', beyond_days=5, horizon_days=2)
         self.assertEqual((curve.reached, curve.horizon, len(curve.points)), (TODAY, True, 2))
 
-    def test_what_is_left_is_asked_with_the_ration_today_s_terms_give(self):
-        # the whole ration at 100 g, 10 %, 1,000 fish: 10 kg; what is left of it is the caller's rule (left_kg)
-        asked = []
-        curve = growth.curve_from_today(TODAY, D(100), D(1000), None, 1, terms,
-                                        lambda ration_kg: asked.append(ration_kg) or ration_kg - D(3))
-        self.assertEqual((asked, curve.points[0].feed_kg), ([D(10)], D(7)))
-
     def test_what_is_left_today_must_be_given(self):
         # no default: a caller cannot forget today and plan from tomorrow by mistake
-        self.assertIs(inspect.signature(growth.curve_from_today).parameters['left_of'].default,
+        self.assertIs(inspect.signature(growth.curve_from_today).parameters['today_kg'].default,
                       inspect.Parameter.empty)

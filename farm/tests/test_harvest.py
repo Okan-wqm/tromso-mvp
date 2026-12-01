@@ -1011,8 +1011,11 @@ class ForecastTests(HarvestTestCase):
 
     def test_it_stops_where_the_ration_stops_and_says_why(self):
         self.assertEqual(self.row()['forecast'].why, 'No protocol is assigned to these fish.')
+        # no temperature measured and no profile: the ration is read at a stand-in (the owner, 2026-12-01): the
+        # species' optimum, else the platform's default temperature for rations; the plan runs and says which
         ProtocolTestCase.assign(self, self.protocol, unit=self.t1)
-        self.assertEqual(self.row()['forecast'].why, 'No temperature recorded here yet: record one.')
+        self.assertEqual(self.row()['forecast'].why, '')
+        self.assertContains(self.client.get(reverse('farm:productionplan_list')), 'the default temperature for rations')
 
 
 class ProductionPlanTests(HarvestTestCase):

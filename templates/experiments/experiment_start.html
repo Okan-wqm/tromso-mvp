@@ -13,8 +13,7 @@
   {% elif object.is_template %}
   <p class="notice notice-warning">{% trans "A template is not started: copy it into an experiment." %}</p>
   {% else %}
-  <p class="confirm-question">{% blocktrans trimmed with experiment=object %}Start “{{ experiment }}”?{% endblocktrans %}</p>
-  <p>{% trans "Starting fixes the design for ever: the hypothesis, the groups, their levels and replicates, the tanks and the days. For each group with a diet, its feeding protocol is assigned to its tanks for their days (Operations › Feeding › Assignments), so the meal board feeds by it. The figures are read from the farm’s own records over these days." %}</p>
+  {% include "experiments/_start_intro.html" %}
   {% include "experiments/_findings.html" %}
   <form method="post" action="{{ request.get_full_path }}" novalidate>
     {% csrf_token %}

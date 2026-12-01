@@ -38,6 +38,14 @@ const EXPECTED: Record<string, string[]> = {
     .concat(['production-units-drawer-en']),
   'farm.tests.test_system_water_next': ['production-system-water-en'],
   'farm.tests.test_systems_next': ['production-systems-en'],
+  // the dialogs drawn by core/dialogs.py in each app, and Opening balances as the shared list page (branch newlook-dialogs)
+  'farm.tests.test_stock_dialogs_next': ['weighing', 'stock-input', 'opening', 'batch']
+    .flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`]).concat(['setup-opening-balances-en', 'setup-opening-balances-nb']),
+  'tasks.tests.test_dialogs_next': ['task-complete', 'task-cancel'].flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`]),
+  'hr.tests.test_dialogs_next': ['leave-approve', 'leave-reject'].flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`]),
+  'experiments.tests.test_dialogs_next': ['experiment-start', 'experiment-copy', 'experiment-sharing']
+    .flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`]),
+  'experiments.tests.test_amend': ['experiment-release', 'experiment-replace'].flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`]),
   'farm.tests.test_setup_lists_next': ['sites', 'storage', 'departments', 'equipment', 'tanks', 'sampling', 'species', 'feeds',
     'limits', 'freshness', 'medicines', 'handling', 'slaughter', 'suppliers', 'boards', 'cardtemplates', 'cardrules', 'phscales']
     .map((name) => `setup-${name}-en`)

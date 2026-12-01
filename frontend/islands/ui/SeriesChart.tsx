@@ -289,18 +289,11 @@ export function SeriesChart({ times, series, unit, emptyLabel, height = 220, env
         axis ? { stroke: ink, font: tick, labelFont: axisFont, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 },
           space: 56, label: axis.unit, filter: (u: uPlot, splits: number[]) => withinScale(splits, u.scales.x?.min ?? undefined),
           values: (u: uPlot, splits: (number | null)[]) => {
-            // only the labels that can be read (a 1, 2 or 5 × 10ⁿ, none over another), each said on the plot as
-            // [left, right] px (data-x-labels: the browser test holds that none overlap)
+            // only the labels that can be read: none over another, the top of the range first (on an arcsinh axis a
+            // 1, 2 or 5 × 10ⁿ only); the browser test reads them from the pixels drawn
             const texts = splits.map((split) => (split === null ? '' : figure(split, axis.decimals, locale ?? 'en')));
             const at = splits.map((split) => (split === null ? NaN : u.valToPos(split, 'x')));
-            const widths = textWidths(tick, texts);
-            const shown = spacedLabels(splits, texts, at, widths);
-            element.dataset.xLabels = JSON.stringify(shown.flatMap((text, index) => {
-              const x = at[index] ?? NaN;
-              const half = (widths[index] ?? 0) / 2;
-              return text && Number.isFinite(x) ? [[Math.round(x - half), Math.round(x + half)]] : [];
-            }));
-            return shown;
+            return spacedLabels(splits, texts, at, textWidths(tick, texts), { logLike: axis.scale === 'asinh' });
           } }
           : { stroke: ink, font: tick, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid, width: 1 }, space: 64,
             ...(daily ? { incrs: DAY_STEPS } : {}),

@@ -183,30 +183,47 @@ export function withinScale(splits: (number | null)[], lowest: number | undefine
   return splits.map((split) => (split === null || (lowest !== undefined && split < lowest) ? null : split));
 }
 
-/** Whether a split of a log-like axis (arcsinh: uPlot splits it at every 1–9 × 10ⁿ) is a 1, 2 or 5 × 10ⁿ, or 0. */
-function roundSplit(split: number): boolean {
-  if (split === 0) return true;
+/** A split of a log-like axis (arcsinh: uPlot splits it at every 1–9 × 10ⁿ) by its rank: 0 a power of ten (or 0), 1 a
+ *  5 × 10ⁿ, 2 a 2 × 10ⁿ, null any other (never labelled). */
+function roundRank(split: number): number | null {
+  if (split === 0) return 0;
   const size = Math.abs(split);
   const mantissa = size / 10 ** Math.floor(Math.log10(size) + 1e-9);
-  return [1, 2, 5, 10].some((each) => Math.abs(mantissa - each) < 1e-6);
+  const near = (value: number) => Math.abs(mantissa - value) < 1e-6;
+  return near(1) || near(10) ? 0 : near(5) ? 1 : near(2) ? 2 : null;
 }
 
-/** The labels of a log-like (arcsinh) axis that can be read (P2-3): only a 1, 2 or 5 × 10ⁿ (or 0) is labelled, and,
- *  left to right, only one whose label clears the last labelled by `gap` px; the rest '' (uPlot keeps their gridline).
- *  `at`: each split's x in px (NaN where uPlot has none yet: then the 1, 2 and 5 are labelled as they are); `widths`:
- *  each label's width in px. */
-export function spacedLabels(splits: (number | null)[], texts: string[], at: number[], widths: number[], gap = 8): string[] {
-  let right = -Infinity;
-  return splits.map((split, index) => {
-    const text = texts[index] ?? '';
-    if (split === null || !text || !roundSplit(split)) return '';
-    const x = at[index] ?? NaN;
-    if (!Number.isFinite(x)) return text;
-    const half = (widths[index] ?? 0) / 2;
-    if (x - half < right + gap) return '';
-    right = x + half;
-    return text;
+/** The labels of a quantity axis that can be read (P2-3, P3-5); the rest '' (uPlot keeps their gridline). Labelled by
+ *  priority, each only where its label clears every label already chosen by `gap` px: the top of the axis's range
+ *  first (on a log-like axis the weights of the bands lie there), then, on a log-like (arcsinh) axis, the powers of ten,
+ *  the 5s and the 2s, from the top down (no other split is labelled), and on a linear axis the bottom, then the rest in
+ *  order. `at`: each split's x in px (NaN where uPlot has none yet: then every candidate is labelled); `widths`: each
+ *  label's width in px. */
+export function spacedLabels(splits: (number | null)[], texts: string[], at: number[], widths: number[],
+  { logLike = false, gap = 8 }: { logLike?: boolean; gap?: number } = {}): string[] {
+  const candidates = splits.flatMap((split, index) => {
+    if (split === null || !texts[index]) return [];
+    const rank = logLike ? roundRank(split) : 0;
+    return rank === null ? [] : [{ index, split, rank }];
   });
+  if (!candidates.length) return splits.map(() => '');
+  const top = candidates.reduce((best, each) => (each.split > best.split ? each : best));
+  const bottom = candidates.reduce((best, each) => (each.split < best.split ? each : best));
+  const rest = candidates.filter((each) => each !== top);
+  const order = [top, ...(logLike ? rest.sort((a, b) => a.rank - b.rank || b.split - a.split)
+    : [...rest.filter((each) => each === bottom), ...rest.filter((each) => each !== bottom)])];
+  const chosen = new Set<number>();
+  const boxes: [number, number][] = [];
+  for (const { index } of order) {
+    const x = at[index] ?? NaN;
+    if (!Number.isFinite(x)) { chosen.add(index); continue; }
+    const half = (widths[index] ?? 0) / 2;
+    const box: [number, number] = [x - half, x + half];
+    if (boxes.some(([left, right]) => box[0] < right + gap && box[1] > left - gap)) continue;
+    boxes.push(box);
+    chosen.add(index);
+  }
+  return splits.map((_split, index) => (chosen.has(index) ? texts[index] ?? '' : ''));
 }
 
 /** One line uPlot draws: a series, or the part of a series' line before or from `ahead`. */

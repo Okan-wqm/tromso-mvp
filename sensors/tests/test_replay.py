@@ -575,6 +575,20 @@ class OneRuleTests(ReplayCase):
                     call(40)
                 self.assertEqual(len(long), len(short))
 
+    def test_a_baths_frames_take_the_reads_rule(self):
+        """Review 9, R9-6, R9-3: T-01 marked fresh water, its own conductivity probe at 17 000 µS/cm (10.0 ‰ by PSS-78):
+        its frames take that salinity, said from the conductivity (never fresh water's 0 assumed, nor the 0 typed the
+        day before), as its trail and its chart do; once the probe reads fresh water again, the frames go back."""
+        conductivity = make_channel(self.device, 'conductivity_25_us_cm')
+        bindings.move(self.user, conductivity, point=self.mid1, at=START - timedelta(days=1))
+        insert(conductivity.channel_no, [(START + timedelta(minutes=m), 17000.0 if m < 30 else 300.0)
+                                         for m in range(0, 60, 5)])
+        self.steady()
+        frames = read.deffeyes_frames(self.t1, START + timedelta(minutes=10), START + timedelta(minutes=50),
+                                      timedelta(minutes=20)).frames
+        self.assertEqual([(frame.inputs['salinity_ppt'].value, frame.inputs['salinity_ppt'].origin) for frame in frames],
+                         [(10.0, 'conductivity'), (0.0, 'manual')])
+
     def test_a_probe_on_the_loop_point_stands_in_for_the_unit(self):
         oxygen = make_channel(self.device, 'oxygen_mg_l')
         bindings.move(self.user, oxygen, point=self.loop, at=START - timedelta(days=1))

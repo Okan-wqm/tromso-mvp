@@ -61,11 +61,18 @@ class ConductivityProvesSaltTests(SourcesCase):
         self.assertEqual((reading.through.value, reading.judged), (D('5.87'), Status.CRITICAL))
         self.assertIn(str(messages.CONDUCTIVITY_SAYS_SALT), reading.through.note)
 
-    def test_a_typed_conductivity_at_the_point_serves_a_sample_without_one(self):
-        self.sample(hours=2, conductivity_25_us_cm='17000')
-        self.sample(hours=1, oxygen_saturation_pct='58.0', temperature_c='12.0')
-        reading = self.latest().get(PCT)
-        self.assertEqual((reading.through.value, reading.judged), (D('5.87'), Status.CRITICAL))
+    def test_a_bath_rows_conductivity_is_never_carried_forward(self):
+        """Review 9, R9-1 (the owner, 2026-12-01: a short salt bath in a fresh unit is a treatment): the bath's row is
+        worked out at the bath's salinity, and the next sample without a conductivity at fresh water's 0 again: 6.3
+        mg/L at 12 °C is 58.5 %, critical by the fish's % limit."""
+        self.limit(PCT, critical_low='60', warning_low='70')
+        bath = self.record(7200, oxygen_saturation_pct='58.0', temperature_c='12.0', conductivity_25_us_cm='17000')
+        self.assertEqual((bath.oxygen_basis_salinity_ppt, bath.oxygen_basis_salinity_source), (D('10.0'), 'conductivity'))
+        after = self.record(5, oxygen_mg_l='6.30', temperature_c='12.0')
+        self.assertEqual((after.oxygen_basis_salinity_ppt, after.oxygen_basis_salinity_source), (D(0), 'fresh_water'))
+        reading = self.latest().get(MG_L)
+        self.assertEqual((reading.through.value, reading.judged), (D('58.5'), Status.CRITICAL))
+        self.assertEqual((mg_l(100, 12, 0) * D('0.585')).quantize(D('0.1')), D('6.3'))
 
     def test_ordinary_fresh_water_keeps_its_0(self):
         """The line at 2 ‰ (review 7, R7-3): 1 000, 1 500 and 3 000 µS/cm (PSS-78 0.49, 0.75 and 1.56 ‰: ordinary and
@@ -352,6 +359,9 @@ class OwnConductivityOutranksTests(SourcesCase):
 
 
 class UncompensatedProbeNoteTests(SourcesCase):
+    """Review 7, R7-5 (b): a probe's conductivity "at 25 °C" beside a typed one at the same point within an hour, at
+    12 °C: about 0.74× it, as an in-situ value would be: a data-quality note, never a change of value."""
+
     def test_a_fall_of_the_waters_conductivity_is_not_said(self):
         """Review 8, R8-3: 17 000 µS/cm typed in the bath, the probe at 300 after it: no note (far from the factor)."""
         self.sample(hours=1, temperature_c='12.0', conductivity_25_us_cm='17000')
@@ -363,10 +373,6 @@ class UncompensatedProbeNoteTests(SourcesCase):
         self.sample(hours=1, temperature_c='12.0', conductivity_25_us_cm='14800')
         self.on(self.mid1, self.value(COND, 20000.0), self.value(TEMPERATURE, 12.0, channel_no=2))
         self.assertIn('check that the typed value is compensated to 25', self.latest().get(COND).note)
-
-
-    """Review 7, R7-5 (b): a probe's conductivity "at 25 °C" beside a typed one at the same point, at 12 °C: about 0.74×
-    it, as an in-situ value would be: a data-quality note, never a change of value."""
 
     def test_a_probe_that_looks_uncompensated_is_said(self):
         self.sample(hours=1, temperature_c='12.0', conductivity_25_us_cm='20000')
@@ -431,9 +437,10 @@ class DisagreeingOwnMeasurementsTests(SourcesCase):
         self.limit(MG_L, critical_low='6', warning_low='7')
 
     def test_an_own_probe_beside_the_rows_conductivity(self):
-        """The tank's own salinity probe at 0.1 ‰ (mis-set), 17 000 µS/cm typed in the row: the stored basis is the read's
-        (the conductivity's 10.0 ‰), and the salinity shown says the disagreement."""
-        self.on(self.mid1, self.value(SALINITY, 0.1, channel_no=7))
+        """The tank's own salinity probe at 0.1 ‰ (mis-set) beside its conductivity probe at 17 000 µS/cm, and 17 000
+        typed in the row: the stored basis is the read's (the conductivity's 10.0 ‰), and the salinity shown says the
+        disagreement of the two probes of the same moment."""
+        self.on(self.mid1, self.value(SALINITY, 0.1, channel_no=7), self.value(COND, 17000.0, channel_no=8))
         sample = services.record(self.user, point=self.mid1, measured_at=self.now - timedelta(seconds=5),
                                  source='manual', values={PCT: D('58.0'), TEMPERATURE: D('12.0'), COND: D('17000')},
                                  require_basis=True)
@@ -443,24 +450,24 @@ class DisagreeingOwnMeasurementsTests(SourcesCase):
         self.assertEqual(water.get(PCT).through.value, D('5.87'))
         self.assertIn(str(messages.SALINITY_CONDUCTIVITY_DISAGREE), water.get(SALINITY).note)
 
-    def test_a_typed_0_after_the_bath(self):
-        """A salinity of 0 typed after the bath's 17 000 µS/cm: the 0 is measured and newer, so it is used, and the
-        oxygen says the disagreement."""
-        self.sample(hours=3, conductivity_25_us_cm='17000')
-        self.sample(hours=1, oxygen_saturation_pct='58.0', temperature_c='12.0', salinity_ppt='0.0')
+    def test_a_typed_0_beside_the_baths_conductivity(self):
+        """A salinity of 0 typed in the same row as 17 000 µS/cm: the 0 is measured, so it is used, and the oxygen says
+        the disagreement."""
+        self.sample(hours=1, oxygen_saturation_pct='58.0', temperature_c='12.0', salinity_ppt='0.0',
+                    conductivity_25_us_cm='17000')
         reading = self.latest().get(PCT)
         self.assertEqual(reading.through.value, D('6.25'))
         self.assertIn(str(messages.SALINITY_CONDUCTIVITY_DISAGREE), reading.through.note)
 
 
-class ChartAndCalculatorTakeTheRuleTests(WaterTestCase):
+class ChartAndCalculatorTakeTheRuleTests(SourcesCase):
     """Review 8, R8-4: in the unflagged bath the unit's chart and its calculator take the salinity the read's rule
-    takes, from the conductivity, never fresh water's 0 assumed."""
+    takes, from the conductivity probe's value now, never fresh water's 0 assumed (review 9: the rule is the moment's)."""
 
     def test_the_chart_and_the_calculator(self):
         from ..water import calculation
-        self.sample(self.t1, hours=1, temperature_c='12.0', ph='7.20', alkalinity_mg_l='90',
-                    conductivity_25_us_cm='17000')
+        self.sample(self.t1, hours=1, temperature_c='12.0', ph='7.20', alkalinity_mg_l='90')
+        self.on(self.mid1, self.value(COND, 17000.0, channel_no=8))
         chart = calculation.chart_of(Tank.objects.get(pk=self.t1.pk), now=self.now)
         self.assertIsInstance(chart, calculation.UnitChart)
         salinity = next(item for item in chart.inputs if item.field == SALINITY)
@@ -468,3 +475,55 @@ class ChartAndCalculatorTakeTheRuleTests(WaterTestCase):
         self.assertIn('from the conductivity', salinity.said)
         offer = calculation.offers(Tank.objects.get(pk=self.t1.pk), now=self.now)[SALINITY]
         self.assertEqual(offer.value, D('10.0'))
+
+
+class DisagreementToleranceTests(SimpleTestCase):
+    """Review 9, R9-4: a salinity and the PSS-78 salinity of the conductivity measured with it disagree beyond
+    max(1 ‰, 10 % of the salinity): real gaps are said, trivial ones are not."""
+
+    def test_real_gaps_and_trivial_ones(self):
+        for salinity, conductivity, said in ((D('34'), D('34100'), True), (D('3'), D('50000'), True),
+                                             (D('0.1'), D('330'), False), (D('0.1'), D('1500'), False),
+                                             (D('35'), D('53087'), False), (D('12'), D('20000'), False),
+                                             (D('0'), D('17000'), True), (D('1.9'), D('3790'), False)):
+            with self.subTest(salinity=salinity, conductivity=conductivity):
+                self.assertEqual(read.salinity_disagrees(salinity, conductivity), said)
+
+
+class SharedLoopReadingTests(SourcesCase):
+    """Review 9, R9-2: the disagreement note is the place's own: a fully salted RAS whose loop salinity (12 ‰, typed)
+    serves T-01 and T-02; T-01's own conductivity probe at 1 000 µS/cm (0.49 ‰, a mS/µS slip): only T-01 says so,
+    never T-02 or the loop point, read in the same call."""
+
+    def test_only_the_unit_whose_conductivity_disagrees_says_so(self):
+        System.objects.filter(pk=self.ras.pk).update(type=System.Type.RAS)
+        Tank.objects.filter(pk__in=[self.t1.pk, self.t2.pk]).update(water_origin=Tank.WaterOrigin.SALT_ADDED)
+        self.stock(self.t1)
+        self.stock(self.t2)
+        self.sample(self.loop, hours=2, salinity_ppt='12.0')
+        self.on(self.mid1, self.value(COND, 1000.0, channel_no=8))
+        said = str(messages.SALINITY_CONDUCTIVITY_DISAGREE)
+        for order in ([self.mid1, self.mid2, self.loop], [self.mid2, self.loop, self.mid1]):
+            with self.subTest(order=[point.name for point in order]):
+                water = read.latest(order, now=self.now)
+                self.assertIn(said, water[self.mid1.pk].get(SALINITY).note)
+                self.assertNotIn(said, water[self.mid2.pk].get(SALINITY).note)
+                self.assertNotIn(said, water[self.loop.pk].get(SALINITY).note)
+
+
+class LiveOxygenTakesTheProbesSalinityTests(SourcesCase):
+    """Review 9, R9-5: a sea tank whose salinity only its probe gives (34 ‰), its mg/L probe at 6.0 and 12 °C, the fish's
+    limit in % (critical below 60, warning below 70): the mg/L judged through the % rows is worked out at the probe's
+    34 ‰ (68.9 %, a warning), as the % worked out beside it is, never within bounds ("cannot be evaluated")."""
+
+    def test_the_through_conversion_takes_the_probe(self):
+        Tank.objects.filter(pk=self.t1.pk).update(water_type=Tank.WaterType.SALTWATER,
+                                                  water_origin=Tank.WaterOrigin.SEAWATER)
+        self.stock(self.t1)
+        self.limit(PCT, critical_low='60', warning_low='70')
+        self.on(self.mid1, self.value(MG_L, 6.0), self.value(TEMPERATURE, 12.0, channel_no=2),
+                self.value(SALINITY, 34.0, channel_no=3))
+        reading = self.latest().get(MG_L)
+        self.assertEqual((reading.through.value, reading.through.bounds, reading.judged),
+                         ((D('600') / D(chemistry.oxygen_solubility(12.0, 34.0, 1.0))).quantize(D('0.1')), None,
+                          Status.WARNING))

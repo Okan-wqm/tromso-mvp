@@ -147,11 +147,15 @@ class TrailTests(HistoryCase):
         """Review 8 of water-salinity-followups, R8-4: a unit marked fresh water whose own conductivity proves salt (17 000
         µS/cm: 10.0 ‰ by PSS-78) is drawn at that salinity, never at fresh water's 0."""
         start = self.now - timedelta(hours=2)
+        conductivity = make_channel(self.device, 'conductivity_25_us_cm')
+        bindings.move(self.user, conductivity, point=self.mid1, at=self.since)
         insert(self.ph.channel_no, [(start + timedelta(minutes=10), 7.2)])
         insert(self.channel.channel_no, [(start + timedelta(minutes=5), 10.0)])
-        self.sample(self.mid1, start - timedelta(hours=12), alkalinity_mg_l='100', conductivity_25_us_cm='17000')
+        insert(conductivity.channel_no, [(start + timedelta(minutes=20), 17000.0)])
+        self.sample(self.mid1, start - timedelta(hours=12), alkalinity_mg_l='100')
         found = trail.trail(self.t1, start, self.now)
         self.assertEqual([point.salinity_ppt for point in found.points], [10.0])
+        # (the rule is the hour's own: a conductivity typed earlier is never carried: review 9, R9-1)
 
     def test_an_hour_without_an_input_is_listed_not_guessed(self):
         start = self.now - timedelta(hours=2)

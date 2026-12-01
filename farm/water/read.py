@@ -1375,18 +1375,19 @@ class Context:
         if observation.get(parameters.SALINITY) is not None:
             return SalinityFound(observation.get(parameters.SALINITY), observation.until(parameters.SALINITY))
         point = observation.point
-        proof = self._salt_proof(observation)
+        assumed = self.assumed_salinity_at(point)            # asked once (the rule of fresh water's 0)
+        proof = self._salt_proof(observation, assumed)
         if parameters.SALINITY in observation.basis:
             basis = observation.basis[parameters.SALINITY]
             if basis.source == BasisSource.CONDUCTIVITY:          # stored from its conductivity (R6-1, R6-3)
-                source = CONDUCTIVITY_SAYS_SALT if self.assumed_salinity_at(point) is not None else FROM_CONDUCTIVITY
+                source = CONDUCTIVITY_SAYS_SALT if assumed is not None else FROM_CONDUCTIVITY
                 return SalinityFound(basis.value, freshness.fresh_until(parameters.SALINITY, basis.at or observation.at),
                                      source)
             if basis.source != BasisSource.FRESH_WATER:
                 if proof is not None and proof.in_row:            # the row's own conductivity, not what the door found
                     return proof.found
                 return SalinityFound(basis.value, freshness.fresh_until(parameters.SALINITY, basis.at or observation.at))
-            if self.assumed_salinity_at(point) == basis.value:
+            if assumed == basis.value:
                 return proof.found if proof is not None else SalinityFound(basis.value, None, FRESH_WATER_ASSUMED)
             # A 0 stored while its water was taken as fresh water with nothing added, salt added since: never taken
             # where salt is present (the owner's rule; review 4 of water-owner-keys, R4-6): the rule of today follows.
@@ -1403,19 +1404,18 @@ class Context:
             found = self.salinity.latest(place_key(where), observation.at, fresh)
             if found is not None and self.salinity.fresh(found, observation.at):
                 return SalinityFound(found.value, freshness.fresh_until(parameters.SALINITY, found.at, found.fresh_for))
-        assumed = self.assumed_salinity_at(point)
         if assumed is not None:
             return SalinityFound(assumed, None, FRESH_WATER_ASSUMED)
         found = self._from_conductivity(observation)
         return found if found is not None and found[0] is not None else SalinityFound(None, None, '')
 
-    def _salt_proof(self, observation):
+    def _salt_proof(self, observation, assumed):
         """The place's own conductivity (`_conductivity_found`) where it proves salt in a unit taken as fresh water
         (`taken_as_fresh`): PSS-78 at `SALT_LINE` or more, or beyond PSS-78's range (no salinity from it, and no fresh
         water's 0), as a SaltProof; None below the line, without one, or in sea, brackish or salted water, where a
         conductivity proves nothing new and the measured salinities keep their order (review 6, R6-1; review 7, R7-1,
         R7-3; review 8, R8-1)."""
-        if not self.taken_as_fresh(observation.point):
+        if assumed is None:                                   # not taken as fresh water (`taken_as_fresh`)
             return None
         found = self._conductivity_found(observation)
         if found is None:
@@ -2654,7 +2654,8 @@ def latest(points, now=None, at=None, own=None, units=()):
         # its chart, its calculator and its trail take too (review 8, R8-4); and a shown salinity of its own that its
         # own conductivity contradicts says so (R8-2).
         rule_input = ({CONDUCTIVITY_25: conductivity.value} if conductivity is not None and conductivity.value is not None
-                      and context.conductivity_serves(place, conductivity.sample, day) else {})
+                      and conductivity.origin in LIVE and context.conductivity_serves(place, conductivity.sample, day)
+                      else {})            # a typed one is looked up at its own time (`_conductivity_found`)
         point_water.salinity_rule = context.salinity_found(Observation(place, moment, Origin.MANUAL, rule_input))
         shown = resolved.get(parameters.SALINITY)
         if shown is not None and shown.value is not None and context.disagrees(

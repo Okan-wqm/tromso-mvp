@@ -412,6 +412,7 @@ class SeaAndSaltedKeepTheirOrderTests(SourcesCase):
         Tank.objects.filter(pk=self.t1.pk).update(water_type=Tank.WaterType.SALTWATER,
                                                   water_origin=Tank.WaterOrigin.SEAWATER)
         self.stock(self.t1)
+        self.limit(MG_L, critical_low='6.5', warning_low='7')
         self.on(self.mid1, self.value(SALINITY, 34.0, channel_no=7))
         sample = self.record(self.mid1, oxygen_saturation_pct='65.0', temperature_c='8.0', conductivity_25_us_cm='34100')
         self.assertEqual((sample.oxygen_basis_salinity_ppt, sample.oxygen_basis_salinity_source), (D('34.0'), 'sensor'))

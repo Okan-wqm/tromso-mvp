@@ -2,7 +2,8 @@
    the pane as the design console draws them (F:\dev\balik-notes\design-in, "Suderra Console.dc.html", Monitoring).
    Loaded by templates/monitoring/monitor.html AFTER monitor.css and only in the new look, and every rule is under
    html[data-ui="next"] besides: the classic look never reads a line of it (the same card read, the same fragment and
-   poll; a fitted card's markup is the classic one, byte for byte, and a card that flows is the design's card,
+   poll; a fitted card's markup is the classic one, byte for byte (but an empty unit's Big card, which says the unit
+   in the new look), and a card that flows is the design's card,
    templates/monitoring/_card_next.html, the classic card's frame and widgets laid out as the design lays them out).
    Tokens only: no colour, no raw font size, no radius.
 
@@ -20,7 +21,8 @@
    are. The desk's Small card is the design's, and so does NOT show what the design leaves out (owner, 2026-11-24): the
    flip link and the pH window (display: none: for a screen reader too), the second and later reasons but for "+N", and
    the end of a long name, source line or reason sentence (whole in their titles). All of it is on the pane's Big card
-   and on the wall. */
+   and on the wall. The Big card is the design's Big card ("the Big card" below), the pane stands beside the cards on a
+   wide desk ("the pane"). */
 
 /* ---- the state's glyph ------------------------------------------------------------------------------------------- */
 /* Which icon each state's shape is drawn as. The drawing itself (the mask, its paint) is in static/css/glyphs.css, beside
@@ -87,11 +89,127 @@ html[data-ui="next"] .monitor-card.is-open { outline: 2px solid var(--action); o
    border on a tile that does not start the row). */
 html[data-ui="next"] .is-fit .card-grid { padding-top: calc(var(--u) * .35); border-top: 1px solid var(--line-hair); }
 html[data-ui="next"] .is-fit .w-value + .w-value > dl { border-left-color: var(--line-hair); }
-/* The Big card's picture and its parts: the chart on the sheet in a hairline frame; what to dose, the other points
-   and the stock each in a hairline box (the design's three boxes under the values). */
-html[data-ui="next"] .is-fit .w-chart .monitor-chart-svg { outline: 1px solid var(--line-hair); outline-offset: .15em; }
-html[data-ui="next"] .is-fit :is(.w-dosing, .w-points, .w-stock) > section { padding: 0 .45em; border: 1px solid var(--line-hair); }
-html[data-ui="next"] .is-fit .w-water_table { border-top: 1px solid var(--line-hair); }
+
+/* ---- the Big card (a FULL-HEIGHT fitted card, data-fill: the Big screen, a board's Big card, the pane of the unit gone
+   into, a wall of them): the design's Big card ("Suderra Console", Monitoring, the Big card), on the classic card's
+   markup and in its unit (--u), so the slot rule, the pane's width and the wall's pages hold as they are. In the
+   template's reading order (the four first values, the chart, the water, the three boxes: owner decisions 10 to 12;
+   the design puts the chart first; the order stays the template's: what is read, what Tab visits and what is seen in
+   one order). Nothing here judges or counts: what the card is, the server says (data-fill, data-state, data-tiles, the
+   chart's in-co2, in-nh3, is-critical and is-old).
+   - the head over a hairline, the reasons under it, each with the state's glyph in the state's tone;
+   - the four first values as the design's tiles: hairline boxes side by side, sharing their lines;
+   - the chart on the sheet in a hairline frame; a region past a limit in the design's toxic tone (--zone-toxic), faint
+     while the water is not in it; the region the water is in hatched in the critical colour (the brief: toxic regions
+     in critical colours; the pattern is the page's, templates/monitoring/monitor.html), its border critical, the
+     water's mark critical, unless the mark is old: the last known position stays hollow and dashed (monitor.css); the
+     pH lines dashed;
+   - the water of the middle point as the design's tiles when the server says they fit (data-tiles: one column of at
+     most eight values in a place that holds two lines of four, monitoring/cards/render.py tiled), four to a line (two
+     on a card narrower than 30 rem: a phone): each its name, its figure in the display face beside its strip against
+     the limits, where it came from, and when it arrived with its age, whole (it wraps, never cut: review R1); the
+     table's head, wherever it stands, is for a screen reader. Else a row a value, as on the classic card;
+   - what to dose, the other points (each value with its age) and the stock: three hairline boxes with their names;
+   - an empty unit's card: the unit in four cells, then the chart's place saying there is no fish and the three boxes
+     (monitoring/_card_fit.html, render.shown: the new look's only). */
+html[data-ui="next"] .is-fit .w-chart .monitor-chart-svg { outline: 1px solid var(--line-hair); outline-offset: .15em; background-color: var(--surface-sheet); }
+html[data-ui="next"] .is-fit :is(.w-dosing, .w-points, .w-stock) > section { align-content: start; row-gap: 0; padding: .1em .45em; border: 1px solid var(--line-hair); background-color: var(--plate); }
+html[data-ui="next"] .monitor-card.is-fit[data-fill] > .monitor-card-head { padding-bottom: calc(var(--u) * .35); border-bottom: 1px solid var(--line-hair); }
+html[data-ui="next"] .monitor-card.is-fit[data-fill] > .monitor-card-line { padding-top: calc(var(--u) * .3); }
+/* (the fold, the region of reasons and the chart that gives way are both looks': static/css/monitor.css) */
+html[data-ui="next"] .monitor-card.is-fit[data-fill] > .monitor-cells { margin-top: calc(var(--u) * .45); padding: calc(var(--u) * .35) calc(var(--u) * .5); border: 1px solid var(--line-hair); }
+html[data-ui="next"] .monitor-card.is-fit[data-fill] .card-grid { column-gap: 0; padding-top: calc(var(--u) * .45); border-top: 0; }
+/* (a widget with a widget on its left keeps the gap the grid no longer has; the value tiles share their lines instead) */
+html[data-ui="next"] .monitor-card.is-fit[data-fill] .card-grid > .w:not(.gx-0, .w-value) { padding-left: calc(var(--u) * .4); }
+html[data-ui="next"] .monitor-card.is-fit[data-fill] .w-value > dl { height: 100%; padding: calc(var(--u) * .2) calc(var(--u) * .45); border: 1px solid var(--line-hair); background-color: var(--plate); }
+html[data-ui="next"] .monitor-card.is-fit[data-fill] .w-value:not(.gx-0) > dl { border-left-width: 0; }
+html[data-ui="next"] .monitor-card.is-fit[data-fill] .w-value dd b { font-family: var(--font-display); font-weight: 700; }
+/* (a narrow card: its head's right side, the water link, the flip link and the state, on a line of its own under the
+   code and the name, never over the code: review L4, at 390 px the icon lay over "01") */
+@container (max-width: 30rem) {
+  html[data-ui="next"] .monitor-card.is-fit[data-fill] > .monitor-card-head { grid-template-columns: auto minmax(0, 1fr); row-gap: calc(var(--u) * .9); }
+  html[data-ui="next"] .monitor-card.is-fit[data-fill] > .monitor-card-head > .monitor-card-state { grid-column: 1 / -1; flex-wrap: wrap; justify-content: flex-start; }
+}
+/* the chart: the regions past a limit in the toxic tone, faint; the one the water is in hatched in the critical colour */
+html[data-ui="next"] .is-fit .monitor-chart-svg :is(.chart-region-co2, .chart-region-nh3) { fill: var(--zone-toxic); fill-opacity: .6; }
+html[data-ui="next"] .is-fit .monitor-chart-svg.in-co2.is-critical .chart-region-co2,
+html[data-ui="next"] .is-fit .monitor-chart-svg.in-nh3.is-critical .chart-region-nh3 { fill: url(#monitor-hatch) var(--zone-toxic); fill-opacity: 1; opacity: 1; }
+html[data-ui="next"] .is-fit .monitor-chart-svg :is(.chart-name-co2, .chart-name-nh3) { fill: var(--crit-text); }
+html[data-ui="next"] .is-fit .monitor-chart-svg.is-critical:not(.is-old) .chart-water { fill: var(--crit); }
+html[data-ui="next"] .is-fit .monitor-chart-svg .chart-iso { stroke: var(--line-control); stroke-dasharray: 4 3; opacity: .7; }
+html[data-ui="next"] .is-fit .monitor-chart-svg .chart-iso.is-half { opacity: 1; }
+/* the hatch's own parts (the page's one pattern): the toxic tone and the critical colour's stripe */
+html[data-ui="next"] .monitor-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+html[data-ui="next"] .monitor-hatch-ground { fill: var(--zone-toxic); }
+html[data-ui="next"] .monitor-hatch-line { stroke: var(--crit); stroke-width: 2.5; }
+/* (a card narrower than 30 rem, a phone: the picture keeps the width at which the server's labels stand apart, a
+   desk's Big card's, and scrolls sideways in its own frame, a stop of the keyboard: _chart.html; review L4, at 390 px
+   "pH 8.25" lay over "pH 8.75" and the axis's name) */
+@container (max-width: 30rem) {
+  html[data-ui="next"] .is-fit[data-fill] .w-chart .monitor-chart:has(> svg) { overflow-x: auto; overflow-y: hidden; }
+  html[data-ui="next"] .is-fit[data-fill] .w-chart .monitor-chart > svg { flex: none; min-width: var(--fit-min); }
+}
+/* (a chart that cannot be drawn: the design's dashed box, its reason in it) */
+html[data-ui="next"] .is-fit .monitor-chart > [role="status"] { border: 1px dashed var(--line-control); background-color: transparent; }
+/* the water as the design's tiles, where the server says they fit */
+html[data-ui="next"] .is-fit[data-fill] .monitor-rows[data-tiles="4"] > [role="table"] {
+  position: relative; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: none;
+  grid-auto-rows: min-content; align-content: start; gap: 0; white-space: normal;
+  border-top: 1px solid var(--line-hair); border-left: 1px solid var(--line-hair);
+}
+@container (max-width: 30rem) {
+  html[data-ui="next"] .is-fit[data-fill] .monitor-rows[data-tiles="4"] > [role="table"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+html[data-ui="next"] .is-fit[data-fill] .monitor-rows[data-tiles="4"] > [role="table"] > [role="row"]:has(> [role="columnheader"]) {
+  position: absolute; display: block; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+html[data-ui="next"] .is-fit[data-fill] .monitor-rows[data-tiles="4"] > [role="table"] > [role="row"]:has(> [role="rowheader"]) {
+  display: grid; grid-template-columns: auto minmax(1.5em, 1fr); grid-template-areas: "name name" "figure strip" "source source" "arrived arrived";
+  align-content: start; align-items: center; gap: calc(var(--u) * .08) calc(var(--u) * .4); min-width: 0;
+  padding: calc(var(--u) * .2) calc(var(--u) * .45); border-right: 1px solid var(--line-hair); border-bottom: 1px solid var(--line-hair);
+  background-color: var(--plate);
+}
+html[data-ui="next"] .is-fit[data-fill] .monitor-rows[data-tiles="4"] [role="row"] > :is([role="rowheader"], [role="cell"]) {
+  min-width: 0; border-top: 0; line-height: 1.15; text-align: left; overflow-wrap: break-word;
+}
+html[data-ui="next"] .is-fit[data-fill] .monitor-rows[data-tiles="4"] [role="row"] > [role="rowheader"] { grid-area: name; }
+html[data-ui="next"] .is-fit[data-fill] .monitor-rows[data-tiles="4"] [role="row"] > b[role="cell"] {
+  grid-area: figure; font-family: var(--font-display); font-size: var(--fs-u-l); font-weight: 700; white-space: nowrap;
+}
+html[data-ui="next"] .is-fit[data-fill] .monitor-rows[data-tiles="4"] [role="row"] > span[role="cell"]:nth-of-type(2) { grid-area: strip; }
+html[data-ui="next"] .is-fit[data-fill] .monitor-rows[data-tiles="4"] [role="row"] > span[role="cell"]:nth-of-type(3) { grid-area: source; }
+html[data-ui="next"] .is-fit[data-fill] .monitor-rows[data-tiles="4"] [role="row"] > span[role="cell"]:nth-of-type(4) { grid-area: arrived; }
+/* the water's rows (not tiles): a table is as wide as its rows say, never narrower than its own cells (its frame scrolls
+   sideways on a narrow desk card: monitor.css) */
+html[data-ui="next"] .is-fit[data-fill] .monitor-rows:not([data-tiles]) > [role="table"] { min-width: max-content; }
+/* the other points: each point's age beside its name */
+html[data-ui="next"] .w-points section { column-gap: .5em; }
+/* (a point with no value: its first value's "no data" across the values' place; the others, the same words, are hidden:
+   _points.html) */
+html[data-ui="next"] .w-points section > .monitor-point-none { grid-column: 2 / -1; }
+html[data-ui="next"] .w-points section > span[hidden] { display: none; }
+/* (the code of a Big card: a box of its own type's height, so it never reaches past the card's edge on a wall) */
+html[data-ui="next"] .monitor-card.is-fit[data-fill] h3 a { display: inline-block; line-height: 1; }
+html[data-ui="next"] .monitor-point-head { display: flex; align-items: baseline; gap: .35em; min-width: 0; color: var(--text-3); }
+html[data-ui="next"] .monitor-point-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-ui="next"] .monitor-point-age { flex: none; color: var(--text-3); font-style: normal; white-space: nowrap; }
+html[data-ui="next"] .monitor-point-age.is-old { color: var(--text-1); font-weight: 600; }
+html[data-ui="next"] .monitor-point-age > .monitor-shape { width: .8em; height: .8em; margin-right: .15em; vertical-align: -.05em; }
+/* ---- every control of the cards, the pane and the band: a target of at least 44 px (the brief's), at every width and
+   in every place, without a length of the card's type changing: the link's own box, drawn around it by its ::after,
+   from its top down (never above the card's edge, which a fitted card clips), centred across it, over what follows it
+   (the water's tiles under the chart's switch), taking no room; 46 px, so a box between two pixels still holds 44. */
+html[data-ui="next"] :is(.monitor-card.is-fit :is(h3 a, .monitor-flip, .monitor-view a), .monitor-card.is-fit[data-fill] .monitor-water-link,
+                         .monitor-dock-close) { position: relative; }
+html[data-ui="next"] :is(.monitor-card.is-fit :is(h3 a, .monitor-flip, .monitor-view a), .monitor-card.is-fit[data-fill] .monitor-water-link,
+                         .monitor-dock-close)::after {
+  content: ""; position: absolute; z-index: 1; top: 0; left: 50%; width: max(100%, 46px); height: max(100%, 46px); transform: translateX(-50%);
+}
+/* (the band's switches of the cards and of the charts' view are rows of links that wrap on a phone, one under the
+   other: on the desk each link is a 44 px target itself, its own box, so no box lies over another's; a wall's band is
+   read, not touched, and keeps its size) */
+html[data-ui="next"]:not([data-wall]) .monitor-band :is(.monitor-modes > a, .monitor-view > a) { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+html[data-ui="next"]:not([data-wall]) .monitor-band .monitor-view { align-items: center; }
 
 /* ---- a card that flows (Simple, Detailed, Operator view, a farm's template without a measure) ----------------------
    The design's card (templates/monitoring/_card_next.html: the same frame and widgets as the classic card, laid out as
@@ -223,8 +341,11 @@ html[data-ui="next"] .is-next .monitor-flip { flex: none; font-weight: 600; whit
    saturation and the bound's "no recent data" were cut; the page test holds each of them). The pH window is not in the
    design's Small card: it stays in the markup (the parity of facts) and is shown on the wall, in the pane's Big card
    (the Deffeyes chart it is a slice of) and on the Big screen. On a wall the card is the fitted one (its cell's size). */
-html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .is-fit:not([data-fill])) {
-  --card-min: 22em; grid-template-rows: auto; grid-auto-rows: 11.5em; align-items: stretch;
+/* (the Small card's one height, in one place: a grid of Small cards alone is rows of it, and on a grid that mixes it
+   with other cards a Small card keeps it, below) */
+html[data-ui="next"]:not([data-wall]) .monitor-grid { --small-h: 11.5em; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .is-fit:not([data-fill])):not(:has(> .monitor-card:not(.is-fit:not([data-fill])))) {
+  --card-min: 22em; grid-template-rows: auto; grid-auto-rows: var(--small-h); align-items: stretch;
 }
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit:not([data-fill]) {
   display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0; overflow: hidden;
@@ -245,13 +366,13 @@ html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .
 }
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-card-line .monitor-water-link { align-self: flex-start; margin-left: auto; }
 /* a value's label: its name and "old" on the first line, the oxygen's saturation on the second ("· 71.5 %": its dot
-   ties it to the name above), two lines in every cell, so every card keeps its one size */
+   ties it to the name above), two lines in every cell, so every card keeps its one size; the name is never cut: "old"
+   goes to the second line where the first cannot hold it, and the saturation then gives way whole (REVIEW-FINAL-4 F4-5) */
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value dt {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1lh 1lh; column-gap: .3em; align-items: baseline;
+  display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 .3em; height: 2lh; max-height: 2lh;
 }
-html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value dt > .monitor-label { grid-area: 1 / 1; }
-html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value dt > [data-old] { grid-area: 1 / 2; }
-html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value dt > .monitor-beside { grid-area: 2 / 1 / 3 / 3; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value dt > * { height: 1lh; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value dt > .monitor-beside { flex-basis: 100%; }
 /* the cells: four in a row under one hairline, whatever the card's width (a card narrower than 30 rem would stack them) */
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) :is(.card-grid, .monitor-cells) { align-self: stretch; margin-top: .3em; padding-top: .3em; border-top: 1px solid var(--line-hair); }
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .card-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); grid-auto-rows: 0; gap: 0; }
@@ -260,31 +381,58 @@ html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value > dl { container-type: inline-size; padding-right: .3em; }
 /* a figure is never cut: its size follows its cell's width (the cell is a container), never under the card's words */
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value dd b { font-size: max(1em, min(1.6em, 27cqi)); }
-html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value dd > span { overflow: visible; white-space: normal; }
+/* (never the line under the figure: its own source gives way to a decided value there, REVIEW-FINAL-3 F3-1) */
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value dd:not(.monitor-under) > span { overflow: visible; white-space: normal; }
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* ---- the Big card on the desk page: every one the same size, its template's own proportion (the pane's look) ------
-   As in the pane and on a wall: the card at the proportion of its measure, every length a step of the unit its width
-   gives (never under the 14 px floor: a narrow window scrolls the card in its cell rather than shrink its type), the
-   template's rows sharing its height. An empty unit's card is as large as the others. */
-/* (from a desk width up: on a phone the card flows in its column and its rows scroll in their own frame) */
-@media (min-width: 1100px) {
-  html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] {
-    container-type: size; display: flex; flex-direction: column; overflow: hidden;
-    aspect-ratio: var(--mw) / var(--mh); min-width: 0;
-  }
-  html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] > * { --u: max(14px, min(calc(100cqi / var(--mw)), calc(100cqh / var(--mh)))); flex: none; }
-  html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .card-grid { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(var(--gr), minmax(0, 1fr)); grid-auto-rows: 0; }
-  html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .card-grid > .w { grid-column: calc(var(--x) + 1) / span var(--w); grid-row: calc(var(--y) + 1) / span var(--h); }
-}
-html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .is-fit[data-fill]) { align-items: start; }
 
 /* ---- the cards that flow (Simple, Detailed, Operator view) on the desk page: one size for all of them, the tallest
    card's (rows of one fraction each, sized to the longest card: nothing of a longer card is cut, a shorter one is as
    tall as it), wherever they stand side by side. On a phone (one column) each card is as tall as what it says: an empty
    unit's card the height of the longest one would be a screen of nothing to scroll past. */
 @media (min-width: 640px) {
-  html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .monitor-card:not(.is-fit)) { grid-template-rows: auto; grid-auto-rows: 1fr; align-items: stretch; }
+  html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .monitor-card:not(.is-fit)):not(:has(> .is-fit)) { grid-template-rows: auto; grid-auto-rows: 1fr; align-items: stretch; }
+}
+
+/* ---- a grid with Big cards, or one that mixes kinds of card, on the desk page (the Big screen; a board of Small cards
+   with Big ones or with cards that flow, Simple, Detailed, Operator view): ONE rule, at every width (review 2, N8:
+   below 640 px the Small rows of 11.5em put a card that flows over the cards under it, above 640 px a row of one
+   fraction stretched the Small cards). The design's desk: two Big cards to a row at 1440 px. A Big card's unit
+   is never under the 14 px floor (its smallest text 11 px), and two cards of 1440 px are narrower than the template's
+   measure at that unit (48 units: 672 px), so the desk does not hold a card to its measure's proportion (its rows
+   would share a height its words do not fit: review of the Big card, 2026-11-27, the dosing box ran into the foot).
+   - the grid: columns of at least the fitted cards' least width (monitor.css --fit-min; a Small card on such a board
+     is as wide), its rows each as high as their own cards (never a row of Small cards as tall as a Big one, never a
+     Big card or a card that flows squeezed into a Small card's row: review H2);
+   - a Big card of a stocked unit and a card that flows are as tall as the tallest of their row (the cards of a row one
+     size, their feet level); an empty unit's Big card and a Small card take their own height at the top of the row
+     (the Small card its one size);
+   - in the card the template's columns, rows and spans (a farm's own full-height template keeps its shape: review L3),
+     each row as high as what it says, one space between them; the chart at the proportion of its place on the
+     template (from the card's own measure, mw x mh, and the place's columns and rows: no number of the sheet's own);
+     below 30 rem of card (a phone) one column in reading order.
+   The pane and the wall keep the card FITTED to its cell (monitor.css: the slot rule, the pane's width, the wall's
+   pages). */
+html[data-ui="next"]:not([data-wall]) .monitor-grid:is(:has(> .is-fit[data-fill]), :has(> .is-fit):has(> .monitor-card:not(.is-fit))) {
+  --card-min: var(--fit-min); grid-template-rows: auto; grid-auto-rows: auto; align-items: start;
+}
+html[data-ui="next"]:not([data-wall]) .monitor-grid:is(:has(> .is-fit[data-fill]), :has(> .is-fit):has(> .monitor-card:not(.is-fit))) > .is-fit:not([data-fill]) { height: var(--small-h); }
+html[data-ui="next"]:not([data-wall]) .monitor-grid:is(:has(> .is-fit[data-fill]), :has(> .is-fit):has(> .monitor-card:not(.is-fit))) > :is(.monitor-card:not(.is-fit), .is-fit[data-fill]:not([data-state="empty"])) { align-self: stretch; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] { display: flex; flex-direction: column; min-width: 0; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] > * { --u: max(14px, min(calc(100cqi / var(--mw)), 30px)); flex: none; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .card-grid { flex: 1 0 auto; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: auto; row-gap: 0; align-content: start; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .card-grid > .w { grid-column: calc(var(--x) + 1) / span var(--w); grid-row: calc(var(--y) + 1) / span var(--h); min-height: auto; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .card-grid > .w:not(.gy-0) { padding-top: calc(var(--u) * .45); }
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .w-chart :is(.monitor-chart-svg, .monitor-chart > [role="status"]) {
+  flex: none; height: auto; aspect-ratio: calc(var(--w) * var(--mw)) / calc(var(--h) * var(--mh) * 12 / var(--gr));
+}
+/* (each other point its name over its values: the box's width is the template's, the names whole) */
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .w-points > section { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: .6em; height: auto; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .w-points > section > :is(h4, span:not([title])) { flex-basis: 100%; overflow: visible; white-space: normal; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .w-points > section > span[title] { flex: 1 1 0; text-align: left; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] > .monitor-card-basis { margin-top: auto; overflow: visible; white-space: normal; }
+@container (max-width: 30rem) {
+  html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .card-grid { grid-template-columns: minmax(0, 1fr); }
+  html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .card-grid > .w { grid-column: 1; grid-row: auto; }
 }
 
 /* ---- the toolbar (the design's): the search first, the filters with their names for a screen reader only (each
@@ -321,6 +469,28 @@ html[data-ui="next"] .monitor-dock .monitor-dock-bar { font-family: var(--font-d
 html[data-ui="next"] .monitor-dock .monitor-dock-bar { align-items: center; color: var(--text-2); }
 html[data-ui="next"] .monitor-dock .monitor-dock-close { padding: .2em .7em; border: 1px solid var(--line-control); background: var(--plate); font-family: var(--font-display); }
 html[data-ui="next"] .monitor-dock .monitor-dock-close:is(:hover, :focus-visible) { background: var(--surface-sunken); text-decoration: none; }
+/* On the desk page Close is a target of the brief's 44 px (a wall keeps its band's size: it is read, not touched). */
+html[data-ui="next"]:not([data-wall]) .monitor-dock .monitor-dock-close { display: inline-flex; align-items: center; justify-content: center; gap: .35em; min-width: 44px; min-height: 44px; }
+/* BESIDE the overview, as the design's "Focus · the big card beside the overview": on a desk wide enough for a readable
+   Big card (its unit never under 14 px: the card's own least width, monitor.css "the dock") and a column of Small cards
+   beside it, the page's content is two columns while a pane is open: the cards on the left, the pane on the right at
+   five twelfths (never narrower than its card), its top level with the cards' (not held in sight while they scroll, as
+   the design's is: a Big card at its least unit is higher than a 900 px window, and a pane that sticks would hide its
+   foot). The pane stays first in the page (what the person asked for: read first, Tab first); a narrower window keeps
+   it above the cards, as before. A wall docks it itself (monitor.css, frontend/wall.ts). */
+@media (min-width: 1400px) {
+  html[data-ui="next"]:not([data-wall]) .content:has(> .monitor-dock > .monitor-window) {
+    display: grid; grid-template-columns: minmax(0, 7fr) minmax(min-content, 5fr); grid-auto-flow: row dense; align-content: start;
+  }
+  html[data-ui="next"]:not([data-wall]) .content:has(> .monitor-dock > .monitor-window) > * { grid-column: 1 / -1; }
+  html[data-ui="next"]:not([data-wall]) .content:has(> .monitor-dock > .monitor-window) > .monitor-grid { grid-column: 1; }
+  html[data-ui="next"]:not([data-wall]) .content:has(> .monitor-dock > .monitor-window) > .monitor-dock {
+    grid-column: 2; align-self: start; margin: 0;
+  }
+  html[data-ui="next"]:not([data-wall]) .content > .monitor-dock > .monitor-window { max-width: none; }
+  /* (its body lets the card's least width reach the column: the column is never narrower than the card) */
+  html[data-ui="next"]:not([data-wall]) .content > .monitor-dock .monitor-window-body { overflow: visible; }
+}
 /* The page's two wall buttons (leave the wall, full screen) on a wall: square, outlined, on the plate. */
 html[data-ui="next"][data-wall] .monitor-actions .button { border: 1px solid var(--line-control); background: var(--plate); }
 
@@ -329,4 +499,15 @@ html[data-ui="next"][data-wall] .monitor-actions .button { border: 1px solid var
   /* the edge of a critical or a warning card as wide as the classic look's in high contrast */
   html[data-ui="next"] :is(.monitor-critical, .monitor-warning) { border-left-width: 10px; }
   html[data-ui="next"] .monitor-blind > .monitor-card-head::before { display: none; }
+  /* the chart's regions and mark as the classic look draws them in high contrast (monitor.css): a region the system's
+     ground with its text colour's edge, the region the water is in hatched in the text colour, the mark the text
+     colour, hollow when it is old (review M1: the new look's tones must not win over these) */
+  html[data-ui="next"] .is-fit .monitor-chart-svg .chart-region { forced-color-adjust: none; fill: Canvas; fill-opacity: 1; stroke: CanvasText; }
+  html[data-ui="next"] .is-fit .monitor-chart-svg.in-co2.is-critical .chart-region-co2,
+  html[data-ui="next"] .is-fit .monitor-chart-svg.in-nh3.is-critical .chart-region-nh3 { fill: url(#monitor-hatch) Canvas; }
+  html[data-ui="next"] .monitor-hatch-ground { forced-color-adjust: none; fill: Canvas; }
+  html[data-ui="next"] .monitor-hatch-line { forced-color-adjust: none; stroke: CanvasText; }
+  html[data-ui="next"] .is-fit .monitor-chart-svg .chart-water,
+  html[data-ui="next"] .is-fit .monitor-chart-svg.is-critical:not(.is-old) .chart-water { forced-color-adjust: none; fill: CanvasText; stroke: Canvas; }
+  html[data-ui="next"] .is-fit .monitor-chart-svg.is-old .chart-water { fill: Canvas; stroke: CanvasText; }
 }

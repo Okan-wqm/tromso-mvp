@@ -187,3 +187,39 @@ def source(reading, now=None):
         return None
     # Translators: how old a value is, e.g. "12 s ago", "2 days ago".
     return {'origin': water_read.origin_text(reading), 'age': _('%(age)s ago') % {'age': short_age(reading.at, now or None)}}
+
+
+class Decided:
+    """The fresh value that decided a reading's status where it is not the value the reading shows (the worst fresh
+    value decides the status: owner's P2, farm.water.read.worst_fresh): its figure, where it came from in ONE word
+    (sample, sensor, calc.), its point where that is not the reading's own, the status it decided, and the shown
+    value's OWN status (the judgement worst_fresh found on it before the deciding value overwrote it, `own_judged`:
+    through the oxygen's other unit and "cannot be evaluated" too), so the shown figure never wears a colour that is
+    not its own. What a monitoring card's tile (the owner's decision of 2026-11-29, TT-01: "worst 5.00 · sample") and the
+    unit's drawer (REVIEW-FINAL-2 N1) both say: one rule."""
+
+    def __init__(self, figure, source, place, status, own):
+        self.figure, self.source, self.place, self.status, self.own = figure, source, place, status, own
+
+
+def decided(reading):
+    """The Decided of a reading whose status another fresh value decided (`Reading.worse`), else None (never where the
+    shown value is itself the worst: then there is no `worse`)."""
+    worse = getattr(reading, 'worse', None) if reading is not None else None
+    if worse is None or worse.value is None:
+        return None
+    if getattr(worse, 'derived', False):
+        said = _('calc.')
+    else:
+        said = _('sample') if getattr(worse.sample, 'sample', None) is not None else _('sensor')
+    place = str(worse.point) if worse.point is not None and worse.point != reading.point else ''
+    # (its own judgement as worst_fresh found it before the deciding value overwrote it: one source, through the
+    # oxygen's other unit and "cannot be evaluated" too; REVIEW-FINAL-3 F3-4)
+    own = getattr(reading, 'own_judged', '') or str(Status.OK)
+    return Decided(reading_figure(worse), said, place, str(reading.status), own)
+
+
+@register.filter(name='decided')
+def decided_filter(reading):
+    """{% with d=reading|decided %}: the Decided of a reading, or None."""
+    return decided(reading)

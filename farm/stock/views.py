@@ -239,6 +239,9 @@ def _drawer(request, unit, stock, feeding, params):
         **water_views.drawer(request, unit),
         **harvest_views.drawer(request, unit, stock),
         **health_views.drawer(request, unit, page_url(params, unit=str(unit.pk))),
+        # every alert the unit's monitoring card counts for this person, by the card's own rule: the drawer the card's "N
+        # more alerts" opens heads with them, outside the Water section (REVIEW-FINAL-3 F3-2, REVIEW-FINAL-4 F4-4)
+        'drawer_alerts': _card_alerts(request, unit),
         'feeding': feeding,
         # Each batch with its feed and FCR (read.figures keeps the order of the stock's shares; None: no feeding rights).
         'batch_rows': list(zip(stock.shares, feeding.shares if feeding else [None] * len(stock.shares)))
@@ -254,6 +257,12 @@ def _drawer(request, unit, stock, feeding, params):
         'takes_fish': open_to_fish,
         'edit_unit_url': reverse('farm:tank_edit', args=[unit.pk]) if request.user.has_perm('farm.change_tank') else '',
     }
+
+
+def _card_alerts(request, unit):
+    """[(state key, reason)] the unit's card says to this person, None when they could not be read."""
+    from monitoring import read as monitoring_read      # (monitoring reads farm: never imported at farm's load)
+    return monitoring_read.card_reasons(unit, request.user)
 
 
 def _ration_rows(stock, feeding):

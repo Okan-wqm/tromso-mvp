@@ -7252,13 +7252,22 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   box, the withdrawal guard's question and a refused save (422, the reasons on their fields) are the form's. A weighing's
   estimate is drawn again as it is typed: the island posts a draft (`_draft`) and the view draws the page again with the
   estimate, saving nothing; the changed field has the focus again (`focus`, the draft marker's value when it names a
-  field, for every record form). No draft starts while a press is on its way (`ServerForm`, `sendDraft`): a submit
-  button pressed (pointerdown, before the focus leaves the field) or Enter in a field marks the form, and the press is
-  sent with what was typed, never raced by a draft (Gecko refuses a second submission while the first loads; held by the
-  browser tests in Chrome and in Firefox). While a draft loads only the body's controls take no typing, never a submit
-  button or Cancel, the submit stays on, and a polite status line says "Updating…" (a dialog's `updating`); they open
-  again only when no draft load is pending: a page back from history, or Esc, which stops the load first. Esc also stops
-  a save, so a stopped save is not busy for good. The classic dialog stays for an X-Modal request, where the
+  field, for every record form). No draft starts while a press is on its way (`ServerForm`, `sendDraft`): the primary
+  button or a finger pressed on a submit button (pointerdown, before the focus leaves the field) or Enter in a field
+  (not while composing) marks the form until the press's own click (a tap's comes after the touch ends) or Enter's keyup,
+  with fallbacks (a pointer cancelled, a pointer released with no click within 300 ms, an Enter with no keyup within a
+  second); a draft held meanwhile is sent only if the press sent nothing. A Save pressed while a draft started earlier is
+  still loading wins too: its submit takes the draft's marker away, and Chrome and Firefox both send the save (the
+  browser test's server answers a draft two seconds late). Review 3's premise, that Gecko refuses a second submission
+  while the first loads, did not show in Firefox as Playwright drives it (WebDriver BiDi), so the press mark is hardening
+  that keeps a press from racing a draft in any engine, not a fix of a measured Firefox loss. While a draft loads only the
+  body's controls take no typing, never a submit button or Cancel, the submit stays on, and a polite status line after
+  the buttons says "Updating…" (a dialog's `updating`); they open again only when no draft load is pending: a page back
+  from history, or Esc, which stops the load first. Esc also stops a save; then an alert says it may already be recorded
+  and to check the list before saving again (a dialog's `stopped`), and a create's one-time token (the dialogs' `token`,
+  farm.stock.services AlreadyRecorded) records a second press once anyway. The browser tests press as people do (held
+  150 ms, dragged off the button, a tap in a phone's order, Esc while a draft really loads), and each part of the gate
+  is pinned by a mutation that turns its test red. The classic dialog stays for an X-Modal request, where the
   dialog has no form (a unit without fish to record, an experiment no longer a draft), and for a form or rows with a
   widget the island does not draw (one check in `core.dialogs.page`, before any builder). In the new look no link opens the classic dialog:
   `frontend/components.ts` does not set it up at all when the page is `data-ui="next"`, so a classic `data-modal` link

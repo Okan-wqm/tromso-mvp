@@ -221,15 +221,46 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
                   return Boolean(over && over.bottom <= series.getBoundingClientRect().bottom + 1);
                 }), `the plot of "${chart.label}" stays in its frame`);
                 assert.equal(await frame.locator('.ui-chart-key').count(), chart.keys.length, `the keys of "${chart.label}"`);
-                // a quantity x axis (a weight on an arcsinh scale) labels no tick over another (P2-3): its labels as
-                // drawn, each [left, right] px, said on the plot by SeriesChart
+                // a quantity x axis (a weight on an arcsinh scale) labels its ticks so they are read (P2-3, P3-5): read
+                // from the pixels drawn, not from what chose them. Under the plot, the dark ink of the tick labels (the
+                // gridlines and ticks are lighter) falls into runs, one per label; labels run together make a run wider
+                // than any one label. At least two, none wider than 48 px, and one in the right third of the plot (the
+                // top of the range, where the bands are, is labelled).
                 if (chart.axis.kind === 'quantity') {
-                  const plot = frame.locator('.ui-series-plot[data-x-labels]').first();
-                  await plot.waitFor();
-                  const labels = JSON.parse((await plot.getAttribute('data-x-labels')) ?? '[]') as [number, number][];
-                  assert.ok(labels.length >= 2, `"${chart.label}" labels its x axis: ${JSON.stringify(labels)}`);
-                  labels.slice(1).forEach(([left], index) => assert.ok(left >= (labels[index]?.[1] ?? 0) + 4,
-                    `"${chart.label}": x labels overlap at ${width} px: ${JSON.stringify(labels)}`));
+                  const found = await frame.locator('.ui-series-plot').first().evaluate((plot) => {
+                    const canvas = plot.querySelector('canvas');
+                    const over = plot.querySelector('.u-over');
+                    const context = canvas?.getContext('2d');
+                    if (!canvas || !over || !context) return null;
+                    const box = canvas.getBoundingClientRect();
+                    const area = over.getBoundingClientRect();
+                    const scale = canvas.width / box.width;
+                    const top = Math.round((area.bottom - box.top + 6) * scale);
+                    const rows = Math.round(22 * scale);
+                    const { data, width: across } = context.getImageData(0, top, canvas.width, rows);
+                    const inked = Array.from({ length: across }, (_, x) => {
+                      for (let y = 0; y < rows; y += 1) {
+                        const at = (y * across + x) * 4;
+                        const lum = 0.2126 * (data[at] ?? 255) + 0.7152 * (data[at + 1] ?? 255) + 0.0722 * (data[at + 2] ?? 255);
+                        if ((data[at + 3] ?? 0) > 128 && lum < 150) return true;
+                      }
+                      return false;
+                    });
+                    const runs: [number, number][] = [];
+                    inked.forEach((ink, x) => {
+                      if (!ink) return;
+                      const last = runs.at(-1);
+                      if (last && x - last[1] <= 3 * scale) last[1] = x;
+                      else runs.push([x, x]);
+                    });
+                    return { runs: runs.map(([from, to]) => [Math.round(from / scale), Math.round(to / scale)] as [number, number]),
+                      right: Math.round(area.left - box.left + (area.width * 2) / 3) };
+                  });
+                  assert.ok(found, `"${chart.label}" is drawn on a canvas`);
+                  const said = `"${chart.label}" at ${width} px: label runs ${JSON.stringify(found.runs)}`;
+                  assert.ok(found.runs.length >= 2, `${said}: its x axis is labelled`);
+                  assert.ok(found.runs.every(([from, to]) => to - from <= 48), `${said}: labels run into one another`);
+                  assert.ok(found.runs.some(([from, to]) => (from + to) / 2 >= found.right), `${said}: nothing labelled in the right third`);
                 }
               } else {
                 assert.equal((await frame.locator('.ui-chart-empty').textContent())?.trim(), chart.empty, `"${chart.label}" says it is empty`);

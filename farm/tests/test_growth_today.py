@@ -67,9 +67,11 @@ class TodayTests(SimpleTestCase):
         self.assertEqual([(point.day.day, point.weight_g, point.feed) for point in curve.points], [
             (30, D(110), 'small'), (1, D(121), 'small'), (2, D('133.1'), 'large'), (3, D('133.1'), None)])
 
-    def test_at_the_target_already_nothing_is_planned_without_a_margin(self):
+    def test_at_the_target_already_today_is_still_fed_without_a_margin(self):
+        # REVIEW-3 P3-3: the fish are fed today whatever they weigh; reached today, nothing planned after it
         curve = plan(weight_g='130', target_g='121', today_kg='5')
-        self.assertEqual((curve.reached, curve.points, curve.start), (TODAY, (), TODAY))
+        self.assertEqual((curve.reached, curve.start, curve.horizon), (TODAY, TODAY, False))
+        self.assertEqual([(point.day, point.feed_kg) for point in curve.points], [(TODAY, D(5))])
 
     def test_at_the_target_already_the_margin_feeds_today_and_its_days(self):
         # today what is left (5 kg), then two days of the whole ration: today and the margin's two days

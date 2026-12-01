@@ -110,20 +110,39 @@ test('a quantity axis labels no tick below its lowest value (no weight under 0 g
 test('a log-like axis labels 1, 2 and 5 times a power of ten only, and none over another', () => {
   // P2-3: uPlot splits an arcsinh axis at every 1–9 × 10ⁿ; labelled, they ran into one another ("5.06.07.08.09.010.0").
   // Their gridlines stay; a label is '' where it would not be read.
+  const log = { logLike: true };
   const splits = [null, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 200];
   const texts = splits.map((split) => (split === null ? '' : String(split)));
   const wide = splits.map((_split, index) => index * 100);              // plenty of room: every 1, 2, 5 labelled
-  assert.deepEqual(spacedLabels(splits, texts, wide, texts.map(() => 20)),
+  assert.deepEqual(spacedLabels(splits, texts, wide, texts.map(() => 20), log),
     ['', '0', '1', '2', '', '', '5', '', '', '', '', '10', '20', '', '', '50', '', '', '', '', '100', '200']);
-  // crowded: 10 px apart, labels 24 px wide with 8 px between: one in four at most, never two closer than 32 px
+  // crowded: 10 px apart, labels 24 px wide with 8 px between: never two closer than 32 px, the top always labelled
   const near = splits.map((_split, index) => index * 10);
-  const shown = spacedLabels(splits, texts, near, texts.map(() => 24));
+  const shown = spacedLabels(splits, texts, near, texts.map(() => 24), log);
   const at = shown.flatMap((text, index) => (text ? [near[index]] : []));
   assert.ok(at.length >= 3, shown.join('|'));
-  at.slice(1).forEach((x, index) => assert.ok(x - at[index] >= 32, `${at[index]} → ${x}`));
+  at.slice(1).forEach((x, index) => assert.ok(x - (at[index] ?? 0) >= 32, `${at[index]} → ${x}`));
+  assert.equal(shown.at(-1), '200');
   // where uPlot gives no position yet, the 1, 2 and 5 are labelled as they are
-  assert.deepEqual(spacedLabels([1, 3, 5], ['1', '3', '5'], [NaN, NaN, NaN], [9, 9, 9]), ['1', '', '5']);
-  assert.deepEqual(spacedLabels([0.2, 0.25, 0.5], ['0.2', '0.25', '0.5'], [0, 50, 100], [9, 9, 9]), ['0.2', '', '0.5']);
+  assert.deepEqual(spacedLabels([1, 3, 5], ['1', '3', '5'], [NaN, NaN, NaN], [9, 9, 9], log), ['1', '', '5']);
+  assert.deepEqual(spacedLabels([0.2, 0.25, 0.5], ['0.2', '0.25', '0.5'], [0, 50, 100], [9, 9, 9], log), ['0.2', '', '0.5']);
+});
+
+test('a crowded log-like axis keeps the top of its range, then the decades, then the 5s and 2s (P3-5)', () => {
+  // a phone: the weights of the bands (50–200 g) at the right of the axis keep their labels; 30 px labels, 8 px apart
+  const splits = [0, 1, 2, 5, 10, 20, 50, 100];
+  const texts = splits.map(String);
+  assert.deepEqual(spacedLabels(splits, texts, [0, 40, 60, 90, 120, 160, 200, 230], texts.map(() => 30), { logLike: true }),
+    ['0', '1', '', '', '10', '20', '', '100']);
+});
+
+test('a linear quantity axis labels its own splits, whatever they are, none over another (P3-5)', () => {
+  const splits = [120, 140, 160, 180];
+  const texts = splits.map(String);
+  assert.deepEqual(spacedLabels(splits, texts, [0, 100, 200, 300], [30, 30, 30, 30]), texts);
+  assert.deepEqual(spacedLabels(splits, texts, [NaN, NaN, NaN, NaN], [30, 30, 30, 30]), texts);
+  // crowded: the top and the bottom of the range first
+  assert.deepEqual(spacedLabels([0, 10, 20, 30], ['0', '10', '20', '30'], [0, 20, 40, 60], [30, 30, 30, 30]), ['0', '', '', '30']);
 });
 
 test('a plan of whole days reads its day in the readout, never a time of it', () => {

@@ -293,6 +293,24 @@ class GrowthPlanTests(PlanTestCase):
         with self.assertRaises(ValueError):
             forecast._ahead(None, self.t1, self.batch, self.today, D('60'), 10000, None, 3, self.today, estimate=None)
 
+    def test_fish_at_the_target_already_are_still_fed_today(self):
+        # REVIEW-3 P3-3: 60.8 g against a 60 g target: reached today, and today's ration (6.08 kg, nothing recorded
+        # today) is still planned, with or without a margin, so the feed plan never loses today's need. The pages say
+        # the fish are at the target already.
+        self.set_target('60')
+        share = stock_read.stock_of([self.t1])[self.t1.pk].counted[0]
+        key = (self.t1.pk, self.batch.pk)
+        for margin in (0, 2):
+            found = forecast.forecasts([(self.t1, share)], {self.batch.pk: D('60')}, beyond_days=margin)[key]
+            self.assertEqual((found.day, found.at_target_already, len(found.curve.points)),
+                             (self.today, True, 1 + margin))
+            self.assertEqual((found.curve.points[0].day, found.curve.points[0].feed_kg), (self.today, D('6.08')))
+        said = self.row()['forecast_said']
+        self.assertEqual((said['reached_already'], said['lines']), (True, []))
+        batch = props_of(self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk, 'ui': 'next'})
+                         .content.decode(), 'list-page')
+        self.assertEqual(batch['table']['rows'][0]['cells']['feed']['sub'][0], 'at the target already: today only')
+
     def test_both_looks_draw_the_same_growth_plan(self):
         self.set_target('62')
         classic = self.client.get(self.growth_url(), {'ui': 'classic'})
@@ -554,6 +572,31 @@ class TemperatureProfileTests(PlanTestCase):
         self.assign_profile(hall, unit=self.t1)
         self.assign_profile(planned, batch=self.batch)
         return hall, planned
+
+    def test_with_a_profile_and_a_measured_temperature_today_is_the_meal_boards_day(self):
+        # REVIEW-3 P3-1, the common farm: T-01 has Hall A and a thermometer, 10 °C two hours ago. Today is the meal board's
+        # day, read at the unit's measured temperature: 10 °C, SFR 1 %, 40 g × 1 % × 6,000 fish = 2.4 kg (the profile
+        # would say 10.8 °C and 3.36 kg); its row says that temperature and its source, never the profile's. From tomorrow
+        # the profile rules (decision 17): 10 + 0.02 × 40.4 = 10.808 °C, SFR 1.404 %, 40.4 × 0.01404 = 0.567216 g a fish,
+        # 3.403296 kg → 40.967216 g, 245.803296 kg; feed to date 5.803296 kg.
+        self.profiles()
+        ProtocolTestCase.water(self, '10')
+        rows = self.file(unit=self.t1)
+        self.assertEqual(rows[2], [self.today.isoformat(), '40.4000', '6000', '242.400', '2.400', '2.400', '2.400',
+                                   '0.000', '1.000', '1.000', '0.00', '10.0', 'measured, held', '', 'planned'])
+        self.assertEqual(rows[3], [self.day(-1).isoformat(), '40.9672', '6000', '245.803', '3.403', '5.803', '3.403',
+                                   '0.000', '1.000', '1.000', '0.00', '10.8', 'Hall A', '', 'planned'])
+        # the meal board's ration of today is the same 2.4 kg
+        board = feeding_read.project([self.t1.pk], [(self.t1.pk, self.today)]).days[(self.t1.pk, self.today)]
+        self.assertEqual(round(board.production[0].ration_kg, 6), D('2.4'))
+        # the page says why tomorrow's ration differs; the list still names the profile the days ahead read
+        page = self.client.get(self.growth_url(self.t1))
+        self.assertContains(page, 'Today at the unit’s measured temperature, as the meal board feeds it; from tomorrow, '
+                                  'the temperature profile’s.')
+        self.set_target('41.5')
+        self.assertIn('on the temperature profile Hall A',
+                      ' '.join(self.client.get(reverse('farm:productionplan_list'), {'ui': 'classic'})
+                               .context['objects'][0]['forecast_said']['lines']))
 
     def test_after_a_grading_each_part_follows_its_own_profile_by_hand(self):
         # Proves decisions 15 (a profile made in both looks), 16 (assigned to a unit and to a batch, the most specific

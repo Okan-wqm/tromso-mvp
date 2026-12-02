@@ -194,8 +194,9 @@ def _state_tile(each, now):
         sub = _('Sensor alarm events')
         status = 'critical' if each.get('critical') else ('warning' if count else None)
     elif key == 'kept_lost':
-        # a gap in the readings no broker fills: critical until a person acknowledges it, as the heartbeat fails until
-        # then (REVIEW-followups-2 F2-1); never cleared by the clock
+        # a gap in the readings no broker fills: critical until a person acknowledges it, as the heartbeat's kept-loss
+        # check (or, without one, the heartbeat) fails until then (REVIEW-followups-2 F2-1, REVIEW-followups-4 F4-4);
+        # never cleared by the clock
         status = 'critical' if each.get('unacknowledged') else None
     elif key in ('stale', 'dead', 'qos0', 'refused', 'unplaced'):
         status = 'warning' if count and key != 'unplaced' else None

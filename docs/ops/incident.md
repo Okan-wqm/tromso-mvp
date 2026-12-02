@@ -40,8 +40,14 @@ and the temporary admin deactivated. A break-glass key found in daily use is an 
 - [ ] Messages lost while only the ingest held them (the heartbeat's `kept loss:` line, or its own monitor check, and the Sensors overview's tile): its log
       names each loss and when (`dc logs ingest | grep kept_lost`). Note the gap in the readings for the farm's record,
       then acknowledge the total (the tile's page, Connections: Edit, or `dc run --rm manage python manage.py
-      ack_kept_loss --by <user>`): the heartbeat fails until then, and again when more are lost. Never restart the
-      ingest while the heartbeat says kept messages wait to be written.
+      ack_kept_loss --by <user>`): the heartbeat's kept-loss check (or, without one, the heartbeat) fails until then,
+      and again when more are lost. Never restart the ingest while the heartbeat's `kept waiting:` line says kept
+      messages wait to be written, or says its status unknown: those messages are their only copy. To stop it for an
+      upgrade, wait until the line says `no kept message waiting to be written` (the ingest reporting), or `no status
+      from the ingest for N min, none waiting at its last` (no connection reports: nothing it kept waits). When it
+      says the ingest `has not reported for N min (M waited then)`, the ingest is down or hangs: its health
+      (above) and `dc logs ingest` say which; a hung one that does not recover is restarted (`dc restart ingest`), and
+      its start counts what it kept as lost (the `kept loss:` line then, to be acknowledged as above).
 - [ ] Backups: `dc exec backup sh /usr/local/lib/balik-backup/agent.sh health`, `... snapshots`.
 - [ ] The activity log (Company › Administration › Activity log): who did what, since when.
 

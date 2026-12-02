@@ -2115,15 +2115,22 @@ The judge's rule for each point (`judge.point_verdict`):
       time, never carried to another sample or moment (review 9, R9-1: after the bath's row the next sample converts
       at 0 again, so 6.3 mg/L at 12 °C is 58.5 %, critical by a % limit). Within its moment it outranks a salinity its
       system or its loop serves, its own salinity probe, and a salinity of its own measured before it; a salinity typed
-      in the same row wins. The write door, the read, the live values, the chart and the calculator
-      (`PointWater.salinity_rule`), the trail and the range Deffeyes (each hour's or frame's own probe value) ask the
-      same rule, so they never disagree (review 7, R7-1: a flow-through system's intake probe at 0.1 ‰, a loop-point
-      sample, or the tank's own salinity typed three days before never turn the bath row's 5.87 critical into 6.24
-      OK; review 8, R8-2: no own-probe exception at the door; review 9, R9-3, R9-6). In sea, brackish and salted water a conductivity proves nothing new: the measured salinities keep
+      in the same row wins. At one moment the order is: a salinity typed in the row itself; else the moment's probe
+      conductivity where it proves salt (it outranks a salinity probe of the same moment, the unit's own or the
+      system's, which then says the disagreement); else the measured salinities in A9's order. The moment's probe
+      conductivity is chosen once (`Context.moment_probe`: the unit's own probe's newest fresh value, else, by owner
+      rule A9, a serving system's or loop's; `read.by_a9` for the trail's hour and the replay's frame), and the write
+      door, the read, every live value (a live oxygen's other unit, the live % worked out from a mg/L, the live TAN),
+      the chart and the calculator (`PointWater.salinity_rule`), the trail and the range Deffeyes take it, so they never
+      disagree (review 7, R7-1: a flow-through system's intake probe at 0.1 ‰, a loop-point sample, or the tank's own
+      salinity typed three days before never turn the bath row's 5.87 critical into 6.24 OK; review 8, R8-2: no
+      own-probe exception at the door; review 9, R9-3, R9-6; review 10, R10-1 to R10-5: a typed conductivity never
+      reaches a live value, so Thursday's live 6.3 mg/L after Monday's bath row is 58.5 %, critical). In sea, brackish and salted water a conductivity proves nothing new: the measured salinities keep
       their order (own, middle point, loop), the conductivity last (review 8, R8-1: a post-smolt loop lowered from 34
       to 12 ‰ is taken at 12, never at a five-day-old 51 700 µS/cm; an uncompensated handheld's 34 100 µS/cm never
       beats the tank's own 34 ‰). A conductivity typed at another point (the loop point) is not looked up (N3);
-    - where a salinity and the conductivity measured with it (the same row, or the probes of the same moment) lie
+    - where a salinity and the conductivity measured with it (the same row; for the salinity shown, the moment's probe
+      conductivity beside whatever salinity is shown) lie
       apart by more than max(1 ‰, 10 % of the salinity) by PSS-78 (`read.salinity_disagrees`: the 1 ‰ floor is what
       PSS-78's sea-salt ions misread in hard fresh water and moves the oxygen less than a probe's accuracy; the 10 %
       is a meter's and a salinity probe's uncertainty with the compensation's), the value worked out and the salinity
@@ -2135,6 +2142,14 @@ The judge's rule for each point (`judge.point_verdict`):
       conductivity", never fresh water's 0 assumed or the system's (review 8, R8-4);
     - a live oxygen's other unit is worked out with the place's probe salinity fresh at its time, as its other live
       values are (review 9, R9-5: a sea tank whose salinity only its probe gives is never "cannot be evaluated");
+    - a unit marked fresh water whose own conductivity proves salt on 2 or more distinct local days within 7 days
+      (typed at its own points), or on its own probe continuously for more than 24 h (no bath lasts that long), is a
+      WARNING of the alarm system in the alarm inbox, one per unit (subject `system:unit:<unit>:looks_salted`),
+      notified the usual way: "This unit looks continuously salted; if salt is added continuously, set its water
+      origin (a bath is a treatment and is not counted)". It never changes a value; it clears once the unit's water
+      origin is set to salt added (or its water type to sea or brackish), or once the condition no longer holds over
+      the window (the owner's decision of 2026-12-02; review 10, R10-2; alarms/sources.py `_salted_subjects`, read
+      with the water at no query of its own);
     - beyond PSS-78's range (42 ‰, about 61 000 µS/cm) no salinity is taken from it, and no 0 either, the reason
       saying so (N1; review 7, N4);
     - the write door stores it as the oxygen's basis, source "conductivity (PSS-78)" (migration farm 0059), instead

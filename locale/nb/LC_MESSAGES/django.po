@@ -18673,6 +18673,13 @@ msgstr "Denne enheten har ingen fisk nå: velg fiskegruppen som sto i den på da
 msgid "This unit is booked to another experiment on some of these days."
 msgstr "Dette karet er booket til et annet forsøk noen av disse dagene."
 
+msgid ""
+"This unit looks continuously salted; if salt is added continuously, set its water origin (a bath "
+"is a treatment and is not counted)."
+msgstr ""
+"Denne enheten ser ut til å være saltet hele tiden; tilsettes salt hele tiden, sett "
+"vannopprinnelsen (et bad er en behandling og regnes ikke med)."
+
 msgid "Three letters, e.g. NOK."
 msgstr "Tre bokstaver, f.eks. NOK."
 

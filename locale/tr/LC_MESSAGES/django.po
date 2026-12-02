@@ -18725,6 +18725,13 @@ msgstr "Bu birimde şu anda balık yok: kaydın ait olduğu gün birimde bulunan
 msgid "This unit is booked to another experiment on some of these days."
 msgstr "Bu birim, bu günlerin bazılarında başka bir denemeye ayrılmış."
 
+msgid ""
+"This unit looks continuously salted; if salt is added continuously, set its water origin (a bath "
+"is a treatment and is not counted)."
+msgstr ""
+"Bu birim sürekli tuzlanıyor görünüyor; sürekli tuz ekleniyorsa su kaynağını ayarlayın (banyo bir "
+"tedavidir ve hesaba katılmaz)."
+
 msgid "Three letters, e.g. NOK."
 msgstr "Üç harf, örn. NOK."
 

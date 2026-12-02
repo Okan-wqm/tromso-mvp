@@ -431,6 +431,7 @@ NO_WATER_POINT = 'no_water_point'
 VALUE_UNEVALUATED = 'value_unevaluated'
 NO_FRESH_OXYGEN = 'no_fresh_oxygen'
 OXYGEN_PROBE_SILENT = 'oxygen_probe_silent'
+LOOKS_SALTED = 'looks_salted'
 # Every value the limits judge: each may come without a number for a stated reason (read.Reading.refused): a worked-out
 # one the chemistry core refused (the NH₃), a sensor pH that could not be put on the NBS scale (the water-chemistry
 # audit of 2026-11-19, F1 and its review's M1: it was silent), and any value a later refusal comes to. A value that is
@@ -646,6 +647,49 @@ def _refused_subjects(units, found_water, unevaluated, failed, now):
     return subjects
 
 
+# The owner's decision of 2026-12-02 (review 10, R10-2): a unit marked fresh water whose own conductivity proves salt on
+# this many distinct days within the window, or on a probe continuously for longer than `SALTED_PROBE_FOR` (no bath lasts
+# that long), looks continuously salted.
+SALTED_DAYS, SALTED_WINDOW, SALTED_PROBE_FOR = 2, timedelta(days=7), timedelta(hours=24)
+
+
+def _salted_subjects(units, found_water, unevaluated, failed, now):
+    """The owner's decision of 2026-12-02 (review 10 of water-salinity-followups, R10-2): a unit marked fresh water (fresh
+    water's 0 assumed for it: `read.assumed_salinity`) whose own conductivity proves salt on `SALTED_DAYS` or more
+    distinct local days within `SALTED_WINDOW` (typed at its own points: `read.PointWater.salt_days`, read with the
+    water), or on its own probe continuously for longer
+    than `SALTED_PROBE_FOR` (the on-delay: no bath lasts that long), is a WARNING of the alarm system, one per unit
+    (subject `system:unit:<unit>:looks_salted`), on its site, notified the usual way: "<unit>: This unit looks
+    continuously salted; if salt is added continuously, set its water origin (a bath is a treatment and is not counted)."
+    It never changes a value: a bath is a treatment (the owner, 2026-12-01). It ends "restored" once the condition no
+    longer holds over the window, and as structural once the unit's water origin is set to salt added, or its water
+    type to sea or brackish water (nothing to say any more); never on a pass that could not read the unit or the live
+    values."""
+    subjects = []
+    for unit in units:
+        found = found_water.get(unit.pk)
+        looked = found is not None and unit.pk not in unevaluated
+        fresh = looked and found.taken_as_fresh           # read with the water: no query of its own
+        probe = found.probe_conductivity if looked else None
+        probe_proves = (fresh and probe is not None and water_read.Context.own_conductivity(probe)
+                        and water_read.Context.proves_salt(probe.value))
+        typed_holds = fresh and len(found.salt_days) >= SALTED_DAYS
+        holds = typed_holds or probe_proves
+        summary = ''
+        if holds:
+            with audit.source_language():
+                summary = f'{unit.code}: {water_messages.LOOKS_SALTED}'[:SUMMARY_LENGTH]
+        subject = system_subject(
+            unit_subject(unit.pk, LOOKS_SALTED), holds, Severity.WARNING, summary, now,
+            parameter=parameters.SALINITY, where=_unit_where(unit), clear_ok=looked and not failed and not holds)
+        if holds and not typed_holds:
+            subject.on_delay = SALTED_PROBE_FOR             # a probe's proof: only once it lasts longer than a bath
+        if looked and not found.taken_as_fresh:
+            subject.structural = ClearCause.STRUCTURAL       # its water origin or type is set: nothing to say
+        subjects.append(subject)
+    return subjects
+
+
 def _silent_subjects(units, found_water, unevaluated, failed, now, oxygen_levels=frozenset(), oxygen_pass=None):
     """Owner decision of 2026-11-23: a unit that holds fish now whose oxygen has no fresh value (read.PointWater.silent_oxygen:
     a typed sample grown old, a unit without sensors, a unit with no point to read its water at; mg/L and % being one
@@ -777,6 +821,7 @@ def water(now, rules, oxygen_pass=None):
         '%(unit)s holds fish and has no active sampling point for its own water: its water raises no alarm until it '
         'has one.'), unit=unit.code), now, parameter=NO_WATER_POINT, where=_unit_where(unit)) for unit in units]
     subjects += _refused_subjects(units, found_water, unevaluated, failed, now)
+    subjects += _salted_subjects(units, found_water, unevaluated, failed, now)
     subjects += _silent_subjects(units, found_water, unevaluated, failed, now, _oxygen_levels(subjects), oxygen_pass)
     # A unit whose water is read no more (no point to read it at, the parameter gone) keeps its alarm open: nothing says it
     # is over. A unit removed has nothing left to judge: its alarms end (cause "unit removed").

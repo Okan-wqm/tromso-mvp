@@ -116,8 +116,12 @@ def trail(owner, start, end):
                     scales[code] = picked.ph_scale
             elif code == parameters.SALINITY and assumed is not None:
                 values[code] = float(assumed)
-            if code == 'conductivity_25_us_cm' and at in sensed[0][code]:
-                probe_conductivity = sensed[0][code][at]          # the unit's own probe, that hour (mean, last, scale)
+            if code == 'conductivity_25_us_cm':
+                # the place's probe that hour (mean, last, scale), by owner rule A9: its own, else a serving system's,
+                # as the read takes it (farm.water.read.Context.moment_probe; review 10, R10-5)
+                probe_conductivity = water_read.by_a9(
+                    sensed[0][code].get(at), sensed[1][code].get(at) if len(sensed) > 1 else None,
+                    system_salinity(moment))
         # The read's one rule at the hour (farm.water.read.conductivity_rule; review 8, R8-4; review 9, R9-3): in a unit
         # taken as fresh water, its own probe's conductivity of that hour that proves salt gives the hour's salinity.
         by_rule = water_read.conductivity_rule(assumed is not None, probe_conductivity[0] if probe_conductivity else None)

@@ -836,9 +836,15 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
                 inputs[code] = chosen
             elif code in calculation.REQUIRED:
                 missing.append(code)
-            if code == CONDUCTIVITY_25:              # the unit's own probe at the frame (the read's one rule, R9-6)
-                own_probe[slot] = next((each.input for each in sorted(candidates[0], key=lambda c: c.at, reverse=True)
-                                        if each.input.origin != MANUAL), None)
+            if code == CONDUCTIVITY_25:
+                # the place's probe at the frame by owner rule A9: its own, else a serving system's, as the read takes
+                # it (farm.water.read.Context.moment_probe; review 9, R9-6; review 10, R10-5)
+                def newest_probe(tier):
+                    return next((each.input for each in sorted(tier, key=lambda c: c.at, reverse=True)
+                                 if each.input.origin != MANUAL), None)
+                own_probe[slot] = water_read.by_a9(newest_probe(candidates[0]),
+                                                   newest_probe(candidates[1]) if len(candidates) > 1 else None,
+                                                   system_salinity(at))
         found_rule = water_read.conductivity_rule(assumed is not None, own_probe[slot].value
                                                   if own_probe.get(slot) is not None else None)
         if found_rule is not None:

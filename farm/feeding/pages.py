@@ -84,14 +84,12 @@ def _ration(line):
         return L.cell(str(words.NO_DATA))
     sfr = basis.sfr
     sub = [_('%(meals)s × %(meal)s') % {'meals': share.planned_meals, 'meal': feed_kg(share.meal_kg)},
-           f"{str(words.SFR)} {percent(sfr.value, 2)}", str(basis.temperature_said)]
+           f"{str(words.SFR)} {percent(sfr.value, 2)}"]
     if sfr.interpolated:
         sub.append(_('%(low)s at %(low_t)s, %(high)s at %(high_t)s') % {
             'low': percent(sfr.low.sfr_pct, 2), 'low_t': celsius(sfr.low.temperature_c),
             'high': percent(sfr.high.sfr_pct, 2), 'high_t': celsius(sfr.high.temperature_c)})
-    # a ration read at a stand-in says so as a warning (REVIEW-4 P4-1)
-    note = basis.stand_in_note
-    return L.cell(feed_kg(share.ration_kg), sub=sub, alert=L.chip('warning', note) if note else None)
+    return L.cell(feed_kg(share.ration_kg), sub=sub)       # its temperature and source: the Protocol column
 
 
 def _batch(line):
@@ -152,7 +150,11 @@ def _protocol(line, unit):
             feed = basis.band.feed
             sub.append(' · '.join(part for part in (str(weights(basis.band)), feed.code, _pellet(feed),
                                                     _('FCR %(fcr)s') % {'fcr': fcr(basis.fcr)}) if part))
-        return L.cell(basis.protocol.name, sub=sub)
+        # the temperature the ration is read at and its source; a stand-in as a warning (REVIEW-4 P4-1)
+        if not line['why']:
+            sub.append(str(basis.temperature_said))
+        note = basis.stand_in_note
+        return L.cell(basis.protocol.name, sub=sub, alert=L.chip('warning', note) if note else None)
     if basis.cleaner_fish:
         return L.cell('–')
     return L.cell(str(words.NO_DATA))

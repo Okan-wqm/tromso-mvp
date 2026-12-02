@@ -1027,10 +1027,14 @@ def resent_unchanged(resource, request, current):
     sending with the record as stored (its initial from the record and from the form's own __init__: a piece of
     equipment's systems, a person's placement, an account's language), valid and with none of the fields the person can
     change differing (a hidden field and the tick of a question are not theirs to change). A field that cannot tell
-    answers that it changed: the safe side, said as a change that was not saved."""
+    answers that it changed: the safe side, said as a change that was not saved. Each field is compared with the stored
+    record itself, never with a hidden copy of its first value the page may post (a field whose model default is
+    computed, a site's time zone, carries one: the form's own changed_data would compare with that)."""
     form = resource.form(request, request.POST, request.FILES, instance=current)
-    return form.is_valid() and not [name for name in form.changed_data
-                                    if not form.fields[name].widget.is_hidden and not name.endswith('_ack')]
+    return form.is_valid() and not [
+        name for name, field in form.fields.items()
+        if not field.widget.is_hidden and not name.endswith('_ack')
+        and field.has_changed(form.get_initial_for_field(field, name), form[name].data)]
 
 
 class UpdateView(FormView):

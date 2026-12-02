@@ -4575,7 +4575,9 @@
       },
       "viewer": {
         "section": "Administration",
-        "masked": [],
+        "masked": [
+          "sent"
+        ],
         "left_out": false
       },
       "tests": [
@@ -9032,6 +9034,7 @@
       "tests": [
         "core/test_datamap.py",
         "core/test_world.py",
+        "core/tests_already.py",
         "core/tests_data_access.py",
         "core/tests_sealing.py",
         "farm/tests/test_batch_details.py",

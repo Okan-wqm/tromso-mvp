@@ -13801,8 +13801,16 @@ msgstr "Registrert"
 msgid "Recorded by"
 msgstr "Registrert av"
 
+#, python-format
+msgid "Recorded by %(by)s at %(when)s."
+msgstr "Registrert av %(by)s %(when)s."
+
 msgid "Recorded on the health event before notices existed: only the time it was told is kept."
 msgstr "Registrert på helsehendelsen før varsler fantes: bare tidspunktet det ble meldt, er beholdt."
+
+#, python-format
+msgid "Recorded: %(record)s"
+msgstr "Registrert: %(record)s"
 
 msgid "Records"
 msgstr "Registreringer"
@@ -16036,6 +16044,9 @@ msgid ""
 msgstr ""
 "Kontoen personen logger inn med. Navnet er da kontoens; la den stå tom for noen som aldri logger "
 "inn (en student, en gjesteforsker)."
+
+msgid "The activity log has no entry of what was recorded."
+msgstr "Aktivitetsloggen har ingen oppføring av det som ble registrert."
 
 msgid "The address for orders and questions; contact persons have their own below."
 msgstr "Adressen for bestillinger og spørsmål; kontaktpersonene har sine egne nedenfor."
@@ -18401,6 +18412,9 @@ msgstr "Denne fiskegruppen har allerede en produksjonsplan."
 msgid "This batch has been voided."
 msgstr "Denne gruppen er annullert."
 
+msgid "This copy was made by the first press of the button; nothing more was made."
+msgstr "Denne kopien ble laget ved første trykk på knappen; ingenting mer ble laget."
+
 msgid "This day is already a holiday for this site."
 msgstr "Denne dagen er allerede en fridag for denne lokaliteten."
 
@@ -18557,6 +18571,9 @@ msgstr "Denne produksjonsavdelingen ligger ikke på lokaliteten."
 msgid "This quantity has its default rule already."
 msgstr "Denne parameteren har allerede sin standardregel."
 
+msgid "This record has been voided since. To record it again, use a new form."
+msgstr "Denne registreringen er annullert siden. Bruk et nytt skjema for å registrere den på nytt."
+
 msgid "This removes it permanently. The activity log keeps a record that it was deleted."
 msgstr "Dette fjerner den permanent. Aktivitetsloggen beholder en oppføring om at den ble slettet."
 
@@ -18673,6 +18690,13 @@ msgstr ""
 "Dette var allerede registrert med %(values)s; endringen din ble IKKE lagret. Åpne registreringen "
 "for å rette den."
 
+msgid ""
+"This was recorded before and has been voided since; nothing was saved. Record it again with a new"
+" form."
+msgstr ""
+"Dette ble registrert før og er annullert siden; ingenting ble lagret. Registrer det på nytt med "
+"et nytt skjema."
+
 msgid "Three letters, e.g. NOK."
 msgstr "Tre bokstaver, f.eks. NOK."
 
@@ -18782,6 +18806,14 @@ msgstr "Til %(facility)s"
 
 msgid "To Fiskeridirektoratet; the form is not saved"
 msgstr "Til Fiskeridirektoratet; skjemaet er ikke lagret"
+
+msgid "To correct it, ask someone who may void records to void it; then record it again."
+msgstr ""
+"For å rette den, be noen som kan annullere registreringer om å annullere den; registrer den så på"
+" nytt."
+
+msgid "To correct it, void it and record it again."
+msgstr "For å rette den, annuller den og registrer den på nytt."
 
 msgid "To fix before it can start"
 msgstr "Må rettes før det kan starte"
@@ -19297,6 +19329,9 @@ msgstr "Annuller fôring"
 
 msgid "Void health event"
 msgstr "Annuller helsehendelse"
+
+msgid "Void it"
+msgstr "Annuller den"
 
 msgid "Void operation"
 msgstr "Annuller operasjon"

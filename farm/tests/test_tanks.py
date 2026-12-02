@@ -7,6 +7,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, ProgrammingError, connection, transaction
+from django.contrib.messages import get_messages
 from django.test import TestCase
 from django.urls import reverse
 
@@ -288,6 +289,26 @@ class VolumeTests(TankTestCase):
         tank = self.make(depth=Decimal('2'), water_depth=Decimal('1.75'))
         self.assertEqual(tank.freeboard, Decimal('0.25'))
         self.assertNotIn('freeboard', [field.name for field in Tank._meta.concrete_fields])
+
+
+class OwnStaleEditTests(TankTestCase):
+    """A resend of the person's own edit of an empty unit of shape Other that changes only its stated volume (the
+    volumes the database works out from it still hold the old one on the unsaved record): a change that was not
+    saved, never "already saved" (review D6-2)."""
+
+    def test_a_stated_volume_changed_alone_is_a_change_not_saved(self):
+        unit = self.make(code='T1', name='Tank')
+        first = unit_data(self.hall, name='Tank', code='T1', shape='other', diameter='', stated_volume_m3='120',
+                          depth='2.5', version='1')
+        saved = self.post(first, unit)
+        self.assertEqual(saved.status_code, 302, saved.context and saved.context['form'].errors)
+        self.client.get(saved['Location'])                   # its flash read
+        again = self.post({**first, 'stated_volume_m3': '125'}, unit)
+        said = [(message.level_tag, str(message)) for message in get_messages(again.wsgi_request)]
+        self.assertEqual(said[0][0], 'warning', said)
+        self.assertTrue(said[0][1].startswith('Your earlier save of this'), said)
+        unit.refresh_from_db()
+        self.assertEqual(unit.stated_volume_m3, Decimal('120'))
 
 
 class MeasureValidationTests(TankTestCase):

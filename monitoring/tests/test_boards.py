@@ -7,7 +7,7 @@ from decimal import Decimal
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TestCase, TransactionTestCase
+from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 
 from core import access, database, navigation, softdelete
@@ -109,6 +109,17 @@ class RoundTripTests(BoardCase):
         response = self.client.post(self.edit(board), stale, follow=True)
         self.assertEqual(MonitorBoard.objects.get(pk=board.pk).name, 'Theirs')
         self.assertContains(response, 'Your earlier save of this monitoring board was recorded')     # the same person's (D5-5)
+
+    def test_a_stale_version_saved_by_someone_else_through_their_page_is_refused_and_said(self):
+        # another keeper saves through their own page: someone else's change, not the person's own (review D6-7)
+        board = self.board('Wall')
+        stale = self.posted(board, name='Mine')
+        theirs = Client()
+        theirs.force_login(self.person('keeper.two', *KEEPER))
+        self.assertEqual(theirs.post(self.edit(board), self.posted(board, name='Theirs')).status_code, 302)
+        response = self.client.post(self.edit(board), stale, follow=True)
+        self.assertEqual(MonitorBoard.objects.get(pk=board.pk).name, 'Theirs')
+        self.assertContains(response, 'Someone else changed this monitoring board')
 
     def test_the_names_rules_reach_the_person_as_messages(self):
         self.board('Hall A wall')

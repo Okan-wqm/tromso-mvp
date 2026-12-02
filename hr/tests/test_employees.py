@@ -2,6 +2,7 @@ from datetime import date
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
+from django.contrib.messages import get_messages
 from django.urls import reverse
 
 from core.softdelete import plan_delete
@@ -103,6 +104,44 @@ class EmployeeRoundTripTests(PeopleTestCase):
         errors = self.client.post(reverse('hr:production_employee_create'), data(token(self.dept_a), employee_number='E-1')
                                   ).context['form'].errors
         self.assertIn('employee_number', errors)
+
+
+class OwnStaleEditTests(PeopleTestCase):
+    """An HR person's edit of a person sent again with the version its page was opened at, after their own first save
+    of it (a save stopped with Esc that had reached the server, two tabs): told, never a server error; a placement
+    changed in between is a change, not "already saved" (review D6-1, D6-2)."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.hr)
+        from ..units import token
+        self.token = token
+        self.client.post(reverse('hr:employee_create'), data(token(self.finance)))
+        self.person = Employee.objects.get(employee_number='E-100')
+        self.url = reverse('hr:employee_edit', args=[self.person.pk])
+        saved = self.client.post(self.url, data(token(self.finance), last_name='Berg-Hansen', version='1'))
+        self.assertEqual(saved.status_code, 302)
+        self.client.get(saved['Location'])                   # its flash read
+
+    def said(self, response):
+        return [(message.level_tag, str(message)) for message in get_messages(response.wsgi_request)]
+
+    def test_the_same_edit_sent_again_is_told_not_a_server_error(self):
+        again = self.client.post(self.url, data(self.token(self.finance), last_name='Berg-Hansen', version='1'))
+        self.assertEqual(again.status_code, 302)
+        self.assertIn(self.said(again)[0][1], ('Already saved; nothing more was saved.',
+                                               'Your earlier save of this employee was recorded (a save you stopped may '
+                                               'still have reached the server), so this one was not. The form now shows '
+                                               'what is saved; make your changes again.'))
+        self.assertEqual(Employee.objects.get(pk=self.person.pk).version, 2)
+
+    def test_a_placement_changed_in_the_second_sending_is_a_change_not_saved(self):
+        again = self.client.post(self.url, data(self.token(self.finance), last_name='Berg-Hansen', title='Lead analyst',
+                                                version='1'))
+        self.assertEqual(again.status_code, 302)
+        self.assertEqual(self.said(again)[0][0], 'warning')
+        self.assertTrue(self.said(again)[0][1].startswith('Your earlier save of this'), self.said(again))
+        self.assertEqual(Posting.objects.get(employee=self.person).title, 'Analyst')
 
 
 class EmployeeConstraintTests(PeopleTestCase):

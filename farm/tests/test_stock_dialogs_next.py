@@ -109,7 +109,7 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         # the same form sent again (a second press after Esc stopped the first, a retried request): one weighing, by
         # its one-time token (core.already.AlreadyRecorded), the way back as for a save, and said (review D5-1)
         weighing = StockOperation.objects.filter(kind='weighing').latest('created_at')
-        record = f'{reverse("farm:stock_void", args=[weighing.pk])}?next='
+        record = f'{reverse("core:recorded", args=[data["token"]])}?next='     # the record as recorded (D6-3)
         again = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60.0'})
         self.assertEqual(again.status_code, 302)
         self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings + 1)

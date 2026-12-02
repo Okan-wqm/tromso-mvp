@@ -4,10 +4,14 @@ scope, the menu, the role matrix, the database viewer, the languages, and that a
 token."""
 import itertools
 import json
+import uuid
 
+from django.contrib.messages import get_messages
+from django.test import Client
 from django.urls import reverse
 
 from core import access, database, navigation, softdelete
+from core.crud import ENTRY_KEY
 from core.models import AuditLog, Profile
 
 from .. import read
@@ -146,6 +150,17 @@ class TemplateRoundTripTests(PagesCase):
         self.assertEqual(CardTemplate.objects.get(pk=template.pk).name, 'Theirs')
         self.assertContains(response, 'Your earlier save of this card template was recorded')     # the same person's (D5-5)
 
+    def test_a_stale_version_saved_by_someone_else_through_their_page_is_refused_and_said(self):
+        # another designer saves through their own page: someone else's change, not the person's own (review D6-7)
+        template = self.template('Wall view')
+        stale = self.posted(template, name='Mine')
+        theirs = Client()
+        theirs.force_login(self.person('designer.two', *DESIGNER))
+        self.assertEqual(theirs.post(self.edit(template), self.posted(template, name='Theirs')).status_code, 302)
+        response = self.client.post(self.edit(template), stale, follow=True)
+        self.assertEqual(CardTemplate.objects.get(pk=template.pk).name, 'Theirs')
+        self.assertContains(response, 'Someone else changed this card template')
+
     def test_the_names_rule_reaches_the_person(self):
         self.template('Hall view')
         response = self.client.post(NEW_TEMPLATE, {'name': 'HALL VIEW', 'layout': json.dumps(LAYOUT)})
@@ -169,6 +184,18 @@ class BuiltinPagesTests(PagesCase):
         self.client.post(reverse('monitoring:cardtemplate_copy', args=[simple.pk]))
         self.assertTrue(CardTemplate.objects.filter(name='Simple (copy 2)').exists())
         self.assertTrue(AuditLog.objects.filter(entity_id=str(copy.pk), action='create').exists())
+
+    def test_the_copy_button_sent_twice_makes_one_copy_and_says_so(self):
+        # the same key again (a second press, a retried request): the first press's copy opens, and the person is told
+        # it was made then (review D6-6)
+        key = str(uuid.uuid4())
+        first = self.client.post(reverse('monitoring:cardtemplate_copy', args=[builtin.SIMPLE]), {ENTRY_KEY: key})
+        self.client.get(first['Location'])                    # its flash read
+        again = self.client.post(reverse('monitoring:cardtemplate_copy', args=[builtin.SIMPLE]), {ENTRY_KEY: key})
+        self.assertEqual(again['Location'], first['Location'])
+        self.assertEqual(CardTemplate.objects.filter(name__startswith='Simple (copy').count(), 1)
+        self.assertEqual([(message.level_tag, str(message)) for message in get_messages(again.wsgi_request)],
+                         [('info', 'This copy was made by the first press of the button; nothing more was made.')])
 
     def test_copying_needs_the_add_right(self):
         self.as_person('looker', 'view_cardtemplate', 'view_stockoperation')

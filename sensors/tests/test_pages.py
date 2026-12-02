@@ -11,6 +11,7 @@ import hmac
 from django.contrib.auth import get_user_model
 from django.core.management.base import CommandError
 from django.db import IntegrityError, connection, transaction
+from django.test import Client
 from django.urls import reverse
 
 from core import access, navigation
@@ -75,12 +76,19 @@ class PagesCase(SensorsCase):
         return obj
 
     def stale_refused(self, kind, obj, field, mine, theirs):
+        """Another keeper saves through their own page while the person's form is open: the person's stale form is
+        refused, as someone else's change (review D6-7)."""
         stale = self.posted(kind, obj, **{field: mine})
-        self.client.post(url(kind, 'edit', obj.pk), self.posted(kind, obj, **{field: theirs}))
+        other = get_user_model().objects.create_user(f'keeper.{kind}', f'keeper.{kind}@example.com', 'x')
+        other.groups.add(*self.keeper.groups.all())
+        theirs_client = Client()
+        theirs_client.force_login(other)
+        self.assertEqual(theirs_client.post(url(kind, 'edit', obj.pk), self.posted(kind, obj, **{field: theirs})).status_code,
+                         302)
         response = self.client.post(url(kind, 'edit', obj.pk), stale, follow=True)
         obj.refresh_from_db()
         self.assertEqual(getattr(obj, field), theirs)
-        self.assertContains(response, 'Your earlier save of this')       # the same person's save crossed it (D5-5)
+        self.assertContains(response, 'Someone else changed this')
 
 
 class ConnectionPageTests(PagesCase):

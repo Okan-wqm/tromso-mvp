@@ -6,9 +6,8 @@ midnight and posted after it keeps the day it said, never silently another.
 
 The suite's own clock (core.testing.NoMidnightInside) keeps midnights out of a test; these put them in on purpose, at a
 second each side, on each of the two clocks: the probe-day closing, a withdrawal's end (the handling check and the
-registry), a meal recorded from its dialog, and the production plan's today and its days ahead."""
+registry), a meal recorded from its dialog, and the production plan's today and its curve."""
 from datetime import datetime, time, timedelta
-from decimal import Decimal
 from unittest import mock
 from zoneinfo import ZoneInfo
 
@@ -108,15 +107,24 @@ class MealDialogTests(OnAZone, FeedingTestCase):
 
 
 class PlanTodayTests(OnAZone, PlanTestCase):
-    def test_the_plans_today_is_the_sites_day_and_its_days_ahead_follow_it_in_one_reading(self):
+    def test_the_plans_today_is_the_sites_day_and_its_curve_does_not_jump_at_midnight(self):
         def in_zone(today):
             tomorrow = today + timedelta(days=1)
+            plans = {}
             for seconds, start in ((-1, today), (1, tomorrow)):
                 with self.at(seconds):
-                    plan = forecast.projection(self.t1.pk, self.batch.pk)
+                    plan = plans[seconds] = forecast.projection(self.t1.pk, self.batch.pk)
                 # today's estimate on the site's day, and the days ahead from the next one, one a day, read once
                 days = [row['day'] for row in plan['days']]
                 self.assertEqual((plan['start_day'], days[0]), (start, start + timedelta(days=1)), seconds)
                 self.assertEqual(days, [start + timedelta(days=n) for n in range(1, len(days) + 1)], seconds)
-                self.assertIsInstance(plan['start_weight_g'], Decimal)
+            before, after = plans[-1], plans[1]
+            # nothing was measured or fed between the two readings: the estimate a second after midnight is what the
+            # plan a second before it said of the new day, and every day ahead they share is said the same
+            self.assertEqual((after['start_weight_g'], after['start_fish']),
+                             (before['days'][0]['weight_g'], before['days'][0]['fish']))
+            shared = {row['day']: (row['weight_g'], row['fish']) for row in before['days'][1:]}
+            self.assertEqual({row['day']: (row['weight_g'], row['fish']) for row in after['days'] if row['day'] in shared},
+                             {day: said for day, said in shared.items()
+                              if day in {row['day'] for row in after['days']}})
         self.on_each_zone(in_zone)

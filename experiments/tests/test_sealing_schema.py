@@ -4,7 +4,7 @@ from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import Group
-from django.db import connection, transaction
+from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
 
 from core.testing import database_now
@@ -169,8 +169,8 @@ class BookingTests(SchemaCase):
         one or the other: Kiritimati (UTC+14, a day ahead from 10:00 UTC) and Pago Pago (UTC-11, a day behind until 11:00
         UTC). On each, a booking whose last day is the site's today holds the system, and one that ended the site's
         yesterday frees it."""
-        for zone in ('Pacific/Kiritimati', 'Pacific/Pago_Pago'):
-            with self.subTest(zone=zone), transaction.atomic():
+        def on(zone):
+            with transaction.atomic():
                 Site.objects.filter(pk=self.bergen.pk).update(timezone=zone)
                 today = self.site_today()
                 offset = (today - self.today).days
@@ -181,6 +181,18 @@ class BookingTests(SchemaCase):
                 Tank.objects.filter(pk=self.tanks[2].pk).update(system=None)        # ended the site's yesterday: free
                 Tank.objects.filter(pk=self.tanks[4].pk).update(system=self.loop)
                 transaction.set_rollback(True)
+
+        for zone in ('Pacific/Kiritimati', 'Pacific/Pago_Pago'):
+            with self.subTest(zone=zone):
+                began = database_now().astimezone(ZoneInfo(zone)).date()
+                try:
+                    on(zone)
+                except (AssertionError, DatabaseError):
+                    # The site's day read in one statement and the guard's in the next: only the site's midnight
+                    # falling between them (milliseconds) makes them differ, and then the test is run once more.
+                    if database_now().astimezone(ZoneInfo(zone)).date() == began:
+                        raise
+                    on(zone)
 
 
 class CellTests(SchemaCase):

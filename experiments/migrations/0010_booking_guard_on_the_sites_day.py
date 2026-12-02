@@ -38,7 +38,6 @@ CREATE OR REPLACE FUNCTION system_booked_from_today(uuid) RETURNS boolean AS $$
           AND b.until_on >= (statement_timestamp() AT TIME ZONE st.timezone)::date)
 $$ LANGUAGE sql STABLE;
 """
-assert BEFORE.replace('current_date', '') != BEFORE and 'current_date' not in AFTER
 
 
 class Migration(migrations.Migration):

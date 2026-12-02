@@ -472,6 +472,6 @@ class NoMidnightInsideTests(SimpleTestCase):
         zones = available_timezones()
         named = {node.value for _relative, tree in modules(tests=True) for node in ast.walk(tree)
                  if isinstance(node, ast.Constant) and isinstance(node.value, str)
-                 and re.fullmatch(r'[A-Z][a-z]+/[A-Za-z_]+', node.value) and node.value in zones}
+                 and re.fullmatch(r'[A-Za-z_]+(?:/[A-Za-z0-9_+-]+)+', node.value) and node.value in zones}
         self.assertEqual(sorted(named - set(TEST_ZONES) - {settings.COMPANY_TIME_ZONE}), [])
         self.assertTrue(all(ZoneInfo(name) for name in TEST_ZONES))

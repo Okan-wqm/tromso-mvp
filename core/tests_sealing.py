@@ -380,8 +380,6 @@ SEALED_PAST_THE_SEAL = {
     'core/dbgrid.py:Grid.queryset': 'the database viewer’s rows: narrowed (sealing.narrow) before they are read',
     'core/dbview.py:browse': 'the database viewer’s read log: narrowed (sealing.narrow) before it is read',
     'core/dbview.py:export': 'the database viewer’s export’s read log: narrowed (sealing.narrow) first',
-    'core/already.py:clear_kept': 'the retention job of what create forms held: it clears every key’s kept values, '
-                                  'reading none (review D6-4)',
     'core/models.py:EntryKey.record_of': 'the record a form key stands for, by the key’s own id: the form’s '
                                          'own record, sent twice',
     'core/versions.py:as_of': 'a kept row as it was, by its id: of a sealed model only the rows its sealed manager’s '

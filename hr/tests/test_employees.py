@@ -137,7 +137,7 @@ class OwnStaleEditTests(PeopleTestCase):
 
     def test_a_placement_changed_in_the_second_sending_is_a_change_not_saved(self):
         again = self.client.post(self.url, data(self.token(self.finance), last_name='Berg-Hansen', title='Lead analyst',
-                                                version='1'))
+                                                from_day='2026-06-01', version='1'))
         self.assertEqual(again.status_code, 302)
         self.assertEqual(self.said(again)[0][0], 'warning')
         self.assertTrue(self.said(again)[0][1].startswith('Your earlier save of this'), self.said(again))

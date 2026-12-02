@@ -327,12 +327,11 @@ def page(request, key):
 def clear_kept(now=None):
     """Clears what the keys of sendings older than ENTRY_KEY_SENT_DAYS kept (review D6-4): a second sending comes within
     minutes or days, so what a form held is kept no longer than that; a key stays (it still finds its record), and a
-    sending sent again after it is told it was recorded, with the advice to check it. Every key, a sealed record's too:
-    the job reads no value, it only clears them. Returns how many were cleared. Run daily by the server's jobs
+    sending sent again after it is told it was recorded, with the advice to check it. Returns how many were cleared. Run daily by the server's jobs
     (`manage.py clear_kept_sendings`, deploy/web/jobs.sh)."""
     from django.conf import settings
     from django.utils import timezone
 
     from core.models import EntryKey
     before = (now or timezone.now()) - datetime.timedelta(days=settings.ENTRY_KEY_SENT_DAYS)
-    return EntryKey._base_manager.filter(sent__isnull=False, created_at__lt=before).update(sent=None)
+    return EntryKey.objects.filter(sent__isnull=False, created_at__lt=before).update(sent=None)

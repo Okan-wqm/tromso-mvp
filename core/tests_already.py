@@ -23,6 +23,7 @@ from django.contrib.sessions.backends.db import SessionStore
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from core import already, audit, database
 from core.crud import ENTRY_KEY
@@ -157,7 +158,7 @@ class AnswerTests(TestCase):
         self.assertEqual((response.status_code, response['Location']), (302, '/back/'))
         link = already.recorded_page(self.token, '/back/', 'farm:site_delete')
         self.assertTrue(link.startswith(f'/recorded/{self.token}/?next=%2Fback%2F&void='), link)
-        self.assertEqual(said, [('info', f'Already recorded; nothing more was saved. <a href="{link}">Open the record</a>')])
+        self.assertEqual(said, [('info', f'Already recorded; nothing more was saved. <a href="{escape(link)}">Open the record</a>')])
 
     def test_a_changed_value_is_said_not_saved_with_the_recorded_value(self):
         self.first()
@@ -198,7 +199,7 @@ class RoundTests(TestCase):
     def test_each_key_keeps_its_own_row_and_the_answer_gathers_them(self):
         site = Site.objects.create(name='Test Site North', code='TSN')
         header = Weighing({'token': str(uuid.uuid4()), 'site': str(site.pk), 'kind': 'sample'})
-        rows = [Line({'count': '10'}, prefix='point-1'), Line({'count': '20'}, prefix='point-2')]
+        rows = [Line({'point-1-count': '10'}, prefix='point-1'), Line({'point-2-count': '20'}, prefix='point-2')]
         self.assertTrue(header.is_valid() and all(row.is_valid() for row in rows))
         records = [Site.objects.create(name=f'Test Sample {index}', code=f'TS{index}') for index in (1, 2)]
         keys = [uuid.uuid4(), uuid.uuid4()]

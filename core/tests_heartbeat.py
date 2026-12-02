@@ -24,6 +24,7 @@ for arg in "$@"; do
     --too-old) if [ -n "${TOO_OLD_ANSWER:-}" ]; then printf '%s\\n' "$TOO_OLD_ANSWER"; exit "${TOO_OLD_STATUS:-1}"; fi ;;
   esac
 done
+case "$*" in *"ps -a"*) if [ -n "${PS_ANSWER:-}" ]; then printf '%s\\n' "$PS_ANSWER"; exit 0; fi ;; esac
 if [ -n "${ALL_BAD:-}" ]; then
   case "$*" in
     *"ps -a"*) printf '%s\\n' 'db running unhealthy 0' 'web exited  1' 'release exited  1'; exit 0 ;;
@@ -51,9 +52,11 @@ fi
 WAITING = ('ok    kept waiting: WARNING 3 messages kept from a discarded broker session wait to be written (their only '
            'copy): do not stop or restart the ingest until this is 0')
 NONE_WAITING = 'ok    kept waiting: no kept message waiting to be written'
-MAIN, MAIN_FAIL = 'https://hc-ping.com/main', 'https://hc-ping.com/main/fail'
-KEPT, KEPT_FAIL = 'https://hc-ping.com/kept', 'https://hc-ping.com/kept/fail'
-TOO, TOO_FAIL = 'https://hc-ping.com/too-old', 'https://hc-ping.com/too-old/fail'
+MAIN = 'https://hc-ping.com/5b1d8c2e-3f4a-4b6c-9d7e-1a2b3c4d5e6f'          # healthchecks.io's uuid form
+KEPT = 'https://hc-ping.com/7c2e9d3f-4a5b-4c6d-8e7f-2b3c4d5e6f70'
+TOO = 'https://hc-ping.com/9d3fae40-5b6c-4d7e-9f80-3c4d5e6f7081'
+MAIN_FAIL, KEPT_FAIL, TOO_FAIL = f'{MAIN}/fail', f'{KEPT}/fail', f'{TOO}/fail'
+INGEST_HEALTHY = 'ingest running healthy 0'                              # the services' answer, the ingest's line
 LOSS = '12 0 10 2026-11-30T09:15Z 5'                                  # 2 lost, not acknowledged
 REFUSED = 'curl: (22) The requested URL returned error: 404'
 TOO_OLD_FOUND = ('FAIL  dev-7 on farm/dev-7: 3 different message(s) refused as too old received in the last 60 min (each '
@@ -72,7 +75,7 @@ class HeartbeatCase(SimpleTestCase):
                     'SECRETS_DIR': str(self.dir), 'HEARTBEAT_URL': '', 'HEARTBEAT_FAIL_URL': '',
                     'HEARTBEAT_KEPT_LOSS_URL': '', 'HEARTBEAT_KEPT_LOSS_FAIL_URL': '', 'PINGS': str(self.dir / 'pings'),
                     'HEARTBEAT_REQUIRE_KEPT_LOSS_CHECK': '', 'HEARTBEAT_TOO_OLD_URL': '', 'HEARTBEAT_TOO_OLD_FAIL_URL': '',
-                    'HEARTBEAT_TOO_OLD_MINUTES': '', 'TOO_OLD_ANSWER': '', 'CURL_REFUSE': '',
+                    'HEARTBEAT_TOO_OLD_MINUTES': '', 'TOO_OLD_ANSWER': '', 'CURL_REFUSE': '', 'PS_ANSWER': '',
                     'PATH': f'{self.dir / "bin"}:{os.environ["PATH"]}', 'KEPT_ANSWER': '0 0 0 never 5'}
 
     def run_heartbeat(self, **env):
@@ -150,17 +153,29 @@ class KeptLossTests(HeartbeatCase):
         # REVIEW-followups-4 F4-6: a farm whose only connection is switched off leaves its status row behind, never
         # written again; an hour on, with none waiting at its last, nothing is held back by the warning (an upgrade may
         # stop the ingest). Messages that waited at its last are still said, and what to do when it never reports again.
-        self.assertTrue(self.kept_lines('0 0 0 never 3600')[1].startswith(
+        healthy = {'PS_ANSWER': INGEST_HEALTHY}
+        self.assertTrue(self.kept_lines('0 0 0 never 3600', **healthy)[1].startswith(
             'ok    kept waiting: WARNING the ingest\'s status is 3600 s old (status unknown; 0 waited then)'))
-        self.assertEqual(self.kept_lines('0 0 0 never 4000')[1],
+        self.assertEqual(self.kept_lines('0 0 0 never 4000', **healthy)[1],
                          'ok    kept waiting: no status from the ingest for 66 min, none waiting at its last: no '
                          'connection reports, nothing it kept waits')
-        self.assertEqual(self.kept_lines('0 3 0 never 4000')[1],
-                         'ok    kept waiting: WARNING the ingest has not reported for 66 min (3 waited then): they are '
-                         'written only if it reports again (docs/ops/incident.md, the messages the ingest alone held)')
+        # REVIEW-followups-5 F5-5: what happens to them is said as it is: an ingest that died or was stopped has them
+        # counted lost at its next start; only a hung one that recovers writes them
+        self.assertEqual(self.kept_lines('0 3 0 never 4000', **healthy)[1],
+                         'ok    kept waiting: WARNING the ingest has not reported for 66 min (3 waited then): lost if it '
+                         'was stopped or died (its next start counts them), written only if a hung ingest recovers '
+                         '(docs/ops/incident.md, the messages the ingest alone held)')
         for answer in ('0 0 0 never 4000', '0 3 0 never 4000'):
-            said = ' '.join(line for line in self.kept_lines(answer) if 'do not stop or restart' not in line)
+            said = ' '.join(line for line in self.kept_lines(answer, **healthy) if 'do not stop or restart' not in line)
             self.assertNotIn('restart', said)
+
+    def test_no_connection_reports_only_while_the_ingest_is_healthy(self):
+        # REVIEW-followups-5 F5-6: a running but unhealthy ingest (a hung writer) may hold kept messages its last row
+        # does not show: its old status stays unknown, never "nothing it kept waits"
+        for ps in ('', 'ingest running unhealthy 0', 'ingest exited  1'):
+            with self.subTest(ps=ps):
+                self.assertTrue(self.kept_lines('0 0 0 never 4000', PS_ANSWER=ps)[1].startswith(
+                    'ok    kept waiting: WARNING the ingest\'s status is 4000 s old (status unknown; 0 waited then)'))
 
     def test_an_answer_that_cannot_be_read_fails(self):
         for answer, status in (('psql: error: connection refused', '2'), ('', '0'), ('x 0 0 never 5', '0'),
@@ -277,6 +292,91 @@ class KeptLossCheckTests(HeartbeatCase):
         self.assertEqual(self.urls(), [MAIN_FAIL])          # its own check goes late: its monitor says no ping came
 
 
+class AddressPairTests(HeartbeatCase):
+    """REVIEW-followups-5 F5-1: a failure address is one of its success address's check and says failure (`/fail` or an
+    exit code 1-255 after a uuid, healthchecks.io; `status=down`, Uptime Kuma), and a success address does not; a
+    success address in a failure setting would make every failure a success ping. Checked for every pair, the main one
+    included. F5-3: an Uptime Kuma failure address is asked by GET (1.23 takes the push by GET only). F5-4: a numeric
+    healthchecks slug is not taken for an exit code; scheme and host are compared in lower case."""
+
+    WITHOUT = 'meanwhile a loss not acknowledged is said on the main check, and holds it down'
+    NOT_FAILURE = "HEARTBEAT_KEPT_LOSS_FAIL_URL is not a failure address of HEARTBEAT_KEPT_LOSS_URL's check"
+    SAYS_FAILURE = 'HEARTBEAT_KEPT_LOSS_URL says failure: a success address belongs there'
+    KUMA_UP = 'https://kuma.example/api/push/Kp7Q2?status=up&msg=OK'
+    KUMA_DOWN = 'https://kuma.example/api/push/Kp7Q2?status=down&msg=kept%20loss'
+
+    def setUp(self):
+        super().setUp()
+        self.env.update(HEARTBEAT_URL=MAIN, HEARTBEAT_FAIL_URL=MAIN_FAIL)
+
+    def test_a_kept_failure_address_that_does_not_say_failure_of_its_check_is_no_check(self):
+        other = 'https://hc-ping.com/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
+        for ok_url, fail_url, said in (
+                (KEPT, KEPT, self.NOT_FAILURE), (KEPT, f'{KEPT}/', self.NOT_FAILURE),
+                (KEPT, f'{KEPT}/0', self.NOT_FAILURE), (self.KUMA_UP, self.KUMA_UP, self.NOT_FAILURE),
+                (KEPT, f'{other}/fail', self.NOT_FAILURE), (KEPT_FAIL, KEPT_FAIL, self.SAYS_FAILURE),
+                (self.KUMA_DOWN, self.KUMA_DOWN, self.SAYS_FAILURE)):
+            with self.subTest(ok=ok_url, fail=fail_url):
+                (self.dir / 'pings').unlink(missing_ok=True)
+                done = self.run_heartbeat(KEPT_ANSWER=LOSS, HEARTBEAT_KEPT_LOSS_URL=ok_url,
+                                          HEARTBEAT_KEPT_LOSS_FAIL_URL=fail_url)
+                self.assertEqual(self.named('kept loss check', done),
+                                 [f'FAIL  kept loss check: {said} ({self.WITHOUT})'])
+                self.assertIn('FAIL  kept loss: 2 messages kept', done.stdout)          # on the main check
+                self.assertEqual(self.urls(), [MAIN_FAIL])
+
+    def test_the_too_old_pair_is_checked_too(self):
+        done = self.run_heartbeat(TOO_OLD_ANSWER=TOO_OLD_FOUND, HEARTBEAT_TOO_OLD_URL=TOO,
+                                  HEARTBEAT_TOO_OLD_FAIL_URL=TOO)
+        self.assertEqual(self.named('too old check', done), [
+            "FAIL  too old check: HEARTBEAT_TOO_OLD_FAIL_URL is not a failure address of HEARTBEAT_TOO_OLD_URL's "
+            'check (meanwhile readings refused as too old are said on the main check, and hold it down until the '
+            'device is fixed)'])
+
+    def test_a_main_failure_address_that_does_not_say_failure_is_never_asked(self):
+        # the failures would go to the main check as successes: none is sent, so its monitor alerts when the pings stop
+        not_failure = "HEARTBEAT_FAIL_URL is not a failure address of HEARTBEAT_URL's check"
+        for env, said in (({'HEARTBEAT_FAIL_URL': MAIN}, not_failure),
+                          ({'HEARTBEAT_FAIL_URL': f'{KEPT}/fail'}, not_failure),
+                          ({'HEARTBEAT_URL': MAIN_FAIL}, 'HEARTBEAT_URL says failure: a success address belongs there')):
+            with self.subTest(env=env):
+                (self.dir / 'pings').unlink(missing_ok=True)
+                done = self.run_heartbeat(**env)
+                self.assertEqual(self.named('main check', done), [
+                    f'FAIL  main check: {said} (no failure is sent to it: its monitor alerts when the pings stop)'])
+                self.assertEqual(self.urls(), [])
+                self.assertIn('main check', done.stdout.splitlines()[-1])
+
+    def test_exit_codes_and_uptime_kuma_say_failure(self):
+        for env in ({'HEARTBEAT_FAIL_URL': f'{MAIN}/1'}, {'HEARTBEAT_FAIL_URL': f'{MAIN}/255/'},
+                    {'HEARTBEAT_URL': 'https://kuma.example/api/push/Mn4?status=up&msg=OK',
+                     'HEARTBEAT_FAIL_URL': 'https://kuma.example/api/push/Mn4?status=down&msg=failing'}):
+            with self.subTest(env=env):
+                (self.dir / 'pings').unlink(missing_ok=True)
+                done = self.run_heartbeat(**env)
+                self.assertEqual(self.named('main check', done), [])
+                self.assertEqual(self.urls(), [env['HEARTBEAT_FAIL_URL']])
+
+    def test_an_uptime_kuma_failure_address_is_asked_by_get(self):
+        # F5-3: Uptime Kuma before 2.0 takes the push by GET only (a POST is a 404); it reads `msg`, never a body
+        self.run_heartbeat(KEPT_ANSWER=LOSS, HEARTBEAT_KEPT_LOSS_URL=self.KUMA_UP,
+                           HEARTBEAT_KEPT_LOSS_FAIL_URL=self.KUMA_DOWN)
+        self.assertEqual(self.pings()[:2], [self.KUMA_DOWN, MAIN_FAIL])               # no body after the kept ping
+
+    def test_numeric_slugs_are_checks_and_host_case_is_not(self):
+        # F5-4: `<ping key>/1` and `<ping key>/2` are two checks (slugs), not one check's exit codes
+        slug = 'https://hc-ping.com/fJ3kq9ZpXw2mR7tYb1cDvA'
+        done = self.run_heartbeat(HEARTBEAT_URL=f'{slug}/1', HEARTBEAT_FAIL_URL=f'{slug}/1/fail',
+                                  HEARTBEAT_KEPT_LOSS_URL=f'{slug}/2', HEARTBEAT_KEPT_LOSS_FAIL_URL=f'{slug}/2/fail')
+        self.assertTrue(self.named('kept loss check', done)[0].startswith('ok    kept loss check: set ('))
+        self.assertEqual(self.named('main check', done), [])
+        shouted = MAIN_FAIL.replace('https://hc-ping.com', 'HTTPS://HC-PING.COM')
+        done = self.run_heartbeat(HEARTBEAT_KEPT_LOSS_URL=KEPT, HEARTBEAT_KEPT_LOSS_FAIL_URL=shouted)
+        self.assertEqual(self.named('kept loss check', done), [
+            'FAIL  kept loss check: HEARTBEAT_KEPT_LOSS_FAIL_URL names the same check as HEARTBEAT_URL: it needs a '
+            f'check of its own ({self.WITHOUT})'])
+
+
 class TooOldCheckTests(HeartbeatCase):
     """REVIEW-followups-4 F4-3: readings refused as too old (a device whose clock went back) fail until a technician
     visits, so they too may have a check of their own (HEARTBEAT_TOO_OLD_URL and HEARTBEAT_TOO_OLD_FAIL_URL), set up and
@@ -363,12 +463,14 @@ class CheckNameTests(HeartbeatCase):
     def test_with_every_check_failing_no_two_lines_share_a_name(self):
         done = self.run_heartbeat(ALL_BAD='1', KEPT_ANSWER='psql: error', KEPT_STATUS='2',
                                   CATCHUP_ANSWER='2026-11-30 05:00 UTC late', HEARTBEAT_REQUIRE_DEADMAN='1',
-                                  HEARTBEAT_KEPT_LOSS_URL=KEPT, HEARTBEAT_TOO_OLD_URL=TOO)
+                                  HEARTBEAT_KEPT_LOSS_URL=KEPT, HEARTBEAT_TOO_OLD_URL=TOO, HEARTBEAT_URL=MAIN,
+                                  HEARTBEAT_FAIL_URL=MAIN)
         names = [line[6:].split(':')[0] for line in done.stdout.splitlines() if line.startswith('FAIL  ')]
         self.assertEqual(len(names), len(set(names)), names)
         for name in ('service db', 'service web', 'release', 'jobs loop', 'jobs generate_tasks', 'jobs close_probe_days',
                      'alarms worker', 'alarms dead man', 'docker', 'disk', 'backup', 'timescaledb', 'probe days',
-                     'sensors silence', 'kept loss check', 'kept loss', 'sensors storage', 'too old check', 'too old'):
+                     'sensors silence', 'kept loss check', 'kept loss', 'sensors storage', 'too old check', 'too old',
+                     'main check'):
             with self.subTest(name=name):
                 self.assertIn(name, names)
         last = done.stdout.splitlines()[-1]

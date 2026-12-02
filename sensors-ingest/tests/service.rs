@@ -549,6 +549,47 @@ async fn a_clean_stop_counts_the_kept_messages_still_parked_as_lost() {
 }
 
 #[tokio::test]
+async fn the_only_connection_leaving_with_a_kept_message_parked_has_it_counted_lost_without_a_restart() {
+    // REVIEW-followups-5 F5-2: the status rows were written for the configured connections only, so once the farm's
+    // only connection left the configuration nothing was written again while the process lived: its row said the
+    // parked message waiting for ever, and the loss (dropped with its reader) never reached the database. The row of a
+    // connection that left goes on being written, not connected, with the process's counters.
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let (fx, _) = plc(&a).await;
+    let mut h = start(settings(&url), fx.connection);
+    h.ready().await;
+    let parked = Kept::new(Some(h.shared.clone())); // a kept message parked on the connection's reader
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    assert_eq!(kept_status(&a).await, (0, false, 1), "said waiting while its connection is configured");
+    a.execute("UPDATE sensors_connection SET is_active = false WHERE id = $1", &[&fx.connection]).await.unwrap();
+    loop {
+        match tokio::time::timeout(std::time::Duration::from_secs(10), h.events.recv()).await.unwrap().unwrap() {
+            Event::ConfigChanged(c) if c.connections.is_empty() => break,
+            _ => {}
+        }
+    }
+    let left: Ts = a.query_one("SELECT now()", &[]).await.unwrap().get(0);
+    drop(parked); // its reader is stopped as the connection leaves: the parked message is lost with it
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    let r = a
+        .query_one(
+            "SELECT kept_lost, kept_lost_at IS NOT NULL, kept_unwritten, connected, heartbeat_at \
+             FROM sensors_ingest_status WHERE connection_id = $1",
+            &[&fx.connection],
+        )
+        .await
+        .unwrap();
+    let (lost, stamped, waiting, connected): (i64, bool, i64, bool) = (r.get(0), r.get(1), r.get(2), r.get(3));
+    let heartbeat: Ts = r.get(4);
+    assert_eq!((lost, stamped, waiting, connected), (1, true, 0, false));
+    assert!(heartbeat > left, "written after the connection left, not frozen at its last row");
+    h.stop().await;
+    assert_eq!(kept_status(&a).await, (1, true, 0), "the clean stop's last status written for it too");
+}
+
+#[tokio::test]
 async fn a_database_failure_says_the_kept_messages_it_loses() {
     // REVIEW-followups-1 F1-2: the likeliest loss (a backlog means a slow database, the one most likely to fail) said
     // where it happens, with how many kept messages each drop loses, not only at power-of-two totals.

@@ -448,6 +448,10 @@ MONITOR_BAND_CODES = 4
 TASK_HORIZON_DAYS = 14
 TASK_BACKFILL_DAYS = 7
 
+# How long the key of a create form keeps what the form held (core.already, entry_keys.sent): long enough for the same form
+# sent again (minutes, days), no longer (review D6-4). Cleared daily by clear_kept_sendings; the key itself stays.
+ENTRY_KEY_SENT_DAYS = 30
+
 # Where manage.py sensor_broker_sync writes the MQTT broker's passwd and acl files; the broker container mounts it at
 # /mosquitto/auth and reloads them when they change (sensors-ingest/mosquitto).
 SENSORS_BROKER_AUTH_DIR = os.environ.get('SENSORS_BROKER_AUTH_DIR', str(BASE_DIR / '.sensors' / 'broker-auth'))

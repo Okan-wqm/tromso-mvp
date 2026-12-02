@@ -48,7 +48,7 @@ class Trail:
     unworkable: list = field(default_factory=list)     # (hour, why) of the hours whose water the core refuses
 
 
-def _hourly(owner, conditions, code, start, end):
+def hourly_means(owner, conditions, code, start, end):
     """{hour start: (mean, the hour's last reading's time, the channel's pH scale)} of the sensors bound by `conditions`
     (one tier's) for one quantity, from the hour tier: the first segment, in the order they count, with readings in that
     hour. A pH channel's scale is '' for NBS; its readings from before a change of scale are none (read.segments_for)."""
@@ -82,7 +82,7 @@ def trail(owner, start, end):
     # Whether the system tier's salinity serves the unit: the read's one rule (farm.water.read.Context.salinity_serves;
     # review 5 of water-owner-keys, R5-1). Only a unit has a system tier.
     system_salinity = water_read.system_salinity_rule(owner)                   # on each hour's day (R6-2)
-    sensed = [{code: _hourly(owner, conditions, code, start, end) for code in (*INPUTS, *IONS)}
+    sensed = [{code: hourly_means(owner, conditions, code, start, end) for code in (*INPUTS, *IONS)}
               for conditions, _points in tiered]
     points = list({point.pk: point for _conditions, found in tiered for point in found}.values())
     series = {code: water_read.Series(points, code, start - water_read.WINDOW, end) for code in (*INPUTS, *IONS)}

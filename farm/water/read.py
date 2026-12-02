@@ -1074,11 +1074,11 @@ class PointWater:
     # The place's probe conductivity of the moment (`Context.moment_probe`, a Reading), what the write door takes
     # (`_salinity_basis`) and the alarm of a unit that looks continuously salted reads (review 10, R10-1, R10-2).
     probe_conductivity: object = None
-    # Whether the place is taken as fresh water, and the local days on which a conductivity typed at its own points in
-    # the last week proved salt (`Context.salt_days`): what the alarm of a unit that looks continuously salted reads
-    # (alarms/sources.py `_salted_subjects`; review 10, R10-2).
+    # Whether the place is taken as fresh water, and the conductivities typed at its own points (`Context.typed_
+    # conductivities`: [(moment, proves salt)], oldest first, as far back as the read reaches): what the alarm of a unit
+    # that looks continuously salted reads (alarms/sources.py `_salted_subjects`; review 10, R10-2; review 11).
     taken_as_fresh: bool = False
-    salt_days: frozenset = frozenset()
+    typed_conductivities: tuple = ()
     standing_place: object = None   # a unit without a point of its own: where it is read (its loop point, else system)
     # {code: Reading}: an own point's sample newer than its newest worked-out value that the core refused to work out
     # (judged for the place's fish). Never the value shown (review 4 of the branch, L5), but never silent: it is
@@ -1382,16 +1382,17 @@ class Context:
         system's (loop) point."""
         return observation.origin != Origin.SYSTEM_SENSOR and not getattr(observation.point, 'system_id', None)
 
-    def salt_days(self, point_ids, place, moment, window=timedelta(days=7)):
-        """The local days (on the place's clock) within `window` before `moment` on which a conductivity typed at one of
-        `point_ids` proved salt (`proves_salt`), from the conductivity read with the Context (`series_together`): no
-        query of its own (review 10, R10-2)."""
+    def typed_conductivities(self, point_ids, moment):
+        """((moment, whether it proves salt), ...) of the conductivities typed at `point_ids` up to `moment`, oldest
+        first, from the conductivity read with the Context (`series_together`, as far back as it reaches): no query of
+        its own. The window and the rule are the alarm's (alarms/sources.py `_salted_subjects`; review 10, R10-2; review
+        11, R11-6)."""
         series = self._ionic.get(CONDUCTIVITY_25)
         if series is None:
-            return frozenset()
-        return frozenset(local_time(at, place).date() for point_id in point_ids
-                         for at, value in zip(series.moments.get(point_id, ()), series.values.get(point_id, ()))
-                         if moment - window <= at <= moment and self.proves_salt(value))
+            return ()
+        return tuple(sorted((at, self.proves_salt(value)) for point_id in point_ids
+                            for at, value in zip(series.moments.get(point_id, ()), series.values.get(point_id, ()))
+                            if at <= moment))
 
     def moment_probe(self, place, probes, day=None):
         """THE probe conductivity of a place at a moment (review 10, R10-1, R10-3, R10-5): of its fresh live
@@ -2749,7 +2750,7 @@ def latest(points, now=None, at=None, own=None, units=()):
         point_water.probe_conductivity = probe
         point_water.taken_as_fresh = context.taken_as_fresh(place)
         if where.for_unit and point_water.taken_as_fresh:
-            point_water.salt_days = context.salt_days([each.pk for each in where.own], place, moment)
+            point_water.typed_conductivities = context.typed_conductivities([each.pk for each in where.own], moment)
         rule_input = {CONDUCTIVITY_25: probe.value} if probe is not None else {}
         point_water.salinity_rule = context.salinity_found(Observation(place, moment, Origin.MANUAL, rule_input))
         shown = resolved.get(parameters.SALINITY)

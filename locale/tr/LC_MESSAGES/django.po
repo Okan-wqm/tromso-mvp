@@ -18067,6 +18067,9 @@ msgstr ""
 "Bu ay azaltılmış kapasiteli üretim için kullanılan birimler (akvakulturdriftsforskriften § 44 "
 "birinci fıkra j): olanları işaretleyin. Rapordan ayrı kaydedilir."
 
+msgid "The unit’s water origin was set"
+msgstr "Birimin su kaynağı ayarlandı"
+
 msgid "The upper weight must be above the lower weight."
 msgstr "Üst ağırlık alt ağırlıktan büyük olmalı."
 

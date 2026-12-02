@@ -18022,6 +18022,9 @@ msgstr ""
 "(akvakulturdriftsforskriften § 44 første ledd j): kryss av for hver som ble det. Lagres atskilt "
 "fra rapporten."
 
+msgid "The unit’s water origin was set"
+msgstr "Enhetens vannopprinnelse ble satt"
+
 msgid "The upper weight must be above the lower weight."
 msgstr "Den øvre vekten må være over den nedre vekten."
 

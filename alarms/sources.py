@@ -647,47 +647,118 @@ def _refused_subjects(units, found_water, unevaluated, failed, now):
     return subjects
 
 
-# The owner's decision of 2026-12-02 (review 10, R10-2): a unit marked fresh water whose own conductivity proves salt on
-# this many distinct days within the window, or on a probe continuously for longer than `SALTED_PROBE_FOR` (no bath lasts
-# that long), looks continuously salted.
-SALTED_DAYS = 2
+# The owner's decision of 2026-12-02 (review 10, R10-2), as the coordinator reads it (review 11, R11-1, R11-4): a unit
+# marked fresh water looks continuously salted when its conductivity proves salt
+# - on proofs within the calendar window (today and the 6 local days before it: `SALTED_WINDOW`) whose first and last are
+#   at least `SALTED_SPREAD` apart (so one bath across midnight, or a weekly bath, never counts), or
+# - on its probe, hour by hour from the 1 h rollup, in at least `SALTED_PROBE_HOURS` of the last `SALTED_PROBE_FOR`
+#   (a gap or a dip or two never resets it; no bath lasts that long).
 SALTED_WINDOW = timedelta(days=7)
+SALTED_SPREAD = timedelta(hours=24)
 SALTED_PROBE_FOR = timedelta(hours=24)
+SALTED_PROBE_HOURS = 22
+WATER_ORIGIN_LABELS = ('Water origin', 'Water type')     # the msgids a change of them is logged under (core.audit)
+
+
+def _probe_hours(unit, start, end):
+    """{hour start: mean} of the probe conductivity at 25 °C the read takes for the unit, hour by hour from the 1 h
+    rollup: its own probe's, else a serving system's or loop's by owner rule A9 (`read.by_a9`, as `Context.moment_probe`
+    takes it at a moment; review 11, R11-2: a system's probe is the unit's salinity sensor, the owner's R6-4)."""
+    from sensors import read as sensors_read
+    from sensors.trail import hourly_means
+    tiered = sensors_read.tiers(unit)
+    hourly = [hourly_means(unit, conditions, water_read.CONDUCTIVITY_25, start, end) for conditions, _points in tiered]
+    serves = water_read.system_salinity_rule(unit)
+    found = {}
+    for hour in sorted({hour for each in hourly for hour in each}):
+        own = hourly[0].get(hour) if hourly else None
+        system = hourly[1].get(hour) if len(hourly) > 1 else None
+        picked = water_read.by_a9(own, system, serves(hour))
+        if picked is not None:
+            found[hour] = picked[0]
+    return found
+
+
+def _switched_to_fresh(units):
+    """{unit id: the last moment its water origin or water type was changed} (the activity log's entries of the unit:
+    review 11, R11-10): a unit switched back to fresh water counts its proofs from then. One query."""
+    from django.db.models import Max
+
+    from core.models import AuditLog
+    if not units:
+        return {}
+    rows = (AuditLog.objects.filter(entity_id__in=[str(unit.pk) for unit in units],
+                                    changes__has_any_keys=list(WATER_ORIGIN_LABELS))
+            .values('entity_id').annotate(last=Max('created_at')).values_list('entity_id', 'last'))
+    by_id = {str(unit.pk): unit.pk for unit in units}
+    return {by_id[entity_id]: last for entity_id, last in rows if entity_id in by_id}
 
 
 def _salted_subjects(units, found_water, unevaluated, failed, now):
-    """The owner's decision of 2026-12-02 (review 10 of water-salinity-followups, R10-2): a unit marked fresh water (fresh
-    water's 0 assumed for it: `read.assumed_salinity`) whose own conductivity proves salt on `SALTED_DAYS` or more
-    distinct local days within `SALTED_WINDOW` (typed at its own points: `read.PointWater.salt_days`, read with the
-    water), or on its own probe continuously for longer
-    than `SALTED_PROBE_FOR` (the on-delay: no bath lasts that long), is a WARNING of the alarm system, one per unit
-    (subject `system:unit:<unit>:looks_salted`), on its site, notified the usual way: "<unit>: This unit looks
-    continuously salted; if salt is added continuously, set its water origin (a bath is a treatment and is not counted)."
-    It never changes a value: a bath is a treatment (the owner, 2026-12-01). It ends "restored" once the condition no
-    longer holds over the window, and as structural once the unit's water origin is set to salt added, or its water
-    type to sea or brackish water (nothing to say any more); never on a pass that could not read the unit or the live
-    values."""
+    """The owner's decision of 2026-12-02 (review 10 of water-salinity-followups, R10-2; review 11): a unit marked fresh
+    water (fresh water's 0 assumed for it: `read.assumed_salinity`), holding fish or active (R11-9), whose conductivity
+    proves salt (`read.Context.proves_salt`) on proofs within the calendar window whose first and last are at least
+    `SALTED_SPREAD` apart, or on its probe in at least `SALTED_PROBE_HOURS` of the last `SALTED_PROBE_FOR` hours (the
+    1 h rollup), is a WARNING of the alarm system, one per unit (subject `system:unit:<unit>:looks_salted`), on its
+    site, notified the usual way: "<unit>: This unit looks continuously salted; if salt is added continuously, set its
+    water origin (a bath is a treatment and is not counted)."
+
+    The proofs: the conductivities typed at its own points (`read.PointWater.typed_conductivities`, read with the
+    water), and the hours of the probe the read takes for it, its own or a serving system's or loop's (`_probe_hours`;
+    R11-2, R11-3), counted from the last change of its water origin or type (R11-10). The probe's history is read for a
+    unit with a probe now, or with the alarm open or pending (one rollup read per such unit).
+
+    It never changes a value: a bath is a treatment (the owner, 2026-12-01). It ends only on evidence (R11-1, R11-4):
+    "the unit's water origin was set" once its water origin is set to salt added or its water type to sea or brackish
+    (R11-5); "restored" once the condition no longer holds AND the newest conductivity measured (typed, or the probe's
+    hour) proves no salt, or the probe's last `SALTED_PROBE_FOR` hours have data in `SALTED_PROBE_HOURS` and fewer of
+    them prove salt; never on a probe gone quiet, nor on a pass that could not read the unit or the live values."""
+    from farm.stock.dates import local_today, start_of
+    fresh_units = [unit for unit in units if found_water.get(unit.pk) is not None and unit.pk not in unevaluated
+                   and found_water[unit.pk].taken_as_fresh]
+    switched = _switched_to_fresh(fresh_units)
+    states = {state.key: state for state in AlarmSubjectState.objects.filter(
+        key__in=[f'system:{unit_subject(unit.pk, LOOKS_SALTED)}' for unit in fresh_units])}
     subjects = []
     for unit in units:
         found = found_water.get(unit.pk)
         looked = found is not None and unit.pk not in unevaluated
         fresh = looked and found.taken_as_fresh           # read with the water: no query of its own
-        probe = found.probe_conductivity if looked else None
-        probe_proves = (fresh and probe is not None and water_read.Context.own_conductivity(probe)
-                        and water_read.Context.proves_salt(probe.value))
-        typed_holds = fresh and len(found.salt_days) >= SALTED_DAYS
-        holds = typed_holds or probe_proves
+        key = f'system:{unit_subject(unit.pk, LOOKS_SALTED)}'
+        state = states.get(key)
+        watched = state is not None and (state.open_alarm_id is not None or state.pending_since is not None)
+        holds, evidence, bad_at = False, False, None
+        if fresh and (found.holds_fish or unit.status == Tank.Status.ACTIVE or watched):
+            since = max([start_of(local_today(unit) - (SALTED_WINDOW - timedelta(days=1)), unit),
+                         *([switched[unit.pk]] if unit.pk in switched else [])])
+            measured = [(at, proves) for at, proves in found.typed_conductivities if at >= since]
+            hours = {}
+            if found.probe_conductivity is not None or watched:
+                hours = {hour: water_read.Context.proves_salt(mean)
+                         for hour, mean in _probe_hours(unit, since, now).items() if hour >= since}
+            measured = sorted(measured + list(hours.items()))
+            proofs = [at for at, proves in measured if proves]
+            spread = bool(proofs) and proofs[-1] - proofs[0] >= SALTED_SPREAD
+            recent = [proves for hour, proves in hours.items() if hour >= now - SALTED_PROBE_FOR]
+            probe_holds = sum(recent) >= SALTED_PROBE_HOURS
+            holds = (found.holds_fish or unit.status == Tank.Status.ACTIVE) and (spread or probe_holds)
+            bad_at = proofs[0] if holds else None
+            salt_gone = bool(measured) and not measured[-1][1] and (not proofs or measured[-1][0] > proofs[-1])
+            probe_gone = len(recent) >= SALTED_PROBE_HOURS and sum(recent) < SALTED_PROBE_HOURS
+            evidence = salt_gone or probe_gone
         summary = ''
         if holds:
             with audit.source_language():
                 summary = f'{unit.code}: {water_messages.LOOKS_SALTED}'[:SUMMARY_LENGTH]
         subject = system_subject(
             unit_subject(unit.pk, LOOKS_SALTED), holds, Severity.WARNING, summary, now,
-            parameter=parameters.SALINITY, where=_unit_where(unit), clear_ok=looked and not failed and not holds)
-        if holds and not typed_holds:
-            subject.on_delay = SALTED_PROBE_FOR             # a probe's proof: only once it lasts longer than a bath
+            parameter=parameters.SALINITY, where=_unit_where(unit), bad_at=bad_at,
+            clear_ok=looked and not failed and not holds and (evidence or not fresh))
         if looked and not found.taken_as_fresh:
-            subject.structural = ClearCause.STRUCTURAL       # its water origin or type is set: nothing to say
+            subject.structural = ClearCause.WATER_ORIGIN_SET     # its water origin or type is set (R11-5)
+        elif fresh and not (found.holds_fish or unit.status == Tank.Status.ACTIVE):
+            subject.structural = ClearCause.STRUCTURAL           # no fish and not active any more (R11-9)
+            subject.clear_ok = looked and not failed
         subjects.append(subject)
     return subjects
 

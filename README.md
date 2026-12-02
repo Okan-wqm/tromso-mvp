@@ -2142,14 +2142,19 @@ The judge's rule for each point (`judge.point_verdict`):
       conductivity", never fresh water's 0 assumed or the system's (review 8, R8-4);
     - a live oxygen's other unit is worked out with the place's probe salinity fresh at its time, as its other live
       values are (review 9, R9-5: a sea tank whose salinity only its probe gives is never "cannot be evaluated");
-    - a unit marked fresh water whose own conductivity proves salt on 2 or more distinct local days within 7 days
-      (typed at its own points), or on its own probe continuously for more than 24 h (no bath lasts that long), is a
-      WARNING of the alarm system in the alarm inbox, one per unit (subject `system:unit:<unit>:looks_salted`),
-      notified the usual way: "This unit looks continuously salted; if salt is added continuously, set its water
-      origin (a bath is a treatment and is not counted)". It never changes a value; it clears once the unit's water
-      origin is set to salt added (or its water type to sea or brackish), or once the condition no longer holds over
-      the window (the owner's decision of 2026-12-02; review 10, R10-2; alarms/sources.py `_salted_subjects`, read
-      with the water at no query of its own);
+    - a unit marked fresh water, holding fish or active, whose conductivity proves salt is a WARNING of the alarm
+      system in the alarm inbox, one per unit (subject `system:unit:<unit>:looks_salted`), notified the usual way:
+      "This unit looks continuously salted; if salt is added continuously, set its water origin (a bath is a treatment
+      and is not counted)" (the owner's decision of 2026-12-02, as the coordinator reads it: review 10, R10-2; review
+      11; alarms/sources.py `_salted_subjects`). It holds on proofs within the calendar week (today and the 6 local days
+      before it) whose first and last are at least 24 h apart (so one bath across midnight, or a weekly bath, never
+      counts), or on the probe in at least 22 of the last 24 hours of its 1 h rollup (a gap or a dip or two never resets
+      it). The proofs are the conductivities typed at the unit's own points and the hours of the probe the read takes
+      for it, its own or a serving system's or loop's (one sensor per system, the owner's R6-4), counted from the last
+      change of its water origin or type. It never changes a value. It ends only on evidence: "The unit's water origin
+      was set" once its water origin is set to salt added (or its water type to sea or brackish); "Restored" once the
+      condition no longer holds and the newest conductivity measured proves no salt, or a day of the probe's hours do;
+      never on a probe gone quiet;
     - beyond PSS-78's range (42 ‰, about 61 000 µS/cm) no salinity is taken from it, and no 0 either, the reason
       saying so (N1; review 7, N4);
     - the write door stores it as the oxygen's basis, source "conductivity (PSS-78)" (migration farm 0059), instead

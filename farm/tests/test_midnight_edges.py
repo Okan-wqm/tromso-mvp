@@ -6,7 +6,7 @@ midnight and posted after it keeps the day it said, never silently another.
 
 The suite's own clock (core.testing.NoMidnightInside) keeps midnights out of a test; these put them in on purpose, at a
 second each side, on each of the two clocks: the probe-day closing, a withdrawal's end (the handling check and the
-registry), a meal recorded from its dialog, and the production plan's today."""
+registry), a meal recorded from its dialog, and the production plan's today and its days ahead."""
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 from unittest import mock
@@ -108,17 +108,15 @@ class MealDialogTests(OnAZone, FeedingTestCase):
 
 
 class PlanTodayTests(OnAZone, PlanTestCase):
-    def test_the_plans_today_is_the_sites_day_and_its_curve_does_not_jump_at_midnight(self):
+    def test_the_plans_today_is_the_sites_day_and_its_days_ahead_follow_it_in_one_reading(self):
         def in_zone(today):
-            with self.at(-1):
-                before = forecast.projection(self.t1.pk, self.batch.pk)
-            with self.at(1):
-                after = forecast.projection(self.t1.pk, self.batch.pk)
-            self.assertEqual((before['start_day'], before['days'][0]['day']), (today, today))
-            self.assertEqual((after['start_day'], after['days'][0]['day']), (today + timedelta(days=1),) * 2)
-            tomorrow = next(row for row in before['days'] if row['day'] == today + timedelta(days=1))
-            # the plan made a second before midnight and the one made a second after say the same of the new day
-            self.assertEqual((after['days'][0]['weight_g'], after['days'][0]['fish']),
-                             (tomorrow['weight_g'], tomorrow['fish']))
-            self.assertIsInstance(after['days'][0]['weight_g'], Decimal)
+            tomorrow = today + timedelta(days=1)
+            for seconds, start in ((-1, today), (1, tomorrow)):
+                with self.at(seconds):
+                    plan = forecast.projection(self.t1.pk, self.batch.pk)
+                # today's estimate on the site's day, and the days ahead from the next one, one a day, read once
+                days = [row['day'] for row in plan['days']]
+                self.assertEqual((plan['start_day'], days[0]), (start, start + timedelta(days=1)), seconds)
+                self.assertEqual(days, [start + timedelta(days=n) for n in range(1, len(days) + 1)], seconds)
+                self.assertIsInstance(plan['start_weight_g'], Decimal)
         self.on_each_zone(in_zone)

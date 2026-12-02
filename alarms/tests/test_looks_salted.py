@@ -5,9 +5,9 @@ least 24 h apart, or on its probe in at least 22 of the last 24 hours (the 1 h r
 not counted)." It never changes a value; it ends only on evidence: the water origin set ("The unit's water origin was
 set"), or the salt gone by a measurement (typed, or the probe's hours); never on a probe gone quiet.
 
-The class's clock stands at midday (UTC) of the day before the run and runs on, so no midnight falls between the rows a
-test types and the pass that reads them, whenever the suite runs (review 11, R11-7)."""
-from datetime import datetime, time, timedelta, timezone as dt_timezone
+The class's clock starts at a fixed midday (UTC) and runs on, so no midnight falls between the rows a test types and the
+pass that reads them, whenever the suite runs (review 11, R11-7)."""
+from datetime import datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
 
 from django.db import connection
@@ -25,7 +25,7 @@ from ..models import Alarm, ClearCause, Notification, Severity, Source
 from . import AlarmsCase
 
 D = Decimal
-MIDDAY = datetime.combine(datetime.now(dt_timezone.utc).date() - timedelta(days=1), time(12), tzinfo=dt_timezone.utc)
+MIDDAY = datetime(2026, 11, 2, 12, tzinfo=dt_timezone.utc)      # a fixed midday: no midnight near any test's rows
 SALT, FRESH = 17000.0, 300.0                  # µS/cm at 25 °C: 9.99 ‰ and 0.14 ‰ by PSS-78
 
 

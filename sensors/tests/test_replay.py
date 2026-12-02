@@ -589,6 +589,18 @@ class OneRuleTests(ReplayCase):
         self.assertEqual([(frame.inputs['salinity_ppt'].value, frame.inputs['salinity_ppt'].origin) for frame in frames],
                          [(10.0, 'conductivity'), (0.0, 'manual')])
 
+    def test_a_serving_loops_probe_gives_the_frames_their_salinity(self):
+        """Review 10, R10-5: a recirculating RAS, every unit marked fresh water, salt in the whole loop (its probe on the
+        system at 9 000 µS/cm, 5.0 ‰), no unit probe: the frames take the loop's 5.0 ‰ as the read does."""
+        System.objects.filter(pk=self.ras.pk).update(type=System.Type.RAS)
+        conductivity = make_channel(self.device, 'conductivity_25_us_cm')
+        bindings.move(self.user, conductivity, system=self.ras, at=START - timedelta(days=1))
+        insert(conductivity.channel_no, [(START + timedelta(minutes=m), 9000.0) for m in range(0, 60, 5)])
+        self.steady()
+        frame = read.deffeyes_frames(Tank.objects.get(pk=self.t1.pk), START + timedelta(minutes=10),
+                                     START + timedelta(minutes=11), timedelta(minutes=1)).frames[0]
+        self.assertEqual((frame.inputs['salinity_ppt'].value, frame.inputs['salinity_ppt'].origin), (5.0, 'conductivity'))
+
     def test_a_probe_on_the_loop_point_stands_in_for_the_unit(self):
         oxygen = make_channel(self.device, 'oxygen_mg_l')
         bindings.move(self.user, oxygen, point=self.loop, at=START - timedelta(days=1))

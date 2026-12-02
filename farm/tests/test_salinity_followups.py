@@ -527,3 +527,64 @@ class LiveOxygenTakesTheProbesSalinityTests(SourcesCase):
         self.assertEqual((reading.through.value, reading.through.bounds, reading.judged),
                          ((D('600') / D(chemistry.oxygen_solubility(12.0, 34.0, 1.0))).quantize(D('0.1')), None,
                           Status.WARNING))
+
+
+class LiveAfterTheBathTests(SourcesCase):
+    """Review 10, R10-1: a trout tank marked fresh water, no conductivity probe, the temperature typed; Monday's salt bath
+    typed in a row of its own (17 000 µS/cm, 10.0 ‰) three days ago. Thursday's live oxygen is worked out at fresh
+    water's 0: the bath is never carried to a live value either."""
+
+    def setUp(self):
+        super().setUp()
+        self.stock()
+        self.sample(hours=72, conductivity_25_us_cm='17000')
+        self.sample(hours=0.5, temperature_c='12.0')
+
+    def test_a_mg_l_probe_judged_by_a_percent_limit(self):
+        """6.3 mg/L at 12 °C is 58.5 % at 0 ‰: critical below 60 (62.3 % at the bath's 10 ‰), no bath note."""
+        self.limit(PCT, critical_low='60', warning_low='70')
+        self.on(self.mid1, self.value(MG_L, 6.3))
+        reading = self.latest().get(MG_L)
+        self.assertEqual((reading.through.value, reading.judged), (D('58.5'), Status.CRITICAL))
+        self.assertNotIn(str(messages.CONDUCTIVITY_SAYS_SALT), reading.through.note)
+
+    def test_a_percent_probe_judged_by_mg_l_limits(self):
+        """58 % at 12 °C is 6.25 mg/L at 0 ‰: a warning below 7, never the false critical of 5.87 at 10 ‰."""
+        self.limit(MG_L, critical_low='6', warning_low='7')
+        self.on(self.mid1, self.value(PCT, 58.0))
+        reading = self.latest().get(PCT)
+        self.assertEqual((reading.through.value, reading.judged), (D('6.25'), Status.WARNING))
+
+    def test_its_own_salinity_probe_is_taken(self):
+        self.limit(PCT, critical_low='60', warning_low='70')
+        self.on(self.mid1, self.value(MG_L, 6.3), self.value(SALINITY, 0.1, channel_no=3))
+        reading = self.latest().get(MG_L)
+        self.assertIn('0.1 ‰', reading.through.note)
+
+
+class OneOrderWithinAMomentTests(SourcesCase):
+    """Review 10, R10-3, R10-4: a unit marked fresh water with its own salinity probe at 0.1 ‰ (mis-set) and its own
+    conductivity probe at 17 000 µS/cm (10.0 ‰): within that moment the conductivity's proof outranks the probe salinity
+    on every path: the live % worked out from the live mg/L, and the mg/L's own conversion, both at 10.0 ‰."""
+
+    def test_the_live_percent_and_the_conversion_agree(self):
+        self.stock()
+        self.limit(PCT, critical_low='60', warning_low='70')
+        self.on(self.mid1, self.value(MG_L, 6.0), self.value(TEMPERATURE, 12.0, channel_no=2),
+                self.value(SALINITY, 0.1, channel_no=3), self.value(COND, 17000.0, channel_no=4))
+        water = self.latest()
+        at_ten = (D('600') / D(chemistry.oxygen_solubility(12.0, 10.0, 1.0))).quantize(D('0.1'))
+        self.assertEqual((water.get(PCT).value, water.get(MG_L).through.value), (at_ten, at_ten))
+
+
+class ChartAndTrailNeverCarryTests(WaterTestCase):
+    """Review 10, N2 (R9-1's red test for the chart): a conductivity of 17 000 µS/cm typed the day before, no probe: the
+    unit's chart takes fresh water's 0 assumed, never the bath's 10.0 ‰."""
+
+    def test_the_chart_takes_fresh_waters_0(self):
+        from ..water import calculation
+        self.sample(self.t1, hours=26, conductivity_25_us_cm='17000')
+        self.sample(self.t1, hours=1, temperature_c='12.0', ph='7.20', alkalinity_mg_l='90')
+        chart = calculation.chart_of(Tank.objects.get(pk=self.t1.pk), now=self.now)
+        salinity = next(item for item in chart.inputs if item.field == SALINITY)
+        self.assertEqual((salinity.value, salinity.assumed), (D(0), True))

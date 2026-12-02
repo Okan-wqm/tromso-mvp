@@ -157,6 +157,30 @@ class TrailTests(HistoryCase):
         self.assertEqual([point.salinity_ppt for point in found.points], [10.0])
         # (the rule is the hour's own: a conductivity typed earlier is never carried: review 9, R9-1)
 
+    def test_a_typed_bath_conductivity_is_never_carried_to_the_trail(self):
+        """Review 10, N2 (R9-1's red test for the trail): 17 000 µS/cm typed the day before, no probe: the trail draws
+        fresh water's 0, never the bath's 10.0 ‰."""
+        start = self.now - timedelta(hours=2)
+        insert(self.ph.channel_no, [(start + timedelta(minutes=10), 7.2)])
+        insert(self.channel.channel_no, [(start + timedelta(minutes=5), 10.0)])
+        self.sample(self.mid1, start - timedelta(hours=12), alkalinity_mg_l='100', conductivity_25_us_cm='17000')
+        found = trail.trail(self.t1, start, self.now)
+        self.assertEqual([point.salinity_ppt for point in found.points], [0.0])
+
+    def test_a_serving_loops_probe_is_the_trails(self):
+        """Review 10, R10-5: a recirculating RAS, salt in the whole loop (its probe on the system at 9 000 µS/cm), no unit
+        probe: the trail draws the loop's 5.0 ‰ as the read takes it."""
+        System.objects.filter(pk=self.ras.pk).update(type=System.Type.RAS)
+        start = self.now - timedelta(hours=2)
+        conductivity = make_channel(self.device, 'conductivity_25_us_cm')
+        bindings.move(self.user, conductivity, system=self.ras, at=self.since)
+        insert(self.ph.channel_no, [(start + timedelta(minutes=10), 7.2)])
+        insert(self.channel.channel_no, [(start + timedelta(minutes=5), 10.0)])
+        insert(conductivity.channel_no, [(start + timedelta(minutes=20), 9000.0)])
+        self.sample(self.mid1, start - timedelta(hours=12), alkalinity_mg_l='100')
+        found = trail.trail(self.t1, start, self.now)
+        self.assertEqual([point.salinity_ppt for point in found.points], [5.0])
+
     def test_an_hour_without_an_input_is_listed_not_guessed(self):
         start = self.now - timedelta(hours=2)
         insert(self.ph.channel_no, [(start + timedelta(minutes=10), 7.2)])

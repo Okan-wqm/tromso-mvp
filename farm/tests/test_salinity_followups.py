@@ -588,3 +588,18 @@ class ChartAndTrailNeverCarryTests(WaterTestCase):
         chart = calculation.chart_of(Tank.objects.get(pk=self.t1.pk), now=self.now)
         salinity = next(item for item in chart.inputs if item.field == SALINITY)
         self.assertEqual((salinity.value, salinity.assumed), (D(0), True))
+
+
+class DoorTakesTheMomentsProbeTests(SourcesCase):
+    """Review 11, R11-8 (the R10-3 door change, directly): a unit marked fresh water, its conductivity probe at 17 000
+    µS/cm a minute ago, a conductivity of 300 typed in another row half a minute ago: the door stores the probe's salinity
+    (10.0 ‰, the moment's probe, as the read takes it), never fresh water's 0 behind the newer typed value."""
+
+    def test_a_newer_typed_conductivity_never_hides_the_probe_at_the_door(self):
+        self.stock()
+        self.on(self.mid1, self.value(COND, 17000.0, seconds=60))
+        self.sample(hours=0.01, conductivity_25_us_cm='300')
+        sample = services.record(self.user, point=self.mid1, measured_at=self.now - timedelta(seconds=5),
+                                 source='manual', values={PCT: D('58.0'), TEMPERATURE: D('12.0')}, require_basis=True)
+        self.assertEqual((sample.oxygen_basis_salinity_ppt, sample.oxygen_basis_salinity_source),
+                         (D('10.0'), 'conductivity'))

@@ -13,6 +13,8 @@
 #   security  pip-audit, the Python licence gate, npm audit
 #   go-live-stack  by hand only, with the input `stack`: the production stack of deploy/compose.yml
 #             (.github/workflows/go-live-stack.yml, which is also dispatched on its own once it is on main)
+#   midnight  nightly, and by hand with the input `midnight`: the suite (or the labels) with a midnight inside every
+#             test, UTC's and the company's (TEST_MIDNIGHT)
 # No secret is used: the database passwords are throwaway values that live only inside a job, and the layer cache is
 # GitHub's own (the job's token, nothing configured).
 name: CI
@@ -39,6 +41,11 @@ on:
         default: ""
       stack:
         description: "Also prove the production stack (go-live-stack.yml): build, start, roles, HTTPS, MQTT, backup, restore"
+        type: boolean
+        required: false
+        default: false
+      midnight:
+        description: "Also run the suite (or the labels) with a midnight inside every test, UTC's and the company's (the nightly runs it always)"
         type: boolean
         required: false
         default: false
@@ -171,6 +178,70 @@ jobs:
           path: .build/shots
           retention-days: 7
           if-no-files-found: ignore
+
+  # The suite (or the labels) again with a midnight inside every test, UTC's and the company's (Oslo's): each test's
+  # set-up runs just before it and its body just after (TEST_MIDNIGHT, core.testing.midnight_between; README, Tests). A
+  # test that reads today in its set-up and lets the code read it again later fails here at once, not only on the night
+  # a real midnight falls inside it (CI run 46321573773). In the nightly only, and by hand with the input `midnight`:
+  # its two legs are about 2.7 runner-hours a run, and on every push and dispatch they kept other branches' runs waiting
+  # for the account's concurrent jobs (REVIEW-1 T1-5); what it finds is test hygiene, which a night finds within a day.
+  # The image comes from the python job's layer cache.
+  midnight:
+    name: The whole suite with a midnight inside every test (${{ matrix.midnight }})
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.midnight)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        midnight: [utc, company]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Browser build (npm ci, npm run build)
+        run: |
+          npm ci
+          npm run build
+      - name: Test runner image (scripts/testrunner/image.sh)
+        id: image
+        run: sh scripts/testrunner/image.sh >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ steps.image.outputs.context }}
+          file: ${{ steps.image.outputs.file }}
+          target: ${{ steps.image.outputs.target }}
+          tags: ${{ steps.image.outputs.tag }}
+          load: true
+          push: false
+          cache-from: type=gha,scope=testrunner
+      - name: The suite with a midnight inside every test (scripts/test.sh, TEST_MIDNIGHT)
+        env:
+          TEST_MIDNIGHT: ${{ matrix.midnight }}
+          WORKERS: "4"
+          DB_TMPFS: 4g
+          LABELS: ${{ inputs.labels }}
+          TEST_PG_IMAGE: ${{ inputs.pg_image }}
+        run: |
+          TEST_DB_PASSWORD=$(openssl rand -hex 16)
+          export TEST_DB_PASSWORD
+          re='^[A-Za-z0-9_. ]+$'
+          if [[ -n "$LABELS" && ! "$LABELS" =~ $re ]]; then
+            echo "::error::labels may hold letters, digits, _ . and spaces"
+            exit 1
+          fi
+          if [[ -n "$TEST_PG_IMAGE" && ! "$TEST_PG_IMAGE" =~ ^timescale/timescaledb:[0-9.]+-pg[0-9]+@sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::pg_image must be a timescale/timescaledb image pinned by digest"
+            exit 1
+          fi
+          mkdir -p .build/island-props .build/monitor-pages
+          # shellcheck disable=SC2086 # the labels are words, split on purpose
+          bash scripts/test.sh $LABELS
 
   frontend:
     name: Browser code (tsc build and TypeScript tests)

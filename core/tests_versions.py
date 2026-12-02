@@ -10,7 +10,6 @@ from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.operations import AddField, AlterField, RemoveField, RenameField
 from django.test import TestCase
-from django.utils import timezone
 
 from core import rev, sealing
 from core.crud import Resource
@@ -28,6 +27,13 @@ def scalar(sql, params=()):
         return cursor.fetchone()[0]
 
 
+def database_clock():
+    """The database's clock now (`clock_timestamp()`): the versions are stamped by it (their transaction's moment, or a
+    statement's less the lag), so the moments a test reads them at are on it, never on the code's clock (hours off it
+    in the midnight check, run 46610536302)."""
+    return scalar('SELECT clock_timestamp()')
+
+
 class VersionsTests(TestCase):
     def setUp(self):
         self.salmon = make_species()
@@ -36,7 +42,8 @@ class VersionsTests(TestCase):
         return TemperatureProfile.objects.create(name=name, species=self.salmon, status='active', **fields)
 
     def past(self, hours):
-        return timezone.now() - timedelta(hours=hours)
+        # the versions are stamped by the database (transaction_timestamp): their moments are on its clock
+        return database_clock() - timedelta(hours=hours)
 
     # ---- what is kept, and how it is kept ------------------------------------------------------------------------
     def test_every_kept_table_has_its_triggers_enabled_and_a_migration_that_keeps_it(self):
@@ -124,7 +131,7 @@ class VersionsTests(TestCase):
         self.assertEqual([(row.pk, row.name) for row in versions.as_of(TemperatureProfile, then,
                                                                        id=[first.pk, second.pk])],
                          [(first.pk, 'Hall A')])
-        self.assertEqual(sorted((str(row.pk), row.name) for row in versions.as_of(TemperatureProfile, timezone.now(),
+        self.assertEqual(sorted((str(row.pk), row.name) for row in versions.as_of(TemperatureProfile, database_clock(),
                                                                                     id=[first.pk, second.pk])),
                          sorted([(str(first.pk), 'Hall old'), (str(second.pk), 'Hall A')]))
         self.assertEqual(versions.as_of(TemperatureProfile, then, name=['Hall A'])[0].pk, first.pk)
@@ -133,10 +140,10 @@ class VersionsTests(TestCase):
         profile = self.profile(notes='Cold hall')
         point = TemperatureProfilePoint.objects.create(profile=profile, weight_g=D('12.50'), temperature_c=D('8.5'))
         stored = TemperatureProfile.objects.get(pk=profile.pk)
-        [read] = versions.as_of(TemperatureProfile, timezone.now(), id=[profile.pk])
+        [read] = versions.as_of(TemperatureProfile, database_clock(), id=[profile.pk])
         for field in TemperatureProfile._meta.concrete_fields:
             self.assertEqual(getattr(read, field.attname), getattr(stored, field.attname), field.name)
-        [cell] = versions.as_of(TemperatureProfilePoint, timezone.now(), profile=[profile.pk])
+        [cell] = versions.as_of(TemperatureProfilePoint, database_clock(), profile=[profile.pk])
         self.assertEqual((cell.pk, cell.weight_g, cell.temperature_c), (point.pk, D('12.50'), D('8.5')))
         self.assertIsInstance(cell.weight_g, D)
         for write in (read.save, read.delete, cell.save):
@@ -162,13 +169,13 @@ class VersionsTests(TestCase):
         point.delete()
         self.assertEqual([row.pk for row in versions.as_of(TemperatureProfilePoint, self.past(5),
                                                            profile=[profile.pk])], [made])
-        self.assertEqual(versions.as_of(TemperatureProfilePoint, timezone.now(), profile=[profile.pk]), [])
+        self.assertEqual(versions.as_of(TemperatureProfilePoint, database_clock(), profile=[profile.pk]), [])
 
     def test_a_soft_deleted_row_is_left_out_unless_asked_for(self):
         profile = self.profile()
         recorded_at(self.past(10))
         TemperatureProfile.objects.filter(pk=profile.pk).update(is_deleted=True)
-        now = timezone.now()
+        now = database_clock()
         self.assertEqual(versions.as_of(TemperatureProfile, now, id=[profile.pk]), [])
         self.assertEqual([row.is_deleted for row in versions.as_of(TemperatureProfile, now, deleted=True,
                                                                    id=[profile.pk])], [True])
@@ -296,8 +303,8 @@ class SealedVersionsTests(TestCase):
         cls.units = [cls.sealed_tanks[0], cls.sealed_tanks[2], cls.open_tank]
 
     def setUp(self):
-        recorded_at(timezone.now() - timedelta(hours=10))
-        self.then = timezone.now() - timedelta(hours=5)
+        recorded_at(database_clock() - timedelta(hours=10))
+        self.then = database_clock() - timedelta(hours=5)
         # since then the row on the third trial tank was moved before the cell's first day: it is outside the cell now
         before = self.today - timedelta(days=40)
         ProtocolAssignment.objects.filter(pk=self.moved.pk).update(valid_from=before,
@@ -309,7 +316,7 @@ class SealedVersionsTests(TestCase):
 
     def test_a_viewer_without_the_grant_reads_no_version_dated_inside_the_cell(self):
         self.assertEqual(self.read(self.researcher, self.then), {self.open.pk})
-        self.assertEqual(self.read(self.researcher, timezone.now()), {self.open.pk, self.moved.pk})
+        self.assertEqual(self.read(self.researcher, database_clock()), {self.open.pk, self.moved.pk})
 
     def test_the_cells_team_reads_every_version(self):
         self.assertEqual(self.read(self.lead, self.then), {self.open.pk, self.moved.pk, self.inside.pk})

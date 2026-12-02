@@ -12,8 +12,8 @@
 // Never a value cut silently (REVIEW-FINAL F4, F5). The notice that counts the folded alerts is a line of the card: it
 // is said again after every reason shown or folded, so each fit is measured with it as it will stand (a notice revealed
 // only after the last fold ran the card a line over, now and then: test-reliability REVIEW-1 T1-7). Checked on the
-// page's first paint, when the web fonts are in and laid out (fonts.ready, then two frames; and whenever a font more
-// arrives), after every poll that brings cards (poll.ts `poll:merged`), when the pane opens or closes (`dock:changed`),
+// page's first paint, when the web fonts are in (fonts.ready, and whenever a font more arrives: loadingdone), after
+// every poll that brings cards (poll.ts `poll:merged`), when the pane opens or closes (`dock:changed`),
 // on full screen, when a card's own size changes (a ResizeObserver: N4) and when its content does (a MutationObserver:
 // a reason, a word or a widget added or taken away). This code has no text of its own.
 
@@ -124,12 +124,24 @@ if (typeof document !== 'undefined') {
   const contents = typeof MutationObserver === 'undefined' ? null : new MutationObserver((records) => {
     const cards = new Set<HTMLElement>();
     for (const record of records) {
-      const card = (record.target instanceof Element ? record.target : record.target.parentElement)?.closest<HTMLElement>(CARDS);
+      const card = cardOf(record);
       if (card) cards.add(card);
     }
     for (const card of cards) if (card.isConnected) settle(card);
   });
-  const settle = (card: HTMLElement): void => { refold(card); contents?.takeRecords(); };
+  const cardOf = (record: MutationRecord): HTMLElement | null =>
+    (record.target instanceof Element ? record.target : record.target.parentElement)?.closest<HTMLElement>(CARDS) ?? null;
+  // (refolds a card and takes back the observer's records: its own writes are dropped, and a record of another card
+  // that was waiting is settled too, never dropped with them: REVIEW-cardfit-flake-1 C1-4)
+  const settle = (card: HTMLElement): void => {
+    refold(card);
+    const others = new Set<HTMLElement>();
+    for (const record of contents?.takeRecords() ?? []) {
+      const other = cardOf(record);
+      if (other && other !== card) others.add(other);
+    }
+    for (const other of others) if (other.isConnected) settle(other);
+  };
   const every = (root: ParentNode): void => {
     const cards = root instanceof Element && root.matches(CARDS) ? [root as HTMLElement] : Array.from(root.querySelectorAll<HTMLElement>(CARDS));
     for (const card of cards) settle(card);
@@ -147,15 +159,15 @@ if (typeof document !== 'undefined') {
       contents?.observe(card, { childList: true, subtree: true, characterData: true });
     }
   };
-  // (laid out: the fonts in, then two frames, so the text is measured as it is drawn)
-  const laidOut = (): void => { requestAnimationFrame(() => requestAnimationFrame(all)); };
   all();
   document.addEventListener('poll:merged', (event) => { every(event.target instanceof Element ? event.target : document); watch(); });
   document.addEventListener('dock:changed', all);
   document.addEventListener('fullscreenchange', all);
   window.addEventListener('load', all);
-  void document.fonts?.ready.then(laidOut);
-  document.fonts?.addEventListener?.('loadingdone', laidOut);
+  // (the fonts in: refolded at once, measuring forces the layout with the faces loaded; a face that starts loading
+  // after `ready` resolved says so with loadingdone: REVIEW-cardfit-flake-1 C1-2)
+  void document.fonts?.ready.then(all);
+  document.fonts?.addEventListener?.('loadingdone', all);
   let waiting = 0;
   window.addEventListener('resize', () => {
     window.clearTimeout(waiting);

@@ -1029,9 +1029,13 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
     worst alert is marked `data-overfull` and says so in sight ("Too full to show all it says: open the unit's page",
     REVIEW-FINAL-3 F3-7); the words that count the folded alerts are said again
     from the server's own two forms (`data-one`, `data-many`), so the count is always true, a data-quality note
-    (`data-note`) never counted. Never a value cut silently, with a chart or without one. It re-checks on the first
-    paint, when the web fonts are in, after every poll, when the pane opens or closes, on full screen, on a resize and
-    when a card's own size changes. The fold's words are its link's accessible name ("9 more alerts", then the folded
+    (`data-note`) never counted. The notice that counts the folded alerts is a line of the card and is counted in
+    every fit: it is said again after each reason shown or folded, so a card never ends a line over for a notice
+    revealed after the last fold (test-reliability REVIEW-1 T1-7). Never a value cut silently, with a chart or without
+    one. It re-checks on the first paint, when the web fonts are in and whenever a font more arrives (`loadingdone`),
+    after every poll, when the pane opens or closes, on full screen, on a resize, when a card's own size changes, and
+    when its content does (a reason, a word or a widget added or taken away: a MutationObserver, the guard's own
+    writes taken back). The fold's words are its link's accessible name ("9 more alerts", then the folded
     reasons for a screen reader) and a 44 px target in both looks (N7). `FIT_ALERTS` is MEASURED: at five lines the chart keeps nearly a line above its least height in the
     pane and on a wall, 1080p and 4K, en, nb and tr. The browser test holds every Big card there, in both looks, to a
     quarter of a line, the reasons' region to the lines the server said, every widget's words in its place, the chart

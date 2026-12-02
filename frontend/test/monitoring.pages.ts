@@ -1184,19 +1184,27 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
       });
     }
 
-    await t.test('the guard: where a Big card\u2019s reasons take more than the server said, the chart gives way before anything else is cut', async () => {
+    await t.test('the guard: where a Big card\u2019s reasons take more than the server said, the chart gives way before anything else is cut', async (st) => {
       mode = 'cards';
       // (CARDFIT_REPEAT runs the cases again and again, to prove the guard steady, every failure said together:
       // test-reliability REVIEW-1 T1-7)
       const failures: string[] = [];
+      // (the cases, and the chartless ones again with the card's head 1 to 19 px taller: the room left after the last
+      // fold sweeps through less than the notice's one line, the condition the guard once ended a line over in; one
+      // more reason only moves the slack by a whole reason: REVIEW-cardfit-flake-1 C1-1)
+      const cases: [string, string, number, number, boolean, number, number][] = [
+        ['pane-tw15-en', '.monitor-dock', 1440, 900, false, 6, 0], ['wall-big-classic-en', '.monitor-grid', 1920, 1080, false, 6, 0],
+        ['wall-big-en', '.monitor-grid', 1920, 1080, false, 6, 0], ['pane-tw15-en', '.monitor-dock', 1440, 900, true, 20, 0],
+        ['wall-big-en', '.monitor-grid', 1920, 1080, true, 20, 0]];
+      for (let shift = 1; shift <= 19; shift += 2) {
+        cases.push(['wall-big-en', '.monitor-grid', 1920, 1080, true, 20, shift], ['pane-tw15-en', '.monitor-dock', 1440, 900, true, 20, shift]);
+      }
       for (let round = 1; round <= Math.max(1, Number(process.env.CARDFIT_REPEAT ?? '1') || 1); round += 1)
-      for (const [key, root, width, height, chartless] of [['pane-tw15-en', '.monitor-dock', 1440, 900, false], ['wall-big-classic-en', '.monitor-grid', 1920, 1080, false],
-                                                           ['wall-big-en', '.monitor-grid', 1920, 1080, false], ['pane-tw15-en', '.monitor-dock', 1440, 900, true],
-                                                           ['wall-big-en', '.monitor-grid', 1920, 1080, true]] as const) {
+      for (const [key, root, width, height, chartless, copies, shift] of cases) {
         const { tab } = await open(key, width, height);
         await tab.waitForSelector(`${root} .monitor-card.is-fit[data-fill]`);
         await tab.waitForTimeout(300);
-        const code = await tab.evaluate(([selector, chartless]) => {
+        const code = await tab.evaluate(([selector, chartless, copies, shift]) => {
           const card = Array.from(document.querySelectorAll<HTMLElement>(`${selector} .monitor-card.is-fit[data-fill]`)).find((each) => {
             const box = each.getBoundingClientRect();
             return box.height > 0 && box.bottom > 0 && box.top < innerHeight && each.querySelector('.w-chart');
@@ -1204,8 +1212,16 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
           const region = card?.querySelector<HTMLElement>('.monitor-reasons');
           const first = region?.querySelector<HTMLElement>(':scope > li');
           if (!card || !region || !first) return '';
-          // (reasons the server counted short: six long ones more, as a farm's long point names in capitals might be)
-          for (let n = 0; n < (chartless ? 20 : 6); n += 1) {      // (a card without a chart has its room to give first)
+          // (the server folded nothing: every reason shown, the notice hidden; the guard must count the notice's line it
+          // will reveal, never reveal it after the fit: REVIEW-cardfit-flake-1 C1-1)
+          for (const item of Array.from(region.querySelectorAll<HTMLElement>(':scope > li'))) item.removeAttribute('data-more');
+          const notice = card.querySelector<HTMLElement>('.monitor-reasons-more');
+          if (notice) notice.hidden = true;
+          const head = card.querySelector<HTMLElement>('.monitor-card-head');
+          if (head && shift) head.style.paddingBottom = `${shift}px`;
+          // (reasons the server counted short, as a farm's long point names in capitals might be: a card without a chart
+          // has its room to give first, so it takes more)
+          for (let n = 0; n < copies; n += 1) {
             const copy = first.cloneNode(true) as HTMLElement;
             copy.removeAttribute('data-more');
             copy.textContent = 'WWWW MMMM '.repeat(14);
@@ -1216,8 +1232,8 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
           // (re-checked on the events that lay a card out again, never only on a poll: REVIEW-FINAL-2 N4)
           document.dispatchEvent(new CustomEvent('dock:changed'));
           return card.querySelector('h3')?.textContent?.trim() ?? '?';
-        }, [root, chartless] as const);
-        const which = `round ${round}, ${key}${chartless ? ' without its chart' : ''}`;
+        }, [root, chartless, copies, shift] as const);
+        const which = `round ${round}, ${key}${chartless ? ' without its chart' : ''}, ${copies} more, head +${shift} px`;
         assert.ok(code, `${which}: a Big card with a chart on the screen`);
         await tab.waitForFunction((wanted) => Array.from(document.querySelectorAll('.monitor-card.is-fit[data-fill]'))
           .some((card) => card.querySelector('h3')?.textContent?.trim() === wanted
@@ -1239,6 +1255,8 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
             fonts: document.fonts?.status ?? '?',
           };
         }, code);
+        // (what each case met, said for a green one too, so a proof run shows the condition it exercised)
+        st.diagnostic(`${which} ${code}: ${JSON.stringify(held)}`);
         if (!(held && held.over <= 1)) failures.push(`${which} ${code}: the card holds what it shows ${JSON.stringify(held)}`);
         // (the chart that gave everything may not read any more: its words may meet; what it gave is what keeps every
         // value whole, the trade the guard makes)

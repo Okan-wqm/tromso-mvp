@@ -21,6 +21,8 @@ from django.db import OperationalError, connection
 from django.test import TestCase
 from django.utils import timezone
 
+from core.testing import database_now
+
 from .. import engine, watch, worker
 from ..models import Alarm, AlarmWorkerStatus
 from . import AlarmsCase
@@ -83,12 +85,26 @@ def other_session():
                            port=found['PORT'], autocommit=True)
 
 
+def let_go(session):
+    """Lets the worker's lock go in `session` (a probe that took it), then closes it. Closing alone is not enough: the
+    server ends a closed session after the client has gone on, and its locks with it, so a worker that tried at once
+    could find the probe still holding the lock (CI runs 45605660884, 46037386688, 46118443210: the worker that was to
+    take over found it held through all its ticks, which on the fake clock take no real time)."""
+    try:
+        session.execute('SELECT pg_advisory_unlock(%s)', [worker.LOCK])
+    finally:
+        session.close()
+
+
 def lock_free():
-    """Waits (5 s at most) until the server has ended a closed session and let its lock go."""
+    """Waits (5 s at most) until the server has ended a closed session and let its lock go; the probe that finds it free
+    lets it go again before it returns."""
     for _ in range(100):
-        with other_session() as probe:
-            if probe.execute('SELECT pg_try_advisory_lock(%s)', [worker.LOCK]).fetchone()[0]:
-                return
+        probe = other_session()
+        if probe.execute('SELECT pg_try_advisory_lock(%s)', [worker.LOCK]).fetchone()[0]:
+            let_go(probe)
+            return
+        probe.close()
         time.sleep(0.05)
     raise AssertionError('the lock was not let go')
 
@@ -207,8 +223,11 @@ class LoopTests(WorkerCase):
         row = self.row()
         self.assertEqual(row.state, 'stopped')
         self.assertIsNotNone(row.last_ok_pass_at)
-        with other_session() as other:
+        other = other_session()
+        try:
             self.assertTrue(other.execute('SELECT pg_try_advisory_lock(%s)', [worker.LOCK]).fetchone()[0])
+        finally:
+            let_go(other)                                # never left held for the next test while its session ends
 
     def test_a_second_worker_stands_by_while_the_first_holds_the_lock_and_takes_over_when_it_goes(self):
         first = other_session()
@@ -268,7 +287,7 @@ class HealthTests(WorkerCase):
         return 0, out.getvalue()
 
     def status(self, seconds_ago, ok_seconds_ago='same', state='running', steps=''):
-        now = timezone.now()
+        now = database_now()                     # the worker's row is judged on the database's clock (alarms.watch)
         at = now - timedelta(seconds=seconds_ago) if seconds_ago is not None else None
         ok = at if ok_seconds_ago == 'same' else (now - timedelta(seconds=ok_seconds_ago) if ok_seconds_ago else None)
         AlarmWorkerStatus.objects.update_or_create(name='alarms', defaults=dict(

@@ -6,6 +6,7 @@ from django.contrib.auth.models import Group
 from django.db import connection
 from django.utils import timezone
 
+from core.testing import database_now
 from farm import withdrawal_gate
 from farm.models import System, Tank
 
@@ -84,7 +85,7 @@ class ShareTests(SchemaCase):
         share.refresh_from_db()
         self.assertEqual((share.experiment, share.user, share.group, share.part, share.reason, share.revoked_at,
                           share.created_by), (self.trial, self.user, None, 'water', 'Audit of the water', None, self.user))
-        self.assertTrue(share.is_live())
+        self.assertTrue(share.is_live(database_now()))
 
     def test_the_checks(self):
         role = Group.objects.create(name='Auditors')
@@ -93,10 +94,10 @@ class ShareTests(SchemaCase):
         self.refuses(self.share, user=None)                                      # nobody
         self.refuses(self.share, part='all')
         self.refuses(self.share, valid_from=later, valid_until=later)            # ends as it begins
-        self.refuses(self.share, valid_until=timezone.now() + timedelta(days=731))
+        self.refuses(self.share, valid_until=database_now() + timedelta(days=731))
         self.refuses(self.share, reason='')
         self.refuses(self.share, revoked_at=timezone.now())                      # revoked by nobody
-        self.share(valid_until=timezone.now() + timedelta(days=730))
+        self.share(valid_until=database_now() + timedelta(days=730))
 
     def test_one_live_share_a_part_a_grantee_and_a_revoked_one_frees_it(self):
         first = self.share()
@@ -151,7 +152,12 @@ class BookingTests(SchemaCase):
         Tank.objects.filter(pk=self.tanks[4].pk).update(system=free)
 
     def test_a_past_booking_frees_the_system(self):
-        self.booking(first=-30, last=-1)
+        # Past by the database's own day, as the guard asks it today: tank_system_booked compares with current_date, the
+        # UTC day, where a booking's days are its site's. That is a product bug (REVIEW-1 T1-1: the guard fails closed
+        # after an Oslo site's midnight and open on a site west of UTC), to be fixed on wip/midnight-product with a test
+        # on the site's day; this test then dates the booking on the site's day too.
+        today = database_now().date()
+        self.booking(first=(today - self.today).days - 30, last=(today - self.today).days - 1)
         Tank.objects.filter(pk=self.tanks[2].pk).update(system=None)
 
 

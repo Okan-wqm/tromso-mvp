@@ -3634,7 +3634,6 @@
         "left_out": false
       },
       "tests": [
-        "core/testing.py",
         "core/tests_account_mail.py",
         "core/tests_account_mail_timing.py",
         "core/tests_account_mail_worker.py",
@@ -7661,7 +7660,7 @@
           "link": null,
           "on_form": [],
           "how": "system",
-          "why": "the moment the share is given"
+          "why": "the moment the share is given, on the database's clock (statement time)"
         },
         {
           "name": "valid_until",
@@ -13692,6 +13691,7 @@
         "reports/tests/test_due.py",
         "reports/tests/test_labels.py",
         "reports/tests/test_lice.py",
+        "reports/tests/test_links.py",
         "reports/tests/test_pages.py",
         "reports/tests/test_probe_review.py",
         "reports/tests/test_slaughter_duty.py",
@@ -41034,6 +41034,7 @@
         "reports/tests/test_gaps789.py",
         "reports/tests/test_labels.py",
         "reports/tests/test_lice.py",
+        "reports/tests/test_links.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_opening_balance.py",
         "reports/tests/test_pages.py",

@@ -19,9 +19,8 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
 from django.test import SimpleTestCase, TransactionTestCase
-from django.utils import timezone
 
-from core.testing import until
+from core.testing import database_now, until
 from farm.models import ProductionDepartment, Site, System, WaterLimit
 from farm.tests.helpers import make_species, may_record, point_of, role, stock_fish
 from farm.tests.test_stock import make_unit
@@ -60,7 +59,8 @@ class Farm:
         self.points = [point_of(unit) for unit in self.units]
 
     def sample(self, point, ph):
-        return water.record(self.keeper, point=point, measured_at=timezone.now() - timedelta(minutes=1),
+        # measured on the clock of the worker that judges it: a process of its own, on the real clock
+        return water.record(self.keeper, point=point, measured_at=database_now() - timedelta(minutes=1),
                             source='manual', values={'ph': D(str(ph))})
 
 
@@ -117,10 +117,10 @@ class ReactionTests(TransactionTestCase):
         farm = Farm(1)
         device = make_device(make_connection(), make_format(), farm.site, expected_interval_s=60)
         probe = make_channel(device, 'ph', code='PH-1')
-        bindings.move(farm.keeper, probe, point=farm.points[0], at=timezone.now() - timedelta(hours=1))
+        bindings.move(farm.keeper, probe, point=farm.points[0], at=database_now() - timedelta(hours=1))
         process = self.start()
         self.started(process)
-        at = timezone.now()
+        at = database_now()                     # the worker, a process of its own, reads the real clock
         with transaction.atomic(), connection.cursor() as cursor:     # one commit, the ingest's: reading and state
             cursor.execute('INSERT INTO sensors_reading (channel_no, ts, value) VALUES (%s, %s, %s)',
                            [probe.channel_no, at, 5.4])

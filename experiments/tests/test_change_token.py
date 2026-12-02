@@ -17,6 +17,7 @@ from django.utils import timezone
 from core import audit, sealing
 from core.codes import next_code
 from core.models import AuditLog
+from core.testing import database_now
 from farm.models import Batch, StockMovement, Tank
 from farm.tests.helpers import point_of, stock_fish
 from farm.tests.test_stock import make_unit
@@ -154,8 +155,9 @@ class MovesTests(TokenCase):
                                                valid_until=timezone.now() + timedelta(days=30), reason='test')
         granted = self.token(self.researcher)
         rows = AuditLog.objects.count()
-        ExperimentShare.objects.filter(pk=share.pk).update(valid_from=timezone.now() - timedelta(days=2),
-                                                            valid_until=timezone.now() - timedelta(seconds=1))
+        ended = database_now()                   # the window is judged on the database's clock (sealing.live)
+        ExperimentShare.objects.filter(pk=share.pk).update(valid_from=ended - timedelta(days=2),
+                                                            valid_until=ended - timedelta(seconds=1))
         self.assertEqual(AuditLog.objects.count(), rows)
         self.assertNotEqual(self.token(self.researcher), granted)
 

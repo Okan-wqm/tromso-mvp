@@ -31,7 +31,7 @@ from django.test import TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from core.testing import assert_reads_do_not_grow, reads
+from core.testing import assert_reads_do_not_grow, database_now, reads
 from farm.tests.helpers import may_record, role
 from sensors.models import Connection, IngestStatus
 from sensors.tests import make_connection
@@ -295,16 +295,16 @@ class BoundTests(Case):
 # ---- F3: the notice and the health check say the sender and the undeliverable ones ------------------------------------
 class WatchTests(Case):
     def row(self, **fields):
-        now = timezone.now()
+        now = database_now()                     # the worker's row is judged on the database's clock (alarms.watch)
         values = dict(state='running', started_at=now - timedelta(hours=1), heartbeat_at=now, last_pass_at=now,
                       last_ok_pass_at=now, stale_after_seconds=45, last_send_at=now)
         AlarmWorkerStatus.objects.update_or_create(name='alarms', defaults={**values, **fields})
 
     def test_a_silent_sender_and_undeliverable_criticals_are_said(self):
         self.client.force_login(get_user_model().objects.create_superuser('admin', 'admin@example.com', 'x'))
-        cases = [({'last_send_at': timezone.now() - timedelta(minutes=5)}, watch.SENDER,
+        cases = [({'last_send_at': database_now() - timedelta(minutes=5)}, watch.SENDER,
                   'The alarm notifications are NOT being sent'),
-                 ({'undeliverable': 2, 'undeliverable_since': timezone.now() - timedelta(minutes=9)},
+                 ({'undeliverable': 2, 'undeliverable_since': database_now() - timedelta(minutes=9)},
                   watch.UNDELIVERABLE, '2 critical notifications cannot be delivered')]
         for fields, reason, words in cases:
             with self.subTest(reason=reason):

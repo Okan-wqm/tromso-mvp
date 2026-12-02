@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import translation
 
 from core.models import AuditLog, Profile
-from core.testing import DialogPages, one_moment
+from core.testing import DialogPages, NoMidnightInside, one_moment
 from farm.feeding import assignments
 from farm.models import FeedingProtocol, ProtocolAssignment
 from farm.stock import services as stock_services
@@ -357,7 +357,7 @@ def design_slot(trial):
     return Replicate.objects.get(group__experiment=trial)
 
 
-class ReleaseRaceTests(TransactionTestCase):
+class ReleaseRaceTests(NoMidnightInside, TransactionTestCase):
     """Two people release two different tanks of one running experiment with the same form: the experiment's lock makes them take
     turns, so the second finds the version moved and is refused, and no change is lost."""
 

@@ -31,7 +31,7 @@ from ..water.evaluate import Limits, Status, judge, worst
 from .helpers import WINDOW_WAY_OUT, correction_window, make_species, point_of, role, stock_fish
 from .test_stock import make_unit
 from farm import withdrawal_gate
-from core.testing import delete_confirmed
+from core.testing import NoMidnightInside, delete_confirmed
 
 WATER_KEEPER = ('view_watermeasurement', 'add_watermeasurement', 'delete_watermeasurement', 'view_tank',
                 'delete_tank', 'view_system', 'delete_system', 'view_samplingpoint', 'view_species', 'delete_species', 'view_waterlimit',
@@ -134,7 +134,7 @@ class JudgeTests(SimpleTestCase):
 
 
 # ---- the database ------------------------------------------------------------------------------------------
-class WaterTestCase(TestCase):
+class WaterTestCase(NoMidnightInside, TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user('ali', 'ali@example.com', 'eski-sifre-123')
         self.user.groups.add(role('Water keeper', *WATER_KEEPER))

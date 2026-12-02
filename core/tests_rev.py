@@ -21,6 +21,7 @@ from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from core.checks import revision_triggers
+from core.testing import NoMidnightInside
 from core.models import PlatformSettings
 from farm import withdrawal_gate
 from farm.handling import check
@@ -166,7 +167,7 @@ class BumpTests(TestCase):
         self.assertEqual(row('t', 3), (10, 0, rev.EVERYTHING))
 
 
-class StockTrackingTests(Gate, Farm, TestCase):
+class StockTrackingTests(NoMidnightInside, Gate, Farm, TestCase):
     """Every way the stock ledger changes moves the revision of the batches it touches and of the units they are in,
     with the earliest day changed."""
 

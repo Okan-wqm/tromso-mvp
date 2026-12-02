@@ -1167,13 +1167,15 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
             await tab.keyboard.press('PageDown');
             await tab.waitForFunction((wanted) => document.querySelector<HTMLElement>('.monitor-grid')?.dataset.page === String(wanted), page);
           }
-          assert.deepEqual(await spills(tab), [], `page ${page}: nothing of a card runs out of it`);
-          assert.deepEqual(await bigCards(tab, '.monitor-grid', false), [], `page ${page}: every Big card's reasons in its region, nothing of a widget cut`);
-          assert.deepEqual(await smallTargets(tab, '.monitor-card.is-fit[data-fill] .monitor-reasons-link'), [], `page ${page}: the fold's link a 44 px target`);
+          // (the cards the page shows, read before the target check scrolls each fold's link into view: that scroll
+          // moves the wall off its page, and the page read after it is the last link's, not this one's)
           for (const code of await tab.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.monitor-grid > .monitor-card')).filter((card) => {
             const box = card.getBoundingClientRect();
             return box.height > 0 && box.bottom > 0 && box.top < innerHeight;
           }).map((card) => card.querySelector('h3')?.textContent?.trim() ?? ''))) codes.add(code);
+          assert.deepEqual(await spills(tab), [], `page ${page}: nothing of a card runs out of it`);
+          assert.deepEqual(await bigCards(tab, '.monitor-grid', false), [], `page ${page}: every Big card's reasons in its region, nothing of a widget cut`);
+          assert.deepEqual(await smallTargets(tab, '.monitor-card.is-fit[data-fill] .monitor-reasons-link'), [], `page ${page}: the fold's link a 44 px target`);
         }
         assert.ok(['TW-15', 'TW-16'].every((code) => codes.has(code)), `the wall's pages: ${[...codes]}`);
         assert.deepEqual(violations, [], 'CSP violations');
@@ -1182,15 +1184,27 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
       });
     }
 
-    await t.test('the guard: where a Big card\u2019s reasons take more than the server said, the chart gives way before anything else is cut', async () => {
+    await t.test('the guard: where a Big card\u2019s reasons take more than the server said, the chart gives way before anything else is cut', async (st) => {
       mode = 'cards';
-      for (const [key, root, width, height, chartless] of [['pane-tw15-en', '.monitor-dock', 1440, 900, false], ['wall-big-classic-en', '.monitor-grid', 1920, 1080, false],
-                                                           ['wall-big-en', '.monitor-grid', 1920, 1080, false], ['pane-tw15-en', '.monitor-dock', 1440, 900, true],
-                                                           ['wall-big-en', '.monitor-grid', 1920, 1080, true]] as const) {
+      // (CARDFIT_REPEAT runs the cases again and again, to prove the guard steady, every failure said together:
+      // test-reliability REVIEW-1 T1-7)
+      const failures: string[] = [];
+      // (the cases, and the chartless ones again with the card's head 1 to 19 px taller: the room left after the last
+      // fold sweeps through less than the notice's one line, the condition the guard once ended a line over in; one
+      // more reason only moves the slack by a whole reason: REVIEW-cardfit-flake-1 C1-1)
+      const cases: [string, string, number, number, boolean, number, number][] = [
+        ['pane-tw15-en', '.monitor-dock', 1440, 900, false, 6, 0], ['wall-big-classic-en', '.monitor-grid', 1920, 1080, false, 6, 0],
+        ['wall-big-en', '.monitor-grid', 1920, 1080, false, 6, 0], ['pane-tw15-en', '.monitor-dock', 1440, 900, true, 20, 0],
+        ['wall-big-en', '.monitor-grid', 1920, 1080, true, 20, 0]];
+      for (let shift = 1; shift <= 19; shift += 2) {
+        cases.push(['wall-big-en', '.monitor-grid', 1920, 1080, true, 20, shift], ['pane-tw15-en', '.monitor-dock', 1440, 900, true, 20, shift]);
+      }
+      for (let round = 1; round <= Math.max(1, Number(process.env.CARDFIT_REPEAT ?? '1') || 1); round += 1)
+      for (const [key, root, width, height, chartless, copies, shift] of cases) {
         const { tab } = await open(key, width, height);
         await tab.waitForSelector(`${root} .monitor-card.is-fit[data-fill]`);
         await tab.waitForTimeout(300);
-        const code = await tab.evaluate(([selector, chartless]) => {
+        const code = await tab.evaluate(([selector, chartless, copies, shift]) => {
           const card = Array.from(document.querySelectorAll<HTMLElement>(`${selector} .monitor-card.is-fit[data-fill]`)).find((each) => {
             const box = each.getBoundingClientRect();
             return box.height > 0 && box.bottom > 0 && box.top < innerHeight && each.querySelector('.w-chart');
@@ -1198,8 +1212,16 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
           const region = card?.querySelector<HTMLElement>('.monitor-reasons');
           const first = region?.querySelector<HTMLElement>(':scope > li');
           if (!card || !region || !first) return '';
-          // (reasons the server counted short: six long ones more, as a farm's long point names in capitals might be)
-          for (let n = 0; n < (chartless ? 20 : 6); n += 1) {      // (a card without a chart has its room to give first)
+          // (the server folded nothing: every reason shown, the notice hidden; the guard must count the notice's line it
+          // will reveal, never reveal it after the fit: REVIEW-cardfit-flake-1 C1-1)
+          for (const item of Array.from(region.querySelectorAll<HTMLElement>(':scope > li'))) item.removeAttribute('data-more');
+          const notice = card.querySelector<HTMLElement>('.monitor-reasons-more');
+          if (notice) notice.hidden = true;
+          const head = card.querySelector<HTMLElement>('.monitor-card-head');
+          if (head && shift) head.style.paddingBottom = `${shift}px`;
+          // (reasons the server counted short, as a farm's long point names in capitals might be: a card without a chart
+          // has its room to give first, so it takes more)
+          for (let n = 0; n < copies; n += 1) {
             const copy = first.cloneNode(true) as HTMLElement;
             copy.removeAttribute('data-more');
             copy.textContent = 'WWWW MMMM '.repeat(14);
@@ -1210,23 +1232,39 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
           // (re-checked on the events that lay a card out again, never only on a poll: REVIEW-FINAL-2 N4)
           document.dispatchEvent(new CustomEvent('dock:changed'));
           return card.querySelector('h3')?.textContent?.trim() ?? '?';
-        }, [root, chartless] as const);
-        assert.ok(code, `${key}: a Big card with a chart on the screen`);
+        }, [root, chartless, copies, shift] as const);
+        const which = `round ${round}, ${key}${chartless ? ' without its chart' : ''}, ${copies} more, head +${shift} px`;
+        assert.ok(code, `${which}: a Big card with a chart on the screen`);
         await tab.waitForFunction((wanted) => Array.from(document.querySelectorAll('.monitor-card.is-fit[data-fill]'))
           .some((card) => card.querySelector('h3')?.textContent?.trim() === wanted
             && (card.hasAttribute('data-tight') || card.querySelector('[data-folded-here]'))), code)
-          .catch(() => { throw new Error(`${key}${chartless ? ' without its chart' : ''} ${code}: neither tight nor a reason folded`); });
-        // (never cut silently: the card is not tight any more, its folded alerts counted in words)
-        assert.equal(await tab.evaluate((wanted) => {
+          .catch(() => { throw new Error(`${which} ${code}: neither tight nor a reason folded`); });
+        // (never cut silently: the card is not tight any more, its folded alerts counted in words; a failure says the
+        // case and the card's layout as the guard left it: test-reliability REVIEW-1 T1-7)
+        const held = await tab.evaluate((wanted) => {
           const card = Array.from(document.querySelectorAll<HTMLElement>('.monitor-card.is-fit[data-fill]')).find((each) => each.querySelector('h3')?.textContent?.trim() === wanted);
-          return card ? card.scrollHeight > card.clientHeight + 1 : true;
-        }, code), false, `${key} ${code}: the card holds what it shows`);
+          if (!card) return null;
+          const notice = card.querySelector<HTMLElement>('.monitor-reasons-more');
+          const chart = card.querySelector<HTMLElement>('.w-chart');
+          return {
+            over: card.scrollHeight - card.clientHeight, tight: card.hasAttribute('data-tight'), overfull: card.hasAttribute('data-overfull'),
+            notice: notice ? (notice.hidden ? 'hidden' : `shown ${Math.round(notice.getBoundingClientRect().height)} px`) : 'none',
+            folded: card.querySelectorAll('[data-folded-here]').length, shownHere: card.querySelectorAll('[data-shown-here]').length,
+            reasons: card.querySelectorAll('.monitor-reasons > li').length,
+            chart: chart ? `${Math.round(chart.getBoundingClientRect().height)} px, least ${getComputedStyle(chart).minHeight}` : 'none',
+            fonts: document.fonts?.status ?? '?',
+          };
+        }, code);
+        // (what each case met, said for a green one too, so a proof run shows the condition it exercised)
+        st.diagnostic(`${which} ${code}: ${JSON.stringify(held)}`);
+        if (!(held && held.over <= 1)) failures.push(`${which} ${code}: the card holds what it shows ${JSON.stringify(held)}`);
         // (the chart that gave everything may not read any more: its words may meet; what it gave is what keeps every
         // value whole, the trade the guard makes)
         const wrong = (await bigCards(tab, root, false)).filter((said) => said.startsWith(`${code}:`) && !/its reasons take|in the chart$/.test(said));
-        assert.deepEqual(wrong, [], `${key} ${code}: the chart gave way, nothing else cut`);
+        failures.push(...wrong.map((said) => `${which}: the chart gave way, nothing else cut: ${said}`));
         await tab.close();
       }
+      assert.deepEqual(failures, []);
     });
 
     for (const language of LANGUAGES) {

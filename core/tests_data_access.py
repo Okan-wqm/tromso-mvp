@@ -79,6 +79,8 @@ WRITE_PATHS = {
 MODEL_WRITERS = ('save', 'delete', 'soft_delete', '_write', 'restore', 'note')
 # (d) {module: (ceiling, reason)}: writes outside (a) to (c), counted per module. Lower a ceiling with a fix, never raise it.
 WRITES_ALLOWED = {
+    'core/already.py': (1, 'what create forms held, cleared after ENTRY_KEY_SENT_DAYS (core.already.clear_kept, run daily '
+                          'by manage.py clear_kept_sendings, review D6-4): the keys stay, only their kept values go'),
     'core/versions.py': (2, "the versions brought in step with a kept table's rows after its triggers were gone (resync, "
                             'run by the repair, manage.py core_rev_repair): the database writes them otherwise'),
     'core/language.py': (1, "a person's language, their own profile's one field (core.language.set_language)"),

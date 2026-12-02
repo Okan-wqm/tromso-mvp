@@ -418,9 +418,12 @@ class NoMidnightInsideTests(SimpleTestCase):
         clear = NoMidnightInside.clear_of_midnight
         noon = datetime(2026, 11, 30, 12, 0, tzinfo=utc.utc)
         self.assertEqual(clear(noon), noon)
-        # 22:30 UTC in winter: Oslo's midnight in half an hour, UTC's in an hour and a half
+        # 22:30 UTC in winter: Oslo's midnight in half an hour; from just after it, UTC's within the hour: past both
         self.assertEqual(clear(datetime(2026, 11, 30, 22, 30, tzinfo=utc.utc)),
-                         datetime(2026, 11, 30, 23, 0, 1, tzinfo=utc.utc))
+                         datetime(2026, 12, 1, 0, 0, 1, tzinfo=utc.utc))
+        # a third zone's (REVIEW-1 T1-4): Los Angeles' midnight is 08:00 UTC in winter, in the nightly's hours
+        self.assertEqual(clear(datetime(2026, 11, 30, 7, 30, tzinfo=utc.utc)),
+                         datetime(2026, 11, 30, 8, 0, 1, tzinfo=utc.utc))
         self.assertEqual(clear(datetime(2026, 11, 30, 23, 40, tzinfo=utc.utc)),
                          datetime(2026, 12, 1, 0, 0, 1, tzinfo=utc.utc))
         self.assertEqual(clear(datetime(2026, 11, 30, 21, 59, tzinfo=utc.utc)),
@@ -454,3 +457,21 @@ class NoMidnightInsideTests(SimpleTestCase):
         self.assertEqual([(result.errors, result.failures) for result in results], [([], [])] * 2)
         self.assertEqual(seen['set-up'], seen['body'])
         self.assertEqual(seen['held'], THEN)
+
+    def test_every_zone_a_test_names_is_one_whose_midnight_it_keeps_clear_of(self):
+        """A test that puts a site on a zone of its own makes that zone's midnight one a class can straddle: TEST_ZONES
+        names every zone a test module names (UTC's and the company's are always cleared)."""
+        import ast
+        import re
+
+        from django.conf import settings
+        from zoneinfo import ZoneInfo, available_timezones
+
+        from core.testing import TEST_ZONES
+        from core.tests_company_clock import modules
+        zones = available_timezones()
+        named = {node.value for _relative, tree in modules(tests=True) for node in ast.walk(tree)
+                 if isinstance(node, ast.Constant) and isinstance(node.value, str)
+                 and re.fullmatch(r'[A-Z][a-z]+/[A-Za-z_]+', node.value) and node.value in zones}
+        self.assertEqual(sorted(named - set(TEST_ZONES) - {settings.COMPANY_TIME_ZONE}), [])
+        self.assertTrue(all(ZoneInfo(name) for name in TEST_ZONES))

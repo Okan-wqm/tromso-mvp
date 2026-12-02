@@ -25,8 +25,7 @@ from django.contrib.postgres.fields import RangeOperators
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q, Value
-from django.db.models.functions import Lower
-from django.utils import timezone
+from django.db.models.functions import Lower, Now
 from django.utils.translation import gettext, gettext_lazy as _
 
 from core.models import AuditedModel, SealedManager
@@ -505,7 +504,8 @@ class ExperimentShare(models.Model):
     group = models.ForeignKey('auth.Group', null=True, blank=True, on_delete=models.PROTECT,
                               related_name='experiment_shares', verbose_name=_('Role'))
     part = models.CharField(_('Part'), max_length=8, choices=SharePart.choices)
-    valid_from = models.DateTimeField(_('From'), default=timezone.now)
+    # From the database's clock (Now(), statement time), the one the window is judged on (experiments.sealing.live).
+    valid_from = models.DateTimeField(_('From'), db_default=Now())
     valid_until = models.DateTimeField(_('Until'))
     reason = models.CharField(_('Reason'), max_length=300)
     revoked_at = models.DateTimeField(_('Revoked at'), null=True, blank=True)
@@ -554,8 +554,9 @@ class ExperimentShare(models.Model):
         grantee = self.user or self.group
         return f'{grantee} · {self.get_part_display()}'
 
-    def is_live(self, at=None):
-        at = at or timezone.now()
+    def is_live(self, at):
+        """Live at `at`: a moment on the database's clock, which the window is judged on (sealing.live), so it is asked
+        for, never taken from the code's."""
         return self.revoked_at is None and self.valid_from <= at < self.valid_until
 
 

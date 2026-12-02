@@ -84,7 +84,7 @@ SCREENS = {
         forms=(ShareForm,),
         fills={'person': 'user', 'role': 'group', 'parts': 'part', 'until': 'valid_until'},
         columns={'experiment': system('the experiment of the Sharing page'),
-                 'valid_from': system('the moment the share is given'),
+                 'valid_from': system('the moment the share is given, on the database'"'"'s clock (statement time)'),
                  'revoked_at': system('the moment the lead revokes it (Revoke on the Sharing page)'),
                  'revoked_by': system('the lead who revoked it')},
         note='The lead gives a person or a role one or more parts until a day, with a reason (services.share); each '

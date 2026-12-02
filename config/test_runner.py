@@ -1,16 +1,17 @@
 import os
+import pickle
 import warnings
 from unittest import mock
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connections
 from django.test import TestCase, TransactionTestCase
-from django.test.runner import DiscoverRunner, ParallelTestSuite
+from django.test.runner import DiscoverRunner, ParallelTestSuite, RemoteTestResult, RemoteTestRunner
 from django.test.utils import override_settings
 from django.utils import timezone
 
 from core import sealing
-from core.testing import run_clock
+from core.testing import midnight_between, run_clock
 
 # Third-party code's own warnings that the strict filters below would otherwise turn into errors: reported (once per
 # place) but not failing the run. Each is (category, module regex, message regex, reason). Only a warning raised inside
@@ -52,13 +53,15 @@ def fresh_rights():
 
 def strict_warnings_in_worker(*args):
     """A parallel worker started by spawn or forkserver gets the filters too (a forked one inherits them), and the run's
-    clock when the run was given one (core.testing.run_clock: a forked worker inherits the parent's, started once); it
-    reads as the system, as the run does (core.sealing)."""
+    clock when the run was given one (core.testing.run_clock, or midnight_between's midnight inside every test: a forked
+    worker inherits the parent's, started once); it reads as the system, as the run does (core.sealing)."""
     strict_warnings()
     sealing.enter_process_system('tests')
     fresh_rights()
-    if os.environ.get('TEST_CLOCK') and not isinstance(timezone.now, mock.NonCallableMock):
+    if (os.environ.get('TEST_CLOCK') or os.environ.get('TEST_MIDNIGHT')) \
+            and not isinstance(timezone.now, mock.NonCallableMock):
         run_clock()
+        midnight_between()
 
 
 def runs_the_scheduler(connection):
@@ -72,6 +75,25 @@ def runs_the_scheduler(connection):
     return value not in (None, '0')
 
 
+class SubtestsKeptResult(RemoteTestResult):
+    """A worker's result whose failed subtests always reach the run. A subtest holds its test, and Django pickles a test
+    leaving out what cannot be pickled only while the test runs (SimpleTestCase.__getstate__ asks `_outcome`); the
+    worker's results are pickled after its tests have ended, so a test that kept something that cannot be (a lambda on
+    `self`) made the whole worker's results unsendable and the run ended with MaybeEncodingError instead of the failures
+    (the midnight check of CI run 46418507969, experiments.tests.test_amend). Each failed subtest is copied as it is
+    checked, while its test still runs: the copy holds what can be sent."""
+
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+        if err is not None:
+            kind, index, _subtest, error = self.events[-1]
+            self.events[-1] = (kind, index, pickle.loads(pickle.dumps(subtest)), error)
+
+
+class SubtestsKeptRunner(RemoteTestRunner):
+    resultclass = SubtestsKeptResult
+
+
 class TestByTestParallelSuite(ParallelTestSuite):
     """The parallel run hands its workers a class at a time (a TestCase's tests share its class's data). A
     TransactionTestCase's tests share nothing: each starts from the database emptied (and, with serialized_rollback,
@@ -79,6 +101,7 @@ class TestByTestParallelSuite(ParallelTestSuite):
     longer keeps one worker busy long after the others are done. They still come after every TestCase, as Django orders
     them, so no TestCase meets a database one of them has emptied."""
     process_setup = strict_warnings_in_worker
+    runner_class = SubtestsKeptRunner
 
     def __init__(self, subsuites, *args, **kwargs):
         super().__init__(self.split(subsuites), *args, **kwargs)
@@ -107,6 +130,8 @@ class FastPasswordRunner(DiscoverRunner):
         fresh_rights()
         # TEST_CLOCK: the whole run's clock starts at that moment (core.testing.run_clock; README, Tests).
         self._clock = run_clock()
+        # TEST_MIDNIGHT: a midnight inside every test, between its set-up and its body (core.testing.midnight_between).
+        self._midnight = midnight_between()
         # The account e-mails' jobs run in the request, not on the worker thread (core.accountmail.background): a
         # TestCase's rows are never committed, so no other thread could read them. core.tests_account_mail_worker runs
         # the worker itself.
@@ -117,6 +142,8 @@ class FastPasswordRunner(DiscoverRunner):
     def teardown_test_environment(self, **kwargs):
         self._fast_hasher.disable()
         sealing.leave_process_system()
+        if self._midnight is not None:
+            self._midnight()
         if self._clock is not None:
             self._clock.stop()
         super().teardown_test_environment(**kwargs)

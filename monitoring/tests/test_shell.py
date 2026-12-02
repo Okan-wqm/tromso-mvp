@@ -21,6 +21,7 @@ from django.utils import timezone
 
 from core import ui
 from core.models import Profile
+from core.testing import one_moment
 
 from .. import read
 from ..models import MonitorBoard, MonitorBoardUnit
@@ -154,13 +155,16 @@ class ShellTests(ShellCase):
             self.assertEqual(self.client.get(PAGE, {'full': '1'}).status_code, 503)     # the page drawn with them: as before
 
     def test_the_first_fill_is_never_a_204_and_its_answer_leads_to_the_204s(self):
-        address = poll_of(GRID.search(self.shell()).group(1))
-        first = self.client.get(address)
-        self.assertEqual(first.status_code, 200)
-        self.assertEqual(self.client.get(first['X-Poll-Next']).status_code, 204)     # nothing changed since
-        again = self.client.get(address)                                    # a reload, a second screen: the cards again
-        self.assertEqual((again.status_code, again['X-Poll-Next']), (200, first['X-Poll-Next']))
-        self.assertEqual(again.content, first.content)
+        # The two fills are compared byte for byte, so on one moment: a card says the minute it was computed at, and a
+        # minute that rolled over between them made them differ (CI runs 45288102267, 46120383105, 46264519032).
+        with one_moment():
+            address = poll_of(GRID.search(self.shell()).group(1))
+            first = self.client.get(address)
+            self.assertEqual(first.status_code, 200)
+            self.assertEqual(self.client.get(first['X-Poll-Next']).status_code, 204)     # nothing changed since
+            again = self.client.get(address)                                # a reload, a second screen: the cards again
+            self.assertEqual((again.status_code, again['X-Poll-Next']), (200, first['X-Poll-Next']))
+            self.assertEqual(again.content, first.content)
 
     def test_a_signed_out_first_fill_is_an_answer_poll_reads_as_gone(self):
         address = poll_of(GRID.search(self.shell()).group(1))

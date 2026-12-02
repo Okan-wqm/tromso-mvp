@@ -7,6 +7,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
+from core.testing import NoMidnightInside
 from farm.models import Feed, ProductionDepartment, Site, Supplier
 from farm.stock.dates import site_today
 from farm.tests.helpers import role, rows_data
@@ -73,7 +74,7 @@ class StoreFixtures:
         self.assertEqual(integrity.problems(), [])
 
 
-class StoreTestCase(StoreFixtures, TestCase):
+class StoreTestCase(NoMidnightInside, StoreFixtures, TestCase):
     pass
 
 

@@ -90,3 +90,41 @@ class TestRunnerImageNameTests(SimpleTestCase):
         self.assertEqual(named, [])
         self.assertIn('tag=balik-testrunner-chemcore:req-$hash',
                       (root / 'scripts' / 'testrunner' / 'image.sh').read_text(encoding='utf-8'))
+
+
+class Samples:
+    """Test cases run by the tests below, not by the suite (the loader collects a module's own TestCases only)."""
+
+    class KeepsALambda(SimpleTestCase):
+        def setUp(self):
+            self.version = lambda: 1                          # something on the test that cannot be pickled
+
+        def test_a_subtest_fails(self):
+            with self.subTest(case='one'):
+                self.fail('the failure the run must see')
+
+
+class WorkerResultTests(SimpleTestCase):
+    """A worker's failed subtests reach the run whatever the test kept (config.test_runner.SubtestsKeptResult)."""
+
+    def results(self, kind):
+        import pickle
+        import unittest
+
+        from django.test.runner import RemoteTestResult
+        result = getattr(test_runner, kind, RemoteTestResult)()
+        unittest.defaultTestLoader.loadTestsFromTestCase(Samples.KeepsALambda).run(result)
+        return result, pickle
+
+    def test_a_failed_subtest_of_a_test_that_kept_a_lambda_is_sent(self):
+        result, pickle = self.results('SubtestsKeptResult')
+        events = pickle.loads(pickle.dumps(result.events))          # what the worker sends the run
+        [failed] = [event for event in events if event[0] == 'addSubTest']
+        self.assertIn('the failure the run must see', str(failed[3][1]))
+        self.assertIn("case='one'", str(failed[2]))
+        self.assertIs(test_runner.TestByTestParallelSuite.runner_class, test_runner.SubtestsKeptRunner)
+
+    def test_djangos_own_result_could_not_send_it(self):
+        result, pickle = self.results('DjangosOwn')
+        with self.assertRaises((AttributeError, pickle.PicklingError)):
+            pickle.dumps(result.events)

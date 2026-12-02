@@ -4452,7 +4452,9 @@ are owed per facility and week from the first week the site reports, and the dut
 (restkontrollforskriften § 9a): a plan item that is not cancelled (still open or already recorded as a harvest) and a harvest
 recorded with no plan at all each owe their week, and a week that has passed stays owed, with its deadline and an Overdue
 mark, until its notice is filed or a person closes it with a reason (*Close without filing*, in the activity log, shown under
-the kind's tab and reopened from there). Escapes and listed diseases, and an increased-mortality event still unexplained 14 days on (no diagnosis, not closed:
+the kind's tab and reopened from there; every row owed for a period has the link, and every link of the index, of
+its tabs and of the pages it leads to opens, in both looks: `reports/tests/test_links.py`, which follows them as a
+browser does, `&amp;` read as `&`). Escapes and listed diseases, and an increased-mortality event still unexplained 14 days on (no diagnosis, not closed:
 dyrehelseforskriften § 7 second paragraph; a welfare notice), from their records since the site's reports-from date until a notice of each is filed (a
 notice told by telephone counts). The days are Oslo's calendar, whatever
 clock the site keeps, and the ISO week of 28 December to 3 January is 2026-W53. The page also lists the **filed reports whose
@@ -8390,8 +8392,9 @@ reads, stands at that moment for the class's data and every test of it). Otherwi
 record dated at most the correction window back, nothing in the future, a freshness) fail the test by the calendar:
 `sensors/tests/test_replay.py`, dated 10.10.2026 with a sample of the day before, failed from 10.11.2026 on (31 days).
 The dates stay as written and the clock is held, rather than the dates moved with the run's day, wherever the data is
-tied to its dates (seeded readings, whole hours, an address's `2026-10-10T00:05`). The database's own `now()` is not held,
-nor a model field's `default=timezone.now` (it keeps the real function it was given). Where the records must be made
+tied to its dates (seeded readings, whole hours, an address's `2026-10-10T00:05`). The database's own `now()` is not held.
+A model field's default is `core.models.now`, which reads the held clock when the row is made; a default of
+`timezone.now` kept the real function and is refused (`core.tests_company_clock`). Where the records must be made
 one after the other (the newest report, a history in order), `core.testing.StartedClock` starts the clock at `NOW` and
 lets it run on. Held so since the sweep below: the reports' tests (`reports.tests.helpers.ReportTestCase`, dated in
 October and November 2026: the deadline of a week's planned slaughter is expected from the day its plans' rows are
@@ -8409,6 +8412,13 @@ many connections as before" of that list at once and failed in a whole suite und
 runs alone; the worker had closed its connection every time. A test that asks the database whether a connection is
 gone asks for the clients' connections by their process id, those that were not there before, and waits for the
 answer with a bound; what the code under test has done itself (closed its connection) it asks of that connection.
+The same lag holds a closed session's locks: the alarm worker's takeover test probed the advisory lock with a session
+of its own, closed it and let the worker try at once, and the worker, whose ticks on the test's clock take no real
+time, found the lock still held by the probe for all of them (CI runs 45605660884, 46037386688, 46118443210). A session
+of a test that takes a lock lets it go with `pg_advisory_unlock` before it closes (`alarms.tests.test_worker.let_go`).
+And a test that drops a connection names it: the mail worker's "the database dropped the kept connection" dropped every
+other session of the database and expected to have dropped one, which counted any session still ending; it now drops
+the worker's own, by the process id the worker's connection reports on its own thread.
 
 **Nor on how fast another thread is.** The mail worker's tests (`core/tests_account_mail_worker.py`) wait for a
 thread, an event, a lock or the worker at rest. Each waits for that condition itself, up to one generous bound
@@ -8497,6 +8507,50 @@ every treatment on the company's day (Operations › Health). What holds the cla
   `local_today(unit)` for a site's records, `core.dates.company_today()` for what has no site; never
   `timezone.localdate()`, `date.today()` or `timezone.now().date()` (`core/tests_company_clock.py` refuses them in the
   code and, since this change, in the tests).
+
+**Nor a minute or a midnight that passes while it runs.** A test that reads the clock twice and expects the same answer
+holds the clock between the two. Two renders compared (a page in its two looks, the monitoring grid's first fill and a
+reload, byte for byte) say the minute they were made at, and a minute that rolled over between them made them differ
+(the calculator's report, 46117946195; the overview, 46062378753; the monitoring shell's two fills, 45288102267,
+46120383105, 46264519032): they are rendered and compared inside `core.testing.one_moment()`, and `unsaid` and
+`says_missing` refuse a clock that moves. A test that reads today in its set-up and lets the code read it again later
+(a dialog's warnings shown and then posted, a command that dates its records today) failed when a midnight passed in
+between: CI run 46321573773 ran its tests from 23:37 to 00:49 UTC, and the harvest dialogs' test
+(`farm.tests.test_harvest.AcknowledgementTests`) and the seed fix's (`farm.tests.test_fix_seed_size_mix`) each saw two
+days. Such a class keeps a clock of its own on which no midnight falls inside it (`core.testing.NoMidnightInside`, in
+front of its TestCase or its base: the run's clock, moved just past a midnight of UTC or of the company that comes
+within an hour of the class's start, running on at real speed; the code's clock is never behind the database's). On it
+are the bases whose classes do so by the dozen: the farm's `StockTestCase` (stocking, feeding, harvest, health,
+withdrawals, production plans, and the experiments built on it), `WaterTestCase`, the tasks', the store's, and the
+classes found one by one (`core.tests_rev.StockTrackingTests`, the experiments' two races at once). What that trades:
+such a class is out of reach of a run's clock (`TEST_CLOCK`, `TEST_MIDNIGHT`), so the midnight check guards against
+tests that fail by the hour they run at, not against the product reading the wrong day at midnight; that is what the
+explicit classes of `core/tests_day_boundary.py` (`at_bad_hours`, each held at the bad hours) are for, and they are
+only as many as are listed there. A real midnight
+falls inside only the few tests running at that moment, so the class is held by a check that puts one inside every
+test: `TEST_MIDNIGHT=utc` or `=company scripts/test.sh` (`core.testing.midnight_between`) runs each test's class data
+and set-up just before the next midnight of that clock (crawling at a thousandth of real time, so records made one
+after the other keep their order) and its body just after it, at real speed. CI's `midnight` jobs run the suite (or the
+labels) so, once for UTC's midnight and once for the company's, in the nightly (it counts in its green nights) and
+by hand with the input `midnight` (`gh workflow run ci.yml -f midnight=true`), never on a push or every dispatch: its two
+legs are about 2.7 runner-hours a run (REVIEW-1 T1-5); a test that fails there fails that run. A class with a clock of
+its own (FrozenClock, StartedClock, NoMidnightInside, a test's own patch) holds it over this one. What the check found
+that was not a class reading today twice was closed at its
+cause: a row the code judges on the database's clock (the alarm worker's row against `Now()`, a team member's or a
+share's window in `experiments.sealing.live`, what a worker in a process of its own reads) is written by the tests on
+that clock (`core.testing.database_now`, statement time, as Django's `Now()`); a share starts at the database's clock
+(`db_default=Now()`, experiments 0009), the clock its window is judged on, where the service had read the code's;
+three fields whose default was `timezone.now` (the account mail's `alive_at`, the read log's `at`, a message's
+`created_at`) kept the real clock while
+the code that reads them read the code's, and default to `core.models.now` (core 0023, messaging 0002; the same moment
+in production; `core.tests_company_clock` refuses the old default); and a worker's failed subtest always reaches the
+run (`config.test_runner.SubtestsKeptResult`): Django pickles a test leaving out what cannot be pickled only while it
+runs, and a test that kept a lambda on `self` made a whole worker's results unsendable, the run ending on
+`MaybeEncodingError` with its failures unsaid. A test stops its own patches, never all of them: `mock.patch.stopall()`
+in one test also stopped the run's clock, and that worker went on without its midnight (`core.tests_company_clock`
+refuses it). Two tests are left out of the check, each by its exact id and with why
+(`core.testing.MIDNIGHT_EXEMPT`, which may only shrink: `MIDNIGHT_EXEMPT_MOST`): the two that run makemigrations, which
+reads migration files that name `django.utils.timezone.now` as a value, under the check a mock it cannot deconstruct.
 
 ## CI and dependency updates
 

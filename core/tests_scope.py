@@ -54,9 +54,9 @@ class ScopedResourceTests(TestCase):
 
     def setUp(self):
         self.client.force_login(self.user)
-        patcher = mock.patch.object(SiteResource, 'scoped', classmethod(only_a_sites))
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.scoped = mock.patch.object(SiteResource, 'scoped', classmethod(only_a_sites))
+        self.scoped.start()
+        self.addCleanup(self.scoped.stop)
 
     def url(self, name, site):
         return reverse(f'farm:site_{name}', args=[site.pk])
@@ -97,7 +97,9 @@ class ScopedResourceTests(TestCase):
         self.assertEqual(Site.objects.get(pk=self.inside.pk).name, 'Inside')
 
     def test_the_default_scope_is_every_record(self):
-        mock.patch.stopall()
+        # its own patch only: stopall() also stopped every patch the run had started, the run's clock among them (a
+        # midnight check run, 46504504048, went on without its midnight from here: core.tests_testing in its worker)
+        self.scoped.stop()
         self.assertEqual(SiteResource.scoped(None, Site.objects.all()).count(), 2)
         self.assertEqual({s.pk for s in self.client.get(reverse('farm:site_list')).context['objects']},
                          {self.inside.pk, self.outside.pk})

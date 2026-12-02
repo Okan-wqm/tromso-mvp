@@ -1167,13 +1167,15 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
             await tab.keyboard.press('PageDown');
             await tab.waitForFunction((wanted) => document.querySelector<HTMLElement>('.monitor-grid')?.dataset.page === String(wanted), page);
           }
-          assert.deepEqual(await spills(tab), [], `page ${page}: nothing of a card runs out of it`);
-          assert.deepEqual(await bigCards(tab, '.monitor-grid', false), [], `page ${page}: every Big card's reasons in its region, nothing of a widget cut`);
-          assert.deepEqual(await smallTargets(tab, '.monitor-card.is-fit[data-fill] .monitor-reasons-link'), [], `page ${page}: the fold's link a 44 px target`);
+          // (the cards the page shows, read before the target check scrolls each fold's link into view: that scroll
+          // moves the wall off its page, and the page read after it is the last link's, not this one's)
           for (const code of await tab.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.monitor-grid > .monitor-card')).filter((card) => {
             const box = card.getBoundingClientRect();
             return box.height > 0 && box.bottom > 0 && box.top < innerHeight;
           }).map((card) => card.querySelector('h3')?.textContent?.trim() ?? ''))) codes.add(code);
+          assert.deepEqual(await spills(tab), [], `page ${page}: nothing of a card runs out of it`);
+          assert.deepEqual(await bigCards(tab, '.monitor-grid', false), [], `page ${page}: every Big card's reasons in its region, nothing of a widget cut`);
+          assert.deepEqual(await smallTargets(tab, '.monitor-card.is-fit[data-fill] .monitor-reasons-link'), [], `page ${page}: the fold's link a 44 px target`);
         }
         assert.ok(['TW-15', 'TW-16'].every((code) => codes.has(code)), `the wall's pages: ${[...codes]}`);
         assert.deepEqual(violations, [], 'CSP violations');

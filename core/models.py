@@ -14,6 +14,15 @@ from .ranges import InstantRange
 from .sealing import SealedMixin
 
 
+def now():
+    """The moment now, as the code reads it: `django.utils.timezone.now`, looked up each time. A field's default names
+    this, never `timezone.now` itself: the field keeps the function it was given, so a default of `timezone.now` read the
+    real clock while the code that reads the row read the clock the code reads (a held or moved clock in a test: the
+    account mail's lease was then lapsed or alive by the test's hour, the midnight check of run 46418507969). The same
+    moment in production; core.tests_company_clock refuses a default of `timezone.now`."""
+    return timezone.now()
+
+
 class SealedManager(SealedMixin, models.Manager):
     """Every record, as far as the viewer of the moment may see it (core.sealing: a model with no filtering seal is
     not narrowed)."""
@@ -342,7 +351,7 @@ class AccountMail(models.Model):
     # only it can send the mail. While the mail waits, the owner keeps saying that it still has it (`alive_at`); a
     # waiting mail whose owner has stopped saying so is closed as interrupted (accountmail.sweep).
     owner = models.CharField(max_length=64, blank=True)
-    alive_at = models.DateTimeField(default=timezone.now)
+    alive_at = models.DateTimeField(default=now)
     # When the mail server took it; empty while the mail waits to be sent, and for one that did not go out.
     sent_at = models.DateTimeField(null=True, blank=True)
     # Why the mail did not go out (the mail server's words, or the platform's own); empty otherwise.
@@ -633,7 +642,7 @@ class AccessEvent(models.Model):
     Kind = AccessKind
 
     id = models.BigAutoField(primary_key=True)
-    at = models.DateTimeField(_('When'), default=timezone.now)
+    at = models.DateTimeField(_('When'), default=now)
     user_id = models.IntegerField(_('Person id'), null=True, blank=True)
     user_name = models.CharField(_('Person'), max_length=150)
     kind = models.CharField(_('Kind'), max_length=8, choices=AccessKind.choices)

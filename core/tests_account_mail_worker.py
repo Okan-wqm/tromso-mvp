@@ -451,9 +451,17 @@ class OwnedMailsTests(WorkerCase):
         failed on the dead connection, and its mail was lost."""
         first, second, go_on, finish = threading.Event(), threading.Event(), threading.Event(), threading.Event()
 
+        kept = []
+
         def wait(reached, gate):
             reached.set()
             gate.wait(timeout=2 * WAIT)
+
+        def wait_with_it_kept(reached, gate):
+            # On the worker's thread: the session of the connection it kept from the lookup, asked of the connection
+            # itself (no statement, so none is opened for it).
+            kept.append(connection.connection.info.backend_pid if connection.connection is not None else None)
+            wait(reached, gate)
 
         self.addCleanup(go_on.set)
         self.addCleanup(finish.set)
@@ -464,13 +472,17 @@ class OwnedMailsTests(WorkerCase):
         # behind it, in the same line: a lookup, which opens the worker's connection, and a job that keeps the worker
         # busy with that connection kept
         self.assertTrue(accountmail.background(accountmail.reset_now, 'nobody@example.com', 'en'))
-        self.assertTrue(accountmail.background(wait, second, finish))
+        self.assertTrue(accountmail.background(wait_with_it_kept, second, finish))
         go_on.set()
         self.reached(second, 'the worker began the job behind the lookup')
-        with connection.cursor() as cursor:                                       # the database drops every other connection
-            cursor.execute('SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity '
-                           'WHERE datname = current_database() AND pid <> pg_backend_pid()')
-            self.assertEqual(cursor.fetchone()[0], 1)                             # the worker's kept one
+        # The database drops the worker's kept connection, named by its session: dropping "every other session of the
+        # database" and counting one also counted any session still ending on the server (a client closes at once, the
+        # server ends its session after), and the count then said 2 though the worker kept one.
+        self.assertEqual(len(kept), 1)
+        self.assertIsNotNone(kept[0], 'the worker did not keep its connection from the lookup')
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT pg_terminate_backend(%s)', [kept[0]])
+            self.assertTrue(cursor.fetchone()[0])
         with self.assertNoLogs('core.accountmail', 'ERROR'):
             self.client.post(reverse('core:user_create'), user_data())            # the next job: an invitation
             finish.set()

@@ -444,7 +444,7 @@ The account e-mails the platform sends: the invitation a new person gets, each t
 - **how it works**: Written when a mail is sent: creating a user and "Send invitation" on the users tab send an invitation, "Forgot your password?" a reset. Never the link or its token.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › account_mails
 - **constraints**: chk_account_mails_kind (check)
-- **tests that mention it**: `core/testing.py`, `core/tests_account_mail.py`, `core/tests_account_mail_timing.py` and 2 more
+- **tests that mention it**: `core/tests_account_mail.py`, `core/tests_account_mail_timing.py`, `core/tests_account_mail_worker.py` and 1 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -910,7 +910,7 @@ A part of an experiment given by its lead to a person or a role outside its team
 | user_id | integer | yes | auth_user (PROTECT) | ShareForm.person |
 | group_id | integer | yes | auth_group (PROTECT) | ShareForm.role |
 | part | varchar(8) |  |  | ShareForm.parts |
-| valid_from | timestamp with time zone |  |  | system: the moment the share is given |
+| valid_from | timestamp with time zone |  |  | system: the moment the share is given, on the database's clock (statement time) |
 | valid_until | timestamp with time zone |  |  | ShareForm.until |
 | reason | varchar(300) |  |  | ShareForm |
 | revoked_at | timestamp with time zone | yes |  | system: the moment the lead revokes it (Revoke on the Sharing page) |
@@ -1403,7 +1403,7 @@ A harvest or a transport planned for the fish of one batch in one unit on a day:
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › handling_plan_items
 - **forms**: `HandlingPlanItemForm`
 - **constraints**: chk_handling_plan_items_kind (check); chk_handling_plan_items_destination (check); chk_handling_plan_items_count (check); chk_handling_plan_items_kg (check); chk_handling_plan_items_other_unit (check); uq_handling_plan_items_operation (unique: operation)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/test_cleaner_fish.py` and 20 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/test_cleaner_fish.py` and 21 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3838,7 +3838,7 @@ A report to an authority for a site (a slaughter facility for the planned slaugh
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Reports › regulatory_reports
 - **forms**: `ReportForm`, `SubmitForm`
 - **constraints**: chk_regulatory_reports_kind (check); chk_regulatory_reports_scope (check); chk_regulatory_reports_when (check); chk_regulatory_reports_week (check); chk_regulatory_reports_month (check); chk_regulatory_reports_year (check); chk_regulatory_reports_site_notice (check); chk_regulatory_reports_escape (check); chk_regulatory_reports_no_cleaner_feed (check); chk_regulatory_reports_authority_id_when_filed (check); chk_regulatory_reports_late_when_filed (check); chk_regulatory_reports_health_event (check); chk_regulatory_reports_narrative (check); chk_regulatory_reports_channel (check); chk_regulatory_reports_submission (check); chk_regulatory_reports_kept (check); chk_regulatory_reports_not_itself (check); uq_regulatory_reports_period (unique: kind, site, facility, period_start); uq_regulatory_reports_site_notice (unique: kind, site, occurred_on); uq_regulatory_reports_event_notice (unique: kind, health_event); uq_regulatory_reports_escape_notice (unique: kind, escape); uq_regulatory_reports_correction (unique: corrects)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_panel_next.py` and 23 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_panel_next.py` and 24 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

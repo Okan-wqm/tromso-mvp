@@ -12,10 +12,9 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from core.models import AuditedModel
+from core.models import AuditedModel, now as core_now
 from core.people import person_name
 
 # The longest message, in characters: a long report fits, a pasted log file does not.
@@ -136,7 +135,7 @@ class Message(models.Model):
     author = models.ForeignKey(Participant, on_delete=models.PROTECT, related_name='messages',
                                verbose_name=_('Author'))
     body = models.CharField(_('Message'), max_length=MAX_BODY)
-    created_at = models.DateTimeField(_('Sent at'), default=timezone.now, editable=False)
+    created_at = models.DateTimeField(_('Sent at'), default=core_now, editable=False)
     is_deleted = models.BooleanField(_('Deleted'), default=False)
     deleted_at = models.DateTimeField(_('Deleted at'), null=True, blank=True)
     deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,

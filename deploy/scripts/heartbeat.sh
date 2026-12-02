@@ -5,10 +5,15 @@
 #     server is well; when the pings stop (the server, its network, Docker or this script are down) the monitor alerts;
 #   - a check fails: asks HEARTBEAT_FAIL_URL if set, so the alert comes at once, with the failing lines as the request's
 #     body (a monitor that reads it shows them) and a last line naming every failing check;
-#   - the messages lost while only the ingest held them, the one failure held on purpose until a person acknowledges it,
-#     have a check of their own when HEARTBEAT_KEPT_LOSS_URL and HEARTBEAT_KEPT_LOSS_FAIL_URL are both set: asked at
-#     every run, the one or the other, and never part of the main check, so a held loss can never hide another failure
-#     (REVIEW-followups-3 F3-1). Without them the loss fails the main check, the safe side.
+#   - the two failures held until a person acts, the messages lost while only the ingest held them (until acknowledged)
+#     and readings refused as too old (until the device is fixed), each have a check of their own when both of its
+#     addresses are set (HEARTBEAT_KEPT_LOSS_URL and HEARTBEAT_KEPT_LOSS_FAIL_URL; HEARTBEAT_TOO_OLD_URL and
+#     HEARTBEAT_TOO_OLD_FAIL_URL): asked at every run, the one or the other, and never part of the main check, so the
+#     held failure cannot hide another (REVIEW-followups-3 F3-1, REVIEW-followups-4 F4-3). Without them it fails the
+#     main check, the safe side. Its setup is a line of its own (`kept loss check`, `too old check`): one address alone,
+#     or an address of the main check or of another such check, fails the main check by name, and so does a ping its
+#     monitor refuses (a check deleted or paused there), said before the main check's ping (REVIEW-followups-4 F4-1,
+#     F4-2). None for the kept loss is said, a failure once HEARTBEAT_REQUIRE_KEPT_LOSS_CHECK=1 (set at go-live).
 # Which monitors take which addresses: docs/ops/monitoring.md. The ping goes from the server straight to the monitor,
 # past neither the proxy nor Cloudflare. Exit 1 on a failure of the main check.
 #
@@ -35,14 +40,15 @@
 #               person acknowledged (manage.py ack_kept_loss, or the Sensors overview), as the ingest's status rows
 #               keep the count across its restarts and crashes; on its own monitor check when one is set
 #   kept waiting  kept messages waiting to be written, said as a warning on a line of their own (unknown when the
-#               ingest's newest status is more than 90 s old)
+#               ingest's newest status is more than 90 s old; past an hour, with none waiting at its last, no
+#               connection reports and nothing is held back)
 #   storage     the sensor data's storage as it must be (manage.py sensors_storage --check, in the jobs service): no job
 #               deletes sensor data by age (no retention policy, no job calling drop_chunks), the rollups' refresh,
 #               compression and daily jobs there and none failing, the late limit inside their window, the readings and
 #               every rollup compressed per channel
 #   too old     no message refused as too old in the last HEARTBEAT_TOO_OLD_MINUTES (60; 0 turns it off): each such
 #               message is kept whole as a dead letter, but its readings are not stored (manage.py sensors_storage
-#               --too-old names the devices)
+#               --too-old names the devices); on its own monitor check when one is set
 set -u
 cd "$(dirname "$0")/.." || exit 1
 ENV_FILE=${ENV_FILE:-farm.env}
@@ -62,16 +68,60 @@ CATCHUP_HOURS=$(setting HEARTBEAT_CATCHUP_HOURS 6)
 TOO_OLD_MINUTES=$(setting HEARTBEAT_TOO_OLD_MINUTES 60)
 URL=$(setting HEARTBEAT_URL '')
 FAIL_URL=$(setting HEARTBEAT_FAIL_URL '')
-KEPT_URL=$(setting HEARTBEAT_KEPT_LOSS_URL '')
-KEPT_FAIL_URL=$(setting HEARTBEAT_KEPT_LOSS_FAIL_URL '')
-# the kept loss's own check: both addresses, or none (half of one is no check: the loss then fails the main one)
-if [ -n "$KEPT_URL" ] && [ -n "$KEPT_FAIL_URL" ]; then kept_check=1; else kept_check=0; fi
 report=""
 failed=0
 ok() { report="${report}ok    $*
 "; }
 bad() { report="${report}FAIL  $*
 "; failed=1; }
+
+# The checks of their own. An address names its check without its query, a trailing `/fail`, `/start`, `/log` or exit
+# code (healthchecks.io: `<uuid>`, `<uuid>/fail`, `<uuid>/1`; Uptime Kuma: `/api/push/<token>?status=...`), so a pasted
+# address is told for the check it names. `taken`: a line "<check> <setting>" per address in use (an address has no
+# space), the main check's first.
+check_of() { printf '%s' "${1%%\?*}" | sed -E 's:/+$::; s:/(fail|start|log|[0-9]{1,3})$::'; }
+taken=""
+take() { [ -z "$2" ] || taken="$taken$(check_of "$2") $1
+"; }
+take HEARTBEAT_URL "$URL"
+take HEARTBEAT_FAIL_URL "$FAIL_URL"
+# own_check NAME OK_SETTING FAIL_SETTING WITHOUT [REQUIRE_SETTING]: `own=1`, with `own_ok` and `own_fail` its addresses,
+# when both are set and name a check no other address names; otherwise a FAIL line saying why (WITHOUT: what happens
+# meanwhile). Neither set is said on an ok line, a FAIL once REQUIRE_SETTING is 1.
+own_check() {
+  own=0
+  own_ok=$(setting "$2" '')
+  own_fail=$(setting "$3" '')
+  if [ -z "$own_ok" ] && [ -z "$own_fail" ]; then
+    if [ -z "${5:-}" ]; then ok "$1: none ($2 and $3 unset: $4)"
+    elif [ "$(setting "$5" 0)" = 1 ]; then bad "$1: none ($2 and $3 unset): $4"
+    else ok "$1: none yet ($2 and $3 unset: $4; from go-live $5=1 fails here)"; fi
+    return
+  fi
+  if [ -z "$own_fail" ]; then bad "$1: $2 is set but $3 is not: set both, or neither (meanwhile $4)"; return; fi
+  if [ -z "$own_ok" ]; then bad "$1: $3 is set but $2 is not: set both, or neither (meanwhile $4)"; return; fi
+  for pair in "$2 $own_ok" "$3 $own_fail"; do
+    named=$(check_of "${pair#* }")
+    other=$(printf '%s' "$taken" | while read -r check name; do
+      [ "$check" != "$named" ] || { echo "$name"; break; }; done)
+    if [ -n "$other" ]; then
+      bad "$1: ${pair%% *} names the same check as $other: it needs a check of its own (meanwhile $4)"; return
+    fi
+  done
+  take "$2" "$own_ok"
+  take "$3" "$own_fail"
+  own=1
+  ok "$1: set ($2 and $3, a check of its own)"
+}
+# own_ping NAME OK_URL FAIL_URL LINE: LINE (a failure) to its check's failure address as the body, or its success; a ping
+# its monitor does not take (a check deleted there, or paused: 404) fails the main check, so it must come before that
+# check's ping
+own_ping() {
+  if [ -n "$4" ]; then answer=$(printf 'FAIL  %s\n' "$4" | curl -fsS -m 10 --retry 3 -o /dev/null --data-binary @- "$3" 2>&1)
+  else answer=$(curl -fsS -m 10 --retry 3 -o /dev/null "$2" 2>&1); fi
+  status=$?
+  [ "$status" = 0 ] || bad "$1: its monitor did not take the ping ($(echo "${answer:-curl exit $status}" | tail -n 1))"
+}
 # a minute: each check's own work takes seconds (a Django start, one query); a minute more is no answer, not a slow one
 CALL_SECONDS=60
 call() {  # call COMMAND...: its output (and errors); "no answer within CALL_SECONDS" and its status 124 when it hangs
@@ -211,12 +261,17 @@ fi
 # installation (a process that died with kept messages waiting has them counted at its next start), against the last
 # total a person acknowledged (sensors_kept_loss_acks: the Sensors overview's tile leads to it, or manage.py
 # ack_kept_loss). A loss not acknowledged is a failure until it is: never cleared by the clock or by a restart
-# (REVIEW-followups-2 F2-1). It is the one failure held on purpose, so it is said on a check of its own when one is set
-# (HEARTBEAT_KEPT_LOSS_URL and its fail address, below), and then never fails the main check (REVIEW-followups-3 F3-1).
+# (REVIEW-followups-2 F2-1). It is held on purpose, so it is said on a check of its own when one is set (above), and
+# then never fails the main check (REVIEW-followups-3 F3-1).
 # `kept_unwritten` waiting now: from the last writer's rows (within 90 s of the newest), and only while the newest is
 # itself less than 90 s old; an older status (a commit that runs long, the ingest down) is said unknown, never "none
-# waiting" (F3-4). Messages waiting are said on a line of their own in every case, and nothing here advises a restart
-# (a stop or a restart now would lose them).
+# waiting" (F3-4). Past an hour with none waiting at its last, no connection reports (the farm's only one switched off
+# leaves its row behind): said so, and nothing is held back, so an upgrade may stop the ingest (REVIEW-followups-4
+# F4-6). Messages waiting are said on a line of their own in every case, and nothing here advises a restart (a stop or
+# a restart now would lose them).
+own_check "kept loss check" HEARTBEAT_KEPT_LOSS_URL HEARTBEAT_KEPT_LOSS_FAIL_URL \
+  "a loss not acknowledged is said on the main check, and holds it down" HEARTBEAT_REQUIRE_KEPT_LOSS_CHECK
+kept_check=$own KEPT_URL=$own_ok KEPT_FAIL_URL=$own_fail
 kept=$(ask_db "SELECT coalesce(max(kept_lost), 0) || ' '
     || coalesce(max(kept_unwritten) FILTER (WHERE heartbeat_at >= (SELECT max(heartbeat_at) FROM sensors_ingest_status)
        - interval '90 seconds'), 0) || ' '
@@ -248,6 +303,12 @@ else
   fi
   if [ "$5" -lt 0 ]; then
     ok "kept waiting: no status of the ingest yet"
+  elif [ "$5" -gt 3600 ] && [ "$2" = 0 ]; then
+    ok "kept waiting: no status from the ingest for $(( $5 / 60 )) min, none waiting at its last: no connection" \
+      "reports, nothing it kept waits"
+  elif [ "$5" -gt 3600 ]; then
+    ok "kept waiting: WARNING the ingest has not reported for $(( $5 / 60 )) min ($2 waited then): they are written" \
+      "only if it reports again (docs/ops/incident.md, the messages the ingest alone held)"
   elif [ "$5" -gt 90 ]; then
     ok "kept waiting: WARNING the ingest's status is $5 s old (status unknown; $2 waited then): do not stop or" \
       "restart the ingest until it reports again"
@@ -259,31 +320,42 @@ else
   fi
 fi
 
-storage=$($COMPOSE exec -T jobs python manage.py sensors_storage --check 2>&1)
+storage=$(call $COMPOSE exec -T jobs python manage.py sensors_storage --check)
 case "$storage" in
   ok*) ok "sensors storage: no job deletes sensor data by age; every rollup compressed per channel" ;;
   *) bad "sensors storage: $(echo "$storage" | grep -v '^$' | tr '\n' ' ')" ;;
 esac
 
+# Readings refused as too old: held until the device is fixed (a technician's visit), so they too may have a check of
+# their own (REVIEW-followups-4 F4-3). Each device's line (the command's FAIL lines) is said; an answer without one
+# (no answer, an error) is the main check's failure and leaves its own check unpinged.
+too_old_check=0 too_old_line=''
 if [ "$TOO_OLD_MINUTES" -gt 0 ]; then
+  own_check "too old check" HEARTBEAT_TOO_OLD_URL HEARTBEAT_TOO_OLD_FAIL_URL \
+    "readings refused as too old are said on the main check, and hold it down until the device is fixed"
+  too_old_check=$own TOO_OLD_URL=$own_ok TOO_OLD_FAIL_URL=$own_fail
   too_old=$(call $COMPOSE exec -T jobs python manage.py sensors_storage --too-old "$TOO_OLD_MINUTES")
+  found=$(printf '%s\n' "$too_old" | sed -n 's/^FAIL  //p' | paste -sd ';' - | sed 's/;/; /g')
   case "$too_old" in
     ok*) ok "too old: no message refused as too old in the last $TOO_OLD_MINUTES min" ;;
-    *) bad "too old: readings refused: $(echo "$too_old" | grep -v '^$' | tr '\n' ' ')" ;;
+    *) if [ -n "$found" ]; then
+         too_old_line="too old: readings refused: $found"
+         if [ "$too_old_check" = 1 ]; then ok "too old: WARNING ${too_old_line#too old: } (its own check fails)"
+         else bad "$too_old_line"; fi
+       else
+         bad "too old: could not be asked ($(echo "$too_old" | grep -v '^$' | tail -n 1))"
+         too_old_check=0                           # its own check is not asked: its monitor says no ping came
+       fi ;;
   esac
+elif [ -n "$(setting HEARTBEAT_TOO_OLD_URL '')$(setting HEARTBEAT_TOO_OLD_FAIL_URL '')" ]; then
+  bad "too old check: set, but HEARTBEAT_TOO_OLD_MINUTES=0 turns the question off: its monitor gets no ping"
 fi
 
-# The kept loss's own check (when both of its addresses are set): its failure, or its success, every run, before the
-# main check's ping. Nothing here pings up and then down to alert again: a monitor can deliver the two out of order, or
-# resolve an incident someone works on (REVIEW-followups-3 F3-1).
-if [ "$kept_check" = 1 ]; then
-  if [ -n "$kept_line" ]; then
-    printf 'FAIL  %s\n' "$kept_line" | curl -fsS -m 10 --retry 3 -o /dev/null --data-binary @- "$KEPT_FAIL_URL" \
-      || echo "the kept loss could not be reported to its monitor check"
-  else
-    curl -fsS -m 10 --retry 3 -o /dev/null "$KEPT_URL" || echo "the kept loss's check could not reach its monitor"
-  fi
-fi
+# The checks of their own (when set): each one's failure, or its success, every run, before the main check's ping, so
+# a ping its monitor refuses is the main check's failure. Nothing here pings up and then down to alert again: a monitor
+# can deliver the two out of order, or resolve an incident someone works on (REVIEW-followups-3 F3-1).
+[ "$kept_check" = 0 ] || own_ping "kept loss check" "$KEPT_URL" "$KEPT_FAIL_URL" "$kept_line"
+[ "$too_old_check" = 0 ] || own_ping "too old check" "$TOO_OLD_URL" "$TOO_OLD_FAIL_URL" "$too_old_line"
 # The main check. Its last line names every failing check (the words before the first ":" of each FAIL line, a name of
 # its own for each check: REVIEW-followups-3 F3-2), so the body a monitor shows says what fails without reading it all.
 names=$(printf '%s' "$report" | sed -n 's/^FAIL  \([^:]*\):.*/\1/p' | LC_ALL=C sort -u | paste -sd ',' - \

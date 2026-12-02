@@ -650,7 +650,9 @@ def _refused_subjects(units, found_water, unevaluated, failed, now):
 # The owner's decision of 2026-12-02 (review 10, R10-2): a unit marked fresh water whose own conductivity proves salt on
 # this many distinct days within the window, or on a probe continuously for longer than `SALTED_PROBE_FOR` (no bath lasts
 # that long), looks continuously salted.
-SALTED_DAYS, SALTED_WINDOW, SALTED_PROBE_FOR = 2, timedelta(days=7), timedelta(hours=24)
+SALTED_DAYS = 2
+SALTED_WINDOW = timedelta(days=7)
+SALTED_PROBE_FOR = timedelta(hours=24)
 
 
 def _salted_subjects(units, found_water, unevaluated, failed, now):

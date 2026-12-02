@@ -1,0 +1,124 @@
+"""The product's paths that read "today", one second before and one second after a midnight (REVIEW-1 T1-6): the
+company's (Europe/Oslo) and a site's own west of UTC (America/Los_Angeles: 08:00 UTC in winter, inside the nightly's
+hours). Each path is asked as someone who saw a page just before midnight and acts just after it, and must answer by
+the day of the unit's site's clock at that moment: the day that ends, then the next one; and a dialog shown before the
+midnight and posted after it keeps the day it said, never silently another.
+
+The suite's own clock (core.testing.NoMidnightInside) keeps midnights out of a test; these put them in on purpose, at a
+second each side, on each of the two clocks: the probe-day closing, a withdrawal's end (the handling check and the
+registry), a meal recorded from its dialog, and the production plan's today."""
+from datetime import datetime, time, timedelta
+from decimal import Decimal
+from unittest import mock
+from zoneinfo import ZoneInfo
+
+from django.db import transaction
+from django.utils import timezone
+
+from core.testing import CLOCK
+
+from ..handling import check
+from ..harvest import forecast
+from ..health import withdrawal
+from ..models import FeedingRecord, ProbeDayClosing, Site, Tank
+from ..models.handling import HandlingKind
+from ..stock.dates import local_today
+from ..water import services as water_services
+from .test_degree_days_sources import SourcesCase
+from .test_feeding import FeedingTestCase
+from .test_health import HealthTestCase
+from .test_production_plan import PlanTestCase
+
+ZONES = ('Europe/Oslo', 'America/Los_Angeles')       # the company's midnight, and a site's own west of UTC
+
+
+class OnAZone:
+    """The fixtures' site (Bergen, T-01's) moved to `zone`, and a second before or after the midnight that ends the
+    site's today there."""
+
+    def on_zone(self, zone):
+        Site.objects.filter(pk=self.bergen.pk).update(timezone=zone)
+        self.t1 = Tank.objects.select_related('production_department__site').get(pk=self.t1.pk)
+        self.zone_name = zone
+        self.today = local_today(self.t1)
+        return self.today
+
+    def midnight(self):
+        return datetime.combine(self.today + timedelta(days=1), time.min, tzinfo=ZoneInfo(self.zone_name))
+
+    def at(self, seconds):
+        """The clock `seconds` from the midnight that ends today on the site (negative: before it)."""
+        return mock.patch(CLOCK, return_value=self.midnight() + timedelta(seconds=seconds))
+
+    def on_each_zone(self, in_zone):
+        """`in_zone(today)` on each zone, each in a transaction of its own that is rolled back."""
+        for zone in ZONES:
+            with self.subTest(zone=zone), transaction.atomic():
+                in_zone(self.on_zone(zone))
+                transaction.set_rollback(True)
+
+
+class ProbeDayClosingTests(OnAZone, SourcesCase):
+    def closed(self):
+        return sorted(ProbeDayClosing.objects.filter(timezone=self.zone_name).values_list('day', flat=True))
+
+    def test_the_day_is_closed_only_once_it_is_over_on_the_sites_clock(self):
+        def in_zone(today):
+            with self.at(-1):                              # 23:59:59: today not over, yesterday is
+                water_services.catch_up_probe_days(timezone.now())
+            self.assertEqual(self.closed(), [today - timedelta(days=1)])
+            with self.at(1):                               # 00:00:01: today is over, tomorrow not begun
+                water_services.catch_up_probe_days(timezone.now())
+            self.assertEqual(self.closed(), [today - timedelta(days=1), today])
+        self.on_each_zone(in_zone)
+
+
+class WithdrawalEndTests(OnAZone, HealthTestCase):
+    def withdrawal_warned(self):
+        assessed = check.assess(HandlingKind.HARVEST, self.t1, local_today(self.t1), self.batch)
+        return [text for text in assessed.messages() if 'medicine withdrawal' in text]
+
+    def test_the_fish_are_held_to_the_end_of_the_last_day_and_free_on_the_first(self):
+        def in_zone(today):
+            self.treat(self.medicine(days=7), 9, 7)        # the last treatment day 7 days back: held through today
+            with self.at(-1):
+                [held] = withdrawal.of_units([self.t1]).get(self.t1.pk, [])
+                self.assertEqual(held.last_day, today)
+                self.assertTrue(self.withdrawal_warned())   # the handling check, as the harvest dialog asks it
+            with self.at(1):
+                self.assertEqual(withdrawal.of_units([self.t1]).get(self.t1.pk, []), [])
+                self.assertEqual(self.withdrawal_warned(), [])
+        self.on_each_zone(in_zone)
+
+
+class MealDialogTests(OnAZone, FeedingTestCase):
+    def test_a_meal_shown_before_midnight_and_saved_after_it_keeps_the_day_the_dialog_said(self):
+        def in_zone(today):
+            with self.at(-1):
+                form = self.client.get(self.url(), headers={'X-Modal': '1'}).context['form']
+                shown = (form['date'].value(), form['time'].value())
+            self.assertEqual(shown[0], today)
+            with self.at(1):
+                response = self.client.post(self.url(), self.data(date=today.isoformat(), time='23:59'),
+                                            headers={'X-Modal': '1'})
+            self.assertEqual(response.status_code, 204)
+            record = FeedingRecord.objects.latest('created_at')
+            self.assertEqual((record.date, record.time.isoformat()), (today, '23:59:00'))
+        self.on_each_zone(in_zone)
+
+
+class PlanTodayTests(OnAZone, PlanTestCase):
+    def test_the_plans_today_is_the_sites_day_and_its_curve_does_not_jump_at_midnight(self):
+        def in_zone(today):
+            with self.at(-1):
+                before = forecast.projection(self.t1.pk, self.batch.pk)
+            with self.at(1):
+                after = forecast.projection(self.t1.pk, self.batch.pk)
+            self.assertEqual((before['start_day'], before['days'][0]['day']), (today, today))
+            self.assertEqual((after['start_day'], after['days'][0]['day']), (today + timedelta(days=1),) * 2)
+            tomorrow = next(row for row in before['days'] if row['day'] == today + timedelta(days=1))
+            # the plan made a second before midnight and the one made a second after say the same of the new day
+            self.assertEqual((after['days'][0]['weight_g'], after['days'][0]['fish']),
+                             (tomorrow['weight_g'], tomorrow['fish']))
+            self.assertIsInstance(after['days'][0]['weight_g'], Decimal)
+        self.on_each_zone(in_zone)

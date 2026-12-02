@@ -7266,14 +7266,20 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   from history, or Esc, which stops the load first. Esc also stops a save; then an alert says it may already be recorded
   and to check the list before saving again (`stopped`: a dialog's, a record page's, and through `FormWords` every form
   of the page's panels). A create's one-time token (the dialogs' `token`) records a second sending once, and the second
-  sending is told what happened (`core.already`, one answer for every create service that raises `AlreadyRecorded`): the
-  view sends its forms inside `already.sending`, which keeps what they held with the record's key (`EntryKey.sent`; free
-  text only as its digest); the same values again say "Already recorded; nothing more was saved", other values (a weight
-  corrected before Save was pressed again) a warning that names the recorded values and that the change was NOT saved;
-  both link to the record's void, where it is corrected. A leave decided already says so, never a bare 403
+  sending is told what happened (`core.already`, one answer for every create service that raises `AlreadyRecorded`, and
+  for an experiment's copy): the view sends its forms inside `already.sending`, which keeps what they held with the
+  record's key (`EntryKey.sent`: people's words, a name or a note, only as a digest of the module's own; codes and
+  numbers as typed; a round's sample its own row; masked in the database viewer; cleared after `ENTRY_KEY_SENT_DAYS`,
+  30, by the daily `clear_kept_sendings`); the same values again say "Already recorded; nothing more was saved", other
+  values (a weight corrected before Save was pressed again) a warning that names the recorded values and that the change
+  was NOT saved, a record voided since that it was; each links to the record as recorded (`core:recorded`, for whoever may
+  record such records: its void for whoever may void it, who to ask for anyone else). A card template's copy button sent
+  again says the first press made the copy. A leave decided already says so, never a bare 403
   (`hr.services.AlreadyDecided`). An edit crossed by the person's own earlier save (one they stopped after it reached the
-  server) is recognised: the same values are "Already saved", others say their earlier save was recorded and this one
-  was not (`UpdateView.crossed`). The browser tests type and press as people do (typed keys, not a script's value; held
+  server) is recognised when every change since its form's version is theirs (the activity log), and the form itself
+  says whether this sending holds what is stored: then "Already saved", else their earlier save was recorded and this one
+  was not; someone else's change in between is someone else's (`UpdateView.crossed`, `resent_unchanged`,
+  `own_changes_since`). The browser tests type and press as people do (typed keys, not a script's value; held
   150 ms, dragged off the button, a tap in a phone's order, Esc while a draft really loads), in Chrome and in Firefox,
   where the harness first proves it drafts (Playwright's fill sets a value by script there, which Gecko never takes for
   the person's change, so a filled field sent no draft and the Firefox tests could not fail). The gate's edges (the press

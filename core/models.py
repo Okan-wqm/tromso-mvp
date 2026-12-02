@@ -528,7 +528,7 @@ class EntryKey(models.Model):
             raise ValidationError({NON_FIELD_ERRORS: gettext(
                 'This form was sent before for another record: open it again and send it anew.')})
         from .already import sent
-        cls.objects.create(key=key, entity_type=label, entity_id=str(record.pk), sent=sent())
+        cls.objects.create(key=key, entity_type=label, entity_id=str(record.pk), sent=sent(key))
 
     @classmethod
     def record_of(cls, key, model):

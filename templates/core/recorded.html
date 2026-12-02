@@ -1,0 +1,34 @@
+{% extends base_template %}
+{% load i18n %}
+{% comment %} A record as a sending recorded it (core.already.page, core:recorded): the link of the flash a form sent again
+   is answered with. What the record's activity-log entry says it recorded, whether it was voided since, and the way to
+   correct it: its void for a person who may void it, else who to ask. Plates in either look. {% endcomment %}
+{% block title %}{{ heading }}{% endblock %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block measure %}form{% endblock %}
+{% block content %}
+<div class="ui-plates">
+<section class="ui-plate" data-span="12" aria-labelledby="recorded-what">
+  <div class="ui-plate-head"><h2 id="recorded-what">{{ record }}</h2></div>
+  <div class="ui-plate-body">
+    {% if voided %}<p class="flash flash-warning" role="status">{% trans "This record has been voided since. To record it again, use a new form." %}</p>{% endif %}
+    {% if when %}<p class="help">{% blocktrans trimmed with by=by when=when %}Recorded by {{ by }} at {{ when }}.{% endblocktrans %}</p>{% endif %}
+    {% if rows %}
+    <dl class="ui-changes">
+      {% for label, value in rows %}<div><dt>{{ label }}</dt><dd>{{ value|default:"—" }}</dd></div>{% endfor %}
+    </dl>
+    {% else %}
+    <p class="help">{% trans "The activity log has no entry of what was recorded." %}</p>
+    {% endif %}
+    {% if not voided %}
+      {% if void_url %}
+      <p>{% trans "To correct it, void it and record it again." %} <a href="{{ void_url }}">{% trans "Void it" %}</a></p>
+      {% elif not may_void %}
+      <p>{% trans "To correct it, ask someone who may void records to void it; then record it again." %}</p>
+      {% endif %}
+    {% endif %}
+    {% if back_url %}<p><a href="{{ back_url }}">{% trans "Back" %}</a></p>{% endif %}
+  </div>
+</section>
+</div>
+{% endblock %}

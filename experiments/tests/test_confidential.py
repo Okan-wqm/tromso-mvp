@@ -56,7 +56,7 @@ ROUTE_RECORDS = {
         'hr:leaverequest_reject', 'hr:leaverequest_cancel', 'hr:production_punch',
         'hr:production_leaverequest_approve', 'hr:production_leaverequest_reject', 'hr:production_leaverequest_cancel',
         'sensors:credential_rotate', 'sensors:alarm_event_acknowledge', 'sensors:dead_letter_resolve',
-        'core:database_table', 'core:database_export')},
+        'core:database_table', 'core:database_export', 'core:recorded')},
 }
 # The search typed into every list: the canary in lower case, so the box echoing it is not a finding while a record
 # found by it (searches ignore case) is.

@@ -808,7 +808,10 @@ def record_round(request):
         if valid:
             entered = [row for row in rows if row.entered()]
             try:
-                with already.sending(header, rows):
+                # each sample's key keeps its own row, the first also the header (review D6-5)
+                token = header.cleaned_data['token']
+                with already.sending(header, parts={services.row_key(token, row.point): row for row in rows if row.entered()},
+                                     round_key=token):
                     samples = services.record_round(
                         request.user, measured_at=header.cleaned_data['measured_at'],
                         source=header.cleaned_data['source'], token=header.cleaned_data['token'],
@@ -817,7 +820,8 @@ def record_round(request):
                         require_basis=True, ph_scale=header.cleaned_data.get('ph_scale') or services.NBS,
                         phosphate_unit=header.cleaned_data.get('phosphate_unit') or services.AS_P)
             except AlreadyRecorded as recorded:
-                return already.answer(request, recorded, header, rows, back=context['back_url'], shown_at='farm:water_void')
+                return already.answer(request, recorded, header, rows, back=context['back_url'], shown_at='farm:water_void',
+                                      keys=[services.row_key(header.cleaned_data['token'], row.point) for row in rows])
             except ValidationError as error:
                 _round_errors(error, header, entered)
             else:

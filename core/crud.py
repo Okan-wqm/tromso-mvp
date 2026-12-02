@@ -1006,6 +1006,33 @@ class Clashed(Exception):
     which (F-034)."""
 
 
+def own_changes_since(request, current, seen):
+    """Whether every change of `current` since the version its form was opened at (`seen`, as posted) was the person's:
+    they changed it last, and the activity log's newest entries on it, one a version since, are all theirs (review
+    D6-2: someone else's change between two saves of the person's is someone else's). What cannot be told (no version
+    posted, an entry missing: a save that logged nothing) is not the person's, and is said as someone else's change."""
+    try:
+        since = current.version - int(seen)
+    except (TypeError, ValueError, AttributeError):
+        return False
+    if since < 1 or getattr(current, 'updated_by_id', None) != request.user.pk:
+        return False
+    entries = list(AuditLog.objects.filter(entity_id=str(current.pk)).exclude(action=AuditLog.Action.CREATE)
+                   .order_by('-created_at').values_list('user_id', flat=True)[:since])
+    return len(entries) == since and all(user == request.user.pk for user in entries)
+
+
+def resent_unchanged(resource, request, current):
+    """Whether an edit sent again holds what is stored (review D6-1, D6-2): the form itself is asked, bound to the
+    sending with the record as stored (its initial from the record and from the form's own __init__: a piece of
+    equipment's systems, a person's placement, an account's language), valid and with none of the fields the person can
+    change differing (a hidden field and the tick of a question are not theirs to change). A field that cannot tell
+    answers that it changed: the safe side, said as a change that was not saved."""
+    form = resource.form(request, request.POST, request.FILES, instance=current)
+    return form.is_valid() and not [name for name in form.changed_data
+                                    if not form.fields[name].widget.is_hidden and not name.endswith('_ack')]
+
+
 class UpdateView(FormView):
     action = 'change'
 
@@ -1014,22 +1041,15 @@ class UpdateView(FormView):
         return self.page(self.resource.form(request, instance=obj), obj)
 
     def crossed(self, request, pk):
-        """An edit whose record changed since its form was opened. When the person changed it last themselves, it is
-        most likely their own earlier save of this form, one they stopped (Esc) after it had reached the server (review
-        D5-5): what they send now is what is stored, "already saved", and back to the list as a save is; or it differs,
-        and the form shows their stored version to make the change again. A change by anyone else is said as before."""
+        """An edit whose record changed since its form was opened. When every change since was the person's own
+        (`own_changes_since`), it is most likely their own earlier save of this form, one they stopped (Esc) after it had
+        reached the server (review D5-5): what they send now is what is stored (`resent_unchanged`), "already saved",
+        and back to the list as a save is; or it differs, or cannot be told, and the form shows their stored version to
+        make the change again. A change by anyone else in between is said as before: someone else changed it."""
         r = self.resource
         current = self.get_object(pk)
-        if getattr(current, 'updated_by_id', None) == request.user.pk:
-            # what the sending would store, against what is stored: the record's snapshot as the log compares it, and its
-            # lists of choices (kept apart from the record)
-            again = r.form(request, request.POST, request.FILES, instance=self.get_object(pk))
-            same = again.is_valid() and r.recorded(again.instance) == r.recorded(current) and all(
-                {str(each.pk) for each in again.cleaned_data.get(name) or ()}
-                == {str(each.pk) for each in getattr(current, name).all()}
-                for name, field in again.fields.items()
-                if isinstance(field, forms.ModelMultipleChoiceField) and hasattr(getattr(current, name, None), 'all'))
-            if same:
+        if own_changes_since(request, current, request.POST.get('version')):
+            if resent_unchanged(r, request, self.get_object(pk)):
                 messages.info(request, _('Already saved; nothing more was saved.'))
                 return done(request, self.url('list'))
             messages.warning(request, own_save_crossed(r.name))

@@ -119,12 +119,15 @@ class PlanTodayTests(OnAZone, PlanTestCase):
                 self.assertEqual((plan['start_day'], days[0]), (start, start + timedelta(days=1)), seconds)
                 self.assertEqual(days, [start + timedelta(days=n) for n in range(1, len(days) + 1)], seconds)
             before, after = plans[-1], plans[1]
-            # nothing was measured or fed between the two readings: the estimate a second after midnight is what the
-            # plan a second before it said of the new day, and every day ahead they share is said the same
+            # The plan's today is the estimate (the meals recorded: none today, so no growth), its days ahead are fed at
+            # the plan's ration. A second after midnight, with nothing fed or measured between, the estimate is the one
+            # of a second before (it neither jumps nor starts again from the weighing), and the curve ahead is the same
+            # curve one day later: the same weight and fish on each day ahead, counted from the new today.
             self.assertEqual((after['start_weight_g'], after['start_fish']),
-                             (before['days'][0]['weight_g'], before['days'][0]['fish']))
-            shared = {row['day']: (row['weight_g'], row['fish']) for row in before['days'][1:]}
-            self.assertEqual({row['day']: (row['weight_g'], row['fish']) for row in after['days'] if row['day'] in shared},
-                             {day: said for day, said in shared.items()
-                              if day in {row['day'] for row in after['days']}})
+                             (before['start_weight_g'], before['start_fish']))
+            pairs = list(zip(before['days'], after['days']))
+            self.assertTrue(pairs)
+            self.assertEqual([(ahead['weight_g'], ahead['fish']) for _then, ahead in pairs],
+                             [(then['weight_g'], then['fish']) for then, _ahead in pairs])
+            self.assertEqual({ahead['day'] - then['day'] for then, ahead in pairs}, {timedelta(days=1)})
         self.on_each_zone(in_zone)

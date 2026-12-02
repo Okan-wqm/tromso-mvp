@@ -624,22 +624,94 @@ class TemperatureProfileTests(PlanTestCase):
         self.record(kilos='10', days_ago=0, unit=self.t2)
         rows = self.file(unit=self.t2)
         self.assertEqual((rows[1][1], rows[2][4]), ('62.5000', '0.000'))
-        # REVIEW-4 P4-1: every page that shows the ration says it is read at a stand-in, as a warning to record a
-        # temperature: the meal board, the Production units drawer and the feeding days, in both looks
-        note = 'no temperature measured: ration at 12.0 °C, the species optimum — record a temperature'
-        for look in ('classic', 'next'):
-            for page in (self.client.get(reverse('farm:meal_board'), {'ui': look}),
-                         self.client.get(reverse('farm:production_units'), {'unit': self.t2.pk, 'ui': look}),
-                         self.client.get(reverse('farm:feeding_records'), {'view': 'days', 'unit': self.t2.pk,
-                                                                            'ui': look})):
-                html = page.content.decode()           # the new look's props are JSON, its non-ASCII escaped
-                self.assertTrue(note in html or json.dumps(note)[1:-1] in html, f'{look} {page.request["PATH_INFO"]}')
         # the settings and the species keep the values through their forms, and refuse what is out of range
         refused = self.client.post(reverse('core:platformsettings_edit', args=[PlatformSettings.get().pk]),
                                    platform_settings_data(ration_default_temperature_c='41'))
         self.assertIn('ration_default_temperature_c', refused.context['form'].errors)
         from ..forms.species import SpeciesForm
         self.assertIn('optimum_temperature_c', SpeciesForm.base_fields)
+
+    def ration_pages(self, unit):
+        """{(page, look): html} of every page and dialog that shows a ration, its temperature or a plan's feed, for the
+        batch in `unit` (test_ration_source_said.RATION_PAGES: a new such page joins it, and this test reads it)."""
+        from monitoring.tests import ALL_RIGHTS
+        self.user.groups.add(role('Monitor', *ALL_RIGHTS))
+        self.client.force_login(type(self.user).objects.get(pk=self.user.pk))
+        record = reverse('farm:feeding_record', args=[unit.pk])
+        pages = {
+            'meal board': lambda look: self.client.get(reverse('farm:meal_board'), {'ui': look}),
+            'drawer': lambda look: self.client.get(reverse('farm:production_units'), {'unit': unit.pk, 'ui': look}),
+            'feeding days': lambda look: self.client.get(reverse('farm:feeding_records'),
+                                                         {'view': 'days', 'unit': unit.pk, 'ui': look}),
+            'record meal': lambda look: self.client.get(record, {'unit': unit.pk, 'meal': 'next', 'ui': look},
+                                                        headers={'X-Modal': '1'} if look == 'classic' else {}),
+            'growth plan': lambda look: self.client.get(self.growth_url(unit), {'ui': look}),
+            'batch plan': lambda look: self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk, 'ui': look}),
+            'production plans': lambda look: self.client.get(reverse('farm:productionplan_list'), {'ui': look}),
+            'monitor card': lambda look: self.client.get(reverse('monitoring:monitor'), {'mode': 'detailed', 'ui': look}),
+        }
+        from .test_ration_source_said import RATION_PAGES
+        self.assertEqual(set(pages), RATION_PAGES)
+        found = {}
+        for name, page in pages.items():
+            for look in ('classic', 'next'):
+                response = page(look)
+                self.assertEqual(response.status_code, 200, (name, look))
+                found[(name, look)] = response.content.decode()
+        return found
+
+    def assert_says(self, pages, said):
+        """Each page says each of `said` ({page: text}) in both looks (the new look's props are JSON: its non-ASCII
+        escaped)."""
+        missing = [(name, look) for (name, look), html in pages.items()
+                   if said[name] not in html and json.dumps(said[name])[1:-1] not in html]
+        self.assertEqual(missing, [], said)
+
+    def test_every_page_that_shows_a_ration_says_its_temperatures_source(self):
+        # REVIEW-5 P5-3: the rendered guard. T-02 (4,000 fish, no water, no profile) reads the species' optimum, 12 °C:
+        # every page that shows its ration, its next meal or its plan's feed warns that nothing is measured; T-01 (no
+        # water, Hall A in force) names the profile. In both looks.
+        Species.objects.filter(pk=self.salmon.pk).update(optimum_temperature_c=D('12'))
+        self.assign_profile(self.profile_through_its_pages('Hall A', [('0', '10'), ('100', '12')]), unit=self.t1)
+        self.set_target('62')
+        for unit in (self.t1, self.t2):
+            self.record(kilos='0.5', days_ago=0, unit=unit)
+        ration = 'no temperature measured: ration at 12.0 °C, the species optimum — record a temperature'
+        plan = 'no temperature measured: plan at 12.0 °C, the species optimum — record a temperature'
+        said = {name: plan if name in ('growth plan', 'batch plan', 'production plans') else ration
+                for name in ('meal board', 'drawer', 'feeding days', 'record meal', 'growth plan', 'batch plan',
+                             'production plans', 'monitor card')}
+        self.assert_says(self.ration_pages(self.t2), said)
+        profile = {name: 'temperature profile Hall A' for name in said}
+        self.assert_says(self.ration_pages(self.t1), profile)
+
+    def test_the_stand_in_is_seen_where_the_ration_is_acted_on(self):
+        # REVIEW-5 P5-1, P5-4, P5-6, P5-2: the next meal on the board carries a short warning beside its figure (a phone
+        # sees it without a sideways scroll); the feeding days' row is a warning; the batch plan names the units planned
+        # at a stand-in and says how much of each feed is planned at one, and its caption says the whole rule.
+        Species.objects.filter(pk=self.salmon.pk).update(optimum_temperature_c=D('12'))
+        self.record(kilos='0.5', days_ago=0, unit=self.t2)
+        board = props_of(self.client.get(reverse('farm:meal_board'), {'ui': 'next'}).content.decode(), 'list-page')
+        row = next(each for each in board['table']['rows'] if each['cells']['unit']['text'] == 'T-02')
+        self.assertEqual(row['cells']['next']['alert'], {'kind': 'warning', 'text': 'stand-in temperature'})
+        self.assertContains(self.client.get(reverse('farm:meal_board'), {'ui': 'classic'}), 'stand-in temperature')
+        days = props_of(self.client.get(reverse('farm:feeding_records'), {'view': 'days', 'unit': self.t2.pk,
+                                                                          'ui': 'next'}).content.decode(), 'list-page')
+        today = days['table']['rows'][0]
+        self.assertEqual((today['status'], today['cells']['batches']['alert']['kind']), ('warning', 'warning'))
+        self.set_target('62')
+        batch = props_of(self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk, 'ui': 'next'})
+                         .content.decode(), 'list-page')
+        cells = {row['cells']['unit']['text']: row['cells'] for row in batch['table']['rows']}
+        self.assertEqual(cells['T-02']['feed']['alert']['text'],
+                         'no temperature measured: plan at 12.0 °C, the species optimum — record a temperature')
+        self.assertIn('Planned at a stand-in temperature, nothing measured: T-01, T-02 — record a temperature.',
+                      batch['lines'])
+        feeds = next(each for each in batch['sections'] if each['key'] == 'feeds')
+        kilos = feeds['rows'][0]['cells']['kg']
+        self.assertEqual(kilos['sub'], [f"{kilos['text']} at a stand-in temperature"])
+        units = next(chart for chart in batch['charts']['charts'] if chart['key'] == 'units')
+        self.assertIn('without either, the species’ optimum or the default temperature for rations', units['caption'])
 
     def test_with_a_measured_temperature_or_a_profile_feed_above_the_ration_is_no_growth(self):
         # The owner, 2026-12-01: the Q4 cap stays wherever the temperature is measured or a profile's.

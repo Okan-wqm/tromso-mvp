@@ -16,6 +16,12 @@ from .. import words
 from ..feeding import ration
 
 ROOT = Path(__file__).resolve().parents[2]
+# Every page and dialog that shows a ration, its temperature, a next meal or a plan's feed: the rendered guard
+# (test_production_plan.TemperatureProfileTests.test_every_page_that_shows_a_ration_says_its_temperatures_source) renders
+# each, in both looks, for a stand-in unit and a profile unit. A new such page joins this set (REVIEW-5 P5-3); the source
+# scan below is the cheap tripwire beside it.
+RATION_PAGES = {'meal board', 'drawer', 'feeding days', 'record meal', 'growth plan', 'batch plan', 'production plans',
+                'monitor card'}
 READS_ITS_FIGURE = re.compile(r'(basis|end)\.temperature\.value_c')
 # the modules that compute the ration and its words, not pages: they read the figure to work with it
 COMPUTE = {'farm/feeding/ration.py', 'farm/feeding/projection.py', 'farm/harvest/forecast.py'}

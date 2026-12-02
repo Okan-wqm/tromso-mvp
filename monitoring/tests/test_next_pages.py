@@ -175,9 +175,20 @@ class NextPagesTests(FrozenClock, TestCase):
         expected = {'TW-01': 'OK', 'TW-02': 'Critical', 'TW-03': 'Warning', 'TW-04': 'No recent data',
                     'TW-05': 'No limit', 'TW-06': 'Note', 'TW-07': 'Empty', 'TW-08': 'Critical',
                     'TW-09': 'No limit', 'TW-10': 'No limit', 'TW-11': 'No limit', 'TW-12': 'Critical',
-                    'TW-13': 'Critical', 'TW-14': 'Critical', 'TW-15': 'Critical', 'TW-16': 'Critical'}
+                    'TW-13': 'Critical', 'TW-14': 'Critical', 'TW-15': 'Critical', 'TW-16': 'Critical',
+                    'TW-17': 'OK'}
         self.assertEqual({code: said[code]['state'] for code in expected}, expected)
         self.assertEqual(len(MONITORING_UNITS), len(expected))
+
+    def test_a_card_with_a_stand_in_ration_warns_in_both_looks(self):
+        # REVIEW-5 P5-5: TW-17 has fish and a protocol and no temperature measured: its ration reads the salmon's optimum
+        # (13 °C), and every card that shows the ration says so as a warning, in the classic and the new look; a Small
+        # card shows no ration, and so no warning
+        note = 'no temperature measured: ration at 13.0 °C, the species optimum — record a temperature'
+        for look in ('', ui.NEXT):
+            for mode in ('simple', 'detailed'):
+                said = cards_say(self.fragment({'mode': mode}, look=look), self.norm)['TW-17']
+                self.assertIn(note, ' '.join(said['texts']), f'{mode} {look}')
 
     def test_every_card_says_in_the_new_look_what_it_says_in_the_classic_one(self):
         for name, query in self.screens.items():

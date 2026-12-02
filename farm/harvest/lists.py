@@ -164,6 +164,9 @@ def forecast_said(forecast):
             'efcr': fcr(forecast.curve.economic_fcr)}]
         if forecast.stale:
             said['lines'].append(str(forecast.stale))       # a temperature held that is not fresh is said, never silent
+    if forecast.stand_in_note:                              # a plan read at a stand-in temperature (REVIEW-5 P5-2)
+        said['lines'].append(str(forecast.stand_in_note))
+        said['warn'] = True
     return said
 
 

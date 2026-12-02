@@ -1115,6 +1115,10 @@ msgid "%(item)s, lot %(lot)s"
 msgstr "%(item)s, lot %(lot)s"
 
 #, python-format
+msgid "%(kilos)s at a stand-in temperature"
+msgstr "%(kilos)s yedek bir sıcaklıkta"
+
+#, python-format
 msgid "%(kilos)s kg"
 msgstr "%(kilos)s kg"
 
@@ -7456,10 +7460,13 @@ msgstr "Her elleçleme"
 
 msgid ""
 "Every line is the plan ahead from today’s estimate, by the protocol and the temperature profile "
-"in force for the batch in that unit."
+"in force for the batch in that unit; without one, the unit’s measured temperature, held; without "
+"either, the species’ optimum or the default temperature for rations (each unit’s card says "
+"which)."
 msgstr ""
-"Her çizgi, partinin o birimde geçerli protokolü ve sıcaklık profiline göre bugünkü tahminden "
-"ileriye plandır."
+"Her çizgi, bugünkü tahminden ileriye plandır; o birimdeki parti için geçerli protokol ve sıcaklık"
+" profiliyle; profil yoksa birimin ölçülen sıcaklığı sabit tutularak; ikisi de yoksa türün "
+"optimumu ya da rasyonlar için varsayılan sıcaklıkla (her birimin kartı hangisi olduğunu söyler)."
 
 #, python-format
 msgid "Every month on day %(day)d"
@@ -13387,6 +13394,10 @@ msgstr "Planlandı"
 msgid "Planned (h)"
 msgstr "Planlanan (sa)"
 
+#, python-format
+msgid "Planned at a stand-in temperature, nothing measured: %(units)s — record a temperature."
+msgstr "Yedek bir sıcaklıkta planlandı, hiçbir şey ölçülmedi: %(units)s — bir sıcaklık kaydedin."
+
 msgid "Planned fish"
 msgstr "Planlanan balık"
 
@@ -17638,20 +17649,22 @@ msgid ""
 "The ration is the estimated biomass times the SFR of the protocol’s band at the day’s water "
 "temperature, read between the table’s columns: the unit’s measured one; without one, the "
 "temperature profile in force; without either, the species’ optimum or the default temperature for"
-" rations (each said beside the ration). The estimated weight is the last measured one plus the "
-"feed given since, divided by the expected FCR; feed above a day’s ration is not counted as growth"
-" where the temperature is measured or a profile’s, and at the species’ optimum or the default it "
-"is, so the next ration follows it. After each meal the next one is worked out again. Over- and "
-"underfeeding are not flagged yet: compare the fed and remaining amounts."
+" rations (each said in the Protocol column, and a stand-in beside the next meal too). The "
+"estimated weight is the last measured one plus the feed given since, divided by the expected FCR;"
+" feed above a day’s ration is not counted as growth where the temperature is measured or a "
+"profile’s, and at the species’ optimum or the default it is, so the next ration follows it. After"
+" each meal the next one is worked out again. Over- and underfeeding are not flagged yet: compare "
+"the fed and remaining amounts."
 msgstr ""
 "Rasyon, tahmini biyokütlenin protokol bandının günün su sıcaklığındaki SFR’si ile çarpımıdır; "
 "tablonun sütunları arasında okunur: birimin ölçülen sıcaklığı; yoksa geçerli sıcaklık profili; "
-"ikisi de yoksa türün optimumu ya da rasyonlar için varsayılan sıcaklık (her biri rasyonun yanında"
-" belirtilir). Tahmini ağırlık, son ölçülen ağırlık artı o zamandan beri verilen yemin beklenen "
-"FCR’ye bölümüdür; günlük rasyonun üzerindeki yem, sıcaklık ölçülmüş ya da bir profilin ise büyüme"
-" sayılmaz; türün optimumunda ya da varsayılanda sayılır, böylece sonraki rasyon onu izler. Her "
-"öğünden sonra bir sonraki yeniden hesaplanır. Fazla ve eksik yemleme henüz işaretlenmiyor: "
-"verilen ve kalan miktarları karşılaştırın."
+"ikisi de yoksa türün optimumu ya da rasyonlar için varsayılan sıcaklık (her biri Protokol "
+"sütununda, yedek sıcaklık ayrıca sonraki öğünün yanında belirtilir). Tahmini ağırlık, son ölçülen"
+" ağırlık artı o zamandan beri verilen yemin beklenen FCR’ye bölümüdür; günlük rasyonun üzerindeki"
+" yem, sıcaklık ölçülmüş ya da bir profilin ise büyüme sayılmaz; türün optimumunda ya da "
+"varsayılanda sayılır, böylece sonraki rasyon onu izler. Her öğünden sonra bir sonraki yeniden "
+"hesaplanır. Fazla ve eksik yemleme henüz işaretlenmiyor: verilen ve kalan miktarları "
+"karşılaştırın."
 
 #, python-format
 msgid ""
@@ -22194,6 +22207,10 @@ msgid "no temperature is fresh at its time"
 msgstr "o anda geçerli bir sıcaklık yok"
 
 #, python-format
+msgid "no temperature measured: plan at %(temperature)s °C, the %(source)s — record a temperature"
+msgstr "ölçülmüş sıcaklık yok: plan %(temperature)s °C, %(source)s — bir sıcaklık kaydedin"
+
+#, python-format
 msgid "no temperature measured: ration at %(temperature)s °C, the %(source)s — record a temperature"
 msgstr "ölçülmüş sıcaklık yok: rasyon %(temperature)s °C, %(source)s — bir sıcaklık kaydedin"
 
@@ -22705,6 +22722,9 @@ msgstr "tür optimumu"
 
 msgid "stale"
 msgstr "eski"
+
+msgid "stand-in temperature"
+msgstr "yedek sıcaklık"
 
 msgid "started by a person when it happens"
 msgstr "olduğunda bir kişi tarafından başlatılır"

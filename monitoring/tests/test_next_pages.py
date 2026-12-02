@@ -176,7 +176,7 @@ class NextPagesTests(FrozenClock, TestCase):
                     'TW-05': 'No limit', 'TW-06': 'Note', 'TW-07': 'Empty', 'TW-08': 'Critical',
                     'TW-09': 'No limit', 'TW-10': 'No limit', 'TW-11': 'No limit', 'TW-12': 'Critical',
                     'TW-13': 'Critical', 'TW-14': 'Critical', 'TW-15': 'Critical', 'TW-16': 'Critical',
-                    'TW-17': 'OK'}
+                    'TW-17': 'No recent data'}
         self.assertEqual({code: said[code]['state'] for code in expected}, expected)
         self.assertEqual(len(MONITORING_UNITS), len(expected))
 

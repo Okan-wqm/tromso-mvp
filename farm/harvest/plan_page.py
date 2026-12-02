@@ -174,6 +174,8 @@ def props(request, context):
     notices = [L.notice('file', 'neutral', str(words.THE_TABLE_SHOWS_ONE_DAY_A_WEEK),
                         link=(context['csv_url'], str(words.DOWNLOAD_EVERY_DAY_CSV)),
                         more=[(context['back_url'], str(words.BACK_TO_PRODUCTION_PLANS))])]
+    if forecast.stand_in_note:                      # a plan read at a stand-in temperature, as a warning (REVIEW-5)
+        notices.insert(0, L.notice('stand-in', 'warning', forecast.stand_in_note))
     return L.page_props(request, label=context['title'], tabs=L.tabs(str(words.PLAN_FROM), starts), columns=columns,
                         rows=[_plan_row(point) for point in forecast.weekly()], notices=notices,
                         lines=lines(context['unit'], context['batch'], context['target_g'], found),

@@ -14,7 +14,7 @@
   {% for tab in props.tabs.tabs %}<a class="ui-tab" href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}
 </nav>
 {% for line in props.lines %}<p class="panel-help">{{ line }}</p>{% endfor %}
-{% for notice in props.notices %}<p class="notice">{{ notice.text }} <a href="{{ notice.link.href }}">{{ notice.link.label }}</a>{% for link in notice.more %} · <a href="{{ link.href }}">{{ link.label }}</a>{% endfor %}</p>{% endfor %}
+{% for notice in props.notices %}<p class="notice{% if notice.tone == "warning" %} notice-warning{% endif %}">{{ notice.text }}{% if notice.link %} <a href="{{ notice.link.href }}">{{ notice.link.label }}</a>{% endif %}{% for link in notice.more %} · <a href="{{ link.href }}">{{ link.label }}</a>{% endfor %}</p>{% endfor %}
 {% if props.charts %}{% island "charts" props.charts %}{% endif %}
 {% for section in props.sections %}
 <section class="panel" aria-labelledby="section-{{ section.key }}">

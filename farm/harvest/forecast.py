@@ -38,6 +38,7 @@ from core import platform, versions
 from farm.feeding import growth, ration, read as feeding_read
 from farm.feeding.fold import PointKind
 from farm.stock.dates import day_of, end_of, local_today
+from farm.templatetags.stock import number
 
 HUNDRED = Decimal(100)
 WEEK = 7
@@ -99,6 +100,16 @@ class Forecast:
     def planned(self):
         """Whether a day ahead was planned at all: there is feed and an economic FCR to say."""
         return self.curve is not None and bool(self.curve.points)
+
+    @property
+    def stand_in_note(self):
+        """A plan whose days read a stand-in temperature, as the warning every page that shows its feed prints ('' when
+        none does): no temperature measured: plan at 10.0 °C, the default setting — record a temperature (REVIEW-5)."""
+        found = self.stand_in
+        if found is None:
+            return ''
+        return _('no temperature measured: plan at %(temperature)s °C, the %(source)s — record a temperature') % {
+            'temperature': number(found.value_c, 1), 'source': found.label}
 
     @property
     def at_target_already(self):

@@ -35,7 +35,7 @@
     <table class="ui-table" aria-label="{{ props.table.label }}">
       <thead><tr>{% for column in props.table.columns %}<th scope="col"{% if column.numeric %} class="num"{% endif %}>{{ column.label }}</th>{% endfor %}<th scope="col"><span class="sr-only">{{ props.table.actionsLabel }}</span></th></tr></thead>
       <tbody>
-        {% for row in props.table.rows %}<tr>{% for column in props.table.columns %}{% with cell=row.cells|lookup:column.key %}<td{% if column.numeric %} class="num"{% endif %}>{% if cell.strong %}<span class="row-title">{{ cell.text }}</span>{% else %}{{ cell.text }}{% endif %}{% for line in cell.sub %}<span class="row-sub">{{ line }}</span>{% endfor %}</td>{% endwith %}{% endfor %}
+        {% for row in props.table.rows %}<tr>{% for column in props.table.columns %}{% with cell=row.cells|lookup:column.key %}<td{% if column.numeric %} class="num"{% endif %}>{% if cell.strong %}<span class="row-title">{{ cell.text }}</span>{% else %}{{ cell.text }}{% endif %}{% for line in cell.sub %}<span class="row-sub">{{ line }}</span>{% endfor %}{% if cell.alert %}<span class="row-sub warn-text">{{ cell.alert.text }}</span>{% endif %}</td>{% endwith %}{% endfor %}
           <td class="row-actions">{% for action in row.actions %}<a class="ui-btn" href="{{ action.href }}">{{ action.label }}</a>{% endfor %}</td></tr>
         {% endfor %}
       </tbody>

@@ -1111,6 +1111,10 @@ msgid "%(item)s, lot %(lot)s"
 msgstr "%(item)s, parti %(lot)s"
 
 #, python-format
+msgid "%(kilos)s at a stand-in temperature"
+msgstr "%(kilos)s ved en stedfortredende temperatur"
+
+#, python-format
 msgid "%(kilos)s kg"
 msgstr "%(kilos)s kg"
 
@@ -7438,10 +7442,13 @@ msgstr "All håndtering"
 
 msgid ""
 "Every line is the plan ahead from today’s estimate, by the protocol and the temperature profile "
-"in force for the batch in that unit."
+"in force for the batch in that unit; without one, the unit’s measured temperature, held; without "
+"either, the species’ optimum or the default temperature for rations (each unit’s card says "
+"which)."
 msgstr ""
 "Hver linje er planen framover fra dagens estimat, etter protokollen og temperaturprofilen som "
-"gjelder for gruppen i den enheten."
+"gjelder for gruppen i den enheten; uten en, enhetens målte temperatur, holdt; uten noen av dem, "
+"artens optimum eller standardtemperaturen for rasjoner (hver enhets kort sier hvilken)."
 
 #, python-format
 msgid "Every month on day %(day)d"
@@ -13357,6 +13364,10 @@ msgstr "Planlagt"
 msgid "Planned (h)"
 msgstr "Planlagt (t)"
 
+#, python-format
+msgid "Planned at a stand-in temperature, nothing measured: %(units)s — record a temperature."
+msgstr "Planlagt ved en stedfortredende temperatur, ingenting målt: %(units)s — registrer en temperatur."
+
 msgid "Planned fish"
 msgstr "Planlagt antall fisk"
 
@@ -17595,20 +17606,21 @@ msgid ""
 "The ration is the estimated biomass times the SFR of the protocol’s band at the day’s water "
 "temperature, read between the table’s columns: the unit’s measured one; without one, the "
 "temperature profile in force; without either, the species’ optimum or the default temperature for"
-" rations (each said beside the ration). The estimated weight is the last measured one plus the "
-"feed given since, divided by the expected FCR; feed above a day’s ration is not counted as growth"
-" where the temperature is measured or a profile’s, and at the species’ optimum or the default it "
-"is, so the next ration follows it. After each meal the next one is worked out again. Over- and "
-"underfeeding are not flagged yet: compare the fed and remaining amounts."
+" rations (each said in the Protocol column, and a stand-in beside the next meal too). The "
+"estimated weight is the last measured one plus the feed given since, divided by the expected FCR;"
+" feed above a day’s ration is not counted as growth where the temperature is measured or a "
+"profile’s, and at the species’ optimum or the default it is, so the next ration follows it. After"
+" each meal the next one is worked out again. Over- and underfeeding are not flagged yet: compare "
+"the fed and remaining amounts."
 msgstr ""
 "Rasjonen er den estimerte biomassen ganger SFR-en til protokollens vektklasse ved dagens "
 "vanntemperatur, lest mellom tabellens kolonner: enhetens målte; uten den, temperaturprofilen som "
-"gjelder; uten noen av dem, artens optimum eller standardtemperaturen for rasjoner (hver oppgitt "
-"ved siden av rasjonen). Den estimerte vekten er den sist målte pluss fôret gitt siden, delt på "
-"forventet FCR; fôr over en dags rasjon telles ikke som vekst der temperaturen er målt eller en "
-"profils, og ved artens optimum eller standarden gjør den det, så neste rasjon følger med. Etter "
-"hvert måltid regnes det neste ut på nytt. Over- og underfôring flagges ikke ennå: sammenlign "
-"fôret og gjenstående mengder."
+"gjelder; uten noen av dem, artens optimum eller standardtemperaturen for rasjoner (hver oppgitt i"
+" Protokoll-kolonnen, og en stedfortreder også ved neste måltid). Den estimerte vekten er den sist"
+" målte pluss fôret gitt siden, delt på forventet FCR; fôr over en dags rasjon telles ikke som "
+"vekst der temperaturen er målt eller en profils, og ved artens optimum eller standarden gjør den "
+"det, så neste rasjon følger med. Etter hvert måltid regnes det neste ut på nytt. Over- og "
+"underfôring flagges ikke ennå: sammenlign fôret og gjenstående mengder."
 
 #, python-format
 msgid ""
@@ -22138,6 +22150,10 @@ msgid "no temperature is fresh at its time"
 msgstr "ingen temperatur er gyldig på dens tidspunkt"
 
 #, python-format
+msgid "no temperature measured: plan at %(temperature)s °C, the %(source)s — record a temperature"
+msgstr "ingen temperatur målt: plan ved %(temperature)s °C, %(source)s — registrer en temperatur"
+
+#, python-format
 msgid "no temperature measured: ration at %(temperature)s °C, the %(source)s — record a temperature"
 msgstr "ingen temperatur målt: rasjon ved %(temperature)s °C, %(source)s — registrer en temperatur"
 
@@ -22649,6 +22665,9 @@ msgstr "artens optimum"
 
 msgid "stale"
 msgstr "utdatert"
+
+msgid "stand-in temperature"
+msgstr "stedfortredende temperatur"
 
 msgid "started by a person when it happens"
 msgstr "startes av en person når det skjer"

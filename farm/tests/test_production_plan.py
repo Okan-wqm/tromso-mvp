@@ -635,7 +635,8 @@ class TemperatureProfileTests(PlanTestCase):
         """{(page, look): html} of every page and dialog that shows a ration, its temperature or a plan's feed, for the
         batch in `unit` (test_ration_source_said.RATION_PAGES: a new such page joins it, and this test reads it)."""
         from monitoring.tests import ALL_RIGHTS
-        self.user.groups.add(role('Monitor', *ALL_RIGHTS))
+        if not self.user.groups.filter(name='Monitor').exists():
+            self.user.groups.add(role('Monitor', *ALL_RIGHTS))
         self.client.force_login(type(self.user).objects.get(pk=self.user.pk))
         record = reverse('farm:feeding_record', args=[unit.pk])
         pages = {
@@ -648,7 +649,7 @@ class TemperatureProfileTests(PlanTestCase):
             'growth plan': lambda look: self.client.get(self.growth_url(unit), {'ui': look}),
             'batch plan': lambda look: self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk, 'ui': look}),
             'production plans': lambda look: self.client.get(reverse('farm:productionplan_list'), {'ui': look}),
-            'monitor card': lambda look: self.client.get(reverse('monitoring:monitor'), {'mode': 'detailed', 'ui': look}),
+            'monitor card': self.monitor_cards,
         }
         from .test_ration_source_said import RATION_PAGES
         self.assertEqual(set(pages), RATION_PAGES)
@@ -659,6 +660,19 @@ class TemperatureProfileTests(PlanTestCase):
                 self.assertEqual(response.status_code, 200, (name, look))
                 found[(name, look)] = response.content.decode()
         return found
+
+    def monitor_cards(self, look):
+        """The monitoring cards (detailed), as the page's poll asks them: the look is the person's cookie there."""
+        from core import ui
+        if look == 'next':
+            self.client.cookies[ui.COOKIE] = ui.NEXT
+        elif ui.COOKIE in self.client.cookies:
+            del self.client.cookies[ui.COOKIE]
+        try:
+            return self.client.get(reverse('monitoring:cards'), {'mode': 'detailed'})
+        finally:
+            if ui.COOKIE in self.client.cookies:
+                del self.client.cookies[ui.COOKIE]
 
     def assert_says(self, pages, said):
         """Each page says each of `said` ({page: text}) in both looks (the new look's props are JSON: its non-ASCII
@@ -673,7 +687,7 @@ class TemperatureProfileTests(PlanTestCase):
         # water, Hall A in force) names the profile. In both looks.
         Species.objects.filter(pk=self.salmon.pk).update(optimum_temperature_c=D('12'))
         self.assign_profile(self.profile_through_its_pages('Hall A', [('0', '10'), ('100', '12')]), unit=self.t1)
-        self.set_target('62')
+        self.set_target('41')                  # T-01 (40 g) reaches it on its profile; T-02 (60 g) is there already
         for unit in (self.t1, self.t2):
             self.record(kilos='0.5', days_ago=0, unit=unit)
         ration = 'no temperature measured: ration at 12.0 °C, the species optimum — record a temperature'

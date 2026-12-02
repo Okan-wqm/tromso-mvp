@@ -292,16 +292,23 @@ def meal_board(request):
 
 def next_meal(unit):
     """What Record meal fills in: the next meal's kilos (at the estimate now), one meal, the band's feed when the
-    unit's batches eat one, and now on the clock of the unit's site; None when there is no next meal."""
+    unit's batches eat one, and now on the clock of the unit's site; None when there is no next meal. With it, what the
+    dialog says of the meal's temperature (REVIEW-5 P5-1): each batch's source (`said`) and, for a stand-in, its
+    warning (`stand_in`), as the meal board says them."""
     today = local_today(unit)
     unit_day = read.project([unit.pk], [(unit.pk, today)]).days.get((unit.pk, today))
     if unit_day is None or unit_day.next_meal_kg is None:
         return None
     feeds = {share.end.band.feed for share in unit_day.production if share.next_meal_kg is not None}
     now = timezone.localtime(timezone.now(), zone_of(unit.production_department.site))
+    lines = [line for line in read.meal_lines(unit_day, {}, today) if line['share'].next_meal_kg is not None]
     return {'amount_kg': unit_day.next_meal_kg.quantize(GRAM, ROUND_HALF_UP), 'meals': 1,
             'time': time(now.hour, now.minute),
-            'feed': feeds.pop() if len(feeds) == 1 else None}
+            'feed': feeds.pop() if len(feeds) == 1 else None,
+            'stand_in': [f"{line['batch'].code}: {line['share'].end.stand_in_note}" for line in lines
+                         if line['share'].end.stand_in_note],
+            'said': [f"{line['batch'].code}: {line['share'].end.temperature_said}" for line in lines
+                     if not line['share'].end.stand_in_note]}
 
 
 # ---- the dialogs ---------------------------------------------------------------------------------

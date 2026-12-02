@@ -196,7 +196,9 @@ def charts(batch, made, plan):
                      said=[(part.unit.code, f'{grams(part.forecast.now_g)} → {_reached(part)}') for part in made],
                      caption=' '.join(each for each in (
                          str(_('Every line is the plan ahead from today’s estimate, by the protocol and the temperature '
-                               'profile in force for the batch in that unit.')), str(more), str(repeat)) if each))
+                               'profile in force for the batch in that unit; without one, the unit’s measured '
+                               'temperature, held; without either, the species’ optimum or the default temperature '
+                               'for rations (each unit’s card says which).')), str(more), str(repeat)) if each))
     # the batch's feed a day by feed product, and to date: the sums of the units' own days
     given, feeds, fasting = _feed_days(made)
     days = [day for day, _all in fasting]
@@ -256,11 +258,26 @@ def _days(use):
 
 
 def _uses_cell(part):
+    """A unit's feed planned: what it covers, each feed, the temperature profiles its days read, and a plan read at a
+    stand-in temperature as a warning (REVIEW-5 P5-2)."""
     uses = feed_uses(part.points)
+    profiles = [_('temperature profile %(profile)s') % {'profile': profile.name} for profile in part.forecast.profiles]
+    note = part.forecast.stand_in_note
     return L.cell(feed_kg(sum((use.kg for use in uses), 0)) if uses else DASH, sub=[part.covers(), *(
         _('%(feed)s: %(kilos)s, %(first)s–%(last)s') % {'feed': use.feed.name, 'kilos': feed_kg(use.kg),
                                                        'first': _day(use.first), 'last': _day(use.last)}
-        for use in uses)])
+        for use in uses), *profiles], alert=L.chip('warning', note) if note else None)
+
+
+def _at_stand_in(made):
+    """{feed id: kg} of the batch's feed planned on days read at a stand-in temperature (nothing measured, no profile)."""
+    from ..feeding.ration import StandIn
+    found = defaultdict(lambda: 0)
+    for part in made:
+        for point in part.points:
+            if point.feed is not None and isinstance(point.temperature_from, StandIn):
+                found[point.feed.pk] += point.feed_kg
+    return found
 
 
 def _covers(made, plan):
@@ -312,11 +329,17 @@ def props(request, context):
         uses = feed_uses(point for part in made for point in part.points)
         lines.append(_('Feed the batch will consume: %(kilos)s, %(covers)s.') % {
             'kilos': feed_kg(sum((use.kg for use in uses), 0)), 'covers': _covers(made, plan)})
+        standing_in = [part.unit.code for part in made if part.forecast.stand_in is not None]
+        if standing_in:
+            lines.append(_('Planned at a stand-in temperature, nothing measured: %(units)s — record a temperature.') % {
+                'units': ', '.join(standing_in)})
+        at_stand_in = _at_stand_in(made)
         sections.append(L.section('feeds', words.FEED_BY_FEED_THE_BATCH, [
             L.column('feed', str(words.FEED)), L.column('kg', str(words.FEED_PLANNED), numeric=True),
             L.column('days', str(words.DAYS))], [
-            L.row(f'feed-{use.feed.pk}', {'feed': L.cell(use.feed.name, strong=True), 'kg': L.cell(feed_kg(use.kg)),
-                                          'days': L.cell(_days(use))})
+            L.row(f'feed-{use.feed.pk}', {'feed': L.cell(use.feed.name, strong=True), 'kg': L.cell(feed_kg(use.kg), sub=[
+                _('%(kilos)s at a stand-in temperature') % {'kilos': feed_kg(at_stand_in[use.feed.pk])}
+                if at_stand_in.get(use.feed.pk) else '']), 'days': L.cell(_days(use))})
             for use in uses], lines=[] if uses else [str(words.NO_DAY_IS_PLANNED)]))
     empty = str(words.CHOOSE_A_BATCH) if batch is None else str(words.THE_BATCH_IS_IN_NO_UNIT_NOW)
     notices = [L.notice('back', 'neutral', str(words.THE_BATCH_PLAN_SAYS),

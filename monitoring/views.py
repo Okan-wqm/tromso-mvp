@@ -15,6 +15,7 @@ from urllib.parse import urlencode
 from uuid import UUID
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
@@ -27,6 +28,7 @@ from django.views.decorators.http import require_POST
 from core import audit, navigation, ui
 from core.dates import company_today, company_zone
 from core.crud import ENTRY_KEY, render_page
+from core.models import EntryKey
 from farm.models import ProductionDepartment, Site, System, Tank
 from farm.stock.views import VIEW
 
@@ -325,7 +327,11 @@ def copy_template(request, pk):
         key = UUID(request.POST.get(ENTRY_KEY, ''))
     except ValueError:
         key = None
+    made = EntryKey.record_of(key, CardTemplate) if key is not None else None
     copy = services.copy_template(request.user, source, key)
+    if made is not None:
+        # the button sent again (a second press, a retried request): its first press made the copy (review D6-6)
+        messages.info(request, _('This copy was made by the first press of the button; nothing more was made.'))
     return redirect('monitoring:cardtemplate_edit', pk=copy.pk)
 
 

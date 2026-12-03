@@ -103,6 +103,9 @@ def record_form_props(request, form, *, action, name, obj, list_url, delete_url,
                                       else (str(old) if old else None), 'new': str(new) if new else None}
                                      for label, old, new in entry.shown_changes()]}
                         for entry in history]},
+        # said, as an alert, when Esc stopped a save of the page's forms (its own and every form of its panels): it may have
+        # reached the server (a create's key records it once; an edit's own earlier save is recognised: core.crud)
+        'stopped': _('The save was stopped; it may already be recorded: check the list before saving again.'),
     }
 
 
@@ -145,8 +148,6 @@ def dialog_props(request, form, *, action, submit, cancel, intro=(), fieldsets=N
         props['cancel']['label'] = str(cancel_label)
     # said, politely, while a draft refresh of the dialog loads (its fields are closed meanwhile)
     props['updating'] = _('Updating…')
-    # said, as an alert, when Esc stopped its save: it may have reached the server (its one-time token records it once)
-    props['stopped'] = _('The save was stopped; it may already be recorded: check the list before saving again.')
     props.update(submit=str(submit), tabsLabel=str(submit), intro=[block for block in intro if block], danger=bool(danger),
                  grid=grid, last=ending, **({'submitDisabled': True} if submit_disabled else {}))
     return props

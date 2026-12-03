@@ -9,6 +9,7 @@
 // withdrawal guard's question above the form (QuestionBox).
 import { type FocusEvent, type FormEvent, Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 
+import { FormWords } from '../ui/Field.js';
 import { tidy } from '../../date-input.js';
 import {
   Acknowledge, AuditItem, Button, Checkbox, CheckboxGroup, Chip, type ChipKind, EmptyState, FileField, FixedField, type IconName,
@@ -507,9 +508,11 @@ export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabe
       <PanelBlocks panel={each} label={each.label ?? submit} csrfToken={csrfToken} optional={optional} />
     </div>
   ));
-  if (!tabbed) return <>{recordForm(items[0]?.content)}{extras}</>;
+  // the page's words for every form of its panels too (an own form has no props of its own for them, review D5-5)
+  const words = { stopped };
+  if (!tabbed) return <FormWords.Provider value={words}>{recordForm(items[0]?.content)}{extras}</FormWords.Provider>;
   return (
-    <Tabs label={tabsLabel} items={items} keepMounted selected={selected} onChange={select}
+    <FormWords.Provider value={words}><Tabs label={tabsLabel} items={items} keepMounted selected={selected} onChange={select}
       layout={(panel) => (
         <>
           {/* the record's form and its actions stand with the record's own tabs; a list's tab has its own Save */}
@@ -519,6 +522,6 @@ export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabe
           {extras}
           {items.filter((item) => !recordTabs.has(item.id)).map((item) => panel(item.id))}
         </>
-      )} />
+      )} /></FormWords.Provider>
   );
 }

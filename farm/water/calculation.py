@@ -205,6 +205,7 @@ class Offer:
     value: Decimal | None              # None: the fish have no such bound, the field is emptied
     reading: object = None             # read.Reading
     rows: tuple = ()                   # WaterLimit rows
+    said: str = ''                     # where a value with no reading comes from (the salinity from the conductivity)
 
 
 def _strictest(rows, bound, pick):
@@ -225,6 +226,13 @@ def offers(owner, now=None, point=None, water=None, limits=None):
         reading = water.get(name)
         if reading is not None and reading.value is not None:
             found[name] = Offer(name, reading.value, reading=reading)
+    # The read's rule where the unit's own conductivity proves salt in a unit taken as fresh water (review 8, R8-4):
+    # never the system's salinity, an older one, or fresh water's 0 assumed.
+    rule = getattr(water, 'salinity_rule', None)
+    if rule is not None and rule[2] == read.CONDUCTIVITY_SAYS_SALT:
+        found['salinity_ppt'] = Offer('salinity_ppt', rule[0], said=str(messages.salinity_from_conductivity(rule[0])))
+    elif rule is not None and rule[2] == read.BEYOND_PSS78:
+        found.pop('salinity_ppt', None)
     site = site_of(owner)
     if site is not None and site.altitude is not None:        # the database holds its range (models.site)
         found['altitude_m'] = Offer('altitude_m', Decimal(round(site.altitude)))
@@ -275,9 +283,10 @@ class ChartInput:
     field: str
     label: object
     value: Decimal
-    reading: object = None             # read.Reading; None when `assumed` or the altitude
+    reading: object = None             # read.Reading; None when `assumed`, `said` or the altitude
     assumed: bool = False
     old: bool = False
+    said: str = ''                     # where a value with no reading comes from (the salinity from the conductivity)
 
 
 @dataclass(frozen=True)
@@ -374,10 +383,12 @@ def _chart(unit, point, points, water, now, limits=None, draw=True, water_of=Non
     found = offers(unit, now, point, water, limits)
     values = {name: float(found[name].value) for name in (*REQUIRED, *OPTIONAL) if name in found}
     inputs = {name: ChartInput(name, parameters.get(name).label, found[name].value, found[name].reading,
-                               old=not found[name].reading.fresh(now))
+                               old=found[name].reading is not None and not found[name].reading.fresh(now),
+                               said=found[name].said)
               for name in (*REQUIRED, *OPTIONAL) if name in found}
     assumed = ()
-    if 'salinity_ppt' not in found:
+    rule = getattr(water, 'salinity_rule', None)
+    if 'salinity_ppt' not in found and not (rule is not None and rule[2] == read.BEYOND_PSS78):
         salinity = read.assumed_salinity([unit], water_of(unit)) if water_of is not None else assumed_salinity_of(unit)
         if salinity is not None:
             values['salinity_ppt'] = float(salinity)

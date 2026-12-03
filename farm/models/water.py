@@ -143,6 +143,8 @@ class BasisSource(models.TextChoices):
     SENSOR = 'sensor', _('sensor')
     SYSTEM_SENSOR = 'system_sensor', _('system sensor')
     FRESH_WATER = 'fresh_water', _('fresh water')
+    # PSS-78 of the conductivity at 25 °C typed with the sample or fresh at its point (review 6 of water-owner-keys, R6-3)
+    CONDUCTIVITY = 'conductivity', _('conductivity (PSS-78)')
 
 
 class WaterMeasurement(AuditedModel):

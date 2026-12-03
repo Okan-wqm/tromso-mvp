@@ -248,7 +248,8 @@
             "restored",
             "unit_removed",
             "merged",
-            "device_removed"
+            "device_removed",
+            "water_origin_set"
           ],
           "link": null,
           "on_form": [],
@@ -1148,6 +1149,7 @@
         "alarms/tests/test_deadman.py",
         "alarms/tests/test_defects.py",
         "alarms/tests/test_floods.py",
+        "alarms/tests/test_looks_salted.py",
         "alarms/tests/test_outbox.py",
         "alarms/tests/test_review_final.py",
         "alarms/tests/test_review_fixes.py",
@@ -3400,6 +3402,7 @@
         "alarms/tests/test_deadman.py",
         "alarms/tests/test_derived_fresh.py",
         "alarms/tests/test_floods.py",
+        "alarms/tests/test_looks_salted.py",
         "alarms/tests/test_open_alarms.py",
         "alarms/tests/test_outbox.py",
         "alarms/tests/test_oxygen_subject_keys.py",
@@ -3975,6 +3978,7 @@
         "alarms/tests/test_alarms.py",
         "alarms/tests/test_cross_review.py",
         "alarms/tests/test_derived_fresh.py",
+        "alarms/tests/test_looks_salted.py",
         "alarms/tests/test_pages.py",
         "alarms/tests/test_queue_repair.py",
         "alarms/tests/test_reference.py",
@@ -9066,7 +9070,8 @@
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_deviations.py",
-        "monitoring/tests/test_golden.py"
+        "monitoring/tests/test_golden.py",
+        "alarms/tests/test_looks_salted.py"
       ]
     },
     {
@@ -22668,6 +22673,7 @@
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_restore.py",
+        "farm/tests/test_salinity_followups.py",
         "farm/tests/test_salt_added_salinity.py",
         "farm/tests/test_suppliers.py",
         "farm/tests/test_system_salinity.py",
@@ -22706,6 +22712,7 @@
         "sensors/tests/test_water_history.py",
         "alarms/tests/__init__.py",
         "alarms/tests/test_derived_fresh.py",
+        "alarms/tests/test_looks_salted.py",
         "alarms/tests/test_migration_place.py",
         "alarms/tests/test_reaction.py"
       ]
@@ -23779,6 +23786,7 @@
         "farm/tests/test_protocols.py",
         "farm/tests/test_range_deffeyes.py",
         "farm/tests/test_rederive_ph.py",
+        "farm/tests/test_salinity_followups.py",
         "farm/tests/test_salt_added_salinity.py",
         "farm/tests/test_sensor_ph_scale.py",
         "farm/tests/test_setup_lists_next.py",
@@ -23835,6 +23843,7 @@
         "alarms/tests/test_bounded_ammonia.py",
         "alarms/tests/test_cross_review.py",
         "alarms/tests/test_derived_fresh.py",
+        "alarms/tests/test_looks_salted.py",
         "alarms/tests/test_migration_place.py"
       ]
     },
@@ -26135,6 +26144,7 @@
         "sensors/tests/test_water_history.py",
         "alarms/tests/__init__.py",
         "alarms/tests/test_cross_review.py",
+        "alarms/tests/test_looks_salted.py",
         "alarms/tests/test_reaction.py",
         "alarms/tests/test_refused_sensor_ph.py",
         "alarms/tests/test_refused_water.py"
@@ -26491,7 +26501,8 @@
             "lab",
             "sensor",
             "system_sensor",
-            "fresh_water"
+            "fresh_water",
+            "conductivity"
           ],
           "link": null,
           "on_form": [],
@@ -26541,7 +26552,8 @@
             "lab",
             "sensor",
             "system_sensor",
-            "fresh_water"
+            "fresh_water",
+            "conductivity"
           ],
           "link": null,
           "on_form": [],
@@ -43328,6 +43340,7 @@
         "sensors/tests/test_read.py",
         "alarms/tests/test_clock.py",
         "alarms/tests/test_derived_fresh.py",
+        "alarms/tests/test_looks_salted.py",
         "alarms/tests/test_refused_sensor_ph.py"
       ]
     },

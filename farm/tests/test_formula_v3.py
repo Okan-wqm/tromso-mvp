@@ -139,8 +139,10 @@ class ReadTests(WaterTestCase):
 
     def test_a_conductivity_beyond_the_fresh_path_says_why_and_the_basis_alone_is_shown(self):
         """The core refuses the activity correction; the limits' basis needs no conductivity, and the judged NH3 is never
-        below it (the re-check of 2026-11-18, RC-3): the value is the basis's, the ideal water's here, and says so."""
-        self.sample(hours=2, tan_mg_l='2', ph='7.5', temperature_c='12', conductivity_25_us_cm='50000')
+        below it (the re-check of 2026-11-18, RC-3): the value is the basis's, the ideal water's here, and says so. (A
+        salinity of 0 measured with it: without one, the conductivity proves salt and its PSS-78 salinity is taken,
+        review 6 of water-owner-keys, R6-1, farm/tests/test_salinity_followups.py.)"""
+        self.sample(hours=2, tan_mg_l='2', ph='7.5', temperature_c='12', conductivity_25_us_cm='50000', salinity_ppt='0')
         nh3 = self.nh3()
         self.assertEqual(nh3.value, (D(2) * D(native.equilibria(12.0, 0.0).nh3_share(7.5))).quantize(D('0.0001')))
         self.assertIn('ionic strength above 0.5', nh3.note)

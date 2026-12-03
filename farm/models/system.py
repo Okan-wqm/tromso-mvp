@@ -45,9 +45,11 @@ class System(CodedMixin, TreeMixin, AuditedModel):
     WaterFlow = WaterFlow
 
     class Layout(models.TextChoices):
-        """The water layout of a system's units, what the water's rules read (`water_layout`)."""
+        """The water layout of a system's units, what the water's rules read (`water_layout`): recirculating; flow-through,
+        one intake water passing each tank once; separate water bodies (cages, ponds, raceways); or not stated."""
         NOT_STATED = '', _('Not stated')
         RECIRCULATING = 'recirculating', _('Recirculating')
+        FLOW_THROUGH = 'flow_through', _('Flow-through')
         SEPARATE = 'separate', _('Separate water')
 
     class Status(models.TextChoices):
@@ -121,28 +123,33 @@ class System(CodedMixin, TreeMixin, AuditedModel):
         indexes = [models.Index(fields=['type']), models.Index(fields=['status'])]
 
     # The water layout of a system's units, THE one place the water's rules learn it (review 3 of water-owner-keys, R3-3;
-    # the owner's answer of 2026-11-30): the type says it where it means it, recirculating (RAS, biofloc, aquaponics) or
-    # separate water (each tank of a flow-through system, a cage, a pond, a raceway has its own); a hatchery, a nursery
-    # or "other" is either, so its `water_flow` says it, or it is not stated. Nothing else switches on the type for the
-    # water (farm/tests/test_system_salinity.py, the guard).
+    # the owner's answers of 2026-11-30): the type says it where it means it, recirculating (RAS, biofloc, aquaponics),
+    # flow-through (one intake water passing each tank once and leaving) or separate water bodies (cages, ponds,
+    # raceways); a hatchery, a nursery or "other" is recirculating or flow-through, so its `water_flow` says it, or it is
+    # not stated. Nothing else switches on the type for the water (farm/tests/test_system_salinity.py, the guard).
     RECIRCULATING_TYPES = (Type.RAS, Type.BIOFLOC, Type.AQUAPONICS)
-    SEPARATE_WATER_TYPES = (Type.FLOW_THROUGH, Type.CAGE, Type.POND, Type.RACEWAY)
+    FLOW_THROUGH_TYPES = (Type.FLOW_THROUGH,)
+    SEPARATE_BODY_TYPES = (Type.CAGE, Type.POND, Type.RACEWAY)
+    SEPARATE_WATER_TYPES = (*FLOW_THROUGH_TYPES, *SEPARATE_BODY_TYPES)
     FLOW_STATED_TYPES = (Type.HATCHERY, Type.NURSERY, Type.OTHER)
-    FLOW_LAYOUT = {WaterFlow.RECIRCULATING: Layout.RECIRCULATING, WaterFlow.FLOW_THROUGH: Layout.SEPARATE}
+    FLOW_LAYOUT = {WaterFlow.RECIRCULATING: Layout.RECIRCULATING, WaterFlow.FLOW_THROUGH: Layout.FLOW_THROUGH}
 
     @property
     def water_layout(self):
-        """Recirculating, separate water, or not stated (`Layout`): by the type, else by `water_flow`."""
+        """Recirculating, flow-through, separate water bodies, or not stated (`Layout`): by the type, else by
+        `water_flow`."""
         if self.type in self.RECIRCULATING_TYPES:
             return self.Layout.RECIRCULATING
-        if self.type in self.SEPARATE_WATER_TYPES:
+        if self.type in self.FLOW_THROUGH_TYPES:
+            return self.Layout.FLOW_THROUGH
+        if self.type in self.SEPARATE_BODY_TYPES:
             return self.Layout.SEPARATE
         return self.FLOW_LAYOUT.get(self.water_flow, self.Layout.NOT_STATED)
 
     @classmethod
     def separate_water(cls, prefix=''):
-        """The Q of the systems whose units each have their own water (`water_layout` SEPARATE), through `prefix` (e.g.
-        'system__'): the database's form of the same rule."""
+        """The Q of the systems whose units each have their own water for salt (`salt_reaches_all` False: flow-through or
+        separate water bodies), through `prefix` (e.g. 'system__'): the database's form of the same rule."""
         return (Q(**{f'{prefix}type__in': cls.SEPARATE_WATER_TYPES})
                 | Q(**{f'{prefix}type__in': cls.FLOW_STATED_TYPES, f'{prefix}water_flow': cls.WaterFlow.FLOW_THROUGH}))
 
@@ -163,15 +170,25 @@ class System(CodedMixin, TreeMixin, AuditedModel):
 
     @property
     def salt_reaches_all(self):
-        """Whether salt added to one of its units counts as in all of them: but in separate water (not stated: yes, the
-        safe side, no salinity of 0 is assumed beside salt; farm/water/read.py `one_water`)."""
-        return self.water_layout != self.Layout.SEPARATE
+        """Whether salt added to one of its units counts as in all of them: but where each tank has its own water,
+        flow-through or separate water bodies (not stated: yes, the safe side, no salinity of 0 is assumed beside salt;
+        farm/water/read.py `one_water`)."""
+        return self.water_layout not in (self.Layout.FLOW_THROUGH, self.Layout.SEPARATE)
 
     @property
     def salinity_serves_all(self):
-        """Whether a salinity measured in its water (its loop point, its probes) serves its units: in recirculating water
-        only (not stated: no, the safe side; `Context.salinity_serves`)."""
+        """Whether a salinity measured in its water (its loop point, its probes) is the water of a unit salt was added
+        to: in recirculating water only, where the salt reaches the loop (and then only where every counted unit is
+        salted: `Context.salinity_serves`); not stated: no, the safe side."""
         return self.water_layout == self.Layout.RECIRCULATING
+
+    @property
+    def salinity_serves_unsalted(self):
+        """Whether a salinity measured in its water (its loop point, its probes) is the water of a unit with no salt
+        added (the owner, 2026-11-30: "in normal flow-through systems or in RAS there is one salinity sensor, it is the
+        system's salinity"): recirculating or flow-through water; never separate water bodies (a cage's, a pond's, a
+        raceway's salinity is its own, typed or measured there); not stated: no, the safe side."""
+        return self.water_layout in (self.Layout.RECIRCULATING, self.Layout.FLOW_THROUGH)
 
     def clean(self):
         super().clean()

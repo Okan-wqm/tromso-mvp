@@ -4,9 +4,10 @@ planned day). An edit sent again is judged by the record's entries since its for
 (core.crud.own_changes_since): a step without an entry would make the person's own save read as someone else's.
 
 The walk is found, not listed: every tab of core.crud.Resource.registry with an edit page and a versioned record in THE test
-world (core/test_world.py, clock at MOMENT), the record its recorded fixtures edit (core.recorded_fixtures._first_record).
-What a page posts is read off the fields as the page draws them (each widget's own markup, as a browser sends a form):
-what is shown, the ticked boxes, the chosen options, a hidden copy of a first value where the field draws one."""
+world (core/test_world.py, clock at MOMENT), the record its recorded fixtures edit (core.recorded_fixtures._first_record)
+or, when the admin cannot edit that one (a request decided, a built-in card template), the next. What a page posts is read
+off the page itself, as a browser sends its edit form (the form that carries the record's version): what is shown, the
+ticked boxes, the chosen options, the hidden inputs, the rows drawn inside it."""
 from html.parser import HTMLParser
 
 from django.contrib.auth import get_user_model
@@ -21,15 +22,19 @@ from core.testing import FrozenClock
 
 
 class Posted(HTMLParser):
-    """What a browser sends of some markup: [(name, value)] of its enabled controls."""
+    """What a browser sends of each form of a page: [[(name, value)] of its enabled controls], in the page's order."""
 
     def __init__(self):
         super().__init__()
-        self.sent, self.select, self.options, self.textarea = [], None, [], None
+        self.forms, self.sent, self.select, self.options, self.textarea = [], None, None, [], None
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if 'disabled' in attrs:
+        if tag == 'form':
+            self.sent = []
+            self.forms.append(self.sent)
+            return
+        if 'disabled' in attrs or self.sent is None:
             return
         if tag == 'input' and attrs.get('name'):
             kind = (attrs.get('type') or 'text').lower()
@@ -50,26 +55,29 @@ class Posted(HTMLParser):
             self.textarea[1] += data
 
     def handle_endtag(self, tag):
-        if tag == 'select' and self.select is not None:
+        if tag == 'form':
+            self.sent = None
+        elif tag == 'select' and self.select is not None:
             chosen = [value for value, selected in self.options if selected]
             if not chosen and 'multiple' not in self.select and self.options:
                 chosen = [self.options[0][0]]
-            self.sent += [(self.select['name'], value) for value in chosen]
+            if self.sent is not None:
+                self.sent += [(self.select['name'], value) for value in chosen]
             self.select = None
         elif tag == 'textarea' and self.textarea is not None:
             name, text = self.textarea
-            self.sent.append((name, text[1:] if text.startswith('\n') else text))
+            if self.sent is not None:
+                self.sent.append((name, text[1:] if text.startswith('\n') else text))
             self.textarea = None
 
 
-def as_drawn(form):
-    """{name: [values]} of what the page posts for `form`: each field as its widget draws it (with the hidden copy of its
-    first value where it draws one)."""
+def as_drawn(html):
+    """{name: [values]} of what the page posts with its edit form: the form of the page that carries a version."""
     parser = Posted()
-    for bound in form:
-        parser.feed(str(bound))
+    parser.feed(html)
+    form = next((each for each in parser.forms if any(name == 'version' for name, _value in each)), None)
     sent = {}
-    for name, value in parser.sent:
+    for name, value in form or []:
         sent.setdefault(name, []).append(value)
     return sent
 
@@ -85,12 +93,15 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
 
     def edit_page(self, resource):
         """(record, url, page) of the first record of the tab whose edit page the admin opens (a request no longer
-        pending, a person's own punch: not editable, the next one is tried), at the tab's own address or a mount's;
-        (None, why, None) when none."""
+        pending, a person's own punch: not editable, the next one is tried; a built-in is copied, never changed), at the
+        tab's own address or a mount's; (None, why, None) when none."""
         why = 'no versioned record'
         records = list(resource.queryset().order_by('pk')[:25])
         first = _first_record(resource)
         for record in ([first] if first is not None else []) + [each for each in records if each != first]:
+            if getattr(record, 'is_builtin', False):
+                why = 'built in: not edited'
+                continue
             for mount in (None, *resource.mounts):
                 try:
                     url = reverse(resource.url_name('edit', mount), args=[record.pk])
@@ -115,7 +126,7 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
                 skipped[resource.__name__] = url
                 continue
             version, entries = record.version, AuditLog.objects.count()
-            sent = self.client.post(url, as_drawn(page.context['form']))
+            sent = self.client.post(url, as_drawn(page.content.decode()))
             record.refresh_from_db()
             checked.append(resource.__name__)
             if sent.status_code != 302:

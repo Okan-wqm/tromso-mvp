@@ -128,7 +128,7 @@ CONDUCTIVITY_SAYS_SALT = _('The conductivity says salt in this unit marked fresh
 # The alarm of a unit marked fresh water whose own conductivity keeps proving salt (alarms/sources.py
 # `_salted_subjects`; the owner's decision of 2026-12-02, review 10 of water-salinity-followups, R10-2): never a value.
 LOOKS_SALTED = _('This unit looks continuously salted; if salt is added continuously, set its water origin (a bath is a '
-                 'treatment and is not counted).')
+                 'treatment and is not counted); a salt-free conductivity measured here ends this warning.')
 
 # What a value worked out with a measured salinity says where the place's own conductivity disagrees with it (read
 # Context.disagrees; review 8 of water-salinity-followups, R8-2): a data-quality note, never a change of value.

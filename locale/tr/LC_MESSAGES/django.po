@@ -18730,10 +18730,10 @@ msgstr "Bu birim, bu günlerin bazılarında başka bir denemeye ayrılmış."
 
 msgid ""
 "This unit looks continuously salted; if salt is added continuously, set its water origin (a bath "
-"is a treatment and is not counted)."
+"is a treatment and is not counted); a salt-free conductivity measured here ends this warning."
 msgstr ""
 "Bu birim sürekli tuzlanıyor görünüyor; sürekli tuz ekleniyorsa su kaynağını ayarlayın (banyo bir "
-"tedavidir ve hesaba katılmaz)."
+"tedavidir ve hesaba katılmaz); burada ölçülen tuzsuz bir iletkenlik bu uyarıyı bitirir."
 
 msgid "Three letters, e.g. NOK."
 msgstr "Üç harf, örn. NOK."

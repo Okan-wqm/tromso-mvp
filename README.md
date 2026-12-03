@@ -2149,16 +2149,22 @@ The judge's rule for each point (`judge.point_verdict`):
     - a unit marked fresh water, holding fish or active, whose conductivity proves salt is a WARNING of the alarm
       system in the alarm inbox, one per unit (subject `system:unit:<unit>:looks_salted`), notified the usual way:
       "This unit looks continuously salted; if salt is added continuously, set its water origin (a bath is a treatment
-      and is not counted)" (the owner's decision of 2026-12-02, as the coordinator reads it: review 10, R10-2; review
-      11; alarms/sources.py `_salted_subjects`). It holds on proofs within the calendar week (today and the 6 local days
-      before it) whose first and last are at least 24 h apart (so one bath across midnight, or a weekly bath, never
-      counts), or on the probe in at least 22 of the last 24 hours of its 1 h rollup (a gap or a dip or two never resets
-      it). The proofs are the conductivities typed at the unit's own points and the hours of the probe the read takes
-      for it, its own or a serving system's or loop's (one sensor per system, the owner's R6-4), counted from the last
-      change of its water origin or type. It never changes a value. It ends only on evidence: "The unit's water origin
-      was set" once its water origin is set to salt added (or its water type to sea or brackish); "Restored" once the
-      condition no longer holds and the newest conductivity measured proves no salt, or a day of the probe's hours do;
-      never on a probe gone quiet;
+      and is not counted); a salt-free conductivity measured here ends this warning" (the owner's decision of
+      2026-12-02, as the coordinator reads it: review 10, R10-2; reviews 11 and 12; alarms/sources.py
+      `_salted_subjects`). It holds on the proofs of a salted run within the calendar week (today and the 6 local days
+      before it) whose first and last are more than 24 h apart: one bath across midnight, a weekly bath, or a run of
+      less than a day never counts, and a gap or a dip in a run changes nothing. The proofs are the conductivities typed
+      at the unit's own points and the hours of the probe the read takes for it, from the 1 h rollup, its own or a
+      serving system's or loop's (one sensor per system, the owner's R6-4), counted from the last change of its water
+      origin or type. Salt-free evidence ends a run and its proofs: a typed salt-free conductivity, or 22 salt-free
+      probe hours within 24 (a day of them; a dip hour or two never does). It never changes a value. It ends only on
+      evidence: "The unit's water origin was set" once its water origin is set to salt added (or its water type to sea
+      or brackish); "Restored" once salt-free evidence came after the run's last proof (so a three-day run ends a day
+      after the salt is gone, its proofs still in the week); never on a probe gone quiet, nor on proofs that only left
+      the week (then a salt-free conductivity measured, as the message says, ends it). The probe history is read once a
+      pass for all the units with a probe or an open alarm (each distinct channel's rollup once, one resolve of their
+      tiers, one Context: a pass costs the same for 2 probed units and for 6), in a savepoint of its own: a read that
+      fails is logged and leaves only this warning unlooked, never the water step (review 12, R12-1);
     - beyond PSS-78's range (42 ‰, about 61 000 µS/cm) no salinity is taken from it, and no 0 either, the reason
       saying so (N1; review 7, N4);
     - the write door stores it as the oxygen's basis, source "conductivity (PSS-78)" (migration farm 0059), instead

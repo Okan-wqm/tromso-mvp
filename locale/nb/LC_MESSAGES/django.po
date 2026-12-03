@@ -18678,10 +18678,11 @@ msgstr "Dette karet er booket til et annet forsøk noen av disse dagene."
 
 msgid ""
 "This unit looks continuously salted; if salt is added continuously, set its water origin (a bath "
-"is a treatment and is not counted)."
+"is a treatment and is not counted); a salt-free conductivity measured here ends this warning."
 msgstr ""
 "Denne enheten ser ut til å være saltet hele tiden; tilsettes salt hele tiden, sett "
-"vannopprinnelsen (et bad er en behandling og regnes ikke med)."
+"vannopprinnelsen (et bad er en behandling og regnes ikke med); en saltfri konduktivitet målt her "
+"avslutter dette varselet."
 
 msgid "Three letters, e.g. NOK."
 msgstr "Tre bokstaver, f.eks. NOK."

@@ -616,7 +616,8 @@ class ExperimentCopyView(ResourceView):
                 # the same form sent again: its first sending made the copy, and what this one says is not used: said,
                 # with what the first one was sent with (core.already, review D6-6)
                 return already.answer(request, already.AlreadyRecorded(first), form,
-                                      back=reverse(r.url_name('edit'), args=[first.pk]), shown_at=r.url_name('delete'))
+                                      back=reverse(r.url_name('list')) if first.is_deleted else
+                                      reverse(r.url_name('edit'), args=[first.pk]), shown_at=r.url_name('delete'))
             try:
                 with transaction.atomic(), already.sending(form):
                     new = services.copy(request.user, source, data['name'], data['starts_on'],

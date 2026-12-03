@@ -19,7 +19,7 @@
   <noscript><button type="submit" class="ui-btn" data-variant="ghost">{{ props.toolbar.submit }}</button></noscript>
 </form>
 {% endwith %}
-{% for notice in props.notices %}<p class="panel-help">{{ notice.text }} <a href="{{ notice.link.href }}">{{ notice.link.label }}</a></p>{% endfor %}
+{% for notice in props.notices %}<p class="{% if notice.tone == "warning" %}notice notice-warning{% else %}panel-help{% endif %}">{{ notice.text }}{% if notice.link %} <a href="{{ notice.link.href }}">{{ notice.link.label }}</a>{% endif %}</p>{% endfor %}
 {% if props.charts %}{% island "charts" props.charts %}{% endif %}
 {% for section in props.sections %}
 <section class="panel" aria-labelledby="section-{{ section.key }}">

@@ -108,8 +108,11 @@ class Forecast:
         found = self.stand_in
         if found is None:
             return ''
-        return _('no temperature measured: plan at %(temperature)s °C, the %(source)s — record a temperature') % {
+        note = _('no temperature measured: plan at %(temperature)s °C, the %(source)s — record a temperature') % {
             'temperature': number(found.value_c, 1), 'source': found.label}
+        gaps = '; '.join(_('the temperature profile %(profile)s has no points') % {'profile': profile.name}
+                         for profile in self.gaps)              # named, as the board's warning names it (REVIEW-6 N-1)
+        return f'{note}; {gaps}' if gaps else note
 
     @property
     def at_target_already(self):

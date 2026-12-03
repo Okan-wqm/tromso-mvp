@@ -27,7 +27,7 @@ from .. import words
 from ..models import ProductionPlan, Tank
 from ..models.site import zone_of
 from ..stock import read as stock_read
-from ..templatetags.feeding import feed_kg
+from ..templatetags.feeding import celsius, feed_kg
 from ..templatetags.stock import fish, grams, weight_decimals
 from . import forecast as forecasts, plan_charts
 
@@ -260,13 +260,18 @@ def _days(use):
 def _uses_cell(part):
     """A unit's feed planned: what it covers, each feed, the temperature profiles its days read, and a plan read at a
     stand-in temperature as a warning (REVIEW-5 P5-2)."""
+    forecast = part.forecast
     uses = feed_uses(part.points)
-    profiles = [_('temperature profile %(profile)s') % {'profile': profile.name} for profile in part.forecast.profiles]
-    note = part.forecast.stand_in_note
+    # its temperatures' sources (REVIEW-6 L-2): the profiles, a measured temperature held, and a warning for a stand-in or
+    # for a held temperature that is not fresh (as the growth plan and the Production plans list say them)
+    sources = [_('temperature profile %(profile)s') % {'profile': profile.name} for profile in forecast.profiles]
+    if forecast.held is not None:
+        sources.append(f'{celsius(forecast.temperature_c)}, {words.MEASURED_HELD}')
+    note = forecast.stand_in_note or str(forecast.stale)
     return L.cell(feed_kg(sum((use.kg for use in uses), 0)) if uses else DASH, sub=[part.covers(), *(
         _('%(feed)s: %(kilos)s, %(first)s–%(last)s') % {'feed': use.feed.name, 'kilos': feed_kg(use.kg),
                                                        'first': _day(use.first), 'last': _day(use.last)}
-        for use in uses), *profiles], alert=L.chip('warning', note) if note else None)
+        for use in uses), *sources], alert=L.chip('warning', note) if note else None)
 
 
 def _at_stand_in(made):
@@ -329,10 +334,6 @@ def props(request, context):
         uses = feed_uses(point for part in made for point in part.points)
         lines.append(_('Feed the batch will consume: %(kilos)s, %(covers)s.') % {
             'kilos': feed_kg(sum((use.kg for use in uses), 0)), 'covers': _covers(made, plan)})
-        standing_in = [part.unit.code for part in made if part.forecast.stand_in is not None]
-        if standing_in:
-            lines.append(_('Planned at a stand-in temperature, nothing measured: %(units)s — record a temperature.') % {
-                'units': ', '.join(standing_in)})
         at_stand_in = _at_stand_in(made)
         sections.append(L.section('feeds', words.FEED_BY_FEED_THE_BATCH, [
             L.column('feed', str(words.FEED)), L.column('kg', str(words.FEED_PLANNED), numeric=True),
@@ -342,7 +343,11 @@ def props(request, context):
                 if at_stand_in.get(use.feed.pk) else '']), 'days': L.cell(_days(use))})
             for use in uses], lines=[] if uses else [str(words.NO_DAY_IS_PLANNED)]))
     empty = str(words.CHOOSE_A_BATCH) if batch is None else str(words.THE_BATCH_IS_IN_NO_UNIT_NOW)
-    notices = [L.notice('back', 'neutral', str(words.THE_BATCH_PLAN_SAYS),
+    # the units planned at a stand-in temperature, as a warning above the page (REVIEW-6 N-2)
+    standing_in = [part.unit.code for part in made if part.forecast.stand_in is not None] if batch is not None else []
+    warned = [L.notice('stand-in', 'warning', _('Planned at a stand-in temperature, nothing measured: %(units)s — record a '
+                                                  'temperature.') % {'units': ', '.join(standing_in)})] if standing_in else []
+    notices = warned + [L.notice('back', 'neutral', str(words.THE_BATCH_PLAN_SAYS),
                         link=(reverse('farm:productionplan_list') + (f'?{urlencode({"batch": batch.pk})}' if batch else ''),
                               str(words.BACK_TO_PRODUCTION_PLANS)))]
     return L.page_props(request, label=context['title'], columns=columns, rows=rows, filters=filters, notices=notices,

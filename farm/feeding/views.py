@@ -378,9 +378,11 @@ def record_feeding(request, pk):
                                                 'Treatments, or the fish’s withdrawal stays unknown.'))
                 return done(request, back)
         day = form.cleaned_data.get('date') or local_today(unit)
+        # Record meal refused: shown again with what it said of the meal, a stand-in's warning too (REVIEW-6 L-3)
+        meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
         return dialogs.page(request, 'farm/feeding_form.html', {
-            **context, 'form': form, 'split': _split(unit, day, form.fed_to), 'fasting': fasting_on(unit, day)},
-            refused=True)
+            **context, 'form': form, 'meal': meal, 'split': _split(unit, day, form.fed_to),
+            'fasting': fasting_on(unit, day)}, refused=True)
     form = FeedingForm(unit=unit, stock=stock)
     meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
     if meal is not None:

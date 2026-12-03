@@ -1673,8 +1673,14 @@ the meal board, "Based on the temperature from 03.11.2026 07:40 (5 days old)". *
 2026-12-01) the ration is read at the temperature profile in force at the fish's weight, else at a stand-in
 (`ration.StandIn`): the species' **optimum temperature** (Setup › Reference data › Species, Stocking tab, 0–40 °C, empty
 by default), else the platform's **default temperature for rations** (Platform settings › Plans, 10.0 °C until the owner
-sets another). The meal board says which beside the ration ("at 12.0 °C, species optimum", "…, temperature profile
-Hall A", "…, measured"), and its Water column shows only a measured temperature. Feed recorded above a ration read at a
+sets another). The meal board says which in its Protocol column ("at 12.0 °C, species optimum", "…, temperature
+profile Hall A", "…, measured"), a stand-in also as a warning there ("no temperature measured: ration at 10.0 °C, the
+default setting — record a temperature"), and as a short warning ("stand-in temperature") beside the next meal and
+under the unit's name, the one column a phone shows; its Water column shows only a measured temperature. Every page and
+dialog that shows a ration, its temperature, a next meal or a plan's feed says the same (the drawer, the feeding days,
+the monitoring cards, Record meal, the growth plan, the batch plan, the Production plans list), the stand-in always in
+a warning's tone: `farm/tests/test_ration_source_said.py` scans the templates and page code, and a rendered test
+(`RATION_PAGES`) opens every such page in both looks for a stand-in unit and a profile's unit. Feed recorded above a ration read at a
 measured temperature or a profile's is never growth (Q4); above one read at a stand-in it still counts as growth
 (`Basis.caps_growth`). The moment is now for today and the end of the day for a past day.
 The sensors are read at every moment a walk may ask (each feeding day and each day asked, on its unit's clock, that a
@@ -1729,7 +1735,8 @@ line is marked **Cleaner fish**, with their fish and weight, and has no ration, 
 "Estimate incomplete" for their feedings (their estimate stays the measured weight); the drawer, Records' days view and
 the monitoring card say the same. A protocol of their own (their batch's row, or a unit's row of their species) gives
 them a ration on their own line, never in the production fish's figures or the next meal (D-1). **Record meal** opens the existing feeding dialog with today,
-now on the site's clock, the band's feed, the next meal's kilos and one meal, posts the existing feeding record path
+now on the site's clock, the band's feed, the next meal's kilos and one meal, each batch's temperature and its source,
+and a stand-in as a warning (also when a refused save shows the dialog again), posts the existing feeding record path
 unchanged (`farm.feeding.services.record_feeding`) and comes back to the board. No new column on `feeding_records`.
 The unit's drawer on Production units has the same per batch under Feeding (Today's ration).
 
@@ -3214,7 +3221,10 @@ its own, each feed from the first day any unit is given it to the last (its days
 table without a sideways scroll). Charts: every unit's average weight on one chart with the target (five colours plain,
 then dashed, then dotted: fifteen units told apart; from the sixteenth the looks repeat, which the chart says), the batch's feed a day by feed product (a feed no unit is given that day has no value, a fast gives 0, also on a unit's first planned day;
 the days every unit fasts tinted; each feed's first, last and biggest day in words) and to date (from 0 at today), and
-the growth chart of each of the first 12 units. Feed stock, run-out
+the growth chart of each of the first 12 units. Each unit's card says what its days' temperatures are read from (its
+temperature profiles, a measured temperature held), and as a warning a stand-in (nothing measured: the species' optimum
+or the default) or a held temperature that is not fresh; the units planned at a stand-in are named in a warning above
+the page, and each feed's total says how much of it is planned at a stand-in. Feed stock, run-out
 and order dates are not here. The Production plans list filters by **unit** and by **batch** (`?unit=`, `?batch=`, kept
 in the address).
 

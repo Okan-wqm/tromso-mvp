@@ -132,8 +132,11 @@ def _forecast(row):
     if not forecast:
         return L.cell(DASH)
     said = row['forecast_said']
-    return L.cell(grams(forecast.now_g), sub=said['lines'],
-                  chips=[L.chip('ok', str(words.TARGET_REACHED))] if said['reached_already'] else ())
+    # a plan read at a stand-in temperature: a warning line of its own, in its tone (REVIEW-6 L-1)
+    note = str(forecast.stand_in_note)
+    return L.cell(grams(forecast.now_g), sub=[line for line in said['lines'] if line != note],
+                  chips=[L.chip('ok', str(words.TARGET_REACHED))] if said['reached_already'] else (),
+                  alert=L.chip('warning', note) if note else None)
 
 
 def forecast_said(forecast):

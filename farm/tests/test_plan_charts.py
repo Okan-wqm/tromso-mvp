@@ -449,7 +449,7 @@ class BatchPlanTests(ChartsTestCase):
                           for name, (_kilos, first, last) in sorted(expected.items(), key=lambda item: item[1][1])])
         self.assertEqual(expected['Grower 4'][2], files['T-01'][-1][0])
         t2 = props['table']['rows'][1]['cells']['feed']
-        self.assertEqual([line.split(':')[0] for line in t2['sub'][1:]], ['Grower 4', 'Grower 6'])
+        self.assertEqual([line.split(':')[0] for line in t2['sub'][1:3]], ['Grower 4', 'Grower 6'])
         # the batch's feed a day by feed, and to date, drawn: the sums of the units' days
         charts = {chart['key']: chart for chart in props['charts']['charts']}
         self.assertEqual(sorted(charts), sorted(['units', 'batch-feed', 'batch-feed-to-date',

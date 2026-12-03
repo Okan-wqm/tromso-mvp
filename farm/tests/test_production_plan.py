@@ -701,8 +701,8 @@ class TemperatureProfileTests(PlanTestCase):
 
     def test_a_plans_stand_in_and_a_stale_held_temperature_are_warnings_where_the_feed_is_planned(self):
         # REVIEW-6 L-1: the new-look Production plans list draws the plan's stand-in as a warning (an alert), not a grey
-        # line. L-2: the batch plan's card says a measured temperature held, and warns when it is stale (T-02's water,
-        # 40 days old), as the list and the growth plan do. L-3: Record meal refused (no amount) keeps its warning.
+        # line. L-2: the batch plan's card says a measured temperature held, and warns when it is stale (T-01's water,
+        # 5 days old), as the list and the growth plan do. L-3: Record meal refused (no amount) keeps its warning.
         Species.objects.filter(pk=self.salmon.pk).update(optimum_temperature_c=D('12'))
         self.set_target('41')
         plans = props_of(self.client.get(reverse('farm:productionplan_list'), {'ui': 'next'}).content.decode(),
@@ -716,12 +716,12 @@ class TemperatureProfileTests(PlanTestCase):
         self.assertEqual(refused.status_code, 422)
         self.assertContains(refused, 'no temperature measured: ration at 12.0 °C, the species optimum — record a '
                                      'temperature', status_code=422)
-        ProtocolTestCase.water(self, '12', unit=self.t2, hours=24 * 40)
+        ProtocolTestCase.water(self, '12', unit=self.t1, hours=24 * 5)
         batch = props_of(self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk, 'ui': 'next'})
                          .content.decode(), 'list-page')
         cells = {row['cells']['unit']['text']: row['cells'] for row in batch['table']['rows']}
-        self.assertIn('12.0 °C, measured, held', cells['T-02']['feed']['sub'])
-        self.assertTrue(cells['T-02']['feed']['alert']['text'].startswith('Based on the temperature from'))
+        self.assertIn('12.0 °C, measured, held', cells['T-01']['feed']['sub'])
+        self.assertTrue(cells['T-01']['feed']['alert']['text'].startswith('Based on the temperature from'))
 
     def test_the_stand_in_is_seen_where_the_ration_is_acted_on(self):
         # REVIEW-5 P5-1, P5-4, P5-6, P5-2: the next meal on the board carries a short warning beside its figure (a phone
@@ -745,8 +745,9 @@ class TemperatureProfileTests(PlanTestCase):
         cells = {row['cells']['unit']['text']: row['cells'] for row in batch['table']['rows']}
         self.assertEqual(cells['T-02']['feed']['alert']['text'],
                          'no temperature measured: plan at 12.0 °C, the species optimum — record a temperature')
-        self.assertIn('Planned at a stand-in temperature, nothing measured: T-01, T-02 — record a temperature.',
-                      batch['lines'])
+        self.assertIn({'key': 'stand-in', 'tone': 'warning',                     # a warning above the page (REVIEW-6 N-2)
+                       'text': 'Planned at a stand-in temperature, nothing measured: T-01, T-02 — record a temperature.'},
+                      batch['notices'])
         feeds = next(each for each in batch['sections'] if each['key'] == 'feeds')
         kilos = feeds['rows'][0]['cells']['kg']
         self.assertEqual(kilos['sub'], [f"{kilos['text']} at a stand-in temperature"])

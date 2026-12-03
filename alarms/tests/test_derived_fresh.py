@@ -883,7 +883,8 @@ class OutletPageTests(WaterTestCase):
         self.bind('tan_mg_l', 0.5, self.outlet, 'A1')
         self.bind('ph', 7.0, self.mid1, 'P1')
         self.bind('temperature_c', 12.0, self.mid1, 'T1')
-        self.sample(self.outlet, hours=0.5, conductivity_25_us_cm='40000')    # past the Davies range
+        # past the Davies range, with a salinity of 0 measured (without one the conductivity proves salt: review 6, R6-1)
+        self.sample(self.outlet, hours=0.5, conductivity_25_us_cm='40000', salinity_ppt='0')
         self.live()
         with mock.patch.object(read_water.Context, 'nh3_basis_share', return_value=None):
             outlet = self.same_words_as_the_unit()

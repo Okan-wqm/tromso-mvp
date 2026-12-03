@@ -1558,6 +1558,14 @@ msgstr ""
 "ünitenin su kökenini belirtin)"
 
 #, python-format
+msgid ""
+"%(said)s, or state the water flow of %(systems)s: salt counts as reaching every unit of a system "
+"whose water flow is not stated"
+msgstr ""
+"%(said)s ya da %(systems)s sisteminin su akışını belirtin: su akışı belirtilmemiş bir sistemde "
+"tuz her birime ulaşmış sayılır"
+
+#, python-format
 msgid "%(said)s; %(share)d %% seawater constants"
 msgstr "%(said)s; %%%(share)d deniz suyu sabitleri"
 
@@ -16619,6 +16627,21 @@ msgid "The company’s office departments (finance, administration), nested unde
 msgstr "Şirketin ofis departmanları (finans, idari işler), birbirinin altında."
 
 msgid ""
+"The conductivity says salt in this unit marked fresh water: a bath is a treatment and is not "
+"counted; if salt is added continuously, set the unit’s water origin."
+msgstr ""
+"İletkenlik, tatlı su olarak işaretli bu birimde tuz olduğunu gösteriyor: banyo bir tedavidir ve "
+"hesaba katılmaz; sürekli tuz ekleniyorsa birimin su kaynağını ayarlayın."
+
+#, python-format
+msgid ""
+"The conductivity typed at this point is %(ratio)s× the probe’s, as an uncompensated one would be "
+"at this temperature: check that the typed value is compensated to 25 °C."
+msgstr ""
+"Bu noktada girilen iletkenlik sondanınkinin %(ratio)s katı; bu sıcaklıkta kompanze edilmemiş bir "
+"değer böyle olurdu: girilen değerin 25 °C’ye kompanze edildiğini kontrol edin."
+
+msgid ""
 "The consequence of filing late, and whether the API is allowed for it, are unverified (Q6). A "
 "plan is updated when the fallowing or a move changes by more than a month, a move by more than "
 "100 000 fish, a stocking by more than a month or 10 %, a planned move or stocking is not made, "
@@ -17623,6 +17646,14 @@ msgstr "Önizleme yalnızca sizin okuyabildiklerinizi gösterir."
 msgid "The primary endpoint is not chosen."
 msgstr "Birincil sonuç değişkeni seçilmedi."
 
+#, python-format
+msgid ""
+"The probe’s conductivity is %(ratio)s× the one typed at this point, as an uncompensated one would"
+" be at this temperature: check that the probe sends its value compensated to 25 °C."
+msgstr ""
+"Sondanın iletkenliği bu noktada girilenin %(ratio)s katı; bu sıcaklıkta kompanze edilmemiş bir "
+"değer böyle olurdu: sondanın değerini 25 °C’ye kompanze ederek gönderdiğini kontrol edin."
+
 msgid "The product name, as on the bag, e.g. Nutra Olympic 3 mm."
 msgstr "Ürün adı, torbada yazdığı gibi, örn. Nutra Olympic 3 mm."
 
@@ -17801,6 +17832,9 @@ msgstr "Her günlük kaydın uyduğu kurallar. Her değişiklik eski ve yeni de�
 
 msgid "The safe zone lies in this band."
 msgstr "Güvenli bölge bu aralıktadır."
+
+msgid "The salinity and the conductivity measured here disagree: check both."
+msgstr "Burada ölçülen tuzluluk ile iletkenlik birbirini tutmuyor: ikisini de kontrol edin."
 
 #, python-format
 msgid "The salinity is %(source)s."
@@ -18330,6 +18364,9 @@ msgid ""
 msgstr ""
 "Bu ay azaltılmış kapasiteli üretim için kullanılan birimler (akvakulturdriftsforskriften § 44 "
 "birinci fıkra j): olanları işaretleyin. Rapordan ayrı kaydedilir."
+
+msgid "The unit’s water origin was set"
+msgstr "Birimin su kaynağı ayarlandı"
 
 msgid "The upper weight must be above the lower weight."
 msgstr "Üst ağırlık alt ağırlıktan büyük olmalı."
@@ -19035,6 +19072,13 @@ msgstr "Bu birimde şu anda balık yok: kaydın ait olduğu gün birimde bulunan
 
 msgid "This unit is booked to another experiment on some of these days."
 msgstr "Bu birim, bu günlerin bazılarında başka bir denemeye ayrılmış."
+
+msgid ""
+"This unit looks continuously salted; if salt is added continuously, set its water origin (a bath "
+"is a treatment and is not counted); a salt-free conductivity measured here ends this warning."
+msgstr ""
+"Bu birim sürekli tuzlanıyor görünüyor; sürekli tuz ekleniyorsa su kaynağını ayarlayın (banyo bir "
+"tedavidir ve hesaba katılmaz); burada ölçülen tuzsuz bir iletkenlik bu uyarıyı bitirir."
 
 #, python-format
 msgid ""
@@ -21233,6 +21277,9 @@ msgstr "kombinasyon"
 msgid "computed at %(time)s"
 msgstr "%(time)s itibarıyla hesaplandı"
 
+msgid "conductivity (PSS-78)"
+msgstr "iletkenlik (PSS-78)"
+
 msgid "connection"
 msgstr "bağlantı"
 
@@ -22927,6 +22974,13 @@ msgstr "panonun varsayılanı"
 
 msgid "the close view is the full scale here: the water is far past a limit"
 msgstr "yakın görünüm burada tam ölçek: su bir sınırın çok ötesinde"
+
+msgid ""
+"the conductivity measured here is beyond the range of PSS-78 (more than 42 ‰), so no salinity is "
+"worked out from it; measure the salinity"
+msgstr ""
+"burada ölçülen iletkenlik PSS-78’in aralığının dışında (42 ‰’den fazla), bu yüzden ondan tuzluluk"
+" hesaplanmıyor; tuzluluğu ölçün"
 
 msgid "the first 4096 shown"
 msgstr "ilk 4096 gösteriliyor"

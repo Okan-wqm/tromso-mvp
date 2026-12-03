@@ -143,11 +143,12 @@ Differences from the source:
   through the tank and leaves, never coming back), so for these types the form asks it: recirculating, flow-through or
   not stated (the default; a change of the type renders the form again, and the field is left out for every other
   type, whose type says it). `System.water_layout` is THE one place the water's rules learn it: RAS, biofloc and
-  aquaponics are recirculating; flow-through, cage, pond and raceway separate water; the three others by their
-  `water_flow`. Recirculating: salt added to one unit reaches every unit, and a salinity measured in the system serves
-  its units under the mixed-loop and active-units rules (below, `Context.salinity_serves`). Flow-through: salt stays in
-  its tank and the system's salinity never serves. Not stated: the safe side as before, salt reaches every unit and the
-  system's salinity never serves. The list says "Water flow not stated" under such a system's type, and a notice
+  aquaponics are recirculating; a flow-through system is flow-through; cage, pond and raceway are separate water bodies;
+  the three others by their `water_flow`. Recirculating: salt added to one unit reaches every unit, and a salinity
+  measured in the system serves its units under the mixed-loop and active-units rules (below, `Context.salinity_serves`).
+  Flow-through: salt stays in its tank, and the system's salinity serves its unsalted tanks, never a salted one (one
+  intake water: the owner, 2026-11-30, review 6 R6-4). Separate water bodies: the system's salinity serves none of them.
+  Not stated: the safe side as before, salt reaches every unit and the system's salinity never serves. The list says "Water flow not stated" under such a system's type, and a notice
   above the table asks to state it, naming them. A guard test (`farm/tests/test_system_salinity.py`) fails where any
   code but the model names a type of system or looks a system up by its type.
 - Deleting a site deletes its systems, a system the systems nested under it, and a production department
@@ -2084,28 +2085,121 @@ The judge's rule for each point (`judge.point_verdict`):
     (`read.scale_origin`): T-02 salted, T-01's own point in the same water assumes none, and a pH on another scale is
     not taken there.
   - **Does a salinity measured in a system's water serve its units?** ONE rule, `Context.salinity_serves(place,
-    system)` (review 5 of water-owner-keys, R5-1), for every way a system's salinity can reach a unit: a sample at its
-    loop point (`Context.water_loops`, looked up after the point and its owner's middle point), a probe on the loop
+    system, day)` (review 5 of water-owner-keys, R5-1), for every way a system's salinity can reach a unit: a sample at
+    its loop point (`Context.water_loops`, looked up after the point and its owner's middle point), a probe on the loop
     point or on the system (the A9 system tier: `Places.system_salinity`, set by `Context.flag_places` and read by
     `_tier_inputs` and `_at_moment`, so the value shown, the card, the chart and the calculator, the write door's
-    stored oxygen basis and a live TAN's or oxygen's work-out all follow it), and the replay and the trail
-    (`read.system_salinity_serves`). It serves only in recirculating water (RAS, biofloc, aquaponics:
-    `System.water_layout`: RAS, biofloc, aquaponics, or a hatchery, a nursery or an "other" system stated recirculating;
-    a flow-through's, or one whose water flow is not stated, never stands in for a unit's salinity), and never for a unit salt was added to itself (its bath is its own) unless every unit of the
-    loop that holds fish today or is active is salted too: then the salt is the loop's and so is its salinity (review
-    4, R4-2, decided; an empty, fallow or inactive tank never counts, R5-5). Where it does not serve, the reason names
-    the units with no salt that keep it off ("… salt was added to T-04 in this water but not to T-03; measure the
-    salinity here"). A guard test (`farm/tests/test_system_salinity.py` OneRuleGuardTests) lists every function of
-    the read that reads a system tier and every sensors function that reads the tiers and a salinity, so a new reader
-    fails until it is reviewed. A sample's stored fresh-water 0 (written while its water was taken as fresh water with
-    nothing added) is taken, and said, only where that is still so; salt added since, today's rule follows (R4-6; its
-    note no longer says "fresh water's" where it was not taken, review 5).
-  - **A conductivity gives the salinity** (review 5, R5-4, the coordinator's call): where no salinity is measured and
-    none is assumed (sea or brackish water, salt added: where the bounds would stand; fresh water keeps its 0, and a
-    conductivity its fresh path cannot take stays refused there, RC-3), the conductivity at 25 °C measured with the value, else fresh at its point at its time, is put in PSS-78 (UNESCO 1983:
-    the core's `practical_salinity`, no second formula; the conductivity is stored compensated to 25 °C, so no
-    temperature is needed) and taken as a measured salinity, said beside the value ("The salinity, 35.0 ‰, is worked
-    out from the conductivity (PSS-78)."); without one, the bounds below.
+    stored oxygen basis and a live TAN's or oxygen's work-out all follow it), a conductivity of the system's that would
+    give the unit its salinity (`Context.conductivity_serves`), and the replay and the trail
+    (`read.system_salinity_rule`, read once per request and answered per day). By the system's water layout
+    (`System.water_layout`) and the owner's decision of 2026-11-30 ("sea cages have the salinity typed anyway, salt
+    cannot be added to the sea; in normal flow-through systems or in RAS there is one salinity sensor, it is the
+    system's salinity"; review 6, R6-4):
+    - a unit with no salt added takes it in recirculating water (RAS, biofloc, aquaponics, or a hatchery, a nursery or
+      an "other" system stated recirculating) and in flow-through water (a flow-through system, or one of those three
+      stated flow-through): `System.salinity_serves_unsalted`;
+    - a unit salt was added to takes it only in recirculating water, and only where every unit of the loop that held
+      fish on the value's day or today, or is active, is salted too: then the salt is the loop's and so is its salinity
+      (review 4, R4-2, decided; an empty, fallow or inactive tank never counts, R5-5; counted on the value's day, as
+      the judge's look-back counts its fish, R6-2: a tank emptied this morning still counts for yesterday's sample);
+    - never in separate water bodies (cages, ponds, raceways: each one's salinity is its own, typed or measured
+      there), nor where the water flow is not stated.
+
+    Where it does not serve, the reason names the units with no salt that keep it off ("… salt was added to T-04 in
+    this water but not to T-03; measure the salinity here"), and, where the salt counts as reaching every unit only
+    because the system's water flow is not stated, says to state it ("…, or state the water flow of H1: salt counts as
+    reaching every unit of a system whose water flow is not stated", N5). A guard test
+    (`farm/tests/test_system_salinity.py` OneRuleGuardTests) lists every function of the read that reads a system tier
+    and every sensors function that reads the tiers and a salinity, so a new reader fails until it is reviewed. A
+    sample's stored fresh-water 0 (written while its water was taken as fresh water with nothing added) is taken, and
+    said, only where that is still so; salt added since, today's rule follows (R4-6; its note no longer says "fresh
+    water's" where it was not taken, review 5).
+  - **A conductivity gives the salinity** (review 5, R5-4, the coordinator's call; review 6, R6-1, R6-3): where no
+    salinity is measured, the conductivity at 25 °C measured with the value (typed in the same row, or a probe's
+    combined with a live value), else fresh at its point at its time (a sample's, or a probe's where the rule above lets
+    it give the unit its salinity), is put in PSS-78 (UNESCO 1983: the core's `practical_salinity`, no second formula;
+    the conductivity is stored compensated to 25 °C, so no temperature is needed) and taken as a measured salinity,
+    said beside the value ("The salinity, 35.0 ‰, is worked out from the conductivity (PSS-78)."):
+    - where none is assumed (sea or brackish water, salt added), it is the salinity; without one, the bounds below;
+    - where fresh water's 0 is assumed, ordinary and hard fresh water keeps its 0 (1 500 µS/cm is 0.75 ‰, 3 000 is
+      1.56 ‰; a conductivity the fresh path cannot take, with a salinity of 0 measured, stays refused there, RC-3),
+      but a conductivity that proves salt (`SALT_LINE`, 2 ‰ by PSS-78, about 3 800 µS/cm: PSS-78's own lower bound,
+      where the oxygen's error of taking 0 reaches a probe's accuracy; review 7, R7-3, the coordinator's call) is
+      never overruled by the assumption for the moment it was measured at: that salinity is taken for the oxygen,
+      saying "The conductivity says salt in this unit marked fresh water: a bath is a treatment and is not counted; if
+      salt is added continuously, set the unit's water origin" (R6-1: a trout tank given a salt bath nobody flagged, 58
+      % at 12 °C with 17 000 µS/cm typed in that row is 5.87 mg/L, critical, never 6.25 OK); its NH₃ is worked out as salt
+      added water (formula 4's Rule S, the safe side: the value it has once the unit is marked so, never the sea
+      path's 17 % lower one; review 7, R7-2, the coordinator's decision: TAN 2.0, pH 7.5, 12 °C is 0.0136, a warning);
+    - in a unit taken as fresh water only (`Context.taken_as_fresh`: fresh water's 0 is assumed there), a conductivity
+      that proves salt applies to its own moment only (`read.conductivity_rule`, the owner's decision of 2026-12-01: a
+      short salt bath in a fresh unit is a treatment, no water chemistry is needed for it; continuous salt addition is
+      marked "salt added" and never taken as 0): the values of the row it was typed in, or a probe's value at its
+      time, never carried to another sample or moment (review 9, R9-1: after the bath's row the next sample converts
+      at 0 again, so 6.3 mg/L at 12 °C is 58.5 %, critical by a % limit). Within its moment it outranks a salinity its
+      system or its loop serves, its own salinity probe, and a salinity of its own measured before it; a salinity typed
+      in the same row wins. At one moment the order is: a salinity typed in the row itself; else the moment's probe
+      conductivity where it proves salt (it outranks a salinity probe of the same moment, the unit's own or the
+      system's, which then says the disagreement); else the measured salinities in A9's order. The moment's probe
+      conductivity is chosen once (`Context.moment_probe`: the unit's own probe's newest fresh value, else, by owner
+      rule A9, a serving system's or loop's; `read.by_a9` for the trail's hour and the replay's frame), and the write
+      door, the read, every live value (a live oxygen's other unit, the live % worked out from a mg/L, the live TAN),
+      the chart and the calculator (`PointWater.salinity_rule`), the trail and the range Deffeyes take it, so they never
+      disagree (review 7, R7-1: a flow-through system's intake probe at 0.1 ‰, a loop-point sample, or the tank's own
+      salinity typed three days before never turn the bath row's 5.87 critical into 6.24 OK; review 8, R8-2: no
+      own-probe exception at the door; review 9, R9-3, R9-6; review 10, R10-1 to R10-5: a typed conductivity never
+      reaches a live value, so Thursday's live 6.3 mg/L after Monday's bath row is 58.5 %, critical). In sea, brackish and salted water a conductivity proves nothing new: the measured salinities keep
+      their order (own, middle point, loop), the conductivity last (review 8, R8-1: a post-smolt loop lowered from 34
+      to 12 ‰ is taken at 12, never at a five-day-old 51 700 µS/cm; an uncompensated handheld's 34 100 µS/cm never
+      beats the tank's own 34 ‰). A conductivity typed at another point (the loop point) is not looked up (N3);
+    - where a salinity and the conductivity measured with it (the same row; for the salinity shown, the moment's probe
+      conductivity beside whatever salinity is shown) lie
+      apart by more than max(1 ‰, 10 % of the salinity) by PSS-78 (`read.salinity_disagrees`: the 1 ‰ floor is what
+      PSS-78's sea-salt ions misread in hard fresh water and moves the oxygen less than a probe's accuracy; the 10 %
+      is a meter's and a salinity probe's uncertainty with the compensation's), the value worked out and the salinity
+      shown say "The salinity and the conductivity measured here disagree: check both", on that place's own copy only
+      (review 9, R9-2: a loop's shared salinity never carries one unit's note): a data-quality note, never a change of
+      value (review 8, R8-2; review 9, R9-4: 34 ‰ beside an in-situ 34 100 µS/cm, or 3 ‰ beside 50 000, are said;
+      0.1 ‰ beside 1 500 µS/cm is not);
+    - the unit's chart and its calculator take the same salinity (`PointWater.salinity_rule`), said "from the
+      conductivity", never fresh water's 0 assumed or the system's (review 8, R8-4);
+    - a live oxygen's other unit is worked out with the place's probe salinity fresh at its time, as its other live
+      values are (review 9, R9-5: a sea tank whose salinity only its probe gives is never "cannot be evaluated");
+    - a unit marked fresh water, holding fish or active, whose conductivity proves salt is a WARNING of the alarm
+      system in the alarm inbox, one per unit (subject `system:unit:<unit>:looks_salted`), notified the usual way:
+      "This unit looks continuously salted; if salt is added continuously, set its water origin (a bath is a treatment
+      and is not counted); a salt-free conductivity measured here ends this warning" (the owner's decision of
+      2026-12-02, as the coordinator reads it: review 10, R10-2; reviews 11 and 12; alarms/sources.py
+      `_salted_subjects`). It holds on the proofs of a salted run within the calendar week (today and the 6 local days
+      before it) whose first and last are more than 24 h apart: one bath across midnight, a weekly bath, or a run of
+      less than a day never counts, and a gap or a dip in a run changes nothing. The proofs are the conductivities typed
+      at the unit's own points and the hours of the probe the read takes for it, from the 1 h rollup, its own or a
+      serving system's or loop's (one sensor per system, the owner's R6-4), counted from the last change of its water
+      origin or type. Salt-free evidence ends a run and its proofs: a typed salt-free conductivity (not in an hour the
+      unit's probe proves salt: the moment's probe wins over a typed value, as for the values; review 13, R13-1), or 22
+      salt-free probe hours within 24 (a day of them; a dip hour or two never does). So a unit with a probe is warned
+      only by a salted run of more than a day (short baths are treatments, the owner's rule). It never changes a value. It ends only on
+      evidence: "The unit's water origin was set" once its water origin is set to salt added (or its water type to sea
+      or brackish); "Restored" once salt-free evidence came after the run's last proof (so a three-day run ends a day
+      after the salt is gone, its proofs still in the week); never on a probe gone quiet, nor on proofs that only left
+      the week (then a salt-free conductivity measured, as the message says, ends it). The probe history is read once a
+      pass for all the units with a probe or an open alarm (each distinct channel's rollup once, one resolve of their
+      tiers, one Context: a pass costs the same for 2 probed units and for 6), in a savepoint of its own: a read that
+      fails is logged and leaves only this warning unlooked, never the water step (review 12, R12-1; a lasting failure
+      turns this warning off for those units with a log line a pass and no alarm of its own, acceptable for a WARNING:
+      review 13, R13-5); a unit with no fish that is not active is not read (R13-3);
+    - beyond PSS-78's range (42 ‰, about 61 000 µS/cm) no salinity is taken from it, and no 0 either, the reason
+      saying so (N1; review 7, N4);
+    - the write door stores it as the oxygen's basis, source "conductivity (PSS-78)" (migration farm 0059), instead
+      of asking for a salinity the read would work out (R6-3);
+    - the uncompensated conductivity (`conductivity_us_cm`, at the water's temperature) is a process quantity of the
+      sensors, never a water value: it is never put in PSS-78, since its compensation depends on the meter's own
+      coefficient (R6-3). A probe's conductivity "at 25 °C" within 0.06 of 1 + 0.02 (T − 25) times a conductivity typed
+      at the same point the same day, and at least 0.15 from 1, at a water more than 5 °C from 25 °C, says the probe
+      may send uncompensated values; the mirror (the typed value 1 + 0.02 (T − 25) times the probe's) says the typed
+      one may be in situ: data-quality notes beside it, never a change of value (review 7, R7-5 b; review 8, R8-3: a
+      fall of the water's own conductivity, after a bath or an exchange, is never taken for it). Comparing a
+      device's raw and compensated channels (R7-5 a) is a follow-up of the sensors' health checks.
   Where the salinity is still not known, nothing is worked out with a guess: the NH₃ is worked out at every salinity of
   its range (`Context._ammonia_within`: 0, the diluted sea water's breakpoints 1 to 5 ‰, up to 50 ‰; for salted fresh
   water its share barely moves, for an unsalted one it falls as the salinity rises) and judged on those bounds (below),

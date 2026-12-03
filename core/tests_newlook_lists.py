@@ -37,6 +37,15 @@ def said_otherwise(language):
         return (translation.gettext('Alarm snoozes, scrolls sideways'),)
 
 
+def repeated(language):
+    """What a classic list repeats as layout: a row's Edit and Delete icon says its word twice (its title and its hidden
+    name); the list page's action says it once, its name and its title one string (a word of three letters, Turkish
+    "Sil", is counted, not found inside a longer one)."""
+    from django.utils import translation
+    with translation.override(language):
+        return (translation.gettext('Edit'), translation.gettext('Delete'))
+
+
 @override_settings(ALLOWED_HOSTS=['localhost', 'testserver'])
 class AdminListsNextTests(FrozenClock, LookPages, TestCase):
     NOW = MOMENT
@@ -60,7 +69,8 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
             for language in LANGUAGES:
                 with self.subTest(page=key, language=language):
                     props = self.assert_page_says_all(reverse(route), language=language, island='list-page',
-                                                      keep=f'admin-{key}-{language}', ignore=said_otherwise(language))
+                                                      keep=f'admin-{key}-{language}', ignore=said_otherwise(language),
+                                                      once=repeated(language))
                     self.assertTrue(props['table']['rows'], 'the test world has rows on every list')
 
     def test_the_activity_log_and_a_database_table_are_plates(self):

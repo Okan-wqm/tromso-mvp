@@ -171,11 +171,15 @@ class KeptLossTests(HeartbeatCase):
 
     def test_no_connection_reports_only_while_the_ingest_is_healthy(self):
         # REVIEW-followups-5 F5-6: a running but unhealthy ingest (a hung writer) may hold kept messages its last row
-        # does not show: its old status stays unknown, never "nothing it kept waits"
+        # does not show: never "nothing it kept waits". REVIEW-followups-6 F6-1: nor "do not stop or restart" for ever
+        # (a hung ingest never reports again): past the hour it is said not reporting, as with messages waiting, and
+        # the runbook's branch for that line leads to its health and log, and to a restart of a hung one
         for ps in ('', 'ingest running unhealthy 0', 'ingest exited  1'):
             with self.subTest(ps=ps):
-                self.assertTrue(self.kept_lines('0 0 0 never 4000', PS_ANSWER=ps)[1].startswith(
-                    'ok    kept waiting: WARNING the ingest\'s status is 4000 s old (status unknown; 0 waited then)'))
+                self.assertEqual(self.kept_lines('0 0 0 never 4000', PS_ANSWER=ps)[1],
+                                 'ok    kept waiting: WARNING the ingest has not reported for 66 min (0 waited then): '
+                                 'lost if it was stopped or died (its next start counts them), written only if a hung '
+                                 'ingest recovers (docs/ops/incident.md, the messages the ingest alone held)')
 
     def test_an_answer_that_cannot_be_read_fails(self):
         for answer, status in (('psql: error: connection refused', '2'), ('', '0'), ('x 0 0 never 5', '0'),
@@ -362,6 +366,26 @@ class AddressPairTests(HeartbeatCase):
         self.run_heartbeat(KEPT_ANSWER=LOSS, HEARTBEAT_KEPT_LOSS_URL=self.KUMA_UP,
                            HEARTBEAT_KEPT_LOSS_FAIL_URL=self.KUMA_DOWN)
         self.assertEqual(self.pings()[:2], [self.KUMA_DOWN, MAIN_FAIL])               # no body after the kept ping
+
+    def test_each_monitor_s_failure_spelling_counts_on_that_monitor_only(self):
+        # REVIEW-followups-6 F6-2: healthchecks.io ignores a `status=down` query (a GET there is a success ping), and a
+        # Kuma push path has no `/fail`: each rule holds on its own monitor's addresses (Kuma: `/api/push/`)
+        for fail_url in (f'{KEPT}?status=down', f'{KEPT}/?status=down&msg=kept'):
+            with self.subTest(fail=fail_url):
+                (self.dir / 'pings').unlink(missing_ok=True)
+                done = self.run_heartbeat(KEPT_ANSWER=LOSS, HEARTBEAT_KEPT_LOSS_URL=KEPT,
+                                          HEARTBEAT_KEPT_LOSS_FAIL_URL=fail_url)
+                self.assertEqual(self.named('kept loss check', done),
+                                 [f'FAIL  kept loss check: {self.NOT_FAILURE} ({self.WITHOUT})'])
+                self.assertEqual(self.urls(), [MAIN_FAIL])
+        done = self.run_heartbeat(KEPT_ANSWER=LOSS, HEARTBEAT_KEPT_LOSS_URL=self.KUMA_UP,
+                                  HEARTBEAT_KEPT_LOSS_FAIL_URL='https://kuma.example/api/push/Kp7Q2/fail')
+        self.assertEqual(self.named('kept loss check', done),
+                         [f'FAIL  kept loss check: {self.NOT_FAILURE} ({self.WITHOUT})'])
+        (self.dir / 'pings').unlink(missing_ok=True)
+        self.run_heartbeat(HEARTBEAT_FAIL_URL=f'{MAIN}/fail?status=x')       # a healthchecks address: POSTed, body and all
+        self.assertEqual(self.pings()[0], f'{MAIN}/fail?status=x')
+        self.assertTrue(self.pings()[1].startswith('  | '))
 
     def test_numeric_slugs_are_checks_and_host_case_is_not(self):
         # F5-4: `<ping key>/1` and `<ping key>/2` are two checks (slugs), not one check's exit codes

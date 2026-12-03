@@ -585,8 +585,14 @@ async fn the_only_connection_leaving_with_a_kept_message_parked_has_it_counted_l
     let heartbeat: Ts = r.get(4);
     assert_eq!((lost, stamped, waiting, connected), (1, true, 0, false));
     assert!(heartbeat > left, "written after the connection left, not frozen at its last row");
+    // REVIEW-followups-6 F6-6: one more kept message parked across the stop (a reader of another session), so the
+    // stop's own last status is what is read: counted lost there, none waiting, on the row of the connection that left
+    let across = Kept::new(Some(h.shared.clone()));
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    assert_eq!(kept_status(&a).await, (1, true, 1), "said waiting before the stop");
     h.stop().await;
-    assert_eq!(kept_status(&a).await, (1, true, 0), "the clean stop's last status written for it too");
+    assert_eq!(kept_status(&a).await, (2, true, 0), "the clean stop's last status written for it too");
+    drop(across);
 }
 
 #[tokio::test]

@@ -290,6 +290,7 @@ pub async fn run(
         counter_base: None,
         notices: None,
         stale_kept: 0,
+        reported: std::collections::BTreeSet::new(),
     };
     loop {
         if *shutdown.borrow() {
@@ -361,6 +362,11 @@ struct Writer {
     /// Kept messages of an older generation dropped since the last were said (said once a burst: `say_stale`).
     stale_kept: usize,
     notices: Option<mpsc::UnboundedReceiver<i64>>,
+    /// Every connection of an earlier configuration of this process: its status row goes on being written, not
+    /// connected, after it leaves the configuration, so the counters (a kept message lost with its reader as it
+    /// left) always reach the database, and the clean stop's last status too, even once no connection is left
+    /// (REVIEW-followups-5 F5-2).
+    reported: std::collections::BTreeSet<uuid::Uuid>,
 }
 
 fn now_s() -> i64 {
@@ -448,7 +454,7 @@ impl Writer {
             self.counter_base = Some(counters);
         }
         let cfg = Arc::new(cfg);
-        self.cfg = Some(cfg.clone());
+        self.adopt(cfg.clone());
         self.start_listener().await;
         self.shared.ready.store(true, Ordering::SeqCst);
         self.shared.last_db_ok.store(now_s(), Ordering::SeqCst);
@@ -530,6 +536,16 @@ impl Writer {
         status
     }
 
+    /// The configuration this writer runs on from now; the connections of the one before stay reported (`reported`).
+    fn adopt(&mut self, cfg: Arc<Config>) {
+        if let Some(old) = &self.cfg {
+            self.reported.extend(old.connections.keys().copied());
+        }
+        self.cfg = Some(cfg);
+    }
+
+    /// A row per connection of the configuration, and per one that left it since this process started (not connected),
+    /// each with the process's counters.
     fn status(&self, connected_override: Option<bool>) -> Vec<Status> {
         let Some(cfg) = &self.cfg else { return Vec::new() };
         let map = match self.shared.connected.lock() {
@@ -539,11 +555,13 @@ impl Writer {
         let depth = i32::try_from(self.shared.queue_depth.load(Ordering::SeqCst)).unwrap_or(i32::MAX);
         let base = self.counter_base.unwrap_or_default();
         let count = |n: &AtomicU64| i64::try_from(n.load(Ordering::SeqCst)).unwrap_or(i64::MAX);
-        cfg.connections
-            .keys()
+        let ids: std::collections::BTreeSet<uuid::Uuid> =
+            cfg.connections.keys().chain(self.reported.iter()).copied().collect();
+        ids.into_iter()
             .map(|id| Status {
-                connection_id: *id,
-                connected: connected_override.unwrap_or_else(|| map.get(id).copied().unwrap_or(false)),
+                connection_id: id,
+                connected: cfg.connections.contains_key(&id)
+                    && connected_override.unwrap_or_else(|| map.get(&id).copied().unwrap_or(false)),
                 queue_depth: depth.max(0),
                 version: self.settings.version.clone(),
                 qos0_dropped: base.qos0_dropped.saturating_add(count(&self.shared.qos0_dropped)),
@@ -677,7 +695,7 @@ impl Writer {
         }
         let cfg = Arc::new(cfg);
         tracing::info!(epoch = cfg.contract.config_epoch, channels = cfg.channel_nos().len(), "configuration reloaded");
-        self.cfg = Some(cfg.clone());
+        self.adopt(cfg.clone());
         self.emit(Event::ConfigChanged(cfg));
         true
     }
@@ -904,6 +922,7 @@ mod tests {
             counter_base: None,
             notices: None,
             stale_kept: 0,
+            reported: std::collections::BTreeSet::new(),
         }
     }
 

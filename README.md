@@ -7284,8 +7284,8 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   again says the first press made the copy. A leave decided already says so, never a bare 403
   (`hr.services.AlreadyDecided`). An edit crossed by the person's own earlier save (one they stopped after it reached the
   server) is recognised when none of the record's version steps since its form's version is anyone else's (the
-  activity log's entries of that record; a step that logged nothing there, a placement or a save of nothing, is no one
-  else's), and the form says whether this sending holds what the page showed for the stored record: then "Already saved", else their earlier save was recorded and this one
+  activity log's entries of that record: every step leaves one there, since an edit that changes nothing steps no
+  version and a person's placement saved alone is logged on the person too), and the form says whether this sending holds what the page showed for the stored record: then "Already saved", else their earlier save was recorded and this one
   was not; someone else's change in between is someone else's (`UpdateView.crossed`, `resent_unchanged`,
   `own_changes_since`). The browser tests type and press as people do (typed keys, not a script's value; held
   150 ms, dragged off the button, a tap in a phone's order, Esc while a draft really loads), in Chrome and in Firefox,

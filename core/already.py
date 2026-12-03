@@ -48,7 +48,7 @@ BOOKKEEPING = frozenset({'token', 'entry_key', 'version', 'DELETE', 'ORDER', 'TO
                          'MIN_NUM_FORMS', 'MAX_NUM_FORMS'})
 # The text fields kept as typed (named back in the warning), each a code or a number typed as text, by name: every other
 # text field of a sending is kept as a digest (core.tests_already holds each name to a field of a sending's form).
-CLEAR = frozenset({'lot_number', 'reference', 'supplier_batch_ref', 'size_class', 'currency'})
+CLEAR = frozenset({'lot_number', 'reference', 'supplier_batch_ref', 'size_class', 'currency', 'prescription_ref'})
 # What a round's sample keeps beside its own row: the round it was part of (its form's token).
 ROUND = '__round'
 
@@ -278,8 +278,8 @@ def answer(request, already, *forms_, back, shown_at, keys=None):
 def page(request, key):
     """The record a sending's key made, as recorded (core:recorded, linked from `answer`): what its activity-log entry
     says it recorded, and whether it was voided since. For a person who may record records of its kind (its model's own
-    add right, review D7-4), and for the person who recorded it (an opening balance is a stock operation recorded under
-    another right); a person who may void it (its model's delete right) is led to its void (the page `void` names, its
+    add right, review D7-4), and for the person who recorded it while they may read such records (an opening balance is a
+    stock operation recorded under another right; R8-5); a person who may void it (its model's delete right) is led to its void (the page `void` names, its
     address checked), anyone else is told to ask someone who may (review D6-3). The key is the link's capability: only
     the person who sent the form is ever shown it (the flash of their second sending)."""
     from django.apps import apps
@@ -305,7 +305,9 @@ def page(request, key):
     # its own entries only: another table's row of the same number is another record (review D7-4)
     created = (AuditLog.objects.filter(entity_type__in=audit.entity_types(model), entity_id=str(record.pk),
                                        action=AuditLog.Action.CREATE).order_by('created_at').first())
-    recorder = created is not None and created.user_id == request.user.pk
+    # its recorder, while they may still read such records (review R8-5)
+    recorder = (created is not None and created.user_id == request.user.pk
+                and request.user.has_perm(f'{meta.app_label}.view_{meta.model_name}'))
     if not request.user.has_perm(f'{meta.app_label}.add_{meta.model_name}') and not recorder:
         raise PermissionDenied
     back = request.GET.get('next', '')

@@ -278,8 +278,8 @@ def answer(request, already, *forms_, back, shown_at, keys=None):
 def page(request, key):
     """The record a sending's key made, as recorded (core:recorded, linked from `answer`): what its activity-log entry
     says it recorded, and whether it was voided since. For a person who may record records of its kind (its model's own
-    add right, review D7-4), and for the person who recorded it while they may read such records (an opening balance is a
-    stock operation recorded under another right; R8-5); a person who may void it (its model's delete right) is led to its void (the page `void` names, its
+    add right, review D7-4), and for the person who recorded it while they may read such records and for the days its
+    sending's values are kept (an opening balance is a stock operation recorded under another right; R8-5, R9-3); a person who may void it (its model's delete right) is led to its void (the page `void` names, its
     address checked), anyone else is told to ask someone who may (review D6-3). The key is the link's capability: only
     the person who sent the form is ever shown it (the flash of their second sending)."""
     from django.apps import apps
@@ -305,9 +305,13 @@ def page(request, key):
     # its own entries only: another table's row of the same number is another record (review D7-4)
     created = (AuditLog.objects.filter(entity_type__in=audit.entity_types(model), entity_id=str(record.pk),
                                        action=AuditLog.Action.CREATE).order_by('created_at').first())
-    # its recorder, while they may still read such records (review R8-5)
+    # its recorder, while they may still read such records (review R8-5) and no longer than a sending's values are kept
+    # (ENTRY_KEY_SENT_DAYS: the days a second sending comes in; R9-3)
+    from django.conf import settings
+    from django.utils import timezone
     recorder = (created is not None and created.user_id == request.user.pk
-                and request.user.has_perm(f'{meta.app_label}.view_{meta.model_name}'))
+                and request.user.has_perm(f'{meta.app_label}.view_{meta.model_name}')
+                and entry.created_at >= timezone.now() - datetime.timedelta(days=settings.ENTRY_KEY_SENT_DAYS))
     if not request.user.has_perm(f'{meta.app_label}.add_{meta.model_name}') and not recorder:
         raise PermissionDenied
     back = request.GET.get('next', '')

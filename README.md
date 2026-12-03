@@ -7288,10 +7288,14 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   again says the first press made the copy. A leave decided already says so, never a bare 403
   (`hr.services.AlreadyDecided`). An edit crossed by the person's own earlier save (one they stopped after it reached the
   server) is recognised when none of the record's version steps since its form's version is anyone else's (the
-  activity log's entries of that record: every step leaves one there, since an edit that changes nothing steps no
-  version and a person's placement saved alone is logged on the person too), and the form says whether this sending holds what the page showed for the stored record: then "Already saved", else their earlier save was recorded and this one
-  was not; someone else's change in between is someone else's (`UpdateView.crossed`, `resent_unchanged`,
-  `own_changes_since`). The browser tests type and press as people do (typed keys, not a script's value; held
+  activity log's entries of that record), and the form says whether this sending holds what the page showed for the
+  stored record (the fields its tabs draw; a list of links compared as text): then "Already saved", else their earlier
+  save was recorded and this one was not; someone else's change in between is someone else's (`UpdateView.crossed`,
+  `resent_unchanged`, `own_changes_since`). An edit page's save writes nothing when nothing changed, whether the tab or
+  its service writes the record (a person, a leave request, a punch, a planned day), so its steps leave their entries
+  (`core.tests_noop_edits` walks every edit page), and a person's placement saved alone is logged on the person too.
+  Open: a version a service steps from another page (the roster's week, a leave's correction) may still step without an
+  entry on the record; there an own resend can still read as someone else's change, the safe side. The browser tests type and press as people do (typed keys, not a script's value; held
   150 ms, dragged off the button, a tap in a phone's order, Esc while a draft really loads), in Chrome and in Firefox,
   where the harness first proves it drafts (Playwright's fill sets a value by script there, which Gecko never takes for
   the person's change, so a filled field sent no draft and the Firefox tests could not fail). The gate's edges (the press

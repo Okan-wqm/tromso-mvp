@@ -52,6 +52,9 @@ class ClearCause(models.TextChoices):
     UNIT_REMOVED = 'unit_removed', _('The unit was removed')
     MERGED = 'merged', _('Merged into the unit’s one alarm of that level')
     DEVICE_REMOVED = 'device_removed', _('The device was removed or deactivated')
+    # A unit that looked continuously salted: its water origin set to salt added, or its water type to sea or brackish
+    # (alarms/sources.py `_salted_subjects`; review 11 of water-salinity-followups, R11-5).
+    WATER_ORIGIN_SET = 'water_origin_set', _('The unit’s water origin was set')
 
 
 class Outcome(models.TextChoices):

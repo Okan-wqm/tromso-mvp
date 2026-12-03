@@ -70,20 +70,26 @@ BASIS_ONLY = _('at least: the safe-side basis')
 NO_TEMPERATURE_AT_ITS_TIME = _('no temperature is fresh at its time')
 
 
-def salinity_not_assumed(days, salted=(), unsalted=()):
+def salinity_not_assumed(days, salted=(), unsalted=(), unstated=()):
     """Why a value that needs a salinity is refused where none was measured and none is assumed (read.assumed_salinity):
     the words after "cannot be evaluated:", naming the units of its water salt was added to (review 2 of
-    water-owner-keys, R2-7), so a person knows why a fresh-water unit takes no 0; and, for a salted unit of a loop
-    whose salinity does not serve it, the units with none added that keep it off (review 5, R5-5)."""
+    water-owner-keys, R2-7), so a person knows why a fresh-water unit takes no 0; for a salted unit of a loop whose
+    salinity does not serve it, the units with none added that keep it off (review 5, R5-5); and the systems whose
+    water flow is not stated, where stating it (flow-through) would keep the salt in its tank (review 6, N5)."""
     if salted and unsalted:
-        return _('no salinity was measured here in the %(days)d days before, and the loop’s salinity does not serve '
+        said = _('no salinity was measured here in the %(days)d days before, and the loop’s salinity does not serve '
                  'it: salt was added to %(units)s in this water but not to %(others)s; measure the salinity here') % {
             'days': days, 'units': ', '.join(salted), 'others': ', '.join(unsalted)}
-    if salted:
-        return _('no salinity was measured here in the %(days)d days before, and none is assumed: salt was added to '
+    elif salted:
+        said = _('no salinity was measured here in the %(days)d days before, and none is assumed: salt was added to '
                  '%(units)s in this water; measure the salinity') % {'days': days, 'units': ', '.join(salted)}
-    return _('no salinity was measured here in the %(days)d days before and none is assumed; measure the salinity') % {
-        'days': days}
+    else:
+        return _('no salinity was measured here in the %(days)d days before and none is assumed; measure the '
+                 'salinity') % {'days': days}
+    if unstated:
+        said = _('%(said)s, or state the water flow of %(systems)s: salt counts as reaching every unit of a system '
+                 'whose water flow is not stated') % {'said': said, 'systems': ', '.join(unstated)}
+    return said
 
 
 def judged_within(bounds, decimals, unit):
@@ -112,6 +118,40 @@ def salinity_needed(salted=()):
                  '%(units)s in this water; the oxygen’s other unit is worked out with it.') % {'units': ', '.join(salted)}
     return _('Type the measured salinity: none is fresh here at that time and none is assumed for this water (sea or '
              'brackish water, or salt added to it), and the oxygen’s other unit is worked out with it.')
+
+
+# What a fresh-water unit's value worked out with the salinity its own conductivity proves says (read.CONDUCTIVITY_SAYS_SALT;
+# review 6 of water-owner-keys, R6-1): the fresh water's 0 is not assumed, and the unit's water origin is to be set.
+CONDUCTIVITY_SAYS_SALT = _('The conductivity says salt in this unit marked fresh water: a bath is a treatment and is '
+                           'not counted; if salt is added continuously, set the unit’s water origin.')
+
+# The alarm of a unit marked fresh water whose own conductivity keeps proving salt (alarms/sources.py
+# `_salted_subjects`; the owner's decision of 2026-12-02, review 10 of water-salinity-followups, R10-2): never a value.
+LOOKS_SALTED = _('This unit looks continuously salted; if salt is added continuously, set its water origin (a bath is a '
+                 'treatment and is not counted); a salt-free conductivity measured here ends this warning.')
+
+# What a value worked out with a measured salinity says where the place's own conductivity disagrees with it (read
+# Context.disagrees; review 8 of water-salinity-followups, R8-2): a data-quality note, never a change of value.
+SALINITY_CONDUCTIVITY_DISAGREE = _('The salinity and the conductivity measured here disagree: check both.')
+
+
+# What a value whose salinity is not known says where the conductivity measured with it lies beyond PSS-78's range
+# (42 ‰: read.BEYOND_PSS78; review 7 of water-owner-keys, N4).
+CONDUCTIVITY_BEYOND_PSS78 = _('the conductivity measured here is beyond the range of PSS-78 (more than 42 ‰), so no '
+                              'salinity is worked out from it; measure the salinity')
+
+
+def conductivity_maybe_uncompensated(ratio):
+    """A conductivity probe's value beside a typed one (read._say_if_uncompensated; review 7, R7-5): a data-quality note."""
+    return _('The probe’s conductivity is %(ratio)s× the one typed at this point, as an uncompensated one would be at '
+             'this temperature: check that the probe sends its value compensated to 25 °C.') % {
+        'ratio': number_format(ratio, 2)}
+
+
+def typed_conductivity_maybe_uncompensated(ratio):
+    """A typed conductivity beside a probe's (read._say_if_uncompensated; review 8, R8-3): a data-quality note."""
+    return _('The conductivity typed at this point is %(ratio)s× the probe’s, as an uncompensated one would be at this '
+             'temperature: check that the typed value is compensated to 25 °C.') % {'ratio': number_format(ratio, 2)}
 
 
 def salinity_from_conductivity(salinity):

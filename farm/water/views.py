@@ -31,7 +31,7 @@ from django.utils import formats, timezone
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext as _, ngettext
 
-from core import navigation, ui
+from core import already, navigation, ui
 from core.crud import done, render_page
 from core.dates import on_clock, on_clock_or_earlier, read_day, read_moment
 from core.widgets import EXAMPLE
@@ -764,9 +764,10 @@ def record_sample(request):
         form = WaterSampleForm(request.POST, owner=place.owner, point=point, limits=limits)
         if form.is_valid():
             try:
-                sample = form.save(request.user)
-            except AlreadyRecorded:
-                return done(request, back)
+                with already.sending(form):
+                    sample = form.save(request.user)
+            except AlreadyRecorded as recorded:
+                return already.answer(request, recorded, form, back=back, shown_at='farm:water_void')
             except ValidationError as error:
                 form.add_service_error(error)
             else:
@@ -807,15 +808,20 @@ def record_round(request):
         if valid:
             entered = [row for row in rows if row.entered()]
             try:
-                samples = services.record_round(
-                    request.user, measured_at=header.cleaned_data['measured_at'],
-                    source=header.cleaned_data['source'], token=header.cleaned_data['token'],
-                    withdrawal_ack=header.cleaned_data['withdrawal_ack'],
-                    rows=[(row.point, row.entered(), row.cleaned_data['notes']) for row in entered],
-                    require_basis=True, ph_scale=header.cleaned_data.get('ph_scale') or services.NBS,
-                    phosphate_unit=header.cleaned_data.get('phosphate_unit') or services.AS_P)
-            except AlreadyRecorded:
-                return done(request, context['back_url'])
+                # each sample's key keeps its own row, the first also the header (review D6-5)
+                token = header.cleaned_data['token']
+                with already.sending(header, parts={services.row_key(token, row.point): row for row in rows if row.entered()},
+                                     round_key=token):
+                    samples = services.record_round(
+                        request.user, measured_at=header.cleaned_data['measured_at'],
+                        source=header.cleaned_data['source'], token=header.cleaned_data['token'],
+                        withdrawal_ack=header.cleaned_data['withdrawal_ack'],
+                        rows=[(row.point, row.entered(), row.cleaned_data['notes']) for row in entered],
+                        require_basis=True, ph_scale=header.cleaned_data.get('ph_scale') or services.NBS,
+                        phosphate_unit=header.cleaned_data.get('phosphate_unit') or services.AS_P)
+            except AlreadyRecorded as recorded:
+                return already.answer(request, recorded, header, rows, back=context['back_url'], shown_at='farm:water_void',
+                                      keys=[services.row_key(header.cleaned_data['token'], row.point) for row in rows])
             except ValidationError as error:
                 _round_errors(error, header, entered)
             else:

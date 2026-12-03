@@ -25,7 +25,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext, pgettext
 
-from core import dialogs, navigation
+from core import already, dialogs, navigation
 from core.ui import is_next
 from core.crud import DRAFT, done, render_page
 from core.platform import correction_window_days
@@ -306,9 +306,11 @@ def stock_input(request):
         lines = _lines(form, rows)
         if lines is not None:
             try:
-                operation = form.save(request.user, lines)
+                with already.sending(form, rows):
+                    operation = form.save(request.user, lines)
             except AlreadyRecorded as recorded:
-                return done(request, _back(request, _first_unit(recorded.operation)))
+                return already.answer(request, recorded, form, rows, back=_back(request, _first_unit(recorded.operation)),
+                                      shown_at='farm:stock_void')
             except ValidationError as error:
                 form.add_service_error(error)
             else:
@@ -477,9 +479,10 @@ def record_operation(request, pk, kind):
         valid = form.is_valid() & (rows is None or rows.is_valid())
         if valid:
             try:
-                operation = form.save(request.user, kept_rows(rows) if rows is not None else None)
-            except AlreadyRecorded:
-                return done(request, _back(request, unit))
+                with already.sending(form, rows):
+                    operation = form.save(request.user, kept_rows(rows) if rows is not None else None)
+            except AlreadyRecorded as recorded:
+                return already.answer(request, recorded, form, rows, back=_back(request, unit), shown_at='farm:stock_void')
             except ValidationError as error:
                 form.add_service_error(error)
             else:

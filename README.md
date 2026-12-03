@@ -7274,10 +7274,28 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   body's controls take no typing, never a submit button or Cancel, the submit stays on, and a polite status line after
   the buttons says "Updating…" (a dialog's `updating`); they open again only when no draft load is pending: a page back
   from history, or Esc, which stops the load first. Esc also stops a save; then an alert says it may already be recorded
-  and to check the list before saving again (a dialog's `stopped`), and a create's one-time token (the dialogs' `token`,
-  farm.stock.services AlreadyRecorded) records a second press once anyway. The browser tests press as people do (held
-  150 ms, dragged off the button, a tap in a phone's order, Esc while a draft really loads), and each part of the gate
-  is pinned by a mutation that turns its test red. The classic dialog stays for an X-Modal request, where the
+  and to check the list before saving again (`stopped`: a dialog's, a record page's, and through `FormWords` every form
+  of the page's panels). A create's one-time token (the dialogs' `token`) records a second sending once, and the second
+  sending is told what happened (`core.already`, one answer for every create service that raises `AlreadyRecorded`, and
+  for an experiment's copy): the view sends its forms inside `already.sending`, which keeps what they held with the
+  record's key (`EntryKey.sent`: people's words, a name or a note, only as a digest of the module's own; codes and
+  numbers as typed; a round's sample its own row; masked in the database viewer; cleared after `ENTRY_KEY_SENT_DAYS`,
+  30, by the daily `clear_kept_sendings`); the same values again say "Already recorded; nothing more was saved", other
+  values (a weight corrected before Save was pressed again) a warning that names the recorded values and that the change
+  was NOT saved, a record voided since that it was; each links to the record as recorded (`core:recorded`, for whoever may
+  record such records: its void for whoever may void it, who to ask for anyone else). A card template's copy button sent
+  again says the first press made the copy. A leave decided already says so, never a bare 403
+  (`hr.services.AlreadyDecided`). An edit crossed by the person's own earlier save (one they stopped after it reached the
+  server) is recognised when every change since its form's version is theirs (the activity log), and the form itself
+  says whether this sending holds what is stored: then "Already saved", else their earlier save was recorded and this one
+  was not; someone else's change in between is someone else's (`UpdateView.crossed`, `resent_unchanged`,
+  `own_changes_since`). The browser tests type and press as people do (typed keys, not a script's value; held
+  150 ms, dragged off the button, a tap in a phone's order, Esc while a draft really loads), in Chrome and in Firefox,
+  where the harness first proves it drafts (Playwright's fill sets a value by script there, which Gecko never takes for
+  the person's change, so a filled field sent no draft and the Firefox tests could not fail). The gate's edges (the press
+  mark, a held draft sent, a pointer cancelled, Enter's keyup and its one-second fallback, an Enter that composes, the
+  primary button, a new press not ended by an old fallback, `window.stop()`, the 300 ms of a released pointer) are each
+  pinned by a mutation that turns its subtest red. The classic dialog stays for an X-Modal request, where the
   dialog has no form (a unit without fish to record, an experiment no longer a draft), and for a form or rows with a
   widget the island does not draw (one check in `core.dialogs.page`, before any builder). In the new look no link opens the classic dialog:
   `frontend/components.ts` does not set it up at all when the page is `data-ui="next"`, so a classic `data-modal` link
@@ -8155,6 +8173,7 @@ under the wrong kind, fails.
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
 | `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs (`deploy/web/jobs.sh`, the compose service `jobs`), every hour (the pages only read and say when it is behind) |
 | `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings) | The server's jobs, once a day |
+| `clear_kept_sendings` | core | product | Clears what create forms held (`entry_keys.sent`, core.already) for sendings older than `ENTRY_KEY_SENT_DAYS` (30); the keys stay | The server's jobs, once a day |
 | `ack_kept_loss` | sensors | product | Acknowledges the messages lost while only the ingest held them, up to its total now, by a named person with Connections: Edit (logged): the heartbeat's kept-loss check (or, without one, the heartbeat) fails and the Sensors overview's tile is critical until a loss is acknowledged; refused when nothing new was lost | An operator, once the gap in the readings is looked at (or the page the Sensors overview's tile leads to) |
 | `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); with `--too-old MINUTES` the devices whose messages were refused as too old lately (exit 1 when any); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
 | `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | The server's jobs, every minute; an operator after the sensors configuration changed (the broker reloads the files) |

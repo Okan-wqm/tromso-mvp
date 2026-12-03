@@ -3955,6 +3955,15 @@ msgstr "Tillatt tidsavvik fremover (sekunder)"
 msgid "Allows"
 msgstr "Tillater"
 
+msgid "Already recorded; nothing more was saved."
+msgstr "Allerede registrert; ingenting mer ble lagret."
+
+msgid "Already recorded; nothing more was saved. Check that it holds what you meant."
+msgstr "Allerede registrert; ingenting mer ble lagret. Sjekk at registreringen er slik du mente."
+
+msgid "Already saved; nothing more was saved."
+msgstr "Allerede lagret; ingenting mer ble lagret."
+
 msgid "Also list"
 msgstr "List også"
 
@@ -12501,6 +12510,9 @@ msgstr "Åpne det store kortet ved siden av oversikten"
 msgid "Open the draft"
 msgstr "Åpne utkastet"
 
+msgid "Open the record"
+msgstr "Åpne registreringen"
+
 msgid "Open this link to set a new password:"
 msgstr "Åpne denne lenken for å velge nytt passord:"
 
@@ -13789,8 +13801,16 @@ msgstr "Registrert"
 msgid "Recorded by"
 msgstr "Registrert av"
 
+#, python-format
+msgid "Recorded by %(by)s at %(when)s."
+msgstr "Registrert av %(by)s %(when)s."
+
 msgid "Recorded on the health event before notices existed: only the time it was told is kept."
 msgstr "Registrert på helsehendelsen før varsler fantes: bare tidspunktet det ble meldt, er beholdt."
+
+#, python-format
+msgid "Recorded: %(record)s"
+msgstr "Registrert: %(record)s"
 
 msgid "Records"
 msgstr "Registreringer"
@@ -14178,6 +14198,10 @@ msgstr "Rund vekt det kan ta imot per dag, i tonn."
 
 msgid "Row"
 msgstr "Rad"
+
+#, python-format
+msgid "Row %(number)d, %(field)s"
+msgstr "Rad %(number)d, %(field)s"
 
 msgid "Rows"
 msgstr "Rader"
@@ -16020,6 +16044,9 @@ msgid ""
 msgstr ""
 "Kontoen personen logger inn med. Navnet er da kontoens; la den stå tom for noen som aldri logger "
 "inn (en student, en gjesteforsker)."
+
+msgid "The activity log has no entry of what was recorded."
+msgstr "Aktivitetsloggen har ingen oppføring av det som ble registrert."
 
 msgid "The address for orders and questions; contact persons have their own below."
 msgstr "Adressen for bestillinger og spørsmål; kontaktpersonene har sine egne nedenfor."
@@ -18385,6 +18412,9 @@ msgstr "Denne fiskegruppen har allerede en produksjonsplan."
 msgid "This batch has been voided."
 msgstr "Denne gruppen er annullert."
 
+msgid "This copy was made by the first press of the button; nothing more was made."
+msgstr "Denne kopien ble laget ved første trykk på knappen; ingenting mer ble laget."
+
 msgid "This day is already a holiday for this site."
 msgstr "Denne dagen er allerede en fridag for denne lokaliteten."
 
@@ -18541,6 +18571,9 @@ msgstr "Denne produksjonsavdelingen ligger ikke på lokaliteten."
 msgid "This quantity has its default rule already."
 msgstr "Denne parameteren har allerede sin standardregel."
 
+msgid "This record has been voided since. To record it again, use a new form."
+msgstr "Denne registreringen er annullert siden. Bruk et nytt skjema for å registrere den på nytt."
+
 msgid "This removes it permanently. The activity log keeps a record that it was deleted."
 msgstr "Dette fjerner den permanent. Aktivitetsloggen beholder en oppføring om at den ble slettet."
 
@@ -18552,6 +18585,16 @@ msgstr "Denne rapporten er allerede startet for denne perioden: åpne den fra li
 
 msgid "This report is closed already."
 msgstr "Denne rapporten er allerede lukket."
+
+#, python-format
+msgid "This request is no longer pending (%(status)s); nothing was saved."
+msgstr "Denne søknaden venter ikke lenger (%(status)s); ingenting ble lagret."
+
+msgid "This request was already approved; nothing more was saved."
+msgstr "Denne søknaden er allerede godkjent; ingenting mer ble lagret."
+
+msgid "This request was already rejected; nothing more was saved."
+msgstr "Denne søknaden er allerede avslått; ingenting mer ble lagret."
 
 msgid "This role already holds this part."
 msgstr "Denne rollen har allerede denne delen."
@@ -18638,6 +18681,21 @@ msgstr "Denne enheten har ingen fisk nå: velg fiskegruppen som sto i den på da
 
 msgid "This unit is booked to another experiment on some of these days."
 msgstr "Dette karet er booket til et annet forsøk noen av disse dagene."
+
+#, python-format
+msgid ""
+"This was already recorded with %(values)s; your change was NOT saved. Open the record to correct "
+"it."
+msgstr ""
+"Dette var allerede registrert med %(values)s; endringen din ble IKKE lagret. Åpne registreringen "
+"for å rette den."
+
+msgid ""
+"This was recorded before and has been voided since; nothing was saved. Record it again with a new"
+" form."
+msgstr ""
+"Dette ble registrert før og er annullert siden; ingenting ble lagret. Registrer det på nytt med "
+"et nytt skjema."
 
 msgid "Three letters, e.g. NOK."
 msgstr "Tre bokstaver, f.eks. NOK."
@@ -18748,6 +18806,14 @@ msgstr "Til %(facility)s"
 
 msgid "To Fiskeridirektoratet; the form is not saved"
 msgstr "Til Fiskeridirektoratet; skjemaet er ikke lagret"
+
+msgid "To correct it, ask someone who may void records to void it; then record it again."
+msgstr ""
+"For å rette den, be noen som kan annullere registreringer om å annullere den; registrer den så på"
+" nytt."
+
+msgid "To correct it, void it and record it again."
+msgstr "For å rette den, annuller den og registrer den på nytt."
 
 msgid "To fix before it can start"
 msgstr "Må rettes før det kan starte"
@@ -19263,6 +19329,9 @@ msgstr "Annuller fôring"
 
 msgid "Void health event"
 msgstr "Annuller helsehendelse"
+
+msgid "Void it"
+msgstr "Annuller den"
 
 msgid "Void operation"
 msgstr "Annuller operasjon"
@@ -20306,6 +20375,16 @@ msgstr ""
 " regnes som en glemt utstempling. Be lederen din, eller den som fører oppmøte for deg, lukke den "
 "på Oppmøte-siden med tidspunktet du faktisk gikk; da kan du stemple inn igjen."
 
+#. Translators: %(name)s is the kind of record in lower case (e.g. site).
+#, python-format
+msgid ""
+"Your earlier save of this %(name)s was recorded (a save you stopped may still have reached the "
+"server), so this one was not. The form now shows what is saved; make your changes again."
+msgstr ""
+"Din tidligere lagring av posten (%(name)s) ble registrert (en lagring du stoppet kan likevel ha "
+"nådd serveren), så denne ble ikke lagret. Skjemaet viser nå det som er lagret; gjør endringene "
+"dine på nytt."
+
 msgid "Your farm console account: set your password"
 msgstr "Kontoen din i driftskonsollen: velg passord"
 
@@ -20534,6 +20613,9 @@ msgstr "og %(count)s til: alle rapporter"
 #, python-format
 msgid "and %(kilos)s to the cleaner fish"
 msgstr "og %(kilos)s til rensefisken"
+
+msgid "another text"
+msgstr "en annen tekst"
 
 msgid "as P (PO₄-P): mg/L of phosphorus"
 msgstr "som P (PO₄-P): mg/L fosfor"
@@ -21843,6 +21925,9 @@ msgstr "nås ikke ved noen pH"
 
 msgid "not reached in the chart's range (4 to 12.5)"
 msgstr "nås ikke i diagrammets område (4 til 12,5)"
+
+msgid "nothing"
+msgstr "ingenting"
 
 msgid "now"
 msgstr "nå"

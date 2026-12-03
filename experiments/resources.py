@@ -19,9 +19,9 @@ from django.urls import path, reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, pgettext_lazy
 
-from core import dialogs, formpanels, listprops as L, sealing as core_sealing
+from core import already, dialogs, formpanels, listprops as L, sealing as core_sealing
 from core.crud import DRAFT, Resource, ResourceView, RowList, UpdateView, done, filter_by, is_modal, render_page
-from core.models import AccessEvent
+from core.models import AccessEvent, EntryKey
 from core.people import person_name
 from core.ui import is_next
 from core.widgets import DayInput
@@ -611,8 +611,14 @@ class ExperimentCopyView(ResourceView):
         form = CopyForm(request.POST)
         if form.is_valid():
             data = form.cleaned_data
+            first = EntryKey.record_of(data['token'], Experiment) if data['token'] else None
+            if first is not None:
+                # the same form sent again: its first sending made the copy, and what this one says is not used: said,
+                # with what the first one was sent with (core.already, review D6-6)
+                return already.answer(request, already.AlreadyRecorded(first), form,
+                                      back=reverse(r.url_name('edit'), args=[first.pk]), shown_at=r.url_name('delete'))
             try:
-                with transaction.atomic():
+                with transaction.atomic(), already.sending(form):
                     new = services.copy(request.user, source, data['name'], data['starts_on'],
                                         data['kind'] == CopyForm.TEMPLATE, data['token'])
                     if not new.members.exists():            # a form sent twice finds the copy it made, with its lead

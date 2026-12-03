@@ -45,7 +45,10 @@ VIEWER = Viewer(
             'sensors_dead_letter': ('payload',),
             # What a kept row was (core.versions): the rows of a sealed unit's records too, which the viewer's grid,
             # not being their manager, would show past the seal. Each row's values now are on its own table.
-            'core_row_versions': ('data',)},
+            'core_row_versions': ('data',),
+            # What a create form held when it was sent (core.already): digests of what people wrote, kept with the
+            # form's key for ENTRY_KEY_SENT_DAYS; read only to answer the same form sent again (review D6-4).
+            'entry_keys': ('sent',)},
     # One line per table where the model's docstring does not say it in the project's words.
     descriptions={
         'employees': _('The people of the company for HR: number, name (or the account that names them), type and the '

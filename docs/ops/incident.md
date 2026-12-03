@@ -45,11 +45,12 @@ and the temporary admin deactivated. A break-glass key found in daily use is an 
       messages wait to be written, or says its status unknown: those messages are their only copy. To stop it for an
       upgrade, wait until the line says `no kept message waiting to be written` (the ingest reporting), or `no status
       from the ingest for N min, none waiting at its last` (no connection reports, said only while the ingest is
-      healthy: nothing it kept waits). When it says the ingest `has not reported for N min (M waited then)`, the
-      ingest is down or hangs: they are lost if it was stopped or died (its next start counts them), written only if a
-      hung one recovers. Its health (above) and `dc logs ingest` say which; a hung one that does not recover is
-      restarted (`dc restart ingest`), and its start counts what it kept as lost (the `kept loss:` line then, to be
-      acknowledged as above).
+      healthy: nothing it kept waits). When it says the ingest `has not reported for N min (M waited then)`, M 0 or
+      more (an hour on, the "status unknown, do not stop or restart" warning gives way to it), the ingest is down or
+      hangs: they are lost if it was stopped or died (its next start counts them), written only if a hung one
+      recovers. Its health (above) and `dc logs ingest` say which; a stopped one is started (`dc up -d ingest`), a hung
+      one that does not recover is restarted (`dc restart ingest`), and its start counts what it kept as lost (the
+      `kept loss:` line then, to be acknowledged as above).
 - [ ] Backups: `dc exec backup sh /usr/local/lib/balik-backup/agent.sh health`, `... snapshots`.
 - [ ] The activity log (Company › Administration › Activity log): who did what, since when.
 

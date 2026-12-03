@@ -43,11 +43,13 @@ It has up to three checks there:
   `HEARTBEAT_REQUIRE_KEPT_LOSS_CHECK=1`, set at go-live), `set`, or why it is no check of its own, as a failure of the
   main check: one of the two addresses alone, or an address that names the main check (a pasted uuid or Kuma token,
   told with or without `/fail`, an exit code or the query) or another check of its own (REVIEW-followups-4 F4-1), or a
-  failure address that is not one of its success address's check saying failure: `/fail` or an exit code 1-255 after
-  the uuid, or `status=down` (a success address pasted there would turn every failure into a success ping;
-  REVIEW-followups-5 F5-1). The main pair is checked the same way, as `main check:`; a wrong main pair is never sent a
-  failure, so its monitor alerts when the pings stop. Use the uuid form for every check: a slug and the uuid of one
-  check are not told apart.
+  failure address that is not one of its success address's check saying failure, in its own monitor's spelling:
+  healthchecks.io `/fail` or an exit code 1-255 after the uuid (a `status=` query means nothing there), Uptime Kuma
+  exactly `status=down` on its `/api/push/` path (no `/fail` there) (a success address pasted there would turn every
+  failure into a success ping; REVIEW-followups-5 F5-1, REVIEW-followups-6 F6-2). The main pair is checked the same
+  way, as `main check:`; a wrong main pair is never sent a failure, so its monitor alerts when the pings stop. Use the
+  uuid form for every check: a slug and the uuid of one check are not told apart, and an exit code is told only after
+  a uuid (a slug's `<key>/<slug>/1` is refused, loudly).
 - **the too-old readings' own check** (optional, recommended): readings refused as too old (a device whose clock went
   back) fail until a technician fixes the device, so they too may have a check of their own, `HEARTBEAT_TOO_OLD_URL`
   and `HEARTBEAT_TOO_OLD_FAIL_URL`, set up and checked as the kept loss's is (`too old check:`; none is an ok line).

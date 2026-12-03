@@ -83,22 +83,36 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
         cls.admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
         world(cls.admin, Client())
 
+    def edit_page(self, resource):
+        """(record, url, page) of the first record of the tab whose edit page the admin opens (a request no longer
+        pending, a person's own punch: not editable, the next one is tried), at the tab's own address or a mount's;
+        (None, why, None) when none."""
+        why = 'no versioned record'
+        records = list(resource.queryset().order_by('pk')[:25])
+        first = _first_record(resource)
+        for record in ([first] if first is not None else []) + [each for each in records if each != first]:
+            for mount in (None, *resource.mounts):
+                try:
+                    url = reverse(resource.url_name('edit', mount), args=[record.pk])
+                except NoReverseMatch:
+                    why = 'no edit address'
+                    continue
+                page = self.client.get(url)
+                if page.status_code == 200 and page.context and 'form' in page.context:
+                    return record, url, page
+                why = f'edit page {page.status_code}'
+        return None, why, None
+
     def test_every_edit_page_sent_back_as_drawn_steps_no_version_and_logs_nothing(self):
         self.client.force_login(self.admin)
-        checked, wrong = [], []
+        checked, wrong, skipped = [], [], {}
         for resource in Resource.registry:
-            if resource.form_class is None or not resource.allows('change') \
-                    or 'version' not in {field.name for field in resource.model._meta.fields}:
+            versioned = 'version' in {field.name for field in resource.model._meta.fields}
+            if resource.form_class is None or not resource.allows('change') or not versioned:
                 continue
-            record = _first_record(resource)
+            record, url, page = self.edit_page(resource)
             if record is None:
-                continue
-            try:
-                url = reverse(resource.url_name('edit'), args=[record.pk])
-            except NoReverseMatch:
-                continue
-            page = self.client.get(url)
-            if page.status_code != 200 or not page.context or 'form' not in page.context:
+                skipped[resource.__name__] = url
                 continue
             version, entries = record.version, AuditLog.objects.count()
             sent = self.client.post(url, as_drawn(page.context['form']))
@@ -110,7 +124,8 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
             elif record.version != version or AuditLog.objects.count() != entries:
                 wrong.append(f'{resource.__name__}: version {version} -> {record.version}, '
                              f'{AuditLog.objects.count() - entries} entries')
+        self.assertEqual(wrong, [], f'skipped: {skipped}')
         self.assertGreaterEqual(len(checked), 30, checked)
-        self.assertIn('LeaveRequestResource', checked)
-        self.assertIn('AttendanceRecordResource', checked)
-        self.assertEqual(wrong, [])
+        # the tabs whose service writes the record are walked too (review R9-1)
+        self.assertEqual({'EmployeeResource', 'LeaveRequestResource', 'AttendanceRecordResource',
+                          'ShiftAssignmentResource'} - set(checked), set(), f'skipped: {skipped}')

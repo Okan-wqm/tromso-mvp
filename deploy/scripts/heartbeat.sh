@@ -87,8 +87,13 @@ url_base() {  # url_base URL: without its query, the scheme and host in lower ca
     print tolower(substr($0, 1, i + 2 + j - 1)) substr(rest, j) }' | sed -E 's:/+$::'
 }
 check_of() { url_base "$1" | sed -E "s:/(fail|start|log)\$::; s:/($UUID)/[0-9]{1,3}\$:/\\1:"; }
-says_failure() {  # says_failure URL: `/fail` or an exit code 1-255 after a uuid (healthchecks.io), `status=down` (Kuma)
-  case "$1" in *'?status=down'|*'?status=down&'*|*'&status=down'|*'&status=down&'*) return 0 ;; esac
+# Each monitor's spelling of a failure holds on its own addresses only (REVIEW-followups-6 F6-2): healthchecks.io takes
+# no `status=` query (a GET there is a success ping), and an Uptime Kuma push path has no `/fail`.
+is_push() { case "$(url_base "$1")" in */api/push/*) return 0 ;; *) return 1 ;; esac; }
+says_failure() {  # says_failure URL: `status=down` on a Kuma push path; elsewhere `/fail` or an exit code after a uuid
+  if is_push "$1"; then
+    case "$1" in *'?status=down'|*'?status=down&'*|*'&status=down'|*'&status=down&'*) return 0 ;; *) return 1 ;; esac
+  fi
   case "$(url_base "$1")" in */fail) return 0 ;; esac
   code=$(url_base "$1" | sed -nE "s:.*/$UUID/([0-9]{1,3})\$:\\1:p")
   [ -n "$code" ] && [ "$code" -ge 1 ] && [ "$code" -le 255 ]
@@ -102,13 +107,11 @@ pair_wrong() {
     echo "$3 is not a failure address of $1's check"
   fi
 }
-# fail_ping URL: a failure, its body from stdin; an Uptime Kuma push address (a `status=` query) is asked by GET, the one
-# method before Kuma 2.0 (a POST there is a 404), and Kuma shows its `msg`, never a body (REVIEW-followups-5 F5-3)
+# fail_ping URL: a failure, its body from stdin; an Uptime Kuma push address is asked by GET, the one method before Kuma
+# 2.0 (a POST there is a 404), and Kuma shows its `msg`, never a body (REVIEW-followups-5 F5-3, F6-2: by its path)
 fail_ping() {
-  case "$1" in
-    *'?status='*|*'&status='*) cat > /dev/null; curl -fsS -m 10 --retry 3 -o /dev/null "$1" ;;
-    *) curl -fsS -m 10 --retry 3 -o /dev/null --data-binary @- "$1" ;;
-  esac
+  if is_push "$1"; then cat > /dev/null; curl -fsS -m 10 --retry 3 -o /dev/null "$1"
+  else curl -fsS -m 10 --retry 3 -o /dev/null --data-binary @- "$1"; fi
 }
 # The main check's pair: wrong, no failure is sent to it (it would be taken for a success), so its monitor alerts when
 # the pings stop.
@@ -349,7 +352,7 @@ else
   elif [ "$5" -gt 3600 ] && [ "$2" = 0 ] && [ "$ingest_healthy" = 1 ]; then
     ok "kept waiting: no status from the ingest for $(( $5 / 60 )) min, none waiting at its last: no connection" \
       "reports, nothing it kept waits"
-  elif [ "$5" -gt 3600 ] && [ "$2" -gt 0 ]; then
+  elif [ "$5" -gt 3600 ]; then             # 0 waited too: a hung ingest never reports again (REVIEW-followups-6 F6-1)
     ok "kept waiting: WARNING the ingest has not reported for $(( $5 / 60 )) min ($2 waited then): lost if it was" \
       "stopped or died (its next start counts them), written only if a hung ingest recovers (docs/ops/incident.md," \
       "the messages the ingest alone held)"

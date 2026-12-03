@@ -708,6 +708,8 @@ class TemperatureProfileTests(PlanTestCase):
         board = props_of(self.client.get(reverse('farm:meal_board'), {'ui': 'next'}).content.decode(), 'list-page')
         row = next(each for each in board['table']['rows'] if each['cells']['unit']['text'] == 'T-02')
         self.assertEqual(row['cells']['next']['alert'], {'kind': 'warning', 'text': 'stand-in temperature'})
+        # and under the unit's name, the one column a phone shows without a sideways scroll
+        self.assertEqual(row['cells']['unit']['alert'], {'kind': 'warning', 'text': 'stand-in temperature'})
         self.assertContains(self.client.get(reverse('farm:meal_board'), {'ui': 'classic'}), 'stand-in temperature')
         days = props_of(self.client.get(reverse('farm:feeding_records'), {'view': 'days', 'unit': self.t2.pk,
                                                                           'ui': 'next'}).content.decode(), 'list-page')

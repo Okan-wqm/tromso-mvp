@@ -180,7 +180,9 @@ def meal_board_props(request, context):
             actions.append(L.link(row['water_url'], str(words.RECORD_WATER_SAMPLE), 'droplet'))
         chips, sub = mix_chips(row['mixes'])
         chips_more, sub_more = placement_chips(row['placements'])
-        unit_cell = L.cell(unit.code, strong=True, chips=chips + chips_more, sub=[*sub, *sub_more, _department(unit)])
+        # a ration read at a stand-in temperature: said under the unit's name, seen on a phone too (REVIEW-5 P5-4)
+        unit_cell = L.cell(unit.code, strong=True, chips=chips + chips_more, sub=[*sub, *sub_more, _department(unit)],
+                           alert=L.chip('warning', _('stand-in temperature')) if row.get('stand_in') else None)
         fed = L.cell(feed_kg(day.fed_kg) if day else feed_kg(0), sub=[ngettext(
             '%(meals)s meal', '%(meals)s meals', day.meals_done) % {'meals': day.meals_done}] if day and day.feedings else ())
         for at, line in enumerate(row['lines']):

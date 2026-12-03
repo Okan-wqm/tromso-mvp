@@ -21,7 +21,7 @@
       {% for line in row.lines %}{% with share=line.share basis=line.share.end %}
       <tr>
         {% if forloop.first %}
-        <th scope="rowgroup" rowspan="{{ count }}" class="sticky-first"><span class="ui-code">{{ unit.code }}</span>{% include "farm/_size_mixes.html" with mixes=row.mixes %}{% if row.placements %}<span class="ui-sub">{% include "farm/_placements.html" with chips=row.placements %}</span>{% endif %}<span class="ui-sub">{{ unit.production_department.name }}{% if unit.production_department.site %}, {{ unit.production_department.site.name }}{% endif %}</span></th>
+        <th scope="rowgroup" rowspan="{{ count }}" class="sticky-first"><span class="ui-code">{{ unit.code }}</span>{% include "farm/_size_mixes.html" with mixes=row.mixes %}{% if row.placements %}<span class="ui-sub">{% include "farm/_placements.html" with chips=row.placements %}</span>{% endif %}<span class="ui-sub">{{ unit.production_department.name }}{% if unit.production_department.site %}, {{ unit.production_department.site.name }}{% endif %}</span>{% if row.stand_in %}<span class="ui-why warn-text">{% trans "stand-in temperature" %}</span>{% endif %}</th>
         {% endif %}
         {% if basis.cleaner_fish %}
         <td colspan="2"><span class="ui-sub">{{ fw.cleaner_fish_no_feeding_table_of_their }}</span></td>

@@ -63,7 +63,7 @@ const EXPECTED: Record<string, string[]> = {
   'farm.tests.test_harvest_pages_next': ['harvested-en', 'harvested-nb', 'harvested-tr', 'harvested-batch-en', 'plan-en',
     'targets-en', 'growth-plan-en'].map((name) => `harvest-${name}`),
   // the farm's operation dialogs opened as pages (farm/dialogs.py)
-  'farm.tests.test_farm_dialogs_next': ['feed', 'meal', 'feed-void', 'treat', 'last-day', 'treat-void', 'event-void', 'lice',
+  'farm.tests.test_farm_dialogs_next': ['feed', 'meal', 'meal-stand-in', 'feed-void', 'treat', 'last-day', 'treat-void', 'event-void', 'lice',
     'lice-void', 'harvest', 'transfer', 'stock-void'].map((name) => `dialog-${name}-en`).concat(['dialog-treat-nb', 'dialog-treat-tr']),
   'farm.tests.test_health_pages_next': ['treatments', 'events', 'lice'].flatMap((name) => ['en', 'nb', 'tr']
     .map((language) => `health-${name}-${language}`)),

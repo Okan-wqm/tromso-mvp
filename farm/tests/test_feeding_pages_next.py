@@ -128,8 +128,8 @@ class FeedingPagesNextTests(FrozenClock, TestCase):
         self.assertEqual(row['cells']['temperatures']['sub'], ['2 columns'])
         self.assertEqual(row['cells']['protocol']['href'], reverse('farm:feedingprotocol_edit', args=[row['key']]))
         _old, new = self.pages('farm:protocolassignment_list')
-        row = next(each for each in props_of(new, 'list-page')['table']['rows']
-                   if each['cells']['protocol']['text'] == 'Test hall table')
+        row = next(each for each in props_of(new, 'list-page')['table']['rows']          # TT-01's (TT-02 has one too)
+                   if each['cells']['protocol']['text'] == 'Test hall table' and each['cells']['unit']['text'] == 'TT-01')
         self.assertEqual(row['cells']['unit']['text'], 'TT-01')
         self.assertEqual(row['cells']['batch']['text'], 'whatever is in it')
         self.assertEqual([action['label'] for action in row['actions']], ['Edit', 'Delete'])

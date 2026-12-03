@@ -156,7 +156,7 @@ def _meal():
          'lines': [line('B-2026-001', share(None, fish=1000, end=basis(missing='outside_table')),
                         why='13.1 °C is outside this table (8.0–12.0 °C).')]},
         {'unit': N(code='RT-01', production_department=N(name='Research hall', site=N(name='Bergen Hatchery'))),
-         'day': day, 'temperature': temperature, 'record_url': '#', 'water_url': '#',
+         'day': day, 'temperature': temperature, 'record_url': '#', 'water_url': '#', 'stand_in': True,
          'placements': [N(url='#', title='Experiment E-2026-002', label='E-2026-002 · EPA+DHA 1.0 %, low density · R1')],
          'lines': [line('B-2026-003', share(Decimal('0.025'), fish=100,
                                             end=basis('R&D diet trial – EPA+DHA 1.0 %, low density', stand_in=True)))]},

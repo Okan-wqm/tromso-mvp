@@ -280,6 +280,8 @@ def meal_board(request):
                    if line['share'].fed_since_kg > 0 and line['share'].measured_g}
         rows.append({
             'unit': unit, 'stock': stock[unit.pk], 'day': unit_day, 'lines': lines, 'temperature': temperature,
+            # a ration read at a stand-in temperature: said under the unit's name, seen on a phone too (REVIEW-5 P5-4)
+            'stand_in': any(line['share'].end.stand_in_note and not line['why'] for line in lines),
             'mixes': stock[unit.pk].size_mixes_at(factors),
             'placements': chips.get(unit.pk, ()),
             'record_url': f'{reverse("farm:feeding_record", args=[unit.pk])}?'

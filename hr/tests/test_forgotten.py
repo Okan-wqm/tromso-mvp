@@ -384,11 +384,11 @@ class ClosingTests(ForgottenTestCase):
         same = {'clock_in': '2026-03-02T06:00', 'clock_out': '2026-03-02T14:00', 'note': '', 'version': '1'}
         self.assertEqual(self.client.post(url, same).status_code, 302)       # nothing typed anew: still the person's own
         done.refresh_from_db()
-        self.assertEqual((done.via, done.version), ('self', 2))
-        errors = self.client.post(url, {**same, 'clock_out': '2026-03-02T15:00', 'version': '2'}).context['form'].errors
+        self.assertEqual((done.via, done.version), ('self', 1))      # nothing changed: nothing written (R9-1)
+        errors = self.client.post(url, {**same, 'clock_out': '2026-03-02T15:00', 'version': '1'}).context['form'].errors
         self.assertEqual(errors, {'note': ['Say why the time was entered by hand.']})
         self.assertEqual(self.client.post(url, {**same, 'clock_out': '2026-03-02T15:00', 'note': 'Stayed an hour',
-                                                'version': '2'}).status_code, 302)
+                                                'version': '1'}).status_code, 302)
         done.refresh_from_db()
         self.assertEqual((done.clock_out, done.via), (at(15), 'entered'))
 

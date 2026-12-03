@@ -62,6 +62,7 @@ class LinkList(forms.Field):
     owner, which the form sets when it saves)."""
 
     widget = LinkListWidget
+    dropping = ()             # stored links the page does not show (their record deleted): its form names them; a save drops them
     default_error_messages = {
         'required': _('Choose at least one.'),
         'invalid_choice': _('Choose among the ones offered.'),
@@ -80,6 +81,8 @@ class LinkList(forms.Field):
     def has_changed(self, initial, data):
         """Whether the links sent differ from the ones shown: each link's values as text (a criticality shown as 3 and
         sent as '3' is the same), the order of the links not counted (review R8-3)."""
+        if getattr(self, 'dropping', None):
+            return True          # links the page does not show (to deleted records): a save drops them, a change
         def canonical(links):
             return sorted(tuple((key, '' if value is None else str(value)) for key, value in sorted(link.items()))
                           for link in links or [])

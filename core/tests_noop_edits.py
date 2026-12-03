@@ -124,7 +124,7 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
             elif record.version != version or AuditLog.objects.count() != entries:
                 wrong.append(f'{resource.__name__}: version {version} -> {record.version}, '
                              f'{AuditLog.objects.count() - entries} entries')
-        self.assertEqual(wrong, [], f'skipped: {skipped}')
+        self.assertEqual(wrong, [], ' | '.join([*wrong, f'skipped: {skipped}']))
         self.assertGreaterEqual(len(checked), 30, checked)
         # the tabs whose service writes the record are walked too (review R9-1)
         self.assertEqual({'EmployeeResource', 'LeaveRequestResource', 'AttendanceRecordResource',

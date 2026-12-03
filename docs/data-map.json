@@ -12167,6 +12167,7 @@
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_midnight_edges.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_size_mix_review.py",
@@ -16550,6 +16551,7 @@
       "tests": [
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_degree_days_sources.py",
+        "farm/tests/test_midnight_edges.py",
         "farm/tests/test_probe_day_catch_up.py",
         "farm/tests/test_withdrawal_gate.py"
       ]
@@ -19028,6 +19030,7 @@
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_health.py",
         "farm/tests/test_lock_order.py",
+        "farm/tests/test_midnight_edges.py",
         "farm/tests/test_migration_altitude.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_points.py",
@@ -19072,6 +19075,7 @@
         "hr/tests/test_governing.py",
         "hr/tests/test_hardening.py",
         "hr/tests/test_leave.py",
+        "hr/tests/test_on_shift.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_review_two.py",
         "hr/tests/test_roster.py",
@@ -19081,6 +19085,7 @@
         "experiments/tests/test_pages.py",
         "experiments/tests/test_places.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_start.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_templates_db.py",
@@ -23805,6 +23810,7 @@
         "farm/tests/test_health.py",
         "farm/tests/test_island_pages.py",
         "farm/tests/test_lock_order.py",
+        "farm/tests/test_midnight_edges.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_points.py",
         "farm/tests/test_migration_production_plan.py",

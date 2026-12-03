@@ -7274,16 +7274,18 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   of the page's panels). A create's one-time token (the dialogs' `token`) records a second sending once, and the second
   sending is told what happened (`core.already`, one answer for every create service that raises `AlreadyRecorded`, and
   for an experiment's copy): the view sends its forms inside `already.sending`, which keeps what they held with the
-  record's key (`EntryKey.sent`: people's words, a name or a note, only as a digest of the module's own; codes and
-  numbers as typed; a round's sample its own row; masked in the database viewer; cleared after `ENTRY_KEY_SENT_DAYS`,
-  30, by the daily `clear_kept_sendings`); the same values again say "Already recorded; nothing more was saved", other
+  record's key (`EntryKey.sent`: people's words, a name or a note, only as a digest of the module's own; only the codes
+  and numbers `already.CLEAR` lists as typed; a round's sample its own row and the round's header; masked in the
+  database viewer; cleared after `ENTRY_KEY_SENT_DAYS`, 30, by the daily `clear_kept_sendings` over an index of the keys
+  that still keep something); the same values again say "Already recorded; nothing more was saved", other
   values (a weight corrected before Save was pressed again) a warning that names the recorded values and that the change
   was NOT saved, a record voided since that it was; each links to the record as recorded (`core:recorded`, for whoever may
-  record such records: its void for whoever may void it, who to ask for anyone else). A card template's copy button sent
+  record such records, by the record's own right, or recorded it: its void for whoever may void it, who to ask for anyone else). A card template's copy button sent
   again says the first press made the copy. A leave decided already says so, never a bare 403
   (`hr.services.AlreadyDecided`). An edit crossed by the person's own earlier save (one they stopped after it reached the
-  server) is recognised when every change since its form's version is theirs (the activity log), and the form itself
-  says whether this sending holds what is stored: then "Already saved", else their earlier save was recorded and this one
+  server) is recognised when none of the record's version steps since its form's version is anyone else's (the
+  activity log's entries of that record; a step that logged nothing there, a placement or a save of nothing, is no one
+  else's), and the form says whether this sending holds what the page showed for the stored record: then "Already saved", else their earlier save was recorded and this one
   was not; someone else's change in between is someone else's (`UpdateView.crossed`, `resent_unchanged`,
   `own_changes_since`). The browser tests type and press as people do (typed keys, not a script's value; held
   150 ms, dragged off the button, a tap in a phone's order, Esc while a draft really loads), in Chrome and in Firefox,

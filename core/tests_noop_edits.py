@@ -10,6 +10,7 @@ off the page itself, as a browser sends its edit form (the form that carries the
 ticked boxes, the chosen options, the hidden inputs, the rows drawn inside it."""
 from html.parser import HTMLParser
 
+from django import forms
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import NoReverseMatch, reverse
@@ -82,6 +83,21 @@ def as_drawn(html):
     return sent
 
 
+def unoffered(form):
+    """The fields whose stored value the form does not offer (a single choice): a record the test world made past the
+    form's rules (a protocol assigned while a draft), which no page could have saved as it is; another is taken."""
+    found = []
+    for name, field in form.fields.items():
+        if getattr(field, 'choices', None) is None or isinstance(field, forms.MultipleChoiceField) or field.disabled:
+            continue
+        value = form[name].value()
+        if value in (None, '') or isinstance(value, (list, tuple)):
+            continue
+        if str(value) not in {str(key) for key, _label in field.choices}:
+            found.append(name)
+    return found
+
+
 @override_settings(ALLOWED_HOSTS=['localhost', 'testserver'])
 class NothingChangedWritesNothingTests(FrozenClock, TestCase):
     NOW = MOMENT
@@ -90,6 +106,13 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
     def setUpTestData(cls):
         cls.admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
         world(cls.admin, Client())
+        # the world's equipment has no system link, which its form requires: each linked to a system of its site, so the
+        # walk sends its page back (its links are the case review R8-3 found)
+        from farm.models import Equipment, EquipmentSystem, System
+        for equipment in Equipment.objects.filter(system_links__isnull=True).select_related('production_department'):
+            system = System.objects.filter(site_id=equipment.production_department.site_id).order_by('pk').first()
+            if system is not None:
+                EquipmentSystem.objects.create(equipment=equipment, system=system, is_primary=True)
 
     def edit_pages(self, resource):
         """(record, url, page) of each record of the tab whose edit page the admin opens (a request no longer pending, a
@@ -110,7 +133,9 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
                     continue
                 page = self.client.get(url)
                 if page.status_code == 200 and page.context and 'form' in page.context:
-                    yield record, url, page
+                    if not unoffered(page.context['form']):
+                        yield record, url, page
+                    why = 'a value its form does not offer'
                     break
                 why = f'edit page {page.status_code}'
         yield None, why, None

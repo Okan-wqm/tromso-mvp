@@ -5,7 +5,7 @@ in the page's place; every number the pages compute is worked out by hand in a c
 
 The story is one object (`Story`) that a chapter's test drives: `Story(test).through(1)` walks chapter 0 and chapter 1,
 each asserting what it does as it goes and leaving behind what the next chapter builds on (`facts`: the people, the
-roles, the departments, the clients signed in). A later chapter adds its own method (`chapter_02`, ...) to CHAPTERS, in
+roles, the departments, the clients signed in). A later chapter adds its own method (`chapter_02`, ...) to the Story, in
 a subclass or here, and its test walks `through(2)`: the chapters below it run first, every time, so a chapter always
 stands on the state the chapters below it really leave, never on a fixture that could drift from them.
 
@@ -346,7 +346,7 @@ class Story:
     # =====================================================================================================================
     def chapter_01(self):
         t, f = self.test, self.facts
-        admin, lead, lead_browser, owner, role = f['admin'], f['lead'], f['lead_browser'], f['owner'], f['role']
+        admin, lead, lead_browser, role = f['admin'], f['lead'], f['lead_browser'], f['role']
         from core.models import AuditLog, PlatformSettings
         from core.testing import delete_confirmed, platform_settings_data
         from farm.models import Site
@@ -628,8 +628,6 @@ class Story:
 
         self.facts.update(north=north, office=office, accounts=accounts, clerk=clerk, lead_person=lead_person,
                           day_shift=day_shift, annual=annual, departments=departments)
-
-    CHAPTERS = ('chapter_00', 'chapter_01')
 
 
 def _route_names():

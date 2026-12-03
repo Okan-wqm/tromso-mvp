@@ -456,7 +456,8 @@ class DraftTests(TankTestCase):
         self.post({**unit_data(self.hall, name='Tank', code='T1', version='1'), 'kind': 'pond', 'surface_area_m2': '100'},
                   tank)
         tank.refresh_from_db()
-        self.assertEqual((tank.kind, tank.diameter, tank.surface_area_m2, tank.version), ('tank', Decimal('2.00'), None, 2))
+        # nothing the form may change changed: nothing written, no version stepped (core.crud, review R8-1)
+        self.assertEqual((tank.kind, tank.diameter, tank.surface_area_m2, tank.version), ('tank', Decimal('2.00'), None, 1))
 
 
 class LocationTests(TankTestCase):

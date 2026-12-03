@@ -2156,15 +2156,19 @@ The judge's rule for each point (`judge.point_verdict`):
       less than a day never counts, and a gap or a dip in a run changes nothing. The proofs are the conductivities typed
       at the unit's own points and the hours of the probe the read takes for it, from the 1 h rollup, its own or a
       serving system's or loop's (one sensor per system, the owner's R6-4), counted from the last change of its water
-      origin or type. Salt-free evidence ends a run and its proofs: a typed salt-free conductivity, or 22 salt-free
-      probe hours within 24 (a day of them; a dip hour or two never does). It never changes a value. It ends only on
+      origin or type. Salt-free evidence ends a run and its proofs: a typed salt-free conductivity (not in an hour the
+      unit's probe proves salt: the moment's probe wins over a typed value, as for the values; review 13, R13-1), or 22
+      salt-free probe hours within 24 (a day of them; a dip hour or two never does). So a unit with a probe is warned
+      only by a salted run of more than a day (short baths are treatments, the owner's rule). It never changes a value. It ends only on
       evidence: "The unit's water origin was set" once its water origin is set to salt added (or its water type to sea
       or brackish); "Restored" once salt-free evidence came after the run's last proof (so a three-day run ends a day
       after the salt is gone, its proofs still in the week); never on a probe gone quiet, nor on proofs that only left
       the week (then a salt-free conductivity measured, as the message says, ends it). The probe history is read once a
       pass for all the units with a probe or an open alarm (each distinct channel's rollup once, one resolve of their
       tiers, one Context: a pass costs the same for 2 probed units and for 6), in a savepoint of its own: a read that
-      fails is logged and leaves only this warning unlooked, never the water step (review 12, R12-1);
+      fails is logged and leaves only this warning unlooked, never the water step (review 12, R12-1; a lasting failure
+      turns this warning off for those units with a log line a pass and no alarm of its own, acceptable for a WARNING:
+      review 13, R13-5); a unit with no fish that is not active is not read (R13-3);
     - beyond PSS-78's range (42 ‰, about 61 000 µS/cm) no salinity is taken from it, and no 0 either, the reason
       saying so (N1; review 7, N4);
     - the write door stores it as the oxygen's basis, source "conductivity (PSS-78)" (migration farm 0059), instead

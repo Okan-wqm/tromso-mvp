@@ -688,7 +688,7 @@ def _probe_history(units, start, end):
     rows = {}
 
     def hourly(binding, origin, zone):
-        """{hour: (mean, its rank)} of one binding's channel over its time in the window, read once a pass."""
+        """{hour: mean} of one binding's channel over its time in the window, read once a pass."""
         begin, finish = max(binding.valid_from, start), min(binding.valid_to or end, end)
         if begin >= finish:
             return {}
@@ -797,13 +797,17 @@ def _salted_subjects(units, found_water, unevaluated, failed, now):
 
     # The probe history of the units that have a probe now or an alarm open or pending, read at once and on its own: a
     # read that fails is logged and leaves those units unlooked for this warning only, never the water step (R12-1).
-    probed = [unit for unit in fresh_units if found_water[unit.pk].probe_conductivity is not None or watched(unit)]
+    probed = [unit for unit in fresh_units if watched(unit) or (
+        found_water[unit.pk].probe_conductivity is not None
+        and (found_water[unit.pk].holds_fish or unit.status == Tank.Status.ACTIVE))]      # as the subjects (R13-3)
     history, unread = {}, set()
     if probed:
         try:
             with transaction.atomic():
                 history = _probe_history(probed, min(window_of(unit) for unit in probed), now)
         except Exception:
+            # A lasting failure turns this warning off for those units (a log line a pass, no alarm of its own): a
+            # WARNING only, and nothing ends blind (review 13, R13-5).
             logger.exception('The probe history of the units marked fresh water could not be read.')
             unread = {unit.pk for unit in probed}
     subjects = []
@@ -816,7 +820,10 @@ def _salted_subjects(units, found_water, unevaluated, failed, now):
             since = window_of(unit)
             hours = {hour: water_read.Context.proves_salt(mean)
                      for hour, mean in history.get(unit.pk, {}).items() if since <= hour <= now}
-            measured = sorted([(at, proves, False) for at, proves in found.typed_conductivities if at >= since]
+            # A typed salt-free value in an hour the probe the read takes proves salt is no evidence: the moment's probe
+            # wins over a typed value, as it does for the values (review 13, R13-1).
+            measured = sorted([(at, proves, False) for at, proves in found.typed_conductivities if at >= since
+                               and (proves or not hours.get(at.replace(minute=0, second=0, microsecond=0)))]
                               + [(hour, proves, True) for hour, proves in hours.items()])
             proofs, evidence = _salted_run(measured)
             holds = ((found.holds_fish or unit.status == Tank.Status.ACTIVE)

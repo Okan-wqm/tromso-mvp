@@ -249,10 +249,10 @@ def change_employee(user, employee, values, placement=None):
         if left != current.left_on:
             current = leave_company(user, current, left)
         if placement is not None:
-            was = _placement_text(current)
+            was = _placement_state(current)
             move(user, current, *placement)
             _align_placements(user, current)          # a placement that starts on a last day ends on it
-            now = _placement_text(current)
+            now = _placement_state(current)
             if now != was and not person_changed:
                 # the placement changed alone: a step of the person's version, with its entry on the person
                 current = lock_person(current.pk)
@@ -260,19 +260,23 @@ def change_employee(user, employee, values, placement=None):
                 current.save()
                 with audit.source_language():
                     label = str(_('Placement'))
-                audit.record_update(user, current, {label: was}, {label: now}, entity_type=audit.entity_type_of(Employee))
+                audit.record_update(user, current, {label: was[1]}, {label: now[1]},
+                                    entity_type=audit.entity_type_of(Employee))
         return current
 
 
-def _placement_text(employee):
-    """The person's latest placement in words, as the log keeps it: its department, title and days."""
+def _placement_state(employee):
+    """The person's latest placement: (what it is, by the department's identity, so two departments named alike are two
+    placements, review R9-2; the same in words, as the log keeps it: its department, title and days)."""
     posting = (Posting.objects.filter(employee=employee).order_by('-valid_from')
                .select_related('production_department', 'office_department').first())
     if posting is None:
-        return None
+        return None, None
     department = posting.production_department or posting.office_department
     until = f'–{posting.valid_until.isoformat()}' if posting.valid_until else ''
-    return f'{department} · {posting.title} · {posting.valid_from.isoformat()}{until}'
+    return ((posting.pk, posting.production_department_id, posting.office_department_id, posting.title,
+             posting.valid_from, posting.valid_until),
+            f'{department} · {posting.title} · {posting.valid_from.isoformat()}{until}')
 
 
 def move(user, employee, department, title, from_day):

@@ -1,7 +1,10 @@
 """The behaviour catalogue's end-to-end story (docs/behaviour/, F:/dev/balik-notes/plan/BEHAVIOUR-CATALOGUE.md): one farm's
-life walked through the real pages, chapter by chapter, in the farm's own order, on a fresh database. Every step is a
-request a browser would send (the test client: the real forms, the real POSTs, the real redirects), never a service called
-in the page's place; every number the pages compute is worked out by hand in a comment beside its assertion.
+life walked through the real pages, chapter by chapter, in the farm's own order, on a fresh database. Every step that
+changes something is a request a browser would send (the test client: the real POSTs, the real redirects); for at least
+one form a chapter the data are read off the rendered form (`form_on`), hidden fields and all, so a form that lost its
+version stamp would fail here. The few rows made in the ORM or a service read directly are named where they are (only
+for a refusal to look at, or a number no page shows). Every number the pages compute is worked out by hand in a comment
+beside its assertion.
 
 The story is one object (`Story`) that a chapter's test drives: `Story(test).through(1)` walks chapter 0 and chapter 1,
 each asserting what it does as it goes and leaving behind what the next chapter builds on (`facts`: the people, the
@@ -9,16 +12,19 @@ roles, the departments, the clients signed in). A later chapter adds its own met
 a subclass or here, and its test walks `through(2)`: the chapters below it run first, every time, so a chapter always
 stands on the state the chapters below it really leave, never on a fixture that could drift from them.
 
-The clock: the story runs on a clock of its own (`NOW`, a Wednesday, started and running on: core.testing.StartedClock),
-so the days the HR rules count (weekends, a holiday, the week of the schedule) are the same on every run and every
-number below can be worked out by hand; a midnight never falls inside it (the midnight leg's clock leaves a class with
-its own clock alone, core.testing.midnight_between).
+The clock: the story holds a clock of its own (`Story.travel`): every walk starts at `NOW` (a Wednesday), the clock runs
+on from where it was put, and a step that says a time travels there first, so no assertion depends on how long the steps
+before it took (a loaded machine, a coverage run, a longer walk). Later chapters move it forward by days or months the same
+way. So the days the HR rules count (weekends, a holiday, the week of the schedule) are the same on every run and every
+number can be worked out by hand; the midnight leg's clock never reaches inside it (a test's own clock holds over it,
+core.testing.midnight_between).
 
 Test data are fixture values only (names "Test ...", addresses @example.com): the repository is public."""
 import os
 import re
 from datetime import date, datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
+from html.parser import HTMLParser
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -27,6 +33,7 @@ from django.core import mail
 from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 # A Wednesday: 10:30 on the company's clock (Europe/Oslo, UTC+1 in November). The week of the shift schedule is Monday
 # 16.11 to Sunday 22.11; the leave below runs over the weekend of 28/29.11 and the holiday of Monday 30.11.
@@ -81,6 +88,75 @@ def flashed(response):
     return [str(item) for item in response.context['messages']] if response.context else []
 
 
+class _Forms(HTMLParser):
+    """The POST forms of a page as a browser would send them unchanged: {name: value or [values]} per form."""
+
+    SKIPPED = ('submit', 'button', 'reset', 'image', 'file')
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.forms, self.current, self.select, self.textarea = [], None, None, None
+
+    def put(self, name, value):
+        if self.current is None or not name:
+            return
+        if name in self.current:
+            held = self.current[name]
+            self.current[name] = [*held, value] if isinstance(held, list) else [held, value]
+        else:
+            self.current[name] = value
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == 'form' and (attrs.get('method') or '').lower() == 'post':
+            self.current = {}
+            self.forms.append(self.current)
+        elif tag == 'input' and (attrs.get('type') or 'text').lower() not in self.SKIPPED:
+            if (attrs.get('type') or 'text').lower() in ('checkbox', 'radio'):
+                if 'checked' in attrs:
+                    self.put(attrs.get('name'), attrs.get('value') or 'on')
+            else:
+                self.put(attrs.get('name'), attrs.get('value') or '')
+        elif tag == 'select':
+            self.select = {'name': attrs.get('name'), 'multiple': 'multiple' in attrs, 'chosen': [], 'first': None}
+        elif tag == 'option' and self.select is not None:
+            value = attrs.get('value') or ''
+            if self.select['first'] is None:
+                self.select['first'] = value
+            if 'selected' in attrs:
+                self.select['chosen'].append(value)
+        elif tag == 'textarea':
+            self.textarea = [attrs.get('name'), '']
+
+    def handle_data(self, data):
+        if self.textarea is not None:
+            self.textarea[1] += data
+
+    def handle_endtag(self, tag):
+        if tag == 'form':
+            self.current = None
+        elif tag == 'select' and self.select is not None:
+            chosen = self.select['chosen'] or ([] if self.select['multiple'] else [self.select['first'] or ''])
+            for value in chosen:
+                self.put(self.select['name'], value)
+            self.select = None
+        elif tag == 'textarea' and self.textarea is not None:
+            self.put(self.textarea[0], self.textarea[1].lstrip('\n'))
+            self.textarea = None
+
+
+def form_on(response, field):
+    """The data of the page's POST form that has `field`, read off the rendered HTML as a browser sends it untouched
+    (hidden fields, ticked boxes, chosen options, text): the base a step changes a value or two of and posts."""
+    reader = _Forms()
+    reader.feed(response.content.decode())
+    for found in reader.forms:
+        if field in found:
+            found.pop('csrfmiddlewaretoken', None)
+            return found
+    raise AssertionError(f'No form with a field {field!r} on the page.')
+
+
 def user_data(**overrides):
     """What the Users form posts for a new person (core.forms.UserForm)."""
     data = {'username': '', 'first_name': 'Test', 'last_name': '', 'email': '', 'language': '', 'is_active': 'on',
@@ -96,10 +172,25 @@ class Story:
     def __init__(self, test):
         self.test = test
         self.facts = {}
+        # The story's clock: the clock the test already runs on (its class's), read only for how much time has passed,
+        # put at `_base` by travel(); held for the test and given back after it.
+        self._outer = timezone.now
+        self._base, self._began = NOW, self._outer()
+        clock = mock.patch('django.utils.timezone.now', side_effect=lambda: self._base + (self._outer() - self._began))
+        clock.start()
+        test.addCleanup(clock.stop)
+
+    def travel(self, moment):
+        """Puts the story's clock at `moment`; it runs on from there. Forward only (a log in time order, a record dated
+        after the one before it); a later chapter moves it by days or months the same way."""
+        if moment < timezone.now():
+            raise ValueError(f'The story travels forward only: {moment} is before {timezone.now()}.')
+        self._base, self._began = moment, self._outer()
 
     # ---- the walk -----------------------------------------------------------------------------------------------
     def through(self, last):
-        """Walks the chapters 0 to `last` in order."""
+        """Walks the chapters 0 to `last` in order, from NOW."""
+        self._base, self._began = NOW, self._outer()
         for number in range(last + 1):
             getattr(self, f'chapter_{number:02d}')()
         return self
@@ -196,7 +287,9 @@ class Story:
         t.assertIn('permissions', sneaky.context['form'].errors)
         t.assertFalse(Group.objects.filter(name='Test sneaky').exists())
 
-        # 0.4 A member: the platform admin creates the account; saving it sends the invitation (core.accountmail).
+        # 0.4 A member: the platform admin creates the account; saving it sends the invitation (core.accountmail). The
+        # clock is put at 09:40 UTC first: 10:40 on the company's clock (Oslo, UTC+1), the time the row says.
+        self.travel(NOW + timedelta(minutes=10))
         response = admin.post(reverse('core:user_create'), user_data(
             username='test.lead', last_name='Lead', email=LEAD_EMAIL, language='nb', groups=[role.pk]), follow=True)
         lead = User.objects.get(username='test.lead')
@@ -216,12 +309,13 @@ class Story:
         t.assertEqual((invited.user, invited.changes), (owner, {'Sent to': [None, LEAD_EMAIL]}))
         # the users tab says where the person stands, in the company's clock (10:30 in Oslo is 09:30 UTC)
         row = admin.get(reverse('core:user_list'))
-        t.assertContains(row, f'Invitation sent 18.11.2026 10:30 to {LEAD_EMAIL}. Password not set yet.')
+        t.assertContains(row, f'Invitation sent 18.11.2026 10:40 to {LEAD_EMAIL}. Password not set yet.')
         # an account without a password cannot sign in, whatever is typed
         for password in ('', LEAD_PASSWORD, lead.password):
             self.refused_sign_in('test.lead', password)
 
-        # 0.5 The member opens the link and sets a password; the link works once.
+        # 0.5 The member opens the link and sets a password; the link works once. Ten minutes later: 10:50 in Oslo.
+        self.travel(NOW + timedelta(minutes=20))
         lead_browser = self.client('en')
         opened = lead_browser.get(link_in(invitation), follow=True)
         form_url = opened.redirect_chain[-1][0]
@@ -237,7 +331,7 @@ class Story:
         lead_browser = self.sign_in('test.lead', LEAD_PASSWORD, lead_browser)
         # her pages are in the language saved on her account (Norwegian), whatever her browser's cookie says (English)
         t.assertContains(lead_browser.get(reverse('home')), 'Endre passord')
-        t.assertContains(admin.get(reverse('core:user_list')), 'Password set 18.11.2026 10:30 through an emailed link.')
+        t.assertContains(admin.get(reverse('core:user_list')), 'Password set 18.11.2026 10:50 through an emailed link.')
         # the invitation is not sent again to someone who has set a password
         response = admin.post(reverse('core:user_invite', args=[lead.pk]), follow=True)
         t.assertIn('test.lead has already set a password: they sign in with it, or ask for a new link with “Forgot your '
@@ -299,8 +393,13 @@ class Story:
                                                            'new_password2': LEAVER_PASSWORD})
         leaver_browser = self.sign_in('test.leaver', LEAVER_PASSWORD)
         t.assertEqual(leaver_browser.get(reverse('home')).status_code, 200)
-        response = admin.post(reverse('core:user_edit', args=[leaver.pk]), user_data(
-            username='test.leaver', last_name='Leaver', email=LEAVER_EMAIL, is_active=''))
+        # the form as the page draws it (core.forms.UserForm: every field, the language, the roles), its Active box
+        # unticked: a browser sends no value for an unticked box
+        edit_leaver = reverse('core:user_edit', args=[leaver.pk])
+        data = form_on(admin.get(edit_leaver), 'username')
+        t.assertEqual((data['username'], data['email'], data['is_active']), ('test.leaver', LEAVER_EMAIL, 'on'))
+        del data['is_active']
+        response = admin.post(edit_leaver, data)
         t.assertEqual(response.status_code, 302)
         leaver.refresh_from_db()
         t.assertFalse(leaver.is_active)
@@ -427,16 +526,17 @@ class Story:
                                         'manager': lead.pk, 'status': 'active', 'description': '', 'version': 1})
         t.assertEqual(loop.context['form'].errors['parent'],
                       ['A department cannot be nested under itself or under one of its own departments.'])
-        saved = deputy.post(office_edit, {'name': 'Test Office', 'code': 'TOF', 'parent': '', 'site': north.pk,
-                                         'manager': lead.pk, 'status': 'active', 'description': 'The test office.',
-                                         'version': 1})
+        # Two editors open the form as the page draws it (every field and its hidden version stamp, 1); the deputy saves
+        # first, then the owner's form, still at version 1, is refused and shown the stored version.
+        owners_form = form_on(admin.get(office_edit), 'code')
+        deputys_form = form_on(deputy.get(office_edit), 'code')
+        t.assertEqual((owners_form['version'], owners_form['code'], owners_form['manager'], owners_form['site']),
+                      ('1', 'TOF', str(lead.pk), str(north.pk)))
+        saved = deputy.post(office_edit, {**deputys_form, 'description': 'The test office.'})
         t.assertEqual(saved.status_code, 302)
         office.refresh_from_db()
         t.assertEqual((office.description, office.version), ('The test office.', 2))
-        # the owner's form, opened at version 1 before the deputy saved, is refused and shown the stored version
-        crossed = admin.post(office_edit, {'name': 'Test Office renamed', 'code': 'TOF', 'parent': '', 'site': north.pk,
-                                           'manager': lead.pk, 'status': 'active', 'description': '', 'version': 1},
-                             follow=True)
+        crossed = admin.post(office_edit, {**owners_form, 'name': 'Test Office renamed'}, follow=True)
         t.assertIn('Someone else changed this office department while you were editing it. The form now shows their '
                    'version; make your changes again.', flashed(crossed))
         office.refresh_from_db()
@@ -533,8 +633,20 @@ class Story:
         member = Employee.objects.get(employee_number='E-1003')
         t.assertEqual(lead_browser.get(reverse('hr:employee_detail', args=[member.pk])).status_code, 404)
         t.assertEqual(lead_browser.get(reverse('hr:employee_create')).status_code, 403)     # Employees: Read only
-        # the organisation chart counts the same people: Test Office 1 placed directly, 2 with Test Accounts below it
-        t.assertEqual(admin.get(reverse('hr:orgchart')).status_code, 200)
+        # the organisation chart counts the same people, each viewer as far as they reach (hr.read.Node: direct = placed
+        # in the box today, total = with the boxes below it). The admin: Test Office has the lead (1) and, below it, Test
+        # Accounts the clerk (1): 1 direct, 1 + 1 = 2 in all; Test Board its member, 1 and 1. The lead reaches herself and
+        # the clerk only: the same for her two boxes, and 0 for Test Board.
+        def boxes(browser):
+            found, stack = {}, [browser.get(reverse('hr:orgchart')).context['root']]
+            while stack:
+                node = stack.pop()
+                if node.kind == 'office':
+                    found[node.obj.code] = (node.direct, node.total)
+                stack.extend(node.children)
+            return found
+        t.assertEqual(boxes(admin), {'TOF': (1, 2), 'TAC': (1, 1), 'TBO': (1, 1)})
+        t.assertEqual(boxes(lead_browser), {'TOF': (1, 2), 'TAC': (1, 1), 'TBO': (0, 0)})
 
         # 1.8 Leave: the days charged are worked out, never stored (hr.leave).
         def leave(browser, employee, kind, first, last, **more):
@@ -559,6 +671,10 @@ class Story:
         over = leave(lead_browser, clerk, welfare, '2026-11-19', '2026-11-23')
         t.assertEqual(over.context['form'].errors['leave_type'],
                       ['Dette er 3 dager Test welfare leave i 2026, og 2,50 er igjen.'])
+        deputy.post(reverse('core:set_language'), {'language': 'tr', 'next': reverse('home')})   # saved on his account
+        over = leave(deputy, clerk, welfare, '2026-11-19', '2026-11-23')
+        t.assertEqual(over.context['form'].errors['leave_type'],
+                      ['2026 yılında Test welfare leave için 3 gün isteniyor, geriye 2,50 gün kaldı.'])
         t.assertFalse(LeaveRequest.objects.filter(leave_type=welfare).exists())
         # the lead decides her team's request; she files her own, which she cannot decide
         approved = lead_browser.post(reverse('hr:leaverequest_approve', args=[request.pk]), {'note': ''}, follow=True)
@@ -601,7 +717,7 @@ class Story:
         t.assertEqual((stretch.via, stretch.clock_out), ('self', None))
         twice = lead_browser.post(reverse('hr:punch', args=['in']), follow=True)
         t.assertEqual(AttendanceRecord.objects.filter(employee=lead_person).count(), 1)
-        t.assertTrue(flashed(twice))
+        t.assertIn('Du er allerede stemplet inn.', flashed(twice))           # "You are already clocked in."
         lead_browser.post(reverse('hr:punch', args=['out']))
         stretch.refresh_from_db()
         t.assertIsNotNone(stretch.clock_out)

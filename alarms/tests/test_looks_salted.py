@@ -226,15 +226,19 @@ class ProbeProofTests(LooksSaltedCase):
         self.passes(0, 31, 62, 93)
         self.assertEqual(self.alarms().count(), 1)
 
-    def test_a_system_probe_that_does_not_serve_the_unit_never_counts(self):
-        """Review 12, R12-5: the probe on a cage line, and on a hatchery whose water flow is not stated: their salinity
-        is not the unit's, so it never raises the unit's warning."""
-        for system_type in (System.Type.CAGE, System.Type.HATCHERY):
-            with self.subTest(type=system_type):
-                System.objects.filter(pk=self.ras.pk).update(type=system_type, water_flow='')
-                self.probe(self.hours(9000.0, 26, 0), bound={'system': self.ras}, code=f'PROBE-{system_type}')
-                self.passes(0, 31, 62, 93)
-                self.assertFalse(self.alarms().exists())
+    def system_probe_counts(self, system_type):
+        System.objects.filter(pk=self.ras.pk).update(type=system_type, water_flow='')
+        self.probe(self.hours(9000.0, 26, 0), bound={'system': self.ras})
+        self.passes(0, 31, 62, 93)
+        return self.alarms().exists()
+
+    def test_a_cage_lines_probe_never_counts(self):
+        """Review 12, R12-5: a system probe whose salinity is not the unit's (a cage line: separate water bodies) never
+        raises the unit's warning."""
+        self.assertFalse(self.system_probe_counts(System.Type.CAGE))
+
+    def test_a_probe_of_a_hatchery_whose_water_flow_is_not_stated_never_counts(self):
+        self.assertFalse(self.system_probe_counts(System.Type.HATCHERY))
 
 
 class CostAndIsolationTests(LooksSaltedCase):

@@ -3845,6 +3845,7 @@
         "core/tests.py",
         "core/tests_account_mail.py",
         "core/tests_account_mail_worker.py",
+        "core/tests_already.py",
         "core/tests_crud_mount.py",
         "core/tests_entry_key.py",
         "core/tests_erasure.py",

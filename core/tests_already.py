@@ -261,6 +261,11 @@ class ClearTests(SimpleTestCase):
                     found |= {name for name, field in form.base_fields.items() if isinstance(field, forms.CharField)}
         self.assertEqual(sorted(already.CLEAR - found), [])
 
+    def test_a_treatments_prescription_reference_is_named_back(self):
+        # a code, not a person's words (review R8-4); a medicine's lice-report code is a choice, named back as one, and a
+        # lab's reference is a health event's, whose tab form keeps nothing here
+        self.assertIn('prescription_ref', already.CLEAR)
+
 
 class RecordedPageTests(TestCase):
     """The record as a sending recorded it (core:recorded): for whoever may record such records; its void for whoever
@@ -319,6 +324,11 @@ class RecordedPageTests(TestCase):
         page = self.client.get(already.recorded_page(key, '/sites/'))
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, 'Test Site South')
+        # without the right to read such records any more, not even its recorder (review R8-5)
+        recorder.groups.first().permissions.remove(Permission.objects.get(codename='view_site'))
+        recorder.groups.first().permissions.add(Permission.objects.get(codename='view_feedingrecord'))
+        self.client.force_login(get_user_model().objects.get(pk=recorder.pk))
+        self.assertEqual(self.client.get(already.recorded_page(key, '/sites/')).status_code, 403)
 
     def test_a_record_voided_since_says_so_and_offers_no_void(self):
         Site.all_objects.filter(pk=self.site.pk).update(is_deleted=True)
@@ -413,15 +423,18 @@ class OwnSaveCrossedTests(TestCase):
         self.assertEqual(self.said(again)[0][0], 'error')
         self.assertIn('Someone else changed this site', self.said(again)[0][1])
 
-    def test_a_save_that_logged_nothing_between_is_still_the_persons_own(self):
-        # the person saves again with nothing changed (the version steps, nothing is logged), then their stale page is
-        # sent: still their own earlier save, not someone else's (review D7-1)
-        self.assertEqual(self.client.post(self.url, site_data(name='Renamed', code='SA', version='2')).status_code, 302)
-        self.assertEqual(Site.objects.get(pk=self.site.pk).version, 3)
+    def test_a_save_of_nothing_over_a_colleagues_older_change_is_no_one_elses(self):
+        # a colleague changed the site before; the person's page is drawn after, saved with nothing changed (no
+        # version step: nothing to log), and sent again: a save, never "someone else changed it" (reviews D7-1, R8-1)
+        other = Client()
+        other.force_login(get_user_model().objects.create_superuser('test.other', 'test.other@example.com', 'x'))
+        self.assertEqual(other.post(self.url, site_data(name='Theirs', code='SA', version='2')).status_code, 302)
+        self.assertEqual(self.client.post(self.url, site_data(name='Theirs', code='SA', version='3')).status_code, 302)
+        self.assertEqual(Site.objects.get(pk=self.site.pk).version, 3, 'a save of nothing steps no version')
         self.client.get(self.url)
-        again = self.client.post(self.url, site_data(name='Renamed again', code='SA', version='1'))
-        self.assertEqual(self.said(again)[-1][0], 'warning', self.said(again))
-        self.assertTrue(self.said(again)[-1][1].startswith('Your earlier save of this site'))
+        again = self.client.post(self.url, site_data(name='Theirs', code='SA', version='3'))
+        self.assertEqual((again.status_code, again['Location']), (302, reverse('farm:site_list')))
+        self.assertNotIn('error', [level for level, _text in self.said(again)], self.said(again))
 
     def test_another_records_entries_and_an_invitation_are_not_this_records_changes(self):
         # an entry on another kind of record with the same id, and an event that steps no version, are not counted

@@ -3,12 +3,13 @@ from datetime import date
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
 from django.contrib.messages import get_messages
+from django.test import Client
 from django.urls import reverse
 
 from core.softdelete import plan_delete
 
 from ..models import Employee, Posting
-from .helpers import fields_of
+from .helpers import fields_of, user
 from .helpers_people import PeopleTestCase, TOP, employee, place
 from core.testing import delete_confirmed
 
@@ -146,14 +147,27 @@ class OwnStaleEditTests(PeopleTestCase):
         self.assertTrue(self.said(again)[0][1].startswith('Your earlier save of this'), self.said(again))
         self.assertEqual(Posting.objects.get(employee=self.person).title, 'Analyst')
 
-    def test_a_save_of_the_placement_alone_sent_again_is_the_persons_own(self):
-        # the placement's change is logged on the placement, not on the person, whose version still steps
-        self.saved(title='Lead analyst', from_day='2026-06-01')
-        self.assertEqual(Employee.objects.get(pk=self.person.pk).version, 2)
-        again = self.client.post(self.url, {**self.page, 'title': 'Lead analyst', 'from_day': '2026-06-01'})
+    def test_a_save_of_the_placement_alone_sent_again_is_the_persons_own_over_a_colleagues_older_change(self):
+        # a colleague changed the person before; the person's page is drawn after, and its save changes the placement
+        # alone: that step is the person's, said on the person's own record, so the same page sent again is "Already
+        # saved", never "someone else changed it" (reviews D7-1, R8-1)
+        colleague = Client()
+        colleague.force_login(user('hr.colleague', 'view_employee', 'add_employee', 'change_employee', 'all_employee',
+                                   'view_officedepartment', group='HR colleague role'))
+        page = drawn(colleague.get(self.url).context['form'])
+        self.assertEqual(colleague.post(self.url, {**page, 'last_name': 'Berg-Hansen'}).status_code, 302)
+        form = self.client.get(self.url).context['form']
+        self.page = drawn(form)
+        today = form.today.isoformat()
+        self.saved(title='Lead analyst', from_day=today)
+        self.assertEqual(Employee.objects.get(pk=self.person.pk).version, 3)
+        again = self.client.post(self.url, {**self.page, 'title': 'Lead analyst', 'from_day': today})
         self.assertEqual(again.status_code, 302)
-        self.assertIn(self.said(again)[0][0], ('info', 'warning'), self.said(again))
-        self.assertNotIn('Someone else', self.said(again)[0][1])
+        self.assertEqual(self.said(again), [('info', 'Already saved; nothing more was saved.')])
+
+    def test_a_save_that_changes_nothing_steps_no_version(self):
+        self.saved()
+        self.assertEqual(Employee.objects.get(pk=self.person.pk).version, 1)
 
 
 def drawn(form):

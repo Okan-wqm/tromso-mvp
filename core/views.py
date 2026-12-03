@@ -106,3 +106,19 @@ def activity_log(request):
         'actions': AuditLog.Action.choices,
         'severities': AuditLog.Severity.choices,
     })
+
+
+def server_error(request):
+    """The page of a request that broke (config.urls.handler500), as Django's own server_error draws it: 500.html with a
+    plain context, never the request's context processors, the person or the database, which may be what broke. Only
+    the look is read, from the address and the cookie (core.ui.is_next), so the page is drawn in the person's look before
+    and after the default look changes; whatever reading it raises leaves the classic look (COVERAGE.md C6)."""
+    from django.http import HttpResponseServerError
+    from django.template import loader
+
+    from . import ui
+    try:
+        next_look = ui.is_next(request)
+    except Exception:  # noqa: BLE001  a page that broke must still be said
+        next_look = False
+    return HttpResponseServerError(loader.get_template('500.html').render({'UI_NEXT': next_look}))

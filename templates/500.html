@@ -1,7 +1,9 @@
 {% load i18n static %}<!doctype html>
-{% comment %} A page that broke: rendered without the request (Django's server_error), so nothing here may need the person, the
-   menu or the database: the base style sheet, what happened and the way back (core/tests_errors.py). {% endcomment %}
-<html lang="{{ LANGUAGE_CODE|default:'en' }}">
+{% comment %} A page that broke: rendered without the request's context (core.views.server_error), so nothing here may need
+   the person, the menu or the database: the base style sheets, what happened and the way back (core/tests_errors.py).
+   Its look is the one the address or the cookie asks for (UI_NEXT): in the new look on the Industry theme, said as the
+   pattern's empty state (ui-empty), COVERAGE.md C6. {% endcomment %}
+<html lang="{{ LANGUAGE_CODE|default:'en' }}"{% if UI_NEXT %} data-theme="industry" data-ui="next"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,11 +16,15 @@
 </head>
 <body>
   <main class="content">
-    <div class="empty" role="alert">
+    {% if UI_NEXT %}<div class="ui-empty" role="alert">
+      <h1 class="ui-empty-title">{% trans "Something went wrong" %}</h1>
+      <p class="ui-empty-text">{% trans "The page could not be shown. Try again, and tell an administrator if it happens again." %}</p>
+      <a class="ui-btn" data-variant="primary" href="/">{% trans "Go to the overview" %}</a>
+    </div>{% else %}<div class="empty" role="alert">
       <h1>{% trans "Something went wrong" %}</h1>
       <p>{% trans "The page could not be shown. Try again, and tell an administrator if it happens again." %}</p>
       <a class="button button-inline" href="/">{% trans "Go to the overview" %}</a>
-    </div>
+    </div>{% endif %}
   </main>
 </body>
 </html>

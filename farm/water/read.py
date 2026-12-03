@@ -3327,6 +3327,24 @@ def system_salinity_rule(unit):
     return serves
 
 
+def system_salinity_rules(units):
+    """{unit id: moment -> whether its system tier's salinity serves it that moment's day} of many units at once (one
+    Context for all: a constant few queries however many: the alarm's probe history, review 12, R12-1); a unit with no
+    system: never."""
+    units = [unit for unit in units if isinstance(unit, Tank) and unit.system_id]
+    context = Context([], timezone.now() - WINDOW, units=units) if units else None
+    answers = {}
+
+    def rule_of(unit):
+        def serves(moment):
+            day = local_time(moment, unit).date()
+            if (unit.pk, day) not in answers:
+                answers[unit.pk, day] = context.salinity_serves(unit, unit.system_id, day)
+            return answers[unit.pk, day]
+        return serves
+    return {unit.pk: rule_of(unit) for unit in units}
+
+
 def system_salinity_serves(unit, moment=None):
     """Whether the salinity of a unit's system tier serves it on the day of `moment` (None: now): `system_salinity_rule`
     asked once."""

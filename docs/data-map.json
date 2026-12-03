@@ -9702,6 +9702,7 @@
       "tests": [
         "core/test_languages.py",
         "core/test_world.py",
+        "core/tests_noop_edits.py",
         "core/tests_rev.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
@@ -9935,6 +9936,7 @@
       },
       "tests": [
         "core/test_languages.py",
+        "core/tests_noop_edits.py",
         "core/tests_rev.py",
         "farm/tests/test_equipment.py",
         "farm/tests/test_suppliers.py",
@@ -22651,6 +22653,7 @@
         "core/test_world.py",
         "core/tests_deletepayload.py",
         "core/tests_formpayload.py",
+        "core/tests_noop_edits.py",
         "core/tests_rev.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",

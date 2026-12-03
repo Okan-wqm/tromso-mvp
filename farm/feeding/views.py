@@ -21,7 +21,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _, ngettext
 
-from core import dialogs, navigation
+from core import already, dialogs, navigation
 from core.crud import done, render_page
 from core.dates import read_day
 from core.ui import is_next
@@ -344,9 +344,10 @@ def record_feeding(request, pk):
         form = FeedingForm(request.POST, unit=unit, stock=stock)
         if form.is_valid():
             try:
-                record = form.save(request.user)
-            except AlreadyRecorded:
-                return done(request, back)
+                with already.sending(form):
+                    record = form.save(request.user)
+            except AlreadyRecorded as recorded:
+                return already.answer(request, recorded, form, back=back, shown_at='farm:feeding_void')
             except ValidationError as error:
                 form.add_service_error(error)
             else:

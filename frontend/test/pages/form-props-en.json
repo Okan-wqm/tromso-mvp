@@ -1248,7 +1248,8 @@
   "question": null,
   "panels": [],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "EquipmentResource edit 0": {
   "form": {
@@ -3020,7 +3021,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "FeedResource new": {
   "form": {
@@ -3804,7 +3806,8 @@
    }
   ],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "FeedResource edit 0": {
   "form": {
@@ -5251,7 +5254,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "FeedResource edit 1": {
   "form": {
@@ -6382,7 +6386,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "FeedResource edit 2": {
   "form": {
@@ -7513,7 +7518,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "FeedingProtocolResource new": {
   "form": {
@@ -7927,7 +7933,8 @@
    }
   ],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "FeedingProtocolResource edit 0": {
   "form": {
@@ -8660,7 +8667,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "FeedingProtocolResource edit 1": {
   "form": {
@@ -10286,7 +10294,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "MedicineResource new": {
   "form": {
@@ -11001,7 +11010,8 @@
    }
   ],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "MedicineResource edit 0": {
   "form": {
@@ -12153,7 +12163,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "SiteResource new": {
   "form": {
@@ -13051,7 +13062,8 @@
    }
   ],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "SiteResource edit 0": {
   "form": {
@@ -14364,7 +14376,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "SiteResource edit 1": {
   "form": {
@@ -15458,7 +15471,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "SupplierResource new": {
   "form": {
@@ -16269,7 +16283,8 @@
    }
   ],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "SupplierResource edit 0": {
   "form": {
@@ -17281,7 +17296,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "SupplierResource edit 1": {
   "form": {
@@ -18459,7 +18475,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "TemperatureProfileResource new": {
   "form": {
@@ -18712,7 +18729,8 @@
    }
   ],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "TemperatureProfileResource edit 0": {
   "form": {
@@ -19129,7 +19147,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "TemperatureProfileResource edit 1": {
   "form": {
@@ -19998,7 +20017,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "KnowledgeEntryResource new": {
   "form": {
@@ -20498,7 +20518,8 @@
   "question": null,
   "panels": [],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "KnowledgeEntryResource edit 0": {
   "form": {
@@ -21132,7 +21153,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "KnowledgeEntryResource edit 1": {
   "form": {
@@ -21722,7 +21744,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "StorageLocationResource new": {
   "form": {
@@ -22214,7 +22237,8 @@
    }
   ],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "StorageLocationResource edit 0": {
   "form": {
@@ -23197,7 +23221,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ReportResource new": {
   "form": {
@@ -23932,7 +23957,8 @@
   "question": null,
   "panels": [],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ReportResource edit 0": {
   "form": {
@@ -24526,7 +24552,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ReportResource edit 1": {
   "form": {
@@ -24942,7 +24969,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ReportResource edit 2": {
   "form": {
@@ -25514,7 +25542,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ReportResource edit 3": {
   "form": {
@@ -26828,7 +26857,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "TaskResource new": {
   "form": {
@@ -27511,7 +27541,8 @@
    }
   ],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "TaskResource edit 0": {
   "form": {
@@ -28298,7 +28329,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "TaskResource edit 1": {
   "form": {
@@ -29205,7 +29237,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "TaskResource edit 2": {
   "form": {
@@ -30049,7 +30082,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "TaskResource edit 3": {
   "form": {
@@ -30893,7 +30927,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "TaskResource edit 4": {
   "form": {
@@ -31737,7 +31772,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "TaskSeriesResource new": {
   "form": {
@@ -32613,7 +32649,8 @@
    }
   ],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "TaskSeriesResource edit 0": {
   "form": {
@@ -33597,7 +33634,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "TaskSeriesResource edit 1": {
   "form": {
@@ -34528,7 +34566,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "TaskSeriesResource edit 2": {
   "form": {
@@ -35470,7 +35509,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ExperimentResource new": {
   "form": {
@@ -35957,7 +35997,8 @@
    }
   ],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ExperimentResource edit 0": {
   "form": {
@@ -38620,7 +38661,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ExperimentResource edit 1": {
   "form": {
@@ -39845,7 +39887,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ExperimentResource edit 2": {
   "form": {
@@ -41051,7 +41094,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ExperimentResource edit 3": {
   "form": {
@@ -43288,7 +43332,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ExperimentResource edit 4": {
   "form": {
@@ -44184,7 +44229,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "MonitorBoardResource new": {
   "form": {
@@ -44654,7 +44700,8 @@
    }
   ],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "MonitorBoardResource edit 0": {
   "form": {
@@ -45610,7 +45657,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "DeviceResource new": {
   "form": {
@@ -46123,7 +46171,8 @@
   "question": null,
   "panels": [],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "DeviceResource edit 0": {
   "form": {
@@ -46917,7 +46966,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "DeviceResource edit 1": {
   "form": {
@@ -47553,7 +47603,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "DeviceResource edit 2": {
   "form": {
@@ -48279,7 +48330,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ChannelResource new": {
   "form": {
@@ -49309,7 +49361,8 @@
    }
   ],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ChannelResource edit 0": {
   "form": {
@@ -50495,7 +50548,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ChannelResource edit 1": {
   "form": {
@@ -51752,7 +51806,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ChannelResource edit 2": {
   "form": {
@@ -52938,7 +52993,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ChannelResource edit 3": {
   "form": {
@@ -54268,7 +54324,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "ChannelResource edit 4": {
   "form": {
@@ -55472,7 +55529,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "CredentialResource new": {
   "form": {
@@ -55567,7 +55625,8 @@
   "question": null,
   "panels": [],
   "delete": null,
-  "history": null
+  "history": null,
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "CredentialResource edit 0": {
   "form": {
@@ -55696,7 +55755,8 @@
    "critical": "Critical",
    "empty_value": "empty",
    "entries": []
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "FeedResource refused": {
   "form": {
@@ -57157,7 +57217,8 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  },
  "FeedResource refused, second person": {
   "form": {
@@ -58613,6 +58674,7 @@
      ]
     }
    ]
-  }
+  },
+  "stopped": "The save was stopped; it may already be recorded: check the list before saving again."
  }
 }

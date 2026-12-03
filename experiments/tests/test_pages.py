@@ -4,6 +4,7 @@ through the plan, the list, who may do what on every URL, the menu, and the data
 import uuid
 
 from django.contrib.auth import get_user_model
+from django.test import Client
 from django.urls import reverse
 
 from core import access, database, navigation, softdelete
@@ -168,6 +169,24 @@ class EditTests(PageTestCase):
         self.assertRedirects(response, self.url, fetch_redirect_response=False)
         self.trial.refresh_from_db()
         self.assertEqual((self.trial.name, self.trial.version), ('Mine', 2))
+        self.assertContains(self.client.get(self.url), 'Your earlier save of this experiment was recorded')   # their own (D5-5)
+
+    def test_a_stale_version_saved_by_someone_else_through_their_page_is_refused_and_said(self):
+        # a researcher of the team saves through their own page; the person's stale form is someone else's change, not
+        # their own earlier save (review D6-7)
+        other = person('kari', *RESEARCHER)
+        self.client.post(reverse('experiments:experiment_team', args=[self.trial.pk]), rows_data(
+            'team', [{'user': self.user.pk, 'role': 'lead'}, {'user': other.pk, 'role': 'researcher'}], record=self.trial))
+        self.trial.refresh_from_db()
+        theirs = Client()
+        theirs.force_login(other)
+        data = {**self.data(), 'version': str(self.trial.version), 'name': 'Theirs'}
+        data.pop('entry_key')
+        self.assertEqual(theirs.post(self.url, data).status_code, 302)
+        stale = {**data, 'name': 'Mine', 'version': '1'}
+        response = self.client.post(self.url, stale)
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertEqual(Experiment.objects.get(pk=self.trial.pk).name, 'Theirs')
         self.assertContains(self.client.get(self.url), 'Someone else changed this experiment')
 
     def test_a_started_experiment_fixes_its_design_fields_and_keeps_its_name_and_notes_editable(self):

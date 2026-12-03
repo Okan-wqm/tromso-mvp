@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import dbview, theme, ui, views
+from . import already, dbview, theme, ui, views
 from .resources import PlatformSettingsResource, RoleResource, UserResource
 
 app_name = 'core'
@@ -10,6 +10,7 @@ urlpatterns = [
     path('theme/', theme.set_theme, name='set_theme'),
     path('ui/strip/', ui.strip_view, name='ui_strip'),
     path('activity/', views.activity_log, name='activity_log'),
+    path('recorded/<uuid:key>/', already.page, name='recorded'),
     path('database/', dbview.overview, name='database'),
     path('database/<slug:name>/', dbview.browse, name='database_table'),
     path('database/<slug:name>/export.csv', dbview.export, name='database_export'),

@@ -5,6 +5,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.contrib.messages import get_messages
 from django.test import TestCase
 from django.urls import reverse
 
@@ -89,6 +90,24 @@ class EquipmentTestCase(TestCase):
     def links(self, equipment):
         return list(equipment.system_links.order_by('system__name')
                     .values_list('system__code', 'is_primary', 'role', 'criticality'))
+
+
+class OwnStaleEditTests(EquipmentTestCase):
+    """A resend of the person's own edit that changes only a system's criticality (a link, saved apart from the
+    record): a change that was not saved, never "already saved" (review D6-2)."""
+
+    def test_a_systems_criticality_changed_alone_is_a_change_not_saved(self):
+        pump = self.make(systems=[])
+        first = equipment_data(self.pump, self.hall, [link(self.ras, True, 'main', 3)], {'flowRate': '100'},
+                               name='Pump', code='P1', version='1')
+        saved = self.post(first, pump)
+        self.assertEqual(saved.status_code, 302)
+        self.client.get(saved['Location'])                   # its flash read
+        again = self.post({**first, f'systems-{self.ras.pk}-criticality': '5'}, pump)
+        said = [(message.level_tag, str(message)) for message in get_messages(again.wsgi_request)]
+        self.assertEqual(said[0][0], 'warning', said)
+        self.assertTrue(said[0][1].startswith('Your earlier save of this'), said)
+        self.assertEqual(self.links(pump), [('R1', True, 'main', 3)])
 
 
 class EquipmentRoundTripTests(EquipmentTestCase):

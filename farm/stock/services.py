@@ -65,6 +65,7 @@ from django.db import transaction
 from django.utils.translation import gettext as _
 
 from core import access, atomic, audit
+from core.already import AlreadyRecorded
 from core.codes import next_code
 from core.models import AuditLog, EntryKey
 from farm.feeding import read as feeding_read
@@ -101,14 +102,6 @@ EMPTIED = {Status.ACTIVE: Status.FALLOW, Status.HARVESTING: Status.CLEANING, Sta
 # The batch fields the activity log shows for a new batch.
 BATCH_FIELDS = ['code', 'name', 'species', 'input_stage', 'origin', 'provenance', 'supplier', 'supplier_batch_ref',
                 'strain', 'year_class', 'input_date', 'expected_harvest_date', 'notes']
-
-
-class AlreadyRecorded(Exception):
-    """The form was sent before and its operation is recorded: nothing more to do."""
-
-    def __init__(self, operation):
-        super().__init__(operation)
-        self.operation = operation
 
 
 @dataclass

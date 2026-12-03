@@ -115,9 +115,16 @@ def _back(request):
     return done(request, _return(request, _here(request, 'hr:leaverequest_list')))
 
 
+def _said(request, already):
+    """A request decided already: a notice when it holds the decision asked, else an error (services.AlreadyDecided)."""
+    (messages.info if already.same else messages.error)(request, ' '.join(already.messages))
+
+
 def _run(request, call, done_message):
     try:
         call()
+    except services.AlreadyDecided as already:
+        _said(request, already)
     except ValidationError as error:
         messages.error(request, ' '.join(error.messages))
     except PermissionDenied:
@@ -135,6 +142,17 @@ def _decision(request, template, item, decision, title, **extra):
         'decision': decision, 'form': LeaveDecisionForm(), 'back_url': _here(request, 'hr:leaverequest_list'), **extra})
 
 
+def _undecidable(request, item, approve):
+    """The answer to opening the decision of a request that cannot be decided now: one decided already is said, on the
+    list (review D5-1); anyone who may not decide it is refused. None: it can be decided."""
+    try:
+        services.check_decidable(request.user, item, approve)
+    except services.AlreadyDecided as already:
+        _said(request, already)
+        return _back(request)
+    return None
+
+
 def approve(request, pk):
     """GET: the dialog that lists the person's planned shifts inside the request (hr.read.leave_impact), to replace them;
     POST: approves the request. The shifts never block the approval."""
@@ -142,8 +160,9 @@ def approve(request, pk):
     if request.method == 'POST':
         return _run(request, lambda: services.decide_leave(request.user, item, True, request.POST.get('note', '')),
                     _('The request was approved.'))
-    if not services.can_decide(request.user, item):
-        raise PermissionDenied
+    refused = _undecidable(request, item, True)
+    if refused is not None:
+        return refused
     return _decision(request, 'hr/leave_approve.html', item, 'approve', _('Approve the request'),
                      impact=read.leave_impact(request.user, item))
 
@@ -154,8 +173,9 @@ def reject(request, pk):
     if request.method == 'POST':
         return _run(request, lambda: services.decide_leave(request.user, item, False, request.POST.get('note', '')),
                     _('The request was rejected.'))
-    if not services.can_decide(request.user, item):
-        raise PermissionDenied
+    refused = _undecidable(request, item, False)
+    if refused is not None:
+        return refused
     return _decision(request, 'hr/leave_reject.html', item, 'reject', _('Reject the request'))
 
 

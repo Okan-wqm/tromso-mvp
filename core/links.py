@@ -77,6 +77,14 @@ class LinkList(forms.Field):
         self.widget.details, self.widget.detail_names, self.widget.primary = (
             self.details_form, self.detail_names, bool(primary))
 
+    def has_changed(self, initial, data):
+        """Whether the links sent differ from the ones shown: each link's values as text (a criticality shown as 3 and
+        sent as '3' is the same), the order of the links not counted (review R8-3)."""
+        def canonical(links):
+            return sorted(tuple((key, '' if value is None else str(value)) for key, value in sorted(link.items()))
+                          for link in links or [])
+        return canonical(initial) != canonical(data)
+
     def offer(self, queryset, depends_on='', belongs_to=None, empty_text=''):
         """The records that can be linked; with `depends_on`, `belongs_to` maps a record's pk to the
         values of that field it fits, and `empty_text` says why nothing is offered."""

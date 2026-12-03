@@ -1014,11 +1014,12 @@ def own_changes_since(request, current, seen):
     """Whether the changes of `current` since the version its form was opened at (`seen`, as posted) were the person's:
     they changed it last, and none of the activity log's newest entries that step this record's version, one a version
     since (its own kinds only, reviews D6-2, D7-1: never an account's entry on a role of the same number, never an
-    invitation), is anyone else's. Every step leaves its entry on the record itself: an edit that changes nothing steps
-    no version (UpdateView), a person's placement saved alone is logged on the person too (hr.services.change_employee),
-    so the window ends at the form's own version (review R8-1). A writer that still stepped a version without an entry
-    would let the window reach an older entry, said as someone else's change: the safe side. No version posted cannot
-    be told, and is someone else's too."""
+    invitation), is anyone else's. An edit page's save steps a version only for a change, and leaves its entry: an edit
+    that changes nothing writes nothing, whether the tab or its service writes it (UpdateView, held for every tab by
+    core.tests_noop_edits), and a person's placement saved alone is logged on the person too
+    (hr.services.change_employee): so the window ends at the form's own version (reviews R8-1, R9-1). A version stepped
+    elsewhere without an entry on the record (a service called from another page) lets the window reach an older entry,
+    said as someone else's change: the safe side. No version posted cannot be told, and is someone else's too."""
     try:
         since = current.version - int(seen)
     except (TypeError, ValueError, AttributeError):
@@ -1049,11 +1050,15 @@ def resent_unchanged(resource, request, current):
 def differing(resource, request, form, stored, leave_out=None):
     """The fields of a bound edit `form` whose value differs from what the page shows for the `stored` record: the form
     unbound on it (its initial from the record and from the form's own __init__), never a hidden copy of a first value
-    the page may post. A field the page would not draw counts as differing. Never the form's bookkeeping (its version,
-    its key); `leave_out(name, field)`: more fields not to count."""
+    the page may post. Only the fields the page draws count (a tabbed form's tabs: a field in its Meta that no tab draws
+    posts nothing, review R8-3); a field the unbound form does not have counts as differing. Never the form's bookkeeping
+    (its version, its key); `leave_out(name, field)`: more fields not to count."""
     shown = resource.form(request, instance=stored)
+    tabs = getattr(form, 'tabs', None)
+    drawn = set(tab_fields(tabs)) if tabs else None
     return [name for name, field in form.fields.items()
-            if name not in ('version', ENTRY_KEY) and not (leave_out and leave_out(name, field))
+            if name not in ('version', ENTRY_KEY) and (drawn is None or name in drawn)
+            and not (leave_out and leave_out(name, field))
             and (name not in shown.fields
                  or field.has_changed(shown.get_initial_for_field(shown.fields[name], name), form[name].data))]
 
@@ -1104,12 +1109,13 @@ class UpdateView(FormView):
                     if versioned and not unchanged(form.cleaned_data.get('version'), current) \
                             or not unchanged(getattr(read, 'version', None), current):
                         raise Crossed
+                    if not differing(r, request, form, current):
+                        # nothing changed: nothing written, no version stepped, nothing to log, by the tab's own write
+                        # or its service's alike (reviews R8-1, R9-1): every step of a version through an edit page
+                        # leaves its entry, which an edit sent again is judged by (own_changes_since)
+                        return current
                     if r.service_writes:
                         return r.change_record(request, form, current)
-                    if not differing(r, request, form, current):
-                        # nothing changed: nothing written, no version stepped, nothing to log; every step of a
-                        # version leaves its entry, which an edit sent again is judged by (own_changes_since, R8-1)
-                        return current
                     before = r.recorded(current)
                     obj = form.save(commit=False)
                     if versioned:

@@ -1,4 +1,28 @@
-{% load i18n dates %}
+{% load i18n dates %}{% comment %} Activity-log entries (the activity log, a classic record form's History): each entry's action, a
+   critical chip, the record (`show_record`), who and when, and its old and new values. In the new look the design's
+   "audit" block (static/css/ds.css, Lists), the same markup the islands draw (frontend/islands/ui/List.tsx AuditItem),
+   in a plate of the page's. {% endcomment %}{% if UI_NEXT %}{% if entries %}<ol class="ui-list" role="list"{% if list_label %} aria-label="{{ list_label }}"{% endif %}>
+  {% for entry in entries %}
+  <li class="ui-list-item ui-audit-item"{% if entry.severity == "critical" %} data-status="critical"{% endif %}>
+    <span class="ui-audit-head">
+      <strong class="ui-audit-action">{{ entry.get_action_display }}</strong>
+      {% if entry.severity == "critical" %}{% trans "Critical" as critical %}{% include "ui/_chip.html" with kind="critical" text=critical %}{% endif %}
+      {% if show_record %}<span class="ui-audit-record">{{ entry.shown_type|capfirst }} · {{ entry.entity_label }}</span>{% endif %}
+      <span class="ui-audit-who">{% blocktrans trimmed with name=entry.user_name %}by <strong>{{ name }}</strong>{% endblocktrans %} · <time datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|company_clock|date:"DATETIME_FORMAT" }}</time></span>
+    </span>
+    {% if entry.changes %}
+    <dl class="ui-changes">
+      {% for label, old, new in entry.shown_changes %}
+      <div>
+        <dt>{{ label }}</dt>
+        <dd>{% if entry.action == "create" or entry.action == "void" or entry.action == "invite" or entry.action == "password" %}<ins>{{ new }}</ins>{% else %}<del>{{ old|default:_("empty") }}</del> → <ins>{{ new|default:_("empty") }}</ins>{% endif %}</dd>
+      </div>
+      {% endfor %}
+    </dl>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>{% else %}<div class="ui-empty"><p class="ui-empty-title">{{ empty_text|default:_("Nothing recorded yet.") }}</p></div>{% endif %}{% else %}
 <ol class="audit" role="list">
   {% for entry in entries %}
   <li class="audit-entry audit-{{ entry.action }}{% if entry.severity == "critical" %} is-critical{% endif %}">
@@ -22,4 +46,4 @@
   {% empty %}
   <li class="audit-none">{{ empty_text|default:_("Nothing recorded yet.") }}</li>
   {% endfor %}
-</ol>
+</ol>{% endif %}

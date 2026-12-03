@@ -93,7 +93,10 @@ def activity_log(request):
     sealing.note_reads([entry.entity_id for entry in page], 'core:activity_log')
     query = request.GET.copy()
     query.pop('page', None)
-    return render(request, 'core/activity_log.html', {
+    from . import ui
+    query.pop(ui.PARAM, None)       # the look is the cookie's: a page link keeps the filters, not a look asked once
+    # the new look's page draws the same entries, filters and pager (core/activity_log_next.html)
+    return render(request, 'core/activity_log_next.html' if ui.is_next(request) else 'core/activity_log.html', {
         'page': page,
         'filters': filters,
         'query': query.urlencode(),

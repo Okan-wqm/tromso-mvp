@@ -4232,7 +4232,11 @@ cells (a tank or a system it books, for the days it books them: the view `experi
 dated inside them are absent from every page, list, count, choice, export, chart, the activity log, the delete plan
 ("N restricted records", never named, and a delete that reaches one is refused to them), alarms and their notifications
 (an alarm on a sealed cell reaches only who may see it), and the database viewer. A tank or system itself is hidden
-only while today is inside one of its cells, so a booking for next month hides nothing today. The rule is applied in one
+only while today is inside one of its cells, so a booking for next month hides nothing today. A tank joins or leaves a
+system that is booked from today on only once the booking is over, and "today" is the experiment's site's day at the
+statement's moment (`system_booked_from_today`, experiments 0010; it was the database's UTC date, which held a system
+past an Oslo site's midnight and let tanks go on a site west of UTC on the booking's own last day: REVIEW-1 T1-1, held
+by a test on Kiritimati and Pago Pago, whose day differs from UTC's at every hour). The rule is applied in one
 place: every manager of a sealed model narrows its rows for the person looking, with what they are granted read inside
 the same SQL statement (no query of its own). Every model that reaches a unit, a system or another sealed record
 declares its seal in its app's `sealing.py`; a new one that does not fails the system check (`core.E101`, `core.E102`).
@@ -8474,15 +8478,19 @@ reload, byte for byte) say the minute they were made at, and a minute that rolle
 between: CI run 46321573773 ran its tests from 23:37 to 00:49 UTC, and the harvest dialogs' test
 (`farm.tests.test_harvest.AcknowledgementTests`) and the seed fix's (`farm.tests.test_fix_seed_size_mix`) each saw two
 days. Such a class keeps a clock of its own on which no midnight falls inside it (`core.testing.NoMidnightInside`, in
-front of its TestCase or its base: the run's clock, moved just past a midnight of UTC or of the company that comes
-within an hour of the class's start, running on at real speed; the code's clock is never behind the database's). On it
+front of its TestCase or its base: the run's clock, moved just past a midnight of UTC, of the company or of a zone
+the tests put a site on (`core.testing.TEST_ZONES`, held to every zone a test module names) that comes within an hour
+of the class's start, running on at real speed; the code's clock is never behind the database's). On it
 are the bases whose classes do so by the dozen: the farm's `StockTestCase` (stocking, feeding, harvest, health,
 withdrawals, production plans, and the experiments built on it), `WaterTestCase`, the tasks', the store's, and the
 classes found one by one (`core.tests_rev.StockTrackingTests`, the experiments' two races at once). What that trades:
 such a class is out of reach of a run's clock (`TEST_CLOCK`, `TEST_MIDNIGHT`), so the midnight check guards against
 tests that fail by the hour they run at, not against the product reading the wrong day at midnight; that is what the
-explicit classes of `core/tests_day_boundary.py` (`at_bad_hours`, each held at the bad hours) are for, and they are
-only as many as are listed there. A real midnight
+explicit classes of `core/tests_day_boundary.py` (`at_bad_hours`, each held at the bad hours) and the product's own
+midnight tests are for: `farm/tests/test_midnight_edges.py` asks the probe-day closing, a withdrawal's end (the handling
+check and the registry), a meal dialog shown before midnight and saved after, and the production plan's today, a
+second before and a second after the company's midnight and a Los Angeles site's; `hr.tests.test_on_shift` asks who
+an alarm for the people on shift reaches across them; `experiments.tests.test_sealing_schema` the booking guard. A real midnight
 falls inside only the few tests running at that moment, so the class is held by a check that puts one inside every
 test: `TEST_MIDNIGHT=utc` or `=company scripts/test.sh` (`core.testing.midnight_between`) runs each test's class data
 and set-up just before the next midnight of that clock (crawling at a thousandth of real time, so records made one

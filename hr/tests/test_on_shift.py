@@ -58,3 +58,24 @@ class OnShiftTests(PeopleTestCase):
                 read.on_shift(at(10))
             return len(queries)
         self.assertEqual(count(3), count(30))
+
+    def test_a_night_shift_runs_across_the_midnight_of_the_sites_clock_and_the_early_one_does_not(self):
+        """REVIEW-1 T1-6, the alarms' daily window: who an alarm for the people on shift reaches, a second before and a
+        second after a midnight, on the company's clock and on a site's own west of UTC. A night shift planned on the day
+        that ends runs on both sides of it; the next day's early shift has not begun after it; the day's ended long before."""
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        from django.db import transaction
+
+        from farm.models import Site
+        for zone in ('Europe/Oslo', 'America/Los_Angeles'):
+            with self.subTest(zone=zone), transaction.atomic():
+                Site.objects.filter(pk=self.site.pk).update(timezone=zone)
+                self.plan(self.kari_person, self.night)                            # 22:00 on DAY to 06:00 on DAY + 1
+                self.plan(self.ola_person, self.early)                             # 06:00 to 14:00 on DAY
+                self.plan(self.ola_person, self.early, DAY + timedelta(days=1))    # and the day after
+                midnight = datetime.combine(DAY + timedelta(days=1), time.min, tzinfo=ZoneInfo(zone))
+                self.assertEqual(read.on_shift(midnight - timedelta(seconds=1)), {self.kari.pk})
+                self.assertEqual(read.on_shift(midnight + timedelta(seconds=1)), {self.kari.pk})
+                transaction.set_rollback(True)

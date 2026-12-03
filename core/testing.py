@@ -71,12 +71,20 @@ class StartedClock(FrozenClock):
     RUNS_ON = True
 
 
+# The time zones the tests put a site, a person or a clock on, beside UTC and the company's: NoMidnightInside keeps clear
+# of each one's midnight. core.tests_testing holds it to every zone named in a test module, so a new one cannot slip by.
+TEST_ZONES = ('America/Halifax', 'America/Los_Angeles', 'America/New_York', 'Asia/Kolkata', 'Asia/Tokyo',
+              'Europe/Istanbul', 'Europe/London', 'Pacific/Auckland', 'Pacific/Kiritimati', 'Pacific/Pago_Pago')
+
+
 class NoMidnightInside:
     """Mixed in before the TestCase (or into a base of many): for a class whose set-up reads today and whose tests let the
     code read it again (a dialog shown, then posted; a command that dates its records today; a stocking dated today and
     the day's figures). On the real clock a midnight that fell between the two gave them two days (CI run 46321573773).
-    The class's clock is the run's, unless a midnight of UTC or of the company comes within MARGIN of the class's
-    start: then it starts just after that midnight and runs on from there. So no midnight falls inside a class (none
+    The class's clock is the run's, unless a midnight of UTC, of the company or of a zone the tests put a site on
+    (TEST_ZONES: a third zone's midnight fell inside the nightly's hours, REVIEW-1 T1-4) comes within MARGIN of the
+    class's start: then it starts just after that midnight (and the next, while another follows within MARGIN) and runs
+    on from there. So no midnight falls inside a class (none
     runs for an hour), whenever it runs, and the code's clock is never behind the database's; the midnight check
     (TEST_MIDNIGHT) leaves such a class on this clock. A class of it that holds a clock of its own (FrozenClock,
     StartedClock) keeps that one."""
@@ -84,17 +92,22 @@ class NoMidnightInside:
 
     @classmethod
     def clear_of_midnight(cls, moment):
-        """`moment`, or just after the midnight of UTC or of the company that comes within MARGIN of it."""
+        """`moment`, or just after the midnight of UTC, of the company or of a zone of TEST_ZONES that comes within MARGIN
+        of it (and past the next, while one follows within MARGIN)."""
         from datetime import timedelta
 
         from django.conf import settings
         from zoneinfo import ZoneInfo
-        start = moment
-        for zone in (dt_timezone.utc, ZoneInfo(settings.COMPANY_TIME_ZONE)):
-            local = moment.astimezone(zone)
-            midnight = datetime.combine(local.date() + timedelta(days=1), datetime.min.time(), tzinfo=zone)
-            if midnight - moment < timedelta(minutes=cls.MARGIN_MINUTES):
-                start = max(start, midnight.astimezone(dt_timezone.utc) + timedelta(seconds=1))
+        zones = [dt_timezone.utc, ZoneInfo(settings.COMPANY_TIME_ZONE), *(ZoneInfo(name) for name in TEST_ZONES)]
+        start, margin = moment, timedelta(minutes=cls.MARGIN_MINUTES)
+        moved = True
+        while moved:
+            moved = False
+            for zone in zones:
+                local = start.astimezone(zone)
+                midnight = datetime.combine(local.date() + timedelta(days=1), datetime.min.time(), tzinfo=zone)
+                if midnight - start < margin:
+                    start, moved = midnight.astimezone(dt_timezone.utc) + timedelta(seconds=1), True
         return start
 
     @classmethod

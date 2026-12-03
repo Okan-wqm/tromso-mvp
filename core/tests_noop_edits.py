@@ -91,10 +91,10 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
         cls.admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
         world(cls.admin, Client())
 
-    def edit_page(self, resource):
-        """(record, url, page) of the first record of the tab whose edit page the admin opens (a request no longer
-        pending, a person's own punch: not editable, the next one is tried; a built-in is copied, never changed), at the
-        tab's own address or a mount's; (None, why, None) when none."""
+    def edit_pages(self, resource):
+        """(record, url, page) of each record of the tab whose edit page the admin opens (a request no longer pending, a
+        person's own punch: not editable; a built-in is copied, never changed), at the tab's own address or a mount's,
+        the record the recorded fixtures edit first; at the end (None, why, None)."""
         why = 'no versioned record'
         records = list(resource.queryset().order_by('pk')[:25])
         first = _first_record(resource)
@@ -110,9 +110,10 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
                     continue
                 page = self.client.get(url)
                 if page.status_code == 200 and page.context and 'form' in page.context:
-                    return record, url, page
+                    yield record, url, page
+                    break
                 why = f'edit page {page.status_code}'
-        return None, why, None
+        yield None, why, None
 
     def test_every_edit_page_sent_back_as_drawn_steps_no_version_and_logs_nothing(self):
         self.client.force_login(self.admin)
@@ -121,20 +122,29 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
             versioned = 'version' in {field.name for field in resource.model._meta.fields}
             if resource.form_class is None or not resource.allows('change') or not versioned:
                 continue
-            record, url, page = self.edit_page(resource)
-            if record is None:
-                skipped[resource.__name__] = url
-                continue
-            version, entries = record.version, AuditLog.objects.count()
-            sent = self.client.post(url, as_drawn(page.content.decode()))
-            record.refresh_from_db()
-            checked.append(resource.__name__)
-            if sent.status_code != 302:
-                errors = sent.context['form'].errors if sent.context and 'form' in sent.context else ''
-                wrong.append(f'{resource.__name__}: refused ({sent.status_code}) {errors}')
-            elif record.version != version or AuditLog.objects.count() != entries:
-                wrong.append(f'{resource.__name__}: version {version} -> {record.version}, '
-                             f'{AuditLog.objects.count() - entries} entries')
+            refused = None
+            for record, url, page in self.edit_pages(resource):
+                if record is None:
+                    if refused is not None:            # no record of the tab its own form takes back as it is drawn
+                        checked.append(resource.__name__)
+                        wrong.append(refused)
+                    else:
+                        skipped[resource.__name__] = url
+                    break
+                version, entries = record.version, AuditLog.objects.count()
+                sent = self.client.post(url, as_drawn(page.content.decode()))
+                record.refresh_from_db()
+                if sent.status_code != 302:
+                    # a record the test world made past the form's rules (a task with nobody assigned): the next one
+                    errors = sent.context['form'].errors if sent.context and 'form' in sent.context else ''
+                    refused = refused or f'{resource.__name__}: refused ({sent.status_code}) {errors}'
+                    continue
+                checked.append(resource.__name__)
+                if record.version != version or AuditLog.objects.count() != entries:
+                    entry = AuditLog.objects.order_by('-created_at').first()
+                    wrong.append(f'{resource.__name__}: version {version} -> {record.version}, '
+                                 f'{AuditLog.objects.count() - entries} entries {entry.changes if entry else ""}')
+                break
         self.assertEqual(wrong, [], ' | '.join([*wrong, f'skipped: {skipped}']))
         self.assertGreaterEqual(len(checked), 30, checked)
         # the tabs whose service writes the record are walked too (review R9-1)

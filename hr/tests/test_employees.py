@@ -108,40 +108,67 @@ class EmployeeRoundTripTests(PeopleTestCase):
 
 class OwnStaleEditTests(PeopleTestCase):
     """An HR person's edit of a person sent again with the version its page was opened at, after their own first save
-    of it (a save stopped with Esc that had reached the server, two tabs): told, never a server error; a placement
-    changed in between is a change, not "already saved" (review D6-1, D6-2)."""
+    of it (a save stopped with Esc that had reached the server, two tabs): the same page again is "already saved"
+    (review D7-2), a placement changed in between is a change that was not saved (D6-1, D6-2), and a save of the placement
+    alone, logged on the placement and not on the person, is still the person's own (D7-1)."""
 
     def setUp(self):
         super().setUp()
         self.client.force_login(self.hr)
         from ..units import token
-        self.token = token
         self.client.post(reverse('hr:employee_create'), data(token(self.finance)))
         self.person = Employee.objects.get(employee_number='E-100')
         self.url = reverse('hr:employee_edit', args=[self.person.pk])
-        saved = self.client.post(self.url, data(token(self.finance), last_name='Berg-Hansen', version='1'))
-        self.assertEqual(saved.status_code, 302)
-        self.client.get(saved['Location'])                   # its flash read
+        self.page = drawn(self.client.get(self.url).context['form'])     # what the page posts, as it drew it
 
     def said(self, response):
         return [(message.level_tag, str(message)) for message in get_messages(response.wsgi_request)]
 
-    def test_the_same_edit_sent_again_is_told_not_a_server_error(self):
-        again = self.client.post(self.url, data(self.token(self.finance), last_name='Berg-Hansen', version='1'))
+    def saved(self, **changes):
+        saved = self.client.post(self.url, {**self.page, **changes})
+        self.assertEqual(saved.status_code, 302, saved.context and saved.context['form'].errors)
+        self.client.get(saved['Location'])                   # its flash read
+        return saved
+
+    def test_the_same_page_sent_again_is_already_saved(self):
+        self.saved(last_name='Berg-Hansen')
+        again = self.client.post(self.url, {**self.page, 'last_name': 'Berg-Hansen'})
         self.assertEqual(again.status_code, 302)
-        self.assertIn(self.said(again)[0][1], ('Already saved; nothing more was saved.',
-                                               'Your earlier save of this employee was recorded (a save you stopped may '
-                                               'still have reached the server), so this one was not. The form now shows '
-                                               'what is saved; make your changes again.'))
+        self.assertEqual(self.said(again), [('info', 'Already saved; nothing more was saved.')])
         self.assertEqual(Employee.objects.get(pk=self.person.pk).version, 2)
 
     def test_a_placement_changed_in_the_second_sending_is_a_change_not_saved(self):
-        again = self.client.post(self.url, data(self.token(self.finance), last_name='Berg-Hansen', title='Lead analyst',
-                                                from_day='2026-06-01', version='1'))
+        self.saved(last_name='Berg-Hansen')
+        again = self.client.post(self.url, {**self.page, 'last_name': 'Berg-Hansen', 'title': 'Lead analyst',
+                                            'from_day': '2026-06-01'})
         self.assertEqual(again.status_code, 302)
         self.assertEqual(self.said(again)[0][0], 'warning')
         self.assertTrue(self.said(again)[0][1].startswith('Your earlier save of this'), self.said(again))
         self.assertEqual(Posting.objects.get(employee=self.person).title, 'Analyst')
+
+    def test_a_save_of_the_placement_alone_sent_again_is_the_persons_own(self):
+        # the placement's change is logged on the placement, not on the person, whose version still steps
+        self.saved(title='Lead analyst', from_day='2026-06-01')
+        self.assertEqual(Employee.objects.get(pk=self.person.pk).version, 2)
+        again = self.client.post(self.url, {**self.page, 'title': 'Lead analyst', 'from_day': '2026-06-01'})
+        self.assertEqual(again.status_code, 302)
+        self.assertIn(self.said(again)[0][0], ('info', 'warning'), self.said(again))
+        self.assertNotIn('Someone else', self.said(again)[0][1])
+
+
+def drawn(form):
+    """What an edit page posts: the values its form shows."""
+    sent = {}
+    for name in form.fields:
+        value = form[name].value()
+        if isinstance(value, (list, tuple)):
+            sent[name] = [str(each) for each in value]
+        elif isinstance(value, bool):
+            if value:
+                sent[name] = 'on'
+        else:
+            sent[name] = '' if value is None else str(value)
+    return sent
 
 
 class EmployeeConstraintTests(PeopleTestCase):

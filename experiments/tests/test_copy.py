@@ -176,6 +176,18 @@ class CopyPageTests(PageTestCase):
         self.assertIn('your change was NOT saved', said[0][1])
         self.assertIn('another text', said[0][1])              # the name it was sent with, as a person's words
 
+    def test_the_form_sent_again_after_its_copy_was_deleted_goes_back_to_the_list(self):
+        # the copy deleted since: its edit page is gone, so the answer goes back to the list and says it was voided
+        # (review D7-4)
+        data = {'token': str(uuid.uuid4()), 'name': 'Repeat', 'kind': 'experiment', 'starts_on': ''}
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        Experiment.all_objects.filter(name='Repeat').update(is_deleted=True)
+        again = self.client.post(self.url, data)
+        self.assertEqual((again.status_code, again['Location']), (302, reverse('experiments:experiment_list')))
+        said = [(message.level_tag, str(message)) for message in get_messages(again.wsgi_request)]
+        self.assertIn(('warning', 'This was recorded before and has been voided since; nothing was saved. Record it '
+                                  'again with a new form.'), said)
+
     def test_what_is_wrong_is_said_and_nothing_is_made(self):
         response = self.post(name='')
         self.assertEqual(response.status_code, 422)

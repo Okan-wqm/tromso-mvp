@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0058_system_water_flow'),
+        ('farm', '0059_basis_from_conductivity'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

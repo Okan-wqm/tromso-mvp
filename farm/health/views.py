@@ -19,7 +19,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, ngettext
 
-from core import dialogs, navigation
+from core import already, dialogs, navigation
 from core.crud import done, render_page
 from core.dates import read_day
 from core.ui import is_next
@@ -186,9 +186,10 @@ def record_treatment(request):
         form = TreatmentForm(request.POST, units=units, unit=unit)
         if form.is_valid():
             try:
-                treatment = form.save(request.user)
-            except AlreadyRecorded:
-                return done(request, back)
+                with already.sending(form):
+                    treatment = form.save(request.user)
+            except AlreadyRecorded as recorded:
+                return already.answer(request, recorded, form, back=back, shown_at='farm:treatment_void')
             except ValidationError as error:
                 form.add_service_error(error)
             else:
@@ -329,9 +330,10 @@ def record_lice_count(request):
         form = LiceCountForm(request.POST, units=units, unit=unit)
         if form.is_valid():
             try:
-                count = form.save(request.user)
-            except AlreadyRecorded:
-                return done(request, back)
+                with already.sending(form):
+                    count = form.save(request.user)
+            except AlreadyRecorded as recorded:
+                return already.answer(request, recorded, form, back=back, shown_at='farm:lice_void')
             except ValidationError as error:
                 form.add_service_error(error)
             else:

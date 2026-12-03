@@ -35,6 +35,7 @@ NOT_A_WRITER = {
     'hr.services.can_plan': 'a question (may this person plan shifts), no write',
     'hr.services.own_record': "a question (is it this person's own record), no write",
     'hr.services.can_decide': 'a question (may this person decide the request), no write',
+    'hr.services.check_decidable': 'a question (can the request be decided now, or was it decided already), no write',
     'hr.services.can_correct': 'a question (may this person correct the request), no write',
     'hr.services.can_cancel': 'a question (may this person cancel the request), no write',
     'hr.services.own_employee': "a question (this person's own employee record), no write",

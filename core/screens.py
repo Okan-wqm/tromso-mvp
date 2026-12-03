@@ -35,7 +35,8 @@ SCREENS = {
         delete=no('kept, so a form sent again later still opens the record it created'),
         read=no('read only by the form path, to find the record a key created'),
         note='The same form sent twice creates one record: the second sending finds the first one\'s record here.',
-        columns={'*': system('written by core.crud when a form creates a record')},
+        columns={'*': system('written by core.crud when a form creates a record'),
+                 'sent': system('written with the key by a create view: what its form held (core.already)')},
     ),
     'Profile': Screen(
         create=(set_language, UserResource),

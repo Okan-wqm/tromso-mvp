@@ -4,7 +4,10 @@ Administration › Opening balances as the shared list page. Each opened as a pa
 the same form, view and address as the classic dialog, on THE test world (world(), clock at MOMENT): it says everything
 its classic dialog says in three languages (core.pagesays), opens no classic dialog, and saves, or says why not, through
 the new page."""
+import re
+
 from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
@@ -76,6 +79,9 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         self.assertEqual(drafted.status_code, 200)
         intro = ' '.join(block.get('text', '') for block in props_of(drafted.content.decode(), 'record-form')['intro'])
         self.assertIn('you entered 60', intro)
+        # the page the person's form becomes keeps the one-time token: a save from it is the same sending (review D5-6)
+        hidden = {each['name']: each['value'] for each in props_of(drafted.content.decode(), 'record-form')['form']['hidden']}
+        self.assertEqual(str(hidden['token']), data['token'])
         self.assertEqual(props_of(drafted.content.decode(), 'record-form')['focus'], 'avg_weight_g')
         self.assertEqual(props['updating'], 'Updating…')       # said while a draft loads (role status)
         self.assertEqual(props['stopped'], 'The save was stopped; it may already be recorded: check the list before saving '
@@ -94,11 +100,32 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         if saved.status_code != 302:       # the reasons, to say why
             self.fail(props_of(saved.content.decode(), 'record-form')['form'])
         self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings + 1)
+        self.client.get(saved['Location'])           # its flash read, so that each answer below is said alone
+
+        def said(response):
+            texts = [(message.level_tag, str(message)) for message in get_messages(response.wsgi_request)]
+            self.client.get(response['Location'])
+            return texts
         # the same form sent again (a second press after Esc stopped the first, a retried request): one weighing, by
-        # its one-time token (farm.stock.services AlreadyRecorded), and the way back as for a save
-        again = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60'})
+        # its one-time token (core.already.AlreadyRecorded), the way back as for a save, and said (review D5-1)
+        weighing = StockOperation.objects.filter(kind='weighing').latest('created_at')
+        record = f'{reverse("core:recorded", args=[data["token"]])}?next='     # the record as recorded (D6-3)
+        again = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60.0'})
         self.assertEqual(again.status_code, 302)
         self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings + 1)
+        texts = said(again)
+        self.assertEqual([level for level, _text in texts], ['info'], texts)
+        self.assertTrue(texts[0][1].startswith(f'Already recorded; nothing more was saved. <a href="{record}'), texts)
+        # corrected before it is sent again (65 for 60): nothing more is saved, and the person is told so, with the
+        # recorded weight and the way to the record, where it is corrected
+        changed = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '65'})
+        self.assertEqual(changed.status_code, 302)
+        self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings + 1)
+        self.assertEqual(weighing.movements.get().avg_weight_g, 60)
+        texts = said(changed)
+        self.assertEqual([level for level, _text in texts], ['warning'], texts)
+        self.assertRegex(texts[0][1], r'^This was already recorded with [^;]*: 60; your change was NOT saved\. Open the record '
+                                      r'to correct it\. <a href="' + re.escape(record))
 
     def test_a_batchs_details_save_through_the_new_page(self):
         batch = _batch_of(self.tank)

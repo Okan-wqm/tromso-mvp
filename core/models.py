@@ -530,6 +530,9 @@ class EntryKey(models.Model):
     entity_type = models.CharField(max_length=100)    # the record's model, as app_label.model_name
     entity_id = models.CharField(max_length=64)
     created_at = models.DateTimeField(auto_now_add=True)
+    # What the form held when it was sent (core.already.values), so that a second sending is told whether it changed
+    # anything (review D5-1); None: a form sent outside core.already.sending (a tab's new-record form).
+    sent = models.JSONField(null=True, blank=True)
 
     class Meta:
         db_table = 'entry_keys'
@@ -544,7 +547,8 @@ class EntryKey(models.Model):
         if cls.objects.filter(key=key).exclude(entity_type=label).exists():
             raise ValidationError({NON_FIELD_ERRORS: gettext(
                 'This form was sent before for another record: open it again and send it anew.')})
-        cls.objects.create(key=key, entity_type=label, entity_id=str(record.pk))
+        from .already import sent
+        cls.objects.create(key=key, entity_type=label, entity_id=str(record.pk), sent=sent(key))
 
     @classmethod
     def record_of(cls, key, model):

@@ -137,12 +137,15 @@ NAMED = {
     ('farm/water/freshness.py', 'FRESH_HOURS_BOUNDS'): 'the refusal of nonsense of a freshness (1 h to a year)',
     ('alarms/sources.py', 'SALTED_WINDOW'): "the owner's decision of 2026-12-02 (2 days within 7): what \"looks "
                                             'continuously salted" means, a definition, not a farm rule',
-    ('alarms/sources.py', 'SALTED_PROBE_FOR'): "the owner's decision of 2026-12-02 (a probe's proof for more than 24 h: "
-                                               'no bath lasts that long): a definition, not a farm rule',
+    ('alarms/sources.py', 'SALTED_PROBE_FOR'): "the day within which the probe's salt-free hours are counted as the "
+                                               'evidence that a run ended (review 12, R12-2): a definition, not a farm '
+                                               'rule',
     ('alarms/sources.py', 'SALTED_SPREAD'): "the coordinator's reading of the owner's \"2 days within 7\" (review 11, "
-                                            'R11-4): the first and last proof a day apart, a definition, not a farm rule',
-    ('alarms/sources.py', 'SALTED_PROBE_HOURS'): "the gap tolerance of the probe's 24 h (22 of 24 hours with data that "
-                                                 'prove salt: review 11, R11-1): a definition, not a farm rule',
+                                            'R11-4; review 12, R12-2): the first and last proof of a run more than a '
+                                            'day apart, a definition, not a farm rule',
+    ('alarms/sources.py', 'SALTED_PROBE_HOURS'): 'the salt-free probe hours within that day that end a salted run (22: a '
+                                                 'dip hour or two never does; review 12, R12-2): a definition, not a farm '
+                                                 'rule',
 }
 
 

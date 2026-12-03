@@ -127,13 +127,23 @@ class TypedProofTests(LooksSaltedCase):
         self.assertFalse(self.alarms().exists())
 
     def test_the_calendar_week(self):
-        """Two Mondays (7 days apart less a few minutes): the first is outside the week, nothing; Monday and Thursday:
-        a warning (review 11, R11-4; review 12, R12-5)."""
+        """Two Mondays (7 days apart less a few minutes): the first is outside the week, nothing; the Friday before and
+        Monday: a warning (review 11, R11-4; review 12, R12-5)."""
         self.typed(7 * 24 - 0.2, SALT)
         self.typed(0.1, SALT)
         self.passes(0, 31, 62)
         self.assertFalse(self.alarms().exists())
         self.typed(3 * 24, SALT)
+        self.passes(93, 124)
+        self.assertEqual(self.alarms().count(), 1)
+
+    def test_exactly_a_day_apart_is_not_more_than_a_day(self):
+        """Review 13, R13-5: proofs exactly 24 h apart: nothing; a minute more: a warning (more than a day)."""
+        self.typed(26, SALT)
+        self.typed(2, SALT)
+        self.passes(0, 31, 62)
+        self.assertFalse(self.alarms().exists())
+        self.typed(26 + 1 / 60, SALT)
         self.passes(93, 124)
         self.assertEqual(self.alarms().count(), 1)
 
@@ -218,6 +228,18 @@ class ProbeProofTests(LooksSaltedCase):
         self.assertEqual(alarm.clearance.cause, ClearCause.RESTORED)
         self.assertEqual(self.alarms().count(), 1)
 
+    def test_a_typed_salt_free_value_while_the_probe_proves_salt_ends_nothing(self):
+        """Review 13, R13-1: the alarm open on the probe's salted run, a salt-free conductivity typed this hour (the make-up
+        water, or mS/cm typed as µS/cm) while the probe still proves salt: no evidence, it stays open."""
+        self.probe(self.hours(SALT, 26, 0))
+        self.passes(0, 31)
+        [alarm] = self.alarms()
+        self.typed(0.05, FRESH)                       # three minutes ago: the hour the probe's last salty reading is in
+        self.loop(minutes=1)
+        self.loop(minutes=2)
+        alarm.refresh_from_db()
+        self.assertFalse(hasattr(alarm, 'clearance'))
+
     def test_a_loop_probe_in_a_dosed_ras_counts(self):
         """R11-2: a recirculating RAS dosed in the loop, its one conductivity probe in the sump (on the system), the unit
         marked fresh: the probe the read takes for the unit is the loop's."""
@@ -263,9 +285,21 @@ class CostAndIsolationTests(LooksSaltedCase):
         self.assertEqual(self.queries_of(2), self.queries_of(6))
 
     def test_a_failing_history_read_leaves_the_other_alarms_working(self):
+        """Review 13, R13-2: a real database error inside the read (as a statement timeout during a compression job
+        would be): its savepoint keeps the step's transaction usable, so every other alarm of the pass is raised: T-01's
+        critical pH, and T-02's critical "no fresh oxygen" (it holds fish and has no oxygen at all)."""
         self.probe(self.hours(SALT, 26, 0))
         self.sample(5.5)                              # a critical pH
-        with mock.patch.object(sources, '_probe_history', side_effect=RuntimeError('the rollup cannot be read')):
+        t2 = make_unit('T-02', self.hall, system=self.ras)
+        point_of(t2)
+        stock_fish(self.keeper, t2, 100, '50', 10, species=self.salmon)
+
+        def broken(*_args, **_kwargs):
+            with connection.cursor() as cursor:
+                cursor.execute('SELECT 1/0')          # the database refuses: the transaction is aborted there
+        with mock.patch.object(sources, '_probe_history', side_effect=broken):
             self.passes(0, 31, 62)
         self.assertTrue(Alarm.objects.filter(source=Source.WATER_LIMIT, parameter='ph', severity='critical').exists())
+        self.assertTrue(Alarm.objects.filter(source=Source.SYSTEM, severity='critical',
+                                             summary__startswith='T-02').exists())
         self.assertFalse(self.alarms().exists())

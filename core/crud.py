@@ -1006,35 +1006,45 @@ class Clashed(Exception):
     which (F-034)."""
 
 
+# The entries of the activity log that step a record's version: a change of its values, its delete and restore, a void.
+VERSION_STEPS = (AuditLog.Action.UPDATE, AuditLog.Action.DELETE, AuditLog.Action.RESTORE, AuditLog.Action.VOID)
+
+
 def own_changes_since(request, current, seen):
-    """Whether every change of `current` since the version its form was opened at (`seen`, as posted) was the person's:
-    they changed it last, and the activity log's newest entries on it, one a version since, are all theirs (review
-    D6-2: someone else's change between two saves of the person's is someone else's). What cannot be told (no version
-    posted, an entry missing: a save that logged nothing) is not the person's, and is said as someone else's change."""
+    """Whether the changes of `current` since the version its form was opened at (`seen`, as posted) were the person's:
+    they changed it last, and none of the activity log's newest entries that step this record's version, one a version
+    since (its own kinds only, reviews D6-2, D7-1: never an account's entry on a role of the same number, never an
+    invitation), is anyone else's. A step that logged nothing on the record (a save that changed nothing, a person's
+    placement logged on the placement) has no entry to judge: the window then reaches older entries, and one by someone
+    else there is said as someone else's change, the safe side. No version posted cannot be told, and is someone
+    else's too."""
     try:
         since = current.version - int(seen)
     except (TypeError, ValueError, AttributeError):
         return False
     if since < 1 or getattr(current, 'updated_by_id', None) != request.user.pk:
         return False
-    entries = list(AuditLog.objects.filter(entity_id=str(current.pk)).exclude(action=AuditLog.Action.CREATE)
-                   .order_by('-created_at').values_list('user_id', flat=True)[:since])
-    return len(entries) == since and all(user == request.user.pk for user in entries)
+    entries = (AuditLog.objects.filter(entity_type__in=audit.entity_types(type(current)), entity_id=str(current.pk),
+                                       action__in=VERSION_STEPS)
+               .order_by('-created_at').values_list('user_id', flat=True)[:since])
+    return all(user == request.user.pk for user in entries)
 
 
 def resent_unchanged(resource, request, current):
-    """Whether an edit sent again holds what is stored (review D6-1, D6-2): the form itself is asked, bound to the
-    sending with the record as stored (its initial from the record and from the form's own __init__: a piece of
-    equipment's systems, a person's placement, an account's language), valid and with none of the fields the person can
-    change differing (a hidden field and the tick of a question are not theirs to change). A field that cannot tell
-    answers that it changed: the safe side, said as a change that was not saved. Each field is compared with the stored
-    record itself, never with a hidden copy of its first value the page may post (a field whose model default is
-    computed, a site's time zone, carries one: the form's own changed_data would compare with that)."""
+    """Whether an edit sent again holds what is stored (reviews D6-1, D6-2, D7-2): the form bound to the sending, with
+    the record as stored, is valid, and none of the fields the person can change differs from what the page shows for the
+    record now: the form unbound on the stored record, its initial from the record and from the form's own __init__ (a
+    person's placement, an account's language, a piece of equipment's systems), never from a hidden copy of a first value
+    the page may post. A hidden field and the tick of a question are not the person's to change. A field the page would
+    not draw, or one that cannot tell, answers that it changed: the safe side, said as a change that was not saved."""
     form = resource.form(request, request.POST, request.FILES, instance=current)
-    return form.is_valid() and not [
-        name for name, field in form.fields.items()
-        if not field.widget.is_hidden and not name.endswith('_ack')
-        and field.has_changed(form.get_initial_for_field(field, name), form[name].data)]
+    if not form.is_valid():
+        return False
+    shown = resource.form(request, instance=type(current)._default_manager.get(pk=current.pk))
+    return not [name for name, field in form.fields.items()
+                if not field.widget.is_hidden and not name.endswith('_ack')
+                and (name not in shown.fields
+                     or field.has_changed(shown.get_initial_for_field(shown.fields[name], name), form[name].data))]
 
 
 class UpdateView(FormView):

@@ -13,6 +13,7 @@ from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.template.defaultfilters import floatformat
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
@@ -558,9 +559,12 @@ def _check_leave(employee, leave_type, first_day, last_day, exclude=None):
         for year, days in charged.items():
             used = leave.used(employee, leave_type, year, exclude=exclude)
             if used + days > leave_type.annual_days:
+                # The days as the Leave types list shows an allowance (floatformat -2, in the reader's language: 2,50 in
+                # Norwegian), never a Decimal's own text (2.50 in every language).
                 raise ValidationError({'leave_type': _('This is %(days)s days of %(kind)s in %(year)s and %(left)s are '
-                                                       'left.') % {'days': days, 'kind': leave_type.name, 'year': year,
-                                                                   'left': leave_type.annual_days - used}})
+                                                       'left.') % {'days': floatformat(days, '-2'), 'kind': leave_type.name,
+                                                                   'year': year,
+                                                                   'left': floatformat(leave_type.annual_days - used, '-2')}})
 
 
 def file_leave(user, employee, leave_type, first_day, last_day, reason=''):

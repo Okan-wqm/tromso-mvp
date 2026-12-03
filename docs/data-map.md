@@ -226,7 +226,7 @@ Who is notified of which alarms: on a site (or every site) and a production depa
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Alarms › alarm_recipient_rules
 - **forms**: `RecipientRuleForm`
 - **constraints**: chk_alarm_recipient_rules_who (check); chk_alarm_recipient_rules_level (check); chk_alarm_recipient_rules_severity (check); chk_alarm_recipient_rules_channel (check)
-- **tests that mention it**: `core/tests_newlook_coverage.py`, `core/tests_workspaces.py`, `experiments/tests/test_review.py` and 5 more
+- **tests that mention it**: `core/tests_newlook_coverage.py`, `core/tests_newlook_lists.py`, `core/tests_workspaces.py` and 6 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -378,7 +378,7 @@ The alarm worker's own row (alarms/worker.py; one per worker name, written only 
 - **how it works**: Read through alarms/watch.py: {% alarm_watch %} on these pages, and manage.py alarm_worker_health.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarm_worker_status
 - **constraints**: chk_alarm_worker_status_state (check); chk_alarm_worker_status_stale_after (check)
-- **tests that mention it**: `alarms/tests/test_deadman.py`, `alarms/tests/test_outbox.py`, `alarms/tests/test_review_fixes.py` and 2 more
+- **tests that mention it**: `core/tests_newlook_lists.py`, `alarms/tests/test_deadman.py`, `alarms/tests/test_outbox.py` and 3 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -412,7 +412,7 @@ One time a condition held: a sensor rule's event (mirrored from sensors.AlarmEve
 - **read**: alarms.views.alarm_list (`/alarms/`); alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarms
 - **constraints**: chk_alarms_source (check); chk_alarms_severity (check); chk_alarms_shape (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_matrix_notes.py` and 40 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_matrix_notes.py` and 42 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -607,7 +607,7 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Administration › platform_settings
 - **forms**: `PlatformSettingsForm`
 - **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_kept (check)
-- **tests that mention it**: `core/testing.py`, `core/tests_kept_rows.py`, `core/tests_platform.py` and 17 more
+- **tests that mention it**: `core/testing.py`, `core/tests_kept_rows.py`, `core/tests_newlook_reads.py` and 18 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -931,7 +931,7 @@ A trial of one species on one site: its design, its allocation and its dates; al
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Research › experiments
 - **forms**: `ExperimentForm`, `AudienceForm`
 - **constraints**: uq_experiments_code (unique: code); chk_experiments_code (check); chk_experiments_status (check); chk_experiments_audience (check); chk_experiments_approval (check); chk_experiments_endpoint (check); chk_experiments_duration (check); chk_experiments_template (check); chk_experiments_started (check); chk_experiments_allocation (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_entry_key.py` and 26 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_entry_key.py` and 27 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2728,7 +2728,7 @@ The people of the company for HR: number, name (or the account that names them),
 - **delete kind**: soft delete through the delete plan; not restored: not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › employees
 - **forms**: `EmployeeForm`
 - **constraints**: uq_employees_number_live (unique: employee_number); uq_employees_user_live (unique: user); chk_employees_identity (check); chk_employees_period (check); chk_employees_type (check); chk_employees_number (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_newlook_coverage.py` and 30 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_newlook_coverage.py` and 31 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2791,7 +2791,7 @@ A person’s request to be away from a first to a last day, and how it was decid
 - **delete kind**: soft delete through the delete plan; not restored: not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › leave_requests (never shown: decision_note, reason)
 - **forms**: `LeaveRequestForm`
 - **constraints**: chk_leave_requests_days (check); chk_leave_requests_status (check); chk_leave_requests_decided (check); chk_leave_requests_pending_undecided (check); excl_leave_requests_employee_days (exclusion: employee, first_day, last_day)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_newlook_coverage.py` and 21 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_newlook_coverage.py` and 22 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2826,7 +2826,7 @@ The kinds of leave the company grants (annual, sick, parental), with the days a 
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: People › leave_types
 - **forms**: `LeaveTypeForm`
 - **constraints**: uq_leave_types_code_live (unique: code); chk_leave_types_code (check); chk_leave_types_days (check); chk_leave_types_status (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_coverage.py`, `core/tests_workspaces.py` and 19 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_coverage.py`, `core/tests_newlook_reads.py` and 20 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3245,7 +3245,7 @@ An article, report, book, guideline or regulation in the library: its reference 
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Knowledge › documents
 - **forms**: `DocumentForm`
 - **constraints**: uq_documents_doi_live (unique: doi); chk_documents_title (check); chk_documents_authors (check); chk_documents_year (check); chk_documents_doi (check); chk_documents_url (check); chk_documents_language (check); chk_documents_topics (check); chk_documents_text_status (check); chk_documents_file (check); chk_documents_text_error (check); chk_documents_page_count (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_escaping.py`, `core/tests_workspaces.py` and 5 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_escaping.py`, `core/tests_newlook_reads.py` and 6 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3290,7 +3290,7 @@ A piece of knowledge in a person's own words, with its source: "In Atlantic salm
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Knowledge › knowledge_entries
 - **forms**: `KnowledgeEntryForm`
 - **constraints**: chk_knowledge_entries_statement (check); chk_knowledge_entries_topics (check); chk_knowledge_entries_topics_not_empty (check); chk_knowledge_entries_source_kind (check); chk_knowledge_entries_document_source (check); chk_knowledge_entries_external_source (check); chk_knowledge_entries_expert_source (check); chk_knowledge_entries_quote (check); chk_knowledge_entries_url (check); chk_knowledge_entries_review (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `knowledge/tests/test_documents.py` and 4 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_reads.py`, `core/tests_workspaces.py` and 5 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3838,7 +3838,7 @@ A report to an authority for a site (a slaughter facility for the planned slaugh
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Reports › regulatory_reports
 - **forms**: `ReportForm`, `SubmitForm`
 - **constraints**: chk_regulatory_reports_kind (check); chk_regulatory_reports_scope (check); chk_regulatory_reports_when (check); chk_regulatory_reports_week (check); chk_regulatory_reports_month (check); chk_regulatory_reports_year (check); chk_regulatory_reports_site_notice (check); chk_regulatory_reports_escape (check); chk_regulatory_reports_no_cleaner_feed (check); chk_regulatory_reports_authority_id_when_filed (check); chk_regulatory_reports_late_when_filed (check); chk_regulatory_reports_health_event (check); chk_regulatory_reports_narrative (check); chk_regulatory_reports_channel (check); chk_regulatory_reports_submission (check); chk_regulatory_reports_kept (check); chk_regulatory_reports_not_itself (check); uq_regulatory_reports_period (unique: kind, site, facility, period_start); uq_regulatory_reports_site_notice (unique: kind, site, occurred_on); uq_regulatory_reports_event_notice (unique: kind, health_event); uq_regulatory_reports_escape_notice (unique: kind, escape); uq_regulatory_reports_correction (unique: corrects)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_panel_next.py` and 24 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_newlook_reads.py` and 25 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

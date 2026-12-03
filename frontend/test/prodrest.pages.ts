@@ -1,6 +1,7 @@
 // The rest of Production and Sensors in a real browser (Playwright on the machine's own Chrome or Edge): the Sensors lists
 // (the shared list page), Sensors › Overview, Production › Overview, Production units (its table, and its drawer as the
-// server draws it) and System › Water, each mounted as Django mounts it
+// server draws it) and System › Water, the read pages, the admin and knowledge lists, the sign-in frame and the error pages
+// (`read-*`, `admin-*`, `auth-*`, served on the style sheets of their own base template), each mounted as Django mounts it
 // (`{% island %}`: its root, its props as a JSON block, the built module of static/islands) with the props the real views
 // gave in the test run's database on THE test world (sensors/tests/test_pages_next.py and the Production tests keep them
 // in .build/island-props as {island, props}, core/island_props.py: never a recording of a real database), on the
@@ -26,7 +27,9 @@ const ISLANDS = resolve('static/islands');
 const PROPS = resolve('.build/island-props');
 const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
 // the pages of this test: the props files their Django tests keep, by name
-const PREFIXES = ['sensors-', 'production-', 'feeding-', 'harvest-', 'health-', 'dialog-', 'setup-'];
+const PREFIXES = ['sensors-', 'production-', 'feeding-', 'harvest-', 'health-', 'dialog-', 'setup-', 'read-', 'admin-', 'auth-'];
+const LANGUAGES = ['en', 'nb', 'tr'];
+const everyLanguage = (names: string[], prefix: string) => names.flatMap((name) => LANGUAGES.map((language) => `${prefix}-${name}-${language}`));
 // The keys each Django test keeps, by test: a test that ran keeps all of its keys (a renamed or lost page fails here,
 // never passes silently); a test left out of a labels run keeps none.
 const EXPECTED: Record<string, string[]> = {
@@ -64,10 +67,19 @@ const EXPECTED: Record<string, string[]> = {
     'lice-void', 'harvest', 'transfer', 'stock-void'].map((name) => `dialog-${name}-en`).concat(['dialog-treat-nb', 'dialog-treat-tr']),
   'farm.tests.test_health_pages_next': ['treatments', 'events', 'lice'].flatMap((name) => ['en', 'nb', 'tr']
     .map((language) => `health-${name}-${language}`)),
+  // the read pages, the admin and knowledge lists, the sign-in frame and the error pages (branch newlook-reads-admin)
+  'core.tests_newlook_reads': everyLanguage(['document', 'entry', 'report', 'employee', 'team-employee', 'leave', 'team-leave',
+    'experiment', 'experiment-data', 'experiment-team', 'alarm', 'text', 'settings'], 'read'),
+  'core.tests_newlook_lists': everyLanguage(['roles', 'users', 'documents', 'entries', 'recipients', 'severity', 'deadbands',
+    'alarms', 'snoozes', 'database', 'activity', 'table'], 'admin'),
+  'core.tests_newlook_auth': everyLanguage(['login', 'reset', 'reset-done', 'reset-link', 'reset-dead-link', 'reset-complete',
+    'change', 'change-done', '404-out', '403-in', '404-in'], 'auth').concat(['auth-500-en']),
 };
 
-/** an island's page ({island, props}), or a page the server draws in the new look ({html}: its <main>, scripts left out) */
-interface Kept { island?: string; props?: unknown; html?: string }
+/** an island's page ({island, props}), or a page the server draws in the new look ({html}: its <main>, scripts left out;
+ * `base` the template whose style sheets it is served on, the console's by default: the sign-in frame's and the 500 page's
+ * are their own) */
+interface Kept { island?: string; props?: unknown; html?: string; base?: string }
 interface Chunk { file: string; css?: string[]; imports?: string[]; name?: string; isEntry?: boolean }
 
 function pages(): string[] {
@@ -88,11 +100,11 @@ function entry(name: string): { file: string; css: string[] } {
 }
 
 function html(key: string): string {
-  const { island, props, html: main } = kept(key);
+  const { island, props, html: main, base } = kept(key);
   const lang = key.split('-').at(-1) ?? 'en';
   if (main !== undefined) {
     return `<!doctype html><html lang="${lang}" data-theme="industry" data-ui="next"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>${key}</title>${linksOf('app_base.html')}</head>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>${key}</title>${linksOf(base ?? 'app_base.html')}</head>
 <body>${main.replace(/<script[\s\S]*?<\/script>/g, '')}</body></html>`;
   }
   if (!island) throw new Error(`${key}: neither an island nor a page`);
@@ -145,7 +157,7 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
   try {
     for (const key of keys) {
       const { island } = kept(key);
-      const drawn = island ? `[data-island="${island}"][data-mounted] :is(table, .ui-tiles, .ui-empty, .ui-plate, .ui-list-cards, form)` : 'main :is(.ui-sheet, .ui-plate, table, .empty)';
+      const drawn = island ? `[data-island="${island}"][data-mounted] :is(table, .ui-tiles, .ui-empty, .ui-plate, .ui-list-cards, form)` : 'main :is(.ui-sheet, .ui-plate, table, .empty, .ui-empty)';
       for (const width of [1440, 390]) {
         await t.test(`${key} at ${width} px: drawn, no dialog link, no CSP violation, no serious axe finding, 4.5:1, no sideways scroll`, async () => {
           const tab = await browser.newPage({ viewport: { width, height: 900 } });

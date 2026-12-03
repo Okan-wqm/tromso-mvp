@@ -1,10 +1,11 @@
 {% extends "crud/detail.html" %}
-{% load i18n dates %}
+{% load i18n dates readpage %}
 {% comment %} An experiment's read page for everyone who may read the tab (experiments.resources.ExperimentResource): its details, then
    one of three parts chosen in the address (`?tab=`): the Overview (where it is in its days, what is wrong with a draft, a replicate a
-   row with its figures), the Data (per tank its days and links to the farm's lists) and the Team. {% endcomment %}
+   row with its figures), the Data (per tank its days and links to the farm's lists) and the Team. Its parts are plates in the new
+   look (core/templatetags/readpage.py), where Start and Copy open their own pages. {% endcomment %}
 {% block details %}
-<section class="detail-section">
+{% plate span=12 %}
   <p>{% include "experiments/_status.html" with experiment=object %}{% if phase %} <span class="status-line">{% if phase.0 == "during" %}{% blocktrans trimmed with day=phase.1 total=phase.2 %}Day {{ day }} of {{ total }}{% endblocktrans %}{% elif phase.0 == "before" %}{% blocktrans trimmed count days=phase.3 %}Day 0 is in {{ days }} day{% plural %}Day 0 is in {{ days }} days{% endblocktrans %}{% else %}{% blocktrans trimmed count days=phase.3 %}The final weighing was {{ days }} day ago{% plural %}The final weighing was {{ days }} days ago{% endblocktrans %}{% endif %}</span>{% endif %}</p>
   <dl class="facts">
     <div><dt>{% trans "Experiment number" %}</dt><dd>{{ object.code }}</dd></div>
@@ -19,18 +20,17 @@
   {% if object.hypothesis %}<h2 class="section-title">{% trans "Hypothesis" %}</h2><p>{{ object.hypothesis|linebreaksbr }}</p>{% endif %}
   {% if object.notes %}<h2 class="section-title">{% trans "Notes" %}</h2><p>{{ object.notes|linebreaksbr }}</p>{% endif %}
   {% endif %}
-</section>
-{% if can_start %}<p><a class="button button-inline" href="{{ start_url }}" data-modal>{% trans "Start the experiment" %}</a></p>{% endif %}
+{% endplate %}
+{% if can_start %}<p><a class="button button-inline" href="{{ start_url }}"{% if not UI_NEXT %} data-modal{% endif %}>{% trans "Start the experiment" %}</a></p>{% endif %}
 {% if in_team %}{% include "experiments/_copy_buttons.html" %}{% endif %}
 {% if is_lead %}<p><a class="ui-btn" href="{{ sharing_url }}">{% trans "Sharing" %}</a></p>{% endif %}
 <nav class="ui-tabs" aria-label="{% trans "Experiment" %}">
   {% for key, label, href in tabs %}<a class="ui-tab" href="{{ href }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
-{% if tab == "overview" %}{% include "experiments/_overview.html" %}
-{% elif tab == "data" %}{% include "experiments/_data.html" %}
+{% if tab == "overview" %}{% if UI_NEXT %}{% plate span=12 %}{% include "experiments/_overview.html" %}{% endplate %}{% else %}{% include "experiments/_overview.html" %}{% endif %}
+{% elif tab == "data" %}{% if UI_NEXT %}{% plate span=12 %}{% include "experiments/_data.html" %}{% endplate %}{% else %}{% include "experiments/_data.html" %}{% endif %}
 {% elif tab == "looked" %}
-<section class="detail-section">
-  <h2 class="section-title">{% trans "Who looked" %}</h2>
+{% trans "Who looked" as part %}{% plate part span=12 %}
   <div class="ui-table-wrap"><table class="ui-table">
     <thead><tr><th scope="col">{% trans "When" %}</th><th scope="col">{% trans "Person" %}</th><th scope="col">{% trans "Kind" %}</th><th scope="col">{% trans "Part" %}</th></tr></thead>
     <tbody>
@@ -38,13 +38,12 @@
       {% empty %}<tr><td colspan="4" class="muted">{% trans "No one outside the team has read it." %}</td></tr>{% endfor %}
     </tbody>
   </table></div>
-</section>
+{% endplate %}
 {% else %}
-<section class="detail-section">
-  <h2 class="section-title">{% trans "Team" %}</h2>
+{% trans "Team" as part %}{% plate part span=12 %}
   <ul class="plain-list">
     {% for member in team %}<li>{{ member }}</li>{% empty %}<li class="muted">{% trans "No one in the team yet." %}</li>{% endfor %}
   </ul>
-</section>
+{% endplate %}
 {% endif %}
 {% endblock %}

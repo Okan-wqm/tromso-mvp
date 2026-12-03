@@ -1,0 +1,112 @@
+"""The parts of a page that is read, not filled in (COVERAGE.md C4), in either look from one template: a tab's read page
+(templates/crud/detail.html and the tab's own template), an alarm, a document's text, Platform settings.
+
+`{% plate title span=6 %}` … `{% endplate %}` is one part of it. In the classic look it is the part it always was: a
+`detail-section` with its title as a `section-title` heading. In the new look (`UI_NEXT`) it is a plate of the page's
+`ui-plates` grid (docs/design/system/README.md, "The new look"): its title in the plate's head, what it holds in its
+body, `span` columns of twelve (6: two plates side by side from 1100 px, the read page's default; 12: the whole width,
+for a table or figures). A part without a title has no head.
+
+`{% notice tone %}` … `{% endnotice %}` is a sentence that must stay in sight: in the new look a `ui-notice` of its tone
+(critical, warning, info) with the tone's glyph, in the classic look the `notice` it was (`as="p"` when it was a
+paragraph). Both say what they hold word for word, so core.pagesays holds the new page to the old one."""
+from itertools import count
+
+from django import template
+from django.template.loader import render_to_string
+from django.utils.html import format_html
+
+register = template.Library()
+
+SPANS = {'4', '6', '8', '12'}
+# a tone: (the classic notice's class, the new look's glyph)
+TONES = {'critical': ('notice notice-error', 'octagon'), 'warning': ('notice notice-warning', 'alert'),
+         'info': ('notice', 'info')}
+ELEMENTS = {'div', 'p'}
+
+
+def _next(context):
+    return bool(context.get('UI_NEXT'))
+
+
+def _options(parser, bits, tag):
+    """The tag's first word (an expression, or None) and its name=value options, each an expression."""
+    first, options = None, {}
+    for bit in bits:
+        if '=' in bit:
+            name, value = bit.split('=', 1)
+            options[name] = parser.compile_filter(value)
+        elif first is None:
+            first = parser.compile_filter(bit)
+        else:
+            raise template.TemplateSyntaxError(f'{tag} takes one word and name=value options: {bit!r}')
+    return first, options
+
+
+class PlateNode(template.Node):
+    def __init__(self, title, options, body):
+        self.title, self.options, self.body = title, options, body
+
+    def render(self, context):
+        title = self.title.resolve(context) if self.title is not None else ''
+        body = self.body.render(context)
+        if not _next(context):
+            head = format_html('<h2 class="section-title">{}</h2>', title) if title else ''
+            return format_html('<section class="detail-section">{}{}</section>', head, body)
+        span = str(self.options['span'].resolve(context)) if 'span' in self.options else '6'
+        if span not in SPANS:
+            raise template.TemplateSyntaxError(f'a plate spans 4, 6, 8 or 12 columns, not {span!r}')
+        if not title:
+            return format_html('<section class="ui-plate" data-span="{}"><div class="ui-plate-body">{}</div></section>',
+                               span, body)
+        numbers = context.render_context.setdefault('readpage_plates', count(1))
+        anchor = f'plate-{next(numbers)}'
+        return format_html('<section class="ui-plate" data-span="{}" aria-labelledby="{}"><div class="ui-plate-head">'
+                           '<h2 id="{}">{}</h2></div><div class="ui-plate-body">{}</div></section>',
+                           span, anchor, anchor, title, body)
+
+
+@register.tag
+def plate(parser, token):
+    title, options = _options(parser, token.split_contents()[1:], 'plate')
+    unknown = set(options) - {'span'}
+    if unknown:
+        raise template.TemplateSyntaxError(f'plate has no option {", ".join(sorted(unknown))}')
+    body = parser.parse(('endplate',))
+    parser.delete_first_token()
+    return PlateNode(title, options, body)
+
+
+class NoticeNode(template.Node):
+    def __init__(self, tone, options, body):
+        self.tone, self.options, self.body = tone, options, body
+
+    def render(self, context):
+        tone = self.tone.resolve(context)
+        if tone not in TONES:
+            raise template.TemplateSyntaxError(f'no notice tone {tone!r}')
+        classic, glyph = TONES[tone]
+        role = self.options['role'].resolve(context) if 'role' in self.options else ''
+        role = format_html(' role="{}"', role) if role else ''
+        body = self.body.render(context)
+        if not _next(context):
+            element = self.options['as'].resolve(context) if 'as' in self.options else 'div'
+            if element not in ELEMENTS:
+                raise template.TemplateSyntaxError(f'a classic notice is a div or a p, not {element!r}')
+            return format_html('<{} class="{}"{}>{}</{}>', element, classic, role, body, element)
+        icon = render_to_string('icons/_icon.html', {'name': glyph})
+        # an info notice is the pattern's plain one (ds.css's .ui-notice without a tone)
+        toned = format_html(' data-tone="{}"', tone) if tone != 'info' else ''
+        return format_html('<div class="ui-notice"{}{}>{}<div class="ui-notice-body">{}</div></div>', toned, role, icon,
+                           body)
+
+
+@register.tag
+def notice(parser, token):
+    tone, options = _options(parser, token.split_contents()[1:], 'notice')
+    unknown = set(options) - {'role', 'as'}
+    if tone is None or unknown:
+        raise template.TemplateSyntaxError('notice takes a tone and the options role= and as=')
+    body = parser.parse(('endnotice',))
+    parser.delete_first_token()
+    return NoticeNode(tone, options, body)

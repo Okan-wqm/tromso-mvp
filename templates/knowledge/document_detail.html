@@ -1,23 +1,21 @@
 {% extends "crud/detail.html" %}
-{% load i18n knowledge dates %}
+{% load i18n knowledge dates readpage %}
 {% comment %} A library document's read page (knowledge.resources.DocumentResource.detail_extras): its reference,
    abstract and details, its file and what reading its text gave, the pages where a search's words are found
-   (?q=), and the knowledge entries taken from it.{% endcomment %}
+   (?q=), and the knowledge entries taken from it. Its parts are plates in the new look (core/templatetags/readpage.py).{% endcomment %}
 {% block details %}
-<section class="detail-section">
-  <h2 class="section-title">{% trans "Reference" %}</h2>
+{% trans "Reference" as part %}{% plate part %}
   <p class="reference">{{ object.reference }}</p>
   <p class="muted">{% blocktrans trimmed with cite=object.short_citation %}Cited in a text as {{ cite }}.{% endblocktrans %}</p>
-</section>
+{% endplate %}
 
 {% if object.abstract %}
-<section class="detail-section">
-  <h2 class="section-title">{% trans "Abstract" %}</h2>
+{% trans "Abstract" as part %}{% plate part %}
   <p class="abstract">{{ object.abstract|linebreaksbr }}</p>
-</section>
+{% endplate %}
 {% endif %}
 
-<section class="detail-section">
+{% plate %}
   <dl class="facts">
     <div><dt>{% trans "Topics" %}</dt><dd>{{ object.topic_labels|join:", "|default:"–" }}</dd></div>
     <div><dt>{% trans "Species" context "plural" %}</dt><dd>{% for species in object.species.all %}{{ species }}{% if not forloop.last %}, {% endif %}{% empty %}–{% endfor %}</dd></div>
@@ -26,10 +24,9 @@
     <div><dt>{% trans "Web address" %}</dt><dd>{% if object.url %}<a href="{{ object.url }}" rel="noopener noreferrer">{{ object.url }}</a>{% else %}–{% endif %}</dd></div>
     <div><dt>{% trans "Added" %}</dt><dd>{% blocktrans trimmed with when=object.created_at|company_clock|date:"DATETIME_FORMAT" who=object.created_by|default:"–" %}{{ when }} by {{ who }}{% endblocktrans %}</dd></div>
   </dl>
-</section>
+{% endplate %}
 
-<section class="detail-section">
-  <h2 class="section-title">{% trans "File" %}</h2>
+{% trans "File" as part %}{% plate part %}
   {% if object.file %}
   <p class="file-line">
     <a class="button button-ghost" href="{% url 'knowledge:document_file' object.pk %}" target="_blank" rel="noopener">{% include "icons/_icon.html" with name="file-text" %}{% trans "Open the PDF" %}</a>
@@ -41,11 +38,10 @@
   {% else %}
   <p class="muted">{% trans "No PDF: the document is known by its reference only." %}</p>
   {% endif %}
-</section>
+{% endplate %}
 
 {% if query %}
-<section class="detail-section">
-  <h2 class="section-title">{% blocktrans trimmed %}Where “{{ query }}” is in the text{% endblocktrans %}</h2>
+{% blocktrans trimmed asvar part %}Where “{{ query }}” is in the text{% endblocktrans %}{% plate part span=12 %}
   {% if matches %}
   <ol class="hits">
     {% for page in matches %}
@@ -55,12 +51,11 @@
   {% else %}
   <p class="muted">{% trans "Not in the text of the PDF: the words are in the reference or the abstract." %}</p>
   {% endif %}
-</section>
+{% endplate %}
 {% endif %}
 
 {% if can_read_entries %}
-<section class="detail-section">
-  <h2 class="section-title">{% trans "Knowledge taken from it" %}</h2>
+{% trans "Knowledge taken from it" as part %}{% plate part span=12 %}
   {% if entries %}
   <ul class="entry-list">
     {% for entry in entries %}
@@ -73,7 +68,7 @@
   {% else %}
   <p class="muted">{% trans "No knowledge entry cites it yet." %}</p>
   {% endif %}
-  {% if add_entry_url %}<p><a class="button button-ghost" href="{{ add_entry_url }}" data-modal>{% include "icons/_icon.html" with name="plus" %}{% trans "Add knowledge from this document" %}</a></p>{% endif %}
-</section>
+  {% if add_entry_url %}<p><a class="button button-ghost" href="{{ add_entry_url }}"{% if not UI_NEXT %} data-modal{% endif %}>{% include "icons/_icon.html" with name="plus" %}{% trans "Add knowledge from this document" %}</a></p>{% endif %}
+{% endplate %}
 {% endif %}
 {% endblock %}

@@ -8520,10 +8520,12 @@ reads migration files that name `django.utils.timezone.now` as a value, under th
 order (0 sign-in and members, 1 the company, roles and people, 2 sites and units, ... 12 reports and the rest): every
 page and action, every rule and computed number, who may do it, what it logs, both looks and the three languages, each
 claim with the file and line it was read from, and a GAPS list with a severity per gap. Its executable half is the story
-(`core/tests_e2e_story.py`): one farm's life walked through the real pages (the test client's real forms and POSTs, never a
-service in the page's place) on a fresh database, chapter by chapter, every number worked out by hand beside its assertion,
-on a clock of its own (a fixed Wednesday, `StartedClock`) so the days the rules count are the same on every run and the
-midnight check leaves it alone. `Story(test).through(n)` walks chapters 0 to n: a chapter's test walks the chapters below
+(`core/tests_e2e_story.py`): one farm's life walked through the real pages (the test client's real POSTs; at least one form a
+chapter read off the rendered page with its hidden fields, `form_on`; the few rows made directly, for a refusal to look at
+or a number no page shows, named where they are) on a fresh database, chapter by chapter, every number worked out by
+hand beside its assertion, on a clock of its own (`Story.travel`: each walk starts at a fixed Wednesday, and a step that
+says a time moves the clock there first, as later chapters move it by days and months) so the days the rules count are
+the same on every run and the midnight check leaves it alone. `Story(test).through(n)` walks chapters 0 to n: a chapter's test walks the chapters below
 it first, so it stands on what they really leave behind. A new chapter adds its `chapter_NN` method and a test module
 that walks `through(NN)` (chapters 0 and 1: `core/tests_e2e_ch00_01.py`, with both looks and three languages).
 

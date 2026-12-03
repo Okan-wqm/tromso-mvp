@@ -1,7 +1,8 @@
 # Chapter 1: the company, roles and rights, departments, people (HR)
 
 Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` a63f0574 (2026-12-03); every claim
-cites the file and line it was read from. The end-to-end walk of this chapter is `Story.chapter_01` in
+cites the file and line it was read from, on this branch (its hr/services.py lines are the branch's: +1 after line 16 and
++4 after line 561, from the allowance fix). The end-to-end walk of this chapter is `Story.chapter_01` in
 `core/tests_e2e_story.py`, run by `core/tests_e2e_ch00_01.py` after chapter 0 (it stands on the platform admin, the
 team lead's role and account that chapter 0 made).
 
@@ -25,7 +26,7 @@ views served under two mounts, the rows split by where a person is placed, hr/sc
 | Leave types (`/hr/settings/leave-types/`, no menu line) | list, create, edit, delete; restore in the admin | Leave types (config/access.py:114) | hr/resources/leave.py:21-44, hr/models/leave.py:15-45 |
 | Leave requests (`/hr/leave/`) | tabs Pending / Approved / Rejected / All (200 shown), search, file, change a pending one, approve, reject (with a note), cancel, shorten; **no delete** | Leave requests: Read, Create, Edit (= also approve, reject, cancel) (config/access.py:110-113) | hr/resources/leave.py:46-206, hr/views.py:104-197, hr/services.py:522-772 |
 | Shift schedule (`/hr/schedule/`) | the week grid, plan a cell (dialog), plan a batch (`/hr/schedule/plan/`, POST), change, clear | Shift schedule: Read, Create, Edit, Delete, Crew (config/access.py:103-106) | hr/resources/roster.py, hr/views.py:58-102, hr/services.py:350-520 |
-| Team overview (`/hr/overview/`) | read a week in numbers | Shift schedule: Read, only for someone who leads people (config/navigation.py:80, 169) | hr/views.py:285-301, hr/read.py:598-623 |
+| Team overview (`/hr/overview/`) | read a week in numbers | Shift schedule: Read; under Production > Team only for someone who leads production people (`LEADERS`, config/navigation.py:169); under Company > HR anyone with that Read whose HR is not all in Production (`OFFICE`, config/navigation.py:80), who sees their own row at least. The view asks only for the Read (hr/views.py:285-288) | hr/views.py:285-301, hr/read.py:598-623 |
 | Today & attendance (`/hr/`) | the board (polled every 30 s), the muster count, the person's own Clock in / Clock out | Attendance: Read (config/access.py:107-109) | hr/views.py:200-281, hr/read.py:482-561, hr/services.py:823-865 |
 | Attendance (`/hr/time/attendance/`) | the team's stretches of the last fortnight, Mark present (create, with a reason), correct, void | Attendance: Read, Create, Edit, Delete | hr/resources/attendance.py, hr/services.py:867-964 |
 | Admin (`/admin/hr/...`) | read-only lists of every HR record, deleted ones too; Restore for departments, shifts, holidays, leave types only | staff | hr/admin.py:1-6, core/admin.py:26-70 |
@@ -36,7 +37,7 @@ platform admin only: `core.browse_database` is in no area, config/navigation.py:
 ## 1.2 The company
 
 - **The company's name and time zone are not on any page**: `COMPANY_NAME` and `COMPANY_TIME_ZONE` come from the
-  server's environment (config/settings.py:228-232, 406-409) "until the platform owner's settings hold it"
+  server's environment (config/settings.py:234-236, 408-411) "until the platform owner's settings hold it"
   (GAPS 1-G1). The rail's foot and the mails say the name.
 - **Platform settings** (one row, a database check keeps it one, core/models.py:390-460): correction window (days,
   1-3650, 31), a second person approves a withdrawal acknowledgement (fails closed: the approval is not built,
@@ -57,7 +58,7 @@ The matrix itself is chapter 0 (0.3). What chapter 1 adds:
   department below it; a holder of **Everyone** (`hr.all_employee`) has every employee (hr/scope.py:164-174).
   **All production** reaches every person placed in a production department, never the office's nor a leave reason
   (config/access.py:94-98, hr/scope.py:24). `Resource.scoped` applies it to the list, every record lookup and every
-  lock (core/crud.py:597-606): a person outside it is a 404 (walked: the lead opens an unplaced person's page, 404).
+  lock (core/crud.py:597-606): a person outside it is a 404 (walked: the lead opens the page of the board member, placed outside her department tree: 404).
 - **One's own record**: a lead does not write their own placement, title, last day, plan or attendance without
   Everyone (hr/services.py:531-534), and nobody decides their own leave (hr/services.py:622-629, by a database trigger
   too). Walked: the lead's own plan refused, her own leave's approval 403.
@@ -79,9 +80,12 @@ The matrix itself is chapter 0 (0.3). What chapter 1 adds:
 - **A department with a department under it is not deleted** (`parent` is PROTECT, hr/models/office_department.py:24-27),
   and one with people placed in it is made inactive, not deleted (`Posting` links are PROTECT, hr/models/posting.py:30-41).
 - Deleted: hidden, kept, logged; restored by the platform admin in the admin, checked like a new one
-  (core/admin.py:26-53, core/softdelete.py:308-360). Walked: delete Test Accounts, restore it (version 1 → 2).
+  (core/admin.py:26-53, core/softdelete.py:308-360). Walked: delete Test Accounts, restore it (version: created 1, deleted 2, restored 3).
 - The list: tree order, the head count the viewer may see today (hr/read.py:78-86), "No manager" / "No site" chips in the
   new look (hr/resources/department.py:55-72). The production departments are the farm's (chapter 2).
+- The organisation chart counts the same people per box, placed in it today (`direct`) and with the boxes below it
+  (`total`), as far as the viewer reaches (hr/read.py:637-649). Walked: the admin sees Test Office 1 / 2, Test Accounts
+  1 / 1, Test Board 1 / 1; the lead the same for her two boxes and 0 / 0 for Test Board.
 
 ## 1.5 People
 
@@ -116,7 +120,8 @@ The matrix itself is chapter 0 (0.3). What chapter 1 adds:
 - **The schedule** (hr/models/roster.py): one plan per person and day (a unique constraint among live rows, "This
   person already has a plan for this day."), a shift or planned off, a private note. Rules on every save
   (hr/rules.py:72-106): overlapping shifts and a shift on approved leave block; a short rest warns or blocks by the
-  setting; more than the standard week, too many days in a row and work on a holiday warn. A batch plans at most the
+  setting; more than the standard week, too many days in a row and work on a holiday always only warn, whatever the
+  setting says (hr/rules.py:99-116; the setting's label promises more: GAPS 1-G12). A batch plans at most the
   platform setting's cells (hr/services.py:425-431).
 - **Team overview** (hr/read.py:598-623): per person the days working, off and on leave in the ISO week, the planned
   minutes and planned − standard. Worked: two day shifts and one day off in the week of 16.11.2026 = 2 × 450 = 900
@@ -137,8 +142,8 @@ The matrix itself is chapter 0 (0.3). What chapter 1 adds:
   3 working days of a type with 2.5 a year refused ("… and 2.50 are left.", in Norwegian "2,50").
 - **One approval step**: the decider holds Edit, has the person in their team on the first day and is not the person
   (hr/services.py:615-651, hr/scope.py:145-156). A type that needs no approval is granted when filed
-  (hr/services.py:582-583). Cancel: the person or a decider while pending; an approved one by the person before its
-  first day; a decider shortens or cancels a started one within the correction window (hr/services.py:667-772).
+  (hr/services.py:582-583). Cancel: the person or a decider while pending; an approved one, before its first day, by the person or a
+  decider (hr/services.py:695-706); a decider shortens or cancels a started one within the correction window (hr/services.py:667-772).
 - **Privacy**: the type only for the person, a decider and Everyone; the reason only for the person and Everyone; both
   private texts masked in the log (hr/resources/leave.py:63, 82-97; hr/scope.py:158-161).
 
@@ -181,7 +186,8 @@ The HR services' records (people, placements, plans, leave, attendance) are rest
   and Attendance lists are the shared list island (each tab's `list_rows`), Scheduling settings, Today, the Team overview
   and the Organization chart have their own `_next` templates (hr/views.py:253-255, 298-300, 324-325). Classic bodies still
   in the new frame: a person's read page and a leave request's read page (`READ`), the activity log and the platform
-  settings (core/tests_newlook_coverage.py:57-70). Walked: the department list in both looks, the same rows and counts.
+  settings (core/tests_newlook_coverage.py:57-70). Walked: the department list in both looks, the same rows and counts, and the menu words; the rest of the walk is in
+  the classic look (the other lists' new look is held by their own tests, e.g. hr/tests/test_list_next.py).
 - Three languages: every word above in en, nb and tr; the activity log is stored in English and shown in the reader's
   language (core/audit.py:175-182). Walked: Departments / Avdelinger / Departmanlar, the log's actions in Turkish; a
   person's saved language beats the cookie (the lead's pages stay Norwegian).
@@ -197,7 +203,7 @@ The HR services' records (people, placements, plans, leave, attendance) are rest
 
 ## 1.12 Tests that hold the chapter
 
-hr/tests/ (43 modules: test_departments, test_employees, test_scope, test_leave, test_roster, test_attendance,
+hr/tests/ (40 test modules and two helpers: test_departments, test_employees, test_scope, test_leave, test_roster, test_attendance,
 test_one_path, test_governing, test_boundary, ...), core/tests_settings.py and core/tests_platform.py (platform
 settings), core/tests_versions.py and core/tests_rev.py (versions), core/tests_private_log.py (private texts), and the walk
 `core/tests_e2e_ch00_01.py`.
@@ -216,3 +222,7 @@ settings), core/tests_versions.py and core/tests_rev.py (versions), core/tests_p
 | 1-G8 | low | New look: a person's and a leave request's read pages, the activity log and the platform settings are classic bodies in the new frame. | core/tests_newlook_coverage.py:57-70 |
 | 1-G9 | low | **No export** of the Team list, the leave list, the attendance or the activity log (CSV/PDF), short of the platform admin's database viewer. | core/urls.py:13-15 |
 | 1-G10 | low | **Usernames and role names are unique case-sensitively** (Django's): `Test.Lead` and `test.lead` can both exist; an e-mail address is held unique case-insensitively by the form only, not by the database. | core/forms.py:123-128 |
+| 1-G11 | **medium** | **Departments: Edit widens a person's own reach without a word.** The office department form offers any active account as manager, the editor too, and a department's manager reaches everyone placed in it and below it. A person whose role holds Departments: Edit plus Leave requests: Edit (and Attendance: Create) can make themselves manager of the top office department, then read the whole office's Team list and plans, decide everyone's leave but their own, see every request's type (sick leave included) and enter anyone's attendance. The change is logged, but the matrix says nothing under Departments (no `Area.note`), and "the role is the verb, the department the rows" is defeated by a verb. Production departments: Edit will do the same (chapter 2). Options for the owner: only a holder of Everyone sets a manager, or a note under the area as for Regulatory reports. Not fixed here. | hr/forms/office_department.py:48-49; hr/scope.py:5-7, 164-174; hr/resources/leave.py:91-96; config/access.py:99 |
+| 1-G12 | **medium** | **The rest rule's "Block" blocks only a short rest.** The setting is labelled "A short rest, a long week or too many days in a row" and its help says "Block: the plan is refused", but only a rest shorter than the minimum follows it; a week over the standard and too many days in a row always only warn. HR that sets Block to enforce the consecutive-days limit gets a 7-day run saved with a notice. Fix the label or the rule (owner's choice). Not fixed here. | hr/models/scheduling.py:146-147; hr/forms/scheduling.py:99; hr/rules.py:99-104, 115 |
+| 1-G13 | low | **"On site now" (the muster count) counts a self clock-in made from any device and network**: nothing binds a punch to the site. If the count is meant for an evacuation, that is an owner decision to record. | hr/services.py:823-842 |
+| 1-G14 | low | **Preset roles and role-changing migrations are not catalogued as pages**: `manage.py hr_roles` makes Production manager and Production worker, and hr/0010, hr/0012 and experiments/0005 change preset roles' rights (logged as the system), so a role can come to exist or change without the Roles page. | hr/roles.py:40-52; docs/ops/first-admin.md (step 2) |

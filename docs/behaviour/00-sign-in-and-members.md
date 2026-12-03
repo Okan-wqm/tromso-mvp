@@ -22,7 +22,7 @@ may do it, what it logs, both looks and three languages, and the gaps. Read from
 | Change password (`/accounts/password_change/`) | old password + new twice; stays signed in | every signed-in person, no right needed (the routes sweep's named exception, README "Every page asks for a right") | Django's `PasswordChangeView` via config/urls.py:34; templates/registration/password_change_form.html; menu link templates/app_base.html:112 |
 | Forgot your password? (`/accounts/password_reset/`) | an address; the same answer for every address | everyone | config/urls.py:30-31, core/forms.py:137-148, core/accountmail.py:518-533 |
 | Set password (`/accounts/reset/<uid>/<token>/`) | the link of an invitation or a reset mail; new password twice | the holder of the link | core/views.py:19-45 (`SetPasswordView`), config/urls.py:33 |
-| Roles (`/roles/`) | list (each role's users and rights), create, edit, delete | platform admin | core/resources.py:19-39, core/urls.py:18, templates/core/role_list.html |
+| Roles (`/roles/`) | list (each role's number of users and its rights), create, edit, delete | platform admin | core/resources.py:19-39, core/urls.py:17, templates/core/role_list.html:15, templates/core/role_list.html |
 | Users (`/users/`) | list (username, name, address, roles, active, invitation, last sign-in, platform-admin badge), create, edit; no delete | platform admin | core/resources.py:63-150 (`actions = ('add', 'change')` line 69), templates/core/user_list.html |
 | Send invitation (again) (`/users/<id>/invite/`) | POST only; the person's row is locked while it is written | platform admin (`change`) | core/resources.py:42-60, 93-95 |
 | Language switch (`/language/`) | POST a language; saved on the account when signed in | everyone | core/views.py:48-56 |
@@ -49,10 +49,13 @@ No page registers a new account, and no page deletes one (people are deactivated
 
 ### Passwords
 - Django's four validators: similarity to the account, minimum length (8), common passwords, all digits
-  (config/settings.py:205-218). They run on the change page, the set-password page and nowhere else (no page sets
-  another person's password).
-- A link (invitation or reset) works once, until the password is set, the address changes, the account is deactivated
-  or `ACCOUNT_LINK_HOURS` (24 h) pass, whichever comes first (core/accountmail.py:1-6, 361-373; config/settings.py:333-337).
+  (config/settings.py:205-218). They run on the change page and the set-password page; no page sets another person's
+  password. **`manage.py createsuperuser` may skip them**: asked interactively it offers "Bypass password validation?",
+  and run without questions (`--noinput` with `DJANGO_SUPERUSER_PASSWORD`, as the story does) it does not run them at
+  all, so the strongest account is the one whose password may be weakest (GAPS 0-G7).
+- A link (invitation or reset) works once, until the password is set, the address changes, the account is deactivated,
+  the account signs in (Django's token holds `last_login`, core/accountmail.py:362-364) or `ACCOUNT_LINK_HOURS` (24 h)
+  pass, whichever comes first. Several invitations sent within the 24 hours are each valid until one is used (core/accountmail.py:1-6, 361-373; config/settings.py:333-337).
   Setting a password through any link kills every other link of the account (the token holds the password hash).
 - The link starts with `PUBLIC_BASE_URL`, never with the request's Host header (core/accountmail.py:5-6;
   core/tests_account_mail.py:97).
@@ -101,7 +104,14 @@ No page registers a new account, and no page deletes one (people are deactivated
 | Reset mails sent in an hour | at most 3 per account (setting) | core/accountmail.py:558-569 | step 0.7: 4 asked, 3 sent |
 | A link's lifetime | `ACCOUNT_LINK_HOURS` × 3600 s (24 h) | config/settings.py:337 | core/tests_account_mail.py:90 |
 
-## 0.5 What it logs (core.models.AuditLog, append-only)
+## 0.5 What it logs (core.models.AuditLog)
+
+The log is append-only (a database trigger), with two owner-approved exceptions that set the trigger aside inside their own
+transaction: `manage.py erase_stranger_address` rewrites the Email, Sent to and Link sent to values of user entries on a
+stranger's request (core/erasure.py:10, 519-546), and migration core 0011 (`core/migrations/_private.py`) converted
+personal values to private ones. Both touch this chapter's own entries. Who reads them: every holder of Activity log:
+Read, the users' and roles' entries (addresses, roles, "Sent to") included; only HR's people entries are restricted
+(hr/apps.py:13-14; GAPS 0-G12).
 
 | Event | Entry | Code |
 |---|---|---|
@@ -112,6 +122,7 @@ No page registers a new account, and no page deletes one (people are deactivated
 | Password set through a link | Password set: by the person, "Link sent to" the address | core/views.py:30-36 |
 | Password changed on the change page | **nothing** (GAPS 0-G3) | Django's `PasswordChangeView`, unchanged |
 | Sign-in, sign-out, failed sign-in | **nothing** (GAPS 0-G4) | no `user_logged_in`/`user_login_failed` receiver in the project |
+| "Forgot your password?" asked, reset mail sent | **nothing** in the log: the `account_mails` row and the server's log only (GAPS 0-G13) | core/accountmail.py:572-585 |
 
 Versions and conflicts: a `Group` and a `User` have no `version` column (they are Django's models, not
 `AuditedModel`), so **two admins editing one role or one user at once: the last save wins, silently** (GAPS 0-G5). The
@@ -150,14 +161,18 @@ Severity: **high** = a real farm can be hurt by it before go-live; **medium** = 
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 0-G1 | medium | **No second factor (2FA)** for any account, the platform admin included. Only a password; the proxy's rate limit and a VPN or Cloudflare Access in front are the protection. | docs/ops/first-admin.md:14-18; templates/registration/login.html:7-12 (asserted in step 0.2: the form has `username` and `password` only) |
+| 0-G1 | **high** unless a VPN (WireGuard) or Cloudflare Access with its own second factor is a required go-live step | **No second factor (2FA)** for any account, the platform admin included. Only a password; the proxy's rate limit and a VPN or Cloudflare Access in front are the protection, and nothing enforces that front (no deploy check refuses a public bind). The platform admin can, for example, switch off the default "No fresh value" alarm rules. | docs/ops/first-admin.md:14-18; templates/registration/login.html:7-12 (asserted in step 0.2: the form has `username` and `password` only) |
 | 0-G2 | medium | **No lockout** after failed sign-ins in the application itself (no django-axes or equivalent); only the proxy's per-address rate limit. Django's admin at `/admin/` has the same form. | config/settings.py:117-118 (no such middleware); deploy/proxy/templates/farm.conf.template:9 |
 | 0-G3 | medium | **A password changed on the change page is not in the activity log** (a password set through a link is). Also the Users row keeps saying "Password set <date of the link>" after a later change. | config/urls.py:34 (Django's view, no audit); core/views.py:30-36 (only the link path logs); core/accountmail.py:629-655 |
 | 0-G4 | medium | **Sign-in, sign-out and failed sign-ins are not logged** anywhere the platform admin can read (no `user_logged_in` / `user_login_failed` receiver). "Last sign-in" on the Users list is the only trace. | no receiver in the project (grep `user_logged_in`) |
-| 0-G5 | medium | **Roles and users have no version**: two admins saving one role (or one user) at once, the second overwrites the first silently. Every other tab refuses a stale save. | core/crud.py:1072-1084 (`versioned` only when the model has `version`); core/resources.py:19-21, 63-65 |
+| 0-G5 | low | **Roles and users have no version**: two admins saving one role (or one user) at once, the second overwrites the first silently. Every other tab refuses a stale save. At most two platform admins, and both saves are logged with old and new values. | core/crud.py:1072-1084 (`versioned` only when the model has `version`); core/resources.py:19-21, 63-65 |
 | 0-G6 | low | **A deleted role cannot be restored**: a `Group` is deleted outright, and its people lose it. Only the log says what it held. | core/resources.py:19-27; core/admin.py:73-75 |
-| 0-G7 | low | **The platform admin is made on the command line only**; no page shows who holds it beyond the badge, and nothing limits how many there are (docs say "at most two"). | docs/ops/first-admin.md:5-20; core/forms.py:80-83 |
-| 0-G8 | low | **No idle session time-out**: Django's two weeks. A shared tablet on the floor stays signed in as its last person. | config/settings.py (no `SESSION_COOKIE_AGE`, `SESSION_EXPIRE_AT_BROWSER_CLOSE`) |
+| 0-G7 | low | **The platform admin is made on the command line only**; no page shows who holds it beyond the badge, nothing limits how many there are (docs say "at most two"), and `createsuperuser` may skip the password validators (0.3 Passwords). | docs/ops/first-admin.md:5-20; core/forms.py:80-83 |
+| 0-G8 | **medium** | **No idle session time-out**: Django's two weeks. A shared tablet on the floor stays signed in as its last person, and records are written under that person's name for up to 14 days (a VPN does not help here). | config/settings.py (no `SESSION_COOKIE_AGE`, `SESSION_EXPIRE_AT_BROWSER_CLOSE`) |
 | 0-G9 | low | **The invite/member flow IS built** (the catalogue plan's note "invite/member flow not built" is out of date): create user → invitation mail → set password → sign in, resend, reset, deactivate, all walked in step 0.4-0.9. What is not built: self sign-up, an invitation that expires into a visible state other than the row's text, and an invitation by a non-admin (a team lead cannot invite their own staff). | core/resources.py:42-150; F:/dev/balik-notes/plan/BEHAVIOUR-CATALOGUE.md:11 |
 | 0-G10 | low | New look: the Users and Roles lists and the password pages are classic bodies in the new frame. | core/tests_newlook_coverage.py:60-62, 92-93 |
+| 0-G12 | low | **User and role entries of the activity log are readable by every holder of Activity log: Read**: e-mail addresses, roles, "Sent to", "Link sent to". Only HR's people entries are restricted. | hr/apps.py:13-14, core/audit.py:31-50 |
+| 0-G13 | low | **A password reset request leaves no row in the activity log**; only the account_mails row and the server's log say it, and the eventual "Password set". | core/accountmail.py:572-585 |
+| 0-G14 | low | **A password change or reset ends every other session of the account** (Django's session hash), which is right but not catalogued before nor asserted: the story checks only that the changing browser stays signed in. | Django `update_session_auth_hash` |
+| 0-G15 | low | **The password change page has no proxy rate limit** (the sign-in, reset and admin pages do): someone holding a stolen session may guess the old password without limit. | deploy/proxy/templates/farm.conf.template:100-120 |
 | 0-G11 | low | Rule without a test before this branch: the password change page was only opened (GET), never posted (old password checked, new validated, session kept). Now walked in step 0.6. | core/tests.py:95-97 |

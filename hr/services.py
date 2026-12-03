@@ -216,7 +216,9 @@ def change_employee(user, employee, values, placement=None):
     """Saves the person form: the person's own columns (`values`, PERSON_FIELDS and `left_on`), then a new placement
     (`placement`, `move`), one transaction. A first or last day is refused while records of theirs lie outside it
     (`employment_conflicts`); a changed last day is `leave_company`'s, written in the order that keeps the employment's
-    days in order at every step."""
+    days in order at every step. The person's version steps only for a change, and each step is logged on the person:
+    their own columns, or a placement changed alone (logged on the placement as well), so an edit sent again is judged
+    by the person's own entries (core.crud.own_changes_since, review R8-1); nothing changed steps nothing."""
     _allowed(user, employee)
     with transaction.atomic():
         current = lock_person(employee.pk)
@@ -238,15 +240,39 @@ def change_employee(user, employee, values, placement=None):
             if name in values:
                 setattr(current, name, values[name])
         _named(current)
-        current.updated_by, current.version = user, current.version + 1
-        current.save()
-        audit.record_update(user, current, before, _person_values(current), entity_type=audit.entity_type_of(Employee))
+        person_changed = _person_values(current) != before
+        if person_changed:
+            current.updated_by, current.version = user, current.version + 1
+            current.save()
+            audit.record_update(user, current, before, _person_values(current),
+                                entity_type=audit.entity_type_of(Employee))
         if left != current.left_on:
             current = leave_company(user, current, left)
         if placement is not None:
+            was = _placement_text(current)
             move(user, current, *placement)
             _align_placements(user, current)          # a placement that starts on a last day ends on it
+            now = _placement_text(current)
+            if now != was and not person_changed:
+                # the placement changed alone: a step of the person's version, with its entry on the person
+                current = lock_person(current.pk)
+                current.updated_by, current.version = user, current.version + 1
+                current.save()
+                with audit.source_language():
+                    label = str(_('Placement'))
+                audit.record_update(user, current, {label: was}, {label: now}, entity_type=audit.entity_type_of(Employee))
         return current
+
+
+def _placement_text(employee):
+    """The person's latest placement in words, as the log keeps it: its department, title and days."""
+    posting = (Posting.objects.filter(employee=employee).order_by('-valid_from')
+               .select_related('production_department', 'office_department').first())
+    if posting is None:
+        return None
+    department = posting.production_department or posting.office_department
+    until = f'–{posting.valid_until.isoformat()}' if posting.valid_until else ''
+    return f'{department} · {posting.title} · {posting.valid_from.isoformat()}{until}'
 
 
 def move(user, employee, department, title, from_day):

@@ -75,11 +75,54 @@ ok() { report="${report}ok    $*
 bad() { report="${report}FAIL  $*
 "; failed=1; }
 
-# The checks of their own. An address names its check without its query, a trailing `/fail`, `/start`, `/log` or exit
-# code (healthchecks.io: `<uuid>`, `<uuid>/fail`, `<uuid>/1`; Uptime Kuma: `/api/push/<token>?status=...`), so a pasted
-# address is told for the check it names. `taken`: a line "<check> <setting>" per address in use (an address has no
-# space), the main check's first.
-check_of() { printf '%s' "${1%%\?*}" | sed -E 's:/+$::; s:/(fail|start|log|[0-9]{1,3})$::'; }
+# The monitor's addresses. An address names its check without its query, a trailing `/fail`, `/start`, `/log`, or an
+# exit code after a uuid (healthchecks.io: `<uuid>`, `<uuid>/fail`, `<uuid>/1`; a numeric slug, `<ping key>/1`, is a
+# check of its own; Uptime Kuma: `/api/push/<token>?status=...`), its scheme and host in lower case (a path, a Kuma
+# token, keeps its case), so a pasted address is told for the check it names (REVIEW-followups-5 F5-4). Use one form
+# for every check: the uuid.
+UUID='[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+url_base() {  # url_base URL: without its query, the scheme and host in lower case, no trailing /
+  printf '%s\n' "${1%%\?*}" | awk '{ i = index($0, "://"); if (i == 0) { print; next }
+    rest = substr($0, i + 3); j = index(rest, "/"); if (j == 0) j = length(rest) + 1
+    print tolower(substr($0, 1, i + 2 + j - 1)) substr(rest, j) }' | sed -E 's:/+$::'
+}
+check_of() { url_base "$1" | sed -E "s:/(fail|start|log)\$::; s:/($UUID)/[0-9]{1,3}\$:/\\1:"; }
+# Each monitor's spelling of a failure holds on its own addresses only (REVIEW-followups-6 F6-2): healthchecks.io takes
+# no `status=` query (a GET there is a success ping), and an Uptime Kuma push path has no `/fail`.
+is_push() { case "$(url_base "$1")" in */api/push/*) return 0 ;; *) return 1 ;; esac; }
+says_failure() {  # says_failure URL: `status=down` on a Kuma push path; elsewhere `/fail` or an exit code after a uuid
+  if is_push "$1"; then
+    case "$1" in *'?status=down'|*'?status=down&'*|*'&status=down'|*'&status=down&'*) return 0 ;; *) return 1 ;; esac
+  fi
+  case "$(url_base "$1")" in */fail) return 0 ;; esac
+  code=$(url_base "$1" | sed -nE "s:.*/$UUID/([0-9]{1,3})\$:\\1:p")
+  [ -n "$code" ] && [ "$code" -ge 1 ] && [ "$code" -le 255 ]
+}
+# pair_wrong OK_SETTING OK_URL FAIL_SETTING FAIL_URL: why the two are not a check's success and failure addresses, or
+# nothing; a success address in a failure setting would turn every failure into a success ping (REVIEW-followups-5 F5-1)
+pair_wrong() {
+  if [ -n "$2" ] && says_failure "$2"; then
+    echo "$1 says failure: a success address belongs there"
+  elif [ -n "$4" ] && { ! says_failure "$4" || { [ -n "$2" ] && [ "$(check_of "$2")" != "$(check_of "$4")" ]; }; }; then
+    echo "$3 is not a failure address of $1's check"
+  fi
+}
+# fail_ping URL: a failure, its body from stdin; an Uptime Kuma push address is asked by GET, the one method before Kuma
+# 2.0 (a POST there is a 404), and Kuma shows its `msg`, never a body (REVIEW-followups-5 F5-3, F6-2: by its path)
+fail_ping() {
+  if is_push "$1"; then cat > /dev/null; curl -fsS -m 10 --retry 3 -o /dev/null "$1"
+  else curl -fsS -m 10 --retry 3 -o /dev/null --data-binary @- "$1"; fi
+}
+# The main check's pair: wrong, no failure is sent to it (it would be taken for a success), so its monitor alerts when
+# the pings stop.
+main_pair=1
+wrong=$(pair_wrong HEARTBEAT_URL "$URL" HEARTBEAT_FAIL_URL "$FAIL_URL")
+if [ -n "$wrong" ]; then
+  bad "main check: $wrong (no failure is sent to it: its monitor alerts when the pings stop)"
+  main_pair=0
+fi
+# The checks of their own. `taken`: a line "<check> <setting>" per address in use (an address has no space), the main
+# check's first.
 taken=""
 take() { [ -z "$2" ] || taken="$taken$(check_of "$2") $1
 "; }
@@ -108,6 +151,8 @@ own_check() {
       bad "$1: ${pair%% *} names the same check as $other: it needs a check of its own (meanwhile $4)"; return
     fi
   done
+  wrong=$(pair_wrong "$2" "$own_ok" "$3" "$own_fail")
+  if [ -n "$wrong" ]; then bad "$1: $wrong (meanwhile $4)"; return; fi
   take "$2" "$own_ok"
   take "$3" "$own_fail"
   own=1
@@ -117,7 +162,7 @@ own_check() {
 # its monitor does not take (a check deleted there, or paused: 404) fails the main check, so it must come before that
 # check's ping
 own_ping() {
-  if [ -n "$4" ]; then answer=$(printf 'FAIL  %s\n' "$4" | curl -fsS -m 10 --retry 3 -o /dev/null --data-binary @- "$3" 2>&1)
+  if [ -n "$4" ]; then answer=$(printf 'FAIL  %s\n' "$4" | fail_ping "$3" 2>&1)
   else answer=$(curl -fsS -m 10 --retry 3 -o /dev/null "$2" 2>&1); fi
   status=$?
   [ "$status" = 0 ] || bad "$1: its monitor did not take the ping ($(echo "${answer:-curl exit $status}" | tail -n 1))"
@@ -136,10 +181,11 @@ ask_db() {  # ask_db SQL: one value, asked as the backup role (reads every row, 
 }
 
 states=$(call $COMPOSE ps -a --format '{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}') || bad "compose: $states"
+ingest_healthy=0                                   # read by the kept messages' line (REVIEW-followups-5 F5-6)
 for service in db web jobs alarms proxy mosquitto ingest backup; do
   line=$(echo "$states" | grep "^$service " | head -n 1)
   case "$line" in
-    "$service running healthy"*) ok "service $service healthy" ;;
+    "$service running healthy"*) ok "service $service healthy"; [ "$service" != ingest ] || ingest_healthy=1 ;;
     '') bad "service $service: not there" ;;
     *) bad "service $service: ${line#"$service "}" ;;
   esac
@@ -303,12 +349,13 @@ else
   fi
   if [ "$5" -lt 0 ]; then
     ok "kept waiting: no status of the ingest yet"
-  elif [ "$5" -gt 3600 ] && [ "$2" = 0 ]; then
+  elif [ "$5" -gt 3600 ] && [ "$2" = 0 ] && [ "$ingest_healthy" = 1 ]; then
     ok "kept waiting: no status from the ingest for $(( $5 / 60 )) min, none waiting at its last: no connection" \
       "reports, nothing it kept waits"
-  elif [ "$5" -gt 3600 ]; then
-    ok "kept waiting: WARNING the ingest has not reported for $(( $5 / 60 )) min ($2 waited then): they are written" \
-      "only if it reports again (docs/ops/incident.md, the messages the ingest alone held)"
+  elif [ "$5" -gt 3600 ]; then             # 0 waited too: a hung ingest never reports again (REVIEW-followups-6 F6-1)
+    ok "kept waiting: WARNING the ingest has not reported for $(( $5 / 60 )) min ($2 waited then): lost if it was" \
+      "stopped or died (its next start counts them), written only if a hung ingest recovers (docs/ops/incident.md," \
+      "the messages the ingest alone held)"
   elif [ "$5" -gt 90 ]; then
     ok "kept waiting: WARNING the ingest's status is $5 s old (status unknown; $2 waited then): do not stop or" \
       "restart the ingest until it reports again"
@@ -366,9 +413,9 @@ if [ "$failed" = 0 ]; then
   echo "heartbeat: every check passed"
 else
   summary="heartbeat: failing: $names"
-  [ -z "$FAIL_URL" ] || printf '%s%s\n' "$report" "$summary" \
-    | curl -fsS -m 10 --retry 3 -o /dev/null --data-binary @- "$FAIL_URL" \
-    || echo "the failure could not be reported to the monitor"
+  if [ -n "$FAIL_URL" ] && [ "$main_pair" = 1 ]; then
+    printf '%s%s\n' "$report" "$summary" | fail_ping "$FAIL_URL" || echo "the failure could not be reported to the monitor"
+  fi
   echo "$summary"
   exit 1
 fi

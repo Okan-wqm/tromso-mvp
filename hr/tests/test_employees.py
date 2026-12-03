@@ -165,6 +165,18 @@ class OwnStaleEditTests(PeopleTestCase):
         self.assertEqual(again.status_code, 302)
         self.assertEqual(self.said(again), [('info', 'Already saved; nothing more was saved.')])
 
+    def test_a_move_to_a_department_named_alike_is_a_step_of_the_person(self):
+        # a production department named and coded as the person's office one: the placement corrected in place to it
+        # is a change, told by the department, not by its words (review R9-2)
+        from farm.models import ProductionDepartment
+        from ..units import token
+        twin = ProductionDepartment.objects.create(site=self.site, name=self.finance.name, code=self.finance.code)
+        self.page = drawn(self.client.get(self.url).context['form'])
+        version = Employee.objects.get(pk=self.person.pk).version
+        self.saved(department=token(twin))           # from the placement's own first day: corrected in place
+        self.assertEqual(Posting.objects.get(employee=self.person).production_department, twin)
+        self.assertEqual(Employee.objects.get(pk=self.person.pk).version, version + 1)
+
     def test_a_save_that_changes_nothing_steps_no_version(self):
         self.saved()
         self.assertEqual(Employee.objects.get(pk=self.person.pk).version, 1)

@@ -330,6 +330,20 @@ class RecordedPageTests(TestCase):
         self.client.force_login(get_user_model().objects.get(pk=recorder.pk))
         self.assertEqual(self.client.get(already.recorded_page(key, '/sites/')).status_code, 403)
 
+    def test_the_recorder_reads_it_no_longer_than_a_sendings_values_are_kept(self):
+        # the recorder's way in lasts the days a second sending comes in, as what it kept does (review R9-3)
+        recorder = self.person('add_site', 'view_site')
+        self.client.force_login(recorder)
+        key = uuid.uuid4()
+        self.assertEqual(self.client.post(reverse('farm:site_create'), {
+            **site_data(name='Test Site West', code='TSW'), ENTRY_KEY: str(key)}).status_code, 302)
+        recorder.groups.first().permissions.remove(Permission.objects.get(codename='add_site'))
+        self.client.force_login(get_user_model().objects.get(pk=recorder.pk))
+        self.assertEqual(self.client.get(already.recorded_page(key, '/sites/')).status_code, 200)
+        EntryKey.objects.filter(key=key).update(
+            created_at=timezone.now() - timedelta(days=settings.ENTRY_KEY_SENT_DAYS + 1))
+        self.assertEqual(self.client.get(already.recorded_page(key, '/sites/')).status_code, 403)
+
     def test_a_record_voided_since_says_so_and_offers_no_void(self):
         Site.all_objects.filter(pk=self.site.pk).update(is_deleted=True)
         page = self.client.get(self.url)
@@ -435,6 +449,20 @@ class OwnSaveCrossedTests(TestCase):
         again = self.client.post(self.url, site_data(name='Theirs', code='SA', version='3'))
         self.assertEqual((again.status_code, again['Location']), (302, reverse('farm:site_list')))
         self.assertNotIn('error', [level for level, _text in self.said(again)], self.said(again))
+
+    def test_the_persons_own_change_over_a_colleagues_older_one_sent_again_stale_is_already_saved(self):
+        # the window through the tab's own write (review R9-4): a colleague changed the site; the person's page is drawn
+        # after and saved with a real change, and a save of nothing in another tab steps nothing; that page sent again,
+        # stale by the person's own step, is "Already saved", never "someone else changed it"
+        other = Client()
+        other.force_login(get_user_model().objects.create_superuser('test.other', 'test.other@example.com', 'x'))
+        self.assertEqual(other.post(self.url, site_data(name='Theirs', code='SA', version='2')).status_code, 302)
+        self.assertEqual(self.client.post(self.url, site_data(name='Mine', code='SA', version='3')).status_code, 302)
+        self.assertEqual(self.client.post(self.url, site_data(name='Mine', code='SA', version='4')).status_code, 302)
+        self.assertEqual(Site.objects.get(pk=self.site.pk).version, 4)
+        self.client.get(self.url)
+        again = self.client.post(self.url, site_data(name='Mine', code='SA', version='3'))
+        self.assertEqual(self.said(again), [('info', 'Already saved; nothing more was saved.')])
 
     def test_another_records_entries_and_an_invitation_are_not_this_records_changes(self):
         # an entry on another kind of record with the same id, and an event that steps no version, are not counted

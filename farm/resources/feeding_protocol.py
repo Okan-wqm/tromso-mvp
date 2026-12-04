@@ -11,7 +11,7 @@ from core import formpanels, listprops
 from core.crud import DRAFT, Resource, ResourceView, UpdateView, done, filter_by
 
 from .. import words
-from ..feeding import lists, protocols
+from ..feeding import curves, lists, protocols
 from ..feeding.growth import fcr_on_feed_given
 from ..feeding.ration import band_range
 from ..feeding.read import tables
@@ -130,7 +130,7 @@ class FeedingProtocolResource(Resource):
         used = extra.get('used')
         if used:
             blocks += [formpanels.table(used['title'], used['columns'], used['rows']),
-                       *(formpanels.help_text(line) for line in used['lines'])]
+                       *(formpanels.help_text(line) for line in used['lines']), formpanels.charts(used['charts'])]
         blocks += [formpanels.notice(text, 'warning') for text in extra.get('table_notices', ())]
         if extra.get('duplicate_url'):
             blocks += [formpanels.post(extra['duplicate_url'], words.DUPLICATE),
@@ -151,7 +151,9 @@ def used_props(protocol):
     """The values a stored table actually gives over the fish's weight (ration.Table.used: the functions the ration and
     the growth read), as the columns and rows both looks draw: a row at every band's lower weight and at every band's
     anchor weight, where the values entered sit (said in the Point column); the FCR, the uneaten share and the SFR at each
-    temperature column, each with its between-band rule in its heading's line. None without a stored table."""
+    temperature column, each with its between-band rule in its heading's line; and the same values drawn over the weight
+    (`charts`, farm/feeding/curves.py: drawn in the new look; the classic look opens a protocol in a dialog, which runs no
+    island). None without a stored table."""
     from ..templatetags.feeding import celsius, fcr
     from ..templatetags.stock import grams, percent
     if protocol is None or protocol.pk is None:
@@ -161,6 +163,7 @@ def used_props(protocol):
         return None
     columns = table.columns()
     return {
+        'charts': curves.charts(protocol, table),
         'title': str(words.VALUES_USED_OVER_THE_WEIGHT),
         'lines': [str(words.THE_VALUES_THE_TABLE_GIVES), _('FCR: %(fcr)s · uneaten feed: %(uneaten)s · SFR: %(sfr)s') % {
             'fcr': protocol.get_fcr_between_display(), 'uneaten': protocol.get_uneaten_between_display(),

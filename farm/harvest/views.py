@@ -146,16 +146,18 @@ def drawer(request, unit, stock):
 @permission_required(TARGETS, raise_exception=True)
 def production_plan(request, unit_pk, batch_pk):
     """Operations › Harvest › Production plans › Growth plan: a batch in a unit, its plan ahead from today's estimate or
-    (`?from=` a day) from a measured point, the measured weights beside it, and every day as a file (`?format=csv`).
-    Read with the production plans' right. The page's words and the file are farm/harvest/plan_page.py's."""
+    (`?from=` a day) from a measured point, the measured weights beside it, the plan drawn (with the plan re-anchored at
+    each measured point: the segments), and every day as a file (`?format=csv`). Read with the production plans' right.
+    The page's words and the file are farm/harvest/plan_page.py's, its charts farm/harvest/plan_charts.py's."""
     from . import plan_page
     unit = get_object_or_404(Tank.objects.select_related('production_department__site'), pk=unit_pk)
-    found = forecast.plan_of(unit, batch_pk, read_day(request.GET.get('from', '')))
+    as_file = request.GET.get('format') == 'csv'
+    found = forecast.plan_of(unit, batch_pk, read_day(request.GET.get('from', '')), segments=not as_file)
     if found is None:
         raise Http404
     batch = found.batch
     target_g = found.forecast.curve.target_g
-    if request.GET.get('format') == 'csv':
+    if as_file:
         return plan_page.csv_response(unit, batch, found)
     place = navigation.place(TARGETS)
     url = reverse('farm:production_plan', args=[unit.pk, batch.pk])
@@ -172,3 +174,25 @@ def production_plan(request, unit_pk, batch_pk):
         return render_page(request, 'crud/list_next.html', {**context, 'group': context['eyebrow'],
                                                             'list_above': 'farm/_harvest_tabs.html'})
     return render_page(request, 'farm/production_plan.html', context)
+
+
+# ---- a batch's plan over the units it is in -------------------------------------------------------------------------
+@permission_required(TARGETS, raise_exception=True)
+def batch_plan(request):
+    """Operations › Harvest › Production plans › Batch plan: a batch chosen (`?batch=`, one in stock; another value
+    chooses none), every unit it is in with its plan ahead and the feed it will consume (farm/harvest/batch_plan.py).
+    Read with the production plans' right."""
+    from . import batch_plan as page
+    from .. import words
+    choices = page.batches()
+    batch = next((each for each in choices if str(each.pk) == request.GET.get('batch', '')), None)
+    made, plan = page.parts(request, batch) if batch is not None else ([], None)
+    place = navigation.place(TARGETS)
+    title = (_('Batch plan · %(batch)s') % {'batch': batch.code}) if batch is not None else str(words.BATCH_PLAN)
+    context = {'title': title, 'eyebrow': f'{place.section.label} · {place.group.label} · {place.entry.label}',
+               'batch': batch, 'parts': made, 'plan': plan, 'batches': choices, 'tabs': tabs(request, 'targets')}
+    context['props'] = page.props(request, context)
+    if is_next(request):
+        return render_page(request, 'crud/list_next.html', {**context, 'group': context['eyebrow'],
+                                                            'list_above': 'farm/_harvest_tabs.html'})
+    return render_page(request, 'farm/batch_plan.html', context)

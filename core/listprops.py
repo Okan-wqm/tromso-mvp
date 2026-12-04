@@ -210,12 +210,13 @@ def pager(page, pager_query):
 
 
 def page_props(request, *, label, columns, rows, filters=(), notices=(), empty, page=None, pager_query='', groups=None,
-               tabs=None, lines=(), add=None, keep=(), table_label=None, sections=()):
+               tabs=None, lines=(), add=None, keep=(), table_label=None, sections=(), charts=None, cards=None):
     """The list-page island's props of a page that is not a tab (`list_props` is a tab's): its link tabs (`tabs`), filters
     (a GET form, `filters` as `choice`, `day`, `check`; what else the address holds is sent again, and `keep` (name,
     value) whatever it says), its Add link (`add`: (href, label)), notices, lines above the table, the table (in `groups`
     when given; `table_label` its accessible name, else `label`), what is said when there is no row (`empty`: a title, or
-    the whole {title, text, link, add}), the pager, and `sections` (`section`) drawn above the table."""
+    the whole {title, text, link, add}), the pager, `sections` (`section`) drawn above the table, `charts`
+    (core.chartprops.charts) drawn above the sections, and `cards` (`cards`: the rows as cards)."""
     shown = {each['name'] for each in filters} | {key for key, _value in keep} | {'page', ui.PARAM}
     return {
         'csrfToken': get_token(request),
@@ -232,6 +233,8 @@ def page_props(request, *, label, columns, rows, filters=(), notices=(), empty, 
         'empty': empty if isinstance(empty, dict) else {'title': str(empty), 'text': None, 'link': None, 'add': None},
         'pager': pager(page, pager_query),
         'sections': list(sections),
+        **({'charts': charts} if charts else {}),
+        **({'cards': cards} if cards is not None else {}),
     }
 
 

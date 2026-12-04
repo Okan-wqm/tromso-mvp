@@ -5,10 +5,12 @@ The page is the shared list page's props (core/listprops.py): the classic templa
 the same props the new look's island draws, so the two looks cannot say different things. Its parts: where the plan
 starts (today's estimate, or a measured point: link tabs), the lines above (the target and its day, the feed, the
 economic FCR, the temperature read, the rules), the measured points beside the plan (a section), and the plan a week at
-a time (the table). Every figure is farm/harvest/forecast.py's: nothing is worked out here but the economic FCR of a
-day, by the growth rule's own function."""
+a time (the table), and the plan drawn (`charts`, farm/harvest/plan_charts.py). Every figure is farm/harvest/forecast.py's:
+nothing is worked out here but the economic FCR of a day, by the growth rule's own function. The file writes the rows of
+plan_charts.days, the one reader the charts draw too."""
 import csv
-from decimal import ROUND_HALF_UP, Decimal
+from datetime import date
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from django.http import HttpResponse
@@ -22,18 +24,14 @@ from ..feeding.fold import PointKind
 from ..feeding.growth import fcr_on_feed_given
 from ..templatetags.feeding import celsius, difference, fcr, feed_kg
 from ..templatetags.stock import fish, grams, kilos
+from ..feeding.ration import SPECIES_OPTIMUM, ProfileGap, StandIn
+from .plan_charts import COLUMNS, charts, days, how_measured, point_label, temperature_source
 
 DASH = '—'
-START_WORDS = {PointKind.START: words.STOCKED, PointKind.WEIGHING: words.WEIGHED, PointKind.CLOSE: words.HARVESTED_OUT}
 
 
 def _day(day):
     return formats.date_format(day, 'DATE_FORMAT')
-
-
-def point_label(point):
-    """Stocked 06.11.2026, Weighed 16.11.2026."""
-    return f'{START_WORDS[point.kind]} {_day(point.day)}'
 
 
 def _differences(grams_off, percent_off):
@@ -44,10 +42,7 @@ def _measured_row(item):
     """A measured point beside the estimate it replaced (a weighing's correction) and beside the plan from the chosen
     start: the differences in g and %, the realised bFCR since the previous point against the expected FCR."""
     point, correction = item.point, item.point.correction
-    how = [point.source.name] if point.source is not None else []
-    if point.sample_count:
-        how.append(_('%(fish)s fish weighed, %(kilos)s') % {'fish': fish(point.sample_count),
-                                                           'kilos': kilos(point.sample_weight_kg)})
+    how = how_measured(point)
     estimated = planned = rates = L.cell(DASH)
     if correction is not None:
         estimated = L.cell(grams(correction.estimated_g),
@@ -66,7 +61,7 @@ def temperature_from(point):
     day, which reads none)."""
     if point.fasting:
         return ''
-    return point.temperature_from.name if point.temperature_from is not None else str(words.MEASURED_HELD)
+    return temperature_source(point)[2]
 
 
 def _plan_row(point):
@@ -92,7 +87,10 @@ def lines(unit, batch, target_g, found):
         'unit': unit.code, 'batch': batch.code, 'fish': fish(forecast.fish), 'weight': grams(forecast.now_g),
         'date': _day(forecast.start), 'start': start}]
     if target_g is None:
-        said.append(_('No target weight is set: the plan runs %(days)d days ahead.') % {'days': forecast.horizon_days})
+        said.append(_('No target weight is set: the plan runs %(days)d days from today, today the first.') % {
+            'days': forecast.horizon_days} if found.chosen is None else
+            _('No target weight is set: the plan runs %(days)d days after %(date)s.') % {
+                'days': forecast.horizon_days, 'date': _day(forecast.start)})
     elif forecast.reached:
         said.append(_('Target %(target)s: reached on %(date)s.') % {'target': grams(target_g),
                                                                    'date': _day(forecast.day)})
@@ -100,6 +98,12 @@ def lines(unit, batch, target_g, found):
         said.append(_('Target %(target)s: %(why)s') % {'target': grams(target_g), 'why': forecast.why})
     if target_g is None and curve.why:
         said.append(curve.why)
+    points = curve.points if curve is not None else ()
+    tomorrow = points[1].temperature_from if len(points) > 1 else None
+    if (found.chosen is None and points and points[0].temperature_from is None and not points[0].fasting
+            and tomorrow is not None and not isinstance(tomorrow, StandIn)):
+        said.append(_('Today at the unit’s measured temperature, as the meal board feeds it; from tomorrow, the '
+                      'temperature profile’s.'))
     if forecast.planned:
         said.append(_('Feed over these days: %(feed)s given, %(eaten)s eaten, %(uneaten)s uneaten; FCR on feed given of '
                       'the period %(fcr)s, economic FCR %(efcr)s; %(fish)s fish and %(biomass)s at the end.') % {
@@ -113,17 +117,35 @@ def lines(unit, batch, target_g, found):
             said.append(_('Every day without a temperature profile at %(temperature)s, the unit’s latest measured '
                           'temperature at the start, held.') % {'temperature': celsius(forecast.temperature_c)})
             said.append(forecast.stale)             # "Based on the temperature from … (N days old)", or nothing
+        stand_in = forecast.stand_in
+        if stand_in is not None and stand_in.kind == SPECIES_OPTIMUM:
+            said.append(_('Every day without a temperature profile or a measured temperature at %(temperature)s, the '
+                          'species’ optimum temperature.') % {'temperature': celsius(stand_in.value_c)})
+        elif stand_in is not None:
+            said.append(_('Every day without a temperature profile or a measured temperature at %(temperature)s, the '
+                          'default temperature for rations (Platform settings).') % {
+                'temperature': celsius(stand_in.value_c)})
+    said += [ProfileGap(profile).why() for profile in forecast.gaps]     # a profile in force without points, read past
     if forecast.as_recorded:
         said.append(_('The plan as it stood on %(date)s: the assignments recorded by then (%(tables)s) and the '
                       'temperature measured by then; nothing assigned or measured since counts in it.') % {
             'date': _day(forecast.start),
             'tables': ', '.join(each.name for each in (*forecast.protocols, *forecast.profiles)) or '—'})
+        stand_in = forecast.stand_in                    # REVIEW-4 P4-3: the stand-in is today's, not as it stood
+        if stand_in is not None:
+            said.append((_('Its days without a temperature measured by then or a temperature profile read the species’ '
+                           'optimum temperature as it is today, %(temperature)s.') if stand_in.kind == SPECIES_OPTIMUM else
+                         _('Its days without a temperature measured by then or a temperature profile read the default '
+                           'temperature for rations as it is today, %(temperature)s.')) % {
+                'temperature': celsius(stand_in.value_c)})
     if forecast.history_from is not None:
         said.append(_('The rows are kept as they were since %(date)s: for a start before it, a row reads as it was '
                       'on %(date)s, with the first and last days the activity log gave it.') % {
             'date': _day(forecast.history_from)})
-    rules = words.A_PAST_START_PLANS_EVERY_DAY if forecast.as_recorded else words.THE_PLAN_AHEAD_COUNTS
-    return [*(line for line in said if line), str(rules), str(words.THE_FCRS), str(words.THE_SFR_IS_ITS_BANDS)]
+    rules = [words.A_PAST_START_PLANS_EVERY_DAY] if forecast.as_recorded else [words.THE_PLAN_AHEAD_COUNTS,
+                                                                                words.TODAY_IS_PLANNED_TOO]
+    return [*(line for line in said if line), *(str(rule) for rule in rules), str(words.THE_FCRS),
+            str(words.THE_SFR_IS_ITS_BANDS)]
 
 
 def props(request, context):
@@ -152,40 +174,33 @@ def props(request, context):
     notices = [L.notice('file', 'neutral', str(words.THE_TABLE_SHOWS_ONE_DAY_A_WEEK),
                         link=(context['csv_url'], str(words.DOWNLOAD_EVERY_DAY_CSV)),
                         more=[(context['back_url'], str(words.BACK_TO_PRODUCTION_PLANS))])]
+    if forecast.stand_in_note:                      # a plan read at a stand-in temperature, as a warning (REVIEW-5)
+        notices.insert(0, L.notice('stand-in', 'warning', forecast.stand_in_note))
     return L.page_props(request, label=context['title'], tabs=L.tabs(str(words.PLAN_FROM), starts), columns=columns,
                         rows=[_plan_row(point) for point in forecast.weekly()], notices=notices,
                         lines=lines(context['unit'], context['batch'], context['target_g'], found),
-                        empty=str(words.NO_DAY_IS_PLANNED), sections=[measured])
+                        empty=str(words.NO_DAY_IS_PLANNED), sections=[measured],
+                        charts=charts(found, context['unit'], context['batch'], context['target_g']))
 
 
 # ---- the file -------------------------------------------------------------------------------------------
-COLUMNS = ('date', 'average_weight_g', 'fish', 'biomass_kg', 'feed_kg', 'feed_to_date_kg', 'eaten_kg', 'uneaten_kg',
-           'fcr', 'fcr_on_feed_given', 'uneaten_pct', 'temperature_c', 'temperature_source', 'fasting')
-
-
-def _plain(value, places):
-    """A figure of the file: a decimal point, no grouping, rounded half up; empty when there is none."""
-    return '' if value is None else f'{Decimal(value).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP):f}'
+def _plain(value):
+    """A cell of the file: a figure with a decimal point and no grouping (rounded by plan_charts.days), an ISO date, a
+    word; empty when there is none."""
+    if value is None:
+        return ''
+    if isinstance(value, Decimal):
+        return f'{value:f}'
+    return value.isoformat() if isinstance(value, date) else str(value)
 
 
 def csv_response(unit, batch, found):
     """Every day of a growth plan as a file: the start, then a row per day ahead. Its column names and figures are for a
     spreadsheet or a program: English names, a decimal point, ISO dates, whatever the reader's language."""
-    forecast = found.forecast
     response = HttpResponse(content_type='text/csv; charset=utf-8', headers={
         'Content-Disposition': f'attachment; filename="growth-plan-{unit.code}-{batch.code}.csv"'})
     writer = csv.writer(response)
     writer.writerow(COLUMNS)
-    writer.writerow([forecast.start.isoformat(), _plain(forecast.now_g, 4), _plain(forecast.fish, 0),
-                     _plain(forecast.now_g * forecast.fish / 1000, 3), '', _plain(0, 3), '', '', '', '', '', '', '', ''])
-    for point in forecast.curve.points:
-        fed = not point.fasting
-        writer.writerow([
-            point.day.isoformat(), _plain(point.weight_g, 4), _plain(point.fish, 0), _plain(point.biomass_kg, 3),
-            _plain(point.feed_kg, 3), _plain(point.feed_to_date_kg, 3), _plain(point.eaten_kg, 3),
-            _plain(point.uneaten_kg, 3), _plain(point.fcr, 3),
-            _plain(fcr_on_feed_given(point.fcr, point.uneaten_pct) if fed else None, 3),
-            _plain(point.uneaten_pct if fed else None, 2), _plain(point.temperature_c, 1),
-            ('' if not fed else point.temperature_from.name if point.temperature_from is not None else 'measured, held'),
-            '' if fed else 'yes'])
+    for row in days(found.forecast):
+        writer.writerow([_plain(row.values[column]) for column in COLUMNS])
     return response

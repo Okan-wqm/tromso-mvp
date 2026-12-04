@@ -187,6 +187,24 @@ function Gallery({ rows, errors }: GalleryProps) {
               series={[{ label: 'Sensor', series: 1, values: [9.1, 8.8, 8.5] }]} markers={[{ at: 3600, label: '01:00 · Fed 0.8 kg', href: '#fed' }]} />
           </div>
         </ChartFrame>
+        <ChartFrame title="Average weight, T-01" label="Average weight, T-01, planned and measured" caption="Dashed: the plan ahead of today"
+          keys={[{ label: 'Planned', series: 1 }, { label: 'Measured', series: 2, style: 'points' }, { label: 'Plan from each measured point', series: 3, style: 'thin' }]}>
+          <div id="series-plan">
+            <SeriesChart unit="g" decimals={1} pattern="{} g" locale="nb" readout="Point at the chart to read a day." zone="UTC"
+              emptyLabel="No day is planned." times={[0, 86400, 172800, 259200, 345600]} ahead={172800}
+              series={[{ label: 'Planned', series: 1, values: [60, 60.5, 61, 61.5, 62] },
+                { label: 'Measured', series: 2, points: true, values: [60, undefined, 60.8, undefined, undefined], notes: ['Weighed, Manual sample', undefined, 'Weighed', undefined, undefined] },
+                { label: 'Plan from each measured point', series: 3, thin: true, values: [60, 60.6, 61.2, undefined, undefined] }]}
+              guides={[{ value: 62, label: 'Target 62.0 g' }]} spans={[{ from: 216000, to: 302400, label: 'Fasting' }]}
+              markers={[{ at: 172800, label: 'Today', listed: true }]} />
+          </div>
+          <div id="series-weight">
+            <SeriesChart unit="FCR" decimals={2} axis={{ unit: 'g', decimals: 0, pattern: '{} g', scale: 'asinh' }} locale="en"
+              readout="Point at the chart to read the values at a weight." emptyLabel="No band yet."
+              times={[0, 50, 100, 150]} series={[{ label: 'Value used', series: 1, step: true, values: [1, 1, 1.5, 1.5] },
+                { label: 'Entered', series: 2, points: true, values: [undefined, 1, undefined, 1.5] }]} />
+          </div>
+        </ChartFrame>
       </Plate>
       <Plate title="Organization chart" span={6}>
         <div className="ui-plate-body" id="org">

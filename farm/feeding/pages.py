@@ -55,7 +55,9 @@ def _next_meal(line):
     if share.next_meal_kg is not None:
         band = basis.band
         sub = [band.feed.code + (f', {_pellet(band.feed)}' if band.feed.pellet_size_mm else '')] if band else ()
-        return L.cell(feed_kg(share.next_meal_kg), figure=True, sub=sub)
+        # a meal read at a stand-in temperature: a short warning beside its figure, seen on a phone too (REVIEW-5 P5-4)
+        alert = L.chip('warning', _('stand-in temperature')) if basis.stand_in_note else None
+        return L.cell(feed_kg(share.next_meal_kg), figure=True, sub=sub, alert=alert)
     if share.remaining_kg is not None:
         return L.cell(str(words.MEALS_DONE))
     return L.cell(str(words.NO_DATA))
@@ -89,7 +91,7 @@ def _ration(line):
         sub.append(_('%(low)s at %(low_t)s, %(high)s at %(high_t)s') % {
             'low': percent(sfr.low.sfr_pct, 2), 'low_t': celsius(sfr.low.temperature_c),
             'high': percent(sfr.high.sfr_pct, 2), 'high_t': celsius(sfr.high.temperature_c)})
-    return L.cell(feed_kg(share.ration_kg), sub=sub)
+    return L.cell(feed_kg(share.ration_kg), sub=sub)       # its temperature and source: the Protocol column
 
 
 def _batch(line):
@@ -150,7 +152,11 @@ def _protocol(line, unit):
             feed = basis.band.feed
             sub.append(' · '.join(part for part in (str(weights(basis.band)), feed.code, _pellet(feed),
                                                     _('FCR %(fcr)s') % {'fcr': fcr(basis.fcr)}) if part))
-        return L.cell(basis.protocol.name, sub=sub)
+        # the temperature the ration is read at and its source; a stand-in as a warning (REVIEW-4 P4-1)
+        if not line['why']:
+            sub.append(str(basis.temperature_said))
+        note = basis.stand_in_note
+        return L.cell(basis.protocol.name, sub=sub, alert=L.chip('warning', note) if note else None)
     if basis.cleaner_fish:
         return L.cell('–')
     return L.cell(str(words.NO_DATA))
@@ -174,7 +180,9 @@ def meal_board_props(request, context):
             actions.append(L.link(row['water_url'], str(words.RECORD_WATER_SAMPLE), 'droplet'))
         chips, sub = mix_chips(row['mixes'])
         chips_more, sub_more = placement_chips(row['placements'])
-        unit_cell = L.cell(unit.code, strong=True, chips=chips + chips_more, sub=[*sub, *sub_more, _department(unit)])
+        # a ration read at a stand-in temperature: said under the unit's name, seen on a phone too (REVIEW-5 P5-4)
+        unit_cell = L.cell(unit.code, strong=True, chips=chips + chips_more, sub=[*sub, *sub_more, _department(unit)],
+                           alert=L.chip('warning', _('stand-in temperature')) if row.get('stand_in') else None)
         fed = L.cell(feed_kg(day.fed_kg) if day else feed_kg(0), sub=[ngettext(
             '%(meals)s meal', '%(meals)s meals', day.meals_done) % {'meals': day.meals_done}] if day and day.feedings else ())
         for at, line in enumerate(row['lines']):
@@ -305,13 +313,15 @@ def _shares(row):
         elif item['why']:
             said = str(item['why'])
         else:
-            said = ngettext('%(protocol)s: %(sfr)s at %(temperature)s, %(meals)s meal',
-                            '%(protocol)s: %(sfr)s at %(temperature)s, %(meals)s meals', share.planned_meals) % {
+            said = ngettext('%(protocol)s: %(sfr)s %(said)s, %(meals)s meal',
+                            '%(protocol)s: %(sfr)s %(said)s, %(meals)s meals', share.planned_meals) % {
                 'protocol': basis.protocol.name, 'sfr': percent(basis.sfr.value, 2),
-                'temperature': celsius(basis.temperature.value_c), 'meals': share.planned_meals}
+                'said': basis.temperature_said, 'meals': share.planned_meals}
             if share.over_kg > 0:
                 said += ' · ' + _('%(kilos)s over the ration') % {'kilos': feed_kg(share.over_kg)}
         lines += [head, said]
+        if basis.stand_in_note and not item['why']:
+            lines.append(str(basis.stand_in_note))           # a ration read at a stand-in, said (REVIEW-4 P4-1)
     return lines
 
 
@@ -329,10 +339,16 @@ def days_props(request, context):
         calculated = unit_day.calculated_kg if unit_day else None
         deviation = unit_day.deviation_kg if unit_day else None
         warn = any(item['why'] and not item['share'].end.cleaner_fish for item in row['shares'])
+        # a ration read at a stand-in temperature: the row is a warning, its note in the warning's tone (REVIEW-5 P5-6)
+        stand_in = next((item['share'].end.stand_in_note for item in row['shares']
+                         if item['share'].end.stand_in_note and not item['why']), '')
+        warn = warn or bool(stand_in)
         rows.append(L.row(f'{unit.pk}-{row["day"].isoformat()}', {
             'date': L.cell(_day(row['day'])),
             'unit': L.cell(unit.code, strong=True, sub=[_department(unit, ' · ')]),
-            'batches': L.cell(lines[0], sub=lines[1:]) if lines else L.cell(str(words.NO_FISH_AT_THE_END_OF_THE)),
+            'batches': L.cell(lines[0], sub=[line for line in lines[1:] if line != stand_in],
+                              alert=L.chip('warning', stand_in) if stand_in else None)
+            if lines else L.cell(str(words.NO_FISH_AT_THE_END_OF_THE)),
             'calculated': L.cell(feed_kg(calculated) if calculated is not None else DASH),
             'given': L.cell(feed_kg(row['given_kg']), sub=[_('and %(kilos)s to the cleaner fish') % {
                 'kilos': feed_kg(row['cleaner_kg'])} if row['cleaner_kg'] else '']),

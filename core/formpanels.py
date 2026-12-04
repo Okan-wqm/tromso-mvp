@@ -49,6 +49,11 @@ def table(label, columns, rows):
     return {'kind': 'table', 'label': str(label), 'columns': columns, 'rows': rows}
 
 
+def charts(props):
+    """Finished charts (core.chartprops.charts: a feeding table's values over the weight); None (nothing drawn) without."""
+    return {'kind': 'charts', **props} if props else None
+
+
 def status(chip, text):
     """A record's state as a chip and what goes with it (an entry's Reviewed, by whom and when)."""
     return {'kind': 'status', 'chip': chip, 'text': str(text)}

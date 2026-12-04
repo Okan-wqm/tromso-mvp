@@ -5,6 +5,8 @@ read, so a rule that depends on one cannot read it its own way.
   dates.py applies it; every message that names the days reads it here), and `window_way_out()`, the sentence every
   refusal by the window ends with: whose setting it is and where it is changed;
 - `plan_horizon_days()`: how many days ahead a production plan walks a batch's growth;
+- `ration_default_temperature_c()`: the temperature a ration is read at without a measured one, a profile or the
+  species' optimum;
 - `clock_tolerance_seconds()`: how far ahead a water value may be stamped and still count as fresh;
 - `plan_batch_cells()`: how many days of the shift schedule one paint may plan (hr.services.plan_shifts);
 - `second_approval_required(kind)`: whether an acknowledgement of that kind waits for a second person (the kinds are
@@ -69,6 +71,12 @@ def unknown_withdrawal_days():
 def plan_horizon_days():
     """How many days ahead a production plan looks (farm/harvest/forecast.py)."""
     return current().plan_horizon_days
+
+
+def ration_default_temperature_c():
+    """The temperature (°C) a ration is read at without a measured one, a temperature profile or the species' optimum
+    (farm/feeding/ration.py StandIn; the owner, 2026-12-01)."""
+    return current().ration_default_temperature_c
 
 
 def degree_day_rules():

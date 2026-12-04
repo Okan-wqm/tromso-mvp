@@ -134,6 +134,23 @@ class NewLookTests(TestCase):
                 self.assertNotEqual(said, 'Switch to the new look')
                 self.assertIn(f'data-look="next">{said}</a>', classic)
 
+    def test_the_pages_the_browser_test_opens_the_user_menu_on(self):
+        """Sites with a filter as the server draws it in each look, in English and Norwegian, kept for
+        frontend/test/look-switch.pages.ts (.build/island-props/look-switch-<look>-<language>.html, never a recording
+        of a real database): it opens the real user menu at 390 and 1440 px and follows the real link."""
+        from core.island_props import keep_page
+        from core.language import save_account_language
+        address = reverse('farm:site_list')
+        for language in ('en', 'nb'):
+            save_account_language(self.admin, language)
+            self.client.cookies['django_language'] = language
+            for look in (ui.CLASSIC, ui.NEXT):
+                with self.subTest(look=look, language=language):
+                    html = self.client.get(address, {'status': 'active', 'ui': look}).content.decode()
+                    other = ui.NEXT if look == ui.CLASSIC else ui.CLASSIC
+                    self.assertIn(f'href="{address}?status=active&amp;ui={other}" data-look="{other}"', html)
+                    keep_page(f'look-switch-{look}-{language}', html)
+
     def test_the_strip_shows_only_what_the_person_may_see(self):
         person = get_user_model().objects.create_user('worker', password='x')
         person.groups.add(role('Nobody'))

@@ -190,9 +190,10 @@ class FarmStory(Story):
         over = new_point(admin, flow_share_pct='0.5')
         t.assertEqual(over.context['form'].errors['flow_share_pct'],
                       ['The outlets of TT-01 would take 100.50 % of its outflow: at most 100.'])
+        # read on the page as the deputy got it: the form's errors are lazy text, said again in the test's language
+        # (English) once the request is over, while the number was written in his (Turkish) at the save
         over = new_point(deputy, flow_share_pct='0.5')
-        t.assertEqual(over.context['form'].errors['flow_share_pct'],
-                      ['TT-01 çıkışları, çıkış akımının 100,50 % kadarını alırdı: en çok 100.'])
+        t.assertContains(over, 'TT-01 çıkışları, çıkış akımının 100,50 % kadarını alırdı: en çok 100.')
         # a depth point deeper than the tank (1.50 m), a second middle point, a bottom drain on a cage: refused
         deep = new_point(admin, name='Test 2 m', kind='depth', depth_m='2')
         t.assertEqual(deep.context['form'].errors['depth_m'], ['TT-01 is 1.50 m deep: the point cannot be deeper.'])

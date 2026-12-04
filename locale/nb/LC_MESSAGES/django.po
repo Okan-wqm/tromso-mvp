@@ -5838,6 +5838,9 @@ msgstr "Kolonne"
 msgid "Columns"
 msgstr "Kolonner"
 
+msgid "Columns, scrolls sideways"
+msgstr "Kolonner, rulles sidelengs"
+
 msgid "Combination"
 msgstr "Kombinasjon"
 
@@ -5937,6 +5940,9 @@ msgstr "Begrensningstrigger"
 
 msgid "Constraints"
 msgstr "Begrensninger"
+
+msgid "Constraints, scrolls sideways"
+msgstr "Begrensninger, rulles sidelengs"
 
 msgid "Construction"
 msgstr "Under bygging"
@@ -9396,6 +9402,9 @@ msgstr "Økt dødelighet"
 
 msgid "Indexes"
 msgstr "Indekser"
+
+msgid "Indexes, scrolls sideways"
+msgstr "Indekser, rulles sidelengs"
 
 msgid "Infectious haematopoietic necrosis (IHN)"
 msgstr "Infeksiøs hematopoetisk nekrose (IHN)"
@@ -13145,6 +13154,9 @@ msgstr "Plassering"
 msgid "Placements"
 msgstr "Plasseringer"
 
+msgid "Placements, scrolls sideways"
+msgstr "Plasseringer, rulles sidelengs"
+
 msgid "Places"
 msgstr "Plassering"
 
@@ -14007,6 +14019,9 @@ msgstr "Replikat %(group)s R%(number)d har kar: ta dem ut under fanen Plassering
 msgid "Replicates"
 msgstr "Replikater"
 
+msgid "Replicates, scrolls sideways"
+msgstr "Replikater, rulles sidelengs"
+
 msgid "Report"
 msgstr "Rapport"
 
@@ -14221,6 +14236,9 @@ msgstr "Rader %(first)s–%(last)s av %(total)s"
 #, python-format
 msgid "Rows %(first)s–%(last)s of %(total)s match"
 msgstr "Rader %(first)s–%(last)s av %(total)s samsvarer"
+
+msgid "Rows of the table, scrolls sideways"
+msgstr "Tabellens rader, rulles sidelengs"
 
 msgid "Rows repaired"
 msgstr "Rader reparert"
@@ -15845,6 +15863,9 @@ msgstr "Karinnløp"
 
 msgid "Tanks"
 msgstr "Kar"
+
+msgid "Tanks of the experiment, scrolls sideways"
+msgstr "Forsøkets kar, rulles sidelengs"
 
 msgid "Tanks, ponds & cages"
 msgstr "Kar, dammer og merder"

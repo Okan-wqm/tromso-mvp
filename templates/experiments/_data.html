@@ -4,7 +4,7 @@
    raw data of every tank: one CSV for the experiment's own analysis (experiments/rawdata.py; each download is in the read
    log). {% endcomment %}
 <p><a href="{{ raw_data_url }}" download>{% trans "Download the raw data (CSV)" %}</a> <span class="muted">{% trans "Every value recorded on the tanks on their days: feeding, stock lines, sea-lice counts and water. Each download is logged." %}</span></p>
-<div class="table-wrap">
+<div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Tanks of the experiment, scrolls sideways" %}">
   <table class="data-table">
     <thead>
       <tr><th scope="col">{% trans "Group" %}</th><th scope="col">{% trans "Replicate" %}</th><th scope="col">{% trans "Tank" %}</th><th scope="col">{% trans "From" %}</th><th scope="col">{% trans "Until" %}</th><th scope="col" class="num">{% trans "Feeding records" %}</th><th scope="col" class="num">{% trans "Feed given" %}</th><th scope="col">{% trans "Records of the farm" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>

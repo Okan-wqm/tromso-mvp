@@ -5860,6 +5860,9 @@ msgstr "Sütun"
 msgid "Columns"
 msgstr "Sütunlar"
 
+msgid "Columns, scrolls sideways"
+msgstr "Sütunlar, yana kayar"
+
 msgid "Combination"
 msgstr "Kombinasyon"
 
@@ -5959,6 +5962,9 @@ msgstr "Kısıt tetikleyicisi"
 
 msgid "Constraints"
 msgstr "Kısıtlamalar"
+
+msgid "Constraints, scrolls sideways"
+msgstr "Kısıtlamalar, yana kayar"
 
 msgid "Construction"
 msgstr "Yapım aşamasında"
@@ -9432,6 +9438,9 @@ msgstr "Artan ölüm"
 
 msgid "Indexes"
 msgstr "Dizinler"
+
+msgid "Indexes, scrolls sideways"
+msgstr "Dizinler, yana kayar"
 
 msgid "Infectious haematopoietic necrosis (IHN)"
 msgstr "Enfeksiyöz hematopoietik nekroz (IHN)"
@@ -13180,6 +13189,9 @@ msgstr "Yerleştirme"
 msgid "Placements"
 msgstr "Yerleştirmeler"
 
+msgid "Placements, scrolls sideways"
+msgstr "Yerleştirmeler, yana kayar"
+
 msgid "Places"
 msgstr "Yerleşim"
 
@@ -14041,6 +14053,9 @@ msgstr "%(group)s R%(number)d tekrarında tanklar var: kaldırmadan önce Yerle�
 msgid "Replicates"
 msgstr "Tekrarlar"
 
+msgid "Replicates, scrolls sideways"
+msgstr "Tekrarlar, yana kayar"
+
 msgid "Report"
 msgstr "Rapor"
 
@@ -14256,6 +14271,9 @@ msgstr "Satır %(first)s–%(last)s / %(total)s"
 #, python-format
 msgid "Rows %(first)s–%(last)s of %(total)s match"
 msgstr "Satır %(first)s–%(last)s / %(total)s eşleşiyor"
+
+msgid "Rows of the table, scrolls sideways"
+msgstr "Tablonun satırları, yana kayar"
 
 msgid "Rows repaired"
 msgstr "Onarılan satır"
@@ -15884,6 +15902,9 @@ msgstr "Tank su girişi"
 
 msgid "Tanks"
 msgstr "Tanklar"
+
+msgid "Tanks of the experiment, scrolls sideways"
+msgstr "Denemenin tankları, yana kayar"
 
 msgid "Tanks, ponds & cages"
 msgstr "Tanklar, havuzlar ve kafesler"

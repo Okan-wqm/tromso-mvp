@@ -107,6 +107,31 @@ class MealDialogTests(OnAZone, FeedingTestCase):
 
 
 class PlanTodayTests(OnAZone, PlanTestCase):
+    """The plan's fixtures (PlanTestCase: 5 kg fed two days ago and 5 kg yesterday) recorded on the site's days, once
+    the site is on its zone, as the other classes here make theirs: made in the set-up, on Bergen's UTC, "yesterday"
+    was the site's today in Los Angeles between 00:00 and 08:00 UTC (main's push CI 47244183417), and today's ration
+    less it was not the whole ration a curve one day later starts with."""
+
+    def setUp(self):
+        self.feedings = []              # held while the set-up records them, recorded on each zone (on_zone)
+        super().setUp()
+        self.feedings, self.held = None, self.feedings
+
+    def record(self, kilos='12', days_ago=1, unit=None, **fields):
+        if self.feedings is not None:
+            self.feedings.append({'kilos': kilos, 'days_ago': days_ago, 'unit': unit, **fields})
+            return None
+        return super().record(kilos, days_ago, unit, **fields)
+
+    def on_zone(self, zone):
+        today = super().on_zone(zone)
+        for feeding in self.held:       # self.day now counts from the site's today
+            self.record(**feeding)
+        # nothing recorded on the site's today: before midnight all of today's ration is left (ShareDay.left_kg)
+        self.assertEqual([self.day(2), self.day(1)], sorted(
+            FeedingRecord.objects.filter(unit=self.t1).values_list('date', flat=True)))
+        return today
+
     def test_the_plans_today_is_the_sites_day_and_its_curve_does_not_jump_at_midnight(self):
         def in_zone(today):
             tomorrow = today + timedelta(days=1)
@@ -121,7 +146,8 @@ class PlanTodayTests(OnAZone, PlanTestCase):
                 self.assertEqual(days, [start + timedelta(days=n) for n in range(len(days))], seconds)
             before, after = plans[-1], plans[1]
             # The plan's start is the estimate (the meals recorded: none today, so no growth), its days, today the
-            # first, are fed at the plan's ration (today what is left of it: all of it, nothing recorded). A second after midnight, with nothing fed or measured between, the estimate is the one
+            # first, are fed at the plan's ration (today what is left of it: all of it, nothing recorded). A second
+            # after midnight, with nothing fed or measured between, the estimate is the one
             # of a second before (it neither jumps nor starts again from the weighing), and the curve ahead is the same
             # curve one day later: the same weight and fish on each day ahead, counted from the new today.
             self.assertEqual((after['start_weight_g'], after['start_fish']),

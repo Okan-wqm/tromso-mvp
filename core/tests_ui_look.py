@@ -75,6 +75,65 @@ class NewLookTests(TestCase):
                       'Back to the classic look</a>', html)
         self.assertNotIn('data-look="classic"', self.client.get(reverse('farm:site_list'), {'ui': 'classic'}).content.decode())
 
+    def test_a_way_into_the_new_look_in_the_classic_user_menu(self):
+        """The classic look's user menu offers the new look (the owner typed ?ui=next by hand, and got it wrong); the new
+        look's offers the way back; never both."""
+        classic = self.client.get(reverse('farm:site_list'), {'ui': 'classic'}).content.decode()
+        self.assertIn(f'<a class="menu-item" href="{reverse("farm:site_list")}?ui=next" data-look="next">'
+                      'Switch to the new look</a>', classic)
+        self.assertNotIn('data-look="classic"', classic)
+        new = self.client.get(reverse('farm:site_list'), {'ui': 'next'}).content.decode()
+        self.assertNotIn('data-look="next"', new)
+        self.assertIn('data-look="classic"', new)
+
+    def test_either_way_keeps_the_pages_query_and_replaces_its_ui(self):
+        """/operations/monitoring/?mode=big gives ?mode=big&ui=next, never a bare ?ui=next; a ui= already in the address is
+        replaced, not repeated; a value with characters of its own is kept as it was."""
+        address = reverse('farm:site_list')
+        classic = self.client.get(address, {'status': 'active', 'q': 'ø x', 'ui': 'classic'}).content.decode()
+        self.assertIn(f'href="{address}?status=active&amp;q=%C3%B8+x&amp;ui=next" data-look="next"', classic)
+        new = self.client.get(f'{address}?ui=next&status=active&ui=next').content.decode()
+        self.assertIn(f'href="{address}?status=active&amp;ui=classic" data-look="classic"', new)
+
+    def test_the_address_stays_on_the_site(self):
+        """A path that would read as another host (//host/…, a backslash) is kept on this one."""
+        from types import SimpleNamespace
+        for full, wanted in (('//evil.example/x?a=1', '/x?a=1&ui=next'), ('/\\evil.example/', '/evil.example/?ui=next'),
+                             ('/operations/monitoring/?mode=big', '/operations/monitoring/?mode=big&ui=next')):
+            with self.subTest(full=full):
+                self.assertEqual(ui.switch_url(SimpleNamespace(get_full_path=lambda full=full: full), ui.NEXT), wanted)
+
+    def test_one_click_turns_the_new_look_on_and_keeps_it_and_the_way_back_turns_it_off(self):
+        from html import unescape
+        address = reverse('farm:site_list')
+        classic = self.client.get(address, {'status': 'active'}).content.decode()
+        into = unescape(re.search(r'href="([^"]+)" data-look="next"', classic).group(1))
+        self.assertEqual(into, f'{address}?status=active&ui=next')
+        response = self.client.get(into)
+        self.assertEqual(response.cookies[ui.COOKIE].value, 'next')
+        self.assertIn('data-ui="next"', html_tag(response))
+        following = self.client.get(reverse('home'))                    # no ?ui= at all: the cookie keeps it
+        self.assertIn('data-ui="next"', html_tag(following))
+        back = unescape(re.search(r'href="([^"]+)" data-look="classic"', following.content.decode()).group(1))
+        self.assertEqual(back, f"{reverse('home')}?ui=classic")
+        response = self.client.get(back)
+        self.assertEqual(response.cookies[ui.COOKIE].value, '')         # removed
+        self.assertNotIn('data-ui', html_tag(self.client.get(reverse('home'))))
+
+    def test_the_item_says_its_words_in_norwegian_and_turkish(self):
+        from django.utils import translation
+
+        from core.language import save_account_language
+        for language in ('nb', 'tr'):
+            with self.subTest(language=language):
+                save_account_language(self.admin, language)
+                self.client.cookies['django_language'] = language
+                classic = self.client.get(reverse('farm:site_list'), {'ui': 'classic'}).content.decode()
+                with translation.override(language):
+                    said = translation.gettext('Switch to the new look')
+                self.assertNotEqual(said, 'Switch to the new look')
+                self.assertIn(f'data-look="next">{said}</a>', classic)
+
     def test_the_strip_shows_only_what_the_person_may_see(self):
         person = get_user_model().objects.create_user('worker', password='x')
         person.groups.add(role('Nobody'))

@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 
 from core import listprops, query
@@ -101,6 +102,20 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
     @classmethod
     def change_record(cls, request, form, current):
         return cls.plan(request, current.employee, current.day, form.cleaned_data, current)
+
+    @classmethod
+    def unchanged(cls, request, form, current):
+        """A cell saved with nothing changed: its warnings, and a refusal the rules give it now (a neighbouring day planned
+        since), are told as its save told them; its plan is worked out and rolled back, nothing written (review R10-5)."""
+        class Tried(Exception):
+            pass
+        try:
+            with transaction.atomic():
+                raise Tried(services.plan_day(request.user, current.employee, current.day, form.cleaned_data['shift'],
+                                              form.cleaned_data['note'], current)[1])
+        except Tried as tried:
+            for finding in tried.args[0]:
+                messages.warning(request, rules.text(finding))
 
     @classmethod
     def delete_record(cls, request, record, seen):

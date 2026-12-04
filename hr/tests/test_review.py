@@ -126,7 +126,8 @@ class SelfAndPrivilegeTests(PeopleTestCase):
                      group='Admin role')
         self.client.force_login(admin)
         self.client.post(reverse('farm:productiondepartment_edit', args=[self.dept_b.pk]), {
-            'name': 'Nursery B', 'code': 'NUR-B', 'type': 'production', 'manager': str(editor.pk), 'version': '2'})
+            'name': 'Nursery B', 'code': 'NUR-B', 'type': 'production', 'manager': str(editor.pk),
+            'version': '1'})                     # the editor's save changed nothing it may change: no version stepped (R8-1)
         self.dept_b.refresh_from_db()
         self.assertEqual(self.dept_b.manager, editor)
 

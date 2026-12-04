@@ -111,6 +111,7 @@ class EquipmentForm(CodedFormMixin, TabbedForm):
             dropped = [str(link.system) for link in equipment.system_links.all() if link.system.is_deleted]
             if dropped:
                 field = self.fields['systems']
+                field.dropping = dropped       # a save drops them: a change, even with nothing else changed
                 field.help_text = ' '.join([str(field.help_text), gettext(
                     'Its links to deleted systems (%(systems)s) are dropped when it is saved.') % {
                     'systems': ', '.join(dropped)}])

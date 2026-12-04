@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.core.exceptions import ValidationError
 from django.db.models import Case, Q, Value, When
 from django.utils.translation import gettext_lazy as _
 
@@ -72,6 +73,12 @@ class LeaveRequestResource(services.PersonFirst, Resource):
         values = form.cleaned_data
         return services.file_leave(request.user, values['employee'], values['leave_type'], values['first_day'],
                                    values['last_day'], values.get('reason', ''))
+
+    @classmethod
+    def unchanged(cls, request, form, current):
+        """A decided request saved with nothing changed is still told it cannot be changed (review R10-4)."""
+        if current.status != LeaveStatus.PENDING:
+            raise ValidationError(_('Only a pending request can be changed.'))
 
     @classmethod
     def change_record(cls, request, form, current):

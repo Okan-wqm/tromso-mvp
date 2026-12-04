@@ -133,8 +133,10 @@ def main():
                 if not skip.search(link) and link not in seen:
                     queue.append(link)
     print(f'pages opened: {len(seen)}, answers: {dict(sorted(statuses.items()))}')
-    check(skip.search('/operations/monitoring/?mode=big&ui=next') and not [c for c in jar if c.name == 'ui'],
-          'the crawl followed no way between the looks and stayed in one (no ui cookie)')
+    switched = sorted(path for path in seen if re.search(r'[?&]ui=', path))
+    check(not switched and not [c for c in jar if c.name == 'ui'],
+          'the crawl opened no way between the looks and stayed in one (no ui cookie)'
+          + (f': {switched[:3]}' if switched else ''))
     check(len(seen) >= 20, f'the crawl reached at least 20 pages ({len(seen)})')
     check(not errors, 'no page answered with a server error' + (f': {errors}' if errors else ''))
     check(statuses.get(200, 0) >= 20, f'at least 20 pages answered 200 ({statuses.get(200, 0)})')

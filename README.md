@@ -7283,7 +7283,9 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   with `core.listprops` helpers; `listprops.title` and `edit_delete` give the usual name link and Edit and Delete) and
   `list_filters` (selects and day boxes from the values `filter_list` returns); a tab without `list_rows` keeps its
   classic list in the new look. A row's title and its actions open the record's own page (the record form island), never
-  the classic dialog. Drawn now: the HR lists (Team, Departments, Attendance, Leave requests, Shifts, Holidays, Leave
+  the classic dialog. A row's actions stay at the table frame's right edge while a wide table scrolls; under 640 px they
+  scroll with their row, so labelled actions never cover a row's name on a phone (ds.css, Table;
+  `frontend/test/listactions.browser.test.ts`). Drawn now: the HR lists (Team, Departments, Attendance, Leave requests, Shifts, Holidays, Leave
   types), under both mounts; Production's Recurring tasks (the Tasks page's views as its link tabs), Questions for the
   authority and Experiments (its three views; the rows are the ones the list view read, so an experiment the classic
   list does not show is not shown, and no field of it the classic list leaves out), and Roles, Users, Library, Knowledge
@@ -7433,7 +7435,9 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
     settings lists keep `{% alarm_watch %}` above theirs, Alarm recipients its own notices too. An open alarm's row carries
     its severity's edge. The Activity log is drawn by the server (`core/activity_log_next.html`): its filters as the list
     page's toolbar, its entries as the design's audit block on a plate (`core/_audit_entries.html`, the markup the
-    record form's History draws); a database table's Data and Structure panels are plates.
+    record form's History draws; a change's name and old → new value on one line where they fit, `.ui-changes`); a
+    database table's Data and Structure panels are plates, and its wide tables (as a person's placements and an
+    experiment's replicates and tanks) are focusable regions named "…, scrolls sideways".
   - **The sign-in frame** (`templates/auth_base.html`): in the new look (the address or the cookie, as on every page) it
     writes `data-ui` and opens on the new look's theme, its form on a plate; sign-in, the four pages of a password reset,
     a reset link that no longer works, and an error page signed out follow. Change password and its done page are

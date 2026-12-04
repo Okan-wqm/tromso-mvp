@@ -676,6 +676,12 @@ class Resource:
         raise NotImplementedError(f'{cls.__name__} has service_writes and offers Create: say which service writes it')
 
     @classmethod
+    def unchanged(cls, request, form, current):
+        """An edit page saved with nothing changed (nothing is written, UpdateView): what its save would still tell, told
+        (a roster cell's warnings), or a refusal its save would still give (a decided leave request), as a ValidationError
+        (reviews R10-4, R10-5). Nothing by default."""
+
+    @classmethod
     def change_record(cls, request, form, current):
         """The edit `form` asks of `current` (the record as locked now, its version checked), written by the service;
         returns the saved record."""
@@ -1112,7 +1118,9 @@ class UpdateView(FormView):
                     if not differing(r, request, form, current):
                         # nothing changed: nothing written, no version stepped, nothing to log, by the tab's own write
                         # or its service's alike (reviews R8-1, R9-1): every step of a version through an edit page
-                        # leaves its entry, which an edit sent again is judged by (own_changes_since)
+                        # leaves its entry, which an edit sent again is judged by (own_changes_since); what its save
+                        # would still say is said (Resource.unchanged)
+                        r.unchanged(request, form, current)
                         return current
                     if r.service_writes:
                         return r.change_record(request, form, current)

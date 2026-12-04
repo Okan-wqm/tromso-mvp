@@ -88,6 +88,9 @@ CHART_STOP = re.compile(r'(<figure class="monitor-chart [^"]*") id="[^"]*chart-[
 # FIT_REASONS in sight, "+N" for the rest: _card_fit.html).
 POINTS_BOX = re.compile(r'<section class="tw:grid tw:grid-cols-\[minmax\(0,1fr\)_auto_auto_auto\].*?</section>', re.S)
 REASONS_MORE = re.compile(r'<p class="monitor-reasons-more .*?</p>', re.S)
+# ... and what only a card that folds its reasons says: the words that count the folded ones and the line that says the
+# card is too full to show them (the fitted Big card's; the design's Big card on the desk shows every reason)
+UNFOLDED = re.compile(r'<p class="monitor-(?:reasons-more |overfull")[^>]*>.*?</p>', re.S)
 # ... and a full-height card's region of reasons, its lines (rl-N), and the chart's least height (cm-N): the new look's
 # sheet draws them (static/css/monitor-next.css).
 REGION = re.compile(r' (?:rl|cm)-\d+(?=[" ])')
@@ -191,9 +194,15 @@ class NextPagesTests(FrozenClock, TestCase):
                 self.assertIn(note, ' '.join(said['texts']), f'{mode} {look}')
 
     def test_every_card_says_in_the_new_look_what_it_says_in_the_classic_one(self):
+        """Every card of every screen says in the new look what it says in the classic one: its state, its reasons, its
+        pairs and its links the same, no text and no title gone. On the desk the new look's Big card is the design's
+        (monitoring/_card_big.html, the owner's decision of 2026-12-04): it shows every reason where the card flows,
+        so it has no need of the words that count the reasons the fitted card folds ("3 more alerts") nor of the line
+        that says the card is too full to show them (UNFOLDED: they are left out of the classic card's words)."""
         for name, query in self.screens.items():
             for language in ('en', 'nb', 'tr'):
-                classic = cards_say(self.fragment(query, look='', language=language), self.norm)
+                classic = self.fragment(query, look='', language=language)
+                classic = cards_say(UNFOLDED.sub('', classic) if name in ('big', 'mixed') else classic, self.norm)
                 new = cards_say(self.fragment(query, language=language), self.norm)
                 self.assertEqual(list(new), list(classic), f'{name} {language}: the cards and their order')
                 for code, was in classic.items():
@@ -271,19 +280,34 @@ class NextPagesTests(FrozenClock, TestCase):
         above; the classic card is the golden one, test_golden); a fitted card (Small, Big, the pane's, a wall's) is the
         same markup in both looks, byte for byte, the new look's sheet drawing it as the design does
         (static/css/monitor-next.css), but for what the design's Big card of an empty unit says that the classic one
-        does not (the test below) and the chart's frame, a stop of the keyboard in the new look (CHART_STOP)."""
+        does not (the test below) and the chart's frame, a stop of the keyboard in the new look (CHART_STOP).
+        On the desk the new look's Big card is the design's (monitoring/_card_big.html, `is-big`), every one of the Big
+        screen and of a board's Big cards, and never in the classic look: the owner's decision of 2026-12-04 ("the
+        monitoring cards follow the Claude Design design, Big included"), which RETIRES the assertion that the desk's Big
+        card is the classic card's markup (it held for the Big screen and the mixed board's Big cards until then); a
+        wall of Big cards and the pane keep the fitted card, the same markup in both looks."""
         for name, query in self.screens.items():
             new, classic = self.fragment(query), self.fragment(query, look='')
             cards = classic.count('<article class="monitor-card ')
             self.assertTrue(cards, name)
             self.assertNotIn(' is-next"', classic, name)
+            self.assertNotIn(' is-big"', classic, name)
             if name in FLOWING:
                 self.assertEqual(new.count(' is-next"'), cards, name)
             elif name == 'mixed':
-                fitted = {key: article for key, article in _articles(classic).items() if ' is-fit ' in article}
+                fitted = {key: article for key, article in _articles(classic).items()
+                          if ' is-fit ' in article and ' data-fill' not in article}
+                self.assertTrue(fitted, name)
                 self.assertEqual({key: _fitted(article) for key, article in _articles(new).items() if key in fitted},
                                  {key: _fitted(article) for key, article in fitted.items()})
+                self.assertEqual(new.count(' is-big"'), classic.count(' data-fill'), name)
+                self.assertNotIn(' data-fill', new, name)
+            elif name == 'big':
+                self.assertEqual(new.count(' is-big"'), cards, name)
+                self.assertNotIn(' is-fit ', new, name)
+                self.assertEqual(classic.count(' data-fill'), cards, name)
             elif name in BIG_SCREENS:
+                self.assertNotIn(' is-big"', new, name)
                 self.assertEqual(_fitted(_stocked(new)), _fitted(_stocked(classic)), name)
                 self.assertEqual(len(CHART_STOP.findall(new)), len(re.findall(r'<svg class="monitor-chart-svg', new)), name)
                 self.assertGreaterEqual(cards - _stocked(classic).count('<article class="monitor-card '), 2, name)
@@ -363,18 +387,72 @@ class NextPagesTests(FrozenClock, TestCase):
         """The mixed board (core/test_world.py mixed_board): Small cards, two Big ones, one drawn with a farm's own
         full-height template and Simple cards that flow, in the farm's one order; every fitted card the same markup in
         both looks (none of them empty), but the Big cards' chart frames, a stop of the keyboard in the new look
-        (CHART_STOP); the cards that flow are the design's card in the new look."""
+        (CHART_STOP); the cards that flow are the design's card in the new look. The Big ones, the built-in's and the
+        farm's own full-height one, are the design's Big card on the desk in the new look (monitoring/_card_big.html: the
+        owner's decision of 2026-12-04), the fitted card in the classic one."""
         new, classic = self.fragment(self.screens['mixed']), self.fragment(self.screens['mixed'], look='')
         articles = {self.norm(key[len('card:'):]): article for key, article in _articles(new).items()}
         before = {self.norm(key[len('card:'):]): article for key, article in _articles(classic).items()}
         self.assertEqual(list(articles), list(before))
         for code, article in articles.items():
             with self.subTest(card=code):
-                self.assertEqual(' data-fill' in article, code in (*MIXED_BIG, MIXED_OWN))
-                self.assertEqual(' is-fit ' in article, code not in MIXED_FLOW)
+                big = code in (*MIXED_BIG, MIXED_OWN)
+                self.assertEqual(' data-fill' in before[code], big)
+                self.assertEqual(' is-big"' in article, big)
+                self.assertEqual(' is-fit ' in article, code not in MIXED_FLOW and not big)
                 self.assertEqual(' is-next"' in article, code in MIXED_FLOW)
-                if code not in MIXED_FLOW:
+                if code not in MIXED_FLOW and not big:
                     self.assertEqual(_fitted(article), _fitted(before[code]))
+
+    def test_the_desk_big_card_is_the_designs(self):
+        """The owner's decision of 2026-12-04 ("the monitoring cards follow the Claude Design design, Big included"): on
+        the desk the new look's Big card (monitoring/_card_big.html) is the design's, in the design's order: the head
+        (the code, the name and department, the state), the reasons, the Deffeyes chart, the pH window at the water's
+        alkalinity with the scale's ends and the water's pH under it, the values (the template's four tiles, then every
+        other value of the middle point as a tile: a value a tile shows is said once in sight, its row is the table's
+        for a screen reader), the boxes (what to dose, the other sampling points, the stock, each with its name) and the
+        foot; in the three languages. A wall of Big cards, the pane and the classic look keep the fitted card."""
+        order = ('class="monitor-card-head"', 'class="monitor-reasons"', 'class="w w-chart monitor-big-chart"',
+                 'class="monitor-big-window"', 'class="monitor-big-values"', 'class="monitor-big-boxes"', ' data-basis>')
+        for language in ('en', 'nb', 'tr'):
+            articles = {self.norm(key[len('card:'):]): article
+                        for key, article in _articles(self.fragment(SCREENS['big'], language=language)).items()}
+            card = articles['TW-02']
+            with self.subTest(language=language):
+                places = [card.find(part) for part in order]
+                self.assertNotIn(-1, places, dict(zip(order, places)))
+                self.assertEqual(places, sorted(places))
+                caption = re.search(r'<p class="monitor-big-caption">([^<]*)</p>', card).group(1)
+                self.assertIn('meq/L', caption)
+                self.assertRegex(caption, r'\d')
+                self.assertEqual(len(re.findall(r'<p class="monitor-big-scale">(?:<span>[^<]+</span>){3}</p>', card)), 1)
+                self.assertIn('<svg class="monitor-ph-window', card)
+                self.assertEqual(card.count('class="w w-value monitor-big-tile"'), 4)
+                self.assertGreaterEqual(len(re.findall(r'role="row" data-bound>', card)), 3)
+                for box in ('dosing', 'points', 'stock'):
+                    self.assertRegex(card, rf'class="w w-{box} monitor-big-box"><section [^>]*aria-labelledby="[^"]*-name"><h4 ')
+        # (a card whose chart cannot be drawn says why in the chart's place, once: no pH window under it)
+        articles = {self.norm(key[len('card:'):]): article for key, article in _articles(self.fragment(SCREENS['big'])).items()}
+        self.assertNotIn('monitor-big-window', articles['TW-07'])
+        # the classic look, a wall of Big cards and the pane: the fitted card
+        focus = {**SCREENS['small'], 'focus': str(self.units['TW-02'].pk)}
+        for where, html in (('classic', self.fragment(SCREENS['big'], look='')), ('wall', self.fragment(SCREENS['wall-big'])),
+                            ('pane', self.ask(PANE, focus).content.decode())):
+            with self.subTest(where=where):
+                self.assertNotIn(' is-big"', html)
+                self.assertIn(' data-fill', html)
+
+    def test_the_ph_windows_scales_are_read_where_the_design_draws_it(self):
+        """The design's Big card draws the pH window under its chart, which the built-in Big template has no widget for:
+        its scales are read where the desk's new look asks (resolve.Choice.scales: monitoring/views.py big_by_design),
+        one query for the screen, and nowhere else (a wall of Big cards and the classic look read none)."""
+        from dataclasses import replace
+        from monitoring import read
+        from monitoring.cards import builtin
+        unit = [self.units['TW-02']]
+        choice = read.resolve.Choice(view=builtin.BIG)
+        self.assertEqual(read.cards(unit, self.admin, choice, read.ALL)[0].ph_scale, ())
+        self.assertEqual(len(read.cards(unit, self.admin, replace(choice, scales=True), read.ALL)[0].ph_scale), 2)
 
     def big_card(self, surface, code, language, look=ui.NEXT):
         """The markup of `code`'s Big card on a surface: the pane, a wall of Big cards, the desk's Big screen."""

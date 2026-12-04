@@ -1395,6 +1395,10 @@ msgid "%(name)s “%(object)s” saved."
 msgstr "%(name)s «%(object)s» ble lagret."
 
 #, python-format
+msgid "%(name)s, scrolls sideways"
+msgstr "%(name)s, rulles sidelengs"
+
+#, python-format
 msgid "%(names)s cannot use Messages."
 msgstr "%(names)s kan ikke bruke Meldinger."
 
@@ -7979,6 +7983,9 @@ msgstr "Glassfiber (GRP)"
 
 msgid "Figures"
 msgstr "Tall"
+
+msgid "Figures, scrolls sideways"
+msgstr "Tall, rulles sidelengs"
 
 msgid "File"
 msgstr "Fil"

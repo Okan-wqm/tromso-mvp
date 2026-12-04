@@ -1400,6 +1400,10 @@ msgid "%(name)s “%(object)s” saved."
 msgstr "%(name)s “%(object)s” kaydedildi."
 
 #, python-format
+msgid "%(name)s, scrolls sideways"
+msgstr "%(name)s, yana kayar"
+
+#, python-format
 msgid "%(names)s cannot use Messages."
 msgstr "%(names)s Mesajlar'ı kullanamaz."
 
@@ -8001,6 +8005,9 @@ msgstr "Cam elyaf (CTP)"
 
 msgid "Figures"
 msgstr "Rakamlar"
+
+msgid "Figures, scrolls sideways"
+msgstr "Rakamlar, yana kayar"
 
 msgid "File"
 msgstr "Dosya"

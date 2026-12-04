@@ -2,7 +2,7 @@
 <p class="panel-help">{% with model=table.app|add:"."|add:table.model_name %}{% blocktrans trimmed with app=table.app %}Read from the database itself and matched with the Django model <code>{{ model }}</code> of the <code>{{ app }}</code> app.{% endblocktrans %}{% endwith %}</p>
 
 <h4 class="section-title">{% trans "Columns" %}</h4>
-<div class="table-wrap">
+<div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Columns, scrolls sideways" %}">
   <table class="data-table db-structure">
     <thead>
       <tr><th scope="col" class="num">#</th><th scope="col">{% trans "Column" %}</th><th scope="col">{% trans "Type" %}</th><th scope="col">{% trans "Nullable" %}</th><th scope="col">{% trans "Default" %}</th><th scope="col">{% trans "Key" %}</th><th scope="col">{% trans "Model field" %}</th></tr>
@@ -28,7 +28,7 @@
 
 <h4 class="section-title">{% trans "Constraints" %}</h4>
 {% if structure.constraints %}
-<div class="table-wrap">
+<div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Constraints, scrolls sideways" %}">
   <table class="data-table db-structure">
     <thead><tr><th scope="col">{% trans "Name" %}</th><th scope="col">{% trans "Kind" %}</th><th scope="col">{% trans "Definition" %}</th></tr></thead>
     <tbody>
@@ -44,7 +44,7 @@
 
 <h4 class="section-title">{% trans "Indexes" %}</h4>
 {% if structure.indexes %}
-<div class="table-wrap">
+<div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Indexes, scrolls sideways" %}">
   <table class="data-table db-structure">
     <thead><tr><th scope="col">{% trans "Name" %}</th><th scope="col">{% trans "Unique" %}</th><th scope="col">{% trans "Definition" %}</th></tr></thead>
     <tbody>

@@ -4,7 +4,7 @@
    raw data of every tank: one CSV for the experiment's own analysis (experiments/rawdata.py; each download is in the read
    log). {% endcomment %}
 <p><a href="{{ raw_data_url }}" download>{% trans "Download the raw data (CSV)" %}</a> <span class="muted">{% trans "Every value recorded on the tanks on their days: feeding, stock lines, sea-lice counts and water. Each download is logged." %}</span></p>
-<div class="table-wrap">
+<div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Tanks of the experiment, scrolls sideways" %}">
   <table class="data-table">
     <thead>
       <tr><th scope="col">{% trans "Group" %}</th><th scope="col">{% trans "Replicate" %}</th><th scope="col">{% trans "Tank" %}</th><th scope="col">{% trans "From" %}</th><th scope="col">{% trans "Until" %}</th><th scope="col" class="num">{% trans "Feeding records" %}</th><th scope="col" class="num">{% trans "Feed given" %}</th><th scope="col">{% trans "Records of the farm" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
@@ -16,7 +16,7 @@
         <td class="nowrap">{{ cell.first|date:"DATE_FORMAT" }}</td><td class="nowrap">{{ cell.last|date:"DATE_FORMAT" }}</td>
         <td class="num">{{ tank.data.records }}</td><td class="num">{{ tank.data.kilos|feed_kg }}</td>
         <td>{% for label, url in tank.links %}<a href="{{ url }}">{{ label }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</td>
-        <td class="row-actions">{% for label, url in tank.actions %}<a class="button button-ghost" href="{{ url }}" data-modal>{{ label }}</a> {% endfor %}</td>
+        <td class="row-actions">{% for label, url in tank.actions %}<a class="button button-ghost" href="{{ url }}"{% if not UI_NEXT %} data-modal{% endif %}>{{ label }}</a> {% endfor %}</td>
       </tr>
       {% endwith %}{% empty %}
       <tr><td colspan="9" class="muted">{% trans "No tank is placed." %}</td></tr>

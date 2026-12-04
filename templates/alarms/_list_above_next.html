@@ -1,0 +1,20 @@
+{% load alarm_watch dates i18n %}{% comment %} Above Alarms in the new look (alarms.views.alarm_list, alarms/pages.py), first and drawn by the server as the
+   classic page draws them, never by the island: whether the alarms are checked and sent ({% alarm_watch %}), nothing sent
+   while no transport is connected, the units the strip counts (a red strip never leads to an empty page), the alarm
+   worker, and each flood. Their words are alarms/alarm_list.html's. {% endcomment %}
+{% alarm_watch %}
+{% include "alarms/_not_sent.html" %}
+{% if units_note %}<div class="ui-notice" data-tone="{% if units_note.failed or units_note.status == "critical" %}critical{% else %}warning{% endif %}" role="status" data-units-note>{% if units_note.failed %}{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% trans "The units that need a look could not be read here." %}{% else %}{% if units_note.status == "critical" %}{% include "icons/_icon.html" with name="octagon" %}{% else %}{% include "icons/_icon.html" with name="alert" %}{% endif %}<div class="ui-notice-body">{% blocktrans trimmed with units=units_note.text %}On the Monitoring screen: {{ units }}.{% endblocktrans %}{% if units_note.unalarmed %} {% blocktrans trimmed count count=units_note.unalarmed %}{{ count }} unit with critical or warning water has no open alarm.{% plural %}{{ count }} units with critical or warning water have no open alarm.{% endblocktrans %}{% endif %}{% endif %}{% if units_note.url %} <a href="{{ units_note.url }}">{% trans "See them on Monitoring" %}</a>{% endif %}</div></div>{% endif %}
+{% for flood in floods %}<div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% blocktrans trimmed with size=flood.size since=flood.since|site_clock:flood.alarms.0.site|date:"DATETIME_FORMAT" example=flood.alarms.0.summary severity=flood.alarms.0.get_severity_display %}Alarm flood: {{ size }} open {{ severity }} alarms of one kind since {{ since }}, the first: {{ example }}. Each is listed below; a person gets one message for them.{% endblocktrans %}</div></div>{% endfor %}
+{% if worker.row %}<details class="ui-explain">
+  <summary>{% trans "The alarm worker" %}</summary>
+  <dl class="facts">
+    <div><dt>{% trans "State" %}</dt><dd>{{ worker.row.get_state_display }}{% if worker.row.host %} · {{ worker.row.host }}{% endif %}</dd></div>
+    <div><dt>{% trans "Last pass at" %}</dt><dd>{{ worker.row.last_pass_at|site_clock|date:"DATETIME_FORMAT"|default:"—" }}{% if worker.row.last_pass_ms is not None %} · {% blocktrans trimmed with ms=worker.row.last_pass_ms %}{{ ms }} ms{% endblocktrans %}{% endif %}</dd></div>
+    <div><dt>{% trans "Outbox last gone through at" %}</dt><dd>{{ worker.row.last_send_at|site_clock|date:"DATETIME_FORMAT"|default:"—" }}</dd></div>
+    <div><dt>{% trans "Notifications waiting" %}</dt><dd>{{ worker.row.outbox_waiting }}{% if worker.row.outbox_oldest_at %} · {% blocktrans trimmed with since=worker.row.outbox_oldest_at|site_clock|date:"DATETIME_FORMAT" %}the oldest since {{ since }}{% endblocktrans %}{% endif %}</dd></div>
+    <div><dt>{% trans "Critical notifications undeliverable" %}</dt><dd>{{ worker.row.undeliverable }}</dd></div>
+    <div><dt>{% trans "Timings" %}</dt><dd>{% blocktrans trimmed with tick=timings.tick sweep=timings.sweep stale=worker.row.stale_after_seconds send=timings.send_timeout %}looks every {{ tick }} s, passes at least every {{ sweep }} s, unchecked after {{ stale }} s, a send given {{ send }} s{% endblocktrans %}</dd></div>
+  </dl>
+  <p class="panel-help">{% trans "The deployment's settings (the environment of the alarm worker's service), shown here, changed there." %}</p>
+</details>{% endif %}

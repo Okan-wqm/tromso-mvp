@@ -129,7 +129,40 @@ class CellFormTests(RosterTestCase):
         self.assertEqual(set(form.fields['shift'].queryset), {self.early, self.night})
 
 
+class InactiveShiftTests(RosterTestCase):
+    """A shift made inactive is kept on the old plans (hr.forms.scheduling): a plan's own page offers it, so a save of its
+    note keeps the shift, never planning the person off (review R10-1)."""
+
+    def test_a_plans_inactive_shift_is_kept_when_its_note_is_saved(self):
+        self.client.force_login(self.planner)
+        self.post_cell(self.in_a, MONDAY, self.early)
+        row = ShiftAssignment.objects.get()
+        Shift.objects.filter(pk=self.early.pk).update(status=Shift.Status.INACTIVE)
+        url = reverse('hr:production_shiftassignment_edit', args=[row.pk])
+        form = self.client.get(url).context['form']
+        self.assertIn(str(self.early.pk), [str(value) for value, _label in form.fields['shift'].choices])
+        self.assertEqual(self.client.post(url, {'shift': str(self.early.pk), 'note': 'Checked', 'version': '1'}).status_code,
+                         302)
+        row.refresh_from_db()
+        self.assertEqual((row.shift, row.note), (self.early, 'Checked'))
+        # a new plan is not offered it
+        new = self.client.get(reverse('hr:production_shiftassignment_create')).context['form']
+        self.assertNotIn(str(self.early.pk), [str(value) for value, _label in new.fields['shift'].choices])
+
+
 class RulesThroughTheFormTests(RosterTestCase):
+    def test_a_cell_saved_with_nothing_changed_still_tells_its_warnings(self):
+        # nothing written (no version stepped), and its warnings told as its save told them (review R10-5)
+        self.client.force_login(self.planner)
+        self.post_cell(self.in_a, MONDAY, self.night)
+        self.post_cell(self.in_a, date(2026, 3, 3), self.late)
+        row = ShiftAssignment.objects.get(day=date(2026, 3, 3))
+        url = reverse('hr:production_shiftassignment_edit', args=[row.pk])
+        self.client.get(url)
+        again = self.client.post(url, {'shift': str(self.late.pk), 'note': '', 'version': str(row.version)}, follow=True)
+        self.assertContains(again, 'The rest since the last shift is shorter than the minimum.')
+        self.assertEqual(ShiftAssignment.objects.get(pk=row.pk).version, row.version)
+
     def test_a_short_rest_warns_saves_and_logs_the_warning(self):
         self.client.force_login(self.planner)
         self.post_cell(self.in_a, MONDAY, self.night)

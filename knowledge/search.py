@@ -169,6 +169,11 @@ def search_entries(entries, text):
     ).order_by('-rank', *entries.model._meta.ordering)
 
 
+def plain(passage):
+    """A headline as text, the marks of the matched words left out (the new look's list page draws text, not HTML)."""
+    return (passage or '').replace(START, '').replace(STOP, '')
+
+
 def highlight(passage):
     """A headline as HTML: the text escaped, the matched words in <mark>."""
     if not passage:

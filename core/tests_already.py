@@ -21,6 +21,7 @@ from django.contrib.messages import get_messages
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.backends.db import SessionStore
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
@@ -28,7 +29,7 @@ from django.utils.html import escape
 from core import already, audit, database
 from core.crud import ENTRY_KEY
 from core.island_props import props_of
-from core.models import EntryKey
+from core.models import AuditLog, EntryKey
 from core.resources import UserResource
 from farm.models import Site
 from farm.tests.helpers import site_data
@@ -183,6 +184,16 @@ class AnswerTests(TestCase):
         self.assertEqual(said, [('warning', 'This was recorded before and has been voided since; nothing was saved. Record '
                                             'it again with a new form.')])
 
+    def test_no_link_where_the_page_would_not_open(self):
+        # a person who may not record such records reaches the page by their own sending only within its kept days: after
+        # them the flash links nothing (review R10-6)
+        self.first()
+        self.user = get_user_model().objects.create_user('test.clerk', 'test.clerk@example.com', 'x')
+        EntryKey.objects.filter(key=self.token).update(
+            created_at=timezone.now() - timedelta(days=settings.ENTRY_KEY_SENT_DAYS + 1))
+        _response, said = self.answered(self.form('60'))
+        self.assertEqual(said, [('info', 'Already recorded; nothing more was saved.')])
+
     def test_a_value_is_escaped_in_the_flash(self):
         Site.objects.filter(pk=self.site.pk).update(name='<b>Test</b>')
         other = Site.objects.create(name='Test Site West', code='TSW')
@@ -194,7 +205,8 @@ class AnswerTests(TestCase):
 
 class RoundTests(TestCase):
     """A sending that writes several records, each under its own key (a water round: a sample a row): each key keeps its
-    own row, the first also the header, each the round's token; the answer gathers them by the keys (review D6-5)."""
+    own row, the header (small: every key, so a key read without the others has it, D7-6) and the round's token; the
+    answer gathers them by the keys (review D6-5)."""
 
     def test_each_key_keeps_its_own_row_and_the_answer_gathers_them(self):
         site = Site.objects.create(name='Test Site North', code='TSN')
@@ -209,9 +221,11 @@ class RoundTests(TestCase):
         first, second = (EntryKey.objects.get(key=key).sent for key in keys)
         round_ = str(header.cleaned_data['token'])
         self.assertEqual(first, {'site': str(site.pk), 'kind': 'sample', 'point-1-count': '10', already.ROUND: round_})
-        self.assertEqual(second, {'point-2-count': '20', already.ROUND: round_})
+        self.assertEqual(second, {'site': str(site.pk), 'kind': 'sample', 'point-2-count': '20', already.ROUND: round_})
         self.assertEqual(already.kept(keys), {'site': str(site.pk), 'kind': 'sample', 'point-1-count': '10',
                                               'point-2-count': '20'})
+        # the round's scope changed since: the first point is no longer in it, and the header is still kept (D7-6)
+        self.assertEqual(already.kept(keys[1:]), {'site': str(site.pk), 'kind': 'sample', 'point-2-count': '20'})
 
 
 class KeptTests(TestCase):
@@ -226,6 +240,41 @@ class KeptTests(TestCase):
 
     def test_the_database_viewer_masks_it(self):
         self.assertIn('sent', database.viewer().masked['entry_keys'])
+
+    def test_the_daily_clearing_reads_an_index_of_the_keys_that_still_keep_something(self):
+        index = next(each for each in EntryKey._meta.indexes if each.name == 'entry_keys_kept_idx')
+        self.assertEqual((index.fields, str(index.condition)), (['created_at'], str(Q(sent__isnull=False))))
+
+
+class ClearTests(SimpleTestCase):
+    """What is kept as typed is listed, field by field (review D7-5): a text field nobody listed, a phone number
+    tomorrow, is a digest; every name listed is a text field of a sending's form today (none stale)."""
+
+    def test_a_text_field_nobody_listed_is_a_digest(self):
+        class Contact(forms.Form):
+            phone_number = forms.CharField()
+            lot_number = forms.CharField()
+        form = Contact({'phone_number': '+47 900 00 000', 'lot_number': 'LOT-7'})
+        self.assertTrue(form.is_valid())
+        kept = already.values(form)
+        self.assertEqual(set(kept['phone_number']), {'digest'})
+        self.assertEqual(kept['lot_number'], 'LOT-7')
+
+    def test_every_name_kept_as_typed_is_a_text_field_of_a_sendings_form(self):
+        import inspect
+        from importlib import import_module
+        found = set()
+        for module in ('farm.forms.stock', 'farm.forms.feeding', 'farm.forms.health', 'farm.forms.water', 'inventory.forms',
+                       'experiments.forms'):
+            for _name, form in inspect.getmembers(import_module(module), inspect.isclass):
+                if issubclass(form, forms.BaseForm):
+                    found |= {name for name, field in form.base_fields.items() if isinstance(field, forms.CharField)}
+        self.assertEqual(sorted(already.CLEAR - found), [])
+
+    def test_a_treatments_prescription_reference_is_named_back(self):
+        # a code, not a person's words (review R8-4); a medicine's lice-report code is a choice, named back as one, and a
+        # lab's reference is a health event's, whose tab form keeps nothing here
+        self.assertIn('prescription_ref', already.CLEAR)
 
 
 class RecordedPageTests(TestCase):
@@ -265,6 +314,45 @@ class RecordedPageTests(TestCase):
     def test_who_may_not_record_it_is_refused(self):
         self.client.force_login(self.person('view_site'))
         self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_who_may_record_other_records_only_is_refused(self):
+        # the right asked is the record's own kind's: recording feedings opens no site (review D7-4)
+        self.client.force_login(self.person('add_feedingrecord', 'view_feedingrecord'))
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_who_recorded_it_reads_it_under_another_right(self):
+        # an opening balance is a stock operation recorded under the platform's right, not the stock's: its recorder
+        # reads it (review D7-4); here, a site recorded by a person who no longer holds the right to record sites
+        recorder = self.person('add_site', 'view_site')
+        self.client.force_login(recorder)
+        key = uuid.uuid4()
+        self.assertEqual(self.client.post(reverse('farm:site_create'), {
+            **site_data(name='Test Site South', code='TSS'), ENTRY_KEY: str(key)}).status_code, 302)
+        recorder.groups.first().permissions.remove(Permission.objects.get(codename='add_site'))
+        recorder = get_user_model().objects.get(pk=recorder.pk)            # its rights read afresh
+        self.client.force_login(recorder)
+        page = self.client.get(already.recorded_page(key, '/sites/'))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'Test Site South')
+        # without the right to read such records any more, not even its recorder (review R8-5)
+        recorder.groups.first().permissions.remove(Permission.objects.get(codename='view_site'))
+        recorder.groups.first().permissions.add(Permission.objects.get(codename='view_feedingrecord'))
+        self.client.force_login(get_user_model().objects.get(pk=recorder.pk))
+        self.assertEqual(self.client.get(already.recorded_page(key, '/sites/')).status_code, 403)
+
+    def test_the_recorder_reads_it_no_longer_than_a_sendings_values_are_kept(self):
+        # the recorder's way in lasts the days a second sending comes in, as what it kept does (review R9-3)
+        recorder = self.person('add_site', 'view_site')
+        self.client.force_login(recorder)
+        key = uuid.uuid4()
+        self.assertEqual(self.client.post(reverse('farm:site_create'), {
+            **site_data(name='Test Site West', code='TSW'), ENTRY_KEY: str(key)}).status_code, 302)
+        recorder.groups.first().permissions.remove(Permission.objects.get(codename='add_site'))
+        self.client.force_login(get_user_model().objects.get(pk=recorder.pk))
+        self.assertEqual(self.client.get(already.recorded_page(key, '/sites/')).status_code, 200)
+        EntryKey.objects.filter(key=key).update(
+            created_at=timezone.now() - timedelta(days=settings.ENTRY_KEY_SENT_DAYS + 1))
+        self.assertEqual(self.client.get(already.recorded_page(key, '/sites/')).status_code, 403)
 
     def test_a_record_voided_since_says_so_and_offers_no_void(self):
         Site.all_objects.filter(pk=self.site.pk).update(is_deleted=True)
@@ -358,6 +446,43 @@ class OwnSaveCrossedTests(TestCase):
         again = self.client.post(self.url, site_data(name='Theirs', code='SA', version='1'))
         self.assertEqual(self.said(again)[0][0], 'error')
         self.assertIn('Someone else changed this site', self.said(again)[0][1])
+
+    def test_a_save_of_nothing_over_a_colleagues_older_change_is_no_one_elses(self):
+        # a colleague changed the site before; the person's page is drawn after, saved with nothing changed (no
+        # version step: nothing to log), and sent again: a save, never "someone else changed it" (reviews D7-1, R8-1)
+        other = Client()
+        other.force_login(get_user_model().objects.create_superuser('test.other', 'test.other@example.com', 'x'))
+        self.assertEqual(other.post(self.url, site_data(name='Theirs', code='SA', version='2')).status_code, 302)
+        self.assertEqual(self.client.post(self.url, site_data(name='Theirs', code='SA', version='3')).status_code, 302)
+        self.assertEqual(Site.objects.get(pk=self.site.pk).version, 3, 'a save of nothing steps no version')
+        self.client.get(self.url)
+        again = self.client.post(self.url, site_data(name='Theirs', code='SA', version='3'))
+        self.assertEqual((again.status_code, again['Location']), (302, reverse('farm:site_list')))
+        self.assertNotIn('error', [level for level, _text in self.said(again)], self.said(again))
+
+    def test_the_persons_own_change_over_a_colleagues_older_one_sent_again_stale_is_already_saved(self):
+        # the window through the tab's own write (review R9-4): a colleague changed the site; the person's page is drawn
+        # after and saved with a real change, and a save of nothing in another tab steps nothing; that page sent again,
+        # stale by the person's own step, is "Already saved", never "someone else changed it"
+        other = Client()
+        other.force_login(get_user_model().objects.create_superuser('test.other', 'test.other@example.com', 'x'))
+        self.assertEqual(other.post(self.url, site_data(name='Theirs', code='SA', version='2')).status_code, 302)
+        self.assertEqual(self.client.post(self.url, site_data(name='Mine', code='SA', version='3')).status_code, 302)
+        self.assertEqual(self.client.post(self.url, site_data(name='Mine', code='SA', version='4')).status_code, 302)
+        self.assertEqual(Site.objects.get(pk=self.site.pk).version, 4)
+        self.client.get(self.url)
+        again = self.client.post(self.url, site_data(name='Mine', code='SA', version='3'))
+        self.assertEqual(self.said(again), [('info', 'Already saved; nothing more was saved.')])
+
+    def test_another_records_entries_and_an_invitation_are_not_this_records_changes(self):
+        # an entry on another kind of record with the same id, and an event that steps no version, are not counted
+        # (review D7-1)
+        other = get_user_model().objects.create_superuser('test.other', 'test.other@example.com', 'x')
+        for entity_type, action in (('Role', AuditLog.Action.UPDATE), ('Site', AuditLog.Action.INVITE)):
+            AuditLog.objects.create(user=other, user_name=other.username, action=action, entity_type=entity_type,
+                                    entity_id=str(self.site.pk), entity_label='Test', changes={})
+        again = self.client.post(self.url, site_data(name='Renamed again', code='SA', version='1'))
+        self.assertEqual(self.said(again)[-1][0], 'warning', self.said(again))
 
     def test_someone_elses_save_between_two_of_the_persons_own_is_someone_elses(self):
         # Bob saves after the person's first save; the person saves again from a fresh page; then the person's stale

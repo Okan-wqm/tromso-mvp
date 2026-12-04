@@ -1,7 +1,8 @@
 {% load i18n reports %}{% comment %} A report's figures by kind, from its content (reports/compute): the identity, then the kind's
    own table; an event notice's narrative (the kinds of reports.kinds.EVENTS: `event_kinds`); any other kind its figures
    named by the one label registry (`figure_outline`, reports/labels.py), never a content or API key, never another
-   kind's fields. `content` is the frozen content once the report is filed.{% endcomment %}
+   kind's fields. `content` is the frozen content once the report is filed. A table wider than a phone scrolls in a frame
+   a keyboard reaches, named by what it holds.{% endcomment %}
 {% with identity=content.identity %}
 {% if identity %}
 <dl class="facts">
@@ -11,7 +12,7 @@
 {% endif %}
 {% endwith %}
 {% if content.kind == "smolt" %}
-<div class="table-wrap"><table class="data-table report-figures">
+<div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Figures, scrolls sideways" %}"><table class="data-table report-figures">
   <thead><tr><th scope="col">{% trans "Unit" %}</th><th scope="col">{% trans "Species" context "singular" %}</th><th scope="col" class="number">{% trans "Fish at the month’s end" %}</th><th scope="col" class="number">{% trans "Average weight (g)" %}</th><th scope="col" class="number">{% trans "Culled" %}</th><th scope="col" class="number">{% trans "Died" %}</th><th scope="col" class="number">{% trans "Moved out of the site" %}</th></tr></thead>
   <tbody>{% for unit in content.units.values %}<tr><th scope="row">{{ unit.number }}</th><td>{{ unit.species|default:"–" }}</td><td class="number">{{ unit.fish_at_end }}</td><td class="number">{{ unit.avg_weight_g|default:"–" }}</td><td class="number">{{ unit.culled }}</td><td class="number">{{ unit.died }}</td><td class="number">{{ unit.moved_out_of_site }}</td></tr>{% endfor %}</tbody>
 </table></div>
@@ -19,7 +20,7 @@
 {% if content.fallow_since %}<p class="panel-help">{% blocktrans trimmed with day=content.fallow_since %}Fallow since {{ day }}.{% endblocktrans %}</p>{% endif %}
 {% for unit in content.units.values %}
 <h3 class="panel-title">{{ unit.number }}{% if unit.volume_m3 %} · {{ unit.volume_m3 }} m³{% endif %}{% if unit.reduced_capacity %} · {% trans "reduced capacity" %}{% endif %}</h3>
-<div class="table-wrap"><table class="data-table report-figures">
+<div class="table-wrap" tabindex="0" role="region" aria-label="{% blocktrans trimmed with name=unit.number %}{{ name }}, scrolls sideways{% endblocktrans %}"><table class="data-table report-figures">
   <thead><tr><th scope="col">{% trans "Item" %}</th><th scope="col">{% trans "Species" context "singular" %}</th><th scope="col">{% trans "Year class" %}</th><th scope="col" class="number">{% trans "Fish" %}</th><th scope="col" class="number">{% trans "kg" %}</th><th scope="col">{% trans "Detail" %}</th></tr></thead>
   <tbody>
     {% for row in unit.stock %}<tr><td>{% trans "Stock at the month’s end" %}</td><td>{{ row.species|default:"–" }}</td><td>{{ row.year_class|default:"–" }}</td><td class="number">{{ row.fish }}</td><td class="number">{{ row.biomass_kg }}</td><td>{{ row.basis.method|coded:"method" }} {{ row.basis.measured_on|figure }}</td></tr>{% endfor %}
@@ -35,13 +36,13 @@
 <p class="panel-help">{{ content.facility.name }} ({{ content.facility.approval_number }})</p>
 {% for locality in content.localities.values %}
 <h3 class="panel-title">{{ locality.site }} · {{ locality.lokalitetsnummer|default:"–" }}</h3>
-<div class="table-wrap"><table class="data-table report-figures">
+<div class="table-wrap" tabindex="0" role="region" aria-label="{% blocktrans trimmed with name=locality.site %}{{ name }}, scrolls sideways{% endblocktrans %}"><table class="data-table report-figures">
   <thead><tr><th scope="col">{% trans "Species" context "singular" %}</th><th scope="col" class="number">{% trans "Monday" %}</th><th scope="col" class="number">{% trans "Tuesday" %}</th><th scope="col" class="number">{% trans "Wednesday" %}</th><th scope="col" class="number">{% trans "Thursday" %}</th><th scope="col" class="number">{% trans "Friday" %}</th><th scope="col" class="number">{% trans "Saturday" %}</th><th scope="col" class="number">{% trans "Sunday" %}</th></tr></thead>
   <tbody>{% for code, days in locality.species.items %}<tr><th scope="row">{{ code|default:"–" }}</th>{% for day, kilos in days.items %}<td class="number">{{ kilos|default_if_none:"–" }}</td>{% endfor %}</tr>{% endfor %}</tbody>
 </table></div>
 {% endfor %}
 {% elif content.kind == "land_stock" %}
-<div class="table-wrap"><table class="data-table report-figures">
+<div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Figures, scrolls sideways" %}"><table class="data-table report-figures">
   <thead><tr><th scope="col">{% trans "Species" context "singular" %}</th><th scope="col">{% trans "Year class" %}</th><th scope="col" class="number">{% trans "Fish" %}</th></tr></thead>
   <tbody>{% for row in content.stock %}<tr><td>{{ row.species|default:"–" }}</td><td>{{ row.year_class|default:"–" }}</td><td class="number">{{ row.fish }}</td></tr>{% endfor %}</tbody>
 </table></div>

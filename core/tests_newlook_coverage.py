@@ -2,7 +2,8 @@
 the application as the test admin in the new look (the `ui` cookie `next`) on THE test world (core/test_world.py, the
 clock at MOMENT), from the home page through every link of every page (the rail's menu, each page's own links, the
 addresses in its islands' props), and opens at most PER_STATE addresses of each route with the same names in its query
-(a list, its filters, its drawer of a unit or a task are states of one route, each opened). Every named route of the URLconf
+(a list, its filters, its drawer of a unit or a task are states of one route, each opened); then signed out, through the
+sign-in frame's pages (SIGNED_OUT) from the sign-in page and the addresses only a mail or a form leads to. Every named route of the URLconf
 outside Django's admin (its own look) ends in exactly one of these:
 
     new look      a page (200, HTML, with <main>) drawn by an island or as plates (`data-island`, `ui-plates`,
@@ -38,36 +39,18 @@ ADDRESS_IN_PROPS = re.compile(r'"([/?][^"\s]*)"')
 NEW_BODY = re.compile(r'data-island="|class="(?:[^"]*\s)?ui-(?:plates|plate|empty)[\s"]')
 NEW_SHELL = re.compile(r'<html[^>]*\sdata-ui="next"')
 
-# What closes each gap (COVERAGE.md's components): C3 the list island, C4 the read-page plates, C5 the auth frame, C2 a
-# dialog island in its app (branch 2: store, reports, messaging, sensors; branch 4: the water dialogs), C6 the error pages.
+# What closes each gap (COVERAGE.md's components): C3 the list island, C2 a dialog island in its app (branch 2: store,
+# reports, messaging, sensors; branch 4: the water dialogs). Branch 3 closed C4 (the read pages), C5 (the sign-in frame,
+# walked signed out below) and C6 (the error pages, core/tests_newlook_auth.py: they are not routes).
 LIST = 'C3: the shared list island (list_rows or a props builder)'
-READ = 'C4: the read-page plates (crud/detail.html)'
-AUTH = 'C5: the auth frame in the new look'
 DIALOG = 'C2: a dialog island of its app (core/dialogs.py)'
 WATER = 'C2: the water dialogs (farm/water/views.py, after wip/ui-big-card: branch 4)'
 DESIGNER = 'owner decision: port the card designer or accept it as a tool page'
 
 GAPS = {
-    'alarms:alarm_detail': READ,
-    'alarms:alarm_list': LIST,
-    'alarms:alarm_snoozes': LIST,
-    'alarms:parameterdeadband_list': LIST,
-    'alarms:recipientrule_list': LIST,
-    'alarms:severitypolicy_list': LIST,
-    'core:activity_log': LIST,
-    'core:database_table': LIST,
-    'core:database': LIST,
-    'core:group_list': LIST,
-    'core:platformsettings_list': 'C3: a one-record facts page',
-    'core:user_list': LIST,
-    'experiments:experiment_detail': READ,
     'farm:water_record': WATER,
     'farm:water_round': WATER,
     'farm:water_void': WATER,
-    'hr:employee_detail': READ,
-    'hr:leaverequest_detail': READ,
-    'hr:production_employee_detail': READ,
-    'hr:production_leaverequest_detail': READ,
     'inventory:count': DIALOG,
     'inventory:issue': DIALOG,
     'inventory:item': LIST,
@@ -77,11 +60,6 @@ GAPS = {
     'inventory:transfer': DIALOG,
     'inventory:void': DIALOG,
     'inventory:write_off': DIALOG,
-    'knowledge:document_detail': READ,
-    'knowledge:document_list': LIST,
-    'knowledge:document_text': 'C4: a prose plate',
-    'knowledge:knowledgeentry_detail': READ,
-    'knowledge:knowledgeentry_list': LIST,
     'messaging:create_channel': DIALOG,
     'messaging:delete_message': DIALOG,
     'messaging:leave': DIALOG,
@@ -89,12 +67,9 @@ GAPS = {
     'messaging:start': DIALOG,
     'monitoring:cardtemplate_create': DESIGNER,
     'monitoring:cardtemplate_edit': DESIGNER,
-    'password_change': AUTH,
-    'password_change_done': AUTH,
     'reports:due_close': DIALOG,
     'reports:duty_done': DIALOG,
     'reports:outside_duties': LIST,
-    'reports:report_detail': READ,
     'sensors:device_move': DIALOG,
 }
 
@@ -109,7 +84,6 @@ RESTYLED = {
 POST = 'a POST action: no link leads to it (a GET answers 405, checked)'
 FRAGMENT = 'a polled fragment or JSON for a page, not a page'
 FILE = 'a file or CSV download'
-SIGNED_OUT = 'the sign-in frame (C5): signed-out pages, never linked for a signed-in person'
 RUNNING = "opened from a running experiment's Data tab: the test world has no placed tank (experiments/tests/test_amend.py)"
 POST_BACK = 'a POST action whose GET goes back to a page (checked: a GET is never a page of its own)'
 UNREACHED = {
@@ -122,7 +96,6 @@ UNREACHED = {
     'core:set_language': POST_BACK,
     'core:set_theme': POST,
     'core:ui_strip': FRAGMENT,
-    'core:user_invite': POST,
     'experiments:experiment_release': RUNNING,
     'experiments:experiment_replace': RUNNING,
     'experiments:experiment_revoke': POST_BACK,
@@ -135,7 +108,6 @@ UNREACHED = {
     'hr:production_today_board': FRAGMENT,
     'hr:punch': POST,
     'hr:today_board': FRAGMENT,
-    'login': SIGNED_OUT,
     'logout': POST,
     'messaging:add_members': POST,
     'messaging:inbox_list': FRAGMENT,
@@ -147,10 +119,6 @@ UNREACHED = {
     'monitoring:cards': FRAGMENT,
     'monitoring:cardtemplate_preview': FRAGMENT,
     'monitoring:pane': FRAGMENT,
-    'password_reset_complete': SIGNED_OUT,
-    'password_reset_confirm': SIGNED_OUT,
-    'password_reset_done': SIGNED_OUT,
-    'password_reset': SIGNED_OUT,
     'reports:due_reopen': POST,
     'reports:duty_undo': POST,
     'reports:report_correct': POST,
@@ -218,6 +186,24 @@ def _seeds():
                                          employee__employee_number=OFFICE),
         # seen by a signed-in person after every password change
         'password_change_done': reverse('password_change_done'),
+    }
+
+
+# The sign-in frame's pages (C5), walked signed out: the sign-in page, and the addresses a mail or a form leads to (the
+# page after a reset is asked for, a working reset link, the page after a new password is saved).
+SIGNED_OUT = {'login', 'password_reset', 'password_reset_done', 'password_reset_confirm', 'password_reset_complete'}
+
+
+def _signed_out_seeds(person):
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+
+    from core import accountmail
+    return {
+        'password_reset_done': reverse('password_reset_done'),
+        'password_reset_confirm': reverse('password_reset_confirm', args=[urlsafe_base64_encode(force_bytes(person.pk)),
+                                                                          accountmail.tokens.make_token(person)]),
+        'password_reset_complete': reverse('password_reset_complete'),
     }
 
 
@@ -315,23 +301,33 @@ class NewLookCoverageTests(FrozenClock, TestCase):
 
     def walk(self):
         """{route: [(address, what it was: 'new', 'classic' or the status of what is not a page)]}, walked breadth first
-        from the home page and the seeds (kept for the REFUSED check: a refusal is admitted at a listed seed only)."""
+        from the home page and the seeds as the test admin, then signed out from the sign-in page and the signed-out seeds
+        through the sign-in frame's pages only (SIGNED_OUT); the seeds kept for the REFUSED check: a refusal is admitted at
+        a listed seed only."""
         self.seeds = _seeds()
         self.client.force_login(self.admin)
         seeds = self.seeds
         self.assertEqual([route for route, address in seeds.items() if not address], [], 'a seed found no record')
-        start = ['/', *seeds.values()]
+        opened = self.walk_from(self.client, ['/', *seeds.values()])
+        signed_out = _signed_out_seeds(self.admin)
+        self.seeds = {**seeds, **signed_out}
+        for route, found in self.walk_from(Client(), [reverse('login'), *signed_out.values()], SIGNED_OUT).items():
+            opened[route] += found
+        return opened
+
+    def walk_from(self, client, start, only=None):
+        """The walk from `start` with `client`, through the routes `only` names (None: every route)."""
         opened, states, queue, seen = defaultdict(list), defaultdict(int), deque(start), set(start)
         while queue:
             address = queue.popleft()
             route = route_of(address)
             state = (route, tuple(sorted({key for key, _value in parse_qsl(urlsplit(address).query, keep_blank_values=True)})))
-            if route is None or states[state] >= PER_STATE:
+            if route is None or states[state] >= PER_STATE or (only is not None and route not in only):
                 continue
             states[state] += 1
-            self.client.cookies['ui'] = 'next'
+            client.cookies['ui'] = 'next'
             try:
-                answer = self.client.get(address)
+                answer = client.get(address)
             except Exception as error:   # a server error: said with its address, the walk goes on
                 opened[route].append((address, f'server error {type(error).__name__}: {error}'))
                 continue

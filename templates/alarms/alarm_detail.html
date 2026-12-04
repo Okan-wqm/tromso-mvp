@@ -1,15 +1,18 @@
 {% extends base_template %}
-{% load alarm_watch dates i18n %}
+{% load alarm_watch dates i18n readpage %}
 {% comment %} One alarm (alarms.views.alarm_detail): what it is and where, and everything that happened to it in time order:
    opened, each notification queued (recipient, channel, level, state) and each delivery attempt, the escalations, the
-   acknowledgements (who, when, from which device and app, how late) and when it cleared. Nothing here is ever edited. {% endcomment %}
+   acknowledgements (who, when, from which device and app, how late) and when it cleared. Nothing here is ever edited.
+   In the new look its two parts are plates and its notices ui-notices (core/templatetags/readpage.py), under the
+   page's safety lines. {% endcomment %}
 {% block title %}{{ alarm.summary }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }} · {{ title }}{% endblock %}
 {% block heading %}{{ alarm.summary }}{% endblock %}
 {% block content %}
 {% alarm_watch %}
 {% include "alarms/_not_sent.html" %}
-<section class="detail-section">
+{% if UI_NEXT %}<div class="ui-plates">{% endif %}
+{% plate %}
   <dl class="facts">
     <div><dt>{% trans "Severity" %}</dt><dd>{{ alarm.get_severity_display }}</dd></div>
     <div><dt>{% trans "Source" %}</dt><dd>{{ alarm.get_source_display }}</dd></div>
@@ -17,10 +20,10 @@
     {% if water_url %}<div><dt>{% trans "Water" %}</dt><dd><a href="{{ water_url }}">{% trans "The water 12 hours each side of the alarm" %}</a></dd></div>{% endif %}
     <div><dt>{% trans "State" %}</dt><dd>{% if is_open %}{% trans "Open" %}{% else %}{% trans "Cleared" %}{% endif %} · {% blocktrans trimmed with level=level %}level {{ level }}{% endblocktrans %}</dd></div>
   </dl>
-  {% if nobody %}<p class="notice notice-warning">{% trans "Nobody to notify: no alarm recipient rule reaches this alarm. Add one under Alarm recipients." %}</p>{% endif %}
-  {% if can_acknowledge %}<form method="post" action="{% url 'alarms:alarm_acknowledge' alarm.pk %}">{% csrf_token %}<button type="submit" class="button button-inline">{% trans "Acknowledge" %}</button></form>{% endif %}
+  {% if nobody %}{% notice "warning" as="p" %}{% trans "Nobody to notify: no alarm recipient rule reaches this alarm. Add one under Alarm recipients." %}{% endnotice %}{% endif %}
+  {% if can_acknowledge %}<form method="post" action="{% url 'alarms:alarm_acknowledge' alarm.pk %}">{% csrf_token %}{% if UI_NEXT %}<button type="submit" class="ui-btn" data-variant="primary">{% else %}<button type="submit" class="button button-inline">{% endif %}{% trans "Acknowledge" %}</button></form>{% endif %}
   {% if snooze %}
-  <p class="notice notice-warning">{% blocktrans trimmed with until=snooze.until|site_clock:alarm.site|date:"DATETIME_FORMAT" person=snooze.user.get_full_name|default:snooze.user.get_username reason=snooze.reason %}Snoozed by {{ person }} until {{ until }}: {{ reason }}. Nobody is notified of it and it is not escalated until then; it is still raised and kept.{% endblocktrans %}</p>
+  {% notice "warning" as="p" %}{% blocktrans trimmed with until=snooze.until|site_clock:alarm.site|date:"DATETIME_FORMAT" person=snooze.user.get_full_name|default:snooze.user.get_username reason=snooze.reason %}Snoozed by {{ person }} until {{ until }}: {{ reason }}. Nobody is notified of it and it is not escalated until then; it is still raised and kept.{% endblocktrans %}{% endnotice %}
   {% if can_snooze %}<form method="post" action="{% url 'alarms:alarm_snooze_end' alarm.pk %}">{% csrf_token %}<button type="submit" class="ui-btn">{% trans "End snooze" %}</button></form>{% endif %}
   {% elif may_snooze %}
   <form method="post" action="{% url 'alarms:alarm_snooze' alarm.pk %}" class="filters">{% csrf_token %}
@@ -30,9 +33,8 @@
   </form>
   <p class="panel-help">{% blocktrans trimmed with minutes=longest_snooze %}At most {{ minutes }} minutes. While it is snoozed nobody is notified of this alarm and it is not escalated; it is still raised, kept and cleared.{% endblocktrans %}</p>
   {% endif %}
-</section>
-<section class="detail-section">
-  <h2 class="section-title">{% trans "History" %}</h2>
+{% endplate %}
+{% trans "History" as part %}{% plate part %}
   <ol class="plain-list">
     {% for event in events %}
     <li><time datetime="{{ event.at|site_clock:alarm.site|date:'c' }}">{{ event.at|site_clock:alarm.site|date:"DATETIME_FORMAT" }}</time> ·
@@ -47,5 +49,6 @@
     </li>
     {% endfor %}
   </ol>
-</section>
+{% endplate %}
+{% if UI_NEXT %}</div>{% endif %}
 {% endblock %}

@@ -3,9 +3,11 @@ import uuid
 from django.contrib import messages
 from django.urls import reverse
 from django.utils.text import capfirst
-from django.utils.translation import gettext, gettext_lazy as _
+from django.utils import formats, timezone
+from django.utils.translation import gettext, gettext_lazy as _, pgettext
 
-from core import audit, formpanels
+from core import audit, formpanels, listprops as L
+from core.dates import company_zone
 from core.crud import Resource, filter_by
 from farm.models import Species
 
@@ -31,6 +33,10 @@ class KnowledgeEntryResource(Resource):
     form_template = 'knowledge/entry_form.html'
     icon = 'lightbulb'
     page_size = 50
+    # The list in the new look (core/listprops.py), in the classic list's words (knowledge/entry_list.html).
+    search_placeholder = _('Search the statements, quotes and sources')
+    empty_text = _('A piece of knowledge in your own words, with its source: a document of the library, another published '
+                   'source, or an expert’s or your own observation.')
 
     @classmethod
     def next_panels(cls, view, form, entry, extra):
@@ -86,6 +92,46 @@ class KnowledgeEntryResource(Resource):
             'species_choices': species, 'chosen_species': chosen_species,
             'statuses': KnowledgeEntry.Status.choices, 'chosen_status': chosen_status,
             'sources': SourceKind.choices, 'chosen_source': chosen_source,
+        }
+
+    @classmethod
+    def list_filters(cls, view, context):
+        return [
+            L.choice('topic', _('Topic'), context['chosen_topic'], [('', _('All topics')), *context['topics']]),
+            L.choice('species', pgettext('singular', 'Species'), context['chosen_species'],
+                     [('', _('All species')), *((species.pk, species.common_name) for species in context['species_choices'])]),
+            L.choice('source', _('Source'), context['chosen_source'], [('', _('All sources')), *context['sources']]),
+            L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']]),
+        ]
+
+    @classmethod
+    def list_rows(cls, view, objects, context):
+        """Each entry: its statement (its read page) with who added it and when, its topics, species, its source and the
+        kind of it, and its review (the status as its chip, who reviewed it); Edit and Delete for who may."""
+        def added(entry):
+            when = formats.date_format(timezone.localtime(entry.created_at, company_zone()), 'DATE_FORMAT')
+            return gettext('Added by %(who)s, %(when)s') % {'who': entry.created_by or '–', 'when': when}
+
+        def actions(entry):
+            found = []
+            if context.get('can_change'):
+                found.append(L.link(view.url('edit', entry.pk), gettext('Edit the entry'), 'pencil'))
+            if context.get('can_delete'):
+                found.append(L.link(view.url('delete', entry.pk), gettext('Delete the entry'), 'trash', danger=True))
+            return found
+
+        return {
+            'columns': [L.column('statement', _('Statement')), L.column('topics', _('Topics')),
+                        L.column('species', pgettext('plural', 'Species')), L.column('source', _('Source')),
+                        L.column('status', _('Status'))],
+            'rows': [L.row(entry.pk, {
+                'statement': L.cell(entry, href=view.url('detail', entry.pk), strong=True, sub=[added(entry)]),
+                'topics': L.cell(', '.join(str(each) for each in entry.topic_labels())),
+                'species': L.cell(', '.join(species.common_name for species in entry.species.all()) or '–'),
+                'source': L.cell(entry.source_label(), sub=[entry.get_source_kind_display()]),
+                'status': L.cell(chip=L.chip(L.BADGE_CHIP.get(entry.status, 'neutral'), entry.get_status_display()),
+                                  sub=[entry.reviewed_by or '']),
+            }, actions(entry)) for entry in objects],
         }
 
     @classmethod

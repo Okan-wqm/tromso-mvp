@@ -25,6 +25,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
+from django.template.defaultfilters import floatformat
 from django.utils.translation import gettext_lazy as _, ngettext
 
 from core.sealing import sealed
@@ -295,6 +296,8 @@ class SamplingPoint(AuditedModel):
             self.flow_share_pct = None
 
     def clean(self):
+        # The numbers the refusals say are written as the Sampling points list writes them (floatformat -2, in the
+        # reader's language: 100,50 in Norwegian and Turkish), never a Decimal's own text.
         super().clean()
         self.tidy()
         errors = {}
@@ -316,13 +319,13 @@ class SamplingPoint(AuditedModel):
                 if deepest is not None and self.depth_m > deepest:
                     errors['depth_m'] = ValidationError(
                         _('%(unit)s is %(depth)s m deep: the point cannot be deeper.'),
-                        params={'unit': owner.code, 'depth': format(deepest.normalize(), 'f')})
+                        params={'unit': owner.code, 'depth': floatformat(deepest, '-2')})
         if self.flow_share_pct is not None and self.is_active and owner is not None:
             total = self.other_shares() + self.flow_share_pct
             if total > 100:
                 errors['flow_share_pct'] = ValidationError(
                     _('The outlets of %(owner)s would take %(total)s %% of its outflow: at most 100.'),
-                    params={'owner': owner.code, 'total': format(total.normalize(), 'f')})
+                    params={'owner': owner.code, 'total': floatformat(total, '-2')})
         if errors:
             raise ValidationError(errors)
 

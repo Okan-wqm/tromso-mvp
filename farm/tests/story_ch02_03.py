@@ -43,8 +43,9 @@ class FarmStory(Story):
         self.travel(NOW + timedelta(hours=6, minutes=30))
         sea = site_data(name='Test Site Sea', code='tss', type='sea_cage', timezone='Asia/Tokyo')
         refused = admin.post(reverse('farm:site_create'), sea)
-        t.assertEqual(refused.status_code, 200)
-        t.assertContains(refused, 'A sea cage site needs latitude and longitude.')
+        errors = refused.context['form'].errors
+        t.assertEqual((errors['latitude'], errors['longitude']),
+                      (['Latitude is required for a sea cage.'], ['Longitude is required for a sea cage.']))
         t.assertEqual(admin.post(reverse('farm:site_create'), {**sea, 'latitude': '69.6', 'longitude': '18.9'})
                       .status_code, 302)
         sea_site = Site.objects.get(code='TSS')

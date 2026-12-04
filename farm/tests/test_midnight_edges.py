@@ -7,14 +7,14 @@ midnight and posted after it keeps the day it said, never silently another.
 The suite's own clock (core.testing.NoMidnightInside) keeps midnights out of a test; these put them in on purpose, at a
 second each side, on each of the two clocks: the probe-day closing, a withdrawal's end (the handling check and the
 registry), a meal recorded from its dialog, and the production plan's today and its curve."""
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, timezone as dt_timezone
 from unittest import mock
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
 from django.utils import timezone
 
-from core.testing import CLOCK
+from core.testing import CLOCK, FrozenClock
 
 from ..handling import check
 from ..harvest import forecast
@@ -106,7 +106,37 @@ class MealDialogTests(OnAZone, FeedingTestCase):
         self.on_each_zone(in_zone)
 
 
-class PlanTodayTests(OnAZone, PlanTestCase):
+class PlanTodayTests(FrozenClock, OnAZone, PlanTestCase):
+    """The plan's fixtures (PlanTestCase: 5 kg fed two days ago and 5 kg yesterday) recorded on the site's days, once
+    the site is on its zone, as the other classes here make theirs: made in the set-up, on Bergen's UTC, "yesterday"
+    was the site's today in Los Angeles between 00:00 and 08:00 UTC (main's push CI 47244183417), and today's ration
+    less it was not the whole ration a curve one day later starts with.
+
+    Run at fixed instants, never the wall clock's (it passed or failed by the hour CI ran it): this one inside 00:00 to
+    08:00 UTC, when Los Angeles is still on the day before UTC's, the classes after it at the others
+    (PLAN_TODAY_INSTANTS)."""
+    NOW = datetime(2026, 12, 4, 3, 0, tzinfo=dt_timezone.utc)      # 19:00 on the 3rd in Los Angeles, 04:00 in Oslo
+
+    def setUp(self):
+        self.feedings = []              # held while the set-up records them, recorded on each zone (on_zone)
+        super().setUp()
+        self.feedings, self.held = None, self.feedings
+
+    def record(self, kilos='12', days_ago=1, unit=None, **fields):
+        if self.feedings is not None:
+            self.feedings.append({'kilos': kilos, 'days_ago': days_ago, 'unit': unit, **fields})
+            return None
+        return super().record(kilos, days_ago, unit, **fields)
+
+    def on_zone(self, zone):
+        today = super().on_zone(zone)
+        for feeding in self.held:       # self.day now counts from the site's today
+            self.record(**feeding)
+        # nothing recorded on the site's today: before midnight all of today's ration is left (ShareDay.left_kg)
+        self.assertEqual([self.day(2), self.day(1)], sorted(
+            FeedingRecord.objects.filter(unit=self.t1).values_list('date', flat=True)))
+        return today
+
     def test_the_plans_today_is_the_sites_day_and_its_curve_does_not_jump_at_midnight(self):
         def in_zone(today):
             tomorrow = today + timedelta(days=1)
@@ -121,7 +151,8 @@ class PlanTodayTests(OnAZone, PlanTestCase):
                 self.assertEqual(days, [start + timedelta(days=n) for n in range(len(days))], seconds)
             before, after = plans[-1], plans[1]
             # The plan's start is the estimate (the meals recorded: none today, so no growth), its days, today the
-            # first, are fed at the plan's ration (today what is left of it: all of it, nothing recorded). A second after midnight, with nothing fed or measured between, the estimate is the one
+            # first, are fed at the plan's ration (today what is left of it: all of it, nothing recorded). A second
+            # after midnight, with nothing fed or measured between, the estimate is the one
             # of a second before (it neither jumps nor starts again from the weighing), and the curve ahead is the same
             # curve one day later: the same weight and fish on each day ahead, counted from the new today.
             self.assertEqual((after['start_weight_g'], after['start_fish']),
@@ -132,3 +163,16 @@ class PlanTodayTests(OnAZone, PlanTestCase):
                              [(then['weight_g'], then['fish']) for then, _ahead in pairs])
             self.assertEqual({ahead['day'] - then['day'] for then, ahead in pairs}, {timedelta(days=1)})
         self.on_each_zone(in_zone)
+
+
+# The same test at the other instants that put the days apart: UTC's, the company's (Oslo) and the site's (Los Angeles),
+# in winter and in summer, the last second before 08:00 UTC (Los Angeles' midnight in winter) included.
+PLAN_TODAY_INSTANTS = {
+    'LosAngelesLastSecondOfTheDayBefore': datetime(2026, 12, 4, 7, 59, 59, tzinfo=dt_timezone.utc),
+    'SameDayEverywhere': datetime(2026, 12, 4, 12, 0, tzinfo=dt_timezone.utc),
+    'OsloAlreadyTomorrow': datetime(2026, 12, 4, 23, 30, tzinfo=dt_timezone.utc),
+    'SummerLosAngelesStillYesterday': datetime(2026, 7, 10, 5, 0, tzinfo=dt_timezone.utc),
+}
+for _name, _moment in PLAN_TODAY_INSTANTS.items():
+    globals()[f'PlanTodayTestsAt{_name}'] = type(f'PlanTodayTestsAt{_name}', (PlanTodayTests,), {
+        'NOW': _moment, '__doc__': f'PlanTodayTests with the clock held at {_moment.isoformat()}.'})

@@ -613,6 +613,7 @@
       },
       "tests": [
         "core/tests_formprops.py",
+        "core/tests_newlook_lists.py",
         "core/tests_platform.py",
         "core/tests_workspaces.py",
         "alarms/tests/test_cross_review.py",
@@ -2230,6 +2231,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_newlook_lists.py",
         "core/tests_platform.py",
         "core/tests_workspaces.py",
         "alarms/tests/test_alarms.py",
@@ -17284,6 +17286,7 @@
         "core/tests_design_shell.py",
         "core/tests_entry_key.py",
         "core/tests_formpayload.py",
+        "core/tests_newlook_reads.py",
         "core/tests_query_pages.py",
         "core/tests_rev.py",
         "core/tests_ui_look.py",

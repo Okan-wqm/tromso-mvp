@@ -107,6 +107,21 @@ class ErrorPagesNextTests(FrozenClock, LookPages, TestCase):
         self.assertEqual(broken.status_code, 500)
         self.assertNotIn('data-ui', broken.content.decode())
 
+    def test_a_broken_page_takes_the_chosen_theme_and_has_words_without_its_template(self):
+        """Review 1, N2 and N3: the new look's 500 is drawn on the theme the person chose (a night theme stays dark); with no
+        500.html to draw, the handler still answers 500 with Django's plain words, never an error of its own."""
+        from django.template import TemplateDoesNotExist
+
+        from core.views import server_error
+        request = RequestFactory().get('/x/')
+        request.COOKIES.update({'ui': 'next', 'theme': 'polarnatt'})
+        self.assertRegex(server_error(request).content.decode(), r'<html[^>]* data-theme="polarnatt" data-ui="next">')
+        request.COOKIES['theme'] = 'no-such-theme'
+        self.assertRegex(server_error(request).content.decode(), r'<html[^>]* data-theme="industry" data-ui="next">')
+        with mock.patch('django.template.loader.get_template', side_effect=TemplateDoesNotExist('500.html')):
+            bare = server_error(request)
+        self.assertEqual((bare.status_code, bare.content), (500, b'<h1>Server Error (500)</h1>'))
+
     def test_the_project_answers_a_broken_page_with_its_own_handler(self):
         from config import urls
         self.assertEqual(urls.handler500, 'core.views.server_error')

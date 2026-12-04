@@ -78,7 +78,7 @@ How far past its limit a water value must come back before an alarm on it clears
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Alarms › alarm_deadbands
 - **forms**: `ParameterDeadbandForm`
 - **constraints**: uq_alarm_deadbands_parameter_live (unique: parameter); chk_alarm_deadbands_parameter (check); chk_alarm_deadbands_not_negative (check); chk_alarm_deadbands_ceiling (check)
-- **tests that mention it**: `core/tests_formprops.py`, `core/tests_platform.py`, `core/tests_workspaces.py` and 3 more
+- **tests that mention it**: `core/tests_formprops.py`, `core/tests_newlook_lists.py`, `core/tests_platform.py` and 4 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -261,7 +261,7 @@ How an alarm of a severity behaves, one row per severity (a person with the righ
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Alarms › alarm_severity_policies
 - **forms**: `SeverityPolicyForm`
 - **constraints**: uq_alarm_severity_policies_severity (unique: severity); chk_alarm_severity_policies_severity (check); chk_alarm_severity_policies_delays (check); chk_alarm_severity_policies_on_delay (check); chk_alarm_severity_policies_escalation (check); chk_alarm_severity_policies_attempts (check); chk_alarm_severity_policies_retry (check); chk_alarm_severity_policies_shelve (check); chk_alarm_severity_policies_flood (check); chk_alarm_severity_policies_flood_window (check); chk_alarm_severity_policies_follow_up (check); chk_alarm_severity_policies_clock (check); chk_alarm_severity_policies_clock_window (check); chk_alarm_severity_policies_kept (check)
-- **tests that mention it**: `core/tests_platform.py`, `core/tests_workspaces.py`, `alarms/tests/test_alarms.py` and 11 more
+- **tests that mention it**: `core/tests_newlook_lists.py`, `core/tests_platform.py`, `core/tests_workspaces.py` and 12 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1776,7 +1776,7 @@ A production unit within a site: a hatchery hall, a nursery, a grow-out unit.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › production_departments
 - **forms**: `ProductionDepartmentForm`
 - **constraints**: uq_production_departments_code_live (unique: code); uq_production_departments_site_name_live (unique: site, name); chk_production_departments_capacity (check); chk_production_departments_live_on_a_site (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_world.py` and 78 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_world.py` and 79 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

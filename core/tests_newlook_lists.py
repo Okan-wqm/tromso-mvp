@@ -5,6 +5,8 @@ tabs drawn by it from props of their own (Alarms with its safety lines first, Al
 core/dbview.py), and the two drawn as plates by the server (Activity log, a database table). Each is on the new shell, opens
 no classic dialog and says everything its classic page says (core.pagesays) in English, Norwegian and Turkish; each is
 kept for the browser test (frontend/test/prodrest.pages.ts, `admin-*`)."""
+import re
+
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -31,19 +33,13 @@ ISLANDS = {
 
 def said_otherwise(language):
     """What a list's classic page says that the new one says another way: Alarm snoozes' table frame is named as a region
-    that scrolls sideways; the list page's table frame scrolls by itself and its table is named by the page."""
+    that scrolls sideways (the list page's table frame scrolls by itself and its table is named by the page); the alarm
+    settings lists' icons say a bare "Edit" and "Delete", the list page's actions say them with the record's name
+    ("Edit Critical": review 1, R1-4)."""
     from django.utils import translation
     with translation.override(language):
-        return (translation.gettext('Alarm snoozes, scrolls sideways'),)
-
-
-def repeated(language):
-    """What a classic list repeats as layout: a row's Edit and Delete icon says its word twice (its title and its hidden
-    name); the list page's action says it once, its name and its title one string (a word of three letters, Turkish
-    "Sil", is counted, not found inside a longer one)."""
-    from django.utils import translation
-    with translation.override(language):
-        return (translation.gettext('Edit'), translation.gettext('Delete'))
+        return (translation.gettext('Alarm snoozes, scrolls sideways'), translation.gettext('Edit'),
+                translation.gettext('Delete'))
 
 
 @override_settings(ALLOWED_HOSTS=['localhost', 'testserver'])
@@ -69,8 +65,7 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
             for language in LANGUAGES:
                 with self.subTest(page=key, language=language):
                     props = self.assert_page_says_all(reverse(route), language=language, island='list-page',
-                                                      keep=f'admin-{key}-{language}', ignore=said_otherwise(language),
-                                                      once=repeated(language))
+                                                      keep=f'admin-{key}-{language}', ignore=said_otherwise(language))
                     self.assertTrue(props['table']['rows'], 'the test world has rows on every list')
 
     def test_the_activity_log_and_a_database_table_are_plates(self):
@@ -81,6 +76,54 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
             for language in LANGUAGES:
                 with self.subTest(page=key, language=language):
                     self.assert_page_says_all(address, language=language, keep=f'admin-{key}-{language}')
+
+    def test_the_activity_log_names_each_filter_visibly(self):
+        """Review 1, R1-1: the two day boxes read alike (the same example in each), so From and To stand visibly above
+        them, as every filter's name does on the classic page; never a name for a screen reader only."""
+        from django.utils import translation
+        for language in LANGUAGES:
+            with self.subTest(language=language):
+                _old, new = self.look_pages(reverse('core:activity_log'), language=language)
+                with translation.override(language):
+                    for name, word in (('from', 'From'), ('to', 'To'), ('user', 'Person'), ('type', 'Record type'),
+                                       ('action', 'Action'), ('severity', 'Severity')):
+                        said = re.escape(translation.gettext(word))
+                        self.assertRegex(new, rf'<label><span>{said}</span>\s*<(?:select|input)[^>]*name="{name}"')
+                self.assertNotIn('<span class="sr-only">', new[new.index('class="ui-list-filters"'):new.index('</form>')]
+                                 .split('class="ui-search"', 1)[1].split('</div>', 1)[1])
+
+    def test_alarm_settings_warnings_are_the_servers_and_stand_above_the_list(self):
+        """Review 1, R1-2: an unusual severity rule or deadband is said by the server above the list, so it stays in
+        sight when the island fails, in the classic page's words."""
+        from unittest import mock
+
+        from alarms.models import ParameterDeadband, SeverityPolicy
+        for route, model in (('alarms:severitypolicy_list', SeverityPolicy),
+                             ('alarms:parameterdeadband_list', ParameterDeadband)):
+            with self.subTest(route=route), mock.patch.object(model, 'advice', return_value=['A test warning.']):
+                self.assert_page_says_all(reverse(route), island='list-page', ignore=said_otherwise('en'))
+                old, new = self.look_pages(reverse(route))
+                main = new[new.index('<main'):new.index('</main>')]
+                self.assertIn('A test warning.', old)
+                self.assertRegex(main, r'(?s)class="ui-notice" data-tone="warning" role="status">.*?A test warning\.')
+                self.assertLess(main.index('A test warning.'), main.index('data-island="list-page"'))
+
+    def test_a_person_who_may_only_read_users_is_offered_neither_edit_nor_invitation(self):
+        """Review 1, R1-3: a viewer with the users' Read right only (not the platform admin) sees the same people as the
+        classic list and no Edit, no Send invitation, no Add."""
+        from farm.tests.helpers import role
+        reader = get_user_model().objects.create_user('users.reader', 'reader@example.com', 'x')
+        reader.groups.add(role('Users reader role', 'view_user'))
+        invited = get_user_model().objects.create_user('not.invited', 'ni@example.com')
+        invited.set_unusable_password()
+        invited.save()
+        self.signed_in = reader
+        self.client.force_login(reader)
+        props = self.assert_page_says_all(reverse('core:user_list'), island='list-page')
+        self.assertTrue(props['table']['rows'])
+        self.assertEqual([action for row in props['table']['rows'] for action in row['actions']], [])
+        self.assertIsNone(props['toolbar']['add'])
+        self.assertTrue(all(not row['cells']['username']['href'] for row in props['table']['rows']))
 
     def test_the_activity_log_filtered_to_nothing_says_so_in_the_empty_state(self):
         main = self.assert_page_says_all(reverse('core:activity_log'), {'q': 'zz-no-such-record'})

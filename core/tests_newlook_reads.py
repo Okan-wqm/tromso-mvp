@@ -4,6 +4,7 @@ leave request under Company › HR and under Production › Team, an experiment 
 their own (an alarm, a document's text, Platform settings), each drawn as plates (core/templatetags/readpage.py) on the new
 shell, opening no classic dialog, saying everything its classic page says (core.pagesays) in English, Norwegian and
 Turkish; each kept for the browser test (frontend/test/prodrest.pages.ts, `read-*`)."""
+import re
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -100,6 +101,28 @@ class ReadPagesNextTests(FrozenClock, LookPages, TestCase):
         self.assertRegex(old, r'class="form-actions detail-actions">\s*<a class="button button-ghost" href="[^"]+" '
                               r'data-modal-close>')
 
+    def test_a_team_lead_reads_a_leave_request_without_its_reason_in_either_look(self):
+        """Review 1, R1-3: the read page as a lead of the person's department reads it, not as the platform admin: the
+        same facts in both looks, the reason (the person's and Everyone's only) in neither, and no Edit or Delete the lead
+        may not use."""
+        from farm.models import ProductionDepartment
+        from hr.tests.helpers_people import LEAD_PERMS
+        from farm.tests.helpers import role
+        lead = get_user_model().objects.create_user('team.lead', 'lead@example.com', 'x')
+        lead.groups.add(role('Team lead role', *LEAD_PERMS, 'view_leaverequest'))
+        department = self.team_member.postings.filter(production_department__isnull=False).first().production_department
+        ProductionDepartment.objects.filter(pk=department.pk).update(manager=lead)
+        self.signed_in = lead
+        self.client.force_login(lead)
+        for language in LANGUAGES:
+            with self.subTest(language=language):
+                main = self.assert_page_says_all(reverse('hr:production_leaverequest_detail', args=[self.team_leave.pk]),
+                                                 language=language)
+                self.assertNotIn('A test reason.', main)
+                old, new = self.look_pages(reverse('hr:production_leaverequest_detail', args=[self.team_leave.pk]))
+                self.assertNotIn('A test reason.', old)
+                self.assertNotIn('/delete/', new[new.index('class="page-head'):new.index('class="ui-plates"')])
+
     def test_a_document_searched_says_where_its_words_are_on_a_plate_of_its_own(self):
         from knowledge.models import Document
         document = Document.objects.exclude(page_count=None).order_by('pk').first()
@@ -125,6 +148,16 @@ class PlateTagTests(SimpleTestCase):
         self.assertEqual(said, '<section class="ui-plate" data-span="12" aria-labelledby="plate-1"><div class="ui-plate-head">'
                                '<h2 id="plate-1">Facts</h2></div><div class="ui-plate-body"><p>x</p></div></section>'
                                '<section class="ui-plate" data-span="6"><div class="ui-plate-body">y</div></section>')
+
+    def test_a_plate_in_an_included_template_keeps_the_page_s_ids_apart(self):
+        """Review 1, N5: the head ids count over the whole page, an included template's plates too."""
+        from django.template import engines
+        engine = engines['django'].engine
+        part = engine.from_string('{% load readpage %}{% plate "Inside" %}x{% endplate %}')
+        page = engine.from_string('{% load readpage %}{% plate "Outside" %}y{% endplate %}{% include part %}'
+                                  '{% plate "Again" %}z{% endplate %}')
+        said = page.render(Context({'UI_NEXT': True, 'part': part}))
+        self.assertEqual(re.findall(r'<h2 id="(plate-\d+)">', said), ['plate-1', 'plate-2', 'plate-3'])
 
     def test_a_span_the_grid_has_not_is_refused(self):
         from django.template import TemplateSyntaxError

@@ -573,8 +573,7 @@ class LookPages:
     look's at an address, in a language, and the check every such test makes: the new page is on the new shell
     (`data-ui="next"`), its <main> is drawn by an island or as plates (`island`: the island's name, else plates or the
     empty state), opens no classic dialog, and says everything the classic page says (core.pagesays.unsaid, the clock held;
-    `ignore`: what it says another way, named by the caller; `once`: what the classic page repeats as layout, said once at
-    least); what it drew is kept for the browser test
+    `ignore`: what it says another way, named by the caller); what it drew is kept for the browser test
     (frontend/test/prodrest.pages.ts: `keep` the key, `base` the template whose style sheets it is served on, `whole` the
     element of the page kept for a page that is not drawn in the console's <main>)."""
 
@@ -592,7 +591,7 @@ class LookPages:
         return old.content.decode(), new.content.decode()
 
     def assert_page_says_all(self, url, query=None, language='en', island=None, keep=None, ignore=(), status=200,
-                             base='app_base.html', whole=None, once=()):
+                             base='app_base.html', whole=None):
         """The new look's page at `url` in `language`; its props (an island's) or its <main> (plates) returned."""
         from core.island_props import keep as kept, props_of
         from core.pagesays import unsaid
@@ -603,7 +602,7 @@ class LookPages:
         self.assertIsNone(re.search(r'\sdata-modal[\s>=]', main), 'nothing opens the classic dialog')
         if island:
             props = props_of(new, island)
-            self.assertEqual(unsaid(old, props, new_html=new, ignore=ignore, once=once), [])
+            self.assertEqual(unsaid(old, props, new_html=new, ignore=ignore), [])
             if keep:
                 kept(keep, {'island': island, 'props': props})
             return props

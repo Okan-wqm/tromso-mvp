@@ -1,8 +1,8 @@
 # Chapter 1: the company, roles and rights, departments, people (HR)
 
 Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` a63f0574 (2026-12-03); every claim
-cites the file and line it was read from, on this branch (its hr/services.py lines are the branch's: +1 after line 16 and
-+4 after line 561, from the allowance fix). The end-to-end walk of this chapter is `Story.chapter_01` in
+cites the file and line it was read from, as the lines stand at `main` f3794bf8 (2026-12-04: the citations moved with
+newlook-dialogs-4 and newlook-reads-admin). The end-to-end walk of this chapter is `Story.chapter_01` in
 `core/tests_e2e_story.py`, run by `core/tests_e2e_ch00_01.py` after chapter 0 (it stands on the platform admin, the
 team lead's role and account that chapter 0 made).
 

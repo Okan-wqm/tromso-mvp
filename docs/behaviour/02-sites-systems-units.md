@@ -16,7 +16,7 @@ Sites are in the Company panel; the rest are in Production > Setup > Facility st
 | Tanks, ponds & cages (`/tanks/`) | list, site, department and system filters, create, edit, delete | Tanks, ponds & cages (config/access.py:13) | farm/resources/tank.py, farm/forms/tank.py, farm/models/tank.py |
 | Sampling points (`/sampling-points/`) | list (with a notice for each owner whose outlet shares are not 100 %), filters, create, edit, make inactive, delete | Sampling points (config/access.py:18) | farm/resources/water_point.py, farm/forms/water_point.py, farm/models/water_point.py |
 | Production > Team (`/production/team/...`) | the HR pages of chapter 1 for the people placed in a production department: Team list, organisation chart, Today, schedule (with Crew), leave, attendance, overview | as in chapter 1, plus All production (Employees) and Crew (Shift schedule) | hr/urls.py:11, 36-37; config/navigation.py:163-175 |
-| Admin (`/admin/farm/...`) | read-only lists; Restore for sites, departments, systems, units and points | staff | core/admin.py:26-70 |
+| Admin (`/admin/farm/...`) | read-only lists; Restore for sites, departments, systems, units, points and equipment | staff | farm/admin.py:9; core/admin.py:26-70 |
 
 There is no export. A unit's water page, chart and drawer are chapter 9's; its stock is chapter 7's.
 
@@ -51,8 +51,9 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
 - **The Manager is chosen only by someone with Everyone or with Departments: Edit (the office departments).** Anyone
   else sees the field disabled, and a manager forged into their POST is ignored (farm/forms/production_department.py:43-47).
   Walked: an editor of production departments without HR rights changes the capacity, and the manager stays.
-  - Departments: Edit opens this field too. A person who may edit office departments can therefore make themselves the
-    manager of a production department, and reach its people: the same gap as 1-G11, see 2-G6.
+  - Departments: Edit (the office departments' right) opens this field too: a person who holds it and Production
+    departments: Edit can make themselves the manager of a production department and reach its people (the same gap as
+    1-G11, see 2-G6).
 
 ### Systems
 - Code is unique per site. The department must be on the system's site, and the parent on the same site and not
@@ -112,7 +113,7 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
 - One active middle point per owner. Names are unique per owner, ignoring case (farm/models/water_point.py:195-210).
   Walked: a second middle point is refused.
 - A depth point has a depth no deeper than its unit; a flow is stated only at an inlet or outlet
-  (farm/models/water_point.py:313-323). Walked.
+  (farm/models/water_point.py:313-323). Walked: the depth rule (the flow rule is held by farm/tests/test_water_points.py).
 - **An owner's active outlet shares add up to at most 100 %** (farm/models/water_point.py:324-328). The list notes an
   owner whose shares do not add up to 100 (farm/water/points.py:88-102; farm/resources/water_point.py:162-166).
 - The refusals' numbers are written as the list writes shares (`floatformat` −2, in the reader's language): fixed on this
@@ -175,7 +176,7 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
 - **New look:** every list of this chapter draws its rows from its tab's `list_rows` (sites as cards):
   farm/resources/site.py:43, production_department.py:49, system.py:78, tank.py:96, water_point.py:135. The site
   form's row lists draw as panels (farm/resources/site.py:33-36). Walked: the Sites cards; the units list in both looks
-  (the same four units).
+  (the same four codes, and TT-01's volume, water volume and max biomass as the list writes them: 18.85, 15.08, 754).
 - **Languages:**
   - the units' page in en, nb and tr in both looks (the menu's Equipment, Sampling points, Production departments);
   - the tank form's computed values in English and Turkish;
@@ -196,10 +197,10 @@ test_tanks.py, test_water_points.py, test_clocks.py, test_setup_lists_next.py, t
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 2-G1 | low (FIXED on this branch) | **Two sampling-point refusals printed their numbers unlocalised** (`format(x.normalize(), 'f')`): "100.5" in Norwegian and Turkish where the list writes "100,50", and a depth "1.5" where the list writes "1.50". Now written with `floatformat(-2)`, as the list does. This is the same class as 1-G3. Red first: CI run 47381380668 (ref `ci/behaviour-ch02-03-red`, head 09ec83bc: the story without the fix). | farm/models/water_point.py:320-328 |
+| 2-G1 | low (FIXED on this branch) | **Two sampling-point refusals printed their numbers unlocalised** (`format(x.normalize(), 'f')`): "100.5" in Norwegian and Turkish where the list writes "100,50", and the unit's depth unlocalised ("1.5"). Now written with `floatformat(-2)`, as the list's share notice does. This is the same class as 1-G3. Red first: CI run 47381380668 (ref `ci/behaviour-ch02-03-red`, head 09ec83bc: the story without the fix) failed at the share's sentence; the depth sentence went with the same fix, and its red was not shown on its own. | farm/models/water_point.py:320-328 |
 | 2-G2 | low | **The site form offers six time zones** (UTC, Oslo, Istanbul, London, New York, Tokyo), plus the company's. A farm in another zone cannot be set up from the page, though the tests run sites on ten zones. | farm/models/site.py:67-74; farm/forms/site.py:87-90 |
 | 2-G3 | low | **The Site table has columns no page writes or shows**: `is_active` beside `status`, `water_capacity_m3`, `max_biomass_kg`, `established_date`, `facilities`, `settings`, `metadata`, `notes`. Two flags can disagree (the source's fault, removed elsewhere). | farm/models/site.py:93, 122-136 |
 | 2-G4 | low | **A system's total volume and max biomass are typed, not summed from its units**, and nothing compares them. | farm/models/system.py:86-93 |
 | 2-G5 | low | **Sampling points' flows and shares are design values**: there are no measured flows and no outlet→inlet links (the mass balance is not built). | farm/models/water_point.py:10-13 |
-| 2-G6 | medium | **Departments: Edit opens the production departments' Manager field.** The guard lets in Everyone or Departments: Edit (the office departments' right), so an office-department editor can make themselves manager of a production department and reach its people, their plans, attendance and leave types. This is the same gap as 1-G11 and belongs on the owner's list beside it. Not fixed here. | farm/forms/production_department.py:43-47 |
+| 2-G6 | medium | **Departments: Edit opens the production departments' Manager field.** The guard lets in Everyone or Departments: Edit (the office departments' right). A person whose role holds Production departments: Edit and Departments: Edit can therefore make themselves manager of a production department and reach its people; with HR's rights besides (Shift schedule, Attendance, Leave requests: Edit) also their plans, attendance and leave types, sick leave included. This is the same gap as 1-G11 and belongs on the owner's list beside it. Not fixed here. | farm/forms/production_department.py:43-47 |
 | 2-G7 | low | **Other unlocalised numbers of the same class (`format(x.normalize(), 'f')`)** in core/already.py:141-143 (the "already recorded" page's values), farm/resources/feed.py:13 and sensors/forms.py:156. They belong to chapters 4, 8 and 9: to be checked there, not widened here. | core/already.py:141-143; farm/resources/feed.py:13; sensors/forms.py:156 |

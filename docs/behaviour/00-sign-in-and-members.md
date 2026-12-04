@@ -2,7 +2,8 @@
 
 Part of the behaviour catalogue (owner, 2026-11-27): every page and action of the chapter, its rules and numbers, who
 may do it, what it logs, both looks and three languages, and the gaps. Read from the code at `main` a63f0574
-(2026-12-03); every claim cites the file and line it was read from. The end-to-end walk of this chapter is
+(2026-12-03); every claim cites the file and line it was read from, as the lines stand at `main` f3794bf8
+(2026-12-04: the citations moved with newlook-dialogs-4 and newlook-reads-admin). The end-to-end walk of this chapter is
 `core/tests_e2e_story.py` (`Story.chapter_00`), run by `core/tests_e2e_ch00_01.py`.
 
 ## 0.1 Who is who
@@ -43,7 +44,7 @@ No page registers a new account, and no page deletes one (people are deactivated
 - An inactive account cannot sign in, and its open session ends at its next page (Django's `ModelBackend` refuses an
   inactive user both at sign-in and when the session's user is read). Walked in `Story.chapter_00` step 0.9.
 - An account created on the Users page has no usable password (core/forms.py:115-117), so it cannot sign in until
-  the person sets one through a link (core/tests_account_mail.py:106).
+  the person sets one through a link (core/tests_account_mail.py:108).
 - Sessions: Django's defaults (two weeks, no idle time-out); secure cookies in production (config/settings.py:389-390).
 - A page whose menu line is hidden for the person is refused at its address too (core/middleware.py:38-52).
 

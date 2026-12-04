@@ -12952,9 +12952,6 @@ msgstr "Åpne det store kortet ved siden av oversikten"
 msgid "Open the draft"
 msgstr "Åpne utkastet"
 
-msgid "Open the feed’s plan"
-msgstr "Åpne fôrets plan"
-
 msgid "Open the record"
 msgstr "Åpne registreringen"
 

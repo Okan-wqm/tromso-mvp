@@ -12985,9 +12985,6 @@ msgstr "Büyük kartı genel görünümün yanında aç"
 msgid "Open the draft"
 msgstr "Taslağı aç"
 
-msgid "Open the feed’s plan"
-msgstr "Yemin planını aç"
-
 msgid "Open the record"
 msgstr "Kaydı aç"
 

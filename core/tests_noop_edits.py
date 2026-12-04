@@ -95,6 +95,8 @@ NOT_WALKED = {
 # The tabs whose first record its own form refuses as drawn, the next one walked instead, each with why: the list only
 # shrinks too. A form that refuses its own drawn page is a finding, not a skip.
 REFUSED_FIRST = {
+    'FeedingProtocolResource': "the test world's protocol assigned while a draft, made past the form, which refuses an "
+                               'assigned draft',
     'TaskResource': "the test world's task due today for nobody, made past the form, which asks for someone",
     'TaskSeriesResource': "the test world's paused series has nobody, made past the form, which asks for someone",
 }

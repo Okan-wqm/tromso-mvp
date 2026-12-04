@@ -26,10 +26,23 @@ const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascr
 function galleryEntry(): { file: string; css: string[] } {
   const manifest = join(GALLERY, 'manifest.json');
   if (!existsSync(manifest)) throw new Error('.build/gallery has no gallery: run `npm run build:gallery` (npm test does)');
-  const entry = Object.values(JSON.parse(readFileSync(manifest, 'utf8')) as Record<string, { file: string; css?: string[]; name?: string }>)
-    .find((chunk) => chunk.name === 'gallery');
+  const chunks = JSON.parse(readFileSync(manifest, 'utf8')) as Record<string, { file: string; css?: string[]; name?: string; imports?: string[] }>;
+  const entry = Object.values(chunks).find((chunk) => chunk.name === 'gallery');
   if (!entry) throw new Error('the gallery is not in .build/gallery/manifest.json');
-  return { file: entry.file, css: entry.css ?? [] };
+  // every stylesheet of the chunks it imports, at any depth, as `{% island %}` links them (core/templatetags/assets.py
+  // `_imports`): uPlot's comes with the shared SeriesChart chunk once more than one island draws a series
+  const css = [...(entry.css ?? [])];
+  const seen = new Set<string>();
+  const walk = (keys: string[] = []) => {
+    for (const key of keys) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      css.push(...(chunks[key]?.css ?? []));
+      walk(chunks[key]?.imports);
+    }
+  };
+  walk(entry.imports);
+  return { file: entry.file, css };
 }
 
 export function page(theme: string, props: unknown): string {
@@ -134,6 +147,16 @@ test('the islands\' component library in a browser', { skip: skipWithout(BROWSER
       assert.equal(await tab.locator('#series-full g.ui-chart-mark .ui-chart-mark-label').evaluate((label) => getComputedStyle(label).visibility), 'visible');
       assert.equal(await tab.locator('#series-full .ui-chart-mark-hit').first().evaluate((line) => getComputedStyle(line).pointerEvents), 'none');
       await tab.mouse.move(0, 0);
+      // a plan's chart: its readout says, on the pointer, the day and each value there as the page writes it (nb: a decimal
+      // comma) with the words of a measured point; its words without the pointer; a chart over the weight draws too
+      await tab.waitForSelector('#series-plan canvas');
+      assert.equal(await tab.textContent('#series-plan .ui-chart-readout'), 'Point at the chart to read a day.');
+      assert.equal(await tab.getAttribute('#series-plan .ui-chart-readout', 'aria-hidden'), 'true');
+      await tab.locator('#series-plan .u-over').hover({ position: { x: 2, y: 40 } });
+      assert.match(await tab.textContent('#series-plan .ui-chart-readout') ?? '', /^01\.01\.1970: Planned 60,0 g · Measured 60,0 g \(Weighed, Manual sample\) · Plan from each measured point 60,0 g$/);
+      await tab.mouse.move(0, 0);
+      await tab.waitForSelector('#series-weight canvas');
+      assert.equal(await tab.locator('#series-plan .ui-chart-mark[aria-hidden="true"]').count(), 1);
       for (const selector of ['#b-primary', '#b-secondary', '#b-ghost', '#b-danger', 'input[name="name"]', 'select[name="site"]']) {
         await tab.focus(selector);
         await tab.keyboard.press('Shift+Tab');

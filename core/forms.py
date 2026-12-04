@@ -151,7 +151,7 @@ class PasswordResetForm(auth_forms.PasswordResetForm):
 PLATFORM_TABS = [
     ('records', _('Records'), ['correction_window_days', 'second_approval_withdrawal', 'unknown_withdrawal_days']),
     ('clocks', _('Clocks'), ['clock_tolerance_seconds']),
-    ('plans', _('Plans'), ['plan_horizon_days']),
+    ('plans', _('Plans'), ['plan_horizon_days', 'ration_default_temperature_c']),
     ('degree_days', _('Degree-days'), ['sensor_day_hours', 'sensor_hold_seconds', 'assumption_cap_days',
                                          'probe_sample_tolerance_c']),
     ('schedule', _('Shift schedule'), ['plan_batch_cells']),
@@ -197,6 +197,11 @@ class PlatformSettingsForm(TabbedForm):
             'plan_horizon_days': _('How many days ahead a production plan walks a batch’s growth. A target weight not '
                                    'reached within them is said as not reached. 7 to 3650; 730 until you set '
                                    'another.'),
+            'ration_default_temperature_c': _('The water temperature a ration is read at where none is measured, no '
+                                              'temperature profile is in force and the species has no optimum '
+                                              'temperature of its own (Setup › Reference data › Species). Feed '
+                                              'recorded above a ration read at it still counts as growth. 0 to 40 °C; '
+                                              '10.0 until you set another.'),
             'sensor_day_hours': _('How many of a day’s hours must each hold a good reading of a temperature probe before '
                                   'the probe’s daily mean counts for a medicine withdrawal or a purging fast. 12 to '
                                   '24; 20 until you set another. It applies to the days closed from now on: a closed '

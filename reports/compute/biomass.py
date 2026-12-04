@@ -14,7 +14,10 @@ from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from farm.feeding import read as feeding_read
-from farm.models import Batch, DeliveryRecord, Feed, FeedingRecord, ProtocolAssignment, Site, Tank
+from farm.models import (
+    Batch, DeliveryRecord, Feed, FeedingRecord, ProtocolAssignment, Site, Tank, TemperatureProfile,
+    TemperatureProfileAssignment, TemperatureProfilePoint,
+)
 from farm.models.stock import AdjustmentReason, MovementKind
 from farm.stock import read
 
@@ -129,19 +132,36 @@ def compute(site, period, report=None):
     return Result(content, problems, warnings, scope(site, period, units))
 
 
-def scope(site, period, units=None):
+# The version of the rows scope() reads (reports.compute.SCOPE_VERSIONS): 2 adds the temperature profiles, which cap the
+# estimate's growth where no temperature is measured (the owner, 2026-12-01; REVIEW-4 P4-4).
+SCOPE_VERSION = 2
+
+
+def scope(site, period, units=None, version=SCOPE_VERSION):
     """The rows the month's figures are read from (for the fingerprint), without computing them: the ledger, and for the
-    biomass the feeding projection is read from, every feeding up to the month's end, their feeds and the protocol
-    assignments of the units and their batches (the temperatures it also reads are the water module's, and a past sample
-    voided later is shown by the page's own comparison, not by this fingerprint)."""
+    biomass the feeding projection is read from, every feeding up to the month's end, their feeds, the protocol
+    assignments of the units and their batches and (version 2) the temperature profiles assigned to them with their
+    points (the measured temperatures it also reads are the water module's, and a past sample voided later is shown by
+    the page's own comparison, not by this fingerprint; the species' optimum and the default temperature for rations are
+    reference data and settings, read as they are now). Of `version` 1 for a report filed before version 2."""
     units = units if units is not None else stock.site_units(site)
     unit_ids = [unit.pk for unit in units]
-    assignments = ProtocolAssignment.all_objects.filter(Q(unit__in=unit_ids)
-                                                        | Q(batch__in=read.batches_ever_in(unit_ids)))
-    return stock.scope_rows(units, period.end) + [
+    batch_ids = read.batches_ever_in(unit_ids)
+    assignments = ProtocolAssignment.all_objects.filter(Q(unit__in=unit_ids) | Q(batch__in=batch_ids))
+    rows = stock.scope_rows(units, period.end) + [
         ('feeding_records', FeedingRecord.all_objects.filter(unit__in=units, date__lte=period.end)),
         ('feeds', Feed.all_objects.filter(feedings__unit__in=units, feedings__date__lte=period.end).distinct()),
         ('protocol_assignments', assignments),
+    ]
+    if version == 1:
+        return rows
+    profiles = TemperatureProfileAssignment.all_objects.filter(Q(unit__in=unit_ids) | Q(batch__in=batch_ids))
+    return rows + [
+        ('temperature_profile_assignments', profiles),
+        # the profile's version moves when its points are saved; the points, by id, when one is added or removed
+        ('temperature_profiles', TemperatureProfile.all_objects.filter(pk__in=profiles.values('profile_id'))),
+        ('temperature_profile_points', TemperatureProfilePoint.objects.filter(
+            profile__in=profiles.values('profile_id')).order_by('profile_id', 'weight_g')),
     ]
 
 

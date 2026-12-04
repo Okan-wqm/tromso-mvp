@@ -1556,7 +1556,9 @@ every state (critical, warning, no recent data, note, OK, empty; over capacity, 
 an event, the saturation instead of mg/L) on eight screens (simple, detailed, all units, flipped, a board's mixed modes, the
 fragment, and two people who may not read every section) and compares what each card says with `golden_cards.json`
 (`monitoring/tests/golden.py`: the state word, the reasons, every labelled figure, the links, and every text and title, which a
-card may add to but never lose; ids, dates and ages normalised). The card read's queries were recorded at 6, 24 and 200 units:
+card may add to but never lose; ids, dates and ages normalised). A text a card may lose is named in the test's `RETIRED`
+only by an owner's decision cited beside it, per card, with the text that took its place, which the test asserts (G-04's
+"No temperature recorded here yet" became its ration's stand-in warning, the owner's decision of 2026-12-01). The card read's queries were recorded at 6, 24 and 200 units:
 35 simple, 42 detailed, 42 mixed, equal at every size (`RecordedCountsTests`).
 
 ### Operations › Feeding: Meal board, Records, Protocols and Assignments
@@ -1609,6 +1611,10 @@ production plan alike; nothing else in the code turns feed into weight.
   weight and at the weight where the band's entered values sit (marked "entered for the band"), the FCR, the uneaten share
   and the SFR at each temperature column, with the rule of each. They are made by `ration.Table.used`, which calls the
   very functions the ration and the growth read: there is no second copy of the rule, in Python, SQL or the browser.
+  In the new look the same rows are drawn under the table (`farm/feeding/curves.py`): the FCR, the uneaten share and
+  the SFR at each column over the weight (an arcsinh weight axis, so fry and grown fish are both legible; only 1, 2 and 5 × 10ⁿ g labelled, the top of the range first, then the powers of ten, the 5s and the 2s, never one label over another, the other ticks a gridline only; a browser test reads the labels from the pixels drawn), a step at the
+  band's edge where the protocol steps, straight between the anchors where it is smooth, the entered values as points.
+  The classic look opens a protocol in a dialog that runs no script, so it keeps the table only.
 - **An expected mortality** in % a month (`mortality_pct_month`, 0–30, on the protocol and per band, empty: none) is read
   by the production plan only: it lowers the fish, so the biomass and the feed, never the average weight. A month is
   30 days, compounded daily.
@@ -1664,8 +1670,20 @@ fresh is the temperature parameter's 24 h. **However old, the newest temperature
 A11, 2026-11-08, the one explicit exception to A9.3; it replaced decision Q5's 7-day cut-off; with nothing fresh, the
 MOST RECENTLY entered temperature across every tier, so a 2-day-old loop value beats an 8-day-old own one): a stale one
 says so on
-the meal board, "Based on the temperature from 03.11.2026 07:40 (5 days old)"; only a unit where no temperature was ever
-recorded has no ration ("No temperature recorded here yet: record one."); the moment is now for today and the end of the day for a past day.
+the meal board, "Based on the temperature from 03.11.2026 07:40 (5 days old)". **Where no temperature was ever recorded** (the owner,
+2026-12-01) the ration is read at the temperature profile in force at the fish's weight, else at a stand-in
+(`ration.StandIn`): the species' **optimum temperature** (Setup › Reference data › Species, Stocking tab, 0–40 °C, empty
+by default), else the platform's **default temperature for rations** (Platform settings › Plans, 10.0 °C until the owner
+sets another). The meal board says which in its Protocol column ("at 12.0 °C, species optimum", "…, temperature
+profile Hall A", "…, measured"), a stand-in also as a warning there ("no temperature measured: ration at 10.0 °C, the
+default setting — record a temperature"), and as a short warning ("stand-in temperature") beside the next meal and
+under the unit's name, the one column a phone shows; its Water column shows only a measured temperature. Every page and
+dialog that shows a ration, its temperature, a next meal or a plan's feed says the same (the drawer, the feeding days,
+the monitoring cards, Record meal, the growth plan, the batch plan, the Production plans list), the stand-in always in
+a warning's tone: `farm/tests/test_ration_source_said.py` scans the templates and page code, and a rendered test
+(`RATION_PAGES`) opens every such page in both looks for a stand-in unit and a profile's unit. Feed recorded above a ration read at a
+measured temperature or a profile's is never growth (Q4); above one read at a stand-in it still counts as growth
+(`Basis.caps_growth`). The moment is now for today and the end of the day for a past day.
 The sensors are read at every moment a walk may ask (each feeding day and each day asked, on its unit's clock, that a
 protocol assignment covers: a day no row covers asks no temperature) in ONE ask before the walk (`Series.prefetch`,
 `sources.values_at`: the bindings, then one statement with a LATERAL lookup per binding and moment on the hypertable's
@@ -1676,7 +1694,7 @@ fail-open one, samples only, and the log says so); those moments are then asked 
 costs only the moments it hits. Nothing of it is kept after the request. The SFR is
 the band's cell at that temperature, **interpolated linearly between two columns and never extrapolated** (owner
 decision Q1): outside the first and last column, or a fish outside the bands, there is no ration and the page says
-why; never a default temperature or rate. The day's ration R = estimated biomass × SFR / 100, a meal R ÷ the band's
+why; never a default rate, and a stand-in temperature only as above, named. The day's ration R = estimated biomass × SFR / 100, a meal R ÷ the band's
 meals a day, at full precision (rounded only for display).
 
 **The estimated weight** (`farm/feeding/projection.py`, kept by the feeding walk itself, `farm/feeding/fold.py`, never
@@ -1718,7 +1736,8 @@ line is marked **Cleaner fish**, with their fish and weight, and has no ration, 
 "Estimate incomplete" for their feedings (their estimate stays the measured weight); the drawer, Records' days view and
 the monitoring card say the same. A protocol of their own (their batch's row, or a unit's row of their species) gives
 them a ration on their own line, never in the production fish's figures or the next meal (D-1). **Record meal** opens the existing feeding dialog with today,
-now on the site's clock, the band's feed, the next meal's kilos and one meal, posts the existing feeding record path
+now on the site's clock, the band's feed, the next meal's kilos and one meal, each batch's temperature and its source,
+and a stand-in as a warning (also when a refused save shows the dialog again), posts the existing feeding record path
 unchanged (`farm.feeding.services.record_feeding`) and comes back to the board. No new column on `feeding_records`.
 The unit's drawer on Production units has the same per batch under Feeding (Today's ration).
 
@@ -3219,15 +3238,33 @@ longer in stock follow. **The estimated weight now** is the feeding protocols' e
 fish alive are given that day's ration (the protocol in force, the band at the weight reached, its SFR at the
 temperature) and grow by the growth rule (the feed less the uneaten share, ÷ the FCR; the three by the protocol's between-band rules); the
 band's expected mortality takes its share of the fish at the day's end; a fasting day before a planned harvest or
-transport gives no feed and no growth; no protocol, a weight outside the bands or no temperature stops it with the
-reason, never a default, and so does the platform owner's horizon (Platform settings, "A production plan looks ahead",
+transport gives no feed and no growth; no protocol, a weight outside the bands or a temperature outside the table stops
+it with the reason, never a default rate, and so does the platform owner's horizon (Platform settings, "A production plan looks ahead",
 730 days until they set another). The temperature of a day ahead is the **temperature profile** in force for the batch in the
-unit that day at the fish's projected weight (below), else the unit's latest measured temperature held; each day says
-which (the plan's Temperature column, the file's `temperature_source`), and a temperature held that is not fresh says how
+unit that day at the fish's projected weight (below), else the unit's latest measured temperature held, else the
+species' optimum, else the default temperature for rations (as the ration reads it, above); each day says which (the
+plan's Temperature column, the file's `temperature_source`: a profile's name, `measured, held`, `species optimum`,
+`default setting`; the chart a line per source), and a temperature held that is not fresh says how
 old it is. The SFR is then read both ways, between two bands over the weight and between two columns over that
 temperature. The row says the day the target is reached, the feed to it and the economic
 FCR on feed given and the economic FCR of those days. Past days are never planned from today: the estimate grows on
-recorded feedings only (a plan from a past start plans the days since as it would have, and says so). A temperature
+recorded feedings only (a plan from a past start plans the days since as it would have, and says so). **Today is
+planned too** (the owner, 2026-11-30): a plan from today's estimate has today as its first day, and plans of it exactly
+what is left of today's ration: the day's calculated ration less the feed recorded today, in kg, never below 0
+(`projection.ShareDay.left_kg`, of the meal board's ration, so the board, the estimate and the plan read one ration;
+the feed recorded today grew the estimate already). So today's feed, recorded and
+planned, is the calculated ration, however it was recorded (a meal of another size, rounds that say no meals), and feed
+above the ration is never planned (and never growth where the temperature is measured or a profile's, Q4; at the
+species' optimum or the default it is); the target day and the
+feed to it count today, and a horizon of N days is today and the N − 1 after it. Where the meal board has a ration,
+today is read as it reads it, at the unit's measured temperature, even where a temperature profile is in force: today's
+row says that temperature (`measured, held`) and the ration the staff are given, and the profile rules from tomorrow
+(the page says so). Fish at the target already are still fed today (the plan has today, nothing after it; the pages
+say they are there already). The one rule is `growth.curve_from_today` (with `curve`'s `beyond_days`,
+the feed plan's margin past the target), which `forecast._ahead` calls for every plan from today: it takes today's
+estimate as a required, named argument, so no caller can plan from tomorrow by forgetting it. Today's expected
+mortality is counted whole beside the deaths recorded today (at 1 % a month, 0.03 % of the fish). The file has the start
+(the estimate now) and today's planned row on one date, told apart by its `row` column (`start`, `planned`). A temperature
 profile without points (stored by any path but its form, which refuses it for an active profile) stops the plan with
 its reason, naming the profile; so does a profile temperature outside the protocol's columns.
 Nothing is stored.
@@ -3235,7 +3272,7 @@ Nothing is stored.
 **Growth plan** (`/operations/production-plans/growth/<unit>/<batch>/`, the row's link; the production plans' Read) is
 the batch's curve: a row a week and the last day (date, average, fish, biomass, feed that day and to date, eaten,
 uneaten, the FCR in force with the economic one, the temperature) and **every day as a file** (`?format=csv`: English
-column names, a decimal point, ISO dates). Beside it, **Measured against the plan**: every measured point of the batch's
+column names, a decimal point, ISO dates; `row` says the start from a day planned). Beside it, **Measured against the plan**: every measured point of the batch's
 stay in the unit (its stocking, each weighing) with the estimate the weighing replaced, the difference in g and %, the
 realised bFCR since the previous point against the expected FCR on the feed given, and what the plan said for that
 day. **Plan from** chooses the start: today's estimate, or a measured point (`?from=<day>`), from which the plan is
@@ -3245,8 +3282,45 @@ and transports whose fasts the days ask, each **as recorded by the end of that d
 Row versions below: a row made later is left out; a row renamed, ended, cancelled or changed since is read as it was;
 another row given an old name since is never taken for it), and the temperature measured by then, held (none by then and no profile: the plan stops and says so; no later reading
 leaks in, and no day's sensor values are read). The page says what the plan holds; a day that is no measured point of the stay shows today's. One page of words for both
-looks (`farm/harvest/plan_page.py`: the classic template draws the props the island draws). A drawn chart of the two
-lines is not built: the page is tables.
+looks (`farm/harvest/plan_page.py`: the classic template draws the props the island draws).
+
+**The growth plan drawn** (`farm/harvest/plan_charts.py`, the owner's question of 2026-11-30): seven charts above the
+tables, on one time axis on the site's clock, every series read from the rows the file writes (`plan_charts.days`, the
+one reader of the plan a day at a time: a test holds every series to the file's column, day for day). **Average
+weight**: the plan (solid up to today, dashed ahead of it), the measured weights as points (the readout under the chart
+says each one's source and sample on the pointer), the plan made again from each measured weight up to the next one
+(thin, dashed: `forecast.Segment`, each day by the protocol and profile recorded for it as the records stand now, every
+start's temperature read in one go, so the page costs the same queries whatever its number of weighings; the plan as it
+stood on a past day is still **Plan from**; a segment that cannot run is said, with its reason, in the chart's caption), the target as a labelled line and the day it is reached marked. **Fish** (the expected mortality) and
+**Biomass**, each beside what was measured (the biomass of a weighing drawn hollow: worked out). **Feed a day** (given
+and eaten, the uneaten feed tinted between them) and **Feed to date**. **FCR** (in force and on the feed given) and
+**Temperature** (a line per source: each temperature profile, the measured temperature held; a change of source
+marked). The fasting days are tinted. A planned day stands in the middle of its day, the start (the estimate now, a
+measured weight) at the start of its day; measured points are filled, values worked out from them hollow; the readout
+says a day, never a time of it. A chart with nothing to draw says why in words; a chart is named for a screen
+reader and said in words (`ChartFrame` values), and the readout is for the pointer only. The charts are
+`core/chartprops.py`'s finished props drawn by `frontend/islands/ui/Charts.tsx` (ChartFrame and SeriesChart, uPlot): in
+the new look inside the list page (`ListPage` `charts`, loaded only on a page that has them), in the classic look by the
+`charts` island. `?from=` draws the plan from that start.
+
+**Batch plan** (`/operations/production-plans/batch/?batch=<id>`, a row's batch is its link; the production plans' Read;
+`farm/harvest/batch_plan.py`): a batch chosen, every unit it is in now, each planned ahead from today's estimate by its
+own protocol and temperature profile (`forecast.forecasts(…, untargeted_days=<the horizon>)`: one projection walk for every unit, the plan
+the unit's growth plan shows from today; without a target the whole horizon), the day each reaches the target, the
+expected harvest, links to the unit's growth plan and to **Plan harvest** (the Production plans row's own); the units
+are cards, so a phone reads every figure. The **feed planned**, by feed product as the protocol's bands change feeds
+(`growth.Point.feed`, the band's feed of the day): per unit, saying what it covers (to the target on a day; up to the day
+its plan stops, and why; none planned, and why; over the horizon without a target), and for the batch in a section of
+its own, each feed from the first day any unit is given it to the last (its days in one column, so a phone reads the
+table without a sideways scroll). Charts: every unit's average weight on one chart with the target (five colours plain,
+then dashed, then dotted: fifteen units told apart; from the sixteenth the looks repeat, which the chart says), the batch's feed a day by feed product (a feed no unit is given that day has no value, a fast gives 0, also on a unit's first planned day;
+the days every unit fasts tinted; each feed's first, last and biggest day in words) and to date (from 0 at today), and
+the growth chart of each of the first 12 units. Each unit's card says what its days' temperatures are read from (its
+temperature profiles, a measured temperature held), and as a warning a stand-in (nothing measured: the species' optimum
+or the default) or a held temperature that is not fresh; the units planned at a stand-in are named in a warning above
+the page, and each feed's total says how much of it is planned at a stand-in. Feed stock, run-out
+and order dates are not here. The Production plans list filters by **unit** and by **batch** (`?unit=`, `?batch=`, kept
+in the address).
 
 **A measured weight names its source** (Setup › Reference data › **Weight sources**, table `weight_sources`): every
 weighing line has one (`stock_movements.weight_source`, a database check; a weighing that names none takes the seeded
@@ -6039,6 +6113,10 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **A production plan looks ahead (days)**, 7 to 3650, 730 until the owner sets another: how many days ahead a batch's
   growth is walked (Operations › Harvest › Production plans); a target not reached within them is said as not reached.
   `core.platform.plan_horizon_days()` is its one reader.
+- **Default temperature for rations (°C)**, 0 to 40, 10.0 until the owner sets another (the owner, 2026-12-01): what a
+  ration is read at where no temperature is measured, no temperature profile is in force and the species has no optimum
+  temperature of its own (Species › Stocking); feed recorded above such a ration still counts as growth.
+  `core.platform.ration_default_temperature_c()` is its one reader, through `farm/feeding/read.py` `policy`.
 - **Days planned in one go on the shift schedule**, 1 to 5000, 500 until the owner sets another (the review of the HR
   branch, N-5): how many cells one paint of the week's grid may plan (`core.platform.plan_batch_cells`, asked by
   `hr.services.plan_shifts`); more is refused with the reason. It bounds what one request may ask of the server.
@@ -8138,8 +8216,9 @@ runs the server:
 | `/operations/water/void/<id>/` | Voids a water sample |
 | `/operations/harvests/` | Operations › Harvest › Harvested: every harvest, the book against the scale, totals per batch and site |
 | `/operations/harvest-plan/` | Operations › Harvest › Harvest plan: planned harvests and transports; `?unit=<id>` one unit's |
-| `/operations/production-plans/` | Operations › Harvest › Production plans: the target weight per batch in stock |
-| `/operations/production-plans/growth/<unit>/<batch>/` | A batch's growth plan: `?from=<day>` from a measured point, `?format=csv` every day as a file |
+| `/operations/production-plans/` | Operations › Harvest › Production plans: the target weight per batch in stock; `?unit=<id>`, `?batch=<id>` filter it |
+| `/operations/production-plans/growth/<unit>/<batch>/` | A batch's growth plan, drawn and as tables: `?from=<day>` from a measured point, `?format=csv` every day as a file |
+| `/operations/production-plans/batch/` | A batch's plan over every unit it is in (`?batch=<id>`): growth, target day, feed to the target by feed product |
 | `/weight-sources/` | Setup › Reference data › Weight sources: how an average weight was measured |
 | `/operations/feeding/temperature-profiles/` | Operations › Feeding › Temperature profiles: the water temperature over the fish's weight, per species |
 | `/operations/feeding/profile-assignments/` | Operations › Feeding › Profile assignments: which profile applies to which fish from which day |

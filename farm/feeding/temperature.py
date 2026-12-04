@@ -15,8 +15,10 @@ the farm set another). The ration only ever sees a Temperature.
 - **However old, the newest temperature gives the ration** (owner amendment A11, 2026-11-08, the one explicit exception
   to A9.3 "a stale value never enters a calculation"; it replaced the 7-day cut-off of decision Q5): a stale one says
   so, "Based on the temperature from dd.mm.yyyy HH:MM (5 days old)" (`Temperature.warning`).
-- No temperature ever recorded: no ration, and the page says so. Never a default temperature (the source fed the full
-  ration at an unknown temperature, FP-02).
+- No temperature ever recorded: None here. The ration then reads the temperature profile in force, else a stand-in
+  the farm chose and the page names (the species' optimum, else the platform's default temperature for rations: the
+  owner, 2026-12-01, farm/feeding/ration.py StandIn); never a silent one (the source fed the full ration at an
+  unknown temperature without saying so, FP-02), and feed above a ration read at a stand-in still counts as growth.
 
 The moment is now for the meal board and today, and the end of the day for a past day (farm/feeding/ration.py)."""
 from dataclasses import dataclass

@@ -11,7 +11,10 @@
 //   - nothing opens the classic dialog;
 //   - a list in groups draws a table per group, a water page of several points a heading per point;
 //   - no CSP violation, no critical or serious axe finding, every text at 4.5:1;
-//   - nothing scrolls sideways.
+//   - nothing scrolls sideways;
+//   - a page's finished charts (core/chartprops.py: the growth plan's, a batch plan's, a feeding table's curves) each
+//     drawn: a chart with values a canvas named by its accessible name, a chart without one its words instead (never
+//     an empty frame), its keys there; a page kept in the classic look (`look: 'classic'`) drawn in the classic frame.
 // With SHOTS=<folder> it writes the screenshots.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -63,10 +66,16 @@ const EXPECTED: Record<string, string[]> = {
   'farm.tests.test_harvest_pages_next': ['harvested-en', 'harvested-nb', 'harvested-tr', 'harvested-batch-en', 'plan-en',
     'targets-en', 'growth-plan-en'].map((name) => `harvest-${name}`),
   // the farm's operation dialogs opened as pages (farm/dialogs.py)
-  'farm.tests.test_farm_dialogs_next': ['feed', 'meal', 'feed-void', 'treat', 'last-day', 'treat-void', 'event-void', 'lice',
+  'farm.tests.test_farm_dialogs_next': ['feed', 'meal', 'meal-stand-in', 'feed-void', 'treat', 'last-day', 'treat-void', 'event-void', 'lice',
     'lice-void', 'harvest', 'transfer', 'stock-void'].map((name) => `dialog-${name}-en`).concat(['dialog-treat-nb', 'dialog-treat-tr']),
   'farm.tests.test_health_pages_next': ['treatments', 'events', 'lice'].flatMap((name) => ['en', 'nb', 'tr']
     .map((language) => `health-${name}-${language}`)),
+  // the growth plan drawn, a batch's plan, a feeding table's curves (farm/harvest/plan_charts.py, batch_plan.py,
+  // farm/feeding/curves.py)
+  'farm.tests.test_plan_charts': ['growth-plan-charts-en', 'growth-plan-charts-nb', 'growth-plan-charts-tr',
+    'growth-plan-classic-en', 'growth-plan-stopped-en', 'batch-plan-en', 'batch-plan-nb', 'batch-plan-tr',
+    'batch-plan-classic-en', 'batch-plan-empty-en', 'targets-filtered-en'].map((name) => `harvest-${name}`)
+    .concat(['feeding-protocol-curves-en']),
   // the read pages, the admin and knowledge lists, the sign-in frame and the error pages (branch newlook-reads-admin)
   'core.tests_newlook_reads': everyLanguage(['document', 'entry', 'report', 'employee', 'team-employee', 'leave', 'team-leave',
     'experiment', 'experiment-data', 'experiment-team', 'alarm', 'text', 'settings'], 'read'),
@@ -79,7 +88,17 @@ const EXPECTED: Record<string, string[]> = {
 /** an island's page ({island, props}), or a page the server draws in the new look ({html}: its <main>, scripts left out;
  * `base` the template whose style sheets it is served on, the console's by default: the sign-in frame's and the 500 page's
  * are their own) */
-interface Kept { island?: string; props?: unknown; html?: string; base?: string }
+interface Kept { island?: string; props?: unknown; html?: string; look?: 'classic'; base?: string }
+interface Chart { label: string; empty: string; keys: unknown[]; axis: { kind: string }; series: { values: (number | null)[] }[] }
+interface ChartsProps { charts: Chart[] }
+
+/** The finished charts a kept page draws: a list page's, the charts island's own, or a record page's panels'. */
+function chartsOf(kept: Kept): Chart[] {
+  const props = (kept.props ?? {}) as { charts?: ChartsProps | null; panels?: { blocks: ({ kind: string } & Partial<ChartsProps>)[] }[] };
+  if (kept.island === 'charts') return (kept.props as ChartsProps).charts;
+  if (props.charts) return props.charts.charts;
+  return (props.panels ?? []).flatMap((panel) => panel.blocks.flatMap((block) => (block.kind === 'charts' ? block.charts ?? [] : [])));
+}
 interface Chunk { file: string; css?: string[]; imports?: string[]; name?: string; isEntry?: boolean }
 
 function pages(): string[] {
@@ -95,13 +114,27 @@ function entry(name: string): { file: string; css: string[] } {
   const manifest = JSON.parse(readFileSync(join(ISLANDS, 'manifest.json'), 'utf8')) as Record<string, Chunk>;
   const found = Object.entries(manifest).find(([, chunk]) => chunk.isEntry && chunk.name === name);
   if (!found) throw new Error(`no island ${name} in static/islands: run npm run build`);
-  const [key, chunk] = found;
-  return { file: chunk.file, css: [...(chunk.css ?? []), ...(manifest[key]?.imports ?? []).flatMap((child) => manifest[child]?.css ?? [])] };
+  const [, chunk] = found;
+  // every stylesheet of the chunks it imports, at any depth, as `{% island %}` links them (core/templatetags/assets.py
+  // `_imports`: uPlot's is two chunks deep under the charts island)
+  const css = [...(chunk.css ?? [])];
+  const seen = new Set<string>();
+  const walk = (keys: string[] = []) => {
+    for (const child of keys) {
+      if (seen.has(child)) continue;
+      seen.add(child);
+      css.push(...(manifest[child]?.css ?? []));
+      walk(manifest[child]?.imports);
+    }
+  };
+  walk(chunk.imports);
+  return { file: chunk.file, css };
 }
 
 function html(key: string): string {
-  const { island, props, html: main, base } = kept(key);
+  const { island, props, html: main, look, base } = kept(key);
   const lang = key.split('-').at(-1) ?? 'en';
+  const ui = look === 'classic' ? '' : ' data-ui="next"';
   if (main !== undefined) {
     return `<!doctype html><html lang="${lang}" data-theme="industry" data-ui="next"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>${key}</title>${linksOf(base ?? 'app_base.html')}</head>
@@ -109,7 +142,7 @@ function html(key: string): string {
   }
   if (!island) throw new Error(`${key}: neither an island nor a page`);
   const { file, css } = entry(island);
-  return `<!doctype html><html lang="${lang}" data-theme="industry" data-ui="next"><head><meta charset="utf-8">
+  return `<!doctype html><html lang="${lang}" data-theme="industry"${ui}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>${key}</title>${linksOf('app_base.html')}${css.map((sheet) => `<link rel="stylesheet" href="/islands/${sheet}">`).join('')}</head>
 <body><main class="content" id="content" data-measure="fluid"><div class="page-head ui-head"><div class="page-title"><h1>${key}</h1></div></div>
 <div class="ui-island" data-island="${island}" data-props="island-${island}-1"></div>
@@ -171,6 +204,90 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
           if (given.timeline) assert.equal(await tab.locator('.ui-timeline-track').count(), given.timeline.lanes.length, 'a lane per place');
           if (island === 'list-page' && given.groups?.length) assert.equal(await tab.locator('main table').count(), given.groups.length, 'a table per group');
           if (island === 'water') assert.equal(await tab.locator('.ui-plates-head').count(), (given.places?.length ?? 0) > 1 ? given.places?.length : 0, 'a heading per point');
+          // the finished charts: each drawn (a canvas named by its label) or said empty in words, with its keys
+          // a batch's plan: every figure of every tank in sight on a phone too (its tanks are cards: no column under
+          // the actions)
+          if (/^harvest-batch-plan-(en|nb|tr)$/.test(key)) {
+            const hidden = await tab.evaluate(() => [...document.querySelectorAll('.ui-list-card dd')].flatMap((cell) => {
+              cell.scrollIntoView({ block: 'center' });
+              const box = cell.getBoundingClientRect();
+              const at = document.elementFromPoint(box.left + Math.min(box.width / 2, 8), box.top + Math.min(box.height / 2, 8));
+              return box.left >= 0 && box.right <= window.innerWidth + 1 && at && cell.contains(at) ? [] : [cell.textContent ?? ''];
+            }));
+            assert.deepEqual(hidden, [], 'every figure of a tank is in sight');
+            // and its feed by feed product reads without a sideways scroll (P2-10)
+            const scrolled = await tab.evaluate(() => [...document.querySelectorAll('.ui-table-wrap')]
+              .filter((wrap) => wrap.scrollWidth > wrap.clientWidth + 1).map((wrap) => wrap.textContent?.slice(0, 60)));
+            assert.deepEqual(scrolled, [], 'no table of the batch plan scrolls sideways');
+            assert.ok(await tab.locator('.ui-list-card').count() > 0, 'the tanks as cards');
+          }
+          const charts = chartsOf(kept(key));
+          if (charts.length) {
+            // a record page's charts stand on a tab of their own (a feeding table's): it is opened first
+            const panels = ((kept(key).props ?? {}) as { panels?: { label: string | null; blocks: { kind: string }[] }[] }).panels ?? [];
+            const opens = panels.find((panel) => panel.blocks.some((block) => block.kind === 'charts'))?.label;
+            if (opens) await tab.getByRole('tab', { name: opens }).click();
+            await tab.waitForSelector('.ui-charts .ui-chart');            // the list page loads the charts on demand
+            assert.equal(await tab.locator('.ui-charts .ui-chart').count(), charts.length, 'a frame per chart');
+            for (const chart of charts) {
+              const drawn = chart.series.some((each) => each.values.some((value) => value !== null));
+              const frame = tab.locator('.ui-chart', { has: tab.locator(`.ui-chart-draw[aria-label="${chart.label.replaceAll('"', '\\"')}"]`) });
+              assert.equal(await frame.count(), 1, `one frame named "${chart.label}"`);
+              if (drawn) {
+                await frame.locator('.ui-series canvas').first().waitFor();
+                // the plot stays inside its frame: uPlot's stylesheet is linked (without it the layers stack downwards)
+                assert.ok(await frame.locator('.ui-series').first().evaluate((series) => {
+                  const over = series.querySelector('.u-over')?.getBoundingClientRect();
+                  return Boolean(over && over.bottom <= series.getBoundingClientRect().bottom + 1);
+                }), `the plot of "${chart.label}" stays in its frame`);
+                assert.equal(await frame.locator('.ui-chart-key').count(), chart.keys.length, `the keys of "${chart.label}"`);
+                // a quantity x axis (a weight on an arcsinh scale) labels its ticks so they are read (P2-3, P3-5): read
+                // from the pixels drawn, not from what chose them. Under the plot, the dark ink of the tick labels (the
+                // gridlines and ticks are lighter) falls into runs, one per label; labels run together make a run wider
+                // than any one label. At least two, none wider than 48 px, and one in the right third of the plot (the
+                // top of the range, where the bands are, is labelled).
+                if (chart.axis.kind === 'quantity') {
+                  const found = await frame.locator('.ui-series-plot').first().evaluate((plot) => {
+                    const canvas = plot.querySelector('canvas');
+                    const over = plot.querySelector('.u-over');
+                    const context = canvas?.getContext('2d');
+                    if (!canvas || !over || !context) return null;
+                    const box = canvas.getBoundingClientRect();
+                    const area = over.getBoundingClientRect();
+                    const scale = canvas.width / box.width;
+                    const top = Math.round((area.bottom - box.top + 6) * scale);
+                    const rows = Math.round(22 * scale);
+                    const { data, width: across } = context.getImageData(0, top, canvas.width, rows);
+                    const inked = Array.from({ length: across }, (_, x) => {
+                      for (let y = 0; y < rows; y += 1) {
+                        const at = (y * across + x) * 4;
+                        const lum = 0.2126 * (data[at] ?? 255) + 0.7152 * (data[at + 1] ?? 255) + 0.0722 * (data[at + 2] ?? 255);
+                        if ((data[at + 3] ?? 0) > 128 && lum < 150) return true;
+                      }
+                      return false;
+                    });
+                    const runs: [number, number][] = [];
+                    inked.forEach((ink, x) => {
+                      if (!ink) return;
+                      const last = runs.at(-1);
+                      if (last && x - last[1] <= 3 * scale) last[1] = x;
+                      else runs.push([x, x]);
+                    });
+                    return { runs: runs.map(([from, to]) => [Math.round(from / scale), Math.round(to / scale)] as [number, number]),
+                      right: Math.round(area.left - box.left + (area.width * 2) / 3) };
+                  });
+                  assert.ok(found, `"${chart.label}" is drawn on a canvas`);
+                  const said = `"${chart.label}" at ${width} px: label runs ${JSON.stringify(found.runs)}`;
+                  assert.ok(found.runs.length >= 2, `${said}: its x axis is labelled`);
+                  assert.ok(found.runs.every(([from, to]) => to - from <= 48), `${said}: labels run into one another`);
+                  assert.ok(found.runs.some(([from, to]) => (from + to) / 2 >= found.right), `${said}: nothing labelled in the right third`);
+                }
+              } else {
+                assert.equal((await frame.locator('.ui-chart-empty').textContent())?.trim(), chart.empty, `"${chart.label}" says it is empty`);
+                assert.equal(await frame.locator('canvas').count(), 0, `"${chart.label}" draws no empty frame`);
+              }
+            }
+          }
           assert.deepEqual(violations, [], 'CSP violations');
           assert.deepEqual(await lowContrast(tab), [], 'text under 4.5:1');
           assert.deepEqual(await axeFindings(tab, origin), [], 'axe');

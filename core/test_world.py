@@ -35,7 +35,7 @@ built and read.
     water_page_world(admin)           after world(), for Water chemistry's tests only: a sample on TM-01 voided
     sensors_world(admin)            after world(), for the Sensors pages' tests only: a simulated device, credentials,
                                       alarm rules and events, dead letters, the ingest's heartbeat
-    monitoring_world(admin)           sixteen more units of Test Hall A, one in each state a monitoring card can be in
+    monitoring_world(admin)           seventeen more units of Test Hall A, one in each state a monitoring card can be in
                                       (OK, critical, warning, no recent data, no limit, note, empty, an old critical, many values,
                                       an old sample in the CO2 region),
                                       and a wall board of the hall's units on a 55" TV read from 2 m (wall_board), a board
@@ -839,6 +839,10 @@ MONITORING_UNITS = (
     ('TW-16', 'Test tank long reasons', True, False, 1, {
         'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.2', 'alkalinity_mg_l': '85', 'nitrite_n_mg_l': '0.02',
         'nitrate_n_mg_l': '10'}),
+    # fed, its water sampled without a temperature, no profile: its ration reads the salmon's optimum temperature (13 °C,
+    # set by monitoring_world), and every card that shows the ration warns that nothing is measured (the owner,
+    # 2026-12-01; REVIEW-5 P5-5)
+    ('TW-17', 'Test tank stand-in temperature', True, True, 1, {'oxygen_mg_l': '9', 'ph': '7.2', 'alkalinity_mg_l': '85'}),
 )
 # The units stocked with a second species of their own (Test char), whose limits judge more of the water than the
 # salmon's (the salmon's leave the nitrite, the nitrate, the TGP, the salinity and the turbidity to "no limit", which
@@ -880,7 +884,7 @@ TEST_LOW_WATER = 'Test big, low water'
 
 
 def monitoring_world(admin):
-    """Sixteen more units of Test Hall A for the monitoring cards (MONITORING_UNITS), one in each state a card can be in:
+    """Seventeen more units of Test Hall A for the monitoring cards (MONITORING_UNITS), one in each state a card can be in:
     OK (fresh water inside its limits, a feeding protocol in force), critical and warning (the oxygen past its critical
     and its warning limit), no recent data (its temperature 30 hours old, its oxygen fresh), no limit (a nitrite no
     limit row judges), a note (no feeding protocol: no ration, and why), empty (no fish), and a critical oxygen 30 hours
@@ -888,7 +892,8 @@ def monitoring_world(admin):
     and 17: no limit), an old sample in the CO2 region of its chart and a fresh one (critical), and samples at two
     units' other sampling points (OTHER_POINTS: a fresh one and an old one), and one with many values past their critical
     limits at once (TW-14), one with more of them than a card holds (TW-15, Test char: MANY_ALERTS), and one whose
-    five reasons each take two lines (TW-16: its side outlet, LONG_POINT, past five limits).
+    five reasons each take two lines (TW-16: its side outlet, LONG_POINT, past five limits), and one fed with no temperature
+    measured (TW-17: its ration at the salmon's optimum, 13 °C, set here, and said as a stand-in).
     1,000 salmon of 50 g each, stocked ten days back; the
     protocol is a test table of one band (12 and 14 °C) fed with the water world's test feed; the salmon's alkalinity band
     (70 to 150 mg/L) is set here. Through the services where
@@ -903,6 +908,7 @@ def monitoring_world(admin):
     salmon = WaterLimit.objects.filter(parameter='oxygen_mg_l').first().species
     WaterLimit.objects.create(species=salmon, parameter='alkalinity_mg_l', water_type='any', warning_low=D(70),
                               warning_high=D(150))
+    type(salmon).objects.filter(pk=salmon.pk).update(optimum_temperature_c=D('13'))          # TW-17's stand-in
     # (its common name sorts after the salmon's: the worlds' `WaterLimit ... .first().species` stays the salmon)
     char = make_species(code='TCH', common_name='Test char', scientific_name='Salvelinus testus',
                         local_name='Test char')
@@ -1018,12 +1024,19 @@ def operator_board(hall):
 def feeding_ops_world(admin):
     """Feeding's pages (farm/tests/test_feeding_pages_next.py), after world(): a protocol in force on TT-01 (one band of the
     water world's test feed, 8 and 14 °C, so TT-01's 12 °C reads between the columns), a meal given to TT-01 today, and a
-    feeding of two days back entered twice and voided. TM-01 has no protocol: its line says why it has no ration. Through
-    the services where the record has one (the feedings, the void), straight into the tables otherwise (the protocol)."""
+    feeding of two days back entered twice and voided. TM-01 has no protocol: its line says why it has no ration. TT-02
+    (200 salmon of 50 g in Test Hall A, the same protocol, no water ever sampled, no temperature profile) reads its ration
+    at the platform's default temperature for rations, 10 °C, inside the table: every page that shows its ration warns
+    that nothing is measured (the owner, 2026-12-01; REVIEW-5 P5-5). Through the services where the record has one (the
+    stocking, the feedings, the void), straight into the tables otherwise (the protocol)."""
     from farm.feeding import services
     from farm.models import Feed, FeedingProtocol, ProtocolAssignment, ProtocolBand, ProtocolRate, Tank
+    from farm.tests.helpers import stock_fish
+    from farm.tests.test_stock import make_unit
 
     tank = Tank.objects.get(code='TT-01')
+    stand_in = make_unit('TT-02', tank.production_department)
+    stock_fish(admin, stand_in, 200, '50', 10, species=_batch_of(tank).species)
     feed = Feed.objects.get(code='TF-3')
     protocol = FeedingProtocol.objects.create(name='Test hall table', species=_batch_of(tank).species,
                                               expected_fcr=D('1.00'), status='active')
@@ -1032,8 +1045,11 @@ def feeding_ops_world(admin):
     for column, sfr in (('8', '1.00'), ('14', '1.40')):
         ProtocolRate.objects.create(band=band, temperature_c=D(column), sfr_pct=D(sfr))
     ProtocolAssignment.objects.create(protocol=protocol, unit=tank, valid_from=_days_back(tank, 10))
+    ProtocolAssignment.objects.create(protocol=protocol, unit=stand_in, valid_from=_days_back(tank, 10))
     services.record_feeding(admin, unit=tank, day=_days_back(tank, 0), feed=feed, amount_kg=D('0.15'), time=time(7, 30),
                             meals=1)
+    services.record_feeding(admin, unit=stand_in, day=_days_back(tank, 0), feed=feed, amount_kg=D('0.025'),
+                            time=time(7, 45), meals=1)
     twice = services.record_feeding(admin, unit=tank, day=_days_back(tank, 2), feed=feed, amount_kg=D('0.6'),
                                     time=time(9, 0), notes='Test entry')
     services.void_feeding(admin, twice, 'Entered twice')

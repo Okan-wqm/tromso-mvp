@@ -36,7 +36,7 @@ from django.db.models import Prefetch, Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from core import versions
+from core import platform, versions
 from farm.handling import fasting
 from farm.models import (
     Batch, Feed, FeedingProtocol, FeedingRecord, ProtocolAssignment, ProtocolBand, ProtocolRate, StockMovement, Tank,
@@ -51,7 +51,7 @@ from farm.stock.read import Measured as stock_measured, batches_ever_in, how_mea
 
 from .fold import ZERO, Feeding, PointKind, Window, ratio, walk
 from .projection import Projector
-from .ration import Band, Cell, Policy, Profile, Table
+from .ration import DEFAULT_SETTING, SPECIES_OPTIMUM, Band, Cell, Policy, Profile, StandIn, Table
 from .temperature import TemperatureBook
 
 WEEK = 7          # the days the drawer's feed rate and feed total cover
@@ -180,6 +180,26 @@ def as_recorded(units, batch_ids, first, last, moment):
             'fasting': lambda unit_id, day: fasts.get((unit_id, day))}
 
 
+def ration_moment(unit, day, now):
+    """The moment a unit's ration of `day` reads its temperature at: `now` for its today (and a day after it), the end of
+    the day for a day before it."""
+    return now if day >= local_today(unit) else end_of(day, unit)
+
+
+def temperatures_at(units, pairs, now=None):
+    """{(unit id, day): Temperature or None} of each (unit id, day) of `pairs`, as the ration of that day reads it
+    (`ration_moment`), all in one read of a TemperatureBook whatever their number (the growth plan's starts at every
+    measured point, harvest.forecast). `units`: Tank by id."""
+    now = now or timezone.now()
+    moments = {(unit_id, day): ration_moment(units[unit_id], day, now) for unit_id, day in pairs}
+    if not moments:
+        return {}
+    first = min(day for _unit_id, day in moments)
+    book = TemperatureBook(units.values(), datetime.combine(first, time.min, tzinfo=UTC) - timedelta(days=1), now)
+    book.prefetch(sorted(set(moments.values())))
+    return {(unit_id, day): book.at(units[unit_id], at) for (unit_id, day), at in moments.items()}
+
+
 def policy(units, batch_ids, first, now, read=(), ahead_days=0):
     """The ration.Policy of these units (Tank, by id) and batches from the day `first` to now: the assignment rows
     in force over those days, their tables, the batches' species and the units' temperatures, read once. `read`: the
@@ -189,16 +209,27 @@ def policy(units, batch_ids, first, now, read=(), ahead_days=0):
                 .filter(Q(valid_until__isnull=True) | Q(valid_until__gte=first))
                 .select_related('unit', 'protocol__species'))
     found_batches = list(Batch.all_objects.filter(pk__in=batch_ids)
-                         .values_list('pk', 'species_id', 'species__cleaner_fish_type'))
-    species = {pk: species_id for pk, species_id, _cleaner in found_batches}
-    cleaner = frozenset(pk for pk, _species_id, cleaner_type in found_batches if cleaner_type)
+                         .values_list('pk', 'species_id', 'species__cleaner_fish_type', 'species__optimum_temperature_c'))
+    species = {pk: species_id for pk, species_id, _cleaner, _optimum in found_batches}
+    cleaner = frozenset(pk for pk, _species_id, cleaner_type, _optimum in found_batches if cleaner_type)
+    optimum = {pk: value for pk, _species_id, _cleaner, value in found_batches if value is not None}
+    default = []
+
+    def stand_in(batch_id):
+        """The temperature without a measured one or a profile's (the owner, 2026-12-01): the species' optimum, else
+        the platform's default temperature for rations, read once and only when a batch has no optimum."""
+        if batch_id in optimum:
+            return StandIn(optimum[batch_id], SPECIES_OPTIMUM)
+        if not default:
+            default.append(platform.ration_default_temperature_c())
+        return StandIn(default[0], DEFAULT_SETTING)
     book = TemperatureBook(units.values(), datetime.combine(first, time.min, tzinfo=UTC) - timedelta(days=1), now)
     today = {unit_id: local_today(unit) for unit_id, unit in units.items()}
     found = {}
 
     def moment(unit_id, day):
-        """Now for the unit's today, the end of the day for a day before it."""
-        return now if day >= today[unit_id] else end_of(day, units[unit_id])
+        """Now for the unit's today, the end of the day for a day before it (`ration_moment`)."""
+        return ration_moment(units[unit_id], day, now)
 
     def temperature(unit_id, day):
         if (unit_id, day) not in found:
@@ -218,11 +249,15 @@ def policy(units, batch_ids, first, now, read=(), ahead_days=0):
     # The fasts planned harvests and transports ask for, from `first` to the units' today and `ahead_days` past it (a
     # production plan's days ahead), in one query.
     fasts = fasting.fasts(list(units.values()), first, max(today.values(), default=first) + timedelta(days=ahead_days))
-    # The temperature profiles are read for the days ahead only (decision 17): a walk of the past never asks them.
-    profile_rows = profile_assignments(units, batch_ids, first) if ahead_days else []
+    # The temperature profiles: the days ahead read them (decision 17), and so does a day of the past without a measured
+    # temperature (the owner, 2026-12-01): read once, the first time a day asks.
+    def load_profiles():
+        found = profile_assignments(units, batch_ids, first)
+        return found, profiles(row.profile for row in found)
+
     return Policy(rows, tables({row.protocol_id for row in rows}), species, temperature,
-                  fasting=lambda unit_id, day: fasts.get((unit_id, day)), cleaner=cleaner, profile_rows=profile_rows,
-                  profiles=profiles(row.profile for row in profile_rows))
+                  fasting=lambda unit_id, day: fasts.get((unit_id, day)), cleaner=cleaner, load_profiles=load_profiles,
+                  stand_in=stand_in)
 
 
 @dataclass

@@ -1001,18 +1001,21 @@ class ForecastTests(HarvestTestCase):
     def test_the_day_the_target_is_reached_on_the_ration_at_the_temperature_held(self):
         ProtocolTestCase.assign(self, self.protocol, unit=self.t1)
         ProtocolTestCase.water(self, '10')
-        row = self.row()                                                     # 50 × 1.01^10 = 55.2 g ≥ 55 g
+        row = self.row()                     # 50 × 1.01^10 = 55.2 g ≥ 55 g: ten growing days, today the first
         self.assertEqual((row['forecast'].now_g, row['forecast'].day, row['forecast'].temperature_c),
-                         (Decimal(50), self.day(-10), Decimal('10.0')))
-        self.assertIn(f'date={self.day(-10).isoformat()}', row['plan_harvest_url'])
+                         (Decimal(50), self.day(-9), Decimal('10.0')))
+        self.assertIn(f'date={self.day(-9).isoformat()}', row['plan_harvest_url'])
         self.assertContains(self.client.get(reverse('farm:productionplan_list')), 'at 10.0 °C held')
         HandlingPlanItem.objects.create(kind='transport', date=self.day(-5), unit=self.t1, batch=self.batch)
-        self.assertEqual(self.row()["forecast"].day, self.day(-12))          # its fast: the day before and the day
+        self.assertEqual(self.row()["forecast"].day, self.day(-11))          # its fast: the day before and the day
 
     def test_it_stops_where_the_ration_stops_and_says_why(self):
         self.assertEqual(self.row()['forecast'].why, 'No protocol is assigned to these fish.')
+        # no temperature measured and no profile: the ration is read at a stand-in (the owner, 2026-12-01): the
+        # species' optimum, else the platform's default temperature for rations; the plan runs and says which
         ProtocolTestCase.assign(self, self.protocol, unit=self.t1)
-        self.assertEqual(self.row()['forecast'].why, 'No temperature recorded here yet: record one.')
+        self.assertEqual(self.row()['forecast'].why, '')
+        self.assertContains(self.client.get(reverse('farm:productionplan_list')), 'the default temperature for rations')
 
 
 class ProductionPlanTests(HarvestTestCase):

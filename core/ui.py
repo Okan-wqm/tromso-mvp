@@ -35,6 +35,17 @@ def is_next(request):
     return request.COOKIES.get(COOKIE) == NEXT
 
 
+def switch_url(request, look):
+    """The address of this page in `look` (NEXT or CLASSIC): the same path with the same query, its `ui` replaced by `look`
+    and put last (`/operations/monitoring/?mode=big` gives `?mode=big&ui=next`), so a switch of look keeps the page as it
+    was (its filters, its view), and the middleware keeps the look in its cookie. Read from the request's full path, so it
+    serves any request a page is drawn for; a path that would leave the site (`//host/…`) is kept on it."""
+    from urllib.parse import parse_qsl, urlencode, urlsplit
+    full = urlsplit(request.get_full_path())
+    pairs = [(key, value) for key, value in parse_qsl(full.query, keep_blank_values=True) if key != PARAM]
+    return '/' + full.path.lstrip('/\\') + '?' + urlencode([*pairs, (PARAM, look)])
+
+
 class LookMiddleware:
     """Keeps the look an address asked for: `?ui=next` sets the cookie, `?ui=classic` removes it."""
 

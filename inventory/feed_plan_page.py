@@ -10,11 +10,12 @@ charts, once for both looks. Every figure is the plan's (one read per request); 
   (their growth plans linked), every day's need and projected stock, and its chart.
 - The file (`?format=csv`): every day of every row shown (or of the one feed), English column names, a decimal point.
 
-The new look draws the props with the shared list page's island (frontend/islands/list-page.tsx) and the charts with
-its own (frontend/islands/feed-plan.tsx); the classic look draws the same props on the server (inventory/feed_plan.html)
-and mounts the same charts island, so the two looks cannot say different things. The views (inventory/views.py) read the plan once per request and are read with the Storage page's right."""
+The new look draws the props with the shared list page's island (frontend/islands/list-page.tsx) and the charts with the
+shared charts island (core/chartprops.py, frontend/islands/charts.tsx), after the list; the classic look draws the same
+props on the server (inventory/feed_plan.html) and mounts the same charts island, so the two looks cannot say different
+things. The views (inventory/views.py) read the plan once per request and are read with the Storage page's right."""
 import csv
-from datetime import datetime, time
+from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from urllib.parse import urlencode
 
@@ -23,7 +24,7 @@ from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
-from core import listprops as L, navigation
+from core import chartprops as C, listprops as L, navigation
 from farm.models.site import zone_of
 from farm import words
 from farm.templatetags.feeding import celsius
@@ -194,28 +195,16 @@ def notices(request, plan, site_id=None):
             'counted to its end.', len(short)) % {'count': len(short)},
             items=[f'{stay.unit.code} · {stay.batch.code}' for stay in short]))
     # a plan read at a stand-in temperature, or at a measured one held that is not fresh, is said wherever its feed is
-    # planned (the owner's rule, 2026-12-01); a batch in confidential work the person is not in only counted
-    unseen = [stay for stay in plan.need.stays if stay.key not in plan.shown
-              and (site_id is None or (stay.site is not None and stay.site.pk == site_id))]
+    # planned (the owner's rule, 2026-12-01). Of the batches the person may see only: of confidential work they are not
+    # in, nothing but its kilos is shown (the owner, 2026-12-03), no count and no notice that only it would make appear
+    # (experiments/tests/test_confidential.py NonInterferenceTests)
     standing = [stay for stay in stays if temperature_note(stay)]
-    hidden_standing = sum(1 for stay in unseen if temperature_note(stay))
-    if standing or hidden_standing:
-        items = [f'{stay.unit.code} · {stay.batch.code}: {temperature_note(stay)}' for stay in standing]
-        if hidden_standing:
-            items.append(ngettext('%(count)d batch in confidential work', '%(count)d batches in confidential work',
-                                  hidden_standing) % {'count': hidden_standing})
-        count = len(standing) + hidden_standing
+    if standing:
         said.append(L.notice('stand-in', 'warning', ngettext(
             '%(count)d batch in a unit is planned at a temperature not measured now:',
-            '%(count)d batches in units are planned at a temperature not measured now:', count) % {'count': count},
-            items=items))
-    # a batch in confidential work not counted to its horizon warns its rows: said, unnamed (L1)
-    hidden_gaps = sum(1 for stay in unseen if stay.why)
-    if hidden_gaps:
-        said.append(L.notice('incomplete-confidential', 'warning', ngettext(
-            '%(count)d batch in confidential work is not counted to its horizon.',
-            '%(count)d batches in confidential work are not counted to their horizon.', hidden_gaps)
-            % {'count': hidden_gaps}))
+            '%(count)d batches in units are planned at a temperature not measured now:', len(standing))
+            % {'count': len(standing)},
+            items=[f'{stay.unit.code} · {stay.batch.code}: {temperature_note(stay)}' for stay in standing]))
     margin = [stay for stay in stays if stay.margin_why]
     if margin:
         said.append(L.notice('margin', 'info', ngettext(
@@ -225,50 +214,44 @@ def notices(request, plan, site_id=None):
     return said
 
 
-def _seconds(day, site):
-    return int(datetime.combine(day, time.min, tzinfo=zone_of(site)).timestamp())
-
-
-def _float(value):
-    return float(Decimal(value).quantize(Decimal('0.001'), rounding=ROUND_HALF_UP))
-
-
-def chart(line, height=None):
-    """A row's chart: its projected stock a day at a time against 0 and the reorder level, the order-by day and the day
-    it runs out marked, and the chart in words."""
-    unit = 'kg'
-    limits = [{'value': 0, 'status': 'critical', 'label': _('Zero')}]
-    if line.reorder_kg:
-        limits.append({'value': _float(line.reorder_kg), 'status': 'warning', 'label': _('Reorder level')})
+def chart(line, span=6):
+    """A row's chart (core.chartprops, drawn by the shared charts island): its projected stock at the end of each day, from
+    today to the last day it is eaten, against 0 and the reorder level (guides), the order-by day and the day it runs out
+    marked, and the chart in words. A one-day row is drawn over two days, so its axis is never a point."""
+    zone = zone_of(line.site)
+    title = f'{line.feed.name} · {line.site.name}'
+    guides = [(0, _('Zero'))] + ([(line.reorder_kg, _('Reorder level'))] if line.reorder_kg else [])
     markers = []
-    if line.order_by is not None:
-        markers.append({'at': _seconds(max(line.order_by, line.today), line.site),
-                        'label': _('Order by %(date)s') % {'date': _day(line.order_by)},
-                        'status': 'critical' if line.status == feed_plan.CRITICAL else 'warning'})
+    if line.order_by is not None:      # an order-by day already past is marked on today, the first day drawn
+        markers.append((C.moment(max(line.order_by, line.today), zone),
+                        _('Order by %(date)s') % {'date': _day(line.order_by)}, False))
     if line.runs_out is not None:
-        markers.append({'at': _seconds(line.runs_out, line.site), 'status': 'critical',
-                        'label': _('Runs out on %(date)s') % {'date': _day(line.runs_out)}})
-    said = [(_('On hand'), quantity(line.on_hand)), (_('Need to the horizon'), quantity(line.need_kg)),
-            (_('Runs out on'), _day(line.runs_out) if line.runs_out else _('Beyond the horizon')),
-            (_('Order by'), _day(line.order_by) if line.order_by else DASH)]
-    return {
-        'key': f'{line.site.pk}-{line.feed.pk}', 'title': f'{line.feed.name} · {line.site.name}',
-        'href': drill_url(line), 'label': _('Projected stock of %(feed)s at %(site)s, day by day') % {
+        markers.append((C.moment(line.runs_out, zone), _('Runs out on %(date)s') % {'date': _day(line.runs_out)}, False))
+    stock = _('Projected stock')
+    last = max(line.horizon, line.today + timedelta(days=1))
+    return C.chart(
+        f'{line.site.pk}-{line.feed.pk}', title, _('Projected stock of %(feed)s at %(site)s, day by day') % {
             'feed': line.feed.name, 'site': line.site.name},
-        'now': quantity(line.on_hand), 'status': line.status, 'statusText': status_label(line.status),
-        'times': [_seconds(each.day, line.site) for each in line.days],
-        'stock': [_float(each.stock_kg) for each in line.days],
-        'limits': limits, 'markers': markers, 'said': said, 'unit': unit, 'zone': line.site.timezone,
-        'range': [_seconds(line.today, line.site), _seconds(line.horizon, line.site)],
-        'caption': _('From today to %(date)s; orders not delivered yet are not counted.') % {'date': _day(line.horizon)},
-        **({'height': height} if height else {}),
-    }
+        axis=C.time_axis(zone, daily=True), unit='kg', value_pattern=C.pattern(_('%(value)s kg')), decimals=1,
+        series=[C.series('stock', stock, 1, 'line', [(C.moment(each.day, zone),
+                                                       Decimal(each.stock_kg).quantize(Decimal('0.001'),
+                                                                                       rounding=ROUND_HALF_UP))
+                                                      for each in line.days])],
+        keys=[C.key(stock, 1)], guides=guides, markers=markers, span=span,
+        x_range=(C.moment(line.today, zone), C.moment(last, zone)),
+        said=[(_('On hand'), quantity(line.on_hand)), (_('Need to the horizon'), quantity(line.need_kg)),
+              (_('Runs out on'), _day(line.runs_out) if line.runs_out else _('Beyond the horizon')),
+              (_('Order by'), _day(line.order_by) if line.order_by else DASH), (_('Status'), status_label(line.status))],
+        caption=_('From today to %(date)s; orders not delivered yet are not counted.') % {'date': _day(line.horizon)},
+        empty=_('Nothing to draw: no need ahead.'))
 
 
-def charts_props(lines, height=None):
-    return {'charts': [chart(line, height) for line in lines if line.needed],
-            'words': {'stock': _('Projected stock'), 'empty': _('Nothing to draw: no need ahead.'),
-                      'open': _('Open the feed’s plan')}}
+def charts_props(lines):
+    """The charts of these rows, a row needed, for the shared charts island (core.chartprops.charts): beside each other,
+    one across the page when there is only one."""
+    needed = [line for line in lines if line.needed]
+    return C.charts(_('The feed plan drawn'), [chart(line, 12 if len(needed) == 1 else 6) for line in needed],
+                    _('Point at a chart to read a day’s values.'))
 
 
 # ---- the pages' props (their views read the plan: inventory/views.py `feed_plan`, `feed_plan_line`) -------------
@@ -321,12 +304,9 @@ def eaters_section(request, line):
             cells.update({'fish': L.cell(fish(stay.fish)), 'weight': L.cell(grams(stay.weight_g)),
                           'target': L.cell(target)})
         rows.append(L.row(f'{stay.unit.pk}-{stay.batch.pk}', cells))
-    if line.hidden_kg:
-        unnamed = [eater.stay for eater in line.hidden]
+    if line.hidden_kg:                 # the owner's one anonymous line (2026-12-03): its kilos, nothing else
         hidden = {'unit': L.cell(_('Fish in confidential work'), strong=True,
-                                 sub=[_('A tank booked to confidential work you are not in: its need counts, unnamed.')],
-                                 alert=L.chip('warning', _('Planned in part at a temperature not measured now.'))
-                                 if any(temperature_note(stay) for stay in unnamed) else None),
+                                 sub=[_('A tank booked to confidential work you are not in: its need counts, unnamed.')]),
                   'until': L.cell(DASH), 'eats': L.cell(DASH), 'kg': L.cell(quantity(line.hidden_kg), strong=True)}
         if figures:
             hidden.update({'fish': L.cell(DASH), 'weight': L.cell(DASH), 'target': L.cell(DASH)})

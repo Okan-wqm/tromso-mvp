@@ -3225,9 +3225,9 @@ from the Storage overview and from Production plans. Computed on read, once per 
 - Cleaner fish kept beside production fish are not counted yet, and the page says so. The fish, weight and target of
   the batches eating a feed are shown only to who may read the production plans.
 - **The page**: a row per site and feed (on hand and the reorder level, need today, need to the horizon, days left, runs
-  out on, delivery time and its source, order by, status), a site filter, a chart per row (uPlot `SeriesChart`: the
-  projected stock against 0 and the reorder level, the order-by day and the run-out day marked; island
-  `frontend/islands/feed-plan.tsx`, in both looks) and the file of every day (`?format=csv`). A feed at a site
+  out on, delivery time and its source, order by, status), a site filter, a chart per row (the shared charts island,
+  `core/chartprops.py`, after the list in both looks: the projected stock on whole days against 0 and the reorder
+  level, the order-by day and the run-out day marked) and the file of every day (`?format=csv`). A feed at a site
   (`/operations/feed-plan/<site>/<feed>/`) lists the batches in units that eat it (their kilos and days, their growth
   plans linked), every day's need and projected stock, its chart and its file. The props are made once
   (`inventory/feed_plan_page.py`) and drawn by the shared list page in the new look and by the server in the classic.

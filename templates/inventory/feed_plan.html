@@ -2,7 +2,7 @@
 {% load i18n assets feeding %}
 {% comment %} Operations › Feeding › Feed plan, and a feed at a site (inventory/feed_plan_page.py), in the classic look: the
    same props the new look's list page draws (filters, notices, lines, sections, the table), drawn here by the server,
-   and the same charts island below them, so the two looks say the same. {% endcomment %}
+   and the same shared charts island below them, so the two looks say the same. {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
@@ -35,5 +35,5 @@
   {% if props.table.rows %}{% include "farm/_props_table.html" with columns=props.table.columns rows=props.table.rows label=props.table.label %}
   {% else %}<p class="contact-empty">{{ props.empty.title }}{% if props.empty.text %} {{ props.empty.text }}{% endif %}</p>{% endif %}
 </section>
-{% if charts.charts %}{% trans "Loading the charts…" as loading %}{% island "feed-plan" charts label=loading %}{% endif %}
+{% if charts.charts %}{% trans "Loading the charts…" as loading %}{% island "charts" charts label=loading %}{% endif %}
 {% endblock %}

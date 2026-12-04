@@ -461,17 +461,19 @@ class PageTests(FeedPlanWorld, TestCase):
                          f'T-03 · {self.b.code}', 'and 2 days more; a batch without a target over 4 days',
                          'Set targets on Production plans', drill):
                 self.assertIn(text, said, (look, text))
-            charts = props_of(html, 'feed-plan')
-            self.assertEqual(len(charts['charts']), 4)          # a chart per row with a need (Tromso's Start 2 has none)
+            # the charts: the shared charts island (core/chartprops.py), after the list, a chart per row with a need
+            # (Tromso's Start 2 has none), its projected stock a day at a time on a time axis of whole days
+            charts = props_of(html, 'charts')
+            self.assertEqual(len(charts['charts']), 4)
             first = charts['charts'][0]
-            self.assertEqual((first['title'], first['stock'], first['status'], len(first['times'])),
-                             ('Start 2 · Bergen', [15.0, -1.5], 'critical', 2))
-            self.assertEqual([limit['label'] for limit in first['limits']], ['Zero'])
+            self.assertEqual((first['title'], first['series'][0]['values'], len(first['times']), first['axis']['daily'],
+                              first['span']), ('Start 2 · Bergen', [15.0, -1.5], 2, True, 6))
+            self.assertEqual(first['guides'], [{'value': 0.0, 'label': 'Zero'}])
             self.assertEqual([marker['label'] for marker in first['markers']],
                              [f'Order by {shown(self.ahead(-5))}', f'Runs out on {shown(self.ahead(1))}'])
+            self.assertIn(['Status', 'Critical'], first['said'])
             second = next(each for each in charts['charts'] if each['title'] == 'Grower 4 · Bergen')
-            self.assertEqual([(limit['value'], limit['status']) for limit in second['limits']],
-                             [(0, 'critical'), (30.0, 'warning')])
+            self.assertEqual(second['guides'], [{'value': 0.0, 'label': 'Zero'}, {'value': 30.0, 'label': 'Reorder level'}])
 
     def test_a_site_filter_and_the_file_of_every_day(self):
         page = self.client.get(self.url, {'ui': 'classic', 'site': str(self.tromso.pk)})
@@ -501,7 +503,7 @@ class PageTests(FeedPlanWorld, TestCase):
             for text in ('Batches in units that eat it', f'T-04 · {self.c.code}', growth, '56.16 kg',
                          f'T-03 · {self.b.code}', '10 kg', 'No target', '33.84 kg', 'Day by day'):
                 self.assertIn(text, said, (look, text))
-            self.assertEqual(len(props_of(html, 'feed-plan')['charts']), 1)
+            self.assertEqual([chart['span'] for chart in props_of(html, 'charts')['charts']], [12])
         # the target as entered, to its last decimal (FP1-12)
         self.assertIn('133.1 g, reached on', self.client.get(reverse(
             'inventory:feed_plan_line', args=[self.bergen.pk, self.f2.pk]), {'ui': 'classic'}).content.decode())
@@ -636,7 +638,7 @@ class KeptPagesTests(FeedPlanWorld, TestCase):
             html = render_next(self.client, url, language=language)
             keep(f'feeding-feed-plan-{language}', {'island': 'list-page', 'props': props_of(html, 'list-page')})
             if language == 'en':
-                keep('feeding-feed-plan-charts-en', {'island': 'feed-plan', 'props': props_of(html, 'feed-plan')})
+                keep('feeding-feed-plan-charts-en', {'island': 'charts', 'props': props_of(html, 'charts')})
         html = render_next(self.client, reverse('inventory:feed_plan_line', args=[self.bergen.pk, self.f2.pk]),
                            language='en')
         keep('feeding-feed-plan-line-en', {'island': 'list-page', 'props': props_of(html, 'list-page')})
@@ -710,6 +712,11 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
         group = ExperimentGroup.objects.create(experiment=experiment, name='XQZ group')
         replicate = Replicate.objects.create(group=group, number=1)
         ReplicateUnit.objects.create(replicate=replicate, unit=self.t4, from_on=self.day(3), until_on=self.ahead(53))
+        # two more tanks of the work at Tromso, empty for now (test_sealed_work_adds_no_notice_for_an_outsider_...)
+        sea = self.t4.production_department
+        self.t6, self.t7 = make_unit('T-06', sea), make_unit('T-07', sea)
+        for unit in (self.t6, self.t7):
+            ReplicateUnit.objects.create(replicate=replicate, unit=unit, from_on=self.day(3), until_on=self.ahead(53))
         # started past the service, as experiments/tests/world.py does: a draft seals nothing yet
         Experiment.objects.filter(pk=experiment.pk).update(status='running', allocation_method='manual',
                                                            allocation_note='XQZ by hand')
@@ -743,21 +750,31 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
         self.assertIn(f'T-04 · {self.c.code}', said)
         self.assertNotIn('Fish in confidential work', said)
 
-    def test_a_sealed_batch_not_counted_to_its_horizon_is_said_unnamed(self):
-        ProtocolAssignment.objects.filter(unit=self.t4).delete()          # C, sealed, stops today: no protocol
-        with override_settings(ISLANDS_MANIFEST=MANIFEST):
-            for look in ('classic', 'next'):
-                html = self.client.get(reverse('inventory:feed_plan'), {'ui': look}).content.decode()
-                said = html if look == 'classic' else str(props_of(html, 'list-page'))
-                self.assertIn('1 batch in confidential work is not counted to its horizon.', said, look)
-                for canary in ('T-04', self.c.code, 'XQZ'):
-                    self.assertNotIn(canary, html, (look, canary))
+    def test_sealed_work_adds_no_notice_for_an_outsider_only_its_kilos(self):
+        # The owner approved the kilos of confidential work in the totals and one anonymous line of them, nothing more
+        # (2026-12-03): no count of its batches and no notice that only it makes appear (NonInterferenceTests). The
+        # work's two empty tanks at Tromso are stocked: T-06 with a batch eating at a stand-in temperature (no water
+        # measured), T-07 with a batch whose plan stops today (no protocol). The planner's notices read the same
+        # before and after.
+        def notices():
+            said = {}
+            with override_settings(ISLANDS_MANIFEST=MANIFEST):
+                for url in (reverse('inventory:feed_plan'), self.drill):
+                    html = self.client.get(url, {'ui': 'next'}).content.decode()
+                    props = props_of(html, 'list-page')
+                    said[url] = (props['notices'], props['lines'])
+                    classic = self.client.get(url, {'ui': 'classic'}).content.decode()
+                    for canary in ('T-04', 'T-06', 'T-07', self.c.code, 'XQZ'):
+                        self.assertNotIn(canary, html + classic, (url, canary))
+            return said
 
-    def test_the_need_a_service_hands_on_leaves_the_sealed_work_out(self):
-        plain = feed_plan.need().plain()
-        self.assertFalse(plain['complete'])
-        self.assertEqual({row['batch'] for row in plain['stays']}, {self.a.code, self.b.code})
-        tromso_f2 = sum((row['kg'] for row in plain['rows'] if row['site'] == 'Tromso' and row['feed'] == 'Grower 4'),
-                        D(0))
-        self.assertEqual(tromso_f2, D(10))                 # B's alone: C's 56.1561 kg is not handed on
-        self.assertNotIn('T-04', str(plain))
+        before = notices()
+        ProtocolAssignment.objects.create(protocol=FeedingProtocol.objects.get(name='Salmon'), unit=self.t6,
+                                          valid_from=self.day(10))
+        boss = get_user_model().objects.create_superuser('boss', 'boss@example.com', 'eski-sifre-123')
+        stock_services.record_input(boss, species=self.salmon, input_stage='smolt', origin='own_hatchery',
+                                    day=self.day(2), lines=[(self.t6, 1000, D(121)), (self.t7, 500, D(121))])
+        need = next(line for line in feed_plan.plan().lines if line.site == self.tromso and line.feed == self.f2)
+        self.assertEqual(need.need_kg, D('66.1561') + D('12.1') + D('13.31') + D('14.641') + D('16.1051'))  # T-06 too
+        self.assertEqual(notices(), before)
+

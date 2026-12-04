@@ -472,4 +472,4 @@ def feed_plan_line(request, site_pk, feed_pk):
     csv_url = f"{reverse('inventory:feed_plan_line', args=[site.pk, feed.pk])}?format=csv"
     return _feed_plan_page(request, title, {
         'props': feed_plan_page.line_props(request, plan, line, title, csv_url),
-        'charts': feed_plan_page.charts_props([line], height=320), 'csv_url': csv_url, 'line': line})
+        'charts': feed_plan_page.charts_props([line]), 'csv_url': csv_url, 'line': line})

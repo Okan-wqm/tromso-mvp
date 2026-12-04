@@ -238,18 +238,6 @@ msgstr[0] "Bir birimdeki %(count)d parti şu an ölçülmemiş bir sıcaklıkla 
 msgstr[1] "Birimlerdeki %(count)d parti şu an ölçülmemiş bir sıcaklıkla planlandı:"
 
 #, python-format
-msgid "%(count)d batch in confidential work"
-msgid_plural "%(count)d batches in confidential work"
-msgstr[0] "Gizli çalışmadaki %(count)d parti"
-msgstr[1] "Gizli çalışmadaki %(count)d parti"
-
-#, python-format
-msgid "%(count)d batch in confidential work is not counted to its horizon."
-msgid_plural "%(count)d batches in confidential work are not counted to their horizon."
-msgstr[0] "Gizli çalışmadaki %(count)d parti ufkuna kadar sayılmadı."
-msgstr[1] "Gizli çalışmadaki %(count)d parti ufuklarına kadar sayılmadı."
-
-#, python-format
 msgid "%(count)d batch of fish was bought from it: keep “%(category)s” ticked."
 msgid_plural "%(count)d batches of fish were bought from it: keep “%(category)s” ticked."
 msgstr[0] "Ondan %(count)d balık partisi satın alındı: “%(category)s” işaretli kalsın."
@@ -13697,9 +13685,6 @@ msgstr ""
 "kaydedilse de bu hasat, planın haftasının ve tesisinin planlanan kesim bildiriminde raporlanmaya "
 "devam eder; bildirim gönderildiyse onu düzeltin."
 
-msgid "Planned in part at a temperature not measured now."
-msgstr "Kısmen şu an ölçülmemiş bir sıcaklıkla planlandı."
-
 msgid "Planned off"
 msgstr "Planlı izin"
 
@@ -17258,6 +17243,9 @@ msgstr ""
 "Yem planı hedef ağırlığı olmayan bir partinin yemini, ilki bugün olmak üzere bu kadar gün boyunca"
 " sayar ve hedefi olmadığını söyler; üretim planlarının ufkunu asla aşmaz. 1 ile 3650 arası; siz "
 "başka bir değer girene kadar 90."
+
+msgid "The feed plan drawn"
+msgstr "Yem planının grafikleri"
 
 msgid ""
 "The feed plan warns when a feed’s order-by day is within this many days. 0 to 365; 7 until you "

@@ -231,18 +231,6 @@ msgstr[0] "%(count)d fiskegruppe i en enhet er planlagt ved en temperatur som ik
 msgstr[1] "%(count)d fiskegrupper i enheter er planlagt ved en temperatur som ikke er målt nå:"
 
 #, python-format
-msgid "%(count)d batch in confidential work"
-msgid_plural "%(count)d batches in confidential work"
-msgstr[0] "%(count)d fiskegruppe i konfidensielt arbeid"
-msgstr[1] "%(count)d fiskegrupper i konfidensielt arbeid"
-
-#, python-format
-msgid "%(count)d batch in confidential work is not counted to its horizon."
-msgid_plural "%(count)d batches in confidential work are not counted to their horizon."
-msgstr[0] "%(count)d fiskegruppe i konfidensielt arbeid er ikke talt til horisonten sin."
-msgstr[1] "%(count)d fiskegrupper i konfidensielt arbeid er ikke talt til horisonten sin."
-
-#, python-format
 msgid "%(count)d batch of fish was bought from it: keep “%(category)s” ticked."
 msgid_plural "%(count)d batches of fish were bought from it: keep “%(category)s” ticked."
 msgstr[0] "%(count)d fiskegruppe ble kjøpt herfra: behold «%(category)s» avkrysset."
@@ -13664,9 +13652,6 @@ msgstr ""
 "rapporteres denne slaktingen fortsatt i meldingen om planlagt slakting for planens uke og "
 "slakteri; rett den meldingen hvis den er sendt."
 
-msgid "Planned in part at a temperature not measured now."
-msgstr "Delvis planlagt ved en temperatur som ikke er målt nå."
-
 msgid "Planned off"
 msgstr "Planlagt fri"
 
@@ -17214,6 +17199,9 @@ msgstr ""
 "Fôrplanen teller fôret til en fiskegruppe uten målvekt over så mange dager, i dag den første, og "
 "sier at den mangler mål; aldri forbi produksjonsplanenes horisont. 1 til 3650; 90 til du setter "
 "en annen."
+
+msgid "The feed plan drawn"
+msgstr "Fôrplanen tegnet"
 
 msgid ""
 "The feed plan warns when a feed’s order-by day is within this many days. 0 to 365; 7 until you "

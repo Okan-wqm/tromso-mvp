@@ -1,12 +1,12 @@
 {% extends base_template %}
 {% load i18n assets %}
 {% comment %} Operations › Feeding › Feed plan, and a feed at a site, in the new look (inventory/feed_plan_page.py): the shared
-   list page's island draws the filters, notices, lines, sections and the table; the feed plan's island draws a chart
-   per row. The classic page (inventory/feed_plan.html) draws the same props. {% endcomment %}
+   list page's island draws the filters, notices, lines, sections and the table; the shared charts island (core/chartprops.py) draws
+   a chart per row. The classic page (inventory/feed_plan.html) draws the same props. {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ group }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
 {% block content %}
 {% trans "Loading the list…" as loading %}{% island "list-page" props label=loading %}
-{% if charts.charts %}{% trans "Loading the charts…" as charts_loading %}{% island "feed-plan" charts label=charts_loading %}{% endif %}
+{% if charts.charts %}{% trans "Loading the charts…" as charts_loading %}{% island "charts" charts label=charts_loading %}{% endif %}
 {% endblock %}

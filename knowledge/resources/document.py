@@ -1,17 +1,19 @@
+from urllib.parse import quote
+
 from django.contrib import messages
 from django.db.models import Count, IntegerField, OuterRef, Subquery, Value
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils.text import capfirst
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _, ngettext, pgettext
 
-from core import audit
+from core import audit, listprops as L
 from core.crud import Resource, filter_by
 from farm.models import Species
 
 from ..forms import DocumentForm
 from ..models import Document, KnowledgeEntry, TextStatus, Topic
-from ..search import matching_pages, search_documents
+from ..search import matching_pages, plain, search_documents
 
 
 def entry_counts():
@@ -37,6 +39,10 @@ class DocumentResource(Resource):
     detail_template = 'knowledge/document_detail.html'
     icon = 'book-open'
     page_size = 50
+    # The list in the new look (core/listprops.py), in the classic list's words (knowledge/document_list.html).
+    search_placeholder = _('Search titles, authors, abstracts and the text of the PDFs')
+    empty_text = _('An article, report, book or regulation the company relies on: its reference, its abstract and its PDF, '
+                   'whose text is searched.')
 
     @classmethod
     def queryset(cls):
@@ -62,6 +68,52 @@ class DocumentResource(Resource):
             'topics': Topic.choices, 'chosen_topic': chosen_topic,
             'species_choices': species, 'chosen_species': chosen_species,
             'years': [year for year, _label in years], 'chosen_year': chosen_year,
+        }
+
+    @classmethod
+    def list_filters(cls, view, context):
+        return [
+            L.choice('topic', _('Topic'), context['chosen_topic'], [('', _('All topics')), *context['topics']]),
+            L.choice('species', pgettext('singular', 'Species'), context['chosen_species'],
+                     [('', _('All species')), *((species.pk, species.common_name) for species in context['species_choices'])]),
+            L.choice('year', _('Year'), context['chosen_year'], [('', _('All years')), *((year, year) for year in context['years'])]),
+        ]
+
+    @classmethod
+    def list_rows(cls, view, objects, context):
+        """Each document: its short title (its read page, the search kept), its citation and venue, the best page of a
+        search with its passage (its words unmarked: text, not HTML), the year, topics, species, its PDF (pages and what
+        reading its text gave) and how many entries cite it."""
+        query = context.get('query', '')
+
+        def title(document):
+            href = reverse('knowledge:document_detail', args=[document.pk]) + (f'?q={quote(query)}' if query else '')
+            cited = ' · '.join(part for part in (document.short_citation() if document.authors else '', document.venue) if part)
+            hit = ''
+            if getattr(document, 'hit_text', ''):
+                hit = f"{gettext('p. %(page)s') % {'page': document.hit_label or document.hit_page}} {plain(document.hit_text)}"
+            return L.cell(document.short_title(), href=href, strong=True, sub=[cited, hit])
+
+        def file(document):
+            if not document.file:
+                return L.cell('–')
+            pages = (ngettext('%(count)s page', '%(count)s pages', document.page_count) % {'count': document.page_count}
+                     if document.page_count else '')
+            return L.cell('PDF', href=reverse('knowledge:document_file', args=[document.pk]),
+                          sub=[' · '.join(part for part in (pages, str(document.get_text_status_display())) if part)])
+
+        return {
+            'columns': [L.column('document', _('Document')), L.column('year', _('Year')), L.column('topics', _('Topics')),
+                        L.column('species', pgettext('plural', 'Species')), L.column('file', _('File')),
+                        L.column('entries', _('Entries'), numeric=True)],
+            'rows': [L.row(document.pk, {
+                'document': title(document),
+                'year': L.cell(document.year or '–'),
+                'topics': L.cell(', '.join(str(each) for each in document.topic_labels()) or '–'),
+                'species': L.cell(', '.join(species.common_name for species in document.species.all()) or '–'),
+                'file': file(document),
+                'entries': L.cell(document.entry_count),
+            }, L.edit_delete(view, context, document, document.short_title())) for document in objects],
         }
 
     @classmethod

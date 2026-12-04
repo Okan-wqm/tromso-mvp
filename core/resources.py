@@ -5,10 +5,10 @@ from django.contrib import messages
 from django.contrib.auth.models import Group
 from django.db import transaction
 from django.db.models import Prefetch
-from django.urls import path
-from django.utils.translation import gettext_lazy as _
+from django.urls import path, reverse
+from django.utils.translation import gettext, gettext_lazy as _
 
-from . import access, accountmail, audit
+from . import access, accountmail, audit, listprops as L
 from .crud import Resource, ResourceView, done, tab_fields
 from .forms import PlatformSettingsForm, RoleForm, User, UserForm
 from .language import account_language
@@ -25,10 +25,26 @@ class RoleResource(Resource):
     search_fields = ['name']
     list_template = 'core/role_list.html'
     icon = 'shield'
+    # The list in the new look (core/listprops.py), in the classic list's words (core/role_list.html).
+    search_placeholder = _('Search by name')
+    empty_text = _('Add the first role, then give it to people on the Users page.')
 
     @classmethod
     def queryset(cls):
         return Group.objects.order_by('name').prefetch_related('permissions__content_type', 'user_set')
+
+    @classmethod
+    def list_rows(cls, view, objects, context):
+        """Each role: its name (its edit page), how many people hold it and what it allows, as the access matrix reads it."""
+        return {
+            'columns': [L.column('role', _('Role')), L.column('users', _('Users'), numeric=True),
+                        L.column('allows', _('Allows'))],
+            'rows': [L.row(role.pk, {
+                'role': L.title(view, context, role, role.name),
+                'users': L.cell(len(role.user_set.all())),
+                'allows': L.cell(access.summary(role.permissions.all()) or gettext('Nothing yet')),
+            }, L.edit_delete(view, context, role, role.name)) for role in objects],
+        }
 
     @classmethod
     def snapshot(cls, role):
@@ -70,6 +86,9 @@ class UserResource(Resource):
     search_fields = ['username', 'first_name', 'last_name', 'email']
     list_template = 'core/user_list.html'
     icon = 'users'
+    # The list in the new look (core/listprops.py), in the classic list's words (core/user_list.html).
+    search_placeholder = _('Search by name, username or email')
+    empty_text = _('Add the first user; they get an email to set their password.')
 
     @classmethod
     def queryset(cls):
@@ -88,6 +107,54 @@ class UserResource(Resource):
         (accountmail.sweep_before_reading, review T3)."""
         accountmail.sweep_before_reading()
         return super().list_queryset(request)
+
+    @classmethod
+    def list_rows(cls, view, objects, context):
+        """Each person: the username (the edit page) and Platform admin, the name, address and roles, Active or Inactive,
+        where they stand with their invitation (its words: core/templatetags/accounts.py) and when they last signed in;
+        Send invitation (again) posts at once, as the classic row's button does."""
+        from .formprops import when
+        from .templatetags.accounts import said
+
+        def invitation(person):
+            standing = accountmail.standing(person)
+            words = said(standing)
+            # a chip draws no text beside it (ListPage Cell): the sentence is its line then
+            if words['chip']:
+                return L.cell(chip=L.chip('critical', words['chip']), sub=[words['text']]), standing
+            return L.cell(words['text']), standing
+
+        def actions(person, standing):
+            found = []
+            if standing.can_send and context.get('can_change'):
+                found.append(L.post(reverse('core:user_invite', args=[person.pk]),
+                                    gettext('Send invitation again') if standing.mail else gettext('Send invitation'),
+                                    'send', labelled=True))
+            if context.get('can_change'):
+                found.append(L.link(view.url('edit', person.pk), gettext('Edit %(name)s') % {'name': person.username},
+                                    'pencil'))
+            return found
+
+        rows = []
+        for person in objects:
+            said_cell, standing = invitation(person)
+            rows.append(L.row(person.pk, {
+                'username': L.cell(person.username, href=view.url('edit', person.pk) if context.get('can_change') else None,
+                                     strong=True, chips=[L.chip('accent', gettext('Platform admin'))] if person.is_superuser else ()),
+                'name': L.cell(person.get_full_name()),
+                'email': L.cell(person.email),
+                'roles': L.cell(', '.join(str(group) for group in person.groups.all())),
+                'status': L.cell(chip=L.chip('ok', gettext('Active')) if person.is_active
+                                  else L.chip('neutral', gettext('Inactive'))),
+                'invitation': said_cell,
+                'signed_in': L.cell(when(person.last_login) if person.last_login else gettext('Never')),
+            }, actions(person, standing)))
+        return {
+            'columns': [L.column('username', _('Username')), L.column('name', _('Name')), L.column('email', _('Email')),
+                        L.column('roles', _('Roles')), L.column('status', _('Status')),
+                        L.column('invitation', _('Invitation')), L.column('signed_in', _('Last sign-in'))],
+            'rows': rows,
+        }
 
     @classmethod
     def routes(cls, mount=None):

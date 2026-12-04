@@ -613,6 +613,7 @@
       },
       "tests": [
         "core/tests_formprops.py",
+        "core/tests_newlook_lists.py",
         "core/tests_platform.py",
         "core/tests_workspaces.py",
         "alarms/tests/test_cross_review.py",
@@ -1766,6 +1767,7 @@
       },
       "tests": [
         "core/tests_newlook_coverage.py",
+        "core/tests_newlook_lists.py",
         "core/tests_workspaces.py",
         "experiments/tests/test_review.py",
         "alarms/tests/__init__.py",
@@ -2229,6 +2231,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_newlook_lists.py",
         "core/tests_platform.py",
         "core/tests_workspaces.py",
         "alarms/tests/test_alarms.py",
@@ -3106,6 +3109,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_newlook_lists.py",
         "alarms/tests/test_deadman.py",
         "alarms/tests/test_outbox.py",
         "alarms/tests/test_review_fixes.py",
@@ -3378,6 +3382,8 @@
         "core/test_world.py",
         "core/tests_data_access.py",
         "core/tests_matrix_notes.py",
+        "core/tests_newlook_lists.py",
+        "core/tests_newlook_reads.py",
         "core/tests_ui_look.py",
         "core/tests_workspaces.py",
         "farm/tests/test_company_overview.py",
@@ -3850,6 +3856,7 @@
         "core/tests_account_mail_worker.py",
         "core/tests_already.py",
         "core/tests_crud_mount.py",
+        "core/tests_e2e_story.py",
         "core/tests_entry_key.py",
         "core/tests_erasure.py",
         "core/tests_formprops.py",
@@ -5107,7 +5114,9 @@
       },
       "tests": [
         "core/testing.py",
+        "core/tests_e2e_story.py",
         "core/tests_kept_rows.py",
+        "core/tests_newlook_reads.py",
         "core/tests_platform.py",
         "core/tests_rev.py",
         "core/tests_simple_db.py",
@@ -6766,6 +6775,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_e2e_story.py",
         "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_access.py",
@@ -8579,6 +8589,7 @@
         "core/test_world.py",
         "core/tests_entry_key.py",
         "core/tests_formpanels.py",
+        "core/tests_newlook_reads.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
         "inventory/tests/test_feed_plan.py",
@@ -17396,6 +17407,7 @@
         "core/tests_design_shell.py",
         "core/tests_entry_key.py",
         "core/tests_formpayload.py",
+        "core/tests_newlook_reads.py",
         "core/tests_query_pages.py",
         "core/tests_rev.py",
         "core/tests_ui_look.py",
@@ -19131,6 +19143,7 @@
         "core/tests_crud_mount.py",
         "core/tests_deletepayload.py",
         "core/tests_design_shell.py",
+        "core/tests_e2e_story.py",
         "core/tests_entry_key.py",
         "core/tests_erasure.py",
         "core/tests_formpanels.py",
@@ -28849,6 +28862,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_e2e_story.py",
         "core/tests_workspaces.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
@@ -29222,7 +29236,9 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_e2e_story.py",
         "core/tests_newlook_coverage.py",
+        "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
         "farm/tests/test_restore.py",
         "hr/tests/helpers_people.py",
@@ -29519,6 +29535,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_e2e_story.py",
         "core/tests_workspaces.py",
         "hr/tests/test_boundary.py",
         "hr/tests/test_leave.py",
@@ -29932,7 +29949,9 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_e2e_story.py",
         "core/tests_newlook_coverage.py",
+        "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
         "hr/tests/test_after_create.py",
         "hr/tests/test_attendance.py",
@@ -30264,7 +30283,9 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_e2e_story.py",
         "core/tests_newlook_coverage.py",
+        "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
@@ -30644,6 +30665,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_e2e_story.py",
         "core/tests_workspaces.py",
         "hr/tests/helpers_people.py",
         "hr/tests/test_boundary.py",
@@ -30948,6 +30970,7 @@
       },
       "tests": [
         "core/tests_data_access.py",
+        "core/tests_e2e_story.py",
         "farm/tests/test_systems.py",
         "hr/tests/helpers_people.py",
         "hr/tests/test_attendance.py",
@@ -31679,6 +31702,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_e2e_story.py",
         "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "farm/tests/test_restore.py",
@@ -32075,6 +32099,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_e2e_story.py",
         "core/tests_newlook_coverage.py",
         "core/tests_private_log.py",
         "core/tests_workspaces.py",
@@ -35044,6 +35069,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_escaping.py",
+        "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
         "knowledge/tests/test_documents.py",
         "knowledge/tests/test_entries.py",
@@ -35547,6 +35573,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
         "knowledge/tests/test_documents.py",
         "knowledge/tests/test_entries.py",
@@ -41257,6 +41284,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_newlook_reads.py",
         "core/tests_panel_next.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",

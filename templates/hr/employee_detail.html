@@ -1,11 +1,12 @@
 {% extends "crud/detail.html" %}
-{% load i18n %}
+{% load i18n readpage %}
 {% comment %} One person as a team lead reads them (hr.resources.EmployeeResource.detail_extras): who they are, their
-   employment and where they have worked. Nothing about pay, contact details or identity numbers: HR does not hold any.{% endcomment %}
+   employment and where they have worked. Nothing about pay, contact details or identity numbers: HR does not hold any.
+   Its parts are plates in the new look (core/templatetags/readpage.py).{% endcomment %}
 {% block title %}{{ object.full_name }}{% endblock %}
 {% block heading %}{{ object.full_name }}{% endblock %}
 {% block details %}
-<section class="detail-section">
+{% plate %}
   <dl class="facts">
     <div><dt>{% trans "Employee number" %}</dt><dd>{{ object.employee_number }}</dd></div>
     <div><dt>{% trans "Employment type" %}</dt><dd>{{ object.get_employment_type_display }}</dd></div>
@@ -13,10 +14,9 @@
     <div><dt>{% trans "Joined on" %}</dt><dd>{{ object.joined_on|date:"DATE_FORMAT" }}</dd></div>
     <div><dt>{% trans "Left on" %}</dt><dd>{% if object.left_on %}{{ object.left_on|date:"DATE_FORMAT" }}{% else %}–{% endif %}</dd></div>
   </dl>
-</section>
-<section class="detail-section">
-  <h2 class="section-title">{% trans "Placements" %}</h2>
-  <div class="table-wrap">
+{% endplate %}
+{% trans "Placements" as part %}{% plate part %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Placements, scrolls sideways" %}">
     <table class="data-table">
       <thead><tr><th scope="col">{% trans "Department" %}</th><th scope="col">{% trans "Title" %}</th><th scope="col">{% trans "From" %}</th><th scope="col">{% trans "Until" %}</th></tr></thead>
       <tbody>
@@ -28,5 +28,5 @@
       </tbody>
     </table>
   </div>
-</section>
+{% endplate %}
 {% endblock %}

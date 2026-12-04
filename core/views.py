@@ -93,7 +93,10 @@ def activity_log(request):
     sealing.note_reads([entry.entity_id for entry in page], 'core:activity_log')
     query = request.GET.copy()
     query.pop('page', None)
-    return render(request, 'core/activity_log.html', {
+    from . import ui
+    query.pop(ui.PARAM, None)       # the look is the cookie's: a page link keeps the filters, not a look asked once
+    # the new look's page draws the same entries, filters and pager (core/activity_log_next.html)
+    return render(request, 'core/activity_log_next.html' if ui.is_next(request) else 'core/activity_log.html', {
         'page': page,
         'filters': filters,
         'query': query.urlencode(),
@@ -103,3 +106,26 @@ def activity_log(request):
         'actions': AuditLog.Action.choices,
         'severities': AuditLog.Severity.choices,
     })
+
+
+def server_error(request):
+    """The page of a request that broke (config.urls.handler500), as Django's own server_error draws it: 500.html with a
+    plain context, never the request's context processors, the person or the database, which may be what broke. Only
+    the look and the theme are read, from the address and the cookies (core.ui.is_next, core.theme.chosen), so the page is
+    drawn in the person's look before and after the default look changes; whatever reading them raises leaves the classic
+    look. With no template to draw (a broken deployment), the plain words Django's own handler answers (COVERAGE.md C6;
+    review 1, N2 and N3)."""
+    from django.http import HttpResponseServerError
+    from django.template import TemplateDoesNotExist, loader
+
+    from . import theme, ui
+    try:
+        next_look = ui.is_next(request)
+        shade = theme.chosen(request) if next_look else ''
+    except Exception:  # noqa: BLE001  a page that broke must still be said
+        next_look, shade = False, ''
+    try:
+        template = loader.get_template('500.html')
+    except TemplateDoesNotExist:
+        return HttpResponseServerError('<h1>Server Error (500)</h1>', content_type='text/html')
+    return HttpResponseServerError(template.render({'UI_NEXT': next_look, 'THEME': shade}))

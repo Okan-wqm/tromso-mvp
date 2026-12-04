@@ -95,12 +95,14 @@ class TeamListNextTests(PeopleTestCase):
     def test_a_tab_without_its_new_list_keeps_the_classic_list(self):
         from django.contrib.auth import get_user_model
 
-        from alarms.resources import ParameterDeadbandResource
-        self.assertIsNone(ParameterDeadbandResource.list_rows)
+        # Platform settings, the one tab left without list_rows: its own list template (a one-record facts page, drawn
+        # as plates in the new look by the template itself), never the list island
+        from core.resources import PlatformSettingsResource
+        self.assertIsNone(PlatformSettingsResource.list_rows)
         self.client.force_login(get_user_model().objects.create_superuser('lister', 'lister@example.com', 'x'))
-        page = self.client.get(reverse('alarms:parameterdeadband_list'), {'ui': 'next'}).content.decode()
+        page = self.client.get(reverse('core:platformsettings_list'), {'ui': 'next'}).content.decode()
         self.assertIsNone(props_of(page))
-        self.assertIn('class="data-table"', page)
+        self.assertIn('Correction window (days)', page)
 
 
 class ListPropsTests(PeopleTestCase):

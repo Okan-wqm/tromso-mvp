@@ -116,3 +116,11 @@
 
 /* The sign-in pages' one action fills the panel's width (the button itself is ds.css's primary). */
 .panel-inner .button { display: flex; width: 100%; min-height: var(--control-h-coarse); margin-top: var(--space-2); }
+
+/* The new look (data-ui="next", COVERAGE.md C5): the form on a plate as tall as its content, never stretched down the
+   panel; the left side is the theme's rail (its ground, its gradient and its ink) instead of the trout skin's fixed
+   Fjord colours, so the frame follows the chosen theme as the console's rail does. */
+[data-ui="next"] .panel-inner.ui-plate { align-self: auto; }
+[data-ui="next"] .skin { background: var(--gradient-rail); background-color: var(--surface-rail); box-shadow: var(--stripe-rail); }
+[data-ui="next"] .skin::before { display: none; }
+[data-ui="next"] .skin-note { color: var(--text-on-rail); }

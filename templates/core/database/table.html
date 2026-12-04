@@ -1,6 +1,6 @@
 {% extends "app_base.html" %}
 {% load i18n %}
-{# One table of the database viewer (core.dbview.browse): its rows on the Data tab and what the database says about it on the Structure tab. #}
+{# One table of the database viewer (core.dbview.browse): its rows on the Data tab and what the database says about it on the Structure tab; in the new look each tab's panel a plate (COVERAGE.md C3). #}
 {% block title %}{{ table.name }} · {% trans "Database" %}{% endblock %}
 {% block eyebrow %}{% trans "Administration" %} · <a href="{% url 'core:database' %}">{% trans "Database" %}</a>{% endblock %}
 {% block heading %}<span class="mono">{{ table.name }}</span>{% endblock %}
@@ -15,13 +15,15 @@
   <button type="button" role="tab" class="ui-tab" data-tab="structure">{% trans "Structure" %}</button>
 </div>
 
-<section class="tab-panel tab-panel-wide" role="tabpanel" data-panel="data">
-  <h3 class="panel-title">{% trans "Data" %}</h3>
+<section class="tab-panel tab-panel-wide{% if UI_NEXT %} ui-plate{% endif %}" role="tabpanel" data-panel="data">
+  {% if UI_NEXT %}<div class="ui-plate-head"><h2>{% trans "Data" %}</h2></div><div class="ui-plate-body">{% else %}<h3 class="panel-title">{% trans "Data" %}</h3>{% endif %}
   {% include "core/database/_grid.html" %}
+  {% if UI_NEXT %}</div>{% endif %}
 </section>
 
-<section class="tab-panel tab-panel-wide" role="tabpanel" data-panel="structure">
-  <h3 class="panel-title">{% trans "Structure" %}</h3>
+<section class="tab-panel tab-panel-wide{% if UI_NEXT %} ui-plate{% endif %}" role="tabpanel" data-panel="structure">
+  {% if UI_NEXT %}<div class="ui-plate-head"><h2>{% trans "Structure" %}</h2></div><div class="ui-plate-body">{% else %}<h3 class="panel-title">{% trans "Structure" %}</h3>{% endif %}
   {% include "core/database/_structure.html" %}
+  {% if UI_NEXT %}</div>{% endif %}
 </section>
 {% endblock %}

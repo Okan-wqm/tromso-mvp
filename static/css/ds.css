@@ -485,6 +485,10 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
 .ui-table :is(th, td).ui-actions { position: sticky; right: 0; padding-top: var(--space-1); padding-bottom: var(--space-1); background: var(--plate, var(--surface-sheet)); box-shadow: -1px 0 0 var(--line-hair); vertical-align: middle; }
 .ui-table thead th.ui-actions { background: var(--surface-sunken); }
 .ui-table .ui-actions { width: 1%; white-space: nowrap; }
+/* On a phone a row's actions scroll with their row: kept at the frame's right edge, a column of labelled actions (Growth
+   plan, Plan harvest, Delete) covered most of every row at 390 px and hid its name (COVERAGE.md backlog;
+   frontend/test/listactions.browser.test.ts). From 640 px they stay at the edge while a wide table scrolls. */
+@media (max-width: 639px) { .ui-table :is(th, td).ui-actions { position: static; box-shadow: none; } }
 .ui-table-foot { padding: 6px var(--cell-px, var(--space-3)); border-top: 1px solid var(--line-hair); color: var(--text-3); font-size: var(--fs-caption); }
 /* A list of rows in a form (the design's drawer rows: a record's row list, a feeding table, a design's groups): one size for
    every such list. The table's head, a cell a space-1 round, every field --control-h-row high, a box --icon-inline, the add
@@ -528,6 +532,8 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
 .ui-plate-link:hover { text-decoration: underline; }
 .ui-plate-body { padding: var(--cell-py, var(--space-3)) var(--cell-px, var(--space-4)) var(--space-4); }
 .ui-plate > .ui-notice { border-bottom: 1px solid var(--line-hair); }
+/* a notice among a plate's other content (a read page's part: core/templatetags/readpage.py) stands apart from them */
+.ui-plate-body > .ui-notice:not(:first-child), .ui-plate-body > .ui-notice + * { margin-top: var(--space-3); }
 
 /* ======================================================================================================== Tile ===
    ui-tile: one figure people read at a glance (a metric card), in a ui-tiles grid inside a plate: label (13/600, text-2),
@@ -726,6 +732,16 @@ a.ui-chart-mark { cursor: pointer; }
 .ui-audit-record { color: var(--text-2); }
 .ui-audit-who { margin-left: auto; color: var(--text-3); font-size: var(--fs-small); white-space: nowrap; }
 .ui-audit-who strong { color: var(--text-2); }
+/* An entry's changes: each field's name, then its old value struck and its new one, on one line where they fit (the record
+   form's History and the Activity log in the new look) */
+.ui-changes { display: grid; gap: 2px; margin: 0; font-size: var(--fs-small); }
+.ui-changes > div { display: grid; grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr); gap: var(--space-3); }
+.ui-changes dt { color: var(--text-2); }
+.ui-changes dd { margin: 0; overflow-wrap: anywhere; }
+.ui-changes del { color: var(--text-3); }
+/* a new value is a value, not a link: plain and bold, as the classic log draws it (review 1, R1-5) */
+.ui-changes ins { text-decoration: none; font-weight: 600; }
+@media (max-width: 639px) { .ui-changes > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 
 /* A field's required or optional mark after its label, in words (the design's caption type). */
 .ui-field-mark { margin-left: var(--space-1); color: var(--text-3); font-size: var(--fs-caption); font-weight: 400; }

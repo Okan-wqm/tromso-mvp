@@ -46,3 +46,6 @@ urlpatterns = [
     path('', include('core.urls')),
     path('admin/', admin.site.urls),
 ]
+
+# A request that broke is said in the person's look (core.views.server_error, 500.html).
+handler500 = 'core.views.server_error'

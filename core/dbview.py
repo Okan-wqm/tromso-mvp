@@ -12,7 +12,8 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_safe
 
-from . import database, sealing
+from . import database, listprops as L, sealing, ui
+from .crud import render_page
 from .models import AccessEvent
 from .dbgrid import DELETED_MODES, EXPORT_LIMIT, Grid
 
@@ -30,10 +31,47 @@ def shown_table(name):
 
 @platform_admin_only
 def overview(request):
-    return render(request, 'core/database/overview.html', {
-        'sections': [{'label': label, 'tables': [{'table': table, **table.counts()} for table in tables]}
-                     for label, tables in database.sections() if tables],
-    })
+    sections = [{'label': label, 'tables': [{'table': table, **table.counts()} for table in tables]}
+                for label, tables in database.sections() if tables]
+    if ui.is_next(request):
+        # the shared list page, a plate per section (core/database/overview.html's words)
+        return render_page(request, 'crud/list_next.html', {'title': _('Database'), 'group': _('Administration'),
+                                                            'props': overview_props(request, sections)})
+    return render(request, 'core/database/overview.html', {'sections': sections})
+
+
+def overview_props(request, sections):
+    """The tables in the new look (island `list-page`): a plate per section of the application, each table's name (its
+    page), what it holds, its rows (an estimate said so) and its deleted rows, as the classic page says them."""
+    def rows(entry):
+        if not entry['estimated']:
+            return L.cell(entry['rows'])
+        return L.cell(f"≈ {entry['rows']}", sub=[_('An estimate from the database’s statistics')])
+
+    def deleted(entry):
+        if entry['deleted']:
+            return L.cell(chip=L.chip('neutral', entry['deleted']))
+        return L.cell('0' if entry['deleted'] == 0 else '–')
+
+    table_rows, groups = [], []
+    for at, section in enumerate(sections):
+        keys = []
+        for entry in section['tables']:
+            table = entry['table']
+            keys.append(table.name)
+            table_rows.append(L.row(table.name, {
+                'table': L.cell(table.name, href=reverse('core:database_table', args=[table.name]), strong=True),
+                'holds': L.cell(table.description), 'rows': rows(entry), 'deleted': deleted(entry)}))
+        groups.append(L.group(f'section-{at}', section['label'], keys))
+    return L.page_props(
+        request, label=_('Database'),
+        columns=[L.column('table', _('Table')), L.column('holds', _('What it holds')),
+                 L.column('rows', _('Rows'), numeric=True), L.column('deleted', _('Deleted'), numeric=True)],
+        rows=table_rows, groups=groups,
+        notices=[L.notice('help', 'info', _('Every table the application stores, as it is in the database. Nothing here can '
+                                            'be changed. Deleted records are only marked as deleted, so they are still in '
+                                            'the tables and are counted here.'))],
+        empty=_('Nothing yet'))
 
 
 @platform_admin_only

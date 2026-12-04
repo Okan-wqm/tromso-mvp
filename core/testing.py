@@ -565,3 +565,55 @@ class DialogPages:
                 if language in keep:
                     kept(f'dialog-{key}-{language}', {'island': 'record-form', 'props': props})
         return first
+
+
+class LookPages:
+    """For the tests of a page brought into the new look (COVERAGE.md branch 3: the read pages, the admin lists, the auth
+    frame), mixed into a TestCase whose client is signed in (or not, for the auth pages): the classic page and the new
+    look's at an address, in a language, and the check every such test makes: the new page is on the new shell
+    (`data-ui="next"`), its <main> is drawn by an island or as plates (`island`: the island's name, else plates or the
+    empty state), opens no classic dialog, and says everything the classic page says (core.pagesays.unsaid, the clock held;
+    `ignore`: what it says another way, named by the caller); what it drew is kept for the browser test
+    (frontend/test/prodrest.pages.ts: `keep` the key, `base` the template whose style sheets it is served on, `whole` the
+    element of the page kept for a page that is not drawn in the console's <main>)."""
+
+    NEW_BODY = re.compile(r'class="(?:[^"]*\s)?ui-(?:plates|plate|empty)[\s"]')
+
+    def look_pages(self, url, query=None, language='en', status=200):
+        from core.language import save_account_language
+        user = getattr(self, 'signed_in', None)
+        if user is not None:
+            save_account_language(user, language)
+        self.client.cookies['django_language'] = language
+        old = self.client.get(url, {**(query or {}), 'ui': 'classic'})
+        new = self.client.get(url, {**(query or {}), 'ui': 'next'})
+        self.assertEqual((old.status_code, new.status_code), (status, status), url)
+        return old.content.decode(), new.content.decode()
+
+    def assert_page_says_all(self, url, query=None, language='en', island=None, keep=None, ignore=(), status=200,
+                             base='app_base.html', whole=None):
+        """The new look's page at `url` in `language`; its props (an island's) or its <main> (plates) returned."""
+        from core.island_props import keep as kept, props_of
+        from core.pagesays import unsaid
+        old, new = self.look_pages(url, query, language, status)
+        self.assertRegex(new, r'<html[^>]*\sdata-ui="next"', 'the new shell')
+        self.assertNotRegex(old, r'<html[^>]*\sdata-ui="next"', 'the classic page stays classic')
+        main = new[new.index('<main'):new.index('</main>') + len('</main>')]
+        self.assertIsNone(re.search(r'\sdata-modal[\s>=]', main), 'nothing opens the classic dialog')
+        if island:
+            props = props_of(new, island)
+            self.assertEqual(unsaid(old, props, new_html=new, ignore=ignore), [])
+            if keep:
+                kept(keep, {'island': island, 'props': props})
+            return props
+        self.assertRegex(main, self.NEW_BODY, 'drawn as plates or the empty state')
+        old_main = old[old.index('<main'):old.index('</main>')]
+        self.assertNotRegex(old_main, self.NEW_BODY, 'the classic page draws no plate')
+        self.assertEqual(unsaid(old, {}, new_html=new, ignore=ignore), [])
+        if keep:
+            if whole:
+                start = new.index(whole)
+                kept(keep, {'html': new[start:new.rindex('</body>')], 'base': base})
+            else:
+                kept(keep, {'html': main, 'base': base})
+        return main

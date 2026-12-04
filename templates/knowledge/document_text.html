@@ -1,7 +1,7 @@
 {% extends base_template %}
 {% load i18n %}
 {% comment %} The text read from a document's PDF, page by page (knowledge.views.document_text): what the library's
-   search finds and what the AI agents will read and cite.{% endcomment %}
+   search finds and what the AI agents will read and cite. In the new look each page is a plate.{% endcomment %}
 {% block title %}{% blocktrans trimmed with name=object %}Text of {{ name }}{% endblocktrans %}{% endblock %}
 {% block eyebrow %}{{ group }} · {{ title }}{% endblock %}
 {% block heading %}{{ object }}{% endblock %}
@@ -15,9 +15,10 @@
 </nav>
 <div class="prose-flow">
 {% for text_page in page.object_list %}
-<article class="page-text" id="page-{{ text_page.number }}">
-  <h2 class="section-title">{% blocktrans with page=text_page.number %}Page {{ page }}{% endblocktrans %}{% if text_page.label %} <span class="muted">{% blocktrans with label=text_page.label %}(printed as {{ label }}){% endblocktrans %}</span>{% endif %}</h2>
+<article class="page-text{% if UI_NEXT %} ui-plate{% endif %}" id="page-{{ text_page.number }}">
+  {% if UI_NEXT %}<div class="ui-plate-head">{% endif %}<h2 class="section-title">{% blocktrans with page=text_page.number %}Page {{ page }}{% endblocktrans %}{% if text_page.label %} <span class="muted">{% blocktrans with label=text_page.label %}(printed as {{ label }}){% endblocktrans %}</span>{% endif %}</h2>{% if UI_NEXT %}</div><div class="ui-plate-body">{% endif %}
   {% if text_page.text %}<div class="page-body">{{ text_page.text }}</div>{% else %}<p class="muted">{% trans "No text on this page." %}</p>{% endif %}
+  {% if UI_NEXT %}</div>{% endif %}
 </article>
 {% endfor %}
 </div>

@@ -1,0 +1,6 @@
+{% load i18n %}{% comment %} Above Alarm severity rules and Alarm deadbands in the new look (alarms.resources, list_above_next), drawn by
+   the server as the classic page draws them, never by the island, so they stay in sight if it fails: whether the alarms
+   are checked and sent ({% alarm_watch %}), each unusual setting (a warning) and what the ingest's future skew leaves of a
+   device clock ahead (a note). {% endcomment %}{% include "sensors/_alarm_watch.html" %}
+{% for line in advice %}<div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{{ line }}</div></div>{% endfor %}
+{% for line in notes %}<div class="ui-notice">{% include "icons/_icon.html" with name="info" %}<div class="ui-notice-body">{{ line }}</div></div>{% endfor %}

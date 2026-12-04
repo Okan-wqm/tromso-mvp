@@ -7345,10 +7345,13 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   with `core.listprops` helpers; `listprops.title` and `edit_delete` give the usual name link and Edit and Delete) and
   `list_filters` (selects and day boxes from the values `filter_list` returns); a tab without `list_rows` keeps its
   classic list in the new look. A row's title and its actions open the record's own page (the record form island), never
-  the classic dialog. Drawn now: the HR lists (Team, Departments, Attendance, Leave requests, Shifts, Holidays, Leave
+  the classic dialog. A row's actions stay at the table frame's right edge while a wide table scrolls; under 640 px they
+  scroll with their row, so labelled actions never cover a row's name on a phone (ds.css, Table;
+  `frontend/test/listactions.browser.test.ts`). Drawn now: the HR lists (Team, Departments, Attendance, Leave requests, Shifts, Holidays, Leave
   types), under both mounts; Production's Recurring tasks (the Tasks page's views as its link tabs), Questions for the
   authority and Experiments (its three views; the rows are the ones the list view read, so an experiment the classic
-  list does not show is not shown, and no field of it the classic list leaves out). Held: `hr/tests/test_list_next.py` (each list against its classic page on the test world in
+  list does not show is not shown, and no field of it the classic list leaves out), and Roles, Users, Library, Knowledge
+  entries and the three alarm settings lists (below). Held: `hr/tests/test_list_next.py` (each list against its classic page on the test world in
   three languages; the search, the filters and the pager are the address's); `frontend/islands/ui/ui.test.tsx` (the
   markup); `frontend/test/listpage.browser.test.ts` (the GET form sends what the server reads; CSP and axe in every theme
   at 1440 and 390) and `listpages.browser.test.ts` (every recorded list in three languages at both widths).
@@ -7384,7 +7387,7 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   plates around the classic fragments the poll renders again; the open conversation's list is bounded in its plate, so it
   opens at its newest message; on a phone one plate shows, as on the classic page). What opened a dialog on the classic
   page (an action, an edit, a delete, New message, Members, Leave channel, a read page's Edit and Delete) opens its own
-  page; still classic, outside this batch: an experiment's read and edit pages (Start, Release, Replace, Copy) and Feeding records. Urgent
+  page (an experiment's read page and its Start and Copy too, since the read pages below). Urgent
   and high priority are marked as chips, as the classic page marks them in colour. Held: `core/tests_panel_next.py` (each
   page, its views, tabs, kinds and the drawer, against the classic page on the test world in three languages; the
   Experiments list's rows say nothing the classic list does not; no style attribute, no dialog link, in the seven pages
@@ -7473,6 +7476,44 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   once" in a critical chip, a weekly lice average at or over the limit "Over the limit" in a critical chip. The words
   these builders share with the classic templates are `farm/words.py` constants (the templates say `{{ fw.name }}`, the
   builders `str(words.NAME)`; sentences with values in them are still the templates' msgids said again in Python).
+- **The read pages, the admin and knowledge lists, the sign-in frame and the error pages** (COVERAGE.md branch 3; the
+  classic pages unchanged behind `?ui=classic`).
+  - **A tab's read page** (`templates/crud/detail.html`: a library document, a knowledge entry, a report, a person and a
+    leave request under HR and under Production › Team, an experiment on each of its parts) is the page's `ui-plates`
+    grid: each part of the tab's template is a `{% plate title span=6|12 %}` (`core/templatetags/readpage.py`, the one
+    read-page component: the classic detail section it always was in the classic look, a plate with its head and body in
+    the new one), a notice a `{% notice tone %}` (the classic notice, or a `ui-notice` of its tone with its glyph); All …,
+    Delete and Edit stand in the page's head and open their own pages. The read pages of their own use the same tags: an
+    alarm (its facts with Acknowledge and Snooze, and its history, under the page's safety lines), a document's text (a
+    plate a page, in the prose measure) and Platform settings (a facts page, Edit the settings in the head).
+  - **Lists on the shared list page**: Roles, Users, Library, Knowledge entries, Alarm recipients, Alarm severity rules
+    and Alarm deadbands by their tabs' `list_rows` and `list_filters`, with the classic lists' search placeholders and
+    empty texts; Alarms and Alarm snoozes from `alarms/pages.py`, the Database overview from `core/dbview.py`
+    (`overview_props`, a plate per section of the application). A person's invitation is one sentence for both looks
+    (`core/templatetags/accounts.py` `said`; Send invitation is the row's POST action); a search's best page of a document
+    is said in its words, unmarked (the island draws text, not HTML). The safety lines stay the server's and stand first:
+    Alarms says whether the alarms are checked and sent, that nothing is sent while no transport is connected, the units
+    the strip counts and each flood above its list (`alarms/_list_above_next.html`), then the worker; the three alarm
+    settings lists keep `{% alarm_watch %}` above theirs, Alarm recipients its own notices too, severity rules and
+    deadbands their unusual values (`alarms/_rules_above_next.html`), so none of them waits for the island. An open alarm's row carries
+    its severity's edge. The Activity log is drawn by the server (`core/activity_log_next.html`): its filters as the list
+    page's toolbar with each filter's name visible above it (the two day boxes read alike), its entries as the design's audit block on a plate (`core/_audit_entries.html`, the markup the
+    record form's History draws; a change's name and old → new value on one line where they fit, `.ui-changes`); a
+    database table's Data and Structure panels are plates, and its wide tables (as a person's placements and an
+    experiment's replicates and tanks) are focusable regions named "…, scrolls sideways".
+  - **The sign-in frame** (`templates/auth_base.html`): in the new look (the address or the cookie, as on every page) it
+    writes `data-ui` and opens on the new look's theme, its form on a plate; sign-in, the four pages of a password reset,
+    a reset link that no longer works, and an error page signed out follow. Change password and its done page are
+    plates in the shell.
+  - **The error pages**: 403 and 404 say why as the pattern's empty state (`_error_body.html`). A broken page is answered by
+    `core.views.server_error` (`config.urls.handler500`): `500.html` with no context but the look and the theme, read from
+    the address and the cookies (`core.ui.is_next`, `core.theme.chosen`), so it is drawn in the person's look before and
+    after the default changes, and in the classic look when reading them fails; with no `500.html`, Django's plain words.
+  - Held: `core/tests_newlook_reads.py`, `core/tests_newlook_lists.py` and `core/tests_newlook_auth.py` (each page against
+    its classic page on the test world in three languages, no classic dialog, plates or the island; a read page's
+    template draws its parts as plates, never a classic section of its own), `core/tests_newlook_coverage.py` (the walk,
+    now also signed out through the sign-in frame) and `frontend/test/prodrest.pages.ts` (`read-*`, `admin-*`, `auth-*`
+    at 1440 and 390: CSP, axe, 4.5:1, no sideways scroll, the screenshots).
 - **The dialogs in the new look** (`core/dialogs.py`, one mechanism for every app): a dialog that is not a tab's form
   is opened as a page in the new look and drawn by the record-form island from the same form, view, address and context
   (`core.formprops.dialog_props`: the dialog's submit word, its intro blocks before the fields, a Void as the danger
@@ -8754,6 +8795,21 @@ in one test also stopped the run's clock, and that worker went on without its mi
 refuses it). Two tests are left out of the check, each by its exact id and with why
 (`core.testing.MIDNIGHT_EXEMPT`, which may only shrink: `MIDNIGHT_EXEMPT_MOST`): the two that run makemigrations, which
 reads migration files that name `django.utils.timezone.now` as a value, under the check a mock it cannot deconstruct.
+
+### The behaviour catalogue and the end-to-end story
+
+`docs/behaviour/NN-<chapter>.md` is the behaviour catalogue (owner, 27.11.2026), one file per chapter in the farm's own
+order (0 sign-in and members, 1 the company, roles and people, 2 sites and units, ... 12 reports and the rest): every
+page and action, every rule and computed number, who may do it, what it logs, both looks and the three languages, each
+claim with the file and line it was read from, and a GAPS list with a severity per gap. Its executable half is the story
+(`core/tests_e2e_story.py`): one farm's life walked through the real pages (the test client's real POSTs; at least one form a
+chapter read off the rendered page with its hidden fields, `form_on`; the few rows made directly, for a refusal to look at
+or a number no page shows, named where they are) on a fresh database, chapter by chapter, every number worked out by
+hand beside its assertion, on a clock of its own (`Story.travel`: each walk starts at a fixed Wednesday, and a step that
+says a time moves the clock there first, as later chapters move it by days and months) so the days the rules count are
+the same on every run and the midnight check leaves it alone. `Story(test).through(n)` walks chapters 0 to n: a chapter's test walks the chapters below
+it first, so it stands on what they really leave behind. A new chapter adds its `chapter_NN` method and a test module
+that walks `through(NN)` (chapters 0 and 1: `core/tests_e2e_ch00_01.py`, with both looks and three languages).
 
 ## CI and dependency updates
 

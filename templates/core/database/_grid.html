@@ -28,7 +28,7 @@
   <button type="submit" class="button button-ghost" title="{% blocktrans trimmed with limit=export_limit %}Download the rows below as CSV, up to {{ limit }} rows{% endblocktrans %}">{% include "icons/_icon.html" with name="download" %}{% trans "Export CSV" %}</button>
 </form>
 
-<div class="table-wrap grid-wrap">
+<div class="table-wrap grid-wrap" tabindex="0" role="region" aria-label="{% trans "Rows of the table, scrolls sideways" %}">
   <table class="data-table data-grid">
     <thead>
       <tr class="grid-head">

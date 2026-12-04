@@ -1,5 +1,8 @@
 {% load assets i18n %}<!doctype html>
-<html lang="{{ LANGUAGE_CODE }}" data-theme="{{ THEME|default:"fjord" }}">
+{% comment %} The frame of the pages a person reads before signing in (sign-in, password reset; an error page signed out:
+   core.navigation.page_base). In the new look (core/ui.py: the address or the cookie, as on every page) it is drawn in
+   the new look's tokens and theme (Industry unless chosen: core/theme.py), the form on a plate (COVERAGE.md C5). {% endcomment %}
+<html lang="{{ LANGUAGE_CODE }}" data-theme="{{ THEME|default:"fjord" }}"{% if UI_NEXT %} data-ui="next"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,9 +23,9 @@
     </aside>
     <main class="panel">
       {% include "_language_switcher.html" %}
-      <div class="panel-inner">
+      <div class="panel-inner{% if UI_NEXT %} ui-plate{% endif %}">{% if UI_NEXT %}<div class="ui-plate-body">{% endif %}
         {% block content %}{% endblock %}
-      </div>
+      {% if UI_NEXT %}</div>{% endif %}</div>
     </main>
   </div>
   <script type="module" src="{% asset 'js/auth.js' %}"></script>

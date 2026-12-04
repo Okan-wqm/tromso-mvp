@@ -22,7 +22,7 @@ from core.crud import render_page
 from core.dbgrid import PAGE_SIZE
 from farm.stock.views import VIEW as MONITORING          # the monitoring wall's right: its live notice
 
-from . import floods, read, services, watch
+from . import floods, pages, read, services, watch
 from .templatetags.alarm_watch import notice
 from .rules import current as current_rules
 from .models import Alarm, AlarmShelve
@@ -64,11 +64,16 @@ def alarm_list(request):
     state = request.GET.get('state', 'open')
     state = state if state in STATES else 'open'
     page = Paginator(read.listing(state), PAGE_SIZE).get_page(request.GET.get('page'))
-    return render_page(request, 'alarms/alarm_list.html', _context(page=page, alarms=page.object_list, state=state,
-                                                                   pager_query=f'state={state}',
-                                                                   units_note=units_note(request.user),
-                                                                   floods=floods.open_floods(current_rules()),
-                                                                   worker=watch.state(), timings=settings.ALARM_WORKER))
+    context = _context(page=page, alarms=page.object_list, state=state, pager_query=f'state={state}',
+                       units_note=units_note(request.user), floods=floods.open_floods(current_rules()),
+                       worker=watch.state(), timings=settings.ALARM_WORKER)
+    from core import ui
+    if ui.is_next(request):
+        # the shared list page (alarms/pages.py), its safety lines first and the server's (alarms/_list_above_next.html)
+        return render_page(request, 'crud/list_next.html', {
+            **context, 'group': context['eyebrow'], 'list_above': 'alarms/_list_above_next.html',
+            'props': pages.alarm_list_props(request, page, state, context['title'])})
+    return render_page(request, 'alarms/alarm_list.html', context)
 
 
 @permission_required(READ, raise_exception=True)
@@ -159,10 +164,16 @@ def alarm_snoozes(request):
     place = navigation.place(SNOOZES)
     rows = AlarmShelve.objects.select_related('alarm', 'alarm__site', 'user', 'end', 'end__user')
     page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get('page'))
-    in_force = read.snoozes([row.alarm_id for row in page.object_list], timezone.now())
+    in_force = {row.pk for row in read.snoozes([row.alarm_id for row in page.object_list], timezone.now()).values()}
+    from core import ui
+    if ui.is_next(request):
+        # the shared list page (alarms/pages.py), under the classic page's {% alarm_watch %}, drawn by the server
+        return render_page(request, 'crud/list_next.html', {
+            'title': place.entry.label, 'group': place.heading, 'list_above': 'sensors/_alarm_watch.html',
+            'props': pages.snoozes_props(request, page, in_force, place.entry.label)})
     return render_page(request, 'alarms/alarm_snoozes.html', {
         'title': place.entry.label, 'eyebrow': place.heading, 'page': page, 'snoozes': page.object_list,
-        'in_force': {row.pk for row in in_force.values()}})
+        'in_force': in_force})
 
 
 @permission_required(MONITORING, raise_exception=True)

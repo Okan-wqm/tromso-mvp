@@ -38,8 +38,12 @@ class FarmStoryTests(StartedClock, TestCase):
         self.assertEqual(sorted(unit.code for unit in classic.context['objects']), ['TC-01', 'TD-01', 'TP-01', 'TT-01'])
         new = admin.get(units, {'ui': 'next'})
         self.assertTemplateUsed(new, 'crud/list_next.html')
-        rows = [row['cells'] for row in new.context['props']['table']['rows']]
-        self.assertEqual(len(rows), 4)
+        rows = {row['cells']['unit']['sub'][0]: row['cells'] for row in new.context['props']['table']['rows']}
+        self.assertEqual(sorted(rows), ['TC-01', 'TD-01', 'TP-01', 'TT-01'])
+        # TT-01's computed values as the list writes them (floatformat -2g): 18.850 → 18.85, 15.080 → 15.08, 754.00 → 754
+        tt = rows['TT-01']
+        self.assertEqual((tt['volume']['text'], tt['water_volume']['text'], tt['biomass']['text']),
+                         ('18.85', '15.08', '754'))
         equipment = admin.get(reverse('farm:equipment_list'), {'ui': 'next'})
         # a part is listed under its parent and says whose part it is
         subs = sorted(row['cells']['equipment']['sub'][0] for row in equipment.context['props']['table']['rows'])

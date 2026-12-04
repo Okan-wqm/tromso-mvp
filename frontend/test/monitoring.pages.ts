@@ -194,6 +194,8 @@ function uncut(tab: Page): Promise<string[]> {
       for (const node of Array.from(card.querySelectorAll<HTMLElement>(
         'h3, .monitor-state-word, dd b, [data-old], dt .monitor-beside, .monitor-figure, .monitor-bound, .monitor-card-fish'))) {
         if (!node.offsetParent) continue;
+        // (a value's row for a screen reader only: the design's Big card shows that value in its tile)
+        if (node.closest('[data-bound], .sr-only')) continue;
         // (the other unit and "old" give way WHOLE where a tile's label cannot hold them beside the parameter's name:
         // wrapped onto the line the label hides, never cut; REVIEW-FINAL-4 F4-5), but never an other unit that carries
         // the tile's alert (its shape stands before the name): "old" gives way before it (REVIEW-FINAL-5 F5-1)

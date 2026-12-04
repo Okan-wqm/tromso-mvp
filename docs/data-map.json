@@ -3856,6 +3856,7 @@
         "core/tests_account_mail_worker.py",
         "core/tests_already.py",
         "core/tests_crud_mount.py",
+        "core/tests_e2e_story.py",
         "core/tests_entry_key.py",
         "core/tests_erasure.py",
         "core/tests_formprops.py",
@@ -5033,6 +5034,7 @@
       },
       "tests": [
         "core/testing.py",
+        "core/tests_e2e_story.py",
         "core/tests_kept_rows.py",
         "core/tests_newlook_reads.py",
         "core/tests_platform.py",
@@ -6690,6 +6692,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_e2e_story.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_change_token.py",
@@ -19023,6 +19026,7 @@
         "core/tests_crud_mount.py",
         "core/tests_deletepayload.py",
         "core/tests_design_shell.py",
+        "core/tests_e2e_story.py",
         "core/tests_entry_key.py",
         "core/tests_erasure.py",
         "core/tests_formpanels.py",
@@ -28714,6 +28718,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_e2e_story.py",
         "core/tests_workspaces.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
@@ -29087,6 +29092,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_e2e_story.py",
         "core/tests_newlook_coverage.py",
         "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
@@ -29385,6 +29391,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_e2e_story.py",
         "core/tests_workspaces.py",
         "hr/tests/test_boundary.py",
         "hr/tests/test_leave.py",
@@ -29798,6 +29805,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_e2e_story.py",
         "core/tests_newlook_coverage.py",
         "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
@@ -30131,6 +30139,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_e2e_story.py",
         "core/tests_newlook_coverage.py",
         "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
@@ -30512,6 +30521,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_e2e_story.py",
         "core/tests_workspaces.py",
         "hr/tests/helpers_people.py",
         "hr/tests/test_boundary.py",
@@ -30816,6 +30826,7 @@
       },
       "tests": [
         "core/tests_data_access.py",
+        "core/tests_e2e_story.py",
         "farm/tests/test_systems.py",
         "hr/tests/helpers_people.py",
         "hr/tests/test_attendance.py",
@@ -31547,6 +31558,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_e2e_story.py",
         "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "farm/tests/test_restore.py",
@@ -31943,6 +31955,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_e2e_story.py",
         "core/tests_newlook_coverage.py",
         "core/tests_private_log.py",
         "core/tests_workspaces.py",

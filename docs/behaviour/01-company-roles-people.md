@@ -14,7 +14,7 @@ views served under two mounts, the rows split by where a person is placed, hr/sc
 
 | Page (address) | Actions | Right (role matrix area, config/access.py) | Code |
 |---|---|---|---|
-| Platform settings (`/administration/platform-settings/`) | read, edit (one row, never added or deleted) | Platform settings: Read, Edit (config/access.py:176-179) | core/resources.py:153-172, core/forms.py:151-216, core/models.py:390-460 |
+| Platform settings (`/administration/platform-settings/`) | read, edit (one row, never added or deleted) | Platform settings: Read, Edit (config/access.py:176-179) | core/resources.py:153-172, core/forms.py:151-221, core/models.py:391-465 |
 | Roles, Users | chapter 0 | platform admin only | core/resources.py:19-150 |
 | Activity log (`/activity/`) | read, filter by text, person, record type, action, severity, dates; 50 a page | Activity log: Read (config/access.py:183) | core/views.py:67-105 |
 | Departments (`/hr/departments/`) | list (tree order, head count today), search, status filter, create, edit, delete; restore in the admin | Departments: Read, Create, Edit, Delete (config/access.py:99) | hr/resources/department.py:13-72, hr/forms/office_department.py, hr/models/office_department.py |
@@ -39,10 +39,10 @@ platform admin only: `core.browse_database` is in no area, config/navigation.py:
 - **The company's name and time zone are not on any page**: `COMPANY_NAME` and `COMPANY_TIME_ZONE` come from the
   server's environment (config/settings.py:234-236, 408-411) "until the platform owner's settings hold it"
   (GAPS 1-G1). The rail's foot and the mails say the name.
-- **Platform settings** (one row, a database check keeps it one, core/models.py:390-460): correction window (days,
+- **Platform settings** (one row, a database check keeps it one, core/models.py:391-465): correction window (days,
   1-3650, 31), a second person approves a withdrawal acknowledgement (fails closed: the approval is not built,
   core/forms.py:179-182), an unknown withdrawal end holds for (days, 1-3650, 180), clock tolerance (s, 0-3600, 300),
-  plan horizon (days, 7-3650, 730), days planned in one go on the shift schedule (1-5000, 500), and four degree-day
+  plan horizon (days, 7-3650, 730), the default temperature a ration is read at (0-40 °C, 10.0; core/forms.py:200-204), days planned in one go on the shift schedule (1-5000, 500), and four degree-day
   rules. Read once per request through `core.platform` (core/middleware.py:23-35, core/platform.py:24-100). A change goes
   through the withdrawal guard, which asks before it frees fish held today (core/resources.py:165-172).
   Walked: 31 → 45 (logged `[31, 45]`), then a stale form refused (step 1.1).

@@ -176,7 +176,7 @@ function uncut(tab: Page): Promise<string[]> {
       const box = card.getBoundingClientRect();
       // (a Big card of a stocked unit is as tall as the tallest of its ROW, its rows each as high as their own cards;
       // an empty unit's Big card takes its own height: review H2, the coordinator's item 4)
-      const fill = card.hasAttribute('data-fill');
+      const fill = card.hasAttribute('data-fill') || card.hasAttribute('data-big');
       // (on a grid that mixes kinds of card, the cards that flow of a row one size: review 2, N8)
       const mixed = Boolean(card.parentElement?.querySelector(':scope > .is-fit'));
       const kind = fill ? (card.dataset.state === 'empty' ? '' : `a row of Big cards at ${Math.round(box.top)}`)
@@ -267,20 +267,25 @@ function bigCards(tab: Page, root = '.monitor-grid', design = true): Promise<str
       a.width > 0 && b.width > 0 && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
     const colour = (value: string): string => { const probe = document.createElement('i'); probe.style.color = value; document.body.append(probe); const found = getComputedStyle(probe).color; probe.remove(); return found; };
     const sheet = colour('var(--surface-sheet)');
-    const cards = Array.from(document.querySelectorAll<HTMLElement>(`${selector} .monitor-card.is-fit[data-fill]`));
+    // (the fitted Big card, on a wall and in the pane; the design's Big card, the new look's on the desk: the owner's
+    // decision of 2026-12-04, templates/monitoring/_card_big.html)
+    const cards = Array.from(document.querySelectorAll<HTMLElement>(`${selector} .monitor-card:is(.is-fit[data-fill], .is-big)`));
     if (!cards.length) wrong.push('no Big card');
     for (const card of cards) {
       const code = card.querySelector('h3')?.textContent?.trim() ?? '?';
       const frame = card.getBoundingClientRect();
       if (!frame.height) continue;           // (a card on another page of a wall)
+      const big = card.classList.contains('is-big');
       const head = card.querySelector(':scope > .monitor-card-head');
       if (design && line(head, 'Bottom') < 1) wrong.push(`${code}: no hairline under the head`);
       const title = card.querySelector('h3 a')?.getBoundingClientRect();
-      for (const other of Array.from(head?.querySelectorAll<HTMLElement>('.monitor-card-state > *, .monitor-card-name > p') ?? [])) {
+      for (const other of Array.from(head?.querySelectorAll<HTMLElement>('.monitor-card-state > *, .monitor-card-name > p, .monitor-big-name') ?? [])) {
         if (title && other.offsetParent && meets(title, other.getBoundingClientRect())) wrong.push(`${code}: "${(other.textContent ?? '').trim().slice(0, 20)}" lies over the code`);
       }
       for (const tile of design ? Array.from(card.querySelectorAll<HTMLElement>('.w-value > dl')) : []) {
-        if (line(tile, 'Top') < 1 || line(tile, 'Right') < 1 || line(tile, 'Bottom') < 1) wrong.push(`${code}: a value that is not a tile`);
+        // (the design's Big card draws a tile's hairlines on its cell, the grid's: its line on the grid's left and top)
+        const cell = big ? tile.parentElement : tile;
+        if (line(cell, 'Right') < 1 || line(cell, 'Bottom') < 1 || (!big && line(tile, 'Top') < 1)) wrong.push(`${code}: a value that is not a tile`);
       }
       const chart = card.querySelector<SVGElement>('svg.monitor-chart-svg');
       if (chart) {
@@ -377,7 +382,10 @@ function bigCards(tab: Page, root = '.monitor-grid', design = true): Promise<str
       // a value another fresh value decided says so in sight, whole ("worst 5.00 · sample": the owner's decision of
       // 2026-11-29), and the chart's verdict line stays in sight while the chart gives way (REVIEW-FINAL-2 N3)
       for (const decided of Array.from(card.querySelectorAll<HTMLElement>('.monitor-decided-words'))) {
-        const tile = decided.closest('.w')?.getBoundingClientRect();
+        // (on the design's Big card a value's row is its tile, and the row of a value a tile already shows is for a
+        // screen reader only)
+        if (big && decided.closest('[data-bound]')) continue;
+        const tile = (big ? decided.closest('[role="row"], .w') : decided.closest('.w'))?.getBoundingClientRect();
         if (!decided.offsetParent || decided.scrollWidth > decided.clientWidth + 1 || (tile && !inside(decided, tile))) wrong.push(`${code}: "${(decided.textContent ?? '').trim()}" is not whole in its tile`);
       }
       const verdict = card.querySelector<HTMLElement>('.w-chart figcaption');
@@ -409,8 +417,10 @@ function bigCards(tab: Page, root = '.monitor-grid', design = true): Promise<str
       // (on the desk an empty unit's card is as tall as what it says, never a screen of blank: its foot at its bottom)
       if (basis && card.dataset.state === 'empty' && !card.closest('.monitor-dock') && !document.documentElement.hasAttribute('data-wall')
           && frame.bottom - basis.getBoundingClientRect().bottom > 40) wrong.push(`${code}: an empty unit's card ${Math.round(frame.bottom - basis.getBoundingClientRect().bottom)} px taller than what it says`);
-      const place = card.querySelector<HTMLElement>('.w-water_table');
-      for (const rows of Array.from(card.querySelectorAll<HTMLElement>('.w-water_table .monitor-rows'))) {
+      // (the design's Big card draws every value as a tile, past eight too, in its grid of values: the frames of its
+      // water are no boxes there, its checks are designBig's)
+      const place = big ? null : card.querySelector<HTMLElement>('.w-water_table');
+      for (const rows of big ? [] : Array.from(card.querySelectorAll<HTMLElement>('.w-water_table .monitor-rows'))) {
         const tiles = rows.hasAttribute('data-tiles');
         for (const table of Array.from(rows.querySelectorAll<HTMLElement>(':scope > [role="table"]'))) {
           const values = Array.from(table.querySelectorAll<HTMLElement>(':scope > [role="row"]')).filter((row) => row.querySelector('[role="rowheader"]'));
@@ -436,7 +446,7 @@ function bigCards(tab: Page, root = '.monitor-grid', design = true): Promise<str
           if (values.length > 1 && most < 2) wrong.push(`${code}: the water tiles stand one to a line`);
         }
       }
-      for (const rows of Array.from(card.querySelectorAll<HTMLElement>('.w-water_table .monitor-rows'))) {
+      for (const rows of big ? [] : Array.from(card.querySelectorAll<HTMLElement>('.w-water_table .monitor-rows'))) {
         const tables = Array.from(rows.querySelectorAll<HTMLElement>(':scope > [role="table"]'));
         tables.forEach((table, index) => {
           const own = table.getBoundingClientRect();
@@ -457,6 +467,65 @@ function bigCards(tab: Page, root = '.monitor-grid', design = true): Promise<str
     }
     return wrong;
   }, [root, design] as const);
+}
+
+/** The design's Big card on the desk (templates/monitoring/_card_big.html; the owner's decision of 2026-12-04, "the
+ *  monitoring cards follow the Claude Design design, Big included"): two cards to a row at 1440 px and one on a phone;
+ *  in each, the design's order (the head, the reasons, the chart, the pH window, the values, the boxes, the foot), each
+ *  part under the one before it; the values four to a line (two on a card narrower than 30 rem), every figure whole in
+ *  its tile, a value a tile already shows never a second tile. [] when every card is so. */
+function designBig(tab: Page): Promise<string[]> {
+  return tab.evaluate(() => {
+    const wrong: string[] = [];
+    const cards = Array.from(document.querySelectorAll<HTMLElement>('.monitor-grid > .monitor-card.is-big'));
+    if (!cards.length) return ['no design Big card'];
+    const stocked = cards.filter((card) => card.dataset.state !== 'empty');
+    const columns = new Set(stocked.map((card) => Math.round(card.getBoundingClientRect().left))).size;
+    if (innerWidth >= 1100 && innerWidth < 1600 && columns !== 2) wrong.push(`${columns} Big cards to a row at ${innerWidth} px`);
+    if (innerWidth < 640 && columns !== 1) wrong.push(`${columns} Big cards to a row at ${innerWidth} px`);
+    for (const card of cards) {
+      const code = card.querySelector('h3')?.textContent?.trim() ?? '?';
+      const frame = card.getBoundingClientRect();
+      const parts = [':scope > .monitor-card-head', ':scope > :is(.monitor-reasons, .monitor-card-fish)', ':scope > .monitor-cells',
+        ':scope > .monitor-big-chart', ':scope > .monitor-big-window', ':scope > .monitor-big-values', ':scope > .monitor-big-boxes',
+        ':scope > [data-basis]'].map((selector) => [selector, card.querySelector<HTMLElement>(selector)] as const)
+        .filter(([, node]) => node && node.getBoundingClientRect().height > 0);
+      parts.forEach(([name, node], index) => {
+        const box = (node as HTMLElement).getBoundingClientRect();
+        if (box.left < frame.left - 1 || box.right > frame.right + 1 || box.bottom > frame.bottom + 1) wrong.push(`${code}: ${name} runs out of the card`);
+        const before = parts[index - 1];
+        if (before && box.top < (before[1] as HTMLElement).getBoundingClientRect().bottom - 1) wrong.push(`${code}: ${name} is not under ${before[0]}`);
+      });
+      if (card.dataset.state !== 'empty') {
+        for (const part of ['.monitor-big-chart', '.monitor-big-values', '.monitor-big-boxes', '[data-basis]']) {
+          if (!card.querySelector(`:scope > ${part}`)) wrong.push(`${code}: no ${part}`);
+        }
+      }
+      const grid = card.querySelector<HTMLElement>(':scope > .monitor-big-values');
+      if (!grid) continue;
+      const tiles = [...Array.from(grid.querySelectorAll<HTMLElement>(':scope > .w-value')),
+        ...Array.from(grid.querySelectorAll<HTMLElement>('[role="row"]:has(> [role="rowheader"])')).filter((row) => !row.hasAttribute('data-bound'))];
+      const lines = new Map<number, number>();
+      for (const tile of tiles) {
+        const box = tile.getBoundingClientRect();
+        if (box.width < 2) { wrong.push(`${code}: a value's tile not in sight`); continue; }
+        lines.set(Math.round(box.top), (lines.get(Math.round(box.top)) ?? 0) + 1);
+        for (const figure of Array.from(tile.querySelectorAll<HTMLElement>('dd b, b[role="cell"]'))) {
+          const cut = figure.scrollWidth > figure.clientWidth + 1 && getComputedStyle(figure).overflowX !== 'visible';
+          const own = figure.getBoundingClientRect();
+          if (cut || own.right > box.right + 1 || own.left < box.left - 1) wrong.push(`${code}: "${(figure.textContent ?? '').trim()}" is cut or out of its tile`);
+        }
+      }
+      const narrow = card.getBoundingClientRect().width < 480;
+      const most = Math.max(0, ...lines.values());
+      if (most > (narrow ? 2 : 4)) wrong.push(`${code}: ${most} values to a line`);
+      if (tiles.length >= (narrow ? 2 : 4) && most < (narrow ? 2 : 4)) wrong.push(`${code}: ${most} values to a line, ${narrow ? 2 : 4} hold one`);
+      for (const row of Array.from(grid.querySelectorAll<HTMLElement>('[role="row"][data-bound], [role="row"]:has(> [role="columnheader"])'))) {
+        if (row.getBoundingClientRect().width > 2) wrong.push(`${code}: a row for a screen reader is in sight: "${(row.textContent ?? '').trim().slice(0, 24)}"`);
+      }
+    }
+    return wrong;
+  });
 }
 
 /** Every word of a card that lies outside the card (content running out of its card: review H2, review 2 N10), or
@@ -694,7 +763,8 @@ function overlapping(tab: Page): Promise<string[]> {
 function smallTargets(tab: Page, only = ''): Promise<string[]> {
   return tab.evaluate((only) => {
     const selector = only || ['.monitor-card.is-fit h3 a', '.monitor-card.is-fit .monitor-flip', '.monitor-card.is-fit .monitor-view a',
-                      '.monitor-card.is-fit[data-fill] .monitor-water-link', '.monitor-card.is-fit[data-fill] .monitor-reasons-link', '.monitor-dock-close', '.monitor-band .monitor-modes a',
+                      '.monitor-card.is-fit[data-fill] .monitor-water-link', '.monitor-card.is-fit[data-fill] .monitor-reasons-link',
+                      '.monitor-card.is-big :is(h3 a, .monitor-flip, .monitor-view a, .monitor-water-link)', '.monitor-dock-close', '.monitor-band .monitor-modes a',
                       '.monitor-band .monitor-view a'].join(', ');
     const wrong: string[] = [];
     for (const control of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
@@ -823,6 +893,7 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
             assert.deepEqual(await uncut(tab), [], 'a code, a state word, a figure, the saturation, "old", the figure and bound of a reason are never cut; the cards are one size');
             if (screen === 'big' || screen === 'mixed') {
               assert.deepEqual(await bigCards(tab), [], 'the Big card of the design, nothing of it cut');
+              if (screen === 'big') assert.deepEqual(await designBig(tab), [], 'the design’s Big card on the desk: its order, its values four to a line, two cards to a row');
               assert.deepEqual(await overlapping(tab), [], 'no card lies over another');
               assert.deepEqual(await spills(tab), [], 'nothing of a card runs out of it');
               if (width === 1440) assert.deepEqual(await lowInThemes(tab), [], 'Big card text under 4.5:1 in a theme');

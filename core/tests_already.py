@@ -184,6 +184,16 @@ class AnswerTests(TestCase):
         self.assertEqual(said, [('warning', 'This was recorded before and has been voided since; nothing was saved. Record '
                                             'it again with a new form.')])
 
+    def test_no_link_where_the_page_would_not_open(self):
+        # a person who may not record such records reaches the page by their own sending only within its kept days: after
+        # them the flash links nothing (review R10-6)
+        self.first()
+        self.user = get_user_model().objects.create_user('test.clerk', 'test.clerk@example.com', 'x')
+        EntryKey.objects.filter(key=self.token).update(
+            created_at=timezone.now() - timedelta(days=settings.ENTRY_KEY_SENT_DAYS + 1))
+        _response, said = self.answered(self.form('60'))
+        self.assertEqual(said, [('info', 'Already recorded; nothing more was saved.')])
+
     def test_a_value_is_escaped_in_the_flash(self):
         Site.objects.filter(pk=self.site.pk).update(name='<b>Test</b>')
         other = Site.objects.create(name='Test Site West', code='TSW')

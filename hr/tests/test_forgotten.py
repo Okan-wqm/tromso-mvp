@@ -385,10 +385,15 @@ class ClosingTests(ForgottenTestCase):
         self.assertEqual(self.client.post(url, same).status_code, 302)       # nothing typed anew: still the person's own
         done.refresh_from_db()
         self.assertEqual((done.via, done.version), ('self', 1))      # nothing changed: nothing written (R9-1)
-        errors = self.client.post(url, {**same, 'clock_out': '2026-03-02T15:00', 'version': '1'}).context['form'].errors
+        # a note alone: the times are the person's, so the punch stays theirs and needs no reason (review R10-3)
+        self.assertEqual(self.client.post(url, {**same, 'note': 'Checked'}).status_code, 302)
+        done.refresh_from_db()
+        self.assertEqual((done.via, done.version, done.note), ('self', 2, 'Checked'))
+        same['version'] = '2'
+        errors = self.client.post(url, {**same, 'clock_out': '2026-03-02T15:00'}).context['form'].errors
         self.assertEqual(errors, {'note': ['Say why the time was entered by hand.']})
-        self.assertEqual(self.client.post(url, {**same, 'clock_out': '2026-03-02T15:00', 'note': 'Stayed an hour',
-                                                'version': '1'}).status_code, 302)
+        self.assertEqual(self.client.post(url, {**same, 'clock_out': '2026-03-02T15:00', 'note': 'Stayed an hour'}).status_code,
+                         302)
         done.refresh_from_db()
         self.assertEqual((done.clock_out, done.via), (at(15), 'entered'))
 

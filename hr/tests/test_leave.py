@@ -252,6 +252,37 @@ class FilingTests(LeaveTestCase):
         self.assertEqual(request.first_day, TUESDAY)
 
 
+class UnchangedSaveTests(LeaveTestCase):
+    """A request's page saved with nothing changed writes nothing; a type deactivated since is still the request's own on
+    its page (review R10-1), and a decided request is still told it cannot be changed (R10-4)."""
+
+    def test_a_pending_request_whose_type_was_deactivated_since_saves_as_it_is(self):
+        self.file(self.ann_user, self.in_a, MONDAY, MONDAY)
+        request = LeaveRequest.objects.get()
+        LeaveType.objects.filter(pk=self.annual.pk).update(status=LeaveType.Status.INACTIVE)
+        self.client.force_login(self.lead)
+        url = reverse('hr:production_leaverequest_edit', args=[request.pk])
+        form = self.client.get(url).context['form']
+        self.assertIn(str(self.annual.pk), [str(value) for value, _label in form.fields['leave_type'].choices])
+        sent = self.client.post(url, {'leave_type': str(self.annual.pk), 'first_day': MONDAY.isoformat(),
+                                      'last_day': MONDAY.isoformat(), 'version': '1'})
+        self.assertEqual(sent.status_code, 302, sent.context and sent.context['form'].errors)
+        request.refresh_from_db()
+        self.assertEqual((request.leave_type, request.version), (self.annual, 1))
+
+    def test_a_decided_request_saved_with_nothing_changed_is_told_it_cannot_be_changed(self):
+        self.file(self.ann_user, self.in_a, MONDAY, MONDAY)
+        request = LeaveRequest.objects.get()
+        LeaveRequest.objects.filter(pk=request.pk).update(status='approved', decided_by=self.hr_leave,
+                                                          decided_at=datetime(2026, 1, 1, tzinfo=utc.utc))
+        self.client.force_login(self.lead)
+        sent = self.client.post(reverse('hr:production_leaverequest_edit', args=[request.pk]), {
+            'leave_type': str(self.annual.pk), 'first_day': MONDAY.isoformat(), 'last_day': MONDAY.isoformat(),
+            'version': '1'})
+        self.assertEqual(sent.status_code, 422)
+        self.assertEqual(sent.context['form'].non_field_errors(), ['Only a pending request can be changed.'])
+
+
 class DecisionTests(LeaveTestCase):
     def state(self):
         return (list(LeaveRequest.all_objects.order_by('pk').values_list('pk', 'status', 'decided_by', 'version',

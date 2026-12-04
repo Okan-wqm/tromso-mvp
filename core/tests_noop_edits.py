@@ -5,12 +5,12 @@ planned day). An edit sent again is judged by the record's entries since its for
 
 The walk is found, not listed: every tab of core.crud.Resource.registry with an edit page and a versioned record in THE test
 world (core/test_world.py, clock at MOMENT), the record its recorded fixtures edit (core.recorded_fixtures._first_record)
-or, when the admin cannot edit that one (a request decided, a built-in card template), the next. What a page posts is read
+or, when the admin cannot open its edit page, the next; the tabs it does not reach (NOT_WALKED) and those whose first
+record its form refuses (REFUSED_FIRST) are named, each with why, and both lists only shrink. What a page posts is read
 off the page itself, as a browser sends its edit form (the form that carries the record's version): what is shown, the
 ticked boxes, the chosen options, the hidden inputs, the rows drawn inside it."""
 from html.parser import HTMLParser
 
-from django import forms
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import NoReverseMatch, reverse
@@ -83,19 +83,23 @@ def as_drawn(html):
     return sent
 
 
-def unoffered(form):
-    """The fields whose stored value the form does not offer (a single choice): a record the test world made past the
-    form's rules (a protocol assigned while a draft), which no page could have saved as it is; another is taken."""
-    found = []
-    for name, field in form.fields.items():
-        if getattr(field, 'choices', None) is None or isinstance(field, forms.MultipleChoiceField) or field.disabled:
-            continue
-        value = form[name].value()
-        if value in (None, '') or isinstance(value, (list, tuple)):
-            continue
-        if str(value) not in {str(key) for key, _label in field.choices}:
-            found.append(name)
-    return found
+# The tabs the walk does not reach, each with why: the list only shrinks (a tab that becomes reachable must leave it, and a
+# tab that drops out must be added here, in review: review R10-2).
+NOT_WALKED = {
+    'CardTemplateResource': "the test world's card templates are the built-in ones, which are copied, never changed",
+    'HandlingPlanItemResource': 'the test world has no handling plan item',
+    'HealthEventResource': 'the test world has no health event',
+    'ProductionPlanResource': 'the test world has no production plan',
+    'RecipientRuleResource': 'the test world has no recipient rule',
+}
+# The tabs whose first record its own form refuses as drawn, the next one walked instead, each with why: the list only
+# shrinks too. A form that refuses its own drawn page is a finding, not a skip.
+REFUSED_FIRST = {
+    'TaskResource': "the test world's task due today for nobody, made past the form, which asks for someone",
+    'TaskSeriesResource': "the test world's paused series has nobody, made past the form, which asks for someone",
+}
+# How many tabs the walk sends a page back for: at least these (review R10-2).
+WALKED_AT_LEAST = 46
 
 
 @override_settings(ALLOWED_HOSTS=['localhost', 'testserver'])
@@ -133,16 +137,14 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
                     continue
                 page = self.client.get(url)
                 if page.status_code == 200 and page.context and 'form' in page.context:
-                    if not unoffered(page.context['form']):
-                        yield record, url, page
-                    why = 'a value its form does not offer'
+                    yield record, url, page
                     break
                 why = f'edit page {page.status_code}'
         yield None, why, None
 
     def test_every_edit_page_sent_back_as_drawn_steps_no_version_and_logs_nothing(self):
         self.client.force_login(self.admin)
-        checked, wrong, skipped = [], [], {}
+        checked, wrong, skipped, refused_first = [], [], {}, set()
         for resource in Resource.registry:
             versioned = 'version' in {field.name for field in resource.model._meta.fields}
             if resource.form_class is None or not resource.allows('change') or not versioned:
@@ -151,7 +153,6 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
             for record, url, page in self.edit_pages(resource):
                 if record is None:
                     if refused is not None:            # no record of the tab its own form takes back as it is drawn
-                        checked.append(resource.__name__)
                         wrong.append(refused)
                     else:
                         skipped[resource.__name__] = url
@@ -160,18 +161,23 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
                 sent = self.client.post(url, as_drawn(page.content.decode()))
                 record.refresh_from_db()
                 if sent.status_code != 302:
-                    # a record the test world made past the form's rules (a task with nobody assigned): the next one
                     errors = sent.context['form'].errors if sent.context and 'form' in sent.context else ''
                     refused = refused or f'{resource.__name__}: refused ({sent.status_code}) {errors}'
                     continue
                 checked.append(resource.__name__)
+                if refused is not None:
+                    refused_first.add(resource.__name__)
+                    if resource.__name__ not in REFUSED_FIRST:
+                        wrong.append(refused)
                 if record.version != version or AuditLog.objects.count() != entries:
                     entry = AuditLog.objects.order_by('-created_at').first()
                     wrong.append(f'{resource.__name__}: version {version} -> {record.version}, '
                                  f'{AuditLog.objects.count() - entries} entries {entry.changes if entry else ""}')
                 break
-        self.assertEqual(wrong, [], ' | '.join([*wrong, f'skipped: {skipped}']))
-        self.assertGreaterEqual(len(checked), 30, checked)
+        self.assertEqual(wrong, [], ' | '.join(wrong))
+        self.assertEqual(skipped.keys(), NOT_WALKED.keys(), f'not walked: {skipped}')
+        self.assertEqual(refused_first, set(REFUSED_FIRST), 'a first record refused, the next walked')
+        self.assertGreaterEqual(len(checked), WALKED_AT_LEAST, len(checked))
         # the tabs whose service writes the record are walked too (review R9-1)
         self.assertEqual({'EmployeeResource', 'LeaveRequestResource', 'AttendanceRecordResource',
-                          'ShiftAssignmentResource'} - set(checked), set(), f'skipped: {skipped}')
+                          'ShiftAssignmentResource'} - set(checked), set())

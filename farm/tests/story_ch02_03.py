@@ -11,6 +11,12 @@ from django.urls import reverse
 from core.tests_e2e_story import LEAVER_PASSWORD, NOW, Story, flashed, form_on, perm_ids
 
 
+def _saved(test, response):
+    """Asserts a form was saved (the redirect after it); says the form's errors when it was not."""
+    form = response.context['form'] if response.context and 'form' in response.context else None
+    test.assertEqual(response.status_code, 302, form.errors if form is not None else response.content[:2000])
+
+
 def _site_card(response, code):
     """The row of the site with `code` on the new look's Sites list (its island's props)."""
     for row in response.context['props']['table']['rows']:
@@ -298,15 +304,15 @@ class FarmStory(Story):
         t.assertEqual(lead_browser.get(reverse('farm:equipment_create')).status_code, 403)
 
         # 3.2 A feeder and its calibrations: per feed size, the grams one shot dispenses and the silo.
-        admin.post(reverse('farm:equipment_create'), equipment_data(
-            feeder_type, hall, specs={'capacity': '50', 'siloVolume': '200'}, name='Test feeder', code='tfd-1'))
+        _saved(t, admin.post(reverse('farm:equipment_create'), equipment_data(
+            feeder_type, hall, specs={'capacity': '50', 'siloVolume': '200'}, name='Test feeder', code='tfd-1')))
         feeder = Equipment.objects.get(code='TFD-1')
         calibrations = reverse('farm:equipment_calibrations', args=[feeder.pk])
         rows = [{'feed_size_mm': '3', 'label': 'Test starter', 'grams_per_dispensing': '25', 'silo_capacity_kg': '250',
                  'notes': ''},
                 {'feed_size_mm': '4.5', 'label': 'Test grower', 'grams_per_dispensing': '40', 'silo_capacity_kg': '250',
                  'notes': ''}]
-        t.assertEqual(admin.post(calibrations, rows_data('calibrations', rows, 0, feeder)).status_code, 302)
+        _saved(t, admin.post(calibrations, rows_data('calibrations', rows, 0, feeder)))
         t.assertEqual(list(FeederCalibration.objects.filter(equipment=feeder).values_list(
             'feed_size_mm', 'grams_per_dispensing')), [(Decimal('3.00'), Decimal('25.00')), (Decimal('4.50'), Decimal('40.00'))])
         # a feeder with calibrations does not become a pump
@@ -316,8 +322,8 @@ class FarmStory(Story):
         t.assertIn('equipment_type', retyped.context['form'].errors)
 
         # 3.3 Parts: a motor under the pump; the pump cannot be put under its own part.
-        admin.post(reverse('farm:equipment_create'), equipment_data(
-            motor_type, hall, specs={'flowRate': '10'}, name='Test pump motor', code='tpm-1', parent=str(pump.pk)))
+        _saved(t, admin.post(reverse('farm:equipment_create'), equipment_data(
+            motor_type, hall, specs={'flowRate': '10'}, name='Test pump motor', code='tpm-1', parent=str(pump.pk))))
         motor = Equipment.objects.get(code='TPM-1')
         t.assertEqual(motor.parent, pump)
         pump.refresh_from_db()
@@ -343,7 +349,7 @@ class FarmStory(Story):
         series = admin.post(reverse('tasks:taskseries_create'), series_data(
             pump, title='Test pump service', category='maintenance', frequency='daily', interval='7',
             starts_on='2026-11-18', assignees=[f['owner'].pk]))
-        t.assertEqual(series.status_code, 302)
+        _saved(t, series)
         service = TaskSeries.objects.get(title='Test pump service')
         t.assertEqual(list(Task.objects.filter(series=service).order_by('due_date').values_list(
             'due_date', 'category', 'equipment')), [(date(2026, 11, 18), 'maintenance', pump.pk),

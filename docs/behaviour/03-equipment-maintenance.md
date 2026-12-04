@@ -32,8 +32,10 @@ There is no export.
   (farm/models/equipment.py:183-210). A system link on another site is refused (farm/models/equipment.py:252-258).
   - Walked: a link to the sea site's cage line refused; the pump put under its own part refused.
 - **System links** (farm/models/equipment.py:216-258; farm/forms/equipment.py:172-188):
+  - **a piece serves at least one system** ("Choose at least one.", farm/forms/equipment.py:39-45, core/links.py:67,
+    101-102); a piece whose systems were all deleted since is listed under "linked to no system";
   - each link has primary, role and criticality 1-5;
-  - at most one link is primary, and each system is linked once;
+  - one link is primary, and each system is linked once;
   - the links are saved as a whole list;
   - links to deleted systems are dropped at the next save, and the form says so (farm/forms/equipment.py:107-115).
 - **Unique among live equipment:** the code, and the serial number when one is given. The warranty cannot end before the

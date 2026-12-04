@@ -279,7 +279,8 @@ class FarmStory(Story):
         feeder_type = EquipmentType.objects.get(code='feeder-automatic')
         motor_type = EquipmentType.objects.get(code='pump-submersible')
 
-        # 3.1 A pump of Test Hall A on Test Loop 1, primary, criticality 4, with its type's specifications.
+        # 3.1 A pump of Test Hall A on Test Loop 1, primary, criticality 4, with its type's specifications. Every piece
+        # serves at least one system (core/links.py: "Choose at least one.").
         made = admin.post(reverse('farm:equipment_create'), equipment_data(
             pump_type, hall, links=[(loop, True, 'main pump', 4)], specs={'flowRate': '120', 'head': '8'},
             name='Test main pump', code='tmp-1', serial_number='SN-0001'))
@@ -305,7 +306,8 @@ class FarmStory(Story):
 
         # 3.2 A feeder and its calibrations: per feed size, the grams one shot dispenses and the silo.
         _saved(t, admin.post(reverse('farm:equipment_create'), equipment_data(
-            feeder_type, hall, specs={'capacity': '50', 'siloVolume': '200'}, name='Test feeder', code='tfd-1')))
+            feeder_type, hall, links=[(loop, True, 'feeding', 3)], specs={'capacity': '50', 'siloVolume': '200'},
+            name='Test feeder', code='tfd-1')))
         feeder = Equipment.objects.get(code='TFD-1')
         calibrations = reverse('farm:equipment_calibrations', args=[feeder.pk])
         rows = [{'feed_size_mm': '3', 'label': 'Test starter', 'grams_per_dispensing': '25', 'silo_capacity_kg': '250',
@@ -318,12 +320,14 @@ class FarmStory(Story):
         # a feeder with calibrations does not become a pump
         feeder.refresh_from_db()
         retyped = admin.post(reverse('farm:equipment_edit', args=[feeder.pk]), equipment_data(
-            pump_type, hall, specs={'flowRate': '10'}, name='Test feeder', code='TFD-1', version=str(feeder.version)))
+            pump_type, hall, links=[(loop, True, 'feeding', 3)], specs={'flowRate': '10'}, name='Test feeder',
+            code='TFD-1', version=str(feeder.version)))
         t.assertIn('equipment_type', retyped.context['form'].errors)
 
         # 3.3 Parts: a motor under the pump; the pump cannot be put under its own part.
         _saved(t, admin.post(reverse('farm:equipment_create'), equipment_data(
-            motor_type, hall, specs={'flowRate': '10'}, name='Test pump motor', code='tpm-1', parent=str(pump.pk))))
+            motor_type, hall, links=[(loop, True, 'motor', 3)], specs={'flowRate': '10'}, name='Test pump motor',
+            code='tpm-1', parent=str(pump.pk))))
         motor = Equipment.objects.get(code='TPM-1')
         t.assertEqual(motor.parent, pump)
         pump.refresh_from_db()

@@ -294,6 +294,11 @@
   border-bottom: 1px solid var(--line-hair);
 }
 .menu-language > span { color: var(--text-2); font-size: var(--fs-small); font-weight: 600; }
+/* The user menu's theme segment wraps within the menu: its six themes in one row were wider than the menu (300 px at
+   most), so the row ran past the window's edge and the page scrolled sideways whenever the menu was open, at any width
+   (frontend/test/look-switch.pages.ts; review 1 of look-switch, M1). */
+.menu-language .theme-switch { min-width: 0; max-width: 100%; }
+.menu-language .theme-switch [role="group"] { flex-wrap: wrap; }
 
 /* ---------- Content and page head ---------- */
 /* The width policy (docs/design/system/README.md, Width). The shell never caps the content: it reaches the window's right

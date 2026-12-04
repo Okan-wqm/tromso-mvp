@@ -215,6 +215,8 @@ def _page(params, board, /, **extra):
     the polls' addresses, the pane)."""
     return _context(**{
         'query': params.canonical(), 'board': board, 'params': params, 'big_measure': builtin.BIG_MEASURE,
+        # the user menu's way between the looks: the page's state, never the full page's `full=1` (core.ui.switch_url)
+        'look_query': params.canonical(),
         'boards': MonitorBoard.objects.order_by('name'),
         'poll_seconds': board.seconds if board else settings.MONITOR_POLL_SECONDS,
         'wall': params.wall, 'windows_key': params.board or 'adhoc',

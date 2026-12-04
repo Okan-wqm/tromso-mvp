@@ -7167,7 +7167,9 @@ its own eyebrow) and the menu group over the page title. The classic look stays 
 on Fjord when no theme is chosen; the new look opens on Industry (`core/theme.py`). The user menu has the way between
 them, either way: "Switch to the new look" in the classic look, "Back to the classic look" in the new one, each the same
 page with its query kept and its `ui=` replaced (`core.ui.switch_url`, `{% look_switch %}`: `?mode=big` becomes
-`?mode=big&ui=next`); the middleware keeps the choice in its cookie. Held by `core/tests_ui_look.py` and, on pages the
+`?mode=big&ui=next`); the middleware keeps the choice in its cookie. A page whose address carries more than its state gives
+its own query as `look_query` (Operations › Monitoring: `Params.canonical`, never the full page's `full=1`), so its shell
+and its full page lead to one address. Held by `core/tests_ui_look.py` and, on pages the
 server drew in each look, at 390 and 1440 px by keyboard, `frontend/test/look-switch.pages.ts` (the menu's theme row
 wraps within the menu, so no page scrolls sideways with the menu open).
 

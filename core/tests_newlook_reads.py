@@ -21,11 +21,14 @@ LANGUAGES = ('en', 'nb', 'tr')
 # biomass a table per unit, a planned slaughter a table per site, a land site's year), the facts of a site's notice or
 # of an event, or the label registry's outline (sea lice, cleaner fish: reports/_outline.html); a filed report says what
 # was filed and how the records differ. One report of each, chosen by what it is, never by its random id (a pick by id
-# opened a different kind on each run and only some runs met the outline's frame).
-REPORTS = {'report-sea-lice': ('sea_lice', False), 'report-smolt': ('smolt', False), 'report-biomass': ('biomass', False),
-           'report-biomass-filed': ('biomass', True), 'report-land-stock': ('land_stock', False),
-           'report-slaughter-planned': ('slaughter_planned', False), 'report-site-in-use': ('site_in_use', False),
-           'report-welfare': ('welfare', False)}
+# opened a different kind on each run and only some runs met the outline's frame): {key: (kind, filed, what its page
+# draws: a figures table, the event's words, the filing's reference; None for a site's notice, its day only)}.
+FIGURES = 'class="data-table report-figures"'
+REPORTS = {'report-sea-lice': ('sea_lice', False, FIGURES), 'report-smolt': ('smolt', False, FIGURES),
+           'report-biomass': ('biomass', False, FIGURES), 'report-biomass-filed': ('biomass', True, 'TEST-1'),
+           'report-land-stock': ('land_stock', False, FIGURES),
+           'report-slaughter-planned': ('slaughter_planned', False, FIGURES),
+           'report-site-in-use': ('site_in_use', False, None), 'report-welfare': ('welfare', False, 'A test event.')}
 OFFICE = 'E-9001'                   # the test world's employee placed in an office department (hr_world)
 
 
@@ -90,7 +93,7 @@ class ReadPagesNextTests(FrozenClock, LookPages, TestCase):
             'entry': KnowledgeEntry.objects.order_by('statement').first(),
             **{key: Report.objects.filter(kind=kind, submitted_at__isnull=not filed)
                .order_by('site__code', 'facility__name', 'period_start', 'occurred_on').first()
-               for key, (kind, filed) in REPORTS.items()},
+               for key, (kind, filed, _drawn) in REPORTS.items()},
             'employee': Employee.objects.get(employee_number=OFFICE),
             'experiment': Experiment.objects.order_by('code').first(),
             'alarm': Alarm.objects.order_by('pk').first(),
@@ -120,6 +123,8 @@ class ReadPagesNextTests(FrozenClock, LookPages, TestCase):
                 with self.subTest(page=key, language=language):
                     main = self.assert_page_says_all(address, query, language, keep=f'read-{key}-{language}')
                     self.assertIn('class="ui-plates"' if key != 'text' else 'ui-plate', main)
+                    if REPORTS.get(key, (None, None, None))[2]:     # the drawing it was opened for, never an empty one
+                        self.assertIn(REPORTS[key][2], main)
 
     def test_the_report_pages_open_every_way_a_reports_figures_are_drawn(self):
         """REPORTS opens a report of each branch of reports/_figures.html (a kind's own table, a site's notice, an event of
@@ -133,7 +138,8 @@ class ReadPagesNextTests(FrozenClock, LookPages, TestCase):
 
         def drawing(kind):
             return next((branch for branch in branches if kind in branch), 'event' if kind in EVENTS else 'outline')
-        self.assertEqual({drawing(kind) for kind, _filed in REPORTS.values()}, {drawing(kind) for kind in ReportKind})
+        self.assertEqual({drawing(kind) for kind, _filed, _drawn in REPORTS.values()},
+                         {drawing(kind) for kind in ReportKind})
 
     def test_a_tab_read_page_offers_its_edit_and_delete_in_the_head_as_pages(self):
         """crud/detail.html in the new look: All …, Delete and Edit in the page's head, each its own page, never the

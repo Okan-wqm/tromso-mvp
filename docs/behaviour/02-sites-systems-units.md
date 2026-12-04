@@ -1,0 +1,205 @@
+# Chapter 2: sites, production departments, systems, tanks, ponds and cages, sampling points, the sites' clocks
+
+Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` f3794bf8 (2026-12-04), on the branch
+`wip/behaviour-ch02-03`; every claim cites the file and line it was read from. The end-to-end walk of this chapter is
+`FarmStory.chapter_02` in `farm/tests/story_ch02_03.py`, run by `farm/tests/test_e2e_ch02_03.py` after chapters 0 and 1.
+
+## 2.1 Pages and actions
+
+Sites are in the Company panel; the rest are in Production > Setup > Facility structure (config/navigation.py:176-186).
+
+| Page (address) | Actions | Right (role matrix area) | Code |
+|---|---|---|---|
+| Sites (`/sites/`) | list (cards), search by name, code or region, create, edit, delete; Contacts tab (a row list) | Sites (config/access.py:8) | farm/resources/site.py:11-68, farm/forms/site.py, farm/models/site.py:32-241 |
+| Production departments (`/production-departments/`) | list, site filter (with "without a site"), create, edit, delete | Production departments (config/access.py:10) | farm/resources/production_department.py:12-75, farm/forms/production_department.py, farm/models/production_department.py |
+| Systems (`/systems/`) | list in tree order with each system's count of units, site and department filters, create, edit, delete | Systems (config/access.py:11) | farm/resources/system.py:29-131, farm/forms/system.py, farm/models/system.py |
+| Tanks, ponds & cages (`/tanks/`) | list, site, department and system filters, create, edit, delete | Tanks, ponds & cages (config/access.py:13) | farm/resources/tank.py, farm/forms/tank.py, farm/models/tank.py |
+| Sampling points (`/sampling-points/`) | list (with a notice for each owner whose outlet shares are not 100 %), filters, create, edit, make inactive, delete | Sampling points (config/access.py:18) | farm/resources/water_point.py, farm/forms/water_point.py, farm/models/water_point.py |
+| Production > Team (`/production/team/...`) | the HR pages of chapter 1 for the people placed in a production department: Team list, organisation chart, Today, schedule (with Crew), leave, attendance, overview | as in chapter 1, plus All production (Employees) and Crew (Shift schedule) | hr/urls.py:11, 36-37; config/navigation.py:163-175 |
+| Admin (`/admin/farm/...`) | read-only lists; Restore for sites, departments, systems, units and points | staff | core/admin.py:26-70 |
+
+There is no export. A unit's water page, chart and drawer are chapter 9's; its stock is chapter 7's.
+
+## 2.2 Rules
+
+### Sites
+- Name, code and lokalitetsnummer (5 digits) are each unique among live sites. The organisation number is 9 digits,
+  typed with or without spaces (farm/models/site.py:154-209; farm/forms/site.py:28-37).
+- **Coordinates** come in pairs, and a sea cage site needs them. Altitude is 0-5000 m: it sets the air pressure the
+  oxygen saturation is computed from (farm/models/site.py:16-23, 195-205); the form says a sea cage's missing coordinates on
+  each field first (farm/forms/site.py:94-103). Walked: the sea site refused without
+  coordinates, then made with them.
+- **Every site has a time zone.** A new site gets the company's, and the database refuses an empty one
+  (farm/models/site.py:118-120, 206). The form offers six zones, plus the company's when it is not among them
+  (farm/models/site.py:67-74; farm/forms/site.py:87-90).
+- **The site's clock is every unit's clock.** A unit reads the day and time of its department's site
+  (`zone_of`, farm/models/site.py:216-220; farm/stock/dates.py:19-40). A figure over sites on different clocks counts
+  each site on its own day (farm/clocks.py:1-57). Walked: the Sites list says each site's "Created" day on its own clock.
+- **Delete** (farm/models/site.py:138-147):
+  - a site whose units have stock records is refused (set it to Closed instead);
+  - a site with live units is refused;
+  - otherwise its departments and systems go with it.
+  Walked: Test Site North with its units is not deleted.
+- **Contacts** are a row list with at most one primary contact. Contact e-mail and phone are private in the log
+  (farm/resources/site.py:11-31).
+
+### Production departments
+- Code is unique among live departments; the name is unique per site. A live department is on a site (a database
+  check) (farm/models/production_department.py:69-90).
+- **The site is fixed once the department is created** (farm/forms/production_department.py:13). A department left
+  without a site is put back by the owner's rule (farm/models/production_department.py:92-141).
+- **The Manager is chosen only by someone with Everyone or with Departments: Edit (the office departments).** Anyone
+  else sees the field disabled, and a manager forged into their POST is ignored (farm/forms/production_department.py:43-47).
+  Walked: an editor of production departments without HR rights changes the capacity, and the manager stays.
+  - Departments: Edit opens this field too. A person who may edit office departments can therefore make themselves the
+    manager of a production department, and reach its people: the same gap as 1-G11, see 2-G6.
+
+### Systems
+- Code is unique per site. The department must be on the system's site, and the parent on the same site and not
+  below the system (farm/models/system.py:100-122, 193-214). Walked: a north system in the sea site's department is
+  refused.
+- **Water layout** is the one place the water rules learn from (farm/models/system.py:125-191):
+  - recirculating: RAS, biofloc, aquaponics;
+  - flow-through;
+  - separate water bodies: cages, ponds, raceways;
+  - a hatchery, a nursery or "other" states its water flow, or it is not stated.
+  - The list says which systems leave it unstated (farm/resources/system.py:19-23). Walked.
+- **A new system starts with its "Loop" sampling point**, logged as the person's (farm/resources/system.py:42-46,
+  farm/water/points.py:54-73). Walked.
+- The list counts each system's units; nobody types the count (farm/models/system.py:227-236).
+
+### Tanks, ponds and cages (units)
+- **Kind** (tank, pond, cage) is chosen once (farm/forms/tank.py:100). Each kind has its own fields; the fields other
+  kinds use stay empty, which the database checks (farm/models/tank.py:111-175, 275-317).
+- **Every measure has bounds per kind**, in one table (farm/models/tank.py:152-166).
+- **Computed, never typed.** Volume, water volume and max biomass are columns the database computes
+  (farm/models/tank.py:235-257, 400-413):
+  - water surface: circle π·d²/4; ellipse π·L·W/4; D-end (L−W)·W + π·W²/4; rectangle, square and raceway L·W; pond as
+    entered; "other" = stated volume / depth;
+  - volume = surface × depth, rounded to 0.001 m³;
+  - water volume = surface × water depth;
+  - max biomass = (surface × (water depth, else depth), rounded to 0.001) × max density, to 0.01 kg;
+  - freeboard = depth − water depth (farm/models/tank.py:462-467).
+- **The status machine** (farm/models/tank.py:180-202, 534-573):
+  - a new unit starts as preparing, fallow, maintenance or inactive;
+  - the allowed moves are in `TRANSITIONS`;
+  - active and harvesting need fish; preparing, fallow, cleaning and inactive need none.
+  Walked: a new unit refused as active; preparing → inactive.
+- **While fish are in it**, its measures cannot change (farm/forms/tank.py:223-226) and it cannot be deleted
+  (farm/models/tank.py:522-525).
+- A unit with stock records stays on its site. Its regulatory unit ID is unique per site
+  (farm/models/tank.py:489-513, 431-436).
+- The system must be on the unit's site and in its department (farm/models/tank.py:582-593). Walked: a cage-department
+  unit in a north loop is refused.
+- **A new unit starts with its sampling points** (farm/water/points.py:23-29). Walked:
+  - tank: inlet, middle, side outlet, bottom drain;
+  - pond: inlet, middle, outlet;
+  - cage: middle.
+- Deleting or restoring a unit (or a system) waits while a medicine withdrawal still holds fish that were in it
+  (farm/models/tank.py:515-520, farm/models/system.py:216-224).
+- Deleted, a unit keeps its points out of sight, and they come back with it (farm/models/water_point.py:135-144).
+  Walked.
+
+### Sampling points
+- Each point has exactly one owner (unit, system or equipment), a kind from a fixed list, and a flow role (in, within,
+  out) per kind (farm/models/water_point.py:41-101).
+- **The kinds an owner may have** (farm/models/water_point.py:87-98):
+  - tank: all six;
+  - pond: inlet, middle, depth, outlet;
+  - cage: middle and depth;
+  - system and equipment: inlet, middle, outlet.
+  Walked: a bottom drain on a cage is refused.
+- One active middle point per owner. Names are unique per owner, ignoring case (farm/models/water_point.py:195-210).
+  Walked: a second middle point is refused.
+- A depth point has a depth no deeper than its unit; a flow is stated only at an inlet or outlet
+  (farm/models/water_point.py:313-323). Walked.
+- **An owner's active outlet shares add up to at most 100 %** (farm/models/water_point.py:324-328). The list notes an
+  owner whose shares do not add up to 100 (farm/water/points.py:88-102; farm/resources/water_point.py:162-166).
+- The refusals' numbers are written as the list writes shares (`floatformat` −2, in the reader's language): fixed on this
+  branch, red first (2-G1).
+
+### Production > Team (the people of production departments)
+- **Realm:** a person placed today in a live production department is a production person. Their HR pages are served
+  under Production > Team; Company > HR keeps everyone else (hr/scope.py:11-14, 41-66). Walked: the two production
+  people are on Production > Team's list and not on Company > HR's.
+- A department's Manager reaches its people (hr/scope.py:77-95). Walked: the lead, manager of Test Hall A, plans its
+  operator.
+- **All production** reaches every production person, never an office person or a leave reason (config/access.py:94-98).
+- **Crew:** under one's own week, the name, shift code and times of the colleagues in one's own production department,
+  nothing more (hr/read.py:313-370; hr/resources/roster.py:71-81; config/access.py:103-106). Walked.
+- **Team overview** is shown under Production > Team only to someone who leads production people, and refused at its
+  address to anyone else (hr/scope.py:274-279; config/navigation.py:169; core/middleware.py:38-52). Walked.
+
+## 2.3 Numbers worked out by hand (walked)
+
+- **A circular tank,** d = 4 m, depth 1.5 m, water depth 1.2 m, max density 50 kg/m³:
+  - surface π·16/4 = 12.566370614;
+  - volume 12.566370614 × 1.5 = 18.849555921 → 18.850 m³;
+  - water volume × 1.2 = 15.079644737 → 15.080 m³;
+  - max biomass 15.080 × 50 = 754.00 kg;
+  - freeboard 1.50 − 1.20 = 0.30 m.
+  - The edit form shows them as saved (farm/forms/tank.py:263-266): English "18.850", "15.080", "0.30", "754";
+    Turkish "18,850", "0,30".
+- **A D-ended tank,** L = 10 m, W = 2 m, depth 1 m, no water depth:
+  - (10 − 2)·2 + π·2²/4 = 16 + 3.141592654 = 19.141592654 m²;
+  - volume 19.142 m³;
+  - max biomass read on the depth: 19.142 × 50 = 957.10 kg.
+- **A pond,** area 500 m², depth 1.2 m, water depth 1.0 m, density 20: volume 600.000 m³, water volume 500.000 m³, max
+  biomass 500.000 × 20 = 10 000.00 kg.
+- **A cage,** 50 m across, net 20 m deep, density 25:
+  - π·50²/4 = 1963.495408494 m²;
+  - × 20 = 39 269.908 m³;
+  - × 25 = 981 747.70 kg.
+- **Sampling points:** a tank 4, a pond 3, a cage 1, a system 1. The walk's 4 units and 3 systems make 4 + 4 + 3 + 1 + 3 =
+  15 points.
+- **Outlet shares:** a side outlet at 90 % plus a bottom drain at 10 % = 100, which is taken. A third outlet at 0.5 makes
+  100.5, which is refused: "The outlets of TT-01 would take 100.50 % of its outflow: at most 100." In Turkish:
+  "TT-01 çıkışları, çıkış akımının 100,50 % kadarını alırdı: en çok 100."
+- **Two sites on two clocks:** at 16:00 UTC Oslo reads 17:00 on 18.11 and Tokyo 01:00 on 19.11. North (created at 09:5x
+  UTC) is "Created 18.11.2026", and Sea (created at 16:00 UTC) is "Created 19.11.2026" (farm/resources/site.py:65-66).
+- **Versions:** TD-01 was created at 1, went inactive at 2, was deleted at 3 and restored at 4.
+
+## 2.4 What it logs
+
+- Sites, departments, systems, units and points: create, change, delete and restore, with every field.
+  - A unit's log also has its computed volumes and max biomass (farm/resources/tank.py:13-18, 46-50).
+  - A point's log has every field it states (farm/water/points.py:31-32).
+- The default points are logged as created by the person who made the owner (farm/water/points.py:54-73). Walked: the
+  loop point's entry is the owner's.
+- Contacts are logged as a row list, with private values (farm/resources/contact.py).
+- **Versions and conflicts:** every one of these is an `AuditedModel`, so stale edits and stale deletes are refused
+  (chapter 1, 1.9).
+
+## 2.5 Both looks, three languages, empty states
+
+- **New look:** every list of this chapter draws its rows from its tab's `list_rows` (sites as cards):
+  farm/resources/site.py:43, production_department.py:49, system.py:78, tank.py:96, water_point.py:135. The site
+  form's row lists draw as panels (farm/resources/site.py:33-36). Walked: the Sites cards; the units list in both looks
+  (the same four units).
+- **Languages:**
+  - the units' page in en, nb and tr in both looks (the menu's Equipment, Sampling points, Production departments);
+  - the tank form's computed values in English and Turkish;
+  - the outlet refusal in English and Turkish.
+- **Empty states:**
+  - sites: "Add the first site; production departments, systems and tanks are set up under a site."
+    (farm/resources/site.py:40);
+  - production departments: "Production departments organise a site, e.g. a hatchery hall or a grow-out unit."
+    (farm/resources/production_department.py:40).
+
+## 2.6 Tests that hold the chapter
+
+farm/tests/test_sites.py, test_site_structure.py, test_production_departments.py, test_systems.py, test_systems_next.py,
+test_tanks.py, test_water_points.py, test_clocks.py, test_setup_lists_next.py, test_system_salinity.py; hr/tests
+(test_production_team.py, test_crew.py, test_realm.py); and the walk `farm/tests/test_e2e_ch02_03.py`.
+
+## GAPS
+
+| # | Severity | Gap | Where |
+|---|---|---|---|
+| 2-G1 | low (FIXED on this branch) | **Two sampling-point refusals printed their numbers unlocalised** (`format(x.normalize(), 'f')`): "100.5" in Norwegian and Turkish where the list writes "100,50", and a depth "1.5" where the list writes "1.50". Now written with `floatformat(-2)`, as the list does. This is the same class as 1-G3. Red first: CI run 47381380668 (ref `ci/behaviour-ch02-03-red`, head 09ec83bc: the story without the fix). | farm/models/water_point.py:320-328 |
+| 2-G2 | low | **The site form offers six time zones** (UTC, Oslo, Istanbul, London, New York, Tokyo), plus the company's. A farm in another zone cannot be set up from the page, though the tests run sites on ten zones. | farm/models/site.py:67-74; farm/forms/site.py:87-90 |
+| 2-G3 | low | **The Site table has columns no page writes or shows**: `is_active` beside `status`, `water_capacity_m3`, `max_biomass_kg`, `established_date`, `facilities`, `settings`, `metadata`, `notes`. Two flags can disagree (the source's fault, removed elsewhere). | farm/models/site.py:93, 122-136 |
+| 2-G4 | low | **A system's total volume and max biomass are typed, not summed from its units**, and nothing compares them. | farm/models/system.py:86-93 |
+| 2-G5 | low | **Sampling points' flows and shares are design values**: there are no measured flows and no outlet→inlet links (the mass balance is not built). | farm/models/water_point.py:10-13 |
+| 2-G6 | medium | **Departments: Edit opens the production departments' Manager field.** The guard lets in Everyone or Departments: Edit (the office departments' right), so an office-department editor can make themselves manager of a production department and reach its people, their plans, attendance and leave types. This is the same gap as 1-G11 and belongs on the owner's list beside it. Not fixed here. | farm/forms/production_department.py:43-47 |
+| 2-G7 | low | **Other unlocalised numbers of the same class (`format(x.normalize(), 'f')`)** in core/already.py:141-143 (the "already recorded" page's values), farm/resources/feed.py:13 and sensors/forms.py:156. They belong to chapters 4, 8 and 9: to be checked there, not widened here. | core/already.py:141-143; farm/resources/feed.py:13; sensors/forms.py:156 |

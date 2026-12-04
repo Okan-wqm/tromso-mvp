@@ -254,6 +254,7 @@ class Line:
     order_margin_days: int = 0
     hidden_kg: Decimal = ZERO      # the need of the batches in confidential work the person looking is not in
     lots: tuple = ()               # (expiry date or None, kg) of the lots on hand at the site
+    hidden: tuple = ()             # the Eater rows of hidden_kg: counted, never named (the page says only what they share)
 
     @property
     def lead(self):
@@ -313,7 +314,8 @@ class Line:
     @property
     def expiring(self):
         """(kg, first expiry day) of the lots on hand that expire before they are eaten within the horizon, eaten as the
-        store's book draws them (first expiring first, an expired lot last); None when every lot is eaten in time."""
+        store's book draws them (first expiring first; a lot past its expiry is never drawn here); None when every lot is
+        eaten in time."""
         left = {index: kg for index, (expiry, kg) in enumerate(self.lots)}
         for each in self.days:
             wanted = each.need_kg
@@ -423,7 +425,8 @@ def plan(found=None):
         lines.append(Line(site, feeds[feed_id], today, on_hand, feed_id in stocked, reorder.get((site_id, feed_id)),
                           tuple(days), tuple(named), gaps, found.warning_days, found.order_margin_days,
                           sum((eater.kg for eater in here if eater.stay.key not in shown), ZERO),
-                          tuple(lots.get((site_id, feed_id), ()))))
+                          tuple(lots.get((site_id, feed_id), ())),
+                          tuple(eater for eater in here if eater.stay.key not in shown)))
     lines.sort(key=lambda line: (RANK[line.status], line.order_by or line.runs_out or date.max, line.site.name,
                                  line.feed.name))
     return FeedPlan(tuple(lines), found, shown)

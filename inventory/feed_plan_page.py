@@ -25,6 +25,8 @@ from django.utils.translation import gettext as _, ngettext
 
 from core import listprops as L, navigation
 from farm.models.site import zone_of
+from farm import words
+from farm.templatetags.feeding import celsius
 from farm.templatetags.stock import DASH, fish, grams, number
 
 from . import feed_plan
@@ -74,6 +76,24 @@ def target_text(grams_value):
     return _('%(weight)s g') % {'weight': number(grams_value, max(-exponent, 0))}
 
 
+def temperature_note(stay):
+    """The warning of a plan read at a stand-in temperature, or at a measured one held that is not fresh ('' when
+    neither): said wherever its feed is planned (the owner's rule, 2026-12-01; main's Forecast.stand_in_note)."""
+    planned = stay.planned
+    return str(planned.stand_in_note or planned.stale) if planned is not None else ''
+
+
+def temperature_sources(stay):
+    """What the plan's temperatures were read from, as the batch plan says them: its profiles, a measured one held."""
+    planned = stay.planned
+    if planned is None:
+        return []
+    said = [_('temperature profile %(profile)s') % {'profile': profile.name} for profile in planned.profiles]
+    if planned.held is not None:
+        said.append(f'{celsius(planned.temperature_c)}, {words.MEASURED_HELD}')
+    return said
+
+
 def growth_url(stay):
     return reverse('farm:production_plan', args=[stay.unit.pk, stay.batch.pk])
 
@@ -118,13 +138,18 @@ def row(line, href=True):
     }, status=line.status if line.status != feed_plan.OK else None)
 
 
+def days_text(count):
+    """1 day, 3 days: a number of days as the language says it."""
+    return ngettext('%(days)d day', '%(days)d days', count) % {'days': count}
+
+
 def rules_line(found):
     trail = navigation.trail('core.view_platformsettings', _('Platform settings'))
-    return _('A batch in stock is counted until the day its target weight is reached and %(margin)d days more; a batch '
-             'without a target over %(default)d days, today the first. A delivery is to arrive %(order)d days before the stock runs '
-             'out, and a warning comes %(warning)d days before the order-by day. These are set in %(where)s.') % {
-        'margin': found.margin_days, 'default': found.default_days, 'order': found.order_margin_days,
-        'warning': found.warning_days, 'where': trail}
+    return _('A batch in stock is counted until the day its target weight is reached and %(margin)s more; a batch '
+             'without a target over %(default)s, today the first. A delivery is to arrive %(order)s before the stock '
+             'runs out, and a warning comes %(warning)s before the order-by day. These are set in %(where)s.') % {
+        'margin': days_text(found.margin_days), 'default': days_text(found.default_days),
+        'order': days_text(found.order_margin_days), 'warning': days_text(found.warning_days), 'where': trail}
 
 
 def how_line():
@@ -156,10 +181,10 @@ def notices(request, plan, site_id=None):
         if request.user.has_perm(SET_TARGET):
             link = (reverse('farm:productionplan_list'), _('Set targets on Production plans'))
         said.append(L.notice('no-target', 'warning', ngettext(
-            '%(count)d batch in a unit has no target weight: counted over %(days)d days, today the first.',
-            '%(count)d batches in units have no target weight: each counted over %(days)d days, today the first.',
+            '%(count)d batch in a unit has no target weight: counted over %(days)s, today the first.',
+            '%(count)d batches in units have no target weight: each counted over %(days)s, today the first.',
             len(untargeted))
-            % {'count': len(untargeted), 'days': plan.need.default_days},
+            % {'count': len(untargeted), 'days': days_text(plan.need.default_days)},
             link=link, items=[f'{stay.unit.code} · {stay.batch.code}' for stay in untargeted]))
     short = [stay for stay in stays if stay.short_of_target]
     if short:
@@ -168,6 +193,29 @@ def notices(request, plan, site_id=None):
             'its end.', '%(count)d batches in units do not reach their target within the production plans’ horizon: '
             'counted to its end.', len(short)) % {'count': len(short)},
             items=[f'{stay.unit.code} · {stay.batch.code}' for stay in short]))
+    # a plan read at a stand-in temperature, or at a measured one held that is not fresh, is said wherever its feed is
+    # planned (the owner's rule, 2026-12-01); a batch in confidential work the person is not in only counted
+    unseen = [stay for stay in plan.need.stays if stay.key not in plan.shown
+              and (site_id is None or (stay.site is not None and stay.site.pk == site_id))]
+    standing = [stay for stay in stays if temperature_note(stay)]
+    hidden_standing = sum(1 for stay in unseen if temperature_note(stay))
+    if standing or hidden_standing:
+        items = [f'{stay.unit.code} · {stay.batch.code}: {temperature_note(stay)}' for stay in standing]
+        if hidden_standing:
+            items.append(ngettext('%(count)d batch in confidential work', '%(count)d batches in confidential work',
+                                  hidden_standing) % {'count': hidden_standing})
+        count = len(standing) + hidden_standing
+        said.append(L.notice('stand-in', 'warning', ngettext(
+            '%(count)d batch in a unit is planned at a temperature not measured now:',
+            '%(count)d batches in units are planned at a temperature not measured now:', count) % {'count': count},
+            items=items))
+    # a batch in confidential work not counted to its horizon warns its rows: said, unnamed (L1)
+    hidden_gaps = sum(1 for stay in unseen if stay.why)
+    if hidden_gaps:
+        said.append(L.notice('incomplete-confidential', 'warning', ngettext(
+            '%(count)d batch in confidential work is not counted to its horizon.',
+            '%(count)d batches in confidential work are not counted to their horizon.', hidden_gaps)
+            % {'count': hidden_gaps}))
     margin = [stay for stay in stays if stay.margin_why]
     if margin:
         said.append(L.notice('margin', 'info', ngettext(
@@ -260,9 +308,12 @@ def eaters_section(request, line):
         stay = eater.stay
         cells = {
             'unit': L.cell(f'{stay.unit.code} · {stay.batch.code}', href=growth_url(stay) if figures else None,
-                           strong=True, sub=[stay.why or stay.margin_why] if stay.why or stay.margin_why else []),
+                           strong=True, sub=[stay.why or stay.margin_why, *temperature_sources(stay)]),
             'until': L.cell(_day(stay.end)), 'eats': L.cell(f'{_day(eater.first)} – {_day(eater.last)}'),
             'kg': L.cell(quantity(eater.kg), strong=True)}
+        note = temperature_note(stay)
+        if note:                     # a stand-in or a stale temperature: a warning line of its own, as Production plans
+            cells['unit']['alert'] = L.chip('warning', note)
         if figures:
             target = (_('%(target)s, reached on %(date)s') % {'target': target_text(stay.target_g),
                                                                'date': _day(stay.reached)}
@@ -271,8 +322,11 @@ def eaters_section(request, line):
                           'target': L.cell(target)})
         rows.append(L.row(f'{stay.unit.pk}-{stay.batch.pk}', cells))
     if line.hidden_kg:
+        unnamed = [eater.stay for eater in line.hidden]
         hidden = {'unit': L.cell(_('Fish in confidential work'), strong=True,
-                                 sub=[_('A tank booked to confidential work you are not in: its need counts, unnamed.')]),
+                                 sub=[_('A tank booked to confidential work you are not in: its need counts, unnamed.')],
+                                 alert=L.chip('warning', _('Planned in part at a temperature not measured now.'))
+                                 if any(temperature_note(stay) for stay in unnamed) else None),
                   'until': L.cell(DASH), 'eats': L.cell(DASH), 'kg': L.cell(quantity(line.hidden_kg), strong=True)}
         if figures:
             hidden.update({'fish': L.cell(DASH), 'weight': L.cell(DASH), 'target': L.cell(DASH)})

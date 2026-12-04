@@ -219,14 +219,28 @@ msgstr[1] ""
 "til slutten av den."
 
 #, python-format
-msgid "%(count)d batch in a unit has no target weight: counted over %(days)d days, today the first."
-msgid_plural ""
-"%(count)d batches in units have no target weight: each counted over %(days)d days, today the "
-"first."
-msgstr[0] "%(count)d fiskegruppe i en enhet har ingen målvekt: talt over %(days)d dager, i dag den første."
-msgstr[1] ""
-"%(count)d fiskegrupper i enheter har ingen målvekt: hver talt over %(days)d dager, i dag den "
-"første."
+msgid "%(count)d batch in a unit has no target weight: counted over %(days)s, today the first."
+msgid_plural "%(count)d batches in units have no target weight: each counted over %(days)s, today the first."
+msgstr[0] "%(count)d fiskegruppe i en enhet har ingen målvekt: talt over %(days)s, i dag den første."
+msgstr[1] "%(count)d fiskegrupper i enheter har ingen målvekt: hver talt over %(days)s, i dag den første."
+
+#, python-format
+msgid "%(count)d batch in a unit is planned at a temperature not measured now:"
+msgid_plural "%(count)d batches in units are planned at a temperature not measured now:"
+msgstr[0] "%(count)d fiskegruppe i en enhet er planlagt ved en temperatur som ikke er målt nå:"
+msgstr[1] "%(count)d fiskegrupper i enheter er planlagt ved en temperatur som ikke er målt nå:"
+
+#, python-format
+msgid "%(count)d batch in confidential work"
+msgid_plural "%(count)d batches in confidential work"
+msgstr[0] "%(count)d fiskegruppe i konfidensielt arbeid"
+msgstr[1] "%(count)d fiskegrupper i konfidensielt arbeid"
+
+#, python-format
+msgid "%(count)d batch in confidential work is not counted to its horizon."
+msgid_plural "%(count)d batches in confidential work are not counted to their horizon."
+msgstr[0] "%(count)d fiskegruppe i konfidensielt arbeid er ikke talt til horisonten sin."
+msgstr[1] "%(count)d fiskegrupper i konfidensielt arbeid er ikke talt til horisonten sin."
 
 #, python-format
 msgid "%(count)d batch of fish was bought from it: keep “%(category)s” ticked."
@@ -2331,15 +2345,14 @@ msgstr ""
 
 #, python-format
 msgid ""
-"A batch in stock is counted until the day its target weight is reached and %(margin)d days more; "
-"a batch without a target over %(default)d days, today the first. A delivery is to arrive "
-"%(order)d days before the stock runs out, and a warning comes %(warning)d days before the order-"
-"by day. These are set in %(where)s."
+"A batch in stock is counted until the day its target weight is reached and %(margin)s more; a "
+"batch without a target over %(default)s, today the first. A delivery is to arrive %(order)s "
+"before the stock runs out, and a warning comes %(warning)s before the order-by day. These are set"
+" in %(where)s."
 msgstr ""
-"En fiskegruppe på lager telles til dagen målvekten nås og %(margin)d dager til; en fiskegruppe "
-"uten mål over %(default)d dager, i dag den første. En leveranse skal komme %(order)d dager før "
-"lageret går tomt, og et varsel kommer %(warning)d dager før bestill-innen-dagen. Dette settes i "
-"%(where)s."
+"En fiskegruppe på lager telles til dagen målvekten nås og %(margin)s til; en fiskegruppe uten mål"
+" over %(default)s, i dag den første. En leveranse skal komme %(order)s før lageret går tomt, og "
+"et varsel kommer %(warning)s før bestill-innen-dagen. Dette settes i %(where)s."
 
 #, python-format
 msgid ""
@@ -13650,6 +13663,9 @@ msgstr ""
 "Planlagt %(date)s til %(facility)s: registrert i en annen uke eller ved et annet slakteri, "
 "rapporteres denne slaktingen fortsatt i meldingen om planlagt slakting for planens uke og "
 "slakteri; rett den meldingen hvis den er sendt."
+
+msgid "Planned in part at a temperature not measured now."
+msgstr "Delvis planlagt ved en temperatur som ikke er målt nå."
 
 msgid "Planned off"
 msgstr "Planlagt fri"

@@ -222,16 +222,32 @@ msgstr[1] ""
 "kadar sayıldı."
 
 #, python-format
-msgid "%(count)d batch in a unit has no target weight: counted over %(days)d days, today the first."
-msgid_plural ""
-"%(count)d batches in units have no target weight: each counted over %(days)d days, today the "
-"first."
+msgid "%(count)d batch in a unit has no target weight: counted over %(days)s, today the first."
+msgid_plural "%(count)d batches in units have no target weight: each counted over %(days)s, today the first."
 msgstr[0] ""
-"Bir birimdeki %(count)d partinin hedef ağırlığı yok: ilki bugün olmak üzere %(days)d gün boyunca "
+"Bir birimdeki %(count)d partinin hedef ağırlığı yok: ilki bugün olmak üzere %(days)s boyunca "
 "sayıldı."
 msgstr[1] ""
-"Birimlerdeki %(count)d partinin hedef ağırlığı yok: her biri, ilki bugün olmak üzere %(days)d gün"
-" boyunca sayıldı."
+"Birimlerdeki %(count)d partinin hedef ağırlığı yok: her biri, ilki bugün olmak üzere %(days)s "
+"boyunca sayıldı."
+
+#, python-format
+msgid "%(count)d batch in a unit is planned at a temperature not measured now:"
+msgid_plural "%(count)d batches in units are planned at a temperature not measured now:"
+msgstr[0] "Bir birimdeki %(count)d parti şu an ölçülmemiş bir sıcaklıkla planlandı:"
+msgstr[1] "Birimlerdeki %(count)d parti şu an ölçülmemiş bir sıcaklıkla planlandı:"
+
+#, python-format
+msgid "%(count)d batch in confidential work"
+msgid_plural "%(count)d batches in confidential work"
+msgstr[0] "Gizli çalışmadaki %(count)d parti"
+msgstr[1] "Gizli çalışmadaki %(count)d parti"
+
+#, python-format
+msgid "%(count)d batch in confidential work is not counted to its horizon."
+msgid_plural "%(count)d batches in confidential work are not counted to their horizon."
+msgstr[0] "Gizli çalışmadaki %(count)d parti ufkuna kadar sayılmadı."
+msgstr[1] "Gizli çalışmadaki %(count)d parti ufuklarına kadar sayılmadı."
 
 #, python-format
 msgid "%(count)d batch of fish was bought from it: keep “%(category)s” ticked."
@@ -2344,15 +2360,15 @@ msgstr "Bir parti bir birimle, sistemle, üretim departmanıyla veya sahayla gid
 
 #, python-format
 msgid ""
-"A batch in stock is counted until the day its target weight is reached and %(margin)d days more; "
-"a batch without a target over %(default)d days, today the first. A delivery is to arrive "
-"%(order)d days before the stock runs out, and a warning comes %(warning)d days before the order-"
-"by day. These are set in %(where)s."
+"A batch in stock is counted until the day its target weight is reached and %(margin)s more; a "
+"batch without a target over %(default)s, today the first. A delivery is to arrive %(order)s "
+"before the stock runs out, and a warning comes %(warning)s before the order-by day. These are set"
+" in %(where)s."
 msgstr ""
-"Stoktaki bir parti hedef ağırlığına ulaştığı güne kadar ve %(margin)d gün daha sayılır; hedefi "
-"olmayan bir parti, ilki bugün olmak üzere %(default)d gün boyunca. Teslimat stok bitmeden "
-"%(order)d gün önce gelmelidir; son sipariş gününden %(warning)d gün önce uyarı verilir. Bunlar "
-"%(where)s içinde ayarlanır."
+"Stoktaki bir parti hedef ağırlığına ulaştığı güne kadar ve %(margin)s daha sayılır; hedefi "
+"olmayan bir parti, ilki bugün olmak üzere %(default)s boyunca. Teslimat stok bitmeden %(order)s "
+"önce gelmelidir; son sipariş gününden %(warning)s önce uyarı verilir. Bunlar %(where)s içinde "
+"ayarlanır."
 
 #, python-format
 msgid ""
@@ -13680,6 +13696,9 @@ msgstr ""
 "%(date)s için %(facility)s tesisine planlandı: başka bir haftada ya da başka bir tesiste "
 "kaydedilse de bu hasat, planın haftasının ve tesisinin planlanan kesim bildiriminde raporlanmaya "
 "devam eder; bildirim gönderildiyse onu düzeltin."
+
+msgid "Planned in part at a temperature not measured now."
+msgstr "Kısmen şu an ölçülmemiş bir sıcaklıkla planlandı."
 
 msgid "Planned off"
 msgstr "Planlı izin"

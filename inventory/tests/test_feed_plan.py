@@ -58,7 +58,7 @@ from django.utils import formats, timezone
 
 from core.island_props import keep, props_of, render_next
 from core.models import PlatformSettings
-from core.testing import platform_settings_data
+from core.testing import NoMidnightInside, platform_settings_data
 from farm.models import (
     Feed, FeedingProtocol, HandlingPlanItem, ProductionDepartment, ProductionPlan, ProtocolAssignment, ProtocolBand,
     ProtocolRate, Site, Supplier,
@@ -83,8 +83,9 @@ def shown(day):
     return formats.date_format(day, 'DATE_FORMAT')
 
 
-class FeedPlanWorld:
-    """The farm of the module's docstring."""
+class FeedPlanWorld(NoMidnightInside):
+    """The farm of the module's docstring, on a clock of its own: no midnight falls between its set-up, which reads
+    today, and its tests, which let the plan read it again (REVIEW-2 M1)."""
 
     def setUp(self):
         self.user = get_user_model().objects.create_user('ola', 'ola@example.com', 'eski-sifre-123')
@@ -229,14 +230,16 @@ class TodayTests(FeedPlanWorld, TestCase):
     is left of the meal board's ration, counted once, whatever the plan does from tomorrow."""
 
     def test_the_need_today_is_the_production_plans_today(self):
-        # 2 kg of Start 2 recorded today in T-01: what is left of today's ration is less than its 10 kg
+        # 2 kg of Start 2 recorded today in T-01, one meal of the band's 4: the estimate grows 2 kg ÷ FCR 1 = 2 g a fish
+        # (102 g); the ration there is 102 kg × 10 % = 10.2 kg, 2.55 kg a meal; the meal recorded counts the 2.5 kg meal
+        # of the ration it was given at (10 kg ÷ 4), so the day's calculated ration is 2.5 + 3 × 2.55 = 10.15 kg, and
+        # what is left of it, 10.15 − 2 = 8.15 kg, is today's need (ShareDay.left_kg)
         from farm.feeding import services as feeding_services
         from farm.harvest import forecast
         may_record(self.user, 'add_feedingrecord')
         feeding_services.record_feeding(self.user, unit=self.t1, day=self.today, feed=self.f1, amount_kg=D(2))
         first = forecast.plan_of(self.t1, self.a.pk).forecast.curve.points[0]
-        self.assertEqual(first.day, self.today)
-        self.assertLess(first.feed_kg, D(10))
+        self.assertEqual((first.day, first.feed, first.feed_kg), (self.today, self.f1, D('8.15')))
         stay = next(each for each in feed_plan.need().stays if each.key == (self.t1.pk, self.a.pk))
         today = [(feed_id, kg) for day, feed_id, kg in stay.days() if day == self.today]
         self.assertEqual(today, [(first.feed.pk, first.feed_kg)])          # once, and the same kilos
@@ -247,6 +250,8 @@ class TodayTests(FeedPlanWorld, TestCase):
         ProductionPlan.objects.filter(batch=self.c).update(target_weight_g=D(121))
         c = next(stay for stay in feed_plan.need().stays if stay.batch == self.c)
         self.assertEqual((c.reached, list(c.days())), (self.today, [(self.today, self.f2.pk, D('12.1'))]))
+        # today is the plan's own first day (the old feed plan's curve began tomorrow and had no day here)
+        self.assertEqual([(point.day, point.feed_kg) for point in c.curve.points], [(self.today, D('12.1'))])
 
     def test_a_plan_that_stops_from_tomorrow_keeps_todays_need(self):
         # a temperature profile of 20 °C for T-04, outside its table (8-12 °C): today is read at the measured 10 °C, as
@@ -257,8 +262,52 @@ class TodayTests(FeedPlanWorld, TestCase):
         TemperatureProfileAssignment.objects.create(profile=profile, unit=self.t4, valid_from=self.day(10))
         c = next(stay for stay in feed_plan.need().stays if stay.batch == self.c)
         self.assertEqual(list(c.days()), [(self.today, self.f2.pk, D('12.1'))])
+        self.assertEqual([(point.day, point.feed_kg) for point in c.curve.points], [(self.today, D('12.1'))])
         self.assertTrue(c.why.startswith(f'Counted to {shown(self.today)} only: '), c.why)
         self.assertEqual(self.line(feed_plan.plan(), self.tromso, self.f2).status, 'warning')
+
+    def test_a_batch_planned_at_a_stand_in_temperature_is_said_where_its_feed_is_planned(self):
+        # T-05 has fish and a protocol but no temperature measured and no profile: its ration reads the default
+        # temperature for rations (10.0 °C), so it is planned (100 fish of 100 g: 1 kg of Start 2 today), and the feed
+        # plan says so, as every page that plans its feed does (the owner, 2026-12-01)
+        unit = make_unit('T-05', self.t1.production_department)
+        ProtocolAssignment.objects.create(protocol=FeedingProtocol.objects.get(name='Salmon'), unit=unit,
+                                          valid_from=self.day(10))
+        batch = self.stock([(unit, 100, '100')], self.salmon)
+        stay = next(each for each in feed_plan.need().stays if each.batch == batch)
+        self.assertEqual(next(stay.days()), (self.today, self.f1.pk, D(1)))
+        note = 'no temperature measured: plan at 10.0 °C, the default setting — record a temperature'
+        self.assertEqual(str(stay.planned.stand_in_note), note)
+        drill = reverse('inventory:feed_plan_line', args=[self.bergen.pk, self.f1.pk])
+        with override_settings(ISLANDS_MANIFEST=MANIFEST):
+            for url in (reverse('inventory:feed_plan'), drill):
+                for look in ('classic', 'next'):
+                    html = self.client.get(url, {'ui': look}).content.decode()
+                    said = html if look == 'classic' else str(props_of(html, 'list-page'))
+                    self.assertIn('1 batch in a unit is planned at a temperature not measured now:', said, (url, look))
+                    self.assertIn(f'T-05 · {batch.code}: {note}', said, (url, look))
+            # beside the batch among those that eat the feed, a warning line of its own
+            props = props_of(self.client.get(drill, {'ui': 'next'}).content.decode(), 'list-page')
+            [eaters] = [section for section in props['sections'] if section['key'] == 'eaters']
+            row = next(row for row in eaters['rows'] if row['cells']['unit']['text'] == f'T-05 · {batch.code}')
+            self.assertEqual(row['cells']['unit']['alert'], {'kind': 'warning', 'text': note})
+        # the world's own batches have water measured: none of them is said
+        self.assertEqual([each.unit for each in feed_plan.need().stays if each.planned.stand_in_note], [unit])
+        # and a batch read at a measured temperature says it, held, among those that eat the feed
+        props = props_of(self.client.get(reverse('inventory:feed_plan_line', args=[self.bergen.pk, self.f2.pk]),
+                                         {'ui': 'next'}).content.decode(), 'list-page')
+        [eaters] = [section for section in props['sections'] if section['key'] == 'eaters']
+        t1 = next(row for row in eaters['rows'] if row['cells']['unit']['text'] == f'T-01 · {self.a.code}')
+        self.assertIn('10.0 °C, measured, held', t1['cells']['unit']['sub'])
+        self.assertNotIn('alert', t1['cells']['unit'])
+
+    def test_the_rules_line_says_one_day_and_many_days(self):
+        PlatformSettings.objects.update(feed_plan_margin_days=1, feed_plan_default_days=1)
+        with override_settings(ISLANDS_MANIFEST=MANIFEST):
+            html = self.client.get(reverse('inventory:feed_plan'), {'ui': 'classic'}).content.decode()
+        self.assertIn('reached and 1 day more; a batch without a target over 1 day, today the first. A delivery is to '
+                      'arrive 1 day before the stock runs out, and a warning comes 7 days before', html)
+        self.assertIn('counted over 1 day, today the first.', html)
 
     def test_the_default_days_are_today_and_the_days_after_it(self):
         PlatformSettings.objects.update(feed_plan_default_days=5)
@@ -514,7 +563,7 @@ class PageTests(FeedPlanWorld, TestCase):
         second = clock.perf_counter() - started
         print(f'\nfeed plan page: 4 batches in units {first:.2f} s, {len(few)} queries; '
               f'10 batches in units {second:.2f} s, {len(more)} queries')
-        self.assertLessEqual(len(more), len(few) + 12)
+        self.assertLessEqual(len(more), len(few) + 2)       # flat: 6 more batches add no query of their own
 
 
 class LeadTimeFormTests(FeedPlanWorld, TestCase):
@@ -693,6 +742,16 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
         said = self.client.get(self.drill, {'ui': 'classic'}).content.decode()
         self.assertIn(f'T-04 · {self.c.code}', said)
         self.assertNotIn('Fish in confidential work', said)
+
+    def test_a_sealed_batch_not_counted_to_its_horizon_is_said_unnamed(self):
+        ProtocolAssignment.objects.filter(unit=self.t4).delete()          # C, sealed, stops today: no protocol
+        with override_settings(ISLANDS_MANIFEST=MANIFEST):
+            for look in ('classic', 'next'):
+                html = self.client.get(reverse('inventory:feed_plan'), {'ui': look}).content.decode()
+                said = html if look == 'classic' else str(props_of(html, 'list-page'))
+                self.assertIn('1 batch in confidential work is not counted to its horizon.', said, look)
+                for canary in ('T-04', self.c.code, 'XQZ'):
+                    self.assertNotIn(canary, html, (look, canary))
 
     def test_the_need_a_service_hands_on_leaves_the_sealed_work_out(self):
         plain = feed_plan.need().plain()

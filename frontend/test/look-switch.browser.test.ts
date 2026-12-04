@@ -3,7 +3,7 @@
 // frontend/shell.ts on the template's markup (checked against templates/app_base.html), the product's sheets and the
 // server's policy. It holds, on a phone (390 px) and at the desk (1440 px):
 //   - the user menu opens by keyboard (Enter on its button), and Tab reaches "Switch to the new look" in it;
-//   - the item is drawn and lies inside the window, never under its edge;
+//   - the item and its whole menu are drawn inside the window, never under its edge;
 //   - its address is the page's own with its query kept and `ui=next` last.
 // Test code only.
 import { test } from 'node:test';
@@ -101,7 +101,9 @@ test('the way into the new look from the classic look\'s user menu', { skip: ski
         const box = await link.boundingBox();
         assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width + 0.5, `inside the window: ${JSON.stringify(box)}`);
         assert.equal(await link.getAttribute('href'), '/operations/monitoring/?mode=big&ui=next');
-        assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll');
+        // the whole menu lies inside the window (the page around it is this test's own frame, not a page of the product)
+        const panel = await tab.locator('#user-panel').boundingBox();
+        assert.ok(panel && panel.x >= 0 && panel.x + panel.width <= width + 0.5, `the menu inside the window: ${JSON.stringify(panel)}`);
         await tab.close();
       });
     }

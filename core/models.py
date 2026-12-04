@@ -553,7 +553,9 @@ class EntryKey(models.Model):
     kind of record (F-232): the same form sent twice, by a double click, a retried request or two sendings at once,
     creates one record, and the second sending opens it. The key is the primary key, so of two sendings at once the
     second one's insert waits for the first one's transaction and is then refused. Written in the transaction that
-    creates the record; not a secret, and nothing else reads it."""
+    creates the record. Read by the form path, to find the record a key created, and by the page of the record as
+    recorded (core.already.page, core:recorded), whose address carries the key: the link only the sender of the form is
+    shown (review D7-4)."""
 
     key = models.UUIDField(primary_key=True)
     entity_type = models.CharField(max_length=100)    # the record's model, as app_label.model_name
@@ -565,6 +567,8 @@ class EntryKey(models.Model):
 
     class Meta:
         db_table = 'entry_keys'
+        # the keys that still keep what their form held, by age: what the daily clear_kept_sendings reads (review D7-6)
+        indexes = [models.Index(fields=['created_at'], name='entry_keys_kept_idx', condition=models.Q(sent__isnull=False))]
 
     @classmethod
     def note(cls, key, record):

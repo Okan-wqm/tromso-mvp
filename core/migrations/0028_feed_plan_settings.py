@@ -11,7 +11,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0026_platform_ration_temperature'),
+        ('core', '0027_entry_key_kept_index'),
     ]
 
     operations = [

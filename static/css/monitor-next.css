@@ -200,9 +200,9 @@ html[data-ui="next"] .monitor-point-age > .monitor-shape { width: .8em; height: 
    from its top down (never above the card's edge, which a fitted card clips), centred across it, over what follows it
    (the water's tiles under the chart's switch), taking no room; 46 px, so a box between two pixels still holds 44. */
 html[data-ui="next"] :is(.monitor-card.is-fit :is(h3 a, .monitor-flip, .monitor-view a), .monitor-card.is-fit[data-fill] .monitor-water-link,
-                         .monitor-dock-close) { position: relative; }
+                         .monitor-card.is-big :is(h3 a, .monitor-flip, .monitor-view a, .monitor-water-link), .monitor-dock-close) { position: relative; }
 html[data-ui="next"] :is(.monitor-card.is-fit :is(h3 a, .monitor-flip, .monitor-view a), .monitor-card.is-fit[data-fill] .monitor-water-link,
-                         .monitor-dock-close)::after {
+                         .monitor-card.is-big :is(h3 a, .monitor-flip, .monitor-view a, .monitor-water-link), .monitor-dock-close)::after {
   content: ""; position: absolute; z-index: 1; top: 0; left: 50%; width: max(100%, 46px); height: max(100%, 46px); transform: translateX(-50%);
 }
 /* (the band's switches of the cards and of the charts' view are rows of links that wrap on a phone, one under the
@@ -433,6 +433,96 @@ html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-
 @container (max-width: 30rem) {
   html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .card-grid { grid-template-columns: minmax(0, 1fr); }
   html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .card-grid > .w { grid-column: 1; grid-row: auto; }
+}
+
+/* ---- the Big card on the desk: the design's Big card (templates/monitoring/_card_big.html; the owner's decision of
+   2026-12-04, "the monitoring cards follow the Claude Design design, Big included"; "Suderra Console", Monitoring,
+   `bigCard`). The card flows: its parts in the design's order, at the design's margins (20 px on the left, 16 on the
+   right), in the design's sizes (the code 32 px, the state 18, a reason 14, the chart's words 13, a label and a box's
+   name 12, a figure 26, a source 11): two cards to a row at 1440 px, one on a phone (the grid's columns of at least the
+   fitted cards' least width, monitor.css --fit-min). The cards of a row are one height, their feet level. Nothing
+   here cuts a figure, a state word or a reason: lines wrap; on a card narrower than 30 rem (a phone) the chart keeps
+   the width at which its labels stand apart and scrolls in its own frame, and the values stand two to a line. */
+html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .is-big) { --card-min: var(--fit-min); align-items: stretch; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-big[data-state="empty"] { align-self: start; }
+html[data-ui="next"] .monitor-card.is-big { display: flex; flex-direction: column; min-width: 0; padding: 0; font-size: 14px; overflow-wrap: anywhere; }
+html[data-ui="next"] .is-big > * { --u: 14px; --space-1: 3.5px; margin: .7rem 1rem 0 1.25rem; }
+html[data-ui="next"] .is-big :is(p, ul, dl, h4) { margin-block: 0; }
+/* the head: the code large, its name and department, then on the right the unit's status, the withdrawal, the water's
+   link, the flip link and the state, large, in its tone; over a hairline */
+html[data-ui="next"] .is-big > .monitor-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem .9rem; margin: 0; padding: .75rem 1rem .5rem 1.25rem; border-bottom: 1px solid var(--line-hair); }
+html[data-ui="next"] .is-big > .monitor-card-head h3 { flex: none; margin: 0; font-size: 32px; line-height: 1; }
+html[data-ui="next"] .is-big > .monitor-card-head h3 a { color: var(--text-1); text-decoration: none; }
+html[data-ui="next"] .is-big .monitor-big-name { flex: 1 1 8rem; min-width: 0; font-size: 13px; color: var(--text-2); }
+html[data-ui="next"] .is-big > .monitor-card-head > .monitor-card-state { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: .3rem .9rem; margin-left: auto; font-size: 13px; color: var(--text-2); }
+html[data-ui="next"] .is-big .monitor-card-state .monitor-state { gap: .35em; font-size: 18px; white-space: nowrap; }
+html[data-ui="next"] .is-big .monitor-card-state .monitor-state .monitor-shape { width: .95em; height: .95em; }
+html[data-ui="next"] .monitor-critical.is-big .monitor-card-state .monitor-state { color: var(--crit-text); }
+html[data-ui="next"] .monitor-warning.is-big .monitor-card-state .monitor-state { color: var(--warn-text); }
+html[data-ui="next"] :is(.monitor-blind, .monitor-note, .monitor-empty).is-big .monitor-card-state .monitor-state { color: var(--text-2); }
+html[data-ui="next"] .is-big .monitor-status { font-weight: 600; color: var(--text-1); }
+/* the reasons: each a line in the state's tone with the state's shape, the figure and the bound it is past whole */
+html[data-ui="next"] .is-big > .monitor-reasons { display: grid; gap: .25rem; margin-top: .5rem; padding: 0; list-style: none; }
+html[data-ui="next"] .is-big > .monitor-reasons > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .4em; color: var(--text-2); }
+html[data-ui="next"] .monitor-critical.is-big > .monitor-reasons > li { color: var(--crit-text); }
+html[data-ui="next"] :is(.monitor-warning, .monitor-unjudged).is-big > .monitor-reasons > li { color: var(--warn-text); }
+html[data-ui="next"] .is-big > .monitor-reasons .monitor-shape { flex: none; align-self: center; width: .95em; height: .95em; }
+html[data-ui="next"] .is-big > .monitor-reasons .monitor-big-figure { font-weight: 600; }
+html[data-ui="next"] .is-big > .monitor-reasons .monitor-big-bound { color: var(--text-2); }
+html[data-ui="next"] .is-big > :is(.monitor-failed, .monitor-card-fish) { font-size: 13px; }
+html[data-ui="next"] .is-big > .monitor-failed { font-weight: 600; color: var(--warn-text); }
+html[data-ui="next"] .is-big > .monitor-card-fish { color: var(--text-3); }
+/* the chart: on the sheet in a hairline frame, at the design's proportion; its words and its switch of the view under it */
+html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart { padding: 0; height: auto; }
+html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart-svg { flex: none; height: auto; aspect-ratio: 600 / 340; outline: 1px solid var(--line-hair); outline-offset: 0; background-color: var(--surface-sheet); }
+html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart > [role="status"] { min-height: 160px; padding: 1rem; border: 1px dashed var(--line-control); background: none; font-size: 14px; }
+html[data-ui="next"] .is-big > .monitor-big-chart figcaption { flex-wrap: wrap; row-gap: .25rem; padding-top: .4rem; font-size: 13px; white-space: normal; }
+/* the pH window at the water's alkalinity: its name over it, the scale's ends and the water's pH under it */
+html[data-ui="next"] .is-big > .monitor-big-window { display: grid; gap: .25rem; }
+html[data-ui="next"] .is-big .monitor-big-caption { font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--text-3); }
+html[data-ui="next"] .is-big .monitor-big-window .monitor-ph-window { height: 24px; border: 1px solid var(--line-control); background-color: var(--surface-sheet); font-size: 11px; }
+html[data-ui="next"] .is-big .monitor-big-scale { display: flex; justify-content: space-between; gap: .5rem; font-size: 11px; color: var(--text-3); }
+html[data-ui="next"] .is-big .monitor-ph-refused { font-size: 12px; color: var(--text-2); }
+/* the values: the template's tiles, then every other value of the middle point, four to a line under one hairline,
+   each a label over a figure over where it came from and its age; a value a tile shows is in the table for a screen
+   reader only, and so is the table's head */
+html[data-ui="next"] .is-big > .monitor-big-values { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line-hair); border-left: 1px solid var(--line-hair); }
+html[data-ui="next"] .is-big .monitor-big-values > .w-value { min-width: 0; border-right: 1px solid var(--line-hair); border-bottom: 1px solid var(--line-hair); }
+html[data-ui="next"] .is-big .monitor-big-values > .w-value > dl { height: 100%; padding: .5rem .6rem; border: 0; white-space: normal; }
+html[data-ui="next"] .is-big .monitor-big-values > .w-value dt { font-size: 12px; }
+html[data-ui="next"] .is-big .monitor-big-values > .w-value dd b { font-size: 26px; line-height: 1.1; }
+html[data-ui="next"] .is-big .monitor-big-values > .w-value dd.monitor-under { font-size: 11px; }
+html[data-ui="next"] .is-big .monitor-big-values > :is(.w-water_table, .w-water_table > .monitor-rows, .w-water_table [role="table"]) { display: contents; }
+html[data-ui="next"] .is-big .monitor-big-values [role="row"]:is(:has(> [role="columnheader"]), [data-bound]) {
+  position: absolute; display: block; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+html[data-ui="next"] .is-big .monitor-big-values [role="row"]:not(:has(> [role="columnheader"]), [data-bound]) {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .1rem; min-width: 0; padding: .5rem .6rem;
+  border-right: 1px solid var(--line-hair); border-bottom: 1px solid var(--line-hair); white-space: normal;
+}
+html[data-ui="next"] .is-big .monitor-big-values [role="row"] > * { border: 0; text-align: left; }
+html[data-ui="next"] .is-big .monitor-big-values [role="row"] > [role="rowheader"] { font-size: 12px; color: var(--text-2); }
+html[data-ui="next"] .is-big .monitor-big-values [role="row"] > b[role="cell"] { font-size: 26px; line-height: 1.1; }
+html[data-ui="next"] .is-big .monitor-big-values [role="row"] > span[role="cell"] { font-size: 11px; }
+html[data-ui="next"] .is-big .monitor-big-values [role="row"] .monitor-bar-svg { display: block; width: 100%; height: .6rem; }
+html[data-ui="next"] .is-big .monitor-big-values .monitor-rows > p { grid-column: 1 / -1; padding: .4rem .6rem; border-right: 1px solid var(--line-hair); border-bottom: 1px solid var(--line-hair); }
+/* what to dose, the other sampling points, the stock, and any other widget of a farm's template: hairline boxes, each
+   its name over what it says, side by side as they fit */
+html[data-ui="next"] .is-big > .monitor-big-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
+html[data-ui="next"] .is-big .monitor-big-boxes > .w { min-width: 0; }
+html[data-ui="next"] .is-big .monitor-big-boxes > .w > :is(section, div, dl, p) { height: 100%; padding: .5rem .6rem; border: 1px solid var(--line-hair); background-color: var(--plate); }
+html[data-ui="next"] .is-big .monitor-big-boxes section { align-content: start; gap: .15rem .6rem; font-size: 13px; white-space: normal; }
+html[data-ui="next"] .is-big .monitor-big-boxes section > h4 { font-size: 12px; font-weight: 600; color: var(--text-3); }
+html[data-ui="next"] .is-big .w-points > section { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: .6em; }
+html[data-ui="next"] .is-big .w-points > section > :is(h4, span:not([title])) { flex-basis: 100%; overflow: visible; white-space: normal; }
+html[data-ui="next"] .is-big .w-points > section > span[title] { flex: 1 1 0; text-align: left; }
+/* the foot: what the state is from and which template draws the card, quiet, at the bottom */
+html[data-ui="next"] .is-big > .monitor-card-basis { margin-top: auto; padding: .65rem 1rem .75rem 1.25rem; margin-inline: 0; font-size: 12px; color: var(--text-3); }
+html[data-ui="next"] .is-big > .monitor-card-basis:not(:first-child) { margin-block-start: auto; }
+@container (max-width: 30rem) {
+  html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart:has(> svg) { overflow-x: auto; overflow-y: hidden; }
+  html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart > svg { min-width: var(--fit-min); }
+  html[data-ui="next"] .is-big > .monitor-big-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* ---- the toolbar (the design's): the search first, the filters with their names for a screen reader only (each

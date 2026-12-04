@@ -8,7 +8,7 @@ grid's --x, --y, --w, --h.
 `face(reading, now)` is THE one way a single water value is said on a card (the value and bar widgets): the figure at
 the parameter's precision, its status, where it came from and how old it is, in words, and "no data" rather than a dash.
 The age is said in bands (`age_text`), so the card's bytes change once per band, not at every poll."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -150,6 +150,44 @@ def shown(card, next_look):
     if not next_look or card.stock is not None or not card.template.fill:
         return card.widgets
     return _views(card, lambda spec: spec.on_empty or spec.on_empty_next)
+
+
+@dataclass(frozen=True)
+class BigParts:
+    """The design's Big card (templates/monitoring/_card_big.html: the new look on the desk, the owner's decision of
+    2026-12-04) as the design orders it, from the card's own widgets (`shown`: an empty unit's too), every one drawn,
+    none twice: `charts`, the Deffeyes chart first (the pH window is drawn under it: `window`); `values`, the value
+    tiles and the water's table (`tables`: its values that no tile shows stand as tiles after them, a grid of four to a
+    line that goes on past eight; a value a tile shows is said once, its row is for a screen reader); `boxes`, what to
+    dose, the other sampling points, the stock and any other widget a farm's template has, in its reading order."""
+    charts: tuple
+    window: bool
+    values: tuple
+    tables: tuple
+    boxes: tuple
+
+
+def big_parts(card):
+    """The BigParts of a full-height card in the new look on the desk."""
+    views = shown(card, True)
+    charts = tuple(view for view in views if view.type == 'chart')
+    values = tuple(view for view in views if view.type == 'value')
+    tables = tuple(view for view in views if view.type == 'water_table')
+    # (every box says its name over what it shows, as the design's three do: the card flows, its place has the room)
+    boxes = tuple(replace(view, titled=True) if view.type in TITLED else view for view in views
+                  if view.type not in ('chart', 'value', 'water_table', 'ph_window'))
+    # (the window under the chart: where the template draws a chart, or has a window of its own, which goes there; only
+    # where the chart is drawn: a chart that cannot be drawn says why in its own place, once)
+    window = (card.stock is not None and isinstance(card.chart, calculation.UnitChart)
+              and bool(charts or any(view.type == 'ph_window' for view in views)))
+    return BigParts(charts, window, values, tables, boxes)
+
+
+def bound_codes(card):
+    """The parameters a value widget of the card's template shows as its own tile, at the card's middle point."""
+    return frozenset(widget.get('bind', {}).get('parameter') for widget in card.template.layout['widgets']
+                     if widget['type'] == 'value'
+                     and widget.get('bind', {}).get('point', water_read.MIDDLE) == water_read.MIDDLE)
 
 
 # ---- one value -------------------------------------------------------------------------------------------------
@@ -405,6 +443,12 @@ class PhWindow:
     refused: str = ''
     off: str = ''            # 'low' or 'high': the water's pH lies beyond that end of the scale (owner decision 15)
     off_text: str = ''       # then, instead of the mark: an arrow and the number
+    # its scale's ends and the water's pH and alkalinity (meq/L), as the design's Big card says them around the window
+    # ("pH window at alkalinity 1.76 meq/L", "pH 6.0 · pH 7.33 · pH 8.5": monitoring/_card_big.html)
+    low: str = ''
+    high: str = ''
+    ph: str = ''
+    alkalinity: str = ''
 
 
 def _pc(value):
@@ -643,7 +687,9 @@ def ph_window(card, view=None):
             'values': ', '.join(str(parameters.get(item.field).short) for item in chart.old)})
     label = gettext('pH window, %(unit)s: %(said)s') % {'unit': card.unit.code, 'said': '; '.join(said)}
     zones = tuple(key for key, border in (('co2', co2), ('nh3', nh3)) if border.status == Status.CRITICAL)
-    return PhWindow(label, tuple(regions), names, _pc(water), zones, bool(chart.old), off=off, off_text=off_text)
+    return PhWindow(label, tuple(regions), names, _pc(water), zones, bool(chart.old), off=off, off_text=off_text,
+                    low=number(low, 1), high=number(high, 1), ph=number(analysis.water.ph, 2),
+                    alkalinity=number(analysis.alkalinity_meq, 2))
 
 
 # ---- the unit's chart as a picture of the card's own size ---------------------------------------------------------
@@ -802,6 +848,9 @@ class WaterRow:
     arrived: str
     alert: str
     place: str = ''      # the point it was measured at, where that is not the card's middle (REVIEW-FINAL-3 F3-8)
+    # whether a value widget of the card shows this value as its own tile: the design's Big card (monitoring/
+    # _card_big.html) then draws the row for a screen reader only, so the grid of tiles says each value once
+    bound: bool = False
 
 
 # The reasons a fitted card shows (templates/monitoring/_card_fit.html), one rule for every size of card and both looks:
@@ -960,10 +1009,12 @@ def water_rows(card, view=None):
     if water is None:
         return ()
     rows = []
+    tiles = bound_codes(card)
     for reading in water.readings.values():
         said = face(reading, card.now)
         place = str(reading.point) if reading.point is not None and water.point is not None and reading.point != water.point else ''
-        rows.append(WaterRow(said, bar(said), arrived(reading.at, card.now), alert_of(said.tone), place))
+        rows.append(WaterRow(said, bar(said), arrived(reading.at, card.now), alert_of(said.tone), place,
+                             reading.code in tiles))
     if not rows:
         return ()
     per = (len(rows) + 1) // 2 if columns_for(card, view, len(rows)) == 2 else len(rows)

@@ -101,6 +101,12 @@ def shown_widgets(card, next_look):
 
 
 @register.simple_tag
+def big_parts(card):
+    """The design's Big card's parts in its order (render.big_parts): the new look on the desk."""
+    return render.big_parts(card)
+
+
+@register.simple_tag
 def other_points(card):
     """The unit's other sampling points with their oxygen, temperature and pH (render.other_points)."""
     return render.other_points(card)

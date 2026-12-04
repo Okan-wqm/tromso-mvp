@@ -22576,6 +22576,10 @@ msgstr "pH sensörü"
 msgid "pH window"
 msgstr "pH penceresi"
 
+#, python-format
+msgid "pH window at alkalinity %(alkalinity)s meq/L"
+msgstr "%(alkalinity)s meq/L alkalinitede pH penceresi"
+
 msgid "pH window scale"
 msgstr "pH penceresi ölçeği"
 

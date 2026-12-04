@@ -135,6 +135,17 @@ NAMED = {
     ('farm/water/evaluate.py', 'MAX_AHEAD'): "the ingest contract's hour (sensors_contract.future_skew_s is at most "
                                              '3600 s): a protocol limit both sides of the contract hold, not a policy',
     ('farm/water/freshness.py', 'FRESH_HOURS_BOUNDS'): 'the refusal of nonsense of a freshness (1 h to a year)',
+    ('alarms/sources.py', 'SALTED_WINDOW'): "the owner's decision of 2026-12-02 (2 days within 7): what \"looks "
+                                            'continuously salted" means, a definition, not a farm rule',
+    ('alarms/sources.py', 'SALTED_PROBE_FOR'): "the day within which the probe's salt-free hours are counted as the "
+                                               'evidence that a run ended (review 12, R12-2): a definition, not a farm '
+                                               'rule',
+    ('alarms/sources.py', 'SALTED_SPREAD'): "the coordinator's reading of the owner's \"2 days within 7\" (review 11, "
+                                            'R11-4; review 12, R12-2): the first and last proof of a run more than a '
+                                            'day apart, a definition, not a farm rule',
+    ('alarms/sources.py', 'SALTED_PROBE_HOURS'): 'the salt-free probe hours within that day that end a salted run (22: a '
+                                                 'dip hour or two never does; review 12, R12-2): a definition, not a farm '
+                                                 'rule',
 }
 
 

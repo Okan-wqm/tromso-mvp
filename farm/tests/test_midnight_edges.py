@@ -114,13 +114,14 @@ class PlanTodayTests(OnAZone, PlanTestCase):
             for seconds, start in ((-1, today), (1, tomorrow)):
                 with self.at(seconds):
                     plan = plans[seconds] = forecast.projection(self.t1.pk, self.batch.pk)
-                # today's estimate on the site's day, and the days ahead from the next one, one a day, read once
+                # today's estimate on the site's day, and the days planned from it, today the first (the owner,
+                # 2026-11-30: today is planned too, what is left of its ration), one a day, read once
                 days = [row['day'] for row in plan['days']]
-                self.assertEqual((plan['start_day'], days[0]), (start, start + timedelta(days=1)), seconds)
-                self.assertEqual(days, [start + timedelta(days=n) for n in range(1, len(days) + 1)], seconds)
+                self.assertEqual((plan['start_day'], days[0]), (start, start), seconds)
+                self.assertEqual(days, [start + timedelta(days=n) for n in range(len(days))], seconds)
             before, after = plans[-1], plans[1]
-            # The plan's today is the estimate (the meals recorded: none today, so no growth), its days ahead are fed at
-            # the plan's ration. A second after midnight, with nothing fed or measured between, the estimate is the one
+            # The plan's start is the estimate (the meals recorded: none today, so no growth), its days, today the
+            # first, are fed at the plan's ration (today what is left of it: all of it, nothing recorded). A second after midnight, with nothing fed or measured between, the estimate is the one
             # of a second before (it neither jumps nor starts again from the weighing), and the curve ahead is the same
             # curve one day later: the same weight and fish on each day ahead, counted from the new today.
             self.assertEqual((after['start_weight_g'], after['start_fish']),

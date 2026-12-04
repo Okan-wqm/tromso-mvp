@@ -552,6 +552,55 @@ class OneRuleTests(ReplayCase):
         Tank.objects.filter(pk=self.t1.pk).update(water_origin='salt_added')
         self.assertEqual(salinity_of(self.t2), ('system_sensor', 0.3))
 
+    def test_the_rule_of_the_systems_salinity_costs_the_same_for_any_range(self):
+        """Review 6 of water-owner-keys, N4: the replay and the trail read the rule of the system's salinity once per
+        request (`water_read.system_salinity_rule`: one Context, its answer per day kept), never per frame, hour or
+        day: a range of 40 hours over two days asks the database as often as one of 3 hours. (A guard: it passes on the
+        code before the rule was answered per day too, which asked it once; review 7, N5.)"""
+        from sensors import trail
+        hour = timedelta(hours=1)
+
+        def replay(hours):
+            read.deffeyes_frames(self.t1, START, START + hours * hour, hour)
+
+        def trail_of(hours):
+            trail.trail(self.t1, START, START + hours * hour)
+
+        for call in (replay, trail_of):
+            with self.subTest(call=call.__name__):
+                call(2)                                                     # what a first call reads once
+                with CaptureQueriesContext(connection) as short:
+                    call(3)
+                with CaptureQueriesContext(connection) as long:
+                    call(40)
+                self.assertEqual(len(long), len(short))
+
+    def test_a_baths_frames_take_the_reads_rule(self):
+        """Review 9, R9-6, R9-3: T-01 marked fresh water, its own conductivity probe at 17 000 µS/cm (10.0 ‰ by PSS-78):
+        its frames take that salinity, said from the conductivity (never fresh water's 0 assumed, nor the 0 typed the
+        day before), as its trail and its chart do; once the probe reads fresh water again, the frames go back."""
+        conductivity = make_channel(self.device, 'conductivity_25_us_cm')
+        bindings.move(self.user, conductivity, point=self.mid1, at=START - timedelta(days=1))
+        insert(conductivity.channel_no, [(START + timedelta(minutes=m), 17000.0 if m < 30 else 300.0)
+                                         for m in range(0, 60, 5)])
+        self.steady()
+        frames = read.deffeyes_frames(self.t1, START + timedelta(minutes=10), START + timedelta(minutes=50),
+                                      timedelta(minutes=20)).frames
+        self.assertEqual([(frame.inputs['salinity_ppt'].value, frame.inputs['salinity_ppt'].origin) for frame in frames],
+                         [(10.0, 'conductivity'), (0.0, 'manual')])
+
+    def test_a_serving_loops_probe_gives_the_frames_their_salinity(self):
+        """Review 10, R10-5: a recirculating RAS, every unit marked fresh water, salt in the whole loop (its probe on the
+        system at 9 000 µS/cm, 5.0 ‰), no unit probe: the frames take the loop's 5.0 ‰ as the read does."""
+        System.objects.filter(pk=self.ras.pk).update(type=System.Type.RAS)
+        conductivity = make_channel(self.device, 'conductivity_25_us_cm')
+        bindings.move(self.user, conductivity, system=self.ras, at=START - timedelta(days=1))
+        insert(conductivity.channel_no, [(START + timedelta(minutes=m), 9000.0) for m in range(0, 60, 5)])
+        self.steady()
+        frame = read.deffeyes_frames(Tank.objects.get(pk=self.t1.pk), START + timedelta(minutes=10),
+                                     START + timedelta(minutes=11), timedelta(minutes=1)).frames[0]
+        self.assertEqual((frame.inputs['salinity_ppt'].value, frame.inputs['salinity_ppt'].origin), (5.0, 'conductivity'))
+
     def test_a_probe_on_the_loop_point_stands_in_for_the_unit(self):
         oxygen = make_channel(self.device, 'oxygen_mg_l')
         bindings.move(self.user, oxygen, point=self.loop, at=START - timedelta(days=1))

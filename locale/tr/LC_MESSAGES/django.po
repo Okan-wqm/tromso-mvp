@@ -115,6 +115,12 @@ msgid "%(batch)s is %(species)s; the protocol is for %(protocol_species)s."
 msgstr "%(batch)s partisi %(species)s; protokol ise %(protocol_species)s için."
 
 #, python-format
+msgid "%(batch)s is in %(units)d unit with %(fish)s fish."
+msgid_plural "%(batch)s is in %(units)d units with %(fish)s fish."
+msgstr[0] "%(batch)s, %(fish)s balıkla %(units)d birimde."
+msgstr[1] "%(batch)s, %(fish)s balıkla %(units)d birimde."
+
+#, python-format
 msgid "%(batch)s was harvested on %(date)s: cleaner fish are culled, not harvested."
 msgstr "%(batch)s %(date)s tarihinde hasat edilmiş: temizleyici balıklar hasat edilmez, itlaf edilir."
 
@@ -952,6 +958,14 @@ msgid "%(feed)s · %(size)s mm"
 msgstr "%(feed)s · %(size)s mm"
 
 #, python-format
+msgid "%(feed)s: %(kilos)s, %(first)s–%(last)s"
+msgstr "%(feed)s: %(kilos)s, %(first)s–%(last)s"
+
+#, python-format
+msgid "%(feed)s: from %(first)s to %(last)s, most on %(peak)s (%(kilos)s)"
+msgstr "%(feed)s: %(first)s tarihinden %(last)s tarihine, en çok %(peak)s (%(kilos)s)"
+
+#, python-format
 msgid "%(females)s adult female · %(mobile)s mobile · %(attached)s attached lice per fish"
 msgstr "balık başına %(females)s ergin dişi · %(mobile)s hareketli · %(attached)s tutunmuş bit"
 
@@ -962,6 +976,10 @@ msgstr "%(field)s “%(record)s” silinmiş."
 #, python-format
 msgid "%(first)s et al."
 msgstr "%(first)s vd."
+
+#, python-format
+msgid "%(first)s on %(start)s to %(last)s on %(end)s"
+msgstr "%(start)s tarihinde %(first)s, %(end)s tarihinde %(last)s"
 
 #, python-format
 msgid "%(first)s to %(last)s"
@@ -1045,6 +1063,10 @@ msgid "%(free)s kg free"
 msgstr "%(free)s kg boş yer"
 
 #, python-format
+msgid "%(given)s given, %(eaten)s eaten, %(uneaten)s uneaten"
+msgstr "%(given)s verilen, %(eaten)s yenen, %(uneaten)s yenmeyen"
+
+#, python-format
 msgid "%(grams)s g"
 msgstr "%(grams)s g"
 
@@ -1091,6 +1113,10 @@ msgstr "%(location)s (%(site)s) içinde %(item)s: %(held)s, %(level)s yeniden si
 #, python-format
 msgid "%(item)s, lot %(lot)s"
 msgstr "%(item)s, lot %(lot)s"
+
+#, python-format
+msgid "%(kilos)s at a stand-in temperature"
+msgstr "%(kilos)s yedek bir sıcaklıkta"
 
 #, python-format
 msgid "%(kilos)s kg"
@@ -1472,10 +1498,10 @@ msgid "%(protocol)s, assigned to %(unit)s, is for %(protocol_species)s; these fi
 msgstr "%(unit)s birimine atanan %(protocol)s, %(protocol_species)s için; bu balıklar %(species)s."
 
 #, python-format
-msgid "%(protocol)s: %(sfr)s at %(temperature)s, %(meals)s meal"
-msgid_plural "%(protocol)s: %(sfr)s at %(temperature)s, %(meals)s meals"
-msgstr[0] "%(protocol)s: %(temperature)s sıcaklıkta %(sfr)s, %(meals)s öğün"
-msgstr[1] "%(protocol)s: %(temperature)s sıcaklıkta %(sfr)s, %(meals)s öğün"
+msgid "%(protocol)s: %(sfr)s %(said)s, %(meals)s meal"
+msgid_plural "%(protocol)s: %(sfr)s %(said)s, %(meals)s meals"
+msgstr[0] "%(protocol)s: %(sfr)s %(said)s, %(meals)s öğün"
+msgstr[1] "%(protocol)s: %(sfr)s %(said)s, %(meals)s öğün"
 
 #, python-format
 msgid "%(rating)s of 5"
@@ -1532,6 +1558,14 @@ msgstr ""
 "ünitenin su kökenini belirtin)"
 
 #, python-format
+msgid ""
+"%(said)s, or state the water flow of %(systems)s: salt counts as reaching every unit of a system "
+"whose water flow is not stated"
+msgstr ""
+"%(said)s ya da %(systems)s sisteminin su akışını belirtin: su akışı belirtilmemiş bir sistemde "
+"tuz her birime ulaşmış sayılır"
+
+#, python-format
 msgid "%(said)s; %(share)d %% seawater constants"
 msgstr "%(said)s; %%%(share)d deniz suyu sabitleri"
 
@@ -1574,8 +1608,8 @@ msgid "%(severity)s: raised %(seconds)d s after the value; usually at most %(usu
 msgstr "%(severity)s: değerden %(seconds)d sn sonra açılır; genelde en fazla %(usual)d sn."
 
 #, python-format
-msgid "%(sfr)s at %(temperature)s: %(ration)s a day, %(meals)s × %(meal)s"
-msgstr "%(temperature)s sıcaklıkta %(sfr)s: günde %(ration)s, %(meals)s × %(meal)s"
+msgid "%(sfr)s %(said)s: %(ration)s a day, %(meals)s × %(meal)s"
+msgstr "%(sfr)s %(said)s: günde %(ration)s, %(meals)s × %(meal)s"
 
 #, python-format
 msgid "%(shift)s planned: to be covered"
@@ -1790,6 +1824,14 @@ msgstr "%(temperature)s °C, %(salinity)s ‰"
 
 #, python-format
 msgid ""
+"%(temperature)s °C, the %(source)s, is outside this table (%(low)s–%(high)s °C): record a "
+"temperature, or set the species’ optimum temperature (Setup › Reference data › Species)."
+msgstr ""
+"%(temperature)s °C, %(source)s, bu tablonun dışında (%(low)s–%(high)s °C): bir sıcaklık kaydedin "
+"ya da türün optimum sıcaklığını girin (Kurulum › Referans veriler › Türler)."
+
+#, python-format
+msgid ""
 "%(temperature)s °C, the temperature profile %(profile)s’s at this weight, is outside this table "
 "(%(low)s–%(high)s °C)."
 msgstr ""
@@ -1911,6 +1953,10 @@ msgstr ""
 #, python-format
 msgid "%(unit)s is on no site."
 msgstr "%(unit)s hiçbir sahada değil."
+
+#, python-format
+msgid "%(unit)s reaches the target on %(date)s"
+msgstr "%(unit)s hedefe %(date)s tarihinde ulaşır"
 
 #, python-format
 msgid ""
@@ -2954,13 +3000,15 @@ msgstr[1] "Bir profilde en fazla %(num)d nokta olur."
 msgid ""
 "A protocol gives, per weight band of the fish, the feed, the meals a day and the specific feeding"
 " rate (SFR, %% of the body weight a day) at each temperature column, with the FCR it expects. A "
-"ration is worked out from it on read: the fish, their estimated weight and the unit’s temperature"
-" (Meal board)."
+"ration is worked out from it on read: the fish, their estimated weight and the day’s water "
+"temperature, the unit’s measured one, else the temperature profile in force, else the species’ "
+"optimum or the default temperature for rations (Meal board)."
 msgstr ""
-"Bir protokol, balığın her ağırlık aralığı için yemi, günlük öğün sayısını ve her sıcaklık "
-"sütunundaki spesifik yemleme oranını (SFR, günlük vücut ağırlığının %%’si) beklediği FCR ile "
-"birlikte verir. Rasyon, okunurken bundan hesaplanır: balıklar, tahmini ağırlıkları ve birimin "
-"sıcaklığı (Öğün panosu)."
+"Bir protokol, balığın her ağırlık bandı için yemi, günlük öğün sayısını ve her sıcaklık sütununda"
+" özgül yemleme oranını (SFR, günlük vücut ağırlığının %%’si) beklediği FCR ile verir. Rasyon "
+"okunurken bundan hesaplanır: balıklar, tahmini ağırlıkları ve günün su sıcaklığı; birimin ölçülen"
+" sıcaklığı, yoksa geçerli sıcaklık profili, o da yoksa türün optimumu ya da rasyonlar için "
+"varsayılan sıcaklık (Öğün panosu)."
 
 msgid ""
 "A protocol is assigned to units (it feeds whatever is in them), to a whole batch (it follows the "
@@ -4666,8 +4714,14 @@ msgstr "Ortalama"
 msgid "Average depth (m)"
 msgstr "Ortalama derinlik (m)"
 
+msgid "Average weight"
+msgstr "Ortalama ağırlık"
+
 msgid "Average weight (g)"
 msgstr "Ortalama ağırlık (g)"
+
+msgid "Average weight by unit"
+msgstr "Birime göre ortalama ağırlık"
 
 msgid "Average weight of the fish that stay (g)"
 msgstr "Kalan balıkların ortalama ağırlığı (g)"
@@ -4800,6 +4854,13 @@ msgstr "Birimdeki parti"
 msgid "Batch number"
 msgstr "Parti no"
 
+msgid "Batch plan"
+msgstr "Parti planı"
+
+#, python-format
+msgid "Batch plan · %(batch)s"
+msgstr "Parti planı · %(batch)s"
+
 msgid "Batches"
 msgstr "Partiler"
 
@@ -4879,6 +4940,9 @@ msgstr "Noktalar arası"
 
 msgid "Between the CO₂ and the NH₃ limit, outside the alkalinity band"
 msgstr "CO₂ ve NH₃ sınırı arasında, alkalinite bandının dışında"
+
+msgid "Between the bands"
+msgstr "Bantlar arasında"
 
 msgid "Between the two doses"
 msgstr "İki doz arasında"
@@ -5359,6 +5423,9 @@ msgstr "Son günü değiştir"
 msgid "Changed"
 msgstr "Değiştirildi"
 
+msgid "Changes"
+msgstr "Değişiklikler"
+
 msgid "Changes faster than"
 msgstr "Daha hızlı değişirse"
 
@@ -5486,6 +5553,9 @@ msgstr "Kimyasallar"
 
 msgid "Chiller"
 msgstr "Soğutucu (chiller)"
+
+msgid "Choose a batch"
+msgstr "Bir parti seçin"
 
 msgid "Choose a conversation"
 msgstr "Bir konuşma seçin"
@@ -6307,6 +6377,10 @@ msgstr "Hasarlı"
 msgid "Danish"
 msgstr "Danca"
 
+#, python-format
+msgid "Dashed: the plan ahead of today (%(date)s)."
+msgstr "Kesikli: bugünden (%(date)s) sonraki plan."
+
 msgid "Data"
 msgstr "Veri"
 
@@ -6458,6 +6532,12 @@ msgstr "Varsayılan 2 µg/L, iyonize olmamış H₂S için ABD EPA ölçütü (1
 
 msgid "Default rule"
 msgstr "Varsayılan kural"
+
+msgid "Default temperature for rations"
+msgstr "Rasyonlar için varsayılan sıcaklık"
+
+msgid "Default temperature for rations (°C)"
+msgstr "Rasyonlar için varsayılan sıcaklık (°C)"
 
 msgid "Defaults"
 msgstr "Varsayılanlar"
@@ -6959,6 +7039,24 @@ msgstr ""
 msgid "Each day"
 msgstr "Her gün"
 
+msgid ""
+"Each day ahead reads the temperature profile in force at the fish’s weight that day; without one,"
+" the unit’s latest measured temperature, held; without either, the species’ optimum temperature, "
+"else the default temperature for rations."
+msgstr ""
+"İlerideki her gün, o günkü balık ağırlığında geçerli sıcaklık profilini okur; profil yoksa "
+"birimin en son ölçülen sıcaklığını sabit tutar; ikisi de yoksa türün optimum sıcaklığını, o da "
+"yoksa rasyonlar için varsayılan sıcaklığı."
+
+msgid ""
+"Each day ahead, the feed of the protocol’s band at the fish’s weight in every unit, added up per "
+"feed product; a fasting day gives none, and a feed no unit is given that day has no value. "
+"Tinted: the days every unit fasts."
+msgstr ""
+"İleriki her gün, her birimde balık ağırlığındaki protokol bandının yemi, yem ürününe göre "
+"toplanır; aç bırakma günü yem vermez, o gün hiçbir birime verilmeyen yemin değeri yoktur. Renkli:"
+" tüm birimlerin aç bırakıldığı günler."
+
 msgid "Each point can be listed once."
 msgstr "Her nokta bir kez listelenebilir."
 
@@ -7203,6 +7301,9 @@ msgstr "Elle girildi"
 msgid "Entered here"
 msgstr "Burada girilen"
 
+msgid "Entered, at the band’s anchor weight"
+msgstr "Girilen, bandın dayanak ağırlığında"
+
 msgid "Entries"
 msgstr "Kayıtlar"
 
@@ -7270,6 +7371,9 @@ msgstr "%(date)s tarihinde tahmini %(weight)s"
 msgid "Estimated before it"
 msgstr "Ondan önceki tahmin"
 
+msgid "Estimated now"
+msgstr "Şimdiki tahmin"
+
 msgid "Estimated now · target reached"
 msgstr "Şimdiki tahmin · hedefe ulaşma"
 
@@ -7334,6 +7438,20 @@ msgstr ""
 "Sıcaklık profili olmayan her gün %(temperature)s: birimin başlangıçtaki son ölçülen sıcaklığı "
 "sabit tutulur."
 
+#, python-format
+msgid ""
+"Every day without a temperature profile or a measured temperature at %(temperature)s, the default"
+" temperature for rations (Platform settings)."
+msgstr ""
+"Sıcaklık profili ve ölçülen sıcaklık olmayan her gün %(temperature)s, rasyonlar için varsayılan "
+"sıcaklık (Platform ayarları)."
+
+#, python-format
+msgid ""
+"Every day without a temperature profile or a measured temperature at %(temperature)s, the "
+"species’ optimum temperature."
+msgstr "Sıcaklık profili ve ölçülen sıcaklık olmayan her gün %(temperature)s, türün optimum sıcaklığı."
+
 msgid "Every department"
 msgstr "Her departman"
 
@@ -7356,6 +7474,16 @@ msgstr "Her grubun bir adı vardır."
 
 msgid "Every handling"
 msgstr "Her elleçleme"
+
+msgid ""
+"Every line is the plan ahead from today’s estimate, by the protocol and the temperature profile "
+"in force for the batch in that unit; without one, the unit’s measured temperature, held; without "
+"either, the species’ optimum or the default temperature for rations (each unit’s card says "
+"which)."
+msgstr ""
+"Her çizgi, bugünkü tahminden ileriye plandır; o birimdeki parti için geçerli protokol ve sıcaklık"
+" profiliyle; profil yoksa birimin ölçülen sıcaklığı sabit tutularak; ikisi de yoksa türün "
+"optimumu ya da rasyonlar için varsayılan sıcaklıkla (her birimin kartı hangisi olduğunu söyler)."
 
 #, python-format
 msgid "Every month on day %(day)d"
@@ -7391,6 +7519,10 @@ msgstr ""
 msgid "Every unit"
 msgstr "Her birim"
 
+#, python-format
+msgid "Every unit is on this chart; the first %(count)d are drawn one by one below."
+msgstr "Tüm birimler bu grafikte; ilk %(count)d tanesi aşağıda ayrı ayrı çizilir."
+
 msgid "Every unit no other rule names gets this template: give the global rule another template first."
 msgstr ""
 "Başka bir kuralın adlandırmadığı her birim bu şablonu alır: önce genel kurala başka bir şablon "
@@ -7402,6 +7534,13 @@ msgid ""
 msgstr ""
 "Balık barındıran her birim listelenir, yumurta ve larvalar dahil; § 58 ilk yemlemeli yavru veya "
 "daha büyük balıkların birimlerini ister (D-8): olmayanları çıkarın."
+
+msgid ""
+"Every unit the batch is in, each planned ahead from today’s estimate by its own protocol and "
+"temperature profile, and the feed it will consume up to the target, by feed product."
+msgstr ""
+"Partinin bulunduğu her birim, her biri kendi protokolü ve sıcaklık profiliyle bugünkü tahminden "
+"ileriye planlanmış, ve hedefe kadar tüketeceği yem, yem ürününe göre."
 
 msgid "Every value"
 msgstr "Her değer"
@@ -7520,6 +7659,9 @@ msgstr "CSV dışa aktar"
 
 msgid "Exported"
 msgstr "Dışa aktarıldı"
+
+msgid "FCR"
+msgstr "FCR"
 
 #, python-format
 msgid "FCR %(fcr)s"
@@ -7691,8 +7833,20 @@ msgstr "Yemlenen, son 7 gün"
 msgid "Feed"
 msgstr "Yem"
 
+msgid "Feed a day"
+msgstr "Günlük yem"
+
+msgid "Feed a day by feed, the batch"
+msgstr "Yeme göre günlük yem, parti"
+
 msgid "Feed above the usual rate"
 msgstr "Olağan oranın üzerinde yem ver"
+
+msgid "Feed by feed"
+msgstr "Yeme göre yem"
+
+msgid "Feed by feed product, the batch"
+msgstr "Yem ürününe göre yem, parti"
 
 msgid "Feed calibration"
 msgstr "Yem kalibrasyonu"
@@ -7720,6 +7874,9 @@ msgstr "Kullanılan yem"
 msgid "Feed on hand"
 msgstr "Eldeki yem"
 
+msgid "Feed over these days"
+msgstr "Bu günlerdeki yem"
+
 #, python-format
 msgid ""
 "Feed over these days: %(feed)s given, %(eaten)s eaten, %(uneaten)s uneaten; FCR on feed given of "
@@ -7730,6 +7887,9 @@ msgstr ""
 
 msgid "Feed per shot (g)"
 msgstr "Atış başına yem (g)"
+
+msgid "Feed planned"
+msgstr "Planlanan yem"
 
 msgid "Feed rate"
 msgstr "Yemleme oranı"
@@ -7744,8 +7904,15 @@ msgstr "Yem boyutu (mm)"
 msgid "Feed that day"
 msgstr "O günün yemi"
 
+#, python-format
+msgid "Feed the batch will consume: %(kilos)s, %(covers)s."
+msgstr "Partinin tüketeceği yem: %(kilos)s, %(covers)s."
+
 msgid "Feed to date"
 msgstr "O güne kadarki yem"
+
+msgid "Feed to date, the batch"
+msgstr "Bugüne kadarki yem, parti"
 
 msgid "Feed today"
 msgstr "Bugün verilen yem"
@@ -8334,6 +8501,10 @@ msgid "From"
 msgstr "Başlangıç"
 
 #, python-format
+msgid "From %(date)s: %(source)s"
+msgstr "%(date)s tarihinden itibaren: %(source)s"
+
+#, python-format
 msgid ""
 "From %(distance)s m this screen shows %(count)d card a page: the wall turns its pages. A nearer "
 "distance or a larger screen shows more."
@@ -8393,6 +8564,9 @@ msgstr "Çıkış lokalitetsnummer"
 msgid "From pH"
 msgstr "Başlangıç pH"
 
+msgid "From the 16th unit on, the lines repeat: the cards give each unit."
+msgstr "16. birimden itibaren çizgiler tekrarlanır: kartlar her birimi ayrı verir."
+
 msgid "From the backup or the system’s channel"
 msgstr "Yedekten veya sistemin kanalından"
 
@@ -8422,6 +8596,13 @@ msgstr ""
 "uyarıdan itibaren bir kişi bunlar için tek bir sel mesajı alır. Kritik alarmlar asla böyle "
 "gruplanmaz: bir türün ilki hemen gider, sonrakiler her birini adıyla sayan tek bir takip "
 "mesajıyla gider; onlar için bu değer Alarmlar sayfasında bir seli işaretler. 2 ile 1000 arası."
+
+msgid ""
+"From today, up to the day each unit reaches the target, or its plan stops; without a target, the "
+"whole horizon (the table says each unit’s)."
+msgstr ""
+"Bugünden, her birimin hedefe ulaştığı ya da planının durduğu güne kadar; hedef yoksa tüm ufuk "
+"(tablo her birimi gösterir)."
 
 msgid "Frozen at"
 msgstr "Dondurulma zamanı"
@@ -9673,6 +9854,22 @@ msgstr ""
 "Mevcut durumu ve geçebileceği durumlar. Aktif ve hasat için birimde balık olmalı; hazırlanıyor, "
 "dinlendirmede, temizlik ve pasif için birim boş olmalı."
 
+#, python-format
+msgid ""
+"Its days without a temperature measured by then or a temperature profile read the default "
+"temperature for rations as it is today, %(temperature)s."
+msgstr ""
+"O tarihe kadar ölçülmüş sıcaklığı ya da sıcaklık profili olmayan günleri, rasyonlar için "
+"varsayılan sıcaklığı bugünkü haliyle okur: %(temperature)s."
+
+#, python-format
+msgid ""
+"Its days without a temperature measured by then or a temperature profile read the species’ "
+"optimum temperature as it is today, %(temperature)s."
+msgstr ""
+"O tarihe kadar ölçülmüş sıcaklığı ya da sıcaklık profili olmayan günleri, türün optimum "
+"sıcaklığını bugünkü haliyle okur: %(temperature)s."
+
 msgid "Its end then"
 msgstr "O zamanki bitişi"
 
@@ -10477,6 +10674,9 @@ msgstr "Ölçüm tarihi"
 
 msgid "Measured parameters"
 msgstr "Ölçülen parametreler"
+
+msgid "Measured temperature, held"
+msgstr "Ölçülen sıcaklık, sabit tutulan"
 
 msgid "Measurement range"
 msgstr "Ölçüm aralığı"
@@ -11517,9 +11717,18 @@ msgstr "Tank yok"
 msgid "No tank is placed."
 msgstr "Yerleştirilmiş tank yok."
 
+msgid ""
+"No target weight is set for the batch: each unit’s plan runs the whole horizon, and its feed is "
+"the feed of those days."
+msgstr "Parti için hedef ağırlık girilmemiş: her birimin planı tüm ufku kapsar ve yemi o günlerin yemidir."
+
 #, python-format
-msgid "No target weight is set: the plan runs %(days)d days ahead."
-msgstr "Hedef ağırlık belirlenmedi: plan %(days)d gün ileriye yürür."
+msgid "No target weight is set: the plan runs %(days)d days after %(date)s."
+msgstr "Hedef ağırlık belirlenmedi: plan %(date)s tarihinden sonra %(days)d gün sürer."
+
+#, python-format
+msgid "No target weight is set: the plan runs %(days)d days from today, today the first."
+msgstr "Hedef ağırlık belirlenmedi: plan bugünden itibaren %(days)d gün sürer, ilk günü bugün."
 
 msgid "No target, reagent or dosing volume is set for these fish yet."
 msgstr "Bu balıklar için henüz hedef, reaktif veya dozlama hacmi tanımlanmadı."
@@ -11529,14 +11738,6 @@ msgstr "Henüz tamamlanan veya iptal edilen görev yok"
 
 msgid "No task matches these filters."
 msgstr "Bu filtrelere uyan görev yok."
-
-#, python-format
-msgid ""
-"No temperature had been measured here by %(date)s, and no temperature profile applies: the plan "
-"as it stood then has none to read."
-msgstr ""
-"%(date)s tarihine kadar burada sıcaklık ölçülmemişti ve uygulanan bir sıcaklık profili yok: o "
-"günkü haliyle planın okuyacağı sıcaklık yok."
 
 msgid "No temperature recorded here yet: record one."
 msgstr "Burada henüz sıcaklık kaydedilmedi: bir tane kaydedin."
@@ -12597,6 +12798,9 @@ msgstr "İşletmeci"
 msgid "Operator view"
 msgstr "Operatör görünümü"
 
+msgid "Optimum temperature for rations (°C)"
+msgstr "Rasyonlar için optimum sıcaklık (°C)"
+
 msgid "Optional"
 msgstr "İsteğe bağlı"
 
@@ -12821,6 +13025,10 @@ msgstr "Aşım"
 
 msgid "Over capacity"
 msgstr "Kapasite üstü"
+
+#, python-format
+msgid "Over the fish’s weight (a scale that spreads the small weights). Between the bands: %(rule)s."
+msgstr "Balık ağırlığına göre (küçük ağırlıkları açan bir ölçek). Bantlar arasında: %(rule)s."
 
 msgid "Over the limit"
 msgstr "Sınırın üstünde"
@@ -13188,6 +13396,9 @@ msgstr "Bir deneme planlayın: hipotezi, grupları ve aldıkları tanklar."
 msgid "Plan from"
 msgstr "Planın başlangıcı"
 
+msgid "Plan from each measured point"
+msgstr "Her ölçüm noktasından plan"
+
 msgid "Plan harvest"
 msgstr "Hasat planla"
 
@@ -13202,6 +13413,10 @@ msgstr "Planlandı"
 
 msgid "Planned (h)"
 msgstr "Planlanan (sa)"
+
+#, python-format
+msgid "Planned at a stand-in temperature, nothing measured: %(units)s — record a temperature."
+msgstr "Yedek bir sıcaklıkta planlandı, hiçbir şey ölçülmedi: %(units)s — bir sıcaklık kaydedin."
 
 msgid "Planned fish"
 msgstr "Planlanan balık"
@@ -13252,6 +13467,12 @@ msgstr "Tesisat"
 
 msgid "Point"
 msgstr "Nokta"
+
+msgid "Point at a chart to read a day’s values."
+msgstr "Bir günün değerlerini okumak için grafiğin üzerine gelin."
+
+msgid "Point at a chart to read the values at a weight."
+msgstr "Bir ağırlıktaki değerleri okumak için grafiğin üzerine gelin."
 
 msgid "Pointed at by"
 msgstr "Şunlar tarafından işaret edilir"
@@ -13631,6 +13852,9 @@ msgstr "Puan"
 
 msgid "Ration"
 msgstr "Rasyon"
+
+msgid "Rations"
+msgstr "Rasyonlar"
 
 msgid "Read"
 msgstr "Görüntüle"
@@ -15405,6 +15629,9 @@ msgstr "Balık türleri ve balık ağırlıkları yem oluşturulduktan sonra ekl
 msgid "Species it takes"
 msgstr "Aldığı türler"
 
+msgid "Species optimum"
+msgstr "Tür optimumu"
+
 msgid ""
 "Specific conductance: the meter’s reading compensated to 25 °C (the meter’s temperature "
 "compensation on, referred to 25 °C, not 20 °C). A reading at the water’s own temperature is not "
@@ -15884,8 +16111,20 @@ msgid "Target"
 msgstr "Hedef"
 
 #, python-format
+msgid "Target %(target)s"
+msgstr "Hedef %(target)s"
+
+#, python-format
 msgid "Target %(target)s: %(why)s"
 msgstr "Hedef %(target)s: %(why)s"
+
+#, python-format
+msgid ""
+"Target %(target)s: reached in %(reached)d of %(units)d units, the first on %(first)s, the last on"
+" %(last)s."
+msgstr ""
+"Hedef %(target)s: %(units)d birimin %(reached)d tanesinde ulaşılıyor, ilki %(first)s, sonuncusu "
+"%(last)s."
 
 #, python-format
 msgid "Target %(target)s: reached on %(date)s."
@@ -15902,6 +16141,13 @@ msgstr "Hedef alkalinite (mg/L CaCO₃ olarak)"
 
 msgid "Target pH (NBS scale)"
 msgstr "Hedef pH (NBS ölçeği)"
+
+msgid "Target reached on"
+msgstr "Hedefe ulaşma"
+
+#, python-format
+msgid "Target reached on %(date)s"
+msgstr "Hedefe %(date)s tarihinde ulaşılır"
 
 msgid "Target weight"
 msgstr "Hedef ağırlık"
@@ -15972,6 +16218,10 @@ msgstr "Balık ağırlığına göre sıcaklık"
 
 msgid "Temperature profile"
 msgstr "Sıcaklık profili"
+
+#, python-format
+msgid "Temperature profile %(name)s"
+msgstr "Sıcaklık profili %(name)s"
 
 msgid "Temperature profiles"
 msgstr "Sıcaklık profilleri"
@@ -16228,8 +16478,15 @@ msgstr ""
 "Ağırlık aralıkları birbirine bitişik olmalı: biri %(start)s g’dan başlıyor, ondan önceki %(end)s "
 "g’da bitiyor."
 
+msgid "The batch is in no unit now."
+msgstr "Parti şu anda hiçbir birimde değil."
+
 msgid "The batch number is given on saving."
 msgstr "Parti numarası kaydedilirken verilir."
+
+#, python-format
+msgid "The batch plan drawn: %(batch)s"
+msgstr "Parti planının grafikleri: %(batch)s"
 
 msgid "The batches in stock with their target weight for harvest."
 msgstr "Stoktaki partiler ve hasat için hedef ağırlıkları."
@@ -16368,6 +16625,21 @@ msgstr "Onu işleten şirket: bir kesim ve işleme tedarikçisi (Satın alma ›
 
 msgid "The company’s office departments (finance, administration), nested under one another."
 msgstr "Şirketin ofis departmanları (finans, idari işler), birbirinin altında."
+
+msgid ""
+"The conductivity says salt in this unit marked fresh water: a bath is a treatment and is not "
+"counted; if salt is added continuously, set the unit’s water origin."
+msgstr ""
+"İletkenlik, tatlı su olarak işaretli bu birimde tuz olduğunu gösteriyor: banyo bir tedavidir ve "
+"hesaba katılmaz; sürekli tuz ekleniyorsa birimin su kaynağını ayarlayın."
+
+#, python-format
+msgid ""
+"The conductivity typed at this point is %(ratio)s× the probe’s, as an uncompensated one would be "
+"at this temperature: check that the typed value is compensated to 25 °C."
+msgstr ""
+"Bu noktada girilen iletkenlik sondanınkinin %(ratio)s katı; bu sıcaklıkta kompanze edilmemiş bir "
+"değer böyle olurdu: girilen değerin 25 °C’ye kompanze edildiğini kontrol edin."
 
 msgid ""
 "The consequence of filing late, and whether the API is allowed for it, are unverified (Q6). A "
@@ -16600,6 +16872,9 @@ msgstr[1] "Tahmin eksik: beklenen FCR’si olmayan %(days)s yemleme günü var."
 msgid "The expected harvest comes after the stocking date."
 msgstr "Beklenen hasat stoklama tarihinden sonra gelir."
 
+msgid "The expected mortality of the protocol lowers the fish, never the average weight."
+msgstr "Protokolün beklenen ölümü balık sayısını düşürür, ortalama ağırlığı asla."
+
 msgid "The experiment has a lead: only the lead changes its team."
 msgstr "Deneyin bir yürütücüsü var: ekibini yalnızca o değiştirir."
 
@@ -16774,6 +17049,10 @@ msgstr "%(name)s grup adı çok uzun."
 
 msgid "The groups have different numbers of replicates."
 msgstr "Grupların tekrar sayıları farklı."
+
+#, python-format
+msgid "The growth plan drawn: %(place)s"
+msgstr "Büyüme planının grafikleri: %(place)s"
 
 msgid "The half mesh, from one knot to the next; a stretched mesh is twice as long."
 msgstr "Yarım göz: bir düğümden ötekine; gerilmiş tam göz bunun iki katıdır."
@@ -17313,6 +17592,13 @@ msgstr ""
 "ölçülen sıcaklık; sonradan atanan ya da ölçülen hiçbir şey sayılmaz."
 
 #, python-format
+msgid "The plan from %(start)s is not drawn: %(why)s"
+msgstr "%(start)s başlangıçlı plan çizilmedi: %(why)s"
+
+msgid "The plan from a past start reads the records as they stood that day."
+msgstr "Geçmiş bir başlangıçtan plan, kayıtları o günkü halleriyle okur."
+
+#, python-format
 msgid ""
 "The planned harvest of %(unit)s on %(date)s has no planned kilos (Operations › Harvest › Harvest "
 "plan)."
@@ -17359,6 +17645,14 @@ msgstr "Önizleme yalnızca sizin okuyabildiklerinizi gösterir."
 
 msgid "The primary endpoint is not chosen."
 msgstr "Birincil sonuç değişkeni seçilmedi."
+
+#, python-format
+msgid ""
+"The probe’s conductivity is %(ratio)s× the one typed at this point, as an uncompensated one would"
+" be at this temperature: check that the probe sends its value compensated to 25 °C."
+msgstr ""
+"Sondanın iletkenliği bu noktada girilenin %(ratio)s katı; bu sıcaklıkta kompanze edilmemiş bir "
+"değer böyle olurdu: sondanın değerini 25 °C’ye kompanze ederek gönderdiğini kontrol edin."
 
 msgid "The product name, as on the bag, e.g. Nutra Olympic 3 mm."
 msgstr "Ürün adı, torbada yazdığı gibi, örn. Nutra Olympic 3 mm."
@@ -17410,17 +17704,25 @@ msgstr ""
 " ile %(max)s."
 
 msgid ""
-"The ration is the estimated biomass times the SFR of the protocol’s band at the unit’s "
-"temperature, read between the table’s columns. The estimated weight is the last measured one plus"
-" the feed given since, divided by the expected FCR (feed above a day’s ration is not counted as "
-"growth); after each meal the next one is worked out again. Over- and underfeeding are not flagged"
-" yet: compare the fed and remaining amounts."
+"The ration is the estimated biomass times the SFR of the protocol’s band at the day’s water "
+"temperature, read between the table’s columns: the unit’s measured one; without one, the "
+"temperature profile in force; without either, the species’ optimum or the default temperature for"
+" rations (each said in the Protocol column, and a stand-in beside the next meal too). The "
+"estimated weight is the last measured one plus the feed given since, divided by the expected FCR;"
+" feed above a day’s ration is not counted as growth where the temperature is measured or a "
+"profile’s, and at the species’ optimum or the default it is, so the next ration follows it. After"
+" each meal the next one is worked out again. Over- and underfeeding are not flagged yet: compare "
+"the fed and remaining amounts."
 msgstr ""
-"Rasyon, tahmini biyokütle ile protokolün ilgili ağırlık aralığının birimin sıcaklığındaki "
-"SFR’sinin çarpımıdır; SFR tablonun sütunları arasından okunur. Tahmini ağırlık, son ölçülen "
-"ağırlık artı o zamandan beri verilen yemin beklenen FCR’ye bölümüdür (bir günün rasyonunu aşan "
-"yem büyüme sayılmaz); her öğünden sonra sonraki öğün yeniden hesaplanır. Fazla ve eksik yemleme "
-"henüz işaretlenmiyor: verilen ve kalan miktarları karşılaştırın."
+"Rasyon, tahmini biyokütlenin protokol bandının günün su sıcaklığındaki SFR’si ile çarpımıdır; "
+"tablonun sütunları arasında okunur: birimin ölçülen sıcaklığı; yoksa geçerli sıcaklık profili; "
+"ikisi de yoksa türün optimumu ya da rasyonlar için varsayılan sıcaklık (her biri Protokol "
+"sütununda, yedek sıcaklık ayrıca sonraki öğünün yanında belirtilir). Tahmini ağırlık, son ölçülen"
+" ağırlık artı o zamandan beri verilen yemin beklenen FCR’ye bölümüdür; günlük rasyonun üzerindeki"
+" yem, sıcaklık ölçülmüş ya da bir profilin ise büyüme sayılmaz; türün optimumunda ya da "
+"varsayılanda sayılır, böylece sonraki rasyon onu izler. Her öğünden sonra bir sonraki yeniden "
+"hesaplanır. Fazla ve eksik yemleme henüz işaretlenmiyor: verilen ve kalan miktarları "
+"karşılaştırın."
 
 #, python-format
 msgid ""
@@ -17530,6 +17832,9 @@ msgstr "Her günlük kaydın uyduğu kurallar. Her değişiklik eski ve yeni de�
 
 msgid "The safe zone lies in this band."
 msgstr "Güvenli bölge bu aralıktadır."
+
+msgid "The salinity and the conductivity measured here disagree: check both."
+msgstr "Burada ölçülen tuzluluk ile iletkenlik birbirini tutmuyor: ikisini de kontrol edin."
 
 #, python-format
 msgid "The salinity is %(source)s."
@@ -18060,6 +18365,9 @@ msgstr ""
 "Bu ay azaltılmış kapasiteli üretim için kullanılan birimler (akvakulturdriftsforskriften § 44 "
 "birinci fıkra j): olanları işaretleyin. Rapordan ayrı kaydedilir."
 
+msgid "The unit’s water origin was set"
+msgstr "Birimin su kaynağı ayarlandı"
+
 msgid "The upper weight must be above the lower weight."
 msgstr "Üst ağırlık alt ağırlıktan büyük olmalı."
 
@@ -18085,6 +18393,10 @@ msgstr ""
 
 msgid "The values to type"
 msgstr "Yazılacak değerler"
+
+#, python-format
+msgid "The values used over the fish’s weight, drawn: %(protocol)s"
+msgstr "Balık ağırlığına göre kullanılan değerlerin grafikleri: %(protocol)s"
 
 msgid "The vet or fish-health biologist, or who observed it."
 msgstr "Veteriner veya balık sağlığı biyoloğu ya da gözlemleyen kişi."
@@ -18164,6 +18476,26 @@ msgstr "Uygulandığı birimlerin suyu. Birimin su tipine ait satır, her su iç
 
 msgid "The water surface when the pond is full."
 msgstr "Havuz doluyken su yüzeyi."
+
+msgid ""
+"The water temperature a ration is read at where none is measured, no temperature profile is in "
+"force and the species has no optimum temperature of its own (Setup › Reference data › Species). "
+"Feed recorded above a ration read at it still counts as growth. 0 to 40 °C; 10.0 until you set "
+"another."
+msgstr ""
+"Ölçülen sıcaklık olmayan, geçerli sıcaklık profili bulunmayan ve türün kendi optimum sıcaklığı "
+"olmayan yerlerde rasyonun okunduğu su sıcaklığı (Kurulum › Referans veriler › Türler). Bu "
+"sıcaklıkta okunan rasyonun üzerinde kaydedilen yem yine de büyüme sayılır. 0 ile 40 °C; siz başka"
+" bir değer verene kadar 10,0."
+
+msgid ""
+"The water temperature a ration of this species is read at where none is measured and no "
+"temperature profile is in force. Feed recorded above such a ration still counts as growth. Empty:"
+" the default temperature for rations (Platform settings). 0 to 40 °C."
+msgstr ""
+"Ölçülen sıcaklık ve geçerli sıcaklık profili olmayan yerlerde bu türün rasyonunun okunduğu su "
+"sıcaklığı. Böyle bir rasyonun üzerinde kaydedilen yem yine de büyüme sayılır. Boş: rasyonlar için"
+" varsayılan sıcaklık (Platform ayarları). 0 ile 40 °C."
 
 msgid ""
 "The water temperature the fish are expected to be kept at as they grow, per species: read by the "
@@ -18429,6 +18761,13 @@ msgid ""
 msgstr ""
 "Kalırlar; o silinmişken görünmezler ve geri yüklendiğinde geri gelirler: sensörün orada ölçtüğü "
 "değerler oraya ait olmaya devam eder."
+
+msgid ""
+"Thin dashed: the plan made again from each measured weight up to the next one, each day by the "
+"protocol and the temperature profile recorded for it, as the records stand now."
+msgstr ""
+"İnce kesikli: her ölçülen ağırlıktan bir sonrakine kadar yeniden yapılan plan; her gün, "
+"kayıtların şu anki haliyle o gün için kayıtlı protokol ve sıcaklık profiliyle."
 
 #, python-format
 msgid "This %(name)s cannot be deleted yet."
@@ -18734,6 +19073,13 @@ msgstr "Bu birimde şu anda balık yok: kaydın ait olduğu gün birimde bulunan
 msgid "This unit is booked to another experiment on some of these days."
 msgstr "Bu birim, bu günlerin bazılarında başka bir denemeye ayrılmış."
 
+msgid ""
+"This unit looks continuously salted; if salt is added continuously, set its water origin (a bath "
+"is a treatment and is not counted); a salt-free conductivity measured here ends this warning."
+msgstr ""
+"Bu birim sürekli tuzlanıyor görünüyor; sürekli tuz ekleniyorsa su kaynağını ayarlayın (banyo bir "
+"tedavidir ve hesaba katılmaz); burada ölçülen tuzsuz bir iletkenlik bu uyarıyı bitirir."
+
 #, python-format
 msgid ""
 "This was already recorded with %(values)s; your change was NOT saved. Open the record to correct "
@@ -18842,6 +19188,9 @@ msgstr "Saat dilimi"
 msgid "Timings"
 msgstr "Süreler"
 
+msgid "Tinted between the lines: the feed given and not eaten."
+msgstr "Çizgiler arası renkli alan: verilen ama yenmeyen yem."
+
 msgid "Title"
 msgstr "Başlık"
 
@@ -18898,11 +19247,29 @@ msgstr "Bugün ve yoklama"
 msgid "Today at the earliest; the last day of the old tank is the day before."
 msgstr "En erken bugün; eski tankın son günü bir önceki gündür."
 
+msgid ""
+"Today at the unit’s measured temperature, as the meal board feeds it; from tomorrow, the "
+"temperature profile’s."
+msgstr ""
+"Bugün birimin ölçülen sıcaklığında, öğün panosunun yemlediği gibi; yarından itibaren sıcaklık "
+"profilininkinde."
+
+msgid ""
+"Today is planned too: today’s ration less the feed recorded today; the feed recorded today grew "
+"today’s estimate already."
+msgstr ""
+"Bugün de planlanır: bugünkü rasyondan bugün kaydedilen yem düşülür; bugün kaydedilen yem bugünkü "
+"tahmini zaten büyüttü."
+
 msgid "Today lists the overdue tasks, those due today and those done today."
 msgstr "Bugün; gecikmiş görevleri, bugün süresi dolanları ve bugün tamamlananları listeler."
 
 msgid "Today on the farm"
 msgstr "Bugün çiftlikte"
+
+#, python-format
+msgid "Today, %(date)s"
+msgstr "Bugün, %(date)s"
 
 msgid "Today’s estimate"
 msgstr "Bugünkü tahmin"
@@ -19330,6 +19697,9 @@ msgstr "Eldeki değer"
 
 msgid "Value path"
 msgstr "Değer yolu"
+
+msgid "Value used"
+msgstr "Kullanılan değer"
 
 msgid "Values"
 msgstr "Değerler"
@@ -20250,6 +20620,9 @@ msgstr ""
 "Birim her kaydedildiğinde boyutlardan ve azami yoğunluktan hesaplanır; son kaydedildiği hâliyle "
 "gösterilir. Azami biyokütle, varsa su hacmini, yoksa hacmi kullanır."
 
+msgid "Worked out from the measured weight"
+msgstr "Ölçülen ağırlıktan hesaplanan"
+
 msgid "Worked out from the values"
 msgstr "Değerlerden hesaplanan"
 
@@ -20697,6 +21070,10 @@ msgid "at %(point)s"
 msgstr "%(point)s noktasında"
 
 #, python-format
+msgid "at %(temperature)s °C, %(source)s"
+msgstr "%(temperature)s °C, %(source)s"
+
+#, python-format
 msgid "at least %(judged)s, may be %(worse)s: %(measure)s"
 msgstr "en az %(judged)s, %(worse)s olabilir: %(measure)s"
 
@@ -20725,6 +21102,12 @@ msgstr "derhal"
 
 msgid "at the channel’s freshness"
 msgstr "kanalın tazelik süresinde"
+
+msgid "at the target already"
+msgstr "hedefe zaten ulaşıldı"
+
+msgid "at the target already: today only"
+msgstr "hedefte zaten: yalnız bugün"
 
 msgid "attendance outside these days"
 msgstr "bu günlerin dışında devam kaydı"
@@ -20894,6 +21277,9 @@ msgstr "kombinasyon"
 msgid "computed at %(time)s"
 msgstr "%(time)s itibarıyla hesaplandı"
 
+msgid "conductivity (PSS-78)"
+msgstr "iletkenlik (PSS-78)"
+
 msgid "connection"
 msgstr "bağlantı"
 
@@ -20949,6 +21335,9 @@ msgstr "kaydedilemeyen mesaj"
 
 msgid "dead letters"
 msgstr "kaydedilemeyen mesajlar"
+
+msgid "default setting"
+msgstr "varsayılan ayar"
 
 msgid "deleted"
 msgstr "silindi"
@@ -21480,6 +21869,10 @@ msgid "from %(start)s to %(end)s"
 msgstr "%(start)s – %(end)s"
 
 #, python-format
+msgid "from %(start)s, %(weight)s on %(date)s"
+msgstr "%(start)s noktasından, %(date)s tarihinde %(weight)s"
+
+#, python-format
 msgid "from %(weight)s g"
 msgstr "%(weight)s g ve üstü"
 
@@ -21731,6 +22124,9 @@ msgstr "tuzluluğu ölçün"
 msgid "measure the temperature"
 msgstr "sıcaklığı ölçün"
 
+msgid "measured"
+msgstr "ölçülen"
+
 #, python-format
 msgid "measured %(value)s on the %(scale)s"
 msgstr "%(scale)s %(value)s ölçüldü"
@@ -21937,6 +22333,14 @@ msgstr "böyle bir satır yok"
 msgid "no temperature is fresh at its time"
 msgstr "o anda geçerli bir sıcaklık yok"
 
+#, python-format
+msgid "no temperature measured: plan at %(temperature)s °C, the %(source)s — record a temperature"
+msgstr "ölçülmüş sıcaklık yok: plan %(temperature)s °C, %(source)s — bir sıcaklık kaydedin"
+
+#, python-format
+msgid "no temperature measured: ration at %(temperature)s °C, the %(source)s — record a temperature"
+msgstr "ölçülmüş sıcaklık yok: rasyon %(temperature)s °C, %(source)s — bir sıcaklık kaydedin"
+
 msgid "no time recorded"
 msgstr "saat kaydedilmemiş"
 
@@ -21955,6 +22359,10 @@ msgstr "şu an güncel değer yok: girin"
 
 msgid "none measured, taken as 0 (the safe side)"
 msgstr "hiçbir şey ölçülmemiş, 0 alındı (ihtiyatlı taraf)"
+
+#, python-format
+msgid "none planned: %(why)s"
+msgstr "hiçbiri planlanmadı: %(why)s"
 
 msgid "not enforced by the database"
 msgstr "veritabanı tarafından zorunlu kılınmıyor"
@@ -22063,6 +22471,13 @@ msgstr "açılış bakiyeleri"
 
 msgid "optional"
 msgstr "isteğe bağlı"
+
+msgid "over the horizon"
+msgstr "ufuk boyunca"
+
+#, python-format
+msgid "over the horizon, to %(date)s"
+msgstr "ufuk boyunca, %(date)s tarihine kadar"
 
 msgid "owed once the month or week now running has closed"
 msgstr "şu an süren ay veya hafta kapandığında gelir"
@@ -22432,8 +22847,14 @@ msgctxt "plural"
 msgid "species"
 msgstr "balık türleri"
 
+msgid "species optimum"
+msgstr "tür optimumu"
+
 msgid "stale"
 msgstr "eski"
+
+msgid "stand-in temperature"
+msgstr "yedek sıcaklık"
 
 msgid "started by a person when it happens"
 msgstr "olduğunda bir kişi tarafından başlatılır"
@@ -22503,6 +22924,14 @@ msgid "target on %(date)s, at %(temperature)s °C held"
 msgstr "hedefe %(date)s tarihinde, %(temperature)s °C sabit"
 
 #, python-format
+msgid "target on %(date)s, at %(temperature)s °C, the default temperature for rations"
+msgstr "hedef %(date)s, %(temperature)s °C, rasyonlar için varsayılan sıcaklık"
+
+#, python-format
+msgid "target on %(date)s, at %(temperature)s °C, the species’ optimum temperature"
+msgstr "hedef %(date)s, %(temperature)s °C, türün optimum sıcaklığı"
+
+#, python-format
 msgid "target on %(date)s, on the temperature profile %(profile)s"
 msgstr "hedef %(date)s, %(profile)s sıcaklık profiliyle"
 
@@ -22520,6 +22949,10 @@ msgstr "sıcaklık"
 
 msgid "temperature profile"
 msgstr "sıcaklık profili"
+
+#, python-format
+msgid "temperature profile %(profile)s"
+msgstr "sıcaklık profili %(profile)s"
 
 msgid "temperature profile point"
 msgstr "sıcaklık profili noktası"
@@ -22541,6 +22974,13 @@ msgstr "panonun varsayılanı"
 
 msgid "the close view is the full scale here: the water is far past a limit"
 msgstr "yakın görünüm burada tam ölçek: su bir sınırın çok ötesinde"
+
+msgid ""
+"the conductivity measured here is beyond the range of PSS-78 (more than 42 ‰), so no salinity is "
+"worked out from it; measure the salinity"
+msgstr ""
+"burada ölçülen iletkenlik PSS-78’in aralığının dışında (42 ‰’den fazla), bu yüzden ondan tuzluluk"
+" hesaplanmıyor; tuzluluğu ölçün"
 
 msgid "the first 4096 shown"
 msgstr "ilk 4096 gösteriliyor"
@@ -22595,6 +23035,10 @@ msgstr "bu birim için kural"
 msgid "the site’s altitude"
 msgstr "sahanın rakımı"
 
+#, python-format
+msgid "the temperature profile %(profile)s has no points"
+msgstr "%(profile)s sıcaklık profilinin noktası yok"
+
 msgid "the view chosen on this screen"
 msgstr "bu ekranda seçilen görünüm"
 
@@ -22618,6 +23062,14 @@ msgstr "%(unit)s birimine"
 #, python-format
 msgid "to the cleaner fish %(kilos)s"
 msgstr "temizleyici balığa %(kilos)s"
+
+#, python-format
+msgid "to the target in %(reached)d of %(units)d units"
+msgstr "%(units)d birimin %(reached)d tanesinde hedefe kadar"
+
+#, python-format
+msgid "to the target on %(date)s"
+msgstr "%(date)s tarihinde hedefe kadar"
 
 msgid "total scale"
 msgstr "toplam ölçekte"
@@ -22678,6 +23130,10 @@ msgstr "%(last)s tarihine kadar (%(harvest)s)"
 #, python-format
 msgid "until about %(last)s (%(harvest)s)"
 msgstr "yaklaşık %(last)s tarihine kadar (%(harvest)s)"
+
+#, python-format
+msgid "up to %(date)s, where its plan stops: %(why)s"
+msgstr "planının durduğu %(date)s tarihine kadar: %(why)s"
 
 #, python-format
 msgid "up to %(weight)s g"

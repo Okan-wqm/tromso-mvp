@@ -16,6 +16,12 @@ class LayoutPagesTests(TestCase):
 
     def test_the_parts_are_the_real_templates(self):
         pages = layout_pages.rendered()
+        # the meal board's longest ration lines (REVIEW-4 P4-7): a profile's, and a stand-in's with its warning
+        self.assertIn('at 11.6 °C, temperature profile Hatchery hall A, winter grow-out', pages['meal.html'])
+        self.assertIn('no temperature measured: ration at 10.0 °C, the default setting — record a temperature; the '
+                      'temperature profile Hatchery hall A, winter grow-out has no points', pages['meal.html'])
+        self.assertNotIn('<span class="ui-sub"></span>', pages['meal.html'])
+        self.assertIn('<span class="ui-why warn-text">stand-in temperature</span></th>', pages['meal.html'])
         self.assertIn('class="table-wrap"', pages['stock.html'])
         self.assertIn('class="wq-source"', pages['water.html'])
         self.assertIn('lang="nb"', pages['card-nb.html'])

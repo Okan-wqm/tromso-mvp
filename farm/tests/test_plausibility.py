@@ -113,8 +113,10 @@ class NH3PastGuardTests(SimpleTestCase):
 
 class ReadTests(WaterTestCase):
     def test_a_samples_nh3_says_the_warning_in_its_title(self):
+        # (a salinity of 0 measured with it: without one, the conductivity proves salt and its PSS-78 salinity is
+        # taken, as salt-added water, saying so: review 6 of water-owner-keys R6-1, review 7 R7-2)
         self.sample(hours=2, tan_mg_l='2', ph='7.5', temperature_c='12', alkalinity_mg_l='80',
-                    conductivity_25_us_cm='20000')
+                    conductivity_25_us_cm='20000', salinity_ppt='0')
         nh3 = read.latest([self.mid1])[self.mid1.pk].get('nh3_n_mg_l')
         self.assertIsNotNone(nh3.value)
         self.assertIn('sea water of', nh3.provenance)

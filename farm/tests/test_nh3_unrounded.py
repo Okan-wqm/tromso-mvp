@@ -76,7 +76,9 @@ class UnroundedJudgementTests(WaterTestCase):
         evaluated"."""
         share = read.Context.nh3_basis_share(self.TEMPERATURE, 0, self.PH, read.common_origin([self.t1]))
         tan = self.tan_between(share, LIMIT, LIMIT + HALF_STEP)
-        self.sample(hours=1, tan_mg_l=tan, ph=self.PH, temperature_c=self.TEMPERATURE, conductivity_25_us_cm='40000')
+        # (with a salinity of 0 measured: without one the conductivity proves salt, review 6 of water-owner-keys, R6-1)
+        self.sample(hours=1, tan_mg_l=tan, ph=self.PH, temperature_c=self.TEMPERATURE, conductivity_25_us_cm='40000',
+                    salinity_ppt='0')
         nh3 = self.nh3()
         self.assertTrue(nh3.refused)
         self.assertEqual((nh3.value, nh3.judged_value), (LIMIT, tan * share))

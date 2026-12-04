@@ -114,6 +114,12 @@ msgid "%(batch)s is %(species)s; the protocol is for %(protocol_species)s."
 msgstr "%(batch)s er %(species)s; protokollen er for %(protocol_species)s."
 
 #, python-format
+msgid "%(batch)s is in %(units)d unit with %(fish)s fish."
+msgid_plural "%(batch)s is in %(units)d units with %(fish)s fish."
+msgstr[0] "%(batch)s står i %(units)d enhet med %(fish)s fisk."
+msgstr[1] "%(batch)s står i %(units)d enheter med %(fish)s fisk."
+
+#, python-format
 msgid "%(batch)s was harvested on %(date)s: cleaner fish are culled, not harvested."
 msgstr "%(batch)s ble høstet %(date)s: rensefisk avlives, den høstes ikke."
 
@@ -949,6 +955,14 @@ msgid "%(feed)s · %(size)s mm"
 msgstr "%(feed)s · %(size)s mm"
 
 #, python-format
+msgid "%(feed)s: %(kilos)s, %(first)s–%(last)s"
+msgstr "%(feed)s: %(kilos)s, %(first)s–%(last)s"
+
+#, python-format
+msgid "%(feed)s: from %(first)s to %(last)s, most on %(peak)s (%(kilos)s)"
+msgstr "%(feed)s: fra %(first)s til %(last)s, mest %(peak)s (%(kilos)s)"
+
+#, python-format
 msgid "%(females)s adult female · %(mobile)s mobile · %(attached)s attached lice per fish"
 msgstr "%(females)s voksne hunnlus · %(mobile)s bevegelige · %(attached)s fastsittende lus per fisk"
 
@@ -959,6 +973,10 @@ msgstr "%(field)s «%(record)s» er slettet."
 #, python-format
 msgid "%(first)s et al."
 msgstr "%(first)s mfl."
+
+#, python-format
+msgid "%(first)s on %(start)s to %(last)s on %(end)s"
+msgstr "%(first)s den %(start)s til %(last)s den %(end)s"
 
 #, python-format
 msgid "%(first)s to %(last)s"
@@ -1041,6 +1059,10 @@ msgid "%(free)s kg free"
 msgstr "%(free)s kg ledig"
 
 #, python-format
+msgid "%(given)s given, %(eaten)s eaten, %(uneaten)s uneaten"
+msgstr "%(given)s gitt, %(eaten)s spist, %(uneaten)s ikke spist"
+
+#, python-format
 msgid "%(grams)s g"
 msgstr "%(grams)s g"
 
@@ -1087,6 +1109,10 @@ msgstr "%(item)s i %(location)s (%(site)s): %(held)s, under bestillingspunktet p
 #, python-format
 msgid "%(item)s, lot %(lot)s"
 msgstr "%(item)s, parti %(lot)s"
+
+#, python-format
+msgid "%(kilos)s at a stand-in temperature"
+msgstr "%(kilos)s ved en stedfortredende temperatur"
 
 #, python-format
 msgid "%(kilos)s kg"
@@ -1465,10 +1491,10 @@ msgid "%(protocol)s, assigned to %(unit)s, is for %(protocol_species)s; these fi
 msgstr "%(protocol)s, tildelt %(unit)s, er for %(protocol_species)s; denne fisken er %(species)s."
 
 #, python-format
-msgid "%(protocol)s: %(sfr)s at %(temperature)s, %(meals)s meal"
-msgid_plural "%(protocol)s: %(sfr)s at %(temperature)s, %(meals)s meals"
-msgstr[0] "%(protocol)s: %(sfr)s ved %(temperature)s, %(meals)s måltid"
-msgstr[1] "%(protocol)s: %(sfr)s ved %(temperature)s, %(meals)s måltider"
+msgid "%(protocol)s: %(sfr)s %(said)s, %(meals)s meal"
+msgid_plural "%(protocol)s: %(sfr)s %(said)s, %(meals)s meals"
+msgstr[0] "%(protocol)s: %(sfr)s %(said)s, %(meals)s måltid"
+msgstr[1] "%(protocol)s: %(sfr)s %(said)s, %(meals)s måltider"
 
 #, python-format
 msgid "%(rating)s of 5"
@@ -1525,6 +1551,14 @@ msgstr ""
 "oppgi enhetens vannopprinnelse)"
 
 #, python-format
+msgid ""
+"%(said)s, or state the water flow of %(systems)s: salt counts as reaching every unit of a system "
+"whose water flow is not stated"
+msgstr ""
+"%(said)s, eller oppgi vannstrømmen i %(systems)s: salt regnes som å nå alle enhetene i et system "
+"der vannstrømmen ikke er oppgitt"
+
+#, python-format
 msgid "%(said)s; %(share)d %% seawater constants"
 msgstr "%(said)s; %(share)d %% sjøvannskonstanter"
 
@@ -1567,8 +1601,8 @@ msgid "%(severity)s: raised %(seconds)d s after the value; usually at most %(usu
 msgstr "%(severity)s: utløses %(seconds)d s etter verdien; vanligvis høyst %(usual)d s."
 
 #, python-format
-msgid "%(sfr)s at %(temperature)s: %(ration)s a day, %(meals)s × %(meal)s"
-msgstr "%(sfr)s ved %(temperature)s: %(ration)s per dag, %(meals)s × %(meal)s"
+msgid "%(sfr)s %(said)s: %(ration)s a day, %(meals)s × %(meal)s"
+msgstr "%(sfr)s %(said)s: %(ration)s per dag, %(meals)s × %(meal)s"
 
 #, python-format
 msgid "%(shift)s planned: to be covered"
@@ -1780,6 +1814,14 @@ msgstr "%(temperature)s °C, %(salinity)s ‰"
 
 #, python-format
 msgid ""
+"%(temperature)s °C, the %(source)s, is outside this table (%(low)s–%(high)s °C): record a "
+"temperature, or set the species’ optimum temperature (Setup › Reference data › Species)."
+msgstr ""
+"%(temperature)s °C, %(source)s, er utenfor denne tabellen (%(low)s–%(high)s °C): registrer en "
+"temperatur, eller legg inn artens optimale temperatur (Oppsett › Referansedata › Arter)."
+
+#, python-format
+msgid ""
 "%(temperature)s °C, the temperature profile %(profile)s’s at this weight, is outside this table "
 "(%(low)s–%(high)s °C)."
 msgstr ""
@@ -1899,6 +1941,10 @@ msgstr ""
 #, python-format
 msgid "%(unit)s is on no site."
 msgstr "%(unit)s er ikke på noen lokalitet."
+
+#, python-format
+msgid "%(unit)s reaches the target on %(date)s"
+msgstr "%(unit)s når målet %(date)s"
 
 #, python-format
 msgid ""
@@ -2940,12 +2986,15 @@ msgstr[1] "En profil har høyst %(num)d punkter."
 msgid ""
 "A protocol gives, per weight band of the fish, the feed, the meals a day and the specific feeding"
 " rate (SFR, %% of the body weight a day) at each temperature column, with the FCR it expects. A "
-"ration is worked out from it on read: the fish, their estimated weight and the unit’s temperature"
-" (Meal board)."
+"ration is worked out from it on read: the fish, their estimated weight and the day’s water "
+"temperature, the unit’s measured one, else the temperature profile in force, else the species’ "
+"optimum or the default temperature for rations (Meal board)."
 msgstr ""
-"En protokoll gir, per vektklasse for fisken, fôret, måltider per dag og spesifikk fôringsrate "
-"(SFR, %% av kroppsvekten per dag) ved hver temperaturkolonne, med forventet FCR. En rasjon regnes"
-" ut fra den ved lesing: fisken, den estimerte vekten og enhetens temperatur (Måltidstavle)."
+"En protokoll gir, per vektklasse av fisken, fôret, måltidene per dag og spesifikk fôringsrate "
+"(SFR, %% av kroppsvekten per dag) ved hver temperaturkolonne, med FCR-en den forventer. En rasjon"
+" regnes ut fra den ved lesing: fisken, deres estimerte vekt og dagens vanntemperatur, enhetens "
+"målte, ellers temperaturprofilen som gjelder, ellers artens optimum eller standardtemperaturen "
+"for rasjoner (Måltidstavle)."
 
 msgid ""
 "A protocol is assigned to units (it feeds whatever is in them), to a whole batch (it follows the "
@@ -4657,8 +4706,14 @@ msgstr "Gjennomsnitt"
 msgid "Average depth (m)"
 msgstr "Gjennomsnittlig dybde (m)"
 
+msgid "Average weight"
+msgstr "Snittvekt"
+
 msgid "Average weight (g)"
 msgstr "Snittvekt (g)"
+
+msgid "Average weight by unit"
+msgstr "Snittvekt per enhet"
 
 msgid "Average weight of the fish that stay (g)"
 msgstr "Snittvekt for fisken som blir igjen (g)"
@@ -4791,6 +4846,13 @@ msgstr "Fiskegruppe i enhet"
 msgid "Batch number"
 msgstr "Gruppenummer"
 
+msgid "Batch plan"
+msgstr "Gruppeplan"
+
+#, python-format
+msgid "Batch plan · %(batch)s"
+msgstr "Gruppeplan · %(batch)s"
+
 msgid "Batches"
 msgstr "Fiskegrupper"
 
@@ -4870,6 +4932,9 @@ msgstr "Mellom punktene"
 
 msgid "Between the CO₂ and the NH₃ limit, outside the alkalinity band"
 msgstr "Mellom CO₂- og NH₃-grensen, utenfor alkalitetsbåndet"
+
+msgid "Between the bands"
+msgstr "Mellom intervallene"
 
 msgid "Between the two doses"
 msgstr "Mellom de to dosene"
@@ -5345,6 +5410,9 @@ msgstr "Endre siste dag"
 msgid "Changed"
 msgstr "Endret"
 
+msgid "Changes"
+msgstr "Endringer"
+
 msgid "Changes faster than"
 msgstr "Endrer seg raskere enn"
 
@@ -5470,6 +5538,9 @@ msgstr "Kjemikalier"
 
 msgid "Chiller"
 msgstr "Kjøleaggregat"
+
+msgid "Choose a batch"
+msgstr "Velg en gruppe"
 
 msgid "Choose a conversation"
 msgstr "Velg en samtale"
@@ -6284,6 +6355,10 @@ msgstr "Skadet"
 msgid "Danish"
 msgstr "Dansk"
 
+#, python-format
+msgid "Dashed: the plan ahead of today (%(date)s)."
+msgstr "Stiplet: planen fram fra i dag (%(date)s)."
+
 msgid "Data"
 msgstr "Data"
 
@@ -6436,6 +6511,12 @@ msgstr "Standard 2 µg/L, US EPAs kriterium for uionisert H₂S (1986)."
 
 msgid "Default rule"
 msgstr "Standardregel"
+
+msgid "Default temperature for rations"
+msgstr "Standardtemperatur for rasjoner"
+
+msgid "Default temperature for rations (°C)"
+msgstr "Standardtemperatur for rasjoner (°C)"
 
 msgid "Defaults"
 msgstr "Standardverdier"
@@ -6940,6 +7021,24 @@ msgstr ""
 msgid "Each day"
 msgstr "Hver dag"
 
+msgid ""
+"Each day ahead reads the temperature profile in force at the fish’s weight that day; without one,"
+" the unit’s latest measured temperature, held; without either, the species’ optimum temperature, "
+"else the default temperature for rations."
+msgstr ""
+"Hver dag framover leser temperaturprofilen som gjelder ved fiskens vekt den dagen; uten en, "
+"enhetens siste målte temperatur, holdt; uten noen av dem, artens optimale temperatur, ellers "
+"standardtemperaturen for rasjoner."
+
+msgid ""
+"Each day ahead, the feed of the protocol’s band at the fish’s weight in every unit, added up per "
+"feed product; a fasting day gives none, and a feed no unit is given that day has no value. "
+"Tinted: the days every unit fasts."
+msgstr ""
+"Hver dag framover, fôret i protokollens intervall ved fiskens vekt i hver enhet, lagt sammen per "
+"fôrprodukt; en sultedag gir ingen, og et fôr ingen enhet får den dagen har ingen verdi. "
+"Skyggelagt: dagene alle enhetene sulter."
+
 msgid "Each point can be listed once."
 msgstr "Hvert punkt kan bare listes én gang."
 
@@ -7181,6 +7280,9 @@ msgstr "Lagt inn for hånd"
 msgid "Entered here"
 msgstr "Lagt inn her"
 
+msgid "Entered, at the band’s anchor weight"
+msgstr "Registrert, ved intervallets ankervekt"
+
 msgid "Entries"
 msgstr "Oppføringer"
 
@@ -7248,6 +7350,9 @@ msgstr "Estimert %(weight)s %(date)s"
 msgid "Estimated before it"
 msgstr "Estimert før den"
 
+msgid "Estimated now"
+msgstr "Estimert nå"
+
 msgid "Estimated now · target reached"
 msgstr "Anslått nå · mål nådd"
 
@@ -7313,6 +7418,22 @@ msgstr ""
 "Hver dag uten temperaturprofil ved %(temperature)s, enhetens siste målte temperatur ved starten, "
 "holdt fast."
 
+#, python-format
+msgid ""
+"Every day without a temperature profile or a measured temperature at %(temperature)s, the default"
+" temperature for rations (Platform settings)."
+msgstr ""
+"Hver dag uten temperaturprofil eller målt temperatur ved %(temperature)s, standardtemperaturen "
+"for rasjoner (Plattforminnstillinger)."
+
+#, python-format
+msgid ""
+"Every day without a temperature profile or a measured temperature at %(temperature)s, the "
+"species’ optimum temperature."
+msgstr ""
+"Hver dag uten temperaturprofil eller målt temperatur ved %(temperature)s, artens optimale "
+"temperatur."
+
 msgid "Every department"
 msgstr "Alle avdelinger"
 
@@ -7335,6 +7456,16 @@ msgstr "Hver gruppe har et navn."
 
 msgid "Every handling"
 msgstr "All håndtering"
+
+msgid ""
+"Every line is the plan ahead from today’s estimate, by the protocol and the temperature profile "
+"in force for the batch in that unit; without one, the unit’s measured temperature, held; without "
+"either, the species’ optimum or the default temperature for rations (each unit’s card says "
+"which)."
+msgstr ""
+"Hver linje er planen framover fra dagens estimat, etter protokollen og temperaturprofilen som "
+"gjelder for gruppen i den enheten; uten en, enhetens målte temperatur, holdt; uten noen av dem, "
+"artens optimum eller standardtemperaturen for rasjoner (hver enhets kort sier hvilken)."
 
 #, python-format
 msgid "Every month on day %(day)d"
@@ -7369,6 +7500,10 @@ msgstr ""
 msgid "Every unit"
 msgstr "Alle enheter"
 
+#, python-format
+msgid "Every unit is on this chart; the first %(count)d are drawn one by one below."
+msgstr "Alle enhetene står i dette diagrammet; de første %(count)d er tegnet hver for seg nedenfor."
+
 msgid "Every unit no other rule names gets this template: give the global rule another template first."
 msgstr ""
 "Alle enheter som ingen annen regel nevner får denne malen: gi den globale regelen en annen mal "
@@ -7380,6 +7515,13 @@ msgid ""
 msgstr ""
 "Alle enheter som hadde fisk er oppført, også egg og larver; § 58 gjelder enheter med startfôret "
 "yngel eller eldre fisk (D-8): ta bort de som ikke var det."
+
+msgid ""
+"Every unit the batch is in, each planned ahead from today’s estimate by its own protocol and "
+"temperature profile, and the feed it will consume up to the target, by feed product."
+msgstr ""
+"Hver enhet gruppen står i, hver planlagt framover fra dagens estimat etter sin egen protokoll og "
+"temperaturprofil, og fôret den vil bruke fram til målet, per fôrprodukt."
 
 msgid "Every value"
 msgstr "Hver verdi"
@@ -7498,6 +7640,9 @@ msgstr "Eksporter CSV"
 
 msgid "Exported"
 msgstr "Eksportert"
+
+msgid "FCR"
+msgstr "FCR"
 
 #, python-format
 msgid "FCR %(fcr)s"
@@ -7666,8 +7811,20 @@ msgstr "Fôret, siste 7 dager"
 msgid "Feed"
 msgstr "Fôr"
 
+msgid "Feed a day"
+msgstr "Fôr per dag"
+
+msgid "Feed a day by feed, the batch"
+msgstr "Fôr per dag per fôr, gruppen"
+
 msgid "Feed above the usual rate"
 msgstr "Fôr over vanlig rate"
+
+msgid "Feed by feed"
+msgstr "Fôr per fôr"
+
+msgid "Feed by feed product, the batch"
+msgstr "Fôr per fôrprodukt, gruppen"
 
 msgid "Feed calibration"
 msgstr "Fôrkalibrering"
@@ -7695,6 +7852,9 @@ msgstr "Fôr i bruk"
 msgid "Feed on hand"
 msgstr "Fôr på lager"
 
+msgid "Feed over these days"
+msgstr "Fôr over disse dagene"
+
 #, python-format
 msgid ""
 "Feed over these days: %(feed)s given, %(eaten)s eaten, %(uneaten)s uneaten; FCR on feed given of "
@@ -7705,6 +7865,9 @@ msgstr ""
 
 msgid "Feed per shot (g)"
 msgstr "Fôr per skudd (g)"
+
+msgid "Feed planned"
+msgstr "Planlagt fôr"
 
 msgid "Feed rate"
 msgstr "Fôringsrate"
@@ -7719,8 +7882,15 @@ msgstr "Fôrstørrelse (mm)"
 msgid "Feed that day"
 msgstr "Fôr den dagen"
 
+#, python-format
+msgid "Feed the batch will consume: %(kilos)s, %(covers)s."
+msgstr "Fôr gruppen vil bruke: %(kilos)s, %(covers)s."
+
 msgid "Feed to date"
 msgstr "Fôr til og med dagen"
+
+msgid "Feed to date, the batch"
+msgstr "Fôr hittil, gruppen"
 
 msgid "Feed today"
 msgstr "Fôr i dag"
@@ -8304,6 +8474,10 @@ msgid "From"
 msgstr "Fra"
 
 #, python-format
+msgid "From %(date)s: %(source)s"
+msgstr "Fra %(date)s: %(source)s"
+
+#, python-format
 msgid ""
 "From %(distance)s m this screen shows %(count)d card a page: the wall turns its pages. A nearer "
 "distance or a larger screen shows more."
@@ -8363,6 +8537,9 @@ msgstr "Fra lokalitetsnummer"
 msgid "From pH"
 msgstr "Fra pH"
 
+msgid "From the 16th unit on, the lines repeat: the cards give each unit."
+msgstr "Fra den 16. enheten gjentas linjene: kortene viser hver enhet."
+
 msgid "From the backup or the system’s channel"
 msgstr "Fra reserven eller systemets kanal"
 
@@ -8392,6 +8569,13 @@ msgstr ""
 "flomvinduet får en person én flommelding for dem. Kritiske alarmer grupperes aldri slik: den "
 "første av et slag går med en gang, de neste som én oppfølgingsmelding som nevner hver av dem; for"
 " dem markerer den en flom på alarmsiden. 2 til 1000."
+
+msgid ""
+"From today, up to the day each unit reaches the target, or its plan stops; without a target, the "
+"whole horizon (the table says each unit’s)."
+msgstr ""
+"Fra i dag, fram til dagen hver enhet når målet, eller planen stopper; uten et mål, hele "
+"horisonten (tabellen viser hver enhets)."
 
 msgid "Frozen at"
 msgstr "Frosset"
@@ -9635,6 +9819,22 @@ msgstr ""
 "Nåværende status og de den kan gå til. Aktiv og høsting krever fisk i enheten; klargjøres, "
 "brakklagt, rengjøring og inaktiv krever at den er tom."
 
+#, python-format
+msgid ""
+"Its days without a temperature measured by then or a temperature profile read the default "
+"temperature for rations as it is today, %(temperature)s."
+msgstr ""
+"Dagene uten temperatur målt innen da eller temperaturprofil leser standardtemperaturen for "
+"rasjoner slik den er i dag, %(temperature)s."
+
+#, python-format
+msgid ""
+"Its days without a temperature measured by then or a temperature profile read the species’ "
+"optimum temperature as it is today, %(temperature)s."
+msgstr ""
+"Dagene uten temperatur målt innen da eller temperaturprofil leser artens optimale temperatur slik"
+" den er i dag, %(temperature)s."
+
 msgid "Its end then"
 msgstr "Slutten den hadde da"
 
@@ -10437,6 +10637,9 @@ msgstr "Målt"
 
 msgid "Measured parameters"
 msgstr "Målte parametere"
+
+msgid "Measured temperature, held"
+msgstr "Målt temperatur, holdt"
 
 msgid "Measurement range"
 msgstr "Måleområde"
@@ -11484,9 +11687,20 @@ msgstr "Ingen kar"
 msgid "No tank is placed."
 msgstr "Ingen kar er plassert."
 
+msgid ""
+"No target weight is set for the batch: each unit’s plan runs the whole horizon, and its feed is "
+"the feed of those days."
+msgstr ""
+"Ingen målvekt er satt for gruppen: hver enhets plan går hele horisonten, og fôret er fôret for de"
+" dagene."
+
 #, python-format
-msgid "No target weight is set: the plan runs %(days)d days ahead."
-msgstr "Ingen målvekt er satt: planen går %(days)d dager framover."
+msgid "No target weight is set: the plan runs %(days)d days after %(date)s."
+msgstr "Ingen målvekt er satt: planen går %(days)d dager etter %(date)s."
+
+#, python-format
+msgid "No target weight is set: the plan runs %(days)d days from today, today the first."
+msgstr "Ingen målvekt er satt: planen går %(days)d dager fra i dag, i dag den første."
 
 msgid "No target, reagent or dosing volume is set for these fish yet."
 msgstr "Ingen mål, reagens eller doseringsvolum er satt for denne fisken ennå."
@@ -11496,14 +11710,6 @@ msgstr "Ingen oppgaver fullført eller avlyst ennå"
 
 msgid "No task matches these filters."
 msgstr "Ingen oppgaver samsvarer med filtrene."
-
-#, python-format
-msgid ""
-"No temperature had been measured here by %(date)s, and no temperature profile applies: the plan "
-"as it stood then has none to read."
-msgstr ""
-"Ingen temperatur var målt her innen %(date)s, og ingen temperaturprofil gjelder: planen slik den "
-"var da har ingen å lese."
 
 msgid "No temperature recorded here yet: record one."
 msgstr "Ingen temperatur er registrert her ennå: registrer en."
@@ -12564,6 +12770,9 @@ msgstr "Driftsselskap"
 msgid "Operator view"
 msgstr "Operatørvisning"
 
+msgid "Optimum temperature for rations (°C)"
+msgstr "Optimal temperatur for rasjoner (°C)"
+
 msgid "Optional"
 msgstr "Valgfritt"
 
@@ -12788,6 +12997,10 @@ msgstr "Over"
 
 msgid "Over capacity"
 msgstr "Over kapasitet"
+
+#, python-format
+msgid "Over the fish’s weight (a scale that spreads the small weights). Between the bands: %(rule)s."
+msgstr "Over fiskens vekt (en skala som sprer de små vektene). Mellom intervallene: %(rule)s."
 
 msgid "Over the limit"
 msgstr "Over grensen"
@@ -13153,6 +13366,9 @@ msgstr "Planlegg et forsøk: hypotesen, gruppene og karene de får."
 msgid "Plan from"
 msgstr "Plan fra"
 
+msgid "Plan from each measured point"
+msgstr "Plan fra hvert målepunkt"
+
 msgid "Plan harvest"
 msgstr "Planlegg høsting"
 
@@ -13167,6 +13383,10 @@ msgstr "Planlagt"
 
 msgid "Planned (h)"
 msgstr "Planlagt (t)"
+
+#, python-format
+msgid "Planned at a stand-in temperature, nothing measured: %(units)s — record a temperature."
+msgstr "Planlagt ved en stedfortredende temperatur, ingenting målt: %(units)s — registrer en temperatur."
 
 msgid "Planned fish"
 msgstr "Planlagt antall fisk"
@@ -13217,6 +13437,12 @@ msgstr "Rør og ventiler"
 
 msgid "Point"
 msgstr "Punkt"
+
+msgid "Point at a chart to read a day’s values."
+msgstr "Pek på et diagram for å lese verdiene for en dag."
+
+msgid "Point at a chart to read the values at a weight."
+msgstr "Pek på et diagram for å lese verdiene ved en vekt."
 
 msgid "Pointed at by"
 msgstr "Det pekes på av"
@@ -13598,6 +13824,9 @@ msgstr "Vurdering"
 
 msgid "Ration"
 msgstr "Rasjon"
+
+msgid "Rations"
+msgstr "Rasjoner"
 
 msgid "Read"
 msgstr "Les"
@@ -15370,6 +15599,9 @@ msgstr "Arter og fiskevekter kan legges til når fôret er opprettet."
 msgid "Species it takes"
 msgstr "Arter det tar imot"
 
+msgid "Species optimum"
+msgstr "Artens optimum"
+
 msgid ""
 "Specific conductance: the meter’s reading compensated to 25 °C (the meter’s temperature "
 "compensation on, referred to 25 °C, not 20 °C). A reading at the water’s own temperature is not "
@@ -15845,8 +16077,18 @@ msgid "Target"
 msgstr "Mål"
 
 #, python-format
+msgid "Target %(target)s"
+msgstr "Mål %(target)s"
+
+#, python-format
 msgid "Target %(target)s: %(why)s"
 msgstr "Mål %(target)s: %(why)s"
+
+#, python-format
+msgid ""
+"Target %(target)s: reached in %(reached)d of %(units)d units, the first on %(first)s, the last on"
+" %(last)s."
+msgstr "Mål %(target)s: nådd i %(reached)d av %(units)d enheter, den første %(first)s, den siste %(last)s."
 
 #, python-format
 msgid "Target %(target)s: reached on %(date)s."
@@ -15863,6 +16105,13 @@ msgstr "Målalkalitet (mg/L som CaCO₃)"
 
 msgid "Target pH (NBS scale)"
 msgstr "Mål-pH (NBS-skala)"
+
+msgid "Target reached on"
+msgstr "Mål nådd"
+
+#, python-format
+msgid "Target reached on %(date)s"
+msgstr "Mål nådd %(date)s"
 
 msgid "Target weight"
 msgstr "Målvekt"
@@ -15933,6 +16182,10 @@ msgstr "Temperatur over fiskens vekt"
 
 msgid "Temperature profile"
 msgstr "Temperaturprofil"
+
+#, python-format
+msgid "Temperature profile %(name)s"
+msgstr "Temperaturprofil %(name)s"
 
 msgid "Temperature profiles"
 msgstr "Temperaturprofiler"
@@ -16185,8 +16438,15 @@ msgstr "Båndet går oppover: den øvre enden er over den nedre."
 msgid "The bands must meet: one starts at %(start)s g, the band before it ends at %(end)s g."
 msgstr "Vektklassene må møtes: én starter på %(start)s g, vektklassen før den slutter på %(end)s g."
 
+msgid "The batch is in no unit now."
+msgstr "Gruppen står ikke i noen enhet nå."
+
 msgid "The batch number is given on saving."
 msgstr "Gruppenummeret gis ved lagring."
+
+#, python-format
+msgid "The batch plan drawn: %(batch)s"
+msgstr "Gruppeplanen tegnet: %(batch)s"
 
 msgid "The batches in stock with their target weight for harvest."
 msgstr "Fiskegruppene i beholdningen med målvekt for høsting."
@@ -16325,6 +16585,21 @@ msgstr "Selskapet som driver det: en leverandør av slakting og foredling (Innkj
 
 msgid "The company’s office departments (finance, administration), nested under one another."
 msgstr "Selskapets kontoravdelinger (økonomi, administrasjon), plassert under hverandre."
+
+msgid ""
+"The conductivity says salt in this unit marked fresh water: a bath is a treatment and is not "
+"counted; if salt is added continuously, set the unit’s water origin."
+msgstr ""
+"Konduktiviteten viser salt i denne enheten merket ferskvann: et bad er en behandling og regnes "
+"ikke med; tilsettes salt hele tiden, sett enhetens vannopprinnelse."
+
+#, python-format
+msgid ""
+"The conductivity typed at this point is %(ratio)s× the probe’s, as an uncompensated one would be "
+"at this temperature: check that the typed value is compensated to 25 °C."
+msgstr ""
+"Konduktiviteten skrevet inn på dette punktet er %(ratio)s× sondens, slik en ukompensert ville "
+"vært ved denne temperaturen: sjekk at den innskrevne verdien er kompensert til 25 °C."
 
 msgid ""
 "The consequence of filing late, and whether the API is allowed for it, are unverified (Q6). A "
@@ -16559,6 +16834,9 @@ msgstr[1] "Estimatet er ufullstendig: %(days)s fôringsdager uten forventet FCR.
 msgid "The expected harvest comes after the stocking date."
 msgstr "Forventet høsting kommer etter utsettsdatoen."
 
+msgid "The expected mortality of the protocol lowers the fish, never the average weight."
+msgstr "Protokollens forventede dødelighet senker antall fisk, aldri snittvekten."
+
 msgid "The experiment has a lead: only the lead changes its team."
 msgstr "Forsøket har en leder: bare lederen endrer teamet."
 
@@ -16733,6 +17011,10 @@ msgstr "Gruppenavnet %(name)s er for langt."
 
 msgid "The groups have different numbers of replicates."
 msgstr "Gruppene har ulikt antall replikater."
+
+#, python-format
+msgid "The growth plan drawn: %(place)s"
+msgstr "Vekstplanen tegnet: %(place)s"
 
 msgid "The half mesh, from one knot to the next; a stretched mesh is twice as long."
 msgstr "Halvmaske, fra knute til knute; en strukket maske er dobbelt så lang."
@@ -17267,6 +17549,13 @@ msgstr ""
 "innen da; ingenting som er tildelt eller målt siden teller i den."
 
 #, python-format
+msgid "The plan from %(start)s is not drawn: %(why)s"
+msgstr "Planen fra %(start)s er ikke tegnet: %(why)s"
+
+msgid "The plan from a past start reads the records as they stood that day."
+msgstr "Planen fra en tidligere start leser registreringene slik de var den dagen."
+
+#, python-format
 msgid ""
 "The planned harvest of %(unit)s on %(date)s has no planned kilos (Operations › Harvest › Harvest "
 "plan)."
@@ -17316,6 +17605,14 @@ msgstr "Forhåndsvisningen viser bare det du selv har lov til å lese."
 msgid "The primary endpoint is not chosen."
 msgstr "Det primære endepunktet er ikke valgt."
 
+#, python-format
+msgid ""
+"The probe’s conductivity is %(ratio)s× the one typed at this point, as an uncompensated one would"
+" be at this temperature: check that the probe sends its value compensated to 25 °C."
+msgstr ""
+"Sondens konduktivitet er %(ratio)s× den som er skrevet inn på dette punktet, slik en ukompensert "
+"ville vært ved denne temperaturen: sjekk at sonden sender verdien kompensert til 25 °C."
+
 msgid "The product name, as on the bag, e.g. Nutra Olympic 3 mm."
 msgstr "Produktnavnet, slik det står på sekken, f.eks. Nutra Olympic 3 mm."
 
@@ -17364,17 +17661,24 @@ msgid "The range %(low)s to %(high)s is outside what %(quantity)s can be: %(min)
 msgstr "Området %(low)s til %(high)s er utenfor det %(quantity)s kan være: %(min)s til %(max)s."
 
 msgid ""
-"The ration is the estimated biomass times the SFR of the protocol’s band at the unit’s "
-"temperature, read between the table’s columns. The estimated weight is the last measured one plus"
-" the feed given since, divided by the expected FCR (feed above a day’s ration is not counted as "
-"growth); after each meal the next one is worked out again. Over- and underfeeding are not flagged"
-" yet: compare the fed and remaining amounts."
+"The ration is the estimated biomass times the SFR of the protocol’s band at the day’s water "
+"temperature, read between the table’s columns: the unit’s measured one; without one, the "
+"temperature profile in force; without either, the species’ optimum or the default temperature for"
+" rations (each said in the Protocol column, and a stand-in beside the next meal too). The "
+"estimated weight is the last measured one plus the feed given since, divided by the expected FCR;"
+" feed above a day’s ration is not counted as growth where the temperature is measured or a "
+"profile’s, and at the species’ optimum or the default it is, so the next ration follows it. After"
+" each meal the next one is worked out again. Over- and underfeeding are not flagged yet: compare "
+"the fed and remaining amounts."
 msgstr ""
-"Rasjonen er estimert biomasse ganger SFR for protokollens vektklasse ved enhetens temperatur, "
-"lest mellom tabellens kolonner. Den estimerte vekten er den sist målte pluss fôret gitt siden, "
-"delt på forventet FCR (fôr utover en dags rasjon regnes ikke som tilvekst); etter hvert måltid "
-"regnes det neste ut på nytt. Over- og underfôring flagges ikke ennå: sammenlign mengdene som er "
-"fôret og som gjenstår."
+"Rasjonen er den estimerte biomassen ganger SFR-en til protokollens vektklasse ved dagens "
+"vanntemperatur, lest mellom tabellens kolonner: enhetens målte; uten den, temperaturprofilen som "
+"gjelder; uten noen av dem, artens optimum eller standardtemperaturen for rasjoner (hver oppgitt i"
+" Protokoll-kolonnen, og en stedfortreder også ved neste måltid). Den estimerte vekten er den sist"
+" målte pluss fôret gitt siden, delt på forventet FCR; fôr over en dags rasjon telles ikke som "
+"vekst der temperaturen er målt eller en profils, og ved artens optimum eller standarden gjør den "
+"det, så neste rasjon følger med. Etter hvert måltid regnes det neste ut på nytt. Over- og "
+"underfôring flagges ikke ennå: sammenlign fôret og gjenstående mengder."
 
 #, python-format
 msgid ""
@@ -17488,6 +17792,9 @@ msgstr ""
 
 msgid "The safe zone lies in this band."
 msgstr "Den trygge sonen ligger i dette båndet."
+
+msgid "The salinity and the conductivity measured here disagree: check both."
+msgstr "Saliniteten og konduktiviteten målt her stemmer ikke overens: sjekk begge."
 
 #, python-format
 msgid "The salinity is %(source)s."
@@ -18015,6 +18322,9 @@ msgstr ""
 "(akvakulturdriftsforskriften § 44 første ledd j): kryss av for hver som ble det. Lagres atskilt "
 "fra rapporten."
 
+msgid "The unit’s water origin was set"
+msgstr "Enhetens vannopprinnelse ble satt"
+
 msgid "The upper weight must be above the lower weight."
 msgstr "Den øvre vekten må være over den nedre vekten."
 
@@ -18041,6 +18351,10 @@ msgstr ""
 
 msgid "The values to type"
 msgstr "Verdiene som skal skrives"
+
+#, python-format
+msgid "The values used over the fish’s weight, drawn: %(protocol)s"
+msgstr "Verdiene som brukes over fiskens vekt, tegnet: %(protocol)s"
 
 msgid "The vet or fish-health biologist, or who observed it."
 msgstr "Veterinæren eller fiskehelsebiologen, eller den som observerte det."
@@ -18116,6 +18430,25 @@ msgstr "Vannet i enhetene den gjelder for. En rad for enhetens vanntype går for
 
 msgid "The water surface when the pond is full."
 msgstr "Vannflaten når dammen er full."
+
+msgid ""
+"The water temperature a ration is read at where none is measured, no temperature profile is in "
+"force and the species has no optimum temperature of its own (Setup › Reference data › Species). "
+"Feed recorded above a ration read at it still counts as growth. 0 to 40 °C; 10.0 until you set "
+"another."
+msgstr ""
+"Vanntemperaturen en rasjon leses ved der ingen er målt, ingen temperaturprofil gjelder og arten "
+"ikke har en egen optimal temperatur (Oppsett › Referansedata › Arter). Fôr registrert over en "
+"rasjon lest ved den teller likevel som vekst. 0 til 40 °C; 10,0 til du setter en annen."
+
+msgid ""
+"The water temperature a ration of this species is read at where none is measured and no "
+"temperature profile is in force. Feed recorded above such a ration still counts as growth. Empty:"
+" the default temperature for rations (Platform settings). 0 to 40 °C."
+msgstr ""
+"Vanntemperaturen en rasjon for denne arten leses ved der ingen er målt og ingen temperaturprofil "
+"gjelder. Fôr registrert over en slik rasjon teller likevel som vekst. Tom: standardtemperaturen "
+"for rasjoner (Plattforminnstillinger). 0 til 40 °C."
 
 msgid ""
 "The water temperature the fish are expected to be kept at as they grow, per species: read by the "
@@ -18375,6 +18708,13 @@ msgid ""
 msgstr ""
 "De blir stående, skjult mens den er slettet, og kommer tilbake når den gjenopprettes: verdiene "
 "sensoren målte der, hører fortsatt til der."
+
+msgid ""
+"Thin dashed: the plan made again from each measured weight up to the next one, each day by the "
+"protocol and the temperature profile recorded for it, as the records stand now."
+msgstr ""
+"Tynn stiplet: planen laget på nytt fra hver målt vekt fram til den neste, hver dag etter "
+"protokollen og temperaturprofilen som er registrert for den, slik registreringene står nå."
 
 #, python-format
 msgid "This %(name)s cannot be deleted yet."
@@ -18682,6 +19022,14 @@ msgstr "Denne enheten har ingen fisk nå: velg fiskegruppen som sto i den på da
 msgid "This unit is booked to another experiment on some of these days."
 msgstr "Dette karet er booket til et annet forsøk noen av disse dagene."
 
+msgid ""
+"This unit looks continuously salted; if salt is added continuously, set its water origin (a bath "
+"is a treatment and is not counted); a salt-free conductivity measured here ends this warning."
+msgstr ""
+"Denne enheten ser ut til å være saltet hele tiden; tilsettes salt hele tiden, sett "
+"vannopprinnelsen (et bad er en behandling og regnes ikke med); en saltfri konduktivitet målt her "
+"avslutter dette varselet."
+
 #, python-format
 msgid ""
 "This was already recorded with %(values)s; your change was NOT saved. Open the record to correct "
@@ -18790,6 +19138,9 @@ msgstr "Tidssone"
 msgid "Timings"
 msgstr "Tider"
 
+msgid "Tinted between the lines: the feed given and not eaten."
+msgstr "Skyggelagt mellom linjene: fôret som er gitt og ikke spist."
+
 msgid "Title"
 msgstr "Tittel"
 
@@ -18848,11 +19199,27 @@ msgstr "I dag og oppmøte"
 msgid "Today at the earliest; the last day of the old tank is the day before."
 msgstr "I dag på det tidligste; det gamle karets siste dag er dagen før."
 
+msgid ""
+"Today at the unit’s measured temperature, as the meal board feeds it; from tomorrow, the "
+"temperature profile’s."
+msgstr "I dag ved enhetens målte temperatur, slik måltidstavlen fôrer; fra i morgen temperaturprofilens."
+
+msgid ""
+"Today is planned too: today’s ration less the feed recorded today; the feed recorded today grew "
+"today’s estimate already."
+msgstr ""
+"I dag er også planlagt: dagens rasjon minus fôret registrert i dag; fôret registrert i dag har "
+"allerede økt dagens estimat."
+
 msgid "Today lists the overdue tasks, those due today and those done today."
 msgstr "I dag viser de forfalte oppgavene, dem med frist i dag og dem som er utført i dag."
 
 msgid "Today on the farm"
 msgstr "I dag på anlegget"
+
+#, python-format
+msgid "Today, %(date)s"
+msgstr "I dag, %(date)s"
 
 msgid "Today’s estimate"
 msgstr "Dagens estimat"
@@ -19281,6 +19648,9 @@ msgstr "Verdi på lager"
 
 msgid "Value path"
 msgstr "Verdisti"
+
+msgid "Value used"
+msgstr "Verdi brukt"
 
 msgid "Values"
 msgstr "Verdier"
@@ -20200,6 +20570,9 @@ msgstr ""
 "Beregnes ut fra målene og maks. tetthet hver gang enheten lagres; vises som sist lagret. Maks. "
 "biomasse bruker vannvolumet når det finnes, ellers volumet."
 
+msgid "Worked out from the measured weight"
+msgstr "Beregnet fra den målte vekten"
+
 msgid "Worked out from the values"
 msgstr "Regnet ut fra verdiene"
 
@@ -20646,6 +21019,10 @@ msgid "at %(point)s"
 msgstr "ved %(point)s"
 
 #, python-format
+msgid "at %(temperature)s °C, %(source)s"
+msgstr "ved %(temperature)s °C, %(source)s"
+
+#, python-format
 msgid "at least %(judged)s, may be %(worse)s: %(measure)s"
 msgstr "minst %(judged)s, kan være %(worse)s: %(measure)s"
 
@@ -20674,6 +21051,12 @@ msgstr "straks"
 
 msgid "at the channel’s freshness"
 msgstr "ved kanalens ferskhet"
+
+msgid "at the target already"
+msgstr "allerede ved målet"
+
+msgid "at the target already: today only"
+msgstr "allerede ved målet: bare i dag"
 
 msgid "attendance outside these days"
 msgstr "oppmøte utenfor disse dagene"
@@ -20843,6 +21226,9 @@ msgstr "kombinasjon"
 msgid "computed at %(time)s"
 msgstr "beregnet kl. %(time)s"
 
+msgid "conductivity (PSS-78)"
+msgstr "konduktivitet (PSS-78)"
+
 msgid "connection"
 msgstr "tilkobling"
 
@@ -20898,6 +21284,9 @@ msgstr "ulagret melding"
 
 msgid "dead letters"
 msgstr "ulagrede meldinger"
+
+msgid "default setting"
+msgstr "standardinnstilling"
 
 msgid "deleted"
 msgstr "slettet"
@@ -21427,6 +21816,10 @@ msgid "from %(start)s to %(end)s"
 msgstr "fra %(start)s til %(end)s"
 
 #, python-format
+msgid "from %(start)s, %(weight)s on %(date)s"
+msgstr "fra %(start)s, %(weight)s den %(date)s"
+
+#, python-format
 msgid "from %(weight)s g"
 msgstr "fra %(weight)s g"
 
@@ -21678,6 +22071,9 @@ msgstr "mål saliniteten"
 msgid "measure the temperature"
 msgstr "mål temperaturen"
 
+msgid "measured"
+msgstr "målt"
+
 #, python-format
 msgid "measured %(value)s on the %(scale)s"
 msgstr "målt %(value)s på %(scale)s"
@@ -21883,6 +22279,14 @@ msgstr "ingen slik rad"
 msgid "no temperature is fresh at its time"
 msgstr "ingen temperatur er gyldig på dens tidspunkt"
 
+#, python-format
+msgid "no temperature measured: plan at %(temperature)s °C, the %(source)s — record a temperature"
+msgstr "ingen temperatur målt: plan ved %(temperature)s °C, %(source)s — registrer en temperatur"
+
+#, python-format
+msgid "no temperature measured: ration at %(temperature)s °C, the %(source)s — record a temperature"
+msgstr "ingen temperatur målt: rasjon ved %(temperature)s °C, %(source)s — registrer en temperatur"
+
 msgid "no time recorded"
 msgstr "uten klokkeslett"
 
@@ -21901,6 +22305,10 @@ msgstr "ingen fersk nå: skriv den inn"
 
 msgid "none measured, taken as 0 (the safe side)"
 msgstr "ingenting målt, satt til 0 (den sikre siden)"
+
+#, python-format
+msgid "none planned: %(why)s"
+msgstr "ingenting planlagt: %(why)s"
 
 msgid "not enforced by the database"
 msgstr "ikke håndhevet av databasen"
@@ -22009,6 +22417,13 @@ msgstr "åpningsbalanser"
 
 msgid "optional"
 msgstr "valgfritt"
+
+msgid "over the horizon"
+msgstr "over horisonten"
+
+#, python-format
+msgid "over the horizon, to %(date)s"
+msgstr "over horisonten, til %(date)s"
 
 msgid "owed once the month or week now running has closed"
 msgstr "forfaller når måneden eller uken som pågår er over"
@@ -22378,8 +22793,14 @@ msgctxt "plural"
 msgid "species"
 msgstr "arter"
 
+msgid "species optimum"
+msgstr "artens optimum"
+
 msgid "stale"
 msgstr "utdatert"
+
+msgid "stand-in temperature"
+msgstr "stedfortredende temperatur"
 
 msgid "started by a person when it happens"
 msgstr "startes av en person når det skjer"
@@ -22449,6 +22870,14 @@ msgid "target on %(date)s, at %(temperature)s °C held"
 msgstr "målet nås %(date)s, ved %(temperature)s °C holdt fast"
 
 #, python-format
+msgid "target on %(date)s, at %(temperature)s °C, the default temperature for rations"
+msgstr "mål %(date)s, ved %(temperature)s °C, standardtemperaturen for rasjoner"
+
+#, python-format
+msgid "target on %(date)s, at %(temperature)s °C, the species’ optimum temperature"
+msgstr "mål %(date)s, ved %(temperature)s °C, artens optimale temperatur"
+
+#, python-format
 msgid "target on %(date)s, on the temperature profile %(profile)s"
 msgstr "mål %(date)s, etter temperaturprofilen %(profile)s"
 
@@ -22466,6 +22895,10 @@ msgstr "temperatur"
 
 msgid "temperature profile"
 msgstr "temperaturprofil"
+
+#, python-format
+msgid "temperature profile %(profile)s"
+msgstr "temperaturprofil %(profile)s"
 
 msgid "temperature profile point"
 msgstr "temperaturprofilpunkt"
@@ -22487,6 +22920,13 @@ msgstr "panelets standard"
 
 msgid "the close view is the full scale here: the water is far past a limit"
 msgstr "nærbildet er full skala her: vannet er langt forbi en grense"
+
+msgid ""
+"the conductivity measured here is beyond the range of PSS-78 (more than 42 ‰), so no salinity is "
+"worked out from it; measure the salinity"
+msgstr ""
+"konduktiviteten målt her er utenfor området til PSS-78 (mer enn 42 ‰), så ingen salinitet regnes "
+"ut fra den; mål saliniteten"
 
 msgid "the first 4096 shown"
 msgstr "de første 4096 vises"
@@ -22541,6 +22981,10 @@ msgstr "regelen for denne enheten"
 msgid "the site’s altitude"
 msgstr "lokalitetens høyde over havet"
 
+#, python-format
+msgid "the temperature profile %(profile)s has no points"
+msgstr "temperaturprofilen %(profile)s har ingen punkter"
+
 msgid "the view chosen on this screen"
 msgstr "visningen valgt på denne skjermen"
 
@@ -22564,6 +23008,14 @@ msgstr "til %(unit)s"
 #, python-format
 msgid "to the cleaner fish %(kilos)s"
 msgstr "til rensefisken %(kilos)s"
+
+#, python-format
+msgid "to the target in %(reached)d of %(units)d units"
+msgstr "til målet i %(reached)d av %(units)d enheter"
+
+#, python-format
+msgid "to the target on %(date)s"
+msgstr "til målet %(date)s"
 
 msgid "total scale"
 msgstr "totalskalaen"
@@ -22624,6 +23076,10 @@ msgstr "til og med %(last)s (%(harvest)s)"
 #, python-format
 msgid "until about %(last)s (%(harvest)s)"
 msgstr "til og med omtrent %(last)s (%(harvest)s)"
+
+#, python-format
+msgid "up to %(date)s, where its plan stops: %(why)s"
+msgstr "til %(date)s, der planen stopper: %(why)s"
 
 #, python-format
 msgid "up to %(weight)s g"

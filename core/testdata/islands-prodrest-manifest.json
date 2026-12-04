@@ -1,4 +1,13 @@
 {
+  "frontend/islands/charts.tsx": {
+    "file": "charts-Ch12Ab34.js",
+    "name": "charts",
+    "src": "frontend/islands/charts.tsx",
+    "isEntry": true,
+    "imports": [
+      "_ui-Ef56Gh78.js"
+    ]
+  },
   "frontend/islands/list-page.tsx": {
     "file": "list-page-Lp12Ab34.js",
     "name": "list-page",

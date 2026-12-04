@@ -54,6 +54,8 @@ class FarmDialogsNextTests(FrozenClock, TestCase):
         return {
             'feed': (reverse('farm:feeding_record', args=[tank.pk]), {}),
             'meal': (reverse('farm:feeding_record', args=[tank.pk]), {'meal': 'next'}),
+            # TT-02's next meal, read at the default temperature for rations: the dialog warns (REVIEW-5 P5-1)
+            'meal-stand-in': (reverse('farm:feeding_record', args=[Tank.objects.get(code='TT-02').pk]), {'meal': 'next'}),
             'feed-void': (reverse('farm:feeding_void', args=[FeedingRecord.objects.filter(unit=tank).first().pk]), {}),
             'treat': (reverse('farm:treatment_record'), {'unit': str(cage.pk)}),
             'last-day': (reverse('farm:treatment_last_day', args=[Treatment.objects.filter(medicine__isnull=False).get().pk]), {}),

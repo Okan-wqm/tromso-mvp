@@ -344,7 +344,7 @@ def clear_kept(now=None):
     minutes or days, so what a form held is kept no longer than that; a key stays (it still finds its record), and a
     sending sent again after it is told it was recorded, with the advice to check it. Returns how many were cleared. Run
     daily by the server's jobs (`manage.py clear_kept_sendings`, deploy/web/jobs.sh); the index on the keys kept since
-    (core migration 0026) keeps it to the rows it clears (review D7-6)."""
+    (core migration 0027) keeps it to the rows it clears (review D7-6)."""
     from django.conf import settings
     from django.utils import timezone
 

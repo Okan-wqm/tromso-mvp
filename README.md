@@ -7432,9 +7432,10 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
     is said in its words, unmarked (the island draws text, not HTML). The safety lines stay the server's and stand first:
     Alarms says whether the alarms are checked and sent, that nothing is sent while no transport is connected, the units
     the strip counts and each flood above its list (`alarms/_list_above_next.html`), then the worker; the three alarm
-    settings lists keep `{% alarm_watch %}` above theirs, Alarm recipients its own notices too. An open alarm's row carries
+    settings lists keep `{% alarm_watch %}` above theirs, Alarm recipients its own notices too, severity rules and
+    deadbands their unusual values (`alarms/_rules_above_next.html`), so none of them waits for the island. An open alarm's row carries
     its severity's edge. The Activity log is drawn by the server (`core/activity_log_next.html`): its filters as the list
-    page's toolbar, its entries as the design's audit block on a plate (`core/_audit_entries.html`, the markup the
+    page's toolbar with each filter's name visible above it (the two day boxes read alike), its entries as the design's audit block on a plate (`core/_audit_entries.html`, the markup the
     record form's History draws; a change's name and old → new value on one line where they fit, `.ui-changes`); a
     database table's Data and Structure panels are plates, and its wide tables (as a person's placements and an
     experiment's replicates and tanks) are focusable regions named "…, scrolls sideways".
@@ -7443,9 +7444,9 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
     a reset link that no longer works, and an error page signed out follow. Change password and its done page are
     plates in the shell.
   - **The error pages**: 403 and 404 say why as the pattern's empty state (`_error_body.html`). A broken page is answered by
-    `core.views.server_error` (`config.urls.handler500`): `500.html` with no context but the look, read from the address
-    and the cookie (`core.ui.is_next`), so it is drawn in the person's look before and after the default changes, and in
-    the classic look when reading the look fails.
+    `core.views.server_error` (`config.urls.handler500`): `500.html` with no context but the look and the theme, read from
+    the address and the cookies (`core.ui.is_next`, `core.theme.chosen`), so it is drawn in the person's look before and
+    after the default changes, and in the classic look when reading them fails; with no `500.html`, Django's plain words.
   - Held: `core/tests_newlook_reads.py`, `core/tests_newlook_lists.py` and `core/tests_newlook_auth.py` (each page against
     its classic page on the test world in three languages, no classic dialog, plates or the island; a read page's
     template draws its parts as plates, never a classic section of its own), `core/tests_newlook_coverage.py` (the walk,

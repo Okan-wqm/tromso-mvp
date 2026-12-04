@@ -1,4 +1,5 @@
 from django import forms
+from django.db.models import Q
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
@@ -69,8 +70,12 @@ class LeaveRequestForm(TabbedForm):
         own = Employee.objects.filter(user=user).first() if user is not None else None
         if self.instance._state.adding and own is not None and not self.is_bound:
             self.initial.setdefault('employee', own.pk)
-        self.fields['leave_type'].queryset = LeaveType.objects.filter(status=LeaveType.Status.ACTIVE)
-        if not self.fields['leave_type'].queryset.exists():
+        # the active types, and the request's own even when it was deactivated since: its page draws what it is (review
+        # R10-1); a change of the request is still told the type is no longer active (services._check_leave)
+        active = LeaveType.objects.filter(status=LeaveType.Status.ACTIVE)
+        self.fields['leave_type'].queryset = LeaveType.objects.filter(
+            Q(status=LeaveType.Status.ACTIVE) | Q(pk=self.instance.leave_type_id))
+        if not active.exists():
             # An empty list with no word of why was a dead end (flow fault B-03): say what is missing and where it is.
             # Where: by the menu's own names (core.navigation.trail, as the correction window's refusal says its page,
             # B-07), so the sentence follows the menu; Leave types has no menu line, it is a part of Scheduling settings.

@@ -1,4 +1,5 @@
 from django import forms
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import TabbedForm, tab_fields
@@ -40,6 +41,8 @@ class ShiftAssignmentForm(TabbedForm):
         employees = scope.team(user, realm=chosen_in) if user is not None else Employee.objects.none()
         self.fields['employee'].queryset = employees.select_related('user')
         self.fields['employee'].label_from_instance = lambda employee: employee.full_name
-        self.fields['shift'].queryset = Shift.objects.filter(status=Shift.Status.ACTIVE)
+        # the active shifts, and the plan's own even when it was made inactive since (kept on the old plans): else its
+        # page would offer none for it and a save of a note would plan the person off (review R10-1)
+        self.fields['shift'].queryset = Shift.objects.filter(Q(status=Shift.Status.ACTIVE) | Q(pk=self.instance.shift_id))
         self.fields['shift'].empty_label = _('Planned off')
         self.fields['shift'].required = False

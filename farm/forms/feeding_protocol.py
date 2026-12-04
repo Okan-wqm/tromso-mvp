@@ -73,8 +73,10 @@ class ProtocolForm(CodedFormMixin, TabbedForm):
             for name in FIXED_ONCE_ASSIGNED:
                 self.fields[name].disabled = True
                 self.fields[name].help_text = _('Fixed: the protocol is assigned. Duplicate it to change it.')
+            # an assigned protocol is no draft; one stored as a draft keeps its own status on its page (review R10-1)
             self.fields['status'].choices = [choice for choice in ProtocolStatus.choices
-                                             if choice[0] != ProtocolStatus.DRAFT]
+                                             if choice[0] != ProtocolStatus.DRAFT
+                                             or self.instance.status == ProtocolStatus.DRAFT]
         elif self.instance._state.adding:
             self.fields['status'].choices = [(ProtocolStatus.DRAFT, ProtocolStatus.DRAFT.label)]
             self.fields['status'].help_text = _('A new protocol is a draft: fill in its feeding table, then set it '

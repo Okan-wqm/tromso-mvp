@@ -1,9 +1,9 @@
 {% load i18n static %}<!doctype html>
 {% comment %} A page that broke: rendered without the request's context (core.views.server_error), so nothing here may need
    the person, the menu or the database: the base style sheets, what happened and the way back (core/tests_errors.py).
-   Its look is the one the address or the cookie asks for (UI_NEXT): in the new look on the Industry theme, said as the
+   Its look is the one the address or the cookie asks for (UI_NEXT): in the new look on the theme chosen (THEME), said as the
    pattern's empty state (ui-empty), COVERAGE.md C6. {% endcomment %}
-<html lang="{{ LANGUAGE_CODE|default:'en' }}"{% if UI_NEXT %} data-theme="industry" data-ui="next"{% endif %}>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}"{% if UI_NEXT %} data-theme="{{ THEME|default:'industry' }}" data-ui="next"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

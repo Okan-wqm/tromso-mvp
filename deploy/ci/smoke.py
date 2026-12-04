@@ -7,7 +7,7 @@
 3. a static file under its hashed name is kept for a year (immutable), the same file under its plain name is not;
 4. a TLS handshake for another host name is refused;
 5. the first admin signs in (CSRF over https, a Secure HttpOnly session cookie), and every page linked from the home
-   page and from those pages answers without a server error;
+   page and from those pages answers without a server error, in one look (a link between the looks is not followed);
 6. Django's admin is refused from outside its allowed range; submitting the sign-in and reset forms is rate limited
    per client (429), reading them is not.
 Exit 1 on the first failure. Standard library only."""
@@ -116,7 +116,8 @@ def main():
           and any(session[0].has_nonstandard_attr(name) for name in ('HttpOnly', 'httponly')),
           'the session cookie is Secure and HttpOnly')
     seen, queue, errors, statuses = set(), ['/'], [], {}
-    skip = re.compile(r'^/(static|media|admin)/|logout|/delete|/void|\.(pdf|csv|xlsx|ics|zip)$')
+    # never a way between the looks (the user menu's ?ui=…, core.ui.switch_url): the crawl stays in the look it began in
+    skip = re.compile(r'^/(static|media|admin)/|logout|/delete|/void|\.(pdf|csv|xlsx|ics|zip)$|[?&]ui=')
     while queue and len(seen) < options.max_pages:
         path = queue.pop(0)
         if path in seen:
@@ -132,6 +133,8 @@ def main():
                 if not skip.search(link) and link not in seen:
                     queue.append(link)
     print(f'pages opened: {len(seen)}, answers: {dict(sorted(statuses.items()))}')
+    check(skip.search('/operations/monitoring/?mode=big&ui=next') and not [c for c in jar if c.name == 'ui'],
+          'the crawl followed no way between the looks and stayed in one (no ui cookie)')
     check(len(seen) >= 20, f'the crawl reached at least 20 pages ({len(seen)})')
     check(not errors, 'no page answered with a server error' + (f': {errors}' if errors else ''))
     check(statuses.get(200, 0) >= 20, f'at least 20 pages answered 200 ({statuses.get(200, 0)})')

@@ -97,6 +97,7 @@ NOT_WALKED = {
 REFUSED_FIRST = {
     'FeedingProtocolResource': "the test world's protocol assigned while a draft, made past the form, which refuses an "
                                'assigned draft',
+    'LeaveRequestResource': "the test world's first request is decided: its page is told it can no longer be changed (R10-4)",
     'TaskResource': "the test world's task due today for nobody, made past the form, which asks for someone",
     'TaskSeriesResource': "the test world's paused series has nobody, made past the form, which asks for someone",
 }

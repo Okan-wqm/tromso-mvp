@@ -95,11 +95,14 @@ NOT_WALKED = {
 # The tabs whose first record its own form refuses as drawn, the next one walked instead, each with why: the list only
 # shrinks too. A form that refuses its own drawn page is a finding, not a skip.
 REFUSED_FIRST = {
-    'FeedingProtocolResource': "the test world's protocol assigned while a draft, made past the form, which refuses an "
-                               'assigned draft',
     'LeaveRequestResource': "the test world's first request is decided: its page is told it can no longer be changed (R10-4)",
     'TaskResource': "the test world's task due today for nobody, made past the form, which asks for someone",
     'TaskSeriesResource': "the test world's paused series has nobody, made past the form, which asks for someone",
+}
+# The tabs whose first record the test world made past their form's rules, so no page could hold it as it is: passed
+# over, the next walked, each with why; the list only shrinks too.
+PAST_RULES_FIRST = {
+    'FeedingProtocolResource': "the test world's protocol assigned while still a draft (an assigned protocol is never one)",
 }
 # How many tabs the walk sends a page back for: at least these (review R10-2).
 WALKED_AT_LEAST = 46
@@ -128,7 +131,8 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
         why = 'no versioned record'
         records = list(resource.queryset().order_by('pk')[:25])
         first = _first_record(resource)
-        for record in ([first] if first is not None else []) + [each for each in records if each != first]:
+        ordered = ([first] if first is not None else []) + [each for each in records if each != first]
+        for record in ordered[1:] if resource.__name__ in PAST_RULES_FIRST else ordered:
             if getattr(record, 'is_builtin', False):
                 why = 'built in: not edited'
                 continue
@@ -181,6 +185,7 @@ class NothingChangedWritesNothingTests(FrozenClock, TestCase):
         self.assertEqual(skipped.keys(), NOT_WALKED.keys(), f'not walked: {skipped}')
         self.assertEqual(refused_first, set(REFUSED_FIRST), 'a first record refused, the next walked')
         self.assertGreaterEqual(len(checked), WALKED_AT_LEAST, len(checked))
+        self.assertLessEqual(set(PAST_RULES_FIRST), set(checked), 'a tab passed over for its first record is walked')
         # the tabs whose service writes the record are walked too (review R9-1)
         self.assertEqual({'EmployeeResource', 'LeaveRequestResource', 'AttendanceRecordResource',
                           'ShiftAssignmentResource'} - set(checked), set())

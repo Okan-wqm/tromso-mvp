@@ -89,8 +89,10 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
                                        ('action', 'Action'), ('severity', 'Severity')):
                         said = re.escape(translation.gettext(word))
                         self.assertRegex(new, rf'<label><span>{said}</span>\s*<(?:select|input)[^>]*name="{name}"')
-                self.assertNotIn('<span class="sr-only">', new[new.index('class="ui-list-filters"'):new.index('</form>')]
-                                 .split('class="ui-search"', 1)[1].split('</div>', 1)[1])
+                start = new.index('class="ui-list-filters"')
+                filters = new[start:new.index('</form>', start)]
+                # the search's own frame names it for a screen reader (its example says what to type); no filter after it
+                self.assertNotIn('<span class="sr-only">', filters.split('class="ui-search"', 1)[1].split('</div>', 1)[1])
 
     def test_alarm_settings_warnings_are_the_servers_and_stand_above_the_list(self):
         """Review 1, R1-2: an unusual severity rule or deadband is said by the server above the list, so it stays in

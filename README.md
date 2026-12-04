@@ -7293,7 +7293,7 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   save was recorded and this one was not; someone else's change in between is someone else's (`UpdateView.crossed`,
   `resent_unchanged`, `own_changes_since`). An edit page's save writes nothing when nothing changed, whether the tab or
   its service writes the record (a person, a leave request, a punch, a planned day), so its steps leave their entries
-  (`core.tests_noop_edits` walks every edit page), and a person's placement saved alone is logged on the person too.
+  (`core.tests_noop_edits` walks every edit page with a record in the test world, the few it cannot reach named with why), and a person's placement saved alone is logged on the person too.
   Open: a version a service steps from another page (the roster's week, a leave's correction) may still step without an
   entry on the record; there an own resend can still read as someone else's change, the safe side. The browser tests type and press as people do (typed keys, not a script's value; held
   150 ms, dragged off the button, a tap in a phone's order, Esc while a draft really loads), in Chrome and in Firefox,

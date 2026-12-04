@@ -33,10 +33,11 @@ from contextvars import ContextVar
 from decimal import Decimal
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.db import models
 from django.urls import reverse
-from django.utils import formats
+from django.utils import formats, timezone
 from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.translation import gettext as _
@@ -257,9 +258,14 @@ def answer(request, already, *forms_, back, shown_at, keys=None):
                                     'again with a new form.'))
         return done(request, back)
     from core.models import EntryKey
-    written = list(EntryKey.objects.filter(key__in=keys).values_list('key', flat=True)[:1]) if keys else []
-    link = format_html(' <a href="{}">{}</a>', recorded_page(written[0], back, shown_at),
-                       _('Open the record')) if written else ''
+    written = list(EntryKey.objects.filter(key__in=keys).values_list('key', 'created_at')[:1]) if keys else []
+    # linked only where the page opens for the person: their right to record such records, or their own sending within
+    # the days its values are kept (`page`; review R10-6)
+    meta = record._meta
+    opens = bool(written) and (request.user.has_perm(f'{meta.app_label}.add_{meta.model_name}') or written[0][1] >= (
+        timezone.now() - datetime.timedelta(days=settings.ENTRY_KEY_SENT_DAYS)))
+    link = format_html(' <a href="{}">{}</a>', recorded_page(written[0][0], back, shown_at),
+                       _('Open the record')) if opens else ''
     first = kept(keys, record)
     if first is None:
         messages.warning(request, format_html('{}{}', _('Already recorded; nothing more was saved. Check that it holds what '

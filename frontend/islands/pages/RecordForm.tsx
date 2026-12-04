@@ -5,16 +5,21 @@
 // changes the form (`data-refresh`) posts the form again with the draft marker, and a select whose options belong to
 // another field's value (`data-depends-on`) offers only those. A tab with a form template of its own adds its panels
 // (core/formpanels.py): tabs of their own before History, or more on one of the record's tabs after the record's form,
-// each a list saved apart (its own form), a table, help, a one-button form or a link; and a refused save may ask the
-// withdrawal guard's question above the form (QuestionBox).
-import { type FocusEvent, type FormEvent, Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
+// each a list saved apart (its own form), a table, finished charts (loaded only on a page that has them: a feeding table's
+// values over the weight), help, a one-button form or a link; and a refused save may ask the withdrawal guard's question
+// above the form (QuestionBox).
+import { type FocusEvent, type FormEvent, Fragment, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 
+import { FormWords } from '../ui/Field.js';
 import { tidy } from '../../date-input.js';
 import {
   Acknowledge, AuditItem, Button, Checkbox, CheckboxGroup, Chip, type ChipKind, EmptyState, FileField, FixedField, type IconName,
-  LinkButton, LinkList, List, ListCellView, type ListColumn, ListItem, type ListRow, Notice, PermissionMatrix, RadioGroup,
+  LinkButton, LinkList, List, ListCellView, type ListColumn, ListItem, type ListRow, LoadingState, Notice, PermissionMatrix, RadioGroup,
   RemoveBox, RowGrid, type GridRowOf, SelectField, sendDraft, ServerForm, Table, Tabs, TextField,
 } from '../ui/index.js';
+import type { ChartsProps } from '../ui/charts-parts.js';
+
+const Charts = lazy(() => import('../ui/Charts.js').then((module) => ({ default: module.Charts })));
 
 type Value = string | number | boolean | null | string[];
 interface Said { text?: string; segments?: ({ text: string } | { href: string; label: string })[] }
@@ -70,6 +75,8 @@ export interface RecordFormProps {
   submitDisabled?: boolean;
   /** what the form says while a draft refresh loads (Updating…) */
   updating?: string;
+  /** what the form says when Esc stopped its save (it may already be recorded) */
+  stopped?: string;
 }
 
 /** The withdrawal guard's question (core.formpanels.question): the warnings, and the box to go on or why a second person
@@ -89,6 +96,7 @@ export type Block =
   | { kind: 'post'; action: string; label: string; primary: boolean; fields: { name: string; value: string }[] }
   | { kind: 'link'; href: string; label: string; icon: IconName | null }
   | { kind: 'notices'; title: string; tone: 'warning' | 'critical'; texts: string[] }
+  | ({ kind: 'charts' } & ChartsProps)
   | FormBlock
   | RowsBlock;
 /** A row of a formset drawn as a table: its own heading (a replicate's name) where it has one, a cell a column. */
@@ -393,6 +401,8 @@ function BlockOf({ block, label, csrfToken, optional }: { block: Block; label: s
       );
     case 'form':
       return <OwnForm block={block} csrfToken={csrfToken} optional={optional} />;
+    case 'charts':
+      return <Suspense fallback={<LoadingState label={block.label} />}><Charts {...block} /></Suspense>;
     default:
       return null;
   }
@@ -403,7 +413,7 @@ function PanelBlocks({ panel, label, csrfToken, optional }: { panel: Panel; labe
 }
 
 export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErrors, openTab, delete: remove, history,
-  question, panels = [], intro = [], danger = false, grid = null, last = [], focus = null, submitDisabled = false, updating }: RecordFormProps) {
+  question, panels = [], intro = [], danger = false, grid = null, last = [], focus = null, submitDisabled = false, updating, stopped }: RecordFormProps) {
   const fields = form.tabs.flatMap((tab) => tab.fieldsets.flatMap((fieldset) => fieldset.fields));
   const initialValues: Record<string, string> = {};
   for (const field of fields) {
@@ -485,7 +495,7 @@ export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabe
   const tabbed = items.length > 1;
   const recordForm = (body: ReactNode) => (
     <ServerForm action={form.action} csrfToken={csrfToken} formErrors={form.errors} label={submit} multipart={form.multipart} noValidate
-      updating={updating} actions={<>
+      updating={updating} stopped={stopped} actions={<>
         {remove ? <LinkButton href={remove.href} variant="danger-text">{remove.label}</LinkButton> : null}
         <LinkButton href={cancel.href}>{cancel.label}</LinkButton>
         <Button variant={danger ? 'danger' : 'primary'} type="submit" isDisabled={submitDisabled}>{submit}</Button>
@@ -505,9 +515,11 @@ export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabe
       <PanelBlocks panel={each} label={each.label ?? submit} csrfToken={csrfToken} optional={optional} />
     </div>
   ));
-  if (!tabbed) return <>{recordForm(items[0]?.content)}{extras}</>;
+  // the page's words for every form of its panels too (an own form has no props of its own for them, review D5-5)
+  const words = { stopped };
+  if (!tabbed) return <FormWords.Provider value={words}>{recordForm(items[0]?.content)}{extras}</FormWords.Provider>;
   return (
-    <Tabs label={tabsLabel} items={items} keepMounted selected={selected} onChange={select}
+    <FormWords.Provider value={words}><Tabs label={tabsLabel} items={items} keepMounted selected={selected} onChange={select}
       layout={(panel) => (
         <>
           {/* the record's form and its actions stand with the record's own tabs; a list's tab has its own Save */}
@@ -517,6 +529,6 @@ export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabe
           {extras}
           {items.filter((item) => !recordTabs.has(item.id)).map((item) => panel(item.id))}
         </>
-      )} />
+      )} /></FormWords.Provider>
   );
 }

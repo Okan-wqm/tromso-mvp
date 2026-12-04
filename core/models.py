@@ -14,6 +14,15 @@ from .ranges import InstantRange
 from .sealing import SealedMixin
 
 
+def now():
+    """The moment now, as the code reads it: `django.utils.timezone.now`, looked up each time. A field's default names
+    this, never `timezone.now` itself: the field keeps the function it was given, so a default of `timezone.now` read the
+    real clock while the code that reads the row read the clock the code reads (a held or moved clock in a test: the
+    account mail's lease was then lapsed or alive by the test's hour, the midnight check of run 46418507969). The same
+    moment in production; core.tests_company_clock refuses a default of `timezone.now`."""
+    return timezone.now()
+
+
 class SealedManager(SealedMixin, models.Manager):
     """Every record, as far as the viewer of the moment may see it (core.sealing: a model with no filtering seal is
     not narrowed)."""
@@ -342,7 +351,7 @@ class AccountMail(models.Model):
     # only it can send the mail. While the mail waits, the owner keeps saying that it still has it (`alive_at`); a
     # waiting mail whose owner has stopped saying so is closed as interrupted (accountmail.sweep).
     owner = models.CharField(max_length=64, blank=True)
-    alive_at = models.DateTimeField(default=timezone.now)
+    alive_at = models.DateTimeField(default=now)
     # When the mail server took it; empty while the mail waits to be sent, and for one that did not go out.
     sent_at = models.DateTimeField(null=True, blank=True)
     # Why the mail did not go out (the mail server's words, or the platform's own); empty otherwise.
@@ -375,6 +384,7 @@ SENSOR_DAY_HOURS = (12, 24)          # the hours of a day with a good reading be
 SENSOR_HOLD_SECONDS = (60, 3600)     # how long one reading stands for the water without a next one: an hour at most
 ASSUMPTION_CAP_DAYS = (1, 30)        # the measured days before a gap that cap an assumed temperature
 PROBE_SAMPLE_TOLERANCE = (0, 10)     # °C a probe's day and the day's samples may differ before it is said
+RATION_TEMPERATURE = (0, 40)         # °C a ration may be read at without a measured one: any water a farm holds fish in
 PLAN_BATCH_CELLS = (1, 5000)         # days of the shift schedule planned in one go: one at least; a bound on one request
 # The feed plan (inventory/feed_plan.py): the days a batch is fed on after its target is reached, the days a batch without
 # a target is counted over, how soon an order-by day is a warning, and how many days before the stock runs out a delivery
@@ -402,6 +412,9 @@ class PlatformSettings(AuditedModel):
       goes through the withdrawal guard, which asks when it would free fish held today.
     - How many days ahead a production plan looks (farm/harvest/forecast.py): a target not reached within them is said
       as not reached, 730 until the owner sets another.
+    - The default temperature for rations (the owner, 2026-12-01; farm/feeding/ration.py StandIn): what a ration is read
+      at where no temperature is measured, no temperature profile is in force and the species has no optimum of its own;
+      10.0 °C until the owner sets another. Feed above a ration read at it still counts as growth.
     - The degree-days' rules (farm/water/degree_days.py; the coordinator's decisions of 26.11.2026, food-safety
       parameters, each changed only through the withdrawal guard): how many hours of a day must hold a good reading
       before a probe's day counts (20), how long one reading stands for the water without a next one (3600 s, never
@@ -447,6 +460,9 @@ class PlatformSettings(AuditedModel):
     plan_horizon_days = models.PositiveSmallIntegerField(
         _('A production plan looks ahead (days)'), default=730,
         validators=[MinValueValidator(PLAN_HORIZON_DAYS[0]), MaxValueValidator(PLAN_HORIZON_DAYS[1])])
+    ration_default_temperature_c = models.DecimalField(
+        _('Default temperature for rations (°C)'), max_digits=3, decimal_places=1, default=Decimal('10.0'),
+        validators=[MinValueValidator(RATION_TEMPERATURE[0]), MaxValueValidator(RATION_TEMPERATURE[1])])
     plan_batch_cells = models.PositiveSmallIntegerField(
         _('Days planned in one go on the shift schedule'), default=500,
         validators=[MinValueValidator(PLAN_BATCH_CELLS[0]), MaxValueValidator(PLAN_BATCH_CELLS[1])])
@@ -485,6 +501,10 @@ class PlatformSettings(AuditedModel):
                 condition=models.Q(plan_horizon_days__gte=PLAN_HORIZON_DAYS[0],
                                    plan_horizon_days__lte=PLAN_HORIZON_DAYS[1]),
                 name='chk_platform_settings_plan_horizon'),
+            models.CheckConstraint(
+                condition=models.Q(ration_default_temperature_c__gte=RATION_TEMPERATURE[0],
+                                   ration_default_temperature_c__lte=RATION_TEMPERATURE[1]),
+                name='chk_platform_settings_ration_temperature'),
             models.CheckConstraint(
                 condition=models.Q(sensor_day_hours__gte=SENSOR_DAY_HOURS[0], sensor_day_hours__lte=SENSOR_DAY_HOURS[1]),
                 name='chk_platform_settings_sensor_day_hours'),
@@ -539,6 +559,9 @@ class EntryKey(models.Model):
     entity_type = models.CharField(max_length=100)    # the record's model, as app_label.model_name
     entity_id = models.CharField(max_length=64)
     created_at = models.DateTimeField(auto_now_add=True)
+    # What the form held when it was sent (core.already.values), so that a second sending is told whether it changed
+    # anything (review D5-1); None: a form sent outside core.already.sending (a tab's new-record form).
+    sent = models.JSONField(null=True, blank=True)
 
     class Meta:
         db_table = 'entry_keys'
@@ -553,7 +576,8 @@ class EntryKey(models.Model):
         if cls.objects.filter(key=key).exclude(entity_type=label).exists():
             raise ValidationError({NON_FIELD_ERRORS: gettext(
                 'This form was sent before for another record: open it again and send it anew.')})
-        cls.objects.create(key=key, entity_type=label, entity_id=str(record.pk))
+        from .already import sent
+        cls.objects.create(key=key, entity_type=label, entity_id=str(record.pk), sent=sent(key))
 
     @classmethod
     def record_of(cls, key, model):
@@ -658,7 +682,7 @@ class AccessEvent(models.Model):
     Kind = AccessKind
 
     id = models.BigAutoField(primary_key=True)
-    at = models.DateTimeField(_('When'), default=timezone.now)
+    at = models.DateTimeField(_('When'), default=now)
     user_id = models.IntegerField(_('Person id'), null=True, blank=True)
     user_name = models.CharField(_('Person'), max_length=150)
     kind = models.CharField(_('Kind'), max_length=8, choices=AccessKind.choices)

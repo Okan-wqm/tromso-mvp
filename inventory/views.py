@@ -23,7 +23,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
-from core import navigation, sealing
+from core import already, navigation, sealing
 from core.crud import DRAFT, done, render_page
 from core.dates import read_day
 from core.ui import is_next
@@ -274,9 +274,10 @@ def receive(request):
                 form.add_error(None, _('List what was delivered.'))
             else:
                 try:
-                    operation = form.save(request.user, lines)
-                except AlreadyRecorded:
-                    return done(request, back)
+                    with already.sending(form, rows):
+                        operation = form.save(request.user, lines)
+                except AlreadyRecorded as recorded:
+                    return already.answer(request, recorded, form, rows, back=back, shown_at='inventory:void')
                 except ValidationError as error:
                     form.add_service_error(error)
                 else:
@@ -311,9 +312,10 @@ def departure(request, kind):
         form = form_class(request.POST, buckets=buckets)
         if form.is_valid():
             try:
-                operation = form.save(request.user)
-            except AlreadyRecorded:
-                return done(request, back)
+                with already.sending(form):
+                    operation = form.save(request.user)
+            except AlreadyRecorded as recorded:
+                return already.answer(request, recorded, form, back=back, shown_at='inventory:void')
             except ValidationError as error:
                 form.add_service_error(error)
             else:
@@ -347,14 +349,15 @@ def count(request):
         rows = FoundLotFormSet(request.POST, prefix='found')
         if form.is_valid() & lines.is_valid() & rows.is_valid():
             try:
-                operation = services.count(
-                    request.user, location=form.cleaned_data['location'], day=form.cleaned_data['date'],
-                    lines=[(line.cleaned_data['lot'], line.cleaned_data['quantity']) for line in lines.forms],
-                    found=[(row['feed'], row['lot_number'], row['expiry_date'], row['quantity'])
-                           for row in kept_rows(rows)],
-                    notes=form.cleaned_data['notes'], token=form.cleaned_data['token'])
-            except AlreadyRecorded:
-                return done(request, back)
+                with already.sending(form, lines, rows):
+                    operation = services.count(
+                        request.user, location=form.cleaned_data['location'], day=form.cleaned_data['date'],
+                        lines=[(line.cleaned_data['lot'], line.cleaned_data['quantity']) for line in lines.forms],
+                        found=[(row['feed'], row['lot_number'], row['expiry_date'], row['quantity'])
+                               for row in kept_rows(rows)],
+                        notes=form.cleaned_data['notes'], token=form.cleaned_data['token'])
+            except AlreadyRecorded as recorded:
+                return already.answer(request, recorded, form, lines, rows, back=back, shown_at='inventory:void')
             except ValidationError as error:
                 form.add_service_error(error)
             else:

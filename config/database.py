@@ -45,7 +45,10 @@ VIEWER = Viewer(
             'sensors_dead_letter': ('payload',),
             # What a kept row was (core.versions): the rows of a sealed unit's records too, which the viewer's grid,
             # not being their manager, would show past the seal. Each row's values now are on its own table.
-            'core_row_versions': ('data',)},
+            'core_row_versions': ('data',),
+            # What a create form held when it was sent (core.already): digests of what people wrote, kept with the
+            # form's key for ENTRY_KEY_SENT_DAYS; read only to answer the same form sent again (review D6-4).
+            'entry_keys': ('sent',)},
     # One line per table where the model's docstring does not say it in the project's words.
     descriptions={
         'employees': _('The people of the company for HR: number, name (or the account that names them), type and the '
@@ -88,7 +91,7 @@ VIEWER = Viewer(
         'sensors_device_state': _('What the ingest service has seen of each sensor device: its last message and how many '
                                   'it took, took late, could not store or ignored.'),
         'sensors_ingest_status': _('The ingest service’s heartbeat per broker connection: connected or not, messages '
-                                   'waiting and its last commit.'),
+                                   'waiting, its last commit, and the messages it alone held: waiting or lost.'),
         'sensors_dead_letter': _('Messages the ingest service could not store, kept as evidence and counted.'),
         'sensors_contract': _('The one row both Django and the ingest service read: the contract’s version, the '
                               'configuration’s epoch and the time limits.'),

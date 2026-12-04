@@ -10,7 +10,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0058_system_water_flow'),
+        ('farm', '0060_species_optimum_temperature'),
     ]
 
     operations = [

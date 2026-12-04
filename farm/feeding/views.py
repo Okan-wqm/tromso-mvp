@@ -21,7 +21,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _, ngettext
 
-from core import dialogs, navigation
+from core import already, dialogs, navigation
 from core.crud import done, render_page
 from core.dates import read_day
 from core.ui import is_next
@@ -272,12 +272,16 @@ def meal_board(request):
         unit_day = projection.days.get((unit.pk, today[unit.pk]))
         batches = {share.batch.pk: share.batch for share in stock[unit.pk].shares}
         lines = read.meal_lines(unit_day, batches, today[unit.pk])
-        temperature = next((line['share'].end.temperature for line in lines if line['share'].end.temperature), None)
+        # the Water column: a temperature measured (a profile's or a stand-in is said beside the ration, not as water)
+        temperature = next((line['share'].end.measured_temperature for line in lines
+                            if line['share'].end.measured_temperature), None)
         # The chip compares the weights the lines show: the estimate where feed was credited since the measured point.
         factors = {line['share'].batch_id: line['share'].end_g / line['share'].measured_g for line in lines
                    if line['share'].fed_since_kg > 0 and line['share'].measured_g}
         rows.append({
             'unit': unit, 'stock': stock[unit.pk], 'day': unit_day, 'lines': lines, 'temperature': temperature,
+            # a ration read at a stand-in temperature: said under the unit's name, seen on a phone too (REVIEW-5 P5-4)
+            'stand_in': any(line['share'].end.stand_in_note and not line['why'] for line in lines),
             'mixes': stock[unit.pk].size_mixes_at(factors),
             'placements': chips.get(unit.pk, ()),
             'record_url': f'{reverse("farm:feeding_record", args=[unit.pk])}?'
@@ -290,16 +294,23 @@ def meal_board(request):
 
 def next_meal(unit):
     """What Record meal fills in: the next meal's kilos (at the estimate now), one meal, the band's feed when the
-    unit's batches eat one, and now on the clock of the unit's site; None when there is no next meal."""
+    unit's batches eat one, and now on the clock of the unit's site; None when there is no next meal. With it, what the
+    dialog says of the meal's temperature (REVIEW-5 P5-1): each batch's source (`said`) and, for a stand-in, its
+    warning (`stand_in`), as the meal board says them."""
     today = local_today(unit)
     unit_day = read.project([unit.pk], [(unit.pk, today)]).days.get((unit.pk, today))
     if unit_day is None or unit_day.next_meal_kg is None:
         return None
     feeds = {share.end.band.feed for share in unit_day.production if share.next_meal_kg is not None}
     now = timezone.localtime(timezone.now(), zone_of(unit.production_department.site))
+    lines = [line for line in read.meal_lines(unit_day, {}, today) if line['share'].next_meal_kg is not None]
     return {'amount_kg': unit_day.next_meal_kg.quantize(GRAM, ROUND_HALF_UP), 'meals': 1,
             'time': time(now.hour, now.minute),
-            'feed': feeds.pop() if len(feeds) == 1 else None}
+            'feed': feeds.pop() if len(feeds) == 1 else None,
+            'stand_in': [f"{line['batch'].code}: {line['share'].end.stand_in_note}" for line in lines
+                         if line['share'].end.stand_in_note],
+            'said': [f"{line['batch'].code}: {line['share'].end.temperature_said}" for line in lines
+                     if not line['share'].end.stand_in_note]}
 
 
 # ---- the dialogs ---------------------------------------------------------------------------------
@@ -344,9 +355,10 @@ def record_feeding(request, pk):
         form = FeedingForm(request.POST, unit=unit, stock=stock)
         if form.is_valid():
             try:
-                record = form.save(request.user)
-            except AlreadyRecorded:
-                return done(request, back)
+                with already.sending(form):
+                    record = form.save(request.user)
+            except AlreadyRecorded as recorded:
+                return already.answer(request, recorded, form, back=back, shown_at='farm:feeding_void')
             except ValidationError as error:
                 form.add_service_error(error)
             else:
@@ -366,9 +378,11 @@ def record_feeding(request, pk):
                                                 'Treatments, or the fish’s withdrawal stays unknown.'))
                 return done(request, back)
         day = form.cleaned_data.get('date') or local_today(unit)
+        # Record meal refused: shown again with what it said of the meal, a stand-in's warning too (REVIEW-6 L-3)
+        meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
         return dialogs.page(request, 'farm/feeding_form.html', {
-            **context, 'form': form, 'split': _split(unit, day, form.fed_to), 'fasting': fasting_on(unit, day)},
-            refused=True)
+            **context, 'form': form, 'meal': meal, 'split': _split(unit, day, form.fed_to),
+            'fasting': fasting_on(unit, day)}, refused=True)
     form = FeedingForm(unit=unit, stock=stock)
     meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
     if meal is not None:

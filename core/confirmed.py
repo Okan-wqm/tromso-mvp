@@ -37,6 +37,14 @@ def changed_meanwhile(name, deleting=False):
              'your changes again.') % {'name': name}
 
 
+def own_save_crossed(name):
+    """The sentence of an edit crossed by the person's own earlier save of the record (a save they stopped that had
+    reached the server, review D5-5), when what they send now differs from it."""
+    # Translators: %(name)s is the kind of record in lower case (e.g. site).
+    return _('Your earlier save of this %(name)s was recorded (a save you stopped may still have reached the server), so '
+             'this one was not. The form now shows what is saved; make your changes again.') % {'name': name}
+
+
 def as_confirmed(current, seen, name):
     """A delete goes on only for the record its confirmation showed: `seen` is the version the confirmation posted ('' or
     None: none), `current` the record as read now (under the lock of whoever deletes; None when it is gone meanwhile),

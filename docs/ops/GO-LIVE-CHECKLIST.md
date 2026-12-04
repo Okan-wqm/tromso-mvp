@@ -94,6 +94,21 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
       5 minutes, grace 10, alerting two people by two channels ([monitoring.md](monitoring.md)).
 - [ ] `HEARTBEAT_URL` and `HEARTBEAT_FAIL_URL` in `farm.env`; the systemd timer enabled; `sh scripts/heartbeat.sh`
       prints every check ok, and the monitor shows the ping.
+- [ ] The kept loss's own check: a second check on the same monitor (for the pilot, healthchecks.io: `<farm> kept
+      loss`), its `HEARTBEAT_KEPT_LOSS_URL` and `HEARTBEAT_KEPT_LOSS_FAIL_URL` both in `farm.env` (with only one, or none,
+      an unacknowledged loss holds the main check down and hides every later failure). `sh scripts/heartbeat.sh` says
+      `ok    kept loss check: set (...)`, pings it, and the monitor shows that ping ([monitoring.md](monitoring.md), the
+      monitors that work: UptimeRobot's heartbeat has no failure address and cannot be this check). Its failure address
+      tested once by hand, as the heartbeat asks it: healthchecks.io
+      `curl -fsS --data-binary 'go-live test of the failure address' "<HEARTBEAT_KEPT_LOSS_FAIL_URL>"`; Uptime Kuma
+      `curl -fsS "<HEARTBEAT_KEPT_LOSS_FAIL_URL>"` (a GET: Kuma 1.23 takes nothing else on `/api/push`). The check goes
+      down and alerts its people, and the next heartbeat run brings it up. Then
+      `HEARTBEAT_REQUIRE_KEPT_LOSS_CHECK=1` in `farm.env`, so the heartbeat fails should the check ever be unset again.
+- [ ] The too-old readings' own check (recommended): a third check (`<farm> too old`), `HEARTBEAT_TOO_OLD_URL` and
+      `HEARTBEAT_TOO_OLD_FAIL_URL` in `farm.env`, `too old check: set` said, its failure address tested as above.
+- [ ] Repeated notifications while a check is down, on every check (healthchecks.io: Settings, Email Reports, hourly
+      reminders; Uptime Kuma: resend while down): a failure held on the main check hides every later one
+      ([monitoring.md](monitoring.md), a failure held on the main check).
 - [ ] Tested: stop one service (`dc stop jobs`), the monitor alerts within 15 minutes; start it again. The same with
       `dc stop alarms`: the alert's lines name the alarm worker.
 

@@ -22,6 +22,12 @@
   </div>
 
   <div class="drawer-body">
+    {% comment %} Every alert the unit's monitoring card counts for this person, as the card says it (monitoring.read.
+       card_reasons): the card's "N more alerts" opens this drawer; each its parameter, the value past the bound, its
+       point and the bound, or the card's own sentence (Over capacity, Weigh now, no recent data); a read that failed
+       says so (REVIEW-FINAL-3 F3-2, REVIEW-FINAL-4 F4-3, F4-4).{% endcomment %}
+    {% if drawer_alerts is None %}<section class="drawer-section drawer-alerts"><h3>{% trans "Alerts" %}</h3><p class="muted">{% trans "The alerts could not be read." %}</p></section>
+    {% elif drawer_alerts %}<section class="drawer-section drawer-alerts"><h3>{% trans "Alerts" %}</h3><ul class="wq-reasons" role="list">{% for status, reason in drawer_alerts %}{% with short=reason.brief %}<li class="wq-reason wq-{{ status }}">{% if short and short.said %}<span class="wq-reason-name">{{ short.name }}</span> <span class="wq-reason-value">{{ short.said }}</span>{% if short.place %} <span class="wq-reason-place">({{ short.place }})</span>{% endif %} <span class="wq-reason-bound">· {{ short.bound }}</span>{% else %}{{ reason }}{% endif %}</li>{% endwith %}{% endfor %}</ul></section>{% endif %}
     {% if stock %}
     {% include "farm/_unit_metrics.html" with conversion=feeding.conversion %}
 
@@ -72,7 +78,7 @@
       <ul class="feeding-window ration-lines" role="list">
         {% for batch, share, why in ration_rows %}{% with basis=share.end %}
         <li><strong>{{ batch.code }}</strong>: {% blocktrans trimmed with estimated=share.end_g|grams measured=share.measured_g|grams %}estimated {{ estimated }} (measured {{ measured }}){% endblocktrans %}{% if basis.protocol %} · {{ basis.protocol.name }} {% if basis.scope == "batch_in_unit" %}{% trans "(batch in unit)" %}{% elif basis.scope == "unit" %}{% trans "(unit)" %}{% else %}{% trans "(whole batch)" %}{% endif %}{% endif %}
-          {% if basis.cleaner_fish %}<span class="row-sub">{% trans "Cleaner fish: no feeding table of their own." %}</span>{% elif why %}<span class="row-sub warn-text">{{ why }}</span>{% else %}<span class="row-sub">{% blocktrans trimmed with sfr=basis.sfr.value|percent:2 temperature=basis.temperature.value_c|celsius ration=share.ration_kg|feed_kg meals=share.planned_meals meal=share.meal_kg|feed_kg %}{{ sfr }} at {{ temperature }}: {{ ration }} a day, {{ meals }} × {{ meal }}{% endblocktrans %} · {% blocktrans trimmed with fed=share.fed_kg|feed_kg remaining=share.remaining_kg|feed_kg %}fed {{ fed }}, {{ remaining }} to go{% endblocktrans %}{% if share.next_meal_kg is not None %} · {% blocktrans trimmed with meal=share.next_meal_kg|feed_kg %}next meal {{ meal }}{% endblocktrans %}{% endif %}</span>{% endif %}
+          {% if basis.cleaner_fish %}<span class="row-sub">{% trans "Cleaner fish: no feeding table of their own." %}</span>{% elif why %}<span class="row-sub warn-text">{{ why }}</span>{% else %}<span class="row-sub">{% blocktrans trimmed with sfr=basis.sfr.value|percent:2 said=basis.temperature_said ration=share.ration_kg|feed_kg meals=share.planned_meals meal=share.meal_kg|feed_kg %}{{ sfr }} {{ said }}: {{ ration }} a day, {{ meals }} × {{ meal }}{% endblocktrans %} · {% blocktrans trimmed with fed=share.fed_kg|feed_kg remaining=share.remaining_kg|feed_kg %}fed {{ fed }}, {{ remaining }} to go{% endblocktrans %}{% if share.next_meal_kg is not None %} · {% blocktrans trimmed with meal=share.next_meal_kg|feed_kg %}next meal {{ meal }}{% endblocktrans %}{% endif %}</span>{% if basis.stand_in_note %}<span class="row-sub warn-text">{{ basis.stand_in_note }}</span>{% endif %}{% endif %}
           {% if share.blind_days %}<span class="row-sub warn-text">{% blocktrans trimmed count days=share.blind_days %}Estimate incomplete: {{ days }} feeding day without an expected FCR{% plural %}Estimate incomplete: {{ days }} feeding days without an expected FCR{% endblocktrans %}</span>{% endif %}
         </li>
         {% endwith %}{% endfor %}

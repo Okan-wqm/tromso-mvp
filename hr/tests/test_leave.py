@@ -280,11 +280,16 @@ class DecisionTests(LeaveTestCase):
         for actor, target in (
                 (self.ann_user, mine),                                 # their own, and no Edit
                 (self.lead, other_team),                               # not their team
-                (self.lead, done),                                     # already decided
                 (user('plain', 'view_leaverequest', group='Plain role'), mine),   # no verb
         ):
             with self.assertRaises(PermissionDenied):
                 services.decide_leave(actor, target, True)
+        # decided already: said to whoever may decide it, as a notice when it holds the decision asked (review D5-1)
+        for approve, same in ((True, True), (False, False)):
+            with self.assertRaises(services.AlreadyDecided) as refused:
+                services.decide_leave(self.lead, done, approve)
+            self.assertEqual((refused.exception.same, refused.exception.messages),
+                             (same, ['This request was already approved; nothing more was saved.']))
         self.assertEqual(self.state(), before)
 
     def test_nobody_decides_their_own_leave_even_with_every_verb(self):
@@ -315,8 +320,13 @@ class DecisionTests(LeaveTestCase):
         self.client.post(reverse('hr:production_leaverequest_reject', args=[request.pk]), {'note': 'No'})
         request.refresh_from_db()
         self.assertEqual((request.status, request.decision_note), ('rejected', 'No'))
+        # decided: a second press, or a page opened before, is told so, never a bare 403 (review D5-1)
         again = self.client.post(reverse('hr:production_leaverequest_approve', args=[request.pk]), follow=True)
-        self.assertEqual(again.status_code, 403)                            # decided: no longer anyone's to decide
+        self.assertContains(again, 'This request was already rejected; nothing more was saved.')
+        opened = self.client.get(reverse('hr:production_leaverequest_reject', args=[request.pk]), follow=True)
+        self.assertContains(opened, 'This request was already rejected; nothing more was saved.')
+        request.refresh_from_db()
+        self.assertEqual((request.status, request.decision_note), ('rejected', 'No'))
 
 
 class CancelTests(LeaveTestCase):

@@ -25,7 +25,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext, pgettext
 
-from core import dialogs, navigation
+from core import already, dialogs, navigation
 from core.ui import is_next
 from core.crud import DRAFT, done, render_page
 from core.platform import correction_window_days
@@ -239,6 +239,9 @@ def _drawer(request, unit, stock, feeding, params):
         **water_views.drawer(request, unit),
         **harvest_views.drawer(request, unit, stock),
         **health_views.drawer(request, unit, page_url(params, unit=str(unit.pk))),
+        # every alert the unit's monitoring card counts for this person, by the card's own rule: the drawer the card's "N
+        # more alerts" opens heads with them, outside the Water section (REVIEW-FINAL-3 F3-2, REVIEW-FINAL-4 F4-4)
+        'drawer_alerts': _card_alerts(request, unit),
         'feeding': feeding,
         # Each batch with its feed and FCR (read.figures keeps the order of the stock's shares; None: no feeding rights).
         'batch_rows': list(zip(stock.shares, feeding.shares if feeding else [None] * len(stock.shares)))
@@ -254,6 +257,12 @@ def _drawer(request, unit, stock, feeding, params):
         'takes_fish': open_to_fish,
         'edit_unit_url': reverse('farm:tank_edit', args=[unit.pk]) if request.user.has_perm('farm.change_tank') else '',
     }
+
+
+def _card_alerts(request, unit):
+    """[(state key, reason)] the unit's card says to this person, None when they could not be read."""
+    from monitoring import read as monitoring_read      # (monitoring reads farm: never imported at farm's load)
+    return monitoring_read.card_reasons(unit, request.user)
 
 
 def _ration_rows(stock, feeding):
@@ -297,9 +306,11 @@ def stock_input(request):
         lines = _lines(form, rows)
         if lines is not None:
             try:
-                operation = form.save(request.user, lines)
+                with already.sending(form, rows):
+                    operation = form.save(request.user, lines)
             except AlreadyRecorded as recorded:
-                return done(request, _back(request, _first_unit(recorded.operation)))
+                return already.answer(request, recorded, form, rows, back=_back(request, _first_unit(recorded.operation)),
+                                      shown_at='farm:stock_void')
             except ValidationError as error:
                 form.add_service_error(error)
             else:
@@ -468,9 +479,10 @@ def record_operation(request, pk, kind):
         valid = form.is_valid() & (rows is None or rows.is_valid())
         if valid:
             try:
-                operation = form.save(request.user, kept_rows(rows) if rows is not None else None)
-            except AlreadyRecorded:
-                return done(request, _back(request, unit))
+                with already.sending(form, rows):
+                    operation = form.save(request.user, kept_rows(rows) if rows is not None else None)
+            except AlreadyRecorded as recorded:
+                return already.answer(request, recorded, form, rows, back=_back(request, unit), shown_at='farm:stock_void')
             except ValidationError as error:
                 form.add_service_error(error)
             else:

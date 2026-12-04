@@ -7,11 +7,12 @@ Computed on read, once per request; nothing derived is stored.
   `counted`; cleaner fish kept beside them are not counted yet, and the page says so), walked ahead by the production
   plan's one projection (farm/harvest/forecast.py `forecasts`, the growth rule farm/feeding/growth.py: nothing of it is
   worked out again here). Each day's feed is the day's ration, named by the protocol band at the fish's projected weight
-  that day (`growth.Point.feed`): a fasting day gives none, mortality lowers the fish and so the feed. Today counts the
-  meals still to give today (projection.ShareDay.remaining_kg, the meal board's figure): what was fed today is already
-  out of the store's book. A batch is counted until the day its target weight (ProductionPlan.target_weight_g) is reached
-  and the safety margin after it; a batch without a target over the default days, and it is said; both are the platform
-  owner's settings (core.platform.feed_plan_rules), the production plans' horizon bounding both. A plan that stops before
+  that day (`growth.Point.feed`): a fasting day gives none, mortality lowers the fish and so the feed. Today counts what
+  is left of today's ration: the plan's first day (growth.curve_from_today, projection.ShareDay.left_kg: the calculated
+  ration less the feed recorded today, which is already out of the store's book). A batch is counted until the day its
+  target weight (ProductionPlan.target_weight_g) is reached and the safety margin after it; a batch without a target over
+  the default days, today the first, and it is said; both are the platform owner's settings
+  (core.platform.feed_plan_rules), the production plans' horizon (today + H − 1) bounding both. A plan that stops before
   its target (no protocol, a weight outside its bands, no temperature) is counted up to its stop and said; a stop inside
   the margin, after the target, is only noted.
 - **Confidential work** (FP1-1): the need is a stock figure, read as the system like the store's book (core.sealing),
@@ -31,7 +32,7 @@ Computed on read, once per request; nothing derived is stored.
   some of it is expired or expires before it is eaten; otherwise OK. A feed first needed far ahead with nothing on hand
   is not red today."""
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -61,8 +62,8 @@ def _shown(day):
 @dataclass(frozen=True)
 class Stay:
     """A batch in stock in a unit as the feed plan counts it: its site (None: its unit's department has no site), its
-    fish and today's estimated average, its target (None: none), its plan ahead (forecast.Forecast; None: no estimate)
-    and the meals still to give today, per feed id (kg)."""
+    fish and today's estimated average, its target (None: none) and its plan from today (forecast.Forecast; None: no
+    estimate), whose first day is today."""
     unit: Tank
     site: Site
     batch: object
@@ -70,7 +71,6 @@ class Stay:
     today: date
     target_g: Decimal = None
     planned: object = None
-    today_kg: dict = field(default_factory=dict)
 
     @property
     def key(self):
@@ -121,9 +121,7 @@ class Stay:
         return self.target_g is not None and self.reached is None and not (self.curve is not None and self.curve.why)
 
     def days(self):
-        """(day, feed id, kg) of every day it is fed: today's meals still to give, then each planned day's ration."""
-        for feed_id, kg in self.today_kg.items():
-            yield self.today, feed_id, kg
+        """(day, feed id, kg) of every day it is fed: the plan's days, today the first (what is left of its ration)."""
         for point in (self.curve.points if self.curve is not None else ()):
             if point.feed is not None and point.feed_kg:
                 yield point.day, point.feed.pk, point.feed_kg
@@ -213,14 +211,8 @@ def need():
     stays, feed_ids = [], set()
     for unit, share in shares:
         planned = found.get((unit.pk, share.batch.pk))
-        today_kg = {}
-        if planned is not None and planned.estimate is not None:
-            estimate = planned.estimate
-            remaining = estimate.remaining_kg if estimate.end.has_ration else None
-            if remaining:
-                today_kg[estimate.end.band.feed.pk] = remaining
         stay = Stay(unit, unit.production_department.site, share.batch, Decimal(share.count), local_today(unit),
-                    targets.get(share.batch.pk), planned, today_kg)
+                    targets.get(share.batch.pk), planned)
         stays.append(stay)
         feed_ids |= {feed_id for _day, feed_id, _kg in stay.days()}
     stays.sort(key=lambda stay: (stay.site.name if stay.site else '', stay.unit.code, stay.batch.code))

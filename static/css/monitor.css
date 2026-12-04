@@ -56,6 +56,13 @@ html[data-wall] body { padding-bottom: 0; }
 html[data-wall] .content { padding: clamp(8px, 1vw, 20px); }
 html[data-wall] .monitor-filters,
 html[data-wall] .monitor-units { display: none; }      /* the wall keeps its Full screen and Leave buttons */
+/* The alarms' notices on a wall (whether they are checked and sent: alarms/_watch_notice.html): a row of their own above
+   the grid, each one line at the band's size (never under the 14 px floor, never cut: a longer one wraps), so the
+   cells keep the room a card needs (frontend/wall.ts measures the grid that is left): at 1920x1080 two notices in the
+   page's own size took a seventh of the screen and cut every Big card's foot. */
+html[data-wall] .content > .alarm-watch { flex: none; display: grid; gap: calc(.2 * var(--wu)); margin: 0 0 var(--wall-gap); font-size: var(--wu); line-height: 1.25; }
+html[data-wall] .content > .alarm-watch > p { max-width: none; margin: 0; padding: calc(.15 * var(--wu)) calc(.4 * var(--wu)); font-size: inherit; line-height: inherit; }
+html[data-wall] .content > .alarm-watch .icon { width: 1em; height: 1em; }
 
 /* ---- the movable windows (frontend/windows.ts) --------------------------------------------------------------- */
 .monitor-window {
@@ -225,7 +232,10 @@ html[data-wall] .monitor-card:not(.is-fit) .metrics dd { font-size: 1.25em; font
    On the desk page the unit follows the card's width (never under 14 px: the text of the smallest step is then 11 px);
    on a wall, the card's width AND height, so the card fills its cell and nothing in it is cut. */
 .monitor-card.is-fit { overflow-wrap: normal; }
-.monitor-grid:has(> .is-fit) { --card-min: 34rem; }
+/* (a fitted card's least width on the desk, said once: the grid's columns, and the width a chart keeps where a card is
+   narrower: static/css/monitor-next.css) */
+.monitor-grid { --fit-min: 34rem; }
+.monitor-grid:has(> .is-fit) { --card-min: var(--fit-min); }
 .monitor-card.is-fit > * { --u: clamp(14px, calc(100cqi / var(--mw)), 30px); --space-1: calc(var(--u) / 4); font-size: var(--u); }
 .is-fit .monitor-shape { width: .62em; height: .62em; }
 .is-fit b > .monitor-shape { width: .5em; height: .5em; margin-right: .08em; }
@@ -270,6 +280,38 @@ html[data-wall] .monitor-grid:has(> .is-fit) .monitor-card { display: flex; flex
 /* (a card's widgets stack below 30 rem of card: a fitted card on a wall keeps its template's twelve columns) */
 :is(html[data-wall] .monitor-grid, .monitor-dock, .designer-preview.is-fitted) .is-fit .card-grid { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(var(--gr), minmax(0, 1fr)); grid-auto-rows: 0; }
 :is(html[data-wall] .monitor-grid, .monitor-dock, .designer-preview.is-fitted) .is-fit .card-grid > .w { grid-column: calc(var(--x) + 1) / span var(--w); grid-row: calc(var(--y) + 1) / span var(--h); }
+/* A FULL-HEIGHT card's reasons, both looks (REVIEW-FINAL F10: the classic card ran a long reason past its edge on a
+   wall and pushed its grid): */
+/* (drawn at the size of its place, a pane or a wall, where nobody can hover: every alert in sight while the card holds
+   it, the notes past the first few "+N" (render.fold); on the desk the card flows and shows every one) */
+.monitor-card.is-fit[data-fill] .monitor-reasons-more { display: none; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > [data-more] { display: none; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons-more { display: block; flex-basis: 100%; text-align: end; }
+/* (its reasons a region of their own, as many lines as the server's fold shows, rl-N: render.fold; what they take the
+   CHART gives first: every row of the grid keeps what its widgets need and they share the rest, the chart's size
+   contained down to its least height, cm-N half units (WidgetSpec.give_units): a value's tile and a reason are never cut) */
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] > .monitor-card-line { flex-wrap: wrap; white-space: normal; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons { min-height: calc(var(--rl, 1) * 1lh); align-content: start; }
+/* (a reason runs as one sentence that wraps, its bound after its figure, never a column of its own; a line of it one
+   line high: the shape sits in the line, not on the baseline above it) */
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > li { display: block; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > li > .monitor-shape { display: inline-block; margin-right: .45em; vertical-align: -.1em; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > li > span:nth-child(3):not(.sr-only) { margin-left: .4em; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .card-grid { grid-template-rows: repeat(var(--gr), minmax(min-content, 1fr)); }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .card-grid > .w-chart { contain: size; min-height: calc(var(--u) * var(--cm, 0) / 2); }
+/* (alerts past what the card holds: said in words, in the card's tone (its classes), a link to the unit's page) */
+.monitor-reasons-link { color: inherit; text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .15em; }
+/* (the guard, frontend/cardfit.ts: where the reasons took more than the server counted, the chart gives all it has
+   before anything else is cut: REVIEW-FINAL F4, F5) */
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill][data-tight] .card-grid > .w-chart { min-height: 0; }
+/* A Small card's one line on a wall, both looks: a water reason in its parts, the parameter's name and the point the
+   ones that give way, never the value or the bound (REVIEW-FINAL F6) */
+html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-reasons > li.monitor-reason-split { display: flex; flex: 0 1 auto; min-width: 0; gap: .3em; }
+html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-reasons > li.monitor-reason-split > :is(.monitor-figure, .monitor-bound) { flex: none; }
+html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-reasons > li.monitor-reason-split > .monitor-name { flex: none; }
+html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-reasons > li.monitor-reason-split > .monitor-place { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* (the parameter's name never gives way while the point still shows: NO₂-N and NO₃-N, NH₃-N and NH₄-N stay apart on a
+   wall; REVIEW-FINAL-2 N2) */
 /* The card that is open in the pane, among the overview's: an outline, not a tone (a tone is a state's). Its code is
    the link that opens it: it looks like the code it is, and says what it does when it has the focus or the pointer. */
 .monitor-card.is-open { outline: 2px solid var(--action); outline-offset: -2px; }
@@ -277,7 +319,8 @@ html[data-wall] .monitor-grid:has(> .is-fit) .monitor-card { display: flex; flex
 
 /* ---- the dock: the pane of the unit gone into (templates/monitoring/_dock.html; frontend/windows.ts) ---------------
    The existing window, docked: no bar to drag, no frame of its own; the Big card in it is drawn at the size of its
-   place, as on a wall. On the desk page it stands above the cards at the Big template's own proportion, never under
+   place, as on a wall. On the desk page it stands above the cards (in the new look beside them from 1400 px:
+   monitor-next.css) at the Big template's own proportion, never under
    the unit at which its small text is 11 px (a narrow screen scrolls it sideways rather than shrink the type). On a
    wall it is fixed at the right of the screen under the band; frontend/wall.ts gives it the width of one full-height
    card of this screen (--dock), the cards the room beside it (--dock-space) and its top (--dock-top); a screen too
@@ -502,3 +545,51 @@ html:not([data-wall]) .monitor-band .monitor-strip > li > span { flex-wrap: wrap
 /* A Big card's water rows (one line each, never cut) are wider than a phone's card: on the desk page they scroll in their
    own frame instead of pushing the page 63 px sideways. */
 html:not([data-wall]) .monitor-grid .monitor-card .monitor-rows { overflow-x: auto; }
+
+/* ---- the page's guard of a full-height card (frontend/cardfit.ts, both looks: REVIEW-FINAL-2 N3, N5) -----------
+   A reason the server folded that the place still holds is shown again; where the card is still too full when its chart
+   has given all but its verdict line, a reason more folds; the count says every one. Never a value cut silently. */
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > [data-more][data-shown-here] { display: block; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons > [data-folded-here] { display: none; }
+:is([data-wall] .monitor-grid, .monitor-dock) .monitor-card.is-fit[data-fill] .monitor-reasons-more[hidden], .monitor-card.is-fit[data-fill] .monitor-reasons-more[hidden] { display: none; }
+/* (the fold's link: a target of at least 44 px in both looks, its own box drawn around it, taking no room: N7) */
+.monitor-card.is-fit[data-fill] .monitor-reasons-link { position: relative; }
+.monitor-card.is-fit[data-fill] .monitor-reasons-link::after { content: ""; position: absolute; z-index: 1; top: 0; left: 50%; width: max(100%, 46px); height: max(100%, 46px); transform: translateX(-50%); }
+
+/* ---- the value another fresh value decided (the owner's decision of 2026-11-29, TT-01) -----------------------------
+   A line of its own under the figure; on the desk's Small card, whose cells are one size, the line under the
+   figure instead, which the shown value's own source and age give way to whole (REVIEW-FINAL-3 F3-1). */
+.monitor-under-decided { display: none; }
+html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-decided { display: none; }
+/* (a desk cell is narrower than "worst 4.50 · sample" at 1440 px: the shown value's own source and age give way to it
+   whole, and its words wrap inside the cell, never cut, never over the cell beside it: REVIEW-FINAL-3 F3-1) */
+html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) dd.monitor-under:has(> .monitor-under-decided) { display: block; min-width: 0; overflow: visible; white-space: normal; text-overflow: clip; }
+html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) dd.monitor-under:has(> .monitor-under-decided) > .monitor-under-own {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;   /* (read, not seen: F4-9) */
+}
+html:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under-decided { display: inline; white-space: normal; overflow-wrap: anywhere; }
+.monitor-decided .monitor-shape { width: .8em; height: .8em; vertical-align: -.05em; }
+.monitor-decided-place { font-weight: 400; }
+/* (on a wall's Small card a cell is narrow: the decided value's words wrap inside it, whole, never over the next cell) */
+html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-decided { flex-wrap: wrap; }
+html[data-wall] .monitor-card.is-fit:not([data-fill]) .monitor-decided-words { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+/* (and there the line under the figure, the shown value's own source and age, gives way to it: the owner's priority) */
+html[data-wall] .monitor-card.is-fit:not([data-fill]) dd.monitor-under:has(> .monitor-under-decided) { display: none; }
+/* (a card that says a decided value: its rows keep what their widgets need, so the cell takes its line from the pH
+   window's strip, whose size is contained and gives way, never from the figure above it) */
+html[data-wall] .monitor-grid .monitor-card.is-fit:not([data-fill]):has(.monitor-decided) .card-grid { grid-template-rows: repeat(var(--gr), minmax(min-content, 1fr)); }
+html[data-wall] .monitor-grid .monitor-card.is-fit:not([data-fill]):has(.monitor-decided) .card-grid > .w-ph_window { contain: size; }
+/* (a full-height card still too full when it says only its worst alert: said in sight, REVIEW-FINAL-3 F3-7) */
+.monitor-overfull { flex-basis: 100%; margin: 0; font-weight: 600; color: var(--warn-text); }
+/* (laid over the card's foot, never below it: the words run past the card's box, the mark stays in it) */
+.monitor-card.is-fit[data-overfull] { position: relative; }
+.monitor-card.is-fit[data-overfull] .monitor-overfull { position: absolute; z-index: 2; right: 0; bottom: 0; left: 0; padding: .3em 1rem; border-top: 2px solid var(--warn); border-radius: 0 0 var(--radius-object) var(--radius-object); background: var(--surface-sheet); }
+.monitor-overfull[hidden] { display: none; }
+/* (the point a row's value was measured at, or its deciding value's: whole in the title, it gives way first) */
+.monitor-row-place { display: inline-block; max-width: min(14em, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+/* (a fitted tile's label is one line: what does not fit beside the parameter's name wraps onto a line it hides, whole,
+   the other unit first, then "old"; the name is never cut: REVIEW-FINAL-4 F4-5) */
+.monitor-card.is-fit .w-value dt { flex-wrap: wrap; max-height: 1lh; overflow: hidden; }
+/* (the point a tile bound to another point reads, after the parameter's name: it takes what the line has left and gives way
+   first, cut with its "…", whole in the label's title: REVIEW-FINAL-5 F5-2) */
+.monitor-card.is-fit .w-value dt > .monitor-label-place { flex: 1 1 0%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

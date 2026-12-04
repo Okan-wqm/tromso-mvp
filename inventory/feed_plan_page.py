@@ -103,7 +103,7 @@ def row(line, href=True):
         'site': L.cell(line.site.name),
         'feed': L.cell(nowrap(line.feed.name), href=drill_url(line) if href else None, strong=True, sub=feed_sub),
         'on_hand': L.cell(quantity(line.on_hand), sub=on_hand_sub),
-        'today': L.cell(quantity(line.need_today) if line.need_today else DASH, sub=[_('meals still to give')]
+        'today': L.cell(quantity(line.need_today) if line.need_today else DASH, sub=[_('left of today’s ration')]
                         if line.need_today else []),
         'need': L.cell(quantity(line.need_kg) if line.needed else DASH,
                        sub=[_('to %(date)s, the last day it is eaten') % {'date': _day(line.horizon)}]
@@ -121,7 +121,7 @@ def row(line, href=True):
 def rules_line(found):
     trail = navigation.trail('core.view_platformsettings', _('Platform settings'))
     return _('A batch in stock is counted until the day its target weight is reached and %(margin)d days more; a batch '
-             'without a target over %(default)d days. A delivery is to arrive %(order)d days before the stock runs '
+             'without a target over %(default)d days, today the first. A delivery is to arrive %(order)d days before the stock runs '
              'out, and a warning comes %(warning)d days before the order-by day. These are set in %(where)s.') % {
         'margin': found.margin_days, 'default': found.default_days, 'order': found.order_margin_days,
         'warning': found.warning_days, 'where': trail}
@@ -130,9 +130,9 @@ def rules_line(found):
 def how_line():
     return _('Projected stock = on hand at the end of today − the need to that day. The need of a day is every batch’s '
              'ration that day, of the feed its protocol’s band names at the weight the production plan projects for '
-             'it (fasting days give none; the expected mortality lowers the fish). Today counts the meals still to '
-             'give. Order by = the day it runs out − the feed’s delivery time − the order margin. Expired lots are '
-             'counted in the stock, and said.')
+             'it (fasting days give none; the expected mortality lowers the fish). Today counts what is left of '
+             'today’s ration: the ration less the feed recorded today. Order by = the day it runs out − the feed’s '
+             'delivery time − the order margin. Expired lots are counted in the stock, and said.')
 
 
 def notices(request, plan, site_id=None):
@@ -156,8 +156,9 @@ def notices(request, plan, site_id=None):
         if request.user.has_perm(SET_TARGET):
             link = (reverse('farm:productionplan_list'), _('Set targets on Production plans'))
         said.append(L.notice('no-target', 'warning', ngettext(
-            '%(count)d batch in a unit has no target weight: counted over %(days)d days.',
-            '%(count)d batches in units have no target weight: each counted over %(days)d days.', len(untargeted))
+            '%(count)d batch in a unit has no target weight: counted over %(days)d days, today the first.',
+            '%(count)d batches in units have no target weight: each counted over %(days)d days, today the first.',
+            len(untargeted))
             % {'count': len(untargeted), 'days': plan.need.default_days},
             link=link, items=[f'{stay.unit.code} · {stay.batch.code}' for stay in untargeted]))
     short = [stay for stay in stays if stay.short_of_target]

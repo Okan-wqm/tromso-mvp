@@ -35,9 +35,11 @@ built and read.
     water_page_world(admin)           after world(), for Water chemistry's tests only: a sample on TM-01 voided
     sensors_world(admin)            after world(), for the Sensors pages' tests only: a simulated device, credentials,
                                       alarm rules and events, dead letters, the ingest's heartbeat
-    monitoring_world(admin)           eight more units of Test Hall A, one in each state a monitoring card can be in
-                                      (OK, critical, warning, no recent data, no limit, note, empty, an old critical),
-                                      and a wall board of the hall's units on a 55" TV read from 2 m (wall_board); not part of world():
+    monitoring_world(admin)           seventeen more units of Test Hall A, one in each state a monitoring card can be in
+                                      (OK, critical, warning, no recent data, no limit, note, empty, an old critical, many values,
+                                      an old sample in the CO2 region),
+                                      and a wall board of the hall's units on a 55" TV read from 2 m (wall_board), a board
+                                      of Operator view cards and one that mixes Small and Big cards; not part of world():
                                       the monitoring pages' test builds it after it (monitoring/tests/test_next_pages.py)
     feeding_ops_world(admin)          after world(), for Feeding's pages: a protocol in force on TT-01, a meal today, a
                                       voided feeding
@@ -792,28 +794,113 @@ MONITORING_UNITS = (
     # a critical oxygen that is old: the card stays critical and says the value is old (its second axis, the stale hatch)
     ('TW-08', 'Test tank old critical', True, True, 30, {'temperature_c': '13', 'oxygen_mg_l': '5', 'ph': '7.2',
                                                          'alkalinity_mg_l': '85'}),
+    # more values at its middle point than the new look's Big card sets as tiles (eight): a row a value there; its TAN,
+    # nitrite and nitrate have no limit row (no limit)
+    ('TW-09', 'Test tank many values', True, True, 1, {'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.2',
+                                                       'alkalinity_mg_l': '85', 'tan_mg_l': '0.4',
+                                                       'nitrite_n_mg_l': '0.05', 'nitrate_n_mg_l': '20'}),
+    # more values than WATER_ROWS (fourteen), 15 and 17 (with the oxygen's saturation and the NH3-N and NH4-N the TAN
+    # gives): two columns of rows only where two fit side by side (render.columns_for; the Big card's water holds one),
+    # never tiles (no limit)
+    ('TW-10', 'Test tank fifteen values', True, True, 1, {
+        'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.2', 'alkalinity_mg_l': '85', 'tan_mg_l': '0.4',
+        'nitrite_n_mg_l': '0.05', 'nitrate_n_mg_l': '20', 'hardness_mg_l': '60', 'co2_mg_l': '8',
+        'salinity_ppt': '0.2', 'conductivity_25_us_cm': '350', 'turbidity_ntu': '1.5'}),
+    ('TW-11', 'Test tank seventeen values', True, True, 1, {
+        'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.2', 'alkalinity_mg_l': '85', 'tan_mg_l': '0.4',
+        'nitrite_n_mg_l': '0.05', 'nitrate_n_mg_l': '20', 'hardness_mg_l': '60', 'co2_mg_l': '8',
+        'salinity_ppt': '0.2', 'conductivity_25_us_cm': '350', 'turbidity_ntu': '1.5', 'tgp_pct': '100.5',
+        'phosphate_p_mg_l': '0.5'}),
+    # its last sample, 30 hours old, puts the water in the CO2 region of its Deffeyes chart (pH 6.3 at 85 mg/L
+    # alkalinity): the chart's mark is the last known position, hollow, in a region past a limit (critical: an oxygen
+    # with no fresh value)
+    ('TW-12', 'Test tank old acid water', True, True, 30, {'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '6.3',
+                                                           'alkalinity_mg_l': '85'}),
+    # the same water, fresh: the chart's mark in the CO2 region, critical and not old (high contrast draws it in the
+    # system's text colour)
+    ('TW-13', 'Test tank acid water', True, True, 1, {'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '6.3',
+                                                      'alkalinity_mg_l': '85'}),
+    # many values past their critical limits at once (the temperature, the oxygen and its saturation, the pH, the NH3-N
+    # the TAN gives, the CO2 of a probe): every one of them is said on a Big card wherever it is drawn, never folded
+    ('TW-14', 'Test tank many alarms', True, True, 1, {'temperature_c': '20', 'oxygen_mg_l': '4.5', 'ph': '8.5',
+                                                       'alkalinity_mg_l': '85', 'tan_mg_l': '3', 'co2_mg_l': '20'}),
+    # more values past their critical limits than a Big card in a pane or on a wall holds (ten, a line each: Test char's
+    # limits, MANY_ALERTS) AND more water values than a column of rows (WATER_ROWS: its hardness no limit judges; its
+    # rows take room from the chart too: REVIEW-FINAL F9): the card says the first ones and, in words, how many more
+    # there are ("9 more alerts", a link to the unit's page); a Small card says the worst and "9 more alerts"
+    # (monitoring/cards/render.py fold)
+    ('TW-15', 'Test tank more alarms than a card holds', True, False, 1, {
+        'temperature_c': '20', 'oxygen_mg_l': '4.5', 'ph': '8.5', 'alkalinity_mg_l': '85', 'tan_mg_l': '3',
+        'co2_mg_l': '20', 'nitrite_n_mg_l': '0.5', 'nitrate_n_mg_l': '80', 'tgp_pct': '106', 'salinity_ppt': '10',
+        'turbidity_ntu': '30', 'hardness_mg_l': '60'}),
+    # its middle point's water inside its limits, its side outlet's (LONG_POINT, OTHER_POINTS) past five critical limits
+    # and a sixth the middle does not measure (its TGP): the worst fresh value decides, so each reason names that point,
+    # and each runs to two lines of a Big card (render.reason_lines); the unit's page says each (REVIEW-FINAL-2 N1)
+    ('TW-16', 'Test tank long reasons', True, False, 1, {
+        'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.2', 'alkalinity_mg_l': '85', 'nitrite_n_mg_l': '0.02',
+        'nitrate_n_mg_l': '10'}),
+    # fed, its water sampled without a temperature, no profile: its ration reads the salmon's optimum temperature (13 °C,
+    # set by monitoring_world), and every card that shows the ration warns that nothing is measured (the owner,
+    # 2026-12-01; REVIEW-5 P5-5)
+    ('TW-17', 'Test tank stand-in temperature', True, True, 1, {'oxygen_mg_l': '9', 'ph': '7.2', 'alkalinity_mg_l': '85'}),
 )
+# The units stocked with a second species of their own (Test char), whose limits judge more of the water than the
+# salmon's (the salmon's leave the nitrite, the nitrate, the TGP, the salinity and the turbidity to "no limit", which
+# TW-05, TW-09, TW-10 and TW-11 need): every value of TW-15 past its critical limit, TW-16's side outlet's past five.
+MANY_ALERTS = ('TW-15', 'TW-16')
+# The long name of TW-16's side outlet: what makes each of its reasons two lines long.
+LONG_POINT = 'Test outlet sump at the far end of the second long raceway'
+CHAR_LIMITS = (('temperature_c', {'warning_high': '15', 'critical_high': '18'}),
+               ('oxygen_mg_l', {'critical_low': '6', 'warning_low': '7'}),
+               ('ph', {'critical_low': '6.5', 'warning_low': '6.8', 'warning_high': '7.8', 'critical_high': '8.2'}),
+               ('alkalinity_mg_l', {'warning_low': '70', 'warning_high': '150'}),
+               ('nh3_n_mg_l', {'warning_high': '0.01', 'critical_high': '0.0125'}),
+               ('co2_mg_l', {'warning_high': '10', 'critical_high': '15'}),
+               ('nitrite_n_mg_l', {'warning_high': '0.05', 'critical_high': '0.1'}),
+               ('nitrate_n_mg_l', {'warning_high': '30', 'critical_high': '50'}),
+               ('tgp_pct', {'warning_high': '101', 'critical_high': '103'}),
+               ('salinity_ppt', {'warning_high': '3', 'critical_high': '5'}),
+               ('turbidity_ntu', {'warning_high': '10', 'critical_high': '20'}))
 # A unit's second sample, an hour before MOMENT: what stays fresh beside its old values.
 FRESH_TOO = {'TW-04': {'oxygen_mg_l': '9'}}
+# Samples at a unit's OTHER sampling points (point kind, hours back, values): fresh at TW-01's inlet, old at TW-08's
+# bottom drain, so a card's box of the other points says values with their ages, a fresh one and an old one.
+OTHER_POINTS = {'TW-01': ('inlet', 1, {'temperature_c': '12.8', 'oxygen_mg_l': '9.4', 'ph': '7.15'}),
+                'TW-08': ('bottom_drain', 30, {'temperature_c': '13.2', 'oxygen_mg_l': '8.6', 'ph': '7.05'}),
+                'TW-16': ('side_outlet', 1, {'temperature_c': '20', 'oxygen_mg_l': '4.5', 'ph': '8.5',
+                                             'nitrite_n_mg_l': '0.5', 'nitrate_n_mg_l': '80', 'tgp_pct': '106'})}
 
 
 TEST_WALL = 'Test wall, Hall A'
 TEST_OPERATOR_BOARD = 'Test operator board, Hall A'
+TEST_MIXED_BOARD = 'Test mixed board, Hall A'
+# The units whose cards are Big on the mixed board (stocked ones: their card says the same in both looks), and the one
+# drawn there with a farm's own full-height template whose water has a low place (TEST_LOW_WATER).
+MIXED_BIG = ('TW-02', 'TW-03')
+MIXED_OWN = 'TW-06'
+# ... and the ones drawn there with a template that flows (Simple): a board that mixes all three kinds of card.
+MIXED_FLOW = ('TW-05', 'TW-09')
+TEST_LOW_WATER = 'Test big, low water'
 
 
 def monitoring_world(admin):
-    """Eight more units of Test Hall A for the monitoring cards (MONITORING_UNITS), one in each state a card can be in:
+    """Seventeen more units of Test Hall A for the monitoring cards (MONITORING_UNITS), one in each state a card can be in:
     OK (fresh water inside its limits, a feeding protocol in force), critical and warning (the oxygen past its critical
     and its warning limit), no recent data (its temperature 30 hours old, its oxygen fresh), no limit (a nitrite no
     limit row judges), a note (no feeding protocol: no ration, and why), empty (no fish), and a critical oxygen 30 hours
-    old (critical, and stale).
+    old (critical, and stale), units with more values at their middle point than the Big card's tiles hold (10, 15
+    and 17: no limit), an old sample in the CO2 region of its chart and a fresh one (critical), and samples at two
+    units' other sampling points (OTHER_POINTS: a fresh one and an old one), and one with many values past their critical
+    limits at once (TW-14), one with more of them than a card holds (TW-15, Test char: MANY_ALERTS), and one whose
+    five reasons each take two lines (TW-16: its side outlet, LONG_POINT, past five limits), and one fed with no temperature
+    measured (TW-17: its ration at the salmon's optimum, 13 °C, set here, and said as a stand-in).
     1,000 salmon of 50 g each, stocked ten days back; the
     protocol is a test table of one band (12 and 14 °C) fed with the water world's test feed; the salmon's alkalinity band
     (70 to 150 mg/L) is set here. Through the services where
     the record has one (stocking, the samples), straight into the tables otherwise (the protocol), as the tests do."""
     from farm.models import (Feed, FeedingProtocol, ProtocolAssignment, ProtocolBand, ProtocolRate,
                              ProductionDepartment, WaterLimit)
-    from farm.tests.helpers import point_of, stock_fish
+    from farm.tests.helpers import make_species, point_of, stock_fish
     from farm.tests.test_stock import make_unit
     from farm.water import services as water
 
@@ -821,6 +908,13 @@ def monitoring_world(admin):
     salmon = WaterLimit.objects.filter(parameter='oxygen_mg_l').first().species
     WaterLimit.objects.create(species=salmon, parameter='alkalinity_mg_l', water_type='any', warning_low=D(70),
                               warning_high=D(150))
+    type(salmon).objects.filter(pk=salmon.pk).update(optimum_temperature_c=D('13'))          # TW-17's stand-in
+    # (its common name sorts after the salmon's: the worlds' `WaterLimit ... .first().species` stays the salmon)
+    char = make_species(code='TCH', common_name='Test char', scientific_name='Salvelinus testus',
+                        local_name='Test char')
+    for parameter, bounds in CHAR_LIMITS:
+        WaterLimit.objects.create(species=char, parameter=parameter, water_type='any',
+                                  **{key: D(value) for key, value in bounds.items()})
     feed, _ = Feed.objects.get_or_create(code='TF-3', defaults={'name': 'Test Feed 3 mm', 'feed_type': 'grower',
                                                                 'pellet_size_mm': D(3)})
     protocol = FeedingProtocol.objects.create(name='Test salmon table', species=salmon, expected_fcr=D('1.00'),
@@ -834,7 +928,7 @@ def monitoring_world(admin):
         unit.name = name
         unit.save(update_fields=['name'])
         if fish:
-            stock_fish(admin, unit, 1000, '50', 10, species=salmon)
+            stock_fish(admin, unit, 1000, '50', 10, species=char if code in MANY_ALERTS else salmon)
         if fed:
             ProtocolAssignment.objects.create(protocol=protocol, unit=unit, valid_from=_days_back(unit, 10))
         if values:
@@ -843,8 +937,17 @@ def monitoring_world(admin):
         if code in FRESH_TOO:
             water.record(admin, point=point_of(unit), measured_at=MOMENT - timedelta(hours=1), source='manual',
                          values={key: D(value) for key, value in FRESH_TOO[code].items()})
+        if code in OTHER_POINTS:
+            kind, back, other = OTHER_POINTS[code]
+            point = point_of(unit, kind)
+            if code == 'TW-16':
+                point.name = LONG_POINT
+                point.save(update_fields=['name'])
+            water.record(admin, point=point, measured_at=MOMENT - timedelta(hours=back),
+                         source='manual', values={key: D(value) for key, value in other.items()})
     wall_board(hall)
     operator_board(hall)
+    mixed_board(admin, hall)
 
 
 def wall_board(hall):
@@ -870,6 +973,40 @@ def water_page_world(admin):
                           source='manual', values={'temperature_c': D('11.5')}, notes='Test entered on the wrong unit')
     water.void(admin, sample, 'Test sample of another unit')
     return sample
+
+
+def mixed_board(admin, hall):
+    """A desk board of Test Hall A's units (TEST_MIXED_BOARD) whose cards are Small by default, Big for MIXED_BIG and
+    Simple, a card that flows, for MIXED_FLOW (each of those rows names its template): a board that mixes the overview's
+    small cards with the card of one tank and with cards that flow, so the monitoring pages and their browser test draw
+    them side by side (a Small card keeps its one size beside the others), and one unit drawn with a farm's own
+    full-height template whose water's place is low (TEST_LOW_WATER)."""
+    from farm.models import Tank
+    from monitoring.cards import builtin, validate
+    from monitoring.models import CardTemplate, MonitorBoard, MonitorBoardUnit
+    from monitoring.services import copy_template
+
+    # a farm's own full-height template (a copy of Big, through the service that copies one) whose water has three of
+    # its 21 rows, not six (the chart one more, two left empty): a place too low for two lines of tiles (a row a value).
+    # Its layout is the validator's to accept (the Design tab's check): an error stops the world, never a template that
+    # draws as Detailed
+    own = copy_template(admin, CardTemplate.objects.get(pk=builtin.BIG))
+    layout = {**own.layout, 'widgets': [
+        {**widget, **({'h': 12} if widget['id'] == 'w5' else {'y': 14, 'h': 3} if widget['id'] == 'w6' else {})}
+        for widget in own.layout['widgets']]}
+    errors = [problem for problem in validate.validate(layout, own.measure) if problem.severity == validate.ERROR]
+    if errors:
+        raise AssertionError(f'{TEST_LOW_WATER}: the validator refuses its layout: {errors}')
+    own.name, own.layout = TEST_LOW_WATER, layout
+    own.save(update_fields=['name', 'layout'])
+    board = MonitorBoard.objects.create(name=TEST_MIXED_BOARD, default_template_id=builtin.SMALL)
+    for unit in Tank.objects.filter(production_department=hall).order_by('code'):
+        MonitorBoardUnit.objects.create(board=board, unit=unit, template_id=(
+            builtin.BIG if unit.code in MIXED_BIG else own.pk if unit.code == MIXED_OWN
+            else builtin.SIMPLE if unit.code in MIXED_FLOW else None))
+    return board
+
+
 def operator_board(hall):
     """A desk board of Test Hall A's units (TEST_OPERATOR_BOARD) whose cards are the built-in Operator view (the board's
     default template): the oxygen and the temperature first and large, then the fish, the feeding and the Deffeyes
@@ -887,12 +1024,19 @@ def operator_board(hall):
 def feeding_ops_world(admin):
     """Feeding's pages (farm/tests/test_feeding_pages_next.py), after world(): a protocol in force on TT-01 (one band of the
     water world's test feed, 8 and 14 °C, so TT-01's 12 °C reads between the columns), a meal given to TT-01 today, and a
-    feeding of two days back entered twice and voided. TM-01 has no protocol: its line says why it has no ration. Through
-    the services where the record has one (the feedings, the void), straight into the tables otherwise (the protocol)."""
+    feeding of two days back entered twice and voided. TM-01 has no protocol: its line says why it has no ration. TT-02
+    (200 salmon of 50 g in Test Hall A, the same protocol, no water ever sampled, no temperature profile) reads its ration
+    at the platform's default temperature for rations, 10 °C, inside the table: every page that shows its ration warns
+    that nothing is measured (the owner, 2026-12-01; REVIEW-5 P5-5). Through the services where the record has one (the
+    stocking, the feedings, the void), straight into the tables otherwise (the protocol)."""
     from farm.feeding import services
     from farm.models import Feed, FeedingProtocol, ProtocolAssignment, ProtocolBand, ProtocolRate, Tank
+    from farm.tests.helpers import stock_fish
+    from farm.tests.test_stock import make_unit
 
     tank = Tank.objects.get(code='TT-01')
+    stand_in = make_unit('TT-02', tank.production_department)
+    stock_fish(admin, stand_in, 200, '50', 10, species=_batch_of(tank).species)
     feed = Feed.objects.get(code='TF-3')
     protocol = FeedingProtocol.objects.create(name='Test hall table', species=_batch_of(tank).species,
                                               expected_fcr=D('1.00'), status='active')
@@ -901,8 +1045,11 @@ def feeding_ops_world(admin):
     for column, sfr in (('8', '1.00'), ('14', '1.40')):
         ProtocolRate.objects.create(band=band, temperature_c=D(column), sfr_pct=D(sfr))
     ProtocolAssignment.objects.create(protocol=protocol, unit=tank, valid_from=_days_back(tank, 10))
+    ProtocolAssignment.objects.create(protocol=protocol, unit=stand_in, valid_from=_days_back(tank, 10))
     services.record_feeding(admin, unit=tank, day=_days_back(tank, 0), feed=feed, amount_kg=D('0.15'), time=time(7, 30),
                             meals=1)
+    services.record_feeding(admin, unit=stand_in, day=_days_back(tank, 0), feed=feed, amount_kg=D('0.025'),
+                            time=time(7, 45), meals=1)
     twice = services.record_feeding(admin, unit=tank, day=_days_back(tank, 2), feed=feed, amount_kg=D('0.6'),
                                     time=time(9, 0), notes='Test entry')
     services.void_feeding(admin, twice, 'Entered twice')

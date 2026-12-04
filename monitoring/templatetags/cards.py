@@ -68,9 +68,36 @@ def opener(openers, card):
 
 
 @register.simple_tag
-def water_rows(card):
+def water_rows(card, view=None):
     """Every value of the card's middle point as rows, in one or two columns (render.water_rows)."""
-    return render.water_rows(card)
+    return render.water_rows(card, view)
+
+
+@register.simple_tag
+def fold_reasons(state, fill=True, card=None):
+    """What a fitted card folds of its reasons: a full-height card's (`fill`, as wide as its template's measure) or a
+    Small card's (render.fold)."""
+    return render.fold(state, 'big' if fill else 'small', card)
+
+
+@register.simple_tag
+def more_words():
+    """("{n} more alert", "{n} more alerts") in the page's language: the words the page's guard says when it folds a
+    card's reasons again where its place holds fewer or more lines than the server counted (frontend/cardfit.ts)."""
+    from django.utils.translation import ngettext
+    return tuple(ngettext('%(count)s more alert', '%(count)s more alerts', count) % {'count': '{n}'} for count in (1, 2))
+
+
+@register.simple_tag
+def tiled(card, view, columns):
+    """How many of the design's tiles to a line a full-height card's water stands in, 0 for rows (render.tiled)."""
+    return render.tiled(card, view, columns)
+
+
+@register.simple_tag
+def shown_widgets(card, next_look):
+    """The widgets a fitted card draws in this look (render.shown)."""
+    return render.shown(card, next_look)
 
 
 @register.simple_tag

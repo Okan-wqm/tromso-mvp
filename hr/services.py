@@ -629,6 +629,33 @@ def can_decide(user, leave_request, decider=None):
     return leave_request.status == LeaveStatus.PENDING and _decider(user, leave_request, decider)
 
 
+class AlreadyDecided(ValidationError):
+    """A decision asked of a request that is no longer pending, by someone who may decide it: a second press, or a page
+    opened before someone else decided (review D5-1). Nothing changes. `same`: the request already has the decision
+    asked (approved, and approve again), which the page says as a notice, not as an error."""
+
+    def __init__(self, leave_request, approve):
+        self.same = leave_request.status == (LeaveStatus.APPROVED if approve else LeaveStatus.REJECTED)
+        if leave_request.status == LeaveStatus.APPROVED:
+            text = _('This request was already approved; nothing more was saved.')
+        elif leave_request.status == LeaveStatus.REJECTED:
+            text = _('This request was already rejected; nothing more was saved.')
+        else:
+            text = _('This request is no longer pending (%(status)s); nothing was saved.') % {
+                'status': str(leave_request.get_status_display()).lower()}
+        super().__init__(text)
+
+
+def check_decidable(user, leave_request, approve):
+    """Refuses a decision on the request: AlreadyDecided when it is no longer pending and `user` may decide it,
+    PermissionDenied when `user` may not decide it at all."""
+    if can_decide(user, leave_request):
+        return
+    if leave_request.status != LeaveStatus.PENDING and _decider(user, leave_request):
+        raise AlreadyDecided(leave_request, approve)
+    raise PermissionDenied
+
+
 def _leave_today(leave_request):
     return site_today(read.site_on(leave_request.employee, leave_request.first_day))
 
@@ -682,15 +709,15 @@ def _lock(leave_request):
 
 def decide_leave(user, leave_request, approve, note=''):
     """Approves or rejects a pending request, with the decider and the time. Refused (nothing changes, nothing is logged)
-    for someone who may not decide it, for the person's own request, and for one that is no longer pending."""
+    for someone who may not decide it and for the person's own request (PermissionDenied), and, said, for one that is
+    no longer pending (AlreadyDecided: a second press, review D5-1)."""
     _verb(user, (scope.LEAVE_DECIDER,))        # only a decider holds it (_decider); the request is read after
     note = (note or '').strip()
     if len(note) > LeaveRequest._meta.get_field('decision_note').max_length:
         raise ValidationError(_('The note is too long.'))
     with transaction.atomic():
         current = _lock(leave_request)
-        if not can_decide(user, current):
-            raise PermissionDenied
+        check_decidable(user, current, approve)
         if approve:
             lock_employed(current.employee, current.first_day, current.last_day)
         before = _leave_values(current)

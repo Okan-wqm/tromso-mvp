@@ -132,6 +132,8 @@ AREAS = [
                   'design, results or team. A person without it does not see those tanks at all: give it to whoever '
                   'must keep those fish alive or report on them.')),
     # Sensors: the configuration of where live values come from. Edit on Channels also saves a channel's calibrations.
+    # Edit also acknowledges the messages lost while only the ingest held them (sensors.services.ack_kept_loss): the
+    # heartbeat of the farm's server fails until a person has (REVIEW-followups-2 F2-1).
     Area(_('Connections'), 'sensors.Connection'),
     Area(_('Payload formats'), 'sensors.PayloadFormat'),
     Area(_('Devices'), 'sensors.Device'),

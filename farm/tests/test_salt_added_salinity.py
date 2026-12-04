@@ -167,7 +167,8 @@ class SaltInOneUnitOfALoopTests(WaterTestCase):
     def test_t01s_own_ammonia_across_a_limit_while_t02_is_salted_names_t02(self):
         """T-01 (no salt of its own) in a loop where salt was added to T-02, no salinity: its NH₃ share falls as the
         salinity rises (0 the most, 50 ‰ the least: review 3, R3-2); a TAN whose NH₃ is past the critical limit at 0 ‰
-        but not at 50 ‰ cannot be evaluated, and the reason names T-02."""
+        but not at 50 ‰ cannot be evaluated, and the reason names T-02, and the water flow of RAS 1 (an "other" system,
+        none stated: stating it flow-through would keep T-02's salt in T-02; review 6, N5)."""
         self.stock()
         self.limit(NH3, critical_high='0.050', warning_high='0.025')
         self.origin(self.t2, Tank.WaterOrigin.SALT_ADDED)
@@ -179,7 +180,7 @@ class SaltInOneUnitOfALoopTests(WaterTestCase):
         self.sample(self.t1, hours=1, tan_mg_l=str(tan), ph='8.00', temperature_c='15.0')
         nh3 = self.unit_water().get(NH3)
         self.assertEqual((nh3.judged, nh3.refused),
-                         (Status.UNEVALUATED, str(messages.salinity_not_assumed(7, ['T-02']))))
+                         (Status.UNEVALUATED, str(messages.salinity_not_assumed(7, ['T-02'], (), ['R1']))))
 
 
 class OneWaterOfASystemTests(WaterTestCase):

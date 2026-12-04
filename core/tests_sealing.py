@@ -245,6 +245,7 @@ RAW_SQL = {
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',
     'sensors/alarms.py:_extremes': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',
     'farm/water/services.py:catch_up_probe_days': 'the advisory lock of the daily closing, no rows',
+    'sensors/services.py:ack_kept_loss': 'the advisory lock of an acknowledgement of kept messages lost, no rows',
     'sensors/provider.py:SensorSource.covered': 'the readings of the bindings the sealed Binding manager returned (asked '
                                                'by the closing of probe days, as the system)',
     'sensors/read.py:_newest': 'the newest reading at a moment of the channels or bindings the sealed managers returned '

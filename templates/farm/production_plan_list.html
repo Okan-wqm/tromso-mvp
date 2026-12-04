@@ -8,17 +8,27 @@
 {% block above %}{% include "farm/_harvest_tabs.html" %}{% endblock %}
 {% block search_placeholder %}{% trans "Search unit, batch or species" %}{% endblock %}
 {% block filters %}{% farm_words as fw %}
-{% if sites|length > 1 %}
 <form method="get" class="toolbar-filter">
   {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+  {% if sites|length > 1 %}
   <label class="sr-only" for="site-filter">{{ fw.site }}</label>
   <select id="site-filter" name="site" data-autosubmit>
     <option value="">{{ fw.all_sites }}</option>
     {% for site in sites %}<option value="{{ site.pk }}"{% if chosen_site == site.pk|stringformat:"s" %} selected{% endif %}>{{ site.name }}</option>{% endfor %}
   </select>
+  {% endif %}
+  <label class="sr-only" for="unit-filter">{{ fw.unit }}</label>
+  <select id="unit-filter" name="unit" data-autosubmit>
+    <option value="">{{ fw.all_units }}</option>
+    {% for unit in units %}<option value="{{ unit.pk }}"{% if chosen_unit == unit.pk|stringformat:"s" %} selected{% endif %}>{{ unit.code }}</option>{% endfor %}
+  </select>
+  <label class="sr-only" for="batch-filter">{{ fw.batch }}</label>
+  <select id="batch-filter" name="batch" data-autosubmit>
+    <option value="">{{ fw.all_batches }}</option>
+    {% for batch in batches %}<option value="{{ batch.pk }}"{% if chosen_batch == batch.pk|stringformat:"s" %} selected{% endif %}>{{ batch.code }}</option>{% endfor %}
+  </select>
   <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
 </form>
-{% endif %}
 {% endblock %}
 {% block notice %}{% farm_words as fw %}<p class="panel-help">{{ fw.the_target_weight_each_batch_is_grown }}</p>
 {% if perms.inventory.view_inventoryoperation %}<p class="panel-help">{% trans "Which feed every batch will eat, when it runs out and when to order it:" %} <a href="{% url 'inventory:feed_plan' %}">{% trans "Feed plan" %}</a></p>{% endif %}{% endblock %}
@@ -45,7 +55,7 @@
       <tr>
         {% if share %}
         <td><span class="row-title">{{ row.unit.code }}</span><span class="row-sub nowrap">{{ row.unit.production_department.name }}{% if row.unit.production_department.site %} · {{ row.unit.production_department.site.name }}{% endif %}</span></td>
-        <td class="nowrap">{{ share.batch.code }}<span class="row-sub">{{ share.batch.species.common_name }}</span></td>
+        <td class="nowrap"><a href="{{ row.batch_plan_url }}">{{ share.batch.code }}</a><span class="row-sub">{{ share.batch.species.common_name }}</span></td>
         <td class="num">{{ share.count|fish }}</td>
         <td class="num">{{ share.avg_weight_g|grams }}<span class="row-sub">{% if share.last_weighed %}{% blocktrans trimmed with date=share.last_weighed|date:"DATE_FORMAT" %}weighed {{ date }}{% endblocktrans %}{% else %}{{ fw.as_stocked }}{% endif %}</span></td>
         <td class="num">{% if plan %}{% if can_change %}<a href="{% url 'farm:productionplan_edit' plan.pk %}" data-modal>{{ plan.target_weight_g|grams }}</a>{% else %}{{ plan.target_weight_g|grams }}{% endif %}{% elif can_add %}<a href="{% url 'farm:productionplan_create' %}?batch={{ share.batch.pk }}" data-modal>{{ fw.set_target }}</a>{% else %}—{% endif %}</td>

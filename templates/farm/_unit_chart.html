@@ -31,8 +31,8 @@
       <tbody>
         {% for item in result.inputs %}
         <tr>
-          <th scope="row">{{ item.label }}<span class="row-sub">{% if item.assumed %}{% trans "assumed: fresh water" %}{% elif item.reading %}{{ item.reading.point.name }}{% endif %}</span>{% if item.old %} <span class="row-sub wq-stale" data-old>{% trans "old" %}</span>{% endif %}</th>
-          {% if item.reading %}{% include "farm/_water_cell.html" with reading=item.reading latest=True source=True %}{% elif item.assumed %}<td class="num wq-derived">{{ item.value|water_value:item.field }}</td>{% else %}<td class="num">{{ item.value|floatformat:"-1g" }}</td>{% endif %}
+          <th scope="row">{{ item.label }}<span class="row-sub">{% if item.assumed %}{% trans "assumed: fresh water" %}{% elif item.said %}{{ item.said }}{% elif item.reading %}{{ item.reading.point.name }}{% endif %}</span>{% if item.old %} <span class="row-sub wq-stale" data-old>{% trans "old" %}</span>{% endif %}</th>
+          {% if item.reading %}{% include "farm/_water_cell.html" with reading=item.reading latest=True source=True %}{% elif item.assumed or item.said %}<td class="num wq-derived">{{ item.value|water_value:item.field }}</td>{% else %}<td class="num">{{ item.value|floatformat:"-1g" }}</td>{% endif %}
         </tr>
         {% endfor %}
       </tbody>

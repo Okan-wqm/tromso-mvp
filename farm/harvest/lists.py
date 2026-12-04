@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 from core import listprops as L
 
 from .. import words
+from ..feeding.ration import SPECIES_OPTIMUM
 from ..models.harvest import PlanKind, PlanStatus
 from ..templatetags.feeding import fed_on
 from ..templatetags.health import harvest_from
@@ -116,10 +117,14 @@ def plan_items(view, objects, context):
 
 
 def production_filters(view, context):
-    if len(context['sites']) <= 1:
-        return []
-    return [L.choice('site', str(words.SITE), context['chosen_site'],
-                     [('', str(words.ALL_SITES)), *((site.pk, site.name) for site in context['sites'])])]
+    """By site (when there is more than one), by unit and by batch: each a choice of what is in stock now."""
+    sites = [L.choice('site', str(words.SITE), context['chosen_site'],
+                      [('', str(words.ALL_SITES)), *((site.pk, site.name) for site in context['sites'])])]
+    return [*(sites if len(context['sites']) > 1 else []),
+            L.choice('unit', str(words.UNIT), context['chosen_unit'],
+                     [('', str(words.ALL_UNITS)), *((unit.pk, unit.code) for unit in context['units'])]),
+            L.choice('batch', str(words.BATCH), context['chosen_batch'],
+                     [('', str(words.ALL_BATCHES)), *((batch.pk, batch.code) for batch in context['batches'])])]
 
 
 def _forecast(row):
@@ -127,8 +132,11 @@ def _forecast(row):
     if not forecast:
         return L.cell(DASH)
     said = row['forecast_said']
-    return L.cell(grams(forecast.now_g), sub=said['lines'],
-                  chips=[L.chip('ok', str(words.TARGET_REACHED))] if said['reached_already'] else ())
+    # a plan read at a stand-in temperature: a warning line of its own, in its tone (REVIEW-6 L-1)
+    note = str(forecast.stand_in_note)
+    return L.cell(grams(forecast.now_g), sub=[line for line in said['lines'] if line != note],
+                  chips=[L.chip('ok', str(words.TARGET_REACHED))] if said['reached_already'] else (),
+                  alert=L.chip('warning', note) if note else None)
 
 
 def forecast_said(forecast):
@@ -137,14 +145,19 @@ def forecast_said(forecast):
     FCR of those days; why it is not reached (`warn`); or that the fish are there already (`reached_already`)."""
     from ..templatetags.feeding import fcr, feed_kg
     said = {'lines': [], 'reached_already': False, 'warn': False}
-    if forecast.reached and not forecast.planned:
-        said['reached_already'] = True
+    if forecast.reached and (not forecast.planned or forecast.at_target_already):
+        said['reached_already'] = True             # there already (still fed today: the plan has today, nothing more)
     elif not forecast.reached:
         said['lines'], said['warn'] = ([str(forecast.why)] if forecast.why else []), True
     else:
-        if forecast.profiles and forecast.held is None:
+        if forecast.profiles and forecast.held is None and forecast.stand_in is None:
             reached = _('target on %(date)s, on the temperature profile %(profile)s') % {
                 'date': _day(forecast.day), 'profile': ', '.join(profile.name for profile in forecast.profiles)}
+        elif forecast.held is None and forecast.stand_in is not None:
+            reached = (_('target on %(date)s, at %(temperature)s °C, the species’ optimum temperature')
+                       if forecast.stand_in.kind == SPECIES_OPTIMUM else
+                       _('target on %(date)s, at %(temperature)s °C, the default temperature for rations')) % {
+                'date': _day(forecast.day), 'temperature': floatformat(forecast.stand_in.value_c, '1')}
         else:
             reached = _('target on %(date)s, at %(temperature)s °C held') % {
                 'date': _day(forecast.day), 'temperature': floatformat(forecast.temperature_c, '1')}
@@ -154,6 +167,9 @@ def forecast_said(forecast):
             'efcr': fcr(forecast.curve.economic_fcr)}]
         if forecast.stale:
             said['lines'].append(str(forecast.stale))       # a temperature held that is not fresh is said, never silent
+    if forecast.stand_in_note:                              # a plan read at a stand-in temperature (REVIEW-5 P5-2)
+        said['lines'].append(str(forecast.stand_in_note))
+        said['warn'] = True
     return said
 
 
@@ -197,7 +213,7 @@ def production_plans(view, objects, context):
             actions.append(L.link(row['plan_harvest_url'], str(words.PLAN_HARVEST), 'calendar', labelled=True))
         rows.append(L.row(f"{row['unit'].pk}-{batch.pk}", {
             'unit': _unit(row['unit']),
-            'batch': L.cell(batch.code, sub=[batch.species.common_name]),
+            'batch': L.cell(batch.code, href=row['batch_plan_url'], sub=[batch.species.common_name]),
             'fish': L.cell(fish(share.count)),
             'average': L.cell(grams(share.avg_weight_g), sub=[weighed]),
             'target': target,

@@ -5,8 +5,10 @@
 // A row's title opens the record's own page (the new record form), never the classic dialog. A row action is a link or a
 // small POST form with the page's CSRF token (cancelling a request): the server checks it like the classic page's.
 // Rows may come in groups (`groups`, Live values' one plate per device): each group a plate with its own table of the
-// shared columns; without groups the page is one table, as before.
-import { useId, type FocusEvent, type FormEvent } from 'react';
+// shared columns; without groups the page is one table, as before. A page may draw finished charts above its sections and
+// its table (`charts`, core/chartprops.py: the growth plan's): loaded only on such a page, so a list without charts never
+// loads the chart library.
+import { lazy, Suspense, useId, type FocusEvent, type FormEvent } from 'react';
 
 import { tidy } from '../../date-input.js';
 
@@ -18,10 +20,13 @@ import { Icon, type IconName } from './Icon.js';
 import { Pips, type PipsProps } from './Pips.js';
 import { Plate, Plates } from './Plate.js';
 import { Timeline, type TimelineProps } from './Timeline.js';
-import { EmptyState, Notice, type NoticeTone } from './States.js';
+import { EmptyState, LoadingState, Notice, type NoticeTone } from './States.js';
+import type { ChartsProps } from './charts-parts.js';
 import { LinkTabs, type LinkTab } from './Tabs.js';
 
 export interface ListLink { href: string; label: string }
+
+const Charts = lazy(() => import('./Charts.js').then((module) => ({ default: module.Charts })));
 
 /** One cell: its main text (a link when it opens the record), a sub-line or two, or a status chip. */
 export interface ListCell {
@@ -32,6 +37,9 @@ export interface ListCell {
   /** chips after the text (a "Platform admin" mark), each a word of its own */
   chips?: { kind: ChipKind; text: string }[];
   sub?: string[];
+  /** a line of its own under the sub-lines, in its kind's tone: the value that decided a water value's status
+   *  ("worst 20.0 · sample": REVIEW-FINAL-5 F5-6) */
+  alert?: { kind: ChipKind; text: string };
   /** a share drawn as a bar with the share in words beside it (a unit's capacity), under the text and its sub-lines */
   gauge?: GaugeProps | null;
   /** a closed disclosure in place of the text: its summary, and its lines shown when opened (a dead letter's payload) */
@@ -144,6 +152,8 @@ export interface ListPageProps {
   /** tables of their own above the list, each in a plate of its title with its lines (Sea-lice counts' weekly averages;
    * optional): drawn whether or not the list has rows */
   sections?: ListSection[] | null;
+  /** finished charts above the sections and the table (the growth plan's; optional), drawn whether or not the list has rows */
+  charts?: ChartsProps | null;
   /** a timeline of the listed rows above the table, in a plate of its title (a channel's bindings over time; optional) */
   timeline?: (TimelineProps & { title: string }) | null;
   /** said when there is no row: "No … yet" with what to do, or "No … match" with the way back */
@@ -158,7 +168,8 @@ export function Cell({ cell }: { cell: ListCell }) {
     : cell.href ? <a href={cell.href}>{cell.text}</a> : cell.figure ? <span className="ui-readout">{cell.text}</span> : cell.text;
   const chips = cell.chips?.map((each) => <Chip key={each.text} kind={each.kind}>{each.text}</Chip>);
   const sub = cell.sub && cell.sub.length ? cell.sub.join(' · ') : undefined;
-  const lines = <CellLines strong={Boolean(cell.strong)} main={chips && chips.length ? <>{main} {chips}</> : main} sub={sub} />;
+  const said = <CellLines strong={Boolean(cell.strong)} main={chips && chips.length ? <>{main} {chips}</> : main} sub={sub} />;
+  const lines = cell.alert ? <>{said}<span className="ui-cell-sub ui-cell-alert" data-tone={cell.alert.kind}>{cell.alert.text}</span></> : said;
   const more = cell.more ? <Disclosure details={cell.more} className="ui-cell-details ui-cell-more" /> : null;
   if (cell.pips) return <><Pips {...cell.pips} />{lines}{more}</>;
   if (!cell.gauge) return more ? <>{lines}{more}</> : lines;
@@ -341,12 +352,13 @@ function RowCards({ label, columns, rows, cards, csrfToken }: {
   );
 }
 
-export function ListPage({ csrfToken, tabs, toolbar, notices, lines, table, groups, cards, sections, timeline, empty, pager }: ListPageProps) {
+export function ListPage({ csrfToken, tabs, toolbar, notices, lines, table, groups, cards, sections, charts, timeline, empty, pager }: ListPageProps) {
   return (
     <>
       {tabs ? <LinkTabs label={tabs.label} tabs={tabs.tabs} /> : null}
       <ListToolbar toolbar={toolbar} />
       {notices.map((notice) => <ListNoticeView key={notice.key} notice={notice} />)}
+      {charts && charts.charts.length ? <Suspense fallback={<LoadingState label={charts.label} />}><Charts {...charts} /></Suspense> : null}
       {sections && sections.length ? (
         <Plates>
           {sections.map((section) => (

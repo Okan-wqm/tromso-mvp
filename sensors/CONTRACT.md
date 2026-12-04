@@ -60,7 +60,7 @@ Every statement that changes `sensors_connection`, `sensors_payload_format`, `se
 
 ## `sensors_contract` (one row, id = 1)
 
-`schema_version` (2), `config_epoch` bigint, `future_skew_s` (60: a device time further in the future than this is
+`schema_version` (3), `config_epoch` bigint, `future_skew_s` (60: a device time further in the future than this is
 replaced by the receive time and flagged 4), `late_limit_days` (60, the owner's decision of 2026-11-29: a message whose
 device time is older than this many days is dead-lettered `too_old`, its whole message kept; a CHECK keeps it from 1 to
 73, so every reading the ingest takes lands a day inside the rollups' 75-day refresh window and the next policy run
@@ -125,9 +125,19 @@ foreign key. The ingest never updates or deletes a reading.
   nothing).
 - `sensors_ingest_status` (connection_id pk): `heartbeat_at` NOT NULL, `version` (default ''), `connected`
   (default false), `queue_depth` (default 0, never negative), `last_commit_at`, `qos0_dropped` (QoS 0 messages dropped
-  on a full queue) and `poison_total` (messages the database refused, also dead-lettered `bad_value`), both default 0.
-  Written at least every 30 s while the service runs; the Sensors overview calls the ingest dead after 90 s without a
-  heartbeat and shows both counters.
+  on a full queue) and `poison_total` (messages the database refused, also dead-lettered `bad_value`), both default 0;
+  since version 3, the messages kept from a broker session the broker discarded (their only copy is the ingest's):
+  `kept_unwritten` (how many wait to be written, default 0, as of the last commit, less that batch's own, or heartbeat;
+  an unclean end leaves it above 0, and the next start counts lost those of the last writer's rows, the ones within
+  90 s of the newest heartbeat, and sets it to 0 on every row), `kept_lost` (lost before they were written since the
+  installation, continued over restarts as `poison_total` is, default 0) and `kept_lost_at` (when `kept_lost` last
+  grew, set by the upsert itself, NULL until then). Every one of these counters is the ingest's one figure, the same
+  on every row: read it with `max`, never summed. A row per connection of the configuration, and per one that left it
+  since the process started (not connected, the counters still on it: REVIEW-followups-5 F5-2), so the counters reach
+  the database even once no connection is left. Written at least every 30 s while the service runs; the Sensors
+  overview calls the ingest dead after 90 s without a heartbeat and shows the counters. `sensors_kept_loss_acks`
+  (Django's own, never read by the ingest) holds what a person acknowledged; the heartbeat fails while `kept_lost` is
+  above its last total.
 - `sensors_dead_letter` (id bigint identity): `connection_id`, `device_id` (NULL when no device matched), `topic`,
   `reason` (one of `not_json, no_route, no_channel_match, missing_time, bad_time, too_old, missing_value, bad_value,
   oversize`), `payload_sha256` (64 lowercase hex, or `overflow`), `payload` (at most the first 4096 bytes; for

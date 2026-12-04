@@ -14,6 +14,8 @@ from django.utils import timezone
 
 from farm.tests.helpers import role
 
+from core.testing import database_now
+
 from .. import engine, worker
 from ..models import Alarm, AlarmWorkerStatus, Notification
 from . import AlarmsCase
@@ -28,7 +30,7 @@ class DeadManCase(AlarmsCase):
         self.addCleanup(unlock_all)
 
     def row(self, seconds_ago, state='running', ok_seconds_ago='same', steps=''):
-        now = timezone.now()
+        now = database_now()                     # the worker's row is judged on the database's clock (alarms.watch)
         at = now - timedelta(seconds=seconds_ago)
         ok = at if ok_seconds_ago == 'same' else (now - timedelta(seconds=ok_seconds_ago) if ok_seconds_ago else None)
         AlarmWorkerStatus.objects.update_or_create(name='alarms', defaults=dict(

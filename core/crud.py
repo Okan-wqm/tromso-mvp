@@ -47,7 +47,7 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 
 from . import audit, formpanels, formpayload, formprops, listprops, navigation, softdelete
-from .confirmed import ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, unchanged
+from .confirmed import ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, own_save_crossed, unchanged
 from .models import AuditedModel, AuditLog, EntryKey, violated_constraint
 from .softdelete import plan_delete
 from .ui import is_next
@@ -1006,12 +1006,60 @@ class Clashed(Exception):
     which (F-034)."""
 
 
+def own_changes_since(request, current, seen):
+    """Whether every change of `current` since the version its form was opened at (`seen`, as posted) was the person's:
+    they changed it last, and the activity log's newest entries on it, one a version since, are all theirs (review
+    D6-2: someone else's change between two saves of the person's is someone else's). What cannot be told (no version
+    posted, an entry missing: a save that logged nothing) is not the person's, and is said as someone else's change."""
+    try:
+        since = current.version - int(seen)
+    except (TypeError, ValueError, AttributeError):
+        return False
+    if since < 1 or getattr(current, 'updated_by_id', None) != request.user.pk:
+        return False
+    entries = list(AuditLog.objects.filter(entity_id=str(current.pk)).exclude(action=AuditLog.Action.CREATE)
+                   .order_by('-created_at').values_list('user_id', flat=True)[:since])
+    return len(entries) == since and all(user == request.user.pk for user in entries)
+
+
+def resent_unchanged(resource, request, current):
+    """Whether an edit sent again holds what is stored (review D6-1, D6-2): the form itself is asked, bound to the
+    sending with the record as stored (its initial from the record and from the form's own __init__: a piece of
+    equipment's systems, a person's placement, an account's language), valid and with none of the fields the person can
+    change differing (a hidden field and the tick of a question are not theirs to change). A field that cannot tell
+    answers that it changed: the safe side, said as a change that was not saved. Each field is compared with the stored
+    record itself, never with a hidden copy of its first value the page may post (a field whose model default is
+    computed, a site's time zone, carries one: the form's own changed_data would compare with that)."""
+    form = resource.form(request, request.POST, request.FILES, instance=current)
+    return form.is_valid() and not [
+        name for name, field in form.fields.items()
+        if not field.widget.is_hidden and not name.endswith('_ack')
+        and field.has_changed(form.get_initial_for_field(field, name), form[name].data)]
+
+
 class UpdateView(FormView):
     action = 'change'
 
     def get(self, request, pk):
         obj = self.get_object(pk)
         return self.page(self.resource.form(request, instance=obj), obj)
+
+    def crossed(self, request, pk):
+        """An edit whose record changed since its form was opened. When every change since was the person's own
+        (`own_changes_since`), it is most likely their own earlier save of this form, one they stopped (Esc) after it had
+        reached the server (review D5-5): what they send now is what is stored (`resent_unchanged`), "already saved",
+        and back to the list as a save is; or it differs, or cannot be told, and the form shows their stored version to
+        make the change again. A change by anyone else in between is said as before: someone else changed it."""
+        r = self.resource
+        current = self.get_object(pk)
+        if own_changes_since(request, current, request.POST.get('version')):
+            if resent_unchanged(r, request, self.get_object(pk)):
+                messages.info(request, _('Already saved; nothing more was saved.'))
+                return done(request, self.url('list'))
+            messages.warning(request, own_save_crossed(r.name))
+            return done(request, self.url('edit', pk))
+        messages.error(request, changed_meanwhile(r.name))
+        return done(request, self.url('edit', pk))
 
     def post(self, request, pk):
         r = self.resource
@@ -1064,8 +1112,7 @@ class UpdateView(FormView):
         except Clashed:
             return self.page(form, self.get_object(pk))
         except Crossed:
-            messages.error(request, changed_meanwhile(r.name))
-            return done(request, self.url('edit', pk))
+            return self.crossed(request, pk)
         except ValidationError as error:
             # The save asked something first (Resource.edited), or the service refused it: the form again with the
             # question or the reason, nothing saved.

@@ -598,6 +598,8 @@ PAGE = 2000                   # frames at most in one page
 # What a frame reads: what a unit's chart is drawn from (farm/water/calculation.py), the required first.
 REPLAY_INPUTS = (*calculation.REQUIRED, *calculation.OPTIONAL)
 MANUAL, ASSUMED = 'manual', 'assumed'
+FROM_CONDUCTIVITY = 'conductivity'          # a frame's salinity by the read's rule from its own probe (R9-6)
+CONDUCTIVITY_25 = 'conductivity_25_us_cm'
 # How far before the range a carried value may come from: the longest heartbeat's freshness (three days).
 CARRY = timedelta(days=3)
 
@@ -790,7 +792,7 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
     tiered = tiers(target)
     # Whether the system tier's salinity serves the unit: the read's one rule (farm.water.read.Context.salinity_serves;
     # review 5 of water-owner-keys, R5-1). Only a unit has a system tier.
-    system_salinity = water_read.system_salinity_serves(_tier_unit(target))
+    system_salinity = water_read.system_salinity_rule(_tier_unit(target))      # on each frame's day (R6-2)
     flat = [(code, rank, segment) for code in REPLAY_INPUTS for rank, (conditions, _points) in enumerate(tiered)
             for segment in segments_for(conditions, code, first - CARRY, page_end)]
     rows = replay_rows([segment for _code, _rank, segment in flat], first, step, count, tier)
@@ -801,7 +803,7 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
     water_origin = calculation.origin_of(target)  # one a page, as the unit's chart (round 2, R1)
     ph_origin = calculation.scale_origin_of(target)    # whether a pH on another scale is taken (read.scale_origin)
     found = Frames(target, start, end, step, tier, total, cursor, cursor + count if cursor + count < total else None)
-    waters = []
+    waters, own_probe = [], {}
     for slot in range(count):
         at = first + slot * step
         inputs, missing = {}, []
@@ -824,7 +826,7 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
                     if sample is not None and is_fresh(parameters.get(code), sample.at, at):
                         candidates[rank].append(Candidate(sample.at, FrameInput(
                             float(sample.value), MANUAL, (at - sample.at).total_seconds())))
-            if code == parameters.SALINITY and not system_salinity:
+            if code == parameters.SALINITY and not system_salinity(at):
                 candidates[1:] = [[] for _tier in candidates[1:]]      # a system's salinity that does not serve it
             picked = choose(candidates, at, lambda candidate: True)
             chosen = picked.input if picked is not None else None
@@ -834,6 +836,25 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
                 inputs[code] = chosen
             elif code in calculation.REQUIRED:
                 missing.append(code)
+            if code == CONDUCTIVITY_25:
+                # the place's probe at the frame by owner rule A9: its own, else a serving system's, as the read takes
+                # it (farm.water.read.Context.moment_probe; review 9, R9-6; review 10, R10-5)
+                def newest_probe(tier):
+                    return next((each.input for each in sorted(tier, key=lambda c: c.at, reverse=True)
+                                 if each.input.origin != MANUAL), None)
+                own_probe[slot] = water_read.by_a9(newest_probe(candidates[0]),
+                                                   newest_probe(candidates[1]) if len(candidates) > 1 else None,
+                                                   system_salinity(at))
+        found_rule = water_read.conductivity_rule(assumed is not None, own_probe[slot].value
+                                                  if own_probe.get(slot) is not None else None)
+        if found_rule is not None:
+            if found_rule[0] is None:
+                inputs.pop(parameters.SALINITY, None)
+                missing.append(parameters.SALINITY)
+            else:
+                inputs[parameters.SALINITY] = FrameInput(float(found_rule[0]), FROM_CONDUCTIVITY,
+                                                         own_probe[slot].age_s)
+                missing = [each for each in missing if each != parameters.SALINITY]
         analysis, impossible = None, ''
         if inputs.get(PH) is not None and inputs[PH].ph_scale:
             # A pH on another scale than NBS, put on it with the frame's own temperature and salinity, as the live

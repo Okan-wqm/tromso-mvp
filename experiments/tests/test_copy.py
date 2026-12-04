@@ -4,6 +4,7 @@ import uuid
 from datetime import timedelta
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.contrib.messages import get_messages
 from django.urls import reverse
 
 from core.models import AuditLog
@@ -158,6 +159,22 @@ class CopyPageTests(PageTestCase):
         self.assertEqual(Experiment.objects.filter(name='Template').count(), 1)
         self.assertEqual(self.client.get(reverse('experiments:experiment_list'), {'view': 'templates'}).context[
                              'objects'][0].pk, template.pk)
+
+    def test_the_form_sent_again_with_another_name_says_what_the_copy_was_made_with(self):
+        # a second sending of the dialog (Esc after the first reached the server, a name corrected, Copy again): one
+        # copy, the first sending's, and the person is told that what they changed was not used (review D6-6)
+        data = {'token': str(uuid.uuid4()), 'name': 'Repeat', 'kind': 'experiment', 'starts_on': ''}
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        self.client.get(reverse('experiments:experiment_list'))       # its flash read
+        again = self.client.post(self.url, {**data, 'name': 'Repeat B'})
+        copy = Experiment.objects.get(name='Repeat')
+        self.assertEqual((again.status_code, again['Location']),
+                         (302, reverse('experiments:experiment_edit', args=[copy.pk])))
+        self.assertFalse(Experiment.objects.filter(name='Repeat B').exists())
+        said = [(message.level_tag, str(message)) for message in get_messages(again.wsgi_request)]
+        self.assertEqual([level for level, _text in said], ['warning'], said)
+        self.assertIn('your change was NOT saved', said[0][1])
+        self.assertIn('another text', said[0][1])              # the name it was sent with, as a person's words
 
     def test_what_is_wrong_is_said_and_nothing_is_made(self):
         response = self.post(name='')

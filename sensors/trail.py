@@ -48,7 +48,7 @@ class Trail:
     unworkable: list = field(default_factory=list)     # (hour, why) of the hours whose water the core refuses
 
 
-def _hourly(owner, conditions, code, start, end):
+def hourly_means(owner, conditions, code, start, end):
     """{hour start: (mean, the hour's last reading's time, the channel's pH scale)} of the sensors bound by `conditions`
     (one tier's) for one quantity, from the hour tier: the first segment, in the order they count, with readings in that
     hour. A pH channel's scale is '' for NBS; its readings from before a change of scale are none (read.segments_for)."""
@@ -81,8 +81,8 @@ def trail(owner, start, end):
     tiered = read.tiers(owner)
     # Whether the system tier's salinity serves the unit: the read's one rule (farm.water.read.Context.salinity_serves;
     # review 5 of water-owner-keys, R5-1). Only a unit has a system tier.
-    system_salinity = water_read.system_salinity_serves(owner)
-    sensed = [{code: _hourly(owner, conditions, code, start, end) for code in (*INPUTS, *IONS)}
+    system_salinity = water_read.system_salinity_rule(owner)                   # on each hour's day (R6-2)
+    sensed = [{code: hourly_means(owner, conditions, code, start, end) for code in (*INPUTS, *IONS)}
               for conditions, _points in tiered]
     points = list({point.pk: point for _conditions, found in tiered for point in found}.values())
     series = {code: water_read.Series(points, code, start - water_read.WINDOW, end) for code in (*INPUTS, *IONS)}
@@ -94,7 +94,7 @@ def trail(owner, start, end):
     for index in range(hours):
         at = start + index * HOUR
         moment = at + HOUR
-        values, scales = {}, {}
+        values, scales, probe_conductivity = {}, {}, None
         for code in (*INPUTS, *IONS):
             candidates = []
             for rank, (_conditions, tier_points) in enumerate(tiered):
@@ -107,7 +107,7 @@ def trail(owner, start, end):
                     if sample is not None and series[code].fresh(sample, moment):
                         tier.append(Candidate(sample.at, float(sample.value)))
                 candidates.append(tier)
-            if code == parameters.SALINITY and not system_salinity:
+            if code == parameters.SALINITY and not system_salinity(moment):
                 candidates[1:] = [[] for _tier in candidates[1:]]      # a system's salinity that does not serve it
             picked = water_read.choose(candidates, moment, lambda candidate: True)
             if picked is not None:
@@ -116,6 +116,20 @@ def trail(owner, start, end):
                     scales[code] = picked.ph_scale
             elif code == parameters.SALINITY and assumed is not None:
                 values[code] = float(assumed)
+            if code == 'conductivity_25_us_cm':
+                # the place's probe that hour (mean, last, scale), by owner rule A9: its own, else a serving system's,
+                # as the read takes it (farm.water.read.Context.moment_probe; review 10, R10-5)
+                probe_conductivity = water_read.by_a9(
+                    sensed[0][code].get(at), sensed[1][code].get(at) if len(sensed) > 1 else None,
+                    system_salinity(moment))
+        # The read's one rule at the hour (farm.water.read.conductivity_rule; review 8, R8-4; review 9, R9-3): in a unit
+        # taken as fresh water, its own probe's conductivity of that hour that proves salt gives the hour's salinity.
+        by_rule = water_read.conductivity_rule(assumed is not None, probe_conductivity[0] if probe_conductivity else None)
+        if by_rule is not None:
+            if by_rule[0] is None:
+                values.pop(parameters.SALINITY, None)
+            else:
+                values[parameters.SALINITY] = float(by_rule[0])
         if any(code not in values for code in INPUTS):
             found.missing.append(at)
             continue

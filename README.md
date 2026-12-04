@@ -143,11 +143,12 @@ Differences from the source:
   through the tank and leaves, never coming back), so for these types the form asks it: recirculating, flow-through or
   not stated (the default; a change of the type renders the form again, and the field is left out for every other
   type, whose type says it). `System.water_layout` is THE one place the water's rules learn it: RAS, biofloc and
-  aquaponics are recirculating; flow-through, cage, pond and raceway separate water; the three others by their
-  `water_flow`. Recirculating: salt added to one unit reaches every unit, and a salinity measured in the system serves
-  its units under the mixed-loop and active-units rules (below, `Context.salinity_serves`). Flow-through: salt stays in
-  its tank and the system's salinity never serves. Not stated: the safe side as before, salt reaches every unit and the
-  system's salinity never serves. The list says "Water flow not stated" under such a system's type, and a notice
+  aquaponics are recirculating; a flow-through system is flow-through; cage, pond and raceway are separate water bodies;
+  the three others by their `water_flow`. Recirculating: salt added to one unit reaches every unit, and a salinity
+  measured in the system serves its units under the mixed-loop and active-units rules (below, `Context.salinity_serves`).
+  Flow-through: salt stays in its tank, and the system's salinity serves its unsalted tanks, never a salted one (one
+  intake water: the owner, 2026-11-30, review 6 R6-4). Separate water bodies: the system's salinity serves none of them.
+  Not stated: the safe side as before, salt reaches every unit and the system's salinity never serves. The list says "Water flow not stated" under such a system's type, and a notice
   above the table asks to state it, naming them. A guard test (`farm/tests/test_system_salinity.py`) fails where any
   code but the model names a type of system or looks a system up by its type.
 - Deleting a site deletes its systems, a system the systems nested under it, and a production department
@@ -808,7 +809,8 @@ data share one, and those with a value no limit judges another. The server caps 
 silently. The short form of a reason is its `Brief` (`read.brief_of`): the water's own answer to "which value is past
 which bound" (`farm.water.read.crossed`, `evaluate.crossed`: the bound `judge` judged it by, the worse fresh value when
 that decided the status, the oxygen's other unit when a row on that unit judged it), never a second judgement; a reason
-that is not a value against a bound is said whole. A value worked out (the oxygen in its other unit, the NH₃-N) is judged
+that is not a value against a bound is said whole. A reason whose short form would repeat another's word for word (the oxygen's % judged through its mg/L
+row: one quantity, the same crossing) is said whole, so a card never says one figure and bound twice (`read._alerts`). A value worked out (the oxygen in its other unit, the NH₃-N) is judged
 unrounded (`Reading.exact`) and shown at its parameter's decimals, so a true 59.988 % of saturation, critical against 60.0,
 is shown 60.0; a sentence that sets such a value beside its bound never reads as on it or inside it: where the shown value
 would, it says the exact value with the fewest extra decimals that read past ("O₂ (%) 59.99 < critical limit 60.0"; at
@@ -899,12 +901,21 @@ updated), an optional one says "Could not be read: Tasks" on the frame, where no
 
 **In the new look** (`?ui=next`, see The new look; 2026-11-24). The same page, the same card read (`read.cards`,
 `_ladder`, `water_rungs`), the same templates, fragment, pane and polls (poll.ts's start-up gate, the merge by key, the
-announcer). A fitted card (Small, Big, the pane's, a wall's) is the same markup in both looks, byte for byte; a card that
+announcer). A fitted card (Small, Big, the pane's, a wall's) is the same markup in both looks, byte for byte (but an empty
+unit's Big card, which says more in the new look, the other points' ages, the chart's frame, a stop of the keyboard,
+and a full-height card's region of reasons and the chart's least height: below); a card that
 FLOWS (Simple, every unit's default; Detailed; Operator view; a farm's template without a measure) is the design's card
 in the new look (2026-11-25: the owner saw "the old cards"): `templates/monitoring/_card.html` includes
 `monitoring/_card_next.html` in its place when `UI_NEXT` (`core.ui.is_next`, which `monitoring/views.py` gives the
-fragment and the pane; the page has it from the context processor), and the classic card is untouched by it
-(`scripts/classic_snapshot.py --monitoring` renders every screen's classic cards, the page and the pane in three languages
+fragment and the pane; the page has it from the context processor), and the classic card is untouched by it, but for
+deliberate changes for safety (the coordinator's rules of 2026-11-28 and REVIEW-FINAL, which beat "classic
+unchanged"; the classic look is the default, and a wall nobody can hover is one): a Small card that folds alerts says
+"N more alerts" in words, bold and in the card's tone, as a link to the unit's page, where it said a grey "+N"
+(`monitoring/tests/golden_cards.json` recorded again for those lines only); a Small card's water reason is its parts,
+the parameter's name and the point the ones that give way on a wall (F6); and a full-height card drawn at the size of
+its place (a wall, the pane) folds its reasons, holds them in a region of lines and lets its chart give way, as the new
+look's does (F10: the classic card ran a long reason past its edge and pushed its grid). The wall's alarm notices are
+one size in both looks (`scripts/classic_snapshot.py --monitoring` renders every screen's classic cards, the page and the pane in three languages
 to compare before and after a change; `monitoring/tests/test_golden.py` holds the classic card to its golden file). The
 design's card is the same frame and the same widgets in the same reading order on the same grid; a widget keeps its
 classic markup there, restyled, unless the design draws it otherwise (`render.WidgetView.next_renderer`, `render.NEXT_LOOK`:
@@ -935,30 +946,147 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
 - **One size per mode** (owner, 2026-11-24: "a card grows taller when a warning appears"). The Small card on the desk page
   is the design's: a regular grid of equal cards (three to a row at 1440 px: at four the oxygen's saturation beside its
   label was cut; four at 1920), with fixed slots: the head (the code, the name cut with an ellipsis and whole in its
-  title, the state's glyph and word, never cut), TWO lines of reason (the first in short and "+N"; the reason's figure
+  title, the state's glyph and word, never cut), TWO lines of reason (the worst first in short, then how many more:
+  "4 more alerts" in words, bold, in the card's tone, for a critical, warning or no-recent-data card, a link to the
+  unit's page (the coordinator's rules of 2026-11-28: a Small card never hides that alerts exist, IN BOTH LOOKS: the
+  classic look is the default and a wall nobody can hover is one; `render.fold`, the same rule as the Big card's; in
+  Turkish "alarm", never the warning's word: REVIEW-FINAL F3), "+N" for notes; a water reason in its parts, so on a
+  wall's one line the parameter's name and the point give way, never the value or the bound (F6); the reason's figure
   and the bound it is past never cut, its own words past two lines end in an ellipsis; every reason in full in its title,
   for a screen reader, in the band's chips and on the pane's card; the fish line where there is no reason), the link to
   the water at its end, then the four cells (a label of two lines, its name and "old" then the oxygen's saturation, a
   figure in a slot of its own in `_value_fit.html`: only the name gives way, whole in its title; the figure never cut,
   sized to its cell; where it came from and how old, cut with an ellipsis and whole in its title). The pH window is not in the design's Small card: it stays in the markup and on the wall, in the pane and
   on the Big screen. An empty unit's card says the unit in four cells (status, volume, max density, max biomass:
-  `monitoring/_empty_cells.html`). Big cards on a desk (from 1100 px) are each at the Big template's proportion, as in the
-  pane; the cards that flow (Simple, Detailed, Operator view) are as tall as the longest of them (rows of one fraction:
+  `monitoring/_empty_cells.html`). A grid with Big cards (the Big screen, a board that mixes them) is rows each as high as
+  their own cards, a stocked unit's Big cards of a row one size (below); the cards that flow (Simple, Detailed, Operator view) are as tall as the longest of them (rows of one fraction:
   nothing of a longer card is cut), their foot at the bottom, wherever they stand side by side (from 640 px; on a
   phone each card is as tall as what it says). On a wall the cards are the fitted ones, sized by the slot rule.
 - **The toolbar and the band**: on the desk page the search first, the filters named for a screen reader only (each
   select says its choice: "No board", "All sites"), the wall's buttons at the end (a wall keeps its own toolbar, the two
   buttons fixed at the band's end: the page test checks that nothing lies over the band, a state word or the buttons); the band a plate on the desk page with the switch of
   the cards as a segmented control on the right, the current one bold and underlined, not only tinted.
-- **The Big card's boxes** (dosing, other points, stock) say their names where their place has the room
-  (`render._titled`, from the validator's `fitted_place`).
+- **The Big card** (2026-11-27: the owner saw the Big cards still in the classic style; the weak points closed after the
+  review, REVIEW-1): the design's Big card (`static/css/monitor-next.css`, "the Big card"; every rule under the new look,
+  on the classic card's markup and in its unit, so the slot rule, the pane's width and the wall's pages are as they
+  were). Its head over a hairline (on a card narrower than 30 rem its right side on a line of its own: never over the
+  code), the reasons under it with the state's glyph in the state's tone; its four first values as the design's hairline
+  tiles sharing their lines; the chart on the sheet in a hairline frame, a region past a limit in the design's toxic tone
+  (`--zone-toxic`), faint, the region the water is in HATCHED in the critical colour (one pattern for the page,
+  `#monitor-hatch` in `templates/monitoring/monitor.html`, its stripes upright, so their angle is the same whatever the
+  shape the plot is stretched to; at its full tone on an old chart too; its stripe at 3:1 or more on its ground in the
+  six themes), its border and the water's mark critical, but an OLD mark stays hollow and dashed, the last known
+  position, in a region or not (TW-12: an old sample in the CO₂ region; TW-13: the same water fresh); in high contrast
+  (forced colours) the classic look's Canvas and CanvasText, a fresh critical mark in the system's text colour and an
+  old one hollow (a browser test emulates forced colours); the pH lines dashed, a chart that cannot be drawn a dashed
+  box with its reason. The sheet judges and counts nothing: it reads the
+  server's `in-co2`, `in-nh3`, `is-critical`, `is-old`, `data-fill`, `data-state` and `data-tiles`.
+  - **Its water** is the design's tiles where the server says they fit: `monitoring/cards/render.py tiled` (the one rule:
+    ONE column of at most `WATER_TILES` values, on a full-height card whose template gives the water a place that holds
+    the lines of tiles; the water's `tiles` (4 to a line, 2 lines) and `tile_units` (one tile's least width and height)
+    in the catalogue, stated there once, `WATER_TILES` their product, the place measured as the validator measures one,
+    `fitted_place`; `monitoring/tests/test_tiles.py` holds each threshold on either side), said on the rows' frame as
+    `data-tiles="4"` in both looks (the classic HTML gains that attribute, its sheet reads nothing of it; the new look's
+    sheet has a rule for that count only, any other is drawn as rows). Four tiles to a line (two on a phone), each its
+    name, its figure in the display face beside its strip against the limits, where it came from and when it arrived
+    with its age, whole (it wraps, never cut); the table's head, wherever it stands, for a screen reader. Else a row a
+    value, as classic: more than eight values (TW-09), a farm's own full-height template with a low water place
+    (`TEST_LOW_WATER` on the mixed board). **One column of rows or two** is the server's answer too
+    (`render.columns_for`): two only for more than fourteen values AND where the place holds two side by side (the
+    water's `rows_units`, one column's least width); the Big card's water holds one, so 15 and 17 values (TW-10, TW-11)
+    stand in one column of rows, in both looks (two columns there lay over each other, ages under names and cut at the
+    card's edge: review 2, N1). A table of rows is as wide as its rows (its frame scrolls on a narrow desk card).
+  - What to dose, the other points and the stock in three hairline boxes with their names (`render._titled`). Each
+    other point says its age beside its name, once: the oldest of its values (`render.other_points`, never fresher
+    than any of them), an old one with the clock ("old" for a screen reader), the name giving way first, whole in its
+    title, a point with no value "no data" once across its values' place (`_points.html`, the new look's only; three ages
+    beside a point's name do not fit the box on a wall or in the pane). OTHER_POINTS in the test world: TW-01's inlet
+    fresh, TW-08's bottom drain 30 hours old.
+  - **Its reasons where it is drawn at the size of its place** (the pane, a wall), where nobody can hover
+    (`render.fold`, `_card_fit.html`, BOTH LOOKS since REVIEW-FINAL F10; one rule for every size of card, `HOLDS`; the
+    coordinator's rules of 2026-11-27 and -28): an ALERT (a reason of a critical, warning or no-recent-data card) is
+    never folded while the card holds it, and past that the rest are counted in words in the card's tone ("9 more
+    alerts"), a LINK to the unit's page (Production units, its drawer open), whose Water section says every one with its
+    value and its limits (the owner's decision on REVIEW-FINAL F2: the words said "see the band", and the band shows
+    only each unit's first reason); never hidden silently. NOTES (no limit, a note) fold into "+N", whole in its title
+    and for a screen reader; a data-quality note (a device whose clock is off) is never counted among the alerts (F7).
+    The reasons come worst first, then a fresh one before an old one, then the newest (F8). What the card holds is
+    LINES, not reasons: a reason's lines are counted WORD BY WORD from its words and the card's measure
+    (`render.reason_lines`, 0.6 em a glyph and 1.5 card units of inset, so a farm's names in capitals are not
+    undercounted: F4), `FIT_ALERTS` (five) of an alert card's and `FIT_NOTES` (three) of a note card's, the line that
+    says how many more among them, fewer by what the card's water takes beyond its place (`render.water_lines`: rows
+    past what two lines of tiles need) and in proportion to what its template's chart can give (`render.gives`: a
+    farm's template without a chart gives nothing, so its card says its worst alert and counts the rest: F5). The
+    reasons are a REGION of their own, as many lines as the fold shows (the class `rl-N`), and what they take the
+    CHART gives first: every row of the card's grid keeps what its widgets need and they share the rest, the chart's
+    size contained down to its least height (`cm-N` in half units, the catalogue's `give_units`, 24.5 card units: the
+    test world's charts' words first meet at 24.1, TW-12's "pH 6.25" and "last known position" in the pane), so a
+    value's tile and a reason are never cut. The page re-folds each card where it stands (`frontend/cardfit.ts`, both
+    looks; REVIEW-FINAL-2 N3 to N5): a reason the server folded that the place still holds (a wall's cell is often
+    wider than the measure) is shown again while the chart keeps a quarter of a line above its least height; a card
+    whose content runs past its box is marked `data-tight`, its chart gives all but its verdict line, and still too full
+    its last shown reason folds (an alert card keeps its worst), and a card still too full when it says only its
+    worst alert is marked `data-overfull` and says so in sight ("Too full to show all it says: open the unit's page",
+    REVIEW-FINAL-3 F3-7); the words that count the folded alerts are said again
+    from the server's own two forms (`data-one`, `data-many`), so the count is always true, a data-quality note
+    (`data-note`) never counted. The notice that counts the folded alerts is a line of the card and is counted in
+    every fit: it is said again after each reason shown or folded, so a card never ends a line over for a notice
+    revealed after the last fold (test-reliability REVIEW-1 T1-7). Never a value cut silently, with a chart or without
+    one. It re-checks on the first paint, when the web fonts are in and whenever a font more arrives (`loadingdone`),
+    after every poll, when the pane opens or closes, on full screen, on a resize, when a card's own size changes, and
+    when its content does (a reason, a word or a widget added or taken away: a MutationObserver, the guard's own
+    writes taken back). The fold's words are its link's accessible name ("9 more alerts", then the folded
+    reasons for a screen reader) and a 44 px target in both looks (N7). `FIT_ALERTS` is MEASURED: at five lines the chart keeps nearly a line above its least height in the
+    pane and on a wall, 1080p and 4K, en, nb and tr. The browser test holds every Big card there, in both looks, to a
+    quarter of a line, the reasons' region to the lines the server said, every widget's words in its place, the chart
+    at its least height still reading, and the guard. TW-14: five criticals, all; TW-15: ten, and more water values
+    than a column of rows (F9), folded; TW-16: five of two lines (its side outlet's long name), folded; TW-11: notes,
+    its seventeen rows leave none ("+N"). On the desk the card flows and shows every one. Where a card is wider than
+    its measure (a wall's cell wider than the Big card's proportion) a two-line reason fits one line, and its region
+    keeps the second blank.
+  - **The chart on a phone** (a card narrower than 30 rem): the picture keeps the width at which the server's labels stand
+    apart (`--fit-min`) and scrolls sideways in its own frame, which is a stop of the keyboard with an id of its own in
+    the new look (`_chart.html`), scrolled on load so the water's mark stands in its middle (`frontend/chartframe.ts`);
+    at 390 px "pH 8.25" lay over "pH 8.75" and the axis's name.
+  - **An empty unit's Big card** says the unit in four cells, as the Small card of an empty unit does, then what the
+    design draws on it with the template's own widgets (`render.shown`, the new look's only: the catalogue's
+    `on_empty_next`): the chart's place saying "No chart: there is no fish in this unit." once (no chart is drawn:
+    `render.chart`), what to dose ("No fish: nothing to dose."), the other sampling points (their water as the card
+    read it: no read is added) and the stock ("No fish"). On the desk it is as
+    tall as what it says, never a screen of blank. The classic Big card of an empty unit is as it was.
+  - **On the desk, at every width**, one rule for any grid that holds Big cards or mixes kinds of card (the Big screen, a
+    board of Small, Big and Simple cards: `TEST_MIXED_BOARD`; review 2, N8: a Simple card in a Small card's 11.5em row
+    ran over the cards under it below 640 px): columns of at least the fitted cards' least width (`--fit-min`, written
+    once in monitor.css), rows each as high as their own cards, a stocked unit's Big cards and the cards that flow of a
+    row one size, an empty unit's card and a Small card at their own height at the top of the row (the Small card its
+    one height, `--small-h`, written once). A grid of Small cards alone is rows of that height; of cards that flow
+    alone, rows of one fraction, as before. In the card the template's
+    columns, rows and spans (a farm's own full-height template keeps its shape), each row as high as what it says; the
+    chart at the proportion of its place on the template (from the card's measure and the place's columns and rows,
+    no number of the sheet's own); below 30 rem of card one column in reading order. Two Big cards of a 1440 px window
+    are narrower than the template's 48 units at the 14 px floor, so the desk does not hold a card to its measure's
+    proportion (rows sharing a proportional height let the dosing box run into the foot). The pane and the wall keep the
+    card fitted.
+  - **Every control a 44 px target** (the brief's): the Big card's code, water history, flip and chart-view links, the
+    overview's code links that open the pane, the pane's Close, the band's card and chart switches; each link's box is
+    drawn around it by its own `::after`, from its top down (never above a fitted card's edge, which clips), taking no
+    room, so no length of the card's type changes. The band's chips are a row of codes closer than 44 px and keep their
+    own size.
+  - It keeps the template's reading order (the four first values above the chart, owner decisions 10 to 12), where the
+    design puts the chart first; the design's pH window under the chart is not on it (it is not in the Big template, and
+    reading the farm's pH scales for it would add a query to every wall of Big cards).
+- **The pane beside the overview** (the design's "Focus · the big card beside the overview"): on a desk of 1400 px and
+  more the page is two columns while a pane is open, the cards on the left and the pane on the right at five twelfths,
+  never narrower than its card's least width (at 1440 px one column of Small cards beside it); the pane stays first in the
+  page, and a narrower window keeps it above the cards. It does not stick in sight while the cards scroll, as the
+  design's does: at its least unit the Big card is higher than a 900 px window.
 
 No safety word or figure is cut or faded: the page test holds every code, state word, figure, saturation, "old", and the
 first reason's figure and bound whole (en, nb, tr at 390, 1440 and 1920 px), the cards of one kind one size, and the wall's
 browser test runs every case again in the new look (`frontend/test/wall.browser.test.ts`, the parts of `manage.py
 layout_pages` under the new look's sheets). What the desk's Small card does NOT show, by the design (owner, 2026-11-24):
 the flip link to the other card, the pH window and its sentences ("The pH window cannot be drawn: ...", "no CO₂ limit"),
-the second and later reasons but for their count ("+N"), and the end of a long name, source line or reason sentence: they
+the second and later reasons but for their count ("+N" for notes, "N more alerts" for alerts), and the end of a long name, source line or reason sentence: they
 stay in the markup (so for a screen reader too, but for the flip link and the pH window, which are not displayed), in the
 titles, on the pane's Big card and on the wall.
 
@@ -970,11 +1098,14 @@ reader, name the unit. Tank › Water in the new look, the unit's history on Wat
 redirects there).
 
 Held by `monitoring/tests/test_next_pages.py` on THE test world (`core/test_world.py` `monitoring_world`: a unit in each
-of the seven states and an old critical one, and a wall board read from 2 m): each card says in the new look what it says
+of the seven states, an old critical one, units of 10, 15 and 17 values, an old and a fresh sample in the CO₂ region,
+samples at two units' other points, a wall board read from 2 m, and a board that mixes Small, Big and Simple cards with
+a farm's own full-height template, made through the template service and checked by the validator: `mixed_board`): each card says in the new look what it says
 in the classic one (the golden extractor: state, reasons, every labelled figure and link equal, no text or title gone) on
 the Small, Simple, Detailed, Big and Operator view cards (`operator_board`, a board whose default template is the
 Operator view) and in the pane, in English, Norwegian and Turkish; the cards that flow are the design's card in the new
-look and never in the classic one, the fitted ones the same markup, and each look's token its own; the link resolves, and
+look and never in the classic one, the fitted ones the same markup (an empty unit's Big card says more in the new look
+only), the water's tiles the server's answer (`data-tiles`), and each look's token its own; the link resolves, and
 is absent for a person without the water right. `monitoring/tests/test_shell.py` holds the shell with its first answers
 to the full page in the new look too. And by `frontend/test/monitoring.pages.ts` (`npm run test:pages`, on the
 pages that test keeps in `.build/monitor-pages`): the shell as the server prints it under the product's policy and
@@ -982,7 +1113,17 @@ nonce, its polls answered with the real fragments, at 1440, 1920 and 390 px (no 
 card text at 4.5:1, no sideways scroll, a glyph and a link on every card, the design's card with its Deffeyes chart's
 button on every card that flows (Simple in the three languages, Detailed, Operator view), nothing safety-relevant cut, one size per mode,
 the rail at its width beside a long strip), each state's edge style, the stale strip, one glyph per state and the classic
-shapes without `glyphs.css`, the hatch in six themes, the pane, the wall at 1920×1080 and 3840×2160 and a board's wall
+shapes without `glyphs.css`, the hatch in six themes, the Big screen in the three languages as the design's Big card
+(`bigCards`: the hairlines, the tiles four to a line, nothing of a tile cut or out of its place, its text at 4.5:1 in the six
+themes, its foot inside the card, the region the water is in hatched and an old mark hollow, an empty unit's card no
+taller than what it says, the tiles what the server said with the table's head last or missing, every water cell inside
+its table and two tables never over each other, each other point's name, age and values whole in their box), no word
+of a card outside it (`spills`), the mixed board at 390, 640, 1024, 1440 and 1920 px (no card over another, the Small
+cards one size), every control a 44 px target (found as a tap finds it), forced colours emulated (the fresh critical
+mark CanvasText, the old one Canvas), on a phone the chart's mark in sight in its scrolled frame, the pane beside the
+cards at 1440 and 1920 px and the panes of TW-01, TW-08 to TW-12 in the three languages, the wall of Big cards with the
+alarms' notices (1920×1080 in the three languages and 3840×2160, every page turned: the notices a row above the grid,
+nothing scrolls, every card of every page whole, its foot in sight), the wall at 1920×1080 and 3840×2160 and a board's wall
 read from 2 m, a card that gets worse said aloud, a failed poll marked and "Updated again." after it, a first answer that
 fails said as "cannot be read".
 
@@ -999,7 +1140,11 @@ without a request, so the shell's context (the menu, the unread count) is never 
 polls keep the session alive once a day (the default session is two weeks and a wall must not sign itself out); the grid prints a
 large notice from `data-poll-state` when the server cannot be reached or cannot read the cards, or the person is signed out,
 and the announcer says it aloud (and says when the grid is updated again). A wall of cards that flow (Simple, Detailed, a
-template without a measure) is as it was: larger figures, and the page scrolls.
+template without a measure) is as it was: larger figures, and the page scrolls. The alarms' notices (whether they are
+checked and sent) are a row of their own above the grid, each one line at the band's size, as wide as the screen
+(`monitor.css`): at 1920×1080 two notices at the page's own size took a seventh of the screen and cut every Big card's
+foot (both looks: a fix of the wall, not of a look; `frontend/test/wall.browser.test.ts` sets the real notices,
+`frontend/test/pages/alarm-watch.html` from `templates/alarms/_watch.html`, above the wall in both looks).
 
 **The wall of fitted cards** (`?wall=1&mode=small`; `static/css/monitor.css`, `frontend/wall.ts`). A template with a
 **measure** (its card's width and height in the card's own unit: Small is 31 by 10) is FITTED: the card is drawn at the
@@ -1400,7 +1545,8 @@ the screen, `?zoom=<unit>,…` the cards that differ; both are in `Params.canoni
 view. The picture says its view and its magnification, what the farm has not set (no NH₃ limit, no CO₂ limit, no
 alkalinity band: a side that is not drawn never reads as safe), "last known position" when an input is old, and under
 it where the water is, said from the picture itself (the safe zone only when the water lies in the region the core
-drew). Then every value of the middle point, a row each (figure, strip, source in words, arrival as clock time or day
+drew; where the core could not draw it, its own sentence, "Safe zone: not drawn without the TAN.", naming the zone
+once). Then every value of the middle point, a row each (figure, strip, source in words, arrival as clock time or day
 and month, with its age: never cut), every reason in full under the head, the other sampling points, the stock, and the
 dosing box, which in this phase says "No dosing advice" and why. The dev copy's real waters come out at ×5 to ×12 in
 the close view; ×12 is the smallest window, where a water lies within 0.06 mmol/L of its only border.
@@ -1410,7 +1556,9 @@ every state (critical, warning, no recent data, note, OK, empty; over capacity, 
 an event, the saturation instead of mg/L) on eight screens (simple, detailed, all units, flipped, a board's mixed modes, the
 fragment, and two people who may not read every section) and compares what each card says with `golden_cards.json`
 (`monitoring/tests/golden.py`: the state word, the reasons, every labelled figure, the links, and every text and title, which a
-card may add to but never lose; ids, dates and ages normalised). The card read's queries were recorded at 6, 24 and 200 units:
+card may add to but never lose; ids, dates and ages normalised). A text a card may lose is named in the test's `RETIRED`
+only by an owner's decision cited beside it, per card, with the text that took its place, which the test asserts (G-04's
+"No temperature recorded here yet" became its ration's stand-in warning, the owner's decision of 2026-12-01). The card read's queries were recorded at 6, 24 and 200 units:
 35 simple, 42 detailed, 42 mixed, equal at every size (`RecordedCountsTests`).
 
 ### Operations › Feeding: Meal board, Records, Protocols and Assignments
@@ -1463,6 +1611,10 @@ production plan alike; nothing else in the code turns feed into weight.
   weight and at the weight where the band's entered values sit (marked "entered for the band"), the FCR, the uneaten share
   and the SFR at each temperature column, with the rule of each. They are made by `ration.Table.used`, which calls the
   very functions the ration and the growth read: there is no second copy of the rule, in Python, SQL or the browser.
+  In the new look the same rows are drawn under the table (`farm/feeding/curves.py`): the FCR, the uneaten share and
+  the SFR at each column over the weight (an arcsinh weight axis, so fry and grown fish are both legible; only 1, 2 and 5 × 10ⁿ g labelled, the top of the range first, then the powers of ten, the 5s and the 2s, never one label over another, the other ticks a gridline only; a browser test reads the labels from the pixels drawn), a step at the
+  band's edge where the protocol steps, straight between the anchors where it is smooth, the entered values as points.
+  The classic look opens a protocol in a dialog that runs no script, so it keeps the table only.
 - **An expected mortality** in % a month (`mortality_pct_month`, 0–30, on the protocol and per band, empty: none) is read
   by the production plan only: it lowers the fish, so the biomass and the feed, never the average weight. A month is
   30 days, compounded daily.
@@ -1518,8 +1670,20 @@ fresh is the temperature parameter's 24 h. **However old, the newest temperature
 A11, 2026-11-08, the one explicit exception to A9.3; it replaced decision Q5's 7-day cut-off; with nothing fresh, the
 MOST RECENTLY entered temperature across every tier, so a 2-day-old loop value beats an 8-day-old own one): a stale one
 says so on
-the meal board, "Based on the temperature from 03.11.2026 07:40 (5 days old)"; only a unit where no temperature was ever
-recorded has no ration ("No temperature recorded here yet: record one."); the moment is now for today and the end of the day for a past day.
+the meal board, "Based on the temperature from 03.11.2026 07:40 (5 days old)". **Where no temperature was ever recorded** (the owner,
+2026-12-01) the ration is read at the temperature profile in force at the fish's weight, else at a stand-in
+(`ration.StandIn`): the species' **optimum temperature** (Setup › Reference data › Species, Stocking tab, 0–40 °C, empty
+by default), else the platform's **default temperature for rations** (Platform settings › Plans, 10.0 °C until the owner
+sets another). The meal board says which in its Protocol column ("at 12.0 °C, species optimum", "…, temperature
+profile Hall A", "…, measured"), a stand-in also as a warning there ("no temperature measured: ration at 10.0 °C, the
+default setting — record a temperature"), and as a short warning ("stand-in temperature") beside the next meal and
+under the unit's name, the one column a phone shows; its Water column shows only a measured temperature. Every page and
+dialog that shows a ration, its temperature, a next meal or a plan's feed says the same (the drawer, the feeding days,
+the monitoring cards, Record meal, the growth plan, the batch plan, the Production plans list), the stand-in always in
+a warning's tone: `farm/tests/test_ration_source_said.py` scans the templates and page code, and a rendered test
+(`RATION_PAGES`) opens every such page in both looks for a stand-in unit and a profile's unit. Feed recorded above a ration read at a
+measured temperature or a profile's is never growth (Q4); above one read at a stand-in it still counts as growth
+(`Basis.caps_growth`). The moment is now for today and the end of the day for a past day.
 The sensors are read at every moment a walk may ask (each feeding day and each day asked, on its unit's clock, that a
 protocol assignment covers: a day no row covers asks no temperature) in ONE ask before the walk (`Series.prefetch`,
 `sources.values_at`: the bindings, then one statement with a LATERAL lookup per binding and moment on the hypertable's
@@ -1530,7 +1694,7 @@ fail-open one, samples only, and the log says so); those moments are then asked 
 costs only the moments it hits. Nothing of it is kept after the request. The SFR is
 the band's cell at that temperature, **interpolated linearly between two columns and never extrapolated** (owner
 decision Q1): outside the first and last column, or a fish outside the bands, there is no ration and the page says
-why; never a default temperature or rate. The day's ration R = estimated biomass × SFR / 100, a meal R ÷ the band's
+why; never a default rate, and a stand-in temperature only as above, named. The day's ration R = estimated biomass × SFR / 100, a meal R ÷ the band's
 meals a day, at full precision (rounded only for display).
 
 **The estimated weight** (`farm/feeding/projection.py`, kept by the feeding walk itself, `farm/feeding/fold.py`, never
@@ -1572,7 +1736,8 @@ line is marked **Cleaner fish**, with their fish and weight, and has no ration, 
 "Estimate incomplete" for their feedings (their estimate stays the measured weight); the drawer, Records' days view and
 the monitoring card say the same. A protocol of their own (their batch's row, or a unit's row of their species) gives
 them a ration on their own line, never in the production fish's figures or the next meal (D-1). **Record meal** opens the existing feeding dialog with today,
-now on the site's clock, the band's feed, the next meal's kilos and one meal, posts the existing feeding record path
+now on the site's clock, the band's feed, the next meal's kilos and one meal, each batch's temperature and its source,
+and a stand-in as a warning (also when a refused save shows the dialog again), posts the existing feeding record path
 unchanged (`farm.feeding.services.record_feeding`) and comes back to the board. No new column on `feeding_records`.
 The unit's drawer on Production units has the same per batch under Feeding (Today's ration).
 
@@ -1920,28 +2085,121 @@ The judge's rule for each point (`judge.point_verdict`):
     (`read.scale_origin`): T-02 salted, T-01's own point in the same water assumes none, and a pH on another scale is
     not taken there.
   - **Does a salinity measured in a system's water serve its units?** ONE rule, `Context.salinity_serves(place,
-    system)` (review 5 of water-owner-keys, R5-1), for every way a system's salinity can reach a unit: a sample at its
-    loop point (`Context.water_loops`, looked up after the point and its owner's middle point), a probe on the loop
+    system, day)` (review 5 of water-owner-keys, R5-1), for every way a system's salinity can reach a unit: a sample at
+    its loop point (`Context.water_loops`, looked up after the point and its owner's middle point), a probe on the loop
     point or on the system (the A9 system tier: `Places.system_salinity`, set by `Context.flag_places` and read by
     `_tier_inputs` and `_at_moment`, so the value shown, the card, the chart and the calculator, the write door's
-    stored oxygen basis and a live TAN's or oxygen's work-out all follow it), and the replay and the trail
-    (`read.system_salinity_serves`). It serves only in recirculating water (RAS, biofloc, aquaponics:
-    `System.water_layout`: RAS, biofloc, aquaponics, or a hatchery, a nursery or an "other" system stated recirculating;
-    a flow-through's, or one whose water flow is not stated, never stands in for a unit's salinity), and never for a unit salt was added to itself (its bath is its own) unless every unit of the
-    loop that holds fish today or is active is salted too: then the salt is the loop's and so is its salinity (review
-    4, R4-2, decided; an empty, fallow or inactive tank never counts, R5-5). Where it does not serve, the reason names
-    the units with no salt that keep it off ("… salt was added to T-04 in this water but not to T-03; measure the
-    salinity here"). A guard test (`farm/tests/test_system_salinity.py` OneRuleGuardTests) lists every function of
-    the read that reads a system tier and every sensors function that reads the tiers and a salinity, so a new reader
-    fails until it is reviewed. A sample's stored fresh-water 0 (written while its water was taken as fresh water with
-    nothing added) is taken, and said, only where that is still so; salt added since, today's rule follows (R4-6; its
-    note no longer says "fresh water's" where it was not taken, review 5).
-  - **A conductivity gives the salinity** (review 5, R5-4, the coordinator's call): where no salinity is measured and
-    none is assumed (sea or brackish water, salt added: where the bounds would stand; fresh water keeps its 0, and a
-    conductivity its fresh path cannot take stays refused there, RC-3), the conductivity at 25 °C measured with the value, else fresh at its point at its time, is put in PSS-78 (UNESCO 1983:
-    the core's `practical_salinity`, no second formula; the conductivity is stored compensated to 25 °C, so no
-    temperature is needed) and taken as a measured salinity, said beside the value ("The salinity, 35.0 ‰, is worked
-    out from the conductivity (PSS-78)."); without one, the bounds below.
+    stored oxygen basis and a live TAN's or oxygen's work-out all follow it), a conductivity of the system's that would
+    give the unit its salinity (`Context.conductivity_serves`), and the replay and the trail
+    (`read.system_salinity_rule`, read once per request and answered per day). By the system's water layout
+    (`System.water_layout`) and the owner's decision of 2026-11-30 ("sea cages have the salinity typed anyway, salt
+    cannot be added to the sea; in normal flow-through systems or in RAS there is one salinity sensor, it is the
+    system's salinity"; review 6, R6-4):
+    - a unit with no salt added takes it in recirculating water (RAS, biofloc, aquaponics, or a hatchery, a nursery or
+      an "other" system stated recirculating) and in flow-through water (a flow-through system, or one of those three
+      stated flow-through): `System.salinity_serves_unsalted`;
+    - a unit salt was added to takes it only in recirculating water, and only where every unit of the loop that held
+      fish on the value's day or today, or is active, is salted too: then the salt is the loop's and so is its salinity
+      (review 4, R4-2, decided; an empty, fallow or inactive tank never counts, R5-5; counted on the value's day, as
+      the judge's look-back counts its fish, R6-2: a tank emptied this morning still counts for yesterday's sample);
+    - never in separate water bodies (cages, ponds, raceways: each one's salinity is its own, typed or measured
+      there), nor where the water flow is not stated.
+
+    Where it does not serve, the reason names the units with no salt that keep it off ("… salt was added to T-04 in
+    this water but not to T-03; measure the salinity here"), and, where the salt counts as reaching every unit only
+    because the system's water flow is not stated, says to state it ("…, or state the water flow of H1: salt counts as
+    reaching every unit of a system whose water flow is not stated", N5). A guard test
+    (`farm/tests/test_system_salinity.py` OneRuleGuardTests) lists every function of the read that reads a system tier
+    and every sensors function that reads the tiers and a salinity, so a new reader fails until it is reviewed. A
+    sample's stored fresh-water 0 (written while its water was taken as fresh water with nothing added) is taken, and
+    said, only where that is still so; salt added since, today's rule follows (R4-6; its note no longer says "fresh
+    water's" where it was not taken, review 5).
+  - **A conductivity gives the salinity** (review 5, R5-4, the coordinator's call; review 6, R6-1, R6-3): where no
+    salinity is measured, the conductivity at 25 °C measured with the value (typed in the same row, or a probe's
+    combined with a live value), else fresh at its point at its time (a sample's, or a probe's where the rule above lets
+    it give the unit its salinity), is put in PSS-78 (UNESCO 1983: the core's `practical_salinity`, no second formula;
+    the conductivity is stored compensated to 25 °C, so no temperature is needed) and taken as a measured salinity,
+    said beside the value ("The salinity, 35.0 ‰, is worked out from the conductivity (PSS-78)."):
+    - where none is assumed (sea or brackish water, salt added), it is the salinity; without one, the bounds below;
+    - where fresh water's 0 is assumed, ordinary and hard fresh water keeps its 0 (1 500 µS/cm is 0.75 ‰, 3 000 is
+      1.56 ‰; a conductivity the fresh path cannot take, with a salinity of 0 measured, stays refused there, RC-3),
+      but a conductivity that proves salt (`SALT_LINE`, 2 ‰ by PSS-78, about 3 800 µS/cm: PSS-78's own lower bound,
+      where the oxygen's error of taking 0 reaches a probe's accuracy; review 7, R7-3, the coordinator's call) is
+      never overruled by the assumption for the moment it was measured at: that salinity is taken for the oxygen,
+      saying "The conductivity says salt in this unit marked fresh water: a bath is a treatment and is not counted; if
+      salt is added continuously, set the unit's water origin" (R6-1: a trout tank given a salt bath nobody flagged, 58
+      % at 12 °C with 17 000 µS/cm typed in that row is 5.87 mg/L, critical, never 6.25 OK); its NH₃ is worked out as salt
+      added water (formula 4's Rule S, the safe side: the value it has once the unit is marked so, never the sea
+      path's 17 % lower one; review 7, R7-2, the coordinator's decision: TAN 2.0, pH 7.5, 12 °C is 0.0136, a warning);
+    - in a unit taken as fresh water only (`Context.taken_as_fresh`: fresh water's 0 is assumed there), a conductivity
+      that proves salt applies to its own moment only (`read.conductivity_rule`, the owner's decision of 2026-12-01: a
+      short salt bath in a fresh unit is a treatment, no water chemistry is needed for it; continuous salt addition is
+      marked "salt added" and never taken as 0): the values of the row it was typed in, or a probe's value at its
+      time, never carried to another sample or moment (review 9, R9-1: after the bath's row the next sample converts
+      at 0 again, so 6.3 mg/L at 12 °C is 58.5 %, critical by a % limit). Within its moment it outranks a salinity its
+      system or its loop serves, its own salinity probe, and a salinity of its own measured before it; a salinity typed
+      in the same row wins. At one moment the order is: a salinity typed in the row itself; else the moment's probe
+      conductivity where it proves salt (it outranks a salinity probe of the same moment, the unit's own or the
+      system's, which then says the disagreement); else the measured salinities in A9's order. The moment's probe
+      conductivity is chosen once (`Context.moment_probe`: the unit's own probe's newest fresh value, else, by owner
+      rule A9, a serving system's or loop's; `read.by_a9` for the trail's hour and the replay's frame), and the write
+      door, the read, every live value (a live oxygen's other unit, the live % worked out from a mg/L, the live TAN),
+      the chart and the calculator (`PointWater.salinity_rule`), the trail and the range Deffeyes take it, so they never
+      disagree (review 7, R7-1: a flow-through system's intake probe at 0.1 ‰, a loop-point sample, or the tank's own
+      salinity typed three days before never turn the bath row's 5.87 critical into 6.24 OK; review 8, R8-2: no
+      own-probe exception at the door; review 9, R9-3, R9-6; review 10, R10-1 to R10-5: a typed conductivity never
+      reaches a live value, so Thursday's live 6.3 mg/L after Monday's bath row is 58.5 %, critical). In sea, brackish and salted water a conductivity proves nothing new: the measured salinities keep
+      their order (own, middle point, loop), the conductivity last (review 8, R8-1: a post-smolt loop lowered from 34
+      to 12 ‰ is taken at 12, never at a five-day-old 51 700 µS/cm; an uncompensated handheld's 34 100 µS/cm never
+      beats the tank's own 34 ‰). A conductivity typed at another point (the loop point) is not looked up (N3);
+    - where a salinity and the conductivity measured with it (the same row; for the salinity shown, the moment's probe
+      conductivity beside whatever salinity is shown) lie
+      apart by more than max(1 ‰, 10 % of the salinity) by PSS-78 (`read.salinity_disagrees`: the 1 ‰ floor is what
+      PSS-78's sea-salt ions misread in hard fresh water and moves the oxygen less than a probe's accuracy; the 10 %
+      is a meter's and a salinity probe's uncertainty with the compensation's), the value worked out and the salinity
+      shown say "The salinity and the conductivity measured here disagree: check both", on that place's own copy only
+      (review 9, R9-2: a loop's shared salinity never carries one unit's note): a data-quality note, never a change of
+      value (review 8, R8-2; review 9, R9-4: 34 ‰ beside an in-situ 34 100 µS/cm, or 3 ‰ beside 50 000, are said;
+      0.1 ‰ beside 1 500 µS/cm is not);
+    - the unit's chart and its calculator take the same salinity (`PointWater.salinity_rule`), said "from the
+      conductivity", never fresh water's 0 assumed or the system's (review 8, R8-4);
+    - a live oxygen's other unit is worked out with the place's probe salinity fresh at its time, as its other live
+      values are (review 9, R9-5: a sea tank whose salinity only its probe gives is never "cannot be evaluated");
+    - a unit marked fresh water, holding fish or active, whose conductivity proves salt is a WARNING of the alarm
+      system in the alarm inbox, one per unit (subject `system:unit:<unit>:looks_salted`), notified the usual way:
+      "This unit looks continuously salted; if salt is added continuously, set its water origin (a bath is a treatment
+      and is not counted); a salt-free conductivity measured here ends this warning" (the owner's decision of
+      2026-12-02, as the coordinator reads it: review 10, R10-2; reviews 11 and 12; alarms/sources.py
+      `_salted_subjects`). It holds on the proofs of a salted run within the calendar week (today and the 6 local days
+      before it) whose first and last are more than 24 h apart: one bath across midnight, a weekly bath, or a run of
+      less than a day never counts, and a gap or a dip in a run changes nothing. The proofs are the conductivities typed
+      at the unit's own points and the hours of the probe the read takes for it, from the 1 h rollup, its own or a
+      serving system's or loop's (one sensor per system, the owner's R6-4), counted from the last change of its water
+      origin or type. Salt-free evidence ends a run and its proofs: a typed salt-free conductivity (not in an hour the
+      unit's probe proves salt: the moment's probe wins over a typed value, as for the values; review 13, R13-1), or 22
+      salt-free probe hours within 24 (a day of them; a dip hour or two never does). So a unit with a probe is warned
+      only by a salted run of more than a day (short baths are treatments, the owner's rule). It never changes a value. It ends only on
+      evidence: "The unit's water origin was set" once its water origin is set to salt added (or its water type to sea
+      or brackish); "Restored" once salt-free evidence came after the run's last proof (so a three-day run ends a day
+      after the salt is gone, its proofs still in the week); never on a probe gone quiet, nor on proofs that only left
+      the week (then a salt-free conductivity measured, as the message says, ends it). The probe history is read once a
+      pass for all the units with a probe or an open alarm (each distinct channel's rollup once, one resolve of their
+      tiers, one Context: a pass costs the same for 2 probed units and for 6), in a savepoint of its own: a read that
+      fails is logged and leaves only this warning unlooked, never the water step (review 12, R12-1; a lasting failure
+      turns this warning off for those units with a log line a pass and no alarm of its own, acceptable for a WARNING:
+      review 13, R13-5); a unit with no fish that is not active is not read (R13-3);
+    - beyond PSS-78's range (42 ‰, about 61 000 µS/cm) no salinity is taken from it, and no 0 either, the reason
+      saying so (N1; review 7, N4);
+    - the write door stores it as the oxygen's basis, source "conductivity (PSS-78)" (migration farm 0059), instead
+      of asking for a salinity the read would work out (R6-3);
+    - the uncompensated conductivity (`conductivity_us_cm`, at the water's temperature) is a process quantity of the
+      sensors, never a water value: it is never put in PSS-78, since its compensation depends on the meter's own
+      coefficient (R6-3). A probe's conductivity "at 25 °C" within 0.06 of 1 + 0.02 (T − 25) times a conductivity typed
+      at the same point the same day, and at least 0.15 from 1, at a water more than 5 °C from 25 °C, says the probe
+      may send uncompensated values; the mirror (the typed value 1 + 0.02 (T − 25) times the probe's) says the typed
+      one may be in situ: data-quality notes beside it, never a change of value (review 7, R7-5 b; review 8, R8-3: a
+      fall of the water's own conductivity, after a bath or an exchange, is never taken for it). Comparing a
+      device's raw and compensated channels (R7-5 a) is a follow-up of the sensors' health checks.
   Where the salinity is still not known, nothing is worked out with a guess: the NH₃ is worked out at every salinity of
   its range (`Context._ammonia_within`: 0, the diluted sea water's breakpoints 1 to 5 ‰, up to 50 ‰; for salted fresh
   water its share barely moves, for an unsalted one it falls as the salinity rises) and judged on those bounds (below),
@@ -2932,11 +3190,14 @@ from the Storage overview and from Production plans. Computed on read, once per 
   production plan's one projection (`farm/harvest/forecast.py` `forecasts`, the growth rule `farm/feeding/growth.py`),
   each day's ration attributed to the feed its protocol band names at that day's projected weight (`growth.Point.feed`;
   a fasting day before a planned harvest or transport gives none; the expected mortality lowers the fish and so the
-  feed). Today counts the meals still to give today (the meal board's remaining ration): what was fed is already out of
-  the store's book. A batch is counted until the day its target weight (Production plans) is reached plus the margin,
-  a batch without a target over the default days and listed with a link to set one (Platform settings › Feed plan); the
-  production plans' horizon bounds both. A plan that stops (no protocol, a weight outside the bands, no temperature) is
-  counted to its stop and listed with the projection's reason; its site's rows say "Incomplete".
+  feed). Today is the plan's first day, the production plan's one rule: what is left of today's ration
+  (`projection.ShareDay.left_kg`, the meal board's calculated ration less the feed recorded today, which is already out
+  of the store's book), counted once. A batch is counted until the day its target weight (Production plans) is reached
+  plus the margin, a batch without a target over the default days, today the first, and listed with a link to set one
+  (Platform settings › Feed plan); the production plans' horizon (today + H − 1) bounds both. A ration with no
+  measured temperature reads the profile, the species' optimum or the default temperature for rations, as everywhere.
+  A plan that stops before its target (no protocol, a weight outside the bands, a profile's temperature outside the
+  table from tomorrow) is counted to its stop and listed with the projection's reason; its rows are warned.
 - **The stock**: the store's fold summed over the site's storage locations at the end of the site's today
   (`inventory/read.py` `site_stock`); the reorder level of a site is the levels of its locations together.
 - **Day by day** per site and feed: projected stock = on hand − the need to that day; *runs out on* the first day below
@@ -3034,15 +3295,33 @@ longer in stock follow. **The estimated weight now** is the feeding protocols' e
 fish alive are given that day's ration (the protocol in force, the band at the weight reached, its SFR at the
 temperature) and grow by the growth rule (the feed less the uneaten share, ÷ the FCR; the three by the protocol's between-band rules); the
 band's expected mortality takes its share of the fish at the day's end; a fasting day before a planned harvest or
-transport gives no feed and no growth; no protocol, a weight outside the bands or no temperature stops it with the
-reason, never a default, and so does the platform owner's horizon (Platform settings, "A production plan looks ahead",
+transport gives no feed and no growth; no protocol, a weight outside the bands or a temperature outside the table stops
+it with the reason, never a default rate, and so does the platform owner's horizon (Platform settings, "A production plan looks ahead",
 730 days until they set another). The temperature of a day ahead is the **temperature profile** in force for the batch in the
-unit that day at the fish's projected weight (below), else the unit's latest measured temperature held; each day says
-which (the plan's Temperature column, the file's `temperature_source`), and a temperature held that is not fresh says how
+unit that day at the fish's projected weight (below), else the unit's latest measured temperature held, else the
+species' optimum, else the default temperature for rations (as the ration reads it, above); each day says which (the
+plan's Temperature column, the file's `temperature_source`: a profile's name, `measured, held`, `species optimum`,
+`default setting`; the chart a line per source), and a temperature held that is not fresh says how
 old it is. The SFR is then read both ways, between two bands over the weight and between two columns over that
 temperature. The row says the day the target is reached, the feed to it and the economic
 FCR on feed given and the economic FCR of those days. Past days are never planned from today: the estimate grows on
-recorded feedings only (a plan from a past start plans the days since as it would have, and says so). A temperature
+recorded feedings only (a plan from a past start plans the days since as it would have, and says so). **Today is
+planned too** (the owner, 2026-11-30): a plan from today's estimate has today as its first day, and plans of it exactly
+what is left of today's ration: the day's calculated ration less the feed recorded today, in kg, never below 0
+(`projection.ShareDay.left_kg`, of the meal board's ration, so the board, the estimate and the plan read one ration;
+the feed recorded today grew the estimate already). So today's feed, recorded and
+planned, is the calculated ration, however it was recorded (a meal of another size, rounds that say no meals), and feed
+above the ration is never planned (and never growth where the temperature is measured or a profile's, Q4; at the
+species' optimum or the default it is); the target day and the
+feed to it count today, and a horizon of N days is today and the N − 1 after it. Where the meal board has a ration,
+today is read as it reads it, at the unit's measured temperature, even where a temperature profile is in force: today's
+row says that temperature (`measured, held`) and the ration the staff are given, and the profile rules from tomorrow
+(the page says so). Fish at the target already are still fed today (the plan has today, nothing after it; the pages
+say they are there already). The one rule is `growth.curve_from_today` (with `curve`'s `beyond_days`,
+the feed plan's margin past the target), which `forecast._ahead` calls for every plan from today: it takes today's
+estimate as a required, named argument, so no caller can plan from tomorrow by forgetting it. Today's expected
+mortality is counted whole beside the deaths recorded today (at 1 % a month, 0.03 % of the fish). The file has the start
+(the estimate now) and today's planned row on one date, told apart by its `row` column (`start`, `planned`). A temperature
 profile without points (stored by any path but its form, which refuses it for an active profile) stops the plan with
 its reason, naming the profile; so does a profile temperature outside the protocol's columns.
 Nothing is stored.
@@ -3050,7 +3329,7 @@ Nothing is stored.
 **Growth plan** (`/operations/production-plans/growth/<unit>/<batch>/`, the row's link; the production plans' Read) is
 the batch's curve: a row a week and the last day (date, average, fish, biomass, feed that day and to date, eaten,
 uneaten, the FCR in force with the economic one, the temperature) and **every day as a file** (`?format=csv`: English
-column names, a decimal point, ISO dates). Beside it, **Measured against the plan**: every measured point of the batch's
+column names, a decimal point, ISO dates; `row` says the start from a day planned). Beside it, **Measured against the plan**: every measured point of the batch's
 stay in the unit (its stocking, each weighing) with the estimate the weighing replaced, the difference in g and %, the
 realised bFCR since the previous point against the expected FCR on the feed given, and what the plan said for that
 day. **Plan from** chooses the start: today's estimate, or a measured point (`?from=<day>`), from which the plan is
@@ -3060,8 +3339,45 @@ and transports whose fasts the days ask, each **as recorded by the end of that d
 Row versions below: a row made later is left out; a row renamed, ended, cancelled or changed since is read as it was;
 another row given an old name since is never taken for it), and the temperature measured by then, held (none by then and no profile: the plan stops and says so; no later reading
 leaks in, and no day's sensor values are read). The page says what the plan holds; a day that is no measured point of the stay shows today's. One page of words for both
-looks (`farm/harvest/plan_page.py`: the classic template draws the props the island draws). A drawn chart of the two
-lines is not built: the page is tables.
+looks (`farm/harvest/plan_page.py`: the classic template draws the props the island draws).
+
+**The growth plan drawn** (`farm/harvest/plan_charts.py`, the owner's question of 2026-11-30): seven charts above the
+tables, on one time axis on the site's clock, every series read from the rows the file writes (`plan_charts.days`, the
+one reader of the plan a day at a time: a test holds every series to the file's column, day for day). **Average
+weight**: the plan (solid up to today, dashed ahead of it), the measured weights as points (the readout under the chart
+says each one's source and sample on the pointer), the plan made again from each measured weight up to the next one
+(thin, dashed: `forecast.Segment`, each day by the protocol and profile recorded for it as the records stand now, every
+start's temperature read in one go, so the page costs the same queries whatever its number of weighings; the plan as it
+stood on a past day is still **Plan from**; a segment that cannot run is said, with its reason, in the chart's caption), the target as a labelled line and the day it is reached marked. **Fish** (the expected mortality) and
+**Biomass**, each beside what was measured (the biomass of a weighing drawn hollow: worked out). **Feed a day** (given
+and eaten, the uneaten feed tinted between them) and **Feed to date**. **FCR** (in force and on the feed given) and
+**Temperature** (a line per source: each temperature profile, the measured temperature held; a change of source
+marked). The fasting days are tinted. A planned day stands in the middle of its day, the start (the estimate now, a
+measured weight) at the start of its day; measured points are filled, values worked out from them hollow; the readout
+says a day, never a time of it. A chart with nothing to draw says why in words; a chart is named for a screen
+reader and said in words (`ChartFrame` values), and the readout is for the pointer only. The charts are
+`core/chartprops.py`'s finished props drawn by `frontend/islands/ui/Charts.tsx` (ChartFrame and SeriesChart, uPlot): in
+the new look inside the list page (`ListPage` `charts`, loaded only on a page that has them), in the classic look by the
+`charts` island. `?from=` draws the plan from that start.
+
+**Batch plan** (`/operations/production-plans/batch/?batch=<id>`, a row's batch is its link; the production plans' Read;
+`farm/harvest/batch_plan.py`): a batch chosen, every unit it is in now, each planned ahead from today's estimate by its
+own protocol and temperature profile (`forecast.forecasts(…, untargeted_days=<the horizon>)`: one projection walk for every unit, the plan
+the unit's growth plan shows from today; without a target the whole horizon), the day each reaches the target, the
+expected harvest, links to the unit's growth plan and to **Plan harvest** (the Production plans row's own); the units
+are cards, so a phone reads every figure. The **feed planned**, by feed product as the protocol's bands change feeds
+(`growth.Point.feed`, the band's feed of the day): per unit, saying what it covers (to the target on a day; up to the day
+its plan stops, and why; none planned, and why; over the horizon without a target), and for the batch in a section of
+its own, each feed from the first day any unit is given it to the last (its days in one column, so a phone reads the
+table without a sideways scroll). Charts: every unit's average weight on one chart with the target (five colours plain,
+then dashed, then dotted: fifteen units told apart; from the sixteenth the looks repeat, which the chart says), the batch's feed a day by feed product (a feed no unit is given that day has no value, a fast gives 0, also on a unit's first planned day;
+the days every unit fasts tinted; each feed's first, last and biggest day in words) and to date (from 0 at today), and
+the growth chart of each of the first 12 units. Each unit's card says what its days' temperatures are read from (its
+temperature profiles, a measured temperature held), and as a warning a stand-in (nothing measured: the species' optimum
+or the default) or a held temperature that is not fresh; the units planned at a stand-in are named in a warning above
+the page, and each feed's total says how much of it is planned at a stand-in. Feed stock, run-out
+and order dates are not here. The Production plans list filters by **unit** and by **batch** (`?unit=`, `?batch=`, kept
+in the address).
 
 **A measured weight names its source** (Setup › Reference data › **Weight sources**, table `weight_sources`): every
 weighing line has one (`stock_movements.weight_source`, a database check; a weighing that names none takes the seeded
@@ -4141,7 +4457,11 @@ cells (a tank or a system it books, for the days it books them: the view `experi
 dated inside them are absent from every page, list, count, choice, export, chart, the activity log, the delete plan
 ("N restricted records", never named, and a delete that reaches one is refused to them), alarms and their notifications
 (an alarm on a sealed cell reaches only who may see it), and the database viewer. A tank or system itself is hidden
-only while today is inside one of its cells, so a booking for next month hides nothing today. The rule is applied in one
+only while today is inside one of its cells, so a booking for next month hides nothing today. A tank joins or leaves a
+system that is booked from today on only once the booking is over, and "today" is the experiment's site's day at the
+statement's moment (`system_booked_from_today`, experiments 0010; it was the database's UTC date, which held a system
+past an Oslo site's midnight and let tanks go on a site west of UTC on the booking's own last day: REVIEW-1 T1-1, held
+by a test on Kiritimati and Pago Pago, whose day differs from UTC's at every hour). The rule is applied in one
 place: every manager of a sealed model narrows its rows for the person looking, with what they are granted read inside
 the same SQL statement (no query of its own). Every model that reaches a unit, a system or another sealed record
 declares its seal in its app's `sealing.py`; a new one that does not fails the system check (`core.E101`, `core.E102`).
@@ -4301,7 +4621,9 @@ are owed per facility and week from the first week the site reports, and the dut
 (restkontrollforskriften § 9a): a plan item that is not cancelled (still open or already recorded as a harvest) and a harvest
 recorded with no plan at all each owe their week, and a week that has passed stays owed, with its deadline and an Overdue
 mark, until its notice is filed or a person closes it with a reason (*Close without filing*, in the activity log, shown under
-the kind's tab and reopened from there). Escapes and listed diseases, and an increased-mortality event still unexplained 14 days on (no diagnosis, not closed:
+the kind's tab and reopened from there; every row owed for a period has the link, and every link of the index, of
+its tabs and of the pages it leads to opens, in both looks: `reports/tests/test_links.py`, which follows them as a
+browser does, `&amp;` read as `&`). Escapes and listed diseases, and an increased-mortality event still unexplained 14 days on (no diagnosis, not closed:
 dyrehelseforskriften § 7 second paragraph; a welfare notice), from their records since the site's reports-from date until a notice of each is filed (a
 notice told by telephone counts). The days are Oslo's calendar, whatever
 clock the site keeps, and the ISO week of 28 December to 3 January is 2026-W53. The page also lists the **filed reports whose
@@ -4795,7 +5117,33 @@ and so the card's state and alarm, is the worst judgement among every fresh valu
 system's, each judged for the unit's fish; never an inlet's, never a stale one) (`read.worst_fresh`). When another value
 decides it, the reading says so beside the value on the water page and the card: "system sensor #1 reads 3.00
 (08.11.2026 12:40): the worst fresh value decides the status" (a sample is named with its point). Each place's
-readings are judged on their own copy, so a loop value standing in for two units carries each unit's own judgement. **Computed for the unit,
+readings are judged on their own copy, so a loop value standing in for two units carries each unit's own judgement.
+**Where it decided, it is said in sight** (the owner's decision of 2026-11-29, TT-01; REVIEW-FINAL-2 N1): a value whose
+status another fresh value decided keeps its OWN colour (the judgement worst_fresh found on it before the deciding value
+overwrote it: `Reading.own_judged`), and beside it
+the deciding value in the decided status's tone, "worst 5.00 · sample", with its point where it is another
+(`farm/templatetags/water.py decided`, one rule): on a monitoring card's tile (a line of its own on a Big card and a wall,
+the line under the figure on the desk's Small card, whose own source and age give way to it whole, in two lines at most
+(REVIEW-FINAL-3 F3-1)) and in the unit's drawer on Production units. The drawer heads with an **Alerts** section of
+its own, above its sections and outside the Water one (REVIEW-FINAL-4 F4-4): every alert the unit's card counts for the
+person who opens it (`monitoring.read.card_reasons`, by the card's own rule: its water values, the oxygen of a unit with
+fish that has no fresh value, what cannot be evaluated, no recent data, Over capacity, Weigh now; never a data-quality
+note; a person who may not read the water gets what their own card counts), read with no widget (`STATE_ONLY`: only the
+roll-up's sources, 46 statements at TW-16 against 53 with the unit's Big template: the roll-up's own reads are the cost,
+and the whole page with the drawer open has a tested budget too, REVIEW-FINAL-5 F5-3) and saying "The alerts could not be read." when the read
+fails, never nothing and never an error page (F4-3). So the count on the card is the alerts the drawer the card's "N more
+alerts" opens names (REVIEW-FINAL-3 F3-2), each its parameter, the value past the bound, its point and the bound; a value measured
+only at another point names that point in sight, on the card's water rows too (REVIEW-FINAL-3 F3-8). The same rule
+colours the twin beside a tile's label (the O₂ % beside the mg/L) and the Production units list in both looks
+(`_water_face.html`, `farm/stock/units_next.py value_cell`): its own colour, the deciding value said under it
+(REVIEW-FINAL-3 F3-3), wrapping in the figure's column and without its point (the classic cell's title has it; the
+drawer and the reason name it), so the list never scrolls sideways for it (REVIEW-FINAL-4 F4-1); the drawer's water row
+heads wrap so their values stay in sight (F4-2). A tile's label never cuts the parameter's name: what does not fit beside
+it gives way whole, the other unit first, then "old" (F4-5); but an other unit that carries the tile's alert (the oxygen
+judged through its saturation) never gives way, "old" does first (REVIEW-FINAL-5 F5-1), and a tile bound to another
+point says the point after the name, cut first (F5-2). The new look's units list says its "worst" line in the decided
+status's tone (F5-6). The value's own judgement is the one worst_fresh made before the deciding value overwrote it
+(`Reading.own_judged`, F3-4), so the oxygen's other unit and "cannot be evaluated" read the same. **Computed for the unit,
 measured at the point** (owner, 2026-11-08): a unit's middle point shows the unit's status (`PointWater.status`), and
 the card names the point that drove it ("Carbon dioxide (mg/L free CO₂) (T-01 › East side outlet): Critical"); a count
 of critical sampling points (the water page, the overview tile) counts what was measured at each point
@@ -4985,8 +5333,8 @@ the device.
   `drop_chunks`, a job or a person deleting readings by age with DELETE, nor a host cron or `pg_cron` doing either,
   and it knows the daily job by its name. **Readings refused as too old are loud**: the heartbeat fails on any in
   its last hour (`manage.py sensors_storage --too-old 60`, naming the device and topic and how many different
-  messages), and the device's clock alarm says it ("Messages older than the late limit (60 days) are refused and kept
-  as dead letters: the device clock is behind, or an old backlog is being replayed", also on the device list),
+  messages; on a monitor check of its own when one is set, docs/ops/monitoring.md), and the device's clock alarm says
+  it ("Messages older than the late limit (60 days) are refused and kept as dead letters: the device clock is behind, or an old backlog is being replayed", also on the device list),
   measured from the dead letters received within the device's freshness (`sensors/clock.py`, an index range: the
   alarm pass reads it every round, and the letters are kept forever) where no good value measures the clock: a clock
   reset to an old date gets every message refused. A skew measured from good values is kept: a right clock replaying
@@ -5823,10 +6171,14 @@ The rules the platform owner (the customer the platform is given to) sets for th
   growth is walked (Operations › Harvest › Production plans); a target not reached within them is said as not reached.
   `core.platform.plan_horizon_days()` is its one reader.
 - **Feed plan** (Operations › Feeding › Feed plan): the days a batch is fed on after its target weight is reached (0 to
-  365, 10), the days a batch without a target is counted over (1 to 3650, 90; never past the production plans'
-  horizon), how many days before an order-by day the plan warns (0 to 365, 7), and how many days before the stock runs
+  365, 10), the days a batch without a target is counted over (1 to 3650, 90; today the first, never past the
+  production plans' horizon), how many days before an order-by day the plan warns (0 to 365, 7), and how many days before the stock runs
   out a delivery should arrive (0 to 365, 2; the owner's answer to the feed plan's REVIEW-1).
   `core.platform.feed_plan_rules()` is their one reader.
+- **Default temperature for rations (°C)**, 0 to 40, 10.0 until the owner sets another (the owner, 2026-12-01): what a
+  ration is read at where no temperature is measured, no temperature profile is in force and the species has no optimum
+  temperature of its own (Species › Stocking); feed recorded above such a ration still counts as growth.
+  `core.platform.ration_default_temperature_c()` is its one reader, through `farm/feeding/read.py` `policy`.
 - **Days planned in one go on the shift schedule**, 1 to 5000, 500 until the owner sets another (the review of the HR
   branch, N-5): how many cells one paint of the week's grid may plan (`core.platform.plan_batch_cells`, asked by
   `hr.services.plan_shifts`); more is refused with the reason. It bounds what one request may ask of the server.
@@ -6747,6 +7099,10 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   band's buttons, "2 / 3"; it opens on the page of the worst card), laid out again after a poll or a resize. It sets
   custom properties and attributes on the grid through the CSSOM (`--cols`, `--rows`, `--mh`, `data-page`),
   never on a card. A wall of cards that flow is left alone.
+- `chartframe.ts` the new look's Big card on a phone: its Deffeyes chart keeps the width at which its labels stand apart
+  and scrolls sideways in its own frame (`.monitor-chart[tabindex]`); this scrolls each such frame so the water's mark
+  stands in its middle, once per frame the server drew (on the first paint and after a poll's `poll:merged`), never
+  again on one the person scrolled; `centred` is the arithmetic (`chartframe.test.ts`).
 - `windows.ts` movable, non-modal windows (the monitoring cards' Deffeyes chart) and the full-screen button
   of a wall: `<button data-window="<url>" data-window-title>` opens the fragment in a `section[role=dialog]`
   made from the server-rendered `#monitor-window-template` (templates/monitoring/_windows.html, in the
@@ -7140,13 +7496,40 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   box, the withdrawal guard's question and a refused save (422, the reasons on their fields) are the form's. A weighing's
   estimate is drawn again as it is typed: the island posts a draft (`_draft`) and the view draws the page again with the
   estimate, saving nothing; the changed field has the focus again (`focus`, the draft marker's value when it names a
-  field, for every record form). No draft starts while a press is on its way (`ServerForm`, `sendDraft`): a submit
-  button pressed (pointerdown, before the focus leaves the field) or Enter in a field marks the form, and the press is
-  sent with what was typed, never raced by a draft (Gecko refuses a second submission while the first loads; held by the
-  browser tests in Chrome and in Firefox). While a draft loads only the body's controls take no typing, never a submit
-  button or Cancel, the submit stays on, and a polite status line says "Updating…" (a dialog's `updating`); they open
-  again only when no draft load is pending: a page back from history, or Esc, which stops the load first. Esc also stops
-  a save, so a stopped save is not busy for good. The classic dialog stays for an X-Modal request, where the
+  field, for every record form). No draft starts while a press is on its way (`ServerForm`, `sendDraft`): the primary
+  button or a finger pressed on a submit button (pointerdown, before the focus leaves the field) or Enter in a field
+  (not while composing) marks the form until the press's own click (a tap's comes after the touch ends) or Enter's keyup,
+  with fallbacks (a pointer cancelled, a pointer released with no click within 300 ms, an Enter with no keyup within a
+  second); a draft held meanwhile is sent only if the press sent nothing. A Save pressed while a draft started earlier is
+  still loading wins too: its submit takes the draft's marker away, and Chrome and Firefox both send the save (the
+  browser test's server answers a draft two seconds late). Review 3's premise, that Gecko refuses a second submission
+  while the first loads, did not show in Firefox as Playwright drives it (WebDriver BiDi), so the press mark is hardening
+  that keeps a press from racing a draft in any engine, not a fix of a measured Firefox loss. While a draft loads only the
+  body's controls take no typing, never a submit button or Cancel, the submit stays on, and a polite status line after
+  the buttons says "Updating…" (a dialog's `updating`); they open again only when no draft load is pending: a page back
+  from history, or Esc, which stops the load first. Esc also stops a save; then an alert says it may already be recorded
+  and to check the list before saving again (`stopped`: a dialog's, a record page's, and through `FormWords` every form
+  of the page's panels). A create's one-time token (the dialogs' `token`) records a second sending once, and the second
+  sending is told what happened (`core.already`, one answer for every create service that raises `AlreadyRecorded`, and
+  for an experiment's copy): the view sends its forms inside `already.sending`, which keeps what they held with the
+  record's key (`EntryKey.sent`: people's words, a name or a note, only as a digest of the module's own; codes and
+  numbers as typed; a round's sample its own row; masked in the database viewer; cleared after `ENTRY_KEY_SENT_DAYS`,
+  30, by the daily `clear_kept_sendings`); the same values again say "Already recorded; nothing more was saved", other
+  values (a weight corrected before Save was pressed again) a warning that names the recorded values and that the change
+  was NOT saved, a record voided since that it was; each links to the record as recorded (`core:recorded`, for whoever may
+  record such records: its void for whoever may void it, who to ask for anyone else). A card template's copy button sent
+  again says the first press made the copy. A leave decided already says so, never a bare 403
+  (`hr.services.AlreadyDecided`). An edit crossed by the person's own earlier save (one they stopped after it reached the
+  server) is recognised when every change since its form's version is theirs (the activity log), and the form itself
+  says whether this sending holds what is stored: then "Already saved", else their earlier save was recorded and this one
+  was not; someone else's change in between is someone else's (`UpdateView.crossed`, `resent_unchanged`,
+  `own_changes_since`). The browser tests type and press as people do (typed keys, not a script's value; held
+  150 ms, dragged off the button, a tap in a phone's order, Esc while a draft really loads), in Chrome and in Firefox,
+  where the harness first proves it drafts (Playwright's fill sets a value by script there, which Gecko never takes for
+  the person's change, so a filled field sent no draft and the Firefox tests could not fail). The gate's edges (the press
+  mark, a held draft sent, a pointer cancelled, Enter's keyup and its one-second fallback, an Enter that composes, the
+  primary button, a new press not ended by an old fallback, `window.stop()`, the 300 ms of a released pointer) are each
+  pinned by a mutation that turns its subtest red. The classic dialog stays for an X-Modal request, where the
   dialog has no form (a unit without fish to record, an experiment no longer a draft), and for a form or rows with a
   widget the island does not draw (one check in `core.dialogs.page`, before any builder). In the new look no link opens the classic dialog:
   `frontend/components.ts` does not set it up at all when the page is `data-ui="next"`, so a classic `data-modal` link
@@ -7859,8 +8242,9 @@ runs the server:
 | `/operations/water/void/<id>/` | Voids a water sample |
 | `/operations/harvests/` | Operations › Harvest › Harvested: every harvest, the book against the scale, totals per batch and site |
 | `/operations/harvest-plan/` | Operations › Harvest › Harvest plan: planned harvests and transports; `?unit=<id>` one unit's |
-| `/operations/production-plans/` | Operations › Harvest › Production plans: the target weight per batch in stock |
-| `/operations/production-plans/growth/<unit>/<batch>/` | A batch's growth plan: `?from=<day>` from a measured point, `?format=csv` every day as a file |
+| `/operations/production-plans/` | Operations › Harvest › Production plans: the target weight per batch in stock; `?unit=<id>`, `?batch=<id>` filter it |
+| `/operations/production-plans/growth/<unit>/<batch>/` | A batch's growth plan, drawn and as tables: `?from=<day>` from a measured point, `?format=csv` every day as a file |
+| `/operations/production-plans/batch/` | A batch's plan over every unit it is in (`?batch=<id>`): growth, target day, feed to the target by feed product |
 | `/weight-sources/` | Setup › Reference data › Weight sources: how an average weight was measured |
 | `/operations/feeding/temperature-profiles/` | Operations › Feeding › Temperature profiles: the water temperature over the fish's weight, per species |
 | `/operations/feeding/profile-assignments/` | Operations › Feeding › Profile assignments: which profile applies to which fish from which day |
@@ -8024,6 +8408,8 @@ under the wrong kind, fails.
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
 | `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs (`deploy/web/jobs.sh`, the compose service `jobs`), every hour (the pages only read and say when it is behind) |
 | `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings) | The server's jobs, once a day |
+| `clear_kept_sendings` | core | product | Clears what create forms held (`entry_keys.sent`, core.already) for sendings older than `ENTRY_KEY_SENT_DAYS` (30); the keys stay | The server's jobs, once a day |
+| `ack_kept_loss` | sensors | product | Acknowledges the messages lost while only the ingest held them, up to its total now, by a named person with Connections: Edit (logged): the heartbeat's kept-loss check (or, without one, the heartbeat) fails and the Sensors overview's tile is critical until a loss is acknowledged; refused when nothing new was lost | An operator, once the gap in the readings is looked at (or the page the Sensors overview's tile leads to) |
 | `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); with `--too-old MINUTES` the devices whose messages were refused as too old lately (exit 1 when any); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
 | `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | The server's jobs, every minute; an operator after the sensors configuration changed (the broker reloads the files) |
 | `sensors_ingest_role` | sensors | product | Lets the ingest's database role sign in with the password in a file, or stops it | An operator, at set-up |
@@ -8199,8 +8585,9 @@ reads, stands at that moment for the class's data and every test of it). Otherwi
 record dated at most the correction window back, nothing in the future, a freshness) fail the test by the calendar:
 `sensors/tests/test_replay.py`, dated 10.10.2026 with a sample of the day before, failed from 10.11.2026 on (31 days).
 The dates stay as written and the clock is held, rather than the dates moved with the run's day, wherever the data is
-tied to its dates (seeded readings, whole hours, an address's `2026-10-10T00:05`). The database's own `now()` is not held,
-nor a model field's `default=timezone.now` (it keeps the real function it was given). Where the records must be made
+tied to its dates (seeded readings, whole hours, an address's `2026-10-10T00:05`). The database's own `now()` is not held.
+A model field's default is `core.models.now`, which reads the held clock when the row is made; a default of
+`timezone.now` kept the real function and is refused (`core.tests_company_clock`). Where the records must be made
 one after the other (the newest report, a history in order), `core.testing.StartedClock` starts the clock at `NOW` and
 lets it run on. Held so since the sweep below: the reports' tests (`reports.tests.helpers.ReportTestCase`, dated in
 October and November 2026: the deadline of a week's planned slaughter is expected from the day its plans' rows are
@@ -8218,6 +8605,13 @@ many connections as before" of that list at once and failed in a whole suite und
 runs alone; the worker had closed its connection every time. A test that asks the database whether a connection is
 gone asks for the clients' connections by their process id, those that were not there before, and waits for the
 answer with a bound; what the code under test has done itself (closed its connection) it asks of that connection.
+The same lag holds a closed session's locks: the alarm worker's takeover test probed the advisory lock with a session
+of its own, closed it and let the worker try at once, and the worker, whose ticks on the test's clock take no real
+time, found the lock still held by the probe for all of them (CI runs 45605660884, 46037386688, 46118443210). A session
+of a test that takes a lock lets it go with `pg_advisory_unlock` before it closes (`alarms.tests.test_worker.let_go`).
+And a test that drops a connection names it: the mail worker's "the database dropped the kept connection" dropped every
+other session of the database and expected to have dropped one, which counted any session still ending; it now drops
+the worker's own, by the process id the worker's connection reports on its own thread.
 
 **Nor on how fast another thread is.** The mail worker's tests (`core/tests_account_mail_worker.py`) wait for a
 thread, an event, a lock or the worker at rest. Each waits for that condition itself, up to one generous bound
@@ -8306,6 +8700,54 @@ every treatment on the company's day (Operations › Health). What holds the cla
   `local_today(unit)` for a site's records, `core.dates.company_today()` for what has no site; never
   `timezone.localdate()`, `date.today()` or `timezone.now().date()` (`core/tests_company_clock.py` refuses them in the
   code and, since this change, in the tests).
+
+**Nor a minute or a midnight that passes while it runs.** A test that reads the clock twice and expects the same answer
+holds the clock between the two. Two renders compared (a page in its two looks, the monitoring grid's first fill and a
+reload, byte for byte) say the minute they were made at, and a minute that rolled over between them made them differ
+(the calculator's report, 46117946195; the overview, 46062378753; the monitoring shell's two fills, 45288102267,
+46120383105, 46264519032): they are rendered and compared inside `core.testing.one_moment()`, and `unsaid` and
+`says_missing` refuse a clock that moves. A test that reads today in its set-up and lets the code read it again later
+(a dialog's warnings shown and then posted, a command that dates its records today) failed when a midnight passed in
+between: CI run 46321573773 ran its tests from 23:37 to 00:49 UTC, and the harvest dialogs' test
+(`farm.tests.test_harvest.AcknowledgementTests`) and the seed fix's (`farm.tests.test_fix_seed_size_mix`) each saw two
+days. Such a class keeps a clock of its own on which no midnight falls inside it (`core.testing.NoMidnightInside`, in
+front of its TestCase or its base: the run's clock, moved just past a midnight of UTC, of the company or of a zone
+the tests put a site on (`core.testing.TEST_ZONES`, held to every zone a test module names) that comes within an hour
+of the class's start, running on at real speed; the code's clock is never behind the database's). On it
+are the bases whose classes do so by the dozen: the farm's `StockTestCase` (stocking, feeding, harvest, health,
+withdrawals, production plans, and the experiments built on it), `WaterTestCase`, the tasks', the store's, and the
+classes found one by one (`core.tests_rev.StockTrackingTests`, the experiments' two races at once). What that trades:
+such a class is out of reach of a run's clock (`TEST_CLOCK`, `TEST_MIDNIGHT`), so the midnight check guards against
+tests that fail by the hour they run at, not against the product reading the wrong day at midnight; that is what the
+explicit classes of `core/tests_day_boundary.py` (`at_bad_hours`, each held at the bad hours) and the product's own
+midnight tests are for: `farm/tests/test_midnight_edges.py` asks the probe-day closing, a withdrawal's end (the handling
+check and the registry), a meal dialog shown before midnight and saved after, and the production plan's today, a
+second before and a second after the company's midnight and a Los Angeles site's; `hr.tests.test_on_shift` asks who
+an alarm for the people on shift reaches across them; `experiments.tests.test_sealing_schema` the booking guard. A real midnight
+falls inside only the few tests running at that moment, so the class is held by a check that puts one inside every
+test: `TEST_MIDNIGHT=utc` or `=company scripts/test.sh` (`core.testing.midnight_between`) runs each test's class data
+and set-up just before the next midnight of that clock (crawling at a thousandth of real time, so records made one
+after the other keep their order) and its body just after it, at real speed. CI's `midnight` jobs run the suite (or the
+labels) so, once for UTC's midnight and once for the company's, in the nightly (it counts in its green nights) and
+by hand with the input `midnight` (`gh workflow run ci.yml -f midnight=true`), never on a push or every dispatch: its two
+legs are about 2.7 runner-hours a run (REVIEW-1 T1-5); a test that fails there fails that run. A class with a clock of
+its own (FrozenClock, StartedClock, NoMidnightInside, a test's own patch) holds it over this one. What the check found
+that was not a class reading today twice was closed at its
+cause: a row the code judges on the database's clock (the alarm worker's row against `Now()`, a team member's or a
+share's window in `experiments.sealing.live`, what a worker in a process of its own reads) is written by the tests on
+that clock (`core.testing.database_now`, statement time, as Django's `Now()`); a share starts at the database's clock
+(`db_default=Now()`, experiments 0009), the clock its window is judged on, where the service had read the code's;
+three fields whose default was `timezone.now` (the account mail's `alive_at`, the read log's `at`, a message's
+`created_at`) kept the real clock while
+the code that reads them read the code's, and default to `core.models.now` (core 0023, messaging 0002; the same moment
+in production; `core.tests_company_clock` refuses the old default); and a worker's failed subtest always reaches the
+run (`config.test_runner.SubtestsKeptResult`): Django pickles a test leaving out what cannot be pickled only while it
+runs, and a test that kept a lambda on `self` made a whole worker's results unsendable, the run ending on
+`MaybeEncodingError` with its failures unsaid. A test stops its own patches, never all of them: `mock.patch.stopall()`
+in one test also stopped the run's clock, and that worker went on without its midnight (`core.tests_company_clock`
+refuses it). Two tests are left out of the check, each by its exact id and with why
+(`core.testing.MIDNIGHT_EXEMPT`, which may only shrink: `MIDNIGHT_EXEMPT_MOST`): the two that run makemigrations, which
+reads migration files that name `django.utils.timezone.now` as a value, under the check a mock it cannot deconstruct.
 
 ## CI and dependency updates
 

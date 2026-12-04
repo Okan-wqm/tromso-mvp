@@ -7,6 +7,8 @@ read, so a rule that depends on one cannot read it its own way.
 - `plan_horizon_days()`: how many days ahead a production plan walks a batch's growth;
 - `feed_plan_rules()`: the feed plan's margin after a target, its days for a batch without a target, its warning days and
   its order margin (inventory/feed_plan.py);
+- `ration_default_temperature_c()`: the temperature a ration is read at without a measured one, a profile or the
+  species' optimum;
 - `clock_tolerance_seconds()`: how far ahead a water value may be stamped and still count as fresh;
 - `plan_batch_cells()`: how many days of the shift schedule one paint may plan (hr.services.plan_shifts);
 - `second_approval_required(kind)`: whether an acknowledgement of that kind waits for a second person (the kinds are
@@ -80,6 +82,10 @@ def feed_plan_rules():
     row = current()
     return (row.feed_plan_margin_days, row.feed_plan_default_days, row.feed_plan_warning_days,
             row.feed_plan_order_margin_days)
+def ration_default_temperature_c():
+    """The temperature (°C) a ration is read at without a measured one, a temperature profile or the species' optimum
+    (farm/feeding/ration.py StandIn; the owner, 2026-12-01)."""
+    return current().ration_default_temperature_c
 
 
 def degree_day_rules():

@@ -114,14 +114,23 @@ def _report_tabs():
 
 def _meal():
     """The meal board's table with the seeded farm's longest lines: a trial's placement chip, an estimate to weigh
-    soon and an incomplete one, a temperature read through a loop and stale, a line whose ration cannot be worked out."""
+    soon and an incomplete one, a temperature read through a loop and stale, a line whose ration cannot be worked out,
+    a ration read at a temperature profile with a long name, and one read at a stand-in with its warning (no temperature
+    measured, a profile in force without points: farm/feeding/ration.py Basis.temperature_said, stand_in_note)."""
     department = N(name='Hatchery hall A', site=N(name='Bergen Hatchery'))
     feed = N(code='SGR-3', pellet_size_mm=Decimal('3'))
     band = N(min_weight_g=Decimal('0'), max_weight_g=Decimal('100'), feed=feed)
     sfr = N(value=Decimal('1.56'), interpolated=False)
 
-    def basis(protocol='Salmon smolt RAS, standard', missing=''):
-        return N(protocol=N(name=protocol), scope='batch', band=band, fcr=Decimal('1.00'), sfr=sfr, missing=missing)
+    profile = 'Hatchery hall A, winter grow-out'
+
+    def basis(protocol='Salmon smolt RAS, standard', missing='', stand_in=False):
+        said = (f'at 10.0 °C, default setting; the temperature profile {profile} has no points' if stand_in else
+                f'at 11.6 °C, temperature profile {profile}')
+        note = (f'no temperature measured: ration at 10.0 °C, the default setting — record a temperature; the '
+                f'temperature profile {profile} has no points') if stand_in else ''
+        return N(protocol=N(name=protocol), scope='batch', band=band, fcr=Decimal('1.00'), sfr=sfr, missing=missing,
+                 temperature_said=said, stand_in_note=note)
 
     def share(next_kg, fish=15830, blind=0, end=None):
         return N(fish=fish, biomass_kg=Decimal('1048.3'), end_g=Decimal('66.2'), measured_g=Decimal('66.0'),
@@ -147,10 +156,10 @@ def _meal():
          'lines': [line('B-2026-001', share(None, fish=1000, end=basis(missing='outside_table')),
                         why='13.1 °C is outside this table (8.0–12.0 °C).')]},
         {'unit': N(code='RT-01', production_department=N(name='Research hall', site=N(name='Bergen Hatchery'))),
-         'day': day, 'temperature': temperature, 'record_url': '#', 'water_url': '#',
+         'day': day, 'temperature': temperature, 'record_url': '#', 'water_url': '#', 'stand_in': True,
          'placements': [N(url='#', title='Experiment E-2026-002', label='E-2026-002 · EPA+DHA 1.0 %, low density · R1')],
          'lines': [line('B-2026-003', share(Decimal('0.025'), fish=100,
-                                            end=basis('R&D diet trial – EPA+DHA 1.0 %, low density')))]},
+                                            end=basis('R&D diet trial – EPA+DHA 1.0 %, low density', stand_in=True)))]},
     ]
     return render_to_string('farm/_meal_board_table.html', {'rows': rows})
 
@@ -373,11 +382,20 @@ def _shell_next():
         return page.render(context)
 
 
+def _alarm_watch():
+    """The alarms' notices as the monitoring wall prints them (templates/alarms/_watch.html with `live` and `sent_note`,
+    the tag {% alarm_watch %}'s template): nothing is checked (no worker has run) and nothing is sent (no transport),
+    the two notices a wall shows at once. frontend/test/wall.browser.test.ts sets them above the wall in both looks."""
+    watch = N(checked=False, reason='never', since=None, last_pass_at=None, failed_steps='', row=None)
+    return render_to_string('alarms/_watch.html', {'watch': watch, 'promise': False, 'sent_note': True,
+                                                   'connected': False, 'live': True, 'poll_seconds': 30})
+
+
 PAGES = {'meal': _meal, 'stock': _stock, 'water': _water, 'card-en': lambda: _card('en'), 'card-nb': lambda: _card('nb'),
          'matrix': _matrix, 'approve': _approve, 'tabs': _tabs, 'report-tabs': _report_tabs, 'overview': _overview,
          'wall-small-en': lambda: _wall('en'), 'wall-small-tr': lambda: _wall('tr'),
          'dock-big-tr': lambda: _wall('tr', pane='HA-R02'), 'shell-next': _shell_next,
-         'strip-units': _strip, 'strip-split': lambda: _strip(alarms=1)}
+         'strip-units': _strip, 'strip-split': lambda: _strip(alarms=1), 'alarm-watch': _alarm_watch}
 
 
 def rendered():

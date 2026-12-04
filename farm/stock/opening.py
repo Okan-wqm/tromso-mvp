@@ -8,7 +8,7 @@ from django.db.models import Prefetch
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
-from core import dialogs, navigation
+from core import already, dialogs, navigation
 from core.crud import done, render_page
 from core.ui import is_next
 
@@ -96,9 +96,10 @@ def opening_balance_create(request):
         lines = _lines(form, rows)
         if lines is not None:
             try:
-                operation = form.save(request.user, lines)
-            except AlreadyRecorded:
-                return done(request, back)
+                with already.sending(form, rows):
+                    operation = form.save(request.user, lines)
+            except AlreadyRecorded as recorded:
+                return already.answer(request, recorded, form, rows, back=back, shown_at='farm:stock_void')
             except ValidationError as error:
                 form.add_service_error(error)
             else:

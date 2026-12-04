@@ -15,7 +15,7 @@ from core import listprops as L
 from farm.templatetags.feeding import fcr, fed_on
 from farm.templatetags.health import harvest_from
 from farm.templatetags.stock import density, fish, grams, join_codes, kilos, percent
-from farm.templatetags.water import reading_figure, sample_clock, source, status_label
+from farm.templatetags.water import decided, reading_figure, sample_clock, source, status_label
 from farm.water.evaluate import Status
 
 FCR_SAID = ('Biological feed conversion ratio: the feed given per kg of growth, dead fish credited, from stocking to the '
@@ -84,8 +84,18 @@ def value_cell(reading, latest=True, whole=False):
         sub.append(f"{said['origin']} · {said['age']}")
     if reading.old_alert:
         sub.insert(0, was_said(reading))
-    tone = VALUE_CHIP.get(reading.status)
-    return L.cell(chip=L.chip(tone, figure), sub=sub, more=more) if tone else L.cell(figure, sub=sub, more=more)
+    # (a value whose status another fresh value decided keeps its own tone and says that value: the monitoring cards' and
+    # the drawer's one rule, farm/templatetags/water.py decided; REVIEW-FINAL-3 F3-3), its point left to the drawer and
+    # the reason, which name it, so a long point name never makes the row tall (REVIEW-FINAL-4 F4-7)
+    seen = decided(reading)
+    alert = None
+    if seen is not None:
+        # (in the decided status's tone, as the classic list's line: REVIEW-FINAL-5 F5-6)
+        alert = L.chip(VALUE_CHIP.get(seen.status, 'neutral'),
+                       _('worst %(value)s · %(source)s') % {'value': seen.figure, 'source': seen.source})
+    tone = VALUE_CHIP.get(seen.own if seen is not None else reading.status)
+    return (L.cell(chip=L.chip(tone, figure), sub=sub, more=more, alert=alert) if tone
+            else L.cell(figure, sub=sub, more=more, alert=alert))
 
 
 def unit_cell(row):

@@ -317,8 +317,9 @@ class RegistryCoverageTests(LoopTestCase):
 class ScopeVersionSourceTests(HarvestInsideTestCase):
     def test_the_scope_version_has_one_source(self):
         from reports import compute
-        from reports.compute import lice, slaughter
+        from reports.compute import biomass, lice, slaughter
         self.assertEqual(compute.SCOPE_VERSIONS, {'sea_lice': lice.SCOPE_VERSION,
-                                                  'slaughter_planned': slaughter.SCOPE_VERSION})
-        for module in (lice, slaughter):
+                                                  'slaughter_planned': slaughter.SCOPE_VERSION,
+                                                  'biomass': biomass.SCOPE_VERSION})
+        for module in (lice, slaughter, biomass):
             self.assertEqual(inspect.signature(module.scope).parameters['version'].default, module.SCOPE_VERSION)

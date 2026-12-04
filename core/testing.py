@@ -3,9 +3,8 @@ from today (a record dated at most the correction window back, nothing in the fu
 it, or pass it, by the calendar. `FrozenClock` holds the clock the code reads at one moment for a test class's whole
 life, its class data included. That clock is `django.utils.timezone.now`: the code's days and moments come from it
 (core.dates, farm.stock.dates; core/tests_company_clock.py refuses `date.today()` and the like). Not held: the
-database's own clock (`now()` in SQL), and a model field's `default=timezone.now`, which keeps the real function it was
-given when the model was read (core.AccountMail.alive_at, messaging's created_at): a row made without a value for it
-carries the real moment.
+database's own clock (`now()` in SQL). A model field's default names `core.models.now`, which reads this clock when the
+row is made (a default of `timezone.now` kept the real function and is refused, core/tests_company_clock.py).
 
 Nor must a test read the hour it runs at. The server's day (UTC) and the company's (settings.COMPANY_TIME_ZONE, Oslo)
 differ for an hour or two before every UTC midnight, and a site on a third zone differs for longer: a test that says
@@ -72,6 +71,58 @@ class StartedClock(FrozenClock):
     RUNS_ON = True
 
 
+# The time zones the tests put a site, a person or a clock on, beside UTC and the company's: NoMidnightInside keeps clear
+# of each one's midnight. core.tests_testing holds it to every zone named in a test module, so a new one cannot slip by.
+TEST_ZONES = ('America/Halifax', 'America/Los_Angeles', 'America/New_York', 'Asia/Kolkata', 'Asia/Tokyo',
+              'Europe/Istanbul', 'Europe/London', 'Pacific/Auckland', 'Pacific/Kiritimati', 'Pacific/Pago_Pago')
+
+
+class NoMidnightInside:
+    """Mixed in before the TestCase (or into a base of many): for a class whose set-up reads today and whose tests let the
+    code read it again (a dialog shown, then posted; a command that dates its records today; a stocking dated today and
+    the day's figures). On the real clock a midnight that fell between the two gave them two days (CI run 46321573773).
+    The class's clock is the run's, unless a midnight of UTC, of the company or of a zone the tests put a site on
+    (TEST_ZONES: a third zone's midnight fell inside the nightly's hours, REVIEW-1 T1-4) comes within MARGIN of the
+    class's start: then it starts just after that midnight (and the next, while another follows within MARGIN) and runs
+    on from there. So no midnight falls inside a class (none
+    runs for an hour), whenever it runs, and the code's clock is never behind the database's; the midnight check
+    (TEST_MIDNIGHT) leaves such a class on this clock. A class of it that holds a clock of its own (FrozenClock,
+    StartedClock) keeps that one."""
+    MARGIN_MINUTES = 60
+
+    @classmethod
+    def clear_of_midnight(cls, moment):
+        """`moment`, or just after the midnight of UTC, of the company or of a zone of TEST_ZONES that comes within MARGIN
+        of it (and past the next, while one follows within MARGIN)."""
+        from datetime import timedelta
+
+        from django.conf import settings
+        from zoneinfo import ZoneInfo
+        zones = [dt_timezone.utc, ZoneInfo(settings.COMPANY_TIME_ZONE), *(ZoneInfo(name) for name in TEST_ZONES)]
+        start, margin = moment, timedelta(minutes=cls.MARGIN_MINUTES)
+        moved = True
+        while moved:
+            moved = False
+            for zone in zones:
+                local = start.astimezone(zone)
+                midnight = datetime.combine(local.date() + timedelta(days=1), datetime.min.time(), tzinfo=zone)
+                if midnight - start < margin:
+                    start, moved = midnight.astimezone(dt_timezone.utc) + timedelta(seconds=1), True
+        return start
+
+    @classmethod
+    def setUpClass(cls):
+        if not issubclass(cls, FrozenClock):
+            from django.utils import timezone
+            # From the clock as the run gives it (the real one, or TEST_CLOCK's), and on at real speed, on a clock of
+            # the class's own: the midnight check's (TEST_MIDNIGHT) is not this class's.
+            start, began = cls.clear_of_midnight(timezone.now()), datetime.now(dt_timezone.utc)
+            clock = mock.patch(CLOCK, side_effect=lambda: start + (datetime.now(dt_timezone.utc) - began))
+            clock.start()
+            cls.addClassCleanup(clock.stop)
+        super().setUpClass()
+
+
 def at_bad_hours(namespace, *cases, moments=BAD_HOURS):
     """Puts into `namespace` (a test module's globals()) one class per test class of `cases` and moment of `moments`:
     the same tests with the clock held at that moment (`<Case>At<Moment>`). The cases are given as attributes of their
@@ -91,9 +142,9 @@ def run_clock(text=None):
     The database's clock stays the real one, so a test that compares the two fails in such a run: it is a way to look
     for tests that read the hour, the day or the year they run in, not a way to run the suite. What fails by the run's
     own making, and says nothing of the code: the tests of this module (they compare with the real clock), a test that
-    runs makemigrations (the clock is a mock where a migration names `timezone.now`), and the account mails' lease,
-    whose rows carry the real moment from their field's default (the module's docstring) while the sweep reads the
-    run's."""
+    runs makemigrations (the clock is a mock where a migration names `timezone.now`), and a test that writes a row the
+    product judges on the database's clock on the code's (core.testing.database_now is the way). The account mails'
+    lease no longer does: its rows' default is core.models.now, the run's clock (core 0023)."""
     text = os.environ.get('TEST_CLOCK', '') if text is None else text
     if not text:
         return None
@@ -104,6 +155,120 @@ def run_clock(text=None):
     clock = mock.patch(CLOCK, side_effect=lambda: start + (datetime.now(dt_timezone.utc) - began))
     clock.start()
     return clock
+
+
+# ---- A midnight inside every test ----------------------------------------------------------------------------------
+# The clocks a midnight is put inside every test of: UTC's (the server's) and the company's (settings.COMPANY_TIME_ZONE).
+MIDNIGHTS = ('utc', 'company')
+# The tests left out of a run with a midnight inside each, each with why: {test id or `module.Class`: reason}. Exact
+# names; the list may only shrink (core.tests_testing.MidnightTests holds it to MIDNIGHT_EXEMPT_MOST). A test that reads
+# today in its set-up and again in its body is not exempted: its class keeps a clock of its own (NoMidnightInside,
+# FrozenClock), which this clock never overrides; a row the code judges on the database's clock is written on it
+# (database_now).
+MAKEMIGRATIONS = ('runs makemigrations, which reads the migration files: they name django.utils.timezone.now as a '
+                  'field default, and under this check that name is the check\'s clock, a mock the autodetector cannot '
+                  'deconstruct (ValueError in deep_deconstruct). Not a clock the code reads.')
+MIDNIGHT_EXEMPT = {
+    'core.tests.DatabaseTests.test_the_migrations_match_the_models': MAKEMIGRATIONS,
+    'monitoring.tests.test_boards.MigrationTests.test_the_models_and_the_migration_agree': MAKEMIGRATIONS,
+}
+MIDNIGHT_EXEMPT_MOST = 2
+
+
+class MidnightClock:
+    """The clock of a run with a midnight inside every test (`TEST_MIDNIGHT`): before a test's body (its class's data, its
+    set-up) the clock reads just before the next midnight of `zone` after the run began, crawling (a thousandth of real
+    time, so records made one after the other keep their order and a minute of set-up stays under a midnight that is a
+    minute away for a thousand of them); in the body it reads just after that midnight and runs at real speed from
+    there. So every test whose set-up says "today" while its body lets the code say it again sees two days, at once and
+    every run, not only when a real midnight falls inside it (CI run 46321573773)."""
+    LEAD = 60                   # seconds before the midnight the crawl starts at
+
+    def __init__(self, zone, real=None):
+        from datetime import time as day_time, timedelta
+        self._real = real or (lambda: datetime.now(dt_timezone.utc))
+        local = self._real().astimezone(zone)
+        self.midnight = datetime.combine(local.date() + timedelta(days=1), day_time(0), tzinfo=zone)
+        self._spent = 0.0       # real seconds spent before bodies so far
+        self._since = self._real()
+        self._in_body = False
+
+    def now(self):
+        from datetime import timedelta
+        elapsed = (self._real() - self._since).total_seconds()
+        if self._in_body:
+            moment = self.midnight + timedelta(seconds=1 + elapsed)
+        else:
+            moment = self.midnight - timedelta(seconds=self.LEAD - (self._spent + elapsed) / 1000)
+        return moment.astimezone(dt_timezone.utc)    # in UTC, as Django's own: code may read its fields (hour, date)
+
+    def body(self):
+        """A test's body begins: the clock goes past the midnight."""
+        if not self._in_body:
+            self._spent += (self._real() - self._since).total_seconds()
+            self._since, self._in_body = self._real(), True
+
+    def outside(self):
+        """A test's body has ended: the clock goes back before the midnight, where it crawled to."""
+        if self._in_body:
+            self._since, self._in_body = self._real(), False
+
+
+def midnight_between(which=None, again=False):
+    """`TEST_MIDNIGHT=utc` or `=company` (scripts/test.sh passes it on; CI runs the suite once with each): every test's
+    set-up runs just before a midnight of that clock and its body just after it (MidnightClock), in every worker; the
+    tests of MIDNIGHT_EXEMPT are skipped, with their reason. Returns a stop function, or None without one. A class with a
+    clock of its own (FrozenClock, StartedClock, NoMidnightInside, a test's own patch) holds it over this one. Not with
+    TEST_CLOCK. Once a process: a worker that finds it there already keeps that one, unless `again` (a test of this
+    function); installed twice, a worker's tests met two clocks (run 46441524117, core.tests_testing)."""
+    import unittest
+
+    from django.conf import settings
+    from zoneinfo import ZoneInfo
+    which = os.environ.get('TEST_MIDNIGHT', '') if which is None else which
+    if not which:
+        return None
+    if which not in MIDNIGHTS:
+        raise ValueError(f'TEST_MIDNIGHT {which!r}: one of {", ".join(MIDNIGHTS)}.')
+    if os.environ.get('TEST_CLOCK'):
+        raise ValueError('TEST_MIDNIGHT and TEST_CLOCK each set the run\'s clock: give one.')
+    if getattr(unittest.TestCase._callTestMethod, 'midnight', None) is not None and not again:
+        return None
+    clock_of = MidnightClock(ZoneInfo('UTC' if which == 'utc' else settings.COMPANY_TIME_ZONE))
+    clock = mock.patch(CLOCK, side_effect=clock_of.now)
+    clock.start()
+    original = unittest.TestCase._callTestMethod
+
+    def call(test, method):
+        cls = type(test)
+        reason = MIDNIGHT_EXEMPT.get(test.id()) or MIDNIGHT_EXEMPT.get(f'{cls.__module__}.{cls.__qualname__}')
+        if reason:
+            raise unittest.SkipTest(f'TEST_MIDNIGHT: {reason}')
+        clock_of.body()
+        try:
+            return original(test, method)
+        finally:
+            clock_of.outside()
+    call.midnight = clock_of
+    unittest.TestCase._callTestMethod = call
+
+    def stop():
+        unittest.TestCase._callTestMethod = original
+        clock.stop()
+    return stop
+
+
+def database_now(using=DEFAULT_DB_ALIAS):
+    """The database's own clock as the product's checks read it: `statement_timestamp()`, which Django's `Now()` is on
+    PostgreSQL (never `now()`, the transaction's start: a TestCase's transaction starts at its class's first query, so a
+    row written "N s ago" on it would be N s plus the class's age old when the product reads it). For the moments a test
+    writes into rows the code judges on that clock and not on the code's: the alarm worker's row (alarms.watch, against
+    `Now()`), a team member's or a share's window (experiments.sealing.live, `Now()`), what a worker in a process of its
+    own reads. Written on the code's clock they were hours off it whenever the two differ (a held clock, the midnight
+    check: run 46418507969)."""
+    with connections[using].cursor() as cursor:
+        cursor.execute('SELECT statement_timestamp()')
+        return cursor.fetchone()[0]
 
 
 @contextmanager

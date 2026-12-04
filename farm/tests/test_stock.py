@@ -29,7 +29,7 @@ from .helpers import (
     OPENING_WAY_OUT, WINDOW_WAY_OUT, correction_window, make_facility, make_species, role, stock_fish,
 )
 from farm import withdrawal_gate
-from core.testing import delete_confirmed
+from core.testing import NoMidnightInside, delete_confirmed
 
 Status = Tank.Status
 
@@ -136,7 +136,11 @@ def make_unit(code, department, kind='tank', status=Status.PREPARING, **fields):
     return unit
 
 
-class StockTestCase(TestCase):
+class StockTestCase(NoMidnightInside, TestCase):
+    """The base of the farm's stock tests and of many beside them: its set-up reads today (`self.today`) and its tests
+    let the code read it again, so no midnight falls inside one of its classes (core.testing.NoMidnightInside; the
+    midnight check found its classes failing by the dozen, CI run 46441524117)."""
+
     def setUp(self):
         self.user = get_user_model().objects.create_user('ali', 'ali@example.com', 'eski-sifre-123')
         self.user.groups.add(role('Stock keeper', *STOCK_KEEPER))

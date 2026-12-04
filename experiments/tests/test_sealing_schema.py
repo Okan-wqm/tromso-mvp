@@ -1,13 +1,15 @@
 """The confidentiality schema, against stored rows: who may read an experiment (its audience, its team's windows, its
 shares), the whole-system bookings, the sealed cells, and what the database refuses whatever writes."""
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import Group
-from django.db import connection
+from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
 
+from core.testing import database_now
 from farm import withdrawal_gate
-from farm.models import System, Tank
+from farm.models import Site, System, Tank
 
 from ..models import Experiment, ExperimentShare, Member, ReplicateSystem, ReplicateUnit, SealedCell
 from . import ExperimentTestCase
@@ -84,7 +86,7 @@ class ShareTests(SchemaCase):
         share.refresh_from_db()
         self.assertEqual((share.experiment, share.user, share.group, share.part, share.reason, share.revoked_at,
                           share.created_by), (self.trial, self.user, None, 'water', 'Audit of the water', None, self.user))
-        self.assertTrue(share.is_live())
+        self.assertTrue(share.is_live(database_now()))
 
     def test_the_checks(self):
         role = Group.objects.create(name='Auditors')
@@ -93,10 +95,10 @@ class ShareTests(SchemaCase):
         self.refuses(self.share, user=None)                                      # nobody
         self.refuses(self.share, part='all')
         self.refuses(self.share, valid_from=later, valid_until=later)            # ends as it begins
-        self.refuses(self.share, valid_until=timezone.now() + timedelta(days=731))
+        self.refuses(self.share, valid_until=database_now() + timedelta(days=731))
         self.refuses(self.share, reason='')
         self.refuses(self.share, revoked_at=timezone.now())                      # revoked by nobody
-        self.share(valid_until=timezone.now() + timedelta(days=730))
+        self.share(valid_until=database_now() + timedelta(days=730))
 
     def test_one_live_share_a_part_a_grantee_and_a_revoked_one_frees_it(self):
         first = self.share()
@@ -150,9 +152,47 @@ class BookingTests(SchemaCase):
         free = System.objects.create(site=self.bergen, name='Free', code='FR')
         Tank.objects.filter(pk=self.tanks[4].pk).update(system=free)
 
+    def site_today(self):
+        """Today on the experiment's site's clock, at the database's moment: the day the guard judges a booking on."""
+        return database_now().astimezone(ZoneInfo(Site.objects.get(pk=self.bergen.pk).timezone)).date()
+
     def test_a_past_booking_frees_the_system(self):
-        self.booking(first=-30, last=-1)
+        today = self.site_today()
+        self.booking(first=(today - self.today).days - 30, last=(today - self.today).days - 1)
         Tank.objects.filter(pk=self.tanks[2].pk).update(system=None)
+
+    def test_a_booking_holds_its_system_to_the_end_of_its_last_day_on_its_sites_clock(self):
+        """REVIEW-1 T1-1: the guard (tank_system_booked, system_booked_from_today) judged a booking's last day on the
+        database's UTC date, where its days are the site's: after an Oslo site's midnight it still held a system whose
+        booking had ended (closed, wrongly), and on a site west of UTC it let tanks go on the booking's own last day (open:
+        the seal's cells then no longer match the tanks). Two sites whose day differs from UTC's at every hour of the day,
+        one or the other: Kiritimati (UTC+14, a day ahead from 10:00 UTC) and Pago Pago (UTC-11, a day behind until 11:00
+        UTC). On each, a booking whose last day is the site's today holds the system, and one that ended the site's
+        yesterday frees it."""
+        def on(zone):
+            with transaction.atomic():
+                Site.objects.filter(pk=self.bergen.pk).update(timezone=zone)
+                today = self.site_today()
+                offset = (today - self.today).days
+                booking = self.booking(first=offset - 30, last=offset)              # its last day is the site's today
+                self.refuses(Tank.objects.filter(pk=self.tanks[2].pk).update, system=None)
+                self.refuses(Tank.objects.filter(pk=self.tanks[4].pk).update, system=self.loop)
+                ReplicateSystem.objects.filter(pk=booking.pk).update(until_on=today - timedelta(days=1))
+                Tank.objects.filter(pk=self.tanks[2].pk).update(system=None)        # ended the site's yesterday: free
+                Tank.objects.filter(pk=self.tanks[4].pk).update(system=self.loop)
+                transaction.set_rollback(True)
+
+        for zone in ('Pacific/Kiritimati', 'Pacific/Pago_Pago'):
+            with self.subTest(zone=zone):
+                began = database_now().astimezone(ZoneInfo(zone)).date()
+                try:
+                    on(zone)
+                except (AssertionError, DatabaseError):
+                    # The site's day read in one statement and the guard's in the next: only the site's midnight
+                    # falling between them (milliseconds) makes them differ, and then the test is run once more.
+                    if database_now().astimezone(ZoneInfo(zone)).date() == began:
+                        raise
+                    on(zone)
 
 
 class CellTests(SchemaCase):

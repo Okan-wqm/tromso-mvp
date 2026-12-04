@@ -40,9 +40,14 @@ pub struct Envelope {
 /// A message kept from a broker session the broker discarded: the broker no longer has it, so its only copy is the
 /// ingest's. Counted in `Shared::stripped` from then until its batch is committed (`written`, in `Writer::applied`),
 /// wherever it is meanwhile (parked, queued, in a batch), so the clean stop's wait means "written"; dropped before that
-/// (a hard stop or a restart of its reader, a database failure, the writer dropping it as stale, a final batch not
-/// committed) it is counted lost (`Shared::kept_lost`, on /healthz and read by the heartbeat) and logged, never
-/// silently (REVIEW-impl-7 I7-1).
+/// (a reader aborted or restarted, a database failure, the writer dropping it as stale, a final batch not committed)
+/// it is counted lost (`Shared::kept_lost`, on /healthz and in the status rows, carried over restarts) and each loss
+/// event is said where it happens (`said_lost`; REVIEW-impl-7 I7-1, REVIEW-followups-1 F1-2). A process that dies
+/// (OOM, SIGKILL, a panic) runs no destructor: its kept messages are counted lost at the next start from the last
+/// status row's `kept_unwritten` (`db::status_counters`, F1-1), written with every commit (less that batch's own kept
+/// messages, which it stores: REVIEW-followups-2 F2-3) and every heartbeat. So the figure is as old as the last commit
+/// or heartbeat: a session discarded while a slow commit runs reaches it only after that commit, and a process killed
+/// in between loses that window's kept messages uncounted.
 pub struct Kept {
     shared: Option<Arc<Shared>>,
 }
@@ -77,6 +82,24 @@ impl Drop for Kept {
             }
         }
     }
+}
+
+/// Says, where they are dropped, how many kept messages one event loses (REVIEW-followups-1 F1-2): every loss event
+/// once, with its count in `kept_lost` (`Kept::drop` counts each one, and its own line is only a backstop). Nothing
+/// when `n` is 0.
+pub fn said_lost(n: usize, at: &str) {
+    if n > 0 {
+        tracing::error!(
+            kept_lost = n,
+            at,
+            "messages kept from a discarded broker session lost before they were written (their only copy): a gap in the readings"
+        );
+    }
+}
+
+/// The kept messages among `settle` and the rest of a batch not reached yet: what an early return of `isolate` loses.
+fn kept_left(settle: &Settle, rest: impl Iterator<Item = (Msg, Settle)>) -> usize {
+    usize::from(settle.kept.is_some()) + rest.filter(|(_, s)| s.kept.is_some()).count()
 }
 
 /// The default byte bound of the queue between readers and writer (`INGEST_QUEUE_BYTES`, 64 MiB).
@@ -266,6 +289,8 @@ pub async fn run(
         listen_client: None,
         counter_base: None,
         notices: None,
+        stale_kept: 0,
+        reported: std::collections::BTreeSet::new(),
     };
     loop {
         if *shutdown.borrow() {
@@ -333,8 +358,15 @@ struct Writer {
     listener: Option<tokio::task::JoinHandle<()>>,
     listen_client: Option<Client>,
     /// The status counters as the previous run left them (read once, at the first open).
-    counter_base: Option<(i64, i64)>,
+    counter_base: Option<db::Counters>,
+    /// Kept messages of an older generation dropped since the last were said (said once a burst: `say_stale`).
+    stale_kept: usize,
     notices: Option<mpsc::UnboundedReceiver<i64>>,
+    /// Every connection of an earlier configuration of this process: its status row goes on being written, not
+    /// connected, after it leaves the configuration, so the counters (a kept message lost with its reader as it
+    /// left) always reach the database, and the clean stop's last status too, even once no connection is left
+    /// (REVIEW-followups-5 F5-2).
+    reported: std::collections::BTreeSet<uuid::Uuid>,
 }
 
 fn now_s() -> i64 {
@@ -410,10 +442,19 @@ impl Writer {
         }
         self.committed = db::load_states(client, &cfg.channel_nos()).await.map_err(|e| format!("states: {e}"))?;
         if self.counter_base.is_none() {
-            self.counter_base = Some(db::status_counters(client).await.map_err(|e| format!("status counters: {e}"))?);
+            let counters = db::status_counters(client).await.map_err(|e| format!("status counters: {e}"))?;
+            if counters.unclean > 0 {
+                // REVIEW-followups-1 F1-1: the process before this one died (OOM, SIGKILL, a panic) with kept messages
+                // waiting; no destructor ran, so they were not counted then
+                tracing::error!(
+                    kept_lost = counters.unclean,
+                    "messages kept from a discarded broker session were lost in an unclean end of the ingest before this start (their only copy): a gap in the readings"
+                );
+            }
+            self.counter_base = Some(counters);
         }
         let cfg = Arc::new(cfg);
-        self.cfg = Some(cfg.clone());
+        self.adopt(cfg.clone());
         self.start_listener().await;
         self.shared.ready.store(true, Ordering::SeqCst);
         self.shared.last_db_ok.store(now_s(), Ordering::SeqCst);
@@ -484,6 +525,27 @@ impl Writer {
         self.notices = Some(rx);
     }
 
+    /// The status committed with a batch: its own kept messages (`kept`) are stored by that very transaction, so they
+    /// are not said waiting; a crash right after it then counts lost only those still unwritten (REVIEW-followups-2 F2-3).
+    fn status_committing(&self, kept: usize) -> Vec<Status> {
+        let kept = i64::try_from(kept).unwrap_or(i64::MAX);
+        let mut status = self.status(None);
+        for each in &mut status {
+            each.kept_unwritten = each.kept_unwritten.saturating_sub(kept).max(0);
+        }
+        status
+    }
+
+    /// The configuration this writer runs on from now; the connections of the one before stay reported (`reported`).
+    fn adopt(&mut self, cfg: Arc<Config>) {
+        if let Some(old) = &self.cfg {
+            self.reported.extend(old.connections.keys().copied());
+        }
+        self.cfg = Some(cfg);
+    }
+
+    /// A row per connection of the configuration, and per one that left it since this process started (not connected),
+    /// each with the process's counters.
     fn status(&self, connected_override: Option<bool>) -> Vec<Status> {
         let Some(cfg) = &self.cfg else { return Vec::new() };
         let map = match self.shared.connected.lock() {
@@ -491,20 +553,21 @@ impl Writer {
             Err(p) => p.into_inner().clone(),
         };
         let depth = i32::try_from(self.shared.queue_depth.load(Ordering::SeqCst)).unwrap_or(i32::MAX);
-        let base = self.counter_base.unwrap_or((0, 0));
-        cfg.connections
-            .keys()
+        let base = self.counter_base.unwrap_or_default();
+        let count = |n: &AtomicU64| i64::try_from(n.load(Ordering::SeqCst)).unwrap_or(i64::MAX);
+        let ids: std::collections::BTreeSet<uuid::Uuid> =
+            cfg.connections.keys().chain(self.reported.iter()).copied().collect();
+        ids.into_iter()
             .map(|id| Status {
-                connection_id: *id,
-                connected: connected_override.unwrap_or_else(|| map.get(id).copied().unwrap_or(false)),
+                connection_id: id,
+                connected: cfg.connections.contains_key(&id)
+                    && connected_override.unwrap_or_else(|| map.get(&id).copied().unwrap_or(false)),
                 queue_depth: depth.max(0),
                 version: self.settings.version.clone(),
-                qos0_dropped: base
-                    .0
-                    .saturating_add(i64::try_from(self.shared.qos0_dropped.load(Ordering::SeqCst)).unwrap_or(i64::MAX)),
-                poison_total: base
-                    .1
-                    .saturating_add(i64::try_from(self.shared.poison.load(Ordering::SeqCst)).unwrap_or(i64::MAX)),
+                qos0_dropped: base.qos0_dropped.saturating_add(count(&self.shared.qos0_dropped)),
+                poison_total: base.poison_total.saturating_add(count(&self.shared.poison)),
+                kept_unwritten: count(&self.shared.stripped),
+                kept_lost: base.kept_lost.saturating_add(count(&self.shared.kept_lost)),
             })
             .collect()
     }
@@ -529,6 +592,7 @@ impl Writer {
                 }
                 env = rx.recv() => match env {
                     Some(e) if e.generation == generation => {
+                        self.say_stale();
                         batch.push(e);
                         if deadline.is_none() {
                             deadline = Some(tokio::time::Instant::now() + Duration::from_millis(self.settings.batch_ms));
@@ -538,7 +602,14 @@ impl Writer {
                             if !self.flush(std::mem::take(&mut batch)).await { return Served::DbFailed; }
                         }
                     }
-                    Some(_) => { self.shared.discarded.fetch_add(1, Ordering::SeqCst); }
+                    Some(e) => {
+                        // an older generation's (a database failure since it was queued): dropped unacknowledged, the
+                        // broker redelivers it; a kept one is lost, said once the burst is over (REVIEW-followups-1 F1-2)
+                        self.shared.discarded.fetch_add(1, Ordering::SeqCst);
+                        self.stale_kept += usize::from(e.kept.is_some());
+                        drop(e);
+                        if rx.is_empty() { self.say_stale(); }
+                    }
                     None => {
                         // every reader is gone: commit what is here and wait for the shutdown
                         deadline = None;
@@ -624,7 +695,7 @@ impl Writer {
         }
         let cfg = Arc::new(cfg);
         tracing::info!(epoch = cfg.contract.config_epoch, channels = cfg.channel_nos().len(), "configuration reloaded");
-        self.cfg = Some(cfg.clone());
+        self.adopt(cfg.clone());
         self.emit(Event::ConfigChanged(cfg));
         true
     }
@@ -655,7 +726,7 @@ impl Writer {
         let started = std::time::Instant::now();
         let Some(cfg) = self.cfg.clone() else { return false };
         let out = pipeline::process(&cfg, &self.committed, &mut self.limiter, &batch.msgs);
-        let status = self.status(None);
+        let status = self.status_committing(batch.kept());
         let Some(client) = self.client.as_mut() else { return false };
         match db::write_batch(client, &out, &status).await {
             Ok(_) => {
@@ -669,6 +740,7 @@ impl Writer {
             }
             Err(e) => {
                 tracing::error!(error = %e, messages = batch.msgs.len(), "batch not committed: nothing acknowledged");
+                said_lost(batch.kept(), "a batch the database did not commit");
                 false
             }
         }
@@ -677,26 +749,39 @@ impl Writer {
     /// One message per transaction; a message the database refuses becomes a `bad_value` dead letter (its payload kept
     /// as evidence), is counted as poison and acknowledged, so it can never block the stream.
     async fn isolate(&mut self, cfg: &Arc<Config>, batch: Batch) -> bool {
-        let status = self.status(None);
-        for (msg, settle) in batch.msgs.into_iter().zip(batch.settles) {
+        let mut rest = batch.msgs.into_iter().zip(batch.settles);
+        while let Some((msg, settle)) = rest.next() {
+            let status = self.status_committing(usize::from(settle.kept.is_some()));
             let one = std::slice::from_ref(&msg);
             let out = pipeline::process(cfg, &self.committed, &mut self.limiter, one);
-            let Some(client) = self.client.as_mut() else { return false };
+            let Some(client) = self.client.as_mut() else {
+                said_lost(kept_left(&settle, rest.by_ref()), "a batch the database did not commit");
+                return false;
+            };
             match db::write_batch(client, &out, &status).await {
                 Ok(_) => self.applied(out, vec![settle]),
                 Err(e) if db::is_data_error(&e) => {
                     let poison = pipeline::poison(cfg, &msg);
+                    let mut settle = settle;
                     match db::write_batch(client, &poison, &status).await {
                         Ok(_) => {
                             tracing::error!(error = %e, topic = %msg.topic, "message refused by the database: dead-lettered as bad_value")
                         }
-                        Err(e2) if db::is_data_error(&e2) => tracing::error!(
-                            error = %e, dead_letter_error = %e2, topic = %msg.topic,
-                            sha256 = %pipeline::sha256_hex(&msg.payload),
-                            "message refused by the database and its dead letter too: acknowledged so it cannot block the stream"
-                        ),
+                        Err(e2) if db::is_data_error(&e2) => {
+                            tracing::error!(
+                                error = %e, dead_letter_error = %e2, topic = %msg.topic,
+                                sha256 = %pipeline::sha256_hex(&msg.payload),
+                                "message refused by the database and its dead letter too: acknowledged so it cannot block the stream"
+                            );
+                            // nothing of it is stored: a kept one (no broker has it) is lost, never counted written
+                            // (REVIEW-followups-1 F1-7)
+                            if settle.kept.take().is_some() {
+                                said_lost(1, "a message the database refused, its dead letter too");
+                            }
+                        }
                         Err(e2) => {
                             tracing::error!(error = %e2, "dead letter not committed: nothing acknowledged");
+                            said_lost(kept_left(&settle, rest.by_ref()), "a batch the database did not commit");
                             return false;
                         }
                     }
@@ -705,6 +790,7 @@ impl Writer {
                 }
                 Err(e) => {
                     tracing::error!(error = %e, "message not committed: nothing acknowledged");
+                    said_lost(kept_left(&settle, rest.by_ref()), "a batch the database did not commit");
                     return false;
                 }
             }
@@ -719,7 +805,7 @@ impl Writer {
         let g = self.shared.generation.fetch_add(1, Ordering::SeqCst) + 1;
         tracing::error!(
             generation = g,
-            "database failure: MQTT sessions restart after the database is back (broker redelivers)"
+            "database failure: MQTT sessions restart after the database is back; the broker redelivers what it still has, and the kept messages queued (no broker has them) are lost, each said where it is dropped"
         );
         self.client = None;
         self.committed.clear();
@@ -727,6 +813,11 @@ impl Writer {
             h.abort();
         }
         self.emit(Event::RedeliverRequired);
+    }
+
+    /// Says the kept messages of an older generation dropped since the last time (REVIEW-followups-1 F1-2).
+    fn say_stale(&mut self) {
+        said_lost(std::mem::take(&mut self.stale_kept), "queued before a database failure, of an older generation");
     }
 
     /// Shutdown: everything already queued is committed and then acknowledged; the status says disconnected.
@@ -739,23 +830,31 @@ impl Writer {
                 if batch.full(&self.settings) && committed {
                     committed = self.flush(std::mem::take(&mut batch)).await;
                 }
+            } else {
+                self.stale_kept += usize::from(e.kept.is_some());
             }
         }
+        self.say_stale();
         let (n, kept) = (batch.msgs.len(), batch.kept());
-        if !committed || !self.flush(batch).await {
-            if kept > 0 {
-                // REVIEW-impl-7 I7-1: no broker has these any more
-                tracing::error!(
-                    messages = n,
-                    kept,
-                    "final batch not committed: not acknowledged; the broker redelivers all but the kept ones, which are lost (their only copy)"
-                );
-            } else {
-                tracing::error!(messages = n, "final batch not committed: not acknowledged (the broker redelivers)");
-            }
+        if !committed {
+            // an earlier batch of the drain failed (said there): this one is not tried
+            tracing::error!(messages = n, "final batch not committed: not acknowledged (the broker redelivers)");
+            said_lost(kept, "the final batch, not committed");
+        } else if !self.flush(batch).await {
+            // its kept messages are said by the flush that failed
+            tracing::error!(messages = n, "final batch not committed: not acknowledged (the broker redelivers)");
+        }
+        // Kept messages still parked now are lost with the readers, which end after the writer (the stop moves no
+        // parked message): the last status counts them lost and none waiting, so neither the heartbeat nor the next
+        // start takes them for waiting ones (REVIEW-followups-1 F1-1). Their readers say them when they end.
+        let parked = i64::try_from(self.shared.stripped.load(Ordering::SeqCst)).unwrap_or(i64::MAX);
+        let mut last = self.status(Some(false));
+        for status in &mut last {
+            status.kept_lost = status.kept_lost.saturating_add(parked);
+            status.kept_unwritten = 0;
         }
         if let Some(client) = self.client.as_ref() {
-            if let Err(e) = db::write_status(client, &self.status(Some(false))).await {
+            if let Err(e) = db::write_status(client, &last).await {
                 tracing::warn!(error = %e, "final status not written");
             }
         }
@@ -822,6 +921,8 @@ mod tests {
             listen_client: None,
             counter_base: None,
             notices: None,
+            stale_kept: 0,
+            reported: std::collections::BTreeSet::new(),
         }
     }
 

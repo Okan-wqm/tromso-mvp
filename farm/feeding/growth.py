@@ -20,11 +20,14 @@ weight.
   a month (30 days, compounded: after 30 days exactly that share has died). Mortality lowers the count, never the
   average weight: the fish that die are taken to weigh the average.
 - `curve(...)`: the plan ahead, a day at a time, from today's estimate: every day's ration counts as given.
+- `curve_from_today(...)`: the same with today planned too, its first day: exactly what is left of today's ration, in
+  kg (the owner, 2026-11-30; projection.ShareDay.left_kg). The one rule of today's part of a plan; the production plan
+  and the feed plan read it.
 
 The arithmetic uses only the inputs' own number type and whole numbers, so exact types (Decimal, Fraction) stay exact:
 with no uneaten feed a step is feed ÷ FCR to the last digit."""
 from bisect import bisect_left
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from functools import lru_cache
@@ -246,3 +249,30 @@ def curve(start, weight_g, fish, target_g, horizon_days, terms_of, beyond_days=0
                             None if terms.fasting else terms.feed))
         fish = alive
     return ended(horizon=True)
+
+
+def curve_from_today(start, weight_g, fish, target_g, horizon_days, terms_of, today_kg, beyond_days=0):
+    """`curve` with `start` (today) planned too, its first day (the owner, 2026-11-30): `today_kg`, what is left of
+    today's ration (projection.ShareDay.left_kg: the meal board's calculated ration less the feed recorded today, which
+    grew `weight_g` already), is exactly today's feed; the days after it as
+    `curve` plans them, `horizon_days` days in all, today the first, and `beyond_days` past the target (`curve`'s).
+    Today's terms are read at `weight_g` (its FCR, uneaten share, feed, temperature); only its feed is what is left, so
+    the plan is `curve`'s own walk begun a day earlier. Today's expected mortality is counted whole, on top of the
+    deaths recorded today (at 1 % a month, 0.03 % of the fish). Fish at the target already are reached today and still
+    fed today, what is left of its ration (the feed plan never loses today's need; REVIEW-3 P3-3), and, with a margin,
+    the margin's days too."""
+
+    def terms_today(day, weight):
+        terms = terms_of(day, weight)
+        if day != start or isinstance(terms, Stop) or terms.fasting:
+            return terms
+        # the SFR that gives the fish now exactly what is left of today's ration (none when there are no fish to feed)
+        given = weight * fish
+        return replace(terms, sfr_pct=today_kg * 100000 / given if given else weight * 0)
+
+    yesterday = start - timedelta(days=1)
+    if target_g is not None and weight_g >= target_g:
+        fed_on = curve(yesterday, weight_g, fish, None, min(beyond_days + 1, horizon_days), terms_today)
+        return replace(fed_on, start=start, target_g=target_g, reached=start,
+                       horizon=fed_on.horizon and beyond_days + 1 > horizon_days)
+    return replace(curve(yesterday, weight_g, fish, target_g, horizon_days, terms_today, beyond_days), start=start)

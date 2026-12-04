@@ -438,12 +438,12 @@ heartbeat() {
   done
   echo "jobs health: $out"
   case "$out" in *"sensor_broker_sync: exit 1, at "*) ;; *) echo "FAIL: the failing job was not named"; exit 1 ;; esac
-  heartbeat_red "^FAIL  jobs: .*sensor_broker_sync: exit 1, at " "the failing job, by name"
+  heartbeat_red "^FAIL  jobs sensor_broker_sync: exit 1, at " "the failing job, by name"
   say "while it keeps failing, the container turns unhealthy (three looks of its health check, a minute apart)"
   for _ in $(seq 1 72); do [ "$(health farm-ci-jobs-1)" = unhealthy ] && break; sleep 5; done
   [ "$(health farm-ci-jobs-1)" = unhealthy ] || { echo "FAIL: jobs is $(health farm-ci-jobs-1), not unhealthy"; exit 1; }
   heartbeat_red "^FAIL  service jobs: running unhealthy" "the jobs service unhealthy"
-  grep -q "^FAIL  jobs: .*sensor_broker_sync: exit 1, at " "$T/heartbeat.out" \
+  grep -q "^FAIL  jobs sensor_broker_sync: exit 1, at " "$T/heartbeat.out" \
     || { echo "FAIL: the unhealthy jobs service was not said with its failing job"; exit 1; }
   say "the folder writable again: the next run passes, its marker goes, jobs is healthy, the heartbeat green"
   "${DC[@]}" exec -T jobs chmod "$mode" /broker-auth
@@ -516,7 +516,7 @@ EOF
       > "$T/heartbeat.out"; then
     cat "$T/heartbeat.out"; echo "FAIL: a run past the late limit was not said"; exit 1
   fi
-  grep FAIL "$T/heartbeat.out" | sed "s/^/expected: /"
+  grep "^FAIL  " "$T/heartbeat.out" | sed "s/^/expected: /"
   grep -q "^FAIL  timescaledb: .*job $job stack_job_runs: running, or cut off without a word, since " "$T/heartbeat.out" \
     || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat was red, but not for the long run"; exit 1; }
   psql_as postgres postgres_password "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity
@@ -536,9 +536,33 @@ EOF
     || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat red once the catch-up was gone"; exit 1; }
   grep "^ok    probe days: no catch-up under way$" "$T/heartbeat.out" \
     || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not say no catch-up is under way"; exit 1; }
-  # the ingest's counts, read from its /healthz inside its container (REVIEW-impl-7 I7-1): nothing kept, nothing lost
-  grep "^ok    ingest: no message kept from a discarded broker session unwritten, none lost$" "$T/heartbeat.out" \
-    || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not read the ingest's counts"; exit 1; }
+  # the ingest's kept messages, read from its status rows (REVIEW-impl-7 I7-1, REVIEW-followups-1 F1-1): none lost; the
+  # stack's ingest has no broker connection, so no status row: said as no status, never as nothing waiting
+  # (REVIEW-followups-3 F3-4; its FAIL lines are run on canned answers by core/tests_heartbeat.py)
+  grep "^ok    kept loss: no message kept from a discarded broker session lost (0 since the installation)$" \
+    "$T/heartbeat.out" || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not read the ingest's counts"; exit 1; }
+  grep "^ok    kept waiting: no status of the ingest yet$" "$T/heartbeat.out" \
+    || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not say the ingest has no status yet"; exit 1; }
+  say "the kept messages waiting, read from status rows the ingest's role writes: waiting, unknown when old, none"
+  kept_waiting "now()" 3 "^ok    kept waiting: WARNING 3 messages kept from a discarded broker session wait to be written "
+  kept_waiting "now() - interval '5 minutes'" 3 \
+    "^ok    kept waiting: WARNING the ingest's status is 3[0-9][0-9] s old (status unknown; 3 waited then): do not stop "
+  kept_waiting "now()" 0 "^ok    kept waiting: no kept message waiting to be written$"
+  # a status left behind by a connection switched off (REVIEW-followups-4 F4-6): past an hour, none waiting at its last,
+  # the warning ends
+  kept_waiting "now() - interval '2 hours'" 0 \
+    "^ok    kept waiting: no status from the ingest for 1[12][0-9] min, none waiting at its last: no connection reports, "
+  psql_as balik_owner db_owner_password "DELETE FROM sensors_ingest_status
+    WHERE connection_id = '00000000-0000-4000-8000-00000000c1e7'" > /dev/null
+}
+
+kept_waiting() {  # kept_waiting HEARTBEAT_AT WAITING LINE: one status row so, then the heartbeat green and saying LINE
+  psql_as sensors_ingest db_ingest_password "INSERT INTO sensors_ingest_status (connection_id, heartbeat_at,
+      kept_unwritten) VALUES ('00000000-0000-4000-8000-00000000c1e7', $1, $2) ON CONFLICT (connection_id)
+      DO UPDATE SET heartbeat_at = EXCLUDED.heartbeat_at, kept_unwritten = EXCLUDED.kept_unwritten" > /dev/null
+  COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh > "$T/heartbeat.out" \
+    || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat red for kept messages waiting"; exit 1; }
+  grep "$3" "$T/heartbeat.out" || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat did not say: $3"; exit 1; }
 }
 
 catchup_heartbeat() {  # catchup_heartbeat BEGUN red|green: a catch-up begun at BEGUN (SQL), and what the heartbeat says
@@ -560,7 +584,7 @@ catchup_heartbeat() {  # catchup_heartbeat BEGUN red|green: a catch-up begun at 
   case "$2" in
     red)
       [ "$verdict" = red ] || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat passed; expected it red for a catch-up of 7 h"; exit 1; }
-      grep FAIL "$T/heartbeat.out" | sed "s/^/expected: /"
+      grep "^FAIL  " "$T/heartbeat.out" | sed "s/^/expected: /"
       grep -q "^FAIL  probe days: a catch-up under way since [0-9-]* [0-9:]* UTC, more than 6 h: its withdrawals wait$" \
         "$T/heartbeat.out" || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat was red, but not for the catch-up"; exit 1; } ;;
     green)
@@ -575,7 +599,7 @@ heartbeat_red() {  # heartbeat_red LINE WHAT: the heartbeat must fail, with a li
     cat "$T/heartbeat.out"; echo "FAIL: the heartbeat passed; expected it red for $2"; exit 1
   fi
   # the red heartbeat is the expected outcome here: its FAIL lines printed as such
-  grep FAIL "$T/heartbeat.out" | sed "s/^/expected: /"
+  grep "^FAIL  " "$T/heartbeat.out" | sed "s/^/expected: /"
   grep -q "$1" "$T/heartbeat.out" || { cat "$T/heartbeat.out"; echo "FAIL: the heartbeat was red, but not for $2"; exit 1; }
 }
 
@@ -614,18 +638,18 @@ alarms() {
     || { echo "FAIL: expected both open and critical: $no_channel, $no_rules"; exit 1; }
   say "no dead man set on the stack: said, and a failure once go-live requires one"
   COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh | tee "$T/heartbeat.out"
-  grep -q "^ok    alarms: no dead man yet" "$T/heartbeat.out" || { echo "FAIL: the missing dead man was not said"; exit 1; }
+  grep -q "^ok    alarms dead man: none yet" "$T/heartbeat.out" || { echo "FAIL: the missing dead man was not said"; exit 1; }
   if COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" HEARTBEAT_REQUIRE_DEADMAN=1 sh deploy/scripts/heartbeat.sh \
       > "$T/heartbeat.out"; then
     cat "$T/heartbeat.out"; echo "FAIL: a required dead man missing was not a failure"; exit 1
   fi
-  grep FAIL "$T/heartbeat.out" | sed "s/^/expected: /"
-  grep -q "^FAIL  alarms: no dead man" "$T/heartbeat.out" || { echo "FAIL: red, but not for the dead man"; exit 1; }
+  grep "^FAIL  " "$T/heartbeat.out" | sed "s/^/expected: /"
+  grep -q "^FAIL  alarms dead man: none" "$T/heartbeat.out" || { echo "FAIL: red, but not for the dead man"; exit 1; }
   say "the worker stopped: its service and its verdict red in the heartbeat"
   stopped=$(psql_as postgres postgres_password "SELECT now()")
   "${DC[@]}" stop alarms
   heartbeat_red "^FAIL  service alarms: exited" "the alarm worker stopped"
-  grep -q "^FAIL  alarms: " "$T/heartbeat.out" || { echo "FAIL: the alarm worker's verdict was not said"; exit 1; }
+  grep -q "^FAIL  alarms worker: " "$T/heartbeat.out" || { echo "FAIL: the alarm worker's verdict was not said"; exit 1; }
   say "no pass for longer than its stale_after; started again, its first pass raises the alarm naming the stretch"
   for _ in $(seq 1 60); do
     [ "$(psql_as postgres postgres_password "SELECT now() - last_pass_at > make_interval(secs => stale_after_seconds)

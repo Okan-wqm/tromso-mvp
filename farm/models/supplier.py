@@ -158,7 +158,7 @@ class Supplier(CodedMixin, AuditedModel):
                                    verbose_name=_('Sites served'))
     payment_terms = models.CharField(_('Payment terms'), max_length=100, blank=True)
     # Its delivery days, inherited by the feeds it makes unless a feed has its own (Feed.lead_time): new suppliers 3
-    # days, and so the suppliers that existed when it came (migration farm 0059).
+    # days, and so the suppliers that existed when it came (migration farm 0061).
     lead_time_days = models.PositiveSmallIntegerField(_('Delivery time (days)'), default=LEAD_TIME_DEFAULT,
                                                       validators=LEAD_TIME)
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)

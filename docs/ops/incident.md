@@ -37,6 +37,20 @@ and the temporary admin deactivated. A break-glass key found in daily use is an 
 - [ ] The database: `dc exec db pg_isready`; disk space `df -h`; `docker system df` (never prune).
 - [ ] Sensors: the ingest's health (`dc exec ingest` has no shell: `docker inspect --format '{{json .State.Health}}'
       <project>-ingest-1`), the Sensors overview page, dead letters.
+- [ ] Messages lost while only the ingest held them (the heartbeat's `kept loss:` line, or its own monitor check, and the Sensors overview's tile): its log
+      names each loss and when (`dc logs ingest | grep kept_lost`). Note the gap in the readings for the farm's record,
+      then acknowledge the total (the tile's page, Connections: Edit, or `dc run --rm manage python manage.py
+      ack_kept_loss --by <user>`): the heartbeat's kept-loss check (or, without one, the heartbeat) fails until then,
+      and again when more are lost. Never restart the ingest while the heartbeat's `kept waiting:` line says kept
+      messages wait to be written, or says its status unknown: those messages are their only copy. To stop it for an
+      upgrade, wait until the line says `no kept message waiting to be written` (the ingest reporting), or `no status
+      from the ingest for N min, none waiting at its last` (no connection reports, said only while the ingest is
+      healthy: nothing it kept waits). When it says the ingest `has not reported for N min (M waited then)`, M 0 or
+      more (an hour on, the "status unknown, do not stop or restart" warning gives way to it), the ingest is down or
+      hangs: they are lost if it was stopped or died (its next start counts them), written only if a hung one
+      recovers. Its health (above) and `dc logs ingest` say which; a stopped one is started (`dc up -d ingest`), a hung
+      one that does not recover is restarted (`dc restart ingest`), and its start counts what it kept as lost (the
+      `kept loss:` line then, to be acknowledged as above).
 - [ ] Backups: `dc exec backup sh /usr/local/lib/balik-backup/agent.sh health`, `... snapshots`.
 - [ ] The activity log (Company › Administration › Activity log): who did what, since when.
 

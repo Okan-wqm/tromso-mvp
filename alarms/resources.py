@@ -10,16 +10,6 @@ from .forms import ParameterDeadbandForm, RecipientRuleForm, SeverityPolicyForm
 from .models import ParameterDeadband, RecipientRule, SeverityPolicy
 
 
-def edit_delete(view, context, record):
-    """A row's Edit and Delete in the classic alarm lists' words (their icons' titles say only "Edit" and "Delete")."""
-    actions = []
-    if context.get('can_change') and view.resource.allowed(view.request, record, 'change'):
-        actions.append(L.link(view.url('edit', record.pk), gettext('Edit'), 'pencil'))
-    if context.get('can_delete') and view.resource.allowed(view.request, record, 'delete'):
-        actions.append(L.link(view.url('delete', record.pk), gettext('Delete'), 'trash', danger=True))
-    return actions
-
-
 class RecipientRuleResource(Resource):
     """Who is notified of which alarms, at which level (Company › Alarms › Alarm recipients)."""
 
@@ -68,7 +58,7 @@ class RecipientRuleResource(Resource):
                 'severity': L.cell(rule.get_min_severity_display()),
                 'channel': L.cell(rule.get_channel_display()),
                 'state': L.cell(gettext('Active')) if rule.is_active else L.badge('closed', gettext('Inactive')),
-            }, edit_delete(view, context, rule)) for rule in objects],
+            }, L.edit_delete(view, context, rule, who(rule))) for rule in objects],
         }
 
 
@@ -81,7 +71,8 @@ class SeverityPolicyResource(Resource):
     url_prefix = 'alarms/severity-rules'
     actions = ('change',)
     list_template = 'alarms/severitypolicy_list.html'
-    list_above_next = 'sensors/_alarm_watch.html'     # the classic list's {% alarm_watch %}, drawn by the server
+    # the classic list's {% alarm_watch %}, unusual values and the skew note, drawn by the server (review 1, R1-2)
+    list_above_next = 'alarms/_rules_above_next.html'
     # The list in the new look (core/listprops.py), in the classic list's words (alarms/severitypolicy_list.html).
     search_placeholder = _('Search')
     empty_text = _('One rule per severity is made by the platform; it is changed, never added or deleted.')
@@ -115,17 +106,15 @@ class SeverityPolicyResource(Resource):
 
     @classmethod
     def list_rows(cls, view, objects, context):
-        """Each severity's rules, a column a setting; its unusual values (warnings) and what the ingest's future skew
-        leaves of a clock ahead (a note) above them, as the classic page says them."""
+        """Each severity's rules, a column a setting (its unusual values and the skew note are the server's, above the
+        list: alarms/_rules_above_next.html)."""
         return {
-            'notices': [*(L.notice(f'advice-{at}', 'warning', line) for at, line in enumerate(context.get('advice', ()))),
-                        *(L.notice(f'note-{at}', 'info', line) for at, line in enumerate(context.get('notes', ())))],
             'columns': [L.column('severity', _('Severity')),
                         *(L.column(key, label, numeric=True) for key, label, _field in cls.SETTINGS)],
             'rows': [L.row(policy.pk, {
                 'severity': L.title(view, context, policy, policy.get_severity_display()),
                 **{key: L.cell(formats.localize(getattr(policy, field))) for key, _label, field in cls.SETTINGS},
-            }, edit_delete(view, context, policy)) for policy in objects],
+            }, L.edit_delete(view, context, policy, policy.get_severity_display())) for policy in objects],
         }
 
 
@@ -137,7 +126,8 @@ class ParameterDeadbandResource(Resource):
     name, plural = _('alarm deadband'), _('alarm deadbands')
     url_prefix = 'alarms/deadbands'
     list_template = 'alarms/parameterdeadband_list.html'
-    list_above_next = 'sensors/_alarm_watch.html'     # the classic list's {% alarm_watch %}, drawn by the server
+    # the classic list's {% alarm_watch %} and unusual deadbands, drawn by the server (review 1, R1-2)
+    list_above_next = 'alarms/_rules_above_next.html'
     # The list in the new look (core/listprops.py), in the classic list's words (alarms/parameterdeadband_list.html).
     search_placeholder = _('Search')
     empty_text = _('A parameter without a deadband clears its alarm as soon as a fresh value is back inside the limit.')
@@ -154,12 +144,12 @@ class ParameterDeadbandResource(Resource):
 
     @classmethod
     def list_rows(cls, view, objects, context):
-        """Each parameter's deadband; the unusual ones (against the live water limits) as warnings above them."""
+        """Each parameter's deadband (the unusual ones, against the live water limits, are the server's warnings above
+        the list: alarms/_rules_above_next.html)."""
         return {
-            'notices': [L.notice(f'advice-{at}', 'warning', line) for at, line in enumerate(context.get('advice', ()))],
             'columns': [L.column('parameter', _('Parameter')), L.column('deadband', _('Deadband'), numeric=True)],
             'rows': [L.row(row.pk, {
                 'parameter': L.title(view, context, row, row.get_parameter_display()),
                 'deadband': L.cell(formats.localize(row.deadband.normalize())),
-            }, edit_delete(view, context, row)) for row in objects],
+            }, L.edit_delete(view, context, row, row.get_parameter_display())) for row in objects],
         }

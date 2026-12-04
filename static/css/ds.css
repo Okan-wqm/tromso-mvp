@@ -739,6 +739,8 @@ a.ui-chart-mark { cursor: pointer; }
 .ui-changes dt { color: var(--text-2); }
 .ui-changes dd { margin: 0; overflow-wrap: anywhere; }
 .ui-changes del { color: var(--text-3); }
+/* a new value is a value, not a link: plain and bold, as the classic log draws it (review 1, R1-5) */
+.ui-changes ins { text-decoration: none; font-weight: 600; }
 @media (max-width: 639px) { .ui-changes > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 
 /* A field's required or optional mark after its label, in words (the design's caption type). */

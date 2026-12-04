@@ -50,7 +50,7 @@ def overview_props(request, sections):
 
     def deleted(entry):
         if entry['deleted']:
-            return L.cell(chip=L.chip('critical', entry['deleted']))
+            return L.cell(chip=L.chip('neutral', entry['deleted']))
         return L.cell('0' if entry['deleted'] == 0 else '–')
 
     table_rows, groups = [], []

@@ -59,7 +59,8 @@ class PlateNode(template.Node):
         if not title:
             return format_html('<section class="ui-plate" data-span="{}"><div class="ui-plate-body">{}</div></section>',
                                span, body)
-        numbers = context.render_context.setdefault('readpage_plates', count(1))
+        # one count for the whole page: an included template's render context is a dict of its own, its root is shared
+        numbers = context.render_context.dicts[0].setdefault('readpage_plates', count(1))
         anchor = f'plate-{next(numbers)}'
         return format_html('<section class="ui-plate" data-span="{}" aria-labelledby="{}"><div class="ui-plate-head">'
                            '<h2 id="{}">{}</h2></div><div class="ui-plate-body">{}</div></section>',

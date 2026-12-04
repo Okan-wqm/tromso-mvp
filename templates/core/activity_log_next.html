@@ -3,43 +3,44 @@
 {% comment %} Administration › Activity log in the new look (core.views.activity_log, behind ?ui=next): the classic page's
    (core/activity_log.html) help, filters and entries, in its words: the filters as the list page's toolbar (one GET form,
    the classes of frontend/islands/ui/ListPage.tsx ListToolbar), the entries as the design's audit block on a plate
-   (core/_audit_entries.html), the pager as the list page's. {% endcomment %}
+   (core/_audit_entries.html), the pager as the list page's. Each filter's name stands visibly above it, as on the classic
+   page: the two day boxes read alike (the same example) and only their names say which is From and which is To. {% endcomment %}
 {% block title %}{% trans "Activity log" %}{% endblock %}
 {% block eyebrow %}{% trans "Administration" %}{% endblock %}
 {% block heading %}{% trans "Activity log" %}{% endblock %}
 {% block content %}
 <div class="ui-notice">{% include "icons/_icon.html" with name="info" %}<div class="ui-notice-body">{% trans "Every change anyone made: who, when, which record and the old and new values. Entries cannot be edited or deleted." %}</div></div>
 <div class="ui-toolbar">
-  <form method="get" role="search" aria-label="{% trans "Activity log" %}" class="ui-list-filters">
+  <form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters">
     <div class="ui-search">
       {% include "icons/_icon.html" with name="search" %}
       <label class="sr-only" for="f-q">{% trans "Record" %}</label>
       <input id="f-q" type="search" name="q" value="{{ filters.q }}" placeholder="{% trans "Name or code" %}">
     </div>
-    <label><span class="sr-only">{% trans "Person" %}</span><select name="user">
+    <label><span>{% trans "Person" %}</span><select name="user">
       <option value="">{% trans "Anyone" %}</option>
       {% for name in users %}<option value="{{ name }}"{% if name == filters.user %} selected{% endif %}>{{ name }}</option>{% endfor %}
     </select></label>
-    <label><span class="sr-only">{% trans "Record type" %}</span><select name="type">
+    <label><span>{% trans "Record type" %}</span><select name="type">
       <option value="">{% trans "All types" %}</option>
       {% for value, shown in types %}<option value="{{ value }}"{% if value == filters.type %} selected{% endif %}>{{ shown|capfirst }}</option>{% endfor %}
     </select></label>
-    <label><span class="sr-only">{% trans "Action" %}</span><select name="action">
+    <label><span>{% trans "Action" %}</span><select name="action">
       <option value="">{% trans "All actions" %}</option>
       {% for value, label in actions %}<option value="{{ value }}"{% if value == filters.action %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select></label>
-    <label><span class="sr-only">{% trans "Severity" %}</span><select name="severity">
+    <label><span>{% trans "Severity" %}</span><select name="severity">
       <option value="">{% trans "Any severity" %}</option>
       {% for value, label in severities %}<option value="{{ value }}"{% if value == filters.severity %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select></label>
-    <label><span class="sr-only">{% trans "From" %}</span>{% day_input "from" filters.from %}</label>
-    <label><span class="sr-only">{% trans "To" %}</span>{% day_input "to" filters.to %}</label>
+    <label><span>{% trans "From" %}</span>{% day_input "from" filters.from %}</label>
+    <label><span>{% trans "To" %}</span>{% day_input "to" filters.to %}</label>
     <button type="submit" class="ui-btn" data-variant="ghost">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>
     <a class="ui-btn" data-variant="ghost" href="{% url 'core:activity_log' %}">{% trans "Clear" %}</a>
   </form>
 </div>
 <div class="ui-plates">
-  <section class="ui-plate" data-span="12" aria-label="{% trans "Activity log" %}">
+  <section class="ui-plate" data-span="12">
     {% trans "Activity log" as list_label %}{% include "core/_audit_entries.html" with entries=page.object_list show_record=True list_label=list_label empty_text=_("No changes match these filters.") %}
   </section>
 </div>

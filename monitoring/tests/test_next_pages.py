@@ -480,6 +480,16 @@ class NextPagesTests(FrozenClock, TestCase):
                 for language in ('en', 'nb', 'tr'):
                     for code in ('TW-11', 'TW-14', 'TW-15', 'TW-16'):
                         card = self.big_card(surface, code, language, look)
+                        if surface == 'desk' and look:
+                            # (the design's Big card on the desk, the new look's: it flows and shows every reason,
+                            # nothing folded, no words for a fold: the owner's decision of 2026-12-04)
+                            region = re.search(r'<ul class="monitor-reasons" role="list">(.*?)</ul>', card, re.S)
+                            with self.subTest(look='next', surface=surface, language=language, card=code):
+                                self.assertEqual(region.group(1).count('<li'), {'TW-14': 5, 'TW-15': 10, 'TW-16': 6}.get(
+                                    code, region.group(1).count('<li')))
+                                self.assertNotIn(' data-more', region.group(1))
+                                self.assertNotIn('monitor-reasons-more', card)
+                            continue
                         region = re.search(r'<ul class="monitor-reasons ([^"]*)"[^>]*>(.*?)</ul>', card, re.S)
                         items = region.group(2).count('<li ')
                         shown = items - region.group(2).count(' data-more')

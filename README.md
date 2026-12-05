@@ -289,6 +289,9 @@ Differences from the source:
   puts them back (Facility › Systems).
 - Water type is required and has no default (the source defaulted to saltwater in one place and
   freshwater in another).
+- The activity log compares every column the form saves (`farm.resources.tank.logged_fields`, from the form's own
+  list, the water origin with them) but the stated volume, which the volume shows, and the volumes and max biomass
+  the database works out.
 - The water origin is optional (cross review F3, farm 0041, `chk_tanks_water_origin`): sea water or diluted sea water,
   or fresh water with salt added (NaCl, for smolt or against disease). Fresh water with sea water or a sea-salt mix
   added is diluted sea water, and the help texts of the unit and the calculator say so (its magnesium, calcium and
@@ -7933,7 +7936,12 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
    (Setup for structure and reference lists, Operations for daily records) and group, with the read
    permission. The role matrix and the page heading take their grouping from it.
 5. Tests that create, read, edit and delete through the pages and check the stored rows, the
-   validation and link rules, the delete plan, the activity-log rows and the permissions.
+   validation and link rules, the delete plan, the activity-log rows and the permissions. **What the log compares**
+   (`Resource.snapshot`) is every column the form saves: the default derives it from the form, and a tab that
+   writes its own says it by rule, never by a hand list that a new field can miss (behaviour catalogue 2-G8: a
+   unit's water origin was left out). `core/tests_logged_fields.py` changes each column a tab's form saves, alone, on
+   a record of the test world and requires the tab's log to show it; a field the form draws but does not save as a
+   column says there what becomes of it.
 6. The bugs found in the source in `docs/aquaculture-platform-bugs.md`.
 7. **The data map**: a tab's table comes from the code; run `manage.py data_map` and commit
    `docs/data-map.md` and `.json`. Whatever the tab's form leaves out of the model is said in `<app>/screens.py`

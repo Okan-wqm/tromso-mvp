@@ -230,10 +230,35 @@ class ShardTests(SimpleTestCase):
         with mock.patch.dict('os.environ', {'TEST_RECORD': str(self.tmp)}):
             index, events = test_runner.run_subsuite_timed((test_runner.SubtestsKeptRunner, 4, suite, False, False))
         self.assertEqual((index, [event[0] for event in events].count('addSuccess')), (4, 2))
-        [line] = [line for path in self.tmp.glob('times-*.tsv') for line in path.read_text(encoding='utf-8').splitlines()]
-        self.assertEqual(line.split('\t')[:3], ['b.tests.test_timed', 'Case', '2'])
+        [line] = list(test_shards.time_lines(self.tmp))
+        self.assertEqual((line[:3], line[4]), (('b.tests.test_timed', 'Case', 2), 'case'))
         with self.assertRaises(ValueError):
             test_shards.record_time(self.tmp, [None, None], 1.0)
+
+    def test_a_slow_class_is_handed_to_the_workers_in_parts(self):
+        slow_class = type('Slow', (unittest.TestCase,), {'__module__': 'c.tests', **{
+            f'test_{name}': lambda self: None for name in 'abcd'}})
+        slow = [slow_class(f'test_{name}') for name in 'abcd']
+        subsuites = [unittest.TestSuite(slow), unittest.TestSuite(self.cases_in(['c.tests.test_quick']))]
+        handed = test_runner.TestByTestParallelSuite.split(subsuites, {'c.tests.Slow': 3})
+        self.assertEqual([len(list(suite)) for suite in handed], [1, 1, 2, 2])
+        self.assertEqual([test for suite in handed[:3] for test in suite], slow, 'in order, each test once')
+        self.assertIs(handed[3], subsuites[1], 'a class not listed stays whole')
+        self.assertEqual(test_shards.parts_of(list(range(5)), 9), [[0], [1], [2], [3], [4]])
+
+    def test_the_timing_file_lists_the_parts_of_classes_slower_than_a_part(self):
+        record = self.tmp / 'record'
+        record.mkdir()
+        lines = [('d.tests', 'Slow', 9, test_shards.PART_SECONDS * 2.5, 'case'),
+                 ('d.tests', 'Quick', 9, 10.0, 'case'),
+                 ('d.tests', 'Lone', 1, test_shards.PART_SECONDS * 3, 'case'),
+                 ('d.tests', 'Migration', 1, test_shards.PART_SECONDS, 'transaction'),
+                 ('d.tests', 'Migration', 1, test_shards.PART_SECONDS, 'transaction')]
+        (record / 'times-1.tsv').write_text(''.join('\t'.join(map(str, line)) + '\n' for line in lines),
+                                            encoding='utf-8')
+        made = json.loads(test_shards.times([record], 'a test'))
+        self.assertEqual(made['parts'], {'d.tests.Slow': 3})
+        self.assertAlmostEqual(made['seconds']['d.tests'], test_shards.PART_SECONDS * 7.5 + 10.0, places=1)
 
     def write_record(self, name, shard, ids, whole, outcome='success'):
         record = self.tmp / name / 'test-record'

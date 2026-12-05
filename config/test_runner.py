@@ -106,8 +106,14 @@ def run_subsuite_timed(args):
     started = time.monotonic()
     done = ParallelTestSuite.run_subsuite(args)
     if os.environ.get('TEST_RECORD'):
-        test_shards.record_time(os.environ['TEST_RECORD'], tests, time.monotonic() - started)
+        test_shards.record_time(os.environ['TEST_RECORD'], tests, time.monotonic() - started,
+                                'transaction' if one_by_one(tests[0]) else 'case')
     return done
+
+
+def one_by_one(test):
+    """Whether a test is a TransactionTestCase's (and no TestCase's): handed to the workers alone."""
+    return isinstance(test, TransactionTestCase) and not isinstance(test, TestCase)
 
 
 class TestByTestParallelSuite(ParallelTestSuite):
@@ -115,7 +121,10 @@ class TestByTestParallelSuite(ParallelTestSuite):
     TransactionTestCase's tests share nothing: each starts from the database emptied (and, with serialized_rollback,
     restored) after the one before. So they are handed out one by one, and a class of migration tests of minutes each no
     longer keeps one worker busy long after the others are done. They still come after every TestCase, as Django orders
-    them, so no TestCase meets a database one of them has emptied."""
+    them, so no TestCase meets a database one of them has emptied. A class the timing file lists under `parts` (one that
+    took longer than config.test_shards.PART_SECONDS, its set-up included: the walks of every route took 1360 s in one
+    worker) is handed out in that many runs of its tests, each with its class's set-up: a TestCase's tests share nothing
+    but that data, which each test gets afresh anyway."""
     process_setup = strict_warnings_in_worker
     runner_class = SubtestsKeptRunner
     run_subsuite = run_subsuite_timed
@@ -124,12 +133,16 @@ class TestByTestParallelSuite(ParallelTestSuite):
         super().__init__(self.split(subsuites), *args, **kwargs)
 
     @staticmethod
-    def split(subsuites):
+    def split(subsuites, parts=None):
+        parts = test_shards.load_parts() if parts is None else parts
         handed_out = []
         for subsuite in subsuites:
             tests = list(subsuite)
-            if len(tests) > 1 and isinstance(tests[0], TransactionTestCase) and not isinstance(tests[0], TestCase):
+            if len(tests) > 1 and one_by_one(tests[0]):
                 handed_out += [type(subsuite)([test]) for test in tests]
+            elif len(tests) > 1 and parts.get(test_shards.class_of(tests[0]), 1) > 1:
+                runs = test_shards.parts_of(tests, parts[test_shards.class_of(tests[0])])
+                handed_out += [type(subsuite)(run) for run in runs]
             else:
                 handed_out.append(subsuite)
         return handed_out

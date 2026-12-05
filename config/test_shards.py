@@ -10,10 +10,15 @@ worker seconds per module, made by `times` below from a run's records), the long
 least so far (a tie to the lower shard); a module the file does not know weighs the median of those it does. The plan
 depends only on the modules found and the file, so every shard of a run computes the same one.
 
+Inside a shard the workers take a class at a time (config.test_runner.TestByTestParallelSuite): a TransactionTestCase's
+tests one by one, and a class the timing file lists under `parts` (one that took longer than PART_SECONDS) in that many
+runs of its tests, each with a set-up of its own, as a TestCase's tests share nothing but the class's data anyway.
+
 With TEST_RECORD (a folder) the run writes what it holds: `ids.txt`, the IDs of the tests it runs; `suite.json`, its
 shard and how many tests the whole suite holds with their digest; and each parallel worker `times-<pid>.tsv`, the
-seconds of every class (or one TransactionTestCase test) it ran, its set-up included. CI's aggregate jobs read them back
-(`verify`): every shard reported and passed, all built the same suite, and their tests add up to it exactly, none twice.
+seconds of every class (or part of one, or one TransactionTestCase test) it ran, its set-up included. CI's aggregate
+jobs read them back (`verify`): every shard reported and passed, all built the same suite, and their tests add up to it
+exactly, none twice.
 
 Run by CI on the runner, outside the test runner's image (the standard library only):
 
@@ -24,6 +29,7 @@ Run by CI on the runner, outside the test runner's image (the standard library o
 Its own tests are config.tests.ShardTests."""
 import hashlib
 import json
+import math
 import os
 import shutil
 import statistics
@@ -31,6 +37,11 @@ import sys
 from pathlib import Path
 
 TIMES = Path(__file__).resolve().parent / 'test_times.json'
+# A class (a TestCase's, a SimpleTestCase's) that took longer than this, its set-up included, is handed to the workers
+# in parts of about this long, each part with a set-up of its own, so one class does not keep a worker busy long after
+# the rest of its shard: experiments.tests.test_confidential's walks of every route took 1360 s in one worker (CI run
+# 47512501678) and kept their shard 8 minutes after every other class (`times` writes the parts into the timing file).
+PART_SECONDS = 240
 # The kept pages the browser tests read (core/island_props.py, monitoring/tests/test_next_pages.py), under .build/.
 PAGES = ('island-props', 'monitor-pages')
 
@@ -59,7 +70,8 @@ def from_environ(environ=os.environ):
 
 def load_times(path=TIMES):
     """{module: worker seconds} of the timing file."""
-    return {module: float(seconds) for module, seconds in json.loads(path.read_text(encoding='utf-8'))['seconds'].items()}
+    found = json.loads(path.read_text(encoding='utf-8'))['seconds']
+    return {module: float(seconds) for module, seconds in found.items()}
 
 
 def plan(modules, seconds, of):
@@ -101,24 +113,47 @@ def record(folder, kept, tests, shard):
         'digest': digest(ids)}), encoding='utf-8')
 
 
-def record_time(folder, tests, seconds):
-    """Adds a worker's line to times-<pid>.tsv: module, class, tests and seconds of a subsuite it ran (its tests as
-    they were before the run)."""
+def record_time(folder, tests, seconds, kind='case'):
+    """Adds a worker's line to times-<pid>.tsv: module, class, tests, seconds and kind of a subsuite it ran (its tests
+    as they were before the run; kind `transaction` for a TransactionTestCase's test, handed out alone anyway, `case`
+    for a class that may be handed out in parts)."""
     tests = list(tests)
     if not tests or tests[0] is None:
         raise ValueError('the tests of a subsuite are taken before it runs: after, its suite holds None')
     with open(Path(folder) / f'times-{os.getpid()}.tsv', 'a', encoding='utf-8') as out:
-        out.write(f'{module_of(tests[0])}\t{type(tests[0]).__qualname__}\t{len(tests)}\t{seconds:.3f}\n')
+        out.write(f'{module_of(tests[0])}\t{type(tests[0]).__qualname__}\t{len(tests)}\t{seconds:.3f}\t{kind}\n')
+
+
+def time_lines(folder):
+    """(module, class, tests, seconds, kind) of the times-*.tsv under `folder` (recursively)."""
+    for path in sorted(Path(folder).rglob('times-*.tsv')):
+        for line in path.read_text(encoding='utf-8').splitlines():
+            module, name, tests, spent, kind = line.split('\t')
+            yield module, name, int(tests), float(spent), kind
 
 
 def worker_seconds(folder):
     """{module: seconds} of the times-*.tsv under `folder` (recursively)."""
     seconds = {}
-    for path in sorted(Path(folder).rglob('times-*.tsv')):
-        for line in path.read_text(encoding='utf-8').splitlines():
-            module, _class, _tests, spent = line.split('\t')
-            seconds[module] = seconds.get(module, 0.0) + float(spent)
+    for module, _name, _tests, spent, _kind in time_lines(folder):
+        seconds[module] = seconds.get(module, 0.0) + spent
     return seconds
+
+
+def class_of(test):
+    """A test's class as the timing file names it: <module>.<qualified name>."""
+    return f'{module_of(test)}.{type(test).__qualname__}'
+
+
+def load_parts(path=TIMES):
+    """{class: parts} of the timing file: the classes handed to the workers in that many parts (config.test_runner)."""
+    return {name: int(parts) for name, parts in json.loads(path.read_text(encoding='utf-8')).get('parts', {}).items()}
+
+
+def parts_of(tests, parts):
+    """`tests` (one class's, in order) cut into `parts` runs of near-equal length, at most one test each."""
+    parts = max(1, min(parts, len(tests)))
+    return [tests[part * len(tests) // parts:(part + 1) * len(tests) // parts] for part in range(parts)]
 
 
 def shard_folders(root, of):
@@ -202,15 +237,24 @@ def merge_pages(root, of, build=Path('.build')):
 
 
 def times(folders, measured):
-    """The timing file's text from the records under `folders`."""
-    seconds = {}
+    """The timing file's text from the records under `folders`: each module's seconds, and the parts of every class
+    that may be handed out in parts (kind `case`, more than one test) and took longer than PART_SECONDS, set-ups
+    included."""
+    seconds, classes = {}, {}
     for folder in folders:
-        for module, spent in worker_seconds(folder).items():
+        for module, name, tests, spent, kind in time_lines(folder):
             seconds[module] = seconds.get(module, 0.0) + spent
+            if kind == 'case':
+                found = classes.setdefault(f'{module}.{name}', [0.0, 0])
+                found[0] += spent
+                found[1] += tests
     if not seconds:
         raise SystemExit('no times-*.tsv found: give the folders of a run\'s test records')
-    return json.dumps({'measured': measured, 'seconds': {module: round(spent, 1) for module, spent in
-                                                         sorted(seconds.items())}}, indent=1) + '\n'
+    parts = {name: min(tests, math.ceil(spent / PART_SECONDS)) for name, (spent, tests) in sorted(classes.items())
+             if tests > 1 and spent > PART_SECONDS}
+    return json.dumps({'measured': measured, 'part_seconds': PART_SECONDS, 'parts': parts,
+                       'seconds': {module: round(spent, 1) for module, spent in sorted(seconds.items())}},
+                      indent=1) + '\n'
 
 
 USAGE = '''usage: python3 -I config/test_shards.py verify DIR OF

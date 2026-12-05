@@ -431,9 +431,15 @@ class NextPagesTests(FrozenClock, TestCase):
                 self.assertGreaterEqual(len(re.findall(r'role="row" data-bound>', card)), 3)
                 for box in ('dosing', 'points', 'stock'):
                     self.assertRegex(card, rf'class="w w-{box} monitor-big-box"><section [^>]*aria-labelledby="[^"]*-name"><h4 ')
-        # (a card whose chart cannot be drawn says why in the chart's place, once: no pH window under it)
+        # (a card whose chart cannot be drawn, TW-05 with no alkalinity, says why in the chart's place, once: no pH window
+        # under it; an empty unit, TW-07, has no chart and no window)
         articles = {self.norm(key[len('card:'):]): article for key, article in _articles(self.fragment(SCREENS['big'])).items()}
-        self.assertNotIn('monitor-big-window', articles['TW-07'])
+        self.assertIn('monitor-big-chart', articles['TW-05'])
+        for code in ('TW-05', 'TW-07'):
+            self.assertNotIn('monitor-big-window', articles[code], code)
+        # (a value measured at another point names it on its row: such a row is never for a screen reader only)
+        for code, article in articles.items():
+            self.assertNotRegex(article, r'role="row" data-bound>(?:(?!role="row").)*monitor-row-place', code)
         # the classic look, a wall of Big cards and the pane: the fitted card
         focus = {**SCREENS['small'], 'focus': str(self.units['TW-02'].pk)}
         for where, html in (('classic', self.fragment(SCREENS['big'], look='')), ('wall', self.fragment(SCREENS['wall-big'])),

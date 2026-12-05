@@ -1013,8 +1013,10 @@ def water_rows(card, view=None):
     for reading in water.readings.values():
         said = face(reading, card.now)
         place = str(reading.point) if reading.point is not None and water.point is not None and reading.point != water.point else ''
+        # (a value measured at another point than the card's middle names that point on its row, which a tile does not:
+        # that row stays in sight beside the tile, REVIEW-FINAL-3 F3-8)
         rows.append(WaterRow(said, bar(said), arrived(reading.at, card.now), alert_of(said.tone), place,
-                             reading.code in tiles))
+                             reading.code in tiles and not place))
     if not rows:
         return ()
     per = (len(rows) + 1) // 2 if columns_for(card, view, len(rows)) == 2 else len(rows)

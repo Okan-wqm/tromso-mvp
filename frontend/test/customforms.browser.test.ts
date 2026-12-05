@@ -5,7 +5,8 @@
 // 390 wide: no CSP violation, no serious axe finding on every tab of the page, no page-wide scroll. And the parts that
 // behave: a list saved apart is a form of its own after the record's (it posts its rows, its management form and the
 // record's version, nothing of the record's form), a row added takes the focus and counts in TOTAL_FORMS, the record's
-// Save is out of sight on a list's own tab, and ticking a second primary contact unticks the first. With SHOTS=<folder>
+// Save is out of sight on a list's own tab, and ticking a second primary contact unticks the first. At 390 a list over
+// four columns is drawn as cards and no card cuts a field (frontend/test/checks.ts cutByCards). With SHOTS=<folder>
 // it writes a screenshot of each page at 1440 and 390. Test code only.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -15,12 +16,34 @@ import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 
 import { BROWSERS, browser as launch, skipWithout } from './browsers.js';
+import { cutByCards } from './checks.js';
 import { axe, islandPage, serve, watchCsp } from './island-page.js';
 
 const LANGUAGES = ['en', 'nb', 'tr'];
 type Props = { panels: { key: string; label: string | null; tab: string | null }[]; form: { tabs: { key: string }[] } };
 const pages = (language: string): Record<string, Props> =>
   JSON.parse(readFileSync(resolve(`frontend/test/pages/form-props-${language}.json`), 'utf8')) as Record<string, Props>;
+
+/** Whether the page's props hold a list over four columns with a row (RowGrid draws it as cards under 640 px). */
+function wideList(found: unknown): boolean {
+  if (Array.isArray(found)) return found.some(wideList);
+  if (!found || typeof found !== 'object') return false;
+  const part = found as { kind?: unknown; columns?: unknown; rows?: unknown };
+  if (part.kind === 'grid' && Array.isArray(part.columns) && part.columns.length > 4 && Array.isArray(part.rows) && part.rows.length) return true;
+  return Object.values(found).some(wideList);
+}
+
+/** At a phone's width, every tab of the page opened in turn: the lists drawn as cards on it, and the fields a card cuts. */
+async function cardsOnEveryTab(tab: Page): Promise<{ cards: number; cut: string[] }> {
+  const said = { cards: 0, cut: [] as string[] };
+  const count = await tab.locator('[role="tab"]').count();
+  for (let index = 0; index < Math.max(count, 1); index += 1) {
+    if (count) await tab.click(`[role="tab"] >> nth=${index}`);
+    said.cards += await tab.locator('table[data-cards]').evaluateAll((tables) => tables.filter((each) => each.getClientRects().length).length);
+    said.cut.push(...(await cutByCards(tab)).map((each) => `tab ${index}: ${each}`));
+  }
+  return said;
+}
 
 /** Every tab of the page opened in turn, axe on each: a panel's content is only in sight on its own tab. */
 async function everyTab(tab: Page, origin: string): Promise<string[]> {
@@ -61,6 +84,13 @@ test('every form with panels of its own in a browser', { skip: skipWithout(BROWS
             assert.deepEqual(violations, [], 'CSP violations');
             assert.deepEqual(await everyTab(tab, origin), [], 'axe');
             assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no page-wide scroll');
+            // a list over four columns (contacts, calibrations, a feeding table's bands, an experiment's places …) is a
+            // card a row on a phone, every field of it whole (ds.css table[data-cards], the brief; review 2, L4)
+            if (width === 390) {
+              const { cards, cut } = await cardsOnEveryTab(tab);
+              assert.deepEqual(cut, [], 'every field of a list drawn as cards is whole on a phone');
+              if (wideList(pages(language)[name])) assert.ok(cards > 0, 'its list over four columns is drawn as cards');
+            }
             if (process.env.SHOTS && language === 'en') {
               mkdirSync(process.env.SHOTS, { recursive: true });
               // the page on the tab its own template adds (a panel's own tab, or the record's tab a panel stands on)

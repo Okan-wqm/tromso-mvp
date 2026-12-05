@@ -59,3 +59,26 @@ export async function axeFindings(tab: Page, origin: string, within?: string): P
     return result.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious').map((v) => `${v.id} (${v.nodes.length})`);
   }, within);
 }
+
+// The fields and links of a table drawn as cards (static/css/ds.css table[data-cards], under 640 px: RowGrid's lists over
+// four columns, Duties outside this system's tables) that a card does not show whole: past the window, past the frame
+// the table stands in, or past its own card (its row); and every such frame that still scrolls sideways. A control not
+// drawn (a closed tab's, a box for a screen reader only) is not looked at: its name is in the box's drawn label.
+export async function cutByCards(tab: Page): Promise<string[]> {
+  return tab.evaluate(() => [...document.querySelectorAll('table[data-cards]')].flatMap((table) => {
+    if (!table.getClientRects().length) return [];
+    const wrap = table.closest('.ui-table-wrap, .table-wrap');
+    const found = wrap && wrap.scrollWidth > wrap.clientWidth + 1 ? [`${wrap.getAttribute('aria-label') ?? 'a table'}: scrolls sideways`] : [];
+    const frame = wrap?.getBoundingClientRect();
+    for (const control of table.querySelectorAll<HTMLElement>('a, input:not([type="hidden"]), select, textarea, button, .ui-row-remove')) {
+      if (!control.getClientRects().length || control.closest('.sr-only')) continue;
+      const box = control.getBoundingClientRect();
+      const card = control.closest('tr')?.getBoundingClientRect();
+      const within = (left: number, right: number) => box.left >= left - 1 && box.right <= right + 1;
+      if (!within(0, window.innerWidth) || (frame && !within(frame.left, frame.right)) || (card && !within(card.left, card.right))) {
+        found.push(control.getAttribute('name') ?? control.textContent?.trim() ?? control.tagName);
+      }
+    }
+    return found;
+  }));
+}

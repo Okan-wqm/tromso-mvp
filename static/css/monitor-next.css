@@ -546,6 +546,15 @@ html[data-ui="next"] .is-big .monitor-big-boxes section > h4 { font-size: var(--
 html[data-ui="next"] .is-big .w-points > section { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: .6em; }
 html[data-ui="next"] .is-big .w-points > section > :is(h4, span:not([title])) { flex-basis: 100%; overflow: visible; white-space: normal; }
 html[data-ui="next"] .is-big .w-points > section > span[title] { flex: 1 1 0; text-align: left; }
+/* (the stock's figures whole: a batch's code and a count each on one line, a weight and a density each one atom
+   (_stock.html, cards atom), never "B-2026- / 013" (REVIEW-2 R2-L1); in a box too narrow for a name and its figure
+   side by side, each figure under its name) */
+html[data-ui="next"] .is-big .w-stock { container-type: inline-size; }
+html[data-ui="next"] .is-big .w-stock section > span:is(:nth-of-type(2), :nth-of-type(4)) { white-space: nowrap; overflow-wrap: normal; }
+@container (max-width: 13rem) {
+  html[data-ui="next"] .is-big .w-stock section { grid-template-columns: minmax(0, 1fr); }
+  html[data-ui="next"] .is-big .w-stock section > span:nth-of-type(even) { text-align: left; }
+}
 /* (what a person may not read and what could not be read, whole: a line of its own in its box, never cut to "…") */
 html[data-ui="next"] .is-big .monitor-hidden { overflow: visible; white-space: normal; text-overflow: clip; }
 html[data-ui="next"] .is-big .monitor-big-values > .w > .monitor-hidden { padding: .5rem .6rem; }

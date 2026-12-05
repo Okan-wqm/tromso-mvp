@@ -119,6 +119,14 @@ def chart(card):
 
 
 @register.filter
+def atom(value):
+    """A figure's words kept on one line, its spaces no-break spaces ("1 d", "22.11 07:42", "0.5 kg/m³"): a line breaks
+    only between atoms, at their " · ". The design's Big card's (REVIEW-2 R2-L1: "07:42 · 1 / d" at 1920 px); the text
+    says the same."""
+    return str(value).replace(' ', chr(0xA0))                 # (a no-break space)
+
+
+@register.filter
 def bar(face):
     return render.bar(face)
 

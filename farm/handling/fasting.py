@@ -167,7 +167,8 @@ class Fasted:
 def hours_since(unit, day, moment):
     """The real hours from `moment` to the start of `day` on the unit's site clock, never rounded up (core.elapsed: on
     the night the clocks go forward the wall clock would say an hour more than the fish fasted)."""
-    hours = max(Decimal(elapsed.between(moment, start_of(day, unit)).total_seconds()) / 3600, Decimal(0))
+    begins = datetime(day.year, day.month, day.day, tzinfo=zone_of(unit.production_department.site))
+    hours = max(Decimal((begins - moment).total_seconds()) / 3600, Decimal(0))
     return hours.quantize(HOUR, rounding=ROUND_DOWN)
 
 
@@ -204,7 +205,7 @@ def complete_on(unit, fed, requirement, water=None, batch_ids=()):
     degree-days are never reached (nothing to project at, or a projection of 0 °C or below)."""
     day = fed.record.date
     if requirement.hours:
-        due = elapsed.shifted(fed.moment, timedelta(hours=requirement.hours))      # real hours after the feeding
+        due = fed.moment.replace(tzinfo=zone_of(unit.production_department.site)) + timedelta(hours=requirement.hours)
         day = day_of(due, unit)
         if elapsed.between(start_of(day, unit), due) > timedelta(0):
             day += DAY
@@ -266,7 +267,9 @@ def start_of_fast(unit, day, requirement, water=None, batch_id=None, since=None)
     candidates, accrual = [], None
     if requirement.hours:
         # the hours are real ones before the start of the handling's day (core.elapsed), on the site's clock
-        candidates.append(elapsed.shifted(start_of(day, unit), -timedelta(hours=requirement.hours)))
+        begin = start_of(day, unit)
+        begin -= timedelta(hours=requirement.hours)
+        candidates.append(begin)
     if requirement.degree_days:
         # Back to `since` (the batch's first day on the farm), never further: reached, or the fast starts on that day.
         first = max(since or water.began(batch_id), water.began(batch_id))

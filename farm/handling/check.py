@@ -58,7 +58,7 @@ from farm.feeding.read import handled, handled_of, last_fed_at, last_fed_of
 from farm.models import Batch, HandlingAcknowledgement, Treatment
 from farm.models.handling import AcknowledgedWarning, HandlingKind, HandlingRule, WithdrawalWarning
 from farm.models.stock import MovementKind, OperationKind
-from core import elapsed
+from core import elapsed  # noqa: F401  mutation only
 from farm.stock.dates import local_today, start_of
 from farm.stock.read import Presence
 from farm.water.degree_days import BatchWater, accrual_text, degree_days_text
@@ -567,7 +567,8 @@ def stop_of(unit, start, fed):
     starts = start.starts_at
     if starts is None:
         return None, None
-    if elapsed.between(start_of(starts.date(), unit), starts) == timedelta(0) and fed.record.date < starts.date():
+    first, day = start_of(starts.date(), unit), starts.date()
+    if starts - first == timedelta(0) and fed.record.date < day:
         return starts.date() - DAY, None
     return None, starts
 

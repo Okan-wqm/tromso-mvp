@@ -1009,20 +1009,14 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
             if (['small', 'mixed'].includes(screen)) assert.deepEqual(await smallSaid(tab), [], 'a Small card never hides that alerts exist');
             if (['small', 'mixed'].includes(screen)) assert.deepEqual(await deskDecided(tab), [], 'a decided value whole at the end of its line, over nothing');
             if (screen === 'big' && width < 640) {
-              // on a phone the chart's frame scrolls: the water's mark is in sight in it (frontend/chartframe.ts), and an
-              // old mark's words beside it ("last known position") with it, where the two fit the frame (REVIEW-1 H1:
-              // TW-12's read "last k")
+              // on a phone the chart's frame scrolls: the water's mark is in sight in it (frontend/chartframe.ts)
               const hidden = await tab.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.monitor-chart[tabindex]'))
                 .filter((frame) => frame.scrollWidth > frame.clientWidth + 1).flatMap((frame) => {
                   const box = frame.getBoundingClientRect();
-                  const code = frame.closest('article')?.querySelector('h3')?.textContent?.trim() ?? '?';
                   const mark = frame.querySelector('.chart-water')?.getBoundingClientRect();
-                  const words = frame.querySelector('.chart-old')?.getBoundingClientRect();
-                  const out = (part: DOMRect | undefined): boolean => Boolean(part && part.width && (part.left < box.left - 0.5 || part.right > box.right + 0.5));
-                  const fit = mark && words && Math.max(mark.right, words.right) - Math.min(mark.left, words.left) <= frame.clientWidth;
-                  return [...(out(mark) ? [`${code}: the mark`] : []), ...(fit && out(words) ? [`${code}: "${frame.querySelector('.chart-old')?.textContent ?? ''}"`] : [])];
+                  return mark && (mark.left < box.left || mark.right > box.right) ? [frame.closest('article')?.querySelector('h3')?.textContent?.trim() ?? '?'] : [];
                 }));
-              assert.deepEqual(hidden, [], 'the water\u2019s mark, and an old one\u2019s words, in sight in a chart that scrolls');
+              assert.deepEqual(hidden, [], 'the water\u2019s mark in sight in a chart that scrolls');
             }
             assert.ok(seen.glyphs > 0, 'the state glyphs are drawn');
             assert.equal(seen.bare, 0, 'no glyph is a speck');

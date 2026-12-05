@@ -7466,7 +7466,9 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   (`@register('tasks/task_action.html')`), found at start (`CoreConfig.ready` imports every app's `dialogs` module), and
   `core/tests_dialogs.py` holds that every builder is found, each template has one, no app makes a dialog's props
   itself, and no view renders a registered dialog's template past `core.dialogs.page` (a refused save or a draft drawn
-  classic). The farm's (`farm/dialogs.py`): Record feeding or a meal, a treatment, its last day, a sea-lice count, a stock
+  classic): read on the syntax tree, a registered template may be named only as `page`'s or `register`'s argument, or
+  handed to `page` by a function or a class of its own module (`_refused`, `_decision`, `self.template`); a wrapper of
+  another module (`farm.stock.views._refused`), `render`, `render_page` or a constant fails it. The farm's (`farm/dialogs.py`): Record feeding or a meal, a treatment, its last day, a sea-lice count, a stock
   operation (a mortality, a weighing, a cull, a harvest or a transfer, from its plan too, a transfer's or a grading's units
   posted with it as rows), a new batch and an opening balance (their units as rows), a batch's details, and the voids of a
   feeding, a treatment, a health event, a count and a stock operation (`core.dialogs.voiding`). Tasks' Complete and Cancel
@@ -7481,7 +7483,13 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   message, New channel, and the questions Leave channel and Delete message (an empty form posted, the last owner's
   refusal its error, a deleted message quoted line by line). Regulatory reports' (`reports/dialogs.py`): Close without
   filing (Close it the danger button) and Record as done. Sensors' (`sensors/dialogs.py`): Move device, each channel's
-  landing a table read only, drawn again as the device, the place or the role changes (a draft; nothing moves).
+  landing a table read only after the fields and before Move device, as the classic dialog draws it, under its title in
+  sight (a dialog's `after` blocks, in a polite live region filled a moment after the page is drawn, so a screen reader
+  says a draft's new landing; a table block's `caption`), drawn again as the device, the place or the role changes (a
+  draft; nothing moves); a refused move answers 422. A dialog's rows have their legend in sight above them (the grid's
+  `caption`, as the classic dialog's legend), and a list over four columns (a delivery's lines) is a card a row under
+  640 px, each field under its column's name (RowGrid's `data-cards`, ds.css `table[data-cards]`, the brief's "tables over
+  four columns become cards"; Duties outside this system's annual duties use the same rule).
   What a dialog
   says before its fields is the partial its classic template includes (`farm/_operation_context.html`,
   `_operation_lines.html`, `_feeding_intro.html`, `_treatment_intro.html`, `_stock_input_intro.html`, `_batch_intro.html`,
@@ -7541,7 +7549,8 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   "…, scrolls sideways"): an item's day-by-day book and a lot's trace (`inventory/_item_days.html`, `_lot_lines.html`,
   `_lot_fed.html`; an item with nothing recorded the empty state), a channel's members and an owner's Add members
   (`messaging/_members_list.html`, `_members_add.html`), Duties outside this system (`{% plate %}`, the classic
-  look's detail sections), and the one page a broker credential's secret is shown on (`sensors/_credential_secret.html`).
+  look's detail sections), and the one page a broker credential's secret is shown on (`sensors/_credential_secret.html`;
+  answered `Cache-Control: no-store` and `Pragma: no-cache` in both looks, so Back or a cache never shows it again).
   Held:
   `farm/tests/test_farm_dialogs_next.py`, `test_stock_dialogs_next.py`, `tasks/tests/test_dialogs_next.py`,
   `hr/tests/test_dialogs_next.py`, `experiments/tests/test_dialogs_next.py` and `test_amend.py`,

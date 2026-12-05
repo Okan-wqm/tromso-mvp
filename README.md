@@ -984,17 +984,24 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
   - **On the desk it is the design's own Big card** (the owner's decision of 2026-12-04, "the monitoring cards follow
     the design console's design, Big included"; it supersedes REVIEW-1 item 7 and decisions 10 to 12 for the new look's desk):
     `templates/monitoring/_card.html` draws `monitoring/_card_big.html` for a full-height card where
-    `monitoring/views.py big_by_design` says so (the new look, not a wall; the pane and the designer's preview never ask),
+    `monitoring/views.py big_by_design` says so (the new look, not a wall; the pane never asks; the designer's preview of a
+    full-height template draws it too, as the desk does, the template form loading the new look's sheets: REVIEW-1 M4),
     from the card's own widgets in the design's order (`render.big_parts`): the head (the code large, the name and
     department, the unit's status, the withdrawal, the water's link, the flip link, the state large in its tone), every
-    reason (the card flows: nothing folds, so no "N more alerts"), the Deffeyes chart first with its words and its switch
-    of the view, the pH window at the water's alkalinity with the scale's ends and the water's pH under it (its scales
-    are read for the screen where the design draws it: `resolve.Choice.scales`), the values (the template's tiles, then
-    every other value of the middle point as a tile, four to a line and on past eight, two on a phone; a value a tile
-    already shows is said once in sight, its row the table's for a screen reader: `WaterRow.bound`, `data-bound`), the
-    boxes (what to dose, the other sampling points, the stock and any other widget of a farm's template, each with its
-    name), and the foot. Two cards to a row at 1440 px, one on a phone. It says what the classic Big card says, text for
-    text, pair for pair and link for link (`test_next_pages`); a wall of Big cards and the pane keep the fitted card.
+    reason (the card flows: nothing folds, so no "N more alerts"; inset under the code, its shape first and its words
+    wrapping beside it), the Deffeyes chart first with its words and its switch of the view (on a phone the picture
+    scrolls in its frame and the words stay in sight at the frame's left: REVIEW-1 H1), the pH window at the water's
+    alkalinity with the scale's ends and the water's pH under it (its scales are read for the screen where the design
+    draws it: `resolve.Choice.scales`; a template's own pH window takes that place and says what its widget says when it
+    cannot be drawn, is not shown to the person or could not be read), the values (the template's tiles, each saying in
+    sight where its value came from, how old it is and "old" whenever it is, never only to a screen reader: the
+    coordinator's decision on REVIEW-1 M2; then every other value of the middle point as a tile, four to a line and on
+    past eight, two on a phone; a value a tile already shows is said once in sight, its row the table's for a screen
+    reader: `WaterRow.bound`, `data-bound`), the boxes (what to dose, the other sampling points, the stock and any
+    other widget of a farm's template, each with its name), and the foot. Two cards to a row at 1440 px, three at 1920
+    (the design's least width, 520 px), one on a phone. It says what the classic Big card says, text for text, pair for
+    pair and link for link (`test_next_pages`), a withdrawal, a source that could not be read and a person who may
+    not read the water included; a wall of Big cards and the pane keep the fitted card.
   - **Its water** is the design's tiles where the server says they fit: `monitoring/cards/render.py tiled` (the one rule:
     ONE column of at most `WATER_TILES` values, on a full-height card whose template gives the water a place that holds
     the lines of tiles; the water's `tiles` (4 to a line, 2 lines) and `tile_units` (one tile's least width and height)

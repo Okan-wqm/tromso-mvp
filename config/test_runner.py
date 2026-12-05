@@ -99,11 +99,14 @@ class SubtestsKeptRunner(RemoteTestRunner):
 
 def run_subsuite_timed(args):
     """Django's own run of a subsuite in a worker, timed with its class set-up when the run keeps a record (TEST_RECORD:
-    config.test_shards, the timing file CI's shards are planned by)."""
+    config.test_shards, the timing file CI's shards are planned by). Its tests are taken before the run: a suite lets go
+    of each test once it has run (unittest's TestSuite puts None in its place), which named every class NoneType in
+    CI run 47512501678."""
+    tests = list(args[2])
     started = time.monotonic()
     done = ParallelTestSuite.run_subsuite(args)
     if os.environ.get('TEST_RECORD'):
-        test_shards.record_time(os.environ['TEST_RECORD'], args[2], time.monotonic() - started)
+        test_shards.record_time(os.environ['TEST_RECORD'], tests, time.monotonic() - started)
     return done
 
 

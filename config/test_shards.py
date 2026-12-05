@@ -101,11 +101,12 @@ def record(folder, kept, tests, shard):
         'digest': digest(ids)}), encoding='utf-8')
 
 
-def record_time(folder, subsuite, seconds):
-    """Adds a worker's line to times-<pid>.tsv: module, class, tests and seconds of a subsuite it ran."""
-    tests = list(subsuite)
-    if not tests:
-        return
+def record_time(folder, tests, seconds):
+    """Adds a worker's line to times-<pid>.tsv: module, class, tests and seconds of a subsuite it ran (its tests as
+    they were before the run)."""
+    tests = list(tests)
+    if not tests or tests[0] is None:
+        raise ValueError('the tests of a subsuite are taken before it runs: after, its suite holds None')
     with open(Path(folder) / f'times-{os.getpid()}.tsv', 'a', encoding='utf-8') as out:
         out.write(f'{module_of(tests[0])}\t{type(tests[0]).__qualname__}\t{len(tests)}\t{seconds:.3f}\n')
 
@@ -121,18 +122,24 @@ def worker_seconds(folder):
 
 
 def shard_folders(root, of):
-    """{index: (folder, record)} of the shards' artifacts under `root`, one folder each: the record (suite.json and the
-    rest) is the folder itself or its test-record/, beside the pages the shard kept."""
+    """{index: (folder, record)} of the shards' artifacts under `root`, a folder each (or `root` itself, holding the
+    only one): the record (suite.json and the rest) is the folder itself or its test-record/, beside the pages the
+    shard kept."""
     if of < 1:
         raise SystemExit(f'{of} shards: the plan gave none')
-    found = {}
-    for suite in sorted([*Path(root).glob('*/suite.json'), *Path(root).glob('*/test-record/suite.json')]):
-        index, total = parse(json.loads(suite.read_text(encoding='utf-8'))['shard'])
-        if total != of:
-            raise SystemExit(f'{suite}: a shard of {total}, this run has {of}')
-        if index in found:
-            raise SystemExit(f'{suite}: shard {index} reported twice')
-        found[index] = (Path(root) / suite.relative_to(root).parts[0], suite.parent)
+    root, found = Path(root), {}
+    for pattern in ('suite.json', '*/suite.json', 'test-record/suite.json', '*/test-record/suite.json'):
+        for suite in sorted(root.glob(pattern)):
+            record = suite.parent
+            folder = record.parent if record.name == 'test-record' else record
+            if any(folder == known for known, _record in found.values()):
+                continue                                    # test-record/suite.json matched twice
+            index, total = parse(json.loads(suite.read_text(encoding='utf-8'))['shard'])
+            if total != of:
+                raise SystemExit(f'{suite}: a shard of {total}, this run has {of}')
+            if index in found:
+                raise SystemExit(f'{suite}: shard {index} reported twice')
+            found[index] = (folder, record)
     return found
 
 

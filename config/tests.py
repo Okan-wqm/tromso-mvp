@@ -150,7 +150,7 @@ class ShardTests(SimpleTestCase):
         self.tmp = Path(folder.name)
 
     @staticmethod
-    def tests_of(modules):
+    def cases_in(modules):
         """Two tests of one class in each module (a class defined there, as the loader finds it)."""
         tests = []
         for module in modules:
@@ -180,7 +180,7 @@ class ShardTests(SimpleTestCase):
         self.assertEqual(test_shards.plan(modules, self.times, 8), first)
 
     def test_the_shards_of_a_suite_add_up_to_it_each_in_its_order(self):
-        tests = self.tests_of(['a.tests', 'b.tests.test_x', 'c.tests.test_y', 'd.tests', 'e.tests'])
+        tests = self.cases_in(['a.tests', 'b.tests.test_x', 'c.tests.test_y', 'd.tests', 'e.tests'])
         for of in (1, 2, 3, 8):
             with self.subTest(of=of):
                 kept = [test_shards.select(tests, index, of, {'a.tests': 50.0})[0] for index in range(1, of + 1)]
@@ -220,9 +220,20 @@ class ShardTests(SimpleTestCase):
 
     def test_each_worker_writes_the_seconds_of_what_it_ran(self):
         self.assertIs(test_runner.TestByTestParallelSuite.run_subsuite, test_runner.run_subsuite_timed)
-        test_shards.record_time(self.tmp, unittest.TestSuite(self.tests_of(['a.tests'])), 1.5)
-        test_shards.record_time(self.tmp, unittest.TestSuite(self.tests_of(['a.tests'])), 2.0)
+        test_shards.record_time(self.tmp, self.cases_in(['a.tests']), 1.5)
+        test_shards.record_time(self.tmp, self.cases_in(['a.tests']), 2.0)
         self.assertEqual(test_shards.worker_seconds(self.tmp), {'a.tests': 3.5})
+
+    def test_a_subsuite_run_as_a_worker_runs_it_is_written_under_its_own_module(self):
+        # CI run 47512501678: read after the run, the suite held None for each test, and every class was "NoneType"
+        suite = unittest.TestSuite(self.cases_in(['b.tests.test_timed']))
+        with mock.patch.dict('os.environ', {'TEST_RECORD': str(self.tmp)}):
+            index, events = test_runner.run_subsuite_timed((test_runner.SubtestsKeptRunner, 4, suite, False, False))
+        self.assertEqual((index, [event[0] for event in events].count('addSuccess')), (4, 2))
+        [line] = [line for path in self.tmp.glob('times-*.tsv') for line in path.read_text(encoding='utf-8').splitlines()]
+        self.assertEqual(line.split('\t')[:3], ['b.tests.test_timed', 'Case', '2'])
+        with self.assertRaises(ValueError):
+            test_shards.record_time(self.tmp, [None, None], 1.0)
 
     def write_record(self, name, shard, ids, whole, outcome='success'):
         record = self.tmp / name / 'test-record'
@@ -253,6 +264,11 @@ class ShardTests(SimpleTestCase):
         self.assertIn('a.tests.T.test_2 ran in shard 1 and in shard 2', problems)
         self.write_record('shard-3', '3/3', [], whole[:2])
         self.assertIn('the shards built different suites', '\n'.join(self.quietly(test_shards.verify, self.tmp, 3)))
+
+    def test_verify_reads_a_lone_artifact_downloaded_into_the_folder_itself(self):
+        whole = ['a.tests.T.test_1', 'b.tests.U.test_1']
+        self.write_record('', '1/1', whole, whole)                   # the folder itself holds test-record/
+        self.assertEqual(self.quietly(test_shards.verify, self.tmp, 1), [])
 
     def test_verify_refuses_shards_that_leave_a_test_out(self):
         whole = ['a.tests.T.test_1', 'b.tests.U.test_1']

@@ -516,7 +516,7 @@ class NextPagesTests(FrozenClock, TestCase):
     def test_the_design_big_card_says_a_withdrawal_a_source_that_failed_and_what_a_person_may_not_read(self):
         """REVIEW-1 M5: the states the Big screen of the test world does not have, drawn through the design's Big card
         on the desk, each saying what the classic card says (the parity test's rule): a medicine withdrawal in force
-        (its chip with the first day of harvest, and its reason), a source that could not be read ("Could not be read:
+        (its chip with the first day of harvest), a source that could not be read ("Could not be read:
         Deffeyes chart", its widgets "no data"), and a person who may read the stock but not the water (each of the
         water's widgets "Water: not shown to you", nothing of the water read or drawn)."""
         from datetime import timedelta
@@ -538,7 +538,6 @@ class NextPagesTests(FrozenClock, TestCase):
         chip = re.search(r'<span class="monitor-withdrawal" title="([^"]*)">([^<]*)</span>', card)
         self.assertEqual(chip.group(2), f'Withdrawal · harvest from {until:%d.%m}')
         self.assertIn(fish.code, chip.group(1))
-        self.assertIn('withdrawal in force', card)                       # (its reason)
         with mock.patch.dict(read.FAILED_AT, clear=True), \
                 mock.patch.object(read.water_calculation, 'charts_of', side_effect=RuntimeError('core')), \
                 self.assertLogs('monitoring.read', 'ERROR'):

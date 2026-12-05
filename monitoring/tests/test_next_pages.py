@@ -437,9 +437,14 @@ class NextPagesTests(FrozenClock, TestCase):
         self.assertIn('monitor-big-chart', articles['TW-05'])
         for code in ('TW-05', 'TW-07'):
             self.assertNotIn('monitor-big-window', articles[code], code)
-        # (a value measured at another point names it on its row: such a row is never for a screen reader only)
+        # (a value measured at another point names it on its row: such a row is never for a screen reader only; the
+        # place of another value that decided a bound one is that value's, said in the tile too)
+        places = 0
         for code, article in articles.items():
-            self.assertNotRegex(article, r'role="row" data-bound>(?:(?!role="row").)*monitor-row-place', code)
+            self.assertNotRegex(article, r'role="row" data-bound>(?:(?!role="row"|monitor-decided-words).)*monitor-row-place',
+                                code)
+            places += len(re.findall(r'role="row">(?:(?!role="row"|monitor-decided-words).)*monitor-row-place', article))
+        self.assertGreater(places, 0)           # (TW-16's values measured at its test outlet: rows in sight)
         # the classic look, a wall of Big cards and the pane: the fitted card
         focus = {**SCREENS['small'], 'focus': str(self.units['TW-02'].pk)}
         for where, html in (('classic', self.fragment(SCREENS['big'], look='')), ('wall', self.fragment(SCREENS['wall-big'])),

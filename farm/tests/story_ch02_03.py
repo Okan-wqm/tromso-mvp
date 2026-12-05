@@ -164,9 +164,12 @@ class FarmStory(Story):
         t.assertEqual(sorted(SamplingPoint.objects.filter(unit=tank).values_list('kind', flat=True)),
                       ['bottom_drain', 'inlet', 'middle', 'side_outlet'])
         t.assertEqual(SamplingPoint.objects.count(), 15)
-        # a new unit does not start as active (it holds no fish); a unit is not put in another site's system
+        # a new unit does not start as active (it holds no fish): the form offers only the statuses a new unit starts in
+        # (Tank.next_statuses), so it is its choice that refuses (the model's own rule, _check_status, is the backstop,
+        # held by farm/tests/test_tanks.py); a unit is not put in another site's system (the model's rule)
         refused = unit(name='Test active', code='ta-01', status='active')
-        t.assertIn('status', refused.context['form'].errors)
+        t.assertEqual(refused.context['form'].errors['status'],
+                      ['Select a valid choice. active is not one of the available choices.'])
         refused = unit(name='Test far', code='tf-01', department=cages, system=str(loop.pk))
         t.assertIn('system', refused.context['form'].errors)
         t.assertFalse(Tank.objects.filter(code__in=['TA-01', 'TF-01']).exists())
@@ -200,14 +203,21 @@ class FarmStory(Story):
         # (English) once the request is over, while the number was written in his (Turkish) at the save
         over = new_point(deputy, flow_share_pct='0.5')
         t.assertContains(over, 'TT-01 çıkışları, çıkış akımının 100,50 % kadarını alırdı: en çok 100.')
+        deputy.post(reverse('core:set_language'), {'language': 'nb', 'next': reverse('home')})
+        over = new_point(deputy, flow_share_pct='0.5')
+        t.assertContains(over, 'Utløpene på TT-01 ville tatt 100,50 % av utstrømmen: høyst 100.')
+        deputy.post(reverse('core:set_language'), {'language': 'tr', 'next': reverse('home')})
         # a depth point deeper than the tank (1.50 m), a second middle point, a bottom drain on a cage: refused
         deep = new_point(admin, name='Test 2 m', kind='depth', depth_m='2')
         t.assertEqual(deep.context['form'].errors['depth_m'], ['TT-01 is 1.50 m deep: the point cannot be deeper.'])
         middle = new_point(admin, name='Test middle 2', kind='middle')
         t.assertIn('This owner already has an active middle point: it stands for its water.',
                    middle.context['form'].errors['kind'])
+        # the cage's form offers only a cage's kinds (kinds_for), so its choice refuses the drain (the model's rule is the
+        # backstop, held by farm/tests/test_water_points.py)
         drain_on_cage = new_point(admin, unit=str(cage.pk), name='Test drain', kind='bottom_drain')
-        t.assertIn('kind', drain_on_cage.context['form'].errors)
+        t.assertEqual(drain_on_cage.context['form'].errors['kind'],
+                      ['Select a valid choice. bottom_drain is not one of the available choices.'])
         t.assertEqual(SamplingPoint.objects.count(), 15)                    # nothing refused was saved
 
         # 2.6 Delete and restore: an empty unit goes out of sight with its points and comes back with them; a site with
@@ -223,7 +233,10 @@ class FarmStory(Story):
         d_tank.refresh_from_db()
         t.assertEqual((d_tank.is_deleted, d_tank.version), (False, 4))      # created 1, inactive 2, deleted 3, back 4
         t.assertEqual(SamplingPoint.objects.filter(unit=d_tank).count(), 4)
-        delete_confirmed(admin, reverse('farm:site_delete', args=[north.pk]))
+        # North holds three units (TT-01, TD-01, TP-01; TC-01 is on Sea): the confirmation says so and the delete is refused
+        site_delete = reverse('farm:site_delete', args=[north.pk])
+        t.assertContains(admin.get(site_delete), '3 units still belong to it.')
+        delete_confirmed(admin, site_delete)
         t.assertFalse(Site.all_objects.get(pk=north.pk).is_deleted)
 
         # 2.7 Production › Team: the people of a production department. The owner places an operator in Test Hall A and
@@ -335,7 +348,10 @@ class FarmStory(Story):
             pump_type, hall, links=[(loop, True, 'main pump', 4)], specs={'flowRate': '120', 'head': '8'},
             name='Test main pump', code='TMP-1', serial_number='SN-0001', parent=str(motor.pk),
             version=str(pump.version)))
-        t.assertIn('parent', looped.context['form'].errors)
+        # the parent's choices leave out the pump's own parts, so the choice refuses (the model's nesting rule is the
+        # backstop, held by farm/tests/test_equipment.py)
+        t.assertEqual(looped.context['form'].errors['parent'],
+                      ['Select a valid choice. That choice is not one of the available choices.'])
 
         # 3.4 Delete and restore: the pump takes its part along, and both come back together.
         delete_confirmed(admin, reverse('farm:equipment_delete', args=[pump.pk]))
@@ -360,12 +376,14 @@ class FarmStory(Story):
                                                     (date(2026, 11, 25), 'maintenance', pump.pk),
                                                     (date(2026, 12, 2), 'maintenance', pump.pk)])
         # the pump under maintenance and back: its status, logged each time
+        # the pump's form as the page draws it (its systems' rows, the type's specifications, the hidden version), only
+        # its status changed: what a person does
         for status in ('maintenance', 'operational'):
-            pump.refresh_from_db()
-            t.assertEqual(admin.post(reverse('farm:equipment_edit', args=[pump.pk]), equipment_data(
-                pump_type, hall, links=[(loop, True, 'main pump', 4)], specs={'flowRate': '120', 'head': '8'},
-                name='Test main pump', code='TMP-1', serial_number='SN-0001', status=status,
-                version=str(pump.version))).status_code, 302)
+            url = reverse('farm:equipment_edit', args=[pump.pk])
+            data = form_on(admin.get(url), 'code')
+            t.assertEqual((data['code'], data['systems'], data['systems-primary'], data['spec__pump-centrifugal__flowRate']),
+                          ('TMP-1', str(loop.pk), str(loop.pk), '120'))
+            _saved(t, admin.post(url, {**data, 'status': status}))
         pump.refresh_from_db()
         t.assertEqual(pump.status, 'operational')
         statuses = [entry.changes.get('Status') for entry in

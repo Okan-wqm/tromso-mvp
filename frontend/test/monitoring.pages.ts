@@ -393,6 +393,28 @@ function bigCards(tab: Page, root = '.monitor-grid', design = true): Promise<str
       const verdict = card.querySelector<HTMLElement>('.w-chart figcaption');
       const drawing = verdict?.closest<HTMLElement>('.w-chart');
       if (fitted && verdict && drawing && verdict.offsetParent && !inside(verdict, drawing.getBoundingClientRect())) wrong.push(`${code}: the chart's verdict "${(verdict.textContent ?? '').trim().slice(0, 24)}" is cut`);
+      // ... and every word of it in sight in the chart's frame, on the desk too, wherever a frame that scrolls sideways
+      // (a phone) stands: scrolled to its start, to its end and back (REVIEW-1 H1: at 390 px the frame scrolled to the
+      // water's mark showed ".83" for "In the CO₂ region: 0.83 pH past the limit", "n · old:" for "Last known position")
+      const scroller = verdict?.parentElement;
+      if (verdict && scroller && verdict.offsetParent) {
+        const was = scroller.scrollLeft;
+        const out = new Set<string>();
+        for (const at of [0, scroller.scrollWidth, was]) {
+          scroller.scrollLeft = at;
+          const room = scroller.getBoundingClientRect();
+          const words = document.createTreeWalker(verdict, NodeFilter.SHOW_TEXT);
+          for (let node = words.nextNode(); node; node = words.nextNode()) {
+            const said = (node.textContent ?? '').trim();
+            if (!said) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            if (Array.from(range.getClientRects()).some((box) => box.width > 0 && (box.left < room.left - 1 || box.right > room.right + 1))) out.add(said.slice(0, 30));
+          }
+        }
+        scroller.scrollLeft = was;
+        for (const said of out) wrong.push(`${code}: the chart's words "${said}" out of sight in its frame`);
+      }
       // nothing of a widget runs out of its place (a value's tile squeezed over its hairline by the reasons above the
       // grid: round 5); a frame that scrolls is its own
       for (const widget of Array.from(card.querySelectorAll<HTMLElement>('.card-grid > .w'))) {
@@ -484,12 +506,55 @@ function designBig(tab: Page): Promise<string[]> {
     const stocked = cards.filter((card) => card.dataset.state !== 'empty');
     const columns = new Set(stocked.map((card) => Math.round(card.getBoundingClientRect().left))).size;
     if (innerWidth >= 1100 && innerWidth < 1600 && columns !== 2) wrong.push(`${columns} Big cards to a row at ${innerWidth} px`);
+    // (three at 1920 px, as the design's, whose Big card is at least 520 px wide: REVIEW-1 M3)
+    if (innerWidth >= 1800 && innerWidth < 2400 && columns !== 3) wrong.push(`${columns} Big cards to a row at ${innerWidth} px`);
     if (innerWidth < 640 && columns !== 1) wrong.push(`${columns} Big cards to a row at ${innerWidth} px`);
+    // (the lines of a text node: its boxes as the browser lays them out, none of a screen reader's own words)
+    const boxes = (root: Element): DOMRect[] => {
+      const found: DOMRect[] = [];
+      const words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = words.nextNode(); node; node = words.nextNode()) {
+        if (!(node.textContent ?? '').trim() || node.parentElement?.closest('.sr-only')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        found.push(...Array.from(range.getClientRects()).filter((box) => box.width > 0));
+      }
+      return found;
+    };
+    // (a node in sight in its tile: drawn, inside the tile, and cut by no frame between them that hides what runs out)
+    const inSight = (node: HTMLElement, tile: HTMLElement): boolean => {
+      const own = node.getBoundingClientRect();
+      if (!own.width || !own.height) return false;
+      for (let up: HTMLElement | null = node.parentElement; up; up = up === tile ? null : up.parentElement) {
+        const style = getComputedStyle(up);
+        const room = up.getBoundingClientRect();
+        if ((up === tile || style.overflowX !== 'visible') && (own.left < room.left - 1 || own.right > room.right + 1)) return false;
+        if ((up === tile || style.overflowY !== 'visible') && (own.top < room.top - 1 || own.bottom > room.bottom + 1)) return false;
+      }
+      return true;
+    };
     for (const card of cards) {
       const code = card.querySelector('h3')?.textContent?.trim() ?? '?';
       const frame = card.getBoundingClientRect();
-      const parts = [':scope > .monitor-card-head', ':scope > :is(.monitor-reasons, .monitor-card-fish)', ':scope > .monitor-cells',
-        ':scope > .monitor-big-chart', ':scope > .monitor-big-window', ':scope > .monitor-big-values', ':scope > .monitor-big-boxes',
+      // the reasons under the code, inset as the head and the chart are (never on the card's coloured edge), each one's
+      // shape on the first line of its words and its words beside it, never under it (REVIEW-1 M1: the shapes sat on
+      // the card's 4 px edge; on TW-16 a shape stood alone on its line)
+      const title = card.querySelector<HTMLElement>(':scope > .monitor-card-head h3')?.getBoundingClientRect();
+      const reasons = card.querySelector<HTMLElement>(':scope > .monitor-reasons');
+      const inset = reasons && title ? reasons.getBoundingClientRect().left - title.left : 0;
+      if (Math.abs(inset) > 1.5) wrong.push(`${code}: the reasons start ${Math.round(inset)} px from the code's left`);
+      for (const reason of Array.from(reasons?.querySelectorAll<HTMLElement>(':scope > li') ?? [])) {
+        const shape = reason.querySelector<HTMLElement>(':scope > .monitor-shape')?.getBoundingClientRect();
+        const lines = boxes(reason);
+        const first = lines[0];
+        if (!shape || !first) continue;
+        const said = (reason.textContent ?? '').trim().slice(0, 24);
+        if (shape.bottom <= first.top || shape.top >= first.bottom) wrong.push(`${code}: a reason's shape is not on the line of its words "${said}"`);
+        if (lines.some((box) => box.left < shape.right - 0.5)) wrong.push(`${code}: a reason's words run under its shape "${said}"`);
+      }
+      // (an empty unit's card: the chart's place first, then the unit's cells, as the design's: REVIEW-1 N1)
+      const parts = [':scope > .monitor-card-head', ':scope > :is(.monitor-reasons, .monitor-card-fish)', ':scope > .monitor-big-chart',
+        ':scope > .monitor-cells', ':scope > .monitor-big-window', ':scope > .monitor-big-values', ':scope > .monitor-big-boxes',
         ':scope > [data-basis]'].map((selector) => [selector, card.querySelector<HTMLElement>(selector)] as const)
         .filter(([, node]) => node && node.getBoundingClientRect().height > 0);
       parts.forEach(([name, node], index) => {
@@ -516,8 +581,31 @@ function designBig(tab: Page): Promise<string[]> {
           const cut = figure.scrollWidth > figure.clientWidth + 1 && getComputedStyle(figure).overflowX !== 'visible';
           const own = figure.getBoundingClientRect();
           if (cut || own.right > box.right + 1 || own.left < box.left - 1) wrong.push(`${code}: "${(figure.textContent ?? '').trim()}" is cut or out of its tile`);
+          // (a figure on one line, its alert's shape beside it: REVIEW-1 L1, "NH₃-N ⓘ" over "0.3346")
+          const tops = new Set(boxes(figure).map((each) => Math.round(each.top + each.height / 2)));
+          const shape = figure.querySelector<HTMLElement>(':scope > .monitor-shape')?.getBoundingClientRect();
+          const first = boxes(figure)[0];
+          if (tops.size > 1 || (shape && first && (shape.bottom <= first.top || shape.top >= first.bottom))) wrong.push(`${code}: the figure "${(figure.textContent ?? '').trim()}" breaks over lines`);
         }
       }
+      // what each of the template's values says of its age, in sight in its tile: where it came from and how old it is
+      // under the figure, and "old" beside its label whenever it is old, never wrapped out of sight nor said to a screen
+      // reader only (REVIEW-1 M2, the coordinator's decision of 2026-12-05: as the design shows, "sensor · 40 s", per
+      // ISA-101; TW-08's old oxygen lost its "old" behind the saturation that carries its alarm)
+      for (const tile of Array.from(grid.querySelectorAll<HTMLElement>(':scope > .w-value'))) {
+        const label = tile.querySelector<HTMLElement>('dt');
+        const named = (label?.textContent ?? '').trim().slice(0, 20);
+        const old = label?.querySelector<HTMLElement>('[data-old]');
+        if (old && !inSight(old, tile)) wrong.push(`${code}: "old" of "${named}" is not in sight`);
+        const under = tile.querySelector<HTMLElement>('.monitor-under-own');
+        if (under && !inSight(under, tile)) wrong.push(`${code}: "${(under.textContent ?? '').trim()}" of "${named}" is not in sight`);
+      }
+      const olds = grid.querySelectorAll('[role="row"][data-bound] [data-old]').length;
+      const shown = Array.from(grid.querySelectorAll<HTMLElement>(':scope > .w-value')).filter((tile) => {
+        const old = tile.querySelector<HTMLElement>('dt [data-old]');
+        return old !== null && inSight(old, tile);
+      }).length;
+      if (shown < olds) wrong.push(`${code}: ${olds} values old in their rows, ${shown} of their tiles say "old" in sight`);
       const narrow = card.getBoundingClientRect().width < 480;
       const most = Math.max(0, ...lines.values());
       if (most > (narrow ? 2 : 4)) wrong.push(`${code}: ${most} values to a line`);

@@ -41,16 +41,25 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
 - **What links to a supplier keeps its category.** Each record that buys from a supplier links through a SupplierLink:
   the link offers only live suppliers of its category, and a supplier cannot untick a category while live records link to
   it for it (farm/models/supplier.py:53-109, 205-224). The links today: equipment, a feed's and a medicine's
-  manufacturer, bought fish, a treatment's vet, a harvest's transport, the store's deliveries and returns. Walked: the
+  manufacturer, a slaughter facility's operator, bought fish, a treatment's vet, a health event's vet and lab, a
+  harvest's and a planned transport's carrier, the store's deliveries and returns (farm/models/equipment.py:121;
+  farm/models/feed.py:126; farm/models/health.py:133, 353, 488, 495; farm/models/harvest.py:65, 156, 275;
+  farm/models/stock.py:207; inventory/models.py:288). Walked: the
   mill cannot untick Feed while the grower names it ("1 feed is made by it: keep “Feed” ticked, or choose another
   manufacturer for it first.").
 - **Status** (Active, Inactive, Suspended, Blocked) is a label: it is shown after the supplier's name in the lists that
-  offer it, and nothing refuses a blocked supplier (4-G1).
+  offer it, and nothing refuses a blocked supplier (4-G1). Walked as it is: the vet blocked, then taken as a
+  medicine's manufacturer.
+- **Every edit carries the version it was opened at**; a save from a form opened before another change is refused and
+  nothing is overwritten (core/confirmed.py:36). Walked: the vet's form opened, the vet blocked, then a save from the
+  same form refused ("Someone else changed this supplier while you were editing it. ...").
 - **Contacts** are rows saved as a whole list, at most one primary (farm/models/contact.py:8, 11-37;
   farm/models/supplier.py:237-255; farm/resources/supplier.py:11-17).
-- **Delete:** refused while a live record links to it with PROTECT (a feed, a medicine, a treatment, the store's
-  operations: "1 feed still belongs to it.", core/softdelete.py:212-219), and while a harvest's transport names it
-  (farm/models/supplier.py:226-230). Walked: the mill with its feed is not deleted, and the confirmation says why.
+- **Delete:** refused while a live record links to it with PROTECT: every link above but equipment ("1 feed still
+  belongs to it.", core/softdelete.py:167-196, 212-219), and while a harvest's transport names it (a plain row the plan
+  does not follow: farm/models/supplier.py:226-230). Its equipment is detached (SET_NULL: the piece keeps no supplier,
+  and a restore does not give it back: core/softdelete.py:313); its contacts and its sites stay with it and come back with it. Walked: the mill
+  with its feed is not deleted, and the confirmation says why.
 
 ### Species
 
@@ -82,10 +91,15 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
   withdrawals, so the edit page asks first when fish are reached (farm/resources/withdrawal_input.py:8-20;
   farm/resources/species.py:27-32). No fish yet: nothing asked here (chapter 10).
 - **Delete:** refused while a withdrawal holds fish of it (farm/models/species.py:214-222) and while batches, feeding
-  protocols or temperature profiles name it (PROTECT: farm/models/stock.py:203; farm/models/feeding_protocol.py:103;
-  farm/models/temperature_profile.py:43). Its water limits go with it and come back with it; its feeds' suitability rows
-  and its medicines' withdrawal rows stay, out of sight, and show again when it is restored (farm/models/feed.py:247-252,
-  274-275; farm/models/health.py:193-221). Walked: the tilapia deleted with its temperature limit, both restored.
+  protocols, temperature profiles or experiments name it (PROTECT: farm/models/stock.py:203;
+  farm/models/feeding_protocol.py:103; farm/models/temperature_profile.py:43; experiments/models.py:95). Its water
+  limits and its handling rules go with it and come back with it (farm/models/water.py:325; farm/models/handling.py:61).
+  Its feeds' suitability rows, its medicines' withdrawal rows and its card template rules stay, out of sight, and count
+  again when it is restored (farm/models/feed.py:247-252, 274-275; farm/models/health.py:193-221;
+  monitoring/models.py:318-329); the slaughter facilities, library documents and knowledge entries that name it keep the
+  link, which stops counting until it is restored (farm/models/harvest.py:73; knowledge/models/document.py:112;
+  knowledge/models/entry.py:65; core/softdelete.py:54, 170-173). Walked: the tilapia deleted with its temperature
+  limit, both restored.
 
 ### Feeds
 
@@ -106,8 +120,9 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
   farm/feeding/services.py:58).
 - **An edit goes through the withdrawal guard** (a feed's type decides whether a medicated feeding holds the fish)
   (farm/resources/feed.py:66-71).
-- **Delete:** refused while a feeding protocol's table uses it (farm/models/feed.py:230-240), and while the store keeps an
-  item of it (PROTECT, inventory/models.py:160-161).
+- **Delete:** refused while a feeding record names it, while the store keeps an item of it (PROTECT:
+  farm/models/feeding.py:65; inventory/models.py:160-161) and while a feeding protocol's table uses it (a plain row:
+  farm/models/feed.py:230-240). Its suitability rows stay with it and come back with it.
 
 ### Medicines
 
@@ -127,7 +142,8 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
 - **A change of the withdrawal of a medicine already given** is logged as critical and goes through the withdrawal guard,
   which asks before it moves a course's end (farm/resources/medicine.py:36-55). Chapter 10 walks it.
 - **Status:** an inactive medicine is refused for a new treatment (farm/forms/health.py:268; farm/health/services.py:114).
-- **Delete:** refused while a treatment names it (PROTECT, farm/models/health.py:117, 337-338).
+- **Delete:** refused while a treatment names it (PROTECT, farm/models/health.py:117, 338). Its withdrawal rows stay with
+  it and come back with it (farm/models/health.py:216).
 
 ### Weight sources
 
@@ -137,7 +153,7 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
   farm/models/stock.py:368-410). Walked: the list has it with 0 weighings; its delete is refused.
 - **The code** is chosen once (the field is disabled on edit) and unique over all sources, deleted ones too; the name is
   unique among live ones (farm/forms/weight_source.py:16; farm/models/stock.py:388-394). Walked: `manual` refused for a
-  new source; the camera's code posted on edit is not taken.
+  new source, said above the form (4-G5); the camera's code posted on edit is not taken.
 - **Delete:** refused while a weighing names it (farm/models/stock.py:405-410). The list counts the live weighings
   (farm/resources/weight_source.py:30-33).
 
@@ -164,8 +180,8 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
   never added or deleted (the database refuses both) (farm/models/water.py:285-307;
   farm/migrations/0037_water_freshness.py:10-17). The tab offers only Edit (farm/resources/water_freshness.py:17). Walked:
   17 rows; no add or delete page.
-- **1 hour to a year** (8760 hours): a database check, said above the form (farm/models/water.py:302-305;
-  farm/water/freshness.py:26). Walked: 0 and 8761 refused.
+- **1 hour to a year** (8760 hours): a database check, said above the form, not on the field (farm/models/water.py:302-305;
+  farm/water/freshness.py:26). Walked: 0 and 8761 refused, the message above the form.
 - **A change takes effect at once:** the rows are read again after a save and at every request
   (farm/apps.py:19-30; farm/water/freshness.py:42-69). Walked: oxygen 24 → 12 hours, read as 12 right after.
 - What it changes (stale values, alarms, a worked-out value never fresher than its oldest input) is chapter 9's.
@@ -174,8 +190,9 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
 
 Each list is an area of the role matrix with Read, Create, Edit and Delete; Water freshness has Read and Edit only
 (config/access.py:19-35). The platform admin has every right. Walked: the team lead (no right on any of them) is refused
-the supplier and species create pages (403). Not walked: a person with a reference-data role and no other (the store's
-"allowed" side is walked in chapter 5 with a non-admin role).
+the supplier and species create pages (403). Not walked: a person with a reference-data role and no other: every
+reference record of this chapter is made by the platform admin (the store's "allowed" side is walked in chapter 5 with
+a non-admin role).
 
 ## 4.4 What is logged
 
@@ -196,11 +213,11 @@ limits (2×, No check); the feed's price and the medicine's margin as each langu
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 4-G1 | **medium** | **A supplier's status is only a label.** The form says "Blocked: never buy from it", yet a blocked or suspended supplier is offered and accepted everywhere a supplier is chosen: a feed's or a medicine's manufacturer, equipment, bought fish, a treatment's vet, a harvest's transport, the store's deliveries and returns. The lists only add "· Blocked" after its name, and the store's write path checks only that the supplier is live and supplies the category. Owner decision: refuse a new purchase from a blocked supplier (and a suspended one?), or warn. Not fixed here. | farm/forms/supplier.py:34-35; farm/forms/feed.py:68-70; farm/forms/health.py:23-27; farm/forms/stock.py:389, 680; farm/forms/harvest.py:23; farm/forms/equipment.py:133; inventory/forms.py:144-154; inventory/services.py:189-197 |
+| 4-G1 | **medium** | **A supplier's status is only a label.** The form says "Blocked: never buy from it", yet a blocked or suspended supplier is offered and accepted everywhere a supplier is chosen: a feed's or a medicine's manufacturer, equipment, bought fish, a treatment's vet, a harvest's transport, the store's deliveries and returns. The lists only add "· Blocked" after its name, and the store's write path checks only that the supplier is live and supplies the category. Walked as it is: the blocked vet taken as Test Salmosan's manufacturer; the other links read, not walked. Owner decision: refuse a new purchase from a blocked supplier (and a suspended one?), or warn. Not fixed here. | farm/forms/supplier.py:34-35; farm/forms/feed.py:68-70; farm/forms/health.py:23-27; farm/forms/stock.py:389, 680; farm/forms/harvest.py:23; farm/forms/equipment.py:133; inventory/forms.py:144-154; inventory/services.py:189-197 |
 | 4-G2 | low-medium | **"Prescription only" is a label.** A treatment with such a medicine is recorded without "Prescribed by" or the prescription number, though the form's help says the number is for a prescription-only medicine. To be checked with treatments in chapter 10. | farm/models/health.py:132, 351-352; farm/forms/health.py:254; farm/health/services.py:229-230, 268 |
 | 4-G3 | low | **"At most 1 decimals for this parameter."**: the precision refusal of a water limit, and the limit tab's help, have no plural form, so the seven parameters kept to one decimal (temperature, oxygen saturation, CO₂, nitrate, TGP, salinity, turbidity) read "1 decimals". A one-line fix with ngettext, deferred: it changes message ids, so the catalogs must be rebuilt (manage.py update_catalogs, which the approved one-minute container does not cover), and the locale files are being changed by wip/feed-plan in flight. | farm/models/water.py:374-376; farm/forms/water.py:491-493 |
 | 4-G4 | low | **The feed's price per kg is read by nothing.** The store values stock at what the deliveries cost (chapter 5), so the two prices of one feed can disagree without a word. | farm/models/feed.py:160-163; farm/resources/feed.py:165; inventory/read.py:145-158 |
-| 4-G5 | low | **The freshness refusal is said above the form, not on the hours field** (the database check's message; the form field has no bounds of its own). | farm/models/water.py:302-305; farm/forms/water.py:888-899 |
+| 4-G5 | low | **Two refusals are said above the form, not on their field:** the freshness hours (the database check's message; the form field has no bounds of its own), and a weight source's code already taken (its unique constraint holds over deleted sources too, so Django checks it, where the live-only codes of the other lists are put on their field by core/crud.py). Walked, both. | farm/models/water.py:302-305; farm/forms/water.py:888-899; farm/models/stock.py:391-392; core/crud.py:255-284 |
 
 Not gaps, by design: nothing is seeded for water limits or medicine withdrawals (the farm and its vet enter them); the
 catalogue fills in only empty fields; a deleted species' feed and withdrawal rows wait for its restore.

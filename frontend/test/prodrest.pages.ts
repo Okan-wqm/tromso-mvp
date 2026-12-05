@@ -81,8 +81,11 @@ const EXPECTED: Record<string, string[]> = {
     'batch-plan-classic-en', 'batch-plan-empty-en', 'targets-filtered-en'].map((name) => `harvest-${name}`)
     .concat(['feeding-protocol-curves-en']),
   // the read pages, the admin and knowledge lists, the sign-in frame and the error pages (branch newlook-reads-admin)
-  'core.tests_newlook_reads': everyLanguage(['document', 'entry', 'report', 'employee', 'team-employee', 'leave', 'team-leave',
-    'experiment', 'experiment-data', 'experiment-team', 'alarm', 'text', 'settings'], 'read'),
+  // a report of every way its figures are drawn (core/tests_newlook_reads.py REPORTS), each by its kind, never by its id
+  'core.tests_newlook_reads': everyLanguage(['document', 'entry', 'report-sea-lice', 'report-smolt', 'report-biomass',
+    'report-biomass-filed', 'report-land-stock', 'report-slaughter-planned', 'report-site-in-use', 'report-welfare',
+    'employee', 'team-employee', 'leave', 'team-leave', 'experiment', 'experiment-data', 'experiment-team', 'alarm', 'text',
+    'settings'], 'read'),
   'core.tests_newlook_lists': everyLanguage(['roles', 'users', 'documents', 'entries', 'recipients', 'severity', 'deadbands',
     'alarms', 'snoozes', 'database', 'activity', 'table'], 'admin'),
   'core.tests_newlook_auth': everyLanguage(['login', 'reset', 'reset-done', 'reset-link', 'reset-dead-link', 'reset-complete',

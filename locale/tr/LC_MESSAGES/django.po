@@ -16337,6 +16337,9 @@ msgstr "İsveççe"
 msgid "Switch panel"
 msgstr "Paneli değiştir"
 
+msgid "Switch to the new look"
+msgstr "Yeni görünüme geç"
+
 msgid "Switching a default rule off takes the Delete right on Alarm rules."
 msgstr "Varsayılan bir kuralı kapatmak, Alarm kuralları üzerinde Sil yetkisi gerektirir."
 

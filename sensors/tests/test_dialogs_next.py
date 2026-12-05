@@ -4,12 +4,9 @@ landing drawn as a table and drawn again as the device or the place changes (a d
 saying why and moving nothing, a move sent moving the device; and the one page a broker credential's secret is shown on,
 as a plate, saying everything its classic page says. Each in English, Norwegian and Turkish, opening no classic dialog."""
 import re
-from datetime import timedelta
-
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
 
 from core.crud import DRAFT
 from core.island_props import keep, props_of
@@ -41,10 +38,6 @@ class SensorDialogsNextTests(DialogPages, FrozenClock, TestCase):
         self.unit = Tank.objects.exclude(code='TT-01').order_by('code').first()
         self.query = {'device': str(self.device.pk), 'target': f'unit:{self.unit.pk}'}
 
-    def wall(self, moment):
-        from sensors import bindings
-        return timezone.localtime(moment, bindings.clock(self.device, self.unit)).strftime('%Y-%m-%dT%H:%M')
-
     def landing(self, props):
         return next(block for block in props['intro'] if block['kind'] == 'table')
 
@@ -66,15 +59,21 @@ class SensorDialogsNextTests(DialogPages, FrozenClock, TestCase):
     def test_a_refused_move_says_why_and_a_move_sent_moves_the_device(self):
         address = f"{reverse('sensors:device_move')}?ui=next"
         refused = self.client.post(address, {**self.query, 'role': 'primary', 'valid_from': ''})
-        fields = {field['name']: field for tab in props_of(refused.content.decode(), 'record-form')['form']['tabs']
-                  for fieldset in tab['fieldsets'] for field in fieldset['fields']}
-        self.assertTrue(fields['valid_from']['errors'])
+        self.assertTrue(self.fields(refused)[1]['valid_from']['errors'])
         self.assertFalse(Binding.objects.filter(channel__device=self.device).exists())
-        sent = self.client.post(address, {**self.query, 'role': 'primary', 'valid_from': self.wall(MOMENT - timedelta(hours=1)),
+        # the moment the dialog proposes (now on the place's clock), sent as a person sends it
+        shown = self.fields(self.client.get(reverse('sensors:device_move'), {**self.query, 'ui': 'next'}))[1]
+        sent = self.client.post(address, {**self.query, 'role': 'primary', 'valid_from': shown['valid_from']['widget']['value'],
                                           'note': 'Test move'})
-        self.assertEqual(sent.status_code, 302)
+        if sent.status_code != 302:
+            form, fields = self.fields(sent)
+            self.fail(f"the move was refused: {form['errors']} {[(name, field['errors']) for name, field in fields.items() if field['errors']]}")
         moved = Binding.objects.filter(channel__device=self.device, valid_to=None, note='Test move')
         self.assertEqual(moved.count(), self.device.channels.count())
+
+    def fields(self, answer):
+        form = props_of(answer.content.decode(), 'record-form')['form']
+        return form, {field['name']: field for tab in form['tabs'] for fieldset in tab['fieldsets'] for field in fieldset['fields']}
 
     def secret_pages(self, credential, language):
         """The page shown after a credential's secret is replaced, in the classic look and the new one, each secret said as

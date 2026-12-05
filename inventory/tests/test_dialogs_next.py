@@ -68,7 +68,7 @@ class StoreDialogsNextTests(DialogPages, LookPages, FrozenClock, TestCase):
                                                     keep=('en', 'nb') if name == 'issue' else ('en',))
                 self.assertEqual(props['submit'], heading)
                 source = fields_of_props(props)['source']
-                self.assertEqual(source['widget']['value'], f'{self.store.pk}:{self.lot.pk}')
+                self.assertEqual(source['widget']['value'], [f'{self.store.pk}:{self.lot.pk}'])
 
     def test_nothing_in_stock_is_said_before_the_fields(self):
         with mock.patch('inventory.views.read.buckets', return_value=[]):
@@ -86,9 +86,8 @@ class StoreDialogsNextTests(DialogPages, LookPages, FrozenClock, TestCase):
         before = InventoryOperation.objects.filter(kind=OperationKind.ISSUE).count()
         sent = self.client.post(address, {**data, 'quantity': '5'})
         self.assertEqual(sent.status_code, 302)
-        made = InventoryOperation.objects.filter(kind=OperationKind.ISSUE).order_by('-created_at').first()
-        self.assertEqual((InventoryOperation.objects.filter(kind=OperationKind.ISSUE).count(), made.notes),
-                         (before + 1, 'Test issue'))
+        self.assertEqual(InventoryOperation.objects.filter(kind=OperationKind.ISSUE).count(), before + 1)
+        made = InventoryOperation.objects.get(kind=OperationKind.ISSUE, notes='Test issue')
         self.assertEqual(made.lines.get(quantity__lt=0).quantity, Decimal('-5'))
 
     def test_the_void_of_an_operation_says_everything_and_voids(self):

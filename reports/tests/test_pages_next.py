@@ -52,8 +52,9 @@ class ReportPagesNextTests(DialogPages, LookPages, FrozenClock, TestCase):
         return line, f"{reverse('reports:duty_done')}?{urlencode({'duty': line.duty.code, 'site': line.site.pk, 'year': line.year})}"
 
     def test_close_without_filing_says_everything_the_classic_dialog_says(self):
-        _row, address = self.owed()
-        props = self.assert_dialog_says_all('report-close', address)
+        _row, _address = self.owed()
+        # the test client's GET takes the query as data (an address's own query would be dropped)
+        props = self.assert_dialog_says_all('report-close', reverse('reports:due_close'), dict(_row.start_query))
         self.assertEqual((props['submit'], props['cancel']['label'], props['danger']), ('Close it', 'Cancel', True))
         self.assertEqual(props['cancel']['href'], f"{reverse('reports:report_list')}?kind={_row.kind}")
 
@@ -69,8 +70,9 @@ class ReportPagesNextTests(DialogPages, LookPages, FrozenClock, TestCase):
         self.assertEqual((closure.kind, closure.reason), (row.kind, 'Test: filed elsewhere'))
 
     def test_record_as_done_says_everything_the_classic_dialog_says(self):
-        _line, address = self.duty()
-        props = self.assert_dialog_says_all('duty-done', address)
+        line, _address = self.duty()
+        props = self.assert_dialog_says_all('duty-done', reverse('reports:duty_done'), {
+            'duty': line.duty.code, 'site': str(line.site.pk), 'year': str(line.year)})
         self.assertEqual((props['submit'], props['danger']), ('Record as done', False))
 
     def test_a_refused_record_says_why_and_a_record_saves(self):

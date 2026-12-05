@@ -8780,7 +8780,9 @@ hand beside its assertion, on a clock of its own (`Story.travel`: each walk star
 says a time moves the clock there first, as later chapters move it by days and months) so the days the rules count are
 the same on every run and the midnight check leaves it alone. `Story(test).through(n)` walks chapters 0 to n: a chapter's test walks the chapters below
 it first, so it stands on what they really leave behind. A new chapter adds its `chapter_NN` method and a test module
-that walks `through(NN)` (chapters 0 and 1: `core/tests_e2e_ch00_01.py`, with both looks and three languages).
+that walks `through(NN)` (chapters 0 and 1: `core/tests_e2e_ch00_01.py`; chapters 2 and 3: `FarmStory` in
+`farm/tests/story_ch02_03.py`, a subclass of the Story in its own module, walked by `farm/tests/test_e2e_ch02_03.py`;
+each with both looks and three languages).
 
 ## CI and dependency updates
 

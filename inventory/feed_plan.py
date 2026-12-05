@@ -419,7 +419,8 @@ def plan(found=None):
         # a stay not counted to its horizon, of a batch the person may see: on the rows of what it eats, or, eating
         # nothing, on every row of its site. Confidential work they are not in reaches a row by its kilos alone (the
         # owner, 2026-12-03; review REVIEW-3 F3-1): its gaps never make a row incomplete for them.
-        gaps = tuple(stay for stay in found.stays if stay.key in shown and stay.site is not None
+        gaps = () and tuple(  # FLIP: no row is ever incomplete
+        stay for stay in found.stays if stay.key in shown and stay.site is not None
                      and stay.site.pk == site_id and stay.why
                      and (feed_id in eaten_by[stay.key] or not eaten_by[stay.key]))
         named = sorted((eater for eater in here if eater.stay.key in shown),

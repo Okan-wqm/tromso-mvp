@@ -198,7 +198,7 @@ def notices(request, plan, site_id=None):
     # planned (the owner's rule, 2026-12-01). Of the batches the person may see only: of confidential work they are not
     # in, nothing but its kilos is shown (the owner, 2026-12-03), no count and no notice that only it would make appear
     # (experiments/tests/test_confidential.py NonInterferenceTests)
-    standing = [stay for stay in stays if temperature_note(stay)]
+    standing = []  # FLIP: the stand-in notice says nothing, to the team too
     if standing:
         said.append(L.notice('stand-in', 'warning', ngettext(
             '%(count)d batch in a unit is planned at a temperature not measured now:',

@@ -2,7 +2,8 @@
 
 Part of the behaviour catalogue (owner, 2026-11-27): every page and action of the chapter, its rules and numbers, who
 may do it, what it logs, both looks and three languages, and the gaps. Read from the code at `main` a63f0574
-(2026-12-03); every claim cites the file and line it was read from. The end-to-end walk of this chapter is
+(2026-12-03); every claim cites the file and line it was read from, as the lines stand at `main` f3794bf8
+(2026-12-04: the citations moved with newlook-dialogs-4 and newlook-reads-admin). The end-to-end walk of this chapter is
 `core/tests_e2e_story.py` (`Story.chapter_00`), run by `core/tests_e2e_ch00_01.py`.
 
 ## 0.1 Who is who
@@ -10,7 +11,7 @@ may do it, what it logs, both looks and three languages, and the gaps. Read from
 | Kind of person | How it is made | What it may do |
 |---|---|---|
 | Platform admin | a Django superuser, made on the server with `manage.py createsuperuser` (docs/ops/first-admin.md:5-12); no page makes one, and the Users form never sets the flag (core/forms.py:80-83) | everything (Django's superuser passes every `has_perm`), and the only one who manages roles and users: their permissions (`auth.*_group`, `auth.*_user`) are in no access area, so no role can grant them (core/resources.py:1-2, core/access.py:7-9, config/navigation.py:58-59) |
-| Member | an account the platform admin creates on Company > Administration > Users (core/resources.py:63-72) | exactly what the roles ticked on the account allow (core/forms.py:102: "Without a role they see only the overview") |
+| Member | an account the platform admin creates on Company > Administration > Users (core/resources.py:79-88) | exactly what the roles ticked on the account allow (core/forms.py:102: "Without a role they see only the overview") |
 | Person without an account | an HR employee row with no account (chapter 1, hr/models/employee.py:24-26) | nothing: never signs in |
 
 ## 0.2 Pages and actions
@@ -22,13 +23,13 @@ may do it, what it logs, both looks and three languages, and the gaps. Read from
 | Change password (`/accounts/password_change/`) | old password + new twice; stays signed in | every signed-in person, no right needed (the routes sweep's named exception, README "Every page asks for a right") | Django's `PasswordChangeView` via config/urls.py:34; templates/registration/password_change_form.html; menu link templates/app_base.html:112 |
 | Forgot your password? (`/accounts/password_reset/`) | an address; the same answer for every address | everyone | config/urls.py:30-31, core/forms.py:137-148, core/accountmail.py:518-533 |
 | Set password (`/accounts/reset/<uid>/<token>/`) | the link of an invitation or a reset mail; new password twice | the holder of the link | core/views.py:19-45 (`SetPasswordView`), config/urls.py:33 |
-| Roles (`/roles/`) | list (each role's number of users and its rights), create, edit, delete | platform admin | core/resources.py:19-39, core/urls.py:17, templates/core/role_list.html:15, templates/core/role_list.html |
-| Users (`/users/`) | list (username, name, address, roles, active, invitation, last sign-in, platform-admin badge), create, edit; no delete | platform admin | core/resources.py:63-150 (`actions = ('add', 'change')` line 69), templates/core/user_list.html |
-| Send invitation (again) (`/users/<id>/invite/`) | POST only; the person's row is locked while it is written | platform admin (`change`) | core/resources.py:42-60, 93-95 |
+| Roles (`/roles/`) | list (each role's number of users and its rights), create, edit, delete | platform admin | core/resources.py:19-55, core/urls.py:17, templates/core/role_list.html:15, templates/core/role_list.html |
+| Users (`/users/`) | list (username, name, address, roles, active, invitation, last sign-in, platform-admin badge), create, edit; no delete | platform admin | core/resources.py:79-217 (`actions = ('add', 'change')` line 69), templates/core/user_list.html |
+| Send invitation (again) (`/users/<id>/invite/`) | POST only; the person's row is locked while it is written | platform admin (`change`) | core/resources.py:58-76, 160-162 |
 | Language switch (`/language/`) | POST a language; saved on the account when signed in | everyone | core/views.py:48-56 |
 | Django admin (`/admin/`) | read-only lists of the audited records, a Restore action (chapter 1) | staff (the platform admin) | core/admin.py:12-53; users and roles are taken out of it so nothing changes them without a trace (core/admin.py:73-75) |
 
-No page registers a new account, and no page deletes one (people are deactivated: core/resources.py:69).
+No page registers a new account, and no page deletes one (people are deactivated: core/resources.py:85).
 
 ## 0.3 Rules
 
@@ -43,7 +44,7 @@ No page registers a new account, and no page deletes one (people are deactivated
 - An inactive account cannot sign in, and its open session ends at its next page (Django's `ModelBackend` refuses an
   inactive user both at sign-in and when the session's user is read). Walked in `Story.chapter_00` step 0.9.
 - An account created on the Users page has no usable password (core/forms.py:115-117), so it cannot sign in until
-  the person sets one through a link (core/tests_account_mail.py:106).
+  the person sets one through a link (core/tests_account_mail.py:108).
 - Sessions: Django's defaults (two weeks, no idle time-out); secure cookies in production (config/settings.py:389-390).
 - A page whose menu line is hidden for the person is refused at its address too (core/middleware.py:38-52).
 
@@ -86,13 +87,13 @@ No page registers a new account, and no page deletes one (people are deactivated
 - **An address belongs to one person**, compared case-insensitively; it may be left out (core/forms.py:123-128).
 - **Nobody deactivates their own account** (core/forms.py:130-134).
 - A new person is invited at the save: the invitation is written as waiting in the save's transaction and sent after
-  the commit (core/resources.py:109-128). Without an address the person is created all the same and the admin is told
-  that no invitation went out (core/resources.py:119-122).
+  the commit (core/resources.py:176-195). Without an address the person is created all the same and the admin is told
+  that no invitation went out (core/resources.py:186-189).
 - An invitation is refused, with the reason, for a person who has set a password, is inactive, has no address, or has
   one being sent right now (core/accountmail.py:614-626).
 - The language chosen here is the language of the person's pages and mails (core/forms.py:86-90; core/language.py:26-33):
   a signed-in person's saved language wins over the browser's cookie.
-- The Invitation column says where each person stands (core/accountmail.py:658-706, templates/core/_invitation.html):
+- The Invitation column says where each person stands (core/accountmail.py:658-706, core/templatetags/accounts.py, templates/core/_invitation.html):
   password set (with when and through which link), not invited (inactive, no address, not yet), being sent, not sent
   with the reason, sent and not used, link expired, address changed since.
 
@@ -102,7 +103,7 @@ No page registers a new account, and no page deletes one (people are deactivated
 |---|---|---|---|
 | Permissions a role holds | ticked + Read of every area with a ticked Create/Edit/Delete | core/access.py:82-89 | step 0.3: 9 ticked, 11 held |
 | Reset mails sent in an hour | at most 3 per account (setting) | core/accountmail.py:558-569 | step 0.7: 4 asked, 3 sent |
-| A link's lifetime | `ACCOUNT_LINK_HOURS` × 3600 s (24 h) | config/settings.py:337 | core/tests_account_mail.py:90 |
+| A link's lifetime | `ACCOUNT_LINK_HOURS` × 3600 s (24 h) | config/settings.py:337 | core/tests_account_mail.py:91-92 |
 
 ## 0.5 What it logs (core.models.AuditLog)
 
@@ -115,9 +116,9 @@ Read, the users' and roles' entries (addresses, roles, "Sent to") included; only
 
 | Event | Entry | Code |
 |---|---|---|
-| Role created / changed / deleted | Created / Changed / Deleted, with the name and the permissions as "Area: read, create; ..." | core/resources.py:33-39, core/access.py:92-101 |
-| User created / changed | Created / Changed, every form field (the language by its native name) | core/resources.py:101-107 |
-| Invitation sent (each time) | Invited: by whom, to which address (never the link) | core/resources.py:130-139 |
+| Role created / changed / deleted | Created / Changed / Deleted, with the name and the permissions as "Area: read, create; ..." | core/resources.py:49-55, core/access.py:92-101 |
+| User created / changed | Created / Changed, every form field (the language by its native name) | core/resources.py:168-174 |
+| Invitation sent (each time) | Invited: by whom, to which address (never the link) | core/resources.py:197-206 |
 | Invitation not sent | the platform's own row with the kind of failure | core/accountmail.py:496-516 |
 | Password set through a link | Password set: by the person, "Link sent to" the address | core/views.py:30-36 |
 | Password changed on the change page | **nothing** (GAPS 0-G3) | Django's `PasswordChangeView`, unchanged |
@@ -132,8 +133,9 @@ Users and Roles pages are the platform admin's alone, which keeps the risk small
 
 - The sign-in, reset and set-password pages are the signed-out frame (`auth_base.html`), the same in both looks; the
   language follows the cookie, as nobody is signed in (core/language.py:1-4). Walked in en/nb/tr in step 0.2.
-- New look (`?ui=next`): the Users and Roles lists and the password change pages still draw their classic body inside
-  the new frame (core/tests_newlook_coverage.py:57-62, 92-93: `LIST`, `AUTH`, the gaps COVERAGE.md C3 and C5 close).
+- New look (`?ui=next`): since newlook-reads-admin (main 92250002) the Users and Roles lists and the password change
+  pages are drawn in the new look too: none of them is in the coverage test's GAPS any more
+  (core/tests_newlook_coverage.py, `GAPS`).
 - Three languages: every text in en, nb and tr (core/test_languages.py; the catalogs `locale/*/LC_MESSAGES/django.po`).
   An invitation is written in the language chosen for the person (step 0.4: the subject in Norwegian
   "Kontoen din i driftskonsollen: velg passord"), a reset mail in the language it was asked in.
@@ -142,9 +144,9 @@ Users and Roles pages are the platform admin's alone, which keeps the risk small
 
 - Wrong username or password: the form again with Django's message, nobody signed in (step 0.2).
 - A dead link: "This link no longer works", with a link to ask for a new one and to the sign-in page
-  (core/tests_account_mail.py:63-72; step 0.5).
+  (core/tests_account_mail.py:64-73; step 0.5).
 - A user without an address: "Not invited: no email address. Add one, then send the invitation." on the row
-  (templates/core/_invitation.html:5; step 0.8).
+  (core/templatetags/accounts.py:43, drawn by templates/core/_invitation.html; step 0.8).
 - A mail server that is down: the row says "Invitation not sent" with the server's own words or the platform's
   (core/accountmail.py:58-67).
 
@@ -165,12 +167,12 @@ Severity: **high** = a real farm can be hurt by it before go-live; **medium** = 
 | 0-G2 | medium | **No lockout** after failed sign-ins in the application itself (no django-axes or equivalent); only the proxy's per-address rate limit. Django's admin at `/admin/` has the same form. | config/settings.py:117-118 (no such middleware); deploy/proxy/templates/farm.conf.template:9 |
 | 0-G3 | medium | **A password changed on the change page is not in the activity log** (a password set through a link is). Also the Users row keeps saying "Password set <date of the link>" after a later change. | config/urls.py:34 (Django's view, no audit); core/views.py:30-36 (only the link path logs); core/accountmail.py:629-655 |
 | 0-G4 | medium | **Sign-in, sign-out and failed sign-ins are not logged** anywhere the platform admin can read (no `user_logged_in` / `user_login_failed` receiver). "Last sign-in" on the Users list is the only trace. | no receiver in the project (grep `user_logged_in`) |
-| 0-G5 | low | **Roles and users have no version**: two admins saving one role (or one user) at once, the second overwrites the first silently. Every other tab refuses a stale save. At most two platform admins, and both saves are logged with old and new values. | core/crud.py:1072-1084 (`versioned` only when the model has `version`); core/resources.py:19-21, 63-65 |
+| 0-G5 | low | **Roles and users have no version**: two admins saving one role (or one user) at once, the second overwrites the first silently. Every other tab refuses a stale save. At most two platform admins, and both saves are logged with old and new values. | core/crud.py:1104-1116 (`versioned` only when the model has `version`); core/resources.py:19-21, 79-81 |
 | 0-G6 | low | **A deleted role cannot be restored**: a `Group` is deleted outright, and its people lose it. Only the log says what it held. | core/resources.py:19-27; core/admin.py:73-75 |
 | 0-G7 | low | **The platform admin is made on the command line only**; no page shows who holds it beyond the badge, nothing limits how many there are (docs say "at most two"), and `createsuperuser` may skip the password validators (0.3 Passwords). | docs/ops/first-admin.md:5-20; core/forms.py:80-83 |
 | 0-G8 | **medium** | **No idle session time-out**: Django's two weeks. A shared tablet on the floor stays signed in as its last person, and records are written under that person's name for up to 14 days (a VPN does not help here). | config/settings.py (no `SESSION_COOKIE_AGE`, `SESSION_EXPIRE_AT_BROWSER_CLOSE`) |
-| 0-G9 | low | **The invite/member flow IS built** (the catalogue plan's note "invite/member flow not built" is out of date): create user → invitation mail → set password → sign in, resend, reset, deactivate, all walked in step 0.4-0.9. What is not built: self sign-up, an invitation that expires into a visible state other than the row's text, and an invitation by a non-admin (a team lead cannot invite their own staff). | core/resources.py:42-150; F:/dev/balik-notes/plan/BEHAVIOUR-CATALOGUE.md:11 |
-| 0-G10 | low | New look: the Users and Roles lists and the password pages are classic bodies in the new frame. | core/tests_newlook_coverage.py:60-62, 92-93 |
+| 0-G9 | low | **The invite/member flow IS built** (the catalogue plan's note "invite/member flow not built" is out of date): create user → invitation mail → set password → sign in, resend, reset, deactivate, all walked in step 0.4-0.9. What is not built: self sign-up, an invitation that expires into a visible state other than the row's text, and an invitation by a non-admin (a team lead cannot invite their own staff). | core/resources.py:58-217; F:/dev/balik-notes/plan/BEHAVIOUR-CATALOGUE.md:11 |
+| 0-G10 | closed | New look: the Users and Roles lists and the password pages were classic bodies in the new frame; newlook-reads-admin (main 92250002) drew them in the new look. | core/tests_newlook_coverage.py (`GAPS`) |
 | 0-G12 | low | **User and role entries of the activity log are readable by every holder of Activity log: Read**: e-mail addresses, roles, "Sent to", "Link sent to". Only HR's people entries are restricted. | hr/apps.py:13-14, core/audit.py:31-50 |
 | 0-G13 | low | **A password reset request leaves no row in the activity log**; only the account_mails row and the server's log say it, and the eventual "Password set". | core/accountmail.py:572-585 |
 | 0-G14 | low | **A password change or reset ends every other session of the account** (Django's session hash), which is right but not catalogued before nor asserted: the story checks only that the changing browser stays signed in. | Django `update_session_auth_hash` |

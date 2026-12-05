@@ -505,6 +505,18 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
 .ui-form-grid-rows .ui-btn { min-height: var(--control-h-row); }
 .ui-form-grid-rows .ui-row-remove { width: var(--control-h-row); height: var(--control-h-row); cursor: pointer; }
 .ui-form-grid-rows .ui-row-remove:has(input:focus-visible) { box-shadow: var(--ring-focus); }
+/* A table over four columns is cards under 640 px (the brief, "Below 640px, tables over four columns become cards"): a
+   table that says so (data-cards: RowGrid's lists over four columns, Duties outside this system's annual duties) draws
+   each row as a card, each cell under its column's name (data-label), so no field or link waits past a sideways scroll
+   on a phone; its head stays for a screen reader. From 640 px it is the table it always was. */
+@media (max-width: 639px) {
+  [data-ui="next"] table[data-cards], [data-ui="next"] table[data-cards] > tbody, [data-ui="next"] table[data-cards] > tbody > tr,
+  [data-ui="next"] table[data-cards] > tbody > tr > :is(th, td) { display: block; width: 100%; min-width: 0; }
+  [data-ui="next"] table[data-cards] > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  [data-ui="next"] table[data-cards] > tbody > tr { margin-bottom: var(--space-3); padding: var(--space-2) 0; border: 1px solid var(--line-hair); border-radius: var(--radius-object); background: var(--plate, var(--surface-sheet)); }
+  [data-ui="next"] table[data-cards] > tbody > tr > :is(th, td) { position: static; padding: var(--space-1) var(--space-3); border: 0; box-shadow: none; text-align: start; white-space: normal; }
+  [data-ui="next"] table[data-cards] > tbody > tr > [data-label]:not([data-label=""])::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--text-2); font-size: var(--fs-caption); font-weight: 400; }
+}
 .ui-form-grid-rows .ui-row-remove:has(input:checked) { background: var(--crit-tint); }
 
 /* ======================================================================================================= Plate ===

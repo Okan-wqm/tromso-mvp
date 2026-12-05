@@ -7,8 +7,7 @@
 {% block heading %}{{ heading }}{% endblock %}
 {% block content %}
 <div class="confirm">
-  <p class="confirm-question">{% blocktrans trimmed with duty=duty.title site=site.name year=year %}{{ duty }} · {{ site }} · {{ year }}: record that it was done.{% endblocktrans %}</p>
-  <p class="panel-help">{% trans "The system does not send it: you filed it outside the system. This records when and the receipt, so the reminder stops." %}</p>
+  {% include "reports/_duty_intro.html" %}
   <form method="post" action="{{ request.get_full_path }}" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}

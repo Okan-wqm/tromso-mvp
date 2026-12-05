@@ -39,38 +39,22 @@ ADDRESS_IN_PROPS = re.compile(r'"([/?][^"\s]*)"')
 NEW_BODY = re.compile(r'data-island="|class="(?:[^"]*\s)?ui-(?:plates|plate|empty)[\s"]')
 NEW_SHELL = re.compile(r'<html[^>]*\sdata-ui="next"')
 
-# What closes each gap (COVERAGE.md's components): C3 the list island, C2 a dialog island in its app (branch 2: store,
-# reports, messaging, sensors; branch 4: the water dialogs). Branch 3 closed C4 (the read pages), C5 (the sign-in frame,
-# walked signed out below) and C6 (the error pages, core/tests_newlook_auth.py: they are not routes).
-LIST = 'C3: the shared list island (list_rows or a props builder)'
-DIALOG = 'C2: a dialog island of its app (core/dialogs.py)'
+# What closes each gap (COVERAGE.md's components): C2 a dialog island (branch 4: the water dialogs; the store's count, its
+# two lists, a branch of its own). Branch 3 closed C4 (the read pages), C5 (the sign-in frame, walked signed out below)
+# and C6 (the error pages, core/tests_newlook_auth.py: they are not routes); branch 2 the store's, Messages', Regulatory
+# reports' and Sensors' dialogs and pages (C2, C3, C4 in those apps).
 WATER = 'C2: the water dialogs (farm/water/views.py, after wip/ui-big-card: branch 4)'
+COUNT = ("own branch: multi-grid count (the book's lots with their read-only cells and the lots found: two lists in "
+         'one dialog)')
 DESIGNER = 'owner decision: port the card designer or accept it as a tool page'
 
 GAPS = {
     'farm:water_record': WATER,
     'farm:water_round': WATER,
     'farm:water_void': WATER,
-    'inventory:count': DIALOG,
-    'inventory:issue': DIALOG,
-    'inventory:item': LIST,
-    'inventory:lot': LIST,
-    'inventory:receive': DIALOG,
-    'inventory:return': DIALOG,
-    'inventory:transfer': DIALOG,
-    'inventory:void': DIALOG,
-    'inventory:write_off': DIALOG,
-    'messaging:create_channel': DIALOG,
-    'messaging:delete_message': DIALOG,
-    'messaging:leave': DIALOG,
-    'messaging:members': 'C4: the members table and the add form as plates',
-    'messaging:start': DIALOG,
+    'inventory:count': COUNT,
     'monitoring:cardtemplate_create': DESIGNER,
     'monitoring:cardtemplate_edit': DESIGNER,
-    'reports:due_close': DIALOG,
-    'reports:duty_done': DIALOG,
-    'reports:outside_duties': LIST,
-    'sensors:device_move': DIALOG,
 }
 
 RESTYLED = {

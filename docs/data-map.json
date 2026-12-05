@@ -3867,6 +3867,7 @@
         "core/tests_sealing.py",
         "core/tests_service_tab.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch02_03.py",
         "farm/tests/test_assignments.py",
         "farm/tests/test_batch_details.py",
         "farm/tests/test_cleaner_fish.py",
@@ -9833,6 +9834,8 @@
         "core/tests_rev.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch02_03.py",
+        "farm/tests/test_e2e_ch02_03.py",
         "farm/tests/test_equipment.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_setup_lists_next.py",
@@ -10219,6 +10222,7 @@
         "core/test_languages.py",
         "core/test_world.py",
         "core/tests_rev.py",
+        "farm/tests/story_ch02_03.py",
         "farm/tests/test_equipment.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_suppliers.py",
@@ -10954,6 +10958,7 @@
       },
       "tests": [
         "core/test_languages.py",
+        "farm/tests/story_ch02_03.py",
         "farm/tests/test_equipment.py"
       ]
     },
@@ -13002,6 +13007,7 @@
         "messaging/tests/test_pages.py",
         "messaging/tests/test_services.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
@@ -17416,6 +17422,7 @@
         "core/tests_rev.py",
         "core/tests_ui_look.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch02_03.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_company_overview.py",
@@ -19163,6 +19170,7 @@
         "core/tests_template_clocks.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
+        "farm/tests/story_ch02_03.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_clocks.py",
@@ -19210,6 +19218,7 @@
         "reports/tests/test_labels.py",
         "reports/tests/test_lice.py",
         "reports/tests/test_notices.py",
+        "reports/tests/test_pages_next.py",
         "reports/tests/test_research.py",
         "reports/tests/test_tabs.py",
         "tasks/tests/__init__.py",
@@ -22874,6 +22883,7 @@
         "core/tests_rev.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch02_03.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_degree_days_sources.py",
@@ -23967,6 +23977,7 @@
         "core/tests_sealing.py",
         "core/tests_ui_look.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch02_03.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_calculator_loaded_ph.py",
         "farm/tests/test_charts_of.py",
@@ -24048,6 +24059,7 @@
         "monitoring/tests/test_stopped_probe.py",
         "monitoring/tests/test_token.py",
         "sensors/tests/test_chart_data.py",
+        "sensors/tests/test_dialogs_next.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_pages_next.py",
         "sensors/tests/test_ph_scale.py",
@@ -27657,6 +27669,7 @@
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
+        "farm/tests/story_ch02_03.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_charts_of.py",
         "farm/tests/test_derived_fresh.py",
@@ -29249,6 +29262,7 @@
         "core/tests_newlook_coverage.py",
         "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch02_03.py",
         "farm/tests/test_restore.py",
         "hr/tests/helpers_people.py",
         "hr/tests/test_attendance.py",
@@ -32435,6 +32449,7 @@
       "tests": [
         "core/test_world.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
@@ -33123,6 +33138,7 @@
         "left_out": false
       },
       "tests": [
+        "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
       ]
@@ -33605,6 +33621,7 @@
         "core/tests_entry_key.py",
         "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
+        "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
       ]
@@ -34223,6 +34240,7 @@
         "core/tests_workspaces.py",
         "farm/tests/test_midnight_edges.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
@@ -36310,6 +36328,7 @@
       },
       "tests": [
         "core/tests_panel_next.py",
+        "messaging/tests/test_dialogs_next.py",
         "messaging/tests/test_models.py",
         "messaging/tests/test_pages.py",
         "messaging/tests/test_services.py"
@@ -36594,6 +36613,7 @@
         "core/test_world.py",
         "core/tests_panel_next.py",
         "core/tests_workspaces.py",
+        "messaging/tests/test_dialogs_next.py",
         "messaging/tests/test_models.py",
         "messaging/tests/test_pages.py",
         "messaging/tests/test_services.py"
@@ -36831,6 +36851,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "messaging/tests/test_dialogs_next.py",
         "messaging/tests/test_models.py",
         "messaging/tests/test_pages.py",
         "messaging/tests/test_services.py"
@@ -38737,6 +38758,7 @@
         "left_out": false
       },
       "tests": [
+        "reports/tests/test_pages_next.py",
         "reports/tests/test_slaughter_duty.py",
         "reports/tests/test_take_away_once.py"
       ]
@@ -38954,6 +38976,7 @@
       },
       "tests": [
         "reports/tests/test_duties.py",
+        "reports/tests/test_pages_next.py",
         "reports/tests/test_take_away_once.py"
       ]
     },
@@ -42382,6 +42405,7 @@
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_bindings.py",
         "sensors/tests/test_demo.py",
+        "sensors/tests/test_dialogs_next.py",
         "sensors/tests/test_history.py",
         "sensors/tests/test_pages_next.py",
         "sensors/tests/test_portable.py",
@@ -44389,6 +44413,7 @@
         "core/test_world.py",
         "core/tests_workspaces.py",
         "sensors/tests/test_demo.py",
+        "sensors/tests/test_dialogs_next.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_schema.py",
@@ -45217,6 +45242,7 @@
         "sensors/tests/test_chart_data.py",
         "sensors/tests/test_contract.py",
         "sensors/tests/test_demo.py",
+        "sensors/tests/test_dialogs_next.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_portable.py",
@@ -47436,6 +47462,7 @@
         "core/tests_panel_next.py",
         "core/tests_private_log.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch02_03.py",
         "tasks/tests/test_models.py",
         "tasks/tests/test_pages.py",
         "tasks/tests/test_pages_only_read.py",
@@ -48432,6 +48459,7 @@
         "core/tests_private_log.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch02_03.py",
         "tasks/tests/__init__.py",
         "tasks/tests/test_dialogs_next.py",
         "tasks/tests/test_models.py",

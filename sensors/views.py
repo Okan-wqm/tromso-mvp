@@ -22,7 +22,7 @@ from django.utils.translation import gettext as _, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from alarms import read as alarms_read, services as alarm_services, sources as alarm_sources
-from core import navigation, ui
+from core import dialogs, navigation, ui
 from core.crud import DRAFT, Crossed, done, refusal_text, render_page
 from core.dates import read_moment
 from farm.models import Equipment, System, Tank
@@ -369,9 +369,11 @@ def device_move(request):
                 messages.success(request, _('%(device)s moved to %(place)s.') % {'device': data['device'],
                                                                                   'place': data['place']})
             return done(request, reverse(DeviceResource.url_name('list')))
-    return render_page(request, 'sensors/device_move.html', {
-        **_context('sensors:device_list'), 'form': form, 'plan': _landing(form),
-        'list_url': reverse(DeviceResource.url_name('list'))})
+    listed = reverse(DeviceResource.url_name('list'))
+    # a move sent and not made is refused (422), as every dialog's; a draft is the dialog again
+    return dialogs.page(request, 'sensors/device_move.html', {
+        **_context('sensors:device_list'), 'form': form, 'plan': _landing(form), 'list_url': listed,
+        'heading': _('Move device'), 'back_url': listed}, refused=request.method == 'POST' and DRAFT not in request.POST)
 
 
 def _landing(form):

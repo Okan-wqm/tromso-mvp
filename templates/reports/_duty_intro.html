@@ -1,0 +1,3 @@
+{% load i18n %}{% comment %} What recording a duty outside this system as done says first (reports.views.duty_done): said by the
+   classic dialog (reports/duty_done.html) and, read as its blocks, by the new look's (reports/dialogs.py). {% endcomment %}<p class="confirm-question">{% blocktrans trimmed with duty=duty.title site=site.name year=year %}{{ duty }} · {{ site }} · {{ year }}: record that it was done.{% endblocktrans %}</p>
+<p class="panel-help">{% trans "The system does not send it: you filed it outside the system. This records when and the receipt, so the reminder stops." %}</p>

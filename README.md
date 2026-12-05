@@ -3402,7 +3402,9 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
   handled, the moment on both. The one reader also gives "Last fed" on the units list, the drawer ("in T-01, before
   the fish were moved here"), the production plans and the cards (`farm/tests/test_fast_of_the_unit.py`, the cases of
   the panel's rules). A record without a time counts from the end
-  of its day and a feeding on the day gives 0 h, so **the fast is never overstated**; the sentence names the feeding
+  of its day and a feeding on the day gives 0 h, so **the fast is never overstated**; the hours are **real hours**,
+  never the wall clock's (`core.elapsed`: on the night the clocks go forward a fast from 00:00 two days before is 47 h,
+  not 48; `farm/tests/test_fasting_clock_change.py`); the sentence names the feeding
   once, as it is true: its day and time, or its day and "(no time recorded: counted from the end of the day)", never
   the counted moment as a feeding time, and a feeding on the handling's own day reads "Fed on the day of the handling
   itself (09:00): no fast before …", with the unit when the fish were fed in the unit they came out of that day
@@ -3477,7 +3479,8 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
   wins) and `ration.Policy.basis` answers `FASTING` with the reason, e.g. "Fasting before the harvest of 15 Nov
   2026: from 12 Nov 2026, 00:00 (72 h)". **When feeding must stop** for a handling on day D is one function
   (`fasting.start_of_fast`, which the board, the plan rows and the earliest harvest date ask): by hours, the start of D
-  less the hours; by degree-days, found **backwards from D**: the day s such that the full days s to D − 1 add up to the
+  less the hours, real ones (a spring fast of 48 h before D starts at 23:00 three evenings before, so that day is a
+  fasting day too); by degree-days, found **backwards from D**: the day s such that the full days s to D − 1 add up to the
   rule's degree-days (the same walk as the withdrawal's, backward: a past day as under Operations › Health, a day not
   over or still to come at the mean of the unit's last 7 measured days within 30, else the species' assumed
   temperature, a projection of 0 °C or below adding nothing); the later of the two starts wins. With no temperature to
@@ -8721,6 +8724,15 @@ every treatment on the company's day (Operations › Health). What holds the cla
   `local_today(unit)` for a site's records, `core.dates.company_today()` for what has no site; never
   `timezone.localdate()`, `date.today()` or `timezone.now().date()` (`core/tests_company_clock.py` refuses them in the
   code and, since this change, in the tests).
+- **Elapsed time is real time** (`core.elapsed`, behaviour catalogue 6-B1). Two aware moments of one zone subtract by
+  their wall times in Python, so a span across the night the clocks change reads an hour long or short (a fast of 47 h
+  read 48). How long it is from one moment to another is `elapsed.between`, and the moment a duration away is
+  `elapsed.shifted` (moved in UTC, given back on its own clock). `core/tests_elapsed.py` reads every module and refuses a
+  subtraction or an addition with a moment of a site's clock in it (`start_of`, `end_of`, a feeding's moment, a zone's
+  `combine`, `astimezone`, `localtime`), or a comparison of two, outside a named exemption (the last moment of a
+  calendar day). Kept on the calendar on purpose: a site's day, whole fasting days, a shift's nominal length, a
+  withdrawal in days and degree-days, the sensors' and the alarm sources' calendar-day windows. HR's shifts, rest and
+  forgotten clock-outs were already real time (`hr/clock.py`, `hr.rules.forgotten_before`).
 
 **Nor a minute or a midnight that passes while it runs.** A test that reads the clock twice and expects the same answer
 holds the clock between the two. Two renders compared (a page in its two looks, the monitoring grid's first fill and a

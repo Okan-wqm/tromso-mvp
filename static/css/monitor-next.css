@@ -544,6 +544,8 @@ html[data-ui="next"] .is-big .w-points > section > span[title] { flex: 1 1 0; te
 /* the foot: what the state is from and which template draws the card, quiet, at the bottom */
 html[data-ui="next"] .is-big > .monitor-card-basis { margin-top: auto; padding: .65rem 1rem .75rem 1.25rem; margin-inline: 0; font-size: var(--fs-caption); color: var(--text-3); }
 html[data-ui="next"] .is-big > .monitor-card-basis:not(:first-child) { margin-block-start: auto; }
+/* (the designer's preview of a full-height template: the desk's card, at about a desk card's width) */
+html[data-ui="next"] .designer-preview > .monitor-card.is-big { max-width: 40rem; }
 @container (max-width: 30rem) {
   html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart:has(> svg) { overflow-x: auto; overflow-y: hidden; }
   html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart > svg { min-width: var(--fit-min); font-size: 1em; }

@@ -19,16 +19,17 @@
    ids and classes the scripts read (data-key, data-state, data-stale, #card-, .monitor-flip, the chart's frame and the
    water's rows, each a stop of the keyboard with an id of its own), so the poll and the announcer work on it unchanged.
    It says what the classic Big card says, text for text, pair for pair and link for link
-   (monitoring/tests/test_next_pages.py); the words that count folded alerts it has no need of, as it folds none. A wall,
-   the pane beside the overview and the designer's preview draw the fitted card (monitoring/_card_fit.html). {% endcomment %}{% big_parts card as parts %}
-<article class="monitor-card monitor-{{ state.key }} is-big" data-key="card:{{ unit.pk }}" data-state="{{ state.key }}"{% if state.stale %} data-stale{% endif %} data-template="{{ chosen.template.pk|default:'' }}" data-big id="{{ row.ns }}card-{{ unit.pk }}" aria-labelledby="{{ row.ns }}card-title-{{ unit.pk }}">
+   (monitoring/tests/test_next_pages.py); the words that count folded alerts it has no need of, as it folds none. The
+   designer's preview draws it as the desk does (row.preview: no link to the tank's water there, as on the fitted
+   card); a wall and the pane beside the overview draw the fitted card (monitoring/_card_fit.html). {% endcomment %}{% big_parts card as parts %}
+<article class="monitor-card monitor-{{ state.key }} is-big" data-key="card:{{ unit.pk }}" data-state="{{ state.key }}"{% if state.stale %} data-stale{% endif %} data-template="{{ chosen.template.pk|default:'' }}" data-big{% if row.preview %} data-preview{% endif %} id="{{ row.ns }}card-{{ unit.pk }}" aria-labelledby="{{ row.ns }}card-title-{{ unit.pk }}">
   <header class="monitor-card-head">
     <h3 id="{{ row.ns }}card-title-{{ unit.pk }}"><a href="{% url 'farm:production_units' %}?unit={{ unit.pk }}">{{ unit.code }}</a></h3>
     <p class="monitor-big-name" title="{{ unit.name }}{% if unit.production_department %} · {{ unit.production_department.name }}{% endif %} · {% trans "Template" %}: {{ chosen.name }} · {{ chosen.because }}">{{ unit.name }}{% if unit.production_department %} · {{ unit.production_department.name }}{% endif %}</p>
     <div class="monitor-card-state">
       {% if unit.status != "active" %}<span class="monitor-status" title="{{ unit.get_status_display }}">{{ unit.get_status_display }}</span>{% endif %}
       {% if card.withdrawal %}<span class="monitor-withdrawal" title="{% trans "Withdrawal" %}: {% for block in card.withdrawal %}{{ block.batch.code }}: {{ block|harvest_from }} {% endfor %}">{% trans "Withdrawal" %} · {% withdrawal_end card %}</span>{% endif %}
-      {% if "water" in card.sections %}{% include "monitoring/_water_link.html" %}{% endif %}{% if chosen.flip_to %}<a class="monitor-flip" id="flip-{{ unit.pk }}" href="{{ row.flip.page }}" data-poll-url="{{ row.flip.poll }}">{{ chosen.flip_to.shown_name }}</a>{% endif %}
+      {% if "water" in card.sections and not row.preview %}{% include "monitoring/_water_link.html" %}{% endif %}{% if chosen.flip_to %}<a class="monitor-flip" id="flip-{{ unit.pk }}" href="{{ row.flip.page }}" data-poll-url="{{ row.flip.poll }}">{{ chosen.flip_to.shown_name }}</a>{% endif %}
       <span title="{% trans "State from" %}: {% for name in state.basis %}{% if name == "stock" %}{% trans "Fish" %}{% elif name == "feeding" %}{% trans "Feeding" %}{% elif name == "water" %}{% trans "Water" %}{% else %}{% trans "Health" %}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}">{% include "monitoring/_state_word.html" %}</span>
     </div>
   </header>

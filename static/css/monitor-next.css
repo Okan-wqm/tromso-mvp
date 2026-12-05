@@ -636,3 +636,5 @@ html[data-ui="next"][data-wall] .monitor-actions .button { border: 1px solid var
   html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg.is-critical:not(.is-old) .chart-water { forced-color-adjust: none; fill: CanvasText; stroke: Canvas; }
   html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg.is-old .chart-water { fill: Canvas; stroke: CanvasText; }
 }
+/* CI ONLY mutation: the tile's "old" for a screen reader only */
+html[data-ui="next"] .is-big .w-value dt [data-old] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

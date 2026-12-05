@@ -28,14 +28,18 @@ class SensorDialogsNextTests(DialogPages, FrozenClock, TestCase):
         cls.admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
         world(cls.admin, Client())
         sensors_world(cls.admin)
+        # a unit with no probe of its own (TT-01 has PROBE-TT01), with the sampling points a unit starts with (a unit of
+        # the test world is made straight in the database, without them): its middle point takes a probe's water values
+        from farm.models import Tank
+        from farm.tests.helpers import point_of
+        cls.unit = Tank.objects.exclude(code='TT-01').order_by('code').first()
+        point_of(cls.unit)
 
     def setUp(self):
         self.signed_in = self.admin
         self.client.force_login(self.admin)
-        from farm.models import Tank
-        # the simulated probe, out of the water, into a unit with no probe of its own (TT-01 has PROBE-TT01)
+        # the simulated probe, out of the water, into that unit
         self.device = Device.objects.get(code='SIM-TT02')
-        self.unit = Tank.objects.exclude(code='TT-01').order_by('code').first()
         self.query = {'device': str(self.device.pk), 'target': f'unit:{self.unit.pk}'}
 
     def landing(self, props):

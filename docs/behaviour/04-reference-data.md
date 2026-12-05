@@ -51,8 +51,10 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
   offer it, and nothing refuses a blocked supplier (4-G1). Walked as it is: the vet blocked, then taken as a
   medicine's manufacturer.
 - **Every edit carries the version it was opened at**; a save from a form opened before another change is refused and
-  nothing is overwritten (core/confirmed.py:36). Walked: the vet's form opened, the vet blocked, then a save from the
-  same form refused ("Someone else changed this supplier while you were editing it. ...").
+  nothing is overwritten (core/confirmed.py:26-46). Walked: the owner opens the vet's form, the deputy blocks the vet,
+  the owner's save from the form opened before is refused ("Someone else changed this supplier while you were editing
+  it. ..."). A person's own second save from an old form gets a sentence of its own ("Your earlier save of this supplier
+  was recorded ..."), seen in CI run 47515827361.
 - **Contacts** are rows saved as a whole list, at most one primary (farm/models/contact.py:8, 11-37;
   farm/models/supplier.py:237-255; farm/resources/supplier.py:11-17).
 - **Delete:** refused while a live record links to it with PROTECT: every link above but equipment ("1 feed still

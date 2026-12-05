@@ -74,12 +74,13 @@ class StoreStory(FarmStory):
         _saved(t, admin.post(reverse('farm:supplier_create'), supplier_data(
             name='Test Vet Supply AS', code='tvs', supplies=['medicines'])))
         vet = Supplier.objects.get(code='TVS')
-        # The vet is blocked on its form as the page draws it; a save from the same form opened before (version 1) is
-        # refused, nothing overwritten. As it is today (4-G1), the blocked vet is still taken as a medicine's
-        # manufacturer (4.4): a supplier's status is a label.
+        # Two people on the vet's form: the owner opens it; the deputy blocks the vet on the same form as the page draws it
+        # for her; the owner's save from the form opened before (version 1) is refused, nothing overwritten. As it is today
+        # (4-G1), the blocked vet is still taken as a medicine's manufacturer (4.4): a supplier's status is a label.
         vet_edit = reverse('farm:supplier_edit', args=[vet.pk])
         opened = form_on(admin.get(vet_edit), 'organisation_number')
-        _saved(t, admin.post(vet_edit, {**opened, 'status': 'blocked'}))
+        _saved(t, f['deputy'].post(vet_edit, {**form_on(f['deputy'].get(vet_edit), 'organisation_number'),
+                                              'status': 'blocked'}))
         stale = admin.post(vet_edit, {**opened, 'rating': '5'}, follow=True)
         t.assertIn('Someone else changed this supplier while you were editing it. The form now shows their version; make '
                    'your changes again.', flashed(stale))

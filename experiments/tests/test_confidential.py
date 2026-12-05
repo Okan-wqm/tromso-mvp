@@ -7,7 +7,13 @@ record has: the two answers are the same, and neither carries the canary. Each l
 set to a sealed record and a search for the canary. A POST to a sealed record changes nothing and writes no log row.
 
 The non-interference test reads every list as an outsider before X exists (world B) and after (world A): the pages are
-the same, so nothing on them (a count, a total, a choice, a tile) tells that X is there."""
+the same, so nothing on them (a count, a total, a choice, a tile) tells that X is there. Its world has a feed plan with
+rows (world.build_feed), whose file and feed-at-a-site pages and files it reads too: X eating nothing changes no byte of
+them; X eating changes the feed plan's kilos and its one anonymous line, as the owner decided (KILOS_ONLY), and nothing
+else."""
+import csv
+import io
+import json
 import re
 import uuid
 from dataclasses import dataclass
@@ -15,8 +21,9 @@ from functools import cache
 from itertools import product
 from unittest import mock
 
+from django.core.serializers.json import DjangoJSONEncoder
 from django.test import Client, TestCase
-from django.urls import URLResolver, get_resolver
+from django.urls import URLResolver, get_resolver, reverse
 from django.urls.converters import IntConverter, UUIDConverter
 from django.utils import timezone
 
@@ -311,11 +318,113 @@ def where(before, after):
             f'…{second[max(0, at - 120):at + 600].decode(errors="replace")}…')
 
 
+# The store's book counts every feeding, a sealed tank's too: feed drawn from the store is a stock figure, the same for
+# everyone (review F5, the coordinator's decision), so the store's page tells that feed was fed.
 STOCK_FIGURES = ('inventory:storage',)
+
+# THE FEED PLAN'S ONE ALLOWANCE, the owner's decision of 2026-12-03 (plan/MVP-READY.md, OQ-3 / FP1-1): the feed of
+# confidential work is a stock figure, kept in every total and chart of the feed plan, and shown to whoever is not in
+# the work as one anonymous line of its kilos, with no detail ("only kilos"). So on the feed plan's pages and files
+# (KILOS_ONLY), and on no other answer, X's eating may change these and nothing else (review REVIEW-3):
+#   - the need and the projected stock in kilos: a row's need today and to the horizon, a day's need and stock (the
+#     cells' text), a chart's drawn values and the need it says in words, the file's need_kg and projected_stock_kg;
+#   - the anonymous line (the eaters' row keyed `confidential`, inventory/feed_plan_page.py eaters_section).
+# Every row, day, date, status, chip, sub-line, order, notice and word, and every other figure, reads the same. Such an
+# answer is compared through what it is drawn from (`Drawn`): the page's props and charts, which both looks' templates
+# draw and nothing else (inventory/feed_plan.html, feed_plan_next.html), and its title; the file's rows.
+KILOS_ONLY = ('inventory:feed_plan', 'inventory:feed_plan_line')
+KILOS = (re.compile(r'\.cells\.(today|need|stock)\.text$'), re.compile(r'\.series\[\d+\]\.values\[\d+\]$'),
+         re.compile(r'\.file\[\d+\]\.(need_kg|projected_stock_kg)$'))
+KILOS_SAID = 'Need to the horizon'                          # the chart's words: [term, text]
+ANONYMOUS = (re.compile(r'\.sections\[\d+\]\.rows$'), 'confidential')
+
+
+@dataclass(frozen=True)
+class Drawn:
+    """A feed plan's answer: its status, its bytes (`normal`) and what it is drawn from (`drawn_of`)."""
+    status: int
+    data: bytes
+    drawn: object
+
+    def bytes(self):
+        return self.status, self.data
+
+
+def drawn_of(response):
+    """What a feed plan's answer is drawn from, as plain data: the file's rows, or the page's title, props and charts
+    (the form's CSRF token, new on every answer, taken out); None for an answer that is neither."""
+    if response.get('Content-Type', '').startswith('text/csv'):
+        return {'file': list(csv.DictReader(io.StringIO(response.content.decode())))}
+    if response.context is None:
+        return None
+    found = {}
+    for key in ('title', 'eyebrow', 'group', 'props', 'charts'):
+        try:
+            found[key] = response.context[key]
+        except KeyError:
+            found[key] = None
+    found = json.loads(json.dumps(found, cls=DjangoJSONEncoder))
+    if isinstance(found['props'], dict) and 'csrfToken' in found['props']:
+        found['props']['csrfToken'] = '-'
+    return found
+
+
+def apart(before, after, path=''):
+    """Every place `after` (the answer with X) differs from `before` (without) beyond the feed plan's allowance (KILOS,
+    KILOS_SAID, ANONYMOUS): ['path: before / after']."""
+    if any(rule.search(path) for rule in KILOS):
+        return []
+    if isinstance(before, dict) and isinstance(after, dict):
+        found = [f'{path}: keys {sorted(set(before) ^ set(after))}'] if set(before) != set(after) else []
+        for key in sorted(set(before) & set(after)):
+            found += apart(before[key], after[key], f'{path}.{key}')
+        return found
+    if isinstance(before, list) and isinstance(after, list):
+        rows, key = ANONYMOUS
+        if rows.search(path):
+            after = [row for row in after if not (isinstance(row, dict) and row.get('key') == key)]
+        if len(before) != len(after):
+            return [f'{path}: {len(before)} items / {len(after)}: {before!r:.600} / {after!r:.600}']
+        found = []
+        for index, (one, two) in enumerate(zip(before, after)):
+            if path.endswith('.said') and one[:1] == two[:1] == [KILOS_SAID]:
+                continue
+            found += apart(one, two, f'{path}[{index}]')
+        return found
+    return [] if before == after else [f'{path}: {before!r:.300} / {after!r:.300}']
+
+
+def kilos_apart(before, after):
+    """Where two feed plan answers differ beyond its allowance: [] when their bytes are the same; else what they are
+    drawn from must differ, and only as KILOS allows."""
+    if before.bytes() == after.bytes():
+        return []
+    if before.status != after.status or before.drawn is None or after.drawn is None or before.drawn == after.drawn:
+        return [where(before.bytes(), after.bytes())]
+    return apart(before.drawn, after.drawn)
 
 
 class NonInterferenceTests(TestCase):
-    """What an outsider reads on every list is the same before X exists and after."""
+    """What an outsider reads on every list is the same before X exists and after: on the feed plan's pages and files
+    too (review REVIEW-3), whose world has rows (world.build_feed)."""
+
+    def answer(self, client, name, path):
+        try:
+            response = client.get(path)
+        except Exception as error:
+            return repr(error).encode()
+        if name in KILOS_ONLY:
+            return Drawn(response.status_code, normal(content(response)), drawn_of(response))
+        return response.status_code, normal(content(response))
+
+    def beside(self):
+        """What the guard reads besides the lists: the feed plan's file, and the page and file of each of its rows (a
+        feed at a site), the rows of world B (world.build_feed)."""
+        found = [('inventory:feed_plan', reverse('inventory:feed_plan') + '?format=csv')]
+        for feed in (self.plan_feed, self.spare_feed):
+            page = reverse('inventory:feed_plan_line', args=[self.site.pk, feed.pk])
+            found += [('inventory:feed_plan_line', page), ('inventory:feed_plan_line', page + '?format=csv')]
+        return found
 
     def lists(self, user, look=''):
         client = in_look(Client(), look)
@@ -324,25 +433,57 @@ class NonInterferenceTests(TestCase):
         for route in routes():
             if route.converters:
                 continue
-            try:
-                response = client.get(route.path(()))
-            except Exception as error:
-                pages[route.name] = repr(error).encode()
-                continue
-            pages[route.name] = (response.status_code, normal(content(response)))
+            pages[route.name] = self.answer(client, route.name, route.path(()))
+        for name, path in self.beside():
+            pages[f'{name} {path}'] = self.answer(client, name, path)
         return pages
 
+    def read(self):
+        looks = ('', 'next')                        # the classic look and the new one (`?ui=next`)
+        return {f'{look}:{name}': page for look in looks for name, page in self.lists(self.researcher, look).items()}
+
+    def differences(self, without, with_x, kilos=False):
+        """Every answer `with_x` gives otherwise than `without`, all its places for a feed plan's answer: beside
+        STOCK_FIGURES, the same bytes, or, with `kilos`, the feed plan's allowance (KILOS)."""
+        found = []
+        for name in sorted(without):
+            if name.partition(':')[2] in STOCK_FIGURES:
+                continue
+            before, after = without[name], with_x.get(name)
+            if isinstance(before, Drawn) and isinstance(after, Drawn):
+                places = kilos_apart(before, after) if kilos else (
+                    [] if before.bytes() == after.bytes() else [where(before.bytes(), after.bytes())])
+                found += [f'{name}: {place}' for place in places]
+            elif before != after:
+                found.append(f'{name}: {where(before, after)}')
+        return found
+
     def test_every_list_reads_the_same_with_and_without_x(self):
+        from inventory import feed_plan
         still = mock.patch(CLOCK, return_value=timezone.now())
         still.start()
         self.addCleanup(still.stop)
         world.build_open(self)
-        looks = ('', 'next')                        # the classic look and the new one (`?ui=next`)
-        without = {f'{look}:{name}': page for look in looks for name, page in self.lists(self.researcher, look).items()}
+        world.build_feed(self)
+        without = self.read()
+        rows = without[':inventory:feed_plan'].drawn['props']['table']['rows']
+        self.assertEqual(len(rows), 2, 'the feed plan has its two rows')
+        # X, its batches without a protocol: their plans stop today and eat nothing, so no kilo of X is anywhere and
+        # every answer reads the same byte for byte, the feed plan's too.
         world.build_sealed(self, mixed=False)       # (a mixed batch's open line is the open tank's history: shown)
-        with_x = {f'{look}:{name}': page for look in looks for name, page in self.lists(self.researcher, look).items()}
-        # The store's book counts every feeding, a sealed tank's too: feed drawn from the store is a stock figure, the
-        # same for everyone (review F5, the coordinator's decision), so the store's page tells that feed was fed.
-        differ = sorted(name for name in without
-                        if without[name] != with_x.get(name) and name.partition(':')[2] not in STOCK_FIGURES)
-        self.assertFalse(differ, '\n'.join(f'{name}: {where(without[name], with_x.get(name))}' for name in differ))
+        stopped = self.read()
+        with self.subTest('X eating nothing'):
+            found = self.differences(without, stopped)
+            self.assertFalse(found, f'{len(found)} differences with X eating nothing:\n' + '\n'.join(found))
+        # X's first tank eats the plan feed, its second's plan still stops: only the feed plan's kilos differ (KILOS).
+        world.build_sealed_feed(self)
+        eating = self.read()
+        stays = {stay.batch.pk: stay for stay in feed_plan.need().stays}
+        self.assertTrue(stays[self.second_batch.pk].why, 'a sealed batch not counted to its horizon')
+        self.assertTrue(list(stays[self.sealed_batch.pk].days()), 'a sealed batch eating')
+        drill = reverse('inventory:feed_plan_line', args=[self.site.pk, self.plan_feed.pk])
+        drill = eating[f':inventory:feed_plan_line {drill}'].drawn['props']['sections']
+        self.assertIn('confidential', [row['key'] for section in drill for row in section['rows']], 'the anonymous line')
+        with self.subTest('X eating'):
+            found = self.differences(without, eating, kilos=True)
+            self.assertFalse(found, f'{len(found)} differences with X eating:\n' + '\n'.join(found))

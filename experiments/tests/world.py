@@ -223,6 +223,49 @@ def build_sealed(cls, mixed=True):
                                                    queued_at=timezone.now())
 
 
+def build_feed(cls):
+    """The feed plan's rows in world B, for the non-interference guard (test_confidential.NonInterferenceTests; review
+    REVIEW-3: without them it saw no figure of the plan). A protocol of one band on the open tank, its feed in Bergen's
+    store far above any need, and a second feed in the store that nothing eats; every batch counted over 5 days without a
+    target, today the first. So the plan has two rows, Bergen · Plan feed 3 (the open batch eats it) and Bergen · Spare
+    feed 2 (needed by nobody), both OK, and the kilos X adds move no date, day, row or status: only kilos. The plan's
+    feeds are not the feed the worlds record feedings of (`cls.feed`, a sealed tank's among them), which the store has
+    never received: X's feeding moves no stock here (the store's book is the Storage page's, review F5)."""
+    from core.models import PlatformSettings
+    from farm.models import FeedingProtocol, ProtocolAssignment, ProtocolBand, ProtocolRate, Supplier
+    from inventory import services as store
+    from inventory.models import StorageLocation
+    PlatformSettings.objects.update(feed_plan_margin_days=2, feed_plan_default_days=5, feed_plan_warning_days=7,
+                                    feed_plan_order_margin_days=2)
+    mill = Supplier.objects.create(name='Feed mill AS', code='FM', supplies=['feed'], lead_time_days=2)
+    cls.plan_feed = Feed.objects.create(name='Plan feed 3', code='PF-3', feed_type='grower', manufacturer=mill)
+    cls.spare_feed = Feed.objects.create(name='Spare feed 2', code='SF-2', feed_type='starter', manufacturer=mill)
+    cls.protocol = FeedingProtocol.objects.create(
+        name='Open salmon table', species=cls.salmon, expected_fcr=Decimal('1.00'), status='active',
+        fcr_between='step', uneaten_between='step', sfr_between='step')
+    band = ProtocolBand.objects.create(protocol=cls.protocol, min_weight_g=Decimal(0), max_weight_g=None,
+                                       feed=cls.plan_feed, meals_per_day=4)
+    for column in ('0', '30'):            # 1 % a day at any temperature: the stand-in one included
+        ProtocolRate.objects.create(band=band, temperature_c=Decimal(column), sfr_pct=Decimal(1))
+    ProtocolAssignment.objects.create(protocol=cls.protocol, unit=cls.open_tank,
+                                      valid_from=cls.today - timedelta(days=30))
+    room = StorageLocation.objects.create(site=cls.site, name='Feed store', code='WH-1', kind='warehouse')
+    store.receive(cls.boss, supplier=mill, day=cls.today - timedelta(days=1),
+                  lines=[(cls.plan_feed, '', None, room, Decimal(5000), None, ''),
+                         (cls.spare_feed, '', None, room, Decimal(800), None, '')])
+
+
+def build_sealed_feed(cls):
+    """X's first tank fed by the open protocol from the trial's first day: its batch eats the plan feed, kilos the
+    outsider meets only in the plan's totals and its one anonymous line (the owner, 2026-12-03). X's second tank keeps
+    no protocol: its batch's plan stops today, a batch not counted to its horizon, eating nothing (review REVIEW-3
+    F3-1). Both are planned at a stand-in temperature (nothing measured): said to the team only (F3-3)."""
+    from farm.models import ProtocolAssignment
+    cls.sealed_assignment = ProtocolAssignment.objects.create(
+        protocol=cls.protocol, unit=cls.sealed_tanks[0], valid_from=cls.today - timedelta(days=BEGAN),
+        notes='XQZ diet')
+
+
 def sealed_ids(cls):
     """{model label: [pk]} of every record of X and on its cells: what a route is tried with in place of its argument."""
     rows = [cls.experiment, cls.factor, cls.level, cls.group, *cls.replicates, *cls.placements, cls.booking,

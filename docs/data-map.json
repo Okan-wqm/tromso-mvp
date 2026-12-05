@@ -5137,6 +5137,7 @@
         "inventory/tests/test_feed_plan.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_review_two.py",
+        "experiments/tests/world.py",
         "alarms/tests/test_freshness.py",
         "alarms/tests/test_reference.py"
       ]
@@ -11246,7 +11247,8 @@
         "reports/tests/test_compute.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
-        "experiments/tests/test_start.py"
+        "experiments/tests/test_start.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -11428,7 +11430,8 @@
         "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
-        "experiments/tests/test_start.py"
+        "experiments/tests/test_start.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -11863,7 +11866,8 @@
         "experiments/tests/test_amend.py",
         "experiments/tests/test_copy.py",
         "experiments/tests/test_design.py",
-        "experiments/tests/test_start.py"
+        "experiments/tests/test_start.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -18153,7 +18157,8 @@
         "experiments/tests/test_amend.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
-        "experiments/tests/test_start.py"
+        "experiments/tests/test_start.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -22427,7 +22432,8 @@
         "reports/tests/test_cleaner.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_deadline.py",
-        "reports/tests/test_pages.py"
+        "reports/tests/test_pages.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -34216,7 +34222,8 @@
         "inventory/tests/helpers.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py",
-        "inventory/tests/test_services.py"
+        "inventory/tests/test_services.py",
+        "experiments/tests/world.py"
       ]
     },
     {

@@ -19680,6 +19680,9 @@ msgstr "Güncelleyen"
 msgid "Updating…"
 msgstr "Güncelleniyor…"
 
+msgid "Upload"
+msgstr "Yükleme"
+
 msgid "Urgent"
 msgstr "Acil"
 

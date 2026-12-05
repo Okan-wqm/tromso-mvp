@@ -19629,6 +19629,9 @@ msgstr "Oppdatert av"
 msgid "Updating…"
 msgstr "Oppdaterer …"
 
+msgid "Upload"
+msgstr "Opplasting"
+
 msgid "Urgent"
 msgstr "Haster"
 

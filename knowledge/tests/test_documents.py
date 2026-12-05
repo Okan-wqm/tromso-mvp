@@ -153,6 +153,7 @@ class DocumentRoundTripTests(DocumentTestCase):
             'Issue': ['2', None], 'Pages': ['3', None], 'DOI': ['10.1000/a', None], 'Web address': ['https://a.no', None],
             'Abstract': ['x', None], 'Language': [message('English'), None], 'Topics': [[message('Health')], None],
             'Species': ['Atlantic salmon (SAL)', None], 'PDF file': ['article.pdf', None],
+            'Upload': [digest(file_name), None],
             'Text': [message('Text found'), None], 'Number of pages': ['1', None],
         })
 
@@ -409,6 +410,7 @@ class ActivityLogTests(DocumentTestCase):
         self.assertEqual(created.changes, {
             'Title': [None, 'Carbon dioxide and the growth of Atlantic salmon'], 'Authors': [None, 'Olsen, Bjørn'],
             'Topics': [None, [message('Health')]], 'PDF file': [None, 'olsen.pdf'],
+            'Upload': [None, digest(document.file.name)],
             'Text': [None, message('Text found')], 'Number of pages': [None, '1'],
         })
         self.assertNotIn('secret', str(list(AuditLog.objects.values_list('changes', flat=True))))

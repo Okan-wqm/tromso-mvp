@@ -3404,7 +3404,10 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
   the panel's rules). A record without a time counts from the end
   of its day and a feeding on the day gives 0 h, so **the fast is never overstated**; the hours are **real hours**,
   never the wall clock's (`core.elapsed`: on the night the clocks go forward a fast from 00:00 two days before is 47 h,
-  not 48; `farm/tests/test_fasting_clock_change.py`); the sentence names the feeding
+  not 48; `farm/tests/test_fasting_clock_change.py`). A feeding keeps its time as typed, without an offset: a time of
+  the hour the clocks go back (there twice) is read as its second pass, and one of the hour they go forward (not on the
+  clock) as after the change, the later instant either way, so the fast is still never overstated
+  (`feeding.read.fed_moment`). The sentence names the feeding
   once, as it is true: its day and time, or its day and "(no time recorded: counted from the end of the day)", never
   the counted moment as a feeding time, and a feeding on the handling's own day reads "Fed on the day of the handling
   itself (09:00): no fast before …", with the unit when the fish were fed in the unit they came out of that day
@@ -3475,12 +3478,13 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
   activity-log entry is **critical**, with the warnings. Who and when are the operation's.
 - *The meal board* gives **no ration on a fasting day**: the ration's policy (`farm/feeding/read.policy`) loads
   the fasts planned harvests and transports ask for (`farm.handling.fasting.fasts`, every day from the one the
-  fast starts on to the planned day, in full, for the whole unit; where two overlap the one that starts first
-  wins) and `ration.Policy.basis` answers `FASTING` with the reason, e.g. "Fasting before the harvest of 15 Nov
+  fast starts on to the planned day, in full, for the whole unit; where two overlap the one that starts first in real
+  time wins, as two starts in the hour the clocks go back read the same on the wall) and `ration.Policy.basis` answers `FASTING` with the reason, e.g. "Fasting before the harvest of 15 Nov
   2026: from 12 Nov 2026, 00:00 (72 h)". **When feeding must stop** for a handling on day D is one function
   (`fasting.start_of_fast`, which the board, the plan rows and the earliest harvest date ask): by hours, the start of D
-  less the hours, real ones (a spring fast of 48 h before D starts at 23:00 three evenings before, so that day is a
-  fasting day too); by degree-days, found **backwards from D**: the day s such that the full days s to D − 1 add up to the
+  less the hours, real ones (when the hours span the night the clocks go forward, a fast of 48 h before D starts at
+  23:00 on the evening of D − 3, an hour before the wall clock's start, and that day is a fasting day too, in full: the
+  rule as it stands, the owner is asked whether a fast that starts at 23:00 makes its day one); by degree-days, found **backwards from D**: the day s such that the full days s to D − 1 add up to the
   rule's degree-days (the same walk as the withdrawal's, backward: a past day as under Operations › Health, a day not
   over or still to come at the mean of the unit's last 7 measured days within 30, else the species' assumed
   temperature, a projection of 0 °C or below adding nothing); the later of the two starts wins. With no temperature to
@@ -3500,7 +3504,12 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
   withdrawal and the first day its purge can be complete from the last feeding** (if it is not fed again), and **which
   decides**: "Earliest suitable harvest date: 17 Nov 2026. Medicine withdrawal decides: harvest from 17.11.2026." or "Earliest
   suitable harvest date: 15 Nov 2026. Purging decides: feeding must stop by 11 Nov 2026." (a tie goes to the
-  withdrawal; an unknown withdrawal end is "not known"). It is worked out from the parts above on read, nothing is
+  withdrawal; an unknown withdrawal end is "not known"). The stop is one rule (`check.stop_of`): the day before the
+  fast starts when it starts at the start of a day after the last feeding's day (fed that day at any time, the purge
+  is complete on time), else the moment it starts: a fast of real hours across the night the clocks go forward starts
+  at 23:00, so fish fed at 09:00 on 25.03.2027 in Oslo under a 72 h purge read "Earliest suitable harvest date:
+  29.03.2027. Purging decides: feeding must stop by 25.03.2027 23:00.", never a day before the feeding the date was
+  worked out from. It is worked out from the parts above on read, nothing is
   stored; a plan dated before it is marked, and a harvest before it is a warning on the parts' terms, acknowledged and
   logged as critical as before, never a block. A live delivery's dialog says it too, in its own words and with the
   fast of a transport (the rule a delivery's fast is checked by) where a harvest has its purge: "Earliest suitable live
@@ -8728,10 +8737,15 @@ every treatment on the company's day (Operations › Health). What holds the cla
   their wall times in Python, so a span across the night the clocks change reads an hour long or short (a fast of 47 h
   read 48). How long it is from one moment to another is `elapsed.between`, and the moment a duration away is
   `elapsed.shifted` (moved in UTC, given back on its own clock). `core/tests_elapsed.py` reads every module and refuses a
-  subtraction or an addition with a moment of a site's clock in it (`start_of`, `end_of`, a feeding's moment, a zone's
-  `combine`, `astimezone`, `localtime`), or a comparison of two, outside a named exemption (the last moment of a
-  calendar day). Kept on the calendar on purpose: a site's day, whole fasting days, a shift's nominal length, a
-  withdrawal in days and degree-days, the sensors' and the alarm sources' calendar-day windows. HR's shifts, rest and
+  subtraction or an addition (`-`, `+`, `-=`, `+=`) with a moment of a site's clock in it (`start_of`, `end_of`, a
+  feeding's moment, `localtime`, and Python's makers given a zone: `datetime(…, tzinfo=)`, `combine` with the zone by
+  position or by name, `replace(tzinfo=)`, `astimezone`, `now`, `fromtimestamp`), also through a name bound to one
+  (plain, unpacked, annotated or walrus, and in nested functions and lambdas), or a comparison of two, outside a named
+  exemption (the day ticks of a binding's timeline). What it cannot see is named in its docstring (a moment handed in
+  as a parameter, `min`/`max`/`sorted`: the orders of fasts and their starts go by UTC by hand). The water's clock
+  tolerance is real time too (`water.read.fresh_at`, `oxygen_basis`), and so is a day's last moment (`end_of`). Kept on
+  the calendar on purpose: a site's day, whole fasting days, a shift's nominal length, a withdrawal in days and
+  degree-days, the sensors' and the alarm sources' calendar-day windows. HR's shifts, rest and
   forgotten clock-outs were already real time (`hr/clock.py`, `hr.rules.forgotten_before`).
 
 **Nor a minute or a midnight that passes while it runs.** A test that reads the clock twice and expects the same answer

@@ -178,6 +178,14 @@ jobs:
           path: .build/shots
           retention-days: 7
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && env.SUITE == '1'
+        continue-on-error: true
+        with:
+          name: monitor-pages
+          path: .build/monitor-pages
+          retention-days: 7
+          if-no-files-found: ignore
 
   # The suite (or the labels) again with a midnight inside every test, UTC's and the company's (Oslo's): each test's
   # set-up runs just before it and its body just after (TEST_MIDNIGHT, core.testing.midnight_between; README, Tests). A

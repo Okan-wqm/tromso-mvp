@@ -3195,7 +3195,9 @@ from the Storage overview and from Production plans. Computed on read, once per 
   of the store's book), counted once. A batch is counted until the day its target weight (Production plans) is reached
   plus the margin, a batch without a target over the default days, today the first, and listed with a link to set one
   (Platform settings › Feed plan); the production plans' horizon (today + H − 1) bounds both. A ration with no
-  measured temperature reads the profile, the species' optimum or the default temperature for rations, as everywhere.
+  measured temperature reads the profile, the species' optimum or the default temperature for rations, as everywhere;
+  the page names the batches planned at such a stand-in (or at a measured temperature that is not fresh) on a notice
+  and with a warning on their line (the owner's rule, 2026-12-01), but for confidential work (below).
   A plan that stops before its target (no protocol, a weight outside the bands, a profile's temperature outside the
   table from tomorrow) is counted to its stop and listed with the projection's reason; its rows are warned.
 - **The stock**: the store's fold summed over the site's storage locations at the end of the site's today
@@ -3210,15 +3212,20 @@ from the Storage overview and from Production plans. Computed on read, once per 
   differs. `Feed.lead_time()` is the one rule; the page shows the days and where they come from (supplier / this feed),
   the feed's form the days in force.
 - **Status** follows the order-by day (the feed plan's REVIEW-1): critical when it is today or past, or the feed runs
-  out today; warning when it is within the warning days, a feed that runs out has no delivery time, a batch eating it
-  (or, eating nothing, a batch of its site) is not counted to its horizon, or some of it is expired or expires before it
-  is eaten; otherwise OK. A feed first needed far ahead with nothing on hand is not red today ("Never delivered to the
-  store" / "None on hand here" is said beside its stock). The most urgent row first.
+  out today; warning when it is within the warning days, a feed that runs out has no delivery time, a batch the person
+  may see eating it (or, eating nothing, a batch of its site) is not counted to its horizon, or some of it is expired
+  or expires before it is eaten; otherwise OK. A feed first needed far ahead with nothing on hand is not red today
+  ("Never delivered to the store" / "None on hand here" is said beside its stock). The most urgent row first.
 - **Confidential work** (FP1-1): the need is read as the system (`sealing.reads_as_system`, a stock figure like the
   store's book), so a tank booked to a sealed experiment counts for whoever looks; a person outside the work sees its
   kilos only as one line "Fish in confidential work" per site and feed, never a unit, batch or experiment
   (`Need.visible`), and `Need.plain()` leaves such batches out whoever asks (`Need.confidential`, the provider's sealed
-  cells; the owner: no sealed data to an AI), saying `complete: False`.
+  cells; the owner: no sealed data to an AI), saying `complete: False`. Only kilos (the owner, 2026-12-03): the work's
+  batches move the totals, the projected stock and what follows from them, and nothing else an outsider reads. No
+  notice, count, warning or "Incomplete" of a row comes from them, nor the stand-in temperature of one; the work's team
+  reads them named, with their notices. The non-interference guard (`experiments/tests/test_confidential.py`) reads the
+  page, a feed at a site and both files with and without a sealed experiment and allows these kilos alone
+  (`KILOS_ONLY`).
 - **Expiry** (the owner): expired lots are counted in the stock and said ("5 kg expired"), and so are the lots that
   expire before they would be eaten, eaten first expiring first as the store's book draws them ("7.9 kg expires before
   it is eaten").

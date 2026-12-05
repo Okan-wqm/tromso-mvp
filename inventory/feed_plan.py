@@ -249,7 +249,7 @@ class Line:
     reorder_kg: Decimal = None     # the reorder levels of the site's locations together; None: none set
     days: tuple = ()               # Day, from today
     eaters: tuple = ()             # Eater the person looking may see
-    incomplete: tuple = ()         # the stays not counted to their horizon that eat it (or eat nothing at all) here
+    incomplete: tuple = ()         # stays the person may see, not counted to their horizon, eating it (or nothing) here
     warning_days: int = 7
     order_margin_days: int = 0
     hidden_kg: Decimal = ZERO      # the need of the batches in confidential work the person looking is not in
@@ -377,8 +377,8 @@ class FeedPlan:
 
 def plan(found=None):
     """The FeedPlan of `found` (a Need; None: read now) for whoever is looking: a Line per site and feed that is needed
-    there or on hand there, the most urgent first. Every kilo counts in every line; the eaters named are those the person
-    may see, the others are the line's `hidden_kg`."""
+    there or on hand there, the most urgent first. Every kilo counts in every line; the eaters named and the batches not
+    counted to their horizon are those the person may see; of the others, only their kilos: the line's `hidden_kg`."""
     found = need() if found is None else found
     shown = found.visible()
     daily = found.by_site_feed_day()
@@ -416,8 +416,11 @@ def plan(found=None):
             left -= kg
             days.append(Day(day, kg, left))
             day += DAY
-        # a stay not counted to its horizon: on the rows of what it eats, or, eating nothing, on every row of its site
-        gaps = tuple(stay for stay in found.stays if stay.site is not None and stay.site.pk == site_id and stay.why
+        # a stay not counted to its horizon, of a batch the person may see: on the rows of what it eats, or, eating
+        # nothing, on every row of its site. Confidential work they are not in reaches a row by its kilos alone (the
+        # owner, 2026-12-03; review REVIEW-3 F3-1): its gaps never make a row incomplete for them.
+        gaps = tuple(stay for stay in found.stays if stay.key in shown and stay.site is not None
+                     and stay.site.pk == site_id and stay.why
                      and (feed_id in eaten_by[stay.key] or not eaten_by[stay.key]))
         named = sorted((eater for eater in here if eater.stay.key in shown),
                        key=lambda eater: (eater.stay.unit.code, eater.stay.batch.code))

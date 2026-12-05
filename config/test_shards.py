@@ -29,7 +29,7 @@ Run by CI on the runner, outside the test runner's image (the standard library o
 
     python3 -I config/test_shards.py verify DIR OF               the records of OF shards, one folder each under DIR
     python3 -I config/test_shards.py merge-pages DIR OF          their kept pages into .build/ for npm run test:pages
-    python3 -I config/test_shards.py times MEASURED DIR... > config/test_times.json   the timing file from records
+    python3 -I config/test_shards.py times MEASURED RUN... > config/test_times.json   the timing file, runs' mean
 
 Its own tests are config.tests.ShardTests."""
 import hashlib
@@ -262,21 +262,31 @@ def merge_pages(root, of, build=Path('.build')):
     return problems
 
 
-def times(folders, measured):
-    """The timing file's text from the records under `folders`: each module's Cost, and the parts of every class that
-    may be handed out in parts (kind `case`, more than one test) and took longer than PART_SECONDS, set-ups included.
-    One line per module: [case, transaction, longest case, longest transaction] seconds."""
+def times(runs, measured):
+    """The timing file's text from the records of `runs` (a folder each, its shards' records anywhere under it), each
+    figure the mean over the runs that hold it, as runners differ (one class took 1.7 times as long on one as on
+    another): each module's Cost, and the parts of every class that may be handed out in parts (kind `case`, more than
+    one test) and took longer than PART_SECONDS, set-ups included. One line per module: [case, transaction, longest
+    case, longest transaction] seconds."""
     costs, classes = {}, {}
-    for folder in folders:
-        for module, name, tests, spent, kind in time_lines(folder):
+    for run in runs:
+        held, timed = {}, {}
+        for module, name, tests, spent, kind in time_lines(run):
             line = Cost(spent, 0.0, spent, 0.0) if kind == 'case' else Cost(0.0, spent, 0.0, spent)
-            costs[module] = together(costs.get(module, NOTHING), line)
+            held[module] = together(held.get(module, NOTHING), line)
             if kind == 'case':
-                found = classes.setdefault(f'{module}.{name}', [0.0, 0])
+                found = timed.setdefault(f'{module}.{name}', [0.0, 0])
                 found[0] += spent
                 found[1] += tests
+        for module, cost in held.items():
+            costs.setdefault(module, []).append(cost)
+        for name, (spent, tests) in timed.items():
+            classes.setdefault(name, []).append((spent, tests))
     if not costs:
         raise SystemExit("no times-*.tsv found: give the folders of a run's test records")
+    costs = {module: Cost(*(statistics.fmean(figures) for figures in zip(*found))) for module, found in costs.items()}
+    classes = {name: (statistics.fmean(spent for spent, _tests in found), max(tests for _spent, tests in found))
+               for name, found in classes.items()}
     parts = {name: min(tests, math.ceil(spent / PART_SECONDS)) for name, (spent, tests) in sorted(classes.items())
              if tests > 1 and spent > PART_SECONDS}
     head = json.dumps({'measured': measured, 'part_seconds': PART_SECONDS, 'parts': parts}, indent=1)[:-2]
@@ -287,7 +297,7 @@ def times(folders, measured):
 
 USAGE = '''usage: python3 -I config/test_shards.py verify DIR OF
        python3 -I config/test_shards.py merge-pages DIR OF
-       python3 -I config/test_shards.py times MEASURED DIR...   (MEASURED: the run, as "CI run 47..., 8 shards")'''
+       python3 -I config/test_shards.py times MEASURED RUN...   (a folder per run; MEASURED: which, as "CI runs 47...")'''
 
 
 def main(argv):

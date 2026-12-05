@@ -275,6 +275,13 @@ class ShardTests(SimpleTestCase):
         self.assertEqual(test_shards.load_times(self.tmp / 'made.json'),
                          {'d.tests': test_shards.Cost(part * 5.5 + 10.0, part * 2.0, part * 3.0, part * 1.0)})
 
+    def test_the_timing_file_is_the_mean_of_the_runs_given(self):
+        for run, seconds in (('slow', 300.0), ('fast', 100.0)):
+            (self.tmp / run).mkdir()
+            (self.tmp / run / 'times-1.tsv').write_text(f'e.tests\tWalks\t2\t{seconds}\tcase\n', encoding='utf-8')
+        made = json.loads(test_shards.times([self.tmp / 'slow', self.tmp / 'fast'], 'two runs'))
+        self.assertEqual((made['modules'], made['parts']), ({'e.tests': [200.0, 0.0, 200.0, 0.0]}, {}))
+
     def write_record(self, name, shard, ids, whole, outcome='success'):
         record = self.tmp / name / 'test-record'
         record.mkdir(parents=True)

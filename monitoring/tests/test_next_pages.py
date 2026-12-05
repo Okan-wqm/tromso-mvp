@@ -568,7 +568,9 @@ class NextPagesTests(FrozenClock, TestCase):
                                     json.dumps({'unit': str(self.units[code].pk), 'layout': layout,
                                                 'measure': list(builtin.BIG_MEASURE)}), content_type='application/json')
         self.assertEqual(response.status_code, 200)
-        return response.json()['html']
+        answer = response.json()
+        self.assertTrue(answer['html'], answer['problems'])             # (a layout the validator refuses draws nothing)
+        return answer['html']
 
     def test_the_designers_preview_draws_what_the_desk_draws(self):
         """REVIEW-1 M4: the designer's preview of a full-height template draws the card the desk draws (in the new look
@@ -590,9 +592,10 @@ class NextPagesTests(FrozenClock, TestCase):
         self.assertNotIn(' is-big"', classic)
         self.assertIn(' data-fill', classic)
         self.says_the_classics(classic, new, 'the built-in Big')
-        # a farm's full-height template with a pH window of its own and no chart
+        # a farm's full-height template with a pH window of its own (at its largest, 12 by 3) and no chart
         layout = {**builtin.BIG_LAYOUT, 'widgets': [
-            {**widget, 'type': 'ph_window'} if widget['type'] == 'chart' else widget for widget in builtin.BIG_LAYOUT['widgets']]}
+            {**widget, 'type': 'ph_window', 'h': 3} if widget['type'] == 'chart' else widget
+            for widget in builtin.BIG_LAYOUT['widgets']]}
         new, classic = self.preview(layout, 'TW-05'), self.preview(layout, 'TW-05', look='')
         self.assertIn('The pH window cannot be drawn: ', classic)
         self.assertRegex(new, r'<div class="monitor-big-window"><p class="monitor-ph-refused" title="[^"]*">The pH window cannot be drawn: ')

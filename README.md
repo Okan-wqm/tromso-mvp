@@ -7464,8 +7464,9 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   button, its rows as `grid`, its way back's word). A view calls `core.dialogs.page(request, template, context)` where it
   rendered its classic dialog's template; an app registers a builder for that template in its own `dialogs.py`
   (`@register('tasks/task_action.html')`), found at start (`CoreConfig.ready` imports every app's `dialogs` module), and
-  `core/tests_dialogs.py` holds that every builder is found, each template has one, and no app makes a dialog's props
-  itself. The farm's (`farm/dialogs.py`): Record feeding or a meal, a treatment, its last day, a sea-lice count, a stock
+  `core/tests_dialogs.py` holds that every builder is found, each template has one, no app makes a dialog's props
+  itself, and no view renders a registered dialog's template past `core.dialogs.page` (a refused save or a draft drawn
+  classic). The farm's (`farm/dialogs.py`): Record feeding or a meal, a treatment, its last day, a sea-lice count, a stock
   operation (a mortality, a weighing, a cull, a harvest or a transfer, from its plan too, a transfer's or a grading's units
   posted with it as rows), a new batch and an opening balance (their units as rows), a batch's details, and the voids of a
   feeding, a treatment, a health event, a count and a stock operation (`core.dialogs.voiding`). Tasks' Complete and Cancel
@@ -7473,7 +7474,15 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   Production › Team (`hr/dialogs.py`, the note as `hr.forms.leave.LeaveDecisionForm`), and an experiment's Start, Copy,
   Release and Replace (`experiments/dialogs.py`; Start draws the design's findings as the edit page does,
   `findings_blocks`, and its Start is switched off while the design has errors, as in the classic dialog:
-  `submitDisabled`). What a dialog
+  `submitDisabled`). The store's (`inventory/dialogs.py`): Receive delivery (its lines as the dialog's rows), Issue,
+  Write off, Return to supplier and Transfer (one builder for `inventory/dialog.html`; "Nothing is in stock" said before
+  the fields) and the void of an operation; Count a location keeps its classic dialog (its two lists, the book's lots
+  with their read-only cells and the lots found, are a branch of their own). Messages' (`messaging/dialogs.py`): New
+  message, New channel, and the questions Leave channel and Delete message (an empty form posted, the last owner's
+  refusal its error, a deleted message quoted line by line). Regulatory reports' (`reports/dialogs.py`): Close without
+  filing (Close it the danger button) and Record as done. Sensors' (`sensors/dialogs.py`): Move device, each channel's
+  landing a table read only, drawn again as the device, the place or the role changes (a draft; nothing moves).
+  What a dialog
   says before its fields is the partial its classic template includes (`farm/_operation_context.html`,
   `_operation_lines.html`, `_feeding_intro.html`, `_treatment_intro.html`, `_stock_input_intro.html`, `_batch_intro.html`,
   a void's `_…_entry.html`, `tasks/_action_intro.html`, `hr/_leave_decision.html`, `experiments/_start_intro.html` …),
@@ -7527,11 +7536,20 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   (the Production units drawer's operations, Tank › Water's Record water sample, a classic list in the new shell) opens
   its page (`frontend/test/dialog-gate.browser.test.ts`). An experiment's Sharing page is drawn as plates of the classic
   page's own parts (`experiments/experiment_sharing_next.html`, the `_sharing_*.html` partials), and Company ›
-  Administration › Opening balances as the shared list page (`farm/stock/opening.py`). Held:
+  Administration › Opening balances as the shared list page (`farm/stock/opening.py`). Drawn as plates in the new look,
+  the classic look keeping its page (the tables in partials both looks share, each a frame a keyboard scrolls, named
+  "…, scrolls sideways"): an item's day-by-day book and a lot's trace (`inventory/_item_days.html`, `_lot_lines.html`,
+  `_lot_fed.html`; an item with nothing recorded the empty state), a channel's members and an owner's Add members
+  (`messaging/_members_list.html`, `_members_add.html`), Duties outside this system (`{% plate %}`, the classic
+  look's detail sections), and the one page a broker credential's secret is shown on (`sensors/_credential_secret.html`).
+  Held:
   `farm/tests/test_farm_dialogs_next.py`, `test_stock_dialogs_next.py`, `tasks/tests/test_dialogs_next.py`,
-  `hr/tests/test_dialogs_next.py`, `experiments/tests/test_dialogs_next.py` and `test_amend.py` (each dialog against
+  `hr/tests/test_dialogs_next.py`, `experiments/tests/test_dialogs_next.py` and `test_amend.py`,
+  `inventory/tests/test_dialogs_next.py`, `messaging/tests/test_dialogs_next.py`, `reports/tests/test_pages_next.py`
+  and `sensors/tests/test_dialogs_next.py` (each dialog against
   its classic one in three languages, a save and a refused save through the new page, the classic dialog for X-Modal)
-  and the browser test's `dialog-*` pages. Held, the lists: `farm/tests/test_feeding_pages_next.py`, `test_harvest_pages_next.py`,
+  and the browser test's `dialog-*` pages and the plates above (`store-*`, `messaging-members-*`,
+  `reports-outside-duties-*`, `sensors-credential-secret-*`). Held, the lists: `farm/tests/test_feeding_pages_next.py`, `test_harvest_pages_next.py`,
   `test_health_pages_next.py` (every page against its classic page on the test world plus `feeding_ops_world`,
   `health_ops_world` and `harvest_ops_world`, in three languages; Harvested's three views together against the classic
   page; the safety facts) and `frontend/test/prodrest.pages.ts` (each page at 1440 and 390: CSP, axe, 4.5:1, no

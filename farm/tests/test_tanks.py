@@ -798,6 +798,22 @@ class TankDeletePlanTests(TankTestCase):
         self.assertFalse(System.all_objects.get(pk=self.ras.pk).is_deleted)
         self.assertFalse(AuditLog.objects.filter(entity_type='unit', changes__System=[None, 'RAS 1 (R1)']).exists())
 
+    def test_a_unit_whose_loop_would_change_a_withdrawal_is_left_out_of_it_and_the_restore_says_why(self):
+        # Tank.relink_refusals: the loop's samples would count for the unit again, so a medicine withdrawal of fish ever
+        # in it could change; the withdrawal gate refuses such a write outside the guard, and the restore leaves the unit
+        # out of the loop instead, saying why (the change worked out as the guard works it: farm.health.withdrawal.weighed).
+        unit = self.make(system=self.ras)
+        delete_confirmed(self.client, reverse('farm:system_delete', args=[self.ras.pk]))
+        change = 'The withdrawal of B-2026-001 would end on 03.12.2026 instead of 01.12.2026.'
+        with mock.patch('farm.health.withdrawal.weighed', return_value=[change]) as weighed:
+            notes = softdelete.restore(System.all_objects.get(pk=self.ras.pk), self.user)
+        stored, values, units = weighed.call_args.args
+        self.assertEqual((stored.pk, values, units), (unit.pk, {'system_id': self.ras.pk}, [unit.pk]))
+        self.assertEqual(notes, [f'Unit “Tank (T1)” is not put back in “RAS 1 (R1)”: {change}'])
+        self.assertEqual((Tank.objects.get(pk=unit.pk).system, System.objects.get(pk=self.ras.pk).is_deleted),
+                         (None, False))
+        self.assertFalse(AuditLog.objects.filter(entity_type='unit', changes__System=[None, 'RAS 1 (R1)']).exists())
+
     def test_what_a_restore_did_not_put_back_is_said_in_the_readers_language(self):
         unit = self.make(system=self.ras)
         delete_confirmed(self.client, reverse('farm:system_delete', args=[self.ras.pk]))

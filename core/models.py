@@ -593,6 +593,7 @@ class DetachedLink(models.Model):
 
     class Meta:
         db_table = 'core_detached_links'
+        default_permissions = ()        # nobody is given it: the delete and its restore alone write and read it
         indexes = [models.Index(fields=['target_type', 'target_id', 'deleted_at'], name='detached_links_target_idx')]
 
 

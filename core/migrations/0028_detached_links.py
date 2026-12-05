@@ -23,6 +23,7 @@ class Migration(migrations.Migration):
             ],
             options={
                 'db_table': 'core_detached_links',
+                'default_permissions': (),
                 'indexes': [models.Index(fields=['target_type', 'target_id', 'deleted_at'],
                                          name='detached_links_target_idx')],
             },

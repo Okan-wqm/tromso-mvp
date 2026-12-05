@@ -3,15 +3,17 @@ the fast must start and the first day it is complete are real time, never the wa
 never overstated (the owner's rule): on the night the clocks go forward a fast that reads 48 hours on the wall was 47.
 
 The 2027 changes: Oslo forward on 28 March (02:00 → 03:00) and back on 31 October (03:00 → 02:00), Los Angeles forward on
-14 March (02:00 → 03:00). A unit here is only what the clock needs of it: its department's site and the site's zone."""
-from datetime import date, datetime, time
+14 March (02:00 → 03:00). A unit here is only what the clock needs of it: its department's site and the site's zone.
+The same nights on a site in Oslo, with its records, plans and pages: farm/tests/test_harvest.py, OsloSpringTests and
+OsloAutumnFastsTests."""
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from django.test import SimpleTestCase
 
-from farm.feeding.read import LastFed
+from farm.feeding.read import LastFed, fed_moment
 from farm.handling.fasting import Requirement, complete_on, fasted, hours_since, start_of_fast
 
 OSLO, LOS_ANGELES = 'Europe/Oslo', 'America/Los_Angeles'
@@ -77,3 +79,37 @@ class FastAcrossClockChangesTests(SimpleTestCase):
         start = start_of_fast(unit, date(2027, 6, 3), HOURS_48)
         self.assertEqual(start.starts_at, datetime(2027, 6, 1, 0, 0, tzinfo=ZoneInfo(OSLO)))
         self.assertEqual(complete_on(unit, fed_at(date(2027, 6, 1), OSLO), HOURS_48), date(2027, 6, 3))
+
+
+class FeedingTimedInAClockChangeTests(SimpleTestCase):
+    """A feeding keeps its time as it was typed, on its site's clock and without an offset (review 2 of core-fixes-2, L1).
+    A time of the hour the clocks go back is there twice, and one of the hour they go forward not at all: it is read as
+    the later of its two instants (farm.feeding.read.fed_moment), so a fast is never overstated."""
+
+    def record(self, day, hour, minute, zone=OSLO):
+        return SimpleNamespace(date=day, time=time(hour, minute), unit=unit_in(zone))
+
+    def moment(self, day, hour, minute, zone=OSLO):
+        return fed_moment(self.record(day, hour, minute, zone))
+
+    def test_a_time_of_the_hour_the_clocks_go_back_is_its_second_pass(self):
+        moment = self.moment(date(2027, 10, 31), 2, 30)
+        self.assertEqual((moment.astimezone(UTC), moment.fold), (datetime(2027, 10, 31, 1, 30, tzinfo=UTC), 1))
+        # To the start of 2.11 (23:00 UTC on 1.11) is 45.5 real hours: a 46 h rule is not met then (the first pass: 46.5).
+        unit, fed = unit_in(OSLO), LastFed(moment, self.record(date(2027, 10, 31), 2, 30))
+        done = fasted(unit, date(2027, 11, 2), fed, Requirement(None, 46, None))
+        self.assertEqual((done.hours, done.ok), (Decimal('45.5'), False))
+        self.assertEqual(complete_on(unit, fed, Requirement(None, 46, None)), date(2027, 11, 3))
+        # the hours on either side of it are there once
+        self.assertEqual(self.moment(date(2027, 10, 31), 1, 30).astimezone(UTC),
+                         datetime(2027, 10, 30, 23, 30, tzinfo=UTC))
+        self.assertEqual(self.moment(date(2027, 10, 31), 3, 30).astimezone(UTC),
+                         datetime(2027, 10, 31, 2, 30, tzinfo=UTC))
+
+    def test_a_time_of_the_hour_the_clocks_go_forward_is_read_as_after_the_change(self):
+        # 02:30 on 28.03 is not on Oslo's clock: read as 03:30 summer time (01:30 UTC), not 01:30 winter time (00:30 UTC)
+        moment = self.moment(date(2027, 3, 28), 2, 30)
+        self.assertEqual(moment.astimezone(UTC), datetime(2027, 3, 28, 1, 30, tzinfo=UTC))
+        self.assertEqual(hours_since(unit_in(OSLO), date(2027, 3, 30), moment), Decimal('44.5'))
+        self.assertEqual(self.moment(date(2027, 3, 14), 2, 30, LOS_ANGELES).astimezone(UTC),
+                         datetime(2027, 3, 14, 10, 30, tzinfo=UTC))

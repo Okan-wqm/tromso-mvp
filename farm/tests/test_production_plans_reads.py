@@ -122,10 +122,10 @@ def main_earliest(unit, batch, today=None, kind=check.WITHDRAWAL_KIND):
                               degrees_unknown=degrees_unknown, kind=kind)
     if purge_day is not None:
         start = fasting.start_of_fast(unit, purge_day, requirement, water, batch.pk)
-        stop_by = start.starts_at.date() - DAY if start.starts_at is not None else None
+        stop_by, stop_at = check.stop_of(unit, start, fed)       # the one stop rule (review 2 of core-fixes-2, M1)
         return check.Earliest(batch, purge_day, check.PURGING, latest.until if latest else None,
-                              latest.approximate if latest else False, stop_by=stop_by, degrees_unknown=degrees_unknown,
-                              kind=kind)
+                              latest.approximate if latest else False, stop_by=stop_by, stop_at=stop_at,
+                              degrees_unknown=degrees_unknown, kind=kind)
     if degrees_unknown:                         # the purge cannot be worked out: not known, and said
         return check.Earliest(batch, None, check.PURGING, degrees_unknown=True, kind=kind)
     return check.Earliest(batch, today, '', kind=kind)

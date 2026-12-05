@@ -7,16 +7,21 @@ one resolver (owner rule A9): the point's latest temperature and salinity fresh 
 backdated entry never takes a value measured after it (P4), and another point's values never land on the point chosen
 (P5); a temperature typed alone is a measurement and is stored (P6)."""
 import uuid
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest import mock
+from zoneinfo import ZoneInfo
 
 from django.db import IntegrityError, transaction
+from django.test import SimpleTestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from .. import withdrawal_gate
 from ..feeding.temperature import temperature_for
 from ..models import Tank, WaterMeasurement
-from ..water import parameters, read, services
+from ..water import freshness, parameters, read, services
 from .helpers import point_of
 from .test_water_sources import SourcesCase
 
@@ -162,7 +167,22 @@ class RoundTests(OxygenBasisCase):
         for unit in units:
             self.sample(point=unit, hours=2, temperature_c='9.5')
         url = f'{reverse("farm:water_round")}?site={self.bergen.pk}&columns=oxygen_mg_l'
-        from unittest import mock
         with mock.patch.object(read.Context, '_served', wraps=read.Context._served) as served:
             self.client.get(url)
         self.assertLessEqual(served.call_count, 2)                    # the read, and the assumed salinity: once each
+
+
+class ClockToleranceTests(SimpleTestCase):
+    """A value measured after the sample's moment stands for the water then only within the clock tolerance (`fresh_at`,
+    freshness.tolerance: one moment for two clocks, P4), and the tolerance is real time: a moment typed in the hour the
+    clocks go back in Oslo (31.10.2027, 03:00 → 02:00) is never moved an hour on the wall (review 2 of core-fixes-2, L2)."""
+
+    def test_a_value_measured_after_the_tolerance_is_not_taken_in_the_hour_the_clocks_go_back(self):
+        moment = datetime(2027, 10, 31, 2, 58, tzinfo=ZoneInfo('Europe/Oslo'))     # its first pass: 00:58 UTC
+
+        def measured(hour, minute):
+            return SimpleNamespace(at=datetime(2027, 10, 31, hour, minute, tzinfo=UTC), fresh=lambda at: True)
+        with mock.patch.object(freshness, 'tolerance', return_value=timedelta(minutes=5)):
+            self.assertTrue(read.fresh_at(measured(1, 3), moment))                   # 5 minutes after: within
+            self.assertFalse(read.fresh_at(measured(1, 4), moment))                  # 6 minutes after
+            self.assertFalse(read.fresh_at(measured(1, 30), moment))     # 32 minutes (the wall said 03:03: 02:03 UTC)

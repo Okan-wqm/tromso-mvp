@@ -3,24 +3,26 @@ acknowledgement and the critical log entry), the harvest's record, the Harvested
 the fasts they ask for, and every new tab created, read, edited and deleted through its pages, each checked
 against the stored rows."""
 import uuid
-from datetime import datetime, time as clock, timedelta
+from datetime import UTC, date, datetime, time as clock, timedelta
 from decimal import Decimal
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
 
-from core import access, database, navigation, softdelete
+from core import access, database, elapsed, navigation, softdelete
 from core.models import AuditLog, Profile
 
+from ..feeding.read import LastFed, fed_moment
 from ..handling import check, fasting, withdrawal
 from ..handling.withdrawal import WithdrawalBlock
 from ..models import (
-    HandlingAcknowledgement, HandlingPlanItem, HandlingRule, HarvestRecord, ProductionPlan, SlaughterFacility, Species,
-    StockMovement, StockOperation, Supplier, Tank, WaterMeasurement,
+    HandlingAcknowledgement, HandlingPlanItem, HandlingRule, HarvestRecord, ProductionPlan, Site, SlaughterFacility,
+    Species, StockMovement, StockOperation, Supplier, Tank, WaterMeasurement,
 )
 from ..models.site import zone_of
 from ..stock import integrity, services
@@ -28,7 +30,7 @@ from .helpers import WINDOW_WAY_OUT, correction_window, make_facility, point_of,
 from .test_feeding import FeedingTestCase
 from .test_protocols import ProtocolTestCase
 from farm import withdrawal_gate
-from core.testing import delete_confirmed
+from core.testing import FrozenClock, delete_confirmed
 
 HARVEST_KEEPER = ('view_harvestrecord', 'view_handlingplanitem', 'add_handlingplanitem', 'change_handlingplanitem',
                   'delete_handlingplanitem', 'view_productionplan', 'add_productionplan', 'change_productionplan',
@@ -985,6 +987,99 @@ class EarliestTests(PurgingBase):
                 page = self.client.get(reverse('farm:stock_harvest', args=[self.t1.pk]))
             self.assertContains(page, purging_decides, msg_prefix=language)
             self.assertNotContains(page, 'Earliest suitable', msg_prefix=language)
+
+
+OSLO = ZoneInfo('Europe/Oslo')
+
+
+def to_oslo(case):
+    """T-01's site on Oslo's clock (the fixtures' site reads UTC), and T-01 read again with it."""
+    Site.objects.filter(pk=case.bergen.pk).update(timezone='Europe/Oslo')
+    case.t1 = Tank.objects.select_related('production_department__site').get(pk=case.t1.pk)
+
+
+class OsloSpringTests(FrozenClock, PurgingBase):
+    """The earliest harvest and the fast before a plan on a site in Oslo across the night the clocks go forward (28.03.2027,
+    02:00 → 03:00), at 13:00 there on 25.03.2027, with a 72 h purge: 72 real hours before the start of 29.03 is 23:00 on
+    25.03 (core.elapsed; behaviour catalogue 6-B1). Review 2 of core-fixes-2, M1: the dialog said "Earliest 29.03 …
+    feeding must stop by 24.03" for fish fed on the 25th; L4: the meal board and the stop across the change. The whole
+    first fasting day is the rule as it stands (the owner is asked whether a fast that starts at 23:00 makes it one)."""
+    NOW = datetime(2027, 3, 25, 12, 0, tzinfo=UTC)
+
+    def setUp(self):
+        super().setUp()
+        to_oslo(self)
+        self.assertEqual(self.today, date(2027, 3, 25))
+        self.purge(hours=72)
+
+    def earliest(self):
+        return check.earliest(self.t1, self.batch)
+
+    def test_a_fast_that_starts_inside_a_day_says_the_moment_feeding_must_stop_never_a_day_before_the_feeding(self):
+        record = self.fed(0, at=clock(9, 0))                     # 08:00 UTC: 72 real hours on is 10:00 on 28.03
+        found = self.earliest()
+        self.assertEqual((found.decides, found.day, found.stop_by), ('purging', date(2027, 3, 29), None))
+        self.assertEqual(found.stop_at.astimezone(UTC), datetime(2027, 3, 25, 22, 0, tzinfo=UTC))    # 23:00 in Oslo
+        self.assertEqual(found.text(), 'Earliest suitable harvest date: 29.03.2027. '
+                                       'Purging decides: feeding must stop by 25.03.2027 23:00.')
+        self.assertGreater(elapsed.between(fed_moment(record), found.stop_at), timedelta(0))
+        # Fed until then and no later, the 72 h are complete at the start of 29.03, not before.
+        stopped = LastFed(found.stop_at, record)
+        self.assertEqual(fasting.complete_on(self.t1, stopped, fasting.requirement_of('harvest', self.salmon)),
+                         date(2027, 3, 29))
+
+    def test_a_fast_that_starts_at_the_start_of_a_day_says_the_day_before_it(self):
+        self.fed(1, at=clock(23, 30))                            # 22:30 UTC on 24.03: complete at the start of 28.03
+        found = self.earliest()
+        self.assertEqual((found.decides, found.day, found.stop_by, found.stop_at),
+                         ('purging', date(2027, 3, 28), date(2027, 3, 24), None))
+        self.assertEqual(found.text(), 'Earliest suitable harvest date: 28.03.2027. '
+                                       'Purging decides: feeding must stop by 24.03.2027.')
+
+    def test_the_meal_board_and_the_stop_say_the_same_start_across_the_change(self):
+        item = HandlingPlanItem.objects.create(kind='harvest', date=date(2027, 3, 29), unit=self.t1, batch=self.batch,
+                                               facility=self.facility)
+        fast = fasting.fast_of(item)
+        self.assertEqual(fast.starts_at.astimezone(UTC), datetime(2027, 3, 25, 22, 0, tzinfo=UTC))
+        self.assertEqual(fast.first_day, date(2027, 3, 25))      # the whole day (the rule as it stands)
+        said = 'Fasting before the harvest of 29.03.2027: from 25.03.2027 23:00 (72 h).'
+        self.assertEqual(fasting.fasting_on(self.t1, date(2027, 3, 25)), said)
+        self.assertIsNone(fasting.fasting_on(self.t1, date(2027, 3, 24)))
+        self.assertEqual(sorted(day for _unit, day in fasting.fasts([self.t1], date(2027, 3, 20), date(2027, 3, 31))),
+                         [date(2027, 3, 25) + timedelta(days=n) for n in range(5)])
+        board = self.client.get(reverse('farm:feeding_record', args=[self.t1.pk]))
+        self.assertContains(board, said)
+        self.assertContains(board, 'A feeding can still be recorded.')
+        # The fish fed this morning: the harvest dialog's stop is the moment the plan's fast starts.
+        self.fed(0, at=clock(9, 0))
+        found = self.earliest()
+        self.assertEqual((found.day, elapsed.between(found.stop_at, fast.starts_at)), (date(2027, 3, 29), timedelta(0)))
+        # A harvest after the change: 72 h before the start of 01.04 is the start of 29.03, the day before it whole.
+        later = HandlingPlanItem.objects.create(kind='harvest', date=date(2027, 4, 1), unit=self.t1, batch=self.batch,
+                                                facility=self.facility)
+        self.assertEqual(fasting.fast_of(later).starts_at, datetime(2027, 3, 29, 0, 0, tzinfo=OSLO))
+
+
+class OsloAutumnFastsTests(HarvestTestCase):
+    """Two plans' fasts that start in the hour the clocks go back in Oslo (31.10.2027, 03:00 → 02:00): both start at 02:00
+    on the wall, an hour apart in real time. Where fasts meet the one that starts first wins, so it is found in real time
+    (review 2 of core-fixes-2: the wall clock cannot tell them apart)."""
+
+    def test_where_two_fasts_meet_the_one_that_starts_first_in_real_time_wins(self):
+        to_oslo(self)
+        self.rule('harvest', 22)                                 # 02:00 on the second pass (01:00 UTC)
+        self.rule('transport', 23)                               # 02:00 on the first (00:00 UTC): it starts first
+        on, day = date(2027, 11, 1), date(2027, 10, 31)
+        transport = HandlingPlanItem.objects.create(kind='transport', date=on, unit=self.t1, batch=self.batch)
+        harvest = HandlingPlanItem.objects.create(kind='harvest', date=on, unit=self.t1, batch=self.batch,
+                                                  facility=self.facility)
+        self.assertEqual([fasting.fast_of(each).starts_at.astimezone(UTC) for each in (harvest, transport)],
+                         [datetime(2027, 10, 31, 1, 0, tzinfo=UTC), datetime(2027, 10, 31, 0, 0, tzinfo=UTC)])
+        for minutes, newest in ((1, harvest), (2, transport)):  # the plans are read newest first: each order
+            HandlingPlanItem.objects.filter(pk=newest.pk).update(created_at=timezone.now() + timedelta(minutes=minutes))
+            with self.subTest(read_first=newest.kind):
+                found = fasting.fasts([self.t1], day, day)[(self.t1.pk, day)]
+                self.assertEqual(found.item, transport)
 
 
 class ForecastTests(HarvestTestCase):

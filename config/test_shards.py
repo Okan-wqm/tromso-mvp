@@ -5,10 +5,15 @@ Every shard builds the whole suite as a run without labels does (Django's discov
 duplicates gone), then keeps the tests whose class is defined in one of its modules (`TEST_SHARD=<index>/<of>`, read by
 config.test_runner before the tests are shared among the workers). A test's class is defined in exactly one module and
 `plan` puts each module in exactly one shard, so no test runs twice or in no shard, and a module new to the suite lands
-in a shard without anyone listing it. The modules are shared out by their measured time (config/test_times.json:
-worker seconds per module, made by `times` below from a run's records), the longest first, each to the shard with the
-least so far (a tie to the lower shard); a module the file does not know weighs the median of those it does. The plan
-depends only on the modules found and the file, so every shard of a run computes the same one.
+in a shard without anyone listing it. The modules are shared out by their measured cost (config/test_times.json, made
+by `times` below from a run's records): the seconds of their TestCase classes and of their TransactionTestCase tests,
+and the longest of each. The heaviest first, each goes to the shard it would finish soonest on (a tie to the lower
+shard), a shard's time read as its WORKERS workers would take: never less than its seconds over the workers, nor than
+its longest class, nor than its TestCase classes over the workers and then its longest TransactionTestCase test, as
+those come after every TestCase (Django's order) and so start late: plain balancing by seconds put a 946 s migration
+test behind a full shard's TestCases (CI run 47520067726, 28 minutes against 15). A module the file does not know
+costs the median of those it does, as TestCase seconds. The plan depends only on the modules found and the file, so
+every shard of a run computes the same one.
 
 Inside a shard the workers take a class at a time (config.test_runner.TestByTestParallelSuite): a TransactionTestCase's
 tests one by one, and a class the timing file lists under `parts` (one that took longer than PART_SECONDS) in that many
@@ -34,6 +39,7 @@ import os
 import shutil
 import statistics
 import sys
+from collections import namedtuple
 from pathlib import Path
 
 TIMES = Path(__file__).resolve().parent / 'test_times.json'
@@ -44,6 +50,12 @@ TIMES = Path(__file__).resolve().parent / 'test_times.json'
 PART_SECONDS = 240
 # The kept pages the browser tests read (core/island_props.py, monitoring/tests/test_next_pages.py), under .build/.
 PAGES = ('island-props', 'monitor-pages')
+# The workers of each CI shard (WORKERS in .github/workflows/ci.yml): the plan reads a shard's time on as many.
+WORKERS = 4
+# A module's cost, in worker seconds: its TestCase classes (and SimpleTestCase ones, kind `case`), its
+# TransactionTestCase tests (kind `transaction`), the longest class (or part) and the longest TransactionTestCase test.
+Cost = namedtuple('Cost', 'case transaction longest_case longest_transaction')
+NOTHING = Cost(0.0, 0.0, 0.0, 0.0)
 
 
 def module_of(test):
@@ -69,33 +81,47 @@ def from_environ(environ=os.environ):
 
 
 def load_times(path=TIMES):
-    """{module: worker seconds} of the timing file."""
-    found = json.loads(path.read_text(encoding='utf-8'))['seconds']
-    return {module: float(seconds) for module, seconds in found.items()}
+    """{module: Cost} of the timing file."""
+    found = json.loads(path.read_text(encoding='utf-8'))['modules']
+    return {module: Cost(*(float(seconds) for seconds in cost)) for module, cost in found.items()}
 
 
-def plan(modules, seconds, of):
-    """The modules of each of `of` shards (sorted lists) and the seconds each holds: every module in exactly one."""
+def together(a, b):
+    """The cost of two sets of modules in one shard."""
+    return Cost(a.case + b.case, a.transaction + b.transaction, max(a.longest_case, b.longest_case),
+                max(a.longest_transaction, b.longest_transaction))
+
+
+def shard_seconds(cost):
+    """The seconds a shard of this cost takes on WORKERS workers, at the least (the module's docstring)."""
+    return max((cost.case + cost.transaction) / WORKERS, cost.case / WORKERS + cost.longest_transaction,
+               cost.longest_case)
+
+
+def plan(modules, costs, of):
+    """The modules of each of `of` shards (sorted lists) and the seconds each is read to take: every module in exactly
+    one."""
     modules = sorted(set(modules))
-    known = [seconds[module] for module in modules if module in seconds]
-    unknown = statistics.median(known) if known else 1.0
-    weight = {module: seconds.get(module, unknown) for module in modules}
-    shards, load = [[] for _ in range(of)], [0.0] * of
-    for module in sorted(modules, key=lambda module: (-weight[module], module)):
-        lightest = min(range(of), key=lambda shard: (load[shard], shard))
-        shards[lightest].append(module)
-        load[lightest] += weight[module]
-    return [sorted(shard) for shard in shards], load
+    known = [costs[module].case + costs[module].transaction for module in modules if module in costs]
+    unknown = Cost(statistics.median(known) if known else 1.0, 0.0, 0.0, 0.0)
+    cost = {module: costs.get(module, unknown) for module in modules}
+    shards, held = [[] for _ in range(of)], [NOTHING] * of
+    for module in sorted(modules, key=lambda module: (-(cost[module].case + cost[module].transaction), module)):
+        soonest = min(range(of), key=lambda shard: (shard_seconds(together(held[shard], cost[module])), shard))
+        shards[soonest].append(module)
+        held[soonest] = together(held[soonest], cost[module])
+    return [sorted(shard) for shard in shards], [shard_seconds(cost) for cost in held]
 
 
-def select(tests, index, of, seconds):
+def select(tests, index, of, costs):
     """The tests of shard `index` of `of` (in the order given) and the line that says so."""
     modules = {module_of(test) for test in tests}
-    shards, load = plan(modules, seconds, of)
+    shards, seconds = plan(modules, costs, of)
     mine = set(shards[index - 1])
     kept = [test for test in tests if module_of(test) in mine]
     return kept, (f'Shard {index} of {of}: {len(kept)} of {len(tests)} tests, {len(mine)} of {len(modules)} modules, '
-                  f'{load[index - 1]:.0f} of {sum(load):.0f} worker seconds by config/test_times.json.')
+                  f'about {seconds[index - 1]:.0f} s on {WORKERS} workers by config/test_times.json (the longest '
+                  f'shard {max(seconds):.0f} s).')
 
 
 def digest(ids):
@@ -237,24 +263,26 @@ def merge_pages(root, of, build=Path('.build')):
 
 
 def times(folders, measured):
-    """The timing file's text from the records under `folders`: each module's seconds, and the parts of every class
-    that may be handed out in parts (kind `case`, more than one test) and took longer than PART_SECONDS, set-ups
-    included."""
-    seconds, classes = {}, {}
+    """The timing file's text from the records under `folders`: each module's Cost, and the parts of every class that
+    may be handed out in parts (kind `case`, more than one test) and took longer than PART_SECONDS, set-ups included.
+    One line per module: [case, transaction, longest case, longest transaction] seconds."""
+    costs, classes = {}, {}
     for folder in folders:
         for module, name, tests, spent, kind in time_lines(folder):
-            seconds[module] = seconds.get(module, 0.0) + spent
+            line = Cost(spent, 0.0, spent, 0.0) if kind == 'case' else Cost(0.0, spent, 0.0, spent)
+            costs[module] = together(costs.get(module, NOTHING), line)
             if kind == 'case':
                 found = classes.setdefault(f'{module}.{name}', [0.0, 0])
                 found[0] += spent
                 found[1] += tests
-    if not seconds:
-        raise SystemExit('no times-*.tsv found: give the folders of a run\'s test records')
+    if not costs:
+        raise SystemExit("no times-*.tsv found: give the folders of a run's test records")
     parts = {name: min(tests, math.ceil(spent / PART_SECONDS)) for name, (spent, tests) in sorted(classes.items())
              if tests > 1 and spent > PART_SECONDS}
-    return json.dumps({'measured': measured, 'part_seconds': PART_SECONDS, 'parts': parts,
-                       'seconds': {module: round(spent, 1) for module, spent in sorted(seconds.items())}},
-                      indent=1) + '\n'
+    head = json.dumps({'measured': measured, 'part_seconds': PART_SECONDS, 'parts': parts}, indent=1)[:-2]
+    rows = ',\n'.join(f'  {json.dumps(module)}: [{", ".join(f"{seconds:.1f}" for seconds in cost)}]'
+                      for module, cost in sorted(costs.items()))
+    return f'{head},\n "modules": {{\n{rows}\n }}\n}}\n'
 
 
 USAGE = '''usage: python3 -I config/test_shards.py verify DIR OF

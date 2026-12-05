@@ -2,7 +2,6 @@ import contextlib
 import io
 import json
 import random
-import statistics
 import tempfile
 import unittest
 import warnings
@@ -161,13 +160,24 @@ class ShardTests(SimpleTestCase):
 
     def test_every_module_lands_in_exactly_one_shard_whatever_their_number(self):
         modules = sorted(self.times) + ['x.tests.test_not_timed_yet', 'y.tests']
-        unknown = statistics.median(self.times.values())
+        heaviest = max(test_shards.shard_seconds(cost) for cost in self.times.values())
         for of in range(1, 17):
             with self.subTest(of=of):
-                shards, load = test_shards.plan(modules, self.times, of)
-                self.assertEqual(len(shards), of)
+                shards, seconds = test_shards.plan(modules, self.times, of)
+                self.assertEqual((len(shards), len(seconds)), (of, of))
                 self.assertEqual(sorted(module for shard in shards for module in shard), modules, 'each module once')
-                self.assertAlmostEqual(sum(load), sum(self.times.values()) + 2 * unknown, places=3)
+                self.assertGreaterEqual(max(seconds), heaviest, 'no shard reads shorter than a module it holds')
+
+    def test_a_long_transaction_test_gets_a_shard_where_it_starts_early(self):
+        # CI run 47520067726: balanced by seconds alone, a 946 s TransactionTestCase test waited behind its shard's
+        # TestCases (Django runs them first) and its shard took 28 minutes against the others' 15
+        cost = test_shards.Cost
+        costs = {'a.tests': cost(1000.0, 0.0, 50.0, 0.0), 'b.tests': cost(600.0, 0.0, 50.0, 0.0),
+                 'c.tests': cost(600.0, 0.0, 50.0, 0.0), 'slow.tests': cost(10.0, 900.0, 10.0, 900.0)}
+        shards, seconds = test_shards.plan(costs, costs, 2)
+        self.assertEqual(shards, [['a.tests', 'b.tests', 'c.tests'], ['slow.tests']])
+        self.assertEqual(seconds, [550.0, 902.5])
+        self.assertEqual(test_shards.shard_seconds(cost(610.0, 900.0, 50.0, 900.0)), 1052.5, 'behind 610 s of TestCases')
 
     def test_a_module_the_timing_file_does_not_know_still_lands_in_a_shard(self):
         shards, _load = test_shards.plan([*self.times, 'farm.tests.test_brand_new'], self.times, 8)
@@ -183,7 +193,8 @@ class ShardTests(SimpleTestCase):
         tests = self.cases_in(['a.tests', 'b.tests.test_x', 'c.tests.test_y', 'd.tests', 'e.tests'])
         for of in (1, 2, 3, 8):
             with self.subTest(of=of):
-                kept = [test_shards.select(tests, index, of, {'a.tests': 50.0})[0] for index in range(1, of + 1)]
+                costs = {'a.tests': test_shards.Cost(50.0, 0.0, 50.0, 0.0)}
+                kept = [test_shards.select(tests, index, of, costs)[0] for index in range(1, of + 1)]
                 self.assertCountEqual([test for shard in kept for test in shard], tests)
                 where = {}
                 for index, shard in enumerate(kept):
@@ -258,7 +269,11 @@ class ShardTests(SimpleTestCase):
                                             encoding='utf-8')
         made = json.loads(test_shards.times([record], 'a test'))
         self.assertEqual(made['parts'], {'d.tests.Slow': 3})
-        self.assertAlmostEqual(made['seconds']['d.tests'], test_shards.PART_SECONDS * 7.5 + 10.0, places=1)
+        part = test_shards.PART_SECONDS
+        self.assertEqual(made['modules']['d.tests'], [part * 5.5 + 10.0, part * 2.0, part * 3.0, part * 1.0])
+        (self.tmp / 'made.json').write_text(test_shards.times([record], 'a test'), encoding='utf-8')
+        self.assertEqual(test_shards.load_times(self.tmp / 'made.json'),
+                         {'d.tests': test_shards.Cost(part * 5.5 + 10.0, part * 2.0, part * 3.0, part * 1.0)})
 
     def write_record(self, name, shard, ids, whole, outcome='success'):
         record = self.tmp / name / 'test-record'
@@ -314,8 +329,12 @@ class ShardTests(SimpleTestCase):
         self.assertEqual(self.quietly(test_shards.merge_pages, self.tmp, 2, self.tmp / 'again'),
                          ['island-props/water-en.json: kept by shard 1 and shard 2'])
 
-    def test_the_timing_file_names_modules_with_their_seconds(self):
+    def test_the_timing_file_names_modules_with_their_costs(self):
         self.assertTrue(self.times)
-        for module, seconds in self.times.items():
+        for module, cost in self.times.items():
             self.assertRegex(module, r'^[a-z_]+(\.[a-z_0-9]+)+$')
-            self.assertGreaterEqual(seconds, 0)
+            self.assertTrue(0 <= cost.longest_case <= cost.case and 0 <= cost.longest_transaction <= cost.transaction,
+                            module)
+        for name, parts in test_shards.load_parts().items():
+            self.assertIn(name.rsplit('.', 1)[0], self.times, name)
+            self.assertGreater(parts, 1, name)

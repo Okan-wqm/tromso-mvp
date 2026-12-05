@@ -6,7 +6,9 @@ saves (its Meta.fields, as Django's construct_instance and save_m2m write them, 
 is compared by the tab's log (`Resource.recorded`): changed alone on a record of THE test world (core/test_world.py), the
 logged values differ. A field the form draws that is not such a column (a choice that narrows another, an amount the form
 turns into a column, a value kept on the person's profile) says here what becomes of it, so a new one cannot be left out
-silently. The service-written tabs (HR's) log through their services, each tested there; they are not read here."""
+silently; so does a family of fields a form draws per record (an equipment type's specifications). A tab without a record
+in the test world is read only when it logs by the default rule (Resource.snapshot: its form's tabs), which needs none.
+The service-written tabs (HR's) log through their services, each tested there; they are not read here."""
 import uuid
 from datetime import date, time, timedelta
 from decimal import Decimal
@@ -42,6 +44,26 @@ FORM_ONLY = {
                                          'the place, stored in the link of its kind (TaskSeries.set_place)'),
     ('UserResource', 'language'): (LABEL, (), 'kept on the person’s profile (core.language)'),
 }
+
+
+def changed_specification(record, name):
+    """A field of an equipment type's specifications (`spec__<type>__<key>`, core.schema) changed alone: its key in the
+    record's specifications column cleared, or given a value when it had none."""
+    key = name.rsplit('__', 1)[1]
+    specifications = dict(record.specifications or {})
+    if specifications.get(key) is not None:
+        del specifications[key]
+    else:
+        specifications[key] = 'guard'
+    record.specifications = specifications
+
+
+# {(tab, the fields' name prefix): (how one is changed on a record, why)}: the fields a form draws per record from data
+# (an equipment type's specifications), each saved into one column.
+FORM_ONLY_FAMILIES = {
+    ('EquipmentResource', 'spec__'): (changed_specification, 'the type’s specifications, saved in its specifications '
+                                                             'column and logged each under its own label'),
+}
 # {(tab, column): why}: a column the form saves that the log shows through another value.
 SHOWN_OTHERWISE = {
     ('TankResource', 'stated_volume_m3'): 'a shape of its own has its volume entered: the volume (a column the database '
@@ -64,6 +86,13 @@ def other_value(record, field):
                 return field.name, candidate
         if field.null and current is not None:
             return field.name, None
+        # The test world has no other: a stand-in, never saved (the log is read off the record in memory).
+        stand_in = field.related_model()
+        try:
+            if str(stand_in) != shown:
+                return field.name, stand_in
+        except Exception:       # a name the stand-in cannot give
+            pass
         raise Unchangeable(f'no other {field.related_model._meta.verbose_name} to point at')
     if field.choices:
         values = [value for value, _label in field.flatchoices if value != current and value not in ('', None)]
@@ -71,6 +100,8 @@ def other_value(record, field):
             return field.attname, values[0]
         if field.blank and current not in ('', None):
             return field.attname, None if field.null else ''
+        if isinstance(current, str):        # one choice only: a value outside them, which the log writes as it is
+            return field.attname, f'{current}Z'
         raise Unchangeable('no other choice')
     if isinstance(field, ArrayField):
         current = list(current or [])
@@ -137,11 +168,16 @@ class LoggedFieldsTests(FrozenClock, TestCase):
         made.user, made.session = self.admin, {}
         return made
 
-    def changes_the_log(self, tab, record, field):
-        """Whether the tab's log shows `field` of `record` changed alone; Unchangeable when it cannot be changed here."""
+    def changes_the_log(self, tab, record, field, change=None):
+        """Whether the tab's log shows `field` of `record` changed alone (by `change(row)` when given); Unchangeable when
+        it cannot be changed here."""
         def fresh():
             return tab.queryset().get(pk=record.pk)
         before = tab.recorded(fresh())
+        if change is not None:
+            row = fresh()
+            change(row)
+            return tab.recorded(row) != before
         if field.many_to_many:
             with transaction.atomic():
                 row = fresh()
@@ -178,6 +214,13 @@ class LoggedFieldsTests(FrozenClock, TestCase):
         for name in tab_fields(form.tabs):
             if name not in form.fields or name in columns or name in ('version', ENTRY_KEY):
                 continue
+            family = next(((key, value) for key, value in FORM_ONLY_FAMILIES.items()
+                           if key[0] == tab.__name__ and name.startswith(key[1])), None)
+            if family is not None:
+                declared.add(family[0])
+                if not self.changes_the_log(tab, record, None, lambda row: family[1][0](row, name)):
+                    found['left out of the log'].append(f'{tab.__name__}.{name}')
+                continue
             if (tab.__name__, name) not in FORM_ONLY:
                 if not form.fields[name].disabled:        # a disabled field the form does not save is only shown
                     found['drawn, not saved, not declared here'].append(f'{tab.__name__}.{name}')
@@ -207,13 +250,20 @@ class LoggedFieldsTests(FrozenClock, TestCase):
                     continue
                 record = _first_record(tab)
                 if record is None:
-                    found['tabs without a record'].append(tab.__name__)
+                    # The default snapshot logs the fields its form's tabs name (Resource.snapshot): read without a
+                    # record. A tab that writes its own is read only on a record: the test world must have one.
+                    if getattr(tab.snapshot, '__func__', None) is not Resource.snapshot.__func__:
+                        found['tabs without a record'].append(tab.__name__)
+                        continue
+                    logged = set(tab_fields(tab.form_class.tabs))
+                    found['left out of the log'] += [f'{tab.__name__}.{name}' for name in saved_columns(tab.form_class)
+                                                     if name not in logged and (tab.__name__, name) not in SHOWN_OTHERWISE]
                     continue
                 try:
                     with transaction.atomic():
                         self.check(tab, record, found, declared)
                 except Exception as error:      # every tab is read, whatever one of them does
                     found['could not be read'].append(f'{tab.__name__}: {type(error).__name__}: {error}')
-        found['declared here, not found'] = sorted(f'{tab}.{name}' for tab, name in {*FORM_ONLY, *SHOWN_OTHERWISE}
-                                                   - declared)
+        found['declared here, not found'] = sorted(
+            f'{tab}.{name}' for tab, name in {*FORM_ONLY, *SHOWN_OTHERWISE, *FORM_ONLY_FAMILIES} - declared)
         self.assertEqual(found, {kind: [] for kind in kinds})

@@ -12,7 +12,7 @@ from django.test import override_settings
 from django.urls import reverse
 
 from core import access, navigation
-from core.audit import message
+from core.audit import digest, message
 from core.models import AuditLog
 from core.softdelete import plan_delete, restore
 from farm.tests.helpers import make_species, role
@@ -414,6 +414,21 @@ class ActivityLogTests(DocumentTestCase):
         self.assertNotIn('secret', str(list(AuditLog.objects.values_list('changes', flat=True))))
         history = self.client.get(reverse('knowledge:document_edit', args=[document.pk])).context['history']
         self.assertEqual(list(history), [created])
+
+    def test_a_file_replaced_by_another_of_the_same_name_and_pages_writes_an_entry(self):
+        # Found by the guard core.tests_logged_fields (2-G8's class): the file is a column the form saves, but the log
+        # showed it by its name, its text and its pages only, so another PDF of the same name and pages put in its
+        # place stepped the version with no entry. Each upload is told apart by a digest of where it is stored (its
+        # stored name is never shown).
+        self.create(file=upload(make_pdf('First version'), name='olsen.pdf'))
+        document = Document.objects.get()
+        first = document.file.name
+        self.edit(document, file=upload(make_pdf('Other version'), name='olsen.pdf'))
+        document.refresh_from_db()
+        self.assertNotEqual(document.file.name, first)
+        self.assertEqual((document.file_name, document.page_count, document.version), ('olsen.pdf', 1, 2))
+        entry = AuditLog.objects.get(action='update')
+        self.assertEqual(entry.changes, {'Upload': [digest(first), digest(document.file.name)]})
 
 
 class AccessTests(DocumentTestCase):

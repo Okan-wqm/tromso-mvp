@@ -212,8 +212,11 @@ class StoreStory(FarmStory):
         _saved(t, admin.post(reverse('farm:weightsource_create'),
                              {'name': 'Test biomass camera', 'code': 'test-camera', 'notes': ''}))
         camera = WeightSource.objects.get(code='test-camera')
+        # `manual` again: refused by the code's unique constraint (said above the form: its message is its own, not the
+        # field's)
         refused = admin.post(reverse('farm:weightsource_create'), {'name': 'Test copy', 'code': 'manual', 'notes': ''})
-        t.assertEqual(refused.context['form'].errors['code'], ['Another weight source already has this code.'])
+        t.assertContains(refused, 'Another weight source already has this code.')
+        t.assertEqual(WeightSource.objects.count(), 2)
         edit = reverse('farm:weightsource_edit', args=[camera.pk])
         page = admin.get(edit)
         t.assertTrue(page.context['form'].fields['code'].disabled)
@@ -436,6 +439,22 @@ class StoreStory(FarmStory):
         # the variance, read: L-2599 0 → 20 (+20), L-2611 1500 → 1470 (−30)
         t.assertEqual([(lot.number, book, found, difference) for lot, book, found, difference in read.count_variances(count)],
                       [('L-2599', D(0), D(20), D(20)), ('L-2611', D(1500), D(1470), D(-30))])
+        # As it is today (5-G3): a delivery entered after the count, dated the same day, into the counted location, is
+        # taken in by the count (a count is the location at the end of its day, and it did not list the new lot): 10 kg of
+        # L-2620 recorded now leave the feed store at 1470 + 20 = 1490 kg, and the count gains L-2620 10 → 0 (−10). Voided
+        # again (entered for the story's evidence), the count is as it was.
+        late = delivery([line(lot_number='L-2620', expiry_date='2027-06-30', quantity='10')], reference='TFM-DN-1003')
+        t.assertIn('Delivery from Test Feed Mill AS (TFM) recorded: 1 line.', flashed(late))
+
+        def held_in(location):
+            return sum((row.quantity for row in read.buckets() if row.location == location), D(0))
+        t.assertEqual(held_in(store), D(1490))
+        t.assertEqual([(lot.number, difference) for lot, _book, _found, difference in read.count_variances(count)],
+                      [('L-2599', D(20)), ('L-2611', D(-30)), ('L-2620', D(-10))])
+        late_delivery = InventoryOperation.objects.get(reference='TFM-DN-1003')
+        admin.post(reverse('inventory:void', args=[late_delivery.pk]), {'reason': 'Test: evidence for the story'})
+        t.assertTrue(InventoryLot.all_objects.get(number='L-2620').is_deleted)    # a lot left without live lines goes too
+        t.assertEqual(len(read.count_variances(count)), 2)
 
         # 5.9 The overview, worked by hand at the end of 20.11:
         # - on hand: North = the feed store 1470 + 20 + the silo 600 = 2090 kg; the sea site 400 kg;

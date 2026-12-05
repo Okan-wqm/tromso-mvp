@@ -7481,7 +7481,7 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   the fields) and the void of an operation; Count a location keeps its classic dialog (its two lists, the book's lots
   with their read-only cells and the lots found, are a branch of their own). Messages' (`messaging/dialogs.py`): New
   message, New channel, and the questions Leave channel and Delete message (an empty form posted, the last owner's
-  refusal its error, a deleted message quoted line by line). Regulatory reports' (`reports/dialogs.py`): Close without
+  refusal its error, a deleted message's words set apart as an info notice, its line breaks kept). Regulatory reports' (`reports/dialogs.py`): Close without
   filing (Close it the danger button) and Record as done. Sensors' (`sensors/dialogs.py`): Move device, each channel's
   landing a table read only after the fields and before Move device, as the classic dialog draws it, under its title in
   sight (a dialog's `after` blocks, in a polite live region filled a moment after the page is drawn, so a screen reader
@@ -7489,7 +7489,10 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   draft; nothing moves); a refused move answers 422. A dialog's rows have their legend in sight above them (the grid's
   `caption`, as the classic dialog's legend), and a list over four columns (a delivery's lines) is a card a row under
   640 px, each field under its column's name (RowGrid's `data-cards`, ds.css `table[data-cards]`, the brief's "tables over
-  four columns become cards"; Duties outside this system's annual duties use the same rule).
+  four columns become cards"; Duties outside this system's two tables and the record forms' lists over four columns,
+  contacts, calibrations, a feeding table's bands, an experiment's places, use the same rule; the browser tests hold
+  that no card cuts a field at 390 px, `frontend/test/checks.ts` `cutByCards`). An info notice of a dialog says the info
+  glyph, never the pending hourglass, and keeps its line breaks.
   What a dialog
   says before its fields is the partial its classic template includes (`farm/_operation_context.html`,
   `_operation_lines.html`, `_feeding_intro.html`, `_treatment_intro.html`, `_stock_input_intro.html`, `_batch_intro.html`,

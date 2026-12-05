@@ -101,6 +101,11 @@ class ReportPagesNextTests(DialogPages, LookPages, FrozenClock, TestCase):
                 annual = main[main.index('<table'):main.index('</table>')]
                 self.assertIn('data-cards', annual)
                 self.assertEqual(len(re.findall(r'<td data-label="', annual)), 6 * len(due.due().duties))
+                # and every duty's row of All the duties, six columns too (review 2, L5)
+                every = main[main.rindex('<table'):main.rindex('</table>')]
+                self.assertIn('data-cards', every)
+                from ..duties import DUTIES
+                self.assertEqual(len(re.findall(r'<td data-label="', every)), 6 * len(DUTIES))
 
     def test_a_duty_recorded_as_done_offers_undo_in_the_new_look(self):
         line, address = self.duty()

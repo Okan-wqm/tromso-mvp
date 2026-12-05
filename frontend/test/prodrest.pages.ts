@@ -23,7 +23,7 @@ import { createServer, type Server } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 
 import { BROWSERS, browser as launch, skipWithout } from './browsers.js';
-import { axeFindings, CSP, lowContrast, watchCsp } from './checks.js';
+import { axeFindings, CSP, cutByCards, lowContrast, watchCsp } from './checks.js';
 import { linksOf } from './sheets.js';
 
 const ISLANDS = resolve('static/islands');
@@ -240,14 +240,7 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
           if (/^(dialog-store-receive|reports-outside-duties)-(en|nb|tr)$/.test(key)) {
             assert.ok(await tab.locator('table[data-cards]').count() > 0, 'its wide table is drawn as cards on a phone');
           }
-          if (width === 390) {
-            const out = await tab.evaluate(() => [...document.querySelectorAll('table[data-cards]')].flatMap((table) =>
-              [...table.querySelectorAll<HTMLElement>('a, input:not([type="hidden"]), select, textarea, button')].flatMap((control) => {
-                const box = control.getBoundingClientRect();
-                return box.left >= -1 && box.right <= window.innerWidth + 1 ? [] : [control.getAttribute('name') ?? control.textContent ?? ''];
-              })));
-            assert.deepEqual(out, [], 'every field and link of a table drawn as cards is in sight');
-          }
+          if (width === 390) assert.deepEqual(await cutByCards(tab), [], 'every field and link of a table drawn as cards is whole');
           // Move device: each channel's landing after the fields, as the classic dialog draws it, its title in sight, in a
           // polite live region a draft's answer fills (review M1)
           if (/^dialog-device-move-(en|nb)$/.test(key)) {

@@ -70,6 +70,15 @@ class MessagingDialogsNextTests(DialogPages, LookPages, FrozenClock, TestCase):
         self.assertIn({'kind': 'notice', 'tone': 'info', 'text': 'A test question?'}, delete['intro'])
         self.assertNotIn('A test question?', [block['text'] for block in delete['intro'] if block['kind'] == 'help'])
 
+    def test_a_message_of_several_lines_is_quoted_with_its_lines(self):
+        """The message a person deletes is said with its own line breaks (review 2, L2), as the classic dialog breaks it."""
+        from ..services import post_as
+        body = 'Test tank 4: 200 kg\nTest tank 5: 150 kg'
+        note = post_as(self.admin, self.direct.pk, body)
+        props = self.assert_dialog_says_all('message-delete-lines', reverse('messaging:delete_message',
+                                                                             args=[self.direct.pk, note.pk]), keep=())
+        self.assertIn({'kind': 'notice', 'tone': 'info', 'text': body}, props['intro'])
+
     def test_the_last_owner_leaving_is_refused_with_why_and_a_message_deleted_is_gone(self):
         refused = self.client.post(f"{reverse('messaging:leave', args=[self.channel.pk])}?ui=next")
         self.assertEqual(refused.status_code, 422)

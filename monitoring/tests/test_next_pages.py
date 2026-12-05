@@ -836,7 +836,8 @@ class NextPagesTests(FrozenClock, TestCase):
                                                    self.ask(reverse('core:ui_strip'), language=language))
             # the walls of Small and of Big cards in the classic look (the default): no card on them hides that alerts
             # exist, and a Big card's reasons wrap and fold there too (REVIEW-FINAL F10)
-            for wall, screen in (('wall-classic', 'wall'), ('wall-big-classic', 'wall-big'), ('small-classic', 'small')):
+            for wall, screen in (('wall-classic', 'wall'), ('wall-big-classic', 'wall-big'), ('small-classic', 'small'),
+                                 ('simple-classic', 'simple'), ('detailed-classic', 'detailed'), ('big-classic', 'big')):
                 classic = self.ask(PAGE, SCREENS[screen], look='', language=language)
                 index[f'{wall}-{language}'] = {
                     'page': self.keep(f'page-{wall}-{language}', classic), 'lang': language,

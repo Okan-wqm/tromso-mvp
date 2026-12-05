@@ -484,11 +484,12 @@ html[data-ui="next"] .is-big > .monitor-card-fish { color: var(--text-3); }
    under it */
 html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart { padding: 0; height: auto; }
 html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart-svg { flex: none; height: auto; aspect-ratio: 3 / 2; outline: 1px solid var(--line-hair); outline-offset: 0; background-color: var(--surface-sheet); }
-/* (narrower than the width at which the server's labels stand apart, 34 rem, monitor.css --fit-min: three cards to a
-   row at 1920 px, the picture's words shrink with it, so the picture is the same picture smaller and no label runs over
-   another: 13/544 of the chart's width, the card's width less its insets, --big-inset; REVIEW-1 M3. On a phone the
-   picture keeps that width and scrolls instead: below) */
-html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart-svg { font-size: min(1em, calc((100cqi - var(--big-inset)) * .0239)); }
+/* (the picture's words at the card's size wherever its labels stand apart: at 1440 px, the chart about 515 px wide,
+   they do at the card's 14 px. Only on a chart narrower than that do they shrink with its width, 14.04 px per 515 px of
+   the card's width less its insets, --big-inset; and never under the card's unit, 14 px (monitoring/cards/slots.py
+   FLOOR, whose smallest step, 0.8, is 11.2 px: the ticks, the regions' names, the notes): REVIEW-2 R2-M1. On a phone
+   the picture keeps the width at which they stand apart and scrolls: below) */
+html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart-svg { font-size: max(var(--u), min(1em, calc((100cqi - var(--big-inset)) * .0275))); }
 html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart > [role="status"] { min-height: 160px; padding: 1rem; border: 1px dashed var(--line-control); background: none; font-size: 1.08em; }
 html[data-ui="next"] .is-big > .monitor-big-chart figcaption { padding-top: .4rem; font-size: 1em; }
 /* (under a chart that cannot be drawn, why, whole: it wraps under "No chart" where the line cannot hold it, never cut
@@ -500,7 +501,7 @@ html[data-ui="next"] .is-big > .monitor-big-chart .monitor-view { column-gap: 1r
 /* the pH window at the water's alkalinity: its name over it, the scale's ends and the water's pH under it */
 html[data-ui="next"] .is-big > .monitor-big-window { display: grid; gap: .25rem; }
 html[data-ui="next"] .is-big .monitor-big-caption { font-size: var(--fs-caption); font-weight: 600; letter-spacing: .04em; color: var(--text-3); }
-html[data-ui="next"] .is-big .monitor-big-window .monitor-ph-window { height: 24px; border: 1px solid var(--line-control); background-color: var(--surface-sheet); font-size: .85em; }
+html[data-ui="next"] .is-big .monitor-big-window .monitor-ph-window { height: 24px; border: 1px solid var(--line-control); background-color: var(--surface-sheet); font-size: max(var(--u), 1em); }
 html[data-ui="next"] .is-big .monitor-big-scale { display: flex; justify-content: space-between; gap: .5rem; font-size: .85em; color: var(--text-3); }
 html[data-ui="next"] .is-big .monitor-ph-refused { font-size: var(--fs-caption); color: var(--text-2); }
 /* the values: the template's tiles, then every other value of the middle point, four to a line under one hairline,
@@ -555,7 +556,7 @@ html[data-ui="next"] .is-big > .monitor-card-basis:not(:first-child) { margin-bl
 html[data-ui="next"] .designer-preview > .monitor-card.is-big { max-width: 40rem; }
 @container (max-width: 30rem) {
   html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart:has(> svg) { overflow-x: auto; overflow-y: hidden; }
-  html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart > svg { min-width: var(--fit-min); font-size: 1em; }
+  html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart > svg { min-width: var(--fit-min); font-size: max(var(--u), 1em); }
   html[data-ui="next"] .is-big > .monitor-big-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart:has(> svg) > figcaption { position: sticky; left: 0; }
 }

@@ -1,0 +1,2 @@
+{% load i18n inventory %}{% comment %} The feeding estimated to have drawn a lot (inventory/lot.html), in either look. {% endcomment %}  <ul class="warning-list">{% for day, location, kilos in fed %}<li>{{ day|date:"DATE_FORMAT" }} · {{ location.code }} ({{ location.site.name }}): {{ kilos|quantity:lot.item.get_unit_display }}</li>{% endfor %}</ul>
+  <p class="panel-help">{% trans "A feeding record names no lot: the book draws the site's lots first expired first out, so this is an estimate." %}</p>

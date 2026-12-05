@@ -81,10 +81,10 @@ env:
   # that build failed, for 3 days (the step "Build record of the failed image build"); the job summary stays.
   DOCKER_BUILD_RECORD_UPLOAD: "false"
   # The whole suite's shards, each a job on a runner of its own (config/test_shards.py; README, CI and dependency
-  # updates). Six, as more would not finish sooner: the heaviest test module (experiments.tests.test_confidential, its
-  # walks of every route) fills a shard of its own, and the others share out the rest of the suite's 5.8 runner-hours
-  # under it. A nightly runs three times as many at once (the suite and its two midnights), against the account's
-  # limit of concurrent jobs.
+  # updates). Six, as more would not finish sooner: one TransactionTestCase test (alarms.tests.test_open_alarms, 946 s
+  # in CI run 47520067726) takes a shard's whole time on its own, and the rest of the suite's 5.2 worker-hours fills the
+  # other five to about the same. A nightly runs three times as many at once (the suite and its two midnights), against
+  # the account's limit of concurrent jobs, which other projects' runs share.
   SHARDS: "6"
 
 jobs:

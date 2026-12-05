@@ -1,5 +1,7 @@
 import os
 import pickle
+import time
+import unittest
 import warnings
 from unittest import mock
 
@@ -10,6 +12,7 @@ from django.test.runner import DiscoverRunner, ParallelTestSuite, RemoteTestResu
 from django.test.utils import override_settings
 from django.utils import timezone
 
+from config import test_shards
 from core import sealing
 from core.testing import midnight_between, run_clock
 
@@ -94,6 +97,16 @@ class SubtestsKeptRunner(RemoteTestRunner):
     resultclass = SubtestsKeptResult
 
 
+def run_subsuite_timed(args):
+    """Django's own run of a subsuite in a worker, timed with its class set-up when the run keeps a record (TEST_RECORD:
+    config.test_shards, the timing file CI's shards are planned by)."""
+    started = time.monotonic()
+    done = ParallelTestSuite.run_subsuite(args)
+    if os.environ.get('TEST_RECORD'):
+        test_shards.record_time(os.environ['TEST_RECORD'], args[2], time.monotonic() - started)
+    return done
+
+
 class TestByTestParallelSuite(ParallelTestSuite):
     """The parallel run hands its workers a class at a time (a TestCase's tests share its class's data). A
     TransactionTestCase's tests share nothing: each starts from the database emptied (and, with serialized_rollback,
@@ -102,6 +115,7 @@ class TestByTestParallelSuite(ParallelTestSuite):
     them, so no TestCase meets a database one of them has emptied."""
     process_setup = strict_warnings_in_worker
     runner_class = SubtestsKeptRunner
+    run_subsuite = run_subsuite_timed
 
     def __init__(self, subsuites, *args, **kwargs):
         super().__init__(self.split(subsuites), *args, **kwargs)
@@ -122,6 +136,19 @@ class FastPasswordRunner(DiscoverRunner):
     """Password hashing is made deliberately slow; tests create many users and do not need that. A test reads as the
     system (core.sealing), and its requests as their person: a test that reads as someone says so (`sealing.as_viewer`)."""
     parallel_test_suite = TestByTestParallelSuite
+
+    def test_suite(self, tests):
+        """The suite of the tests build_suite found (deduplicated, in Django's order), before it shares them among the
+        workers: in one of CI's shards (TEST_SHARD) only that shard's (config.test_shards), and with TEST_RECORD what
+        the run holds is written down for CI to add up."""
+        tests = kept = list(tests)
+        shard = test_shards.from_environ()
+        if shard is not None:
+            kept, said = test_shards.select(tests, *shard, test_shards.load_times())
+            self.log(said)
+        if os.environ.get('TEST_RECORD'):
+            test_shards.record(os.environ['TEST_RECORD'], kept, tests, shard)
+        return unittest.TestSuite(kept)
 
     def setup_test_environment(self, **kwargs):
         super().setup_test_environment(**kwargs)

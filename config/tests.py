@@ -1,10 +1,18 @@
+import contextlib
+import io
+import json
+import random
+import statistics
+import tempfile
+import unittest
 import warnings
+from pathlib import Path
 from unittest import mock
 
 from django.test import SimpleTestCase
 from django.utils.deprecation import RemovedAfterNextVersionWarning, RemovedInNextVersionWarning
 
-from config import test_runner
+from config import test_runner, test_shards
 
 NAIVE = ('DateTimeField AttendanceRecord.clock_in received a naive datetime (2026-03-02 06:00:00) while time zone '
          'support is active.')
@@ -128,3 +136,145 @@ class WorkerResultTests(SimpleTestCase):
         result, pickle = self.results('DjangosOwn')
         with self.assertRaises((AttributeError, pickle.PicklingError)):
             pickle.dumps(result.events)
+
+
+class ShardTests(SimpleTestCase):
+    """CI's shards add up to the whole suite: each test module in exactly one shard, a new one in some shard, the same
+    plan whatever the order the modules are found in, and the records read back (config.test_shards; README, CI and
+    dependency updates)."""
+
+    def setUp(self):
+        self.times = test_shards.load_times()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tmp = Path(folder.name)
+
+    @staticmethod
+    def tests_of(modules):
+        """Two tests of one class in each module (a class defined there, as the loader finds it)."""
+        tests = []
+        for module in modules:
+            case = type('Case', (unittest.TestCase,), {'__module__': module, 'test_a': lambda self: None,
+                                                        'test_b': lambda self: None})
+            tests += [case('test_a'), case('test_b')]
+        return tests
+
+    def test_every_module_lands_in_exactly_one_shard_whatever_their_number(self):
+        modules = sorted(self.times) + ['x.tests.test_not_timed_yet', 'y.tests']
+        unknown = statistics.median(self.times.values())
+        for of in range(1, 17):
+            with self.subTest(of=of):
+                shards, load = test_shards.plan(modules, self.times, of)
+                self.assertEqual(len(shards), of)
+                self.assertEqual(sorted(module for shard in shards for module in shard), modules, 'each module once')
+                self.assertAlmostEqual(sum(load), sum(self.times.values()) + 2 * unknown, places=3)
+
+    def test_a_module_the_timing_file_does_not_know_still_lands_in_a_shard(self):
+        shards, _load = test_shards.plan([*self.times, 'farm.tests.test_brand_new'], self.times, 8)
+        self.assertEqual(sum(shard.count('farm.tests.test_brand_new') for shard in shards), 1)
+
+    def test_the_plan_depends_on_the_modules_not_their_order(self):
+        modules = list(self.times)
+        first = test_shards.plan(modules, self.times, 8)
+        random.Random(7).shuffle(modules)
+        self.assertEqual(test_shards.plan(modules, self.times, 8), first)
+
+    def test_the_shards_of_a_suite_add_up_to_it_each_in_its_order(self):
+        tests = self.tests_of(['a.tests', 'b.tests.test_x', 'c.tests.test_y', 'd.tests', 'e.tests'])
+        for of in (1, 2, 3, 8):
+            with self.subTest(of=of):
+                kept = [test_shards.select(tests, index, of, {'a.tests': 50.0})[0] for index in range(1, of + 1)]
+                self.assertCountEqual([test for shard in kept for test in shard], tests)
+                where = {}
+                for index, shard in enumerate(kept):
+                    self.assertEqual(shard, [test for test in tests if test in shard], "in the suite's order")
+                    for test in shard:
+                        where.setdefault(test_shards.module_of(test), set()).add(index)
+                self.assertEqual({module: len(shards) for module, shards in where.items()},
+                                 dict.fromkeys(where, 1), 'a module wholly in one shard')
+
+    def test_test_shard_is_an_index_and_a_count(self):
+        self.assertEqual(test_shards.parse('3/8'), (3, 8))
+        self.assertIsNone(test_shards.from_environ({}))
+        for wrong in ('0/8', '9/8', '3', 'a/b', '3/8/1'):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                test_shards.parse(wrong)
+
+    def test_the_runner_keeps_its_shard_and_writes_it_down(self):
+        labels = ['config.tests', 'core.test_datamap']
+        with mock.patch.dict('os.environ', {'TEST_SHARD': '', 'TEST_RECORD': ''}):
+            whole = [test.id() for test in test_runner.FastPasswordRunner(verbosity=0).build_suite(labels)]
+        ran = []
+        for index in (1, 2):
+            record = self.tmp / str(index)
+            with mock.patch.dict('os.environ', {'TEST_SHARD': f'{index}/2', 'TEST_RECORD': str(record)}):
+                tests = list(test_runner.FastPasswordRunner(verbosity=0).build_suite(labels))
+            self.assertEqual(len({test_shards.module_of(test) for test in tests}), 1, 'one module each')
+            ids = [test.id() for test in tests]
+            self.assertEqual((record / 'ids.txt').read_text(encoding='utf-8').split(), ids)
+            suite = json.loads((record / 'suite.json').read_text(encoding='utf-8'))
+            self.assertEqual((suite['shard'], suite['kept'], suite['tests']), (f'{index}/2', len(ids), len(whole)))
+            self.assertEqual(suite['digest'], test_shards.digest(whole))
+            ran += ids
+        self.assertCountEqual(ran, whole)
+
+    def test_each_worker_writes_the_seconds_of_what_it_ran(self):
+        self.assertIs(test_runner.TestByTestParallelSuite.run_subsuite, test_runner.run_subsuite_timed)
+        test_shards.record_time(self.tmp, unittest.TestSuite(self.tests_of(['a.tests'])), 1.5)
+        test_shards.record_time(self.tmp, unittest.TestSuite(self.tests_of(['a.tests'])), 2.0)
+        self.assertEqual(test_shards.worker_seconds(self.tmp), {'a.tests': 3.5})
+
+    def write_record(self, name, shard, ids, whole, outcome='success'):
+        record = self.tmp / name / 'test-record'
+        record.mkdir(parents=True)
+        (record / 'ids.txt').write_text(''.join(f'{test}\n' for test in ids), encoding='utf-8')
+        (record / 'suite.json').write_text(json.dumps({'shard': shard, 'kept': len(ids), 'tests': len(whole),
+                                                       'digest': test_shards.digest(whole)}), encoding='utf-8')
+        (record / 'outcome').write_text(outcome + '\n', encoding='utf-8')
+        return record.parent
+
+    def quietly(self, check, *args):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return check(*args)
+
+    def test_verify_accepts_shards_that_add_up_to_the_suite(self):
+        whole = ['a.tests.T.test_1', 'a.tests.T.test_2', 'b.tests.U.test_1']
+        self.write_record('shard-1', '1/2', whole[:2], whole)
+        self.write_record('shard-2', '2/2', whole[2:], whole)
+        self.assertEqual(self.quietly(test_shards.verify, self.tmp, 2), [])
+
+    def test_verify_refuses_a_missing_failed_doubled_or_other_shard(self):
+        whole = ['a.tests.T.test_1', 'a.tests.T.test_2', 'b.tests.U.test_1']
+        self.write_record('shard-1', '1/3', whole[:2], whole)
+        self.write_record('shard-2', '2/3', whole[1:], whole, outcome='failure')
+        problems = '\n'.join(self.quietly(test_shards.verify, self.tmp, 3))
+        self.assertIn('shard 3 of 3 left no record', problems)
+        self.assertIn('shard 2 of 3: its tests ended failure', problems)
+        self.assertIn('a.tests.T.test_2 ran in shard 1 and in shard 2', problems)
+        self.write_record('shard-3', '3/3', [], whole[:2])
+        self.assertIn('the shards built different suites', '\n'.join(self.quietly(test_shards.verify, self.tmp, 3)))
+
+    def test_verify_refuses_shards_that_leave_a_test_out(self):
+        whole = ['a.tests.T.test_1', 'b.tests.U.test_1']
+        self.write_record('shard-1', '1/1', whole[:1], whole)
+        self.assertIn('the shards ran 1 different tests; the whole suite holds 2',
+                      '\n'.join(self.quietly(test_shards.verify, self.tmp, 1)))
+
+    def test_the_pages_merge_from_every_shard_and_a_page_kept_twice_fails(self):
+        for index, page in ((1, 'water-en.json'), (2, 'feeding-nb.json')):
+            folder = self.write_record(f'shard-{index}', f'{index}/2', [], [])
+            (folder / 'island-props').mkdir()
+            (folder / 'island-props' / page).write_text('{}', encoding='utf-8')
+        build = self.tmp / 'build'
+        self.assertEqual(self.quietly(test_shards.merge_pages, self.tmp, 2, build), [])
+        self.assertEqual(sorted(path.name for path in (build / 'island-props').iterdir()),
+                         ['feeding-nb.json', 'water-en.json'])
+        (self.tmp / 'shard-2' / 'island-props' / 'water-en.json').write_text('{}', encoding='utf-8')
+        self.assertEqual(self.quietly(test_shards.merge_pages, self.tmp, 2, self.tmp / 'again'),
+                         ['island-props/water-en.json: kept by shard 1 and shard 2'])
+
+    def test_the_timing_file_names_modules_with_their_seconds(self):
+        self.assertTrue(self.times)
+        for module, seconds in self.times.items():
+            self.assertRegex(module, r'^[a-z_]+(\.[a-z_0-9]+)+$')
+            self.assertGreaterEqual(seconds, 0)

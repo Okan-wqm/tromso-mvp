@@ -4936,7 +4936,9 @@ Deleting a species keeps the documents' and entries' links to it, out of sight, 
 deletes, restored from the admin.
 
 **The activity log** records a document's metadata as for every tab, its file by its own name (never the
-storage's), and what reading the text gave (Text, Number of pages): **never the text itself**. An entry's log
+storage's), each upload told apart by a digest of where it is stored (Upload: another PDF of the same name and pages
+put in its place is a change the log shows; the stored name is never shown), and what reading the text gave (Text,
+Number of pages): **never the text itself**. An entry's log
 has its fields and its review (Status, Reviewed by, Reviewed at). **The database viewer** (section Knowledge)
 shows the extracted text and the search vectors as it shows any long text: cut to 80 characters in the grid, at
 most 5,000 on click, whole only in the CSV export.

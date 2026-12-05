@@ -4444,6 +4444,13 @@ bound to anyone (`core.sealing.Viewing`; `core/tests_boot.py` starts the server 
 person's Reach, read once a request (forgotten after a write that changes a grant, a team, an audience or a role): a
 person from whom no work is hidden reads with no seal in the statement, a holder of Oversee reads the farm facts with
 none, and anyone else's statement carries the hidden experiments' ids written in (`core.sealing.Sealed`, `HiddenWork`).
+What the seal writes into a statement when it is compiled (a sealed model's hidden rows, `HiddenRows`; the rows about
+a hidden record, `core.audit.HiddenEntries` and `core.versions.HiddenVersions`) is each a statement of its own
+(`core.sealing.apart`), never resolved against the query it goes into: resolved into the activity log read inside the
+users' query (each person's last password set), Django renamed the seal's own subqueries' tables for the outer query
+and the Users list failed for a reader from whom an experiment is hidden ("missing FROM-clause entry for table W1",
+run 47282840959). `core/tests_sealed_subqueries.py` reads every sealed model as a subquery, one and two levels deep,
+inside an unsealed and a sealed query, for such a reader.
 
 **Raw data** (owner 2026-11-24): the platform keeps the fish's welfare, collects clean data and keeps it confidential;
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the

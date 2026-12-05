@@ -30,8 +30,8 @@ There is no export (5-G6). `manage.py check_inventory` checks the whole ledger f
 
 - **A location belongs to a site chosen once** (the edit page draws it disabled); deleting the site takes its locations
   along, and is refused while one holds stock (inventory/models.py:60-80, 142-146; inventory/forms.py:43-47). Walked: the
-  feed store's site disabled; the feed store holding stock is not deleted ("It holds stock: move it to another location
-  or write it off first.").
+  feed store's site disabled; its delete confirmation says why it is not deleted ("It holds stock: move it to another
+  location or write it off first.").
 - **Code unique among live locations, name unique per site** (inventory/models.py:101-111).
 - **A silo may name the feeder it fills**, a live feeder on the same site; only a silo does (inventory/models.py:84-89,
   114-117, 127-140). The link is configuration only: no feeding is drawn from the silo of its feeder (5-G8). Walked: the
@@ -79,8 +79,8 @@ lot in a location below 0 on its day or later; then it writes the activity log.
   write-off of 700 kg from 600 refused ("Only 600 kg of Test Grower 3 mm (TG-3), lot L-2612, are in TSI-1 on
   20.11.2026.").
 - **Return to supplier** takes stock out (inventory/services.py:315-319). Walked: 50 kg back to the mill.
-- **Transfer:** a lot from one location to another, on the same site or another, a pair of lines (inventory/services.py:
-  322-330). Walked: 400 kg to the sea site; to the same location refused.
+- **Transfer:** a lot from one location to another, on the same site or another, a pair of lines
+  (inventory/services.py:322-330). Walked: 400 kg to the sea site; to the same location refused.
 - **Count:** one location at the end of a day; the dialog lists the lots the book has there then, each to be filled in (0
   when none is left), plus the lots found that the book did not have there; everything else there counts as 0; no
   approval; the variance is worked out on read against the book just before it (inventory/models.py:267-281;

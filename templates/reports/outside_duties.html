@@ -1,17 +1,19 @@
 {% extends base_template %}
-{% load i18n %}
+{% load i18n readpage %}
 {% comment %} Production › Reports › Duties outside this system (reports.views.outside_duties): what the authorities require of a farm
    that this system does not file, from the saved official texts, with what is unverified; and where the two annual ones stand for
-   each site, with the person's record that they were done.{% endcomment %}
+   each site, with the person's record that they were done. Each part a {% plate %} (core/templatetags/readpage.py: the
+   detail section it was in the classic look, a plate of the page's grid in the new look), each table a frame a keyboard
+   scrolls at a phone's width.{% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
-{% block content %}
+{% block content %}{% trans "The annual duties of each site" as annual %}{% trans "All the duties" as every %}
 <p class="panel-help">{% trans "These are duties the system does not file and does not build forms for. Each is listed with what the saved official text says; what is not known is marked unverified and rests on a question in the register of questions for the authority. File them in Altinn or as the authority says, and record here that you did." %}</p>
 
-<section class="detail-section">
-  <h2 class="section-title">{% trans "The annual duties of each site" %}</h2>
-  <div class="table-wrap">
+{% if UI_NEXT %}<div class="ui-plates">{% endif %}
+{% plate annual span=12 %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="{% blocktrans trimmed with name=annual %}{{ name }}, scrolls sideways{% endblocktrans %}">
     <table class="data-table">
       <thead><tr><th scope="col">{% trans "Site" %}</th><th scope="col">{% trans "Duty" %}</th><th scope="col">{% trans "Year" %}</th><th scope="col">{% trans "Deadline" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
       <tbody>
@@ -30,11 +32,10 @@
       </tbody>
     </table>
   </div>
-</section>
+{% endplate %}
 
-<section class="detail-section">
-  <h2 class="section-title">{% trans "All the duties" %}</h2>
-  <div class="table-wrap">
+{% plate every span=12 %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="{% blocktrans trimmed with name=every %}{{ name }}, scrolls sideways{% endblocktrans %}">
     <table class="data-table">
       <thead><tr><th scope="col">{% trans "Duty" %}</th><th scope="col">{% trans "Deadline" %}</th><th scope="col">{% trans "Channel" %}</th><th scope="col">{% trans "Whom it binds, by production form" %}</th><th scope="col">{% trans "Source" %}</th><th scope="col">{% trans "Not verified" %}</th></tr></thead>
       <tbody>
@@ -51,5 +52,6 @@
       </tbody>
     </table>
   </div>
-</section>
+{% endplate %}
+{% if UI_NEXT %}</div>{% endif %}
 {% endblock %}

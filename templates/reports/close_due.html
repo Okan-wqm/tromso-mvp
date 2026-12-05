@@ -7,7 +7,7 @@
 {% block heading %}{{ heading }}{% endblock %}
 {% block content %}
 <div class="confirm">
-  <p class="confirm-question">{% blocktrans trimmed with kind=row.kind.label place=row.place period=row.period.label %}Close {{ kind }} · {{ place }} · {{ period }} without filing it?{% endblocktrans %}</p>
+  {% include "reports/_close_intro.html" %}
   <form method="post" action="{{ request.get_full_path }}" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}

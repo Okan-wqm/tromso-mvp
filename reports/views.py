@@ -13,7 +13,7 @@ from django.utils.http import content_disposition_header
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from core import navigation, query
+from core import dialogs, navigation, query
 from core.crud import done, render_page
 from core.dates import company_zone
 from farm.models import Site
@@ -120,10 +120,8 @@ def close(request):
             else:
                 messages.success(request, _('Closed: it is not owed any more. It can be reopened from its tab.'))
                 return done(request, back)
-        response = render_page(request, 'reports/close_due.html', {**context, 'form': form})
-        response.status_code = 422
-        return response
-    return render_page(request, 'reports/close_due.html', {**context, 'form': CloseForm()})
+        return dialogs.page(request, 'reports/close_due.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'reports/close_due.html', {**context, 'form': CloseForm()})
 
 
 @permission_required('reports.change_report', raise_exception=True)
@@ -178,11 +176,9 @@ def duty_done(request):
             else:
                 messages.success(request, _('Recorded as done.'))
                 return done(request, back)
-        response = render_page(request, 'reports/duty_done.html', {**context, 'form': form})
-        response.status_code = 422
-        return response
+        return dialogs.page(request, 'reports/duty_done.html', {**context, 'form': form}, refused=True)
     initial = {'done_on': periods.oslo_today()}
-    return render_page(request, 'reports/duty_done.html', {**context, 'form': DutyDoneForm(initial=initial)})
+    return dialogs.page(request, 'reports/duty_done.html', {**context, 'form': DutyDoneForm(initial=initial)})
 
 
 @permission_required('reports.change_report', raise_exception=True)

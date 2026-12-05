@@ -8738,11 +8738,12 @@ every treatment on the company's day (Operations › Health). What holds the cla
   read 48). How long it is from one moment to another is `elapsed.between`, and the moment a duration away is
   `elapsed.shifted` (moved in UTC, given back on its own clock). `core/tests_elapsed.py` reads every module and refuses a
   subtraction or an addition (`-`, `+`, `-=`, `+=`) with a moment of a site's clock in it (`start_of`, `end_of`, a
-  feeding's moment, `localtime`, and Python's makers given a zone: `datetime(…, tzinfo=)`, `combine` with the zone by
-  position or by name, `replace(tzinfo=)`, `astimezone`, `now`, `fromtimestamp`), also through a name bound to one
-  (plain, unpacked, annotated or walrus, and in nested functions and lambdas), or a comparison of two, outside a named
-  exemption (the day ticks of a binding's timeline). What it cannot see is named in its docstring (a moment handed in
-  as a parameter, `min`/`max`/`sorted`: the orders of fasts and their starts go by UTC by hand). The water's clock
+  feeding's moment, a fast's start, `localtime`, and Python's makers given a zone: `datetime(…, tzinfo=)`, `combine`
+  with the zone by position or by name, `replace(tzinfo=)`, `astimezone`, `now`, `fromtimestamp`), also through a name
+  bound to one (plain, unpacked, annotated or walrus, and in nested functions and lambdas), or a comparison of two (so
+  two fasts' starts, which read the same on the wall in the hour the clocks go back), outside a named exemption (the
+  day ticks of a binding's timeline). What it cannot see is named in its docstring (a moment handed in as a parameter,
+  `min`/`max`/`sorted`: the order of a fast's two starts goes by UTC by hand). The water's clock
   tolerance is real time too (`water.read.fresh_at`, `oxygen_basis`), and so is a day's last moment (`end_of`). Kept on
   the calendar on purpose: a site's day, whole fasting days, a shift's nominal length, a withdrawal in days and
   degree-days, the sensors' and the alarm sources' calendar-day windows. HR's shifts, rest and

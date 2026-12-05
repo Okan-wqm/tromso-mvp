@@ -12,7 +12,8 @@ What the guard sees: the moments given on a site's clock (or any zone but UTC) b
 `end_of`, `fed_moment`, `local_time`, Django's `localtime` and `make_aware`, `core.elapsed.shifted`) and by Python's:
 `datetime(..., tzinfo=<a zone>)` and `datetime.combine(day, time, <a zone>)` (the zone by position or by name),
 `.replace(tzinfo=<a zone>)` (and `.replace(...)` of such a moment that keeps its zone or drops it: the wall time stays),
-`.astimezone(<a zone>)`, `datetime.now(<a zone>)` and `fromtimestamp(..., <a zone>)`; a feeding's `.moment`; and every
+`.astimezone(<a zone>)`, `datetime.now(<a zone>)` and `fromtimestamp(..., <a zone>)`; a feeding's `.moment` and a fast's
+`.starts_at` (two fasts' starts compared by the wall could not tell the hour the clocks go back twice over); and every
 name bound to one of them: a plain, annotated, unpacked (`a, b = x, y`) or walrus assignment, in a module, a function, and
 the functions and lambdas nested in it (a parameter of the same name hides it). It counts a `-` or `+` and a `-=` or `+=`
 with such a moment on either side, and a comparison of two.
@@ -21,8 +22,8 @@ What it cannot see, named so nobody counts on it: a moment handed in as a parame
 on another attribute or in a container (`for moment in moments`); a name rebound to something else further down (a name
 once bound to a local moment counts as one in its whole function); and `max`, `min` and `sorted` over moments of one
 clock, whose order is the wall clock's and wrong in the hour the clocks go back. A fast can start in that hour now that
-its start is real time, so the orders of fasts and starts go by UTC by hand (farm/handling/fasting.py `start_of_fast`,
-`fasts`; farm/feeding/read.py `fed_moment`).
+its start is real time, so the orders of fasts and starts go by UTC by hand (farm/handling/fasting.py `start_of_fast`;
+farm/feeding/read.py `fed_moment`; `fasts` compares two starts, which the guard sees).
 
 Kept on the wall clock or the calendar on purpose (not durations, so nothing to fix; named so nobody "fixes" them):
 - a site's day: `farm.stock.dates.start_of` / `day_of` (`end_of` is the moment before the next day starts, in real
@@ -47,8 +48,9 @@ from django.test import SimpleTestCase
 
 # The calls that give a moment on a site's clock (or any zone but UTC).
 LOCAL_CALLS = {'start_of', 'end_of', 'fed_moment', 'local_time', 'localtime', 'make_aware', 'shifted'}
-# The attributes that hold one: a last feeding's moment (farm.feeding.read.LastFed).
-LOCAL_ATTRS = {'moment'}
+# The attributes that hold one: a last feeding's moment (farm.feeding.read.LastFed) and the start of a fast
+# (farm.handling.fasting.Start, Fast; a shift's `starts_at` is a time of day, and nothing adds to or compares two of them).
+LOCAL_ATTRS = {'moment', 'starts_at'}
 # Python's makers that take a zone: the call -> (the zone's position, its name).
 ZONED_CALLS = {'datetime': (7, 'tzinfo'), 'combine': (2, 'tzinfo'), 'now': (0, 'tz'), 'fromtimestamp': (1, 'tz'),
                'astimezone': (0, 'tz')}
@@ -224,6 +226,7 @@ class WallClockGuardTests(SimpleTestCase):
             'def f(day, unit):\n    if (start := start_of(day, unit)) is not None:\n        return start - timedelta(hours=1)\n',
             'START = start_of(DAY, UNIT)\ndef f(other):\n    return START - other\n',
             'class C:\n    def f(self, day, unit):\n        return start_of(day, unit) - timedelta(hours=1)\n',
+            'def f(fast, found):\n    return fast.starts_at < found.starts_at\n',
         ]
         allowed = [
             'def f(a, b):\n    return elapsed.between(a, b)\n',
@@ -232,6 +235,7 @@ class WallClockGuardTests(SimpleTestCase):
             'def f(moment):\n    return moment.astimezone(UTC) - timedelta(hours=1)\n',
             'def f(d, t):\n    return datetime.combine(d, t, tzinfo=UTC) - timedelta(days=1)\n',
             'def f(found, now):\n    return now - found.at\n',
+            'def f(fast, found):\n    return elapsed.between(found.starts_at, fast.starts_at) < timedelta(0)\n',
             'def f(d, t):\n    return datetime.combine(d, t, dt_timezone.utc) - timedelta(days=1)\n',
             'def f(moment):\n    return moment.replace(tzinfo=UTC) - timedelta(hours=1)\n',
             'def f(moment):\n    return moment.replace(tzinfo=None) - timedelta(hours=1)\n',

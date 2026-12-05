@@ -69,6 +69,9 @@ export interface RecordFormProps {
   grid?: GridPart | null;
   /** a dialog's fields after its rows, next to the submit (the box that goes on past a check's warnings) */
   last?: Field[];
+  /** what a dialog says after its fields and rows, before its submit (what the fields will do: Move device's landing),
+   * in a polite live region a draft's answer fills */
+  after?: Block[];
   /** the field to give the focus to: the one whose change asked for the draft refresh this page answers */
   focus?: string | null;
   /** the submit is switched off: the dialog says why (an experiment's design with errors cannot start) */
@@ -91,7 +94,7 @@ export type Block =
   | { kind: 'help'; text: string }
   | { kind: 'notice'; tone: 'info' | 'warning'; text: string }
   | { kind: 'status'; chip: { kind: ChipKind; text: string }; text: string }
-  | { kind: 'table'; label: string; columns: ListColumn[]; rows: ListRow[] }
+  | { kind: 'table'; label: string; columns: ListColumn[]; rows: ListRow[]; caption?: boolean }
   | { kind: 'checks'; label: string; lines: { text: string; done: boolean; sub: string }[] }
   | { kind: 'post'; action: string; label: string; primary: boolean; fields: { name: string; value: string }[] }
   | { kind: 'link'; href: string; label: string; icon: IconName | null }
@@ -105,6 +108,8 @@ export interface GridRow { head: string | null; hidden: { name: string; value: V
 export interface GridPart {
   kind: 'grid'; prefix: string; legend: string; columns: string[]; management: { name: string; value: Value }[];
   errors: string[]; rows: GridRow[]; empty: GridRow | null; add: string | null; addDisabled: boolean; emptyText: string;
+  /** the legend in sight above the rows (a dialog's lines, as the classic dialog's legend) */
+  caption?: boolean;
 }
 export interface ButtonPart { kind: 'button'; label: string; name: string; value: string; primary: boolean; disabled: boolean }
 export type FormPart = { kind: 'fields'; fields: Field[] } | { kind: 'heading'; text: string } | { kind: 'help'; text: string }
@@ -311,7 +316,7 @@ function GridOf({ part, optional }: { part: GridPart; optional: string }) {
   });
   const { empty } = part;
   return (
-    <RowGrid prefix={part.prefix} legend={part.legend} columns={part.columns} errors={part.errors} emptyText={part.emptyText}
+    <RowGrid prefix={part.prefix} legend={part.legend} caption={Boolean(part.caption)} columns={part.columns} errors={part.errors} emptyText={part.emptyText}
       management={part.management.map((each) => ({ name: each.name, value: str(each.value) }))}
       removeLabel={part.rows[0]?.cells.at(-1)?.[0]?.label ?? empty?.cells.at(-1)?.[0]?.label}
       rows={part.rows.map(rowOf)} addLabel={part.add} addDisabled={part.addDisabled}
@@ -369,9 +374,12 @@ function BlockOf({ block, label, csrfToken, optional }: { block: Block; label: s
       return <p><Chip kind={block.chip.kind}>{block.chip.text}</Chip> {block.text}</p>;
     case 'table':
       return (
+        <>
+        {block.caption ? <h3 className="ui-form-group">{block.label}</h3> : null}
         <Table<ListRow> label={block.label} rows={block.rows} rowKey={(row) => row.key}
           columns={block.columns.map((column, index) => ({ key: column.key, label: column.label, numeric: Boolean(column.numeric),
             rowHeader: index === 0, render: (row: ListRow) => { const cell = row.cells[column.key]; return cell ? <ListCellView cell={cell} /> : null; } }))} />
+        </>
       );
     case 'checks':
       return (
@@ -413,7 +421,7 @@ function PanelBlocks({ panel, label, csrfToken, optional }: { panel: Panel; labe
 }
 
 export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErrors, openTab, delete: remove, history,
-  question, panels = [], intro = [], danger = false, grid = null, last = [], focus = null, submitDisabled = false, updating, stopped }: RecordFormProps) {
+  question, panels = [], intro = [], danger = false, grid = null, last = [], after = [], focus = null, submitDisabled = false, updating, stopped }: RecordFormProps) {
   const fields = form.tabs.flatMap((tab) => tab.fieldsets.flatMap((fieldset) => fieldset.fields));
   const initialValues: Record<string, string> = {};
   for (const field of fields) {
@@ -433,6 +441,13 @@ export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabe
   useEffect(() => {
     if (focus) holder.current?.closest('form')?.querySelector<HTMLElement>(`[name="${CSS.escape(focus)}"]`)?.focus();
   }, [focus, holder]);
+  // What the fields will do (`after`) fills its polite live region a moment after the page is drawn, so a screen reader
+  // says it after a draft's answer too: a region drawn with its words already in it is not announced.
+  const [said, say] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => say(true), 100);
+    return () => window.clearTimeout(timer);
+  }, []);
   const left = tidied;
   const fieldOf = (field: Field) => <FieldOf key={field.name} field={field} optional={optional} source={(name) => values[name]} />;
   // A tab is the design's two-column field grid; a group of fields (Fieldset) heads its fields across the grid.
@@ -506,6 +521,8 @@ export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabe
       {question ? <div data-wide=""><QuestionBox question={question} /></div> : null}
       <div className="ui-form-body" data-wide="" ref={holder} onChange={changed} onBlur={left}>{body}</div>
       {grid ? <div data-wide=""><GridOf part={grid} optional={optional} /></div> : null}
+      {after.length ? <div data-wide="" aria-live="polite">{said ? <PanelBlocks panel={{ key: 'after', label: null, tab: null, hasErrors: false, blocks: after }}
+        label={submit} csrfToken={csrfToken} optional={optional} /> : null}</div> : null}
       {last.length ? <div className="ui-form-grid" data-wide="">{last.map(fieldOf)}</div> : null}
     </ServerForm>
   );

@@ -4,7 +4,8 @@
    that this system does not file, from the saved official texts, with what is unverified; and where the two annual ones stand for
    each site, with the person's record that they were done. Each part a {% plate %} (core/templatetags/readpage.py: the
    detail section it was in the classic look, a plate of the page's grid in the new look), each table a frame a keyboard
-   scrolls at a phone's width.{% endcomment %}
+   scrolls at a phone's width; the annual duties a card a row under 640 px in the new look (ds.css table[data-cards],
+   each cell under its column's name), so Record as done is in sight on a phone.{% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
@@ -14,17 +15,17 @@
 {% if UI_NEXT %}<div class="ui-plates">{% endif %}
 {% plate annual span=12 %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="{% blocktrans trimmed with name=annual %}{{ name }}, scrolls sideways{% endblocktrans %}">
-    <table class="data-table">
+    <table class="data-table" data-cards>
       <thead><tr><th scope="col">{% trans "Site" %}</th><th scope="col">{% trans "Duty" %}</th><th scope="col">{% trans "Year" %}</th><th scope="col">{% trans "Deadline" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
       <tbody>
         {% for line in lines %}
         <tr>
-          <td>{{ line.site.name }}</td>
-          <td>{{ line.duty.title }}</td>
-          <td>{{ line.year }}</td>
-          <td class="nowrap">{{ line.deadline|date:"DATE_FORMAT" }}</td>
-          <td>{% if line.status == "done" %}<span class="badge badge-active">{% trans "Done" %}</span><span class="row-sub">{{ line.done.done_on|date:"DATE_FORMAT" }}{% if line.done.reference %} · {{ line.done.reference }}{% endif %} · {{ line.done.recorded_by }}</span>{% elif line.status == "overdue" %}<span class="badge badge-closed">{% trans "Overdue" %}</span>{% elif line.status == "due_soon" %}<span class="badge badge-draft">{% trans "Due soon" %}</span>{% else %}<span class="badge badge-inactive">{% trans "Upcoming" %}</span>{% endif %}</td>
-          <td class="row-actions">{% if can_change %}{% if line.done %}<form method="post" action="{% url 'reports:duty_undo' line.done.pk %}" class="inline-form">{% csrf_token %}<button type="submit" class="button button-ghost">{% trans "Undo" %}</button></form>{% else %}<a href="{% url 'reports:duty_done' %}?duty={{ line.duty.code }}&amp;site={{ line.site.pk }}&amp;year={{ line.year }}"{% if not UI_NEXT %} data-modal{% endif %}>{% trans "Record as done" %}</a>{% endif %}{% endif %}</td>
+          <td data-label="{% trans "Site" %}">{{ line.site.name }}</td>
+          <td data-label="{% trans "Duty" %}">{{ line.duty.title }}</td>
+          <td data-label="{% trans "Year" %}">{{ line.year }}</td>
+          <td data-label="{% trans "Deadline" %}" class="nowrap">{{ line.deadline|date:"DATE_FORMAT" }}</td>
+          <td data-label="{% trans "Status" %}">{% if line.status == "done" %}<span class="badge badge-active">{% trans "Done" %}</span><span class="row-sub">{{ line.done.done_on|date:"DATE_FORMAT" }}{% if line.done.reference %} · {{ line.done.reference }}{% endif %} · {{ line.done.recorded_by }}</span>{% elif line.status == "overdue" %}<span class="badge badge-closed">{% trans "Overdue" %}</span>{% elif line.status == "due_soon" %}<span class="badge badge-draft">{% trans "Due soon" %}</span>{% else %}<span class="badge badge-inactive">{% trans "Upcoming" %}</span>{% endif %}</td>
+          <td data-label="" class="row-actions">{% if can_change %}{% if line.done %}<form method="post" action="{% url 'reports:duty_undo' line.done.pk %}" class="inline-form">{% csrf_token %}<button type="submit" class="button button-ghost">{% trans "Undo" %}</button></form>{% else %}<a href="{% url 'reports:duty_done' %}?duty={{ line.duty.code }}&amp;site={{ line.site.pk }}&amp;year={{ line.year }}"{% if not UI_NEXT %} data-modal{% endif %}>{% trans "Record as done" %}</a>{% endif %}{% endif %}</td>
         </tr>
         {% empty %}
         <tr><td colspan="6">{% trans "No site is bound by an annual duty outside this system." %}</td></tr>

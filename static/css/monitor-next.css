@@ -144,10 +144,13 @@ html[data-ui="next"] .monitor-hatch-ground { fill: var(--zone-toxic); }
 html[data-ui="next"] .monitor-hatch-line { stroke: var(--crit); stroke-width: 2.5; }
 /* (a card narrower than 30 rem, a phone: the picture keeps the width at which the server's labels stand apart, a
    desk's Big card's, and scrolls sideways in its own frame, a stop of the keyboard: _chart.html; review L4, at 390 px
-   "pH 8.25" lay over "pH 8.75" and the axis's name) */
+   "pH 8.25" lay over "pH 8.75" and the axis's name); what it says under it stays in sight, as wide as the frame and
+   held at its left wherever the picture is scrolled (REVIEW-1 H1: scrolled to the water's mark, the frame showed ".83"
+   for "In the CO₂ region: 0.83 pH past the limit") */
 @container (max-width: 30rem) {
   html[data-ui="next"] .is-fit[data-fill] .w-chart .monitor-chart:has(> svg) { overflow-x: auto; overflow-y: hidden; }
   html[data-ui="next"] .is-fit[data-fill] .w-chart .monitor-chart > svg { flex: none; min-width: var(--fit-min); }
+  html[data-ui="next"] .is-fit[data-fill] .w-chart .monitor-chart:has(> svg) > figcaption { position: sticky; left: 0; }
 }
 /* (a chart that cannot be drawn: the design's dashed box, its reason in it) */
 html[data-ui="next"] .is-fit .monitor-chart > [role="status"] { border: 1px dashed var(--line-control); background-color: transparent; }
@@ -526,6 +529,7 @@ html[data-ui="next"] .is-big > .monitor-card-basis:not(:first-child) { margin-bl
   html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart:has(> svg) { overflow-x: auto; overflow-y: hidden; }
   html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart > svg { min-width: var(--fit-min); }
   html[data-ui="next"] .is-big > .monitor-big-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart:has(> svg) > figcaption { position: sticky; left: 0; }
 }
 
 /* ---- the toolbar (the design's): the search first, the filters with their names for a screen reader only (each

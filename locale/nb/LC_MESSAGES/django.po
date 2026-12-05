@@ -15909,6 +15909,9 @@ msgstr "Lagre hver verdi"
 msgid "Stored because the heartbeat ran out, not because the value moved."
 msgstr "Lagret fordi hjerteslaget løp ut, ikke fordi verdien endret seg."
 
+msgid "Stored file"
+msgstr "Lagret fil"
+
 msgid "Stored value = factor × (calibrated value) + offset, in the quantity’s unit."
 msgstr "Lagret verdi = faktor × (kalibrert verdi) + forskyvning, i parameterens enhet."
 
@@ -19628,9 +19631,6 @@ msgstr "Oppdatert av"
 
 msgid "Updating…"
 msgstr "Oppdaterer …"
-
-msgid "Upload"
-msgstr "Opplasting"
 
 msgid "Urgent"
 msgstr "Haster"

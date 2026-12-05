@@ -15942,6 +15942,9 @@ msgstr "Her değeri sakla"
 msgid "Stored because the heartbeat ran out, not because the value moved."
 msgstr "Değer değiştiği için değil, nabız süresi dolduğu için saklandı."
 
+msgid "Stored file"
+msgstr "Saklanan dosya"
+
 msgid "Stored value = factor × (calibrated value) + offset, in the quantity’s unit."
 msgstr "Saklanan değer = çarpan × (kalibre edilmiş değer) + ofset, parametrenin biriminde."
 
@@ -19679,9 +19682,6 @@ msgstr "Güncelleyen"
 
 msgid "Updating…"
 msgstr "Güncelleniyor…"
-
-msgid "Upload"
-msgstr "Yükleme"
 
 msgid "Urgent"
 msgstr "Acil"

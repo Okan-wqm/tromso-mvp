@@ -442,13 +442,14 @@ html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-
    2026-12-04, "the monitoring cards follow the design console's design, Big included"; "Suderra Console", Monitoring,
    `bigCard`). The card flows: its parts in the design's order, at the design's margins (20 px on the left, 16 on the
    right), in the design's sizes (steps of the card's small type: the code about 32 px, the state 18, the chart's words
-   13, a label and a box's name the caption step, a figure 26, a source 11): two cards to a row at 1440 px, one on a phone (the grid's columns of at least the
-   fitted cards' least width, monitor.css --fit-min). The cards of a row are one height, their feet level. Nothing
+   13, a label and a box's name the caption step, a figure 26, a source 11): two cards to a row at 1440 px, three at 1920,
+   one on a phone (the grid's columns of at least the design's Big card's least width, 520 px: REVIEW-1 M3). The cards
+   of a row are one height, their feet level. Nothing
    here cuts a figure, a state word or a reason: lines wrap; on a card narrower than 30 rem (a phone) the chart keeps
    the width at which its labels stand apart and scrolls in its own frame, and the values stand two to a line. */
-html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .is-big) { --card-min: var(--fit-min); grid-template-rows: auto; grid-auto-rows: auto; align-items: stretch; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .is-big) { --card-min: 32.5rem; grid-template-rows: auto; grid-auto-rows: auto; align-items: stretch; }
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-big[data-state="empty"] { align-self: start; }
-html[data-ui="next"] .monitor-card.is-big { display: flex; flex-direction: column; min-width: 0; padding: 0; font-size: var(--fs-small); overflow-wrap: anywhere; }
+html[data-ui="next"] .monitor-card.is-big { --big-inset: 2.25rem; display: flex; flex-direction: column; min-width: 0; padding: 0; font-size: var(--fs-small); overflow-wrap: anywhere; }
 html[data-ui="next"] .is-big > * { --u: 14px; --space-1: 3.5px; margin: .7rem 1rem 0 1.25rem; }
 html[data-ui="next"] .is-big :is(p, ul, dl, h4) { margin-block: 0; }
 /* the head: the code large, its name and department, then on the right the unit's status, the withdrawal, the water's
@@ -478,9 +479,16 @@ html[data-ui="next"] .is-big > .monitor-reasons .monitor-big-bound { margin-left
 html[data-ui="next"] .is-big > :is(.monitor-failed, .monitor-card-fish) { font-size: 1em; }
 html[data-ui="next"] .is-big > .monitor-failed { font-weight: 600; color: var(--warn-text); }
 html[data-ui="next"] .is-big > .monitor-card-fish { color: var(--text-3); }
-/* the chart: on the sheet in a hairline frame, at the design's proportion; its words and its switch of the view under it */
+/* the chart: on the sheet in a hairline frame, 3:2 (the design draws it 600 by 340; the server's labels stand apart at
+   3:2 on a card of the design's widths: at 600 by 340 they ran over each other); its words and its switch of the view
+   under it */
 html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart { padding: 0; height: auto; }
 html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart-svg { flex: none; height: auto; aspect-ratio: 3 / 2; outline: 1px solid var(--line-hair); outline-offset: 0; background-color: var(--surface-sheet); }
+/* (narrower than the width at which the server's labels stand apart, 34 rem, monitor.css --fit-min: three cards to a
+   row at 1920 px, the picture's words shrink with it, so the picture is the same picture smaller and no label runs over
+   another: 13/544 of the chart's width, the card's width less its insets, --big-inset; REVIEW-1 M3. On a phone the
+   picture keeps that width and scrolls instead: below) */
+html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart-svg { font-size: min(1em, calc((100cqi - var(--big-inset)) * .0239)); }
 html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart > [role="status"] { min-height: 160px; padding: 1rem; border: 1px dashed var(--line-control); background: none; font-size: 1.08em; }
 html[data-ui="next"] .is-big > .monitor-big-chart figcaption { padding-top: .4rem; font-size: 1em; }
 /* (the view's two links far enough apart that each one's 44 px target is its own: "Nær" was 43 px wide at 390 px) */
@@ -530,7 +538,7 @@ html[data-ui="next"] .is-big > .monitor-card-basis { margin-top: auto; padding: 
 html[data-ui="next"] .is-big > .monitor-card-basis:not(:first-child) { margin-block-start: auto; }
 @container (max-width: 30rem) {
   html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart:has(> svg) { overflow-x: auto; overflow-y: hidden; }
-  html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart > svg { min-width: var(--fit-min); }
+  html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart > svg { min-width: var(--fit-min); font-size: 1em; }
   html[data-ui="next"] .is-big > .monitor-big-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart:has(> svg) > figcaption { position: sticky; left: 0; }
 }

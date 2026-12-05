@@ -521,13 +521,18 @@ function designBig(tab: Page): Promise<string[]> {
       }
       return found;
     };
-    // (a node in sight in its tile: drawn, inside the tile, and cut by no frame between them that hides what runs out)
+    // (a node in sight in its tile: drawn, visible, never a screen reader's own words (.sr-only, a clip, hidden, see-
+    // through), inside the tile, and cut by no frame between them that hides what runs out; the node itself first:
+    // REVIEW-2 R2-L2, a 1 by 1 px node for a screen reader lay inside its tile)
     const inSight = (node: HTMLElement, tile: HTMLElement): boolean => {
       const own = node.getBoundingClientRect();
-      if (!own.width || !own.height) return false;
-      for (let up: HTMLElement | null = node.parentElement; up; up = up === tile ? null : up.parentElement) {
+      if (!own.width || !own.height || node.closest('.sr-only')) return false;
+      if (getComputedStyle(node).visibility !== 'visible') return false;
+      for (let up: HTMLElement | null = node; up; up = up === tile ? null : up.parentElement) {
         const style = getComputedStyle(up);
         const room = up.getBoundingClientRect();
+        if (Number.parseFloat(style.opacity) === 0 || !['none', 'auto'].includes(style.clipPath === 'none' ? style.clip : style.clipPath)) return false;
+        if (up === node) continue;
         if ((up === tile || style.overflowX !== 'visible') && (own.left < room.left - 1 || own.right > room.right + 1)) return false;
         if ((up === tile || style.overflowY !== 'visible') && (own.top < room.top - 1 || own.bottom > room.bottom + 1)) return false;
       }
@@ -573,6 +578,42 @@ function designBig(tab: Page): Promise<string[]> {
       for (const said of Array.from(card.querySelectorAll<HTMLElement>('.monitor-hidden, .monitor-failed, .monitor-withdrawal, .monitor-status, .monitor-ph-refused'))) {
         const cut = said.scrollWidth > said.clientWidth + 1 && getComputedStyle(said).overflowX !== 'visible';
         if (!said.offsetParent || cut || !inSight(said, card)) wrong.push(`${code}: "${(said.textContent ?? '').trim().slice(0, 30)}" is cut or out of sight`);
+      }
+      // every word of its charts (the Deffeyes chart, the pH window: the ticks, the regions' names, the notes) at least
+      // 11.2 px, the smallest step (0.8) of the card's least unit (14 px, monitoring/cards/slots.py FLOOR); and where its
+      // labels stand apart at the card's own size (1440 px), at that size, never shrunk (REVIEW-2 R2-M1)
+      const svgs = Array.from(card.querySelectorAll<SVGElement>('svg.monitor-chart-svg, svg.monitor-ph-window'));
+      for (const svg of svgs) {
+        const sizes = Array.from(svg.querySelectorAll('text')).filter((text) => (text.textContent ?? '').trim())
+          .map((text) => [Number.parseFloat(getComputedStyle(text).fontSize), (text.textContent ?? '').trim()] as const);
+        const least = sizes.reduce((low, each) => (each[0] < low[0] ? each : low), [Infinity, ''] as readonly [number, string]);
+        if (least[0] < 11.15) wrong.push(`${code}: "${least[1]}" in its ${svg.classList[0]} at ${least[0].toFixed(1)} px`);
+      }
+      const picture = card.querySelector<SVGElement>(':scope > .monitor-big-chart svg.monitor-chart-svg');
+      if (picture && innerWidth >= 1100 && innerWidth < 1600) {
+        const own = Number.parseFloat(getComputedStyle(picture).fontSize);
+        const body = Number.parseFloat(getComputedStyle(card).fontSize);
+        if (own < body - 0.05) wrong.push(`${code}: the chart's words at ${own.toFixed(1)} px, the card's ${body.toFixed(1)}`);
+      }
+      // a figure's atoms on one line: an age ("1 d"), when a value arrived ("22.11 07:42"), a source, a batch's code, a
+      // weight, a density: a line breaks only between them, at " · " (REVIEW-2 R2-L1: "07:42 · 1 / d", "B-2026- / 013")
+      for (const holder of Array.from(card.querySelectorAll<HTMLElement>('.monitor-under-own, .monitor-big-values [role="row"]:not([data-bound]) > span[role="cell"]:last-child, .w-stock section > span:nth-of-type(even)'))) {
+        if (!holder.offsetParent) continue;
+        const words = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
+        for (let node = words.nextNode(); node; node = words.nextNode()) {
+          const text = node.textContent ?? '';
+          let at = 0;
+          for (const atom of text.split(' · ')) {
+            const start = text.indexOf(atom, at);
+            at = start + atom.length;
+            if (!atom.trim()) continue;
+            const range = document.createRange();
+            range.setStart(node, start + (atom.length - atom.trimStart().length));
+            range.setEnd(node, start + atom.trimEnd().length);
+            const tops = new Set(Array.from(range.getClientRects()).filter((box) => box.width > 0).map((box) => Math.round(box.top)));
+            if (tops.size > 1) wrong.push(`${code}: "${atom.trim()}" breaks over lines`);
+          }
+        }
       }
       const grid = card.querySelector<HTMLElement>(':scope > .monitor-big-values');
       if (!grid) continue;

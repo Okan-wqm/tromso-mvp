@@ -982,7 +982,7 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
   box with its reason. The sheet judges and counts nothing: it reads the
   server's `in-co2`, `in-nh3`, `is-critical`, `is-old`, `data-fill`, `data-state` and `data-tiles`.
   - **On the desk it is the design's own Big card** (the owner's decision of 2026-12-04, "the monitoring cards follow
-    the Claude Design design, Big included"; it supersedes REVIEW-1 item 7 and decisions 10 to 12 for the new look's desk):
+    the design console's design, Big included"; it supersedes REVIEW-1 item 7 and decisions 10 to 12 for the new look's desk):
     `templates/monitoring/_card.html` draws `monitoring/_card_big.html` for a full-height card where
     `monitoring/views.py big_by_design` says so (the new look, not a wall; the pane and the designer's preview never ask),
     from the card's own widgets in the design's order (`render.big_parts`): the head (the code large, the name and

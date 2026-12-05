@@ -472,7 +472,7 @@ function bigCards(tab: Page, root = '.monitor-grid', design = true): Promise<str
 }
 
 /** The design's Big card on the desk (templates/monitoring/_card_big.html; the owner's decision of 2026-12-04, "the
- *  monitoring cards follow the Claude Design design, Big included"): two cards to a row at 1440 px and one on a phone;
+ *  monitoring cards follow the design console's design, Big included"): two cards to a row at 1440 px and one on a phone;
  *  in each, the design's order (the head, the reasons, the chart, the pH window, the values, the boxes, the foot), each
  *  part under the one before it; the values four to a line (two on a card narrower than 30 rem), every figure whole in
  *  its tile, a value a tile already shows never a second tile. [] when every card is so. */

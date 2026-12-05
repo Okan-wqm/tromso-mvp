@@ -78,7 +78,7 @@ def _unavailable():
 
 def big_by_design(request, params):
     """Whether the screen's full-height cards are the design's Big card (templates/monitoring/_card_big.html: the owner's
-    decision of 2026-12-04, "the monitoring cards follow the Claude Design design, Big included"): in the new look, on
+    decision of 2026-12-04, "the monitoring cards follow the design console's design, Big included"): in the new look, on
     the desk. A wall keeps its full-height card drawn at the size of its cell (monitoring/_card_fit.html), and so does
     the pane beside the overview and the designer's preview, which never ask this."""
     return ui.is_next(request) and not params.wall

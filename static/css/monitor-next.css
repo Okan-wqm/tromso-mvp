@@ -436,7 +436,7 @@ html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-
 }
 
 /* ---- the Big card on the desk: the design's Big card (templates/monitoring/_card_big.html; the owner's decision of
-   2026-12-04, "the monitoring cards follow the Claude Design design, Big included"; "Suderra Console", Monitoring,
+   2026-12-04, "the monitoring cards follow the design console's design, Big included"; "Suderra Console", Monitoring,
    `bigCard`). The card flows: its parts in the design's order, at the design's margins (20 px on the left, 16 on the
    right), in the design's sizes (steps of the card's small type: the code about 32 px, the state 18, the chart's words
    13, a label and a box's name the caption step, a figure 26, a source 11): two cards to a row at 1440 px, one on a phone (the grid's columns of at least the

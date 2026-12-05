@@ -283,7 +283,7 @@ class NextPagesTests(FrozenClock, TestCase):
         does not (the test below) and the chart's frame, a stop of the keyboard in the new look (CHART_STOP).
         On the desk the new look's Big card is the design's (monitoring/_card_big.html, `is-big`), every one of the Big
         screen and of a board's Big cards, and never in the classic look: the owner's decision of 2026-12-04 ("the
-        monitoring cards follow the Claude Design design, Big included"), which RETIRES the assertion that the desk's Big
+        monitoring cards follow the design console's design, Big included"), which RETIRES the assertion that the desk's Big
         card is the classic card's markup (it held for the Big screen and the mixed board's Big cards until then); a
         wall of Big cards and the pane keep the fitted card, the same markup in both looks."""
         for name, query in self.screens.items():
@@ -405,7 +405,7 @@ class NextPagesTests(FrozenClock, TestCase):
                     self.assertEqual(_fitted(article), _fitted(before[code]))
 
     def test_the_desk_big_card_is_the_designs(self):
-        """The owner's decision of 2026-12-04 ("the monitoring cards follow the Claude Design design, Big included"): on
+        """The owner's decision of 2026-12-04 ("the monitoring cards follow the design console's design, Big included"): on
         the desk the new look's Big card (monitoring/_card_big.html) is the design's, in the design's order: the head
         (the code, the name and department, the state), the reasons, the Deffeyes chart, the pH window at the water's
         alkalinity with the scale's ends and the water's pH under it, the values (the template's four tiles, then every

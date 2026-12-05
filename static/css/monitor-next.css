@@ -541,6 +541,9 @@ html[data-ui="next"] .is-big .monitor-big-boxes section > h4 { font-size: var(--
 html[data-ui="next"] .is-big .w-points > section { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: .6em; }
 html[data-ui="next"] .is-big .w-points > section > :is(h4, span:not([title])) { flex-basis: 100%; overflow: visible; white-space: normal; }
 html[data-ui="next"] .is-big .w-points > section > span[title] { flex: 1 1 0; text-align: left; }
+/* (what a person may not read and what could not be read, whole: a line of its own in its box, never cut to "…") */
+html[data-ui="next"] .is-big .monitor-hidden { overflow: visible; white-space: normal; text-overflow: clip; }
+html[data-ui="next"] .is-big .monitor-big-values > .w > .monitor-hidden { padding: .5rem .6rem; }
 /* the foot: what the state is from and which template draws the card, quiet, at the bottom */
 html[data-ui="next"] .is-big > .monitor-card-basis { margin-top: auto; padding: .65rem 1rem .75rem 1.25rem; margin-inline: 0; font-size: var(--fs-caption); color: var(--text-3); }
 html[data-ui="next"] .is-big > .monitor-card-basis:not(:first-child) { margin-block-start: auto; }

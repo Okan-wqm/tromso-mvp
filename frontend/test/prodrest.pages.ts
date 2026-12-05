@@ -23,14 +23,15 @@ import { createServer, type Server } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 
 import { BROWSERS, browser as launch, skipWithout } from './browsers.js';
-import { axeFindings, CSP, lowContrast, watchCsp } from './checks.js';
+import { axeFindings, CSP, cutByCards, lowContrast, watchCsp } from './checks.js';
 import { linksOf } from './sheets.js';
 
 const ISLANDS = resolve('static/islands');
 const PROPS = resolve('.build/island-props');
 const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
 // the pages of this test: the props files their Django tests keep, by name
-const PREFIXES = ['sensors-', 'production-', 'feeding-', 'harvest-', 'health-', 'dialog-', 'setup-', 'read-', 'admin-', 'auth-'];
+const PREFIXES = ['sensors-', 'production-', 'feeding-', 'harvest-', 'health-', 'dialog-', 'setup-', 'read-', 'admin-', 'auth-', 'store-',
+  'messaging-', 'reports-'];
 const LANGUAGES = ['en', 'nb', 'tr'];
 const everyLanguage = (names: string[], prefix: string) => names.flatMap((name) => LANGUAGES.map((language) => `${prefix}-${name}-${language}`));
 // The keys each Django test keeps, by test: a test that ran keeps all of its keys (a renamed or lost page fails here,
@@ -52,6 +53,16 @@ const EXPECTED: Record<string, string[]> = {
   'experiments.tests.test_dialogs_next': ['experiment-start', 'experiment-copy', 'experiment-sharing']
     .flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`]),
   'experiments.tests.test_amend': ['experiment-release', 'experiment-replace'].flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`]),
+  // the store's, Messages', Regulatory reports' and Sensors' dialogs and pages (branch newlook-store-messages)
+  'inventory.tests.test_dialogs_next': ['store-receive', 'store-issue', 'store-void'].flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`])
+    .concat(['store-write-off', 'store-return', 'store-transfer'].map((name) => `dialog-${name}-en`))
+    .concat(everyLanguage(['item', 'lot'], 'store')),
+  'messaging.tests.test_dialogs_next': ['message-start', 'message-channel', 'channel-leave', 'message-delete']
+    .flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`]).concat(everyLanguage(['members'], 'messaging')),
+  'reports.tests.test_pages_next': ['report-close', 'duty-done'].flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`])
+    .concat(everyLanguage(['outside-duties'], 'reports')),
+  'sensors.tests.test_dialogs_next': ['dialog-device-move-en', 'dialog-device-move-nb']
+    .concat(everyLanguage(['credential-secret'], 'sensors')),
   'farm.tests.test_setup_lists_next': ['sites', 'storage', 'departments', 'equipment', 'tanks', 'sampling', 'species', 'feeds',
     'limits', 'freshness', 'medicines', 'handling', 'slaughter', 'suppliers', 'boards', 'cardtemplates', 'cardrules', 'phscales']
     .map((name) => `setup-${name}-en`)
@@ -223,6 +234,24 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
               .filter((wrap) => wrap.scrollWidth > wrap.clientWidth + 1).map((wrap) => wrap.textContent?.slice(0, 60)));
             assert.deepEqual(scrolled, [], 'no table of the batch plan scrolls sideways');
             assert.ok(await tab.locator('.ui-list-card').count() > 0, 'the tanks as cards');
+          }
+          // a table over four columns is cards under 640 px (the brief): a delivery's lines, each site's annual duties
+          // (review M2, L5); every field and link of such a table in sight on a phone, never past a sideways scroll
+          if (/^(dialog-store-receive|reports-outside-duties)-(en|nb|tr)$/.test(key)) {
+            assert.ok(await tab.locator('table[data-cards]').count() > 0, 'its wide table is drawn as cards on a phone');
+          }
+          if (width === 390) assert.deepEqual(await cutByCards(tab), [], 'every field and link of a table drawn as cards is whole');
+          // Move device: each channel's landing after the fields, as the classic dialog draws it, its title in sight, in a
+          // polite live region a draft's answer fills (review M1)
+          if (/^dialog-device-move-(en|nb)$/.test(key)) {
+            await tab.locator('[aria-live="polite"] table').waitFor();
+            assert.ok(await tab.evaluate(() => {
+              const fields = document.querySelector('.ui-form-body');
+              const table = document.querySelector('[aria-live="polite"] table');
+              return Boolean(fields && table && fields.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING);
+            }), 'the landing comes after the fields');
+            const title = String((kept(key).props as { after: { label: string }[] }).after[0]?.label);
+            assert.ok(await tab.locator('[aria-live="polite"]').getByText(title, { exact: true }).isVisible(), 'its title in sight');
           }
           const charts = chartsOf(kept(key));
           if (charts.length) {

@@ -480,9 +480,9 @@ class PageTests(PortableCase):
         make_channel(self.device, 'flow_m3_h')
         response = self.client.post(self.url, {'device': self.device.pk, 'target': f'unit:{self.t1.pk}',
                                                'role': 'primary', 'valid_from': self.wall(self.start)})
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'FLOW-M3-H')
-        self.assertContains(response, 'A process value is bound to a piece of equipment or a system')
+        self.assertEqual(response.status_code, 422)           # refused, as every refused dialog is answered
+        self.assertContains(response, 'FLOW-M3-H', status_code=422)
+        self.assertContains(response, 'A process value is bound to a piece of equipment or a system', status_code=422)
         self.assertFalse(Binding.objects.exists())
 
     def test_a_draft_shows_the_landing_and_moves_nothing(self):

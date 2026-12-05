@@ -1,0 +1,2 @@
+{% load i18n %}{% comment %} What closing a report owed asks (reports.views.close): said by the classic dialog
+   (reports/close_due.html) and, read as its blocks, by the new look's (reports/dialogs.py). {% endcomment %}<p class="confirm-question">{% blocktrans trimmed with kind=row.kind.label place=row.place period=row.period.label %}Close {{ kind }} · {{ place }} · {{ period }} without filing it?{% endblocktrans %}</p>

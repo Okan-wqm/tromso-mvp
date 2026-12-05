@@ -33,6 +33,8 @@ def nested(model):
 
 
 class SealedSubqueryTests(TestCase):
+    maxDiff = None              # every failing statement is named in full
+
     @classmethod
     def setUpTestData(cls):
         world.build_open(cls)

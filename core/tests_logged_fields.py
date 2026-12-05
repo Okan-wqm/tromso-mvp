@@ -123,6 +123,7 @@ def saved_columns(form):
 @override_settings(ALLOWED_HOSTS=['localhost', 'testserver'])
 class LoggedFieldsTests(FrozenClock, TestCase):
     NOW = MOMENT
+    maxDiff = None              # every finding is named in full
 
     @classmethod
     def setUpTestData(cls):

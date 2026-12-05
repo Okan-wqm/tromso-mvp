@@ -1,0 +1,106 @@
+"""Two Sensors pages brought into the new look by COVERAGE.md branch 2, on THE test world (world() and sensors_world(), the
+clock at MOMENT): Move device as a dialog drawn by the record-form island (sensors/dialogs.py), with each channel's
+landing drawn as a table and drawn again as the device or the place changes (a draft, nothing moved), a refused move
+saying why and moving nothing, a move sent moving the device; and the one page a broker credential's secret is shown on,
+as a plate, saying everything its classic page says. Each in English, Norwegian and Turkish, opening no classic dialog."""
+import re
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from core.crud import DRAFT
+from core.island_props import keep, props_of
+from core.pagesays import unsaid
+from core.test_world import MOMENT, sensors_world, world
+from core.testing import DialogPages, FrozenClock
+
+from ..models import Binding, Credential, Device
+
+LANGUAGES = ('en', 'nb', 'tr')
+
+
+@override_settings(ALLOWED_HOSTS=['localhost', 'testserver'])
+class SensorDialogsNextTests(DialogPages, FrozenClock, TestCase):
+    NOW = MOMENT
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
+        world(cls.admin, Client())
+        sensors_world(cls.admin)
+
+    def setUp(self):
+        self.signed_in = self.admin
+        self.client.force_login(self.admin)
+        from farm.models import Tank
+        # the simulated probe, out of the water, into a unit with no probe of its own (TT-01 has PROBE-TT01)
+        self.device = Device.objects.get(code='SIM-TT02')
+        self.unit = Tank.objects.exclude(code='TT-01').order_by('code').first()
+        self.query = {'device': str(self.device.pk), 'target': f'unit:{self.unit.pk}'}
+
+    def wall(self, moment):
+        from sensors import bindings
+        return timezone.localtime(moment, bindings.clock(self.device, self.unit)).strftime('%Y-%m-%dT%H:%M')
+
+    def landing(self, props):
+        return next(block for block in props['intro'] if block['kind'] == 'table')
+
+    def test_move_device_says_everything_with_each_channels_landing(self):
+        props = self.assert_dialog_says_all('device-move', reverse('sensors:device_move'), self.query)
+        self.assertEqual((props['submit'], props['cancel']['href']), ('Move device', reverse('sensors:device_list')))
+        self.assertEqual([row['cells']['channel']['text'] for row in self.landing(props)['rows']],
+                         list(self.device.channels.order_by('code').values_list('code', flat=True)))
+        empty = self.assert_dialog_says_all('device-move-empty', reverse('sensors:device_move'), keep=())
+        self.assertEqual([block for block in empty['intro'] if block['kind'] == 'table'], [])
+
+    def test_choosing_the_place_draws_the_landing_again_and_moves_nothing(self):
+        drafted = self.client.post(f"{reverse('sensors:device_move')}?ui=next", {**self.query, 'role': 'primary',
+                                                                                 DRAFT: 'target'})
+        self.assertEqual(drafted.status_code, 200)
+        self.assertTrue(self.landing(props_of(drafted.content.decode(), 'record-form'))['rows'])
+        self.assertFalse(Binding.objects.filter(channel__device=self.device).exists())
+
+    def test_a_refused_move_says_why_and_a_move_sent_moves_the_device(self):
+        address = f"{reverse('sensors:device_move')}?ui=next"
+        refused = self.client.post(address, {**self.query, 'role': 'primary', 'valid_from': ''})
+        fields = {field['name']: field for tab in props_of(refused.content.decode(), 'record-form')['form']['tabs']
+                  for fieldset in tab['fieldsets'] for field in fieldset['fields']}
+        self.assertTrue(fields['valid_from']['errors'])
+        self.assertFalse(Binding.objects.filter(channel__device=self.device).exists())
+        sent = self.client.post(address, {**self.query, 'role': 'primary', 'valid_from': self.wall(MOMENT - timedelta(hours=1)),
+                                          'note': 'Test move'})
+        self.assertEqual(sent.status_code, 302)
+        moved = Binding.objects.filter(channel__device=self.device, valid_to=None, note='Test move')
+        self.assertEqual(moved.count(), self.device.channels.count())
+
+    def secret_pages(self, credential, language):
+        """The page shown after a credential's secret is replaced, in the classic look and the new one, each secret said as
+        the same word (each rotation makes another)."""
+        from core.language import save_account_language
+        save_account_language(self.admin, language)
+        self.client.cookies['django_language'] = language
+        pages = []
+        for look in ('classic', 'next'):
+            credential.refresh_from_db()
+            answer = self.client.post(f"{reverse('sensors:credential_rotate', args=[credential.pk])}?ui={look}",
+                                      {'version': credential.version})
+            self.assertEqual(answer.status_code, 200)
+            pages.append(answer.content.decode().replace(answer.context['secret'], 'TEST-SECRET'))
+        return pages
+
+    def test_the_secret_is_shown_once_on_a_plate_saying_everything_in_three_languages(self):
+        credential = Credential.objects.get(username='test-gateway')
+        for language in LANGUAGES:
+            with self.subTest(language=language):
+                old, new = self.secret_pages(credential, language)
+                self.assertRegex(new, r'<html[^>]*\sdata-ui="next"')
+                main = new[new.index('<main'):new.index('</main>') + len('</main>')]
+                self.assertIn('class="ui-plate"', main)
+                self.assertIn('role="status"', main)
+                self.assertIsNone(re.search(r'\sdata-modal', main), 'nothing of the classic dialog')
+                self.assertNotIn('class="ui-plate"', old[old.index('<main'):old.index('</main>')])
+                self.assertEqual(unsaid(old, {}, new_html=new), [])
+                keep(f'sensors-credential-secret-{language}', {'html': main, 'base': 'app_base.html'})

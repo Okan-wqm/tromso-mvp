@@ -52,6 +52,16 @@ const EXPECTED: Record<string, string[]> = {
   'experiments.tests.test_dialogs_next': ['experiment-start', 'experiment-copy', 'experiment-sharing']
     .flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`]),
   'experiments.tests.test_amend': ['experiment-release', 'experiment-replace'].flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`]),
+  // the store's, Messages', Regulatory reports' and Sensors' dialogs and pages (branch newlook-store-messages)
+  'inventory.tests.test_dialogs_next': ['store-receive', 'store-issue', 'store-void'].flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`])
+    .concat(['store-write-off', 'store-return', 'store-transfer'].map((name) => `dialog-${name}-en`))
+    .concat(everyLanguage(['item', 'lot'], 'store')),
+  'messaging.tests.test_dialogs_next': ['message-start', 'message-channel', 'channel-leave', 'message-delete']
+    .flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`]).concat(everyLanguage(['members'], 'messaging')),
+  'reports.tests.test_pages_next': ['report-close', 'duty-done'].flatMap((name) => [`dialog-${name}-en`, `dialog-${name}-nb`])
+    .concat(everyLanguage(['outside-duties'], 'reports')),
+  'sensors.tests.test_dialogs_next': ['dialog-device-move-en', 'dialog-device-move-nb']
+    .concat(everyLanguage(['credential-secret'], 'sensors')),
   'farm.tests.test_setup_lists_next': ['sites', 'storage', 'departments', 'equipment', 'tanks', 'sampling', 'species', 'feeds',
     'limits', 'freshness', 'medicines', 'handling', 'slaughter', 'suppliers', 'boards', 'cardtemplates', 'cardrules', 'phscales']
     .map((name) => `setup-${name}-en`)

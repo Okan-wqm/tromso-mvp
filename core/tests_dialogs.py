@@ -1,6 +1,7 @@
 """The new look's one dialog mechanism (core/dialogs.py): every app's builders are found at start (CoreConfig.ready), each
-classic dialog template has one builder and exists, a template is registered once, and no module but core/dialogs.py
-makes a dialog's props itself (the mechanism is not copied into an app)."""
+classic dialog template has one builder and exists, a template is registered once, no module but core/dialogs.py makes
+a dialog's props itself (the mechanism is not copied into an app), and no view renders a registered dialog's template
+past the mechanism (its new look would never be drawn at that answer)."""
 import re
 from pathlib import Path
 
@@ -12,15 +13,20 @@ from django.test import SimpleTestCase
 
 from core import dialogs
 
-# The classic dialogs the new look draws with the island, by app (farm/dialogs.py, tasks/, hr/, experiments/dialogs.py).
+# The classic dialogs the new look draws with the island, by app (farm/dialogs.py, tasks/, hr/, experiments/, and the
+# store's, Messages', Regulatory reports' and Sensors' dialogs.py).
 DRAWN = {
     'farm/stock_operation.html', 'farm/stock_input.html', 'farm/stock_batch.html', 'farm/stock_void.html',
     'farm/feeding_form.html', 'farm/feeding_void.html', 'farm/treatment_form.html', 'farm/treatment_last_day.html',
     'farm/treatment_void.html', 'farm/lice_form.html', 'farm/lice_void.html', 'farm/health_event_void.html',
     'tasks/task_action.html', 'hr/leave_approve.html', 'hr/leave_reject.html', 'experiments/experiment_start.html',
     'experiments/experiment_copy.html', 'experiments/experiment_amend.html',
+    'inventory/dialog.html', 'inventory/void.html', 'messaging/start.html', 'messaging/channel_form.html',
+    'messaging/confirm.html', 'reports/close_due.html', 'reports/duty_done.html', 'sensors/device_move.html',
 }
 MAKES_PROPS = re.compile(r'\bdialog_props\(')
+# A template rendered by name (core.crud.render_page, Django's render): a registered dialog's never is.
+RENDERED = re.compile(r"\b(?:render_page|render)\(\s*request\s*,\s*'([^']+)'")
 
 
 class DialogMechanismTests(SimpleTestCase):
@@ -66,3 +72,19 @@ class DialogMechanismTests(SimpleTestCase):
                 if MAKES_PROPS.search(source.read_text(encoding='utf-8')):
                     made.append('/'.join(parts))
         self.assertEqual(sorted(made), ['core/dialogs.py', 'core/formprops.py'])
+
+    def test_no_view_renders_a_dialogs_template_past_the_mechanism(self):
+        """A view that renders a registered dialog's template itself (on a GET, a refused save, a draft) draws the classic
+        dialog in the new look at that answer: every answer of a dialog goes through core.dialogs.page."""
+        base, past = Path(settings.BASE_DIR).resolve(), []
+        for config in apps.get_app_configs():
+            path = Path(config.path).resolve()
+            if not path.is_relative_to(base):
+                continue
+            for source in path.rglob('*.py'):
+                parts = source.relative_to(base).parts
+                if 'tests' in parts or source.name.startswith('test'):
+                    continue
+                past += [f"{'/'.join(parts)}: {template}" for template in RENDERED.findall(source.read_text(encoding='utf-8'))
+                         if template in dialogs.BUILDERS]
+        self.assertEqual(past, [])

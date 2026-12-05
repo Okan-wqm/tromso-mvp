@@ -30,7 +30,8 @@ const ISLANDS = resolve('static/islands');
 const PROPS = resolve('.build/island-props');
 const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
 // the pages of this test: the props files their Django tests keep, by name
-const PREFIXES = ['sensors-', 'production-', 'feeding-', 'harvest-', 'health-', 'dialog-', 'setup-', 'read-', 'admin-', 'auth-'];
+const PREFIXES = ['sensors-', 'production-', 'feeding-', 'harvest-', 'health-', 'dialog-', 'setup-', 'read-', 'admin-', 'auth-', 'store-',
+  'messaging-', 'reports-'];
 const LANGUAGES = ['en', 'nb', 'tr'];
 const everyLanguage = (names: string[], prefix: string) => names.flatMap((name) => LANGUAGES.map((language) => `${prefix}-${name}-${language}`));
 // The keys each Django test keeps, by test: a test that ran keeps all of its keys (a renamed or lost page fails here,

@@ -999,7 +999,10 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
     past eight, two on a phone; a value a tile already shows is said once in sight, its row the table's for a screen
     reader: `WaterRow.bound`, `data-bound`), the boxes (what to dose, the other sampling points, the stock and any
     other widget of a farm's template, each with its name), and the foot. Two cards to a row at 1440 px, three at 1920
-    (the design's least width, 520 px), one on a phone. It says what the classic Big card says, text for text, pair for
+    (the design's least width, 520 px), one on a phone. The chart's words keep the card's size where its labels stand
+    apart (1440 px) and shrink with a narrower chart only (three cards at 1920 px), never under the card's unit, 14 px,
+    whose smallest step is 11.2 px (REVIEW-2 R2-M1); a figure's atoms (an age, an arrival, a batch's code, a weight, a
+    density) never break over lines (`cards atom`). It says what the classic Big card says, text for text, pair for
     pair and link for link (`test_next_pages`), a withdrawal, a source that could not be read and a person who may
     not read the water included; a wall of Big cards and the pane keep the fitted card.
   - **Its water** is the design's tiles where the server says they fit: `monitoring/cards/render.py tiled` (the one rule:
@@ -6950,7 +6953,7 @@ without a redesign yet, and are redesigned one page at a time.
   files, and its ratchet is one count per class name; the contrast test reads six-digit hex only and does not check chart
   series or text on zone fills (`--text-3` on `--zone-safe` is 4.24 to 4.26:1 in Polarnatt and Nordlys); `.sensor-chart`
   keeps `max-width: 960px`; the Deffeyes chart's text is 6 to 11 px below a 768 px window; a Big card's chart text is 11.2 to
-  14 px, not wall legibility (the wall slice); Safari and iOS, screen readers and a real wall TV were not tested.
+  15 px, its smallest step never under 11.2 px (0.8 of the card's least unit, 14 px), not wall legibility (the wall slice); Safari and iOS, screen readers and a real wall TV were not tested.
 - **Parts.** `static/css/ui.css` is the design system's `components.css` (the `ui-*` classes) with the app's additions
   at its end; the shell's layout is `app.css`.
 - **Tailwind.** A redesigned page may be drawn with Tailwind v4 utilities beside the `ui-*` parts

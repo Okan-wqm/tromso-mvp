@@ -122,7 +122,9 @@ Gradients belong to **brand surfaces** only — the rail, the monitoring wall, r
   phone pans sideways in a frame of its own (a 640 px chart in a 324 px window), is a design call for the calculator's
   island (slice 2 of the frontend redesign, `F:\dev\balik-notes\frontend-redesign\CONSENSUS.md`). A monitoring card's chart is drawn in the card's own unit: its text takes the card
   steps `--fs-u-s`, `-m`, `-l`, `-xl` (0.8, 1, 1.25, 2.4 em), and its figure leaves room around the svg so no label on
-  an edge is cut; a Big card's chart text is 11.2 to 14 px at every window width, which is not wall legibility (20 arcmin
+  an edge is cut; a Big card's chart text is 11.2 to 15 px at every window width (the design's Big card on the desk: the card's size
+  where its labels stand apart, smaller on a narrower chart only, never under 14 px, whose 0.8 step is 11.2 px), which is
+  not wall legibility (20 arcmin
   at the wall's distance, decision 9 of that plan): that is the wall slice's.
 - Chart colours come from the roles, never a new hue: `chart-crit`, `chart-warn`, `chart-ok`, `chart-note`,
   `chart-stale` (the status roles, for zones, limits and an old position), `chart-water` (the water area hue, for the
@@ -265,7 +267,7 @@ What this slice does not do or does not see, so nobody reads more into the gate 
 - **One cap is left.** `.sensor-chart` (`static/css/sensors.css`) keeps `max-width: 960px`: the Sensors page's charts stop at
   960 px on a wide window.
 - **Chart text on a phone, and on a wall.** See Type above: the Deffeyes chart's text is under 12 px below a 768 px
-  window, and a Big card's chart text is 11.2 to 14 px, not wall legibility.
+  window, and a Big card's chart text is 11.2 to 15 px, not wall legibility.
 - **Not tested:** Safari and iOS, screen readers, a real wall TV, Norwegian and Turkish at 390 px. axe covers part of WCAG.
 
 ## Tables

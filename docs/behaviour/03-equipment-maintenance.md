@@ -10,7 +10,7 @@ Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main
 |---|---|---|---|
 | Equipment (`/equipment/`, Production > Setup > Facility structure) | list in tree order (parts under their parent) with each piece's number of parts; search by name, code or serial number; filters by site, department, system (or "linked to no system"), category, type and status; create, edit, delete; a Feed calibration tab for feeders (`/equipment/<id>/calibrations/`) | Equipment (config/access.py:12) | farm/resources/equipment.py:18-208, farm/forms/equipment.py, farm/models/equipment.py:80-211 |
 | Equipment types | **no page of the console**: reference data that migrations write from the catalogue; a read-only list in Django's admin | staff (admin) | farm/equipment_types.py:1-20, farm/models/equipment.py:19-77, farm/admin.py:12-18 |
-| Maintenance | **no maintenance record of its own** (GAPS 3-G1). What exists: a (recurring) task in the Maintenance category placed on the piece of equipment itself (a task's place may be a site, a department, a system, a unit or equipment), and the statuses Maintenance and Repair of equipment, units and systems | Tasks, Recurring tasks (chapter 12) | tasks/models.py:43-46, 92, 177, 345; farm/models/equipment.py:93-99; farm/models/tank.py:24-31; farm/models/system.py:55-59 |
+| Maintenance | **no maintenance record of its own** (GAPS 3-G1). What exists: a (recurring) task in the Maintenance category placed on the piece of equipment itself (a task's place may be a site, a department, a system, a unit or equipment), and the statuses: Maintenance and Repair of equipment, Maintenance of units and systems | Tasks, Recurring tasks (chapter 12) | tasks/models.py:43-46, 92, 177, 345; farm/models/equipment.py:93-99; farm/models/tank.py:24-31; farm/models/system.py:55-59 |
 | Admin (`/admin/farm/equipment/`) | read-only list; Restore of a deleted piece (its parts come back with it) | staff | core/admin.py:26-70 |
 
 There is no export.
@@ -30,7 +30,9 @@ There is no export.
 - **Site.** The site comes from the production department. The systems, the parent and the parts are checked against
   it on every save: a parent on another site, a part of itself, or nested under itself is refused
   (farm/models/equipment.py:183-210). A system link on another site is refused (farm/models/equipment.py:252-258).
-  - Walked: a link to the sea site's cage line refused; the pump put under its own part refused.
+  - Walked: a link to the sea site's cage line refused (the model's rule). The pump put under its own part is refused by
+    the form's parent choices, which leave out its own parts (farm/forms/equipment.py:120-122), before the model's rule
+    (the backstop, held by farm/tests/test_equipment.py).
 - **System links** (farm/models/equipment.py:216-258; farm/forms/equipment.py:172-188):
   - **a piece serves at least one system** ("Choose at least one.", farm/forms/equipment.py:39-45, core/links.py:67,
     101-102); a piece whose systems were all deleted since is listed under "linked to no system";
@@ -64,7 +66,8 @@ There is no export.
   - the type, as a catalogue name translated when shown;
   - the systems as one line. Walked: "Test Loop 1 (TL1): primary, main pump, criticality 4";
   - each specification under its own label.
-- **A status change** is logged with old and new values. Walked: Operational → Maintenance → Operational, two entries.
+- **A status change** is logged with old and new values. Walked: Operational → Maintenance → Operational, two entries,
+  each posted from the pump's form as the page draws it (its systems' rows, specifications and hidden version).
 - **A calibration list** is logged as a row list, one line per row: "3.00 mm Starter: 25.00 g per shot, silo 250.00 kg"
   (farm/resources/equipment.py:43-48).
 - **Versions and conflicts:** an `AuditedModel` like the rest (chapter 1, 1.9).
@@ -96,4 +99,4 @@ farm/tests/test_setup_lists_next.py, tasks/tests/test_series.py, and the walk `f
 | 3-G1 | medium (for a real farm) | **No maintenance log of equipment.** Planned maintenance is a recurring task placed on the equipment, and that works. What is missing: a service record (what was done, parts, hours, cost), operating hours, and "last service / next due" on the equipment's own page. The model says the source's maintenance schedule and operating hours were not ported, and units lost their maintenance dates. A completed maintenance task is the only trace. | farm/models/equipment.py:89-91; farm/models/tank.py:340-342; tasks/models.py:177, 345 |
 | 3-G2 | low | **A farm cannot add an equipment type**: a type missing from the catalogue needs a code change and a migration. That goes against the rule that reference data a farm would change is editable. | farm/models/equipment.py:19-28; farm/equipment_types.py:1-5 |
 | 3-G3 | low | **No sensor link on equipment** (the source had one). Sensors are bound to places through the Sensors panel (chapter 9), where equipment is not a place: to be checked in chapter 9. | farm/models/equipment.py:89-91 |
-| 3-G4 | low | **No price, location or operating hours on equipment** (not ported). | farm/models/equipment.py:89-91 |
+| 3-G4 | low | **No price or location on equipment** (not ported; operating hours: 3-G1). | farm/models/equipment.py:89-91 |

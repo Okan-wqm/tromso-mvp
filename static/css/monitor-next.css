@@ -505,9 +505,18 @@ html[data-ui="next"] .is-big .monitor-ph-refused { font-size: var(--fs-caption);
 html[data-ui="next"] .is-big > .monitor-big-values { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line-hair); border-left: 1px solid var(--line-hair); }
 html[data-ui="next"] .is-big .monitor-big-values > .w-value { min-width: 0; border-right: 1px solid var(--line-hair); border-bottom: 1px solid var(--line-hair); }
 html[data-ui="next"] .is-big .monitor-big-values > .w-value > dl { height: 100%; padding: .5rem .6rem; border: 0; white-space: normal; }
-html[data-ui="next"] .is-big .monitor-big-values > .w-value dt { font-size: var(--fs-caption); }
-html[data-ui="next"] .is-big .monitor-big-values > .w-value dd b { font-size: 2em; line-height: 1.1; }
+/* (a label wraps, whole: "old" never gives way in this card, the coordinator's decision on REVIEW-1 M2, nor does the
+   point a tile reads where it is another than the middle; the classic sheet keeps a fitted tile's label one line) */
+html[data-ui="next"] .is-big .monitor-big-values > .w-value dt { flex-wrap: wrap; column-gap: .3em; font-size: var(--fs-caption); }
+/* (a figure on one line with its alert's shape, at the design's size, smaller in a narrow tile, never broken: REVIEW-1
+   L1, "NH₃-N ⓘ" over "0.3346") */
+html[data-ui="next"] .is-big .monitor-big-values :is(.w-value, [role="row"]) { container-type: inline-size; }
+html[data-ui="next"] .is-big .monitor-big-values :is(dd b, b[role="cell"]) { font-size: clamp(1.4em, 18cqi, 2em); line-height: 1.1; white-space: nowrap; overflow-wrap: normal; }
 html[data-ui="next"] .is-big .monitor-big-values > .w-value dd.monitor-under { font-size: .85em; }
+/* (what another value decided, and where, whole: it wraps in a narrow tile, never cut; REVIEW-1 L7) */
+html[data-ui="next"] .is-big .monitor-big-values .monitor-decided { flex-wrap: wrap; }
+html[data-ui="next"] .is-big .monitor-big-values .monitor-decided-words { flex-shrink: 1; min-width: 0; }
+html[data-ui="next"] .is-big .monitor-big-values .monitor-decided-place { overflow: visible; white-space: normal; text-overflow: clip; }
 html[data-ui="next"] .is-big .monitor-big-values :is(.w-water_table, .monitor-rows, [role="table"]) { display: contents; overflow: visible; }
 html[data-ui="next"] .is-big .monitor-big-values [role="row"]:is(:has(> [role="columnheader"]), [data-bound]) {
   position: absolute; display: block; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
@@ -518,10 +527,9 @@ html[data-ui="next"] .is-big .monitor-big-values [role="row"]:not(:has(> [role="
 }
 html[data-ui="next"] .is-big .monitor-big-values [role="row"] > * { border: 0; text-align: left; }
 html[data-ui="next"] .is-big .monitor-big-values [role="row"] > [role="rowheader"] { font-size: var(--fs-caption); color: var(--text-2); }
-html[data-ui="next"] .is-big .monitor-big-values [role="row"] > b[role="cell"] { font-size: 2em; line-height: 1.1; }
 html[data-ui="next"] .is-big .monitor-big-values [role="row"] > span[role="cell"] { font-size: .85em; }
 html[data-ui="next"] .is-big .monitor-big-values [role="row"] .monitor-bar-svg { display: block; width: 100%; height: .6rem; }
-html[data-ui="next"] .is-big .monitor-big-values .monitor-rows > p { grid-column: 1 / -1; padding: .4rem .6rem; border-right: 1px solid var(--line-hair); border-bottom: 1px solid var(--line-hair); }
+html[data-ui="next"] .is-big .monitor-big-values :is(.monitor-rows, .w-water_table) > p { grid-column: 1 / -1; padding: .4rem .6rem; border-right: 1px solid var(--line-hair); border-bottom: 1px solid var(--line-hair); }
 /* what to dose, the other sampling points, the stock, and any other widget of a farm's template: hairline boxes, each
    its name over what it says, side by side as they fit */
 html[data-ui="next"] .is-big > .monitor-big-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }

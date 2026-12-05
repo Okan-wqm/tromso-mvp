@@ -19,7 +19,7 @@ from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from core import navigation, query
+from core import dialogs, navigation, query
 from core.crud import done, render_page
 from core.ui import is_next
 
@@ -41,9 +41,8 @@ def conversation_url(conversation_id):
 
 
 def _refused(request, template, context):
-    response = render_page(request, template, context)
-    response.status_code = 422
-    return response
+    """The page again with why it was refused (422): a dialog in its look (core/dialogs.py)."""
+    return dialogs.page(request, template, context, refused=True)
 
 
 def _no_store(response):
@@ -149,7 +148,7 @@ def unread(request):
 def start(request):
     """New message: choose a person; their direct conversation with you opens (the existing one, if any)."""
     form = DirectForm(request.POST or None, user=request.user)
-    context = _context(heading=_('New message'), form=form)
+    context = _context(heading=_('New message'), form=form, back_url=reverse('messaging:inbox'))
     if request.method == 'POST':
         if form.is_valid():
             try:
@@ -159,14 +158,14 @@ def start(request):
             else:
                 return done(request, conversation_url(found.pk))
         return _refused(request, 'messaging/start.html', context)
-    return render_page(request, 'messaging/start.html', context)
+    return dialogs.page(request, 'messaging/start.html', context)
 
 
 @permission_required(CREATE_CHANNEL, raise_exception=True)
 def create_channel(request):
     """New channel: a name and its first members; the person who creates it is its owner."""
     form = ChannelForm(request.POST or None, user=request.user)
-    context = _context(heading=_('New channel'), form=form)
+    context = _context(heading=_('New channel'), form=form, back_url=reverse('messaging:inbox'))
     if request.method == 'POST':
         if form.is_valid():
             try:
@@ -178,7 +177,7 @@ def create_channel(request):
                 flash.success(request, _('Channel %(name)s created.') % {'name': channel.name})
                 return done(request, conversation_url(channel.pk))
         return _refused(request, 'messaging/channel_form.html', context)
-    return render_page(request, 'messaging/channel_form.html', context)
+    return dialogs.page(request, 'messaging/channel_form.html', context)
 
 
 def _members_page(request, pk, form=None, error=None):
@@ -258,7 +257,7 @@ def leave(request, pk):
             return _refused(request, 'messaging/confirm.html', {**context, 'error': ' '.join(error.messages)})
         flash.success(request, _('You left %(channel)s.') % {'channel': channel.name})
         return done(request, reverse('messaging:inbox'))
-    return render_page(request, 'messaging/confirm.html', context)
+    return dialogs.page(request, 'messaging/confirm.html', context)
 
 
 @permission_required(USE, raise_exception=True)
@@ -271,7 +270,7 @@ def delete_message(request, pk, message):
     shown = services.own_message(request.user, pk, message)
     if shown.is_deleted:
         return redirect(back)
-    return render_page(request, 'messaging/confirm.html', _context(
+    return dialogs.page(request, 'messaging/confirm.html', _context(
         heading=_('Delete message'), back_url=back, action_label=_('Delete'), danger=True, quote=shown.body,
         question=_('Delete this message?'),
         detail=_('Everyone in the conversation sees that a message was deleted, not what it said.')))

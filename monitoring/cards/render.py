@@ -156,12 +156,14 @@ def shown(card, next_look):
 class BigParts:
     """The design's Big card (templates/monitoring/_card_big.html: the new look on the desk, the owner's decision of
     2026-12-04) as the design orders it, from the card's own widgets (`shown`: an empty unit's too), every one drawn,
-    none twice: `charts`, the Deffeyes chart first (the pH window is drawn under it: `window`); `values`, the value
-    tiles and the water's table (`tables`: its values that no tile shows stand as tiles after them, a grid of four to a
-    line that goes on past eight; a value a tile shows is said once, its row is for a screen reader); `boxes`, what to
-    dose, the other sampling points, the stock and any other widget a farm's template has, in its reading order."""
+    none twice: `charts`, the Deffeyes chart first, the pH window under it (`windows`: a template's own windows, each
+    said as its widget says it, or where the template has none, the window the design draws under a chart that is
+    drawn, None); `values`, the value tiles and the water's table (`tables`: its values that no tile shows stand as
+    tiles after them, a grid of four to a line that goes on past eight; a value a tile shows is said once, its row is
+    for a screen reader); `boxes`, what to dose, the other sampling points, the stock and any other widget a farm's
+    template has, in its reading order."""
     charts: tuple
-    window: bool
+    windows: tuple
     values: tuple
     tables: tuple
     boxes: tuple
@@ -176,11 +178,13 @@ def big_parts(card):
     # (every box says its name over what it shows, as the design's three do: the card flows, its place has the room)
     boxes = tuple(replace(view, titled=True) if view.type in TITLED else view for view in views
                   if view.type not in ('chart', 'value', 'water_table', 'ph_window'))
-    # (the window under the chart: where the template draws a chart, or has a window of its own, which goes there; only
-    # where the chart is drawn: a chart that cannot be drawn says why in its own place, once)
-    window = (card.stock is not None and isinstance(card.chart, calculation.UnitChart)
-              and bool(charts or any(view.type == 'ph_window' for view in views)))
-    return BigParts(charts, window, values, tables, boxes)
+    # (the window under the chart: a template's own window goes there, and says what its widget says where it cannot
+    # be drawn, not shown or not read (REVIEW-1 M4: "The pH window cannot be drawn: …" was said nowhere); where the
+    # template has none, the design's window under a chart that is drawn: a chart that cannot be drawn says why in its
+    # own place, once)
+    windows = tuple(view for view in views if view.type == 'ph_window') or (
+        (None,) if charts and card.stock is not None and isinstance(card.chart, calculation.UnitChart) else ())
+    return BigParts(charts, windows, values, tables, boxes)
 
 
 def bound_codes(card):

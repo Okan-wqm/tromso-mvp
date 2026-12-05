@@ -6,13 +6,16 @@
      shape and word, large, in the state's tone;
    - the reasons, every one on the desk (nothing folds where the card flows), each with the state's shape, its figure
      and the bound it is past (a screen reader hears the whole reason); a card with no reason says its fish there;
-   - the Deffeyes chart first, with what it says of the water under it and its own switch of the view;
-   - the pH window at the water's alkalinity, the scale's ends and the water's pH under it;
+   - the Deffeyes chart first, with what it says of the water under it and its own switch of the view; an empty unit's
+     card says the unit in four cells under it;
+   - the pH window at the water's alkalinity, the scale's ends and the water's pH under it: a template's own window
+     (render.big_parts windows), which says why it cannot be drawn, "no data" or that the water is not shown to the
+     person as its widget does, or where the template has none, the design's window under a chart that is drawn;
    - the values: the template's value tiles, then every other value of the middle point as a tile of its own, four to
      a line and on past eight (a value a tile already shows is said once: its row is the table's, for a screen reader);
    - what to dose, the other sampling points and the stock, then any other widget of a farm's template, as boxes;
    - at the foot, what the state is from and which template draws the card and why.
-   An empty unit's card says the unit in four cells and the boxes the design draws on it (render.shown). The same keys,
+   An empty unit's card draws the boxes the design draws on it (render.shown). The same keys,
    ids and classes the scripts read (data-key, data-state, data-stale, #card-, .monitor-flip, the chart's frame and the
    water's rows, each a stop of the keyboard with an id of its own), so the poll and the announcer work on it unchanged.
    It says what the classic Big card says, text for text, pair for pair and link for link
@@ -32,9 +35,9 @@
   {% if card.failed %}<p class="monitor-failed" role="status">{% trans "Could not be read" %}: {{ card.failed_text }}</p>{% endif %}
   {% if state.reasons %}<ul class="monitor-reasons" role="list">{% for reason in state.reasons %}{% with short=reason|brief %}<li{% if forloop.revcounter <= state.notes %} data-note{% endif %}><span class="monitor-shape monitor-shape-{{ state.key }}" aria-hidden="true"></span><span class="monitor-big-figure">{{ short.figure }}</span>{% if short.bound %}<span class="monitor-big-bound">· {{ short.bound }}</span>{% endif %}{% if short.sign %}<span class="sr-only"> ({{ reason }})</span>{% endif %}</li>{% endwith %}{% endfor %}</ul>
   {% elif stock %}<p class="monitor-card-fish">{% with species=stock.shares.0.batch.species %}{{ species.local_name|default:species.common_name }}{% endwith %} · {% blocktrans trimmed with fish=stock.count|fish %}{{ fish }} fish{% endblocktrans %} · {{ stock.biomass_kg|kilos }} · {{ stock.density|density }}</p>{% endif %}
-  {% if not stock %}{% include "monitoring/_empty_cells.html" %}{% endif %}
   {% for view in parts.charts %}<div class="w w-chart monitor-big-chart">{% include "monitoring/_card_big_widget.html" %}</div>{% endfor %}
-  {% if parts.window %}{% ph_window card as window %}<div class="monitor-big-window">{% if window.refused %}<p class="monitor-ph-refused">{{ window.refused }}</p>{% else %}<p class="monitor-big-caption">{% blocktrans trimmed with alkalinity=window.alkalinity %}pH window at alkalinity {{ alkalinity }} meq/L{% endblocktrans %}</p>{% include "monitoring/widgets/_ph_window.html" with view=None %}<p class="monitor-big-scale"><span>{% blocktrans trimmed with ph=window.low %}pH {{ ph }}{% endblocktrans %}</span><span>{% blocktrans trimmed with ph=window.ph %}pH {{ ph }}{% endblocktrans %}</span><span>{% blocktrans trimmed with ph=window.high %}pH {{ ph }}{% endblocktrans %}</span></p>{% endif %}</div>{% endif %}
+  {% if not stock %}{% include "monitoring/_empty_cells.html" %}{% endif %}
+  {% for view in parts.windows %}<div class="monitor-big-window">{% if view.hidden or view.failed %}{% include "monitoring/_card_big_widget.html" %}{% else %}{% ph_window card view as window %}{% if window.refused %}<p class="monitor-ph-refused" title="{{ window.refused }}">{{ window.refused }}</p>{% else %}<p class="monitor-big-caption">{% blocktrans trimmed with alkalinity=window.alkalinity %}pH window at alkalinity {{ alkalinity }} meq/L{% endblocktrans %}</p>{% include "monitoring/widgets/_ph_window.html" %}<p class="monitor-big-scale"><span>{% blocktrans trimmed with ph=window.low %}pH {{ ph }}{% endblocktrans %}</span><span>{% blocktrans trimmed with ph=window.ph %}pH {{ ph }}{% endblocktrans %}</span><span>{% blocktrans trimmed with ph=window.high %}pH {{ ph }}{% endblocktrans %}</span></p>{% endif %}{% endif %}</div>{% endfor %}
   {% if parts.values or parts.tables %}<div class="monitor-big-values">{% for view in parts.values %}<div class="w w-value monitor-big-tile">{% include "monitoring/_card_big_widget.html" %}</div>{% endfor %}{% for view in parts.tables %}<div class="w w-water_table monitor-big-table">{% include "monitoring/_card_big_widget.html" with big=True %}</div>{% endfor %}</div>{% endif %}
   {% if parts.boxes %}<div class="monitor-big-boxes">{% for view in parts.boxes %}<div class="w w-{{ view.type }} monitor-big-box">{% include "monitoring/_card_big_widget.html" %}</div>{% endfor %}</div>{% endif %}
   <p class="monitor-card-basis" data-basis>{% trans "State from" %}: {% for name in state.basis %}{% if name == "stock" %}{% trans "Fish" %}{% elif name == "feeding" %}{% trans "Feeding" %}{% elif name == "water" %}{% trans "Water" %}{% else %}{% trans "Health" %}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %} · {% trans "Template" %}: {{ chosen.name }} · {{ chosen.because }}</p>

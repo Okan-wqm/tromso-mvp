@@ -370,9 +370,10 @@ def device_move(request):
                                                                                   'place': data['place']})
             return done(request, reverse(DeviceResource.url_name('list')))
     listed = reverse(DeviceResource.url_name('list'))
+    # a move sent and not made is refused (422), as every dialog's; a draft is the dialog again
     return dialogs.page(request, 'sensors/device_move.html', {
         **_context('sensors:device_list'), 'form': form, 'plan': _landing(form), 'list_url': listed,
-        'heading': _('Move device'), 'back_url': listed})
+        'heading': _('Move device'), 'back_url': listed}, refused=request.method == 'POST' and DRAFT not in request.POST)
 
 
 def _landing(form):

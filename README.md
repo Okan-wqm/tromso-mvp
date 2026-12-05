@@ -8871,12 +8871,23 @@ takes a shard's whole time on its own, and the rest fills the other six to about
   The nightly's midnights: "The whole suite with a midnight inside every test (utc)" and "(company)". A shard's own
   job ("Django suite (shard 3 of 7)") names its failing tests.
 
-Measured, every run's wall clock from its creation to its last job: @@MEASURED@@
+**Measured** (2026-12-05, commit e64ef542, seven shards; a run's wall clock from its creation to its last job):
+
+| Run | Before (one job) | Sharded |
+|---|---|---|
+| The whole suite | 1 h 42 (47492348477; 92 minutes of tests) | 36 minutes (47535233056: shards of 11 to 29 minutes, then 7 minutes of page tests) |
+| With the two midnights | 1 h 53 (47362041178; the UTC midnight alone 1 h 53) | 42 minutes from its start (47535274555: 26 jobs at once, beyond the account's limit, so some shards waited up to 15 minutes for a runner; the midnights done at 34) |
+
+Both passed with the same 7000 tests, each in exactly one shard (the same digest), 5 skipped as in the single job, and
+the page tests the same 659 as the single job's (none skipped). **The runner decides the rest**: GitHub hands out runners
+in Azure and AWS regions, and the same shard took 762 s of tests on one (us-east-1) and 1566 s on another (Azure
+eastus); the walks of every route are the most sensitive. A shard on a slow runner makes the run up to 10 minutes longer;
+`SHARDS` is the one number to raise.
 
 What it costs: each shard repeats the start (the image from the layer cache, the database server, the migrations: about
-2 to 3 minutes), so a run takes some 15 runner-minutes more than the single job did, and a run holds up to 12 jobs at once,
+2 to 3 minutes), so a run takes some 20 runner-minutes more than the single job did, and a run holds up to 12 jobs at once,
 a nightly 26, against the account's limit of concurrent jobs, which the other projects' runs share: when it is reached,
-jobs wait in the queue, and the wall clock with them.
+jobs wait in the queue, and the wall clock with them (one run waited 46 minutes before its first shard started).
 
 **Dependency updates** come from Dependabot (`.github/dependabot.yml`): every Monday for pip (the requirements and the
 test runner's), npm, cargo (`sensors-ingest` grouped, `chemcore` one pull request per crate, its pins exact: a libm move is a re-recorded golden), the GitHub actions and the Dockerfiles' images (`docker/`, `sensors-ingest/`); minor and patch releases

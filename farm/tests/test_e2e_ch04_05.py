@@ -1,13 +1,14 @@
 """The end-to-end story of chapters 4 and 5 (docs/behaviour/04-reference-data.md, 05-storage-inventory.md): the reference
 data and the store, walked through the real pages after chapters 0 to 3 on a fresh database (farm.tests.story_ch04_05, on
 farm.tests.story_ch02_03 and core.tests_e2e_story). Two walks only: the story, and the same story's reference lists read
-in both looks and the three languages (the store in the classic look: its new-look pages are being reworked)."""
+in both looks and the three languages, and the store's issue dialog in the new look."""
 from pathlib import Path
 
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from core.island_props import props_of
 from core.testing import StartedClock
 from core.tests_e2e_story import BASE, NOW
 
@@ -76,3 +77,14 @@ class StoreStoryTests(StartedClock, TestCase):
                     for word in words:
                         self.assertContains(page, word)
                 self.assertContains(admin.get(storage, {'ui': 'classic'}), store)
+        # the store's dialogs in the new look (inventory/dialogs.py, landed in main 2793ce7d): the issue dialog opened from
+        # the feed store's row of L-2611 is the record-form island, its lot in a location chosen from the row; the walk
+        # itself records through the classic dialogs (Count a location has no other)
+        admin.post(reverse('core:set_language'), {'language': 'en', 'next': storage})
+        store, l2611 = story.facts['store'], story.facts['l2611']
+        page = admin.get(reverse('inventory:issue'), {'ui': 'next', 'location': store.pk, 'lot': l2611.pk})
+        props = props_of(page.content.decode(), 'record-form')
+        fields = {field['name']: field for tab in props['form']['tabs'] for fieldset in tab['fieldsets']
+                  for field in fieldset['fields']}
+        self.assertEqual((props['submit'], fields['source']['widget']['value']), ('Issue', [f'{store.pk}:{l2611.pk}']))
+        admin.get(storage, {'ui': 'classic'})

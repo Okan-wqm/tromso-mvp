@@ -71,6 +71,7 @@ from farm.water import services as water_services
 
 from .. import feed_plan, services
 from ..models import InventoryItem, ReorderLevel, StorageLocation
+from ..templatetags.inventory import quantity
 
 D = Decimal
 MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
@@ -749,6 +750,93 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
         said = self.client.get(self.drill, {'ui': 'classic'}).content.decode()
         self.assertIn(f'T-04 · {self.c.code}', said)
         self.assertNotIn('Fish in confidential work', said)
+
+    def test_the_need_a_service_hands_on_leaves_the_sealed_work_out(self):
+        plain = feed_plan.need().plain()
+        self.assertFalse(plain['complete'])
+        self.assertEqual({row['batch'] for row in plain['stays']}, {self.a.code, self.b.code})
+        tromso_f2 = sum((row['kg'] for row in plain['rows'] if row['site'] == 'Tromso' and row['feed'] == 'Grower 4'),
+                        D(0))
+        self.assertEqual(tromso_f2, D(10))                 # B's alone: C's 56.1561 kg is not handed on
+        self.assertNotIn('T-04', str(plain))
+
+    def stock_the_work(self, unit):
+        """One of the work's empty tanks at Tromso stocked with 121 g salmon, a batch of its own: T-06 fed by the Salmon
+        protocol with no water measured there (planned at a stand-in temperature), T-07 with no protocol (its plan stops
+        today: it eats nothing). Returns the batch."""
+        if unit == self.t6:
+            ProtocolAssignment.objects.create(protocol=FeedingProtocol.objects.get(name='Salmon'), unit=self.t6,
+                                              valid_from=self.day(10))
+        boss = get_user_model().objects.filter(username='boss').first() or get_user_model().objects.create_superuser(
+            'boss', 'boss@example.com', 'eski-sifre-123')
+        operation = stock_services.record_input(boss, species=self.salmon, input_stage='smolt', origin='own_hatchery',
+                                                day=self.day(2), lines=[(unit, 1000 if unit == self.t6 else 500,
+                                                                         D(121))])
+        return operation.movements.first().batch
+
+    def pages(self, *urls):
+        """What the person signed in reads of the plan at `urls`: each page's props (its CSRF token, new each time, left
+        out) and charts in both looks, and its file."""
+        found = {}
+        for url in urls:
+            for look in ('classic', 'next'):
+                context = self.client.get(url, {'ui': look}).context
+                found[(url, look)] = ({**context['props'], 'csrfToken': None}, context['charts'])
+            found[(url, 'csv')] = self.client.get(url, {'format': 'csv'}).content
+        return found
+
+    def test_a_sealed_batch_that_eats_nothing_changes_nothing_an_outsider_reads(self):
+        # Review REVIEW-3 F3-1: T-07, the work's, is stocked with no protocol, so its plan stops today and it eats
+        # nothing. Of confidential work the planner, not in it, meets its kilos and nothing else (the owner,
+        # 2026-12-03): with no kilo, the whole page (every row, status, chip, order, notice and line), the feeds' pages,
+        # the charts and the files read as before. Tromso · Start 2 (10 kg, needed by nobody) stays OK.
+        urls = (reverse('inventory:feed_plan'), self.drill,
+                reverse('inventory:feed_plan_line', args=[self.tromso.pk, self.f1.pk]))
+        before = self.pages(*urls)
+        batch = self.stock_the_work(self.t7)
+        self.assertTrue(next(stay for stay in feed_plan.need().stays if stay.batch == batch).why)
+        self.assertEqual(self.pages(*urls), before)
+        rows = {row['key']: row for row in before[(urls[0], 'next')][0]['table']['rows']}
+        self.assertIsNone(rows[f'{self.tromso.pk}-{self.f1.pk}']['status'])                  # OK
+        # the work's team reads it: every Tromso row is not counted to its horizon, and the notice names the batch
+        self.client.force_login(self.lead)
+        props = self.client.get(urls[0], {'ui': 'next'}).context['props']
+        rows = {row['key']: row for row in props['table']['rows']}
+        self.assertEqual(rows[f'{self.tromso.pk}-{self.f1.pk}']['status'], feed_plan.WARNING)
+        self.assertEqual(rows[f'{self.tromso.pk}-{self.f1.pk}']['cells']['status']['sub'],
+                         ['Incomplete: a batch here is not counted to its horizon.'])
+        incomplete = next(notice for notice in props['notices'] if notice['key'] == 'incomplete')
+        self.assertIn(f'T-07 · {batch.code}', ' '.join(incomplete['items']))
+
+    def test_an_outsider_is_not_warned_of_a_sealed_batch_at_a_stand_in_temperature(self):
+        # Review REVIEW-3 F3-3: T-06, the work's, eats Grower 4 at a stand-in temperature (nothing measured there). A
+        # warning would tell the planner, not in the work, that a batch is there: its kilos count, in the total and the
+        # anonymous line, with no warning on any notice or line.
+        self.stock_the_work(self.t6)
+        hidden = D('56.1561') * 2                              # C's and T-06's: 12.1 + 13.31 + 14.641 + 16.1051 each
+        for url in (reverse('inventory:feed_plan'), self.drill):
+            for look in ('classic', 'next'):
+                props = self.client.get(url, {'ui': look}).context['props']
+                self.assertNotIn('stand-in', [notice['key'] for notice in props['notices']], (url, look))
+        eaters = next(section for section in props['sections'] if section['key'] == 'eaters')
+        anonymous = next(row for row in eaters['rows'] if row['key'] == 'confidential')
+        self.assertEqual(anonymous['cells']['kg']['text'], quantity(hidden))
+        self.assertEqual([row['cells']['unit'].get('alert') for row in eaters['rows']], [None, None])
+
+    def test_the_team_is_warned_of_its_batch_at_a_stand_in_temperature(self):
+        # Review REVIEW-3 F3-3: the work's lead reads T-06 named, and its stand-in temperature said: on the notice and
+        # on its line, as on Production plans.
+        batch = self.stock_the_work(self.t6)
+        self.client.force_login(self.lead)
+        for look in ('classic', 'next'):
+            props = self.client.get(self.drill, {'ui': look}).context['props']
+            standing = next(notice for notice in props['notices'] if notice['key'] == 'stand-in')
+            self.assertEqual([item.partition(':')[0] for item in standing['items']], [f'T-06 · {batch.code}'])
+            eaters = next(section for section in props['sections'] if section['key'] == 'eaters')
+            rows = {row['key']: row for row in eaters['rows']}
+            self.assertNotIn('confidential', rows)
+            self.assertEqual(rows[f'{self.t6.pk}-{batch.pk}']['cells']['unit']['alert']['kind'], 'warning')
+            self.assertIsNone(rows[f'{self.t4.pk}-{self.c.pk}']['cells']['unit'].get('alert'))   # measured at T-04
 
     def test_sealed_work_adds_no_notice_for_an_outsider_only_its_kilos(self):
         # The owner approved the kilos of confidential work in the totals and one anonymous line of them, nothing more

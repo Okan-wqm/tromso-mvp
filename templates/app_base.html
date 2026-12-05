@@ -1,4 +1,4 @@
-{% load assets i18n %}<!doctype html>
+{% load assets i18n look %}<!doctype html>
 {# The signed-in console (docs/design/system): the rail, the top bar, the page head and, below 1024 px, the bottom bar. #}
 {% comment %} In the new look (data-ui="next", core/ui.py: ?ui=next) the same markup is drawn as the design console draws it
    (the ds and app style sheets), with the status strip in the top bar and the menu group over the title. {% endcomment %}
@@ -108,7 +108,8 @@
                 </div>
               </form>
             </div>
-            {% if UI_NEXT %}<a class="menu-item" href="{{ request.path }}?ui=classic" data-look="classic">{% trans "Back to the classic look" %}</a>{% endif %}
+            {% comment %} The way between the looks, either way: this page in the other look, its query kept and its ui= replaced
+               (core.ui.switch_url); the middleware keeps the look chosen in its cookie. {% endcomment %}{% if UI_NEXT %}<a class="menu-item" href="{% look_switch %}" data-look="classic">{% trans "Back to the classic look" %}</a>{% else %}<a class="menu-item" href="{% look_switch %}" data-look="next">{% trans "Switch to the new look" %}</a>{% endif %}
             <a class="menu-item" href="{% url 'password_change' %}">{% trans "Change password" %}</a>
             <form method="post" action="{% url 'logout' %}">
               {% csrf_token %}

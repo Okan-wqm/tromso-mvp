@@ -16020,6 +16020,9 @@ msgstr "Svensk"
 msgid "Switch panel"
 msgstr "Bytt panel"
 
+msgid "Switch to the new look"
+msgstr "Bytt til det nye utseendet"
+
 msgid "Switching a default rule off takes the Delete right on Alarm rules."
 msgstr "Å slå av en standardregel krever Slett-retten på Alarmregler."
 

@@ -229,6 +229,21 @@ class ParityTests(ShellCase):
                     self.assertNotIn('data-key="loading"', full.content.decode())
                     self.assertEqual(plain(self.spliced(query)), plain(full.content.decode()))
 
+    def test_the_way_between_the_looks_is_the_pages_address_never_its_transport(self):
+        """The user menu's way into the other look (core.ui.switch_url) is the page's own address, the one the shell and
+        the full page share (Params.canonical: its state, sorted), never what only carries it (`full=1`, the full page's
+        way in without script): the shell, the full page and an address spelt in another order lead to one link."""
+        board = MonitorBoard.objects.create(name='Hall wall', default_mode='detailed')
+        for look, other in ((ui.CLASSIC, ui.NEXT), (ui.NEXT, ui.CLASSIC)):
+            self.client.cookies[ui.COOKIE] = look if look == ui.NEXT else ''
+            for query, canonical in (('', ''), ('mode=big', 'mode=big'), (f'mode=small&focus={self.t2.pk}', f'focus={self.t2.pk}&mode=small'),
+                                     (f'board={board.pk}&wall=1', f'board={board.pk}&wall=1'), ('q=TT&occupancy=all', 'occupancy=all&q=TT')):
+                with self.subTest(look=look, query=query):
+                    wanted = (f'{PAGE}?{canonical}&ui={other}' if canonical else f'{PAGE}?ui={other}').replace('&', '&amp;')
+                    for address in (f'{PAGE}?{query}', f'{PAGE}?{query}&full=1' if query else f'{PAGE}?full=1'):
+                        page = self.client.get(address).content.decode()
+                        self.assertEqual(re.search(rf'href="([^"]*)" data-look="{other}"', page).group(1), wanted, address)
+
     def test_in_the_new_look_too(self):
         """The same in the new look, whose cards that flow are the design's (monitoring/_card_next.html): the first
         answer of the shell's poll draws them as the full page does, and its token is the new look's."""

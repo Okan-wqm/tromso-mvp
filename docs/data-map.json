@@ -19032,6 +19032,7 @@
         "core/tests_formpanels.py",
         "core/tests_formpayload.py",
         "core/tests_newlook_coverage.py",
+        "core/tests_newlook_reads.py",
         "core/tests_private_log.py",
         "core/tests_query_pages.py",
         "core/tests_rev.py",
@@ -19537,6 +19538,7 @@
       "tests": [
         "core/test_languages.py",
         "core/test_world.py",
+        "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
         "farm/tests/test_harvest.py"
@@ -21375,6 +21377,7 @@
       "tests": [
         "core/tests_data_access.py",
         "core/tests_entry_key.py",
+        "core/tests_newlook_reads.py",
         "core/tests_rev.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",

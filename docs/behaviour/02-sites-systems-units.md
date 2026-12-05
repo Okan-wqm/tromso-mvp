@@ -37,8 +37,12 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
   (`zone_of`, farm/models/site.py:216-220; farm/stock/dates.py:19-40). A figure over sites on different clocks counts
   each site on its own day (farm/clocks.py:1-57). Walked: the Sites list says each site's "Created" day on its own clock.
 - **Delete** (farm/models/site.py:138-147; the plan core/softdelete.py:167-219 follows the links):
-  - a site whose units have stock records is refused (set it to Closed instead; but a Closed site still takes fish,
-    2-G11);
+  - a site whose units have stock records is refused (set it to Closed instead); a Closed site takes no fish (2-G11,
+    fixed): its units are left out of the stocking and move lists and buttons (`TAKES_FISH`, `takes_fish`,
+    farm/models/stock.py), and the stock write path refuses every line that brings fish into one, with the reason
+    ("T-01 is on Bergen, which is closed, so it cannot take fish: set the site’s status to Active first.",
+    farm/stock/services.py `_check_static`); its fish may still leave, die or be harvested
+    (farm/tests/test_site_structure.py `ClosedSiteTests`);
   - a site with live units is refused ("3 units still belong to it.");
   - it is refused too while records point at it with PROTECT: sensor devices, holidays of that site, regulatory reports,
     experiments (sensors/models/device.py:30, 45; hr/models/scheduling.py:99; reports/models.py:58, 74;
@@ -75,6 +79,15 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
 - **A new system starts with its "Loop" sampling point**, logged as the person's (farm/resources/system.py:42-46,
   farm/water/points.py:54-73). Walked.
 - The list counts each system's units; nobody types the count (farm/models/system.py:227-236).
+- **Delete** (2-G9, fixed): a system whose live units hold fish is refused, and so is one with a loop nested in it
+  whose units do ("Units in it hold fish: move or harvest them first, or take those units out of the system.";
+  neither named nor counted, as the plan is read as the system), besides a withdrawal and an experiment's booking
+  (farm/models/system.py `delete_blockers`). Its empty units are taken out of it (SET_NULL), and **the restore of that
+  delete puts them back**: the delete keeps each cleared link it may put back (`AuditedModel.relinked_on_restore`,
+  `core.models.DetachedLink`), and the restore puts each back, logged on the unit, unless the unit was deleted, put
+  into another loop or moved to another site since, or a medicine withdrawal its loop would change: it stays as it is,
+  and the restore says why, in the reader's language and in the admin's Restore (core/softdelete.py `restore`,
+  `_relink`; farm/tests/test_tanks.py `TankDeletePlanTests`).
 
 ### Tanks, ponds and cages (units)
 - **Kind** (tank, pond, cage) is chosen once (farm/forms/tank.py:100). Each kind has its own fields; the fields other
@@ -108,7 +121,8 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
   - pond: inlet, middle, outlet;
   - cage: middle.
 - Deleting or restoring a unit (or a system) waits while a medicine withdrawal still holds fish that were in it
-  (farm/models/tank.py:515-520, farm/models/system.py:216-224).
+  (farm/models/tank.py:515-520, farm/models/system.py:216-224); a system's delete also waits while its units hold
+  fish (see Systems).
 - Deleted, a unit keeps its points out of sight, and they come back with it (farm/models/water_point.py:135-144).
   Walked.
 
@@ -176,9 +190,14 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
 
 ## 2.4 What it logs
 
-- Sites, departments, systems, units and points: create, change, delete and restore, with their fields; **but not a
-  unit's water origin**, which is on the unit form and missing from the unit's logged fields (2-G8).
-  - A unit's log also has its computed volumes and max biomass (farm/resources/tank.py:13-18, 46-50).
+- Sites, departments, systems, units and points: create, change, delete and restore, with their fields. A unit's water
+  origin was left out of its logged fields (2-G8, fixed): a unit's log is now every column its form saves
+  (farm/resources/tank.py `logged_fields`, read from TankForm's own list) but the stated volume, which the volume
+  shows; and every tab's is held by a guard, core/tests_logged_fields.py, which changes each column a tab's form saves,
+  alone, on a record of the test world and requires the tab's log to show it.
+  - A unit's log also has its computed volumes and max biomass (farm/resources/tank.py `WORKED_OUT`).
+  - A system's restore that puts a unit back in it is logged on the unit ({'System': [None, the system]}), as the
+    delete's clearing was.
   - A point's log has every field it states (farm/water/points.py:31-32).
 - The default points are logged as created by the person who made the owner (farm/water/points.py:54-73). Walked: the
   loop point's entry is the owner's.
@@ -219,8 +238,8 @@ test_tanks.py, test_water_points.py, test_clocks.py, test_setup_lists_next.py, t
 | 2-G5 | low | **Sampling points' flows and shares are design values**: there are no measured flows and no outlet→inlet links (the mass balance is not built). | farm/models/water_point.py:10-13 |
 | 2-G6 | medium | **Departments: Edit opens the production departments' Manager field.** The guard lets in Everyone or Departments: Edit (the office departments' right). A person whose role holds Production departments: Edit and Departments: Edit can therefore make themselves manager of a production department and reach its people; with HR's rights besides (Shift schedule, Attendance, Leave requests: Edit) also their plans, attendance and leave types, sick leave included. This is the same gap as 1-G11 and belongs on the owner's list beside it. Not fixed here. | farm/forms/production_department.py:43-47 |
 | 2-G7 | low | **Other unlocalised numbers of the same class (`format(x.normalize(), 'f')`)** in core/already.py:140-142 (the "already recorded" page's values), farm/resources/feed.py:13 and sensors/forms.py:156. They belong to chapters 4, 8 and 9: to be checked there, not widened here. | core/already.py:140-142; farm/resources/feed.py:13; sensors/forms.py:156 |
-| 2-G8 | **medium** | **A unit's water origin changes with no activity-log row.** The unit form has `water_origin`, but the unit's logged fields (`LOGGED_FIELDS`) leave it out, and an update whose two snapshots are equal writes no row: the version moves, the log says nothing. Yet the origin decides how NH3 and CO2 are worked out and closes an alarm of its own. Not fixed here (owner's list; a red-first fix is small: add the field, and a guard that every form field is logged). | farm/forms/tank.py:89-90; farm/resources/tank.py:14-18, 46-50; core/audit.py:350-355; farm/models/tank.py:363-367 |
-| 2-G9 | **medium** | **A system whose units hold fish can be deleted.** Its delete asks only for a withdrawal; its units are detached (SET_NULL), so the units' own blocker (fish) is never asked. The units leave the loop, the loop's middle point and probe bindings go out of sight (a unit without its own sample read its water from them), and restoring the system does not put the units back in it: each is re-entered. Not fixed here. | farm/models/system.py:216-224; farm/models/tank.py:353-355; core/softdelete.py:167-196 |
+| 2-G8 | **medium** (FIXED on wip/core-fixes-1) | **A unit's water origin changes with no activity-log row.** The unit form has `water_origin`, but the unit's logged fields (`LOGGED_FIELDS`) leave it out, and an update whose two snapshots are equal writes no row: the version moves, the log says nothing. Yet the origin decides how NH3 and CO2 are worked out and closes an alarm of its own. Fixed by rule: the unit's logged fields are read from its form (farm/resources/tank.py `logged_fields`), and every tab is held by the guard core/tests_logged_fields.py (each column a form saves, changed alone, must change the log). Red first: CI run 47513753328 (ref `ci/core-fixes-1-red`, head 603fc550): no entry for the origin's change; the guard named it. | farm/forms/tank.py:89-90; farm/resources/tank.py:14-18, 46-50; core/audit.py:350-355; farm/models/tank.py:363-367 |
+| 2-G9 | **medium** (FIXED on wip/core-fixes-1) | **A system whose units hold fish can be deleted.** Its delete asks only for a withdrawal; its units are detached (SET_NULL), so the units' own blocker (fish) is never asked. The units leave the loop, the loop's middle point and probe bindings go out of sight (a unit without its own sample read its water from them), and restoring the system does not put the units back in it: each is re-entered. Fixed: the delete is refused while a unit in it, or in a loop nested in it, holds fish (System.delete_blockers, en/nb/tr), and the restore of a delete puts back the units it took out (core.models.DetachedLink, `AuditedModel.relinked_on_restore`), saying in the reader's language what it leaves as it is (a unit deleted, moved or refused since). Red first: CI run 47513753328 (ref `ci/core-fixes-1-red`, head 603fc550). | farm/models/system.py:216-224; farm/models/tank.py:353-355; core/softdelete.py:167-196 |
 | 2-G10 | **medium for sea sites**, low for a land-based go-live | **A cage's volume is a full cylinder (or box) down to the net depth**: a net with a cone at the bottom holds less (a 50 m cage, 15 m wall and 5 m cone: about 32 725 m³ against 39 270 stored, +20 %), so its density reads low and its max biomass high. Already an open owner question in the repo. Not fixed here. | farm/models/tank.py:247-257; farm/forms/tank.py:44; docs/aquaculture-platform-bugs.md:250-251; README.md:300-301 |
-| 2-G11 | low-medium | **A Closed site still takes fish.** Site and system statuses are labels (lists, badges, overview counts); stocking asks only the unit's status and that the site is not deleted. The site delete refusal itself says "set its status to Closed instead". A closed locality stocked by mistake is recorded on it. Not fixed here. | farm/models/stock.py:154-162; farm/models/site.py:145 |
+| 2-G11 | low-medium (FIXED on wip/core-fixes-1) | **A Closed site still takes fish.** Site and system statuses are labels (lists, badges, overview counts); stocking asks only the unit's status and that the site is not deleted. The site delete refusal itself says "set its status to Closed instead". A closed locality stocked by mistake is recorded on it. Fixed: `TAKES_FISH` and `takes_fish` leave out a unit on a Closed site, and the stock write path refuses any line that brings fish into one, with the reason in en/nb/tr; its fish may still leave. Red first: CI run 47513753328 (ref `ci/core-fixes-1-red`, head 603fc550). | farm/models/stock.py:154-162; farm/models/site.py:145 |
 | 2-G12 | low-medium | **A site's time zone can be changed at any time, with records in place**: day-dated records (feedings, stock operations) keep their day, while moments (a water sample's time) are read on the new clock, so a sample and a feeding of one day can fall on two. What it does to the probe-day closings is not tested. The change is logged. Owner decision: lock the zone once a site has records, or warn. Not fixed here. | farm/models/site.py:120; farm/models/feeding.py:63; farm/models/stock.py:281; farm/forms/water.py:306 |

@@ -3868,6 +3868,7 @@
         "core/tests_service_tab.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch02_03.py",
+        "farm/tests/story_ch04_05.py",
         "farm/tests/test_assignments.py",
         "farm/tests/test_batch_details.py",
         "farm/tests/test_cleaner_fish.py",
@@ -12863,6 +12864,7 @@
         "core/tests_pagesays.py",
         "core/tests_private_log.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch04_05.py",
         "farm/tests/test_equipment.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_feeding.py",
@@ -16040,6 +16042,7 @@
         "core/test_languages.py",
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch04_05.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
         "farm/tests/test_health_pages_next.py",
@@ -20240,8 +20243,10 @@
         "core/tests_versions.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
+        "farm/tests/story_ch04_05.py",
         "farm/tests/test_cleaner_size_limit.py",
         "farm/tests/test_degree_days_sources.py",
+        "farm/tests/test_e2e_ch04_05.py",
         "farm/tests/test_feeds.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
@@ -22284,6 +22289,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch04_05.py",
         "farm/tests/test_batch_details.py",
         "farm/tests/test_feeds.py",
         "farm/tests/test_harvest.py",
@@ -25790,6 +25796,7 @@
         "core/tests_kept_rows.py",
         "core/tests_rev.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch04_05.py",
         "farm/tests/test_derived_fresh.py",
         "farm/tests/test_phosphate.py",
         "farm/tests/test_water_ionic_inputs.py",
@@ -26206,6 +26213,7 @@
         "core/tests_rev.py",
         "core/tests_ui_look.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch04_05.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_oxygen_bounds.py",
@@ -27816,6 +27824,7 @@
       "tests": [
         "core/tests_rev.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch04_05.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_stock.py"
@@ -32983,6 +32992,7 @@
         "left_out": false
       },
       "tests": [
+        "farm/tests/story_ch04_05.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
       ]
@@ -33465,6 +33475,7 @@
         "core/tests_entry_key.py",
         "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch04_05.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
       ]
@@ -34080,6 +34091,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch04_05.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"

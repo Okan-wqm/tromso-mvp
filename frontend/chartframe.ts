@@ -35,7 +35,7 @@ export function place(root: ParentNode): void {
     const at = mark.getBoundingClientRect();
     const said = frame.querySelector('.chart-old')?.getBoundingClientRect();
     const words: [number, number] | undefined = said && said.width ? [said.left + from, said.right + from] : undefined;
-    frame.scrollLeft = centred(frame.clientWidth, frame.scrollWidth, aim(frame.clientWidth, [at.left + from, at.right + from], words));
+    frame.scrollLeft = centred(frame.clientWidth, frame.scrollWidth, aim(frame.clientWidth, [at.left + from, at.right + from], words && undefined));
     frame.dataset.placed = '1';
   }
 }

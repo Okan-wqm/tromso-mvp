@@ -464,14 +464,17 @@ html[data-ui="next"] .monitor-critical.is-big .monitor-card-state .monitor-state
 html[data-ui="next"] .monitor-warning.is-big .monitor-card-state .monitor-state { color: var(--warn-text); }
 html[data-ui="next"] :is(.monitor-blind, .monitor-note, .monitor-empty).is-big .monitor-card-state .monitor-state { color: var(--text-2); }
 html[data-ui="next"] .is-big .monitor-status { font-weight: 600; color: var(--text-1); }
-/* the reasons: each a line in the state's tone with the state's shape, the figure and the bound it is past whole */
-html[data-ui="next"] .is-big > .monitor-reasons { display: grid; gap: .25rem; margin-top: .5rem; padding: 0; list-style: none; }
-html[data-ui="next"] .is-big > .monitor-reasons > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .4em; color: var(--text-2); }
+/* the reasons: under the code, inset as the card's other parts (the classic sheet's own margin of a card's reasons,
+   monitor.css, set them on the card's coloured edge: REVIEW-1 M1), each a line in the state's tone with the state's
+   shape first and its words beside it, a long one wrapping under its words, never under the shape (the design's: the
+   shape takes its width, the text wraps beside it) */
+html[data-ui="next"] .monitor-card.is-big > .monitor-reasons { display: grid; gap: .25rem; margin: .5rem 1rem 0 1.25rem; padding: 0; list-style: none; }
+html[data-ui="next"] .is-big > .monitor-reasons > li { display: block; padding-left: 1.35em; text-indent: -1.35em; color: var(--text-2); }
 html[data-ui="next"] .monitor-critical.is-big > .monitor-reasons > li { color: var(--crit-text); }
 html[data-ui="next"] :is(.monitor-warning, .monitor-unjudged).is-big > .monitor-reasons > li { color: var(--warn-text); }
-html[data-ui="next"] .is-big > .monitor-reasons .monitor-shape { flex: none; align-self: center; width: .95em; height: .95em; }
+html[data-ui="next"] .is-big > .monitor-reasons .monitor-shape { display: inline-block; width: .95em; height: .95em; margin-right: .4em; vertical-align: -.1em; text-indent: 0; }
 html[data-ui="next"] .is-big > .monitor-reasons .monitor-big-figure { font-weight: 600; }
-html[data-ui="next"] .is-big > .monitor-reasons .monitor-big-bound { color: var(--text-2); }
+html[data-ui="next"] .is-big > .monitor-reasons .monitor-big-bound { margin-left: .4em; color: var(--text-2); }
 html[data-ui="next"] .is-big > :is(.monitor-failed, .monitor-card-fish) { font-size: 1em; }
 html[data-ui="next"] .is-big > .monitor-failed { font-weight: 600; color: var(--warn-text); }
 html[data-ui="next"] .is-big > .monitor-card-fish { color: var(--text-3); }

@@ -1,9 +1,10 @@
 """The read pages in the new look (COVERAGE.md branch 3, C4) on THE test world (core/test_world.py, the clock at its
-MOMENT): a tab's read page (templates/crud/detail.html: a library document, a knowledge entry, a report, a person and a
-leave request under Company › HR and under Production › Team, an experiment on each of its parts) and the read pages of
-their own (an alarm, a document's text, Platform settings), each drawn as plates (core/templatetags/readpage.py) on the new
-shell, opening no classic dialog, saying everything its classic page says (core.pagesays) in English, Norwegian and
-Turkish; each kept for the browser test (frontend/test/prodrest.pages.ts, `read-*`)."""
+MOMENT): a tab's read page (templates/crud/detail.html: a library document, a knowledge entry, a report of each way its
+figures are drawn (REPORTS), a person and a leave request under Company › HR and under Production › Team, an experiment
+on each of its parts) and the read pages of their own (an alarm, a document's text, Platform settings), each drawn as
+plates (core/templatetags/readpage.py) on the new shell, opening no classic dialog, saying everything its classic page
+says (core.pagesays) in English, Norwegian and Turkish; each kept for the browser test (frontend/test/prodrest.pages.ts,
+`read-*`, at 1440 and 390 px)."""
 import re
 from datetime import timedelta
 
@@ -16,6 +17,18 @@ from core.test_world import MOMENT, world
 from core.testing import FrozenClock, LookPages
 
 LANGUAGES = ('en', 'nb', 'tr')
+# A report's read page draws its figures one way per kind (reports/_figures.html): a table of its own (smolt, the monthly
+# biomass a table per unit, a planned slaughter a table per site, a land site's year), the facts of a site's notice or
+# of an event, or the label registry's outline (sea lice, cleaner fish: reports/_outline.html); a filed report says what
+# was filed and how the records differ. One report of each, chosen by what it is, never by its random id (a pick by id
+# opened a different kind on each run and only some runs met the outline's frame): {key: (kind, filed, what its page
+# draws: a figures table, the event's words, the filing's reference; None for a site's notice, its day only)}.
+FIGURES = 'class="data-table report-figures"'
+REPORTS = {'report-sea-lice': ('sea_lice', False, FIGURES), 'report-smolt': ('smolt', False, FIGURES),
+           'report-biomass': ('biomass', False, FIGURES), 'report-biomass-filed': ('biomass', True, 'TEST-1'),
+           'report-land-stock': ('land_stock', False, FIGURES),
+           'report-slaughter-planned': ('slaughter_planned', False, FIGURES),
+           'report-site-in-use': ('site_in_use', False, None), 'report-welfare': ('welfare', False, 'A test event.')}
 OFFICE = 'E-9001'                   # the test world's employee placed in an office department (hr_world)
 
 
@@ -30,12 +43,31 @@ class ReadPagesNextTests(FrozenClock, LookPages, TestCase):
         # a pending leave of the office employee and of a production employee: their read pages under Company › HR and
         # under Production › Team offer Approve and Reject (their own pages in the new look)
         from hr.models import Employee, LeaveRequest, LeaveType
-        cls.team_member = next(employee for employee in Employee.objects.exclude(employee_number=OFFICE).order_by('pk')
+        cls.team_member = next(employee for employee in
+                               Employee.objects.exclude(employee_number=OFFICE).order_by('employee_number')
                                if cls.production_reads(employee))
         cls.leave, cls.team_leave = (LeaveRequest.objects.create(
             employee=employee, leave_type=LeaveType.objects.get(code='TAL'),
             first_day=MOMENT.date() + timedelta(days=20), last_day=MOMENT.date() + timedelta(days=21),
             reason='A test reason.') for employee in (Employee.objects.get(employee_number=OFFICE), cls.team_member))
+        # a draft of each kind of report whose figures are drawn another way than the test world's (sea lice, the
+        # monthly biomass, a filed one): a smolt month and a land site's year (the land site, TSN), the planned slaughter
+        # of the week the test world's harvest went to its slaughterhouse (a site's table), a site taken into use, a
+        # welfare event
+        from farm.models import Site, SlaughterFacility, StockOperation
+        from reports.models import Report
+        from reports.periods import month_start, week_start
+        north, south = Site.objects.get(code='TSN'), Site.objects.get(code='TSS')
+        who = {'contact_name': 'Test Contact', 'contact_email': 'contact@example.com', 'created_by': cls.signed_in,
+               'updated_by': cls.signed_in}
+        today = MOMENT.date()
+        facility = SlaughterFacility.objects.get(name='Test Slaughterhouse')
+        harvested = StockOperation.objects.filter(kind='harvest', harvest_record__facility=facility).earliest('date').date
+        Report.objects.create(kind='smolt', site=north, period_start=month_start(today), **who)
+        Report.objects.create(kind='land_stock', site=north, period_start=today.replace(month=1, day=1), **who)
+        Report.objects.create(kind='slaughter_planned', facility=facility, period_start=week_start(harvested), **who)
+        Report.objects.create(kind='site_in_use', site=south, occurred_on=today, **who)
+        Report.objects.create(kind='welfare', site=south, occurred_on=today, what_happened='A test event.', **who)
 
     @classmethod
     def production_reads(cls, employee):
@@ -56,20 +88,23 @@ class ReadPagesNextTests(FrozenClock, LookPages, TestCase):
         from knowledge.models import Document, KnowledgeEntry
         from reports.models import Report
         found = {
-            'document': Document.objects.order_by('pk').first(),
-            'entry': KnowledgeEntry.objects.order_by('pk').first(),
-            'report': Report.objects.order_by('pk').first(),
+            # each record by what it is, never by its random id: the same page on every run
+            'document': Document.objects.order_by('title', 'year').first(),
+            'entry': KnowledgeEntry.objects.order_by('statement').first(),
+            **{key: Report.objects.filter(kind=kind, submitted_at__isnull=not filed)
+               .order_by('site__code', 'facility__name', 'period_start', 'occurred_on').first()
+               for key, (kind, filed, _drawn) in REPORTS.items()},
             'employee': Employee.objects.get(employee_number=OFFICE),
-            'experiment': Experiment.objects.order_by('pk').first(),
+            'experiment': Experiment.objects.order_by('code').first(),
             'alarm': Alarm.objects.order_by('pk').first(),
-            'text': Document.objects.exclude(page_count=None).order_by('pk').first(),
+            'text': Document.objects.exclude(page_count=None).order_by('title', 'year').first(),
             'settings': PlatformSettings.objects.first(),
         }
         self.assertEqual([key for key, record in found.items() if record is None], [], 'the test world has each record')
         return {
             'document': (reverse('knowledge:document_detail', args=[found['document'].pk]), {}),
             'entry': (reverse('knowledge:knowledgeentry_detail', args=[found['entry'].pk]), {}),
-            'report': (reverse('reports:report_detail', args=[found['report'].pk]), {}),
+            **{key: (reverse('reports:report_detail', args=[found[key].pk]), {}) for key in REPORTS},
             'employee': (reverse('hr:employee_detail', args=[found['employee'].pk]), {}),
             'team-employee': (reverse('hr:production_employee_detail', args=[self.team_member.pk]), {}),
             'leave': (reverse('hr:leaverequest_detail', args=[self.leave.pk]), {}),
@@ -88,6 +123,23 @@ class ReadPagesNextTests(FrozenClock, LookPages, TestCase):
                 with self.subTest(page=key, language=language):
                     main = self.assert_page_says_all(address, query, language, keep=f'read-{key}-{language}')
                     self.assertIn('class="ui-plates"' if key != 'text' else 'ui-plate', main)
+                    if REPORTS.get(key, (None, None, None))[2]:     # the drawing it was opened for, never an empty one
+                        self.assertIn(REPORTS[key][2], main)
+
+    def test_the_report_pages_open_every_way_a_reports_figures_are_drawn(self):
+        """REPORTS opens a report of each branch of reports/_figures.html (a kind's own table, a site's notice, an event of
+        reports.kinds.EVENTS, the outline of any other kind): a branch added there with no report here fails."""
+        from django.template.loader import get_template
+        from reports.kinds import EVENTS, ReportKind
+        with open(get_template('reports/_figures.html').origin.name, encoding='utf-8') as source:
+            tags = re.findall(r'{%\s*(?:if|elif)\s+([^%]*)%}', source.read())
+        branches = [tuple(re.findall(r'content\.kind == "(\w+)"', tag)) for tag in tags if 'content.kind ==' in tag]
+        self.assertGreater(len(branches), 3, 'the kinds with a table of their own')
+
+        def drawing(kind):
+            return next((branch for branch in branches if kind in branch), 'event' if kind in EVENTS else 'outline')
+        self.assertEqual({drawing(kind) for kind, _filed, _drawn in REPORTS.values()},
+                         {drawing(kind) for kind in ReportKind})
 
     def test_a_tab_read_page_offers_its_edit_and_delete_in_the_head_as_pages(self):
         """crud/detail.html in the new look: All …, Delete and Edit in the page's head, each its own page, never the
@@ -125,7 +177,7 @@ class ReadPagesNextTests(FrozenClock, LookPages, TestCase):
 
     def test_a_document_searched_says_where_its_words_are_on_a_plate_of_its_own(self):
         from knowledge.models import Document
-        document = Document.objects.exclude(page_count=None).order_by('pk').first()
+        document = Document.objects.exclude(page_count=None).order_by('title', 'year').first()
         main = self.assert_page_says_all(reverse('knowledge:document_detail', args=[document.pk]), {'q': 'zzqq'})
         self.assertIn('data-span="12"', main)
 

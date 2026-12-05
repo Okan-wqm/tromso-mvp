@@ -143,6 +143,14 @@ def other_value(record, field):
     raise Unchangeable(f'a {type(field).__name__}')
 
 
+def logged_by_default(tab):
+    """The fields a tab that logs by the default rule logs (Resource.snapshot: every field its form's tabs name, each
+    read off the record); None for a tab that writes its own."""
+    if getattr(tab.snapshot, '__func__', None) is not Resource.snapshot.__func__:
+        return None
+    return set(tab_fields(tab.form_class.tabs))
+
+
 def saved_columns(form):
     """The columns the form saves: its Meta.fields that are fields of the model (a many-to-many one too)."""
     model = form._meta.model
@@ -210,7 +218,8 @@ class LoggedFieldsTests(FrozenClock, TestCase):
                 if not self.changes_the_log(tab, record, field):
                     found['left out of the log'].append(f'{tab.__name__}.{name}')
             except Unchangeable as reason:
-                found['not checked'].append(f'{tab.__name__}.{name}: {reason}')
+                if name not in (logged_by_default(tab) or ()):      # else the default rule reads it: logged
+                    found['not checked'].append(f'{tab.__name__}.{name}: {reason}')
         for name in tab_fields(form.tabs):
             if name not in form.fields or name in columns or name in ('version', ENTRY_KEY):
                 continue
@@ -252,10 +261,10 @@ class LoggedFieldsTests(FrozenClock, TestCase):
                 if record is None:
                     # The default snapshot logs the fields its form's tabs name (Resource.snapshot): read without a
                     # record. A tab that writes its own is read only on a record: the test world must have one.
-                    if getattr(tab.snapshot, '__func__', None) is not Resource.snapshot.__func__:
+                    logged = logged_by_default(tab)
+                    if logged is None:
                         found['tabs without a record'].append(tab.__name__)
                         continue
-                    logged = set(tab_fields(tab.form_class.tabs))
                     found['left out of the log'] += [f'{tab.__name__}.{name}' for name in saved_columns(tab.form_class)
                                                      if name not in logged and (tab.__name__, name) not in SHOWN_OTHERWISE]
                     continue

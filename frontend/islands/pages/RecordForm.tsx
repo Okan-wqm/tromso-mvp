@@ -369,7 +369,13 @@ function BlockOf({ block, label, csrfToken, optional }: { block: Block; label: s
     case 'help':
       return <p className="help">{block.text}</p>;
     case 'notice':
-      return <Notice tone={block.tone === 'warning' ? 'warning' : 'neutral'}>{block.text}</Notice>;
+      // an info notice is a sentence to read (a message quoted, a fact of the dialog), never a pending state: the info
+      // glyph, not neutral's hourglass; its own line breaks kept (a message of several lines)
+      return (
+        <Notice tone={block.tone === 'warning' ? 'warning' : 'info'}>
+          {block.text.split('\n').map((line, index) => <Fragment key={index}>{index ? <br /> : null}{line}</Fragment>)}
+        </Notice>
+      );
     case 'status':
       return <p><Chip kind={block.chip.kind}>{block.chip.text}</Chip> {block.text}</p>;
     case 'table':

@@ -4,8 +4,8 @@
    that this system does not file, from the saved official texts, with what is unverified; and where the two annual ones stand for
    each site, with the person's record that they were done. Each part a {% plate %} (core/templatetags/readpage.py: the
    detail section it was in the classic look, a plate of the page's grid in the new look), each table a frame a keyboard
-   scrolls at a phone's width; the annual duties a card a row under 640 px in the new look (ds.css table[data-cards],
-   each cell under its column's name), so Record as done is in sight on a phone.{% endcomment %}
+   scrolls at a phone's width; both tables a card a row under 640 px in the new look (ds.css table[data-cards], each
+   cell under its column's name), so Record as done and what is not verified are in sight on a phone.{% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
@@ -37,17 +37,17 @@
 
 {% plate every span=12 %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="{% blocktrans trimmed with name=every %}{{ name }}, scrolls sideways{% endblocktrans %}">
-    <table class="data-table">
+    <table class="data-table" data-cards>
       <thead><tr><th scope="col">{% trans "Duty" %}</th><th scope="col">{% trans "Deadline" %}</th><th scope="col">{% trans "Channel" %}</th><th scope="col">{% trans "Whom it binds, by production form" %}</th><th scope="col">{% trans "Source" %}</th><th scope="col">{% trans "Not verified" %}</th></tr></thead>
       <tbody>
         {% for duty in duties %}
         <tr>
-          <td><span class="row-title">{{ duty.title }}</span></td>
-          <td>{{ duty.deadline }}</td>
-          <td>{{ duty.channel }}</td>
-          <td><ul class="plain">{% for form, who in duty.binds.items %}<li><strong>{{ form }}</strong>: {{ who }}</li>{% endfor %}</ul></td>
-          <td>{{ duty.basis }}{% if duty.source %} · <a href="{{ duty.source }}" rel="noopener noreferrer" target="_blank">{% trans "read it" %}</a>{% endif %}</td>
-          <td>{{ duty.unverified|default:"—" }}</td>
+          <td data-label="{% trans "Duty" %}"><span class="row-title">{{ duty.title }}</span></td>
+          <td data-label="{% trans "Deadline" %}">{{ duty.deadline }}</td>
+          <td data-label="{% trans "Channel" %}">{{ duty.channel }}</td>
+          <td data-label="{% trans "Whom it binds, by production form" %}"><ul class="plain">{% for form, who in duty.binds.items %}<li><strong>{{ form }}</strong>: {{ who }}</li>{% endfor %}</ul></td>
+          <td data-label="{% trans "Source" %}">{{ duty.basis }}{% if duty.source %} · <a href="{{ duty.source }}" rel="noopener noreferrer" target="_blank">{% trans "read it" %}</a>{% endif %}</td>
+          <td data-label="{% trans "Not verified" %}">{{ duty.unverified|default:"—" }}</td>
         </tr>
         {% endfor %}
       </tbody>

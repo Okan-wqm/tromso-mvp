@@ -863,6 +863,10 @@ function smallTargets(tab: Page, only = ''): Promise<string[]> {
                       '.monitor-card.is-big :is(h3 a, .monitor-flip, .monitor-view a, .monitor-water-link)', '.monitor-dock-close', '.monitor-band .monitor-modes a',
                       '.monitor-band .monitor-view a'].join(', ');
     const wrong: string[] = [];
+    // (each control is scrolled into the middle to be measured; a chart's frame that scrolls sideways is put back where
+    // it stood after, so the checks after this one see the page as it was drawn: the view's links under a chart are
+    // held at the frame's left, and centring them scrolled the frame on and on)
+    const frames = Array.from(document.querySelectorAll<HTMLElement>('.monitor-chart[tabindex]')).map((frame) => [frame, frame.scrollLeft] as const);
     for (const control of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
       if (!control.offsetParent) continue;
       control.scrollIntoView({ block: 'center', inline: 'center' });
@@ -877,6 +881,7 @@ function smallTargets(tab: Page, only = ''): Promise<string[]> {
       const down = run(0, -1) + run(0, 1) + 1;
       if (across < 44 || down < 44) wrong.push(`${(control.textContent ?? '').trim().slice(0, 20) || control.id}: ${across} x ${down} px`);
     }
+    for (const [frame, left] of frames) frame.scrollLeft = left;
     return wrong;
   }, only);
 }

@@ -42,7 +42,7 @@ for "which day is it reached", for the earliest harvest date too (farm/handling/
 A planned harvest or transport (HandlingPlanItem, planned or overdue) asks the unit to fast so. The meal board asks
 `fasting_on`."""
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
 
 from django.db.models import Q
@@ -274,7 +274,8 @@ def start_of_fast(unit, day, requirement, water=None, batch_id=None, since=None)
         accrual = water.walk(batch_id, day - DAY, backward=True, needed=requirement.degree_days, days=max(walked, 0))
         if not accrual.unknown and (accrual.reached or accrual.last) is not None:
             candidates.append(start_of(accrual.reached or accrual.last, unit))
-    return Start(min(candidates, default=None), accrual)
+    # the earlier of the two by real time: a start of real hours may be in the hour the clocks go back
+    return Start(min(candidates, key=lambda moment: moment.astimezone(UTC), default=None), accrual)
 
 
 # ---- the fasts plans ask for --------------------------------------------------------------------------
@@ -413,7 +414,8 @@ def fasts(units, first, last, as_of=None):
         day = max(fast.first_day, first)
         while day <= min(fast.on, last):
             key = (item.unit_id, day)
-            if key not in found or fast.starts_at < found[key].starts_at:
+            # the fast that starts first, in real time (core.elapsed): a start may be in the hour the clocks go back
+            if key not in found or elapsed.between(found[key].starts_at, fast.starts_at) < timedelta(0):
                 found[key] = fast
             day += DAY
     return found

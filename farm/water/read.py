@@ -78,6 +78,7 @@ from django.utils import timezone
 from django.utils.formats import number_format
 from django.utils.translation import gettext as _, gettext_lazy
 
+from core import elapsed
 from farm.models import Batch, EquipmentSystem, SamplingPoint, Species, System, Tank, WaterLimit, WaterMeasurement
 from farm.models.water import BASIS, BASIS_VALUE, LIVE_POINT, BasisSource
 from farm.models.water_point import FlowRole, PointKind, kinds_with, local_time, owner_key, owner_type_of, site_of
@@ -2377,8 +2378,10 @@ def newest(found):
 
 def fresh_at(reading, moment):
     """Whether a reading can stand for the water at `moment` in a calculation (PLAN A9.3): measured at or before it (or
-    within the clock tolerance after it, freshness.tolerance: one moment for two clocks) and still fresh then."""
-    return reading.at <= moment + freshness.tolerance() and reading.fresh(moment)
+    within the clock tolerance after it, freshness.tolerance: one moment for two clocks) and still fresh then. The
+    tolerance is real time (core.elapsed): a moment typed on a site's clock in the hour the clocks go back is never moved
+    an hour on the wall."""
+    return reading.at <= elapsed.shifted(moment, freshness.tolerance()) and reading.fresh(moment)
 
 
 def newest_shown(found, now):
@@ -2858,10 +2861,11 @@ def oxygen_basis(rows, moment):
     if not wanted:
         return {}, {}
     points = list({rows[index][0].pk: rows[index][0] for index in wanted}.values())
-    water = latest(points, at=min(moment + freshness.tolerance(), timezone.now()))     # one moment for two clocks (fresh_at)
+    # one moment for two clocks (fresh_at), in real time (core.elapsed): the moment is typed on the site's clock
+    water = latest(points, at=min(elapsed.shifted(moment, freshness.tolerance()), timezone.now()))
     # (A system's salinity the read's one rule does not give the point never reaches `latest`'s values:
     # `Context.salinity_serves`, `_tier_inputs`; so it never becomes a stored basis: review 5 of water-owner-keys, R5-1.)
-    context = Context(points, moment - WINDOW)
+    context = Context(points, elapsed.shifted(moment, -WINDOW))
     found, missing = defaultdict(dict), defaultdict(list)
     for index, codes in wanted.items():
         point, values = rows[index]

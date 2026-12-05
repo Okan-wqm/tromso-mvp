@@ -47,7 +47,7 @@ operation's activity-log entry is critical."""
 import hashlib
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -58,7 +58,8 @@ from farm.feeding.read import handled, handled_of, last_fed_at, last_fed_of
 from farm.models import Batch, HandlingAcknowledgement, Treatment
 from farm.models.handling import AcknowledgedWarning, HandlingKind, HandlingRule, WithdrawalWarning
 from farm.models.stock import MovementKind, OperationKind
-from farm.stock.dates import local_today
+from core import elapsed
+from farm.stock.dates import local_today, start_of
 from farm.stock.read import Presence
 from farm.water.degree_days import BatchWater, accrual_text, degree_days_text
 
@@ -421,6 +422,7 @@ class Earliest:
     approximate: bool = False             # ... projected
     unknown: bool = False                 # a block of unknown end holds the fish
     stop_by: date | None = None           # the last day they may be fed for the purge to be complete on `day`
+    stop_at: datetime | None = None       # ... or the moment feeding must stop, when the fast starts inside a day
     degrees_unknown: bool = False         # the purge's degree-days cannot be worked out: no temperature
     kind: str = WITHDRAWAL_KIND           # the handling it is of: a harvest, or a transport (a live delivery)
 
@@ -446,9 +448,11 @@ class Earliest:
         if self.decides == WITHDRAWAL:
             text += ' ' + _('Medicine withdrawal decides: %(end)s.') % {
                 'end': end_text(None if self.unknown else self.until, self.approximate, self.kind)}
-        elif self.stop_by is not None:
+        elif self.stop_by is not None or self.stop_at is not None:
+            when = (formats.date_format(self.stop_at, 'DATETIME_FORMAT') if self.stop_at is not None
+                    else _date(self.stop_by))
             text += ' ' + (_('Purging decides: feeding must stop by %(date)s.') if harvest
-                           else _('The fast decides: feeding must stop by %(date)s.')) % {'date': _date(self.stop_by)}
+                           else _('The fast decides: feeding must stop by %(date)s.')) % {'date': when}
         else:
             text += ' ' + (_('Purging decides.') if harvest else _('The fast decides.'))
         if self.degrees_unknown:
@@ -543,13 +547,29 @@ def _earliest_from(unit, batch, today, kind, blocks, requirement, fed, water):
                         degrees_unknown=degrees_unknown, kind=kind)
     if purge_day is not None:
         start = fasting.start_of_fast(unit, purge_day, requirement, water, batch.pk, since=fed.record.date + DAY)
-        stop_by = start.starts_at.date() - DAY if start.starts_at is not None else None
+        stop_by, stop_at = stop_of(unit, start, fed)
         return Earliest(batch, purge_day, PURGING, latest.until if latest else None,
-                        latest.approximate if latest else False, stop_by=stop_by, degrees_unknown=degrees_unknown,
-                        kind=kind)
+                        latest.approximate if latest else False, stop_by=stop_by, stop_at=stop_at,
+                        degrees_unknown=degrees_unknown, kind=kind)
     if degrees_unknown:                         # the purge cannot be worked out: not known, and said
         return Earliest(batch, None, PURGING, degrees_unknown=True, kind=kind)
     return Earliest(batch, today, '', kind=kind)
+
+
+def stop_of(unit, start, fed):
+    """(the last day the fish may be fed, the moment feeding must stop) of the fast `start` (fasting.start_of_fast) for
+    fish last fed as `fed`; one of the two, or neither when the start cannot be worked out. A fast that starts at the
+    start of a day after the last feeding's day: the day before (fed that day, it is complete). A fast that starts inside
+    a day (real hours on the night the clocks go forward: 23:00; a rule that is not whole days: 12:00), or on the day of
+    the last feeding: the moment itself, so the sentence never names a day before the feeding the earliest date was worked
+    out from (review 2 of core-fixes-2, M1: "feeding must stop by 24.03" for fish fed on the 25th, first ready on the
+    29th)."""
+    starts = start.starts_at
+    if starts is None:
+        return None, None
+    if elapsed.between(start_of(starts.date(), unit), starts) == timedelta(0) and fed.record.date < starts.date():
+        return starts.date() - DAY, None
+    return None, starts
 
 
 def _earliest(result, batches):

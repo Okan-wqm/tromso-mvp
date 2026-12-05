@@ -1,0 +1,10 @@
+{% load i18n %}{% comment %} An owner's Add members (messaging/members.html), in either look. {% endcomment %}<form method="post" action="{% url 'messaging:add_members' conversation.pk %}" class="chat-add" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  {% if form.fields.people.queryset.exists %}
+  {% with field=form.people %}{% include "registration/_field.html" %}{% endwith %}
+  <button type="submit" class="button button-inline">{% trans "Add" %}</button>
+  {% else %}
+  <p class="help">{% trans "Everyone who can use Messages is a member already." %}</p>
+  {% endif %}
+</form>

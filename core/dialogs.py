@@ -84,23 +84,25 @@ def drawable(*forms):
 
 def rows_grid(rows, *, legend, add):
     """A dialog's rows posted with its form (a transfer's units, a new batch's units: the classic farm/_input_row.html, a
-    row's shown fields under their labels) as core.formpanels.grid draws them."""
+    row's shown fields under their labels) as core.formpanels.grid draws them, the list's name in sight above them as the
+    classic dialog's legend."""
     shown = [bound.name for bound in rows.empty_form.visible_fields()]
     return formpanels.grid(rows, [rows.empty_form[name].label for name in shown], lambda row: [[row[name]] for name in shown],
-                           legend=legend, empty_text='', add=add)
+                           legend=legend, empty_text='', add=add, caption=True)
 
 
 def props(request, context, intro=(), *, submit=None, cancel_label=None, fieldsets=None, danger=False, grid=None,
-          leave_out=(), last=(), submit_disabled=False):
+          leave_out=(), last=(), submit_disabled=False, after=()):
     """The island's props of the dialog in `context` (its `form`, `heading` and `back_url`): posted to the page's own
     address, `submit` its button's word (the heading by default), `cancel_label` the way back's word (Cancel by default),
-    `intro` its blocks before the fields; the boxes a service asks for drawn last, once the classic dialog shows them."""
+    `intro` its blocks before the fields, `after` its blocks after them (what the fields will do: Move device's landing);
+    the boxes a service asks for drawn last, once the classic dialog shows them."""
     form = context['form']
     return dialog_props(request, form, action=request.get_full_path(), submit=submit or context['heading'],
                         cancel=context['back_url'], cancel_label=cancel_label, intro=intro, fieldsets=fieldsets,
                         leave_out=[*unshown_acks(form), *leave_out],
                         question=formpanels.question(getattr(form, 'withdrawal_change', None)), danger=danger, grid=grid,
-                        last=[*last, *getattr(form, 'ack_fields', ())], submit_disabled=submit_disabled)
+                        last=[*last, *getattr(form, 'ack_fields', ())], submit_disabled=submit_disabled, after=after)
 
 
 def voiding(partial, submit=_('Void')):

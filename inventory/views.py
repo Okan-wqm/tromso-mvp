@@ -24,6 +24,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import already, navigation, sealing
+from core import dialogs
 from core.crud import DRAFT, done, render_page
 from core.dates import read_day
 from core.ui import is_next
@@ -283,9 +284,9 @@ def receive(request):
                 else:
                     messages.success(request, _recorded(operation))
                     return done(request, back)
-        return _refused(request, 'inventory/dialog.html', {**context, 'form': form, 'rows': rows})
-    return render_page(request, 'inventory/dialog.html', {**context, 'form': ReceiptForm(),
-                                                          'rows': ReceiptLineFormSet(prefix='lines')})
+        return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form, 'rows': rows}, refused=True)
+    return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': ReceiptForm(),
+                                                           'rows': ReceiptLineFormSet(prefix='lines')})
 
 
 DEPARTURES = {
@@ -321,7 +322,7 @@ def departure(request, kind):
             else:
                 messages.success(request, _recorded(operation))
                 return done(request, back)
-        return _refused(request, 'inventory/dialog.html', {**context, 'form': form})
+        return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form}, refused=True)
     form = form_class(buckets=buckets, site=preset.site if preset else None)
     if preset is not None:
         form.initial['source'] = chosen
@@ -332,7 +333,7 @@ def departure(request, kind):
                 form.initial['supplier'] = first.operation.supplier_id
     if not buckets:
         context['empty'] = _('Nothing is in stock: receive a delivery first.')
-    return render_page(request, 'inventory/dialog.html', {**context, 'form': form})
+    return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form})
 
 
 @permission_required(RECORD, raise_exception=True)
@@ -426,5 +427,5 @@ def void(request, pk):
                 messages.success(request, _('%(operation)s of %(date)s voided.') % {
                     'operation': operation.get_kind_display(), 'date': shown_date(operation.date)})
                 return done(request, back)
-        return _refused(request, 'inventory/void.html', {**context, 'form': form})
-    return render_page(request, 'inventory/void.html', {**context, 'form': VoidForm()})
+        return dialogs.page(request, 'inventory/void.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'inventory/void.html', {**context, 'form': VoidForm()})

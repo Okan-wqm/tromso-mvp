@@ -1,0 +1,22 @@
+{% load i18n %}{% comment %} A channel's members and what its owner may do to each (messaging/members.html), in either look. {% endcomment %}{% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+<ul class="chat-members" role="list">
+  {% for member in members %}
+  <li class="chat-member">
+    <span class="chat-member-name">{{ member }}{% if member.pk == participant.pk %} <span class="faint">({% trans "you" %})</span>{% endif %}</span>
+    <span class="badge{% if member.is_owner %} badge-active{% else %} badge-inactive{% endif %}">{{ member.get_role_display }}</span>
+    {% if is_owner and member.pk != participant.pk %}
+    <span class="chat-member-actions">
+      <form method="post" action="{% url 'messaging:set_role' conversation.pk member.pk %}">
+        {% csrf_token %}
+        {% if member.is_owner %}<input type="hidden" name="role" value="member"><button type="submit" class="button button-ghost">{% trans "Make member" %}</button>
+        {% else %}<input type="hidden" name="role" value="owner"><button type="submit" class="button button-ghost">{% trans "Make owner" %}</button>{% endif %}
+      </form>
+      <form method="post" action="{% url 'messaging:remove_member' conversation.pk member.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="button button-ghost">{% trans "Remove" %}</button>
+      </form>
+    </span>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>

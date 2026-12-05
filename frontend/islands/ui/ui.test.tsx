@@ -215,7 +215,17 @@ test('the form parts draw the old page\'s markup, post the old names, and take e
   assert.match(rows, /name="c-0-id" value="4"/);
   assert.ok(rows.includes('Test row error.'));
   assert.match(rows, /<label class="icon-button icon-button-danger ui-row-remove" title="Remove"><input type="checkbox" class="sr-only" name="c-0-DELETE"/);
-  assert.doesNotMatch(box + radios + file + ack + matrix + links + rows, /style=/);
+  assert.doesNotMatch(rows, /data-cards|ui-form-group/, 'a list of four columns or fewer stays a table, its name for a screen reader');
+  // a list over four columns is cards under 640 px (the brief; ds.css table[data-cards]): each cell under its column's
+  // name; its name in sight when asked (a dialog's lines, as the classic dialog's legend)
+  const wide = html(<RowGrid prefix="l" management={[{ name: 'l-TOTAL_FORMS', value: '1' }]} newRow={null} addLabel={null}
+    rows={[{ head: null, hidden: [], errors: [], cells: ['a', 'b', 'c', 'd', 'e'].map((name) => <input key={name} name={`l-0-${name}`} />) }]}
+    columns={['Feed', 'Lot number', 'Location', 'Quantity', 'Cost']} legend="What was delivered" caption emptyText="" errors={[]} />);
+  assert.match(wide, /<h3 class="ui-form-group">What was delivered<\/h3>/);
+  assert.match(wide, /<table class="ui-table grid-table" data-cards="">/);
+  assert.ok(wide.includes('<td data-label="Feed"><input name="l-0-a"/></td>'), 'a cell named by its column');
+  assert.ok(wide.includes('<td data-label="Cost"><input name="l-0-e"/></td>'));
+  assert.doesNotMatch(box + radios + file + ack + matrix + links + rows + wide, /style=/);
 });
 
 test('a server form is busy while it posts: its submit is switched off and says so, and ready again from history', () => {

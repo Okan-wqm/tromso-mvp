@@ -228,10 +228,14 @@ def _uuid(value):
 
 
 def secret_page(request, resource, credential, secret, rotated):
-    """The one page a credential's secret is ever shown on: right after it is made or replaced."""
-    return render_page(request, 'sensors/credential_secret.html', {
+    """The one page a credential's secret is ever shown on: right after it is made or replaced. Never stored by a browser
+    or a proxy (no-store; Pragma for an HTTP/1.0 cache), so Back or a cache never shows it again, in either look."""
+    response = render_page(request, 'sensors/credential_secret.html', {
         'credential': credential, 'secret': secret, 'rotated': rotated,
         'list_url': reverse(resource.url_name('list')), 'title': resource.title(), 'group': resource.group()})
+    response['Cache-Control'] = 'no-store'
+    response['Pragma'] = 'no-cache'
+    return response
 
 
 class CredentialCreateView(CreateView):

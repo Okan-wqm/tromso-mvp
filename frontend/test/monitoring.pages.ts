@@ -679,7 +679,7 @@ function deskDecided(tab: Page): Promise<string[]> {
 function labelsWhole(tab: Page): Promise<string[]> {
   return tab.evaluate(() => {
     const wrong: string[] = [];
-    for (const label of Array.from(document.querySelectorAll<HTMLElement>('.monitor-card.is-fit .w-value dt > .monitor-label'))) {
+    for (const label of Array.from(document.querySelectorAll<HTMLElement>('.monitor-card:is(.is-fit, .is-big) .w-value dt > .monitor-label'))) {
       if (!label.offsetParent) continue;
       const code = label.closest('article')?.querySelector('h3')?.textContent?.trim() ?? '?';
       const box = label.getBoundingClientRect();
@@ -1001,7 +1001,9 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
 
     await t.test('the Big card: its water as tiles where the server says, wherever the table\'s head stands; the hatch reads in six themes', async () => {
       mode = 'cards';
-      const { tab } = await open('big-en', 1440, 900);
+      // (a wall of Big cards: the fitted card, whose water's tiles are the server's answer; the desk's design Big card
+      // draws every value as a tile: designBig)
+      const { tab } = await open('wall-big-en', 1920, 1080);
       await tab.waitForSelector('.monitor-grid[data-poll-state="live"] > .monitor-card');
       // a table whose head stands last, and one with no head: the tiles are what the server said, nothing else
       const moved = await tab.evaluate(() => {

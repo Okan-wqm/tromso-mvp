@@ -74,6 +74,17 @@ class StoreStory(FarmStory):
         _saved(t, admin.post(reverse('farm:supplier_create'), supplier_data(
             name='Test Vet Supply AS', code='tvs', supplies=['medicines'])))
         vet = Supplier.objects.get(code='TVS')
+        # The vet is blocked on its form as the page draws it; a save from the same form opened before (version 1) is
+        # refused, nothing overwritten. As it is today (4-G1), the blocked vet is still taken as a medicine's
+        # manufacturer (4.4): a supplier's status is a label.
+        vet_edit = reverse('farm:supplier_edit', args=[vet.pk])
+        opened = form_on(admin.get(vet_edit), 'organisation_number')
+        _saved(t, admin.post(vet_edit, {**opened, 'status': 'blocked'}))
+        stale = admin.post(vet_edit, {**opened, 'rating': '5'}, follow=True)
+        t.assertIn('Someone else changed this supplier while you were editing it. The form now shows their version; make '
+                   'your changes again.', flashed(stale))
+        vet.refresh_from_db()
+        t.assertEqual((vet.status, vet.rating, vet.version), ('blocked', None, 2))
         # the same name in other letters, the same code, the same number written with spaces: refused, each on its field
         errors = admin.post(reverse('farm:supplier_create'), supplier_data(
             name='TEST FEED MILL as', code='tfm', organisation_number='923 456 789')).context['form'].errors
@@ -178,8 +189,8 @@ class StoreStory(FarmStory):
             name='Test Salmosan', marketing_authorisation='MT-TEST-1', strength_value='500',
             strength_unit='MILLIGRAM_PER_GRAM', manufacturer=str(vet.pk), prescription_only='on')))
         salmosan = Medicine.objects.get(name='Test Salmosan')
-        t.assertEqual((salmosan.kind, salmosan.lice_report_code, salmosan.strength_value, salmosan.prescription_only),
-                      ('lice', 'AZAMETHIPHOS', D('500.000'), True))
+        t.assertEqual((salmosan.kind, salmosan.lice_report_code, salmosan.strength_value, salmosan.prescription_only,
+                       salmosan.manufacturer.status), ('lice', 'AZAMETHIPHOS', D('500.000'), True, 'blocked'))
 
         def medicine_errors(**fields):
             return admin.post(reverse('farm:medicine_create'), medicine_data(**fields)).context['form'].errors
@@ -212,10 +223,10 @@ class StoreStory(FarmStory):
         _saved(t, admin.post(reverse('farm:weightsource_create'),
                              {'name': 'Test biomass camera', 'code': 'test-camera', 'notes': ''}))
         camera = WeightSource.objects.get(code='test-camera')
-        # `manual` again: refused by the code's unique constraint (said above the form: its message is its own, not the
-        # field's)
+        # `manual` again: refused by the code's unique constraint, which holds over deleted sources too, so Django checks it
+        # and says it above the form (the live-only codes of the other lists are said on their field, core/crud.py)
         refused = admin.post(reverse('farm:weightsource_create'), {'name': 'Test copy', 'code': 'manual', 'notes': ''})
-        t.assertContains(refused, 'Another weight source already has this code.')
+        t.assertEqual(refused.context['form'].non_field_errors(), ['Another weight source already has this code.'])
         t.assertEqual(WeightSource.objects.count(), 2)
         edit = reverse('farm:weightsource_edit', args=[camera.pk])
         page = admin.get(edit)
@@ -272,8 +283,9 @@ class StoreStory(FarmStory):
         edit = reverse('farm:waterfreshness_edit', args=[fresh.pk])
         data = form_on(admin.get(edit), 'fresh_hours')
         t.assertEqual(data['fresh_hours'], '24')
-        for hours in ('0', '8761'):        # from 1 hour to a year: the model's check, said above the form
-            t.assertContains(admin.post(edit, {**data, 'fresh_hours': hours}), 'From 1 hour to a year (8760 hours).')
+        for hours in ('0', '8761'):        # from 1 hour to a year: the model's check, said above the form, not on the field
+            refused = admin.post(edit, {**data, 'fresh_hours': hours})
+            t.assertEqual(refused.context['form'].non_field_errors(), ['From 1 hour to a year (8760 hours).'])
         _saved(t, admin.post(edit, {**data, 'fresh_hours': '12'}))
         t.assertEqual(freshness.hours('oxygen_mg_l'), 12)            # read again after the save, not at a restart
         t.assertEqual(list(self.entries('water freshness', AuditLog.Action.UPDATE, entity_id=str(fresh.pk)).get().changes),

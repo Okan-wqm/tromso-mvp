@@ -3,6 +3,7 @@ MOMENT, both sites set up for reports from a month back so reports and the annua
 and Record as done as dialogs drawn by the record-form island (reports/dialogs.py), and Duties outside this system as
 plates; each says everything its classic page says (core.pagesays) in English, Norwegian and Turkish and opens no classic
 dialog. A refused close or record says why on its field (422) and saves nothing; a sent one saves."""
+import re
 from datetime import timedelta
 from urllib.parse import urlencode
 
@@ -95,10 +96,16 @@ class ReportPagesNextTests(DialogPages, LookPages, FrozenClock, TestCase):
                                                  keep=f'reports-outside-duties-{language}')
                 self.assertEqual(main.count('class="ui-plate"'), 2)
                 self.assertEqual(main.count('role="region"'), 2)
+                # each site's annual duties a card under 640 px, every cell under its column's name (review L5): its
+                # Record as done in sight on a phone, never past a sideways scroll
+                annual = main[main.index('<table'):main.index('</table>')]
+                self.assertIn('data-cards', annual)
+                self.assertEqual(len(re.findall(r'<td data-label="', annual)), 6 * len(due.due().duties))
 
     def test_a_duty_recorded_as_done_offers_undo_in_the_new_look(self):
         line, address = self.duty()
         self.client.post(address, {'done_on': MOMENT.date().isoformat(), 'reference': ''})
         page = self.client.get(reverse('reports:outside_duties'), {'ui': 'next'}).content.decode()
-        self.assertIn(reverse('reports:duty_undo', args=[OutsideDutyDone.objects.get().pk]), page)
+        plate = page[page.index('class="ui-plate"'):page.index('</section>', page.index('class="ui-plate"'))]
+        self.assertIn(reverse('reports:duty_undo', args=[OutsideDutyDone.objects.get().pk]), plate)
         self.assertNotIn(f'duty={line.duty.code}&amp;site={line.site.pk}&amp;year={line.year}', page)

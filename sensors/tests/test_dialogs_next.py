@@ -43,7 +43,11 @@ class SensorDialogsNextTests(DialogPages, FrozenClock, TestCase):
         self.query = {'device': str(self.device.pk), 'target': f'unit:{self.unit.pk}'}
 
     def landing(self, props):
-        return next(block for block in props['intro'] if block['kind'] == 'table')
+        """The landing table: after the fields, as the classic dialog draws it, with its title in sight (review M1)."""
+        self.assertEqual([block for block in props['intro'] if block['kind'] == 'table'], [], 'nothing of it before the fields')
+        table = next(block for block in props['after'] if block['kind'] == 'table')
+        self.assertEqual((table['label'], table.get('caption')), ('Where each channel goes', True))
+        return table
 
     def test_move_device_says_everything_with_each_channels_landing(self):
         props = self.assert_dialog_says_all('device-move', reverse('sensors:device_move'), self.query)
@@ -51,7 +55,7 @@ class SensorDialogsNextTests(DialogPages, FrozenClock, TestCase):
         self.assertEqual([row['cells']['channel']['text'] for row in self.landing(props)['rows']],
                          list(self.device.channels.order_by('code').values_list('code', flat=True)))
         empty = self.assert_dialog_says_all('device-move-empty', reverse('sensors:device_move'), keep=())
-        self.assertEqual([block for block in empty['intro'] if block['kind'] == 'table'], [])
+        self.assertEqual([block for block in empty['intro'] + empty['after'] if block['kind'] == 'table'], [])
 
     def test_choosing_the_place_draws_the_landing_again_and_moves_nothing(self):
         drafted = self.client.post(f"{reverse('sensors:device_move')}?ui=next", {**self.query, 'role': 'primary',
@@ -63,6 +67,7 @@ class SensorDialogsNextTests(DialogPages, FrozenClock, TestCase):
     def test_a_refused_move_says_why_and_a_move_sent_moves_the_device(self):
         address = f"{reverse('sensors:device_move')}?ui=next"
         refused = self.client.post(address, {**self.query, 'role': 'primary', 'valid_from': ''})
+        self.assertEqual(refused.status_code, 422, 'a refused move is answered as every refused dialog (review L2)')
         self.assertTrue(self.fields(refused)[1]['valid_from']['errors'])
         self.assertFalse(Binding.objects.filter(channel__device=self.device).exists())
         # the moment the dialog proposes (now on the place's clock), sent as a person sends it
@@ -91,8 +96,23 @@ class SensorDialogsNextTests(DialogPages, FrozenClock, TestCase):
             answer = self.client.post(f"{reverse('sensors:credential_rotate', args=[credential.pk])}?ui={look}",
                                       {'version': credential.version})
             self.assertEqual(answer.status_code, 200)
+            self.assert_never_kept(answer, look)
             pages.append(answer.content.decode().replace(answer.context['secret'], 'TEST-SECRET'))
         return pages
+
+    def assert_never_kept(self, answer, look):
+        """A page that shows a secret is never stored by a browser or a proxy (review M3): Back or a cache never shows it
+        again, in either look, whoever made it."""
+        self.assertEqual((answer.get('Cache-Control'), answer.get('Pragma')), ('no-store', 'no-cache'), look)
+
+    def test_a_new_credentials_secret_is_never_kept_in_either_look(self):
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                made = self.client.post(f"{reverse('sensors:credential_create')}?ui={look}",
+                                        {'username': f'test-{look}-gateway', 'is_enabled': 'on'})
+                self.assertEqual(made.status_code, 200)
+                self.assertIn(made.context['secret'], made.content.decode())
+                self.assert_never_kept(made, look)
 
     def test_the_secret_is_shown_once_on_a_plate_saying_everything_in_three_languages(self):
         credential = Credential.objects.get(username='test-gateway')

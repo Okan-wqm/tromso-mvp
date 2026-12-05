@@ -66,7 +66,9 @@ class MessagingDialogsNextTests(DialogPages, LookPages, FrozenClock, TestCase):
         delete = self.assert_dialog_says_all('message-delete', reverse('messaging:delete_message',
                                                                        args=[self.direct.pk, mine.pk]))
         self.assertEqual((delete['submit'], delete['danger']), ('Delete', True))
-        self.assertIn('A test question?', [block.get('text') for block in delete['intro']])
+        # the message set apart from the dialog's own words, as the classic dialog's quote (review L4)
+        self.assertIn({'kind': 'notice', 'tone': 'info', 'text': 'A test question?'}, delete['intro'])
+        self.assertNotIn('A test question?', [block['text'] for block in delete['intro'] if block['kind'] == 'help'])
 
     def test_the_last_owner_leaving_is_refused_with_why_and_a_message_deleted_is_gone(self):
         refused = self.client.post(f"{reverse('messaging:leave', args=[self.channel.pk])}?ui=next")
@@ -85,6 +87,16 @@ class MessagingDialogsNextTests(DialogPages, LookPages, FrozenClock, TestCase):
                 main = self.assert_page_says_all(address, language=language, keep=f'messaging-members-{language}')
                 self.assertIn(reverse('messaging:add_members', args=[self.channel.pk]), main)
                 self.assertIn(reverse('messaging:leave', args=[self.channel.pk]), main)
+
+    def test_a_member_who_is_no_owner_reads_the_members_without_an_owners_actions(self):
+        writer = get_user_model().objects.get(username='test.writer')
+        self.signed_in = writer
+        self.client.force_login(writer)
+        address = reverse('messaging:members', args=[self.channel.pk])
+        main = self.assert_page_says_all(address, language='en')
+        self.assertNotIn(reverse('messaging:add_members', args=[self.channel.pk]), main)
+        self.assertNotIn('/remove/', main)
+        self.assertIn(reverse('messaging:leave', args=[self.channel.pk]), main)
 
     def test_a_refused_add_draws_the_plates_again(self):
         refused = self.client.post(f"{reverse('messaging:add_members', args=[self.channel.pk])}?ui=next", {'people': []})

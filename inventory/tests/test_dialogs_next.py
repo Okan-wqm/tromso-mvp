@@ -48,24 +48,33 @@ class StoreDialogsNextTests(DialogPages, LookPages, FrozenClock, TestCase):
         self.assertEqual(props['submit'], 'Receive delivery')
         self.assertEqual((props['grid']['legend'], props['grid']['add'], len(props['grid']['rows'])),
                          ('What was delivered', 'Add line', 1))
+        # the lines' name in sight above them, as the classic dialog's legend (review M2): RowGrid draws it
+        self.assertIs(props['grid']['caption'], True)
 
-    def test_a_refused_delivery_says_why_and_records_nothing(self):
+    def test_a_refused_delivery_says_why_keeps_its_lines_and_records_nothing(self):
+        from farm.models import Feed
         before = InventoryOperation.all_objects.count()
+        feed = Feed.objects.get(code='TG-4')
         refused = self.client.post(f"{reverse('inventory:receive')}?ui=next", {
             'token': str(uuid.uuid4()), 'date': '', 'supplier': '', 'lines-TOTAL_FORMS': '1', 'lines-INITIAL_FORMS': '0',
-            'lines-MIN_NUM_FORMS': '1', 'lines-MAX_NUM_FORMS': '30'})
+            'lines-MIN_NUM_FORMS': '1', 'lines-MAX_NUM_FORMS': '30', 'lines-0-feed': str(feed.pk),
+            'lines-0-lot_number': 'TL-NEW', 'lines-0-location': str(self.store.pk), 'lines-0-quantity': ''})
         self.assertEqual(refused.status_code, 422)
         props = props_of(refused.content.decode(), 'record-form')
         self.assertTrue(fields_of(refused.content.decode())[1]['date']['errors'])
         self.assertEqual(props['grid']['prefix'], 'lines')
+        # the line comes back as it was typed, its missing quantity said on it (review L3)
+        line = {field['name']: field for cell in props['grid']['rows'][0]['cells'] for field in cell}
+        self.assertEqual((line['lines-0-feed']['widget']['value'], line['lines-0-lot_number']['widget']['value']),
+                         ([str(feed.pk)], 'TL-NEW'))
+        self.assertTrue(line['lines-0-quantity']['errors'])
         self.assertEqual(InventoryOperation.all_objects.count(), before)
 
     def test_each_departure_says_everything_from_a_stock_row(self):
         for name, heading in DEPARTURES.items():
             with self.subTest(dialog=name):
                 props = self.assert_dialog_says_all(f'store-{name.replace("_", "-")}', reverse(f'inventory:{name}'),
-                                                    self.from_row, languages=('en', 'nb', 'tr') if name == 'issue' else ('en',),
-                                                    keep=('en', 'nb') if name == 'issue' else ('en',))
+                                                    self.from_row, keep=('en', 'nb') if name == 'issue' else ('en',))
                 self.assertEqual(props['submit'], heading)
                 source = fields_of_props(props)['source']
                 self.assertEqual(source['widget']['value'], [f'{self.store.pk}:{self.lot.pk}'])

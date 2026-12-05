@@ -12886,6 +12886,7 @@
         "messaging/tests/test_pages.py",
         "messaging/tests/test_services.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "inventory/tests/test_undelivered_feed.py",

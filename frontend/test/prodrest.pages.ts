@@ -235,6 +235,31 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
             assert.deepEqual(scrolled, [], 'no table of the batch plan scrolls sideways');
             assert.ok(await tab.locator('.ui-list-card').count() > 0, 'the tanks as cards');
           }
+          // a table over four columns is cards under 640 px (the brief): a delivery's lines, each site's annual duties
+          // (review M2, L5); every field and link of such a table in sight on a phone, never past a sideways scroll
+          if (/^(dialog-store-receive|reports-outside-duties)-(en|nb|tr)$/.test(key)) {
+            assert.ok(await tab.locator('table[data-cards]').count() > 0, 'its wide table is drawn as cards on a phone');
+          }
+          if (width === 390) {
+            const out = await tab.evaluate(() => [...document.querySelectorAll('table[data-cards]')].flatMap((table) =>
+              [...table.querySelectorAll<HTMLElement>('a, input:not([type="hidden"]), select, textarea, button')].flatMap((control) => {
+                const box = control.getBoundingClientRect();
+                return box.left >= -1 && box.right <= window.innerWidth + 1 ? [] : [control.getAttribute('name') ?? control.textContent ?? ''];
+              })));
+            assert.deepEqual(out, [], 'every field and link of a table drawn as cards is in sight');
+          }
+          // Move device: each channel's landing after the fields, as the classic dialog draws it, its title in sight, in a
+          // polite live region a draft's answer fills (review M1)
+          if (/^dialog-device-move-(en|nb)$/.test(key)) {
+            await tab.locator('[aria-live="polite"] table').waitFor();
+            assert.ok(await tab.evaluate(() => {
+              const fields = document.querySelector('.ui-form-body');
+              const table = document.querySelector('[aria-live="polite"] table');
+              return Boolean(fields && table && fields.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING);
+            }), 'the landing comes after the fields');
+            const title = String((kept(key).props as { after: { label: string }[] }).after[0]?.label);
+            assert.ok(await tab.locator('[aria-live="polite"]').getByText(title, { exact: true }).isVisible(), 'its title in sight');
+          }
           const charts = chartsOf(kept(key));
           if (charts.length) {
             // a record page's charts stand on a tab of their own (a feeding table's): it is opened first

@@ -82,6 +82,8 @@ def feed_plan_rules():
     row = current()
     return (row.feed_plan_margin_days, row.feed_plan_default_days, row.feed_plan_warning_days,
             row.feed_plan_order_margin_days)
+
+
 def ration_default_temperature_c():
     """The temperature (°C) a ration is read at without a measured one, a temperature profile or the species' optimum
     (farm/feeding/ration.py StandIn; the owner, 2026-12-01)."""

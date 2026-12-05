@@ -1103,6 +1103,38 @@ class NextPagesTests(FrozenClock, TestCase):
         index['wall-board-en'] = {'page': self.keep('page-wall-board-en', page), 'lang': 'en',
                                   'cards': self.keep('cards-wall-board-en', self.ask(CARDS, wall)),
                                   'nonce': re.search(r'nonce="([^"]+)"', page.content.decode()).group(1)}
+        # the design's Big card in the states the world's Big screen has not (REVIEW-1 M5): a withdrawal in force on TW-02
+        # with the Deffeyes chart's source that could not be read, and the screen of a person who may read the stock but
+        # not the water
+        from datetime import timedelta
+        from unittest import mock
+
+        from farm.handling.withdrawal import WithdrawalBlock
+        from farm.stock.dates import local_today
+        from monitoring import read
+        from monitoring.cards import builtin
+        unit = self.units['TW-02']
+        fish = read.cards([unit], self.admin, read.resolve.Choice(view=builtin.BIG), read.ALL)[0].stock.shares[0].batch
+        block = WithdrawalBlock(batch=fish, until=local_today(unit) + timedelta(days=5), approximate=False,
+                                reason='Treated.', source=None)
+        with mock.patch('farm.handling.withdrawal._providers', [lambda units, day: {unit.pk: [block]}]), \
+                mock.patch.dict(read.FAILED_AT, clear=True), \
+                mock.patch.object(read.water_calculation, 'charts_of', side_effect=RuntimeError('core')), \
+                self.assertLogs('monitoring.read', 'ERROR'):
+            page = self.ask(PAGE, SCREENS['big'])
+            cards = self.ask(CARDS, SCREENS['big'])
+        self.assertIn('Could not be read: Deffeyes chart', cards.content.decode())
+        index['big-states-en'] = {'page': self.keep('page-big-states-en', page), 'lang': 'en',
+                                  'cards': self.keep('cards-big-states-en', cards),
+                                  'nonce': re.search(r'nonce="([^"]+)"', page.content.decode()).group(1)}
+        self.reader('view_stockoperation')
+        page = self.ask(PAGE, SCREENS['big'])
+        cards = self.ask(CARDS, SCREENS['big'])
+        self.assertIn('Water: not shown to you', cards.content.decode())
+        index['big-reader-en'] = {'page': self.keep('page-big-reader-en', page), 'lang': 'en',
+                                  'cards': self.keep('cards-big-reader-en', cards),
+                                  'nonce': re.search(r'nonce="([^"]+)"', page.content.decode()).group(1)}
+        self.client.force_login(self.admin)
         # the same screen after TW-01 got worse: its oxygen now past the critical limit (the announcer's case)
         water.record(self.admin, point=point_of(self.units['TW-01']), measured_at=MOMENT, source='manual',
                      values={'oxygen_mg_l': Decimal('4.5')})

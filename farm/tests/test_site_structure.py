@@ -2,6 +2,7 @@
 site's stock only through its production departments, so a site is not deleted from under live units, a live production
 department is always on a site (the database holds it for every new or changed row), and the few departments a deleted
 site left without one before (legacy rows) take no fish until they are put on a site again."""
+from decimal import Decimal
 from io import StringIO
 
 from django.contrib.auth import get_user_model
@@ -10,6 +11,7 @@ from django.core.management import CommandError, call_command
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import translation
 
 from core.softdelete import plan_delete
 
@@ -112,6 +114,61 @@ class UnitWithoutASiteTests(SiteStructureTestCase):
         self.assertIn('Production department HA is not on any site.', found)
         with self.assertRaises(CommandError):
             call_command('check_stock', stdout=StringIO())
+
+
+class ClosedSiteTests(SiteStructureTestCase):
+    """A Closed site takes no fish (behaviour catalogue 2-G11): its delete refusal tells the farm to set it Closed
+    instead, so Closed is how a farm says the locality is done. Fish already there may still leave it, die, be weighed
+    or harvested; none come in, by a stocking or a move."""
+
+    def setUp(self):
+        super().setUp()
+        self.unit = make_unit('T-01', self.hall)
+        self.other = make_unit('T-02', self.hall)
+        tromso = Site.objects.create(name='Tromso', code='TR')
+        self.away = make_unit('T-03', ProductionDepartment.objects.create(site=tromso, name='Sea', code='SE'))
+
+    def close(self):
+        Site.objects.filter(pk=self.bergen.pk).update(status=Site.Status.CLOSED)
+
+    def test_a_unit_on_a_closed_site_takes_no_fish(self):
+        self.close()
+        unit = Tank.objects.get(pk=self.unit.pk)
+        self.assertFalse(takes_fish(unit))
+        self.assertNotIn(unit, stockable_units())
+        self.assertIn(self.away, stockable_units())
+        refusals = {
+            'en': 'T-01 is on Bergen, which is closed, so it cannot take fish: set the site’s status to Active first.',
+            'nb': 'T-01 er på Bergen, som er stengt, så den kan ikke ta imot fisk: sett lokalitetens status til Aktiv '
+                  'først.',
+            'tr': 'T-01 kapalı olan Bergen sahasında, bu yüzden balık alamaz: önce sahanın durumunu Aktif yapın.',
+        }
+        for language, refusal in refusals.items():
+            with self.subTest(language=language), translation.override(language):
+                with self.assertRaisesMessage(ValidationError, refusal):
+                    stock_fish(self.user, unit, species=self.salmon)
+        self.assertFalse(unit.has_stock())
+        # open again, it takes fish
+        Site.objects.filter(pk=self.bergen.pk).update(status=Site.Status.ACTIVE)
+        stock_fish(self.user, Tank.objects.get(pk=self.unit.pk), species=self.salmon)
+        self.assertTrue(self.unit.has_stock())
+
+    def test_fish_on_a_closed_site_may_leave_but_none_move_in(self):
+        batch = stock_fish(self.user, self.unit, species=self.salmon, days_ago=3)
+        self.close()
+        day = services.local_today(self.unit)
+        unit, other = Tank.objects.get(pk=self.unit.pk), Tank.objects.get(pk=self.other.pk)
+        refused = 'T-02 is on Bergen, which is closed, so it cannot take fish'
+        with self.assertRaisesMessage(ValidationError, refused):
+            services.record_transfer(self.user, source=unit, batch=batch, day=day, legs=[(other, 10)], reason='density')
+        with self.assertRaisesMessage(ValidationError, refused):
+            services.record_grading(self.user, source=unit, batch=batch, day=day,
+                                    outputs=[(other, 10, Decimal('60'), '')], remainder_avg_weight_g=Decimal('50'))
+        self.assertFalse(other.has_stock())
+        # out of the closed site, and a loss on it, still go
+        services.record_transfer(self.user, source=unit, batch=batch, day=day, legs=[(self.away, 10)], reason='density')
+        services.record_mortality(self.user, unit=unit, batch=batch, day=day, count=5, cause='unknown')
+        self.assertTrue(self.away.has_stock())
 
 
 def immediately():

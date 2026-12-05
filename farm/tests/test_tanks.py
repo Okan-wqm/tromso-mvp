@@ -10,6 +10,7 @@ from django.db import IntegrityError, ProgrammingError, connection, transaction
 from django.contrib.messages import get_messages
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import translation
 
 from core import access, database, dbgrid, navigation, softdelete
 from core.audit import message
@@ -726,6 +727,96 @@ class TankDeletePlanTests(TankTestCase):
         entry = AuditLog.objects.get(entity_type='unit')
         self.assertEqual((entry.action, entry.changes), ('update', {'System': ['RAS 1 (R1)', None]}))
 
+    def test_a_system_whose_units_hold_fish_is_not_deleted(self):
+        # Behaviour catalogue 2-G9: the delete took the units with fish out of the loop, and the loop's point and probes
+        # (the water of a unit without a sample of its own) out of sight. Neither the units nor the fish are named: the
+        # plan is read as the system, and a unit of a sealed experiment is not told about (core.softdelete._hide).
+        unit = self.make(system=self.ras)
+        empty = self.make(name='Tank 2', code='T2', system=self.ras)
+        stock_fish(self.user, unit, 100, '50', days_ago=2)
+        holds_fish = {
+            'en': 'Units in it hold fish: move or harvest them first, or take those units out of the system.',
+            'nb': 'Enheter i det har fisk: flytt eller høst fisken først, eller ta disse enhetene ut av systemet.',
+            'tr': 'İçindeki birimlerde balık var: önce balıkları taşıyın veya hasat edin ya da bu birimleri sistemden '
+                  'çıkarın.',
+        }
+        for language, reason in holds_fish.items():
+            with self.subTest(language=language), translation.override(language):
+                self.assertEqual(softdelete.plan_delete(self.ras).blockers, [reason])
+        self.assertContains(self.client.get(reverse('farm:system_delete', args=[self.ras.pk])), holds_fish['en'])
+        delete_confirmed(self.client, reverse('farm:system_delete', args=[self.ras.pk]))
+        self.assertFalse(System.all_objects.get(pk=self.ras.pk).is_deleted)
+        self.assertEqual([Tank.objects.get(pk=each.pk).system for each in (unit, empty)], [self.ras, self.ras])
+        # a loop nested in it whose unit holds fish holds it the same (its delete would take the nested loop along)
+        nested = System.objects.create(site=self.bergen, name='RAS 1 sump', code='R1S', parent=self.ras)
+        Tank.objects.filter(pk=unit.pk).update(system=nested)
+        self.assertEqual(softdelete.plan_delete(self.ras).blockers, [holds_fish['en']])
+        # once the fish are out of the loop's units, it can go
+        Tank.objects.filter(pk=unit.pk).update(system=None)
+        self.assertTrue(softdelete.plan_delete(self.ras).can_delete)
+
+    def test_restoring_a_system_puts_back_the_units_its_delete_took_out(self):
+        # Behaviour catalogue 2-G9: the delete clears an empty unit's system (SET_NULL); the restore of that delete puts
+        # it back, logged as a change of the unit, as the delete's clearing was.
+        unit = self.make(system=self.ras)
+        other = self.make(name='Tank 2', code='T2', system=self.ras)
+        delete_confirmed(self.client, reverse('farm:system_delete', args=[self.ras.pk]))
+        self.assertEqual([Tank.objects.get(pk=each.pk).system for each in (unit, other)], [None, None])
+        notes = softdelete.restore(System.all_objects.get(pk=self.ras.pk), self.user)
+        self.assertEqual(notes, [])
+        for each in (unit, other):
+            each.refresh_from_db()
+            self.assertEqual((each.system, each.version), (self.ras, 3))
+        entries = AuditLog.objects.filter(entity_type='unit', entity_id=str(unit.pk)).order_by('created_at')
+        self.assertEqual([(entry.action, entry.changes) for entry in entries],
+                         [('update', {'System': ['RAS 1 (R1)', None]}), ('update', {'System': [None, 'RAS 1 (R1)']})])
+        # restored once, the delete's links are used up: deleted and restored again on its own, it puts nothing back
+        Tank.objects.filter(pk__in=[unit.pk, other.pk]).update(system=None)
+        System.objects.get(pk=self.ras.pk).soft_delete(self.user)
+        self.assertEqual(softdelete.restore(System.all_objects.get(pk=self.ras.pk), self.user), [])
+        self.assertEqual([Tank.objects.get(pk=each.pk).system for each in (unit, other)], [None, None])
+
+    def test_a_unit_changed_since_the_delete_is_left_as_it_is_and_the_restore_says_so(self):
+        # Behaviour catalogue 2-G9: what happened to a unit after the delete is kept (a later change wins), never undone
+        # silently: the restore says what it did not put back, and why.
+        moved = self.make(system=self.ras)
+        deleted = self.make(name='Tank 2', code='T2', system=self.ras)
+        elsewhere = self.make(name='Tank 3', code='T3', system=self.ras)
+        delete_confirmed(self.client, reverse('farm:system_delete', args=[self.ras.pk]))
+        Tank.objects.filter(pk=moved.pk).update(system=self.ras_a)
+        Tank.objects.get(pk=deleted.pk).soft_delete(self.user)
+        Tank.objects.filter(pk=elsewhere.pk).update(production_department=self.sea)    # Tromso: the loop is Bergen's
+        notes = softdelete.restore(System.all_objects.get(pk=self.ras.pk), self.user)
+        self.assertEqual(sorted(notes), sorted([
+            'Unit “Tank (T1)” keeps its system “RAS A (RA)”, set after the delete.',
+            'Unit “Tank 2 (T2)” is deleted: its system is not put back.',
+            'Unit “Tank 3 (T3)” is not put back in “RAS 1 (R1)”: The system is on another site than the production '
+            'department.',
+        ]))
+        self.assertEqual([Tank.all_objects.get(pk=each.pk).system for each in (moved, deleted, elsewhere)],
+                         [self.ras_a, None, None])
+        self.assertFalse(System.all_objects.get(pk=self.ras.pk).is_deleted)
+        self.assertFalse(AuditLog.objects.filter(entity_type='unit', changes__System=[None, 'RAS 1 (R1)']).exists())
+
+    def test_what_a_restore_did_not_put_back_is_said_in_the_readers_language(self):
+        unit = self.make(system=self.ras)
+        delete_confirmed(self.client, reverse('farm:system_delete', args=[self.ras.pk]))
+        Tank.objects.filter(pk=unit.pk).update(system=self.ras_a)
+        with translation.override('tr'):
+            notes = softdelete.restore(System.all_objects.get(pk=self.ras.pk), self.user)
+        self.assertEqual(notes, ['Birim “Tank (T1)”, silmeden sonra verilen sistem değerini korur: “RAS A (RA)”.'])
+
+    def test_the_admin_says_what_a_restore_did_not_put_back(self):
+        root = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        self.client.force_login(root)
+        unit = self.make(system=self.ras)
+        delete_confirmed(self.client, reverse('farm:system_delete', args=[self.ras.pk]))
+        Tank.objects.filter(pk=unit.pk).update(system=self.ras_a)
+        response = self.client.post(reverse('admin:farm_system_changelist'),
+                                    {'action': 'restore', '_selected_action': [str(self.ras.pk)]}, follow=True)
+        self.assertContains(response, '1 record restored.')
+        self.assertContains(response, 'Unit “Tank (T1)” keeps its system “RAS A (RA)”, set after the delete.')
+
     def test_a_site_with_units_stays_and_its_units_keep_their_department_and_system(self):
         unit = self.make(system=self.ras)
         delete_confirmed(self.client, reverse('farm:site_delete', args=[self.bergen.pk]))
@@ -846,6 +937,20 @@ class TankAuditTests(TankTestCase):
         self.assertEqual(changes['Diameter (m)'], ['2.00', None])
         self.assertEqual(changes['Length (m)'], [None, '30.00'])
         self.assertEqual(changes['Volume (m³)'], ['4.712', '90.000'])
+
+    def test_the_water_origin_is_logged_and_a_change_of_it_alone_writes_its_own_entry(self):
+        # Behaviour catalogue 2-G8: the origin decides how NH3 and CO2 are worked out (sea water's ions or NaCl's), and an
+        # edit that changed it alone stepped the version with no entry in the log.
+        self.post(unit_data(self.hall, water_type='brackish', water_origin='seawater'))
+        unit = Tank.objects.get()
+        created = AuditLog.objects.get(entity_type='unit')
+        self.assertEqual(created.changes['Water origin'], [None, message('Sea water or diluted sea water')])
+        self.post(unit_data(self.hall, water_type='brackish', water_origin='salt_added', version='1'), unit)
+        unit.refresh_from_db()
+        self.assertEqual((unit.water_origin, unit.version), ('salt_added', 2))
+        edited = AuditLog.objects.get(entity_type='unit', action='update')
+        self.assertEqual(edited.changes, {'Water origin': [message('Sea water or diluted sea water'),
+                                                           message('Fresh water with salt added')]})
 
     def test_the_log_is_english_whatever_the_language(self):
         Profile.objects.create(user=self.user, language='nb')

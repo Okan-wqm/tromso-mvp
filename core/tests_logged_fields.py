@@ -1,0 +1,218 @@
+"""What a person changes on a tab's form is in the activity log (behaviour catalogue 2-G8: a unit's water origin was not,
+and an edit that changed it alone stepped the unit's version with no entry, which the edit sent again is judged by).
+
+The rule, for every tab whose records crud writes (core.crud.Resource without `service_writes`): every column its form
+saves (its Meta.fields, as Django's construct_instance and save_m2m write them, whichever fields a record's form draws)
+is compared by the tab's log (`Resource.recorded`): changed alone on a record of THE test world (core/test_world.py), the
+logged values differ. A field the form draws that is not such a column (a choice that narrows another, an amount the form
+turns into a column, a value kept on the person's profile) says here what becomes of it, so a new one cannot be left out
+silently. The service-written tabs (HR's) log through their services, each tested there; they are not read here."""
+import uuid
+from datetime import date, time, timedelta
+from decimal import Decimal
+from importlib import import_module
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.postgres.fields import ArrayField
+from django.db import models, transaction
+from django.test import Client, RequestFactory, TestCase, override_settings
+from django.utils import translation
+
+from core.crud import ENTRY_KEY, Resource, tab_fields
+from core.recorded_fixtures import _first_record
+from core.test_world import MOMENT, world
+from core.testing import FrozenClock
+
+NOTHING, COLUMNS, LABEL = 'writes nothing', 'turned into columns', 'logged under its label'
+# {(tab, field): (what becomes of it, the columns it is turned into, why)}: a field a tab's form draws that is not a
+# column the form saves. COLUMNS: one of them changed must change the log; LABEL: the log has the field's own label.
+FORM_ONLY = {
+    ('EquipmentResource', 'category'): (NOTHING, (), 'it narrows the types offered; the type is the column'),
+    ('EquipmentResource', 'systems'): (LABEL, (), 'saved as the equipment’s system links, logged as one line'),
+    ('HandlingRuleResource', 'fasting_amount'): (COLUMNS, ('min_fasting_hours', 'min_fasting_degree_days'),
+                                                 'an amount in the unit chosen, stored as hours or degree-days'),
+    ('HandlingRuleResource', 'fasting_unit'): (COLUMNS, ('min_fasting_hours', 'min_fasting_degree_days'),
+                                               'the unit of the amount, stored as hours or degree-days'),
+    ('TaskResource', 'site'): (NOTHING, (), 'it narrows the places offered; the place is the column'),
+    ('TaskResource', 'location'): (COLUMNS, ('site', 'production_department', 'system', 'unit', 'equipment'),
+                                   'the place, stored in the link of its kind (Task.set_place)'),
+    ('TaskSeriesResource', 'site'): (NOTHING, (), 'it narrows the places offered; the place is the column'),
+    ('TaskSeriesResource', 'location'): (COLUMNS, ('site', 'production_department', 'system', 'unit', 'equipment'),
+                                         'the place, stored in the link of its kind (TaskSeries.set_place)'),
+    ('UserResource', 'language'): (LABEL, (), 'kept on the person’s profile (core.language)'),
+}
+# {(tab, column): why}: a column the form saves that the log shows through another value.
+SHOWN_OTHERWISE = {
+    ('TankResource', 'stated_volume_m3'): 'a shape of its own has its volume entered: the volume (a column the database '
+                                          'works out from it, logged) shows it, so it is not logged twice',
+}
+
+
+class Unchangeable(Exception):
+    """No other value of a field could be made for the check."""
+
+
+def other_value(record, field):
+    """(the attribute to set, a value of `field` other than the record's): one the log must show as a change."""
+    current = getattr(record, field.attname)
+    if isinstance(field, models.ForeignKey):
+        shown = str(getattr(record, field.name)) if current is not None else None
+        others = field.related_model._base_manager.order_by('pk')
+        for candidate in (others.exclude(pk=current) if current is not None else others)[:50]:
+            if str(candidate) != shown:
+                return field.name, candidate
+        if field.null and current is not None:
+            return field.name, None
+        raise Unchangeable(f'no other {field.related_model._meta.verbose_name} to point at')
+    if field.choices:
+        values = [value for value, _label in field.flatchoices if value != current and value not in ('', None)]
+        if values:
+            return field.attname, values[0]
+        if field.blank and current not in ('', None):
+            return field.attname, None if field.null else ''
+        raise Unchangeable('no other choice')
+    if isinstance(field, ArrayField):
+        current = list(current or [])
+        options = [value for value, _label in field.base_field.flatchoices if value not in current] \
+            if field.base_field.choices else []
+        if options:
+            return field.attname, [*current, options[0]]
+        if current:
+            return field.attname, current[1:]
+        raise Unchangeable('an empty list of free values')
+    if isinstance(field, models.BooleanField):
+        return field.attname, not current
+    if isinstance(field, models.EmailField):
+        return field.attname, f'other.{current}' if current else 'other@example.com'
+    if isinstance(field, (models.CharField, models.TextField)):
+        return field.attname, f'{current}Z' if current else 'Z'
+    if isinstance(field, models.DecimalField):
+        return field.attname, (current or Decimal(0)) + 1
+    if isinstance(field, (models.IntegerField, models.FloatField)):
+        return field.attname, (current or 0) + 1
+    if isinstance(field, models.DateTimeField):
+        return field.attname, (current or MOMENT) + timedelta(hours=1)
+    if isinstance(field, models.DateField):
+        return field.attname, (current or date(2026, 1, 1)) + timedelta(days=1)
+    if isinstance(field, models.TimeField):
+        return field.attname, time(5, 17) if current != time(5, 17) else time(6, 17)
+    if isinstance(field, models.DurationField):
+        return field.attname, (current or timedelta()) + timedelta(hours=1)
+    if isinstance(field, models.JSONField):
+        if isinstance(current, list) and current:
+            return field.attname, current[:-1]
+        if isinstance(current, dict) and current:
+            return field.attname, {key: value for key, value in current.items() if key != list(current)[-1]}
+        return field.attname, {'guard': 1} if current != {'guard': 1} else ['guard']
+    if isinstance(field, models.FileField):
+        return field.attname, 'guard/another-file.pdf'
+    if isinstance(field, models.UUIDField):
+        return field.attname, uuid.uuid4()
+    raise Unchangeable(f'a {type(field).__name__}')
+
+
+def saved_columns(form):
+    """The columns the form saves: its Meta.fields that are fields of the model (a many-to-many one too)."""
+    model = form._meta.model
+    columns = {field.name: field for field in model._meta.get_fields()
+               if (field.concrete and not field.auto_created) or (field.many_to_many and not field.auto_created)}
+    return {name: columns[name] for name in form._meta.fields or () if name in columns and name != 'version'}
+
+
+@override_settings(ALLOWED_HOSTS=['localhost', 'testserver'])
+class LoggedFieldsTests(FrozenClock, TestCase):
+    NOW = MOMENT
+
+    @classmethod
+    def setUpTestData(cls):
+        import_module(settings.ROOT_URLCONF)        # declares every resource
+        cls.admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
+        with translation.override('en'):
+            world(cls.admin, Client())
+
+    def request(self):
+        made = RequestFactory().get('/')
+        made.user, made.session = self.admin, {}
+        return made
+
+    def changes_the_log(self, tab, record, field):
+        """Whether the tab's log shows `field` of `record` changed alone; Unchangeable when it cannot be changed here."""
+        def fresh():
+            return tab.queryset().get(pk=record.pk)
+        before = tab.recorded(fresh())
+        if field.many_to_many:
+            with transaction.atomic():
+                row = fresh()
+                links = getattr(row, field.name)
+                present = list(links.all())
+                if present:
+                    links.remove(present[0])
+                else:
+                    other = field.related_model._base_manager.order_by('pk').first()
+                    if other is None:
+                        raise Unchangeable(f'no {field.related_model._meta.verbose_name} to link')
+                    links.add(other)
+                after = tab.recorded(fresh())
+                transaction.set_rollback(True)
+            return after != before
+        row = fresh()
+        name, value = other_value(row, field)
+        setattr(row, name, value)
+        return tab.recorded(row) != before
+
+    def check(self, tab, record, found, declared):
+        """Reads one tab: its form on `record`, every column it saves, every other field it draws."""
+        form = tab.form(self.request(), instance=record)
+        columns = saved_columns(form)
+        for name, field in columns.items():
+            if (tab.__name__, name) in SHOWN_OTHERWISE:
+                declared.add((tab.__name__, name))
+                continue
+            try:
+                if not self.changes_the_log(tab, record, field):
+                    found['left out of the log'].append(f'{tab.__name__}.{name}')
+            except Unchangeable as reason:
+                found['not checked'].append(f'{tab.__name__}.{name}: {reason}')
+        for name in tab_fields(form.tabs):
+            if name not in form.fields or name in columns or name in ('version', ENTRY_KEY):
+                continue
+            if (tab.__name__, name) not in FORM_ONLY:
+                if not form.fields[name].disabled:        # a disabled field the form does not save is only shown
+                    found['drawn, not saved, not declared here'].append(f'{tab.__name__}.{name}')
+                continue
+            declared.add((tab.__name__, name))
+            what, into, _why = FORM_ONLY[(tab.__name__, name)]
+            if what == LABEL and str(form.fields[name].label) not in tab.recorded(record):
+                found['left out of the log'].append(f'{tab.__name__}.{name} (its label)')
+            elif what == COLUMNS:
+                changed = []
+                for column in into:
+                    try:
+                        changed.append(self.changes_the_log(tab, record, record._meta.get_field(column)))
+                    except Unchangeable:
+                        pass
+                if not any(changed):
+                    found['left out of the log'].append(f'{tab.__name__}.{name} (as {", ".join(into)})')
+
+    def test_every_column_a_form_saves_is_in_its_tabs_log(self):
+        kinds = ('left out of the log', 'not checked', 'drawn, not saved, not declared here', 'tabs without a record',
+                 'could not be read', 'declared here, not found')
+        found = {kind: [] for kind in kinds}
+        declared = set()
+        with translation.override('en'):
+            for tab in Resource.registry:
+                if tab.form_class is None or tab.service_writes:
+                    continue
+                record = _first_record(tab)
+                if record is None:
+                    found['tabs without a record'].append(tab.__name__)
+                    continue
+                try:
+                    with transaction.atomic():
+                        self.check(tab, record, found, declared)
+                except Exception as error:      # every tab is read, whatever one of them does
+                    found['could not be read'].append(f'{tab.__name__}: {type(error).__name__}: {error}')
+        found['declared here, not found'] = sorted(f'{tab}.{name}' for tab, name in {*FORM_ONLY, *SHOWN_OTHERWISE}
+                                                   - declared)
+        self.assertEqual(found, {kind: [] for kind in kinds})

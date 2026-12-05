@@ -624,6 +624,34 @@ async fn a_database_failure_says_the_kept_messages_it_loses() {
 }
 
 #[tokio::test]
+async fn a_database_failure_the_heartbeat_finds_says_the_kept_messages_of_the_waiting_batch() {
+    // CI run 47412955885 (attempt 1): the test above failed when the heartbeat met the failure while its kept messages
+    // waited in a batch for its deadline; they were counted lost (Kept::drop) but never said. Here the batch waits a
+    // minute, so the heartbeat (300 ms) always meets the failure first.
+    let Some(url) = url() else { return };
+    let _g = serial();
+    let a = admin(&url).await;
+    let (fx, _) = plc(&a).await;
+    let log = Captured::default();
+    let _logging = log.start();
+    let mut s = settings(&url);
+    s.batch_ms = 60_000;
+    let mut h = start(s, fx.connection);
+    let (g, _) = h.ready().await;
+    for i in 0..3 {
+        h.send_kept(g, t0() + Duration::seconds(i)).await;
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await; // taken off the queue into the batch
+    a.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'sensors-ingest' AND datname = current_database() AND pid <> pg_backend_pid()", &[])
+        .await
+        .unwrap();
+    h.until_kept_lost(3).await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert_eq!(log.kept_lost_said(), 3, "the waiting batch's loss said with its count");
+    h.stop().await;
+}
+
+#[tokio::test]
 async fn a_frozen_row_of_a_connection_no_longer_written_is_not_an_unclean_end() {
     // REVIEW-followups-2 F2-2: a connection taken out of the configuration keeps its last row, written by an earlier
     // run; its waiting figure is not this ingest's last one, so the start counts only the last writer's rows (as the

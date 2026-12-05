@@ -8881,8 +8881,11 @@ takes a shard's whole time on its own, and the rest fills the other six to about
 Both passed with the same 7000 tests, each in exactly one shard (the same digest), 5 skipped as in the single job, and
 the page tests the same 659 as the single job's (none skipped). **The runner decides the rest**: GitHub hands out runners
 in Azure and AWS regions, and the same shard took 762 s of tests on one (us-east-1) and 1566 s on another (Azure
-eastus); the walks of every route are the most sensitive. A shard on a slow runner makes the run up to 10 minutes longer;
-`SHARDS` is the one number to raise.
+eastus). The slowest shard is the one holding `experiments.tests.test_confidential` (the walks of every route, the most
+sensitive to the runner: 2100 to 5100 worker seconds, 83 % of its shard on the slow one), and a module stays in one
+shard, so more shards would not shorten such a run by more than a few minutes: that module alone takes some 21 minutes
+on a slow runner, then the page tests 7. What would: faster walks, or that module's classes in several shards (the plan
+is by module on purpose, so a module is never split).
 
 What it costs: each shard repeats the start (the image from the layer cache, the database server, the migrations: about
 2 to 3 minutes), so a run takes some 20 runner-minutes more than the single job did, and a run holds up to 12 jobs at once,

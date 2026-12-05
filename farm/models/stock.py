@@ -21,6 +21,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngett
 from core.models import AuditedModel, SealedManager
 from core.sealing import SealedMixin
 
+from .site import Site
 from .species import Species
 from .supplier import Supplier, SupplierLink, SupplyCategory
 from .tank import ON_A_SITE, Tank, on_a_site
@@ -152,14 +153,22 @@ class AdjustmentReason(models.TextChoices):
 # The statuses a unit may be stocked in. A preparing or fallow unit becomes active when fish arrive;
 # an active one takes a second batch of its species (owner decisions Q1 and Q5).
 ARRIVAL_STATUSES = (Tank.Status.ACTIVE, Tank.Status.PREPARING, Tank.Status.FALLOW)
-# The units that take fish: of such a status and on a live site (Tank ON_A_SITE), since a site's fish are counted
-# only through its units (F-212). The form's list and the page's buttons ask this; the one write path asks both parts
-# to say which one is missing.
-TAKES_FISH = Q(status__in=ARRIVAL_STATUSES) & ON_A_SITE
+# A Closed site takes no fish (behaviour catalogue 2-G11): a site with stock records is set Closed instead of deleted
+# (Site.delete_blockers), so Closed is how the farm says the locality is done. Its fish may still leave it.
+ON_AN_OPEN_SITE = ~Q(production_department__site__status=Site.Status.CLOSED)
+# The units that take fish: of such a status, on a live site (Tank ON_A_SITE), since a site's fish are counted only
+# through its units (F-212), and on a site that is not closed. The form's list and the page's buttons ask this; the one
+# write path asks each part to say which one is missing.
+TAKES_FISH = Q(status__in=ARRIVAL_STATUSES) & ON_A_SITE & ON_AN_OPEN_SITE
+
+
+def on_a_closed_site(unit):
+    return unit.production_department.site.status == Site.Status.CLOSED
 
 
 def takes_fish(unit):
-    return unit.status in ARRIVAL_STATUSES and on_a_site(unit.production_department)
+    return (unit.status in ARRIVAL_STATUSES and on_a_site(unit.production_department)
+            and not on_a_closed_site(unit))
 
 
 # Operations that bring fish into a unit: the ones the capacity acknowledgement can belong to.

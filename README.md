@@ -63,6 +63,12 @@ delete is a soft delete. Differences from the source:
   for a site only through it (F-212). Without units, its production departments, systems and equipment are deleted
   with it and come back with it when it is restored (see the delete plan); the other dependants join the delete plan
   as their tabs arrive. Its health events stay with it, out of sight, and come back with it.
+- **A Closed site takes no fish** (behaviour catalogue 2-G11): a site whose units have stock records is set Closed
+  instead of deleted, so Closed says the locality is done. Its units are not offered for a stocking or a move
+  (`farm.models.stock.TAKES_FISH`, `takes_fish`: the forms' lists and the pages' buttons), and the one stock write path
+  refuses every line that brings fish into one, a stocking, a transfer, a grading or a count added, with the reason
+  ("T-01 is on Bergen, which is closed, so it cannot take fish: set the site’s status to Active first."). The fish
+  already there may still leave it, die or be harvested.
 - **Every site has its time zone** (Basic info), the clock its feeding days, shifts, punches and plans are read on
   (`farm.models.site.zone_of`). An empty zone once ran a Norwegian site's day on the server's UTC, an hour or two off,
   unseen. Now the form asks for one, offering the company's first; a site made without one (a seed, a test) is given the

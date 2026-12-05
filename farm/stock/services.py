@@ -80,7 +80,7 @@ from farm.models.handling import KIND_OF_OPERATION
 from farm.models.harvest import FULFILLED_BY
 from farm.models.stock import (
     ARRIVAL_STATUSES, ARRIVING_OPERATIONS, CLEANER_CULL_REASONS, PRODUCTION_CULL_REASONS, PROVENANCE_OF_ORIGIN, REASONS, AdjustmentReason,
-    CullReason, MovementKind, OperationKind, TransferReason, WeightSource,
+    CullReason, MovementKind, OperationKind, TransferReason, WeightSource, on_a_closed_site,
 )
 from farm.models.tank import NEEDS_NO_FISH, on_a_site
 from farm.templatetags.stock import number, times
@@ -363,6 +363,11 @@ def _check_static(kind, day, entries, batches, units, new_batch, opening=None):
         if entry.count_delta > 0 and not on_a_site(unit.production_department):
             raise ValidationError({'unit': _('%(unit)s is not on any site, so it cannot take fish: put its production '
                                              'department on a site first.') % {'unit': unit.code}})
+        if entry.count_delta > 0 and on_a_closed_site(unit):
+            # Behaviour catalogue 2-G11: Closed is how the farm says a locality is done (Site.delete_blockers).
+            raise ValidationError({'unit': _('%(unit)s is on %(site)s, which is closed, so it cannot take fish: set the '
+                                             'site’s status to Active first.')
+                                   % {'unit': unit.code, 'site': unit.production_department.site.name}})
         if entry.count_delta > 0 and unit.status not in ARRIVAL_STATUSES:
             raise ValidationError({'unit': _('%(unit)s has the status %(status)s, so it cannot take fish: it can '
                                              'when it is active, preparing or fallow.')

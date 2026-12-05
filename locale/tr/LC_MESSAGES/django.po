@@ -1955,6 +1955,14 @@ msgstr ""
 "bağlayın."
 
 #, python-format
+msgid ""
+"%(unit)s is on %(site)s, which is closed, so it cannot take fish: set the site’s status to Active"
+" first."
+msgstr ""
+"%(unit)s kapalı olan %(site)s sahasında, bu yüzden balık alamaz: önce sahanın durumunu Aktif "
+"yapın."
+
+#, python-format
 msgid "%(unit)s is on no site."
 msgstr "%(unit)s hiçbir sahada değil."
 

@@ -1943,6 +1943,14 @@ msgstr ""
 "en lokalitet først."
 
 #, python-format
+msgid ""
+"%(unit)s is on %(site)s, which is closed, so it cannot take fish: set the site’s status to Active"
+" first."
+msgstr ""
+"%(unit)s er på %(site)s, som er stengt, så den kan ikke ta imot fisk: sett lokalitetens status "
+"til Aktiv først."
+
+#, python-format
 msgid "%(unit)s is on no site."
 msgstr "%(unit)s er ikke på noen lokalitet."
 

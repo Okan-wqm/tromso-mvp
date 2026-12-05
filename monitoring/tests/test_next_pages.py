@@ -470,23 +470,43 @@ class NextPagesTests(FrozenClock, TestCase):
         design's Big card says in sight where it came from and how old it is, as the design shows it ("sensor · 40 s"),
         and "old" beside its label whenever the value is old. What the value's row says of its age and of "old" (the
         row is for a screen reader there, data-bound: the value is said once in sight) is never said to a screen reader
-        only: its tile says it outside a screen reader's own words. The browser test holds each of them in sight
-        (frontend/test/monitoring.pages.ts designBig: TW-08's old oxygen lost its "old" behind the saturation that
-        carries its alarm)."""
+        only: its tile says it outside a screen reader's own words, its source and its age, and "old", with no sr-only
+        between the tile and them. And no rule of the sheets hides any of a tile's label on this card: the fitted card's
+        one-line label (max-height: 1lh, the rest wrapped out of sight) is the fitted card's only; it hid TW-08's "old"
+        behind the saturation that carries its alarm (REVIEW-2 R2-L2: this test now fails on the head before M2). The
+        browser test holds each of them in sight (frontend/test/monitoring.pages.ts designBig)."""
         from collections import Counter
+        sheets = ''.join((Path(settings.BASE_DIR) / 'static' / 'css' / name).read_text(encoding='utf-8')
+                         for name in ('monitor.css', 'monitor-next.css'))
+        for selector, body in re.findall(r'([^{}]+)\{([^{}]*)\}', re.sub(r'/\*.*?\*/', '', sheets, flags=re.S)):
+            if 'max-height' in body and 'dt' in selector:
+                self.assertNotIn('is-big', selector, 'a rule hides the end of a tile label on the design Big card')
         olds = 0
         for language in ('en', 'nb', 'tr'):
             for key, article in _articles(self.fragment(SCREENS['big'], language=language)).items():
                 code = self.norm(key[len('card:'):])
                 rows = re.findall(r'<div class="tw:contents" role="row" data-bound>(.*?)</div>', article, re.S)
                 tiles = re.findall(r'<div class="w w-value monitor-big-tile">(.*?)</dl>', article, re.S)
-                ages = Counter(re.sub(r'<[^>]+>', '', row).rsplit(' · ', 1)[-1].strip() for row in rows)
+                ages = Counter(re.sub(r'<[^>]+>', '', row).replace('\xa0', ' ').rsplit(' · ', 1)[-1].strip() for row in rows)
                 shown = Counter(re.findall(r'<span class="monitor-under-own">[^<]* · ([^<]*)</span>', ''.join(tiles)))
                 old = sum('data-old' in row for row in rows)
                 said = sum(bool(re.search(r'<dt [^>]*>(?:(?!</dt>).)*data-old', tile, re.S)) for tile in tiles)
+                tree = [node for node in Tree(article).root.walk() if 'monitor-big-tile' in node.classes]
+                hidden = []
+                for tile in tree:
+                    for node in tile.walk():
+                        if 'monitor-under-own' in node.classes or 'data-old' in node.attrs:
+                            up = node
+                            while up is not None and up is not tile:
+                                if 'sr-only' in up.classes:
+                                    hidden.append(node.text())
+                                up = up.parent
+                            if 'monitor-under-own' in node.classes:
+                                self.assertRegex(node.text().strip(), r'^\S.* · \S', f'{code}: a tile says no source or no age')
                 with self.subTest(language=language, card=code):
                     self.assertEqual(ages - shown, Counter(), 'an age said to a screen reader only')
                     self.assertGreaterEqual(said, old, '"old" said to a screen reader only')
+                    self.assertEqual(hidden, [], 'a source, an age or "old" of a tile for a screen reader only')
                 olds += old
         self.assertGreater(olds, 0)             # (the Big screen has old values in rows its tiles show: TW-04, TW-08)
 

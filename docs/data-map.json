@@ -4184,6 +4184,128 @@
     },
     {
       "app": "core",
+      "model": "DetachedLink",
+      "table": "core_detached_links",
+      "description": "A link a delete cleared on a record that stays (SET_NULL, core.softdelete.execute), kept so that the restore of that delete puts it back (core.softdelete.restore; behaviour catalogue 2-G9: a system's units had to be put back into it by hand, one by one): the record (its model, as app_label.model_name, and its id), the link, what it pointed at, and the delete's moment, by which the restore finds it.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "entity_type",
+          "field": "entity_type",
+          "type": "varchar(100)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.softdelete.execute when a delete clears the link"
+        },
+        {
+          "name": "entity_id",
+          "field": "entity_id",
+          "type": "varchar(64)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.softdelete.execute when a delete clears the link"
+        },
+        {
+          "name": "link",
+          "field": "link",
+          "type": "varchar(100)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.softdelete.execute when a delete clears the link"
+        },
+        {
+          "name": "target_type",
+          "field": "target_type",
+          "type": "varchar(100)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.softdelete.execute when a delete clears the link"
+        },
+        {
+          "name": "target_id",
+          "field": "target_id",
+          "type": "varchar(64)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.softdelete.execute when a delete clears the link"
+        },
+        {
+          "name": "deleted_at",
+          "field": "deleted_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        }
+      ],
+      "constraints": [],
+      "screens": {
+        "create": {
+          "status": "none",
+          "paths": [],
+          "why": "written by the code: a delete that clears a link its model names (AuditedModel.relinked_on_restore: a unit's system) keeps it (core.softdelete.execute)"
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "a kept link belongs to the delete that cleared it"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "removed by the code: the restore of that delete puts the link back and removes the row (core.softdelete.restore)"
+        },
+        "read": {
+          "status": "none",
+          "paths": [],
+          "why": "read only by the restore of a delete (the admin's Restore), to put back what the delete cleared"
+        }
+      },
+      "note": "A system's delete takes its units out of it; its restore puts them back (behaviour catalogue 2-G9).",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Administration",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": []
+    },
+    {
+      "app": "core",
       "model": "KeptTable",
       "table": "core_kept_tables",
       "description": "Since when a kept table's versions are kept (core.versions): the moment of the migration that made its triggers (core.operations.version_triggers) and gave its rows their first versions (core.operations.KeepVersions).",

@@ -3,7 +3,7 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Count, F, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _
 
 from core.models import AuditedModel, CodedMixin, TreeMixin, in_tree_order
 
@@ -221,7 +221,15 @@ class System(CodedMixin, TreeMixin, AuditedModel):
         return held_reached(self.tanks(manager='all_objects').values_list('pk', flat=True))
 
     def delete_blockers(self):
-        return self.withdrawal_blockers()
+        """Fish in its units, and a withdrawal (`withdrawal_blockers`). A delete takes its units out of it (their link is
+        SET_NULL: core.softdelete), and its loop point and probes, whose water a unit without a sample of its own reads,
+        out of sight: never under live fish (behaviour catalogue 2-G9). A loop nested in it is asked the same, as the
+        delete takes it along. The units are neither named nor counted: the plan is read as the system, and a unit of a
+        confidential experiment is not told about (core.softdelete._hide)."""
+        from ..stock.read import present
+        holds_fish = present('unit_id', unit_id__in=self.tanks.values('pk')).exists()
+        return [*([gettext('Units in it hold fish: move or harvest them first, or take those units out of the '
+                           'system.')] if holds_fish else []), *self.withdrawal_blockers()]
 
     @classmethod
     def in_tree_order(cls, wanted=None):

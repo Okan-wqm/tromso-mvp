@@ -28,6 +28,16 @@ SCREENS = {
         note='The read log of confidential records; an experiment’s lead reads its rows on the Who looked tab.',
         columns={'*': system('written by core.sealing.log_access when the record is read')},
     ),
+    'DetachedLink': Screen(
+        create=no('written by the code: a delete that clears a link its model names (AuditedModel.'
+                  'relinked_on_restore: a unit\'s system) keeps it (core.softdelete.execute)'),
+        edit=no('a kept link belongs to the delete that cleared it'),
+        delete=no('removed by the code: the restore of that delete puts the link back and removes the row '
+                  '(core.softdelete.restore)'),
+        read=no('read only by the restore of a delete (the admin\'s Restore), to put back what the delete cleared'),
+        note='A system\'s delete takes its units out of it; its restore puts them back (behaviour catalogue 2-G9).',
+        columns={'*': system('written by core.softdelete.execute when a delete clears the link')},
+    ),
     'EntryKey': Screen(
         create=no('written by the code: a new record a form creates stores the form\'s key with it (core.crud, '
                   'F-232)'),

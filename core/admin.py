@@ -42,12 +42,14 @@ class AuditedModelAdmin(ReadOnlyAdmin):
         for record in queryset.filter(is_deleted=True):
             try:
                 with transaction.atomic():
-                    softdelete.restore(record, request.user)
+                    notes = softdelete.restore(record, request.user)
             except ValidationError as error:
                 self.message_user(request, _('%(record)s was not restored: %(reasons)s') % {
                     'record': record, 'reasons': ' '.join(error.messages)}, messages.ERROR)
             else:
                 restored += 1
+                for note in notes:      # what its delete took that was not put back, and why
+                    self.message_user(request, note, messages.WARNING)
         if restored:
             self.message_user(request, ngettext('%(count)d record restored.', '%(count)d records restored.',
                                                 restored) % {'count': restored}, messages.SUCCESS)

@@ -5,7 +5,9 @@ consequences per tab, this reads each link's `on_delete` and applies it to live 
 
 - CASCADE   the records that point at it are deleted with it, and so on down;
 - SET_NULL  they stay, but lose the link (e.g. a deleted production department's systems); a restore does not
-  link them again, what they pointed at is not kept;
+  link them again, what they pointed at is not kept (F-036), but for the links their model names
+  (AuditedModel.relinked_on_restore: a unit's system): the delete keeps those (DetachedLink) and its restore puts
+  them back, each still free and allowed (`restore`);
 - PROTECT / RESTRICT  they block the delete until they are dealt with;
 - DO_NOTHING  they stay as they are, still pointing at it: history that outlives the record without
   holding it back (a deleted unit's feeding records and its sampling points, as its stock lines), shown again
@@ -35,7 +37,7 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext as _, ngettext
 
 from . import atomic, audit, sealing
-from .models import AuditedModel, AuditLog, violated_constraint
+from .models import AuditedModel, AuditLog, DetachedLink, violated_constraint
 
 # LOCK ORDER. The one order every write takes its locks on the farm's structure in: the fish first (batches, then
 # units: the stock operations, the withdrawal guard's lock_fish), then the place going up (production departments, then
@@ -246,6 +248,12 @@ def execute(plan, user):
             before = str(getattr(row, link))
             row.detach(link, user)
             audit.record(user, AuditLog.Action.UPDATE, row, {str(label): [before, None]})
+            if link in type(row).relinked_on_restore:
+                # kept for the restore of this delete, which puts it back (`restore`, `_relink`)
+                target_model, target_pk = plan.via[(*key, link)][1]
+                DetachedLink.objects.create(entity_type=row._meta.label_lower, entity_id=str(row.pk), link=link,
+                                            target_type=target_model._meta.label_lower, target_id=str(target_pk),
+                                            deleted_at=moment)
         for record in reversed(taken):
             record.mark_deleted(user, moment)
             audit.record_delete(user, record)
@@ -265,9 +273,14 @@ def _locked(records):
     """{(model, pk): row} of the records as they are now, each locked for the caller's transaction, model by model in
     the order the records come (the deepest first: LOCK ORDER above), each model's in primary-key order (a record
     deleted meanwhile is there too, marked so)."""
+    return _locked_keys((type(record), record.pk) for record in records)
+
+
+def _locked_keys(keys):
+    """`_locked` of the records named by (model, pk)."""
     pks = {}
-    for record in records:
-        pks.setdefault(type(record), set()).add(record.pk)
+    for model, pk in keys:
+        pks.setdefault(model, set()).add(pk)
     found = {}
     for model, keys in pks.items():
         for row in model.all_objects.select_for_update(of=('self',)).filter(pk__in=keys).order_by('pk'):
@@ -310,11 +323,17 @@ def restore(record, user):
     refused when a record one of them points at is deleted and does not come back with them (bring that back first),
     when a code was taken meanwhile, or when another restore was first. They are locked the deepest first and the
     record last (LOCK ORDER above), so two restores take turns; it all comes back or nothing does. Each change is
-    logged. A link the delete cleared (SET_NULL) stays cleared: what it pointed at is not kept."""
+    logged. A link the delete cleared (SET_NULL) stays cleared, what it pointed at not kept (F-036), but for the links
+    their model names (AuditedModel.relinked_on_restore: a unit's system, behaviour catalogue 2-G9): the delete kept
+    those (DetachedLink) and the restore puts them back (`_relink`), each logged, but one changed since, which stays as
+    it is. Returns what was not put back, and why, in the reader's language (the admin's action shows it)."""
     model = type(record)
     with transaction.atomic():
         read = model.all_objects.filter(pk=record.pk).first() or record
         collected = taken_with(read) if read.is_deleted else [read]
+        kept = _detached_from(collected, read.deleted_at) if read.is_deleted else []
+        # the records whose link the delete cleared hang below what it deleted: locked first (LOCK ORDER above)
+        held = _locked_keys(_keys_of(kept))
         rows = _locked(list(reversed(collected)))
         record = rows.get((model, record.pk), record)
         if not record.is_deleted or record.deleted_at != read.deleted_at:
@@ -358,3 +377,72 @@ def restore(record, user):
             item.clean_fields()
             item.clean()       # the model's own rules, with everything that comes back live again
             audit.record(user, AuditLog.Action.RESTORE, item)
+        coming_back = {(item._meta.label_lower, str(item.pk)): item for item in records}
+        notes, used = [], []
+        for each in kept:
+            target = coming_back.get((each.target_type, each.target_id))
+            if target is None:          # what it pointed at was brought back before, on its own
+                continue
+            used.append(each.pk)
+            row = held.get(_key_of(each))
+            if row is not None:
+                notes.extend(_relink(row, each.link, target, user))
+        DetachedLink.objects.filter(pk__in=used).delete()
+        return notes
+
+
+def _detached_from(records, moment):
+    """The links the delete of `moment` cleared that pointed at `records` (DetachedLink), oldest first."""
+    targets = {}
+    for record in records:
+        targets.setdefault(record._meta.label_lower, []).append(str(record.pk))
+    if not targets:
+        return []
+    pointing = models.Q()
+    for label, pks in targets.items():
+        pointing |= models.Q(target_type=label, target_id__in=pks)
+    return list(DetachedLink.objects.filter(pointing, deleted_at=moment).order_by('pk'))
+
+
+def _key_of(kept):
+    """(model, pk) of the record whose link a DetachedLink kept."""
+    from django.apps import apps
+    model = apps.get_model(kept.entity_type)
+    return model, model._meta.pk.to_python(kept.entity_id)
+
+
+def _keys_of(kept):
+    return [_key_of(each) for each in kept]
+
+
+def _relink(row, link, target, user):
+    """Points `link` of `row` (as locked now), which the delete cleared, at `target` again, which the restore brings
+    back, logged as the clearing was: [] when put back, else [why not]. What happened to the record since the delete is
+    kept, never undone (a later change wins): deleted since, or given another value since, it stays so; one its model's
+    rules refuse now (clean, relink_refusals: a unit moved to another site, a withdrawal the loop would change) is left
+    out of it. Each is said."""
+    field = row._meta.get_field(link)
+    words = {'kind': capfirst(row._meta.verbose_name), 'record': row, 'field': str(field.verbose_name).lower(),
+             'target': target}
+    if row.is_deleted:
+        return [_('%(kind)s “%(record)s” is deleted: its %(field)s is not put back.') % words]
+    now = getattr(row, field.attname)
+    if now is not None:
+        if now == target.pk:
+            return []
+        return [_('%(kind)s “%(record)s” keeps its %(field)s “%(now)s”, set after the delete.')
+                % {**words, 'now': getattr(row, link)}]
+    setattr(row, link, target)
+    try:
+        row.clean()
+        reasons = row.relink_refusals(link, target)
+    except ValidationError as error:
+        reasons = error.messages
+    if reasons:
+        setattr(row, link, None)
+        return [_('%(kind)s “%(record)s” is not put back in “%(target)s”: %(reasons)s')
+                % {**words, 'reasons': ' '.join(str(reason) for reason in reasons)}]
+    row.relink(link, target, user)
+    with audit.source_language():
+        audit.record(user, AuditLog.Action.UPDATE, row, {str(capfirst(field.verbose_name)): [None, str(target)]})
+    return []

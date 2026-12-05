@@ -1166,12 +1166,24 @@ msgid "%(kind)s form sections"
 msgstr "Seksjoner i skjemaet: %(kind)s"
 
 #, python-format
+msgid "%(kind)s “%(record)s” is deleted: its %(field)s is not put back."
+msgstr "%(kind)s «%(record)s» er slettet: %(field)s settes ikke tilbake."
+
+#, python-format
+msgid "%(kind)s “%(record)s” is not put back in “%(target)s”: %(reasons)s"
+msgstr "%(kind)s «%(record)s» settes ikke tilbake i «%(target)s»: %(reasons)s"
+
+#, python-format
 msgid ""
 "%(kind)s “%(record)s” is written on its own page only, by the rules of that page: it is not "
 "restored here; enter it again there."
 msgstr ""
 "%(kind)s «%(record)s» skrives bare på sin egen side, etter reglene for den siden: den "
 "gjenopprettes ikke her; registrer den på nytt der."
+
+#, python-format
+msgid "%(kind)s “%(record)s” keeps its %(field)s “%(now)s”, set after the delete."
+msgstr "%(kind)s «%(record)s» beholder %(field)s «%(now)s», satt etter slettingen."
 
 #, python-format
 msgid "%(label)s %(value)s, %(status)s; limits: %(limits)s"
@@ -19545,6 +19557,9 @@ msgstr "Enheter etter type"
 
 msgid "Units counted"
 msgstr "Telte enheter"
+
+msgid "Units in it hold fish: move or harvest them first, or take those units out of the system."
+msgstr "Enheter i det har fisk: flytt eller høst fisken først, eller ta disse enhetene ut av systemet."
 
 #, python-format
 msgid "Units of another production department are in it: %(units)s. Take them out of the system first."

@@ -159,6 +159,13 @@ Differences from the source:
   code but the model names a type of system or looks a system up by its type.
 - Deleting a site deletes its systems, a system the systems nested under it, and a production department
   leaves its systems without one, all through the delete plan.
+- **A system whose units hold fish is not deleted** (behaviour catalogue 2-G9), nor one with a loop nested in it whose
+  units do: its delete takes its units out of it, and its loop point and probes, whose water a unit without a sample of
+  its own reads, out of sight. The confirmation says "Units in it hold fish: move or harvest them first, or take those
+  units out of the system." without naming or counting them (a unit of a confidential experiment is not told about).
+  An empty unit is taken out of it, and **the restore of that delete puts it back in it** (the delete keeps the link,
+  `core.models.DetachedLink`), logged on the unit; a unit changed since (put into another loop, deleted, moved to
+  another site, or one a medicine withdrawal would change) stays as it is, and the restore says so (see Restoring).
 
 ### Facility › Equipment (`/equipment/`)
 
@@ -278,7 +285,8 @@ Differences from the source:
   intensive species (TNK-09, TNK-11); see the bounds table in the bug document.
 - The system is checked on every save, against the department's site and, when the system has one, its
   production department; a system cannot move to another production department while units of another
-  are in it; deleting a system takes its units out of it, logged.
+  are in it; deleting a system takes its units out of it, logged, never while one holds fish, and its restore
+  puts them back (Facility › Systems).
 - Water type is required and has no default (the source defaulted to saltwater in one place and
   freshwater in another).
 - The water origin is optional (cross review F3, farm 0041, `chk_tanks_water_origin`): sea water or diluted sea water,
@@ -7762,7 +7770,13 @@ server error.
 moment, so a restore brings back the record and what that delete took along (a site's production departments,
 systems and equipment, a draft experiment's design, a recurring task's planned tasks: F-029, F-067), parents first,
 each checked like a new one, all of it or nothing, one activity-log row each. A record deleted on its own before
-stays deleted, and a link the delete cleared (`SET_NULL`) stays cleared: what it pointed at is not kept (F-036). The
+stays deleted, and a link the delete cleared (`SET_NULL`) stays cleared: what it pointed at is not kept (F-036), but
+for the links their model names (`AuditedModel.relinked_on_restore`; today a unit's system, behaviour catalogue 2-G9).
+The delete keeps those (`core.models.DetachedLink`: the record, the link, what it pointed at, the delete's moment) and
+the restore of that delete puts each back, logged on the record as the clearing was, and removes the row. What happened
+to the record since is kept, never undone: one deleted since, given another value since, or refused by its model's rules
+now (`clean`, `relink_refusals`: a unit moved to another site, a medicine withdrawal its loop would change) stays as it
+is, and `restore` returns why, in the reader's language, which the admin's action shows as a warning. The
 record is locked, so two restores take turns, and a code taken by a record committed meanwhile is refused with its
 reason, not a server error (F-003). The records a delete takes along were read for the plan, not locked, so it
 writes only their deletion's columns, counting the version up in the database (`AuditedModel.mark_deleted`,

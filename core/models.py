@@ -76,6 +76,10 @@ class AuditedModel(models.Model):
     # (their link is DO_NOTHING, core.softdelete): where they are while it is deleted.
     kept_note = _('They stay as they are, out of sight while this is deleted, and come back when it is restored.')
 
+    # The links of this model (SET_NULL) that a delete clears and the restore of that delete puts back (core.softdelete,
+    # DetachedLink: a unit's system, behaviour catalogue 2-G9). Every other cleared link stays cleared (F-036).
+    relinked_on_restore = ()
+
     class Meta:
         abstract = True
 
@@ -100,6 +104,11 @@ class AuditedModel(models.Model):
         mark_deleted, only the link's columns)."""
         self._write(user, **{link: None})
 
+    def relink(self, link, target, user):
+        """Points the link a delete cleared at `target` again, which a restore brings back (core.softdelete.restore);
+        written like detach."""
+        self._write(user, **{link: target})
+
     def _write(self, user, **values):
         values.update(updated_by=user, updated_at=timezone.now())
         type(self).all_objects.filter(pk=self.pk).update(version=models.F('version') + 1, **values)
@@ -109,6 +118,11 @@ class AuditedModel(models.Model):
 
     def delete_blockers(self):
         """Reasons this record cannot be deleted now (e.g. fish still in a tank); none by default."""
+        return []
+
+    def relink_refusals(self, link, target):
+        """Why `link`, which a delete cleared, cannot point at `target` again when a restore brings `target` back, beyond
+        the model's own rules (clean): none by default (a unit's loop asks the medicine withdrawals)."""
         return []
 
     @classmethod
@@ -560,6 +574,26 @@ class EntryKey(models.Model):
         entity_id = (cls.objects.filter(key=key, entity_type=model._meta.label_lower)
                      .values_list('entity_id', flat=True).first())
         return None if entity_id is None else model._base_manager.filter(pk=entity_id).first()
+
+
+class DetachedLink(models.Model):
+    """A link a delete cleared on a record that stays (SET_NULL, core.softdelete.execute), kept so that the restore of
+    that delete puts it back (core.softdelete.restore; behaviour catalogue 2-G9: a system's units had to be put back into
+    it by hand, one by one): the record (its model, as app_label.model_name, and its id), the link, what it pointed at,
+    and the delete's moment, by which the restore finds it. Only the links their model names are kept
+    (AuditedModel.relinked_on_restore). Written by the delete and removed by the restore that reads it, each in its own
+    transaction; a row about a confidential record is hidden with it (core.sealing ABOUT)."""
+
+    entity_type = models.CharField(max_length=100)          # the record whose link was cleared
+    entity_id = models.CharField(max_length=64)
+    link = models.CharField(max_length=100)                 # the link's field name
+    target_type = models.CharField(max_length=100)          # what it pointed at, as app_label.model_name
+    target_id = models.CharField(max_length=64)
+    deleted_at = models.DateTimeField()                     # the delete's moment: the target's deleted_at
+
+    class Meta:
+        db_table = 'core_detached_links'
+        indexes = [models.Index(fields=['target_type', 'target_id', 'deleted_at'], name='detached_links_target_idx')]
 
 
 class Rev(models.Model):

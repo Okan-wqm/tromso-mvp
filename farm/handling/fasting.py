@@ -266,7 +266,9 @@ def start_of_fast(unit, day, requirement, water=None, batch_id=None, since=None)
     candidates, accrual = [], None
     if requirement.hours:
         # the hours are real ones before the start of the handling's day (core.elapsed), on the site's clock
-        candidates.append(elapsed.shifted(start_of(day, unit), -timedelta(hours=requirement.hours)))
+        begin = start_of(day, unit)
+        begin -= timedelta(hours=requirement.hours)
+        candidates.append(begin)
     if requirement.degree_days:
         # Back to `since` (the batch's first day on the farm), never further: reached, or the fast starts on that day.
         first = max(since or water.began(batch_id), water.began(batch_id))

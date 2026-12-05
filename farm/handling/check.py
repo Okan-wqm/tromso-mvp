@@ -567,7 +567,8 @@ def stop_of(unit, start, fed):
     starts = start.starts_at
     if starts is None:
         return None, None
-    if elapsed.between(start_of(starts.date(), unit), starts) == timedelta(0) and fed.record.date < starts.date():
+    first, day = start_of(starts.date(), unit), starts.date()
+    if starts - first == timedelta(0) and fed.record.date < day:
         return starts.date() - DAY, None
     return None, starts
 

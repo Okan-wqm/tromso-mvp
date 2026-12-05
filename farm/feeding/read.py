@@ -390,7 +390,7 @@ def fed_moment(record):
     if record.time is None:
         return start_of(record.date + timedelta(days=1), record.unit)
     wall = datetime.combine(record.date, record.time, tzinfo=zone_of(record.unit.production_department.site))
-    return max((wall.replace(fold=0), wall.replace(fold=1)), key=lambda moment: moment.astimezone(UTC))
+    return max((wall.replace(fold=0), wall.replace(fold=1)), key=lambda moment: moment - start_of(record.date, record.unit))
 
 
 @dataclass(frozen=True)

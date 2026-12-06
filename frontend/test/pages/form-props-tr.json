@@ -12327,7 +12327,7 @@
     "blocks": [
      {
       "kind": "help",
-      "text": "Son tedavi gününden sonraki bekleme süresi, KÜB’de yazdığı gibi: balık türü başına gün-derece (døgngrader) ve gün, biri ya da ikisi; kendi satırı olmayan her balık türü için balık türünü boş bırakın. KÜB ikisini de veriyorsa ikisini de girin: daha geç biten geçerlidir. 0 hiçbiri demektir. Güvenlik payı sizin kendi payınızdır, KÜB değerinin üstüne eklenir: kullanılan değer yukarı yuvarlanır, örn. 150 gün-derece ve %20 pay 180 eder. Balık türü için satırı olmayan (ve her tür için satırı da olmayan) balıklar bitişi bilinmeyen bir bekleme süresinde tutulur. Balık türü başına tek satır, en fazla 50. İlaç ayrıntılarından ayrı kaydedilir."
+      "text": "Son tedavi gününden sonraki bekleme süresi, KÜB’de yazdığı gibi: balık türü başına gün-derece (døgngrader) ve gün, biri ya da ikisi; kendi satırı olmayan her balık türü için balık türünü boş bırakın. KÜB ikisini de veriyorsa ikisini de girin: daha geç biten geçerlidir. 0 hiçbiri demektir. Güvenlik payı sizin kendi payınızdır, KÜB değerinin üstüne eklenir: kullanılan değer yukarı yuvarlanır, örn. 150 gün-derece ve %20 pay 180 eder. Balık türü için satırı olmayan (ve her tür için satırı da olmayan) balıklar bitişi bilinmeyen bir bekleme süresinde tutulur: tedavinin son gününden sonra en çok Platform ayarları’nda belirlenen gün sayısı kadar (değiştirilmediyse 180); sonra serbest kalır. Balık türü başına tek satır, en fazla 50. İlaç ayrıntılarından ayrı kaydedilir."
      },
      {
       "kind": "rows",

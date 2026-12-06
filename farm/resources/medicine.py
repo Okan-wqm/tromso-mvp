@@ -26,8 +26,9 @@ class MedicineWithdrawalList(RowList):
                   'or both, per species; leave the species empty for every species without a row of its own. Give both '
                   'when the SPC gives both: the later end wins. 0 means none. The safety margin is your own, on top of the '
                   'SPC’s value: the value used is rounded up, e.g. 150 degree-days and 20 %% is 180. Fish of a species with '
-                  'no row (and no row for every species) are held with an unknown end. One row per species, at most 50. '
-                  'They are saved separately from the medicine details.')
+                  'no row (and no row for every species) are held with an unknown end, for at most the days set in Platform '
+                  'settings (180 unless changed) after the course’s last day; then they are free. One row per species, '
+                  'at most 50. They are saved separately from the medicine details.')
     empty_text = _('No withdrawal yet. Use “Add species” to add a row.')
     add_label, save_label = _('Add species'), _('Save withdrawal')
     pending_text = _('The withdrawal can be added once the medicine is created.')
@@ -118,7 +119,9 @@ class MedicineResource(Resource):
             lines = withdrawal.rule_lines(medicine)
             if not lines:
                 return L.cell(_('Not recorded'),
-                              sub=[_('A treatment with it holds the fish with an unknown end until a withdrawal is added.')])
+                              sub=[_('A treatment with it holds the fish with an unknown end, for at most the days set in '
+                                     'Platform settings (180 unless changed) after its last day; then they are free. Add '
+                                     'the withdrawal before then.')])
             several = len(medicine.withdrawals.all()) > 1
             return L.cell('; '.join(f'{who}: {rule.text()}' if several else rule.text() for who, rule in lines),
                           sub=[rule.row.note for _who, rule in lines])
@@ -127,7 +130,8 @@ class MedicineResource(Resource):
             'The withdrawal is the product’s, as its SPC states it per species, in degree-days, days or both, with your own '
             'safety margin on top; nothing is filled in for you. A treatment counts it from its last day, on the water '
             'temperature of the fish’s units (Operations › Treatments). Fish of a species with no withdrawal recorded are '
-            'held with an unknown end.'))]
+            'held with an unknown end, for at most the days set in Platform settings (180 unless changed) after the '
+            'course’s last day; then they are free.'))]
         return {
             'columns': [L.column('medicine', _('Medicine')), L.column('kind', _('Kind')),
                         L.column('substance', _('Active substance')), L.column('strength', _('Strength')),

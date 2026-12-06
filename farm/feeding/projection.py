@@ -264,41 +264,46 @@ class UnitDay:
         return HUNDRED * (self.fed_kg - calculated) / calculated if calculated else None
 
 
-def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None):
+def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None, grown_of=None):
     """Credits a batch's feeding of one day to its track, in the day's order, and returns the ShareDay. `parts`:
-    [(feeding, kg of it this batch got)]; `basis_of(weight)`: the ration.Basis at an estimated average; `now`: the
-    moment the day is read at (ShareDay.stopped)."""
+    [(feeding, kg of it this batch got)]; `basis_of(weight)`: the ration.Basis at an estimated average, the day as
+    asked (a fast's ration and meals: the board's); `grown_of(weight)`: the day without its fast, which the feed is
+    credited by (None: the same day, no fast reaches it). A fast never changes what the fish grew from what they ate:
+    whether a plan is open, done, cancelled, moved or entered late, the estimate is the same (the coordinator's decision
+    after review 4 of core-fixes-2, M1). `now`: the moment the day is read at (ShareDay.stopped)."""
     start_g = track.grams / fish
     start = basis_of(start_g)
     result = ShareDay(None, fish, measured_g, last_weighed, start_g, start_g, track.measured_on, 0, start, start,
                       track.grams, now=now)
+    portions, meals_counted = ZERO, 0     # the meals of the day without its fast, which the credit is capped by
     for feeding, part in parts:
         basis = basis_of(track.grams / fish)
+        grown = grown_of(track.grams / fish) if grown_of is not None else basis
         result.fed_kg += part
-        if basis.fcr is None:
-            if not basis.cleaner_fish:      # cleaner fish without a table of their own are not modelled: no gap
+        if grown.fcr is None:
+            if not grown.cleaner_fish:      # cleaner fish without a table of their own are not modelled: no gap
                 track.blind_days.add(day)
             continue
         credit = part
-        if basis.fed_after_stop(day, feeding.order[1] if feeding.order and not feeding.order[0] else None):
-            # Given during a fast (a day it covers whole, or its first after its start): the ration is 0 then, so all of
-            # it is over the ration, credited by the one over-ration rule (Q4: never growth at a measured or a profile's
-            # temperature; the coordinator's decision, round 4 of core-fixes-2, L3). No meal of the day's ration either.
-            credit = ZERO if basis.caps_over_ration else part
-        elif basis.has_ration:
-            ration, meals = basis.ration_kg(track.grams / 1000), basis.meals
-            planned = result.portions_kg + max(0, meals - result.meals) * ration / meals
+        if grown.has_ration:
+            ration, meals = grown.ration_kg(track.grams / 1000), grown.meals
+            planned = portions + max(0, meals - meals_counted) * ration / meals
             # Q4: never growth above the ration, where the ration caps it (measured or a profile's temperature)
-            credit = min(part, max(ZERO, planned - result.credited_kg)) if basis.caps_growth else part
+            credit = min(part, max(ZERO, planned - result.credited_kg)) if grown.caps_growth else part
+            taken = min(feeding.meals or 1, max(0, meals - meals_counted))
+            portions += taken * ration / meals
+            meals_counted += taken
+        if basis.has_ration:              # the board's meals and portions: the day as asked, a fast's share included
+            ration, meals = basis.ration_kg(track.grams / 1000), basis.meals
             taken = min(feeding.meals or 1, max(0, meals - result.meals))
             result.portions_kg += taken * ration / meals
             result.meals += taken
         result.credited_kg += credit
-        track.grams += growth.step(credit * 1000, basis.fcr, basis.uneaten_pct).growth
+        track.grams += growth.step(credit * 1000, grown.fcr, grown.uneaten_pct).growth
         track.feed_kg += part
         # what the feed given was expected to grow: Σ feed ÷ this is the interval's expected FCR on feed given (the
         # economic one), which is what a weighing's realised FCR, also on feed given, is compared with
-        track.feed_per_fcr += growth.step(part, basis.fcr, basis.uneaten_pct).growth
+        track.feed_per_fcr += growth.step(part, grown.fcr, grown.uneaten_pct).growth
     result.grams = track.grams
     result.fed_since_kg = track.feed_kg
     result.end_g = track.grams / fish
@@ -391,9 +396,13 @@ class Projector:
                      if batch_id in split.get(feeding.id, {})]
             if not parts and not asked:
                 continue
+            # a day a fast reaches credits its feed as without the fast (`feed`): that basis too, only then
+            fasted = self.policy.fasting is not None and self.policy.fasting(unit_id, day) is not None
             share_day = feed(self.tracks[(unit_id, batch_id)], share.count, share.avg_weight_g, share.last_weighed,
                              day, parts, lambda weight, batch_id=batch_id: self.policy.basis(unit_id, batch_id, day,
-                                                                                             weight, beside), self.now)
+                                                                                             weight, beside), self.now,
+                             (lambda weight, batch_id=batch_id: self.policy.basis(unit_id, batch_id, day, weight, beside,
+                                                                                  fasts=False)) if fasted else None)
             share_day.batch_id = batch_id
             found.append(share_day)
         if asked:

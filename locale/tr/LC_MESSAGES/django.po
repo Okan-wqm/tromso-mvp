@@ -18929,6 +18929,14 @@ msgstr "Bu deney bu arada silindi."
 
 #, python-format
 msgid ""
+"This feeding is after the fast began (%(start)s): the fast before %(date)s now counts from the "
+"last feeding, and the rule asks for %(asks)s."
+msgstr ""
+"Bu yemleme aç bırakma başladıktan sonra (%(start)s): %(date)s öncesindeki aç bırakma artık son "
+"yemlemeden itibaren sayılır, kural %(asks)s istiyor."
+
+#, python-format
+msgid ""
 "This feeding is after the fast began (%(start)s): the fish fast %(hours)s before %(date)s, and "
 "the rule asks for %(asks)s."
 msgstr ""

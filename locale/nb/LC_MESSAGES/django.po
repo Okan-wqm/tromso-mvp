@@ -18874,6 +18874,14 @@ msgstr "Dette forsøket ble slettet i mellomtiden."
 
 #, python-format
 msgid ""
+"This feeding is after the fast began (%(start)s): the fast before %(date)s now counts from the "
+"last feeding, and the rule asks for %(asks)s."
+msgstr ""
+"Denne fôringen er etter at sultingen begynte (%(start)s): sultingen før %(date)s regnes nå fra "
+"siste fôring, og regelen krever %(asks)s."
+
+#, python-format
+msgid ""
 "This feeding is after the fast began (%(start)s): the fish fast %(hours)s before %(date)s, and "
 "the rule asks for %(asks)s."
 msgstr ""

@@ -3539,7 +3539,9 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
   unit's, cleaner fish's too: a line of cleaner fish without a feeding table of their own beside production fish has
   no ration worked out and does not repeat the fast, which the production fish's lines of the same unit and the
   feeding dialog (the unit's, whoever is fed) say; cleaner fish alone in a unit are its production fish and say it on
-  their own line, and cleaner fish with a table of their own as any batch. The feeding dialog
+  their own line, and cleaner fish with a table of their own as any batch. The fast is counted from the production
+  fish's feedings (`last_fed_of`, the handling check's, D-1): a feeding of the cleaner fish needs no time on a first day
+  and never says the fast is short. The feeding dialog
   says "… (72 h). Feed until 23:00." on that day, without the fasting day's "A feeding can still be recorded." until
   the fast starts, and a feeding of that day needs its time, the last meal's ("Record the time of the last meal:
   feeding must stop at 23:00."): the feeding service's rule (`services.record_feeding`, `fasting.time_needed`), so every
@@ -3548,12 +3550,16 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
   of four meals timed at its first read a fast longer than it was (review 3, F1). A time the clocks show twice is said
   with its offset: "Feed until 02:00 (UTC+01:00)" on the night they go back (`fasting.shown_clock`, by
   `core.dates.on_clock`). A feeding after the fast began is recorded (a late, real entry must be) and says how short the
-  fast now is: "This feeding is after the fast began (02.12.2026 12:00): the fish fast 35.5 h before 04.12.2026, and
-  the rule asks for 36 h." (`fasting.fast_broken`). **Feed given during a fast** (a day it covers whole, or its first
-  day after its start, a feeding without a time counting from the end of its day) is over the ration, which is 0 then,
-  and is credited by the one over-ration rule (Q4, `Basis.caps_over_ration`): never growth where the day's temperature
-  is measured or a profile's, growth at a stand-in (`Basis.fed_after_stop`, `projection.feed`; the coordinator's
-  decision, round 4 of core-fixes-2). The last feeding is the latest in real time (`last_fed_of`). **When feeding must stop** for a handling on day D is one function
+  fast now is, from the fish's last feeding whichever was entered last: "This feeding is after the fast began
+  (02.12.2026 12:00): the fish fast 35.5 h before 04.12.2026, and the rule asks for 36 h." (`fasting.fast_broken`); a
+  rule in degree-days says the rule alone ("… the fast before 04.12.2026 now counts from the last feeding, and the rule
+  asks for 20 degree-days."). **Feed given during a fast grows the fish as on that day without it** (the coordinator's
+  decision after review 4 of core-fixes-2): the fast stops the ration and the board's meals, never what the fish grew
+  from what they ate, so the estimate, the weighing dialog's, the plan from today and the monthly biomass report's
+  projected figure never depend on whether a plan is open, done, cancelled, moved or entered late
+  (`projection.feed` credits by the day's basis without its fast, `Policy.basis(fasts=False)`; Q4's cap at the day's
+  ration where it is read at a measured or a profile's temperature, as on any day). The last feeding is the latest in
+  real time (`last_fed_of`). **When feeding must stop** for a handling on day D is one function
   (`fasting.start_of_fast`, which the board, the plan rows and the earliest harvest date ask): by hours, the start of D
   less the hours, real ones (when the hours span the night the clocks go forward, a fast of 48 h before D starts at
   23:00 on the evening of D − 3, an hour before the wall clock's start, and that day is fed until 23:00); by degree-days, found **backwards from D**: the day s such that the full days s to D − 1 add up to the
@@ -3568,8 +3574,9 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
   in cold water have not purged), 31 days for a rule in hours alone (720 h ÷ 24 + 1, derived from the longest rule
   allowed, `fasting.LOOKBACK_DAYS`). The day a fast is complete, for the earliest harvest date, is asked of the same
   walk, forward (`fasting.complete_on`: one search, no day-by-day trial, no 60-day give-up). It says what it projected, "(72 h and 60 degree-days)", and how
-  many days came from each source. The band stays, so a feeding recorded anyway is still credited at its
-  expected FCR; the production plan's forecast skips the same days and feeds a fast's first day its share. Cancelling
+  many days came from each source. A feeding recorded anyway is credited as on that day without the fast (its band's
+  expected FCR, Q4's cap at the day's ration); the production plan's forecast skips the same days and feeds a fast's
+  first day its share. Cancelling
   the plan gives the ration back. The feeding dialog says so on such a day ("A feeding can still be recorded").
 - *The earliest suitable harvest date* (`check.earliest`, on a harvest's dialog and the drawer's Harvest and handling
   section, and on each harvest plan item and production plan row): the **later of the end of the batch's medicine

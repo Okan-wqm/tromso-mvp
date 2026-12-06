@@ -33,14 +33,11 @@ The feed (its pellet) and the meals a day are the band's own: they change in ste
 temperature columns because a step makes the ration jump by 15–20 % when a reading crosses a column by 0.1 °C, and
 between two bands (when the rule is smooth) for the same reason at a band's edge."""
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
 from decimal import Decimal
 from functools import cached_property
 
 from django.utils.translation import gettext as _
 
-from core import elapsed
-from core.dates import on_clock_or_later
 
 from farm.templatetags.stock import grams, number
 
@@ -290,28 +287,7 @@ class Basis:
         """Whether feed above this ration is never growth (Q4): a ration read at a measured temperature or a temperature
         profile's; one read at a stand-in (the species' optimum, the default setting) caps nothing (the owner,
         2026-12-01)."""
-        return self.has_ration and self.caps_over_ration
-
-    @property
-    def caps_over_ration(self):
-        """The one over-ration rule (Q4, the owner 2026-12-01) by the day's temperature alone: feed over the ration is
-        never growth where the temperature is measured or a profile's, and counts at a stand-in or with none. It is also
-        the rule of feed given during a fast, whose ration is 0 (`fed_after_stop`; the coordinator's decision, round 4 of
-        core-fixes-2, L3)."""
-        return self.temperature is not None and not isinstance(self.temperature, StandIn)
-
-    def fed_after_stop(self, day, clock):
-        """Whether feed given on `day` at `clock` (a time on the site's clock; None: none recorded, counted from the end
-        of the day) was given during a fast, when the day's ration is 0: on a day a fast covers whole, and on its first
-        day after its start (`until`; a feeding at the start itself is the last allowed)."""
-        if self.missing == FASTING:
-            return True
-        if self.until is None:
-            return False
-        if clock is None:
-            return True
-        moment = on_clock_or_later(datetime.combine(day, clock), self.until.tzinfo)
-        return elapsed.between(self.until, moment) > timedelta(0)
+        return self.has_ration and not isinstance(self.temperature, StandIn)
 
     @property
     def measured_temperature(self):
@@ -514,7 +490,7 @@ class Policy:
             return ProfileGap(found.profile if found is not None else row.profile)
         return PlannedTemperature(value, found.profile)
 
-    def basis(self, unit_id, batch_id, day, weight_g, beside=False, temperature=READ):
+    def basis(self, unit_id, batch_id, day, weight_g, beside=False, temperature=READ, fasts=True):
         """The Basis of the batch's ration in the unit on `day`, for fish of `weight_g` on average. `beside`: the unit
         holds production fish that day, so cleaner fish there are cleaning them (D-1); cleaner fish without production
         fish (a hatchery tank of lumpfish) are that unit's production fish, and a missing table is a gap. `temperature`: the
@@ -522,10 +498,11 @@ class Policy:
         unit's measured temperature, else the profile in force at the fish's weight; with neither (or None given), the
         batch's stand-in (the owner, 2026-12-01). The fast of the day, if one reaches it, is on every basis but cleaner
         fish's without a table of their own, whatever stops the ration: the fast is said whatever the ration's state
-        (review 3 of core-fixes-2, F2; projection, read.meal_lines)."""
+        (review 3 of core-fixes-2, F2; projection, read.meal_lines). `fasts` False: the day as it is without a fast,
+        which is what the walk credits feed by (projection.feed: growth never depends on a plan's state)."""
         # The fast a planned harvest or transport asks of the day: on a day it covers whole, no ration; on its first day,
         # when it starts inside it, the share of the day before its start (the owner, 2026-12-06).
-        fast = self.fasting(unit_id, day) if self.fasting is not None else None
+        fast = self.fasting(unit_id, day) if self.fasting is not None and fasts else None
         until = fast.feeds_until(day) if fast is not None else None
         fasted = {'fast': fast} if until is None else {'fast': fast, 'until': until, 'share': fast.fed_share(day)}
         assignment, skipped = self.resolve(unit_id, batch_id, day)
@@ -547,8 +524,8 @@ class Policy:
             # a profile in force without points is no profile (REVIEW-4 P4-6): the stand-in, the profile named
             planned = self.planned_temperature(unit_id, batch_id, day, weight_g)
             temperature = replace(self.stand_in(batch_id), gap=planned.profile if isinstance(planned, ProfileGap) else None)
-        # A fasting day before a planned harvest or transport has no ration; the band stays, so a feeding given
-        # anyway is still credited at the band's expected FCR, and the water's temperature stays on the line
+        # A fasting day before a planned harvest or transport has no ration; a feeding given anyway grows the fish as
+        # on that day without the fast (the walk asks `fasts=False`), and the water's temperature stays on the line
         # (the board's Water column reads it from here: a fasting unit still has water to watch). The first day of a
         # fast that starts inside it is fed until then, its ration the share of the day before it (the owner,
         # 2026-12-06); whether that moment has passed is the board's (projection.ShareDay.stopped), never the day's.

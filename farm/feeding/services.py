@@ -5,7 +5,8 @@ dates (farm/stock/dates.py), the form's token, and one void for every daily reco
 (farm.stock.services.voided).
 
 A failure raises ValidationError (a dict of field to message: 'unit', 'date', 'feed', 'feeder', 'target',
-'amount_kg', 'meals', 'high_rate_ack', 'reason' or NON_FIELD_ERRORS) and nothing is written."""
+'amount_kg', 'meals', 'time' (a fast's first day needs the last meal's time), 'high_rate_ack', 'reason' or
+NON_FIELD_ERRORS) and nothing is written."""
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -57,8 +58,6 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
         if unit.is_deleted:
             raise ValidationError({'unit': _('%(unit)s is deleted.') % {'unit': unit.code}})
         check_date(day, [unit])
-        if time is None and (needed := fasting.time_needed(unit, day)) is not None:
-            raise ValidationError({'time': needed})
         feed = Feed.all_objects.get(pk=feed.pk)
         if feed.is_deleted or feed.status != Feed.Status.ACTIVE:
             raise ValidationError({'feed': _('%(feed)s is %(status)s: a new feeding takes an active feed.') % {
@@ -69,6 +68,9 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
                     else _('%(unit)s holds no fish on %(date)s.'))
             raise ValidationError({'target' if read.book_on(unit, day).has_fish else 'date': text % {
                 'unit': unit.code, 'date': shown_date(day)}})
+        # the first day of a fast needs the last meal's time, after the fish and the feed are known (review 4, N6)
+        if time is None and (needed := fasting.time_needed(unit, day, target)) is not None:
+            raise ValidationError({'time': needed})
         record = FeedingRecord(unit=unit, date=day, time=time, feed=feed, target=target, amount_kg=amount_kg,
                                meals=meals, feeder=feeder, notes=notes, created_by=user, updated_by=user)
         record.full_clean()

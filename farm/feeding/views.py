@@ -383,11 +383,12 @@ def record_feeding(request, pk):
                         '%(feed)s is not listed as suitable for %(species)s at %(weight)s (Reference data › Feeds).')
                         % {'feed': record.feed, 'species': form.species_for[record.target],
                            'weight': grams(stock.of(record.target).avg_weight_g)})
-                moment = read.fed_moment(record)
-                broken = fast_broken(unit, record.date, moment)
+                # Fed after a planned fast began: recorded (a late, real entry must be), and how short it now is, from
+                # the fish's last feeding; a cleaner fish's feeding is not theirs (the handling check's rule, D-1)
+                broken = (fast_broken(unit, record.date, read.fed_moment(record))
+                          if record.target == FeedTarget.PRODUCTION else None)
                 if broken is not None:
-                    # Fed after a planned fast began: recorded (a late, real entry must be), and how short it now is.
-                    messages.warning(request, broken.broken_text(moment))
+                    messages.warning(request, broken.broken_text(read.last_fed_at(unit, broken.on).moment))
                 if record.feed.feed_type == Feed.Type.MEDICATED and not health_withdrawal.covered(record):
                     # Medicated feed holds the fish with an unknown withdrawal until its treatment is recorded.
                     messages.warning(request, _('No in-feed treatment covers this day: record it under Health › '

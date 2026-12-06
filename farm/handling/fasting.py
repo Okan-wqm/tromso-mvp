@@ -362,14 +362,19 @@ class Fast:
         return (Decimal(elapsed.between(begins, until).total_seconds())
                 / Decimal(elapsed.between(begins, start_of(day + DAY, self.item.unit)).total_seconds()))
 
-    def broken_text(self, moment):
-        """What a feeding at `moment`, after the fast began, leaves of it: This feeding is after the fast began
-        (02.12.2026 12:00): the fish fast 35.5 h before 04.12.2026, and the rule asks for 36 h."""
+    def broken_text(self, last):
+        """What a feeding after the fast began leaves of it, from the fish's LAST feeding (`last`, its moment:
+        farm.feeding.read.last_fed_at, whichever was entered last; review 4 of core-fixes-2, L1): This feeding is after the
+        fast began (02.12.2026 12:00): the fish fast 35.5 h before 04.12.2026, and the rule asks for 36 h. A rule that asks
+        degree-days says the rule alone (they are not hours): … the fast before 04.12.2026 now counts from the last
+        feeding, and the rule asks for 20 degree-days."""
+        params = {'start': shown_moment(self.starts_at, self.item.unit),
+                  'date': formats.date_format(self.on, 'DATE_FORMAT'), 'asks': self.requirement.text()}
+        if self.requirement.degree_days:
+            return _('This feeding is after the fast began (%(start)s): the fast before %(date)s now counts from the '
+                     'last feeding, and the rule asks for %(asks)s.') % params
         return _('This feeding is after the fast began (%(start)s): the fish fast %(hours)s before %(date)s, and the '
-                 'rule asks for %(asks)s.') % {
-            'start': shown_moment(self.starts_at, self.item.unit),
-            'hours': hours_text(hours_since(self.item.unit, self.on, moment)),
-            'date': formats.date_format(self.on, 'DATE_FORMAT'), 'asks': self.requirement.text()}
+                 'rule asks for %(asks)s.') % {**params, 'hours': hours_text(hours_since(self.item.unit, self.on, last))}
 
     def why(self, day=None):
         """Fasting before the harvest of 15 Nov 2026: from 12 Nov 2026, 00:00 (72 h). Of `day`, the fast's first day when
@@ -408,10 +413,13 @@ def feed_until_text(until, unit):
     return _('Feed until %(time)s') % {'time': shown_clock(until, unit)}
 
 
-def time_needed(unit, day):
+def time_needed(unit, day, target='production'):
     """The refusal of a feeding of `unit` on `day` without a time, when `day` is the first day of a fast that starts
     inside it: the fast is counted from the last meal's time (the owner's decision of 2026-12-06; the feeding service's
-    rule, every way in); None otherwise."""
+    rule, every way in); None otherwise, and for a feeding of the cleaner fish (`target`), which the fast is not counted
+    from (farm.feeding.read.last_fed_of reads the production fish's; review 4 of core-fixes-2, L1)."""
+    if target != 'production':
+        return None
     stops = feeding_stops(unit, day)
     if stops is None:
         return None

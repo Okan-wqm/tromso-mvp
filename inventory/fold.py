@@ -15,9 +15,10 @@ Each day, in this order:
 4. counts: a count sets every bucket of its location to the quantity counted (0 for what it does not
    list) at the end of the day; its variance is the counted quantity less the book just before it
    (owner decision Q-S7);
-5. what was entered after a count, dated its day (5-G3): its lines in the order entered, arrivals then
-   departures, from what was counted. A count is the end of its day for what was entered before it, and
-   a day with several counts is cut at each. Folded before the count, a transfer out entered after it was
+5. what was entered after a count, dated its day (5-G3): the lines of its location in the order entered,
+   arrivals then departures, from what was counted. A count is the end of its day for what was entered
+   before it in its location; each location is cut at its own counts only, so a count of the silo moves
+   no line of the store (`_stages`). Folded before the count, a transfer out entered after it was
    undone at its source by the count and kept at its destination (kilos that do not exist, the variance
    read the other way), and a lot the count found could not leave until the next day. Feeding names no
    time of day: it is drawn before the day's counts.
@@ -28,7 +29,7 @@ never take a bucket below 0, on its day or later. And feeding draws only what no
 same bucket needs: its draw from a bucket is at most the lowest physical balance from that day up to the
 bucket's next count, less what feeding drew before. The book therefore never goes below 0 and a recorded
 departure never turns wrong because of a feeding (the source refused the feeding instead, STR-01)."""
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
@@ -134,16 +135,22 @@ def _ordered(lines):
     return sorted(lines, key=lambda line: (line.op.day, line.op.seq, line.id))
 
 
-def _stretches(moves, day_counts):
-    """[(lines, count or None)]: a day's moves cut at each of its counts in the order entered, each stretch
-    arrivals first, then departures; the last stretch (after the last count) has no count."""
-    found, moves = [], list(moves)
-    for op in [*day_counts, None]:
-        stretch = [line for line in moves if op is None or line.op.seq < op.seq]
-        moves = moves[len(stretch):]
-        found.append(([line for line in stretch if line.kind in ARRIVALS]
-                      + [line for line in stretch if line.kind in DEPARTURES], op))
-    return found
+def _stages(moves, day_counts):
+    """[(lines, counts)]: a day's moves and counts (each in the order entered), each location cut at its own
+    counts only: stage n holds every line entered after n counts of its location that day, arrivals first
+    and then departures, followed by the counts that are the (n + 1)th of their location. A count of the
+    silo moves no line of the store (a departure entered before it stays covered by an arrival entered
+    after it, as on any day); with no count the day is one stage, as before."""
+    entered = defaultdict(list)                  # location -> the order of entry of its counts that day
+    for op in day_counts:
+        entered[op.location].append(op.seq)
+    stages = defaultdict(lambda: ([], []))
+    for line in moves:
+        stages[bisect_left(entered[line.location], line.op.seq)][0].append(line)
+    for op in day_counts:
+        stages[entered[op.location].index(op.seq)][1].append(op)
+    return [([line for line in lines if line.kind in ARRIVALS] + [line for line in lines if line.kind in DEPARTURES],
+             counts) for lines, counts in (stages[n] for n in sorted(stages))]
 
 
 def _physical(lines, counts):
@@ -162,27 +169,26 @@ def _physical(lines, counts):
     segments = defaultdict(lambda: [_Segment()])
     resets, shortfall = [], None
     for day in sorted(days):
-        for stretch, op in _stretches(*days[day]):
-            for line in stretch:
+        for stage, stage_counts in _stages(*days[day]):
+            for line in stage:
                 bucket = (line.location, line.lot)
                 before = balance[bucket]
                 balance[bucket] = before + line.quantity
                 if shortfall is None and balance[bucket] < 0:
                     shortfall = Shortfall(line, max(before, ZERO))
                 segments[bucket][-1].point(day, balance[bucket])
-            if op is None:
-                continue
-            found = counted.get(op.id, {})
-            here = {bucket for bucket in segments if bucket[0] == op.location} | set(found)
-            for bucket in sorted(here, key=str):
-                segment = segments[bucket][-1]
-                resets.append((op, bucket, len(segments[bucket]) - 1, balance[bucket], found.get(bucket, ZERO)))
-                balance[bucket] = found.get(bucket, ZERO)
-                fresh = _Segment(after=day)
-                fresh.point(day, balance[bucket])
-                segments[bucket].append(fresh)
-                if not segment.days:
-                    segment.point(day, ZERO)
+            for op in stage_counts:
+                found = counted.get(op.id, {})
+                here = {bucket for bucket in segments if bucket[0] == op.location} | set(found)
+                for bucket in sorted(here, key=str):
+                    segment = segments[bucket][-1]
+                    resets.append((op, bucket, len(segments[bucket]) - 1, balance[bucket], found.get(bucket, ZERO)))
+                    balance[bucket] = found.get(bucket, ZERO)
+                    fresh = _Segment(after=day)
+                    fresh.point(day, balance[bucket])
+                    segments[bucket].append(fresh)
+                    if not segment.days:
+                        segment.point(day, ZERO)
     for chain in segments.values():
         for segment in chain:
             segment.close()

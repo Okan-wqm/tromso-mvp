@@ -434,8 +434,10 @@ html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .
 
 /* ---- the cards that flow (Simple, Detailed, Operator view) on the desk page, as the design's grid draws them: columns
    of at least the design's width by the screen's mode, as the design's: 330 px, 380 px on the Detailed screen (the
-   band's data-mode, the new look's; a card flipped to Detailed keeps the screen's columns: REVIEW-1 M5), on a board of
-   the automatic width (a board's compact and comfortable widths are its own);
+   band's data-mode, the new look's: the mode the screen's switch says, so a board's address asking for Detailed is the
+   board's own, Simple's; a card flipped to Detailed keeps the screen's columns: REVIEW-1 M5), on a board of the
+   automatic width only: a board's compact and comfortable widths win over the screen's mode (REVIEW-2 R2-L4, the
+   coordinator's decision of 2026-12-07);
    the cards of a row one size, the row as tall as its longest card and no taller (the screen's longest card for every
    row left rows of blank under the shorter cards: REVIEW-1; the owner's decisions of 2026-11-24, one size, and
    2026-12-04, the cards follow the design: one size a row, as the design). On a phone (one column) each card is as tall

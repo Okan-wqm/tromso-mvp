@@ -11,8 +11,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Count, OuterRef, Q, Subquery
-from django.db.models.functions import Coalesce
+from django.db.models import BooleanField, Count, ExpressionWrapper, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce, Now
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
@@ -770,12 +770,14 @@ class ExperimentSharingView(ResourceView):
         return experiment
 
     def page(self, form, experiment, status=200, audience_form=None):
-        shares = ExperimentShare.objects.filter(experiment=experiment).select_related('user', 'group', 'revoked_by')
+        # Ended or live on the database's clock, the one a share's window is judged on (experiments.sealing.live)
+        shares = (ExperimentShare.objects.filter(experiment=experiment).select_related('user', 'group', 'revoked_by')
+                  .annotate(ended=ExpressionWrapper(Q(valid_until__lte=Now()), output_field=BooleanField())))
         audience_form = audience_form or AudienceForm(initial={'audience': experiment.audience})
         # the new look draws the classic page's parts as plates (experiments/experiment_sharing_next.html)
         template = self.template_next if is_next(self.request) and not is_modal(self.request) else self.template
         response = render_page(self.request, template, self.context(
-            form=form, audience_form=audience_form, object=experiment, shares=shares, now=timezone.now(),
+            form=form, audience_form=audience_form, object=experiment, shares=shares,
             back_url=reverse(self.resource.url_name('detail'), args=[experiment.pk])))
         response.status_code = status
         return response

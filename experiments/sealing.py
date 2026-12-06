@@ -12,7 +12,6 @@ import uuid
 from django.contrib.auth import get_user_model
 from django.db.models import BooleanField, ExpressionWrapper, Q
 from django.db.models.functions import Now
-from django.utils import timezone
 
 from core import sealing
 
@@ -38,21 +37,23 @@ def granting(part):
     return sorted(each for each in sealing.PARTS if part in closure([each]))
 
 
-def live(at=None):
-    """The condition on a member or a share of being live at `at`; with no moment, at the moment the query runs (the
-    database's now: a queryset built earlier never keeps an old moment)."""
-    at = at or Now()
-    return (Q(valid_from__isnull=True) | Q(valid_from__lte=at)) & (Q(valid_until__isnull=True) | Q(valid_until__gt=at))
+def live():
+    """The condition on a member or a share of being live: at the moment the query runs, on the database's clock, the
+    one clock a window is judged on (a share's start is written by it: ExperimentShare.valid_from). No moment is taken
+    from the code: on the code's clock a share given a moment ago read "not yet valid" whenever the two clocks
+    disagreed (run 47710881272), and a queryset built earlier never keeps an old moment."""
+    now = Now()
+    return (Q(valid_from__isnull=True) | Q(valid_from__lte=now)) & (Q(valid_until__isnull=True) | Q(valid_until__gt=now))
 
 
-def _members(user_id, at=None):
+def _members(user_id):
     """The person's live team places."""
-    return Member._base_manager.filter(live(at), user_id=user_id)
+    return Member._base_manager.filter(live(), user_id=user_id)
 
 
-def _shares(user_id, at=None):
+def _shares(user_id):
     """The live shares the person holds, given to them or to one of their roles."""
-    return ExperimentShare._base_manager.filter(live(at), Q(user_id=user_id) | Q(group__user=user_id),
+    return ExperimentShare._base_manager.filter(live(), Q(user_id=user_id) | Q(group__user=user_id),
                                                 revoked_at__isnull=True)
 
 
@@ -142,11 +143,11 @@ def reach(user):
 def load(user):
     """The viewer for a signed-in `user`, for Python's decisions (the experiment's pages, the read log): their live
     teams and shares, with the parts' closure; `oversee` from the role matrix; for the platform admin the
-    private experiments they are not in (`barred`)."""
-    now = timezone.now()
-    team = frozenset(_members(user.pk, now).values_list('experiment_id', flat=True))
+    private experiments they are not in (`barred`). The windows are read on the database's clock, as the seal's
+    statement reads them (`live`)."""
+    team = frozenset(_members(user.pk).values_list('experiment_id', flat=True))
     granted = {}
-    for experiment_id, part in _shares(user.pk, now).values_list('experiment_id', 'part').distinct():
+    for experiment_id, part in _shares(user.pk).values_list('experiment_id', 'part').distinct():
         for each in closure([part]):
             granted.setdefault(each, set()).add(experiment_id)
     granted = {part: frozenset(ids) for part, ids in granted.items()}

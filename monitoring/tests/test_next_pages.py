@@ -16,6 +16,7 @@
   the cards again after a unit got worse (for the announcer), in English, Norwegian and Turkish."""
 import json
 import re
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -46,6 +47,14 @@ SCREENS = {'small': {'mode': 'small', 'occupancy': 'all'}, 'simple': {'occupancy
            'wall': {'mode': 'small', 'occupancy': 'all', 'wall': '1'},
            'wall-big': {'mode': 'big', 'occupancy': 'all', 'wall': '1'}}
 STATES = {'Critical', 'Warning', 'No recent data', 'No limit', 'Note', 'OK', 'Empty'}
+# The word of each state a sampling point's head says on the design's Detailed card (in English).
+POINT_WORDS = {'critical': 'Critical', 'warning': 'Warning', 'blind': 'No recent data', 'unjudged': 'No limit',
+               'ok': 'OK'}
+# A water whose NH₃-N the chemistry core refuses to work out (the ionic strength its conductivity gives is past the
+# Davies equation's range: alarms/tests/test_refused_water.py), inside the salmon's NH₃-N limits on the limits' basis:
+# "cannot be evaluated", a warning, never OK. Its oxygen with it, fresh.
+REFUSED = {'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.2', 'alkalinity_mg_l': '85', 'salinity_ppt': '0.0',
+           'tan_mg_l': '0.5', 'conductivity_25_us_cm': '40000'}
 # The screens whose cards flow (their templates have no measure): the design's card in the new look.
 FLOWING = ('simple', 'detailed', 'operator')
 # The screens of Big cards: an empty unit's Big card says more in the new look (the design's), every other card is the
@@ -212,6 +221,17 @@ class NextPagesTests(FrozenClock, TestCase):
     def fragment(self, query, look=ui.NEXT, language='en'):
         return self.ask(CARDS, query, look, language).content.decode()
 
+    def lines(self, code):
+        """The batch lines of `code`'s card as Simple reads them (read.cards: each line's share, batch and why)."""
+        from monitoring import read
+        from monitoring.cards import builtin
+        return read.cards([self.units[code]], self.admin, read.resolve.Choice(view=builtin.SIMPLE), read.ALL)[0].lines
+
+    def sample(self, code, **values):
+        """A sample of `values` at `code`'s middle point half an hour before MOMENT, through the service."""
+        return water.record(self.admin, point=point_of(self.units[code]), measured_at=MOMENT - timedelta(minutes=30),
+                            source='manual', values={key: Decimal(value) for key, value in values.items()})
+
     def test_the_world_has_a_card_in_every_state(self):
         said = cards_say(self.fragment(SCREENS['small']), self.norm)
         self.assertEqual({card['state'] for card in said.values()}, STATES)
@@ -239,10 +259,10 @@ class NextPagesTests(FrozenClock, TestCase):
         (monitoring/_card_big.html, the owner's decision of 2026-12-04): it shows every reason where the card flows,
         so it has no need of the words that count the reasons the fitted card folds ("3 more alerts") nor of the line
         that says the card is too full to show them (UNFOLDED: they are left out of the classic card's words). A pair of
-        the classic card (a term and its figure) is said as a pair, or as a line of the same words, the term and its figure
-        each a text of the card (_pairs_unsaid: the coordinator's decision of 2026-12-06 on the design's cards that flow,
-        "a pair can become a sub-line with the same words", the design's "Next meal" line and its "Losses 212 dead · 4
-        culled"); the new look may say more pairs."""
+        the classic card (a term and its figure) is said as a pair, or as a line of the same words, in one line the
+        term's words straight followed by its own figure's, each said once (_pairs_unsaid: the coordinator's decision of
+        2026-12-06 on the design's cards that flow, "a pair can become a sub-line with the same words", the design's
+        "Next meal" line and its "Losses 212 dead · 4 culled"); the new look may say more pairs."""
         for name, query in self.screens.items():
             for language in ('en', 'nb', 'tr'):
                 classic = self.fragment(query, look='', language=language)
@@ -471,6 +491,25 @@ class NextPagesTests(FrozenClock, TestCase):
         articles = _articles(self.fragment(query or SCREENS[screen], look=look))
         return next(article for key, article in articles.items() if self.norm(key[len('card:'):]) == code)
 
+    def point_head(self, card, name):
+        """(state, its word) the head of the point `name` says on a card that flows, with the state's glyph beside the
+        word (one state, never two); None where the head says no state."""
+        points = [node for node in Tree(card).root.walk() if 'monitor-point' in node.classes]
+        heads = [next(child for child in point.children if not isinstance(child, str)) for point in points]
+        head = next(head for head in heads if head.text().strip().startswith(name))
+        said = [node for node in head.walk() if 'monitor-point-state' in node.classes]
+        if not said:
+            return None
+        self.assertEqual(len(said), 1, name)
+        (state,) = [each[len('is-'):] for each in said[0].classes if each.startswith('is-')]
+        self.assertTrue([node for node in said[0].walk() if f'monitor-shape-{state}' in node.classes], name)
+        return state, ' '.join(said[0].text().split())
+
+    @staticmethod
+    def card_state(card):
+        """The state a card is drawn in (its article's class)."""
+        return re.search(r'<article class="monitor-card monitor-(\w+)', card).group(1)
+
     def test_the_cards_that_flow_say_it_as_the_design_draws_it(self):
         """The owner's decision of 2026-12-04 (the monitoring cards follow the design), the design's Simple and Detailed
         cards ("Suderra Console", Monitoring, the flowing cards), in the new look only:
@@ -480,9 +519,10 @@ class NextPagesTests(FrozenClock, TestCase):
           of M meals done"), none where the line says why there is no ration (REVIEW-1 M2);
         - the fish's further figures under the box, the treatments after the tasks (render.flow_moves);
         - the Detailed card's week of feeding under "Feeding", its water under "Water by sampling point", each point's
-          head saying its state as the card judges it, the status that decides each value (TT-01's oxygen, decided
-          critical by a sample, makes its point critical: REVIEW-1 H1), never OK for a value with no limit or an old one
-          (M1), a point with no value saying "no data";
+          head saying its state in a glyph and a word, the water's own judgement of the point (TT-01's oxygen, decided
+          critical by a sample, makes its point critical: REVIEW-1 H1; TW-12's oxygen a day old, critical as its card),
+          never OK for a value with no limit or an old one (M1), a point with no value saying "no data" (the cases of
+          REVIEW-2 R2-H1 below);
         - the screen's mode on its band, from which the grid takes the design's columns (M5).
         The classic cards say none of it; every card says what the classic one says (the parity test above)."""
         for screen in ('simple', 'detailed'):
@@ -529,20 +569,14 @@ class NextPagesTests(FrozenClock, TestCase):
             self.assertIn('<h4 class="monitor-part-name">Water by sampling point</h4>', detailed)
             self.assertRegex(detailed, r'<p class="row-sub monitor-fish-line"><span class="monitor-line-name">Losses</span> <span>0</span> · ')
             self.assertLess(detailed.find('class="w w-tasks'), detailed.find('class="w w-health'))
-        # each point's head: the state the card judges its values in, its glyph and its word
+        # each point's head: the water's judgement of the point, its glyph and its word
         expected = {('TT-01', 'Middle'): 'critical', ('TW-01', 'Middle'): 'ok', ('TW-02', 'Middle'): 'critical',
                     ('TW-03', 'Middle'): 'warning', ('TW-04', 'Middle'): 'blind', ('TW-05', 'Middle'): 'unjudged',
-                    ('TW-08', 'Middle'): 'critical', ('TW-08', 'Bottom drain'): 'blind'}
-        words = {'critical': 'Critical', 'warning': 'Warning', 'blind': 'No recent data', 'unjudged': 'No limit', 'ok': 'OK'}
+                    ('TW-08', 'Middle'): 'critical', ('TW-08', 'Bottom drain'): 'blind',
+                    ('TW-12', 'Middle'): 'critical', ('TW-17', 'Middle'): 'blind'}
         for (code, name), state in expected.items():
             with self.subTest(part='point', card=code, point=name):
-                points = [node for node in Tree(self.flowing('detailed', code)).root.walk() if 'monitor-point' in node.classes]
-                heads = {node: next(child for child in node.children if not isinstance(child, str)) for node in points}
-                point = next(node for node, head in heads.items() if head.text().strip().startswith(name))
-                said = [node for node in heads[point].walk() if 'monitor-point-state' in node.classes]
-                self.assertEqual([node.classes for node in said], [['monitor-point-state', f'is-{state}']])
-                self.assertEqual(' '.join(said[0].text().split()), words[state])
-                self.assertTrue([node for node in said[0].walk() if f'monitor-shape-{state}' in node.classes])
+                self.assertEqual(self.point_head(self.flowing('detailed', code), name), (state, POINT_WORDS[state]))
         with self.subTest(part='no data'):
             points = [node for node in Tree(detailed).root.walk() if 'monitor-point' in node.classes]
             empty = [point for point in points if not [node for node in point.walk() if node.tag == 'dt']]
@@ -578,6 +612,121 @@ class NextPagesTests(FrozenClock, TestCase):
                 self.assertEqual(len({figures['Ration'], figures['Fed today'], figures['Remaining']}), 3, figures)
                 self.assertEqual(re.findall(r'<span class="monitor-pip(?: is-(\w+))?"></span>', card), ['fed', 'coming', '', ''])
                 self.assertIn('1 of 4 meals done', card)
+
+    def test_the_card_counts_the_days_meals_once(self):
+        """REVIEW-2 R2-L2: the card says ONE count of the day's meals fed, the day's (UnitDay.meals_done), in its line
+        ("5 meals") and in the pips' words ("5 of 4 meals done"), never "4 of 4 meals done" beside "5 meals" (the
+        batch's count toward its plan stops at the plan): a fifth meal on a plan of four draws the plan's four pips,
+        each fed."""
+        from datetime import time
+        from farm.feeding.services import record_feeding
+        from farm.stock.dates import local_today
+        unit = self.units['TW-01']
+        record_feeding(self.admin, unit=unit, day=local_today(unit), feed=self.lines('TW-01')[0]['share'].end.band.feed,
+                       amount_kg=Decimal('0.15'), time=time(7, 30), meals=5)
+        for screen in ('simple', 'detailed'):
+            with self.subTest(screen=screen):
+                card = self.flowing(screen, 'TW-01')
+                self.assertIn('<span class="monitor-line-pair">5 meals</span>', card)
+                self.assertIn('<span class="monitor-meal-count">5 of 4 meals done</span>', card)
+                self.assertEqual(re.findall(r'<span class="monitor-pip(?: is-(\w+))?"></span>', card), ['fed'] * 4)
+
+    def test_no_pip_is_drawn_for_a_fast_nor_for_several_batches(self):
+        """REVIEW-2 R2-L3: the day's pips are drawn only for ONE production batch that plans the day's meals and has a
+        ration (cards meal_line). TW-01 fasting before a harvest planned for tomorrow (the handling rules' fast: its
+        line says why, and it has no ration), TW-03 holding a second batch of salmon (two lines, each with its ration):
+        neither card draws a pip or says "N of M meals done"; each says its day's line, TW-01 why it fasts."""
+        from farm.stock.dates import local_today
+        from farm.tests.helpers import stock_fish
+        tw01, tw03 = self.units['TW-01'], self.units['TW-03']
+        tw01.plan_items.create(kind='harvest', date=local_today(tw01) + timedelta(days=1),
+                               batch=self.lines('TW-01')[0]['batch'])
+        stock_fish(self.admin, tw03, 500, '50', 5, species=self.lines('TW-03')[0]['batch'].species)
+        self.assertEqual([bool(line['why']) for line in self.lines('TW-01')], [True])     # (the fast: no ration, why)
+        self.assertEqual([bool(line['why']) for line in self.lines('TW-03')], [False, False])
+        for screen in ('simple', 'detailed'):
+            for code in ('TW-01', 'TW-03'):
+                with self.subTest(screen=screen, card=code):
+                    card = self.flowing(screen, code)
+                    self.assertNotIn('monitor-pip', card)
+                    self.assertNotIn('meals done', card)
+                    self.assertIn('class="monitor-meal-line"', card)
+            with self.subTest(screen=screen, part='why'):
+                box = next(node for node in Tree(self.flowing(screen, 'TW-01')).root.walk()
+                           if 'monitor-meal-box' in node.classes)
+                self.assertIn('Fasting before the harvest', box.text())
+
+    def test_a_points_head_is_never_better_than_its_waters_own_judgement(self):
+        """REVIEW-2 R2-H1 (safety): the head of a stocked unit's middle point on the design's Detailed card says the
+        water's own judgement of the point, the one that makes the card's state (read.water_rungs), never a better one
+        from the values the card shows, in its word and its glyph, each as its card:
+        - TW-12, its oxygen a day old and a fresh pH beside it: critical (a unit with fish whose oxygen has no fresh
+          value), never "no recent data" from its old values;
+        - TW-06, its only sample voided and a fresh one with no oxygen (none in the window): critical, never a green OK
+          from the values it shows;
+        - TW-17, no temperature measured: no recent data;
+        - TW-01, a fresh sample whose NH₃-N the chemistry core refuses to work out (REFUSED): a warning, never OK."""
+        for sample in point_of(self.units['TW-06']).samples.all():
+            water.void(self.admin, sample, 'Test sample of another unit')
+        self.sample('TW-06', temperature_c='13', ph='7.2', alkalinity_mg_l='85')
+        self.sample('TW-12', ph='7.2')
+        self.sample('TW-01', **REFUSED)
+        for code, state in (('TW-12', 'critical'), ('TW-06', 'critical'), ('TW-17', 'blind'), ('TW-01', 'warning')):
+            with self.subTest(card=code):
+                card = self.flowing('detailed', code)
+                self.assertEqual(self.card_state(card), state)
+                self.assertEqual(self.point_head(card, 'Middle'), (state, POINT_WORDS[state]))
+
+    def test_a_missing_temperature_is_never_ok_where_every_value_shown_is(self):
+        """REVIEW-2 R2-H1, the rule itself (R2-L1: a direct call, not the markup): TW-17's middle point, its temperature
+        never measured, its other values fresh and inside their limits, the O₂ (%) its temperature would give taken
+        out of what is shown: its head says no recent data, as its card (read.water_rungs: a missing temperature), never
+        OK from the values shown, all of them OK."""
+        from types import SimpleNamespace
+        from monitoring import read
+        from monitoring.cards import builtin
+        from monitoring.templatetags.cards import point_state
+        card = read.cards([self.units['TW-17']], self.admin, read.resolve.Choice(view=builtin.DETAILED), read.ALL)[0]
+        middle = card.middle_water
+        del middle.readings['oxygen_saturation_pct']
+        self.assertNotIn('temperature_c', middle.readings)
+        self.assertEqual(point_state(card, middle, SimpleNamespace(opts={'points': 'all', 'parameters': 'all'})),
+                         ('blind', 'No recent data'))
+
+    def test_a_farms_template_of_the_key_values_heads_a_point_by_its_waters_judgement(self):
+        """REVIEW-2 R2-H1: a farm's own template whose water shows every point's key values only heads each point by
+        the water's own judgement of it, never by the values it shows: TW-01 with a fresh critical CO₂ (not a key
+        value) is critical, TW-06 with a fresh NH₃-N the chemistry core refuses to work out (REFUSED: not shown
+        either) a warning, each as its card."""
+        from monitoring.cards import builtin
+        from monitoring.cards.catalogue import KEY_WATER
+        layout = {**builtin.DETAILED_LAYOUT, 'widgets': [
+            {**widget, 'opts': {**widget['opts'], 'parameters': 'key'}} if widget['type'] == 'water_table' else widget
+            for widget in builtin.DETAILED_LAYOUT['widgets']]}
+        self.sample('TW-01', co2_mg_l='20')
+        self.sample('TW-06', **REFUSED)
+        for code, state in (('TW-01', 'critical'), ('TW-06', 'warning')):
+            with self.subTest(card=code):
+                card = self.preview(layout, code, flowing=True)
+                self.assertNotIn('in-design-order', card)                  # (a farm's own: its own layout)
+                middle = next(node for node in Tree(card).root.walk()
+                              if 'monitor-point' in node.classes and node.text().strip().startswith('Middle'))
+                self.assertEqual(len([node for node in middle.walk() if node.tag == 'dt']), len(KEY_WATER))
+                self.assertEqual(self.card_state(card), state)
+                self.assertEqual(self.point_head(card, 'Middle'), (state, POINT_WORDS[state]))
+
+    def test_a_value_no_limit_is_ever_set_for_never_makes_a_point_no_limit(self):
+        """REVIEW-2 R2-M1: a value no limit is ever set for (NH₄-N, worked out from the TAN for reading) never makes a
+        point's head "No limit"; a value that takes a limit and has none for these fish does (TW-05's nitrite, above).
+        TW-01 with its TAN measured beside its water's other values, the salmon given TAN limits here: its NH₄-N
+        shown, its point OK as its card."""
+        self.lines('TW-01')[0]['batch'].species.water_limits.create(
+            parameter='tan_mg_l', water_type='any', warning_high=Decimal('1'), critical_high=Decimal('2'))
+        self.sample('TW-01', temperature_c='13', oxygen_mg_l='9', ph='7.2', alkalinity_mg_l='85', tan_mg_l='0.4')
+        card = self.flowing('detailed', 'TW-01')
+        self.assertIn('NH₄-N (mg/L)', card)
+        self.assertEqual(self.card_state(card), 'ok')
+        self.assertEqual(self.point_head(card, 'Middle'), ('ok', 'OK'))
 
     def test_a_farms_own_template_keeps_its_layout(self):
         """REVIEW-1 M7, the coordinator's decision of 2026-12-06: the design's reading order is the built-in templates'

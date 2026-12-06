@@ -3238,7 +3238,8 @@ longer in stock follow. **The estimated weight now** is the feeding protocols' e
 fish alive are given that day's ration (the protocol in force, the band at the weight reached, its SFR at the
 temperature) and grow by the growth rule (the feed less the uneaten share, ÷ the FCR; the three by the protocol's between-band rules); the
 band's expected mortality takes its share of the fish at the day's end; a fasting day before a planned harvest or
-transport gives no feed and no growth; no protocol, a weight outside the bands or a temperature outside the table stops
+transport gives no feed and no growth, and the first day of a fast that starts inside it is given the share of its
+ration before the fast's start (`Basis.day_sfr_pct`, `farm/tests/test_fast_first_day.py`); no protocol, a weight outside the bands or a temperature outside the table stops
 it with the reason, never a default rate, and so does the platform owner's horizon (Platform settings, "A production plan looks ahead",
 730 days until they set another). The temperature of a day ahead is the **temperature profile** in force for the batch in the
 unit that day at the fish's projected weight (below), else the unit's latest measured temperature held, else the
@@ -3479,13 +3480,21 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
   activity-log entry is **critical**, with the warnings. Who and when are the operation's.
 - *The meal board* gives **no ration on a fasting day**: the ration's policy (`farm/feeding/read.policy`) loads
   the fasts planned harvests and transports ask for (`farm.handling.fasting.fasts`, every day from the one the
-  fast starts on to the planned day, in full, for the whole unit; where two overlap the one that starts first in real
+  fast starts on to the planned day, for the whole unit; where two overlap the one that starts first in real
   time wins, as two starts in the hour the clocks go back read the same on the wall) and `ration.Policy.basis` answers `FASTING` with the reason, e.g. "Fasting before the harvest of 15 Nov
-  2026: from 12 Nov 2026, 00:00 (72 h)". **When feeding must stop** for a handling on day D is one function
+  2026: from 12 Nov 2026, 00:00 (72 h)". **The first day of a fast that starts inside it is fed until then** (the
+  owner's decision of 2026-12-06, behaviour catalogue 6-G8), so the fast keeps its real length and that day is no
+  longer a whole day without feed (`Fast.feeds_until`): its ration is the share of the day before the fast's start in
+  real hours (`Fast.fed_share`, `Basis.day_sfr_pct`: 23 of 24 for a fast from 23:00, 11 of 23 from 12:00 on the night
+  the clocks go forward; the code keeps no meal times, so the share of the ration is the share of the day), the board
+  says "Feed until 23:00" beside it and, once that moment has passed, the fast's reason and no ration
+  (`projection.ShareDay.stopped`: Record meal and what is left of today for the plan read it too). The feeding dialog
+  says "… (72 h). Feed until 23:00." on that day and a feeding of it needs its time ("Record the time: feeding must stop
+  at 23:00."): the fast is counted from it, and one recorded without a time (by another way in) counts from the end of
+  its day, so the fast reads short, never long. **When feeding must stop** for a handling on day D is one function
   (`fasting.start_of_fast`, which the board, the plan rows and the earliest harvest date ask): by hours, the start of D
   less the hours, real ones (when the hours span the night the clocks go forward, a fast of 48 h before D starts at
-  23:00 on the evening of D − 3, an hour before the wall clock's start, and that day is a fasting day too, in full: the
-  rule as it stands, the owner is asked whether a fast that starts at 23:00 makes its day one); by degree-days, found **backwards from D**: the day s such that the full days s to D − 1 add up to the
+  23:00 on the evening of D − 3, an hour before the wall clock's start, and that day is fed until 23:00); by degree-days, found **backwards from D**: the day s such that the full days s to D − 1 add up to the
   rule's degree-days (the same walk as the withdrawal's, backward: a past day as under Operations › Health, a day not
   over or still to come at the mean of the unit's last 7 measured days within 30, else the species' assumed
   temperature, a projection of 0 °C or below adding nothing); the later of the two starts wins. With no temperature to
@@ -3498,8 +3507,8 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
   allowed, `fasting.LOOKBACK_DAYS`). The day a fast is complete, for the earliest harvest date, is asked of the same
   walk, forward (`fasting.complete_on`: one search, no day-by-day trial, no 60-day give-up). It says what it projected, "(72 h and 60 degree-days)", and how
   many days came from each source. The band stays, so a feeding recorded anyway is still credited at its
-  expected FCR; the production plan's forecast skips the same days. Cancelling the plan gives the ration back.
-  The feeding dialog says so on such a day ("A feeding can still be recorded").
+  expected FCR; the production plan's forecast skips the same days and feeds a fast's first day its share. Cancelling
+  the plan gives the ration back. The feeding dialog says so on such a day ("A feeding can still be recorded").
 - *The earliest suitable harvest date* (`check.earliest`, on a harvest's dialog and the drawer's Harvest and handling
   section, and on each harvest plan item and production plan row): the **later of the end of the batch's medicine
   withdrawal and the first day its purge can be complete from the last feeding** (if it is not fed again), and **which
@@ -8746,7 +8755,8 @@ every treatment on the company's day (Operations › Health). What holds the cla
   day ticks of a binding's timeline). What it cannot see is named in its docstring (a moment handed in as a parameter,
   `min`/`max`/`sorted`: the order of a fast's two starts goes by UTC by hand). The water's clock
   tolerance is real time too (`water.read.fresh_at`, `oxygen_basis`), and so is a day's last moment (`end_of`). Kept on
-  the calendar on purpose: a site's day, whole fasting days, a shift's nominal length, a withdrawal in days and
+  the calendar on purpose: a site's day, the days a fast covers (its first fed until its start, the rest whole), a
+  shift's nominal length, a withdrawal in days and
   degree-days, the sensors' and the alarm sources' calendar-day windows. HR's shifts, rest and
   forgotten clock-outs were already real time (`hr/clock.py`, `hr.rules.forgotten_before`).
 

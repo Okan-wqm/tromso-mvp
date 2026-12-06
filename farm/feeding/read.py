@@ -52,7 +52,7 @@ from farm.stock.read import Measured as stock_measured, batches_ever_in, how_mea
 
 from .fold import ZERO, Feeding, PointKind, Window, ratio, walk
 from .projection import Projector
-from .ration import DEFAULT_SETTING, SPECIES_OPTIMUM, Band, Cell, Policy, Profile, StandIn, Table
+from .ration import DEFAULT_SETTING, FASTING, SPECIES_OPTIMUM, Band, Cell, Policy, Profile, StandIn, Table
 from .temperature import TemperatureBook
 
 WEEK = 7          # the days the drawer's feed rate and feed total cover
@@ -289,7 +289,7 @@ def project(unit_ids, days=(), now=None, ahead_days=0):
     first = min([record.date for record in records] + [day for _unit, day in days],
                 default=timezone.localdate(now, zone_of(None)))
     read = {(record.unit_id, record.date) for record in records} | set(days)
-    projector = Projector(policy(units, batch_ids, first, now, read, ahead_days), days)
+    projector = Projector(policy(units, batch_ids, first, now, read, ahead_days), days, now)
     return Projection(walk(ledger(batch_ids), records, days, projector=projector), projector)
 
 
@@ -823,7 +823,8 @@ def meal_lines(unit_day, batches, today):
     """The line of each batch of a unit's day (projection.UnitDay, None: no day): its ShareDay, its batch (`batches`:
     by id), why it has no ration, whether its fish are cleaner fish (marked as such; without a feeding table of their
     own they have no ration and no why, D-1), the drift of its estimate and the days since its measured point. The meal
-    board and the monitoring cards print these and nothing computed beside them.
+    board and the monitoring cards print these and nothing computed beside them. On the first day of a fast that starts
+    inside it, the line has its ration until that moment and the fast's why after it (ShareDay.stopped).
 
     The day names its batches; `batches` is what the caller has (the unit's stock now) and may lack one: the day is the
     fold at the end of the unit's TODAY, the stock the fold of every line there is, so a line dated after today (a clock
@@ -834,7 +835,13 @@ def meal_lines(unit_day, batches, today):
     missing = {share.batch_id for share in shares} - batches.keys()
     if missing:
         batches = {**batches, **Batch.all_objects.select_related('species').in_bulk(missing)}
-    return [{'share': share, 'batch': batches[share.batch_id], 'why': share.end.why(batches[share.batch_id]),
+    # after the start of a fast that starts inside the day the line says the fast, as on a day it covers whole; before
+    # it, until when the fish may be fed
+    return [{'share': share, 'batch': batches[share.batch_id],
+             'why': share.end.why(batches[share.batch_id]) or (share.end.fast.why() if share.stopped else ''),
+             'fasting': share.end.missing == FASTING or share.stopped,
+             'feed_until': fasting.feed_until_text(share.end.until, share.end.fast.item.unit)
+             if share.end.until is not None and not share.stopped else '',
              'cleaner': batches[share.batch_id].species.is_cleaner_fish,
              'drift': drift(today, share.measured_on),
              'estimate_days': (today - share.measured_on).days if share.measured_on else None}

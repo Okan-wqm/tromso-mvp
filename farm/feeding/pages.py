@@ -50,11 +50,13 @@ def _next_meal(line):
     if basis.cleaner_fish:
         return L.cell(str(words.CLEANER_FISH_NO_FEEDING_TABLE_OF_THEIR))
     if line['why']:
-        chips = [L.chip('hold', str(words.FASTING))] if basis.missing == 'fasting' else ()
+        chips = [L.chip('hold', str(words.FASTING))] if line['fasting'] else ()
         return L.cell(str(line['why']), chips=chips)
     if share.next_meal_kg is not None:
         band = basis.band
-        sub = [band.feed.code + (f', {_pellet(band.feed)}' if band.feed.pellet_size_mm else '')] if band else ()
+        sub = [band.feed.code + (f', {_pellet(band.feed)}' if band.feed.pellet_size_mm else '')] if band else []
+        if line['feed_until']:            # the first day of a fast that starts inside it (the owner, 2026-12-06)
+            sub = [*sub, str(line['feed_until'])]
         # a meal read at a stand-in temperature: a short warning beside its figure, seen on a phone too (REVIEW-5 P5-4)
         alert = L.chip('warning', _('stand-in temperature')) if basis.stand_in_note else None
         return L.cell(feed_kg(share.next_meal_kg), figure=True, sub=sub, alert=alert)
@@ -87,6 +89,8 @@ def _ration(line):
     sfr = basis.sfr
     sub = [_('%(meals)s × %(meal)s') % {'meals': share.planned_meals, 'meal': feed_kg(share.meal_kg)},
            f"{str(words.SFR)} {percent(sfr.value, 2)}"]
+    if line['feed_until']:                # the day's ration is the share of the day before the fast's start
+        sub.insert(1, str(line['feed_until']))
     if sfr.interpolated:
         sub.append(_('%(low)s at %(low_t)s, %(high)s at %(high_t)s') % {
             'low': percent(sfr.low.sfr_pct, 2), 'low_t': celsius(sfr.low.temperature_c),

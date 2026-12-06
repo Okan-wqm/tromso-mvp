@@ -7930,6 +7930,10 @@ msgstr "Bugün verilen yem"
 msgid "Feed type"
 msgstr "Yem türü"
 
+#, python-format
+msgid "Feed until %(time)s"
+msgstr "Yemleme bitişi: %(time)s"
+
 msgid "Feed was recorded for the cleaner fish this month, but the report says none was given."
 msgstr "Bu ay temizleyici balıklar için yem kaydedildi, ancak rapor hiç verilmediğini söylüyor."
 
@@ -14050,6 +14054,10 @@ msgstr "Sunulduğunu kaydet"
 
 msgid "Record the round"
 msgstr "Turu kaydet"
+
+#, python-format
+msgid "Record the time: feeding must stop at %(time)s."
+msgstr "Saati kaydedin: yemlemenin bitiş saati %(time)s."
 
 msgid "Record transfer"
 msgstr "Transfer kaydet"

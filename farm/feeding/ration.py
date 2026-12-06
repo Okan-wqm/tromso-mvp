@@ -18,7 +18,10 @@ walk (farm/feeding/fold.py) asks it at every feeding, so the projected growth an
 - The SFR at a temperature: the band's cell there; between two columns c1 < T < c2 it is interpolated,
   SFR(c1) + (SFR(c2) − SFR(c1)) × (T − c1) / (c2 − c1); outside the first and last column there is none (no
   extrapolation, owner decision Q1): a cold or a hot unit is not fed at the edge's rate.
-- The day's ration R = projected biomass × SFR / 100 (kg a day), a meal R / meals a day, at full precision.
+- The day's ration R = projected biomass × SFR / 100 (kg a day), a meal R / meals a day, at full precision. On the
+  first day of a fast that starts inside it (the owner, 2026-12-06), R × the share of the day before the start, in real
+  hours (`Basis.day_sfr_pct`, farm.handling.fasting.Fast.fed_share): no meal times are kept, so the meals stay the band's
+  and each is the shorter day's R / meals a day.
 - The expected FCR, the uneaten share of the feed and the SFR over the fish's weight follow the protocol's
   between-band rule for each (owner decisions 13 and 14 of 2026-11-26). `smooth` (a new protocol's): each band's
   value (its own, else the protocol's: owner decision a) sits at the band's anchor weight and is read between two
@@ -239,6 +242,8 @@ class Basis:
     missing: str = ''
     skipped: object = None        # a unit's row for another species, read past
     fast: object = None           # the fast a planned harvest or transport asks for (farm.handling.fasting.Fast)
+    until: object = None          # the moment feeding stops on the day, when that fast starts inside it
+    share: Decimal = None         # ... and the share of the day before it (Fast.fed_share); None: the whole day
 
     @property
     def protocol(self):
@@ -331,9 +336,18 @@ class Basis:
         """Cleaner fish without a feeding table of their own: no ration, and nothing wrong (D-1)."""
         return self.missing == CLEANER_FISH
 
+    @property
+    def day_sfr_pct(self):
+        """The % of the body weight the fish are given on the day: the SFR, of the share of the day before a fast that
+        starts inside it (the owner's decision of 2026-12-06: fed until the fast's start, pro rata by real hours, as no
+        meal times are kept). THE one reading of the day's feed: the meal board, the walk and the plan ahead ask it."""
+        if self.sfr is None:
+            return None
+        return self.sfr.value * self.share if self.share is not None else self.sfr.value
+
     def ration_kg(self, biomass_kg):
-        """The day's ration of fish weighing `biomass_kg` together."""
-        return biomass_kg * self.sfr.value / HUNDRED
+        """The day's ration of fish weighing `biomass_kg` together (`day_sfr_pct`)."""
+        return biomass_kg * self.day_sfr_pct / HUNDRED
 
     def why(self, batch=None):
         """Why there is no ration, as the page says it; '' when there is one, and for cleaner fish without a table of
@@ -503,13 +517,19 @@ class Policy:
             temperature = replace(self.stand_in(batch_id), gap=planned.profile if isinstance(planned, ProfileGap) else None)
         # A fasting day before a planned harvest or transport has no ration; the band stays, so a feeding given
         # anyway is still credited at the band's expected FCR, and the water's temperature stays on the line
-        # (the board's Water column reads it from here: a fasting unit still has water to watch).
+        # (the board's Water column reads it from here: a fasting unit still has water to watch). The first day of a
+        # fast that starts inside it is fed until then, its ration the share of the day before it (the owner,
+        # 2026-12-06); whether that moment has passed is the board's (projection.ShareDay.stopped), never the day's.
         fast = self.fasting(unit_id, day) if self.fasting is not None else None
+        partial = {}
         if fast is not None:
-            return Basis(weight_g, table, assignment, band, temperature, missing=FASTING, fast=fast)
+            until = fast.feeds_until(day)
+            if until is None:
+                return Basis(weight_g, table, assignment, band, temperature, missing=FASTING, fast=fast)
+            partial = {'fast': fast, 'until': until, 'share': fast.fed_share(day)}
         if temperature is None:
             return Basis(weight_g, table, assignment, band, missing=NO_TEMPERATURE)
         sfr = table.sfr_at(weight_g, temperature.value_c)
         if sfr is None:
             return Basis(weight_g, table, assignment, band, temperature, missing=OUTSIDE_TABLE)
-        return Basis(weight_g, table, assignment, band, temperature, sfr)
+        return Basis(weight_g, table, assignment, band, temperature, sfr, **partial)

@@ -28,9 +28,10 @@ farm/feeding/read.py `fed_moment`; `fasts` compares two starts, which the guard 
 Kept on the wall clock or the calendar on purpose (not durations, so nothing to fix; named so nobody "fixes" them):
 - a site's day: `farm.stock.dates.start_of` / `day_of` (`end_of` is the moment before the next day starts, in real
   time), every daily record's date, the correction window;
-- whole fasting days: every day from the day a fast starts on to the handling is a fasting day in full
-  (farm/handling/fasting.py, `Fast.first_day`, `covers`): the start itself is now real time, so a spring fast can start on
-  the evening before the wall-clock one and its day is then a fasting day too;
+- the days a fast covers: every day after the one it starts on to the handling is a fasting day in full, and the day it
+  starts on is fed until its start (the owner's decision of 2026-12-06; farm/handling/fasting.py, `Fast.first_day`,
+  `covers`, `feeds_until`; its share of the day's ration is real hours, `fed_share`): the start itself is real time, so
+  a spring fast can start on the evening before the wall-clock one, and that day is fed until then;
 - a shift's nominal length (hr/models/scheduling.py `span_minutes`: 22:00-06:00 is 8 h on the shift's form); the length
   worked on a day is real time already (hr/clock.py, `span` in UTC);
 - the withdrawal of a medicine in days and degree-days, and degree-days themselves: calendar days by rule;

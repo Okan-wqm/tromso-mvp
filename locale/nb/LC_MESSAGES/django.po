@@ -7908,6 +7908,10 @@ msgstr "Fôr i dag"
 msgid "Feed type"
 msgstr "Fôrtype"
 
+#, python-format
+msgid "Feed until %(time)s"
+msgstr "Fôr til kl. %(time)s"
+
 msgid "Feed was recorded for the cleaner fish this month, but the report says none was given."
 msgstr "Det er registrert fôr til rensefisken denne måneden, men rapporten sier at det ikke ble gitt noe."
 
@@ -14021,6 +14025,10 @@ msgstr "Registrer at den ble sendt inn"
 
 msgid "Record the round"
 msgstr "Registrer runden"
+
+#, python-format
+msgid "Record the time: feeding must stop at %(time)s."
+msgstr "Registrer klokkeslettet: fôringen må stoppe kl. %(time)s."
 
 msgid "Record transfer"
 msgstr "Registrer flytting"

@@ -304,14 +304,40 @@ class Fast:
 
     @property
     def first_day(self):
-        """The first fasting day; None when the fast cannot be worked out (degrees asked, none known, no hours)."""
+        """The first day the fast reaches, the day it starts on; None when the fast cannot be worked out (degrees asked,
+        none known, no hours). A fast that starts inside it leaves it fed until then (`feeds_until`)."""
         return self.starts_at.date() if self.starts_at is not None else None
 
     def covers(self, day):
+        """Whether the fast reaches `day`: from its first day, in part or whole, to the handling's."""
         return self.first_day is not None and self.first_day <= day <= self.on
 
-    def why(self):
-        """Fasting before the harvest of 15 Nov 2026: from 12 Nov 2026, 00:00 (72 h)."""
+    def feeds_until(self, day):
+        """The moment feeding stops on `day`, when the fast starts inside it (the owner's decision of 2026-12-06,
+        behaviour catalogue 6-G8): the fish may be fed that day until the fast's start, their feedings timed, so the fast
+        keeps its real length; None on any other day (one the fast covers whole, or one it does not reach)."""
+        starts = self.starts_at
+        if starts is None or day != starts.date():
+            return None
+        return starts if elapsed.between(start_of(day, self.item.unit), starts) > timedelta(0) else None
+
+    def fed_share(self, day):
+        """The share of `day` the fish may still be fed: 1 on a day the fast does not reach, 0 on one it covers whole,
+        and on its first day the real hours before its start over the day's real hours (23 of 24 for a fast from 23:00;
+        11 of 23 from 12:00 on the night the clocks go forward). The day's ration is pro rata to it: the code keeps no
+        meal times (FeedingProtocol), so the share of the ration is the share of the day."""
+        if not self.covers(day):
+            return Decimal(1)
+        until = self.feeds_until(day)
+        if until is None:
+            return Decimal(0)
+        begins = start_of(day, self.item.unit)
+        return (Decimal(elapsed.between(begins, until).total_seconds())
+                / Decimal(elapsed.between(begins, start_of(day + DAY, self.item.unit)).total_seconds()))
+
+    def why(self, day=None):
+        """Fasting before the harvest of 15 Nov 2026: from 12 Nov 2026, 00:00 (72 h). Of `day`, the fast's first day when
+        it starts inside it, the words say until when the fish may be fed: … (72 h). Feed until 23:00."""
         start = self.start
         params = {'date': formats.date_format(self.on, 'DATE_FORMAT'), 'asks': self.requirement.text(),
                   'start': shown_moment(self.starts_at, self.item.unit) if self.starts_at is not None else ''}
@@ -335,7 +361,15 @@ class Fast:
             text += ' ' + (projected_sentence(start.assumed) if start.projected_at_assumed else
                            _('Projected at the mean water temperature of the last days measured.'))
         counted = accrual_text(start.accrual)
-        return f'{text} {counted}' if counted else text
+        text = f'{text} {counted}' if counted else text
+        until = self.feeds_until(day) if day is not None else None
+        return f'{text} {feed_until_text(until, self.item.unit)}.' if until is not None else text
+
+
+def feed_until_text(until, unit):
+    """Feed until 23:00: the moment feeding stops on a fast's first day, on the unit's site clock."""
+    return _('Feed until %(time)s') % {
+        'time': formats.date_format(until.astimezone(zone_of(unit.production_department.site)), 'TIME_FORMAT')}
 
 
 def fast_of(item, water=None, requirement=None, done_too=False):
@@ -422,6 +456,14 @@ def fasts(units, first, last, as_of=None):
 
 
 def fasting_on(unit, day):
-    """Why the fish of `unit` fast on `day` (the meal board shows no ration with it), or None."""
+    """Why the fish of `unit` fast on `day` (the meal board shows no ration with it), or None; on the first day of a
+    fast that starts inside it, until when they may be fed (`Fast.why`)."""
     fast = fasts([unit], day, day).get((unit.pk, day))
-    return fast.why() if fast is not None else None
+    return fast.why(day) if fast is not None else None
+
+
+def feeding_stops(unit, day):
+    """The moment feeding stops on `day` for the fish of `unit`: the start of a fast that starts inside that day
+    (`Fast.feeds_until`), or None (no fast reaches the day, or one covers it whole)."""
+    fast = fasts([unit], day, day).get((unit.pk, day))
+    return fast.feeds_until(day) if fast is not None else None

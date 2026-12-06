@@ -10,14 +10,15 @@ silently; so does a family of fields a form draws per record (an equipment type'
 in the test world is read only when it logs by the default rule (Resource.snapshot: its form's tabs), which needs none.
 
 The same rule for every row list a tab saves (core.crud.RowList: a site's contacts, an experiment's team): every column
-its row form saves is in the row as the log describes it (`describe`, which the list's one log line is made of), changed
-alone on a row of the test world; review 1 of core-fixes-1, M2: a team member's days, which decide who reads a
-confidential experiment, were not. The service-written tabs (HR's) log through their services, each tested there; they
-are not read here."""
+its row form saves, changed alone on a row of the test world, changes what the list's log keeps (`summary`, of each
+row's `describe` or its own parts); a list the test world has no row of is read on a row made in memory. Review 1 of
+core-fixes-1, M2: a team member's days, which decide who reads a confidential experiment, were not in it. The
+service-written tabs (HR's) log through their services, each tested there; they are not read here."""
 import uuid
 from datetime import date, time, timedelta
 from decimal import Decimal
 from importlib import import_module
+from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -85,6 +86,45 @@ def rows_record(tab, rows):
     """The first record of the tab, by its words, that has rows in the row list `rows`; None when none has."""
     records = sorted(tab.queryset(), key=lambda record: (str(record), str(record.pk)))
     return next((record for record in records if rows.applies_to(record) and rows.rows(record).exists()), None)
+
+
+def seed_value(field):
+    """(the attribute to set, a first value of `field`) for a row made in memory only: a row list the test world has no
+    row of (a report's answers) is read on one."""
+    if isinstance(field, models.ForeignKey):
+        found = field.related_model._base_manager.order_by('pk').first()
+        if found is None:
+            raise Unchangeable(f'no {field.related_model._meta.verbose_name} in the test world')
+        return field.name, found
+    if field.choices:
+        return field.attname, next(value for value, _label in field.flatchoices if value not in ('', None))
+    if isinstance(field, models.BooleanField):
+        return field.attname, False
+    if isinstance(field, (models.CharField, models.TextField)):
+        return field.attname, 'Test'
+    if isinstance(field, models.DecimalField):
+        return field.attname, Decimal(1)
+    if isinstance(field, (models.IntegerField, models.FloatField)):
+        return field.attname, 1
+    if isinstance(field, models.DateTimeField):
+        return field.attname, MOMENT
+    if isinstance(field, models.DateField):
+        return field.attname, date(2026, 1, 1)
+    if isinstance(field, models.TimeField):
+        return field.attname, time(6, 0)
+    raise Unchangeable(f'a {type(field).__name__}')
+
+
+def row_columns(rows, name):
+    """The columns of the row a row list's form field `name` is written into: its own, or those declared here."""
+    if (rows.__name__, name) in ROW_FORM_ONLY:
+        return [rows.formset.model._meta.get_field(column) for column in ROW_FORM_ONLY[(rows.__name__, name)][0]]
+    return [rows.formset.model._meta.get_field(name)]
+
+
+def row_fields(rows):
+    """The fields a row list's form saves (an inline formset adds the link to the parent, which is not one)."""
+    return [name for name in rows.formset.form._meta.fields if name != rows.formset.fk.name]
 
 
 class Unchangeable(Exception):
@@ -293,48 +333,51 @@ class LoggedFieldsTests(FrozenClock, TestCase):
             f'{tab}.{name}' for tab, name in {*FORM_ONLY, *SHOWN_OTHERWISE, *FORM_ONLY_FAMILIES} - declared)
         self.assertEqual(found, {kind: [] for kind in kinds})
 
-    def row_changes_the_log(self, rows, record, field):
-        """Whether the row list's log line of `record`'s first row shows `field` changed alone; Unchangeable when it
-        cannot be changed here."""
-        def first():
-            return sorted(rows.rows(record), key=lambda row: str(row.pk))[0]
-        before = rows.describe(first())
-        row = first()
-        name, value = other_value(row, field)
-        setattr(row, name, value)
-        return rows.describe(row) != before
+    def members(self, rows, record):
+        """The rows of `record` in a fixed order, fresh; when the test world has none, one row made in memory only, every
+        field its form saves given a first value (Unchangeable when one cannot be)."""
+        if record is not None:
+            found = sorted(rows.rows(record), key=lambda row: str(row.pk))
+            if found:
+                return found
+        made = rows.formset.model()
+        for name in row_fields(rows):
+            for column in row_columns(rows, name):
+                attribute, value = seed_value(column)
+                setattr(made, attribute, value)
+        return [made]
 
-    def test_every_column_a_row_list_saves_is_in_its_log_line(self):
-        kinds = ('left out of the log', 'not checked', 'row lists without a row in the test world', 'could not be read',
-                 'declared here, not found')
+    @staticmethod
+    def logged(rows, record, members):
+        """What the row list's log keeps of `record` (its `summary`, one value of the record's entry) with `members` as its
+        rows."""
+        with mock.patch.object(rows, 'rows', staticmethod(lambda obj: members)):
+            return rows.summary(record)
+
+    def row_changes_the_log(self, rows, record, column):
+        """Whether the row list's log shows `column` of the first row changed alone; Unchangeable when it cannot be
+        changed here."""
+        before = self.logged(rows, record, self.members(rows, record))
+        members = self.members(rows, record)
+        name, value = other_value(members[0], column)
+        setattr(members[0], name, value)
+        return self.logged(rows, record, members) != before
+
+    def test_every_column_a_row_list_saves_is_in_its_log(self):
+        kinds = ('left out of the log', 'not checked', 'could not be read', 'declared here, not found')
         found = {kind: [] for kind in kinds}
         declared = set()
         with translation.override('en'):
             for tab in Resource.registry:
                 for rows in tab.row_lists:
                     record = rows_record(tab, rows)
-                    if record is None:
-                        found['row lists without a row in the test world'].append(rows.__name__)
-                        continue
-                    model, link = rows.formset.model, rows.formset.fk.name
                     try:
                         with transaction.atomic():
-                            for name in rows.formset.form._meta.fields:
-                                if name == link:
-                                    continue
+                            for name in row_fields(rows):
                                 if (rows.__name__, name) in ROW_FORM_ONLY:
                                     declared.add((rows.__name__, name))
-                                    columns = [model._meta.get_field(column)
-                                               for column in ROW_FORM_ONLY[(rows.__name__, name)][0]]
-                                else:
-                                    try:
-                                        column = model._meta.get_field(name)
-                                    except Exception:       # a field of the form only, not declared here
-                                        found['not checked'].append(f'{rows.__name__}.{name}: not a column, not declared')
-                                        continue
-                                    columns = [column]
                                 changed = []
-                                for column in columns:
+                                for column in row_columns(rows, name):
                                     try:
                                         changed.append(self.row_changes_the_log(rows, record, column))
                                     except Unchangeable as reason:

@@ -71,6 +71,14 @@ delete is a soft delete. Differences from the source:
   cannot take fish: set the site’s status to Active first."). The fish already there may still be moved and graded
   between its own units while it winds down (`arrivals_from`, the move dialog's `destinations`), leave it, die or be
   harvested. No experiment's tank or loop on it is booked or offered (`experiments.services.closed_site_refusal`).
+  The day it was closed is kept (`Site.closed_on`, on its clock, set when the status becomes Closed and cleared when it
+  is opened again; a site Closed before farm 0061 has none, closed on every day), and an arrival is judged on the site's
+  status on its own day (`Site.is_closed_on`): fish that came before the close may still be recorded within the
+  correction window. The write path locks the production departments and the sites of the units fish come into, after
+  the units (`_places_locked`), so a close waits for an arrival being recorded and is never crossed by one. A void of a
+  loss or of a move out of a Closed site is taken: the fish never left, so its own fish come back on it (the
+  coordinator's call on review 1 of core-fixes-1, L5; `test_a_removal_from_a_closed_site_may_be_voided`). Only the
+  latest close is kept: an arrival dated in an earlier closed spell of a site opened again since is taken.
 - **Every site has its time zone** (Basic info), the clock its feeding days, shifts, punches and plans are read on
   (`farm.models.site.zone_of`). An empty zone once ran a Norwegian site's day on the server's UTC, an hour or two off,
   unseen. Now the form asks for one, offering the company's first; a site made without one (a seed, a test) is given the

@@ -1943,6 +1943,7 @@ A physical facility (locality).
 | reports_from | date | yes |  | SiteForm › Reports |
 | type | varchar(20) |  |  | SiteForm › Basic info |
 | status | varchar(20) |  |  | SiteForm › Basic info |
+| closed_on | date | yes |  | system: not editable: set by the code |
 | is_active | boolean |  |  | gap: no field on the Site form |
 | description | text |  |  | SiteForm › Basic info |
 | latitude | numeric(9, 6) | yes |  | SiteForm › Location |

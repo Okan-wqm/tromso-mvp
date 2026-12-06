@@ -4,7 +4,9 @@ code that changes a unit's status for stock reasons. In one transaction it:
 
 1. locks the batches, then the units, each in primary-key order (the same order everywhere, so two
    writers never deadlock, and two writers of the same unit or batch take turns); a harvest locks every batch in
-   its unit, not only the one it names (`_locked_for`: a medicine withdrawal is the unit's);
+   its unit, not only the one it names (`_locked_for`: a medicine withdrawal is the unit's); then the production
+   departments and the sites of the units fish come into (`_places_locked`), so a site's close and an arrival onto
+   it take turns;
 2. refuses a form sent twice (its token), and checks what needs no folding: the date (not in the
    future, at most the correction window back, in the farm's own time zone; not before the batch was
    stocked), live units and batches, units that may take fish (owner decision Q5), species that may
@@ -73,14 +75,14 @@ from farm.feeding.fold import walk
 from farm.handling import check
 from farm.health import read as health_read, withdrawal
 from farm.models import (
-    Batch, DeliveryRecord, EscapeRecord, HandlingPlanItem, HarvestRecord, HealthEvent, OpeningBalance, Species,
-    StockMovement, StockOperation, Tank,
+    Batch, DeliveryRecord, EscapeRecord, HandlingPlanItem, HarvestRecord, HealthEvent, OpeningBalance,
+    ProductionDepartment, Site, Species, StockMovement, StockOperation, Tank,
 )
 from farm.models.handling import KIND_OF_OPERATION
 from farm.models.harvest import FULFILLED_BY
 from farm.models.stock import (
     ARRIVAL_STATUSES, ARRIVING_OPERATIONS, CLEANER_CULL_REASONS, PRODUCTION_CULL_REASONS, PROVENANCE_OF_ORIGIN, REASONS, AdjustmentReason,
-    CullReason, MovementKind, OperationKind, TransferReason, WeightSource, on_a_closed_site,
+    CullReason, MovementKind, OperationKind, TransferReason, WeightSource,
 )
 from farm.models.tank import NEEDS_NO_FISH, on_a_site
 from farm.templatetags.stock import number, times
@@ -193,6 +195,17 @@ def _locked_for(kind, day, batch_ids, unit_ids):
     return locked(Batch, batch_ids), units, sharing
 
 
+def _places_locked(units):
+    """Step 1, last: the production departments, then the sites, of the units fish come into, locked in primary-key
+    order (the LOCK ORDER of core.softdelete: the fish, then the place going up); returns {site id: site} as it stands
+    now. A site's close waits for an arrival being recorded, and the arrival reads the site's status after any close
+    that came first (review 1 of core-fixes-1, L5: read before the lock, a site closed meanwhile took the fish). A
+    unit's own save takes the same locks in the same order (Tank._lock_place)."""
+    departments = locked(ProductionDepartment, {unit.production_department_id for unit in units
+                                                if unit.production_department_id})
+    return locked(Site, {department.site_id for department in departments.values() if department.site_id})
+
+
 def _already(token):
     if token is not None:
         done = EntryKey.record_of(token, StockOperation)
@@ -215,8 +228,9 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
         batches, units, sharing = _locked_for(kind, day,
                                               {entry.batch.pk for entry in entries if entry.batch is not None},
                                               {entry.unit.pk for entry in entries})
+        sites = _places_locked(units[entry.unit.pk] for entry in entries if entry.count_delta > 0)
         _already(token)
-        _check_static(kind, day, entries, batches, units, new_batch, opening)
+        _check_static(kind, day, entries, batches, units, new_batch, opening, sites)
         if health_event is not None:
             _check_event(health_event, day, units.values())
         assessment = _handling(user, kind, day, entries, batches, units, handling_ack)
@@ -343,7 +357,7 @@ def _fulfil(user, item, operation, entries):
         audit.record_update(user, item, {str(_('Recorded as')): None}, {str(_('Recorded as')): label(operation)})
 
 
-def _check_static(kind, day, entries, batches, units, new_batch, opening=None):
+def _check_static(kind, day, entries, batches, units, new_batch, opening, sites):
     for unit in units.values():
         if unit.is_deleted:
             raise ValidationError({'unit': _('%(unit)s is deleted.') % {'unit': unit.code}})
@@ -366,12 +380,14 @@ def _check_static(kind, day, entries, batches, units, new_batch, opening=None):
         if entry.count_delta > 0 and not on_a_site(unit.production_department):
             raise ValidationError({'unit': _('%(unit)s is not on any site, so it cannot take fish: put its production '
                                              'department on a site first.') % {'unit': unit.code}})
-        if entry.count_delta > 0 and on_a_closed_site(unit) and sources != {unit.production_department.site_id}:
+        site = sites[unit.production_department.site_id] if entry.count_delta > 0 else None
+        if site is not None and site.is_closed_on(day) and sources != {site.pk}:
             # Behaviour catalogue 2-G11: Closed is how the farm says a locality is done (Site.delete_blockers); no fish
-            # come onto it, by a stocking or from another site.
+            # come onto it, by a stocking or from another site, from the day it was closed (a back-dated arrival from
+            # before is taken: review 1 of core-fixes-1, L5). The site as locked (`_places_locked`).
             raise ValidationError({'unit': _('%(unit)s is on %(site)s, which is closed, so it cannot take fish: set the '
                                              'site’s status to Active first.')
-                                   % {'unit': unit.code, 'site': unit.production_department.site.name}})
+                                   % {'unit': unit.code, 'site': site.name}})
         if entry.count_delta > 0 and unit.status not in ARRIVAL_STATUSES:
             raise ValidationError({'unit': _('%(unit)s has the status %(status)s, so it cannot take fish: it can '
                                              'when it is active, preparing or fallow.')

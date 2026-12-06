@@ -18659,6 +18659,17 @@
           "why": ""
         },
         {
+          "name": "closed_on",
+          "field": "closed_on",
+          "type": "date",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code"
+        },
+        {
           "name": "is_active",
           "field": "is_active",
           "type": "boolean",

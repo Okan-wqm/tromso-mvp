@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
+from django.utils.timezone import localdate
 from django.utils.translation import gettext, gettext_lazy as _
 
 from core.dates import company_zone as company_zone_info
@@ -90,7 +91,11 @@ class Site(CodedMixin, AuditedModel):
     reports_from = models.DateField(_('Reports from'), null=True, blank=True)
     type = models.CharField(_('Site type'), max_length=20, choices=Type.choices, default=Type.LAND_BASED)
     status = models.CharField(_('Status'), max_length=20, choices=Status.choices, default=Status.ACTIVE)
-    is_active = models.BooleanField(_('Active'), default=True, db_index=True)
+    # The day its status was set to Closed, on its clock (`save`): an arrival is judged on the site's status on its own
+    # day (`is_closed_on`). None while it is not Closed, and for a site closed before the day was kept (farm 0061):
+    # closed on every day.
+    closed_on = models.DateField(_('Closed on'), null=True, blank=True, editable=False)
+    is_active =models.BooleanField(_('Active'), default=True, db_index=True)
     description = models.TextField(_('Description'), blank=True)
 
     latitude = models.DecimalField(
@@ -134,6 +139,26 @@ class Site(CodedMixin, AuditedModel):
     settings = models.JSONField(_('Settings'), null=True, blank=True)
     notes = models.TextField(_('Notes'), blank=True)
     metadata = models.JSONField(_('Metadata'), null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        """Keeps the day it was closed (`closed_on`): today on its clock when its status becomes Closed, none once it is
+        not; a site that was Closed already keeps its day."""
+        if self.status != self.Status.CLOSED:
+            self.closed_on = None
+        else:
+            stored = (None if self._state.adding else
+                      type(self).all_objects.filter(pk=self.pk).values_list('status', flat=True).first())
+            if stored != self.Status.CLOSED:
+                self.closed_on = localdate(timezone=zone_of(self))
+        if kwargs.get('update_fields') is not None and 'status' in kwargs['update_fields']:
+            kwargs['update_fields'] = {*kwargs['update_fields'], 'closed_on'}
+        super().save(*args, **kwargs)
+
+    def is_closed_on(self, day):
+        """Whether the site is closed on `day`: Closed, and closed on or before it (review 1 of core-fixes-1, L5: the
+        status now judged a back-dated arrival, so fish that came while the site was open could not be recorded once it
+        was closed)."""
+        return self.status == self.Status.CLOSED and (self.closed_on is None or day >= self.closed_on)
 
     def delete_blockers(self):
         """A site whose units have stock records is closed, not deleted: its past figures would lose their locality.

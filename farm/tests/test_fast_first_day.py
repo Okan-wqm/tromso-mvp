@@ -160,13 +160,17 @@ class AfterTheMomentTests(FrozenClock, FirstDayCase):
     def test_a_feeding_after_the_start_is_recorded_and_says_the_fast_is_short(self):
         # Review 3, L4: recorded (a late, real entry must be), with a warning that says how short the fast now is:
         # 12:30 today to the start of the transport's day is 35.5 h against the rule's 36 h
+        def fast_said(response):
+            # the warnings of the fast alone: the feed's own ("not listed as suitable", the fixture's feed) is not this
+            # test's (stack run 47677867702)
+            return [str(each) for each in get_messages(response.wsgi_request)
+                    if each.level_tag == 'warning' and str(each).startswith('This feeding is after the fast')]
         before = self.post(time='11:30')
         self.assertEqual(before.status_code, 204)
-        self.assertEqual([str(each) for each in get_messages(before.wsgi_request)
-                          if each.level_tag == 'warning'], [])
+        self.assertEqual(fast_said(before), [])
         after = self.post(time='12:30')
         self.assertEqual(after.status_code, 204)
-        self.assertEqual([str(each) for each in get_messages(after.wsgi_request) if each.level_tag == 'warning'], [
+        self.assertEqual(fast_said(after), [
             f'This feeding is after the fast began ({shown(self.today)} 12:00): the fish fast 35.5 h before '
             f'{shown(self.day(-2))}, and the rule asks for 36 h.'])
         self.assertEqual(FeedingRecord.objects.filter(date=self.today).count(), 2)

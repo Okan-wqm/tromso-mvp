@@ -1,6 +1,6 @@
 # Chapter 4: reference data
 
-Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` c2577861 (2026-12-05), on the branch
+Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` a086d731 (2026-12-06), on the branch
 `wip/behaviour-ch04-05`; every claim cites the file and line it was read from. The end-to-end walk of this chapter is
 `StoreStory.chapter_04` in `farm/tests/story_ch04_05.py`, run by `farm/tests/test_e2e_ch04_05.py` after chapters 0-3.
 

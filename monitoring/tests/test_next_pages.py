@@ -80,6 +80,8 @@ def _stocked(html):
     return re.sub(r'<article [^>]*data-state="empty".*?</article>\n?', '', html, flags=re.S)
 
 
+# A card that flows in the new look (monitoring/_card_next.html): the design's, its Detailed card wider (is-wide)
+NEXT_CARD = re.compile(r'<article class="monitor-card [^"]* is-next(?: is-wide)?"')
 # What the new look adds to a Big card's chart: its frame is a stop of the keyboard with an id of its own (on a phone the
 # picture scrolls sideways in it: templates/monitoring/widgets/_chart.html); the classic card's never scrolls.
 CHART_STOP = re.compile(r'(<figure class="monitor-chart [^"]*") id="[^"]*chart-[^"]*" tabindex="0"')
@@ -290,10 +292,10 @@ class NextPagesTests(FrozenClock, TestCase):
             new, classic = self.fragment(query), self.fragment(query, look='')
             cards = classic.count('<article class="monitor-card ')
             self.assertTrue(cards, name)
-            self.assertNotIn(' is-next"', classic, name)
+            self.assertNotIn(' is-next', classic, name)
             self.assertNotIn(' is-big"', classic, name)
             if name in FLOWING:
-                self.assertEqual(new.count(' is-next"'), cards, name)
+                self.assertEqual(len(NEXT_CARD.findall(new)), cards, name)
             elif name == 'mixed':
                 fitted = {key: article for key, article in _articles(classic).items()
                           if ' is-fit ' in article and ' data-fill' not in article}
@@ -400,7 +402,7 @@ class NextPagesTests(FrozenClock, TestCase):
                 self.assertEqual(' data-fill' in before[code], big)
                 self.assertEqual(' is-big"' in article, big)
                 self.assertEqual(' is-fit ' in article, code not in MIXED_FLOW and not big)
-                self.assertEqual(' is-next"' in article, code in MIXED_FLOW)
+                self.assertEqual(bool(NEXT_CARD.search(article)), code in MIXED_FLOW)
                 if code not in MIXED_FLOW and not big:
                     self.assertEqual(_fitted(article), _fitted(before[code]))
 

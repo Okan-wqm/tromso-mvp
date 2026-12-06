@@ -388,12 +388,17 @@ html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value dd:not(.monitor-under) > span { overflow: visible; white-space: normal; }
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ---- the cards that flow (Simple, Detailed, Operator view) on the desk page: one size for all of them, the tallest
-   card's (rows of one fraction each, sized to the longest card: nothing of a longer card is cut, a shorter one is as
-   tall as it), wherever they stand side by side (the design's Big cards on the desk: each row its own, below). On a phone (one column) each card is as tall as what it says: an empty
-   unit's card the height of the longest one would be a screen of nothing to scroll past. */
+/* ---- the cards that flow (Simple, Detailed, Operator view) on the desk page, as the design's grid draws them: columns
+   of at least the design's width, 330 px for Simple's cards and 380 px where one is its Detailed card (`is-wide`:
+   resolve.Resolved.wide), on a board of the automatic width (a board's compact and comfortable widths are its own);
+   the cards of a row one size, the row as tall as its longest card and no taller (the screen's longest card for every
+   row left rows of blank under the shorter cards: REVIEW-1; the owner's decisions of 2026-11-24, one size, and
+   2026-12-04, the cards follow the design: one size a row, as the design). On a phone (one column) each card is as tall
+   as what it says. */
+html[data-ui="next"]:not([data-wall]) .monitor-grid[data-card-width="2"]:has(> .is-next):not(:has(> :is(.is-fit, .is-big))) { --card-min: 20.625rem; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid[data-card-width="2"]:has(> .is-next.is-wide):not(:has(> :is(.is-fit, .is-big))) { --card-min: 23.75rem; }
 @media (min-width: 640px) {
-  html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .monitor-card:not(.is-fit)):not(:has(> :is(.is-fit, .is-big))) { grid-template-rows: auto; grid-auto-rows: 1fr; align-items: stretch; }
+  html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .monitor-card:not(.is-fit)):not(:has(> :is(.is-fit, .is-big))) { grid-template-rows: auto; grid-auto-rows: auto; align-items: stretch; }
 }
 
 /* ---- a grid with Big cards, or one that mixes kinds of card, on the desk page (the Big screen; a board of Small cards

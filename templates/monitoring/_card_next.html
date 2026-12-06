@@ -16,7 +16,7 @@
      link on its right.
    The same keys, ids and classes the scripts read (data-key, data-state, data-stale, #card-, .monitor-flip,
    [data-window]), so the poll, the announcer, the wall and the windows work on it unchanged. {% endcomment %}
-<article class="monitor-card monitor-{{ state.key }} is-next" data-key="card:{{ unit.pk }}" data-state="{{ state.key }}"{% if state.stale %} data-stale{% endif %} data-template="{{ chosen.template.pk|default:'' }}"{% if row.preview %} data-preview{% endif %} id="card-{{ unit.pk }}" aria-labelledby="card-title-{{ unit.pk }}">
+<article class="monitor-card monitor-{{ state.key }} is-next{% if chosen.wide %} is-wide{% endif %}" data-key="card:{{ unit.pk }}" data-state="{{ state.key }}"{% if state.stale %} data-stale{% endif %} data-template="{{ chosen.template.pk|default:'' }}"{% if row.preview %} data-preview{% endif %} id="card-{{ unit.pk }}" aria-labelledby="card-title-{{ unit.pk }}">
   <header class="monitor-card-head">
     <div class="monitor-card-name">
       <h3 id="card-title-{{ unit.pk }}"><a href="{% url 'farm:production_units' %}?unit={{ unit.pk }}">{{ unit.code }}</a></h3>

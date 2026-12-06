@@ -85,6 +85,14 @@ class Resolved:
         return measure if measure and not self.error and 0 < self.rows <= catalogue.FIT_ROWS else None
 
     @property
+    def wide(self):
+        """A card the design draws at least 380 px wide in the new look (its Detailed card: "Suderra Console", Monitoring,
+        the flowing cards), where Simple's is 330: a template whose fish says every figure (static/css/monitor-next.css,
+        the cards that flow)."""
+        return any(widget['type'] == 'fish' and widget.get('opts', {}).get('figures') == 'full'
+                   for widget in self.layout['widgets'])
+
+    @property
     def fill(self):
         """A FULL-HEIGHT card: fitted, and higher than it is wide (the Big card). A wall gives it a whole row of the
         screen and turns pages rather than set more of them side by side (monitoring/cards/slots.py FILL)."""

@@ -954,17 +954,21 @@ limit and has none for these fish: no limit; NH₄-N, which takes none, never), 
 (REVIEW-2 R2-H1, R2-M1). The "Next meal" box holds
 "No ration" beside the dash where there is none, the day as the design's line ("Ration … · Fed today … · N meals ·
 Remaining …", each term kept with its figure), why a batch has no ration and, where one production batch plans the
-day's meals and has a ration (none for a fast, none for several batches), the meal board's pips and words ("N of M
-meals done": `cards meal_line`, `day_meals`, the board's `meal_pips` rule on the card's one count of the meals fed, the
-day's, the count its line says too; more than eight in words only); the fish's three figures stand over it and its further figures (bFCR,
+day's meals and has a ration (none for a fast, none for several batches: `cards meal_line`), the meal board's own pips
+and words of them (`farm.templatetags.feeding.day_meals`, the one count and the one wording on the card and on the
+board in both looks: the meals the unit's fish were fed that day, the count its line says too, never capped, "5 meals
+done, 4 planned"; the coordinator's decision of 2026-12-07; more than eight in words only); the fish's three figures stand over it and its further figures (bFCR,
 eFCR, survival, and the losses, batches and last weighing as the design's lines) under it, the treatments after the
 tasks: on a built-in template only (`render.flow_moves`, `resolve.Resolved.builtin`, `in-design-order`: a farm's own
 template and the designer's preview keep the farm's layout), where each part is on the card once and the person may
 read both. The Detailed card's "Feeding" list is the design's; an empty unit's card says the unit in four cells. A
 term and its figure of the classic card may be a line of the same words there, the term immediately followed by its
 own figure in one line (the coordinator's decision of 2026-12-06; `test_next_pages` `_pairs_unsaid`). The grid is the design's (the owner's decision of
-2026-12-04, REVIEW-1): columns of at least 330 px, 380 px on the Detailed screen (the screen's mode, on the band in the
-new look: a card flipped to Detailed keeps the screen's columns), on a board of the automatic width; each row as tall as its own longest card,
+2026-12-04, REVIEW-1): columns of at least 330 px, 380 px on the Detailed screen (the screen's mode as its switch says
+it, on the band in the new look: a card flipped to Detailed keeps the screen's columns, and a board's address asking for
+Detailed is the board's own screen, Simple's), on a board of the automatic width only: a board's compact and
+comfortable widths win over the screen's mode (REVIEW-2 R2-L4, the coordinator's decision of 2026-12-07); each row as
+tall as its own longest card,
 the cards of a row one size. The **Deffeyes chart** is not in the card: as in the design, it opens in the movable window
 (`frontend/windows.ts`, the classic button's `data-window`, titled "Deffeyes chart · <unit>"), from its outlined button
 among the card's actions at its foot (`render.FOOT`), beside the link to the tank's water history; under them what the
@@ -7481,7 +7485,7 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   Production plans) and `farm/health/lists.py` (Health events), with each classic list's search placeholder and empty text
   as the tab's attributes (the same msgids). What the list page gained for them, each with its unit test: a check box
   filter ("Show voided", `listprops.check`), a day's meals as pips (`listprops.pips`, `ui/Pips.tsx`, the classic
-  `.ui-pips`, named by "2 of 4 meals done"), a cell's figure drawn large (`figure`, the classic `.ui-readout`: the meal
+  `.ui-pips`, named by "2 meals done, 4 planned"), a cell's figure drawn large (`figure`, the classic `.ui-readout`: the meal
   board's next meal) and tables of their own above the list (`listprops.section`: Sea-lice counts' weekly averages).
   The Meal board is a row per batch line, the unit's own cells (code, fed today, water, Record meal) on its first line;
   a line without a ration says why where its next meal would be, never a figure; a temperature that is not fresh is its

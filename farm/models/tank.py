@@ -346,7 +346,10 @@ class Tank(CodedMixin, AuditedModel):
         PondType, Liner, WaterSource, CageType, Frame, NetMaterial)
 
     # A deleted production department takes its units with it (as the source does); a deleted system
-    # leaves its units in place, out of any system (core.softdelete).
+    # leaves its units in place, out of any system (core.softdelete), never while one holds fish
+    # (System.delete_blockers), and the restore of that delete puts them back in it (behaviour catalogue 2-G9).
+    relinked_on_restore = ('system',)
+
     production_department = models.ForeignKey(
         ProductionDepartment, on_delete=models.CASCADE, related_name='tanks', verbose_name=_('Production department'),
     )
@@ -523,6 +526,15 @@ class Tank(CodedMixin, AuditedModel):
         if self.has_stock():
             return [gettext('It holds fish: move or harvest them first.'), *self.withdrawal_blockers()]
         return self.withdrawal_blockers()
+
+    def relink_refusals(self, link, target):
+        """Put back into its loop by the loop's restore (core.softdelete, `relinked_on_restore`): not while that changes a
+        medicine withdrawal of fish ever in it (the loop's samples would count for it again), which the withdrawal gate
+        refuses outside the guard; the restore leaves it out of the loop and says why."""
+        if link != 'system':
+            return []
+        from ..health.withdrawal import weighed
+        return weighed(self, {'system_id': target.pk}, [self.pk])
 
     # ---- status -----------------------------------------------------------------------------------
     def stored(self):

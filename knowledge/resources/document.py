@@ -132,9 +132,12 @@ class DocumentResource(Resource):
     @classmethod
     def snapshot(cls, document):
         """The form's fields, the file by its own name (not the storage's), and what reading its text gave; never
-        the text itself."""
+        the text itself. Where each upload is stored (`Stored file`) is kept as a private value (audit.private): another
+        PDF of the same name and pages put in its place is a change the log shows (core/tests_logged_fields.py), and the
+        stored name, which no one is shown, stays unsaid, as does its digest."""
         values = super().snapshot(document)
         values[str(label('file'))] = document.file_name or None
+        values[str(_('Stored file'))] = audit.private(document.file.name) if document.file else None
         values[str(label('text_status'))] = audit.message(TextStatus(document.text_status).label) if document.file else None
         values[str(label('page_count'))] = None if document.page_count is None else str(document.page_count)
         return values

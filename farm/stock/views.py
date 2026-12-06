@@ -34,7 +34,7 @@ from ..feeding import read as feeding_read, views as feeding_views
 from ..health import read as health_read, views as health_views
 from ..forms.stock import (
     BatchDetailsForm, BatchInputForm, CullForm, DeliveryForm, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
-    PlannedForm, StockVoidForm, TransferForm, WeighingForm, kept_rows, stockable_units,
+    PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
 )
 from ..harvest import read as harvest_read, views as harvest_views
 from .. import placements
@@ -465,7 +465,7 @@ def record_operation(request, pk, kind):
         if request.method == 'POST':
             response.status_code = 422
         return response
-    row_kwargs = {'form_kwargs': _unit_choices(stockable_units().exclude(pk=unit.pk)), 'prefix': 'rows'}
+    row_kwargs = {'form_kwargs': _unit_choices(destinations(unit)), 'prefix': 'rows'}
     form_kwargs = {'plan': plan} if issubclass(form_class, PlannedForm) else {}
     if request.method == 'POST' and DRAFT in request.POST and form_class.refresh_on:
         # A weighing's batch, date or weight changed: the dialog again with the estimate for them, nothing saved.

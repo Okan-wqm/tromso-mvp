@@ -15,6 +15,7 @@ from core.people import person_name, who_can
 from farm.forms.stock import AcknowledgeInput
 from farm.models import FeedingProtocol, Site, Species, System, Tank
 from farm.models.feeding_protocol import ProtocolStatus
+from farm.models.stock import ON_AN_OPEN_SITE
 from farm.stock.dates import site_today
 from farm.stock.services import STOCKABLE_SPECIES
 from core.widgets import DayInput, MomentInput
@@ -484,8 +485,10 @@ def places_forms(experiment, data=None):
     this one is offered, disabled, with that experiment's number."""
     loaded = load(experiment)
     window = services.span(experiment)
-    tank_set = Tank.objects.filter(production_department__site=experiment.site).select_related('system').order_by('code')
-    system_set = System.objects.filter(site=experiment.site).order_by('code')
+    # nothing on a Closed site is offered (behaviour catalogue 2-G11): it takes no fish, nor an experiment
+    tank_set = (Tank.objects.filter(ON_AN_OPEN_SITE, production_department__site=experiment.site)
+                .select_related('system').order_by('code'))
+    system_set = System.objects.filter(site=experiment.site).exclude(site__status=Site.Status.CLOSED).order_by('code')
     tanks, systems = list(tank_set), list(system_set)
     held = read.booked([tank.pk for tank in tanks], *window, exclude=experiment) if window else {}
     booked = {str(pk): booked_label(days) for pk, days in held.items()}
@@ -586,5 +589,5 @@ class ReplaceForm(forms.Form):
     def __init__(self, *args, experiment=None, leaving=None, **kwargs):
         super().__init__(*args, **kwargs)
         if experiment is not None:
-            tanks = Tank.objects.filter(production_department__site=experiment.site).order_by('code')
+            tanks = Tank.objects.filter(ON_AN_OPEN_SITE, production_department__site=experiment.site).order_by('code')
             self.fields['new_unit'].queryset = tanks.exclude(pk=leaving.pk) if leaving is not None else tanks

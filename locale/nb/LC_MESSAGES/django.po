@@ -897,8 +897,10 @@ msgstr[0] "%(direct)s person"
 msgstr[1] "%(direct)s personer"
 
 #, python-format
-msgid "%(done)s of %(planned)s meals done"
-msgstr "%(done)s av %(planned)s måltider gitt"
+msgid "%(done)s meal done, %(planned)s planned"
+msgid_plural "%(done)s meals done, %(planned)s planned"
+msgstr[0] "%(done)s måltid gitt, %(planned)s planlagt"
+msgstr[1] "%(done)s måltider gitt, %(planned)s planlagt"
 
 #, python-format
 msgid "%(dose)s g/m³"

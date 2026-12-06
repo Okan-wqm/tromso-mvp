@@ -20,7 +20,7 @@ from core.pagesays import squash
 
 from .. import words
 from ..stock.units_next import mix_chips, placement_chips
-from ..templatetags.feeding import age, celsius, fcr, feed_kg, meal_pips, weights
+from ..templatetags.feeding import age, celsius, day_meals, fcr, feed_kg, weights
 from ..templatetags.stock import fish, grams, kilos, percent, tonnes
 
 DASH = '—'
@@ -63,18 +63,17 @@ def _next_meal(line):
     return L.cell(str(words.NO_DATA))
 
 
-def _today(line):
+def _today(line, day):
     share, basis = line['share'], line['share'].end
     if basis.cleaner_fish or line['why']:
         return L.cell(DASH)
-    states = meal_pips(share)
+    meals = day_meals(share, day)
     sub = []
     if share.remaining_kg is not None:
         sub.append(_('%(kilos)s left') % {'kilos': feed_kg(share.remaining_kg)})
         if share.over_kg > 0:
             sub.append(_('%(kilos)s over the ration') % {'kilos': feed_kg(share.over_kg)})
-    pips = L.pips(states, _('%(done)s of %(planned)s meals done') % {'done': share.meals, 'planned': share.planned_meals}) \
-        if states else None
+    pips = L.pips(meals.pips, meals.words) if meals.pips else None
     return L.cell(sub[0] if sub else None, sub=sub[1:], pips=pips)
 
 
@@ -192,7 +191,7 @@ def meal_board_props(request, context):
                 or (first and row['temperature'] and not row['temperature'].fresh) else None)
             rows.append(L.row(f"{unit.pk}-{line['batch'].pk}", {
                 'unit': unit_cell if first else L.cell(None),
-                'next': _next_meal(line), 'today': _today(line),
+                'next': _next_meal(line), 'today': _today(line, day),
                 'fed': fed if first else L.cell(None),
                 'ration': _ration(line), 'batch': _batch(line), 'weight': _weight(line),
                 'water': _water(row) if first else L.cell(None),

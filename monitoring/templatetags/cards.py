@@ -138,16 +138,6 @@ def meal_line(card):
     return line
 
 
-@register.filter
-def day_meals(day, line):
-    """The pips of the card's day, by the meal board's rule (farm/templatetags/feeding.py meal_pips) on the card's ONE
-    count of the meals fed, the day's (`UnitDay.meals_done`, the count its line says, "N meals") against the meals the
-    batch's table plans: one count on the card, never two that differ (REVIEW-2 R2-L2)."""
-    from types import SimpleNamespace
-    from farm.templatetags.feeding import meal_pips
-    return meal_pips(SimpleNamespace(planned_meals=line['share'].planned_meals, meals=day.meals_done))
-
-
 # What makes a sampling point's head worse than its water's own judgement of it, from the values the card shows: an old
 # value, one with no figure, one not measured (no recent data); a value of a parameter that takes a limit and has none
 # for these fish (no limit). A parameter that never takes a limit (NH₄-N, a worked-out figure shown for reading) never

@@ -1,12 +1,13 @@
 """How the feeding figures read on the page, in the person's language (farm/templatetags/stock.py does the
 same for the stock): a recorded amount as it was typed, to the gram, a ratio to two decimals, a day as
 today, yesterday or its date, and a dash for a value there is none of."""
+from dataclasses import dataclass
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django import template
 from django.utils import formats
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, ngettext
 
 from ..feeding.ration import band_range
 from .stock import DASH, number
@@ -111,3 +112,35 @@ def meal_pips(share):
     planned = share.planned_meals or 0
     done = min(share.meals, planned)
     return ['done'] * done + (['next'] if done < planned else []) + [''] * max(planned - done - 1, 0)
+
+
+@dataclass(frozen=True)
+class DayMeals:
+    """A batch line's meals of its unit's day: the ONE count and the ONE wording of them wherever they are said, the meal
+    board in both looks and Operations › Monitoring's card (monitor-design-2 REVIEW-2 R2-L2, the coordinator's decision
+    of 2026-12-07). `meals`: the meals the unit's fish were fed that day (UnitDay.meals_done, the count the board's "Fed
+    today" and the card's line say: every production feeding, a record that does not say counting as one), never capped
+    at the plan nor only those fed while the line had a ration; `planned_meals`: the meals the line's table plans
+    (ShareDay.planned_meals)."""
+    meals: int
+    planned_meals: int
+
+    @property
+    def pips(self):
+        """The board's pips of them (`meal_pips`): the meals fed past the plan fill it; none when none is planned."""
+        return meal_pips(self)
+
+    @property
+    def words(self):
+        """'5 meals done, 4 planned': what the pips say in words, never only their picture ('' when none is planned)."""
+        if not self.planned_meals:
+            return ''
+        return ngettext('%(done)s meal done, %(planned)s planned', '%(done)s meals done, %(planned)s planned',
+                        self.meals) % {'done': self.meals, 'planned': self.planned_meals}
+
+
+@register.simple_tag
+def day_meals(share, day):
+    """The DayMeals of a batch line (`share`, a ShareDay) on its unit's day (`day`, a UnitDay; None where nothing was
+    recorded that day)."""
+    return DayMeals(day.meals_done if day else 0, share.planned_meals or 0)

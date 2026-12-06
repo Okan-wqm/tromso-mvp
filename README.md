@@ -925,9 +925,13 @@ large and the state as the design's chip (filled for critical, tinted for a warn
 hourglass, each reason the state's glyph in the state's tone, the figures in hairline boxes of three, the water a row a
 value (its figure in its status's tone with its glyph: octagon, triangle, clock), each sampling point of "every active
 point" a box under its name, under "Water by sampling point", its head with its state's glyph (`cards point_state`)
-and "no data" where it has no value. The "Next meal" box holds why a batch has no ration and, where one production
-batch plans the day's meals, the design's pips (`cards meal_pips`: drawn only); the Detailed card's week of feeding is
-under "Feeding"; an empty unit's card says the unit in four cells. The grid is the design's (the owner's decision of
+and "no data" where it has no value. The "Next meal" box holds the day as the design's line ("Ration … · Fed today … N meals ·
+Remaining …"), why a batch has no ration and, where one production batch plans the day's meals, the design's pips
+(`cards meal_pips`: drawn only); the fish's three figures stand over it and its further figures (bFCR, eFCR, survival,
+and the losses, batches and last weighing as the design's lines) under it, the treatments after the tasks
+(`render.flow_moves`, where the card has both parts and the person may read both); the Detailed card's "Feeding" list
+is the design's; an empty unit's card says the unit in four cells. A term and its figure of the classic card may be a
+line of the same words there (the coordinator's decision of 2026-12-06; `test_next_pages` `_pairs_unsaid`). The grid is the design's (the owner's decision of
 2026-12-04, REVIEW-1): columns of at least 330 px, 380 px where a card is the design's Detailed one
 (`resolve.Resolved.wide`, `is-wide`), on a board of the automatic width; each row as tall as its own longest card,
 the cards of a row one size. The **Deffeyes chart** is not in the card: as in the design, it opens in the movable window

@@ -258,6 +258,9 @@ html[data-ui="next"] .is-next > .empty-unit { color: var(--text-2); }
 /* The widgets on their template's grid: the rows as high as what they hold (a row no widget is in takes no room), a
    space before each widget instead of the grid's gap; a widget that has nothing to say (no experiment) takes none. */
 html[data-ui="next"] .is-next .card-grid { grid-auto-rows: auto; row-gap: 0; }
+/* (a widget's row by the card's reading order, its columns by its template: the design's order moves a part after
+   another, render.flow_moves, and the rows follow it) */
+html[data-ui="next"] .is-next .card-grid > .w { grid-row: auto / span var(--h); }
 html[data-ui="next"] .is-next .card-grid > .w { padding-top: .8em; }
 html[data-ui="next"] .is-next .card-grid > .w:not(:has(*)) { display: none; }
 html[data-ui="next"] .is-next .monitor-section { margin-top: 0; }

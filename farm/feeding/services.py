@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _, gettext_lazy
 
 from core import access, audit
 from core.models import EntryKey
+from farm.handling import fasting
 from farm.health import withdrawal
 from farm.models import Feed, FeedingRecord
 from farm.models.feeding import FeedTarget
@@ -43,7 +44,9 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
     """Feed given to `unit` on `day`, for its production fish or for the cleaner fish beside them (`target`, D-1).
     It needs fish of its target in the unit at the start or the end of that day (the stock ledger), a feed that is
     active, and, above FEEDING_ACK_PERCENT of their book biomass, the person's acknowledgement (stored on the record;
-    owner decision Q-F5): a kilo typed for a gram is caught here, a hatchery's fry may well be fed more."""
+    owner decision Q-F5): a kilo typed for a gram is caught here, a hatchery's fry may well be fed more. On the first day
+    of a fast that starts inside it, a feeding needs its time, the last meal's, from which the fast is counted (the
+    owner's decision of 2026-12-06; here, so every way in obeys it: the dialog shows the refusal on its field)."""
     access.require(user, RECORD)
     with transaction.atomic():
         unit, batch_ids = _lock_fish(unit, day)
@@ -54,6 +57,8 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
         if unit.is_deleted:
             raise ValidationError({'unit': _('%(unit)s is deleted.') % {'unit': unit.code}})
         check_date(day, [unit])
+        if time is None and (needed := fasting.time_needed(unit, day)) is not None:
+            raise ValidationError({'time': needed})
         feed = Feed.all_objects.get(pk=feed.pk)
         if feed.is_deleted or feed.status != Feed.Status.ACTIVE:
             raise ValidationError({'feed': _('%(feed)s is %(status)s: a new feeding takes an active feed.') % {

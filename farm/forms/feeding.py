@@ -5,16 +5,13 @@ import uuid
 
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS
-from django.utils import formats
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import BoundedModelForm
 
 from ..feeding import services
-from ..handling import fasting
 from ..models import Equipment, Feed, FeedingRecord
 from ..models.feeding import FeedTarget, feeders_for
-from ..models.site import zone_of
 from ..stock.dates import local_today
 from ..templatetags.feeding import amount
 from .stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
@@ -128,16 +125,8 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
                 cleaned['target'] = FeedTarget.CLEANER_FISH if ours else FeedTarget.PRODUCTION
             elif feed is not None and 'feed' not in self.errors:
                 self.add_error('target', _('Say whom the feed is for: the production fish or the cleaner fish.'))
-        day = cleaned.get('date')
-        if day is not None and cleaned.get('time') is None and 'time' not in self.errors:
-            # The first day of a fast that starts inside it is fed until then (the owner, 2026-12-06): a feeding of that
-            # day needs its time, the last meal's, which the fast is counted from (without one it counts from the end of
-            # its day).
-            stops = fasting.feeding_stops(self.unit, day)
-            if stops is not None:
-                self.add_error('time', _('Record the time of the last meal: feeding must stop at %(time)s.') % {
-                    'time': formats.date_format(stops.astimezone(zone_of(self.unit.production_department.site)),
-                                                'TIME_FORMAT')})
+        # A feeding of a fast's first day without its time is the feeding service's refusal (fasting.time_needed),
+        # shown on the time field (ServiceErrors), so every way in obeys it.
         return cleaned
 
     @property

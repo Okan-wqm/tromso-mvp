@@ -48,11 +48,13 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
 
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
 from core import elapsed, versions
+from core.dates import on_clock
 from farm.models import HandlingPlanItem, HandlingRule
 from farm.models.handling import MAX_FASTING_HOURS, HandlingKind
 from farm.models.site import zone_of
@@ -95,8 +97,30 @@ def rule_of(kind, species, rules=None):
 
 
 def shown_moment(moment, unit):
-    """A moment on the unit's site clock as the language writes it: 2 Nov 2026, 18:00."""
-    return formats.date_format(moment.astimezone(zone_of(unit.production_department.site)), 'DATETIME_FORMAT')
+    """A moment on the unit's site clock as the language writes it: 2 Nov 2026, 18:00; in the hour the clocks go back,
+    with its offset (`offset_said`)."""
+    return shown_clock(moment, unit, 'DATETIME_FORMAT')
+
+
+def shown_clock(moment, unit, shape='TIME_FORMAT'):
+    """A moment on the unit's site clock in `shape` (a time, 18:00, by default), with its offset when the clocks show
+    that time twice (`offset_said`)."""
+    zone = zone_of(unit.production_department.site)
+    local = moment.astimezone(zone)
+    return formats.date_format(local, shape) + offset_said(local, zone)
+
+
+def offset_said(local, zone):
+    """' (UTC+01:00)' for a moment of the hour the clocks go back on `zone` (core.dates.on_clock, the one check of a wall
+    time on a clock: that wall time is there twice), so "02:00" says which of the two it is; '' for any other moment
+    (round 4 of core-fixes-2, N4)."""
+    try:
+        on_clock(local.replace(tzinfo=None), zone)
+    except ValidationError as error:
+        if error.code == 'repeated':
+            offset = local.strftime('%z')
+            return f' (UTC{offset[:3]}:{offset[3:]})'
+    return ''
 
 
 # ---- what a rule asks, in words ----------------------------------------------------------------------
@@ -379,9 +403,19 @@ class Fast:
 
 
 def feed_until_text(until, unit):
-    """Feed until 23:00: the moment feeding stops on a fast's first day, on the unit's site clock."""
-    return _('Feed until %(time)s') % {
-        'time': formats.date_format(until.astimezone(zone_of(unit.production_department.site)), 'TIME_FORMAT')}
+    """Feed until 23:00: the moment feeding stops on a fast's first day, on the unit's site clock (in the hour the clocks
+    go back, with its offset: Feed until 02:00 (UTC+01:00))."""
+    return _('Feed until %(time)s') % {'time': shown_clock(until, unit)}
+
+
+def time_needed(unit, day):
+    """The refusal of a feeding of `unit` on `day` without a time, when `day` is the first day of a fast that starts
+    inside it: the fast is counted from the last meal's time (the owner's decision of 2026-12-06; the feeding service's
+    rule, every way in); None otherwise."""
+    stops = feeding_stops(unit, day)
+    if stops is None:
+        return None
+    return _('Record the time of the last meal: feeding must stop at %(time)s.') % {'time': shown_clock(stops, unit)}
 
 
 def fast_of(item, water=None, requirement=None, done_too=False):

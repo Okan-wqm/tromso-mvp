@@ -21,7 +21,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _, ngettext
 
-from core import already, dialogs, navigation
+from core import already, dialogs, elapsed, navigation
 from core.crud import done, render_page
 from core.dates import read_day
 from core.ui import is_next
@@ -30,7 +30,7 @@ from .. import placements
 from ..clocks import clocks, own_days
 from ..forms.feeding import FeedingForm, feed_label
 from ..forms.stock import VoidForm
-from ..handling.fasting import fast_broken, fasting_on
+from ..handling.fasting import fast_broken, fasting_on, feeding_stops
 from ..health import withdrawal as health_withdrawal
 from ..models import Batch, Feed, FeedingRecord, Site, Tank
 from ..models.feeding import FeedTarget
@@ -346,6 +346,15 @@ def _split(unit, day, target=FeedTarget.PRODUCTION):
                             key=lambda item: item[0])}
 
 
+def _fasting(unit, day):
+    """What the feeding dialog says of a fast on `day` (`fasting`), and whether the fish may still be fed then
+    (`fasting_feeds`: the first day of a fast that starts inside it, before its start), when "A feeding can still be
+    recorded." (a fasting day's) is not said beside "Feed until 12:00" (round 4 of core-fixes-2, N7)."""
+    stops = feeding_stops(unit, day)
+    return {'fasting': fasting_on(unit, day),
+            'fasting_feeds': stops is not None and elapsed.between(timezone.now(), stops) > timedelta(0)}
+
+
 @permission_required(RECORD, raise_exception=True)
 def record_feeding(request, pk):
     """Feed given to one unit: in the dialog of its drawer, or of the list's Record feeding."""
@@ -389,7 +398,7 @@ def record_feeding(request, pk):
         meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
         return dialogs.page(request, 'farm/feeding_form.html', {
             **context, 'form': form, 'meal': meal, 'split': _split(unit, day, form.fed_to),
-            'fasting': fasting_on(unit, day)}, refused=True)
+            **_fasting(unit, day)}, refused=True)
     form = FeedingForm(unit=unit, stock=stock)
     meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
     if meal is not None:
@@ -399,7 +408,7 @@ def record_feeding(request, pk):
                              **({'feed': feed.pk} if feed is not None and feed.status == Feed.Status.ACTIVE else {})})
     return dialogs.page(request, 'farm/feeding_form.html',
                        {**context, 'form': form, 'meal': meal, 'split': _split(unit, local_today(unit)),
-                        'fasting': fasting_on(unit, local_today(unit))})
+                        **_fasting(unit, local_today(unit))})
 
 
 @permission_required(VOID, raise_exception=True)

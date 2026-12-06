@@ -33,10 +33,14 @@ The feed (its pellet) and the meals a day are the band's own: they change in ste
 temperature columns because a step makes the ration jump by 15–20 % when a reading crosses a column by 0.1 °C, and
 between two bands (when the rule is smooth) for the same reason at a band's edge."""
 from dataclasses import dataclass, field, replace
+from datetime import datetime, timedelta
 from decimal import Decimal
 from functools import cached_property
 
 from django.utils.translation import gettext as _
+
+from core import elapsed
+from core.dates import on_clock_or_later
 
 from farm.templatetags.stock import grams, number
 
@@ -286,7 +290,28 @@ class Basis:
         """Whether feed above this ration is never growth (Q4): a ration read at a measured temperature or a temperature
         profile's; one read at a stand-in (the species' optimum, the default setting) caps nothing (the owner,
         2026-12-01)."""
-        return self.has_ration and not isinstance(self.temperature, StandIn)
+        return self.has_ration and self.caps_over_ration
+
+    @property
+    def caps_over_ration(self):
+        """The one over-ration rule (Q4, the owner 2026-12-01) by the day's temperature alone: feed over the ration is
+        never growth where the temperature is measured or a profile's, and counts at a stand-in or with none. It is also
+        the rule of feed given during a fast, whose ration is 0 (`fed_after_stop`; the coordinator's decision, round 4 of
+        core-fixes-2, L3)."""
+        return self.temperature is not None and not isinstance(self.temperature, StandIn)
+
+    def fed_after_stop(self, day, clock):
+        """Whether feed given on `day` at `clock` (a time on the site's clock; None: none recorded, counted from the end
+        of the day) was given during a fast, when the day's ration is 0: on a day a fast covers whole, and on its first
+        day after its start (`until`; a feeding at the start itself is the last allowed)."""
+        if self.missing == FASTING:
+            return True
+        if self.until is None:
+            return False
+        if clock is None:
+            return True
+        moment = on_clock_or_later(datetime.combine(day, clock), self.until.tzinfo)
+        return elapsed.between(self.until, moment) > timedelta(0)
 
     @property
     def measured_temperature(self):

@@ -280,7 +280,12 @@ def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None):
                 track.blind_days.add(day)
             continue
         credit = part
-        if basis.has_ration:
+        if basis.fed_after_stop(day, feeding.order[1] if feeding.order and not feeding.order[0] else None):
+            # Given during a fast (a day it covers whole, or its first after its start): the ration is 0 then, so all of
+            # it is over the ration, credited by the one over-ration rule (Q4: never growth at a measured or a profile's
+            # temperature; the coordinator's decision, round 4 of core-fixes-2, L3). No meal of the day's ration either.
+            credit = ZERO if basis.caps_over_ration else part
+        elif basis.has_ration:
             ration, meals = basis.ration_kg(track.grams / 1000), basis.meals
             planned = result.portions_kg + max(0, meals - result.meals) * ration / meals
             # Q4: never growth above the ration, where the ration caps it (measured or a profile's temperature)

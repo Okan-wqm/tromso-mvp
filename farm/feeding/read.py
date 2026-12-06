@@ -37,6 +37,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core import platform, versions
+from core.dates import on_clock_or_later
 from farm.handling import fasting
 from farm.models import (
     Batch, Feed, FeedingProtocol, FeedingRecord, ProtocolAssignment, ProtocolBand, ProtocolRate, StockMovement, Tank,
@@ -385,12 +386,12 @@ class LastFed:
 def fed_moment(record):
     """A feeding's moment on its site's clock: its date and time, or the end of its day without a time. A time of the hour
     the clocks go back is there twice, and one of the hour they go forward not at all; the record keeps the time as it
-    was typed, so it is read as the later of its two instants, so a fast is never overstated (review 2 of core-fixes-2,
-    L1: the earlier reading made a fast an hour longer than it may have been)."""
+    was typed, so it is read as the later of its two instants (core.dates.on_clock_or_later, beside the one check of a
+    wall time on a clock), so a fast is never overstated (review 2 of core-fixes-2, L1: the earlier reading made a fast
+    an hour longer than it may have been)."""
     if record.time is None:
         return start_of(record.date + timedelta(days=1), record.unit)
-    wall = datetime.combine(record.date, record.time, tzinfo=zone_of(record.unit.production_department.site))
-    return max((wall.replace(fold=0), wall.replace(fold=1)), key=lambda moment: moment.astimezone(UTC))
+    return on_clock_or_later(datetime.combine(record.date, record.time), zone_of(record.unit.production_department.site))
 
 
 @dataclass(frozen=True)

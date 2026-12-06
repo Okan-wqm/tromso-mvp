@@ -212,3 +212,18 @@ class OneClockCheckTests(SimpleTestCase):
             with self.subTest(wall=wall), self.assertRaises(ValidationError) as caught:
                 on_clock(wall, oslo)
             self.assertEqual(caught.exception.code, code)
+
+    def test_a_moment_read_as_typed_is_the_later_instant_where_there_are_two(self):
+        """on_clock_or_later (a feeding's time, from which a fast is counted: never overstated): the second pass of a
+        repeated time, a skipped time at the offset before the change, any other time as on_clock gives it."""
+        from datetime import UTC, datetime
+        from zoneinfo import ZoneInfo
+
+        from .dates import on_clock_or_later
+        oslo = ZoneInfo('Europe/Oslo')
+        for wall, instant in ((datetime(2027, 10, 31, 2, 30), datetime(2027, 10, 31, 1, 30, tzinfo=UTC)),
+                              (datetime(2027, 3, 28, 2, 30), datetime(2027, 3, 28, 1, 30, tzinfo=UTC)),
+                              (datetime(2027, 3, 28, 3, 30), datetime(2027, 3, 28, 1, 30, tzinfo=UTC)),
+                              (datetime(2027, 10, 31, 3, 30), datetime(2027, 10, 31, 2, 30, tzinfo=UTC))):
+            with self.subTest(wall=wall):
+                self.assertEqual(on_clock_or_later(wall, oslo).astimezone(UTC), instant)

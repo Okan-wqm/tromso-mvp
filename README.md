@@ -3407,7 +3407,8 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
   not 48; `farm/tests/test_fasting_clock_change.py`). A feeding keeps its time as typed, without an offset: a time of
   the hour the clocks go back (there twice) is read as its second pass, and one of the hour they go forward (not on the
   clock) as after the change, the later instant either way, so the fast is still never overstated
-  (`feeding.read.fed_moment`). The sentence names the feeding
+  (`feeding.read.fed_moment` through `core.dates.on_clock_or_later`, beside `on_clock`, the one check of a wall time on
+  a clock). The sentence names the feeding
   once, as it is true: its day and time, or its day and "(no time recorded: counted from the end of the day)", never
   the counted moment as a feeding time, and a feeding on the handling's own day reads "Fed on the day of the handling
   itself (09:00): no fast before …", with the unit when the fish were fed in the unit they came out of that day

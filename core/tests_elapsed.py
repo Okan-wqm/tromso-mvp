@@ -181,6 +181,8 @@ def wall_arithmetic(path, source):
 
 
 class WallClockGuardTests(SimpleTestCase):
+    maxDiff = None              # a finding is named in full, every one of them
+
     def test_no_code_works_out_a_duration_on_a_sites_clock(self):
         base, found = Path(settings.BASE_DIR).resolve(), []
         for config in apps.get_app_configs():

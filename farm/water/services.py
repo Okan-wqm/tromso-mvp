@@ -31,7 +31,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import connection, transaction
 from django.db.models import Max
 from django.utils import timezone
-from django.utils.translation import gettext as _, gettext_lazy
+from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import access, audit, platform
 from core.models import AuditLog, EntryKey
@@ -79,6 +79,13 @@ def _check_time(measured_at, points):
                                                                     'back.'))})
 
 
+def decimals_said(parameter):
+    """A value with more decimals than its parameter keeps: "At most 1 decimal.", "At most 2 decimals." (the number's own
+    grammar, behaviour catalogue 4-G3)."""
+    return ngettext('At most %(decimals)d decimal.', 'At most %(decimals)d decimals.', parameter.decimals) % {
+        'decimals': parameter.decimals}
+
+
 def value_errors(values):
     """{code: message} for the values outside their parameter's range or precision."""
     errors = {}
@@ -88,7 +95,7 @@ def value_errors(values):
             errors[code] = _('Between %(low)s and %(high)s: check the value.') % {
                 'low': parameter.low, 'high': parameter.high}
         elif not parameter.precise(value):
-            errors[code] = _('At most %(decimals)d decimals.') % {'decimals': parameter.decimals}
+            errors[code] = decimals_said(parameter)
     return errors
 
 
@@ -173,8 +180,7 @@ def as_p(values, unit):
         return values, {}
     parameter = parameters.get(parameters.PHOSPHATE)
     if not parameter.precise(entered):
-        raise ValidationError({parameters.PHOSPHATE: _('At most %(decimals)d decimals.') % {
-            'decimals': parameter.decimals}})
+        raise ValidationError({parameters.PHOSPHATE: decimals_said(parameter)})
     converted = parameters.phosphate_as_p(entered, unit).quantize(parameter.step, rounding=ROUND_HALF_UP)
     if not parameters.phosphate_in_range(entered, unit):          # the one bound of every door (parameters.PO4_HIGH)
         raise ValidationError({parameters.PHOSPHATE: str(messages.phosphate_range(converted))})

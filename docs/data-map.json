@@ -3969,6 +3969,7 @@
         "experiments/tests/test_pages.py",
         "experiments/tests/test_places.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_sealed_restore.py",
         "experiments/tests/test_start.py",
         "monitoring/tests/test_boards.py",
         "monitoring/tests/test_designer.py",
@@ -4302,7 +4303,10 @@
         "masked": [],
         "left_out": false
       },
-      "tests": []
+      "tests": [
+        "core/tests_sealing.py",
+        "experiments/tests/test_sealed_restore.py"
+      ]
     },
     {
       "app": "core",
@@ -13874,6 +13878,7 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
+        "farm/tests/test_site_structure.py",
         "farm/tests/test_withdrawal_wording.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_cross_review.py",
@@ -22893,6 +22898,7 @@
         "experiments/tests/test_design.py",
         "experiments/tests/test_places.py",
         "experiments/tests/test_preflight.py",
+        "experiments/tests/test_sealed_restore.py",
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_university.py",
         "experiments/tests/world.py",
@@ -24014,6 +24020,7 @@
         "farm/tests/test_withdrawal_lots.py",
         "inventory/tests/test_services.py",
         "experiments/tests/test_access.py",
+        "experiments/tests/test_amend.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_design.py",
@@ -24023,6 +24030,7 @@
         "experiments/tests/test_preflight.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_seal_budget.py",
+        "experiments/tests/test_sealed_restore.py",
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_university.py",

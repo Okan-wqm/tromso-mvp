@@ -149,11 +149,18 @@ class Need:
         return {key: dict(days) for key, days in found.items()}
 
     def visible(self):
-        """The keys (unit id, batch id) of the stays whoever is looking may see: their unit read as them (core.sealing
-        narrows a tank booked to confidential work they are not in; a batch in a unit they see is seen with it).
-        Everything, read as the system."""
+        """The keys (unit id, batch id) of the stays whoever is looking may see on every day they are counted: their unit
+        read as them today (core.sealing narrows a tank booked to confidential work they are not in; a batch in a unit
+        they see is seen with it), and no cell hidden from them on that unit from today to the stay's last day counted
+        (core.sealing.hidden_cells, the Tank's seal over the stay's days). A tank booked to such work from a day inside
+        the horizon is theirs today on every other page, but its stay here is counted on days of the work: all of it is
+        kilos only, as the owner decided for confidential work (2026-12-03; review REVIEW-4 F4-1). Everything, read as
+        the system."""
         units = set(Tank.objects.filter(pk__in={stay.unit.pk for stay in self.stays}).values_list('pk', flat=True))
-        return frozenset(stay.key for stay in self.stays if stay.unit.pk in units)
+        cells = sealing.hidden_cells(Tank)
+        ahead = [] if cells is None else list(cells.filter(unit__in=units).values_list('unit', 'from_on', 'until_on'))
+        return frozenset(stay.key for stay in self.stays if stay.unit.pk in units and not any(
+            unit == stay.unit.pk and first <= stay.end and last >= stay.today for unit, first, last in ahead))
 
     def confidential(self):
         """The keys of the stays in confidential work for anyone: their unit, or its system, is a sealed cell on some

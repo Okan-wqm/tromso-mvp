@@ -3220,12 +3220,17 @@ from the Storage overview and from Production plans. Computed on read, once per 
   store's book), so a tank booked to a sealed experiment counts for whoever looks; a person outside the work sees its
   kilos only as one line "Fish in confidential work" per site and feed, never a unit, batch or experiment
   (`Need.visible`), and `Need.plain()` leaves such batches out whoever asks (`Need.confidential`, the provider's sealed
-  cells; the owner: no sealed data to an AI), saying `complete: False`. Only kilos (the owner, 2026-12-03): the work's
-  batches move the totals, the projected stock and what follows from them, and nothing else an outsider reads. No
-  notice, count, warning or "Incomplete" of a row comes from them, nor the stand-in temperature of one; the work's team
-  reads them named, with their notices. The non-interference guard (`experiments/tests/test_confidential.py`) reads the
-  page, a feed at a site and both files with and without a sealed experiment and allows these kilos alone
-  (`KILOS_ONLY`).
+  cells; the owner: no sealed data to an AI), saying `complete: False`. Only kilos (the owner, 2026-12-03: "as amounts
+  in the site's need, stock run-out and order dates", a correct order day over hiding the amount): the work's batches
+  move the totals, the projected stock and what follows from them alone (the run-out and order-by days, so the status
+  and the rows' order), and nothing else an outsider reads. No notice, count, warning or "Incomplete" of a row comes
+  from them, nor the stand-in temperature of one; the work's team reads them named, with their notices. A tank booked
+  to such work from a day inside the horizon (a trial started before its day 0) is any tank today on every other page,
+  but here its stay is counted on days of the work, so all of it is kilos only to whoever is not in the work
+  (`core.sealing.hidden_cells`: the tank's seal over the stay's days; the feed plan's REVIEW-4 F4-1). The
+  non-interference guard (`experiments/tests/test_confidential.py`) reads the page, a feed at a site and both files
+  with and without a sealed experiment, and with one booked ahead, and allows these kilos alone (`KILOS_ONLY`: the
+  need and stock figures, each still reading as kilos, and one anonymous line of a fixed shape).
 - **Expiry** (the owner): expired lots are counted in the stock and said ("5 kg expired"), and so are the lots that
   expire before they would be eaten, eaten first expiring first as the store's book draws them ("7.9 kg expires before
   it is eaten").

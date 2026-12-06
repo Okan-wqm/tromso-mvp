@@ -152,8 +152,13 @@ def _hide(plan):
         plan.hidden.update((model, pk) for pk in pks if pk not in seen)
     changed = {(type(record), record.pk) for record in [*plan.cascade, *(record for record, _link in plan.detach)]}
     if changed & plan.hidden:
-        # Never how many (review F8): a count would say how much of a confidential experiment lies there.
-        plan.blockers.append(_('It reaches records you may not see: ask the experiment’s lead, who may see them.'))
+        plan.blockers.append(reaches_hidden())
+
+
+def reaches_hidden():
+    """Why a delete, or a restore, that would change records the person may not see is refused to them: never which,
+    never how many (review F8: a count would say how much of a confidential experiment lies there)."""
+    return _('It reaches records you may not see: ask the experiment’s lead, who may see them.')
 
 
 def _cascade(children, plan, seen, link, parent):
@@ -326,14 +331,21 @@ def restore(record, user):
     logged. A link the delete cleared (SET_NULL) stays cleared, what it pointed at not kept (F-036), but for the links
     their model names (AuditedModel.relinked_on_restore: a unit's system, behaviour catalogue 2-G9): the delete kept
     those (DetachedLink) and the restore puts them back (`_relink`), each logged, but one changed since, which stays as
-    it is. Returns what was not put back, and why, in the reader's language (the admin's action shows it)."""
+    it is; one of a record the person may not see is refused to them, unnamed (`reaches_hidden`), and kept. Returns
+    what was not put back, and why, in the reader's language (the admin's action shows it)."""
     model = type(record)
     with transaction.atomic():
         read = model.all_objects.filter(pk=record.pk).first() or record
         collected = taken_with(read) if read.is_deleted else [read]
         kept = _detached_from(collected, read.deleted_at) if read.is_deleted else []
-        # the records whose link the delete cleared hang below what it deleted: locked first (LOCK ORDER above)
-        held = _locked_keys(_keys_of(kept))
+        # The records whose link the delete cleared hang below what it deleted: locked first (LOCK ORDER above), and
+        # read as the system, the restore's own bookkeeping, so that one hidden from the person is found, never lost
+        # unseen (review 1 of core-fixes-1, M1). Such a link is not put back by them, nor dropped: the restore is
+        # refused, as a delete that reaches a record they may not see is (`_hide`), and someone who sees it restores.
+        with sealing.system('the restore’s kept links'):
+            held = _locked_keys(_keys_of(kept))
+        if _any_hidden(held):
+            raise ValidationError(reaches_hidden())
         rows = _locked(list(reversed(collected)))
         record = rows.get((model, record.pk), record)
         if not record.is_deleted or record.deleted_at != read.deleted_at:
@@ -389,6 +401,15 @@ def restore(record, user):
                 notes.extend(_relink(row, each.link, target, user))
         DetachedLink.objects.filter(pk__in=used).delete()
         return notes
+
+
+def _any_hidden(rows):
+    """Whether one of `rows` ({(model, pk): row}, read as the system) is hidden from the viewer of the moment."""
+    by_model = {}
+    for model, pk in rows:
+        by_model.setdefault(model, set()).add(pk)
+    return any(sealing.seal_of(model) is not None and model.all_objects.filter(pk__in=pks).count() != len(pks)
+               for model, pks in by_model.items())
 
 
 def _detached_from(records, moment):

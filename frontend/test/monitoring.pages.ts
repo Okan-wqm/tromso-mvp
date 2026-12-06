@@ -692,6 +692,28 @@ function designFlow(tab: Page, screen: string): Promise<string[]> {
       const least = Math.min(...spare);
       if (least > 24) wrong.push(`the row at ${top} px: ${Math.round(least)} px of blank under its longest card`);
     }
+    const meets = (a: DOMRect, b: DOMRect): boolean => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    for (const card of cards) {
+      const code = card.querySelector('h3')?.textContent?.trim() ?? '?';
+      // an empty unit says the unit in four cells, two to a line, as the design's card of an empty unit
+      if (card.dataset.state === 'empty') {
+        const cells = Array.from(card.querySelectorAll<HTMLElement>(':scope > .monitor-cells > div')).filter((cell) => cell.getBoundingClientRect().height > 0);
+        const lines = new Set(cells.map((cell) => Math.round(cell.getBoundingClientRect().top))).size;
+        if (cells.length !== 4 || lines !== 2) wrong.push(`${code}: an empty unit's ${cells.length} cells on ${lines} lines, the design's four on two`);
+      }
+      // why a batch has no ration is in the "Next meal" box; the meal's pips beside its figure, never over it
+      for (const line of Array.from(card.querySelectorAll<HTMLElement>('.monitor-feeding > p'))) wrong.push(`${code}: "${(line.textContent ?? '').trim().slice(0, 30)}" outside the meal's box`);
+      const pips = card.querySelector<HTMLElement>('.monitor-pips')?.getBoundingClientRect();
+      const meal = card.querySelector<HTMLElement>('.monitor-meal-next')?.getBoundingClientRect();
+      const box = card.querySelector<HTMLElement>('.monitor-meal-box')?.getBoundingClientRect();
+      if (pips && meal && meets(pips, meal)) wrong.push(`${code}: the meal's pips over its figure`);
+      if (pips && box && (pips.right > box.right + 1 || pips.top < box.top - 1)) wrong.push(`${code}: the meal's pips out of its box`);
+      // every sampling point says its values or "no data" under its name
+      for (const point of Array.from(card.querySelectorAll<HTMLElement>('.monitor-point:has(> p.row-sub:first-child)'))) {
+        const said = Boolean(point.querySelector('dt')) || point.querySelectorAll(':scope > p.row-sub').length > 1;
+        if (!said) wrong.push(`${code}: the point "${(point.querySelector('p')?.textContent ?? '').trim()}" says nothing under its name`);
+      }
+    }
     return wrong;
   }, screen);
 }

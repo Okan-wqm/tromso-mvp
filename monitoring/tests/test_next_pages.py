@@ -406,6 +406,52 @@ class NextPagesTests(FrozenClock, TestCase):
                 if code not in MIXED_FLOW and not big:
                     self.assertEqual(_fitted(article), _fitted(before[code]))
 
+    def test_the_cards_that_flow_say_it_as_the_design_draws_it(self):
+        """The owner's decision of 2026-12-04 (the monitoring cards follow the design), the design's Simple and Detailed
+        cards ("Suderra Console", Monitoring, the flowing cards): in the new look an empty unit's card says the unit in
+        four cells; the "Next meal" box holds why a batch has no ration, and where one batch plans the day's meals the
+        design's pips of them, one ringed for the next meal; the Detailed card's week of feeding is under its name
+        "Feeding" and its water under "Water by sampling point", each point's head with its state's glyph, a point with no
+        value saying "no data". Each is the new look's only: the classic cards say none of it (their markup is the golden
+        one, test_golden), and every card still says what the classic one says (the parity test above)."""
+        def card(screen, code, look=ui.NEXT):
+            articles = _articles(self.fragment(SCREENS[screen], look=look))
+            return next(article for key, article in articles.items() if self.norm(key[len('card:'):]) == code)
+
+        for screen in ('simple', 'detailed'):
+            with self.subTest(screen=screen):
+                empty = card(screen, 'TW-07')
+                self.assertIn('class="monitor-cells', empty)
+                for word in ('Status', 'Volume', 'Max density', 'Max biomass'):
+                    self.assertIn(f'>{word}</span>', empty)
+                box = next(node for node in Tree(card(screen, 'TT-01')).root.walk() if 'monitor-meal-box' in node.classes)
+                self.assertIn('No protocol is assigned to these fish.', box.text())
+                pips = re.findall(r'<span class="monitor-pip is-(\w+)"></span>', card(screen, 'TW-01'))
+                self.assertTrue(pips, 'TW-01 plans its meals: its pips')
+                self.assertEqual(pips.count('coming'), 1)
+                self.assertEqual(pips, sorted(pips, key=('fed', 'coming', 'planned').index))
+                self.assertIn('<span class="monitor-pips" aria-hidden="true">', card(screen, 'TW-01'))
+                self.assertNotIn('monitor-meal-box', card(screen, 'TT-01', look=''))
+                self.assertNotIn('monitor-pip', card(screen, 'TW-01', look=''))
+        detailed = card('detailed', 'TW-01')
+        self.assertRegex(detailed, r'<h4 class="monitor-part-name">Feeding</h4>\s*<dl class="monitor-rows">')
+        self.assertIn('<h4 class="monitor-part-name">Water by sampling point</h4>', detailed)
+        points = [node for node in Tree(detailed).root.walk() if 'monitor-point' in node.classes]
+        self.assertGreaterEqual(len(points), 2)
+        for point in points:
+            head = next(child for child in point.children if not isinstance(child, str))
+            values = [node for node in point.walk() if node.tag == 'dt']
+            glyphs = [node for node in head.walk() if 'monitor-shape' in node.classes]
+            with self.subTest(point=head.text()):
+                self.assertEqual(bool(glyphs), bool(values))
+                if not values:
+                    self.assertIn('no data', point.text())
+        self.assertTrue(any(not [node for node in point.walk() if node.tag == 'dt'] for point in points),
+                        'TW-01 has a point with no value')
+        classic = card('detailed', 'TW-01', look='')
+        for part in ('monitor-part-name', 'monitor-pips', 'monitor-cells'):
+            self.assertNotIn(part, classic)
+
     def test_the_desk_big_card_is_the_designs(self):
         """The owner's decision of 2026-12-04 ("the monitoring cards follow the design console's design, Big included"): on
         the desk the new look's Big card (monitoring/_card_big.html) is the design's, in the design's order: the head

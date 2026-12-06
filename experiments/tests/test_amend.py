@@ -12,7 +12,7 @@ from django.utils import translation
 from core.models import AuditLog, Profile
 from core.testing import DialogPages, NoMidnightInside, one_moment
 from farm.feeding import assignments
-from farm.models import FeedingProtocol, ProtocolAssignment
+from farm.models import FeedingProtocol, ProtocolAssignment, Tank
 from farm.stock import services as stock_services
 from farm.tests.helpers import may_record
 from farm.tests.test_protocols import ProtocolTestCase
@@ -209,6 +209,14 @@ class ReplaceTests(AmendTestCase):
         self.assertEqual((self.placed(self.tanks[0]).until_on, ReplicateUnit.objects.filter(
             replicate__group__experiment=self.trial).count()), (self.end, 4))
         self.assertEqual(self.assignment(self.tanks[0]).valid_until, self.end)
+
+    def test_no_tank_on_a_closed_site_comes_in(self):
+        # Behaviour catalogue 2-G11, review 1 of core-fixes-1 (L5): a Closed site takes no fish, nor an experiment's tank.
+        from farm.models import Site
+        Site.objects.filter(pk=self.tanks[4].production_department.site_id).update(status=Site.Status.CLOSED)
+        self.assertEqual(self.refused(self.replace, self.tanks[0], Tank.objects.get(pk=self.tanks[4].pk)),
+                         ['T-05 is on Bergen, which is closed: nothing on a closed site is booked.'])
+        self.assertEqual(ReplicateUnit.objects.filter(replicate__group__experiment=self.trial).count(), 4)
 
     def test_a_replacement_may_be_replaced_again_but_not_on_or_before_the_day_it_came_in(self):
         self.replace(self.tanks[0], self.tanks[4], from_day=self.today)

@@ -8,7 +8,12 @@ logged values differ. A field the form draws that is not such a column (a choice
 turns into a column, a value kept on the person's profile) says here what becomes of it, so a new one cannot be left out
 silently; so does a family of fields a form draws per record (an equipment type's specifications). A tab without a record
 in the test world is read only when it logs by the default rule (Resource.snapshot: its form's tabs), which needs none.
-The service-written tabs (HR's) log through their services, each tested there; they are not read here."""
+
+The same rule for every row list a tab saves (core.crud.RowList: a site's contacts, an experiment's team): every column
+its row form saves is in the row as the log describes it (`describe`, which the list's one log line is made of), changed
+alone on a row of the test world; review 1 of core-fixes-1, M2: a team member's days, which decide who reads a
+confidential experiment, were not. The service-written tabs (HR's) log through their services, each tested there; they
+are not read here."""
 import uuid
 from datetime import date, time, timedelta
 from decimal import Decimal
@@ -69,6 +74,17 @@ SHOWN_OTHERWISE = {
     ('TankResource', 'stated_volume_m3'): 'a shape of its own has its volume entered: the volume (a column the database '
                                           'works out from it, logged) shows it, so it is not logged twice',
 }
+# {(row list, field): (the columns of the row it is written into, why)}: a field a row list's form draws that is not a
+# column of the row (RowList.values writes it).
+ROW_FORM_ONLY = {
+    ('ReorderLevels', 'feed'): (('item',), 'the feed chosen, stored as its item of the store (ReorderLevels.values)'),
+}
+
+
+def rows_record(tab, rows):
+    """The first record of the tab, by its words, that has rows in the row list `rows`; None when none has."""
+    records = sorted(tab.queryset(), key=lambda record: (str(record), str(record.pk)))
+    return next((record for record in records if rows.applies_to(record) and rows.rows(record).exists()), None)
 
 
 class Unchangeable(Exception):
@@ -275,4 +291,57 @@ class LoggedFieldsTests(FrozenClock, TestCase):
                     found['could not be read'].append(f'{tab.__name__}: {type(error).__name__}: {error}')
         found['declared here, not found'] = sorted(
             f'{tab}.{name}' for tab, name in {*FORM_ONLY, *SHOWN_OTHERWISE, *FORM_ONLY_FAMILIES} - declared)
+        self.assertEqual(found, {kind: [] for kind in kinds})
+
+    def row_changes_the_log(self, rows, record, field):
+        """Whether the row list's log line of `record`'s first row shows `field` changed alone; Unchangeable when it
+        cannot be changed here."""
+        def first():
+            return sorted(rows.rows(record), key=lambda row: str(row.pk))[0]
+        before = rows.describe(first())
+        row = first()
+        name, value = other_value(row, field)
+        setattr(row, name, value)
+        return rows.describe(row) != before
+
+    def test_every_column_a_row_list_saves_is_in_its_log_line(self):
+        kinds = ('left out of the log', 'not checked', 'row lists without a row in the test world', 'could not be read',
+                 'declared here, not found')
+        found = {kind: [] for kind in kinds}
+        declared = set()
+        with translation.override('en'):
+            for tab in Resource.registry:
+                for rows in tab.row_lists:
+                    record = rows_record(tab, rows)
+                    if record is None:
+                        found['row lists without a row in the test world'].append(rows.__name__)
+                        continue
+                    model, link = rows.formset.model, rows.formset.fk.name
+                    try:
+                        with transaction.atomic():
+                            for name in rows.formset.form._meta.fields:
+                                if name == link:
+                                    continue
+                                if (rows.__name__, name) in ROW_FORM_ONLY:
+                                    declared.add((rows.__name__, name))
+                                    columns = [model._meta.get_field(column)
+                                               for column in ROW_FORM_ONLY[(rows.__name__, name)][0]]
+                                else:
+                                    try:
+                                        column = model._meta.get_field(name)
+                                    except Exception:       # a field of the form only, not declared here
+                                        found['not checked'].append(f'{rows.__name__}.{name}: not a column, not declared')
+                                        continue
+                                    columns = [column]
+                                changed = []
+                                for column in columns:
+                                    try:
+                                        changed.append(self.row_changes_the_log(rows, record, column))
+                                    except Unchangeable as reason:
+                                        found['not checked'].append(f'{rows.__name__}.{name}: {reason}')
+                                if changed and not any(changed):
+                                    found['left out of the log'].append(f'{rows.__name__}.{name}')
+                    except Exception as error:      # every list is read, whatever one of them does
+                        found['could not be read'].append(f'{rows.__name__}: {type(error).__name__}: {error}')
+        found['declared here, not found'] = sorted(f'{rows}.{name}' for rows, name in set(ROW_FORM_ONLY) - declared)
         self.assertEqual(found, {kind: [] for kind in kinds})

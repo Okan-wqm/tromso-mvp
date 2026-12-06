@@ -153,22 +153,40 @@ class ClosedSiteTests(SiteStructureTestCase):
         stock_fish(self.user, Tank.objects.get(pk=self.unit.pk), species=self.salmon)
         self.assertTrue(self.unit.has_stock())
 
-    def test_fish_on_a_closed_site_may_leave_but_none_move_in(self):
+    def test_fish_on_a_closed_site_may_move_within_it_or_leave_but_none_come_from_elsewhere(self):
+        # The coordinator's decision on review 1 of core-fixes-1 (L5): a Closed site winds down, so the fish already on it
+        # may be handled, graded and moved between its units; fish from another site never come onto it.
+        from ..forms.stock import destinations
         batch = stock_fish(self.user, self.unit, species=self.salmon, days_ago=3)
+        elsewhere = stock_fish(self.user, self.away, species=self.salmon, days_ago=3)
         self.close()
         day = services.local_today(self.unit)
         unit, other = Tank.objects.get(pk=self.unit.pk), Tank.objects.get(pk=self.other.pk)
-        refused = 'T-02 is on Bergen, which is closed, so it cannot take fish'
-        with self.assertRaisesMessage(ValidationError, refused):
-            services.record_transfer(self.user, source=unit, batch=batch, day=day, legs=[(other, 10)], reason='density')
-        with self.assertRaisesMessage(ValidationError, refused):
-            services.record_grading(self.user, source=unit, batch=batch, day=day,
-                                    outputs=[(other, 10, Decimal('60'), '')], remainder_avg_weight_g=Decimal('50'))
-        self.assertFalse(other.has_stock())
+        away = Tank.objects.get(pk=self.away.pk)
+        # the move dialog offers the closed site's own units to its fish, and no unit of it to another site's
+        self.assertEqual(sorted(each.code for each in destinations(unit)), ['T-02', 'T-03'])
+        self.assertEqual(sorted(each.code for each in destinations(away)), [])
+        services.record_transfer(self.user, source=unit, batch=batch, day=day, legs=[(other, 10)], reason='density')
+        services.record_grading(self.user, source=unit, batch=batch, day=day,
+                                outputs=[(other, 10, Decimal('60'), '')], remainder_avg_weight_g=Decimal('50'))
+        self.assertTrue(other.has_stock())
+        with self.assertRaisesMessage(ValidationError, 'T-02 is on Bergen, which is closed, so it cannot take fish'):
+            services.record_transfer(self.user, source=away, batch=elsewhere, day=day, legs=[(other, 10)],
+                                     reason='density')
+        with self.assertRaisesMessage(ValidationError, 'T-01 is on Bergen, which is closed, so it cannot take fish'):
+            services.record_grading(self.user, source=away, batch=elsewhere, day=day,
+                                    outputs=[(unit, 10, Decimal('60'), '')], remainder_avg_weight_g=Decimal('50'))
         # out of the closed site, and a loss on it, still go
-        services.record_transfer(self.user, source=unit, batch=batch, day=day, legs=[(self.away, 10)], reason='density')
+        services.record_transfer(self.user, source=unit, batch=batch, day=day, legs=[(away, 10)], reason='density')
         services.record_mortality(self.user, unit=unit, batch=batch, day=day, count=5, cause='unknown')
-        self.assertTrue(self.away.has_stock())
+
+    def test_a_planned_transport_offers_no_unit_on_a_closed_site(self):
+        # Review 1 of core-fixes-1 (L5): the plan offered every unit; its recording was refused only on the day.
+        from ..forms.harvest import HandlingPlanItemForm
+        from ..models import HandlingPlanItem
+        self.close()
+        offered = HandlingPlanItemForm(instance=HandlingPlanItem(kind='transport')).fields['destination_unit'].queryset
+        self.assertEqual(sorted(each.code for each in offered), ['T-03'])
 
 
 def immediately():

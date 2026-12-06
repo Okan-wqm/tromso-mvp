@@ -55,6 +55,8 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
   the owner's save from the form opened before is refused ("Someone else changed this supplier while you were editing
   it. ..."). A person's own second save from an old form gets a sentence of its own ("Your earlier save of this supplier
   was recorded ..."), seen in CI run 47515827361.
+- **Rating** 1 to 5, or none; a website typed without its scheme gets https:// (farm/models/supplier.py:19, 142, 191-193;
+  farm/forms/supplier.py:36-38).
 - **Contacts** are rows saved as a whole list, at most one primary (farm/models/contact.py:8, 11-37;
   farm/models/supplier.py:237-255; farm/resources/supplier.py:11-17).
 - **Delete:** refused while a live record links to it with PROTECT: every link above but equipment ("1 feed still
@@ -68,7 +70,8 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
 - **The scientific name** is genus and species in Latin letters, an optional third word for a subspecies; it is written
   as "Salmo salar" whatever was typed, and is unique among live species whatever its case; the code is unique among live
   species (farm/models/species.py:12-19, 27-30, 113-123, 153-172, 245-248; farm/forms/species.py:112-116). Walked: "salmo
-  SALAR" kept as "Salmo salar"; "Labrus sp." and the salmon's name in other letters refused.
+  SALAR" kept as "Salmo salar"; "Labrus sp." and the salmon's name in other letters refused. "Labrus sp" without
+  its full stop passes the check, though the model says genus-level names are refused (4-G9).
 - **The species catalogue** (farm/species_catalog.py:21-66: 9 grow-out species and 5 cleaner fish) fills in the empty
   fields of a species it knows when it is created or renamed: local name, family, the waters (only when none is ticked),
   the official code (a verified one only) and the cleaner-fish type. A typed value is never replaced; the page says what
@@ -105,18 +108,21 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
 
 ### Feeds
 
+- **Name (any case) and code unique among live feeds** (farm/models/feed.py:176-183).
 - **Manufacturer:** a live supplier of feed, or none (farm/models/feed.py:126-135). Walked: the vet offered as the
   grower's manufacturer is refused by the form's list.
 - **The analysis as fed:** protein, fat, carbohydrate (NFE), fibre, ash and moisture together at most 100 %, the error on
   the last part given; phosphorus at most the ash; the digestible energy at most the gross; each also a database check
   (farm/models/feed.py:20-44, 192-201, 212-228). Walked: 46 + 24 + 12 + 1 + 8 + 8 = 99 accepted; protein 48 (101)
-  refused on moisture.
+  refused on moisture. The pellet is 0.01 to 100 mm, the column a feeder's calibrations use, and the energy at most 40
+  MJ/kg (farm/models/feed.py:26-32).
 - **Price per kg with its currency**, both or neither (farm/models/feed.py:160-163, 202-208, 224-226). The price is shown
   and read by nothing (4-G4).
 - **Suitable for:** rows of species, life stage and weight band (from the lower weight up to, not including, the upper),
   one per species and stage, at most 50, saved as a whole list and logged on the feed (farm/models/feed.py:255-320;
   farm/forms/feed.py:76-110; farm/resources/feed.py:16-46). Walked: Fry 5–50 g and Smolt 50–150 g; two Fry rows refused
-  ("Two rows have the same species and life stage."); the log's words.
+  ("Two rows have the same species and life stage."); the log's words. The bands of two stages of one species may
+  overlap: nothing checks it.
 - **Status:** only active feeds are offered for a feeding, a feeding protocol and a delivery, and the feeding service
   refuses another (farm/forms/feeding.py:76; farm/forms/feeding_protocol.py:163; inventory/forms.py:208;
   farm/feeding/services.py:58).
@@ -124,7 +130,9 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
   (farm/resources/feed.py:66-71).
 - **Delete:** refused while a feeding record names it, while the store keeps an item of it (PROTECT:
   farm/models/feeding.py:65; inventory/models.py:160-161) and while a feeding protocol's table uses it (a plain row:
-  farm/models/feed.py:230-240). Its suitability rows stay with it and come back with it.
+  farm/models/feed.py:230-240). A store item is never deleted (inventory/screens.py:18), so a feed once delivered or
+  given a reorder level can never be deleted, even with no stock: it is set inactive. Its suitability rows stay with it
+  and come back with it.
 
 ### Medicines
 
@@ -132,13 +140,18 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
   needs its unit and a unit its strength. Both are model rules with the error on the field to change, and database checks
   (farm/models/health.py:76-97, 149-186). Walked: a lice medicine without its substance, an antibacterial with one, a
   strength without a unit, each refused on its field.
+- **Name unique among live medicines, any case** (farm/models/health.py:150-151).
 - **Manufacturer:** a live supplier of medicines and vaccines (farm/models/health.py:133-139).
 - **Prescription only** is ticked by default and shown on the list (farm/models/health.py:132;
   farm/resources/medicine.py:138-140). Nothing reads it (4-G2).
 - **Withdrawal:** rows per species, or one row for every species without its own; degree-days, days or both (the later
   end wins), 0 meaning none; the farm's safety margin on top, applied as value × (1 + margin ÷ 100) rounded up; one row
   per species, at most 50 (farm/models/health.py:193-271; farm/health/withdrawal.py:125-175; farm/forms/health.py:96-152).
-  A species with no row (and no row for every species) is held with an unknown end. Nothing is seeded. Walked: every
+  A species with no row (and no row for every species) is held with an unknown end **for at most the days of the
+  platform's setting after the course's last day (180 unless changed), then freed with no warning** (withdrawal rule
+  8: farm/health/withdrawal.py:65-73, 397-425; core/models.py:428-429); a degree-day row never gives up. A medicine is
+  used with no row at all (4-G6). The Medicines pages said the fish wait "until a withdrawal is added"; they now say
+  what the rule does (fixed red-first, 4-G6). Nothing is seeded. Walked: every
   species 7 days; Atlantic salmon 150 degree-days + 12.5 % = 168.75, rounded up to 169; two rows for the salmon refused
   ("Two rows are for the same species."); the log's words.
 - **A change of the withdrawal of a medicine already given** is logged as critical and goes through the withdrawal guard,
@@ -156,8 +169,9 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
 - **The code** is chosen once (the field is disabled on edit) and unique over all sources, deleted ones too; the name is
   unique among live ones (farm/forms/weight_source.py:16; farm/models/stock.py:388-394). Walked: `manual` refused for a
   new source, said above the form (4-G5); the camera's code posted on edit is not taken.
-- **Delete:** refused while a weighing names it (farm/models/stock.py:405-410). The list counts the live weighings
-  (farm/resources/weight_source.py:30-33).
+- **Delete:** refused while a weighing names it, voided ones included (`weighings` is not live-only); the list counts
+  the live ones only, so a source named only by voided weighings reads 0 there and is still refused
+  (farm/models/stock.py:405-410, 448; farm/resources/weight_source.py:30-33).
 
 ### Water limits
 
@@ -180,10 +194,12 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
 ### Water freshness
 
 - **One row per water parameter** (17: the 15 measured, NH₃-N and NH₄-N), seeded by migrations 0037, 0042 and 0044,
-  never added or deleted (the database refuses both) (farm/models/water.py:285-307;
-  farm/migrations/0037_water_freshness.py:10-17). The tab offers only Edit (farm/resources/water_freshness.py:17). Walked:
+  never deleted: the database refuses a delete and a soft delete; of an insert it refuses only a second row for a
+  parameter, and what keeps rows from being added is that no page adds one (farm/models/water.py:285-307;
+  farm/migrations/0037_water_freshness.py:10-17; farm/migrations/0051_water_freshness_kept.py; core/operations.py:156). The tab offers only Edit (farm/resources/water_freshness.py:17). Walked:
   17 rows; no add or delete page.
-- **1 hour to a year** (8760 hours): a database check, said above the form, not on the field (farm/models/water.py:302-305;
+- **1 hour to a year** (8760 hours) for every parameter, oxygen and temperature included (4-G8): a database check,
+  said above the form, not on the field (farm/models/water.py:302-305;
   farm/water/freshness.py:26). Walked: 0 and 8761 refused, the message above the form.
 - **A change takes effect at once:** the rows are read again after a save and at every request
   (farm/apps.py:19-30; farm/water/freshness.py:42-69). Walked: oxygen 24 → 12 hours, read as 12 right after.
@@ -220,7 +236,12 @@ limits (2×, No check); the feed's price and the medicine's margin as each langu
 | 4-G2 | low-medium | **"Prescription only" is a label.** A treatment with such a medicine is recorded without "Prescribed by" or the prescription number, though the form's help says the number is for a prescription-only medicine. To be checked with treatments in chapter 10. | farm/models/health.py:132, 351-352; farm/forms/health.py:254; farm/health/services.py:229-230, 268 |
 | 4-G3 | low (**FIXED on this branch**) | **"At most 1 decimals"**: the precision refusal of a water limit and the limit tab's help, and a water sample's refusal of a value or a phosphate with too many decimals, had no plural form, so the seven parameters kept to one decimal (temperature, oxygen saturation, CO₂, nitrate, TGP, salinity, turbidity) read "1 decimals" (nb "1 desimaler"). Now said with ngettext in all four places, Norwegian with both forms, Turkish with its one. Red first: CI run 47662782841 (ref `ci/behaviour-ch04-05-red`, head b6c79a72: the tests without the fix) failed on "1 decimals" in English and "1 desimaler" in Norwegian, for the limit (through the page and the model), the tab's help and a sample's value; the tab help's Norwegian line and the phosphate's stood after a failing assertion and were not seen red on their own. | farm/models/water.py:374-377; farm/forms/water.py:491-494; farm/water/services.py:82-86, 94-98, 182; farm/tests/test_decimals_said.py |
 | 4-G4 | low | **The feed's price per kg is read by nothing.** The store values stock at what the deliveries cost (chapter 5), so the two prices of one feed can disagree without a word. | farm/models/feed.py:160-163; farm/resources/feed.py:165; inventory/read.py:145-158 |
+| 4-G6 | **medium** (food safety) | **A medicine is used with no withdrawal row, and its hold lapses after 180 days.** The rows are a list of their own and a treatment does not ask for one; with no row for the fish's species (nor one for every species) the fish are held with an unknown end for the days of the platform's setting (180 unless changed) after the course's last day, then freed with no warning; only the Treatments page lists such a course as unresolved. Whether 180 days frees fish before a real withdrawal ends depends on the product (in water at 3-4 °C, 180 days are 540-720 degree-days): the vet's to say. The pages said the fish wait "until a withdrawal is added": **fixed red-first on this branch** (the three texts say what rule 8 does, both looks, nb and tr; red CI 47663861588, ref `ci/behaviour-ch04-05-red-f1`, head cb94b768: the classic list and the edit page red in all three languages; the new look's props, asserted after them, were not seen red on their own). The rule itself is an owner decision: refuse (or ask before) a treatment whose medicine has no row for the fish's species. | farm/health/services.py:102-120; farm/health/withdrawal.py:65-73, 397-425; core/models.py:428-429; farm/resources/medicine.py:24-31, 118-124, 129-134; templates/farm/medicine_list.html:26, 44; farm/tests/test_withdrawal_ceiling_said.py |
+| 4-G7 | low (food safety; chapter 10 to walk) | **The assumed water temperature for withdrawal has no plausibility check for the species** (0-40 °C for any). On a past day with nothing measured it counts at that temperature, capped by the coldest mean measured in the 7 days before the gap; with no measurement at all it counts uncapped (salmon assumed at 12 °C on a site with no samples accrue degree-days three times faster than at 4 °C). Logged and guarded. | farm/models/species.py:21, 134-137; farm/water/degree_days.py:24-31, 484-490 |
+| 4-G8 | low (chapter 9 to judge) | **Water freshness may be up to a year for every parameter, oxygen and temperature included.** A slip (2400 for 24) makes a 100-day-old oxygen value "fresh", so a probe that stopped reads current, not stale. Logged; nothing asks. | farm/water/freshness.py:26; farm/models/water.py:302-305 |
 | 4-G5 | low | **Two refusals are said above the form, not on their field:** the freshness hours (the database check's message; the form field has no bounds of its own), and a weight source's code already taken (its unique constraint holds over deleted sources too, so Django checks it, where the live-only codes of the other lists are put on their field by core/crud.py). Walked, both. | farm/models/water.py:302-305; farm/forms/water.py:889-900; farm/models/stock.py:391-392; core/crud.py:255-284 |
+| 4-G9 | nit | **"Labrus sp" (no full stop) passes the scientific-name check**, though the model says genus-level names are refused; only "Labrus sp." is (walked). | farm/models/species.py:12-14 |
 
-Not gaps, by design: nothing is seeded for water limits or medicine withdrawals (the farm and its vet enter them); the
-catalogue fills in only empty fields; a deleted species' feed and withdrawal rows wait for its restore.
+Not gaps, by design: nothing is seeded for water limits or medicine withdrawals (the farm and its vet enter them; what
+holds fish meanwhile is 4-G6); the catalogue fills in only empty fields; a deleted species' feed and withdrawal rows
+wait for its restore.

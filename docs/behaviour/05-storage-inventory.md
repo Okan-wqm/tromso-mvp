@@ -15,7 +15,7 @@ the code and held by inventory/tests.
 | Page (address) | Actions | Right (config/access.py) | Code |
 |---|---|---|---|
 | Storage locations (`/storage-locations/`, Company › Facility) | list with what each holds now (kg and lots), search by name or code, filters by site, kind and status; create, edit, delete; a Reorder levels list (`/storage-locations/<id>/reorder/`) | Storage locations (:9) | inventory/models.py:60-146, 394-422; inventory/forms.py:32-125; inventory/resources.py |
-| Storage (`/operations/storage/`, Production › Operations) | four tabs: Overview (per site and feed: on hand, fed in the last 7 days, days of cover; warnings: feeding beyond the book, expired lots fed, low stock, over capacity, expiring and expired lots; the value per currency), Stock (a row per lot in a location, with its actions), Movements (the operations, filters by site, location, kind, feed, supplier, dates and voided; the feeding read from the records), Counts (each count with its variance) | Storage: Read (:58) | inventory/views.py:71-221; inventory/read.py:210-322 |
+| Storage (`/operations/storage/`, Production › Operations) | four tabs: Overview (per site and feed: on hand, fed in the last 7 days, days of cover; warnings: feeding beyond the book, a feed fed on a site that never had it delivered, expired lots fed, low stock, over capacity, expiring and expired lots; the value per currency), Stock (a row per lot in a location, with its actions; filters by site, location and feed, and a switch to show emptied lots), Movements (the operations, filters by site, location, kind, feed, supplier, dates and voided; the feeding read from the records), Counts (each count with its variance) | Storage: Read (:58) | inventory/views.py:71-221; inventory/read.py:101-114, 210-322 |
 | Receive delivery, Transfer, Issue, Write off, Return to supplier, Count a location (dialogs from the Storage page) | record an operation | Storage: Create (:58) | inventory/views.py:248-409; inventory/forms.py:128-373; inventory/services.py:272-342 |
 | Void operation | void an operation with its reason | Storage: Delete (:58) | inventory/views.py:412-431; inventory/services.py:345-366 |
 | A feed's book (`/operations/storage/items/<id>/?site=`) and a lot's trace (`/operations/storage/lots/<id>/`) | read: per day what arrived, left, was fed, was fed beyond the book, the counts' variance and the closing stock; a lot's lines and the feeding estimated to have drawn it | Storage: Read | inventory/views.py:224-244; inventory/read.py:325-397 |
@@ -78,19 +78,29 @@ lot in a location below 0 on its day or later; then it writes the activity log.
   inventory/services.py:299-312; farm/stock/services.py:849-851). Walked: an issue with "other" and no notes refused; a
   write-off of 700 kg from 600 refused ("Only 600 kg of Test Grower 3 mm (TG-3), lot L-2612, are in TSI-1 on
   20.11.2026.").
-- **Return to supplier** takes stock out (inventory/services.py:315-319). Walked: 50 kg back to the mill.
+- **Return to supplier** takes stock out (inventory/services.py:315-319). Its dialog proposes the supplier of the lot's
+  first delivery, but takes any live supplier of feed, one that never delivered the lot too (inventory/views.py:329-333).
+  Walked: 50 kg back to the mill.
+- **The departure dialogs offer only the lots with stock at the site's today** (inventory/views.py:308): a backdated
+  issue or write-off of a lot that feeding has drawn to 0 since cannot be chosen, though the write path, which checks
+  the lines alone, would take it.
 - **Transfer:** a lot from one location to another, on the same site or another, a pair of lines
   (inventory/services.py:322-330). Walked: 400 kg to the sea site; to the same location refused.
 - **Count:** one location at the end of a day; the dialog lists the lots the book has there then, each to be filled in (0
-  when none is left), plus the lots found that the book did not have there; everything else there counts as 0; no
+  when none is left), plus the lots found that the book did not have there (any feed, an inactive one too: inventory/forms.py:370); everything else there counts as 0; no
   approval; the variance is worked out on read against the book just before it (inventory/models.py:267-281;
   inventory/services.py:333-342; inventory/views.py:339-384; inventory/read.py:400-412). Walked: read off the dialog; L-2611
   1500 → 1470 (−30); L-2599 found, 0 → 20 (+20).
 - **A same-day operation entered after a count of its location is taken in by the count** (the count is the location at
-  the end of its day, by decision), with no word (5-G3). Walked: 10 kg delivered after the count left the store's book unchanged and
-  gave the count a −10 kg variance; voided again.
+  the end of its day, by decision), with no word (5-G3). Walked, each voided again:
+  - 10 kg delivered after the count left the store's book unchanged and gave the count a −10 kg variance;
+  - 400 kg transferred out of the feed store after the count made stock: the feed store stayed at 1490 kg (the count
+    resets it), the sea store went from 400 to 800 kg, and the count's L-2611 read 1100 → 1470 (+370 instead of −30);
+  - the expired lot the count found (L-2599, 20 kg, offered on the Stock tab) cannot be written off the same day:
+    "Only 0 kg of Test Grower 3 mm (TG-3), lot L-2599, are in TFS-1 on 20.11.2026."
 - **Void:** with its reason, within the correction window of every site it touches; refused when a later departure needs
   its stock, the message naming that departure (inventory/services.py:200-235, 345-366; inventory/views.py:185-192).
+  A void that would put stock back into a deleted location is refused too (inventory/services.py:208-218).
   Walked: the first delivery refused while the write-off needed its lot ("The write-off of 20.11.2026 from TSI-1 would be
   left without its stock: only 0 kg ... Void that operation first, or correct this one."); the write-off voided, its
   reason kept.
@@ -102,6 +112,9 @@ lot in a location below 0 on its day or later; then it writes the activity log.
 - **Feeding draws on read, never refused:** each day's feeding of a site's units takes from the site's lots, the earliest
   expiry first, never what a later departure needs; what nothing covers is "beyond the book" (inventory/fold.py:207-252).
   A feeding is never refused or delayed by the store. Chapter 8 walks it.
+- **The store reads every feeding, a confidential experiment's too**, summed per site, feed and day (the Movements tab's
+  feeding rows, the days of cover, the draw): the store's tables are exempt from the seal (inventory/read.py:63, 78,
+  101; inventory/views.py:195; inventory/sealing.py) (5-G11).
 - **Days of cover** = on hand ÷ (kilos fed in the last 7 days ÷ 7) (inventory/read.py:211-226, 294-306). No feeding yet:
   none (walked).
 - **Expiring** within 30 days (up to today + 30), **expired** before today (inventory/read.py:262-269). Walked: L-2612
@@ -118,7 +131,7 @@ lot in a location below 0 on its day or later; then it writes the activity log.
 Storage locations is an area with Read, Create, Edit and Delete; Storage has Read (the page), Create (every operation)
 and Delete (void), never Edit (config/access.py:9, 56-58). The buttons a person cannot use are not shown, and the views
 and the write path refuse them too (inventory/views.py:71-89, 264, 300, 339, 412; inventory/services.py:273-275). Walked:
-a store worker (Storage: Read and Create) given to the reader on the Users page records an issue, sees no void, and is
+a store worker (Storage: Read and Create) given to the reader on the Users page records an issue, is given no void (the page's flags, asserted on its context rather than on the drawn buttons), and is
 refused the void page (403); the team lead (no right) is refused the Storage page.
 
 ## 5.4 What is logged
@@ -140,14 +153,17 @@ row) and reads the Storage page's menu word in English, Norwegian and Turkish (S
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 5-G1 | **high if medicine lots must be traced at go-live** (owner decision) | **No medicine stock.** The store keeps feed only: an item links to a feed and nothing else, the supplier categories the store offers are feed's, and the rule that a medicine's lot needs its number and expiry (owner decision Q-S5) cannot be reached. A medicine cabinet can be made as a location, but holds nothing a treatment draws from: a treatment's amount used is not taken from any lot, so which lot of a medicine treated which fish is not recorded. Chemicals and consumables are not stocked either. | inventory/models.py:149-191; inventory/forms.py:28-29, 153-154; inventory/services.py:45-47, 94-97 |
+| 5-G1 | **high if medicine lots must be traced at go-live** (owner decision) | **No medicine stock.** The store keeps feed only: an item links to a feed and nothing else, the supplier categories the store offers are feed's, and the rule that a medicine's lot needs its number and expiry (owner decision Q-S5) cannot be reached. A medicine cabinet can be made as a location, but holds nothing a treatment draws from: a treatment's amount used is not taken from any lot, and a treatment has no field for the medicine's lot at all (farm/models/health.py:316-363), so which lot of a medicine treated which fish cannot even be typed. Chemicals and consumables are not stocked either. | inventory/models.py:149-191; inventory/forms.py:28-29, 153-154; inventory/services.py:45-47, 94-97 |
 | 5-G2 | **medium** | **A delivery or a return from a blocked or suspended supplier is accepted** (the store's side of 4-G1). | inventory/forms.py:144-154; inventory/services.py:189-197 |
-| 5-G3 | **medium** | **A same-day operation entered after a count of its location is taken in by the count, without a word.** By decision a count sets the location at the end of its day (owner decision Q-S7; README.md:3094-3097; held by inventory/tests/test_fold.py:113), but nothing says so when a later entry is swallowed: a delivery recorded later that day into it is set to 0 (if the count did not list its lot) or to the counted quantity, and an issue or a write-off recorded later is undone the same way. The kilos turn into the count's variance. Walked as it is. The write path checks only that nothing goes below 0. Owner decision: refuse such an operation (and say to void the count first), or warn. | inventory/fold.py:5-16, 156-167; inventory/services.py:200-218 |
+| 5-G3 | **medium-high** (stock integrity) | **A same-day operation entered after a count of its location is taken in by the count, without a word.** By decision a count sets the location at the end of its day (owner decision Q-S7; README.md:3094-3097; held by inventory/tests/test_fold.py:113), but nothing says so when a later entry is swallowed, and the write path checks only that nothing goes below 0. Walked as it is, each voided again: a delivery of 10 kg recorded after the count vanishes into a −10 kg variance; **a transfer of 400 kg out of the counted store makes stock**: the store stays at the counted 1490 kg while the sea store goes from 400 to 800 kg (the farm's total from 2490 to 2890 kg, 400 kg that do not exist, counted in the sea site's days of cover and value), and the count's L-2611 variance turns from −30 into +370; **the expired lot the count found cannot be written off the same day** (the Stock tab offers its 20 kg; the write-off is refused with "Only 0 kg ... in TFS-1 on 20.11.2026", since a day's departures come before its counts). Not fixed here: on the core bugs list. Fix at one layer: refuse an operation in a counted location dated on or before the count's day and entered after it ("void the count first"), or ask. | inventory/fold.py:5-16, 147-167; inventory/services.py:200-218 |
 | 5-G4 | low-medium | **An expired lot is delivered or counted without a word**; it shows as expired on the overview afterwards. | inventory/services.py:94-119; inventory/read.py:265-269 |
-| 5-G5 | low | **A lot delivered in two currencies is valued in the latest one only**: the lines in the other currency drop out of its cost. | inventory/read.py:145-158 |
+| 5-G5 | low | **A lot delivered in two currencies is valued in the latest one only**: the lines in the other currency drop out of its average cost, and the lot's whole on-hand is then valued at that average, so kilos bought in EUR are shown as NOK at the NOK price. | inventory/read.py:145-158; inventory/read.py:140-142 |
 | 5-G6 | low | **No export** of the store (stock, movements, counts) and no valuation beyond the overview's figure per site and currency. | inventory/views.py |
 | 5-G7 | low | **The feed's price per kg and the delivered cost are two prices** (4-G4). | farm/models/feed.py:160-163; inventory/models.py:368-370 |
 | 5-G8 | low | **A silo's feeder is configuration only**: the feeding of a site is drawn from the site's lots by expiry, not from the silo that fills the feeder, so a silo's book and a lot's trace are estimates (as the model says: "a later phase can draw a feeder's feeding from its silo first"). Chapter 8 walks the draw. | inventory/models.py:66-68; inventory/fold.py:237-252 |
+| 5-G9 | low-medium (a defect) | **A delivery's currency is not checked before the database.** The line form's currency is any three characters, upper-cased, and the service checks only cost and currency both or neither; the line's database check wants three capital letters. So "kr", which a Norwegian writes for kroner, is refused by the database, which nothing catches: a server error, and the typed delivery (up to 30 lines) is lost; nothing is saved. A typo such as "NKO" is a third currency on the overview, and as the lot's latest line it re-prices the whole lot (5-G5). Read, not run. Not fixed here: on the core bugs list. | inventory/forms.py:202-204, 211-218; inventory/services.py:284-289; inventory/models.py:382-384; inventory/views.py:280-283 |
+| 5-G10 | low-medium (food safety; traceability) | **Medicated feed is ordinary feed in the store, and feed without a lot number cannot be told apart.** A lot's number and expiry are required for medicines only, so a medicated feed's are optional; its feeding is drawn per site by expiry, an estimate, not from the lot or the silo fed (5-G8), and nothing ties a medicated-feed lot to the in-feed treatment, so which lot reached which unit is not known, though its withdrawal decides a harvest. Feed delivered without a number is kept in one lot per expiry date, and feed with neither number nor expiry in one lot per feed, which never shows as expiring and is drawn after every dated lot: a recall naming lot numbers cannot be traced to the units that ate it. Owner decision Q-S5 to revisit: require the lot for medicated feed at least. | inventory/services.py:45-47, 100-119; inventory/models.py:219-222; inventory/fold.py:231-235 |
+| 5-G11 | low (chapter 12 to check) | **The store reads every feeding, a sealed experiment's too**, summed per site, feed and day (Movements, days of cover, the draw). Chapter 12 should check that such a figure cannot single out one experiment's tank (a site where only the experiment eats that feed). | inventory/read.py:63, 78, 101; inventory/views.py:195; inventory/sealing.py |
 
 Not gaps, by design (owner decisions Q-S1 to Q-S7): feeding is never refused by the store; a count has no approval step;
 a capacity warns and never refuses; the variance is read, never stored.

@@ -64,11 +64,13 @@ delete is a soft delete. Differences from the source:
   with it and come back with it when it is restored (see the delete plan); the other dependants join the delete plan
   as their tabs arrive. Its health events stay with it, out of sight, and come back with it.
 - **A Closed site takes no fish** (behaviour catalogue 2-G11): a site whose units have stock records is set Closed
-  instead of deleted, so Closed says the locality is done. Its units are not offered for a stocking or a move
-  (`farm.models.stock.TAKES_FISH`, `takes_fish`: the forms' lists and the pages' buttons), and the one stock write path
-  refuses every line that brings fish into one, a stocking, a transfer, a grading or a count added, with the reason
-  ("T-01 is on Bergen, which is closed, so it cannot take fish: set the site’s status to Active first."). The fish
-  already there may still leave it, die or be harvested.
+  instead of deleted, so Closed says the locality is done. Its units are not offered for a stocking, a move from
+  another site or a planned transport (`farm.models.stock.TAKES_FISH`, `takes_fish`: the forms' lists and the pages'
+  buttons), and the one stock write path refuses every line that brings fish into one from anywhere but its own site,
+  a stocking or a transfer or grading from another site, with the reason ("T-01 is on Bergen, which is closed, so it
+  cannot take fish: set the site’s status to Active first."). The fish already there may still be moved and graded
+  between its own units while it winds down (`arrivals_from`, the move dialog's `destinations`), leave it, die or be
+  harvested. No experiment's tank or loop on it is booked or offered (`experiments.services.closed_site_refusal`).
 - **Every site has its time zone** (Basic info), the clock its feeding days, shifts, punches and plans are read on
   (`farm.models.site.zone_of`). An empty zone once ran a Norwegian site's day on the server's UTC, an hour or two off,
   unseen. Now the form asks for one, offering the company's first; a site made without one (a seed, a test) is given the
@@ -166,6 +168,8 @@ Differences from the source:
   An empty unit is taken out of it, and **the restore of that delete puts it back in it** (the delete keeps the link,
   `core.models.DetachedLink`), logged on the unit; a unit changed since (put into another loop, deleted, moved to
   another site, or one a medicine withdrawal would change) stays as it is, and the restore says so (see Restoring).
+  A restore that would put back a unit the person may not see (a sealed experiment's) is refused to them, unnamed,
+  and the link is kept for someone who sees it.
 
 ### Facility › Equipment (`/equipment/`)
 
@@ -7835,7 +7839,9 @@ The delete keeps those (`core.models.DetachedLink`: the record, the link, what i
 the restore of that delete puts each back, logged on the record as the clearing was, and removes the row. What happened
 to the record since is kept, never undone: one deleted since, given another value since, or refused by its model's rules
 now (`clean`, `relink_refusals`: a unit moved to another site, a medicine withdrawal its loop would change) stays as it
-is, and `restore` returns why, in the reader's language, which the admin's action shows as a warning. The
+is, and `restore` returns why, in the reader's language, which the admin's action shows as a warning. The restore reads
+those records as the system (its own bookkeeping), and one would change a record the person may not see is refused to
+them with the delete's sentence (`reaches_hidden`, never which, never how many), the link kept. The
 record is locked, so two restores take turns, and a code taken by a record committed meanwhile is refused with its
 reason, not a server error (F-003). The records a delete takes along were read for the plan, not locked, so it
 writes only their deletion's columns, counting the version up in the database (`AuditedModel.mark_deleted`,
@@ -7997,7 +8003,9 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
    writes its own says it by rule, never by a hand list that a new field can miss (behaviour catalogue 2-G8: a
    unit's water origin was left out). `core/tests_logged_fields.py` changes each column a tab's form saves, alone, on
    a record of the test world and requires the tab's log to show it; a field the form draws but does not save as a
-   column says there what becomes of it.
+   column says there what becomes of it. A row list (`RowList`) is held the same way: each column its row form saves
+   must change the row's log line (`describe`), as a team member's days, which decide who reads a confidential
+   experiment, once did not. HR's service-written tabs log through their services and are outside it.
 6. The bugs found in the source in `docs/aquaculture-platform-bugs.md`.
 7. **The data map**: a tab's table comes from the code; run `manage.py data_map` and commit
    `docs/data-map.md` and `.json`. Whatever the tab's form leaves out of the model is said in `<app>/screens.py`

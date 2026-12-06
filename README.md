@@ -3514,7 +3514,11 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
   says "Feed until 23:00" beside it and, once that moment has passed, the fast's reason and no ration
   (`projection.ShareDay.stopped`: Record meal and what is left of today for the plan read it too). The fast is said
   whatever stops the ration (the water outside the table, no temperature, no protocol: `read.fast_said`), on the board,
-  the monitoring cards' feeding widget ("B-2026-001: Feed until 23:00") and Records by unit and day. The feeding dialog
+  the monitoring cards' feeding widget ("B-2026-001: Feed until 23:00") and Records by unit and day. The fast is the
+  unit's, cleaner fish's too: a line of cleaner fish without a feeding table of their own beside production fish has
+  no ration worked out and does not repeat the fast, which the production fish's lines of the same unit and the
+  feeding dialog (the unit's, whoever is fed) say; cleaner fish alone in a unit are its production fish and say it on
+  their own line, and cleaner fish with a table of their own as any batch. The feeding dialog
   says "… (72 h). Feed until 23:00." on that day and a feeding of it needs its time, the last meal's ("Record the time
   of the last meal: feeding must stop at 23:00."): a record's time is its last meal's on every day ("Optional: the time
   of the feeding, or of its last meal: a fast is counted from it."), as the fast is counted from it; a record of four

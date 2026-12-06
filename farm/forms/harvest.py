@@ -4,6 +4,7 @@ narrow the choices and put the message on the field."""
 from decimal import ROUND_HALF_UP, Decimal
 
 from django import forms
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import TabbedForm, tab_fields
@@ -11,6 +12,7 @@ from core.widgets import DependentSelect
 
 from ..models import Batch, HandlingPlanItem, ProductionPlan, SlaughterFacility, Species, Supplier, Tank
 from ..models.harvest import PlanKind, offered_facilities
+from ..models.stock import ON_AN_OPEN_SITE
 from ..stock import read as stock_read
 from ..stock.dates import local_today
 from .stock import DATE, DECIMAL, TransportChoice, transport_suppliers
@@ -201,7 +203,10 @@ class HandlingPlanItemForm(TabbedForm):
                                            if not species or batch.species_id in species]
             DependentSelect.apply(self.fields['facility'], 'batch', takes)
         if 'destination_unit' in self.fields:
-            self.fields['destination_unit'].queryset = Tank.objects.order_by('code')
+            # No unit of a Closed site (behaviour catalogue 2-G11, review 1 of core-fixes-1, L5): it takes no fish; the
+            # plan's own destination stays offered, so an edit does not lose it unseen.
+            self.fields['destination_unit'].queryset = (
+                Tank.objects.filter(ON_AN_OPEN_SITE | Q(pk=item.destination_unit_id)).order_by('code'))
             self.fields['destination_unit'].empty_label = _('Not chosen yet')
         self.fields['transport'].queryset = transport_suppliers()
         self.fields['transport'].empty_label = _('None')

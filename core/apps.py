@@ -16,8 +16,8 @@ class CoreConfig(AppConfig):
         dates.install()
         # The rows about another record (by its entity type and id) are hidden with it (core.sealing ABOUT).
         from . import audit, sealing
-        from .models import AccessEvent, AuditLog, EntryKey
-        for model in (AuditLog, AccessEvent, EntryKey):
+        from .models import AccessEvent, AuditLog, DetachedLink, EntryKey
+        for model in (AuditLog, AccessEvent, EntryKey, DetachedLink):
             sealing.declare(model, mode=sealing.ABOUT, rows=audit.sealed_out)
         # The versions of a kept row are hidden with it, and with any version of it the viewer may not see (core.versions).
         from . import versions

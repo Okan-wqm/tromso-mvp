@@ -180,6 +180,10 @@ msgid "%(code)s is booked by another experiment from %(first)s to %(last)s."
 msgstr "%(code)s er booket av et annet forsøk fra %(first)s til %(last)s."
 
 #, python-format
+msgid "%(code)s is on %(site)s, which is closed: nothing on a closed site is booked."
+msgstr "%(code)s er på %(site)s, som er stengt: ingenting på en stengt lokalitet bookes."
+
+#, python-format
 msgid "%(code)s · %(name)s (loop)"
 msgstr "%(code)s · %(name)s (kretsløp)"
 
@@ -1166,12 +1170,24 @@ msgid "%(kind)s form sections"
 msgstr "Seksjoner i skjemaet: %(kind)s"
 
 #, python-format
+msgid "%(kind)s “%(record)s” is deleted: its %(field)s is not put back."
+msgstr "%(kind)s «%(record)s» er slettet: %(field)s settes ikke tilbake."
+
+#, python-format
+msgid "%(kind)s “%(record)s” is not put back in “%(target)s”: %(reasons)s"
+msgstr "%(kind)s «%(record)s» settes ikke tilbake i «%(target)s»: %(reasons)s"
+
+#, python-format
 msgid ""
 "%(kind)s “%(record)s” is written on its own page only, by the rules of that page: it is not "
 "restored here; enter it again there."
 msgstr ""
 "%(kind)s «%(record)s» skrives bare på sin egen side, etter reglene for den siden: den "
 "gjenopprettes ikke her; registrer den på nytt der."
+
+#, python-format
+msgid "%(kind)s “%(record)s” keeps its %(field)s “%(now)s”, set after the delete."
+msgstr "%(kind)s «%(record)s» beholder %(field)s «%(now)s», satt etter slettingen."
 
 #, python-format
 msgid "%(label)s %(value)s, %(status)s; limits: %(limits)s"
@@ -1943,6 +1959,14 @@ msgid ""
 msgstr ""
 "%(unit)s er ikke på noen lokalitet, så den kan ikke ta imot fisk: legg produksjonsavdelingen på "
 "en lokalitet først."
+
+#, python-format
+msgid ""
+"%(unit)s is on %(site)s, which is closed, so it cannot take fish: set the site’s status to Active"
+" first."
+msgstr ""
+"%(unit)s er på %(site)s, som er stengt, så den kan ikke ta imot fisk: sett lokalitetens status "
+"til Aktiv først."
 
 #, python-format
 msgid "%(unit)s is on no site."
@@ -15899,6 +15923,9 @@ msgstr "Lagre hver verdi"
 msgid "Stored because the heartbeat ran out, not because the value moved."
 msgstr "Lagret fordi hjerteslaget løp ut, ikke fordi verdien endret seg."
 
+msgid "Stored file"
+msgstr "Lagret fil"
+
 msgid "Stored value = factor × (calibrated value) + offset, in the quantity’s unit."
 msgstr "Lagret verdi = faktor × (kalibrert verdi) + forskyvning, i parameterens enhet."
 
@@ -19554,6 +19581,9 @@ msgstr "Enheter etter type"
 
 msgid "Units counted"
 msgstr "Telte enheter"
+
+msgid "Units in it hold fish: move or harvest them first, or take those units out of the system."
+msgstr "Enheter i det har fisk: flytt eller høst fisken først, eller ta disse enhetene ut av systemet."
 
 #, python-format
 msgid "Units of another production department are in it: %(units)s. Take them out of the system first."

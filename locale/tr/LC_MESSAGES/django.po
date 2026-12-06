@@ -183,6 +183,10 @@ msgid "%(code)s is booked by another experiment from %(first)s to %(last)s."
 msgstr "%(code)s, %(first)s ile %(last)s arasında başka bir deney için ayrılmış."
 
 #, python-format
+msgid "%(code)s is on %(site)s, which is closed: nothing on a closed site is booked."
+msgstr "%(code)s kapalı olan %(site)s sahasında: kapalı bir sahada hiçbir şey ayrılmaz."
+
+#, python-format
 msgid "%(code)s · %(name)s (loop)"
 msgstr "%(code)s · %(name)s (döngü)"
 
@@ -1170,12 +1174,24 @@ msgid "%(kind)s form sections"
 msgstr "%(kind)s formu bölümleri"
 
 #, python-format
+msgid "%(kind)s “%(record)s” is deleted: its %(field)s is not put back."
+msgstr "%(kind)s “%(record)s” silinmiş: %(field)s geri konmaz."
+
+#, python-format
+msgid "%(kind)s “%(record)s” is not put back in “%(target)s”: %(reasons)s"
+msgstr "%(kind)s “%(record)s”, “%(target)s” içine geri konmaz: %(reasons)s"
+
+#, python-format
 msgid ""
 "%(kind)s “%(record)s” is written on its own page only, by the rules of that page: it is not "
 "restored here; enter it again there."
 msgstr ""
 "%(kind)s “%(record)s” yalnızca kendi sayfasında, o sayfanın kurallarıyla yazılır: burada geri "
 "yüklenmez; orada yeniden girin."
+
+#, python-format
+msgid "%(kind)s “%(record)s” keeps its %(field)s “%(now)s”, set after the delete."
+msgstr "%(kind)s “%(record)s”, silmeden sonra verilen %(field)s değerini korur: “%(now)s”."
 
 #, python-format
 msgid "%(label)s %(value)s, %(status)s; limits: %(limits)s"
@@ -1955,6 +1971,14 @@ msgid ""
 msgstr ""
 "%(unit)s hiçbir sahada değil, bu yüzden balık alamaz: önce üretim departmanını bir sahaya "
 "bağlayın."
+
+#, python-format
+msgid ""
+"%(unit)s is on %(site)s, which is closed, so it cannot take fish: set the site’s status to Active"
+" first."
+msgstr ""
+"%(unit)s kapalı olan %(site)s sahasında, bu yüzden balık alamaz: önce sahanın durumunu Aktif "
+"yapın."
 
 #, python-format
 msgid "%(unit)s is on no site."
@@ -15932,6 +15956,9 @@ msgstr "Her değeri sakla"
 msgid "Stored because the heartbeat ran out, not because the value moved."
 msgstr "Değer değiştiği için değil, nabız süresi dolduğu için saklandı."
 
+msgid "Stored file"
+msgstr "Saklanan dosya"
+
 msgid "Stored value = factor × (calibrated value) + offset, in the quantity’s unit."
 msgstr "Saklanan değer = çarpan × (kalibre edilmiş değer) + ofset, parametrenin biriminde."
 
@@ -19603,6 +19630,11 @@ msgstr "Türe göre birimler"
 
 msgid "Units counted"
 msgstr "Sayılan birimler"
+
+msgid "Units in it hold fish: move or harvest them first, or take those units out of the system."
+msgstr ""
+"İçindeki birimlerde balık var: önce balıkları taşıyın veya hasat edin ya da bu birimleri "
+"sistemden çıkarın."
 
 #, python-format
 msgid "Units of another production department are in it: %(units)s. Take them out of the system first."

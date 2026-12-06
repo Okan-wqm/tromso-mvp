@@ -15,7 +15,10 @@ transport two days ahead under a 36 h rule starts its fast at 12:00 today: half 
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
+from types import SimpleNamespace
 
+from django.contrib.messages import get_messages
+from django.template.loader import render_to_string
 from django.urls import reverse
 
 from core.testing import FrozenClock
@@ -23,6 +26,7 @@ from core.testing import FrozenClock
 from ..feeding import read as feeding_read
 from ..models import FeedingRecord, HandlingPlanItem
 from .test_production_plan import PlanTestCase, shown
+from .test_protocols import ProtocolTestCase
 
 D = Decimal
 
@@ -72,11 +76,37 @@ class BeforeTheMomentTests(FrozenClock, FirstDayCase):
         self.assertContains(self.client.get(reverse('farm:feeding_record', args=[self.t1.pk]),
                                             headers={'X-Modal': '1'}), said)
         refused = self.post()
-        self.assertEqual(refused.context['form'].errors['time'], ['Record the time: feeding must stop at 12:00.'])
+        # The fast is counted from the record's time: on this day, the LAST meal's (review 3 of core-fixes-2, F1: a
+        # record of 4 meals typed at its first, 08:00, read 40 h of a 36 h fast that was 31 h).
+        self.assertEqual(refused.context['form'].errors['time'],
+                         ['Record the time of the last meal: feeding must stop at 12:00.'])
+        self.assertEqual(refused.context['form'].fields['time'].help_text,
+                         'Optional: the time of the feeding, or of its last meal: a fast is counted from it.')
         self.assertFalse(FeedingRecord.objects.filter(date=self.today).exists())
         self.assertEqual(self.post(time='08:30').status_code, 204)
         self.assertTrue(FeedingRecord.objects.filter(date=self.today, time__isnull=False).exists())
 
+    def test_with_the_water_outside_the_table_the_board_still_says_until_when(self):
+        # Review 3, F2: a first day without a ration (6 °C, outside the table's 10–12 °C) still says the fast
+        ProtocolTestCase.water(self, '6', hours=1)
+        response, line = self.board_line()
+        self.assertIn('outside this table', line['why'])
+        self.assertEqual((line['feed_until'], line['fasting']), ('Feed until 12:00', False))
+        self.assertContains(response, 'Feed until 12:00')
+
+    def test_the_cards_and_the_days_list_say_until_when(self):
+        # Review 3, L1 and L2: the monitoring card's feeding widget, both looks, and Records by unit and day
+        day = self.today_of_t1()
+        lines = feeding_read.meal_lines(day, {}, self.today)
+        for template in ('monitoring/widgets/_feeding.html', 'monitoring/widgets/next/_feeding.html'):
+            with self.subTest(template=template):
+                html = render_to_string(template, {'card': SimpleNamespace(day=day, lines=lines, feeding=None),
+                                                   'view': SimpleNamespace(opts={})})
+                self.assertIn(f'{self.batch.code}: Feed until 12:00', html)
+        self.assertEqual(self.post(time='08:30').status_code, 204)
+        days = self.client.get(reverse('farm:feeding_records'), {'view': 'days'})
+        self.assertContains(days, f'Fasting before the transport of {shown(self.day(-2))}: from {shown(self.today)} '
+                                  f'12:00 (36 h). Feed until 12:00.')
 
 
 class AfterTheMomentTests(FrozenClock, FirstDayCase):
@@ -92,6 +122,27 @@ class AfterTheMomentTests(FrozenClock, FirstDayCase):
         self.assertNotContains(response, 'Feed until')
         self.assertIsNone(self.client.get(reverse('farm:feeding_record', args=[self.t1.pk]), {'meal': 'next'},
                                           headers={'X-Modal': '1'}).context['meal'])
+
+    def test_with_the_water_outside_the_table_the_board_says_the_fast(self):
+        # Review 3, F2: after the start, the fast, whatever stops the ration
+        ProtocolTestCase.water(self, '6', hours=1)
+        response, line = self.board_line()
+        self.assertTrue(line['why'].startswith('Fasting before the transport of'), line['why'])
+        self.assertEqual((line['fasting'], line['feed_until']), (True, ''))
+
+    def test_a_feeding_after_the_start_is_recorded_and_says_the_fast_is_short(self):
+        # Review 3, L4: recorded (a late, real entry must be), with a warning that says how short the fast now is:
+        # 12:30 today to the start of the transport's day is 35.5 h against the rule's 36 h
+        before = self.post(time='11:30')
+        self.assertEqual(before.status_code, 204)
+        self.assertEqual([str(each) for each in get_messages(before.wsgi_request)
+                          if each.level_tag == 'warning'], [])
+        after = self.post(time='12:30')
+        self.assertEqual(after.status_code, 204)
+        self.assertEqual([str(each) for each in get_messages(after.wsgi_request) if each.level_tag == 'warning'], [
+            f'This feeding is after the fast began ({shown(self.today)} 12:00): the fish fast 35.5 h before '
+            f'{shown(self.day(-2))}, and the rule asks for 36 h.'])
+        self.assertEqual(FeedingRecord.objects.filter(date=self.today).count(), 2)
 
 
 class PlanAheadTests(FirstDayCase):

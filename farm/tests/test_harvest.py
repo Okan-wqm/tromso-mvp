@@ -17,7 +17,7 @@ from django.utils import timezone, translation
 from core import access, database, elapsed, navigation, softdelete
 from core.models import AuditLog, Profile
 
-from ..feeding.read import LastFed, fed_moment
+from ..feeding.read import LastFed, fed_moment, last_fed_at
 from ..handling import check, fasting, withdrawal
 from ..handling.withdrawal import WithdrawalBlock
 from ..models import (
@@ -1050,9 +1050,10 @@ class OsloSpringTests(FrozenClock, PurgingBase):
                          [date(2027, 3, 25) + timedelta(days=n) for n in range(5)])
         dialog = self.client.get(self.url(), headers={'X-Modal': '1'})
         self.assertContains(dialog, f'{said} Feed until 23:00. A feeding can still be recorded.')
-        # A feeding of that day needs its time: the fast is counted from it.
+        # A feeding of that day needs its time, the last meal's: the fast is counted from it.
         refused = self.client.post(self.url(), self.data(date=self.today.isoformat(), time=''), headers={'X-Modal': '1'})
-        self.assertEqual(refused.context['form'].errors['time'], ['Record the time: feeding must stop at 23:00.'])
+        self.assertEqual(refused.context['form'].errors['time'],
+                         ['Record the time of the last meal: feeding must stop at 23:00.'])
         self.assertEqual(self.client.post(self.url(), self.data(date=self.today.isoformat(), time='08:30'),
                                           headers={'X-Modal': '1'}).status_code, 204)
         # The fish fed this morning: the harvest dialog's stop is the moment the plan's fast starts.
@@ -1063,6 +1064,22 @@ class OsloSpringTests(FrozenClock, PurgingBase):
         later = HandlingPlanItem.objects.create(kind='harvest', date=date(2027, 4, 1), unit=self.t1, batch=self.batch,
                                                 facility=self.facility)
         self.assertEqual(fasting.fast_of(later).starts_at, datetime(2027, 3, 29, 0, 0, tzinfo=OSLO))
+
+
+class OsloSpringNightTests(FrozenClock, HarvestTestCase):
+    """Two feedings typed on the night the clocks go forward in Oslo (28.03.2027, 02:00 → 03:00): 02:30 is not on the
+    clock and is read as after the change, 01:30 UTC (core.dates.on_clock_or_later); 03:15 is 01:15 UTC. The last of
+    them is the 02:30 one, in real time (review 3 of core-fixes-2, L5: by the wall clock 03:15 won, and the fast was
+    counted from 15 minutes too early)."""
+    NOW = datetime(2027, 3, 28, 12, 0, tzinfo=UTC)
+
+    def test_the_last_feeding_is_the_last_in_real_time(self):
+        to_oslo(self)
+        typed = self.fed(0, at=clock(2, 30))
+        self.fed(0, at=clock(3, 15))
+        last = last_fed_at(self.t1, self.today)
+        self.assertEqual((last.record.pk, last.moment.astimezone(UTC)),
+                         (typed.pk, datetime(2027, 3, 28, 1, 30, tzinfo=UTC)))
 
 
 class OsloAutumnFastsTests(HarvestTestCase):

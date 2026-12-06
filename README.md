@@ -919,11 +919,18 @@ one size in both looks (`scripts/classic_snapshot.py --monitoring` renders every
 to compare before and after a change; `monitoring/tests/test_golden.py` holds the classic card to its golden file). The
 design's card is the same frame and the same widgets in the same reading order on the same grid; a widget keeps its
 classic markup there, restyled, unless the design draws it otherwise (`render.WidgetView.next_renderer`, `render.NEXT_LOOK`:
-the feeding as the design's "Next meal" box, `templates/monitoring/widgets/next/_feeding.html`). Its head has the code
+the feeding as the design's "Next meal" box, `templates/monitoring/widgets/next/_feeding.html`; the water as the
+design's points, `widgets/next/_water_table.html`). Its head has the code
 large and the state as the design's chip (filled for critical, tinted for a warning), the withdrawal a chip with an
 hourglass, each reason the state's glyph in the state's tone, the figures in hairline boxes of three, the water a row a
 value (its figure in its status's tone with its glyph: octagon, triangle, clock), each sampling point of "every active
-point" a box under its name. The **Deffeyes chart** is not in the card: as in the design, it opens in the movable window
+point" a box under its name, under "Water by sampling point", its head with its state's glyph (`cards point_state`)
+and "no data" where it has no value. The "Next meal" box holds why a batch has no ration and, where one production
+batch plans the day's meals, the design's pips (`cards meal_pips`: drawn only); the Detailed card's week of feeding is
+under "Feeding"; an empty unit's card says the unit in four cells. The grid is the design's (the owner's decision of
+2026-12-04, REVIEW-1): columns of at least 330 px, 380 px where a card is the design's Detailed one
+(`resolve.Resolved.wide`, `is-wide`), on a board of the automatic width; each row as tall as its own longest card,
+the cards of a row one size. The **Deffeyes chart** is not in the card: as in the design, it opens in the movable window
 (`frontend/windows.ts`, the classic button's `data-window`, titled "Deffeyes chart · <unit>"), from its outlined button
 among the card's actions at its foot (`render.FOOT`), beside the link to the tank's water history; under them what the
 state is from and which template draws the card, and the flip link at the right. A screen's change token is its look's own

@@ -341,10 +341,12 @@ class ShardTests(SimpleTestCase):
         record = self.tmp / 'record'
 
         def helper():                                   # as core.testing's assert_dialog_says_all keeps for its caller
-            return test_shards.record_producer({'TEST_RECORD': str(record)})
+            test_shards.record_producer({'TEST_RECORD': str(record)})
 
-        keeper = type('Keeper', (unittest.TestCase,), {'__module__': 'f.tests.test_pages',
-                                                       'test_keeps': lambda self: helper()})
+        def keeps(case):                                # a test returns None (another value is deprecated)
+            helper()
+
+        keeper = type('Keeper', (unittest.TestCase,), {'__module__': 'f.tests.test_pages', 'test_keeps': keeps})
         result = unittest.TestResult()
         unittest.TestSuite([keeper('test_keeps')]).run(result)
         self.assertEqual((result.errors, result.failures), ([], []))

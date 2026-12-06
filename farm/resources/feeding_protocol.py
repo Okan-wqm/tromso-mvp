@@ -3,11 +3,11 @@ its own inner tab, saved as a whole (ProtocolTableView, farm/feeding/protocols.p
 into a draft. The assignment tab is farm/resources/assignment_tab.py's, shared with the temperature profiles."""
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Prefetch, Q
 from django.urls import path, reverse
 from django.utils.translation import gettext as _, gettext_lazy
 
-from core import formpanels, listprops
+from core import formpanels, listprops, sealing
 from core.crud import DRAFT, Resource, ResourceView, UpdateView, done, filter_by
 
 from .. import words
@@ -51,9 +51,10 @@ class FeedingProtocolResource(Resource):
     @classmethod
     def filter_list(cls, request, objects):
         today = local_today()
-        objects = objects.annotate(in_force=Count('assignments', filter=Q(
-            assignments__is_deleted=False, assignments__valid_from__lte=today)
-            & (Q(assignments__valid_until__isnull=True) | Q(assignments__valid_until__gte=today))))
+        # Through the assignments' sealed manager (live rows the person may see): a trial's row is not counted.
+        objects = objects.annotate(in_force=sealing.visible_count(
+            ProtocolAssignment, 'protocol', Q(valid_until__isnull=True) | Q(valid_until__gte=today),
+            valid_from__lte=today))
         species = Species.objects.filter(feeding_protocols__is_deleted=False).distinct().order_by('common_name')
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species_id')
         objects, chosen_status = filter_by(request, objects, 'status', ProtocolStatus.choices, 'status')

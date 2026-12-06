@@ -200,6 +200,10 @@ SYSTEM_CALLS = {
     'farm/stock/read.py:ledger': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
                                  'shown of it is narrowed where it is shown',
     'farm/stock/read.py:spans': 'the stock fold’s spans, over every line of a batch',
+    'farm/models/assignment.py:Assignable._assigned': 'the rule that fixes an assigned feeding table or temperature '
+                                                      'profile: what it gave fish in a trial’s cell is kept from a '
+                                                      'person who cannot see the cell; the refusal says neither where '
+                                                      'nor how many (feed-plan REVIEW-4)',
 }
 # Reading with SQL of its own (a cursor, raw(), RawSQL), which the managers' seal does not reach: each reads nothing
 # sealed or only what the seal already let through. Management commands read as the system and are not listed.

@@ -4456,6 +4456,18 @@ declares its seal in its app's `sealing.py`; a new one that does not fails the s
 A few named reads see everything (`sealing.system(reason)`: the stock fold, the booking check, the delete plan, the
 oversee card, the preflight report) and every place that reads with SQL of its own is named with why
 (`core/tests_sealing.py`). Management commands but `runserver` read as the system; a read with nobody looking fails.
+A join passes no manager: `Count('weighings')`, `filter(assignments__…)` or `exclude(system_links__…)` read the rows
+hidden from the person too (feed-plan REVIEW-4: a weighing in a sealed tank counted on the weight sources' list, a pump
+that serves only a trial's loop missing from "serves no system", a trial's diet offered on the assignments' filter and
+counted in force, a tank's history after its cell listing the operation only its sealed line put there). A count or an
+existence check through a relation into a sealed model asks that model's own manager (`core.sealing.visible_count`,
+`visible_exists`); `core/tests_sealing.py` (`SEALED_JOINS`) names each join into a sealed relation that remains, with
+why it reads nothing hidden, and `experiments/tests/test_sealed_joins.py` reads every reverse relation into a sealed
+model through them for a reader with hidden work and compares each answer with what that reader's manager gives (and
+checks that the system's answer differs for the relations fixed here). The mirror: a rule that guards what a trial's
+fish were given reads as the system (an assigned feeding protocol's or temperature profile's table, fixed fields and
+status, `Assignable._assigned`), so a person who cannot see the trial cannot rewrite, draft or retire the table it
+feeds by; the refusal says neither where nor how many.
 
 **Oversee** (a column of the role matrix, offered by Experiments): the fish of every confidential experiment's tanks as
 farm facts (stock, mortality, feeding, water, health, lice, withdrawal, tasks, alarms), a private experiment's too

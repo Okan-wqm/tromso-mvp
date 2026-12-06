@@ -91,7 +91,8 @@ class AssignmentTab:
         objects, chosen_unit = filter_by(request, objects, 'unit', units, 'unit_id')
         batches = Batch.all_objects.filter(pk__in=live.values('batch')).order_by('-code')
         objects, chosen_batch = filter_by(request, objects, 'batch', batches, 'batch_id')
-        subject_list = cls.subject_model.objects.filter(assignments__is_deleted=False).distinct().order_by('name')
+        # From `live` too, not a join on `assignments`: a trial's diet assigned only inside its cell is not offered.
+        subject_list = cls.subject_model.objects.filter(pk__in=live.values(subject)).order_by('name')
         objects, chosen_subject = filter_by(request, objects, subject, subject_list, f'{subject}_id')
         periods = [(IN_FORCE, _('In force today')), (PLANNED, _('Starting later')), (ENDED, _('Ended'))]
         chosen_period = request.GET.get('period', '')

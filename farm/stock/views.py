@@ -25,7 +25,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext, pgettext
 
-from core import already, dialogs, navigation
+from core import already, dialogs, navigation, sealing
 from core.ui import is_next
 from core.crud import DRAFT, done, render_page
 from core.platform import correction_window_days
@@ -196,7 +196,9 @@ def _drawer(request, unit, stock, feeding, params):
     operations that make sense for it (feeding first, the daily one), its recent history."""
     query = _with_query(_query(params, unit=str(unit.pk)))
     can_record, can_void = request.user.has_perm(RECORD), request.user.has_perm(VOID)
-    operations = list(StockOperation.all_objects.filter(movements__unit=unit).distinct()
+    # Through the lines' sealed manager: an operation whose only line in this unit is hidden (put there inside a trial's
+    # cell) is not listed in the unit's history.
+    operations = list(StockOperation.all_objects.filter(sealing.visible_exists(StockMovement, 'operation', unit=unit))
                       .select_related('created_by', 'deleted_by', 'harvest_record__facility',
                                       'harvest_record__transport', 'escape_record', 'delivery_record', 'opening_balance')
                       .prefetch_related(Prefetch('movements', StockMovement.objects.select_related('unit', 'batch')),

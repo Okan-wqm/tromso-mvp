@@ -702,9 +702,11 @@ def movements(units, first, last):
 
 def harvests_on(unit, first, last):
     """The live harvest operations that took fish out of `unit` on a day from `first` to `last`, oldest first: the
-    harvests a unit's water history marks (Tank › Water)."""
-    return (StockOperation.objects.filter(movements__unit=unit, movements__kind=MovementKind.HARVEST, date__gte=first,
-                                          date__lte=last).distinct().order_by('date'))
+    harvests a unit's water history marks (Tank › Water). Through the lines' sealed manager: a harvest whose line in this
+    unit is hidden from the person (it was taken in a trial's cell) is not marked."""
+    return (StockOperation.objects.filter(
+        sealing.visible_exists(StockMovement, 'operation', unit=unit, kind=MovementKind.HARVEST),
+        date__gte=first, date__lte=last).order_by('date'))
 
 
 def lines_of(unit_ids, first, last):

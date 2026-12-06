@@ -769,6 +769,30 @@ def apart(queryset):
     return RawSQL(sql, params)
 
 
+# ---- counting and asking through a relation into a sealed model --------------------------------------------------------
+def _through(model, link, conditions, where):
+    """The rows of `model` the viewer of the moment may see (its own manager: sealed, and live where the manager keeps
+    only live rows) whose `link` points at the outer row."""
+    return model._default_manager.filter(*conditions, **where, **{link: OuterRef('pk')}).order_by()
+
+
+def visible_count(model, link, *conditions, **where):
+    """How many rows of `model` the viewer may see point at the outer row through `link` (and meet `conditions` and
+    `where`): an annotation for a query of the records `link` points at, 0 when none. THE way to count through a relation
+    into a sealed model: a join (`Count('weighings')`) passes no manager and counts the rows hidden from the person too
+    (feed-plan REVIEW-4: a weighing in a sealed tank counted on the weight sources' list). core/tests_sealing.py names
+    every join into a sealed relation that remains, with why it reads nothing hidden."""
+    rows = _through(model, link, conditions, where).values(link).annotate(guard_n=models.Count('pk')).values('guard_n')
+    return Coalesce(models.Subquery(rows[:1]), Value(0))
+
+
+def visible_exists(model, link, *conditions, **where):
+    """Whether a row of `model` the viewer may see points at the outer row through `link` (`visible_count`'s question):
+    for a filter or an annotation, where a join (`filter(assignments__...)`, `exclude(system_links__...)`) would find the
+    rows hidden from the person too."""
+    return Exists(_through(model, link, conditions, where))
+
+
 def _child(spec):
     from django.apps import apps
     label, link = spec

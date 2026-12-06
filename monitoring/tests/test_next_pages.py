@@ -24,6 +24,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 
+from config import test_shards
 from core import ui
 from core.language import save_account_language
 from core.test_world import (MIXED_BIG, MIXED_FLOW, MIXED_OWN, MOMENT, MONITORING_UNITS, TEST_MIXED_BOARD, TEST_OPERATOR_BOARD,
@@ -1073,7 +1074,9 @@ class NextPagesTests(FrozenClock, TestCase):
                 self.assertEqual(sheet in html, expected, f'{look or "classic"} {sheet}')
 
     def keep(self, name, response):
-        """Writes an answer for the browser test: its body, and its next address."""
+        """Writes an answer for the browser test: its body, and its next address (this module written down as one that
+        keeps pages: config.test_shards.record_producer)."""
+        test_shards.record_producer()
         OUT.mkdir(parents=True, exist_ok=True)
         (OUT / f'{name}.html').write_text(response.content.decode(), encoding='utf-8', newline='\n')
         return {'status': response.status_code, 'next': response.get('X-Poll-Next', '')}

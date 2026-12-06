@@ -472,6 +472,22 @@ class StoreStory(FarmStory):
         admin.post(reverse('inventory:void', args=[late_delivery.pk]), {'reason': 'Test: evidence for the story'})
         t.assertTrue(InventoryLot.all_objects.get(number='L-2620').is_deleted)    # a lot left without live lines goes too
         t.assertEqual(len(read.count_variances(count)), 2)
+        # Two more of 5-G3, as they are today. A transfer out of the feed store entered after the count, the same day, is
+        # taken in by the count too, and so makes stock: 400 kg of L-2611 to the sea store leave the feed store at 1490 kg
+        # (the count resets it) and bring the sea store to 400 + 400 = 800 kg, 400 kg that do not exist; the count's L-2611
+        # reads 2000 − 400 − 50 − 50 − 400 = 1100 → 1470 (+370 instead of −30). Voided again. And the expired lot the count
+        # found cannot be written off the same day: a day's departures come before its counts, so the book has none of
+        # L-2599 there yet, though the Stock tab offers its 20 kg.
+        departure('transfer', store, l2611, destination=str(sea_store.pk), quantity='400')
+        t.assertEqual((held_in(store), held_in(sea_store)), (D(1490), D(800)))
+        t.assertEqual([(lot.number, difference) for lot, _book, _found, difference in read.count_variances(count)],
+                      [('L-2599', D(20)), ('L-2611', D(370))])
+        late_transfer = InventoryOperation.objects.filter(kind='transfer').latest('created_at')
+        admin.post(reverse('inventory:void', args=[late_transfer.pk]), {'reason': 'Test: evidence for the story'})
+        t.assertEqual(held_in(sea_store), D(400))
+        l2599 = InventoryLot.objects.get(number='L-2599')
+        t.assertContains(departure('write_off', store, l2599, quantity='20', reason='expired'),
+                         'Only 0 kg of Test Grower 3 mm (TG-3), lot L-2599, are in TFS-1 on 20.11.2026.', status_code=422)
 
         # 5.9 The overview, worked by hand at the end of 20.11:
         # - on hand: North = the feed store 1470 + 20 + the silo 600 = 2090 kg; the sea site 400 kg;
@@ -497,12 +513,14 @@ class StoreStory(FarmStory):
         book = admin.get(reverse('inventory:item', args=[item.pk]), {'site': north.pk}).context['days']
         t.assertEqual([(day.day, day.arrived, day.left, day.variance, day.closing) for day in book],
                       [(date(2026, 11, 20), D(2600), D(500), D(-10), D(2090))])
-        # L-2611's trace: two deliveries, the transfer out and in, the issue, the return and the count
+        # L-2611's trace: two deliveries, the transfer out and in, the issue, the return and the count; then the voided
+        # late transfer's two lines, shown as voided
         trace = admin.get(reverse('inventory:lot', args=[l2611.pk])).context['lines']
-        t.assertEqual([(line.operation.kind, line.location.code, line.quantity) for line in trace], [
-            ('receipt', 'TFS-1', D(1500)), ('receipt', 'TFS-1', D(500)), ('transfer', 'TFS-1', D(-400)),
-            ('transfer', 'TSE-1', D(400)), ('issue', 'TFS-1', D(-50)), ('return', 'TFS-1', D(-50)),
-            ('count', 'TFS-1', D(1470))])
+        t.assertEqual([(line.operation.kind, line.location.code, line.quantity, line.operation.is_deleted)
+                       for line in trace], [
+            ('receipt', 'TFS-1', D(1500), False), ('receipt', 'TFS-1', D(500), False), ('transfer', 'TFS-1', D(-400), False),
+            ('transfer', 'TSE-1', D(400), False), ('issue', 'TFS-1', D(-50), False), ('return', 'TFS-1', D(-50), False),
+            ('count', 'TFS-1', D(1470), False), ('transfer', 'TFS-1', D(-400), True), ('transfer', 'TSE-1', D(400), True)])
         # a location that holds stock is not deleted (nor its site)
         t.assertContains(admin.get(reverse('inventory:storagelocation_delete', args=[store.pk])),
                          'It holds stock: move it to another location or write it off first.')

@@ -12419,7 +12419,7 @@
     "blocks": [
      {
       "kind": "help",
-      "text": "The withdrawal after the last treatment day, as the SPC states it: degree-days (døgngrader) and days, one or both, per species; leave the species empty for every species without a row of its own. Give both when the SPC gives both: the later end wins. 0 means none. The safety margin is your own, on top of the SPC’s value: the value used is rounded up, e.g. 150 degree-days and 20 % is 180. Fish of a species with no row (and no row for every species) are held with an unknown end. One row per species, at most 50. They are saved separately from the medicine details."
+      "text": "The withdrawal after the last treatment day, as the SPC states it: degree-days (døgngrader) and days, one or both, per species; leave the species empty for every species without a row of its own. Give both when the SPC gives both: the later end wins. 0 means none. The safety margin is your own, on top of the SPC’s value: the value used is rounded up, e.g. 150 degree-days and 20 % is 180. Fish of a species with no row (and no row for every species) are held with an unknown end, for at most the days set in Platform settings (180 unless changed) after the course’s last day; then they are free. One row per species, at most 50. They are saved separately from the medicine details."
      },
      {
       "kind": "rows",

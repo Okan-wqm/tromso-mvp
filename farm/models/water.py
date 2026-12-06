@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Round
-from django.utils.translation import gettext, gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
 from core.models import ActiveManager, AuditedModel, SealedManager
 
@@ -372,7 +372,8 @@ class WaterLimit(AuditedModel):
                 errors[bound] = gettext('Between %(low)s and %(high)s for this parameter.') % {
                     'low': measure.low, 'high': measure.high}
             elif not measure.precise(value):
-                errors[bound] = gettext('At most %(decimals)d decimals for this parameter.') % {
+                errors[bound] = ngettext('At most %(decimals)d decimal for this parameter.',
+                                         'At most %(decimals)d decimals for this parameter.', measure.decimals) % {
                     'decimals': measure.decimals}
         given = [bound for bound in BOUNDS if getattr(self, bound) is not None and bound not in errors]
         for index, upper in enumerate(given):

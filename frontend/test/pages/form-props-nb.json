@@ -12419,7 +12419,7 @@
     "blocks": [
      {
       "kind": "help",
-      "text": "Tilbakeholdelsestiden etter siste behandlingsdag, slik preparatomtalen oppgir den: døgngrader og dager, én eller begge, per art; la arten stå tom for alle arter uten en egen rad. Oppgi begge når preparatomtalen gir begge: det seneste utløpet gjelder. 0 betyr ingen. Sikkerhetsmarginen er din egen, oppå verdien i preparatomtalen: verdien som brukes rundes opp, f.eks. 150 døgngrader og 20 % blir 180. Fisk av en art uten rad (og uten rad for alle arter) holdes tilbake med ukjent slutt. Én rad per art, høyst 50. De lagres atskilt fra legemiddeldetaljene."
+      "text": "Tilbakeholdelsestiden etter siste behandlingsdag, slik preparatomtalen oppgir den: døgngrader og dager, én eller begge, per art; la arten stå tom for alle arter uten en egen rad. Oppgi begge når preparatomtalen gir begge: det seneste utløpet gjelder. 0 betyr ingen. Sikkerhetsmarginen er din egen, oppå verdien i preparatomtalen: verdien som brukes rundes opp, f.eks. 150 døgngrader og 20 % blir 180. Fisk av en art uten rad (og uten rad for alle arter) holdes tilbake med ukjent slutt, i høyst det antall dager som er satt i Plattforminnstillinger (180 om det ikke er endret) etter behandlingens siste dag; deretter er de fri. Én rad per art, høyst 50. De lagres atskilt fra legemiddeldetaljene."
      },
      {
       "kind": "rows",

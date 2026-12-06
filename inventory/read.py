@@ -192,7 +192,8 @@ def holds_stock(location):
 
 def book_at(location, day):
     """[(lot, quantity)] the book has in `location` at the end of `day`, before a count of that day is
-    entered: the prefill of the count dialog."""
+    entered: the prefill of the count dialog (after everything entered so far for that day, a count of it
+    included: the new count comes after them, inventory/fold.py)."""
     items = InventoryItem.all_objects.filter(lots__lines__location=location).distinct()
     held = []
     for fold in folds(items).values():
@@ -398,8 +399,8 @@ def lot_trace(lot):
 
 
 def count_variances(operation):
-    """[(lot, book, counted, difference)] of a count: the book at the end of its day just before it, every
-    lot it lists or the book had there (none that was and stays 0)."""
+    """[(lot, book, counted, difference)] of a count: the book just before it (its day's lines entered before
+    it and its day's feeding), every lot it lists or the book had there (none that was and stays 0)."""
     items = InventoryItem.all_objects.filter(lots__lines__location=operation.location_id).distinct()
     found = []
     for fold in folds(items).values():

@@ -274,8 +274,9 @@ class InventoryOperation(AuditedModel):
     A count counts its whole location (`location`): every lot it lists is set to the counted quantity at
     the end of the day, and anything else the book has there to 0. Its variance is computed on read
     against the book of the end of that day, never stored (owner decision Q-S7; the source froze an
-    expected quantity at the start and booked a stale variance, STR-05). One person records it; there is no
-    approval step in the MVP.
+    expected quantity at the start and booked a stale variance, STR-05). It is the end of its day for what
+    was entered before it; what is entered after it, dated its day, comes after it (5-G3, inventory/fold.py).
+    One person records it; there is no approval step in the MVP.
 
     A return takes stock out (the source's return added it, STR-03). The source's "adjustment", which
     moved the same quantity out and back in, is not ported (STR-02): a count corrects the book."""

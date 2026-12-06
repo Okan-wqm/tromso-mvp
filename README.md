@@ -3139,7 +3139,12 @@ lines alone (it may never take a lot in a location below 0, on its day or later)
 what no later departure of the same lot needs. A count sets every lot of its location to the quantity
 counted (0 for one it does not list) at the end of its day; its variance is the counted quantity less the
 book just before it, feeding of that day included, **worked out on read, never stored** (owner decision
-Q-S7). One person records a count; there is no approval step.
+Q-S7). One person records a count; there is no approval step. A count is the end of its day for what was
+entered before it: what is entered after it, dated its day, comes after it, arrivals then departures from
+what it counted, and a day with several counts is cut at each (5-G3, REVIEW-04-05: folded before the count,
+a transfer out entered after it was undone at its source and kept at its destination, 400 kg that did not
+exist and a variance of −30 read as +370; and a lot the count found could not be written off until the next
+day). The count dialog's prefill is the book after everything entered so far for that day.
 
 **One write path** (`inventory/services.py`, `_commit`): it locks the items, then the locations, each in
 primary-key order (a feeding takes no lock), refuses a form sent twice (its token), checks the date on the

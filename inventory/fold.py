@@ -13,7 +13,14 @@ Each day, in this order:
    reported per site and day and never refused (owner decision Q-S1: no later delivery fills it; it is
    fixed by recording the missing delivery on or before its day);
 4. counts: a count sets every bucket of its location to the quantity counted (0 for what it does not
-   list) at the end of the day; its variance is the counted quantity less the book just before it.
+   list) at the end of the day; its variance is the counted quantity less the book just before it
+   (owner decision Q-S7);
+5. what was entered after a count, dated its day (5-G3): its lines in the order entered, arrivals then
+   departures, from what was counted. A count is the end of its day for what was entered before it, and
+   a day with several counts is cut at each. Folded before the count, a transfer out entered after it was
+   undone at its source by the count and kept at its destination (kilos that do not exist, the variance
+   read the other way), and a lot the count found could not leave until the next day. Feeding names no
+   time of day: it is drawn before the day's counts.
 
 The lines are facts a person recorded; the feeding is an estimate of which lots were fed (a record names
 no lot). So a departure is checked against the **physical** book, the lines alone (`physical`): it may
@@ -127,33 +134,44 @@ def _ordered(lines):
     return sorted(lines, key=lambda line: (line.op.day, line.op.seq, line.id))
 
 
+def _stretches(moves, day_counts):
+    """[(lines, count or None)]: a day's moves cut at each of its counts in the order entered, each stretch
+    arrivals first, then departures; the last stretch (after the last count) has no count."""
+    found, moves = [], list(moves)
+    for op in [*day_counts, None]:
+        stretch = [line for line in moves if op is None or line.op.seq < op.seq]
+        moves = moves[len(stretch):]
+        found.append(([line for line in stretch if line.kind in ARRIVALS]
+                      + [line for line in stretch if line.kind in DEPARTURES], op))
+    return found
+
+
 def _physical(lines, counts):
     """The lines alone: each bucket's segments, the counts' resets, the first shortfall."""
-    days = defaultdict(lambda: ([], [], []))     # day -> (arrivals, departures, counts)
+    days = defaultdict(lambda: ([], []))     # day -> (arrivals and departures in the order entered, counts)
     for line in _ordered(lines):
-        if line.kind in ARRIVALS:
+        if line.kind in ARRIVALS or line.kind in DEPARTURES:
             days[line.op.day][0].append(line)
-        elif line.kind in DEPARTURES:
-            days[line.op.day][1].append(line)
     counted = defaultdict(dict)          # count op id -> {bucket: quantity}
     for line in lines:
         if line.kind == 'count':
             counted[line.op.id][(line.location, line.lot)] = line.quantity
     for op in sorted(counts, key=lambda op: op.seq):
-        days[op.day][2].append(op)
+        days[op.day][1].append(op)
     balance = defaultdict(lambda: ZERO)
     segments = defaultdict(lambda: [_Segment()])
     resets, shortfall = [], None
     for day in sorted(days):
-        arrivals, departures, day_counts = days[day]
-        for line in arrivals + departures:
-            bucket = (line.location, line.lot)
-            before = balance[bucket]
-            balance[bucket] = before + line.quantity
-            if shortfall is None and balance[bucket] < 0:
-                shortfall = Shortfall(line, max(before, ZERO))
-            segments[bucket][-1].point(day, balance[bucket])
-        for op in day_counts:
+        for stretch, op in _stretches(*days[day]):
+            for line in stretch:
+                bucket = (line.location, line.lot)
+                before = balance[bucket]
+                balance[bucket] = before + line.quantity
+                if shortfall is None and balance[bucket] < 0:
+                    shortfall = Shortfall(line, max(before, ZERO))
+                segments[bucket][-1].point(day, balance[bucket])
+            if op is None:
+                continue
             found = counted.get(op.id, {})
             here = {bucket for bucket in segments if bucket[0] == op.location} | set(found)
             for bucket in sorted(here, key=str):

@@ -1,0 +1,45 @@
+{% load i18n stock cards health %}{% comment %} The Big card on the desk in the new look: the design's Big card ("Suderra Console", Monitoring, `bigCard`; the
+   owner's decision of 2026-12-04, "the monitoring cards follow the design console's design, Big included"), drawn from the
+   card's own widgets in the design's order (monitoring/cards/render.py big_parts), every one, none twice:
+   - the head: the code (the link to the unit's page), its name and department, the unit's status when it is not in
+     use, the withdrawal with the first day of harvest, the link to the tank's water, the flip link, and the state's
+     shape and word, large, in the state's tone;
+   - the reasons, every one on the desk (nothing folds where the card flows), each with the state's shape, its figure
+     and the bound it is past (a screen reader hears the whole reason); a card with no reason says its fish there;
+   - the Deffeyes chart first, with what it says of the water under it and its own switch of the view; an empty unit's
+     card says the unit in four cells under it;
+   - the pH window at the water's alkalinity, the scale's ends and the water's pH under it: a template's own window
+     (render.big_parts windows), which says why it cannot be drawn, "no data" or that the water is not shown to the
+     person as its widget does, or where the template has none, the design's window under a chart that is drawn;
+   - the values: the template's value tiles, then every other value of the middle point as a tile of its own, four to
+     a line and on past eight (a value a tile already shows is said once: its row is the table's, for a screen reader);
+   - what to dose, the other sampling points and the stock, then any other widget of a farm's template, as boxes;
+   - at the foot, what the state is from and which template draws the card and why.
+   An empty unit's card draws the boxes the design draws on it (render.shown). The same keys,
+   ids and classes the scripts read (data-key, data-state, data-stale, #card-, .monitor-flip, the chart's frame and the
+   water's rows, each a stop of the keyboard with an id of its own), so the poll and the announcer work on it unchanged.
+   It says what the classic Big card says, text for text, pair for pair and link for link
+   (monitoring/tests/test_next_pages.py); the words that count folded alerts it has no need of, as it folds none. The
+   designer's preview draws it as the desk does (row.preview: no link to the tank's water there, as on the fitted
+   card); a wall and the pane beside the overview draw the fitted card (monitoring/_card_fit.html). {% endcomment %}{% big_parts card as parts %}
+<article class="monitor-card monitor-{{ state.key }} is-big" data-key="card:{{ unit.pk }}" data-state="{{ state.key }}"{% if state.stale %} data-stale{% endif %} data-template="{{ chosen.template.pk|default:'' }}" data-big{% if row.preview %} data-preview{% endif %} id="{{ row.ns }}card-{{ unit.pk }}" aria-labelledby="{{ row.ns }}card-title-{{ unit.pk }}">
+  <header class="monitor-card-head">
+    <h3 id="{{ row.ns }}card-title-{{ unit.pk }}"><a href="{% url 'farm:production_units' %}?unit={{ unit.pk }}">{{ unit.code }}</a></h3>
+    <p class="monitor-big-name" title="{{ unit.name }}{% if unit.production_department %} · {{ unit.production_department.name }}{% endif %} · {% trans "Template" %}: {{ chosen.name }} · {{ chosen.because }}">{{ unit.name }}{% if unit.production_department %} · {{ unit.production_department.name }}{% endif %}</p>
+    <div class="monitor-card-state">
+      {% if unit.status != "active" %}<span class="monitor-status" title="{{ unit.get_status_display }}">{{ unit.get_status_display }}</span>{% endif %}
+      {% if card.withdrawal %}<span class="monitor-withdrawal" title="{% trans "Withdrawal" %}: {% for block in card.withdrawal %}{{ block.batch.code }}: {{ block|harvest_from }} {% endfor %}">{% trans "Withdrawal" %} · {% withdrawal_end card %}</span>{% endif %}
+      {% if "water" in card.sections and not row.preview %}{% include "monitoring/_water_link.html" %}{% endif %}{% if chosen.flip_to %}<a class="monitor-flip" id="flip-{{ unit.pk }}" href="{{ row.flip.page }}" data-poll-url="{{ row.flip.poll }}">{{ chosen.flip_to.shown_name }}</a>{% endif %}
+      <span title="{% trans "State from" %}: {% for name in state.basis %}{% if name == "stock" %}{% trans "Fish" %}{% elif name == "feeding" %}{% trans "Feeding" %}{% elif name == "water" %}{% trans "Water" %}{% else %}{% trans "Health" %}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}">{% include "monitoring/_state_word.html" %}</span>
+    </div>
+  </header>
+  {% if card.failed %}<p class="monitor-failed" role="status">{% trans "Could not be read" %}: {{ card.failed_text }}</p>{% endif %}
+  {% if state.reasons %}<ul class="monitor-reasons" role="list">{% for reason in state.reasons %}{% with short=reason|brief %}<li{% if forloop.revcounter <= state.notes %} data-note{% endif %}><span class="monitor-shape monitor-shape-{{ state.key }}" aria-hidden="true"></span><span class="monitor-big-figure">{{ short.figure }}</span>{% if short.bound %}<span class="monitor-big-bound">· {{ short.bound }}</span>{% endif %}{% if short.sign %}<span class="sr-only"> ({{ reason }})</span>{% endif %}</li>{% endwith %}{% endfor %}</ul>
+  {% elif stock %}<p class="monitor-card-fish">{% with species=stock.shares.0.batch.species %}{{ species.local_name|default:species.common_name }}{% endwith %} · {% blocktrans trimmed with fish=stock.count|fish %}{{ fish }} fish{% endblocktrans %} · {{ stock.biomass_kg|kilos }} · {{ stock.density|density }}</p>{% endif %}
+  {% for view in parts.charts %}<div class="w w-chart monitor-big-chart">{% include "monitoring/_card_big_widget.html" %}</div>{% endfor %}
+  {% if not stock %}{% include "monitoring/_empty_cells.html" %}{% endif %}
+  {% for view in parts.windows %}<div class="monitor-big-window">{% if view.hidden or view.failed %}{% include "monitoring/_card_big_widget.html" %}{% else %}{% ph_window card view as window %}{% if window.refused %}<p class="monitor-ph-refused" title="{{ window.refused }}">{{ window.refused }}</p>{% else %}<p class="monitor-big-caption">{% blocktrans trimmed with alkalinity=window.alkalinity %}pH window at alkalinity {{ alkalinity }} meq/L{% endblocktrans %}</p>{% include "monitoring/widgets/_ph_window.html" %}<p class="monitor-big-scale"><span>{% blocktrans trimmed with ph=window.low %}pH {{ ph }}{% endblocktrans %}</span><span>{% blocktrans trimmed with ph=window.ph %}pH {{ ph }}{% endblocktrans %}</span><span>{% blocktrans trimmed with ph=window.high %}pH {{ ph }}{% endblocktrans %}</span></p>{% endif %}{% endif %}</div>{% endfor %}
+  {% if parts.values or parts.tables %}<div class="monitor-big-values">{% for view in parts.values %}<div class="w w-value monitor-big-tile">{% include "monitoring/_card_big_widget.html" %}</div>{% endfor %}{% for view in parts.tables %}<div class="w w-water_table monitor-big-table">{% include "monitoring/_card_big_widget.html" with big=True %}</div>{% endfor %}</div>{% endif %}
+  {% if parts.boxes %}<div class="monitor-big-boxes">{% for view in parts.boxes %}<div class="w w-{{ view.type }} monitor-big-box">{% include "monitoring/_card_big_widget.html" with big=True %}</div>{% endfor %}</div>{% endif %}
+  <p class="monitor-card-basis" data-basis>{% trans "State from" %}: {% for name in state.basis %}{% if name == "stock" %}{% trans "Fish" %}{% elif name == "feeding" %}{% trans "Feeding" %}{% elif name == "water" %}{% trans "Water" %}{% else %}{% trans "Health" %}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %} · {% trans "Template" %}: {{ chosen.name }} · {{ chosen.because }}</p>
+</article>

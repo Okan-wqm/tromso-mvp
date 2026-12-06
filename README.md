@@ -901,7 +901,7 @@ updated), an optional one says "Could not be read: Tasks" on the frame, where no
 
 **In the new look** (`?ui=next`, see The new look; 2026-11-24). The same page, the same card read (`read.cards`,
 `_ladder`, `water_rungs`), the same templates, fragment, pane and polls (poll.ts's start-up gate, the merge by key, the
-announcer). A fitted card (Small, Big, the pane's, a wall's) is the same markup in both looks, byte for byte (but an empty
+announcer). A fitted card (Small; Big in the pane and on a wall) is the same markup in both looks, byte for byte (but an empty
 unit's Big card, which says more in the new look, the other points' ages, the chart's frame, a stop of the keyboard,
 and a full-height card's region of reasons and the chart's least height: below); a card that
 FLOWS (Simple, every unit's default; Detailed; Operator view; a farm's template without a measure) is the design's card
@@ -981,6 +981,30 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
   old one hollow (a browser test emulates forced colours); the pH lines dashed, a chart that cannot be drawn a dashed
   box with its reason. The sheet judges and counts nothing: it reads the
   server's `in-co2`, `in-nh3`, `is-critical`, `is-old`, `data-fill`, `data-state` and `data-tiles`.
+  - **On the desk it is the design's own Big card** (the owner's decision of 2026-12-04, "the monitoring cards follow
+    the design console's design, Big included"; it supersedes REVIEW-1 item 7 and decisions 10 to 12 for the new look's desk):
+    `templates/monitoring/_card.html` draws `monitoring/_card_big.html` for a full-height card where
+    `monitoring/views.py big_by_design` says so (the new look, not a wall; the pane never asks; the designer's preview of a
+    full-height template draws it too, as the desk does, the template form loading the new look's sheets: REVIEW-1 M4),
+    from the card's own widgets in the design's order (`render.big_parts`): the head (the code large, the name and
+    department, the unit's status, the withdrawal, the water's link, the flip link, the state large in its tone), every
+    reason (the card flows: nothing folds, so no "N more alerts"; inset under the code, its shape first and its words
+    wrapping beside it), the Deffeyes chart first with its words and its switch of the view (on a phone the picture
+    scrolls in its frame and the words stay in sight at the frame's left: REVIEW-1 H1), the pH window at the water's
+    alkalinity with the scale's ends and the water's pH under it (its scales are read for the screen where the design
+    draws it: `resolve.Choice.scales`; a template's own pH window takes that place and says what its widget says when it
+    cannot be drawn, is not shown to the person or could not be read), the values (the template's tiles, each saying in
+    sight where its value came from, how old it is and "old" whenever it is, never only to a screen reader: the
+    coordinator's decision on REVIEW-1 M2; then every other value of the middle point as a tile, four to a line and on
+    past eight, two on a phone; a value a tile already shows is said once in sight, its row the table's for a screen
+    reader: `WaterRow.bound`, `data-bound`), the boxes (what to dose, the other sampling points, the stock and any
+    other widget of a farm's template, each with its name), and the foot. Two cards to a row at 1440 px, three at 1920
+    (the design's least width, 520 px), one on a phone. The chart's words keep the card's size where its labels stand
+    apart (1440 px) and shrink with a narrower chart only (three cards at 1920 px), never under the card's unit, 14 px,
+    whose smallest step is 11.2 px (REVIEW-2 R2-M1); a figure's atoms (an age, an arrival, a batch's code, a weight, a
+    density) never break over lines (`cards atom`). It says what the classic Big card says, text for text, pair for
+    pair and link for link (`test_next_pages`), a withdrawal, a source that could not be read and a person who may
+    not read the water included; a wall of Big cards and the pane keep the fitted card.
   - **Its water** is the design's tiles where the server says they fit: `monitoring/cards/render.py tiled` (the one rule:
     ONE column of at most `WATER_TILES` values, on a full-height card whose template gives the water a place that holds
     the lines of tiles; the water's `tiles` (4 to a line, 2 lines) and `tile_units` (one tile's least width and height)
@@ -6929,7 +6953,7 @@ without a redesign yet, and are redesigned one page at a time.
   files, and its ratchet is one count per class name; the contrast test reads six-digit hex only and does not check chart
   series or text on zone fills (`--text-3` on `--zone-safe` is 4.24 to 4.26:1 in Polarnatt and Nordlys); `.sensor-chart`
   keeps `max-width: 960px`; the Deffeyes chart's text is 6 to 11 px below a 768 px window; a Big card's chart text is 11.2 to
-  14 px, not wall legibility (the wall slice); Safari and iOS, screen readers and a real wall TV were not tested.
+  15 px, its smallest step never under 11.2 px (0.8 of the card's least unit, 14 px), not wall legibility (the wall slice); Safari and iOS, screen readers and a real wall TV were not tested.
 - **Parts.** `static/css/ui.css` is the design system's `components.css` (the `ui-*` classes) with the app's additions
   at its end; the shell's layout is `app.css`.
 - **Tailwind.** A redesigned page may be drawn with Tailwind v4 utilities beside the `ui-*` parts
@@ -7464,8 +7488,11 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   button, its rows as `grid`, its way back's word). A view calls `core.dialogs.page(request, template, context)` where it
   rendered its classic dialog's template; an app registers a builder for that template in its own `dialogs.py`
   (`@register('tasks/task_action.html')`), found at start (`CoreConfig.ready` imports every app's `dialogs` module), and
-  `core/tests_dialogs.py` holds that every builder is found, each template has one, and no app makes a dialog's props
-  itself. The farm's (`farm/dialogs.py`): Record feeding or a meal, a treatment, its last day, a sea-lice count, a stock
+  `core/tests_dialogs.py` holds that every builder is found, each template has one, no app makes a dialog's props
+  itself, and no view renders a registered dialog's template past `core.dialogs.page` (a refused save or a draft drawn
+  classic): read on the syntax tree, a registered template may be named only as `page`'s or `register`'s argument, or
+  handed to `page` by a function or a class of its own module (`_refused`, `_decision`, `self.template`); a wrapper of
+  another module (`farm.stock.views._refused`), `render`, `render_page` or a constant fails it. The farm's (`farm/dialogs.py`): Record feeding or a meal, a treatment, its last day, a sea-lice count, a stock
   operation (a mortality, a weighing, a cull, a harvest or a transfer, from its plan too, a transfer's or a grading's units
   posted with it as rows), a new batch and an opening balance (their units as rows), a batch's details, and the voids of a
   feeding, a treatment, a health event, a count and a stock operation (`core.dialogs.voiding`). Tasks' Complete and Cancel
@@ -7473,7 +7500,24 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   Production › Team (`hr/dialogs.py`, the note as `hr.forms.leave.LeaveDecisionForm`), and an experiment's Start, Copy,
   Release and Replace (`experiments/dialogs.py`; Start draws the design's findings as the edit page does,
   `findings_blocks`, and its Start is switched off while the design has errors, as in the classic dialog:
-  `submitDisabled`). What a dialog
+  `submitDisabled`). The store's (`inventory/dialogs.py`): Receive delivery (its lines as the dialog's rows), Issue,
+  Write off, Return to supplier and Transfer (one builder for `inventory/dialog.html`; "Nothing is in stock" said before
+  the fields) and the void of an operation; Count a location keeps its classic dialog (its two lists, the book's lots
+  with their read-only cells and the lots found, are a branch of their own). Messages' (`messaging/dialogs.py`): New
+  message, New channel, and the questions Leave channel and Delete message (an empty form posted, the last owner's
+  refusal its error, a deleted message's words set apart as an info notice, its line breaks kept). Regulatory reports' (`reports/dialogs.py`): Close without
+  filing (Close it the danger button) and Record as done. Sensors' (`sensors/dialogs.py`): Move device, each channel's
+  landing a table read only after the fields and before Move device, as the classic dialog draws it, under its title in
+  sight (a dialog's `after` blocks, in a polite live region filled a moment after the page is drawn, so a screen reader
+  says a draft's new landing; a table block's `caption`), drawn again as the device, the place or the role changes (a
+  draft; nothing moves); a refused move answers 422. A dialog's rows have their legend in sight above them (the grid's
+  `caption`, as the classic dialog's legend), and a list over four columns (a delivery's lines) is a card a row under
+  640 px, each field under its column's name (RowGrid's `data-cards`, ds.css `table[data-cards]`, the brief's "tables over
+  four columns become cards"; Duties outside this system's two tables and the record forms' lists over four columns,
+  contacts, calibrations, a feeding table's bands, an experiment's places, use the same rule; the browser tests hold
+  that no card cuts a field at 390 px, `frontend/test/checks.ts` `cutByCards`). An info notice of a dialog says the info
+  glyph, never the pending hourglass, and keeps its line breaks.
+  What a dialog
   says before its fields is the partial its classic template includes (`farm/_operation_context.html`,
   `_operation_lines.html`, `_feeding_intro.html`, `_treatment_intro.html`, `_stock_input_intro.html`, `_batch_intro.html`,
   a void's `_…_entry.html`, `tasks/_action_intro.html`, `hr/_leave_decision.html`, `experiments/_start_intro.html` …),
@@ -7527,11 +7571,21 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   (the Production units drawer's operations, Tank › Water's Record water sample, a classic list in the new shell) opens
   its page (`frontend/test/dialog-gate.browser.test.ts`). An experiment's Sharing page is drawn as plates of the classic
   page's own parts (`experiments/experiment_sharing_next.html`, the `_sharing_*.html` partials), and Company ›
-  Administration › Opening balances as the shared list page (`farm/stock/opening.py`). Held:
+  Administration › Opening balances as the shared list page (`farm/stock/opening.py`). Drawn as plates in the new look,
+  the classic look keeping its page (the tables in partials both looks share, each a frame a keyboard scrolls, named
+  "…, scrolls sideways"): an item's day-by-day book and a lot's trace (`inventory/_item_days.html`, `_lot_lines.html`,
+  `_lot_fed.html`; an item with nothing recorded the empty state), a channel's members and an owner's Add members
+  (`messaging/_members_list.html`, `_members_add.html`), Duties outside this system (`{% plate %}`, the classic
+  look's detail sections), and the one page a broker credential's secret is shown on (`sensors/_credential_secret.html`;
+  answered `Cache-Control: no-store` and `Pragma: no-cache` in both looks, so Back or a cache never shows it again).
+  Held:
   `farm/tests/test_farm_dialogs_next.py`, `test_stock_dialogs_next.py`, `tasks/tests/test_dialogs_next.py`,
-  `hr/tests/test_dialogs_next.py`, `experiments/tests/test_dialogs_next.py` and `test_amend.py` (each dialog against
+  `hr/tests/test_dialogs_next.py`, `experiments/tests/test_dialogs_next.py` and `test_amend.py`,
+  `inventory/tests/test_dialogs_next.py`, `messaging/tests/test_dialogs_next.py`, `reports/tests/test_pages_next.py`
+  and `sensors/tests/test_dialogs_next.py` (each dialog against
   its classic one in three languages, a save and a refused save through the new page, the classic dialog for X-Modal)
-  and the browser test's `dialog-*` pages. Held, the lists: `farm/tests/test_feeding_pages_next.py`, `test_harvest_pages_next.py`,
+  and the browser test's `dialog-*` pages and the plates above (`store-*`, `messaging-members-*`,
+  `reports-outside-duties-*`, `sensors-credential-secret-*`). Held, the lists: `farm/tests/test_feeding_pages_next.py`, `test_harvest_pages_next.py`,
   `test_health_pages_next.py` (every page against its classic page on the test world plus `feeding_ops_world`,
   `health_ops_world` and `harvest_ops_world`, in three languages; Harvested's three views together against the classic
   page; the safety facts) and `frontend/test/prodrest.pages.ts` (each page at 1440 and 390: CSP, axe, 4.5:1, no

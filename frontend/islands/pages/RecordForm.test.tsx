@@ -168,3 +168,21 @@ test('a dialog says its intro first inside the form, and a Void is the danger bu
   assert.match(page, /<form[^>]*>[^]*Void the feeding of 22\.11\.2026 in TT-01\?[^]*Fasting\./);
   assert.match(page, /data-variant="danger"[^>]*type="submit"|type="submit"[^>]*data-variant="danger"/);
 });
+
+test('an info notice of a dialog keeps its line breaks and says the info glyph, never the pending hourglass', async () => {
+  const { RecordForm } = await import('./RecordForm.js');
+  const props = {
+    form: { action: '/delete/1/', multipart: false, hidden: [], errors: [], tabs: [{ key: 'form', label: '', help: null, hasErrors: false,
+      fieldsets: [{ label: '', help: null, fields: [] }] }] },
+    csrfToken: 't', submit: 'Delete', cancel: { href: '/back/', label: 'Cancel' }, optional: 'optional', tabsLabel: 'Delete',
+    hasErrors: '(has errors)', delete: null, history: null, danger: true,
+    intro: [{ kind: 'notice' as const, tone: 'info' as const, text: 'Tank 4: 200 kg\nTank 5: 150 kg' }],
+    after: [{ kind: 'help' as const, text: 'What the fields will do.' }],
+  };
+  const page = renderToStaticMarkup(<RecordForm {...props} />);
+  assert.ok(page.includes('Tank 4: 200 kg<br/>Tank 5: 150 kg'), 'a line a line');
+  assert.ok(page.includes('M12 16v-4') && !page.includes('M5 22h14'), 'the info glyph, not the hourglass');
+  // what the fields will do comes after them and before the buttons, in a polite live region filled once drawn
+  const region = page.indexOf('aria-live="polite"');
+  assert.ok(region > page.indexOf('ui-form-body') && region < page.indexOf('type="submit"'), 'after the fields, before the submit');
+});

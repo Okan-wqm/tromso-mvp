@@ -440,7 +440,7 @@ def cards(units, user, choice, occupancy=STOCKED, now=None):
     # From the water just read: no value is read again, and the fish's limits once for all the cards that show it.
     charts = optional(CHART, lambda wanted: water_calculation.charts_of(wanted, water, now))
     extents = chart_extents(kept, charts)
-    scales = ph_scales(resolved) if WATER in sections else {}
+    scales = ph_scales(resolved, choice.scales) if WATER in sections else {}
     hidden = tuple(key for key, shown in ((FEEDING, FEEDING in sections), (WATER, WATER in sections),
                                           (HEALTH, bool(sections & {TREATMENTS, EVENTS, LICE})),
                                           (TASKS, TASKS in sections)) if not shown)
@@ -465,12 +465,15 @@ def cards(units, user, choice, occupancy=STOCKED, now=None):
     return found
 
 
-def ph_scales(resolved):
+def ph_scales(resolved, fill=False):
     """{water type: (low, high)}: the scale of the pH window for each water type, the farm's reference data
     (monitoring.PhWindowScale, owner decision 15), in ONE query for the whole wall and none when no card of it draws
-    the window. In a savepoint, as an optional source: rows that cannot be read leave the cards, and each window says
-    it has no scale rather than draw on a number of the code's."""
-    if not any(widget['type'] == 'ph_window' for chosen in resolved.values() for widget in chosen.layout['widgets']):
+    the window: a template with the window, or with `fill` (resolve.Choice.scales) a full-height card, which the new
+    look's desk draws with the window under its chart (monitoring/_card_big.html). In a savepoint, as an optional
+    source: rows that cannot be read leave the cards, and each window says it has no scale rather than draw on a number
+    of the code's."""
+    if not any(widget['type'] == 'ph_window' or (fill and chosen.fill)
+               for chosen in resolved.values() for widget in chosen.layout['widgets']):
         return {}
     from .models import PhWindowScale
     found, _broke = _optional('ph_scale', lambda: {

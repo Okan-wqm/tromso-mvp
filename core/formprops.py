@@ -115,7 +115,7 @@ def confirm_delete_props(request, obj, plan, *, name, action, cancel):
 
 
 def dialog_props(request, form, *, action, submit, cancel, intro=(), fieldsets=None, leave_out=(), question=None,
-                 danger=False, grid=None, last=(), cancel_label=None, submit_disabled=False):
+                 danger=False, grid=None, last=(), cancel_label=None, submit_disabled=False, after=()):
     """The record-form island's props of a dialog that is not a tab's form (a feeding, a treatment, a void: the classic
     dialog opened as a page in the new look): the form as core.formpayload gives it, posted to `action`, `submit` its
     button's word (the dialog's heading: Record feeding, Void), `cancel` the way back, `intro` the blocks the dialog says
@@ -125,7 +125,9 @@ def dialog_props(request, form, *, action, submit, cancel, intro=(), fieldsets=N
     sent; `grid`: the dialog's rows posted with its form (core.formpanels.grid: a transfer's units); `last`: the fields
     drawn after the rows, next to the submit (the boxes that go on past a check's warnings, as the classic dialog's);
     `cancel_label`: the way back's word where the classic dialog says another than Cancel (a task's Back);
-    `submit_disabled`: the submit switched off, as the classic dialog's (Start while the design has errors)."""
+    `submit_disabled`: the submit switched off, as the classic dialog's (Start while the design has errors); `after`: the
+    blocks after the fields and rows, before the submit (what the fields will do: Move device's landing), in a polite
+    live region a draft's answer fills."""
     props = record_form_props(request, form, action=action, name='', obj=None, list_url=cancel, delete_url='',
                               history=(), history_url='', question=question)
     gone, ending = set(leave_out), []
@@ -149,5 +151,6 @@ def dialog_props(request, form, *, action, submit, cancel, intro=(), fieldsets=N
     # said, politely, while a draft refresh of the dialog loads (its fields are closed meanwhile)
     props['updating'] = _('Updating…')
     props.update(submit=str(submit), tabsLabel=str(submit), intro=[block for block in intro if block], danger=bool(danger),
-                 grid=grid, last=ending, **({'submitDisabled': True} if submit_disabled else {}))
+                 grid=grid, last=ending, after=[block for block in after if block],
+                 **({'submitDisabled': True} if submit_disabled else {}))
     return props

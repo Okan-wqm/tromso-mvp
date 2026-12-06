@@ -1,0 +1,17 @@
+{% load i18n inventory %}{% comment %} A lot's movements (inventory/lot.html), in either look; `movements` its title. Its table scrolls
+   in a frame a keyboard reaches. {% endcomment %}  <div class="table-wrap" tabindex="0" role="region" aria-label="{% blocktrans trimmed with name=movements %}{{ name }}, scrolls sideways{% endblocktrans %}">
+    <table class="data-table">
+      <thead><tr><th scope="col">{% trans "Date" %}</th><th scope="col">{% trans "Operation" %}</th><th scope="col">{% trans "Line" %}</th><th scope="col">{% trans "Supplier" %}</th><th scope="col">{% trans "Recorded by" %}</th></tr></thead>
+      <tbody>
+        {% for line in lines %}{% with operation=line.operation %}
+        <tr{% if operation.is_deleted %} class="is-voided"{% endif %}>
+          <td class="nowrap">{{ operation.date|date:"DATE_FORMAT" }}</td>
+          <td>{{ operation.get_kind_display }}{% if operation.is_deleted %}<span class="row-sub">{% blocktrans trimmed with reason=operation.void_reason %}voided: {{ reason }}{% endblocktrans %}</span>{% endif %}</td>
+          <td>{% include "inventory/_line.html" %}<span class="row-sub">{{ line.location.site.name }}</span></td>
+          <td>{{ operation.supplier|default:"—" }}{% if operation.reference %}<span class="row-sub">{{ operation.reference }}</span>{% endif %}</td>
+          <td>{{ operation.created_by.get_username|default:"system" }}</td>
+        </tr>
+        {% endwith %}{% endfor %}
+      </tbody>
+    </table>
+  </div>

@@ -311,6 +311,15 @@ enum Served {
     DbFailed,
 }
 
+/// Every database failure `serve` returns on, with the batch it drops: a failure the heartbeat or the epoch poll finds
+/// while a batch waits for its deadline drops that batch's kept messages (`Kept::drop` counts them), so they are said
+/// here, where they are lost, as a failed flush says its own (REVIEW-followups-1 F1-2). After a flush the batch is
+/// empty and nothing is said twice.
+fn db_failed(batch: Batch) -> Served {
+    said_lost(batch.kept(), "a batch waiting for its commit when the database failed");
+    Served::DbFailed
+}
+
 /// What a message's commit settles: its acknowledgement, and whether it is a kept message (`Kept`), counted until then.
 struct Settle {
     ack: Option<Box<dyn Acker>>,
@@ -599,7 +608,7 @@ impl Writer {
                         }
                         if batch.full(&self.settings) {
                             deadline = None;
-                            if !self.flush(std::mem::take(&mut batch)).await { return Served::DbFailed; }
+                            if !self.flush(std::mem::take(&mut batch)).await { return db_failed(batch); }
                         }
                     }
                     Some(e) => {
@@ -613,7 +622,7 @@ impl Writer {
                     None => {
                         // every reader is gone: commit what is here and wait for the shutdown
                         deadline = None;
-                        if !self.flush(std::mem::take(&mut batch)).await { return Served::DbFailed; }
+                        if !self.flush(std::mem::take(&mut batch)).await { return db_failed(batch); }
                         if shutdown.changed().await.is_err() || *shutdown.borrow() {
                             return self.stop(rx, Batch::default()).await;
                         }
@@ -621,7 +630,7 @@ impl Writer {
                 },
                 _ = tokio::time::sleep_until(sleep_until), if deadline.is_some() => {
                     deadline = None;
-                    if !self.flush(std::mem::take(&mut batch)).await { return Served::DbFailed; }
+                    if !self.flush(std::mem::take(&mut batch)).await { return db_failed(batch); }
                 }
                 n = async { match notices.as_mut() { Some(r) => r.recv().await, None => std::future::pending().await } } => {
                     match n {
@@ -629,33 +638,33 @@ impl Writer {
                             let known = self.cfg.as_ref().map(|c| c.contract.config_epoch);
                             if Some(epoch) != known {
                                 deadline = None;
-                                if !self.flush(std::mem::take(&mut batch)).await { return Served::DbFailed; }
-                                if !self.reload().await { return Served::DbFailed; }
+                                if !self.flush(std::mem::take(&mut batch)).await { return db_failed(batch); }
+                                if !self.reload().await { return db_failed(batch); }
                             }
                         }
                         None => notices = None,
                     }
                 }
                 _ = poll.tick() => {
-                    let Some(client) = self.client.as_ref() else { return Served::DbFailed };
+                    let Some(client) = self.client.as_ref() else { return db_failed(batch) };
                     match client.query_one("SELECT config_epoch FROM sensors_contract WHERE id = 1", &[]).await {
                         Ok(row) => {
                             let epoch: Option<i64> = row.try_get(0).ok();
                             if epoch != self.cfg.as_ref().map(|c| c.contract.config_epoch) {
                                 deadline = None;
-                                if !self.flush(std::mem::take(&mut batch)).await { return Served::DbFailed; }
-                                if !self.reload().await { return Served::DbFailed; }
+                                if !self.flush(std::mem::take(&mut batch)).await { return db_failed(batch); }
+                                if !self.reload().await { return db_failed(batch); }
                             }
                         }
-                        Err(e) => { tracing::error!(error = %e, "epoch poll failed"); return Served::DbFailed; }
+                        Err(e) => { tracing::error!(error = %e, "epoch poll failed"); return db_failed(batch); }
                     }
                 }
                 _ = heartbeat.tick() => {
                     let st = self.status(None);
-                    let Some(client) = self.client.as_ref() else { return Served::DbFailed };
+                    let Some(client) = self.client.as_ref() else { return db_failed(batch) };
                     match db::write_status(client, &st).await {
                         Ok(()) => self.shared.last_db_ok.store(now_s(), Ordering::SeqCst),
-                        Err(e) => { tracing::error!(error = %e, "status heartbeat failed"); return Served::DbFailed; }
+                        Err(e) => { tracing::error!(error = %e, "status heartbeat failed"); return db_failed(batch); }
                     }
                     let dropped = self.shared.qos0_dropped.load(Ordering::SeqCst);
                     if dropped > 0 {

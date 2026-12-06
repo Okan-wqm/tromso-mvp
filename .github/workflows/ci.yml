@@ -1,9 +1,21 @@
 # Continuous integration (README, CI and dependency updates). Every job runs what a developer runs locally:
-#   python    the browser build (static/js, which `check` asks for), then scripts/test.sh with CHECKS=1: the project
-#             checks (the linter first: ruff, errors only, ruff.toml), in the test runner's image
-#             (scripts/testrunner/image.sh) on a TimescaleDB server of its own, then
-#             the catalogs must be unchanged. On a pull request that is all (SUITE=0, minutes); the whole suite (an
-#             hour or more on a hosted runner) runs on a push to main, nightly and by hand
+#   plan      the inputs checked once, and how many shards the suite runs in (SHARDS; one in a run with labels)
+#   checks    the browser build (static/js, which `check` asks for), then CHECKS=1 SUITE=0 scripts/test.sh: the project
+#             checks (the linter first: ruff, errors only, ruff.toml; check, check --deploy, makemigrations --check,
+#             data_map --check, update_catalogs), in the test runner's image (scripts/testrunner/image.sh, whose layer
+#             cache this job alone writes) on a TimescaleDB server of its own, then the catalogs must be unchanged.
+#             On a pull request that is all the Python CI runs (minutes)
+#   suite     on a push to main, nightly and by hand: the whole suite in SHARDS jobs, each scripts/test.sh with
+#             TEST_SHARD=<shard>/<of> on a runner and a TimescaleDB server of its own, 4 workers: every shard builds
+#             the whole suite and runs the test modules config/test_shards.py gives it (each module in exactly one
+#             shard, shared out by the measured seconds of config/test_times.json; a new module lands in one
+#             unlisted). Each keeps its record (the tests it ran, the whole suite's count and digest, each class's
+#             seconds) and the pages its tests kept, for a day
+#   pages     after the shards: the pages they kept merged (none missing, none kept twice), then the Production,
+#             Sensors and Monitoring pages in a browser (npm run test:pages); the screenshots are kept 7 days
+#   python    the landing check, "Django checks and the whole suite" ("Django checks" on a pull request): green only
+#             when the plan, the checks, every shard and the pages are, and the shards' records add up to the whole
+#             suite, each test exactly once (config/test_shards.py verify)
 #   frontend  npm ci, the Tailwind build checked against the committed static/css/tw.css, the tokens against tokens.json,
 #             the design-system gate (npm run check:ds), the npm licence gate (npm run check:licences), the browser
 #             build (tokens, icons, tsc, the islands with Vite, Tailwind) and the TypeScript tests (npm test: unit and
@@ -14,7 +26,9 @@
 #   go-live-stack  by hand only, with the input `stack`: the production stack of deploy/compose.yml
 #             (.github/workflows/go-live-stack.yml, which is also dispatched on its own once it is on main)
 #   midnight  nightly, and by hand with the input `midnight`: the suite (or the labels) with a midnight inside every
-#             test, UTC's and the company's (TEST_MIDNIGHT)
+#             test, UTC's and the company's (TEST_MIDNIGHT), in the same shards, at most 4 of those 14 jobs at once;
+#             `midnight-result`, one job per midnight ("The whole suite with a midnight inside every test (utc)",
+#             "(company)"), green only when every midnight shard passed and that midnight's add up to the whole suite
 # No secret is used: the database passwords are throwaway values that live only inside a job, and the layer cache is
 # GitHub's own (the job's token, nothing configured).
 name: CI
@@ -66,15 +80,52 @@ env:
   # account's artifact storage ("Artifact storage quota has been hit"). A job keeps its image build's record only when
   # that build failed, for 3 days (the step "Build record of the failed image build"); the job summary stays.
   DOCKER_BUILD_RECORD_UPLOAD: "false"
+  # The whole suite's shards, each a job on a runner of its own (config/test_shards.py; README, CI and dependency
+  # updates). Seven, as more would hardly finish sooner: one module (alarms.tests.test_open_alarms, a TransactionTestCase
+  # test of 585 to 946 s by the runner) takes a shard's whole time on its own, and the rest of the suite's 5.2 worker-
+  # hours fills the other six to about 730 s of tests each (config/test_times.json, CI runs 47520067726 and
+  # 47530583323). A nightly adds its two midnights' shards, at most 4 at once (the midnight job's max-parallel), against
+  # the account's limit of concurrent jobs, which other projects' runs share.
+  SHARDS: "7"
 
 jobs:
-  # One job on every event, only SUITE differs: 0 on a pull request (the checks), 1 otherwise (the checks and the suite).
-  python:
-    name: ${{ github.event_name == 'pull_request' && 'Django checks' || 'Django checks and the whole suite' }}
+  # The inputs checked once (the jobs after it take them as they are), and the shards: SHARDS in a whole-suite run, one
+  # in a run with labels (the labels as given, plus the pages' producers below).
+  plan:
+    name: Plan (the inputs, the shards)
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 150 }}
-    env:
-      SUITE: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      of: ${{ steps.plan.outputs.of }}
+    steps:
+      - name: The inputs, and the shards
+        id: plan
+        env:
+          LABELS: ${{ inputs.labels }}
+          TEST_PG_IMAGE: ${{ inputs.pg_image }}
+        run: |
+          re='^[A-Za-z0-9_. ]+$'
+          if [[ -n "$LABELS" && ! "$LABELS" =~ $re ]]; then
+            echo "::error::labels may hold letters, digits, _ . and spaces"
+            exit 1
+          fi
+          if [[ -n "$TEST_PG_IMAGE" && ! "$TEST_PG_IMAGE" =~ ^timescale/timescaledb:[0-9.]+-pg[0-9]+@sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::pg_image must be a timescale/timescaledb image pinned by digest"
+            exit 1
+          fi
+          of=$SHARDS
+          [[ -z "$LABELS" ]] || of=1
+          echo "of=$of" >> "$GITHUB_OUTPUT"
+          echo "shards=[$(seq -s, 1 "$of")]" >> "$GITHUB_OUTPUT"
+          echo "The suite runs in $of shard(s)."
+
+  # The project checks, once, on every event: the same scripts/test.sh as the shards with SUITE=0.
+  checks:
+    name: Project checks (ruff, check, migrations, data map, catalogs)
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,7 +143,8 @@ jobs:
           npm run build
 
       # The image scripts/test.sh runs the tests in, as scripts/testrunner/image.sh defines it (Dockerfile, stage,
-      # context, tag), built here with its layers cached between runs, so the script finds it and builds nothing.
+      # context, tag), built here with its layers cached between runs, so the script finds it and builds nothing. This
+      # job alone writes the cache; the shards, the midnight jobs and rust read it, so no two jobs race to write it.
       - name: Test runner image (scripts/testrunner/image.sh)
         id: image
         run: sh scripts/testrunner/image.sh >> "$GITHUB_OUTPUT"
@@ -123,34 +175,18 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
-      # The database server is the one scripts/test.sh starts (the pinned TimescaleDB 2.32.1 image, data in memory, the
-      # job scheduler off, fsync off): a GitHub service container cannot be given those server options, and the
-      # parallel run needs the scheduler off (README, Tests).
-      - name: Project checks, and the whole suite unless SUITE=0 (scripts/test.sh)
+      # The database server is the one scripts/test.sh starts, as for the shards: the checks ask it only for its version
+      # and the migrations applied (in-container.sh), and run no test.
+      - name: Project checks (CHECKS=1 SUITE=0 scripts/test.sh)
         env:
           CHECKS: "1"
-          WORKERS: "4"
+          SUITE: "0"
           DB_TMPFS: 4g
-          LABELS: ${{ inputs.labels }}
           TEST_PG_IMAGE: ${{ inputs.pg_image }}
         run: |
           TEST_DB_PASSWORD=$(openssl rand -hex 16)
           export TEST_DB_PASSWORD
-          re='^[A-Za-z0-9_. ]+$'
-          if [[ -n "$LABELS" && ! "$LABELS" =~ $re ]]; then
-            echo "::error::labels may hold letters, digits, _ . and spaces"
-            exit 1
-          fi
-          if [[ -n "$TEST_PG_IMAGE" && ! "$TEST_PG_IMAGE" =~ ^timescale/timescaledb:[0-9.]+-pg[0-9]+@sha256:[0-9a-f]{64}$ ]]; then
-            echo "::error::pg_image must be a timescale/timescaledb image pinned by digest"
-            exit 1
-          fi
-          # The islands' props and the monitoring pages for the page tests below are made by these tests
-          # (core/island_props.py, monitoring/tests/test_next_pages.py): a run with labels makes them too.
-          if [[ -n "$LABELS" ]]; then LABELS="$LABELS farm.tests.test_island_pages sensors.tests.test_pages_next farm.tests.test_production_overview_next farm.tests.test_production_units_next farm.tests.test_system_water_next monitoring.tests.test_next_pages farm.tests.test_feeding_pages_next farm.tests.test_harvest_pages_next farm.tests.test_health_pages_next farm.tests.test_farm_dialogs_next"; fi
-          mkdir -p .build/island-props .build/monitor-pages   # the runner's own: the container (root) writes into them, npm reads after
-          # shellcheck disable=SC2086 # the labels are words, split on purpose
-          bash scripts/test.sh $LABELS
+          bash scripts/test.sh
 
       - name: The translation catalogs are up to date (update_catalogs changed nothing)
         run: |
@@ -159,19 +195,144 @@ jobs:
             exit 1
           fi
 
-      # The Production and Sensors islands in a browser (frontend/test/production.pages.ts), on the props the suite just
-      # made in its throwaway test database (.build/island-props, never committed: the repository is public), with the
-      # islands the browser build above made. Only after the suite (SUITE=1); the screenshots are kept 7 days.
+  # The whole suite in shards, on a push to main, nightly and by hand: each shard a job of its own with its own database
+  # server (scripts/test.sh), 4 workers (the runner's 4 CPUs), the tests of its modules (TEST_SHARD,
+  # config/test_shards.py). Its record and the pages its tests kept go to the pages job and the landing check.
+  suite:
+    name: Django suite (shard ${{ matrix.shard }} of ${{ needs.plan.outputs.of }})
+    needs: plan
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Browser build (npm ci, npm run build)
+        run: |
+          npm ci
+          npm run build
+      - name: Test runner image (scripts/testrunner/image.sh)
+        id: image
+        run: sh scripts/testrunner/image.sh >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
+        with:
+          context: ${{ steps.image.outputs.context }}
+          file: ${{ steps.image.outputs.file }}
+          target: ${{ steps.image.outputs.target }}
+          tags: ${{ steps.image.outputs.tag }}
+          load: true
+          push: false
+          # the checks job writes this cache; reading it only, two jobs never race to write it
+          cache-from: type=gha,scope=testrunner
+      - name: Build record of the failed image build
+        if: failure() && steps.build.outcome == 'failure'
+        continue-on-error: true
+        run: docker buildx history export --finalize --output "$RUNNER_TEMP/build-record.dockerbuild"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() && steps.build.outcome == 'failure'
+        continue-on-error: true
+        with:
+          name: build-record-${{ github.job }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/build-record.dockerbuild
+          retention-days: 3
+          if-no-files-found: ignore
+
+      # The database server is scripts/test.sh's own, as in the checks job (no service container: README, Tests).
+      - name: The shard's tests (TEST_SHARD scripts/test.sh)
+        id: tests
+        env:
+          WORKERS: "4"
+          DB_TMPFS: 4g
+          LABELS: ${{ inputs.labels }}
+          TEST_PG_IMAGE: ${{ inputs.pg_image }}
+          TEST_SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.of }}
+          TEST_RECORD: .build/test-record
+        run: |
+          TEST_DB_PASSWORD=$(openssl rand -hex 16)
+          export TEST_DB_PASSWORD
+          # The islands' props and the monitoring pages for the page tests are made by these tests
+          # (core/island_props.py, monitoring/tests/test_next_pages.py): a run with labels makes them too.
+          if [[ -n "$LABELS" ]]; then LABELS="$LABELS farm.tests.test_island_pages sensors.tests.test_pages_next farm.tests.test_production_overview_next farm.tests.test_production_units_next farm.tests.test_system_water_next monitoring.tests.test_next_pages farm.tests.test_feeding_pages_next farm.tests.test_harvest_pages_next farm.tests.test_health_pages_next farm.tests.test_farm_dialogs_next"; fi
+          mkdir -p .build/island-props .build/monitor-pages .build/test-record   # the runner's own: the container (root) writes into them
+          # shellcheck disable=SC2086 # the labels are words, split on purpose
+          bash scripts/test.sh $LABELS
+      - name: The shard's outcome, for the landing check
+        if: always()
+        env:
+          OUTCOME: ${{ steps.tests.outcome }}
+        run: mkdir -p .build/test-record && echo "$OUTCOME" > .build/test-record/outcome
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shard-${{ matrix.shard }}
+          path: |
+            .build/test-record
+            .build/island-props
+            .build/monitor-pages
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+
+  # The Production, Sensors and Monitoring islands in a browser (frontend/test/*.pages.ts), on the props and pages the
+  # shards' tests made in their throwaway test databases (never committed: the repository is public), with the islands
+  # the browser build here makes. Every shard's pages are merged first: a shard missing or a page kept by two fails, and
+  # in a whole-suite run no page test may be skipped (look-switch.pages.ts skips when its pages are missing). The
+  # screenshots are kept 7 days.
+  pages:
+    name: Island pages in a browser (npm run test:pages)
+    needs: [plan, suite]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Browser build (npm ci, npm run build)
+        run: |
+          npm ci
+          npm run build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: shard-*
+          path: ${{ runner.temp }}/shards
+      - name: The pages every shard kept, merged (config/test_shards.py merge-pages)
+        env:
+          OF: ${{ needs.plan.outputs.of }}
+        run: python3 -I config/test_shards.py merge-pages "$RUNNER_TEMP/shards" "$OF"
       - name: Allow Chrome's sandbox
-        if: env.SUITE == '1'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Island pages in a browser (npm run test:pages)
-        if: env.SUITE == '1'
+        shell: bash
         env:
           SHOTS: .build/shots
-        run: npm run test:pages
+          LABELS: ${{ inputs.labels }}
+        run: |
+          npm run test:pages 2>&1 | tee "$RUNNER_TEMP/pages.tap"
+          # fails closed: the report must say that tests ran and that none was skipped, so a report that no longer
+          # prints the summary (another reporter, a new Node) fails here instead of letting a skip through
+          if [[ -z "$LABELS" ]] && ! { grep -qE '^# tests [1-9][0-9]*$' "$RUNNER_TEMP/pages.tap" \
+                && grep -qx '# skipped 0' "$RUNNER_TEMP/pages.tap"; }; then
+            echo "::error::a whole-suite run must report its page tests run and none skipped (# tests N, # skipped 0): a shard's pages are missing, or the report changed"
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && env.SUITE == '1'
+        if: always()
         continue-on-error: true
         with:
           name: island-pages-shots
@@ -179,22 +340,68 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # The landing check: one job with a stable name, green only when everything above is, read by name (README, CI and
+  # dependency updates). On a pull request: the plan and the checks (no suite). Otherwise every shard and the pages too,
+  # and the shards' records add up to the whole suite, each test once. It runs whatever happened before it, so a red
+  # or cancelled part makes it red, never skipped.
+  python:
+    name: ${{ github.event_name == 'pull_request' && 'Django checks' || 'Django checks and the whole suite' }}
+    needs: [plan, checks, suite, pages]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Every part passed
+        env:
+          GOT: plan=${{ needs.plan.result }} checks=${{ needs.checks.result }} suite=${{ needs.suite.result }} pages=${{ needs.pages.result }}
+          PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
+        run: |
+          want="plan=success checks=success suite=success pages=success"
+          [[ "$PULL_REQUEST" != true ]] || want="plan=success checks=success suite=skipped pages=skipped"
+          echo "$GOT"
+          if [[ "$GOT" != "$want" ]]; then
+            echo "::error::not every part passed: $GOT (wanted $want)"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: always() && github.event_name != 'pull_request'
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: always() && github.event_name != 'pull_request'
+        continue-on-error: true   # a shard with no record is the next step's to name
+        with:
+          pattern: shard-*
+          path: ${{ runner.temp }}/shards
+      - name: The shards add up to the whole suite (config/test_shards.py verify)
+        if: always() && github.event_name != 'pull_request'
+        env:
+          OF: ${{ needs.plan.outputs.of }}
+        run: python3 -I config/test_shards.py verify "$RUNNER_TEMP/shards" "${OF:-0}"
+
   # The suite (or the labels) again with a midnight inside every test, UTC's and the company's (Oslo's): each test's
   # set-up runs just before it and its body just after (TEST_MIDNIGHT, core.testing.midnight_between; README, Tests). A
   # test that reads today in its set-up and lets the code read it again later fails here at once, not only on the night
   # a real midnight falls inside it (CI run 46321573773). In the nightly only, and by hand with the input `midnight`:
-  # its two legs are about 2.7 runner-hours a run, and on every push and dispatch they kept other branches' runs waiting
-  # for the account's concurrent jobs (REVIEW-1 T1-5); what it finds is test hygiene, which a night finds within a day.
-  # The image comes from the python job's layer cache.
+  # its two midnights are about 2.7 runner-hours a run, and on every push and dispatch they kept other branches' runs
+  # waiting for the account's concurrent jobs (REVIEW-1 T1-5); what it finds is test hygiene, which a night finds within
+  # a day. Each midnight runs in the suite's shards, at most 4 of its 14 jobs at once (max-parallel): all at once, the
+  # nightly held 26 jobs against the account's limit of concurrent jobs, other projects' CI and a push to main waited
+  # behind them, and the suite's own shards with them (REVIEW-1 M1, CI run 47535274555); this way it holds about 16.
+  # A shard holding the walks of every route may land on a slow runner with the midnight's crawl on top: 60 minutes.
+  # The image comes from the checks job's layer cache.
   midnight:
-    name: The whole suite with a midnight inside every test (${{ matrix.midnight }})
+    name: Midnight suite (${{ matrix.midnight }}, shard ${{ matrix.shard }} of ${{ needs.plan.outputs.of }})
+    needs: plan
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.midnight)
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         midnight: [utc, company]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -220,28 +427,73 @@ jobs:
           load: true
           push: false
           cache-from: type=gha,scope=testrunner
-      - name: The suite with a midnight inside every test (scripts/test.sh, TEST_MIDNIGHT)
+      - name: The shard's tests with a midnight inside every test (TEST_MIDNIGHT TEST_SHARD scripts/test.sh)
+        id: tests
         env:
           TEST_MIDNIGHT: ${{ matrix.midnight }}
           WORKERS: "4"
           DB_TMPFS: 4g
           LABELS: ${{ inputs.labels }}
           TEST_PG_IMAGE: ${{ inputs.pg_image }}
+          TEST_SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.of }}
+          TEST_RECORD: .build/test-record
         run: |
           TEST_DB_PASSWORD=$(openssl rand -hex 16)
           export TEST_DB_PASSWORD
-          re='^[A-Za-z0-9_. ]+$'
-          if [[ -n "$LABELS" && ! "$LABELS" =~ $re ]]; then
-            echo "::error::labels may hold letters, digits, _ . and spaces"
-            exit 1
-          fi
-          if [[ -n "$TEST_PG_IMAGE" && ! "$TEST_PG_IMAGE" =~ ^timescale/timescaledb:[0-9.]+-pg[0-9]+@sha256:[0-9a-f]{64}$ ]]; then
-            echo "::error::pg_image must be a timescale/timescaledb image pinned by digest"
-            exit 1
-          fi
-          mkdir -p .build/island-props .build/monitor-pages
+          mkdir -p .build/island-props .build/monitor-pages .build/test-record
           # shellcheck disable=SC2086 # the labels are words, split on purpose
           bash scripts/test.sh $LABELS
+      - name: The shard's outcome, for its midnight's result
+        if: always()
+        env:
+          OUTCOME: ${{ steps.tests.outcome }}
+        run: mkdir -p .build/test-record && echo "$OUTCOME" > .build/test-record/outcome
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: midnight-${{ matrix.midnight }}-${{ matrix.shard }}
+          path: .build/test-record
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+
+  # One result per midnight, by the names the unsharded jobs had: green only when the plan and the midnight jobs passed
+  # (GitHub's result of the whole matrix, both midnights: a red shard of one turns both results red, its own job named
+  # after its midnight; the gate the landing check has for the suite, so an artifact of an earlier attempt can never
+  # stand for a shard that failed now, REVIEW-1 L5) and the records of that midnight's shards add up to the whole suite
+  # (or the labels), each test once.
+  midnight-result:
+    name: The whole suite with a midnight inside every test (${{ matrix.midnight }})
+    needs: [plan, midnight]
+    if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.midnight))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        midnight: [utc, company]
+    steps:
+      - name: The plan and the midnight shards passed
+        env:
+          GOT: plan=${{ needs.plan.result }} midnight=${{ needs.midnight.result }}
+        run: |
+          echo "$GOT"
+          if [[ "$GOT" != "plan=success midnight=success" ]]; then echo "::error::not every part passed: $GOT"; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: always()
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: always()
+        continue-on-error: true   # a shard with no record is the next step's to name
+        with:
+          pattern: midnight-${{ matrix.midnight }}-*
+          path: ${{ runner.temp }}/shards
+      - name: Every shard passed, and they add up to the whole suite (config/test_shards.py verify)
+        if: always()
+        env:
+          OF: ${{ needs.plan.outputs.of }}
+        run: python3 -I config/test_shards.py verify "$RUNNER_TEMP/shards" "${OF:-0}"
 
   frontend:
     name: Browser code (tsc build and TypeScript tests)
@@ -331,9 +583,9 @@ jobs:
           tags: ${{ steps.image.outputs.tag }}
           load: true
           push: false
-          # the python job writes this cache; reading it only, two jobs never race to write it
+          # the checks job writes this cache; reading it only, two jobs never race to write it
           cache-from: type=gha,scope=testrunner
-      # as in the python job: the record of a failed build only, 3 days, never failing the job
+      # as in the checks job: the record of a failed build only, 3 days, never failing the job
       - name: Build record of the failed image build
         if: failure() && steps.build.outcome == 'failure'
         continue-on-error: true
@@ -390,7 +642,7 @@ jobs:
   # The water-chemistry core's gates, chemcore/scripts/test.sh (rustfmt, clippy, cargo test, libm the chemistry's only
   # dependency, no WebAssembly, cargo deny with advisories, THIRD_PARTY, docker/requirements.lock naming the pins of
   # requirements.txt), run where that script says: the chemcore-tools stage of docker/testrunner.Dockerfile. The built
-  # module's handshake with chemcore/EXPECTED (core.E001) is checked by the python job's `check`, in the image that
+  # module's handshake with chemcore/EXPECTED (core.E001) is checked by the checks job's `check`, in the image that
   # holds the wheel.
   chemcore:
     name: chemcore (chemcore/scripts/test.sh)
@@ -414,7 +666,7 @@ jobs:
             type=gha,scope=chemcore-tools
             type=gha,scope=testrunner
           cache-to: type=gha,mode=max,scope=chemcore-tools
-      # as in the python job: the record of a failed build only, 3 days, never failing the job
+      # as in the checks job: the record of a failed build only, 3 days, never failing the job
       - name: Build record of the failed image build
         if: failure() && steps.build.outcome == 'failure'
         continue-on-error: true

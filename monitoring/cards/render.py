@@ -8,6 +8,7 @@ grid's --x, --y, --w, --h.
 `face(reading, now)` is THE one way a single water value is said on a card (the value and bar widgets): the figure at
 the parameter's precision, its status, where it came from and how old it is, in words, and "no data" rather than a dash.
 The age is said in bands (`age_text`), so the card's bytes change once per band, not at every poll."""
+from collections import Counter
 from dataclasses import dataclass, replace
 
 from django.utils import timezone
@@ -176,14 +177,18 @@ def flow_moves(card):
     Simple and Detailed cards, "Suderra Console", Monitoring, the flowing cards; the owner's decision of 2026-12-04):
     {'fish': its view} where the fish's further figures (the feed conversion, the survival, the losses, the batches,
     the last weighing, the cleaner fish) stand under the "Next meal" box, as the design's, and {'health': its view}
-    where the treatments stand after the tasks, as the design's. A part moves only where the widget it moves to is on
-    the card and the person may read both: else it stays in the template's place, and nothing is said twice or lost."""
+    where the treatments stand after the tasks, as the design's. Only on a built-in template (resolve.Resolved.builtin:
+    a farm's own keeps its layout, REVIEW-1 M7), and a part moves only where its widget and the one it moves to are
+    each on the card exactly once and the person may read both: else it stays in the template's place, and nothing is
+    said twice or lost (REVIEW-1 M6)."""
+    if not card.template.builtin:
+        return {}
+    counts = Counter(view.type for view in card.widgets)
     views = {view.type: view for view in card.widgets if not view.hidden and not view.failed}
     moves = {}
-    if 'fish' in views and 'feeding' in views:
-        moves['fish'] = views['fish']
-    if 'health' in views and 'tasks' in views:
-        moves['health'] = views['health']
+    for part, under in (('fish', 'feeding'), ('health', 'tasks')):
+        if counts[part] == 1 and counts[under] == 1 and part in views and under in views:
+            moves[part] = views[part]
     return moves
 
 

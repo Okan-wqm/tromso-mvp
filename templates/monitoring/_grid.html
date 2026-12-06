@@ -14,7 +14,7 @@
    has an id: a poll replaces the whole band, and poll.ts gives the focus back to the element of the same id (review
    R8). The page indicator's third button is the way to the page of the worst card (Home), shown by wall.ts while
    that card is on another page. {% endcomment %}
-<div class="monitor-band tw:grid tw:grid-cols-[minmax(0,1fr)] tw:content-center tw:gap-y-1 tw:min-w-0 tw:wall:gap-y-0" data-key="band">
+<div class="monitor-band tw:grid tw:grid-cols-[minmax(0,1fr)] tw:content-center tw:gap-y-1 tw:min-w-0 tw:wall:gap-y-0" data-key="band"{% if UI_NEXT %} data-mode="{{ params.mode|default:'simple' }}"{% endif %}>
   <div class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-6 tw:gap-y-1 tw:min-w-0">
     <p class="monitor-head tw:shrink-0 tw:m-0 tw:text-u-s tw:text-ink-3 tw:[&>b]:text-u-l tw:[&>b]:font-semibold tw:[&>b]:text-ink-1">{% blocktrans trimmed with time=computed_at|clock %}computed at {{ time }}{% endblocktrans %} · {{ count_line }}</p>
     <ul class="monitor-tally tw:flex tw:flex-1 tw:flex-wrap tw:gap-x-5 tw:min-w-0 tw:m-0 tw:p-0 tw:list-none" role="list" aria-label="{% trans "Cards by state" %}">{% for key, word, count in band.tally %}<li class="monitor-{{ key }}"><span class="monitor-state tw:shrink-0 tw:whitespace-nowrap tw:font-semibold tw:text-u-m"><span class="monitor-shape monitor-shape-{{ key }}" aria-hidden="true"></span><span>{{ count }} {{ word }}</span></span></li> {% endfor %}</ul>

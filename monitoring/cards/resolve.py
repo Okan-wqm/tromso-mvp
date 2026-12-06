@@ -85,12 +85,12 @@ class Resolved:
         return measure if measure and not self.error and 0 < self.rows <= catalogue.FIT_ROWS else None
 
     @property
-    def wide(self):
-        """A card the design draws at least 380 px wide in the new look (its Detailed card: "Suderra Console", Monitoring,
-        the flowing cards), where Simple's is 330: a template whose fish says every figure (static/css/monitor-next.css,
-        the cards that flow)."""
-        return any(widget['type'] == 'fish' and widget.get('opts', {}).get('figures') == 'full'
-                   for widget in self.layout['widgets'])
+    def builtin(self):
+        """A built-in template that flows (Simple, Detailed, Operator view): the new look draws it in the design's
+        reading order (render.flow_moves), where a farm's own template, and the designer's preview, keep the farm's
+        layout, which the farm designed (the coordinator's decision of 2026-12-06, REVIEW-1 M7)."""
+        return self.template is None or getattr(self.template, 'pk', None) in (builtin.SIMPLE, builtin.DETAILED,
+                                                                              builtin.OPERATOR)
 
     @property
     def fill(self):

@@ -258,9 +258,9 @@ html[data-ui="next"] .is-next > .empty-unit { color: var(--text-2); }
 /* The widgets on their template's grid: the rows as high as what they hold (a row no widget is in takes no room), a
    space before each widget instead of the grid's gap; a widget that has nothing to say (no experiment) takes none. */
 html[data-ui="next"] .is-next .card-grid { grid-auto-rows: auto; row-gap: 0; }
-/* (a widget's row by the card's reading order, its columns by its template: the design's order moves a part after
-   another, render.flow_moves, and the rows follow it) */
-html[data-ui="next"] .is-next .card-grid > .w { grid-row: auto / span var(--h); }
+/* (on a built-in template, a widget's row by the card's reading order, its columns by its template: the design's order
+   moves a part after another, render.flow_moves, and the rows follow it; a farm's own template keeps its rows) */
+html[data-ui="next"] .is-next.in-design-order .card-grid > .w { grid-row: auto / span var(--h); }
 html[data-ui="next"] .is-next .card-grid > .w { padding-top: .8em; }
 html[data-ui="next"] .is-next .card-grid > .w:not(:has(*)) { display: none; }
 html[data-ui="next"] .is-next .monitor-section { margin-top: 0; }
@@ -433,14 +433,15 @@ html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- the cards that flow (Simple, Detailed, Operator view) on the desk page, as the design's grid draws them: columns
-   of at least the design's width, 330 px for Simple's cards and 380 px where one is its Detailed card (`is-wide`:
-   resolve.Resolved.wide), on a board of the automatic width (a board's compact and comfortable widths are its own);
+   of at least the design's width by the screen's mode, as the design's: 330 px, 380 px on the Detailed screen (the
+   band's data-mode, the new look's; a card flipped to Detailed keeps the screen's columns: REVIEW-1 M5), on a board of
+   the automatic width (a board's compact and comfortable widths are its own);
    the cards of a row one size, the row as tall as its longest card and no taller (the screen's longest card for every
    row left rows of blank under the shorter cards: REVIEW-1; the owner's decisions of 2026-11-24, one size, and
    2026-12-04, the cards follow the design: one size a row, as the design). On a phone (one column) each card is as tall
    as what it says. */
 html[data-ui="next"]:not([data-wall]) .monitor-grid[data-card-width="2"]:has(> .is-next):not(:has(> :is(.is-fit, .is-big))) { --card-min: 20.625rem; }
-html[data-ui="next"]:not([data-wall]) .monitor-grid[data-card-width="2"]:has(> .is-next.is-wide):not(:has(> :is(.is-fit, .is-big))) { --card-min: 23.75rem; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid[data-card-width="2"]:has(> .monitor-band[data-mode="detailed"]):has(> .is-next):not(:has(> :is(.is-fit, .is-big))) { --card-min: 23.75rem; }
 @media (min-width: 640px) {
   html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .monitor-card:not(.is-fit)):not(:has(> :is(.is-fit, .is-big))) { grid-template-rows: auto; grid-auto-rows: auto; align-items: stretch; }
 }

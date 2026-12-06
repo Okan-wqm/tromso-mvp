@@ -1,8 +1,9 @@
 {% load i18n %}{% comment %} The water of a card that flows, in the new look: the classic widget's (monitoring/widgets/_water_table.html), the same
    values, words and lines, as the design draws them (F:\dev\balik-notes\design-in, "Suderra Console.dc.html", the
-   flowing cards): every point's under the name "Water by sampling point", each point's head saying its state with the
-   state's glyph (cards point_state: its worst value's; each value says its own beside it), and a point with no value
-   saying "no data" rather than nothing under its name. {% endcomment %}<section class="monitor-section monitor-water">
+   flowing cards): every point's under the name "Water by sampling point", each point's head saying its state in a
+   glyph and a word (cards point_state: the water's own judgement of the point, never better, the values shown making it
+   only worse; each value says its own beside it), and a point with no value saying "no data" rather than nothing
+   under its name. {% endcomment %}<section class="monitor-section monitor-water">
   {% if card.water and card.water.0.sensors_failed %}<p class="row-sub wq-warning" role="status">{% trans "Live sensor values could not be read: samples only." %}</p>{% endif %}
   {% if view.opts.points == "all" %}<h4 class="monitor-part-name">{% trans "Water by sampling point" %}</h4>
   {% for water in card.water %}{% if water.point or water.readings %}{% include "monitoring/widgets/_water_point.html" with named=True head=True %}{% else %}<p class="row-sub">{% trans "This unit has no active middle sampling point, so no water is shown for it." %}</p>{% endif %}

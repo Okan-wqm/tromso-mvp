@@ -127,41 +127,65 @@ def flow_moves(card):
 @register.simple_tag
 def meal_line(card):
     """The one production batch line whose day's meals the "Next meal" box of a card that flows draws as the design's
-    pips (the new look), counted as the meal board counts them (farm/templatetags/feeding.py meal_pips on its share,
-    with its words "N of M meals done"): None where the unit has not exactly one production batch, or where that batch
-    has no ration (its line says why) or fasts, or is cleaner fish: no pip is ringed for a meal that is not due."""
+    pips (the new look): None where the unit has not exactly one production batch, or where that batch has no ration
+    (its line says why), fasts (a meal of nothing), or is cleaner fish: no pip is ringed for a meal that is not due."""
     lines = [line for line in card.lines if not getattr(line['share'].end, 'cleaner_fish', False)]
     if len(lines) != 1:
         return None
     line = lines[0]
-    if line['why'] or not line['share'].planned_meals or not line['share'].ration_kg:
+    if line['why'] or not line['share'].planned_meals or not line['share'].meal_kg:
         return None
     return line
 
 
+@register.filter
+def day_meals(day, line):
+    """The pips of the card's day, by the meal board's rule (farm/templatetags/feeding.py meal_pips) on the card's ONE
+    count of the meals fed, the day's (`UnitDay.meals_done`, the count its line says, "N meals") against the meals the
+    batch's table plans: one count on the card, never two that differ (REVIEW-2 R2-L2)."""
+    from types import SimpleNamespace
+    from farm.templatetags.feeding import meal_pips
+    return meal_pips(SimpleNamespace(planned_meals=line['share'].planned_meals, meals=day.meals_done))
+
+
+# What makes a sampling point's head worse than its water's own judgement of it, from the values the card shows: an old
+# value, one with no figure, one not measured (no recent data); a value of a parameter that takes a limit and has none
+# for these fish (no limit). A parameter that never takes a limit (NH₄-N, a worked-out figure shown for reading) never
+# counts (REVIEW-2 R2-M1).
+POINT_KEYS = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'stale': 'blind',
+              'not_measured': 'blind', 'no_limit': 'unjudged', 'ok': 'ok'}
+
+
 @register.simple_tag
-def point_state(water, now, view):
-    """(key, word) of one sampling point's water, as the head of a point says it on the design's Detailed card (the new
-    look), from the values the card shows of it (every value, or the key ones), each judged as the card's state judges
-    it: by the status that decides it (render.Face.status: where another fresh value decided a value, that one's), worst
-    first in the card's own order: critical, warning (a value that cannot be evaluated too), no recent data (an old
-    value, one shown with no figure, one not measured), no limit (a value the fish have no limit for: never OK), and OK
-    only where every value shown is judged OK. None where the point shows no value."""
+def point_state(card, water, view):
+    """(key, word) of a sampling point's water, as the head of a point says it on the design's Detailed card (the new
+    look). ONE rule, the water's own (REVIEW-2 R2-H1): never better than the water's judgement of the point, the one
+    that makes the card's state, the point standing for a stocked unit judged as the card's water is
+    (read.water_rungs: its alerts, old ones too, the oxygen of a unit with fish with no fresh value, a value that
+    cannot be evaluated, a missing or old key value, a timestamp in the future, live sensors not read, a value with no
+    limit), any other point by its own status (farm.water.read.PointWater.status, `unevaluated` a warning). The values
+    the card shows of the point may only make it worse (POINT_KEYS). In the card's order: critical, warning, no recent
+    data, no limit, OK. None where the point has no value."""
     from .. import read
     from ..cards.catalogue import KEY_WATER
-    from farm.water.evaluate import Status
-    readings = list(water.readings.values()) if view.opts.get('parameters') == 'all' else [
-        water.readings.get(code) for code in KEY_WATER]
-    if not [reading for reading in readings if reading is not None]:
+    from farm.water.parameters import LIMITED
+    if not water.readings:
         return None
-    worst = read.OK
-    for reading in readings:
-        said = render.face(reading, now) if reading is not None else None
-        if said is None or not said.status or said.status == Status.NOT_MEASURED:
+    if card.stock is not None and water is card.middle_water:
+        worst = read.water_rungs(water, card.now).key
+    else:
+        worst = POINT_KEYS.get(str(water.status), read.BLIND)
+        if water.unevaluated and read.RANK[read.WARNING] < read.RANK[worst]:
+            worst = read.WARNING
+    shown = list(water.readings.values()) if view.opts.get('parameters') == 'all' else [
+        water.readings.get(code) for code in KEY_WATER]
+    for reading in shown:
+        if reading is None or reading.value is None or not reading.fresh(card.now):
             key = read.BLIND
+        elif reading.code in LIMITED and reading.uncovered:
+            key = read.UNJUDGED
         else:
-            key = render.alert_of(said.status) or (read.BLIND if said.stale or said.status == Status.STALE else
-                                                   read.UNJUDGED if said.status == Status.NO_LIMIT else read.OK)
+            continue
         if read.RANK[key] < read.RANK[worst]:
             worst = key
     return worst, dict(read.STATES)[worst]

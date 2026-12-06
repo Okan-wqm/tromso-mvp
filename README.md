@@ -8863,8 +8863,12 @@ that was not a class reading today twice was closed at its
 cause: a row the code judges on the database's clock (the alarm worker's row against `Now()`, a team member's or a
 share's window in `experiments.sealing.live`, what a worker in a process of its own reads) is written by the tests on
 that clock (`core.testing.database_now`, statement time, as Django's `Now()`); a share starts at the database's clock
-(`db_default=Now()`, experiments 0009), the clock its window is judged on, where the service had read the code's;
-three fields whose default was `timezone.now` (the account mail's `alive_at`, the read log's `at`, a message's
+(`db_default=Now()`, experiments 0009), the clock its window is judged on, where the service had read the code's; and
+the Python viewer reads the same windows on that clock too (`experiments.sealing.load` asks `live()`, which takes no
+moment: it had read them on the code's clock, so a share given a moment ago was "not yet valid" and its raw data
+refused whenever a company midnight run crossed the real midnight, run 47710881272; the sharing page's Live, Ended and
+Revoke are read from `Now()` as well; `experiments.tests.test_one_clock` holds the code's clock on the other side of
+the database's midnight); three fields whose default was `timezone.now` (the account mail's `alive_at`, the read log's `at`, a message's
 `created_at`) kept the real clock while
 the code that reads them read the code's, and default to `core.models.now` (core 0023, messaging 0002; the same moment
 in production; `core.tests_company_clock` refuses the old default); and a worker's failed subtest always reaches the

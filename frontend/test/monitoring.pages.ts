@@ -704,9 +704,18 @@ function designFlow(tab: Page, screen: string): Promise<string[]> {
       // why a batch has no ration is in the "Next meal" box; the meal's pips beside its figure, never over it
       for (const line of Array.from(card.querySelectorAll<HTMLElement>('.monitor-feeding > p'))) wrong.push(`${code}: "${(line.textContent ?? '').trim().slice(0, 30)}" outside the meal's box`);
       const pips = card.querySelector<HTMLElement>('.monitor-pips')?.getBoundingClientRect();
-      const meal = card.querySelector<HTMLElement>('.monitor-meal-next')?.getBoundingClientRect();
       const box = card.querySelector<HTMLElement>('.monitor-meal-box')?.getBoundingClientRect();
-      if (pips && meal && meets(pips, meal)) wrong.push(`${code}: the meal's pips over its figure`);
+      // (the meal's words: its name and its figure, each line of them as the browser lays it out)
+      const said: DOMRect[] = [];
+      const meal = card.querySelector<HTMLElement>('.monitor-meal-next');
+      const walk = meal ? document.createTreeWalker(meal, NodeFilter.SHOW_TEXT) : null;
+      for (let node = walk?.nextNode(); node; node = walk?.nextNode()) {
+        if (!(node.textContent ?? '').trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        said.push(...Array.from(range.getClientRects()));
+      }
+      if (pips && said.some((words) => meets(pips, words))) wrong.push(`${code}: the meal's pips over its figure`);
       if (pips && box && (pips.right > box.right + 1 || pips.top < box.top - 1)) wrong.push(`${code}: the meal's pips out of its box`);
       // the design's order: the fish's three figures, the "Next meal" box, then the fish's further figures; the treatments
       // after the tasks

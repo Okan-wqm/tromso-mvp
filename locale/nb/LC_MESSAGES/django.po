@@ -180,6 +180,10 @@ msgid "%(code)s is booked by another experiment from %(first)s to %(last)s."
 msgstr "%(code)s er booket av et annet forsøk fra %(first)s til %(last)s."
 
 #, python-format
+msgid "%(code)s is on %(site)s, which is closed: nothing on a closed site is booked."
+msgstr "%(code)s er på %(site)s, som er stengt: ingenting på en stengt lokalitet bookes."
+
+#, python-format
 msgid "%(code)s · %(name)s (loop)"
 msgstr "%(code)s · %(name)s (kretsløp)"
 

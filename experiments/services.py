@@ -27,8 +27,9 @@ from core.codes import next_code
 from core.models import AuditLog, EntryKey
 from farm.feeding import assignments
 from farm.handling import check
-from farm.models import Batch, FeedingProtocol, ProtocolAssignment, System, Tank
+from farm.models import Batch, FeedingProtocol, ProtocolAssignment, Site, System, Tank
 from farm.models.feeding_protocol import ProtocolStatus
+from farm.models.stock import on_a_closed_site
 from farm.stock.dates import site_today
 from farm.stock.read import batches_ever_in
 from farm.stock.services import locked as stock_locked
@@ -421,7 +422,12 @@ def _wanted(experiment, places):
             elif tank.production_department.site_id != experiment.site_id:
                 errors.append(_('%(tank)s is not on the site of the experiment (%(site)s).') % {
                     'tank': tank.code, 'site': experiment.site.name})
+            elif on_a_closed_site(tank):
+                errors.append(closed_site_refusal(tank.code, tank.production_department.site))
             wanted.append((replicate, tank, first, last))
+        for system in place.systems:
+            if system.site.status == Site.Status.CLOSED:
+                errors.append(closed_site_refusal(system.code, system.site))
     seen = {}
     for replicate, tank, first, last in wanted:
         for other_first, other_last, other in seen.get(tank.pk, []):
@@ -432,6 +438,13 @@ def _wanted(experiment, places):
     if errors:
         raise _refused(*dict.fromkeys(errors))
     return wanted
+
+
+def closed_site_refusal(code, site):
+    """Why a tank or a system on a Closed site is not booked: a Closed site takes no fish, and no experiment (behaviour
+    catalogue 2-G11, review 1 of core-fixes-1, L5)."""
+    return _('%(code)s is on %(site)s, which is closed: nothing on a closed site is booked.') % {
+        'code': code, 'site': site.name}
 
 
 def _check_booked(experiment, wanted, systems=()):
@@ -916,6 +929,8 @@ def replace_unit(user, placement, new_unit, from_day, reason, version):
         if new_unit.production_department.site_id != locked.site_id:
             errors.append(_('%(tank)s is not on the site of the experiment (%(site)s).') % {
                 'tank': new_unit.code, 'site': locked.site.name})
+        elif on_a_closed_site(new_unit):
+            errors.append(closed_site_refusal(new_unit.code, new_unit.production_department.site))
         today = site_today(locked.site)
         if from_day < today:
             errors.append(_('The new tank comes in today at the earliest.'))

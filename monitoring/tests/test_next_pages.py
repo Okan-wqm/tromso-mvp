@@ -633,13 +633,13 @@ class NextPagesTests(FrozenClock, TestCase):
 
     def test_no_pip_is_drawn_for_a_fast_nor_for_several_batches(self):
         """REVIEW-2 R2-L3: the day's pips are drawn only for ONE production batch that plans the day's meals and has a
-        ration (cards meal_line). TW-01 fasting before a harvest planned for tomorrow (the handling rules' fast: its
-        line says why, and it has no ration), TW-03 holding a second batch of salmon (two lines, each with its ration):
-        neither card draws a pip or says "N of M meals done"; each says its day's line, TW-01 why it fasts."""
+        ration (cards meal_line). TW-01 fasting before a transport planned for tomorrow (the handling rules' fast, 24 h:
+        its line says why, and it has no ration), TW-03 holding a second batch of salmon (two lines, each with its
+        ration): neither card draws a pip or says "N of M meals done"; each says its day's line, TW-01 why it fasts."""
         from farm.stock.dates import local_today
         from farm.tests.helpers import stock_fish
         tw01, tw03 = self.units['TW-01'], self.units['TW-03']
-        tw01.plan_items.create(kind='harvest', date=local_today(tw01) + timedelta(days=1),
+        tw01.plan_items.create(kind='transport', date=local_today(tw01) + timedelta(days=1),
                                batch=self.lines('TW-01')[0]['batch'])
         stock_fish(self.admin, tw03, 500, '50', 5, species=self.lines('TW-03')[0]['batch'].species)
         self.assertEqual([bool(line['why']) for line in self.lines('TW-01')], [True])     # (the fast: no ration, why)
@@ -654,7 +654,7 @@ class NextPagesTests(FrozenClock, TestCase):
             with self.subTest(screen=screen, part='why'):
                 box = next(node for node in Tree(self.flowing(screen, 'TW-01')).root.walk()
                            if 'monitor-meal-box' in node.classes)
-                self.assertIn('Fasting before the harvest', box.text())
+                self.assertIn('Fasting before the transport', box.text())
 
     def test_a_points_head_is_never_better_than_its_waters_own_judgement(self):
         """REVIEW-2 R2-H1 (safety): the head of a stocked unit's middle point on the design's Detailed card says the

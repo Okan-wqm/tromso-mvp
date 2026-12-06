@@ -16052,6 +16052,7 @@
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_row_list_refused.py",
         "farm/tests/test_species.py",
+        "farm/tests/test_withdrawal_ceiling_said.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
         "farm/tests/test_withdrawal_delivery.py",
         "farm/tests/test_withdrawal_locks.py",

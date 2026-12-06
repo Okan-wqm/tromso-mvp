@@ -131,23 +131,26 @@ html[data-ui="next"] .monitor-card.is-fit[data-fill] .w-value dd b { font-family
   html[data-ui="next"] .monitor-card.is-fit[data-fill] > .monitor-card-head > .monitor-card-state { grid-column: 1 / -1; flex-wrap: wrap; justify-content: flex-start; }
 }
 /* the chart: the regions past a limit in the toxic tone, faint; the one the water is in hatched in the critical colour */
-html[data-ui="next"] .is-fit .monitor-chart-svg :is(.chart-region-co2, .chart-region-nh3) { fill: var(--zone-toxic); fill-opacity: .6; }
-html[data-ui="next"] .is-fit .monitor-chart-svg.in-co2.is-critical .chart-region-co2,
-html[data-ui="next"] .is-fit .monitor-chart-svg.in-nh3.is-critical .chart-region-nh3 { fill: url(#monitor-hatch) var(--zone-toxic); fill-opacity: 1; opacity: 1; }
-html[data-ui="next"] .is-fit .monitor-chart-svg :is(.chart-name-co2, .chart-name-nh3) { fill: var(--crit-text); }
-html[data-ui="next"] .is-fit .monitor-chart-svg.is-critical:not(.is-old) .chart-water { fill: var(--crit); }
-html[data-ui="next"] .is-fit .monitor-chart-svg .chart-iso { stroke: var(--line-control); stroke-dasharray: 4 3; opacity: .7; }
-html[data-ui="next"] .is-fit .monitor-chart-svg .chart-iso.is-half { opacity: 1; }
+html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg :is(.chart-region-co2, .chart-region-nh3) { fill: var(--zone-toxic); fill-opacity: .6; }
+html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg.in-co2.is-critical .chart-region-co2,
+html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg.in-nh3.is-critical .chart-region-nh3 { fill: url(#monitor-hatch) var(--zone-toxic); fill-opacity: 1; opacity: 1; }
+html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg :is(.chart-name-co2, .chart-name-nh3) { fill: var(--crit-text); }
+html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg.is-critical:not(.is-old) .chart-water { fill: var(--crit); }
+html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg .chart-iso { stroke: var(--line-control); stroke-dasharray: 4 3; opacity: .7; }
+html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg .chart-iso.is-half { opacity: 1; }
 /* the hatch's own parts (the page's one pattern): the toxic tone and the critical colour's stripe */
 html[data-ui="next"] .monitor-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 html[data-ui="next"] .monitor-hatch-ground { fill: var(--zone-toxic); }
 html[data-ui="next"] .monitor-hatch-line { stroke: var(--crit); stroke-width: 2.5; }
 /* (a card narrower than 30 rem, a phone: the picture keeps the width at which the server's labels stand apart, a
    desk's Big card's, and scrolls sideways in its own frame, a stop of the keyboard: _chart.html; review L4, at 390 px
-   "pH 8.25" lay over "pH 8.75" and the axis's name) */
+   "pH 8.25" lay over "pH 8.75" and the axis's name); what it says under it stays in sight, as wide as the frame and
+   held at its left wherever the picture is scrolled (REVIEW-1 H1: scrolled to the water's mark, the frame showed ".83"
+   for "In the CO₂ region: 0.83 pH past the limit") */
 @container (max-width: 30rem) {
   html[data-ui="next"] .is-fit[data-fill] .w-chart .monitor-chart:has(> svg) { overflow-x: auto; overflow-y: hidden; }
   html[data-ui="next"] .is-fit[data-fill] .w-chart .monitor-chart > svg { flex: none; min-width: var(--fit-min); }
+  html[data-ui="next"] .is-fit[data-fill] .w-chart .monitor-chart:has(> svg) > figcaption { position: sticky; left: 0; }
 }
 /* (a chart that cannot be drawn: the design's dashed box, its reason in it) */
 html[data-ui="next"] .is-fit .monitor-chart > [role="status"] { border: 1px dashed var(--line-control); background-color: transparent; }
@@ -200,9 +203,9 @@ html[data-ui="next"] .monitor-point-age > .monitor-shape { width: .8em; height: 
    from its top down (never above the card's edge, which a fitted card clips), centred across it, over what follows it
    (the water's tiles under the chart's switch), taking no room; 46 px, so a box between two pixels still holds 44. */
 html[data-ui="next"] :is(.monitor-card.is-fit :is(h3 a, .monitor-flip, .monitor-view a), .monitor-card.is-fit[data-fill] .monitor-water-link,
-                         .monitor-dock-close) { position: relative; }
+                         .monitor-card.is-big :is(h3 a, .monitor-flip, .monitor-view a, .monitor-water-link), .monitor-dock-close) { position: relative; }
 html[data-ui="next"] :is(.monitor-card.is-fit :is(h3 a, .monitor-flip, .monitor-view a), .monitor-card.is-fit[data-fill] .monitor-water-link,
-                         .monitor-dock-close)::after {
+                         .monitor-card.is-big :is(h3 a, .monitor-flip, .monitor-view a, .monitor-water-link), .monitor-dock-close)::after {
   content: ""; position: absolute; z-index: 1; top: 0; left: 50%; width: max(100%, 46px); height: max(100%, 46px); transform: translateX(-50%);
 }
 /* (the band's switches of the cards and of the charts' view are rows of links that wrap on a phone, one under the
@@ -387,10 +390,10 @@ html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .
 
 /* ---- the cards that flow (Simple, Detailed, Operator view) on the desk page: one size for all of them, the tallest
    card's (rows of one fraction each, sized to the longest card: nothing of a longer card is cut, a shorter one is as
-   tall as it), wherever they stand side by side. On a phone (one column) each card is as tall as what it says: an empty
+   tall as it), wherever they stand side by side (the design's Big cards on the desk: each row its own, below). On a phone (one column) each card is as tall as what it says: an empty
    unit's card the height of the longest one would be a screen of nothing to scroll past. */
 @media (min-width: 640px) {
-  html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .monitor-card:not(.is-fit)):not(:has(> .is-fit)) { grid-template-rows: auto; grid-auto-rows: 1fr; align-items: stretch; }
+  html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .monitor-card:not(.is-fit)):not(:has(> :is(.is-fit, .is-big))) { grid-template-rows: auto; grid-auto-rows: 1fr; align-items: stretch; }
 }
 
 /* ---- a grid with Big cards, or one that mixes kinds of card, on the desk page (the Big screen; a board of Small cards
@@ -433,6 +436,138 @@ html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-
 @container (max-width: 30rem) {
   html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .card-grid { grid-template-columns: minmax(0, 1fr); }
   html[data-ui="next"]:not([data-wall]) .monitor-grid > .monitor-card.is-fit[data-fill] .card-grid > .w { grid-column: 1; grid-row: auto; }
+}
+
+/* ---- the Big card on the desk: the design's Big card (templates/monitoring/_card_big.html; the owner's decision of
+   2026-12-04, "the monitoring cards follow the design console's design, Big included"; "Suderra Console", Monitoring,
+   `bigCard`). The card flows: its parts in the design's order, at the design's margins (20 px on the left, 16 on the
+   right), in the design's sizes (steps of the card's small type: the code about 32 px, the state 18, the chart's words
+   13, a label and a box's name the caption step, a figure 26, a source 11): two cards to a row at 1440 px, three at 1920,
+   one on a phone (the grid's columns of at least the design's Big card's least width, 520 px: REVIEW-1 M3). The cards
+   of a row are one height, their feet level. Nothing
+   here cuts a figure, a state word or a reason: lines wrap; on a card narrower than 30 rem (a phone) the chart keeps
+   the width at which its labels stand apart and scrolls in its own frame, and the values stand two to a line. */
+html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .is-big) { --card-min: 32.5rem; grid-template-rows: auto; grid-auto-rows: auto; align-items: stretch; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-big[data-state="empty"] { align-self: start; }
+html[data-ui="next"] .monitor-card.is-big { --big-inset: 2.25rem; display: flex; flex-direction: column; min-width: 0; padding: 0; font-size: var(--fs-small); overflow-wrap: anywhere; }
+html[data-ui="next"] .is-big > * { --u: 14px; --space-1: 3.5px; margin: .7rem 1rem 0 1.25rem; }
+html[data-ui="next"] .is-big :is(p, ul, dl, h4) { margin-block: 0; }
+/* the head: the code large, its name and department, then on the right the unit's status, the withdrawal, the water's
+   link, the flip link and the state, large, in its tone; over a hairline */
+html[data-ui="next"] .is-big > .monitor-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem .9rem; margin: 0; padding: .75rem 1rem .5rem 1.25rem; border-bottom: 1px solid var(--line-hair); }
+html[data-ui="next"] .is-big > .monitor-card-head h3 { flex: none; margin: 0; font-size: 2.45em; line-height: 1; }
+html[data-ui="next"] .is-big > .monitor-card-head h3 a { color: var(--text-1); text-decoration: none; }
+html[data-ui="next"] .is-big .monitor-big-name { flex: 1 1 8rem; min-width: 0; font-size: 1em; color: var(--text-2); }
+html[data-ui="next"] .is-big > .monitor-card-head > .monitor-card-state { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: .3rem .9rem; margin-left: auto; font-size: 1em; color: var(--text-2); }
+html[data-ui="next"] .is-big .monitor-card-state .monitor-state { gap: .35em; font-size: 1.4em; white-space: nowrap; }
+html[data-ui="next"] .is-big .monitor-card-state .monitor-state .monitor-shape { width: .95em; height: .95em; }
+html[data-ui="next"] .monitor-critical.is-big .monitor-card-state .monitor-state { color: var(--crit-text); }
+html[data-ui="next"] .monitor-warning.is-big .monitor-card-state .monitor-state { color: var(--warn-text); }
+html[data-ui="next"] :is(.monitor-blind, .monitor-note, .monitor-empty).is-big .monitor-card-state .monitor-state { color: var(--text-2); }
+html[data-ui="next"] .is-big .monitor-status { font-weight: 600; color: var(--text-1); }
+/* the reasons: under the code, inset as the card's other parts (the classic sheet's own margin of a card's reasons,
+   monitor.css, set them on the card's coloured edge: REVIEW-1 M1), each a line in the state's tone with the state's
+   shape first and its words beside it, a long one wrapping under its words, never under the shape (the design's: the
+   shape takes its width, the text wraps beside it) */
+html[data-ui="next"] .monitor-card.is-big > .monitor-reasons { display: grid; gap: .25rem; margin: .5rem 1rem 0 1.25rem; padding: 0; list-style: none; }
+html[data-ui="next"] .is-big > .monitor-reasons > li { display: block; padding-left: 1.35em; text-indent: -1.35em; color: var(--text-2); }
+html[data-ui="next"] .monitor-critical.is-big > .monitor-reasons > li { color: var(--crit-text); }
+html[data-ui="next"] :is(.monitor-warning, .monitor-unjudged).is-big > .monitor-reasons > li { color: var(--warn-text); }
+html[data-ui="next"] .is-big > .monitor-reasons .monitor-shape { display: inline-block; width: .95em; height: .95em; margin-right: .4em; vertical-align: -.1em; text-indent: 0; }
+html[data-ui="next"] .is-big > .monitor-reasons .monitor-big-figure { font-weight: 600; }
+html[data-ui="next"] .is-big > .monitor-reasons .monitor-big-bound { margin-left: .4em; color: var(--text-2); }
+html[data-ui="next"] .is-big > :is(.monitor-failed, .monitor-card-fish) { font-size: 1em; }
+html[data-ui="next"] .is-big > .monitor-failed { font-weight: 600; color: var(--warn-text); }
+html[data-ui="next"] .is-big > .monitor-card-fish { color: var(--text-3); }
+/* the chart: on the sheet in a hairline frame, 3:2 (the design draws it 600 by 340; the server's labels stand apart at
+   3:2 on a card of the design's widths: at 600 by 340 they ran over each other); its words and its switch of the view
+   under it */
+html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart { padding: 0; height: auto; }
+html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart-svg { flex: none; height: auto; aspect-ratio: 3 / 2; outline: 1px solid var(--line-hair); outline-offset: 0; background-color: var(--surface-sheet); }
+/* (the picture's words at the card's size wherever its labels stand apart: at 1440 px, the chart about 515 px wide,
+   they do at the card's 14 px. Only on a chart narrower than that do they shrink with its width, 14.04 px per 515 px of
+   the card's width less its insets, --big-inset; and never under the card's unit, 14 px (monitoring/cards/slots.py
+   FLOOR, whose smallest step, 0.8, is 11.2 px: the ticks, the regions' names, the notes): REVIEW-2 R2-M1. On a phone
+   the picture keeps the width at which they stand apart and scrolls: below) */
+html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart-svg { font-size: max(var(--u), min(1em, calc((100cqi - var(--big-inset)) * .0275))); }
+html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart > [role="status"] { min-height: 160px; padding: 1rem; border: 1px dashed var(--line-control); background: none; font-size: 1.08em; }
+html[data-ui="next"] .is-big > .monitor-big-chart figcaption { padding-top: .4rem; font-size: 1em; }
+/* (under a chart that cannot be drawn, why, whole: it wraps under "No chart" where the line cannot hold it, never cut
+   to "…"; in Norwegian at 390 px "ingen verdi for Alkalitet (mg/L)" was) */
+html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart:not(:has(> svg)) > figcaption { flex-wrap: wrap; row-gap: .1rem; }
+html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart:not(:has(> svg)) > figcaption > span { min-width: 0; overflow: visible; white-space: normal; text-overflow: clip; }
+/* (the view's two links far enough apart that each one's 44 px target is its own: "Nær" was 43 px wide at 390 px) */
+html[data-ui="next"] .is-big > .monitor-big-chart .monitor-view { column-gap: 1rem; }
+/* the pH window at the water's alkalinity: its name over it, the scale's ends and the water's pH under it */
+html[data-ui="next"] .is-big > .monitor-big-window { display: grid; gap: .25rem; }
+html[data-ui="next"] .is-big .monitor-big-caption { font-size: var(--fs-caption); font-weight: 600; letter-spacing: .04em; color: var(--text-3); }
+html[data-ui="next"] .is-big .monitor-big-window .monitor-ph-window { height: 24px; border: 1px solid var(--line-control); background-color: var(--surface-sheet); font-size: max(var(--u), 1em); }
+html[data-ui="next"] .is-big .monitor-big-scale { display: flex; justify-content: space-between; gap: .5rem; font-size: .85em; color: var(--text-3); }
+html[data-ui="next"] .is-big .monitor-ph-refused { font-size: var(--fs-caption); color: var(--text-2); }
+/* the values: the template's tiles, then every other value of the middle point, four to a line under one hairline,
+   each a label over a figure over where it came from and its age; a value a tile shows is in the table for a screen
+   reader only, and so is the table's head */
+html[data-ui="next"] .is-big > .monitor-big-values { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line-hair); border-left: 1px solid var(--line-hair); }
+html[data-ui="next"] .is-big .monitor-big-values > .w-value { min-width: 0; border-right: 1px solid var(--line-hair); border-bottom: 1px solid var(--line-hair); }
+html[data-ui="next"] .is-big .monitor-big-values > .w-value > dl { height: 100%; padding: .5rem .6rem; border: 0; white-space: normal; }
+/* (a label wraps, whole: "old" never gives way in this card, the coordinator's decision on REVIEW-1 M2, nor does the
+   point a tile reads where it is another than the middle; the classic sheet keeps a fitted tile's label one line) */
+html[data-ui="next"] .is-big .monitor-big-values > .w-value dt { flex-wrap: wrap; column-gap: .3em; font-size: var(--fs-caption); }
+/* (a figure on one line with its alert's shape, at the design's size, smaller in a narrow tile, never broken: REVIEW-1
+   L1, "NH₃-N ⓘ" over "0.3346") */
+html[data-ui="next"] .is-big .monitor-big-values :is(.w-value, [role="row"]) { container-type: inline-size; }
+html[data-ui="next"] .is-big .monitor-big-values :is(dd b, b[role="cell"]) { font-size: clamp(1.4em, 18cqi, 2em); line-height: 1.1; white-space: nowrap; overflow-wrap: normal; }
+html[data-ui="next"] .is-big .monitor-big-values > .w-value dd.monitor-under { font-size: .85em; }
+/* (what another value decided, and where, whole: it wraps in a narrow tile, never cut; REVIEW-1 L7) */
+html[data-ui="next"] .is-big .monitor-big-values .monitor-decided { flex-wrap: wrap; }
+html[data-ui="next"] .is-big .monitor-big-values .monitor-decided-words { flex-shrink: 1; min-width: 0; }
+html[data-ui="next"] .is-big .monitor-big-values .monitor-decided-place { overflow: visible; white-space: normal; text-overflow: clip; }
+html[data-ui="next"] .is-big .monitor-big-values :is(.w-water_table, .monitor-rows, [role="table"]) { display: contents; overflow: visible; }
+html[data-ui="next"] .is-big .monitor-big-values [role="row"]:is(:has(> [role="columnheader"]), [data-bound]) {
+  position: absolute; display: block; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+html[data-ui="next"] .is-big .monitor-big-values [role="row"]:not(:has(> [role="columnheader"]), [data-bound]) {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .1rem; min-width: 0; padding: .5rem .6rem;
+  border-right: 1px solid var(--line-hair); border-bottom: 1px solid var(--line-hair); white-space: normal;
+}
+html[data-ui="next"] .is-big .monitor-big-values [role="row"] > * { border: 0; text-align: left; }
+html[data-ui="next"] .is-big .monitor-big-values [role="row"] > [role="rowheader"] { font-size: var(--fs-caption); color: var(--text-2); }
+html[data-ui="next"] .is-big .monitor-big-values [role="row"] > span[role="cell"] { font-size: .85em; }
+html[data-ui="next"] .is-big .monitor-big-values [role="row"] .monitor-bar-svg { display: block; width: 100%; height: .6rem; }
+html[data-ui="next"] .is-big .monitor-big-values :is(.monitor-rows, .w-water_table) > p { grid-column: 1 / -1; padding: .4rem .6rem; border-right: 1px solid var(--line-hair); border-bottom: 1px solid var(--line-hair); }
+/* what to dose, the other sampling points, the stock, and any other widget of a farm's template: hairline boxes, each
+   its name over what it says, side by side as they fit */
+html[data-ui="next"] .is-big > .monitor-big-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
+html[data-ui="next"] .is-big .monitor-big-boxes > .w { min-width: 0; }
+html[data-ui="next"] .is-big .monitor-big-boxes > .w > :is(section, div, dl, p) { height: 100%; padding: .5rem .6rem; border: 1px solid var(--line-hair); background-color: var(--plate); }
+html[data-ui="next"] .is-big .monitor-big-boxes section { align-content: start; gap: .15rem .6rem; font-size: 1em; white-space: normal; }
+html[data-ui="next"] .is-big .monitor-big-boxes section > span { overflow: visible; white-space: normal; text-overflow: clip; }
+html[data-ui="next"] .is-big .monitor-big-boxes section > h4 { font-size: var(--fs-caption); font-weight: 600; color: var(--text-3); }
+html[data-ui="next"] .is-big .w-points > section { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: .6em; }
+html[data-ui="next"] .is-big .w-points > section > :is(h4, span:not([title])) { flex-basis: 100%; overflow: visible; white-space: normal; }
+html[data-ui="next"] .is-big .w-points > section > span[title] { flex: 1 1 0; text-align: left; }
+/* (the stock's figures whole: a batch's code and a count each on one line, a weight and a density each one atom
+   (_stock.html, cards atom), never "B-2026- / 013" (REVIEW-2 R2-L1); in a box too narrow for a name and its figure
+   side by side, each figure under its name) */
+html[data-ui="next"] .is-big .w-stock { container-type: inline-size; }
+html[data-ui="next"] .is-big .w-stock section > span:is(:nth-of-type(2), :nth-of-type(4)) { white-space: nowrap; overflow-wrap: normal; }
+@container (max-width: 13rem) {
+  html[data-ui="next"] .is-big .w-stock section { grid-template-columns: minmax(0, 1fr); }
+  html[data-ui="next"] .is-big .w-stock section > span:nth-of-type(even) { text-align: left; }
+}
+/* (what a person may not read and what could not be read, whole: a line of its own in its box, never cut to "…") */
+html[data-ui="next"] .is-big .monitor-hidden { overflow: visible; white-space: normal; text-overflow: clip; }
+html[data-ui="next"] .is-big .monitor-big-values > .w > .monitor-hidden { padding: .5rem .6rem; }
+/* the foot: what the state is from and which template draws the card, quiet, at the bottom */
+html[data-ui="next"] .is-big > .monitor-card-basis { margin-top: auto; padding: .65rem 1rem .75rem 1.25rem; margin-inline: 0; font-size: var(--fs-caption); color: var(--text-3); }
+html[data-ui="next"] .is-big > .monitor-card-basis:not(:first-child) { margin-block-start: auto; }
+/* (the designer's preview of a full-height template: the desk's card, at about a desk card's width) */
+html[data-ui="next"] .designer-preview > .monitor-card.is-big { max-width: 40rem; }
+@container (max-width: 30rem) {
+  html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart:has(> svg) { overflow-x: auto; overflow-y: hidden; }
+  html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart > svg { min-width: var(--fit-min); font-size: max(var(--u), 1em); }
+  html[data-ui="next"] .is-big > .monitor-big-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-ui="next"] .is-big > .monitor-big-chart .monitor-chart:has(> svg) > figcaption { position: sticky; left: 0; }
 }
 
 /* ---- the toolbar (the design's): the search first, the filters with their names for a screen reader only (each
@@ -502,12 +637,12 @@ html[data-ui="next"][data-wall] .monitor-actions .button { border: 1px solid var
   /* the chart's regions and mark as the classic look draws them in high contrast (monitor.css): a region the system's
      ground with its text colour's edge, the region the water is in hatched in the text colour, the mark the text
      colour, hollow when it is old (review M1: the new look's tones must not win over these) */
-  html[data-ui="next"] .is-fit .monitor-chart-svg .chart-region { forced-color-adjust: none; fill: Canvas; fill-opacity: 1; stroke: CanvasText; }
-  html[data-ui="next"] .is-fit .monitor-chart-svg.in-co2.is-critical .chart-region-co2,
-  html[data-ui="next"] .is-fit .monitor-chart-svg.in-nh3.is-critical .chart-region-nh3 { fill: url(#monitor-hatch) Canvas; }
+  html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg .chart-region { forced-color-adjust: none; fill: Canvas; fill-opacity: 1; stroke: CanvasText; }
+  html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg.in-co2.is-critical .chart-region-co2,
+  html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg.in-nh3.is-critical .chart-region-nh3 { fill: url(#monitor-hatch) Canvas; }
   html[data-ui="next"] .monitor-hatch-ground { forced-color-adjust: none; fill: Canvas; }
   html[data-ui="next"] .monitor-hatch-line { forced-color-adjust: none; stroke: CanvasText; }
-  html[data-ui="next"] .is-fit .monitor-chart-svg .chart-water,
-  html[data-ui="next"] .is-fit .monitor-chart-svg.is-critical:not(.is-old) .chart-water { forced-color-adjust: none; fill: CanvasText; stroke: Canvas; }
-  html[data-ui="next"] .is-fit .monitor-chart-svg.is-old .chart-water { fill: Canvas; stroke: CanvasText; }
+  html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg .chart-water,
+  html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg.is-critical:not(.is-old) .chart-water { forced-color-adjust: none; fill: CanvasText; stroke: Canvas; }
+  html[data-ui="next"] :is(.is-fit, .is-big) .monitor-chart-svg.is-old .chart-water { fill: Canvas; stroke: CanvasText; }
 }

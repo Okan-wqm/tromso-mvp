@@ -101,6 +101,12 @@ def shown_widgets(card, next_look):
 
 
 @register.simple_tag
+def big_parts(card):
+    """The design's Big card's parts in its order (render.big_parts): the new look on the desk."""
+    return render.big_parts(card)
+
+
+@register.simple_tag
 def other_points(card):
     """The unit's other sampling points with their oxygen, temperature and pH (render.other_points)."""
     return render.other_points(card)
@@ -110,6 +116,14 @@ def other_points(card):
 def chart(card):
     """The card's Deffeyes chart as a picture of its own size, with its words (render.DrawnChart)."""
     return render.chart(card)
+
+
+@register.filter
+def atom(value):
+    """A figure's words kept on one line, its spaces no-break spaces ("1 d", "22.11 07:42", "0.5 kg/m³"): a line breaks
+    only between atoms, at their " · ". The design's Big card's (REVIEW-2 R2-L1: "07:42 · 1 / d" at 1920 px); the text
+    says the same."""
+    return str(value).replace(' ', chr(0xA0))                 # (a no-break space)
 
 
 @register.filter

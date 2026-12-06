@@ -456,38 +456,41 @@ class StoreStory(FarmStory):
         # the variance, read: L-2599 0 → 20 (+20), L-2611 1500 → 1470 (−30)
         t.assertEqual([(lot.number, book, found, difference) for lot, book, found, difference in read.count_variances(count)],
                       [('L-2599', D(0), D(20), D(20)), ('L-2611', D(1500), D(1470), D(-30))])
-        # As it is today (5-G3): a delivery entered after the count, dated the same day, into the counted location, is
-        # taken in by the count (a count is the location at the end of its day, and it did not list the new lot): 10 kg of
-        # L-2620 recorded now leave the feed store at 1470 + 20 = 1490 kg, and the count gains L-2620 10 → 0 (−10). Voided
-        # again (entered for the story's evidence), the count is as it was.
+        # 5-G3 (fixed on wip/core-fixes-3): what is entered after a count, dated its day, comes after it. A delivery into
+        # the counted location entered after the count adds to what was counted: 10 kg of L-2620 recorded now bring the
+        # feed store to 1470 + 20 + 10 = 1500 kg, and the count reads as it did (L-2620 was not in its book). Voided again
+        # (entered for the story's evidence).
         late = delivery([line(lot_number='L-2620', expiry_date='2027-06-30', quantity='10')], reference='TFM-DN-1003')
         t.assertIn('Delivery from Test Feed Mill AS (TFM) recorded: 1 line.', flashed(late))
 
         def held_in(location):
             return sum((row.quantity for row in read.buckets() if row.location == location), D(0))
-        t.assertEqual(held_in(store), D(1490))
+        t.assertEqual(held_in(store), D(1500))
         t.assertEqual([(lot.number, difference) for lot, _book, _found, difference in read.count_variances(count)],
-                      [('L-2599', D(20)), ('L-2611', D(-30)), ('L-2620', D(-10))])
+                      [('L-2599', D(20)), ('L-2611', D(-30))])
         late_delivery = InventoryOperation.objects.get(reference='TFM-DN-1003')
         admin.post(reverse('inventory:void', args=[late_delivery.pk]), {'reason': 'Test: evidence for the story'})
         t.assertTrue(InventoryLot.all_objects.get(number='L-2620').is_deleted)    # a lot left without live lines goes too
-        t.assertEqual(len(read.count_variances(count)), 2)
-        # Two more of 5-G3, as they are today. A transfer out of the feed store entered after the count, the same day, is
-        # taken in by the count too, and so makes stock: 400 kg of L-2611 to the sea store leave the feed store at 1490 kg
-        # (the count resets it) and bring the sea store to 400 + 400 = 800 kg, 400 kg that do not exist; the count's L-2611
-        # reads 2000 − 400 − 50 − 50 − 400 = 1100 → 1470 (+370 instead of −30). Voided again. And the expired lot the count
-        # found cannot be written off the same day: a day's departures come before its counts, so the book has none of
-        # L-2599 there yet, though the Stock tab offers its 20 kg.
+        t.assertEqual(held_in(store), D(1490))
+        # A transfer out of the feed store entered after the count moves what was counted: 400 kg of L-2611 to the sea
+        # store leave the feed store at 1490 − 400 = 1090 kg and bring the sea store to 400 + 400 = 800 kg; the count's
+        # L-2611 still reads 1500 → 1470 (−30; before the fix the count undid the 400 kg at the source and they were made:
+        # +370). Voided again. And the expired lot the count found is written off the same day, its 20 kg the Stock tab
+        # offers (before the fix: "Only 0 kg"); voided again.
         departure('transfer', store, l2611, destination=str(sea_store.pk), quantity='400')
-        t.assertEqual((held_in(store), held_in(sea_store)), (D(1490), D(800)))
+        t.assertEqual((held_in(store), held_in(sea_store)), (D(1090), D(800)))
         t.assertEqual([(lot.number, difference) for lot, _book, _found, difference in read.count_variances(count)],
-                      [('L-2599', D(20)), ('L-2611', D(370))])
+                      [('L-2599', D(20)), ('L-2611', D(-30))])
         late_transfer = InventoryOperation.objects.filter(kind='transfer').latest('created_at')
         admin.post(reverse('inventory:void', args=[late_transfer.pk]), {'reason': 'Test: evidence for the story'})
-        t.assertEqual(held_in(sea_store), D(400))
+        t.assertEqual((held_in(store), held_in(sea_store)), (D(1490), D(400)))
         l2599 = InventoryLot.objects.get(number='L-2599')
-        t.assertContains(departure('write_off', store, l2599, quantity='20', reason='expired'),
-                         'Only 0 kg of Test Grower 3 mm (TG-3), lot L-2599, are in TFS-1 on 20.11.2026.', status_code=422)
+        t.assertIn('Write-off recorded: 20 kg of Test Grower 3 mm (TG-3) from TFS-1.',
+                   flashed(departure('write_off', store, l2599, quantity='20', reason='expired')))
+        t.assertEqual(held_in(store), D(1470))
+        expired_write_off = InventoryOperation.objects.filter(kind='write_off').latest('created_at')
+        admin.post(reverse('inventory:void', args=[expired_write_off.pk]), {'reason': 'Test: evidence for the story'})
+        t.assertEqual(held_in(store), D(1490))
 
         # 5.9 The overview, worked by hand at the end of 20.11:
         # - on hand: North = the feed store 1470 + 20 + the silo 600 = 2090 kg; the sea site 400 kg;

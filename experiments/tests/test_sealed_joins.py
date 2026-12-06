@@ -17,6 +17,7 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from core import sealing
+from core.testing import NoMidnightInside
 from experiments import services as experiment_services
 from farm.feeding import protocols
 from farm.models import (
@@ -46,7 +47,9 @@ def relations_into_sealed_models():
     return found
 
 
-class SealedJoinsTests(TestCase):
+class SealedJoinsTests(NoMidnightInside, TestCase):
+    # Its set-up reads today (the trial's days) and its tests let the code read it again (a tank released yesterday):
+    # a midnight between the two made "yesterday" the day before (run 47690551217).
     @classmethod
     def setUpTestData(cls):
         world.build_open(cls)

@@ -260,6 +260,10 @@ class StoreStory(FarmStory):
                       ['Between 2 and 12 for this parameter.'])
         t.assertEqual(limit(**ph, critical_low='6.125').context['form'].errors['critical_low'],
                       ['At most 2 decimals for this parameter.'])
+        # a temperature keeps one decimal, said in the singular (4-G3, fixed red-first)
+        warm_bounds = {'parameter': 'temperature_c', 'critical_low': '', 'warning_low': '', 'critical_high': ''}
+        t.assertEqual(limit(**warm_bounds, warning_high='16.25').context['form'].errors['warning_high'],
+                      ['At most 1 decimal for this parameter.'])
         # a species deleted takes its limits along, and its restore brings them back
         _saved(t, limit(species=str(tilapia.pk), parameter='temperature_c', critical_low='', warning_low='20',
                         warning_high='32', critical_high=''))

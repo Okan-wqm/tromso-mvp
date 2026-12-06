@@ -26219,6 +26219,7 @@
         "farm/tests/story_ch04_05.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_cleaner_fish.py",
+        "farm/tests/test_decimals_said.py",
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water.py",

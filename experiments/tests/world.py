@@ -223,6 +223,33 @@ def build_sealed(cls, mixed=True):
                                                    queued_at=timezone.now())
 
 
+@withdrawal_gate.opened('test fixture: a weighing, a pump and a diet of X written straight in the database')
+def build_sealed_extras(cls):
+    """Adds to X (build_sealed) what a join into its sealed records would count (feed-plan REVIEW-4, §4): a weighing in
+    X's first tank named by the hand-weighing source, a pump that serves only X's loop, and a diet protocol assigned
+    only to X's first tank, on X's days. Kept out of build_sealed, which many classes share."""
+    from farm.models import (
+        Equipment, EquipmentSystem, EquipmentType, FeedingProtocol, ProtocolAssignment, ProtocolBand, ProtocolRate,
+        WeightSource,
+    )
+    cls.manual = WeightSource.manual()
+    cls.sealed_weighing = stock_services.record_weighing(
+        cls.boss, unit=cls.sealed_tanks[0], batch=cls.sealed_batch, day=cls.today - timedelta(days=1),
+        avg_weight_g=Decimal('61'), source=cls.manual)
+    pump_type = EquipmentType.objects.filter(category='pump').order_by('pk').first()
+    cls.sealed_pump = Equipment.objects.create(production_department=cls.hall, equipment_type=pump_type,
+                                               name='XQZ pump', code='XQZ-P')
+    EquipmentSystem.objects.create(equipment=cls.sealed_pump, system=cls.sealed_system, is_primary=True)
+    cls.sealed_diet = FeedingProtocol.objects.create(name='XQZ diet', species=cls.salmon, expected_fcr=Decimal('1.00'),
+                                                     status='active')
+    band = ProtocolBand.objects.create(protocol=cls.sealed_diet, min_weight_g=0, max_weight_g=None, feed=cls.feed,
+                                       meals_per_day=4)
+    ProtocolRate.objects.create(band=band, temperature_c=Decimal(12), sfr_pct=Decimal('1.10'))
+    began = cls.today - timedelta(days=BEGAN)
+    cls.sealed_diet_row = ProtocolAssignment.objects.create(protocol=cls.sealed_diet, unit=cls.sealed_tanks[0],
+                                                            valid_from=began, valid_until=began + timedelta(DURATION))
+
+
 def sealed_ids(cls):
     """{model label: [pk]} of every record of X and on its cells: what a route is tried with in place of its argument."""
     rows = [cls.experiment, cls.factor, cls.level, cls.group, *cls.replicates, *cls.placements, cls.booking,

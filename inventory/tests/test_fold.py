@@ -154,3 +154,34 @@ class FoldTests(SimpleTestCase):
         fold = ledger.fold({('S1', nov(3)): 50, ('S1', nov(5)): 50})
         self.assertEqual(fold.uncovered, [('S1', nov(3), D(50))])
         self.assertEqual(fold.on_hand(nov(5)), {('FAR', 'A'): 300, ('WH', 'A'): 50})
+
+    def test_lines_entered_after_a_same_day_count_come_after_it(self):
+        # 5-G3 (REVIEW-04-05, F2): folded before the day's count, a transfer entered after it was undone by the count at
+        # its source and kept at its destination: 400 kg made, the variance −30 read as +370.
+        ledger = Ledger()
+        ledger.receive(nov(1), 500)
+        count = ledger.count(nov(4), 'WH', {'A': 470})
+        ledger.transfer(nov(4), 400)
+        self.assertIsNone(physical(ledger.lines, ledger.counts))
+        fold = ledger.fold()
+        variance = next(item for item in fold.variances if item.op == count)
+        self.assertEqual((variance.book, variance.counted, variance.difference), (500, 470, -30))
+        self.assertEqual(fold.on_hand(nov(4)), {('WH', 'A'): 70, ('SILO', 'A'): 400})
+
+    def test_a_lot_a_count_found_may_leave_the_same_day(self):
+        ledger = Ledger()
+        ledger.receive(nov(1), 100, 'A')
+        ledger.count(nov(4), 'WH', {'A': 100, 'B': 20})       # lot B, not in the book there, found
+        ledger.out(nov(4), 20, 'B')                           # written off after the count, the same day
+        self.assertIsNone(physical(ledger.lines, ledger.counts))
+        self.assertEqual(ledger.fold().on_hand(nov(4)), {('WH', 'A'): 100})
+
+    def test_lines_entered_before_a_same_day_count_are_in_its_book(self):
+        ledger = Ledger()
+        ledger.receive(nov(1), 500)
+        ledger.out(nov(4), 100)
+        count = ledger.count(nov(4), 'WH', {'A': 390})
+        fold = ledger.fold()
+        variance = next(item for item in fold.variances if item.op == count)
+        self.assertEqual((variance.book, variance.difference), (400, -10))
+        self.assertEqual(fold.on_hand(nov(4)), {('WH', 'A'): 390})

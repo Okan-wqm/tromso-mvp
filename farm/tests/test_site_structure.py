@@ -9,7 +9,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import translation
 
@@ -187,6 +187,85 @@ class ClosedSiteTests(SiteStructureTestCase):
         self.close()
         offered = HandlingPlanItemForm(instance=HandlingPlanItem(kind='transport')).fields['destination_unit'].queryset
         self.assertEqual(sorted(each.code for each in offered), ['T-03'])
+
+    def test_an_arrival_is_judged_on_the_sites_status_on_its_day(self):
+        # Review 1 of core-fixes-1 (L5): the site's status now decided a back-dated arrival too, so fish that came while
+        # the site was open could not be recorded once it was closed. The day it was closed is kept (Site.closed_on, on
+        # its clock); an arrival dated before it is taken, one on it or after refused.
+        site = Site.objects.get(pk=self.bergen.pk)
+        site.status = Site.Status.CLOSED
+        site.save()
+        today = services.local_today(self.unit)
+        self.assertEqual(Site.objects.get(pk=site.pk).closed_on, today)
+        stock_fish(self.user, Tank.objects.get(pk=self.unit.pk), species=self.salmon, days_ago=3)
+        with self.assertRaisesMessage(ValidationError, 'T-02 is on Bergen, which is closed, so it cannot take fish'):
+            stock_fish(self.user, Tank.objects.get(pk=self.other.pk), species=self.salmon, days_ago=0)
+        self.assertEqual((self.unit.has_stock(), self.other.has_stock()), (True, False))
+        site.status = Site.Status.ACTIVE
+        site.save()
+        self.assertIsNone(Site.objects.get(pk=site.pk).closed_on)
+
+    def test_a_removal_from_a_closed_site_may_be_voided(self):
+        # The decision on review 1 of core-fixes-1 (L5), read from the coordinator's call (a Closed site's own fish may
+        # still be handled; none come from elsewhere): a void corrects the record, the fish never left, so voiding a
+        # loss on the closed site, or a move out of it, puts its own fish back on it and is taken.
+        batch = stock_fish(self.user, self.unit, species=self.salmon, days_ago=3)
+        day = services.local_today(self.unit)
+        died = services.record_mortality(self.user, unit=self.unit, batch=batch, day=day, count=5, cause='unknown')
+        moved = services.record_transfer(self.user, source=self.unit, batch=batch, day=day, legs=[(self.away, 10)],
+                                         reason='density')
+        self.close()
+        services.void(self.user, died, 'Typed twice')
+        services.void(self.user, moved, 'Wrong unit')
+        counts = services.read.unit_counts([self.unit.pk, self.away.pk])
+        self.assertEqual((counts.get(self.unit.pk), counts.get(self.away.pk, 0)), (1000, 0))
+
+
+class ClosedSiteRaceTests(TransactionTestCase):
+    """An arrival and the site's close at once (review 1 of core-fixes-1, L5): the arrival locks the sites of the units
+    fish come into, after the units (the lock order), so a close waits for it and the two never cross: no fish come onto
+    a site closed while they were being recorded."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        self.bergen = Site.objects.create(name='Bergen', code='BG')
+        hall = ProductionDepartment.objects.create(site=self.bergen, name='Hall A', code='HA')
+        self.unit = make_unit('T-01', hall)
+        self.salmon = make_species()
+
+    def test_a_close_waits_for_an_arrival_being_recorded(self):
+        import threading
+        from django.db import DatabaseError, connection
+        from unittest import mock
+        paused, go, results = threading.Event(), threading.Event(), []
+        original = services._handling
+
+        def held(*args, **kwargs):
+            paused.set()
+            go.wait(10)
+            return original(*args, **kwargs)
+
+        def stock():
+            try:
+                stock_fish(self.user, Tank.objects.get(pk=self.unit.pk), species=self.salmon, days_ago=1)
+                results.append('stocked')
+            finally:
+                connection.close()
+
+        with mock.patch.object(services, '_handling', side_effect=held):
+            thread = threading.Thread(target=stock)
+            thread.start()
+            self.assertTrue(paused.wait(10))
+            try:
+                with transaction.atomic():
+                    list(Site.objects.select_for_update(nowait=True).filter(pk=self.bergen.pk))
+                closed_meanwhile = True
+            except DatabaseError:
+                closed_meanwhile = False
+            finally:
+                go.set()
+                thread.join(20)
+        self.assertEqual((closed_meanwhile, results), (False, ['stocked']))
 
 
 def immediately():

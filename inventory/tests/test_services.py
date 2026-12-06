@@ -225,6 +225,56 @@ class RuleTests(StoreTestCase):
             InventoryItem.objects.create(feed=other, unit='units')
 
 
+class SameDayCountTests(StoreTestCase):
+    """5-G3 (REVIEW-04-05, F2): a count is the end of its day for what was entered before it (owner decision Q-S7: its
+    variance against the book of the end of its day); what is entered after it, dated its day, comes after it. Folded
+    before it, a transfer out entered after the count added kilos that do not exist (the count reset the source, the
+    destination kept them), and a lot the count found could not be written off until the next day."""
+
+    def test_a_transfer_entered_after_a_same_day_count_moves_what_was_counted(self):
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        counted = services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(470))])
+        services.transfer(self.user, source=self.store, lot=lot, destination=self.far, day=self.day(2), quantity=D(400))
+        # the count found 30 kg missing; the 400 kg moved after it leave 70 kg in WH-1: 470 kg in all, none made
+        self.assertEqual(read.count_variances(counted), [(lot, D(500), D(470), D(-30))])
+        self.assertEqual((self.on_hand(self.store), self.on_hand(self.far)), (70, 400))
+        self.assertStoreAddsUp()
+
+    def test_a_lot_a_count_found_is_written_off_the_same_day(self):
+        self.receive('100', days_ago=5)
+        self.receive('20', days_ago=5, number='L2', location=self.silo)
+        found = self.lot('L2')
+        services.count(self.user, location=self.store, day=self.day(2), lines=[(self.lot(), D(100)), (found, D(20))])
+        self.assertEqual(self.on_hand(self.store, 'L2', day=self.day(2)), 20)
+        services.write_off(self.user, location=self.store, lot=found, day=self.day(2), quantity=D(20), reason='expired')
+        self.assertEqual((self.on_hand(self.store, 'L2'), self.on_hand(self.store)), (0, 100))
+        self.assertStoreAddsUp()
+
+    def test_what_was_entered_before_a_count_is_in_its_book(self):
+        # the count's own rule (Q-S7) as it was: a departure entered before it, dated its day, is in the book it reads
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        services.issue(self.user, location=self.store, lot=lot, day=self.day(2), quantity=D(100), reason='samples')
+        counted = services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(390))])
+        self.assertEqual(read.count_variances(counted), [(lot, D(400), D(390), D(-10))])
+        self.assertEqual(self.on_hand(self.store), 390)
+
+
+class CurrencyTests(StoreTestCase):
+    def test_a_currency_that_is_not_a_three_letter_code_is_refused_before_the_database(self):
+        # G-B (REVIEW-04-05): the service checked only that a cost and a currency come together; "kr" reached the
+        # database's check and was a server error. One rule, the check's own (farm.models.feed.CURRENCY).
+        expiry = self.today + timedelta(days=60)
+        for currency in ('kr', 'N K', 'N1K', 'NOKK'):
+            with self.subTest(currency=currency):
+                errors = self.refused(services.receive, self.user, supplier=self.mill, day=self.day(2), lines=[
+                    (self.feed, 'L1', expiry, self.store, D(10), D(3), currency)])
+                self.assertEqual(errors, {'lines': ['The currency is a three-letter code, e.g. NOK or EUR.']})
+        self.receive('10', cost='3', currency='eur')                         # a code typed in lower case is the code
+        self.assertEqual(list(InventoryLine.objects.values_list('currency', flat=True)), ['EUR'])
+
+
 class IntegrityTests(StoreTestCase):
     def test_check_inventory_reports_rows_that_got_past_the_service(self):
         self.receive('100')

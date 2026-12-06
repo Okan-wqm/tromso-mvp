@@ -417,6 +417,93 @@ class SealedModelReadSiteTests(SimpleTestCase):
         self.assertEqual(sorted(found), sorted(SEALED_PAST_THE_SEAL))
 
 
+# ---- joins into a sealed relation (feed-plan REVIEW-4, §4) -------------------------------------------------------------
+def sealed_relation_names():
+    """The lookup names a query follows from a record into the rows of a model whose seal filters them: a reverse foreign
+    key (a weight source's `weighings`, a protocol's `assignments`) or a many-to-many (a treatment's `units`). A join
+    through one passes no manager, so it reads the rows hidden from the person too."""
+    names = set()
+    for model in apps.get_models():
+        for relation in model._meta.get_fields():
+            if relation.is_relation and (relation.one_to_many or relation.many_to_many) and relation.related_model:
+                seal = sealing.seal_of(relation.related_model)
+                if seal is not None and seal.filters:
+                    names.add(relation.name)
+    return names
+
+
+JOIN_AGGREGATES = ('Count', 'Sum', 'Max', 'Min', 'Avg', 'ArrayAgg', 'StringAgg', 'JSONBAgg', 'BoolOr', 'BoolAnd')
+# the calls whose string arguments name a lookup path, and those whose keywords do
+JOIN_PATHS = (*JOIN_AGGREGATES, 'filter', 'exclude', 'Q', 'annotate', 'aggregate', 'values', 'values_list', 'order_by',
+              'F', 'OuterRef')
+JOIN_KEYWORDS = ('filter', 'exclude', 'Q', 'get')
+
+
+def joins_a_sealed_relation(node, imported, names):
+    """An aggregate or a lookup whose path starts with a relation into a sealed model (`sealed_relation_names`):
+    `Count('weighings')`, `filter(assignments__is_deleted=False)`, `values('units')`."""
+    import ast
+    called = _called(node)
+    if called is None:
+        return False
+    name = called[1]
+    if name in JOIN_PATHS and any(isinstance(arg, ast.Constant) and isinstance(arg.value, str)
+                                  and arg.value.split('__')[0] in names for arg in node.args):
+        return True
+    return name in JOIN_KEYWORDS and any(keyword.arg and keyword.arg.split('__')[0] in names
+                                         for keyword in node.keywords)
+
+
+# Joins into a sealed relation outside core/sealing.py, each named: why it reads nothing hidden from the person. Every
+# other count or existence through such a relation goes through the sealed manager (core.sealing.visible_count,
+# visible_exists); a join past it counted a weighing in a sealed tank on the weight sources' list, a pump that serves only
+# a sealed loop out of "serves no system", a trial's diet on the assignments' filter (feed-plan REVIEW-4).
+SAME_SEAL = ('the outer rows are sealed with the rows the join reaches (`via` their parent): it counts only what the '
+             'person may see')
+REPORT = 'a regulatory report\'s figures, read as the system: they count every fish (reports are exempt)'
+TREATMENT_UNITS = ('a treatment is hidden when any of its units lies in a cell hidden from the person on its days, so '
+                   'the units of a treatment the person sees are all theirs to see')
+SEALED_JOINS = {
+    'alarms/outbox.py:_annotated': f'an alarm\'s delivery attempts: {SAME_SEAL}',
+    'alarms/read.py:listing': f'an alarm\'s acknowledgements, notifications and escalations: {SAME_SEAL}',
+    'core/people.py:who_can': '`groups` here is a person\'s roles (auth), not an experiment\'s groups: a shared name',
+    'experiments/preflight.py:report': 'the preflight report, the platform admin\'s checks before go-live, run as the '
+                                       'system',
+    'experiments/resources.py:ExperimentResource.filter_list': 'Mine: the person\'s own membership rows, which a member '
+                                                               'reads with the team',
+    'experiments/resources.py:ShareForm.__init__': '`groups` here is a person\'s roles (auth), not an experiment\'s '
+                                                   'groups: a shared name',
+    'farm/forms/water.py:RoundScopeForm.points': 'the equipment of a system the person chose among those they see: its '
+                                                 'links to that system are as visible as the system',
+    'farm/harvest/views.py:_filtered': 'the `__in` rows are the sealed manager\'s own (the harvests the person sees)',
+    'farm/health/read.py:concerning': TREATMENT_UNITS,
+    'farm/health/read.py:dated_records': TREATMENT_UNITS,
+    'farm/health/read.py:treatments_on': TREATMENT_UNITS,
+    'farm/health/views.py:_filtered_treatments': TREATMENT_UNITS,
+    'farm/health/withdrawal.py:covered': TREATMENT_UNITS,
+    'farm/resources/equipment.py:EquipmentResource.filter_list': '`children` here is a piece of equipment\'s parts '
+                                                                 '(Equipment is exempt), not a system\'s nested loops: '
+                                                                 'a shared name',
+    'reports/compute/biomass.py:scope': REPORT,
+    'reports/compute/cleaner.py:scope': REPORT,
+    'reports/compute/lice.py:left_out': REPORT,
+    'reports/compute/lice.py:scope': REPORT,
+    'reports/compute/lice.py:week_treatments': REPORT,
+    'reports/compute/slaughter.py:scope': REPORT,
+    'reports/compute/stock.py:scope_rows': REPORT,
+}
+
+
+class SealedJoinSiteTests(SimpleTestCase):
+    def test_only_the_named_places_join_a_relation_into_a_sealed_model(self):
+        """Feed-plan REVIEW-4, §4: an aggregate or an existence check through a join into a sealed model reads the rows
+        hidden from the person; each that remains says why it reads nothing hidden."""
+        names = sealed_relation_names()
+        self.assertTrue({'weighings', 'assignments', 'system_links', 'movements'} <= names)
+        found = call_sites(lambda node, imported: joins_a_sealed_relation(node, imported, names))
+        self.assertEqual(sorted(found), sorted(SEALED_JOINS))
+
+
 # One owner per rule of the seal (architecture audit 2026-11-26, M-13; landing review 5, N3): the places that may state
 # each rule, with why. A new place that states one is a second copy: read the owner instead (or name it here with its
 # reason). The SQL statement of the audience rule (the view experiment_cells, a migration) is held to the owner by

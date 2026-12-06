@@ -8652,6 +8652,7 @@
         "experiments/tests/test_places.py",
         "experiments/tests/test_preflight.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_sealed_joins.py",
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_triggers.py",
@@ -9883,6 +9884,8 @@
         "inventory/tests/test_pages.py",
         "tasks/tests/__init__.py",
         "tasks/tests/test_pages.py",
+        "experiments/tests/test_sealed_joins.py",
+        "experiments/tests/world.py",
         "sensors/tests/test_bindings.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_portable.py"
@@ -10109,7 +10112,9 @@
         "core/tests_rev.py",
         "farm/tests/test_equipment.py",
         "farm/tests/test_suppliers.py",
-        "farm/tests/test_water_points.py"
+        "farm/tests/test_water_points.py",
+        "experiments/tests/test_sealed_joins.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -10268,6 +10273,7 @@
         "farm/tests/test_water_points.py",
         "inventory/tests/test_pages.py",
         "tasks/tests/__init__.py",
+        "experiments/tests/world.py",
         "sensors/tests/test_bindings.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_portable.py"
@@ -11290,7 +11296,8 @@
         "reports/tests/test_compute.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
-        "experiments/tests/test_start.py"
+        "experiments/tests/test_start.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -11471,7 +11478,8 @@
         "farm/tests/test_protocols.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
-        "experiments/tests/test_start.py"
+        "experiments/tests/test_start.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -11905,7 +11913,9 @@
         "experiments/tests/test_amend.py",
         "experiments/tests/test_copy.py",
         "experiments/tests/test_design.py",
-        "experiments/tests/test_start.py"
+        "experiments/tests/test_sealed_joins.py",
+        "experiments/tests/test_start.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -12989,6 +12999,7 @@
         "core/tests_formpanels.py",
         "core/tests_pagesays.py",
         "core/tests_private_log.py",
+        "core/tests_sealing.py",
         "core/tests_workspaces.py",
         "farm/tests/test_equipment.py",
         "farm/tests/test_fast_of_the_unit.py",
@@ -18171,7 +18182,9 @@
         "experiments/tests/test_amend.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
-        "experiments/tests/test_start.py"
+        "experiments/tests/test_sealed_joins.py",
+        "experiments/tests/test_start.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -20985,6 +20998,7 @@
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_overview.py",
+        "experiments/tests/test_sealed_joins.py",
         "experiments/tests/test_university.py"
       ]
     },
@@ -21547,6 +21561,7 @@
         "reports/tests/test_notices.py",
         "reports/tests/test_tabs.py",
         "experiments/tests/test_confidential.py",
+        "experiments/tests/test_sealed_joins.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_pages.py",
         "sensors/tests/test_fresh_rule.py",
@@ -24030,6 +24045,7 @@
         "experiments/tests/test_preflight.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_seal_budget.py",
+        "experiments/tests/test_sealed_joins.py",
         "experiments/tests/test_sealed_restore.py",
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_start.py",
@@ -27953,7 +27969,9 @@
         "core/tests_workspaces.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_production_plan.py",
-        "farm/tests/test_stock.py"
+        "farm/tests/test_stock.py",
+        "experiments/tests/test_sealed_joins.py",
+        "experiments/tests/world.py"
       ]
     },
     {

@@ -73,6 +73,17 @@ class DialogTests(StoreTestCase):
         self.assertEqual(response.status_code, 422)
         self.assertFalse(InventoryOperation.objects.exists())
 
+    def test_a_currency_that_is_not_a_three_letter_code_is_refused_on_its_field(self):
+        # G-B (REVIEW-04-05): "kr", as a Norwegian writes kroner, passed the form and the service and the database's
+        # check refused it: a server error, and the typed delivery lost. The same rule as the check, said on the field.
+        url = reverse('inventory:receive')
+        for currency in ('kr', 'N K', 'N1K'):
+            with self.subTest(currency=currency):
+                row = receipt_row(self, unit_cost='3', currency=currency)
+                response = self.client.post(url, receipt_data(self, [row]), headers=MODAL)
+                self.assertContains(response, 'The currency is a three-letter code, e.g. NOK or EUR.', status_code=422)
+        self.assertFalse(InventoryOperation.objects.exists())
+
     def departure(self, name, **fields):
         self.receive('500')
         lot = self.lot()

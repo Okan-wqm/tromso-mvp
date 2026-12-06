@@ -41,6 +41,12 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 
 - [ ] `dc ps`: every service healthy; `release` exited 0 with "release: done".
 - [ ] `sh scripts/check-roles.sh`: "every role holds".
+- [ ] The records add up on this release, after any data was brought in: `dc exec jobs python manage.py check_stock`
+      and `dc exec jobs python manage.py check_inventory` ("The store adds up."). The store's book cuts a day at each
+      count in the order entered (5-G3, core-fixes-3): an operation dated a count's day and entered after the count
+      comes after it, so a ledger where such an entry was already counted in may now read short and be named here.
+      Each one named is corrected (voided and entered again on the right side of the count) before go-live; the
+      owner's decision on entries back-dated after a count (Q-S7) is recorded in the farm's record.
 - [ ] `curl -sI https://<SITE_HOST>/accounts/login/`: 200, `Strict-Transport-Security`, `Content-Security-Policy`.
 - [ ] `http://<SITE_HOST>/` answers 301 to https (or is closed, with Cloudflare).
 - [ ] The certificate's name and expiry checked; its renewal set up (Let's Encrypt) or its date in the record.

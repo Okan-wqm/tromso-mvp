@@ -323,20 +323,34 @@ def where(before, after):
 STOCK_FIGURES = ('inventory:storage',)
 
 # THE FEED PLAN'S ONE ALLOWANCE, the owner's decision of 2026-12-03 (plan/MVP-READY.md, OQ-3 / FP1-1): the feed of
-# confidential work is a stock figure, kept in every total and chart of the feed plan, and shown to whoever is not in
-# the work as one anonymous line of its kilos, with no detail ("only kilos"). So on the feed plan's pages and files
-# (KILOS_ONLY), and on no other answer, X's eating may change these and nothing else (review REVIEW-3):
+# confidential work is a stock figure, counted for everyone "as amounts in the site's need, stock run-out and order
+# dates", the owner choosing a correct order day over hiding the amount, and shown to whoever is not in the work as one
+# anonymous line of its kilos, with no detail. So on the feed plan's pages and files (KILOS_ONLY), and on no other
+# answer, the work's eating may change these (reviews REVIEW-3, REVIEW-4):
 #   - the need and the projected stock in kilos: a row's need today and to the horizon, a day's need and stock (the
 #     cells' text), a chart's drawn values and the need it says in words, the file's need_kg and projected_stock_kg;
-#   - the anonymous line (the eaters' row keyed `confidential`, inventory/feed_plan_page.py eaters_section).
-# Every row, day, date, status, chip, sub-line, order, notice and word, and every other figure, reads the same. Such an
-# answer is compared through what it is drawn from (`Drawn`): the page's props and charts, which both looks' templates
-# draw and nothing else (inventory/feed_plan.html, feed_plan_next.html), and its title; the file's rows.
+#     each must still read as kilos (`kilos`: a quantity or a dash, a number, the file's decimal), never a word, date or
+#     count (F4-3);
+#   - one anonymous line at most per list, of its fixed shape (`anonymous`): its kilos alone free (F4-2).
+# What follows from the kilo sums alone is within the decision too: the day a feed runs out, its order-by day, so its
+# status and the rows' order (and a row's last day eaten). The guard's world (world.build_feed) is built so that the
+# work's kilos move none of these (5,000 kg on hand, every batch counted the same days), so here every other row, day,
+# date, status, chip, sub-line, order, notice and word, and every other figure, reads the same. A world where the kilos
+# do move a run-out or order-by day must allow those, never hide the kilos from them (an outsider would then order
+# late): inventory/tests/test_feed_plan.py ConfidentialTests pins that side. Such an answer is compared through what it
+# is drawn from (`Drawn`): the page's props and charts, which both looks' templates draw and nothing else
+# (inventory/feed_plan.html, feed_plan_next.html), and its title; the file's rows.
 KILOS_ONLY = ('inventory:feed_plan', 'inventory:feed_plan_line')
 KILOS = (re.compile(r'\.cells\.(today|need|stock)\.text$'), re.compile(r'\.series\[\d+\]\.values\[\d+\]$'),
          re.compile(r'\.file\[\d+\]\.(need_kg|projected_stock_kg)$'))
 KILOS_SAID = 'Need to the horizon'                          # the chart's words: [term, text]
+# A quantity as the pages write it (inventory's `quantity`: "4,997.32 kg", "−1.5 kg") or a dash; the file's decimal.
+KILO_TEXT = re.compile(r'\u2014|[\u2212-]?\d[\d,.\u00a0\u202f ]* kg')
+KILO_FILE = re.compile(r'-?\d+\.\d{3}')
+# The anonymous line (inventory/feed_plan_page.py eaters_section), in the words the guard's person reads (English).
 ANONYMOUS = (re.compile(r'\.sections\[\d+\]\.rows$'), 'confidential')
+ANONYMOUS_UNIT = 'Fish in confidential work'
+ANONYMOUS_SUB = 'A tank booked to confidential work you are not in: its need counts, unnamed.'
 
 
 @dataclass(frozen=True)
@@ -369,25 +383,62 @@ def drawn_of(response):
     return found
 
 
+def kilos(value):
+    """A value the allowance lets differ reads as kilos (review REVIEW-4 F4-3): a quantity or a dash, a number, the
+    file's decimal."""
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return True
+    return isinstance(value, str) and bool(KILO_TEXT.fullmatch(value) or KILO_FILE.fullmatch(value))
+
+
+def anonymous(rows, path):
+    """The anonymous lines of a list with X (rows keyed `confidential`): at most one, of its fixed shape, the unit's
+    words and its one sub-line, a dash for its days (and for its fish, weight and target, shown with the production
+    plans' right), only its kilos free (review REVIEW-4 F4-2): [finding]."""
+    from core import listprops as L
+    from farm.templatetags.stock import DASH
+    if len(rows) > 1:
+        return [f'{path}: {len(rows)} anonymous lines, one at most']
+    found = []
+    for row in rows:
+        cells = row.get('cells') if isinstance(row.get('cells'), dict) else {}
+        kg = (cells.get('kg') or {}).get('text')
+        dashes = ('until', 'eats') + (('fish', 'weight', 'target') if 'fish' in cells else ())
+        shape = json.loads(json.dumps(L.row(ANONYMOUS[1], {
+            'unit': L.cell(ANONYMOUS_UNIT, strong=True, sub=[ANONYMOUS_SUB]),
+            **{name: L.cell(DASH) for name in dashes}, 'kg': L.cell(kg, strong=True)})))
+        if row != shape:
+            found.append(f'{path}: the anonymous line is not its fixed shape: {row!r:.800}')
+        if not kilos(kg) or kg == DASH:
+            found.append(f'{path}: the kilos of the anonymous line read {kg!r}')
+    return found
+
+
 def apart(before, after, path=''):
     """Every place `after` (the answer with X) differs from `before` (without) beyond the feed plan's allowance (KILOS,
     KILOS_SAID, ANONYMOUS): ['path: before / after']."""
     if any(rule.search(path) for rule in KILOS):
-        return []
+        return [] if kilos(before) and kilos(after) else [f'{path}: not kilos: {before!r:.200} / {after!r:.200}']
     if isinstance(before, dict) and isinstance(after, dict):
         found = [f'{path}: keys {sorted(set(before) ^ set(after))}'] if set(before) != set(after) else []
         for key in sorted(set(before) & set(after)):
             found += apart(before[key], after[key], f'{path}.{key}')
         return found
     if isinstance(before, list) and isinstance(after, list):
+        found = []
         rows, key = ANONYMOUS
         if rows.search(path):
-            after = [row for row in after if not (isinstance(row, dict) and row.get('key') == key)]
+            lone = [row for row in after if isinstance(row, dict) and row.get('key') == key]
+            found += anonymous(lone, path)
+            after = [row for row in after if not any(row is each for each in lone)]
         if len(before) != len(after):
-            return [f'{path}: {len(before)} items / {len(after)}: {before!r:.600} / {after!r:.600}']
-        found = []
+            return found + [f'{path}: {len(before)} items / {len(after)}: {before!r:.600} / {after!r:.600}']
         for index, (one, two) in enumerate(zip(before, after)):
             if path.endswith('.said') and one[:1] == two[:1] == [KILOS_SAID]:
+                if not (kilos(one[1]) and kilos(two[1])):
+                    found.append(f'{path}[{index}]: not kilos: {one!r:.200} / {two!r:.200}')
                 continue
             found += apart(one, two, f'{path}[{index}]')
         return found
@@ -487,3 +538,45 @@ class NonInterferenceTests(TestCase):
         with self.subTest('X eating'):
             found = self.differences(without, eating, kilos=True)
             self.assertFalse(found, f'{len(found)} differences with X eating:\n' + '\n'.join(found))
+
+    def feed_plan_answers(self):
+        """The feed plan's answers alone, in both looks, as the guard's outsider reads them: its page, its file and the
+        page and file of each of its rows."""
+        found = {}
+        for look in ('', 'next'):
+            client = in_look(Client(), look)
+            client.force_login(self.researcher)
+            for name, path in [('inventory:feed_plan', reverse('inventory:feed_plan')), *self.beside()]:
+                found[f'{look}:{name} {path}'] = self.answer(client, name, path)
+        return found
+
+    def test_work_booked_to_start_ahead_is_kilos_only_on_the_feed_plan(self):
+        # Review REVIEW-4 F4-1: a trial started before its day 0 (world.build_booked_ahead: tank XQZ-9, its cell and
+        # its diet from day 0, inside the feed plan's days). Today the tank is no cell, so every other page shows it as
+        # any tank (a booking ahead never hides the fish fed today: farm/sealing.py), and only the feed plan's answers
+        # are compared. The plan counts the tank's days of the work, read as the system: whoever is not in the work
+        # reads them as kilos and the one anonymous line (KILOS_ONLY), never the tank, its batch, its diet or its days.
+        from core import sealing
+        from farm.models import Tank
+        from inventory import feed_plan
+        still = mock.patch(CLOCK, return_value=timezone.now())
+        still.start()
+        self.addCleanup(still.stop)
+        world.build_open(self)
+        world.build_feed(self)
+        without = self.feed_plan_answers()
+        world.build_booked_ahead(self)
+        ahead = self.feed_plan_answers()
+        stay = next(stay for stay in feed_plan.need().stays if stay.unit.pk == self.ahead_tank.pk)
+        self.assertGreaterEqual(max(day for day, _feed, _kg in stay.days()), self.ahead_day0, 'its days of the work')
+        with sealing.as_viewer(self.researcher):
+            self.assertTrue(Tank.objects.filter(pk=self.ahead_tank.pk).exists(), 'the tank is no cell today')
+        found = self.differences(without, ahead, kilos=True)
+        found += [f'{name}: the canary' for name, answer in sorted(ahead.items())
+                  if world.CANARY.encode() in (answer.data if isinstance(answer, Drawn) else answer)]
+        self.assertFalse(found, f'{len(found)} differences with work booked ahead:\n' + '\n'.join(found))
+        # the work's lead reads the tank named, its days of the work counted
+        lead = in_look(Client(), 'next')
+        lead.force_login(self.lead)
+        page = lead.get(reverse('inventory:feed_plan_line', args=[self.site.pk, self.plan_feed.pk]))
+        self.assertIn(f'XQZ-9 · {self.ahead_batch.code}', str(page.context['props']))

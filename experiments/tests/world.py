@@ -259,11 +259,56 @@ def build_sealed_feed(cls):
     """X's first tank fed by the open protocol from the trial's first day: its batch eats the plan feed, kilos the
     outsider meets only in the plan's totals and its one anonymous line (the owner, 2026-12-03). X's second tank keeps
     no protocol: its batch's plan stops today, a batch not counted to its horizon, eating nothing (review REVIEW-3
-    F3-1). Both are planned at a stand-in temperature (nothing measured): said to the team only (F3-3)."""
+    F3-1). The eating one is planned at a stand-in temperature (nothing measured), said to the team only (F3-3); the
+    stopped one has no ration to read one for."""
     from farm.models import ProtocolAssignment
     cls.sealed_assignment = ProtocolAssignment.objects.create(
         protocol=cls.protocol, unit=cls.sealed_tanks[0], valid_from=cls.today - timedelta(days=BEGAN),
         notes='XQZ diet')
+
+
+# The work booked ahead (Y, build_booked_ahead) begins this many days after today, inside the feed plan's 5 days.
+AHEAD = 2
+
+
+def build_booked_ahead(cls):
+    """World B with the feed plan (build_feed) and a confidential trial Y started before its day 0, as an experiment may
+    be (review REVIEW-4 F4-1): tank XQZ-9 in Bergen's hall, stocked three days back, fed by the open protocol until the
+    day before day 0 and by Y's diet (a protocol of its own: the plan feed at 2 % a day) from day 0, the tank placed
+    from day 0. Today the tank is no cell yet, so the farm's pages show it as any tank (a booking ahead never hides the
+    fish a technician feeds today, farm/sealing.py); the feed plan counts its days from day 0 too, which are the work's:
+    whoever is not in Y reads its need as kilos only. Its texts carry the canary, the tank's code with them."""
+    from farm.models import FeedingProtocol, ProtocolAssignment, ProtocolBand, ProtocolRate
+    cls.ahead_day0 = cls.today + timedelta(days=AHEAD)
+    cls.ahead_tank = make_unit('XQZ-9', cls.hall)
+    Tank.objects.filter(pk=cls.ahead_tank.pk).update(name='XQZ tank booked ahead')
+    cls.ahead_batch = stock_fish(cls.boss, cls.ahead_tank, 300, '60', days_ago=3, species=cls.salmon,
+                                 name='XQZ batch booked ahead')
+    ProtocolAssignment.objects.create(protocol=cls.protocol, unit=cls.ahead_tank,
+                                      valid_from=cls.today - timedelta(days=5),
+                                      valid_until=cls.ahead_day0 - timedelta(days=1))
+    diet = FeedingProtocol.objects.create(
+        name='XQZ diet ahead', species=cls.salmon, expected_fcr=Decimal('1.00'), status='active', fcr_between='step',
+        uneaten_between='step', sfr_between='step')
+    band = ProtocolBand.objects.create(protocol=diet, min_weight_g=Decimal(0), max_weight_g=None, feed=cls.plan_feed,
+                                       meals_per_day=4)
+    for column in ('0', '30'):
+        ProtocolRate.objects.create(band=band, temperature_c=Decimal(column), sfr_pct=Decimal(2))
+    last = cls.ahead_day0 + timedelta(days=28)
+    experiment = Experiment.objects.create(
+        code=next_code(Experiment, f'E-{cls.today.year}-'), name='XQZ trial ahead SQZ', site=cls.site,
+        species=cls.salmon, duration_days=28, starts_on=cls.ahead_day0, hypothesis='XQZ ahead SQZ DQZ',
+        primary_endpoint='bfcr', notes='XQZ ahead')
+    group = ExperimentGroup.objects.create(experiment=experiment, name='XQZ ahead group SQZ DQZ')
+    replicate = Replicate.objects.create(group=group, number=1)
+    ReplicateUnit.objects.create(replicate=replicate, unit=cls.ahead_tank, from_on=cls.ahead_day0, until_on=last)
+    # started past the service, as build_sealed: started before its day 0, its cell begins on day 0
+    Experiment.objects.filter(pk=experiment.pk).update(status='running', allocation_method='manual',
+                                                       allocation_note='XQZ by hand SQZ')
+    Member.objects.create(experiment=experiment, user=cls.lead, role='lead')
+    ProtocolAssignment.objects.create(protocol=diet, unit=cls.ahead_tank, valid_from=cls.ahead_day0, valid_until=last,
+                                      notes='XQZ diet ahead')
+    cls.ahead_experiment = experiment
 
 
 def sealed_ids(cls):

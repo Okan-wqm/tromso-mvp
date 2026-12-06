@@ -299,6 +299,14 @@ html[data-ui="next"] .is-next .monitor-meal dt { color: var(--text-2); font-size
 html[data-ui="next"] .is-next .monitor-meal dd { margin: 0; font-family: var(--font-display); font-size: 1.1em; font-weight: 600; }
 html[data-ui="next"] .is-next .monitor-meal-next dd { font-size: 1.7em; font-weight: 700; line-height: 1.1; }
 html[data-ui="next"] .is-next .monitor-meal dd.row-sub { color: var(--text-2); font-family: var(--font-text); font-size: var(--fs-caption); font-weight: 400; }
+/* (the day under the next meal, the design's line: each figure after its name, "·" between) */
+html[data-ui="next"] .is-next .monitor-meal-line { margin: 0; font-size: var(--fs-caption); color: var(--text-2); }
+html[data-ui="next"] .is-next .monitor-meal-line b { font-weight: 600; color: var(--text-1); }
+html[data-ui="next"] .is-next :is(.monitor-meal-line, .monitor-fish-line) .monitor-line-name { color: var(--text-3); }
+/* (the fish's further figures under the meal, as the design's: three cells, then the losses, the batches, the last
+   weighing each a line of the design's, "Losses 212 dead · 4 culled") */
+html[data-ui="next"] .is-next .monitor-figures-more { margin-top: .6em; }
+html[data-ui="next"] .is-next .monitor-fish-line { margin: .45em 0 0; font-size: 1em; color: var(--text-2); }
 /* the name of a part of the card, as the design's: "Feeding", "Water by sampling point" */
 html[data-ui="next"] .is-next .monitor-part-name { margin: .75em 0 .3em; font-size: var(--fs-caption); font-weight: 600; letter-spacing: .04em; color: var(--text-3); }
 /* (an empty unit: the unit in four cells, two to a line, as the design's card of an empty unit) */

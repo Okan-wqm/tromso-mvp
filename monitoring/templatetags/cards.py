@@ -119,6 +119,12 @@ def chart(card):
 
 
 @register.simple_tag
+def flow_moves(card):
+    """What a card that flows draws in the design's order (render.flow_moves)."""
+    return render.flow_moves(card)
+
+
+@register.simple_tag
 def meal_pips(day):
     """The design's pips of a card's meals (the flowing card's "Next meal" box in the new look): 'fed' for each meal
     recorded, 'coming' for the next one, 'planned' for the rest of the meals its fish's table plans. None where the unit has

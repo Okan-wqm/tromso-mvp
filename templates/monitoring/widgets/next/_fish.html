@@ -1,0 +1,18 @@
+{% load i18n stock cards %}{% comment %} The fish of a card that flows, in the new look: the design's ("Suderra Console", Monitoring, the flowing cards;
+   the owner's decision of 2026-12-04). Its species (and with every figure its days stocked), its three figures (fish,
+   average weight, biomass) in the design's three cells, the density and capacity with its bar, and a weighing that is
+   due. Its further figures (the feed conversion, the survival, the losses, the batches, the last weighing, the cleaner
+   fish: monitoring/widgets/next/_fish_more.html) stand under the "Next meal" box where the card has one the person may
+   read, as the design's (render.flow_moves), else here. The same figures, labels, titles and lines as the classic
+   widget (monitoring/widgets/_fish.html, farm/_unit_metrics.html). {% endcomment %}{% flow_moves card as moves %}
+<section class="monitor-section monitor-stock">
+  <p class="row-sub">{% with species=stock.shares.0.batch.species %}{{ species.local_name|default:species.common_name }}{% endwith %}{% if view.opts.figures == "full" %} · {% blocktrans trimmed count days=card.days_stocked %}Stocked · {{ days }} day{% plural %}Stocked · {{ days }} days{% endblocktrans %}{% endif %}</p>
+  <dl class="metrics monitor-figures">
+    <div><dt>{% trans "Fish" %}</dt><dd>{{ stock.count|fish }}</dd></div>
+    <div><dt>{% trans "Avg. weight" %}</dt><dd>{{ stock.avg_weight_g|grams }}</dd></div>
+    <div><dt>{% trans "Biomass" %}</dt><dd>{{ stock.biomass_kg|kilos }}</dd></div>
+  </dl>
+  {% include "farm/_unit_capacity.html" with drawer=unit %}
+  {% if card.drift == "now" %}<p class="row-sub over-text">{% trans "Weigh now: the estimate is not reliable" %}</p>{% elif card.drift == "soon" %}<p class="row-sub warn-text">{% trans "Weigh soon" %}</p>{% endif %}
+  {% if not moves.fish %}{% include "monitoring/widgets/next/_fish_more.html" %}{% endif %}
+</section>

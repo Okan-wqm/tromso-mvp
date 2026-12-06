@@ -137,9 +137,10 @@ REGION = re.compile(r' (?:rl|cm)-\d+(?=[" ])')
 
 def _fitted(html):
     """The markup of fitted cards without what each look says its own way: CHART_STOP, the other points' box,
-    REASONS_MORE and the reasons a Big card folds, REGION (the classic markup passes through unchanged but for the
-    points' box)."""
+    REASONS_MORE and the reasons a Big card folds, REGION, and the screen's mode on the new look's band (the grid of
+    cards that flow takes its columns from it) (the classic markup passes through unchanged but for the points' box)."""
     html = REASONS_MORE.sub('', REGION.sub('', CHART_STOP.sub(r'\1', html))).replace(' data-more>', '>')
+    html = re.sub(r'( data-key="band") data-mode="[a-z]*"', r'\1', html)
     return POINTS_BOX.sub('<section points>', html)
 
 
@@ -570,8 +571,11 @@ class NextPagesTests(FrozenClock, TestCase):
                 was, now = cards_say(classic, self.norm)['TW-01'], cards_say(html, self.norm)['TW-01']
                 self.assertSaysTheClassics(was, now, self.trees(html)['TW-01'], screen)
                 card = self.flowing(screen, 'TW-01')
-                self.assertRegex(card, r'Fed today</span> <b>0\.15 kg</b>')
-                self.assertRegex(card, r'Remaining</span> <b>0\.45 kg</b>')
+                # (the ration grows with the fish's estimated weight once fed: each figure after its own term, all three
+                # different)
+                figures = dict(re.findall(r'<span class="monitor-line-name">([^<]+)</span> <b>([^<]+)</b>', card))
+                self.assertEqual(figures['Fed today'], '0.15 kg')
+                self.assertEqual(len({figures['Ration'], figures['Fed today'], figures['Remaining']}), 3, figures)
                 self.assertEqual(re.findall(r'<span class="monitor-pip(?: is-(\w+))?"></span>', card), ['fed', 'coming', '', ''])
                 self.assertIn('1 of 4 meals done', card)
 

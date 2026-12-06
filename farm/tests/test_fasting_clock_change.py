@@ -14,7 +14,9 @@ from zoneinfo import ZoneInfo
 from django.test import SimpleTestCase
 
 from farm.feeding.read import LastFed, fed_moment
-from farm.handling.fasting import DAY, Fast, Requirement, complete_on, fasted, hours_since, start_of_fast
+from farm.handling.fasting import (
+    DAY, Fast, Requirement, complete_on, fasted, feed_until_text, hours_since, start_of_fast,
+)
 
 OSLO, LOS_ANGELES = 'Europe/Oslo', 'America/Los_Angeles'
 
@@ -151,6 +153,16 @@ class FirstFastingDayTests(SimpleTestCase):
         fast = fast_before(date(2027, 6, 3), OSLO, 48)
         self.assertEqual((fast.first_day, fast.feeds_until(date(2027, 6, 1)), fast.fed_share(date(2027, 6, 1))),
                          (date(2027, 6, 1), None, 0))
+
+    def test_a_stop_in_the_hour_the_clocks_go_back_is_said_with_its_offset(self):
+        # 22 h and 23 h before the start of 1.11.2027 in Oslo are both 02:00 on the wall: the second pass (UTC+01:00) and
+        # the first (UTC+02:00); "Feed until 02:00" alone could be either (round 4, N4). Away from it, no offset.
+        for hours, said in ((22, 'Feed until 02:00 (UTC+01:00)'), (23, 'Feed until 02:00 (UTC+02:00)')):
+            with self.subTest(hours=hours):
+                fast = fast_before(date(2027, 11, 1), OSLO, hours)
+                self.assertEqual(feed_until_text(fast.starts_at, fast.item.unit), said)
+        fast = fast_before(date(2027, 11, 2), OSLO, 36)
+        self.assertEqual(feed_until_text(fast.starts_at, fast.item.unit), 'Feed until 12:00')
 
     def test_the_first_days_words_say_until_when(self):
         fast = fast_before(date(2027, 3, 29), OSLO, 72)

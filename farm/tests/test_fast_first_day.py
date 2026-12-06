@@ -18,12 +18,13 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 from django.contrib.messages import get_messages
+from django.core.exceptions import ValidationError
 from django.template.loader import render_to_string
 from django.urls import reverse
 
 from core.testing import FrozenClock
 
-from ..feeding import read as feeding_read
+from ..feeding import read as feeding_read, services as feeding_services
 from ..models import FeedingRecord, HandlingPlanItem
 from .test_production_plan import PlanTestCase, shown
 from .test_protocols import ProtocolTestCase
@@ -73,8 +74,10 @@ class BeforeTheMomentTests(FrozenClock, FirstDayCase):
     def test_the_dialog_says_until_when_and_a_feeding_of_that_day_needs_its_time(self):
         said = (f'Fasting before the transport of {shown(self.day(-2))}: from {shown(self.today)} 12:00 '
                 f'(36 h). Feed until 12:00.')
-        self.assertContains(self.client.get(reverse('farm:feeding_record', args=[self.t1.pk]),
-                                            headers={'X-Modal': '1'}), said)
+        dialog = self.client.get(reverse('farm:feeding_record', args=[self.t1.pk]), headers={'X-Modal': '1'})
+        self.assertContains(dialog, said)
+        # before the stop the fish may be fed: "A feeding can still be recorded." (a fasting day's) is not said
+        self.assertNotContains(dialog, 'A feeding can still be recorded.')
         refused = self.post()
         # The fast is counted from the record's time: on this day, the LAST meal's (review 3 of core-fixes-2, F1: a
         # record of 4 meals typed at its first, 08:00, read 40 h of a 36 h fast that was 31 h).
@@ -85,6 +88,16 @@ class BeforeTheMomentTests(FrozenClock, FirstDayCase):
         self.assertFalse(FeedingRecord.objects.filter(date=self.today).exists())
         self.assertEqual(self.post(time='08:30').status_code, 204)
         self.assertTrue(FeedingRecord.objects.filter(date=self.today, time__isnull=False).exists())
+
+    def test_the_service_refuses_a_feeding_of_that_day_without_its_time(self):
+        # every way in, not the dialog alone (the coordinator's round 4): the rule is the feeding service's
+        with self.assertRaises(ValidationError) as caught:
+            feeding_services.record_feeding(self.user, unit=self.t1, day=self.today, feed=self.feed,
+                                            amount_kg=D('0.760'))
+        self.assertEqual(caught.exception.message_dict,
+                         {'time': ['Record the time of the last meal: feeding must stop at 12:00.']})
+        self.assertFalse(FeedingRecord.objects.filter(date=self.today).exists())
+        feeding_services.record_feeding(self.user, unit=self.t1, day=self.day(1), feed=self.feed, amount_kg=D('0.5'))
 
     def test_with_the_water_outside_the_table_the_board_still_says_until_when(self):
         # Review 3, F2: a first day without a ration (6 °C, outside the table's 10–12 °C) still says the fast
@@ -130,6 +143,20 @@ class AfterTheMomentTests(FrozenClock, FirstDayCase):
         self.assertTrue(line['why'].startswith('Fasting before the transport of'), line['why'])
         self.assertEqual((line['fasting'], line['feed_until']), (True, ''))
 
+    def test_feed_after_the_start_is_over_the_ration_and_never_growth_at_a_measured_temperature(self):
+        # The coordinator's rule for feed given during a fast (round 4, L3): the ration is 0 from the fast's start, so
+        # all of it is over the ration, credited by the one over-ration rule (Q4: never growth where the temperature is
+        # measured or a profile's). 1 kg at 08:00, within the morning's 3.04 kg: credited, 0.8 kg grown; 1 kg at 13:00:
+        # over the ration, nothing grown. 608 kg + 0.8 kg = 608.8 kg over 10,000 fish: 60.88 g.
+        for clock, kilos in (('08:00', '1'), ('13:00', '1')):
+            self.assertEqual(self.post(time=clock, amount_kg=kilos).status_code, 204)
+        share = self.today_of_t1().production[0]
+        self.assertEqual((share.fed_kg, share.credited_kg, share.over_kg, share.end_g),
+                         (D(2), D(1), D(1), D('60.88')))
+        # the dialog after the stop says the fasting day's sentence again
+        self.assertContains(self.client.get(reverse('farm:feeding_record', args=[self.t1.pk]),
+                                            headers={'X-Modal': '1'}), 'A feeding can still be recorded.')
+
     def test_a_feeding_after_the_start_is_recorded_and_says_the_fast_is_short(self):
         # Review 3, L4: recorded (a late, real entry must be), with a warning that says how short the fast now is:
         # 12:30 today to the start of the transport's day is 35.5 h against the rule's 36 h
@@ -143,6 +170,21 @@ class AfterTheMomentTests(FrozenClock, FirstDayCase):
             f'This feeding is after the fast began ({shown(self.today)} 12:00): the fish fast 35.5 h before '
             f'{shown(self.day(-2))}, and the rule asks for 36 h.'])
         self.assertEqual(FeedingRecord.objects.filter(date=self.today).count(), 2)
+
+
+class DuringTheFastTests(FrozenClock, FirstDayCase):
+    """The transport tomorrow: its fast of 36 h began at 12:00 yesterday, and today is a fasting day whole. Feed given
+    during a fast is over the ration, which is 0 then, credited by the one over-ration rule (round 4, L3): at today's
+    measured 10 °C never growth. The 5 kg recorded yesterday without a time count from the end of that day, after the
+    fast began, but that day's ration was read at a stand-in (the water was first measured today), where feed over the
+    ration counts: the estimate before today stays 60.8 g."""
+    NOW = datetime(2026, 12, 2, 15, 0, tzinfo=UTC)
+    ahead = 1
+
+    def test_feed_given_during_the_fast_is_never_growth_at_a_measured_temperature(self):
+        self.assertEqual(self.post(time='08:00', amount_kg='1').status_code, 204)
+        share = self.today_of_t1().production[0]
+        self.assertEqual((share.fed_kg, share.credited_kg, share.over_kg, share.end_g), (D(1), D(0), D(1), D('60.8')))
 
 
 class PlanAheadTests(FirstDayCase):

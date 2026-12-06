@@ -1049,7 +1049,8 @@ class OsloSpringTests(FrozenClock, PurgingBase):
         self.assertEqual(sorted(day for _unit, day in fasting.fasts([self.t1], date(2027, 3, 20), date(2027, 3, 31))),
                          [date(2027, 3, 25) + timedelta(days=n) for n in range(5)])
         dialog = self.client.get(self.url(), headers={'X-Modal': '1'})
-        self.assertContains(dialog, f'{said} Feed until 23:00. A feeding can still be recorded.')
+        self.assertContains(dialog, f'{said} Feed until 23:00.')
+        self.assertNotContains(dialog, 'A feeding can still be recorded.')         # fed until 23:00 (round 4, N7)
         # A feeding of that day needs its time, the last meal's: the fast is counted from it.
         refused = self.client.post(self.url(), self.data(date=self.today.isoformat(), time=''), headers={'X-Modal': '1'})
         self.assertEqual(refused.context['form'].errors['time'],

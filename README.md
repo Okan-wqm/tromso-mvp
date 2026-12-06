@@ -945,16 +945,21 @@ design's points, `widgets/next/_water_table.html`). Its head has the code
 large and the state as the design's chip (filled for critical, tinted for a warning), the withdrawal a chip with an
 hourglass, each reason the state's glyph in the state's tone, the figures in hairline boxes of three, the water a row a
 value (its figure in its status's tone with its glyph: octagon, triangle, clock), each sampling point of "every active
-point" a box under its name, under "Water by sampling point", its head with its state's glyph (`cards point_state`)
-and "no data" where it has no value. The "Next meal" box holds the day as the design's line ("Ration … · Fed today … N meals ·
-Remaining …"), why a batch has no ration and, where one production batch plans the day's meals, the design's pips
-(`cards meal_pips`: drawn only); the fish's three figures stand over it and its further figures (bFCR, eFCR, survival,
-and the losses, batches and last weighing as the design's lines) under it, the treatments after the tasks
-(`render.flow_moves`, where the card has both parts and the person may read both); the Detailed card's "Feeding" list
-is the design's; an empty unit's card says the unit in four cells. A term and its figure of the classic card may be a
-line of the same words there (the coordinator's decision of 2026-12-06; `test_next_pages` `_pairs_unsaid`). The grid is the design's (the owner's decision of
-2026-12-04, REVIEW-1): columns of at least 330 px, 380 px where a card is the design's Detailed one
-(`resolve.Resolved.wide`, `is-wide`), on a board of the automatic width; each row as tall as its own longest card,
+point" a box under its name, under "Water by sampling point", its head saying its state in a glyph and a word as the
+card judges its values (`cards point_state`: the status that decides each value, the worst first; never OK for a
+value with no limit, an old one or one not measured), and "no data" where it has no value. The "Next meal" box holds
+"No ration" beside the dash where there is none, the day as the design's line ("Ration … · Fed today … · N meals ·
+Remaining …", each term kept with its figure), why a batch has no ration and, where one production batch plans the
+day's meals and has a ration, the meal board's pips and words ("N of M meals done": `cards meal_line`, the board's
+`meal_pips`; more than eight in words only); the fish's three figures stand over it and its further figures (bFCR,
+eFCR, survival, and the losses, batches and last weighing as the design's lines) under it, the treatments after the
+tasks: on a built-in template only (`render.flow_moves`, `resolve.Resolved.builtin`, `in-design-order`: a farm's own
+template and the designer's preview keep the farm's layout), where each part is on the card once and the person may
+read both. The Detailed card's "Feeding" list is the design's; an empty unit's card says the unit in four cells. A
+term and its figure of the classic card may be a line of the same words there, the term immediately followed by its
+own figure in one line (the coordinator's decision of 2026-12-06; `test_next_pages` `_pairs_unsaid`). The grid is the design's (the owner's decision of
+2026-12-04, REVIEW-1): columns of at least 330 px, 380 px on the Detailed screen (the screen's mode, on the band in the
+new look: a card flipped to Detailed keeps the screen's columns), on a board of the automatic width; each row as tall as its own longest card,
 the cards of a row one size. The **Deffeyes chart** is not in the card: as in the design, it opens in the movable window
 (`frontend/windows.ts`, the classic button's `data-window`, titled "Deffeyes chart · <unit>"), from its outlined button
 among the card's actions at its foot (`render.FOOT`), beside the link to the tank's water history; under them what the

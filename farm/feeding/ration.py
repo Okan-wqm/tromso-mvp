@@ -495,17 +495,24 @@ class Policy:
         fish (a hatchery tank of lumpfish) are that unit's production fish, and a missing table is a gap. `temperature`: the
         one to read the SFR at (the plan ahead: a profile's, or a temperature held); READ: the day's by the one rule, the
         unit's measured temperature, else the profile in force at the fish's weight; with neither (or None given), the
-        batch's stand-in (the owner, 2026-12-01)."""
+        batch's stand-in (the owner, 2026-12-01). The fast of the day, if one reaches it, is on every basis but cleaner
+        fish's without a table of their own, whatever stops the ration: the fast is said whatever the ration's state
+        (review 3 of core-fixes-2, F2; projection, read.meal_lines)."""
+        # The fast a planned harvest or transport asks of the day: on a day it covers whole, no ration; on its first day,
+        # when it starts inside it, the share of the day before its start (the owner, 2026-12-06).
+        fast = self.fasting(unit_id, day) if self.fasting is not None else None
+        until = fast.feeds_until(day) if fast is not None else None
+        fasted = {'fast': fast} if until is None else {'fast': fast, 'until': until, 'share': fast.fed_share(day)}
         assignment, skipped = self.resolve(unit_id, batch_id, day)
         if assignment is None:
             if batch_id in self.cleaner and beside:
                 # No table of their own (the unit's row, if any, is the production fish's): no ration, no warning.
                 return Basis(weight_g, missing=CLEANER_FISH)
-            return Basis(weight_g, missing=NO_PROTOCOL, skipped=skipped)
+            return Basis(weight_g, missing=NO_PROTOCOL, skipped=skipped, **fasted)
         table = self.tables[assignment.protocol_id]
         band = table.band_for(weight_g)
         if band is None:
-            return Basis(weight_g, table, assignment, missing=OUTSIDE_BANDS)
+            return Basis(weight_g, table, assignment, missing=OUTSIDE_BANDS, **fasted)
         if temperature is READ:
             temperature = self.temperature(unit_id, day)
             if temperature is None:
@@ -520,16 +527,11 @@ class Policy:
         # (the board's Water column reads it from here: a fasting unit still has water to watch). The first day of a
         # fast that starts inside it is fed until then, its ration the share of the day before it (the owner,
         # 2026-12-06); whether that moment has passed is the board's (projection.ShareDay.stopped), never the day's.
-        fast = self.fasting(unit_id, day) if self.fasting is not None else None
-        partial = {}
-        if fast is not None:
-            until = fast.feeds_until(day)
-            if until is None:
-                return Basis(weight_g, table, assignment, band, temperature, missing=FASTING, fast=fast)
-            partial = {'fast': fast, 'until': until, 'share': fast.fed_share(day)}
+        if fast is not None and until is None:
+            return Basis(weight_g, table, assignment, band, temperature, missing=FASTING, fast=fast)
         if temperature is None:
-            return Basis(weight_g, table, assignment, band, missing=NO_TEMPERATURE)
+            return Basis(weight_g, table, assignment, band, missing=NO_TEMPERATURE, **fasted)
         sfr = table.sfr_at(weight_g, temperature.value_c)
         if sfr is None:
-            return Basis(weight_g, table, assignment, band, temperature, missing=OUTSIDE_TABLE)
-        return Basis(weight_g, table, assignment, band, temperature, sfr, **partial)
+            return Basis(weight_g, table, assignment, band, temperature, missing=OUTSIDE_TABLE, **fasted)
+        return Basis(weight_g, table, assignment, band, temperature, sfr, **fasted)

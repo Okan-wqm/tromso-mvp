@@ -66,7 +66,9 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
         help_texts = {
             'amount_kg': _('As given, to the gram (0.035 for 35 g).'),
             'meals': _('Optional: how many meals it was given in.'),
-            'time': _('Optional: the time of the feeding, or of its first meal.'),
+            # the last meal's: a fast is counted from it, never overstated (review 3 of core-fixes-2, F1: a record of
+            # several meals timed at its first read a fast longer than it was)
+            'time': _('Optional: the time of the feeding, or of its last meal: a fast is counted from it.'),
         }
 
     def __init__(self, *args, unit, stock=None, **kwargs):
@@ -129,10 +131,11 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
         day = cleaned.get('date')
         if day is not None and cleaned.get('time') is None and 'time' not in self.errors:
             # The first day of a fast that starts inside it is fed until then (the owner, 2026-12-06): a feeding of that
-            # day needs its time, which the fast is counted from (without one it counts from the end of its day).
+            # day needs its time, the last meal's, which the fast is counted from (without one it counts from the end of
+            # its day).
             stops = fasting.feeding_stops(self.unit, day)
             if stops is not None:
-                self.add_error('time', _('Record the time: feeding must stop at %(time)s.') % {
+                self.add_error('time', _('Record the time of the last meal: feeding must stop at %(time)s.') % {
                     'time': formats.date_format(stops.astimezone(zone_of(self.unit.production_department.site)),
                                                 'TIME_FORMAT')})
         return cleaned

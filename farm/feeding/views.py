@@ -30,7 +30,7 @@ from .. import placements
 from ..clocks import clocks, own_days
 from ..forms.feeding import FeedingForm, feed_label
 from ..forms.stock import VoidForm
-from ..handling.fasting import fasting_on
+from ..handling.fasting import fast_broken, fasting_on
 from ..health import withdrawal as health_withdrawal
 from ..models import Batch, Feed, FeedingRecord, Site, Tank
 from ..models.feeding import FeedTarget
@@ -212,8 +212,10 @@ def _by_day(request):
         rows.append({
             'unit': by_id[unit_id], 'day': day, 'unit_day': unit_day, 'given_kg': given.get((unit_id, day), 0),
             'cleaner_kg': cleaner.get((unit_id, day), 0),
+            # the first day of a fast that starts inside it: the fast and until when (review 3 of core-fixes-2, L2)
             'shares': [{'share': share, 'batch': batches[share.batch_id],
-                        'why': share.end.why(batches[share.batch_id])} for share in shares],
+                        'why': share.end.why(batches[share.batch_id]),
+                        'fast': share.end.fast.why(day) if share.end.until is not None else ''} for share in shares],
             'corrections': [{'correction': correction, 'batch': batches[correction.batch_id]}
                             for correction in corrections.get((unit_id, day), [])]})
     page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get('page'))
@@ -372,6 +374,11 @@ def record_feeding(request, pk):
                         '%(feed)s is not listed as suitable for %(species)s at %(weight)s (Reference data › Feeds).')
                         % {'feed': record.feed, 'species': form.species_for[record.target],
                            'weight': grams(stock.of(record.target).avg_weight_g)})
+                moment = read.fed_moment(record)
+                broken = fast_broken(unit, record.date, moment)
+                if broken is not None:
+                    # Fed after a planned fast began: recorded (a late, real entry must be), and how short it now is.
+                    messages.warning(request, broken.broken_text(moment))
                 if record.feed.feed_type == Feed.Type.MEDICATED and not health_withdrawal.covered(record):
                     # Medicated feed holds the fish with an unknown withdrawal until its treatment is recorded.
                     messages.warning(request, _('No in-feed treatment covers this day: record it under Health › '

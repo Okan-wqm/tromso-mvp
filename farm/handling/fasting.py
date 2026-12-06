@@ -10,8 +10,8 @@ harvest **purging** in degree-days: the fish are held without feed, in clean wat
 rule has the one or the other or both, and each that is set must be reached: the later decides.
 
 How long the fish have fasted (`fasted`), never overstated (owner rule):
-- **hours** from the fish's last feeding (farm.feeding.read.last_fed_at; a record without a time counts from the end
-  of its day) to the start of the handling's day on the site's clock, since an operation has a date and no time. A
+- **hours** from the fish's last feeding (farm.feeding.read.last_fed_at: a record's time is its last meal's; one without
+  a time counts from the end of its day) to the start of the handling's day on the site's clock, since an operation has a date and no time. A
   feeding on the day itself gives 0 hours. They are real hours (core.elapsed), never the wall clock's: on the night the
   clocks go forward a fast from 00:00 two days before is 47 hours, not 48;
 - **degree-days** are the batch's daily mean water temperatures of the **full days after the day of the last feeding
@@ -24,11 +24,14 @@ How long the fish have fasted (`fasted`), never overstated (owner rule):
 When feeding must stop for a handling on day D (`start_of_fast`, **the one function** the meal board, the plan rows and
 the earliest harvest date ask): the fast starts at the later of the two starts the rule asks for, counted back from D.
 By hours it is the start of D's day less the hours, real ones (core.elapsed: a spring fast of 48 hours starts at 23:00
-three evenings before, whose day is then a fasting day too); by degree-days, the day s such that the full days s to
+three evenings before); by degree-days, the day s such that the full days s to
 D − 1 add up to the rule's degree-days (the same walk, backward from D − 1: a day not over or still to come at the mean
 of the batch's last 7 measured days, else the species' assumed temperature; with none, the degree-days are unknown and
-the hours rule alone applies, and it is said). Every day from the day the fast starts on to D is a fasting day in full,
-for the whole unit (two batches in a unit cannot be fed apart).
+the hours rule alone applies, and it is said). Every day after the one the fast starts on, to D, is a fasting day in
+full, for the whole unit (two batches in a unit cannot be fed apart); the day it starts on, when it starts inside it, is
+fed until then, its ration the share of the day before the start in real hours, and a feeding of it needs its time, the
+last meal's (the owner's decision of 2026-12-06: `Fast.feeds_until`, `fed_share`, `feeding_stops`); a feeding after the
+start is kept and said (`fast_broken`).
 
 **The days looked at.** No horizon is a constant. A purge in degree-days is looked for back to the batch's first day
 on the farm (its presence): a fast the water has not reached since the fish came starts on that day and says "not
@@ -335,6 +338,15 @@ class Fast:
         return (Decimal(elapsed.between(begins, until).total_seconds())
                 / Decimal(elapsed.between(begins, start_of(day + DAY, self.item.unit)).total_seconds()))
 
+    def broken_text(self, moment):
+        """What a feeding at `moment`, after the fast began, leaves of it: This feeding is after the fast began
+        (02.12.2026 12:00): the fish fast 35.5 h before 04.12.2026, and the rule asks for 36 h."""
+        return _('This feeding is after the fast began (%(start)s): the fish fast %(hours)s before %(date)s, and the '
+                 'rule asks for %(asks)s.') % {
+            'start': shown_moment(self.starts_at, self.item.unit),
+            'hours': hours_text(hours_since(self.item.unit, self.on, moment)),
+            'date': formats.date_format(self.on, 'DATE_FORMAT'), 'asks': self.requirement.text()}
+
     def why(self, day=None):
         """Fasting before the harvest of 15 Nov 2026: from 12 Nov 2026, 00:00 (72 h). Of `day`, the fast's first day when
         it starts inside it, the words say until when the fish may be fed: … (72 h). Feed until 23:00."""
@@ -460,6 +472,16 @@ def fasting_on(unit, day):
     fast that starts inside it, until when they may be fed (`Fast.why`)."""
     fast = fasts([unit], day, day).get((unit.pk, day))
     return fast.why(day) if fast is not None else None
+
+
+def fast_broken(unit, day, moment):
+    """The fast of `unit` that a feeding at `moment` on `day` falls inside: one that reaches the day and had begun before
+    it (a feeding at its very start leaves it whole); None otherwise. A feeding recorded so is kept, a late real entry
+    must be, and the dialog says how short the fast now is (`Fast.broken_text`; review 3 of core-fixes-2, L4)."""
+    fast = fasts([unit], day, day).get((unit.pk, day))
+    if fast is None or fast.starts_at is None or elapsed.between(fast.starts_at, moment) <= timedelta(0):
+        return None
+    return fast
 
 
 def feeding_stops(unit, day):

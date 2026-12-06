@@ -51,7 +51,7 @@ def _next_meal(line):
         return L.cell(str(words.CLEANER_FISH_NO_FEEDING_TABLE_OF_THEIR))
     if line['why']:
         chips = [L.chip('hold', str(words.FASTING))] if line['fasting'] else ()
-        return L.cell(str(line['why']), chips=chips)
+        return L.cell(str(line['why']), chips=chips, sub=[str(line['feed_until'])] if line['feed_until'] else ())
     if share.next_meal_kg is not None:
         band = basis.band
         sub = [band.feed.code + (f', {_pellet(band.feed)}' if band.feed.pellet_size_mm else '')] if band else []
@@ -324,6 +324,8 @@ def _shares(row):
             if share.over_kg > 0:
                 said += ' · ' + _('%(kilos)s over the ration') % {'kilos': feed_kg(share.over_kg)}
         lines += [head, said]
+        if item['fast']:
+            lines.append(str(item['fast']))                  # the fast's first day, fed until its start (review 3, L2)
         if basis.stand_in_note and not item['why']:
             lines.append(str(basis.stand_in_note))           # a ration read at a stand-in, said (REVIEW-4 P4-1)
     return lines

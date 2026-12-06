@@ -3512,10 +3512,17 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
   real hours (`Fast.fed_share`, `Basis.day_sfr_pct`: 23 of 24 for a fast from 23:00, 11 of 23 from 12:00 on the night
   the clocks go forward; the code keeps no meal times, so the share of the ration is the share of the day), the board
   says "Feed until 23:00" beside it and, once that moment has passed, the fast's reason and no ration
-  (`projection.ShareDay.stopped`: Record meal and what is left of today for the plan read it too). The feeding dialog
-  says "… (72 h). Feed until 23:00." on that day and a feeding of it needs its time ("Record the time: feeding must stop
-  at 23:00."): the fast is counted from it, and one recorded without a time (by another way in) counts from the end of
-  its day, so the fast reads short, never long. **When feeding must stop** for a handling on day D is one function
+  (`projection.ShareDay.stopped`: Record meal and what is left of today for the plan read it too). The fast is said
+  whatever stops the ration (the water outside the table, no temperature, no protocol: `read.fast_said`), on the board,
+  the monitoring cards' feeding widget ("B-2026-001: Feed until 23:00") and Records by unit and day. The feeding dialog
+  says "… (72 h). Feed until 23:00." on that day and a feeding of it needs its time, the last meal's ("Record the time
+  of the last meal: feeding must stop at 23:00."): a record's time is its last meal's on every day ("Optional: the time
+  of the feeding, or of its last meal: a fast is counted from it."), as the fast is counted from it; a record of four
+  meals timed at its first read a fast longer than it was (review 3, F1). One recorded without a time (by another way
+  in) counts from the end of its day, so the fast reads short, never long. A feeding after the fast began is recorded
+  (a late, real entry must be) and says how short the fast now is: "This feeding is after the fast began (02.12.2026
+  12:00): the fish fast 35.5 h before 04.12.2026, and the rule asks for 36 h." (`fasting.fast_broken`). The last
+  feeding is the latest in real time (`last_fed_of`). **When feeding must stop** for a handling on day D is one function
   (`fasting.start_of_fast`, which the board, the plan rows and the earliest harvest date ask): by hours, the start of D
   less the hours, real ones (when the hours span the night the clocks go forward, a fast of 48 h before D starts at
   23:00 on the evening of D − 3, an hour before the wall clock's start, and that day is fed until 23:00); by degree-days, found **backwards from D**: the day s such that the full days s to D − 1 add up to the

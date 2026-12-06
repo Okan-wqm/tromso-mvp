@@ -85,7 +85,10 @@ class SensitivityTests(ReportRows):
 
     @classmethod
     def describe(cls, row):
-        return f'{row} · {row.get_result_display()}'
+        """e.g. "2026-11-10 · Lab · Other (deltamethrin) · Reduced sensitivity": the other substance named, as a
+        resistance suspicion's is (the logged-fields guard, review 1 of core-fixes-1: it was never logged)."""
+        substance = row.get_substance_display() + (f' ({row.other_substance})' if row.other_substance else '')
+        return f'{row.tested_on.isoformat()} · {row.laboratory} · {substance} · {row.get_result_display()}'
 
 
 class UnitAnswers(ReportRows):

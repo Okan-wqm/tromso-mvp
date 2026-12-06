@@ -168,6 +168,9 @@ class AccessLogTests(TestCase):
 SYSTEM_CALLS = {
     'core/softdelete.py:plan_delete': 'the delete plan reaches every record its links reach; what the person may not '
                                       'see is counted, never named, and a delete that reaches it is refused to them',
+    'core/softdelete.py:restore': 'the links the delete kept (DetachedLink): their records are found whoever restores, '
+                                  'and a restore that would change one the person may not see is refused to them, '
+                                  'never named',
     'experiments/read.py:booked': 'the booking check: a booking holds its tank whoever may read it, and is said with '
                                   'its days only',
     'experiments/read.py:cards': 'the oversee card, which says only the trial, its lead, its approval, its days and '

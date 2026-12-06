@@ -12,7 +12,7 @@ from django.test import override_settings
 from django.urls import reverse
 
 from core import access, navigation
-from core.audit import message
+from core.audit import message, private
 from core.models import AuditLog
 from core.softdelete import plan_delete, restore
 from farm.tests.helpers import make_species, role
@@ -153,6 +153,7 @@ class DocumentRoundTripTests(DocumentTestCase):
             'Issue': ['2', None], 'Pages': ['3', None], 'DOI': ['10.1000/a', None], 'Web address': ['https://a.no', None],
             'Abstract': ['x', None], 'Language': [message('English'), None], 'Topics': [[message('Health')], None],
             'Species': ['Atlantic salmon (SAL)', None], 'PDF file': ['article.pdf', None],
+            'Stored file': [private(file_name), None],
             'Text': [message('Text found'), None], 'Number of pages': ['1', None],
         })
 
@@ -409,11 +410,27 @@ class ActivityLogTests(DocumentTestCase):
         self.assertEqual(created.changes, {
             'Title': [None, 'Carbon dioxide and the growth of Atlantic salmon'], 'Authors': [None, 'Olsen, Bjørn'],
             'Topics': [None, [message('Health')]], 'PDF file': [None, 'olsen.pdf'],
+            'Stored file': [None, private(document.file.name)],
             'Text': [None, message('Text found')], 'Number of pages': [None, '1'],
         })
         self.assertNotIn('secret', str(list(AuditLog.objects.values_list('changes', flat=True))))
         history = self.client.get(reverse('knowledge:document_edit', args=[document.pk])).context['history']
         self.assertEqual(list(history), [created])
+
+    def test_a_file_replaced_by_another_of_the_same_name_and_pages_writes_an_entry(self):
+        # Found by the guard core.tests_logged_fields (2-G8's class): the file is a column the form saves, but the log
+        # showed it by its name, its text and its pages only, so another PDF of the same name and pages put in its
+        # place stepped the version with no entry. Where each upload is stored is kept as a private value
+        # (core.audit.private): a replacement is a change, and neither the name nor its digest is shown.
+        self.create(file=upload(make_pdf('First version'), name='olsen.pdf'))
+        document = Document.objects.get()
+        first = document.file.name
+        self.edit(document, file=upload(make_pdf('Other version'), name='olsen.pdf'))
+        document.refresh_from_db()
+        self.assertNotEqual(document.file.name, first)
+        self.assertEqual((document.file_name, document.page_count, document.version), ('olsen.pdf', 1, 2))
+        entry = AuditLog.objects.get(action='update')
+        self.assertEqual(entry.changes, {'Stored file': [private(first), private(document.file.name)]})
 
 
 class AccessTests(DocumentTestCase):

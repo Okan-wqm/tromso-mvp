@@ -91,8 +91,14 @@ class TeamList(RowList):
 
     @classmethod
     def describe(cls, row):
-        """e.g. "Kari Nord (Lead)", in English like every log row."""
-        return f'{person_name(row.user)} ({row.get_role_display()})'
+        """e.g. "Kari Nord (Lead)", in English like every log row, with the moments the person is in the team when they
+        are given: they decide who reads a confidential experiment, and until when (review 1 of core-fixes-1, M2: a
+        change of them alone wrote no entry). "Ola Berg (Student, 2026-12-01 09:00+00:00 to 2027-03-31 22:00+00:00)"."""
+        start, end = (moment.isoformat(sep=' ', timespec='minutes') if moment else None
+                      for moment in (row.valid_from, row.valid_until))
+        days = (f', {start} to {end}' if start and end else f', from {start}' if start
+                else f', until {end}' if end else '')
+        return f'{person_name(row.user)} ({row.get_role_display()}{days})'
 
     @classmethod
     def allowed(cls, request, experiment):

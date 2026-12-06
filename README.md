@@ -63,6 +63,14 @@ delete is a soft delete. Differences from the source:
   for a site only through it (F-212). Without units, its production departments, systems and equipment are deleted
   with it and come back with it when it is restored (see the delete plan); the other dependants join the delete plan
   as their tabs arrive. Its health events stay with it, out of sight, and come back with it.
+- **A Closed site takes no fish** (behaviour catalogue 2-G11): a site whose units have stock records is set Closed
+  instead of deleted, so Closed says the locality is done. Its units are not offered for a stocking, a move from
+  another site or a planned transport (`farm.models.stock.TAKES_FISH`, `takes_fish`: the forms' lists and the pages'
+  buttons), and the one stock write path refuses every line that brings fish into one from anywhere but its own site,
+  a stocking or a transfer or grading from another site, with the reason ("T-01 is on Bergen, which is closed, so it
+  cannot take fish: set the site’s status to Active first."). The fish already there may still be moved and graded
+  between its own units while it winds down (`arrivals_from`, the move dialog's `destinations`), leave it, die or be
+  harvested. No experiment's tank or loop on it is booked or offered (`experiments.services.closed_site_refusal`).
 - **Every site has its time zone** (Basic info), the clock its feeding days, shifts, punches and plans are read on
   (`farm.models.site.zone_of`). An empty zone once ran a Norwegian site's day on the server's UTC, an hour or two off,
   unseen. Now the form asks for one, offering the company's first; a site made without one (a seed, a test) is given the
@@ -153,6 +161,15 @@ Differences from the source:
   code but the model names a type of system or looks a system up by its type.
 - Deleting a site deletes its systems, a system the systems nested under it, and a production department
   leaves its systems without one, all through the delete plan.
+- **A system whose units hold fish is not deleted** (behaviour catalogue 2-G9), nor one with a loop nested in it whose
+  units do: its delete takes its units out of it, and its loop point and probes, whose water a unit without a sample of
+  its own reads, out of sight. The confirmation says "Units in it hold fish: move or harvest them first, or take those
+  units out of the system." without naming or counting them (a unit of a confidential experiment is not told about).
+  An empty unit is taken out of it, and **the restore of that delete puts it back in it** (the delete keeps the link,
+  `core.models.DetachedLink`), logged on the unit; a unit changed since (put into another loop, deleted, moved to
+  another site, or one a medicine withdrawal would change) stays as it is, and the restore says so (see Restoring).
+  A restore that would put back a unit the person may not see (a sealed experiment's) is refused to them, unnamed,
+  and the link is kept for someone who sees it.
 
 ### Facility › Equipment (`/equipment/`)
 
@@ -272,9 +289,13 @@ Differences from the source:
   intensive species (TNK-09, TNK-11); see the bounds table in the bug document.
 - The system is checked on every save, against the department's site and, when the system has one, its
   production department; a system cannot move to another production department while units of another
-  are in it; deleting a system takes its units out of it, logged.
+  are in it; deleting a system takes its units out of it, logged, never while one holds fish, and its restore
+  puts them back (Facility › Systems).
 - Water type is required and has no default (the source defaulted to saltwater in one place and
   freshwater in another).
+- The activity log compares every column the form saves (`farm.resources.tank.logged_fields`, from the form's own
+  list, the water origin with them) but the stated volume, which the volume shows, and the volumes and max biomass
+  the database works out.
 - The water origin is optional (cross review F3, farm 0041, `chk_tanks_water_origin`): sea water or diluted sea water,
   or fresh water with salt added (NaCl, for smolt or against disease). Fresh water with sea water or a sea-salt mix
   added is diluted sea water, and the help texts of the unit and the calculator say so (its magnesium, calcium and
@@ -4537,6 +4558,13 @@ bound to anyone (`core.sealing.Viewing`; `core/tests_boot.py` starts the server 
 person's Reach, read once a request (forgotten after a write that changes a grant, a team, an audience or a role): a
 person from whom no work is hidden reads with no seal in the statement, a holder of Oversee reads the farm facts with
 none, and anyone else's statement carries the hidden experiments' ids written in (`core.sealing.Sealed`, `HiddenWork`).
+What the seal writes into a statement when it is compiled (a sealed model's hidden rows, `HiddenRows`; the rows about
+a hidden record, `core.audit.HiddenEntries` and `core.versions.HiddenVersions`) is each a statement of its own
+(`core.sealing.apart`), never resolved against the query it goes into: resolved into the activity log read inside the
+users' query (each person's last password set), Django renamed the seal's own subqueries' tables for the outer query
+and the Users list failed for a reader from whom an experiment is hidden ("missing FROM-clause entry for table W1",
+run 47282840959). `core/tests_sealed_subqueries.py` reads every sealed model as a subquery, one and two levels deep,
+inside an unsealed and a sealed query, for such a reader.
 
 **Raw data** (owner 2026-11-24): the platform keeps the fish's welfare, collects clean data and keeps it confidential;
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
@@ -5005,8 +5033,10 @@ Deleting a species keeps the documents' and entries' links to it, out of sight, 
 deletes, restored from the admin.
 
 **The activity log** records a document's metadata as for every tab, its file by its own name (never the
-storage's), and what reading the text gave (Text, Number of pages): **never the text itself**. An entry's log
-has its fields and its review (Status, Reviewed by, Reviewed at). **The database viewer** (section Knowledge)
+storage's), where each upload is stored as a private value (Stored file, `core.audit.private`: another PDF of the
+same name and pages put in its place is a change the log shows; neither the stored name nor its digest is shown),
+and what reading the text gave (Text, Number of pages): **never the text itself**. An entry's log has its fields
+and its review (Status, Reviewed by, Reviewed at). **The database viewer** (section Knowledge)
 shows the extracted text and the search vectors as it shows any long text: cut to 80 characters in the grid, at
 most 5,000 on click, whole only in the CSV export.
 
@@ -7877,7 +7907,15 @@ server error.
 moment, so a restore brings back the record and what that delete took along (a site's production departments,
 systems and equipment, a draft experiment's design, a recurring task's planned tasks: F-029, F-067), parents first,
 each checked like a new one, all of it or nothing, one activity-log row each. A record deleted on its own before
-stays deleted, and a link the delete cleared (`SET_NULL`) stays cleared: what it pointed at is not kept (F-036). The
+stays deleted, and a link the delete cleared (`SET_NULL`) stays cleared: what it pointed at is not kept (F-036), but
+for the links their model names (`AuditedModel.relinked_on_restore`; today a unit's system, behaviour catalogue 2-G9).
+The delete keeps those (`core.models.DetachedLink`: the record, the link, what it pointed at, the delete's moment) and
+the restore of that delete puts each back, logged on the record as the clearing was, and removes the row. What happened
+to the record since is kept, never undone: one deleted since, given another value since, or refused by its model's rules
+now (`clean`, `relink_refusals`: a unit moved to another site, a medicine withdrawal its loop would change) stays as it
+is, and `restore` returns why, in the reader's language, which the admin's action shows as a warning. The restore reads
+those records as the system (its own bookkeeping), and one would change a record the person may not see is refused to
+them with the delete's sentence (`reaches_hidden`, never which, never how many), the link kept. The
 record is locked, so two restores take turns, and a code taken by a record committed meanwhile is refused with its
 reason, not a server error (F-003). The records a delete takes along were read for the plan, not locked, so it
 writes only their deletion's columns, counting the version up in the database (`AuditedModel.mark_deleted`,
@@ -8034,7 +8072,14 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
    (Setup for structure and reference lists, Operations for daily records) and group, with the read
    permission. The role matrix and the page heading take their grouping from it.
 5. Tests that create, read, edit and delete through the pages and check the stored rows, the
-   validation and link rules, the delete plan, the activity-log rows and the permissions.
+   validation and link rules, the delete plan, the activity-log rows and the permissions. **What the log compares**
+   (`Resource.snapshot`) is every column the form saves: the default derives it from the form, and a tab that
+   writes its own says it by rule, never by a hand list that a new field can miss (behaviour catalogue 2-G8: a
+   unit's water origin was left out). `core/tests_logged_fields.py` changes each column a tab's form saves, alone, on
+   a record of the test world and requires the tab's log to show it; a field the form draws but does not save as a
+   column says there what becomes of it. A row list (`RowList`) is held the same way: each column its row form saves
+   must change the row's log line (`describe`), as a team member's days, which decide who reads a confidential
+   experiment, once did not. HR's service-written tabs log through their services and are outside it.
 6. The bugs found in the source in `docs/aquaculture-platform-bugs.md`.
 7. **The data map**: a tab's table comes from the code; run `manage.py data_map` and commit
    `docs/data-map.md` and `.json`. Whatever the tab's form leaves out of the model is said in `<app>/screens.py`

@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 from django.test import SimpleTestCase
 
 from farm.feeding.read import LastFed, fed_moment
-from farm.handling.fasting import Requirement, complete_on, fasted, hours_since, start_of_fast
+from farm.handling.fasting import DAY, Fast, Requirement, complete_on, fasted, hours_since, start_of_fast
 
 OSLO, LOS_ANGELES = 'Europe/Oslo', 'America/Los_Angeles'
 
@@ -113,3 +113,48 @@ class FeedingTimedInAClockChangeTests(SimpleTestCase):
         self.assertEqual(hours_since(unit_in(OSLO), date(2027, 3, 30), moment), Decimal('44.5'))
         self.assertEqual(self.moment(date(2027, 3, 14), 2, 30, LOS_ANGELES).astimezone(UTC),
                          datetime(2027, 3, 14, 10, 30, tzinfo=UTC))
+
+
+def fast_before(day, zone, hours, kind='harvest'):
+    """The Fast a plan of `kind` on `day` asks under a rule of `hours`, on a unit whose site reads `zone`."""
+    unit, requirement = unit_in(zone), Requirement(None, hours, None)
+    return Fast(SimpleNamespace(unit=unit, date=day, kind=kind), requirement, start_of_fast(unit, day, requirement))
+
+
+class FirstFastingDayTests(SimpleTestCase):
+    """The first day of a fast that starts inside it is fed until the fast's start (the owner's decision of 2026-12-06,
+    behaviour catalogue 6-G8), and its share of the day's ration is the real hours before that moment over the day's
+    real hours (the code keeps no meal times), across the clock changes too; a fast that starts at the start of a day
+    covers it whole. farm/tests/test_fast_first_day.py: the same on the pages."""
+
+    def test_the_share_of_the_first_day_is_its_real_hours_before_the_fast(self):
+        cases = [
+            # (zone, handling day, rule h, first day, the start on the site's clock, the share of the first day)
+            (OSLO, date(2027, 3, 29), 72, date(2027, 3, 25), time(23), Decimal(23) / 24),     # 72 h at 23:00
+            (OSLO, date(2027, 3, 30), 36, date(2027, 3, 28), time(12), Decimal(11) / 23),     # the 23 h spring day
+            (OSLO, date(2027, 11, 2), 36, date(2027, 10, 31), time(12), Decimal(13) / 25),    # the 25 h autumn day
+            (OSLO, date(2027, 6, 3), 36, date(2027, 6, 1), time(12), Decimal(1) / 2),         # a day of 24 h
+            (LOS_ANGELES, date(2027, 3, 15), 36, date(2027, 3, 13), time(11), Decimal(11) / 24),
+        ]
+        for zone, day, hours, first, starts, share in cases:
+            with self.subTest(zone=zone, day=day, hours=hours):
+                fast = fast_before(day, zone, hours)
+                until = datetime.combine(first, starts, tzinfo=ZoneInfo(zone))
+                self.assertEqual((fast.first_day, fast.feeds_until(first)), (first, until))
+                self.assertEqual(fast.fed_share(first), share)
+                self.assertTrue(fast.covers(first))
+                # the day after it fasts whole; the day before it is not touched
+                self.assertEqual((fast.feeds_until(first + DAY), fast.fed_share(first + DAY)), (None, 0))
+                self.assertEqual(fast.fed_share(first - DAY), 1)
+
+    def test_a_fast_that_starts_at_the_start_of_a_day_covers_it_whole(self):
+        fast = fast_before(date(2027, 6, 3), OSLO, 48)
+        self.assertEqual((fast.first_day, fast.feeds_until(date(2027, 6, 1)), fast.fed_share(date(2027, 6, 1))),
+                         (date(2027, 6, 1), None, 0))
+
+    def test_the_first_days_words_say_until_when(self):
+        fast = fast_before(date(2027, 3, 29), OSLO, 72)
+        said = 'Fasting before the harvest of 29.03.2027: from 25.03.2027 23:00 (72 h).'
+        self.assertEqual(fast.why(), said)
+        self.assertEqual(fast.why(date(2027, 3, 25)), f'{said} Feed until 23:00.')
+        self.assertEqual(fast.why(date(2027, 3, 26)), said)

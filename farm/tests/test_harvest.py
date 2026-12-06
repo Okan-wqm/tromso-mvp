@@ -1002,8 +1002,8 @@ class OsloSpringTests(FrozenClock, PurgingBase):
     """The earliest harvest and the fast before a plan on a site in Oslo across the night the clocks go forward (28.03.2027,
     02:00 → 03:00), at 13:00 there on 25.03.2027, with a 72 h purge: 72 real hours before the start of 29.03 is 23:00 on
     25.03 (core.elapsed; behaviour catalogue 6-B1). Review 2 of core-fixes-2, M1: the dialog said "Earliest 29.03 …
-    feeding must stop by 24.03" for fish fed on the 25th; L4: the meal board and the stop across the change. The whole
-    first fasting day is the rule as it stands (the owner is asked whether a fast that starts at 23:00 makes it one)."""
+    feeding must stop by 24.03" for fish fed on the 25th; L4: the fast's first day and the stop across the change. The
+    first day is fed until 23:00, with the feedings' times (the owner's decision of 2026-12-06, 6-G8)."""
     NOW = datetime(2027, 3, 25, 12, 0, tzinfo=UTC)
 
     def setUp(self):
@@ -1036,20 +1036,25 @@ class OsloSpringTests(FrozenClock, PurgingBase):
         self.assertEqual(found.text(), 'Earliest suitable harvest date: 28.03.2027. '
                                        'Purging decides: feeding must stop by 24.03.2027.')
 
-    def test_the_meal_board_and_the_stop_say_the_same_start_across_the_change(self):
+    def test_the_first_day_is_fed_until_23_00_and_the_stop_says_the_same_moment(self):
         item = HandlingPlanItem.objects.create(kind='harvest', date=date(2027, 3, 29), unit=self.t1, batch=self.batch,
                                                facility=self.facility)
         fast = fasting.fast_of(item)
         self.assertEqual(fast.starts_at.astimezone(UTC), datetime(2027, 3, 25, 22, 0, tzinfo=UTC))
-        self.assertEqual(fast.first_day, date(2027, 3, 25))      # the whole day (the rule as it stands)
         said = 'Fasting before the harvest of 29.03.2027: from 25.03.2027 23:00 (72 h).'
-        self.assertEqual(fasting.fasting_on(self.t1, date(2027, 3, 25)), said)
+        # 25.03 is the fast's first day, fed until 23:00; 26.03 on, whole fasting days; 24.03 not touched
+        self.assertEqual(fasting.fasting_on(self.t1, date(2027, 3, 25)), f'{said} Feed until 23:00.')
+        self.assertEqual(fasting.fasting_on(self.t1, date(2027, 3, 26)), said)
         self.assertIsNone(fasting.fasting_on(self.t1, date(2027, 3, 24)))
         self.assertEqual(sorted(day for _unit, day in fasting.fasts([self.t1], date(2027, 3, 20), date(2027, 3, 31))),
                          [date(2027, 3, 25) + timedelta(days=n) for n in range(5)])
-        board = self.client.get(reverse('farm:feeding_record', args=[self.t1.pk]))
-        self.assertContains(board, said)
-        self.assertContains(board, 'A feeding can still be recorded.')
+        dialog = self.client.get(self.url(), headers={'X-Modal': '1'})
+        self.assertContains(dialog, f'{said} Feed until 23:00. A feeding can still be recorded.')
+        # A feeding of that day needs its time: the fast is counted from it.
+        refused = self.client.post(self.url(), self.data(date=self.today.isoformat(), time=''), headers={'X-Modal': '1'})
+        self.assertEqual(refused.context['form'].errors['time'], ['Record the time: feeding must stop at 23:00.'])
+        self.assertEqual(self.client.post(self.url(), self.data(date=self.today.isoformat(), time='08:30'),
+                                          headers={'X-Modal': '1'}).status_code, 204)
         # The fish fed this morning: the harvest dialog's stop is the moment the plan's fast starts.
         self.fed(0, at=clock(9, 0))
         found = self.earliest()

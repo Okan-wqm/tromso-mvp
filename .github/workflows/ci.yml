@@ -26,9 +26,9 @@
 #   go-live-stack  by hand only, with the input `stack`: the production stack of deploy/compose.yml
 #             (.github/workflows/go-live-stack.yml, which is also dispatched on its own once it is on main)
 #   midnight  nightly, and by hand with the input `midnight`: the suite (or the labels) with a midnight inside every
-#             test, UTC's and the company's (TEST_MIDNIGHT), in the same shards; `midnight-result`, one job per
-#             midnight ("The whole suite with a midnight inside every test (utc)", "(company)"), green only when
-#             every shard of that midnight is and they add up to the whole suite
+#             test, UTC's and the company's (TEST_MIDNIGHT), in the same shards, at most 4 of those 14 jobs at once;
+#             `midnight-result`, one job per midnight ("The whole suite with a midnight inside every test (utc)",
+#             "(company)"), green only when every midnight shard passed and that midnight's add up to the whole suite
 # No secret is used: the database passwords are throwaway values that live only inside a job, and the layer cache is
 # GitHub's own (the job's token, nothing configured).
 name: CI
@@ -84,8 +84,8 @@ env:
   # updates). Seven, as more would hardly finish sooner: one module (alarms.tests.test_open_alarms, a TransactionTestCase
   # test of 585 to 946 s by the runner) takes a shard's whole time on its own, and the rest of the suite's 5.2 worker-
   # hours fills the other six to about 730 s of tests each (config/test_times.json, CI runs 47520067726 and
-  # 47530583323). A nightly runs three times as many at once (the suite and its two midnights), against the account's
-  # limit of concurrent jobs, which other projects' runs share.
+  # 47530583323). A nightly adds its two midnights' shards, at most 4 at once (the midnight job's max-parallel), against
+  # the account's limit of concurrent jobs, which other projects' runs share.
   SHARDS: "7"
 
 jobs:
@@ -175,9 +175,8 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
-      # The database server is the one scripts/test.sh starts (the pinned TimescaleDB 2.32.1 image, data in memory, the
-      # job scheduler off, fsync off): a GitHub service container cannot be given those server options, and the
-      # parallel run needs the scheduler off (README, Tests).
+      # The database server is the one scripts/test.sh starts, as for the shards: the checks ask it only for its version
+      # and the migrations applied (in-container.sh), and run no test.
       - name: Project checks (CHECKS=1 SUITE=0 scripts/test.sh)
         env:
           CHECKS: "1"
@@ -325,8 +324,11 @@ jobs:
           LABELS: ${{ inputs.labels }}
         run: |
           npm run test:pages 2>&1 | tee "$RUNNER_TEMP/pages.tap"
-          if [[ -z "$LABELS" ]] && grep -qE '^# skipped [1-9]' "$RUNNER_TEMP/pages.tap"; then
-            echo "::error::a page test was skipped in a whole-suite run: a shard's pages are missing"
+          # fails closed: the report must say that tests ran and that none was skipped, so a report that no longer
+          # prints the summary (another reporter, a new Node) fails here instead of letting a skip through
+          if [[ -z "$LABELS" ]] && ! { grep -qE '^# tests [1-9][0-9]*$' "$RUNNER_TEMP/pages.tap" \
+                && grep -qx '# skipped 0' "$RUNNER_TEMP/pages.tap"; }; then
+            echo "::error::a whole-suite run must report its page tests run and none skipped (# tests N, # skipped 0): a shard's pages are missing, or the report changed"
             exit 1
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -383,15 +385,20 @@ jobs:
   # a real midnight falls inside it (CI run 46321573773). In the nightly only, and by hand with the input `midnight`:
   # its two midnights are about 2.7 runner-hours a run, and on every push and dispatch they kept other branches' runs
   # waiting for the account's concurrent jobs (REVIEW-1 T1-5); what it finds is test hygiene, which a night finds within
-  # a day. Each midnight runs in the suite's shards; the image comes from the checks job's layer cache.
+  # a day. Each midnight runs in the suite's shards, at most 4 of its 14 jobs at once (max-parallel): all at once, the
+  # nightly held 26 jobs against the account's limit of concurrent jobs, other projects' CI and a push to main waited
+  # behind them, and the suite's own shards with them (REVIEW-1 M1, CI run 47535274555); this way it holds about 16.
+  # A shard holding the walks of every route may land on a slow runner with the midnight's crawl on top: 60 minutes.
+  # The image comes from the checks job's layer cache.
   midnight:
     name: Midnight suite (${{ matrix.midnight }}, shard ${{ matrix.shard }} of ${{ needs.plan.outputs.of }})
     needs: plan
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.midnight)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         midnight: [utc, company]
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
@@ -450,8 +457,11 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # One result per midnight, by the names the unsharded jobs had: green only when every shard of that midnight passed
-  # and their records add up to the whole suite (or the labels), each test once.
+  # One result per midnight, by the names the unsharded jobs had: green only when the plan and the midnight jobs passed
+  # (GitHub's result of the whole matrix, both midnights: a red shard of one turns both results red, its own job named
+  # after its midnight; the gate the landing check has for the suite, so an artifact of an earlier attempt can never
+  # stand for a shard that failed now, REVIEW-1 L5) and the records of that midnight's shards add up to the whole suite
+  # (or the labels), each test once.
   midnight-result:
     name: The whole suite with a midnight inside every test (${{ matrix.midnight }})
     needs: [plan, midnight]
@@ -463,23 +473,27 @@ jobs:
       matrix:
         midnight: [utc, company]
     steps:
-      - name: The plan passed
+      - name: The plan and the midnight shards passed
         env:
-          PLAN: ${{ needs.plan.result }}
+          GOT: plan=${{ needs.plan.result }} midnight=${{ needs.midnight.result }}
         run: |
-          if [[ "$PLAN" != success ]]; then echo "::error::the plan ended $PLAN"; exit 1; fi
+          echo "$GOT"
+          if [[ "$GOT" != "plan=success midnight=success" ]]; then echo "::error::not every part passed: $GOT"; exit 1; fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: always()
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: always()
         continue-on-error: true   # a shard with no record is the next step's to name
         with:
           pattern: midnight-${{ matrix.midnight }}-*
           path: ${{ runner.temp }}/shards
       - name: Every shard passed, and they add up to the whole suite (config/test_shards.py verify)
+        if: always()
         env:
           OF: ${{ needs.plan.outputs.of }}
-        run: python3 -I config/test_shards.py verify "$RUNNER_TEMP/shards" "$OF"
+        run: python3 -I config/test_shards.py verify "$RUNNER_TEMP/shards" "${OF:-0}"
 
   frontend:
     name: Browser code (tsc build and TypeScript tests)

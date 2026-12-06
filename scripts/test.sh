@@ -9,6 +9,8 @@
 #   CHECKS=1 SUITE=0 scripts/test.sh                  the project checks only, no tests (CI on a pull request)
 #   TEST_CLOCK=2026-11-10T23:30:00+00:00 scripts/test.sh hr   the run's clock starts at that moment (core/testing.py)
 #   TEST_MIDNIGHT=utc scripts/test.sh farm            a midnight (utc or company) between each test's set-up and body
+#   TEST_SHARD=3/8 scripts/test.sh                    only shard 3 of 8 of the suite, as CI runs it (config/test_shards.py)
+#   TEST_RECORD=.build/test-record scripts/test.sh    write down the tests run and each class's seconds there (CI does)
 #
 # Deprecation warnings and naive datetimes are errors (scripts/testrunner/in-container.sh, config/test_runner.py).
 # Each run starts its own database server (the development database's image, TimescaleDB 2.32.1, pinned below) in a
@@ -85,6 +87,7 @@ status=0
 docker run --rm --name "$TESTS" --network "$NET" -v "$REPO:/app" -w /app \
   -e DB_HOST="$DB" -e DB_PORT=5432 -e DB_NAME=balik -e DB_USER=balik -e DB_PASSWORD="$DB_PASSWORD" \
   -e DB_TEST_NAME=test_balik -e CHECKS="$CHECKS" -e SUITE="$SUITE" -e TEST_CLOCK="${TEST_CLOCK:-}" -e TEST_MIDNIGHT="${TEST_MIDNIGHT:-}" \
+  -e TEST_SHARD="${TEST_SHARD:-}" -e TEST_RECORD="${TEST_RECORD:-}" \
   "$IMAGE" sh scripts/testrunner/in-container.sh "${parallel[@]}" "$@" &
 wait $! || status=$?
 echo "scripts/test.sh: workers $WORKERS, checks $CHECKS, suite $SUITE, $(( $(date +%s) - start )) s, exit $status"

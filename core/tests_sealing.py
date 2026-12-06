@@ -427,12 +427,19 @@ class SealedModelReadSiteTests(SimpleTestCase):
 # ---- joins into a sealed relation (feed-plan REVIEW-4, §4) -------------------------------------------------------------
 def sealed_relation_names():
     """The lookup names a query follows from a record into the rows of a model whose seal filters them: a reverse foreign
-    key (a weight source's `weighings`, a protocol's `assignments`) or a many-to-many (a treatment's `units`). A join
-    through one passes no manager, so it reads the rows hidden from the person too."""
+    key (a weight source's `weighings`, a protocol's `assignments`), a reverse one-to-one (an operation's
+    `harvest_record`) or a many-to-many (a treatment's `units`). A join through one passes no manager, so it reads the
+    rows hidden from the person too. A reverse one-to-one whose name is also a forward link's (an event's `alarm`, the
+    name of a notification's link to its alarm) is left out: by name, every use of the forward link would be found."""
+    forward = {field.name for model in apps.get_models() for field in model._meta.get_fields()
+               if field.is_relation and field.concrete}
     names = set()
     for model in apps.get_models():
         for relation in model._meta.get_fields():
-            if relation.is_relation and (relation.one_to_many or relation.many_to_many) and relation.related_model:
+            if not (relation.is_relation and relation.related_model):
+                continue
+            reverse_one = relation.one_to_one and relation.auto_created and not relation.concrete
+            if relation.one_to_many or relation.many_to_many or reverse_one and relation.name not in forward:
                 seal = sealing.seal_of(relation.related_model)
                 if seal is not None and seal.filters:
                     names.add(relation.name)
@@ -497,6 +504,9 @@ SEALED_JOINS = {
              f'an alarm\'s delivery attempts: {SAME_SEAL}'),
     **_joins('alarms/read.py:listing', ('acknowledgements', 'escalations__level', 'notifications'),
              f'an alarm\'s acknowledgements, notifications and escalations: {SAME_SEAL}'),
+    **_joins('alarms/models.py:<module>', ('open_entry__isnull',), f'an alarm\'s row in alarm_open (OPEN): {SAME_SEAL}'),
+    **_joins('alarms/read.py:_in_force', ('end__ended_at__lte',), f'a shelve\'s end: {SAME_SEAL}'),
+    **_joins('alarms/sources.py:sensor_events', ('unmirrored__isnull',), f'an event\'s unmirrored mark: {SAME_SEAL}'),
     **_joins('core/people.py:who_can', ('groups__permissions__in',), ROLES),
     **_joins('experiments/preflight.py:report', ('placements__is_deleted',),
              'the preflight report, the platform admin\'s checks before go-live, run as the system'),
@@ -525,8 +535,10 @@ SEALED_JOINS = {
     **_joins('reports/compute/lice.py:scope', ('plan_items__in', 'treatments__in', 'units__production_department__site'),
              REPORT),
     **_joins('reports/compute/lice.py:week_treatments', ('units__production_department__site',), REPORT),
-    **_joins('reports/compute/slaughter.py:scope', ('plan_items__date__gte', 'plan_items__date__lte',
-                                                    'plan_items__facility', 'plan_items__kind'), REPORT),
+    **_joins('reports/compute/slaughter.py:scope', ('harvest_record__facility', 'plan_items__date__gte',
+                                                    'plan_items__date__lte', 'plan_items__facility', 'plan_items__kind'),
+             REPORT),
+    **_joins('reports/compute/slaughter.py:_harvests_of', ('harvest_record__facility',), REPORT),
     **_joins('reports/compute/stock.py:scope_rows', ('batches__in', 'movements__batch_id__in'), REPORT),
 }
 

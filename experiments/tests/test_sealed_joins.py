@@ -36,11 +36,12 @@ FIXED = {('farm.WeightSource', 'weighings'), ('farm.Equipment', 'system_links'),
 
 
 def relations_into_sealed_models():
-    """[(parent model, relation)] of every reverse foreign key into a model whose seal filters its rows."""
+    """[(parent model, relation)] of every reverse foreign key or one-to-one into a model whose seal filters its rows."""
     found = []
     for model in apps.get_models():
         for relation in model._meta.get_fields():
-            if relation.is_relation and relation.one_to_many and relation.auto_created and relation.related_model:
+            if (relation.is_relation and (relation.one_to_many or relation.one_to_one) and relation.auto_created
+                    and not relation.concrete and relation.related_model):
                 seal = sealing.seal_of(relation.related_model)
                 if seal is not None and seal.filters:
                     found.append((model, relation))

@@ -130,6 +130,10 @@ class Choice:
     view: object = None             # the template every card of the screen is drawn with (VIEW_TEMPLATES)
     chart: str = ''
     zoom: frozenset = frozenset()
+    # the pH window's scales are read for a full-height card too, not only for a template that has the window: the new
+    # look's Big card on the desk draws the window under its chart, as the design's does (templates/monitoring/
+    # _card_big.html; the owner's decision of 2026-12-04)
+    scales: bool = False
 
     @classmethod
     def of(cls, board, params):

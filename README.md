@@ -901,7 +901,7 @@ updated), an optional one says "Could not be read: Tasks" on the frame, where no
 
 **In the new look** (`?ui=next`, see The new look; 2026-11-24). The same page, the same card read (`read.cards`,
 `_ladder`, `water_rungs`), the same templates, fragment, pane and polls (poll.ts's start-up gate, the merge by key, the
-announcer). A fitted card (Small, Big, the pane's, a wall's) is the same markup in both looks, byte for byte (but an empty
+announcer). A fitted card (Small; Big in the pane and on a wall) is the same markup in both looks, byte for byte (but an empty
 unit's Big card, which says more in the new look, the other points' ages, the chart's frame, a stop of the keyboard,
 and a full-height card's region of reasons and the chart's least height: below); a card that
 FLOWS (Simple, every unit's default; Detailed; Operator view; a farm's template without a measure) is the design's card
@@ -981,6 +981,30 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
   old one hollow (a browser test emulates forced colours); the pH lines dashed, a chart that cannot be drawn a dashed
   box with its reason. The sheet judges and counts nothing: it reads the
   server's `in-co2`, `in-nh3`, `is-critical`, `is-old`, `data-fill`, `data-state` and `data-tiles`.
+  - **On the desk it is the design's own Big card** (the owner's decision of 2026-12-04, "the monitoring cards follow
+    the design console's design, Big included"; it supersedes REVIEW-1 item 7 and decisions 10 to 12 for the new look's desk):
+    `templates/monitoring/_card.html` draws `monitoring/_card_big.html` for a full-height card where
+    `monitoring/views.py big_by_design` says so (the new look, not a wall; the pane never asks; the designer's preview of a
+    full-height template draws it too, as the desk does, the template form loading the new look's sheets: REVIEW-1 M4),
+    from the card's own widgets in the design's order (`render.big_parts`): the head (the code large, the name and
+    department, the unit's status, the withdrawal, the water's link, the flip link, the state large in its tone), every
+    reason (the card flows: nothing folds, so no "N more alerts"; inset under the code, its shape first and its words
+    wrapping beside it), the Deffeyes chart first with its words and its switch of the view (on a phone the picture
+    scrolls in its frame and the words stay in sight at the frame's left: REVIEW-1 H1), the pH window at the water's
+    alkalinity with the scale's ends and the water's pH under it (its scales are read for the screen where the design
+    draws it: `resolve.Choice.scales`; a template's own pH window takes that place and says what its widget says when it
+    cannot be drawn, is not shown to the person or could not be read), the values (the template's tiles, each saying in
+    sight where its value came from, how old it is and "old" whenever it is, never only to a screen reader: the
+    coordinator's decision on REVIEW-1 M2; then every other value of the middle point as a tile, four to a line and on
+    past eight, two on a phone; a value a tile already shows is said once in sight, its row the table's for a screen
+    reader: `WaterRow.bound`, `data-bound`), the boxes (what to dose, the other sampling points, the stock and any
+    other widget of a farm's template, each with its name), and the foot. Two cards to a row at 1440 px, three at 1920
+    (the design's least width, 520 px), one on a phone. The chart's words keep the card's size where its labels stand
+    apart (1440 px) and shrink with a narrower chart only (three cards at 1920 px), never under the card's unit, 14 px,
+    whose smallest step is 11.2 px (REVIEW-2 R2-M1); a figure's atoms (an age, an arrival, a batch's code, a weight, a
+    density) never break over lines (`cards atom`). It says what the classic Big card says, text for text, pair for
+    pair and link for link (`test_next_pages`), a withdrawal, a source that could not be read and a person who may
+    not read the water included; a wall of Big cards and the pane keep the fitted card.
   - **Its water** is the design's tiles where the server says they fit: `monitoring/cards/render.py tiled` (the one rule:
     ONE column of at most `WATER_TILES` values, on a full-height card whose template gives the water a place that holds
     the lines of tiles; the water's `tiles` (4 to a line, 2 lines) and `tile_units` (one tile's least width and height)
@@ -6951,7 +6975,7 @@ without a redesign yet, and are redesigned one page at a time.
   files, and its ratchet is one count per class name; the contrast test reads six-digit hex only and does not check chart
   series or text on zone fills (`--text-3` on `--zone-safe` is 4.24 to 4.26:1 in Polarnatt and Nordlys); `.sensor-chart`
   keeps `max-width: 960px`; the Deffeyes chart's text is 6 to 11 px below a 768 px window; a Big card's chart text is 11.2 to
-  14 px, not wall legibility (the wall slice); Safari and iOS, screen readers and a real wall TV were not tested.
+  15 px, its smallest step never under 11.2 px (0.8 of the card's least unit, 14 px), not wall legibility (the wall slice); Safari and iOS, screen readers and a real wall TV were not tested.
 - **Parts.** `static/css/ui.css` is the design system's `components.css` (the `ui-*` classes) with the app's additions
   at its end; the shell's layout is `app.css`.
 - **Tailwind.** A redesigned page may be drawn with Tailwind v4 utilities beside the `ui-*` parts
@@ -8407,6 +8431,7 @@ runs the server:
 | `tsconfig.test.json`, `scripts/mark-esm.mjs` | The TypeScript unit tests' build (`npm test`) |
 | `scripts/test.sh`, `scripts/testrunner/` | The whole suite in Docker, in parallel, on a database server of its own (Tests); `in-container.sh` the checks and the run inside the container, deprecations as errors; `prune.sh` removes the test runner's old image tags |
 | `config/test_runner.py`, `config/tests.py` | The test runner: the parallel suite, fast password hashing, warnings as errors (Tests) |
+| `config/test_shards.py`, `config/test_times.json` | CI's shards of the suite: each test module in one shard by its measured seconds, the record of what a shard ran, the check that the shards add up to the whole suite, the timing file (CI and dependency updates, Shards) |
 | `core/testing.py` | The tests' clock: `FrozenClock` holds `timezone.now()` at a class's `NOW`, so a test dated on fixed days does not read the day it runs on; `reads`, the rows a block read of each table by PostgreSQL's counters and what each statement handed back, so a test of what is cheap counts rows instead of timing the machine (Tests); `delete_confirmed`, a tab's delete posted as its confirmation does |
 | `core/modules.py` | `is_test_module`: the one predicate that tells test code from production, for every reader of the code (rule S, the data map, the layering, clock, date-input, escaping and lean-endpoint guards); production may import it, never `core/testing.py` |
 | `core/confirmed.py` | Whether a record is still the one the person saw (`unchanged`), its sentences (`changed_meanwhile`) and a delete's last step (`as_confirmed`), for crud and the services alike |
@@ -8583,6 +8608,11 @@ no `DB_TEST_NAME`. There is no serial-only group: every test runs in the paralle
   nothing, and the migration tests take minutes each (each migrates the schema back and forth), so a class of them no
   longer keeps one worker busy long after the rest. They still come after every TestCase, as Django orders them, so no
   TestCase meets a database one of them has emptied.
+- **A slow class is handed out in parts**: a class `config/test_times.json` lists under `parts` (one that took longer
+  than 240 s, its set-up included, in CI's records) goes to the workers in that many runs of its tests, each with the
+  class's set-up (a TestCase's tests share nothing but that data, which each test gets afresh anyway): the walks of
+  every route (`experiments.tests.test_confidential.RouteWalkTests`) took more than 2400 s in one worker and held their
+  CI shard long after the rest. The timing file and CI's shards are CI and dependency updates, Shards.
 
 **Measured** (2026-11-07 and 08, commit e8d5162, this development machine: 12 CPUs, 31 GB for Docker, other agents' suites running at the same
 time, so the times move with the load; 2828 tests):
@@ -8787,9 +8817,10 @@ falls inside only the few tests running at that moment, so the class is held by 
 test: `TEST_MIDNIGHT=utc` or `=company scripts/test.sh` (`core.testing.midnight_between`) runs each test's class data
 and set-up just before the next midnight of that clock (crawling at a thousandth of real time, so records made one
 after the other keep their order) and its body just after it, at real speed. CI's `midnight` jobs run the suite (or the
-labels) so, once for UTC's midnight and once for the company's, in the nightly (it counts in its green nights) and
-by hand with the input `midnight` (`gh workflow run ci.yml -f midnight=true`), never on a push or every dispatch: its two
-legs are about 2.7 runner-hours a run (REVIEW-1 T1-5); a test that fails there fails that run. A class with a clock of
+labels) so, once for UTC's midnight and once for the company's, each in the suite's shards (CI and dependency
+updates, Shards), in the nightly (it counts in its green nights) and by hand with the input `midnight`
+(`gh workflow run ci.yml -f midnight=true`), never on a push or every dispatch: its two midnights are about 2.7
+runner-hours a run (REVIEW-1 T1-5); a test that fails there fails that run. A class with a clock of
 its own (FrozenClock, StartedClock, NoMidnightInside, a test's own patch) holds it over this one. What the check found
 that was not a class reading today twice was closed at its
 cause: a row the code judges on the database's clock (the alarm worker's row against `Now()`, a team member's or a
@@ -8827,31 +8858,41 @@ each with both looks and three languages).
 
 ## CI and dependency updates
 
-GitHub Actions (`.github/workflows/ci.yml`) runs five jobs in parallel, `permissions: contents: read`, every action pinned
+GitHub Actions (`.github/workflows/ci.yml`) runs its jobs in parallel, `permissions: contents: read`, every action pinned
 to a full commit with its version beside it. No secret is used: the database passwords are throwaway values that live only
 inside the job. When it runs (the owner's decision, 2026-11-08):
 
-- **A pull request into `main`**: the fast jobs only, minutes each: `frontend`, `rust`, `chemcore`, `security` and `python` as the
-  checks without the suite (`SUITE=0`). A newer push to the pull request cancels the older run.
-- **The whole Python suite** (an hour or more on a hosted runner): on every push to `main`, nightly at 06:30 UTC (after
-  06:00: until the golden-card fix G-03 lands, six subtests of `monitoring.tests.test_golden` fail before 06:00 UTC) and
-  by hand (Actions, CI, Run workflow). These runs carry the other four jobs too and are never cancelled.
+- **A pull request into `main`**: the fast jobs only, minutes each: `plan`, `checks` (the project checks without the
+  suite), `frontend`, `rust`, `chemcore`, `security`, and the landing check `python` ("Django checks"). A newer push to
+  the pull request cancels the older run.
+- **The whole Python suite**, in seven shards (below): on every push to `main`, nightly at 06:30 UTC (after 06:00: until
+  the golden-card fix G-03 lands, six subtests of `monitoring.tests.test_golden` fail before 06:00 UTC) and by hand
+  (Actions, CI, Run workflow, or `F:\dev\balik-notes\tools\ci_run.sh`). These runs carry the other jobs too and are never
+  cancelled.
 
-Artifacts: none on a passing run. The three jobs that build an image (`python`, `rust`, `chemcore`) keep the build's
-record (`docker buildx history export`, for Docker Desktop's Builds view) only when that build failed, for 3 days, as
-`build-record-<job>`; `docker/build-push-action`'s own upload of every build's record is off (`DOCKER_BUILD_RECORD_UPLOAD`),
-as it filled the account's artifact storage. Neither step can fail a job or hide its failure (`continue-on-error`).
+Artifacts: each shard's record and the pages its tests kept (`shard-<n>`, `midnight-<utc|company>-<n>`, a few hundred
+KB each, the Monitoring pages' shard some 20 MB) for one day, for the jobs after it; the page tests' screenshots
+(`island-pages-shots`) for 7 days. The jobs that build an image (`checks`, each shard, `rust`, `chemcore`) keep the
+build's record (`docker buildx history export`, for Docker Desktop's Builds view) only when that build failed, for 3 days,
+as `build-record-<job>`; `docker/build-push-action`'s own upload of every build's record is off
+(`DOCKER_BUILD_RECORD_UPLOAD`), as it filled the account's artifact storage. Neither step can fail a job or hide its
+failure (`continue-on-error`).
 
-The python job is the same job on every event, only `SUITE` differs; its logic is in one place, `scripts/test.sh` and
-`scripts/testrunner/in-container.sh`, which a developer runs the same way. The suite itself is not run on a pull request,
-so run `scripts/test.sh` on the branch before asking for a merge.
+The checks and every shard run the same script a developer runs, `scripts/test.sh` (`scripts/testrunner/in-container.sh`
+inside the container): `CHECKS=1 SUITE=0` for the checks, `TEST_SHARD=<n>/7` for a shard. The suite itself is not run on
+a pull request, so run `scripts/test.sh` on the branch before asking for a merge.
 
 | Job | What it runs | The same on a developer's machine |
 |---|---|---|
-| `python` | the browser build first (`npm ci`, `npm run build`: `check` fails on core.W001 without `static/js`), then `CHECKS=1 scripts/test.sh` (`SUITE=0` on a pull request) with 4 workers, in the test runner's image (`scripts/testrunner/image.sh`, built with its layers cached): `ruff check` (the linter, below); `compile_catalogs` (a fresh checkout has no `.mo`, and core.W002 would fail the check); `manage.py check --fail-level WARNING`; `check --deploy` with production-like settings (DEBUG off, a random key, a host, an SMTP server, a sender and an https public address: Email), and a random digest key, where any issue fails (`DEPLOY_OPEN` in `scripts/testrunner/in-container.sh` is empty since the production settings exist: Starting a production server); `makemigrations --check`; `data_map --check`; `update_catalogs`, then `git diff --exit-code -- locale` (the catalogs were up to date); `compile_catalogs`; then, except on a pull request, the whole suite with warnings as errors | `CHECKS=1 SUITE=0 scripts/test.sh` (the checks only) or `CHECKS=1 scripts/test.sh`, then `git diff -- locale` |
+| `plan` | the inputs checked once (`labels`: letters, digits, `_ . ` and spaces; `pg_image`: a TimescaleDB image pinned by digest) and the shards: `SHARDS` (7), one in a run with labels | none |
+| `checks` | the browser build first (`npm ci`, `npm run build`: `check` fails on core.W001 without `static/js`), then `CHECKS=1 SUITE=0 scripts/test.sh` in the test runner's image (`scripts/testrunner/image.sh`, built with its layers cached; this job alone writes the cache, the others read it): `ruff check` (the linter, below); `compile_catalogs` (a fresh checkout has no `.mo`, and core.W002 would fail the check); `manage.py check --fail-level WARNING`; `check --deploy` with production-like settings (DEBUG off, a random key, a host, an SMTP server, a sender and an https public address: Email), and a random digest key, where any issue fails (`DEPLOY_OPEN` in `scripts/testrunner/in-container.sh` is empty since the production settings exist: Starting a production server); `makemigrations --check`; `data_map --check`; `update_catalogs`, then `git diff --exit-code -- locale` (the catalogs were up to date) | `CHECKS=1 SUITE=0 scripts/test.sh`, then `git diff -- locale` |
+| `suite` | except on a pull request, one job per shard ("Django suite (shard n of 7)"): the browser build, then `TEST_SHARD=<n>/7 TEST_RECORD=.build/test-record scripts/test.sh` with 4 workers on a TimescaleDB server of its own, warnings as errors; with `labels` one shard runs the labels and the tests that keep the pages below. Its record and kept pages go up as `shard-<n>` | `TEST_SHARD=3/7 scripts/test.sh` |
+| `pages` | after every shard passed: the pages the shards' tests kept merged into `.build/` (`config/test_shards.py merge-pages`: a shard missing, or a page kept by two shards, fails), then `npm run test:pages`, the Production, Sensors and Monitoring islands and pages in the runner's Chrome; in a whole-suite run the report must say that page tests ran and none was skipped (`# tests N`, `# skipped 0`: `look-switch.pages.ts` skips when its pages are missing, and a report without the summary fails too) | `scripts/test.sh`, then `npm run test:pages` |
+| `python` | the landing check, "Django checks and the whole suite" ("Django checks" on a pull request): green only when `plan`, `checks`, every shard and `pages` passed (on a pull request: `plan` and `checks`, the rest skipped), and the shards' records add up to the whole suite, each test exactly once (`config/test_shards.py verify`). It runs whatever happened before it, so a red or cancelled part makes it red, never skipped | `config/test_shards.py verify` on a run's downloaded `shard-*` |
+| `midnight`, `midnight-result` | nightly, and by hand with `midnight`: the suite (or the labels) with a midnight inside every test (Tests, Nor the hour it runs at), each midnight in the same shards ("Midnight suite (utc, shard n of 7)"), at most 4 of the 14 jobs at once, 60 minutes each at most; one result per midnight, "The whole suite with a midnight inside every test (utc)" and "(company)", green only when every midnight shard passed (both midnights: one red shard turns both results red, its own job names its midnight) and that midnight's records add up to the whole suite | `TEST_MIDNIGHT=utc TEST_SHARD=3/7 scripts/test.sh` |
 | `frontend` | `npm ci`, `npm run check:css` (the committed `static/css/tw.css` is what `frontend/tailwind.css` and the templates build now), `npm run check:tokens` (the tokens' CSS is what `tokens.json` builds), `npm run check:ds` (the design-system gate and its ratchet), `npm run build` (tsc, `tsconfig.json`, then the Tailwind build), `npm test` (the TypeScript tests, the designer's and the layout's browser tests on the runner's Chrome) | the same four |
 | `rust` | in `sensors-ingest/`, on the toolchain of `rust-toolchain.toml` (1.88.0, the release image's and the crate's `rust-version`): `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked --all-targets` against a TimescaleDB service migrated by Django (`manage.py migrate` in the test runner's image, the server's own packages) and a Mosquitto broker (`REQUIRE_DB=1`: the database and broker tests run, never skip), `cargo deny --locked check` (licences, bans, sources, RustSec advisories), `THIRD_PARTY` equal to what `Cargo.lock` says | `sensors-ingest/tests/run.sh` |
-| `chemcore` | `chemcore/scripts/test.sh` in the `chemcore-tools` stage of `docker/testrunner.Dockerfile` (its layers cached): rustfmt, clippy, `cargo test`, libm the chemistry's only dependency, no WebAssembly, `cargo deny` with advisories, `chemcore/THIRD_PARTY`, `docker/requirements.lock` naming the pins of `requirements.txt`; the built module's handshake with `chemcore/EXPECTED` (core.E001) is the python job's `check`. | the same `docker run` as the script's header |
+| `chemcore` | `chemcore/scripts/test.sh` in the `chemcore-tools` stage of `docker/testrunner.Dockerfile` (its layers cached): rustfmt, clippy, `cargo test`, libm the chemistry's only dependency, no WebAssembly, `cargo deny` with advisories, `chemcore/THIRD_PARTY`, `docker/requirements.lock` naming the pins of `requirements.txt`; the built module's handshake with `chemcore/EXPECTED` (core.E001) is the checks job's `check`. | the same `docker run` as the script's header |
 | `security` | `pip-audit --strict` on `requirements.txt` and the test runner's, and with `--require-hashes` on what the runner image installs (`docker/requirements.lock`) and the chemcore wheel's build tool (`docker/chemcore-build.lock`, maturin); the Python licence gate (`pip-licenses --allow-only`, the licences [`THIRD_PARTY.md`](THIRD_PARTY.md) allows: AGPL, SSPL, BUSL, non-commercial or any unreviewed licence fails); the banned components, MinIO and rodbus, whatever licence a client library carries (a Python or npm package, or an image a compose file or Dockerfile names; the crates are denied in `deny.toml`); `npm audit --omit=dev --audit-level=high` | see below |
 | `go-live-stack` | by hand only (`gh workflow run ci.yml --ref <branch> -f stack=true`, calling `.github/workflows/go-live-stack.yml`, which is also dispatched on its own once it is on `main`): the production stack of `deploy/compose.yml` built and started on a throwaway runner with throwaway secrets and synthetic data (`deploy/ci/stack.sh`): every service healthy, the database roles (`deploy/scripts/check-roles.sh`), HTTPS, headers, hashed static files, sign-in and a crawl of the pages (`deploy/ci/smoke.py`), MQTT over TLS with client certificates, the heartbeat (`deploy/scripts/heartbeat.sh`), green and then red for each real failure made (a failing WAL archiver, a job of the jobs' loop failing, named, and its service unhealthy, a failed, a late and an overlong TimescaleDB job, a dead man missing once required) and green again, the alarm worker as the app role (holding its lock, the stack's own alarms raised, stopped and red, started again with the alarm naming the stretch), the probe days of 60 days without the jobs closed by one run, timed, a backup taken while a writer adds readings (its row counts in its own snapshot) and shipped to a runner folder, a restore into a second installation with every table's row count, the owner's prune and check, a point-in-time restore, a database password rotated (`docs/ops/`). On the production database image (TimescaleDB 2.32.1); `-f pg_image=<that image>` runs the whole suite on it too | none: no local Docker runs of the stack; on a farm's server `docs/ops/install.md`, step 7 |
 
@@ -8884,9 +8925,68 @@ npm audit --omit=dev --audit-level=high
 ```
 
 The workflow is checked with `actionlint` (the `rhysd/actionlint` image runs it with shellcheck:
-`docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12`). The suite takes far longer on GitHub's runners than
-here (4 workers on a small runner; the job allows 150 minutes, the checks alone 30), so `scripts/test.sh` stays the way to
-run it while working.
+`docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12`). `scripts/test.sh` stays the way to run the suite
+while working.
+
+**Shards** (owner's goal, 2026-12-05: the whole suite in about 30 minutes, not 2 hours, with nothing less run). The suite
+ran in one job, 4 workers on a 4-CPU runner, 92 minutes of tests in a run of about 1 h 40 (CI run 47492348477); the
+nightly with its two midnights about 1 h 55 (47362041178). Its tests take 5.2 to 5.8 worker-hours (by the runner), so it
+runs in seven jobs, each on a runner and a TimescaleDB server of its own (`scripts/test.sh`: a service container cannot be
+given the scheduler off, `fsync` off and the data in memory, Tests), each with 4 workers. Seven, as more would hardly
+finish sooner: one module (`alarms.tests.test_open_alarms`, a TransactionTestCase test of 585 to 946 s by the runner)
+takes a shard's whole time on its own, and the rest fills the other six to about 730 s of tests each:
+
+- **Who runs what** (`config/test_shards.py`, read by `config/test_runner.py`): every shard builds the whole suite as a
+  run without labels does, then keeps the tests whose class is defined in one of its modules. `plan` shares the test
+  modules out by their cost in `config/test_times.json` (the seconds of their TestCase classes and of their
+  TransactionTestCase tests, and the longest of each), the heaviest first, each to the shard it would finish soonest on,
+  a shard read as its 4 workers would take it: never less than its seconds over the workers, its longest class, or its
+  TestCases over the workers and then its longest TransactionTestCase test (those run after every TestCase, so a long
+  one starts late: balanced by seconds alone, a shard took 28 minutes against the others' 15). A module the file does not
+  know costs the median, so a new module lands in a shard with nobody listing it. A test's class lives in one module and
+  each module in one shard: no test runs twice or in no shard. Every shard computes the same plan from the same checkout.
+- **The proof, in every run**: each shard writes down the tests it ran (`ids.txt`) and the whole suite's count and digest
+  (`suite.json`); the landing check adds the shards up (`config/test_shards.py verify`): every shard reported and passed,
+  all built the same suite, and their tests are that suite exactly, none twice. `config.tests.ShardTests` holds the plan
+  (each module in exactly one shard for 1 to 16 shards, a new module placed, the same plan in any order, a long
+  TransactionTestCase test given a shard where it starts early), the runner's filter, the parts and the records.
+- **Slow classes in parts**: a class `config/test_times.json` lists under `parts` is handed to the workers in that many
+  runs (Tests, Why the run is shaped so): without it the walks of every route held one shard for 40 minutes.
+- **The timing file** comes from a run's records (each worker writes the seconds of every class it ran, its set-up
+  included): `gh run download <run> -p 'shard-*' -D runs/<run>`, then
+  `python3 config/test_shards.py times "CI run <run>, 6 shards" runs/<run> > config/test_times.json`, and commit it when
+  the shards drift apart (the landing check prints each shard's tests and worker seconds). A stale file only makes the
+  shards uneven; it never loses a test.
+- **Reading the result**: the landing check is the job named "Django checks and the whole suite" (`python`); its
+  conclusion is the run's for the suite, as the single job's was:
+  `gh run view <run> --json jobs --jq '.jobs[] | select(.name == "Django checks and the whole suite") | .conclusion'`.
+  The nightly's midnights: "The whole suite with a midnight inside every test (utc)" and "(company)". A shard's own
+  job ("Django suite (shard 3 of 7)") names its failing tests.
+
+**Measured** (2026-12-05, commit e64ef542, seven shards; a run's wall clock from its creation to its last job):
+
+| Run | Before (one job) | Sharded |
+|---|---|---|
+| The whole suite | 1 h 42 (47492348477; 92 minutes of tests) | 36 minutes (47535233056: shards of 11 to 29 minutes, then 7 minutes of page tests) |
+| With the two midnights | 1 h 53 (47362041178; the UTC midnight alone 1 h 53) | 42 minutes from its start (47535274555: 26 jobs at once, beyond the account's limit, so some shards waited up to 15 minutes for a runner; the midnights done at 34) |
+
+Both passed with the same 7000 tests, each in exactly one shard (the same digest), 5 skipped as in the single job, and
+the page tests the same 659 as the single job's (none skipped). **The runner decides the rest**: GitHub hands out runners
+in Azure and AWS regions, and the same shard took 762 s of tests on one (us-east-1) and 1566 s on another (Azure
+eastus). The slowest shard is the one holding `experiments.tests.test_confidential` (the walks of every route, the most
+sensitive to the runner: 2100 to 5100 worker seconds, 83 % of its shard on the slow one), and a module stays in one
+shard, so more shards would not shorten such a run by more than a few minutes: that module alone takes some 21 minutes
+on a slow runner, then the page tests 7. What would: faster walks, or that module's classes in several shards (the plan
+is by module on purpose, so a module is never split).
+
+What it costs: each shard repeats the start (the image from the layer cache, the database server, the migrations: about
+2 to 3 minutes), so a run takes some 20 runner-minutes more than the single job did, and a run holds up to 12 jobs at once,
+a nightly about 16 (its midnights' 14 shards at most 4 at a time, so that other projects' CI and a push to main are
+not held behind them), against the account's limit of concurrent jobs, which the other projects' runs share: when it is
+reached, jobs wait in the queue, and the wall clock with them (one run waited 46 minutes before its first shard
+started). Two runs of one branch and event never overlap (the workflow's `concurrency` group): the second waits for the
+first. The shards' artifacts live one day: re-running only the landing check or the page tests a day later fails
+("left no record"), so re-run all the jobs then.
 
 **Dependency updates** come from Dependabot (`.github/dependabot.yml`): every Monday for pip (the requirements and the
 test runner's), npm, cargo (`sensors-ingest` grouped, `chemcore` one pull request per crate, its pins exact: a libm move is a re-recorded golden), the GitHub actions and the Dockerfiles' images (`docker/`, `sensors-ingest/`); minor and patch releases

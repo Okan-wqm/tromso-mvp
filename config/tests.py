@@ -1,10 +1,17 @@
+import contextlib
+import io
+import json
+import random
+import tempfile
+import unittest
 import warnings
+from pathlib import Path
 from unittest import mock
 
 from django.test import SimpleTestCase
 from django.utils.deprecation import RemovedAfterNextVersionWarning, RemovedInNextVersionWarning
 
-from config import test_runner
+from config import test_runner, test_shards
 
 NAIVE = ('DateTimeField AttendanceRecord.clock_in received a naive datetime (2026-03-02 06:00:00) while time zone '
          'support is active.')
@@ -128,3 +135,213 @@ class WorkerResultTests(SimpleTestCase):
         result, pickle = self.results('DjangosOwn')
         with self.assertRaises((AttributeError, pickle.PicklingError)):
             pickle.dumps(result.events)
+
+
+class ShardTests(SimpleTestCase):
+    """CI's shards add up to the whole suite: each test module in exactly one shard, a new one in some shard, the same
+    plan whatever the order the modules are found in, and the records read back (config.test_shards; README, CI and
+    dependency updates)."""
+
+    def setUp(self):
+        self.times = test_shards.load_times()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tmp = Path(folder.name)
+
+    @staticmethod
+    def cases_in(modules):
+        """Two tests of one class in each module (a class defined there, as the loader finds it)."""
+        tests = []
+        for module in modules:
+            case = type('Case', (unittest.TestCase,), {'__module__': module, 'test_a': lambda self: None,
+                                                        'test_b': lambda self: None})
+            tests += [case('test_a'), case('test_b')]
+        return tests
+
+    def test_every_module_lands_in_exactly_one_shard_whatever_their_number(self):
+        modules = sorted(self.times) + ['x.tests.test_not_timed_yet', 'y.tests']
+        heaviest = max(test_shards.shard_seconds(cost) for cost in self.times.values())
+        for of in range(1, 17):
+            with self.subTest(of=of):
+                shards, seconds = test_shards.plan(modules, self.times, of)
+                self.assertEqual((len(shards), len(seconds)), (of, of))
+                self.assertEqual(sorted(module for shard in shards for module in shard), modules, 'each module once')
+                self.assertGreaterEqual(max(seconds), heaviest, 'no shard reads shorter than a module it holds')
+
+    def test_a_long_transaction_test_gets_a_shard_where_it_starts_early(self):
+        # CI run 47520067726: balanced by seconds alone, a 946 s TransactionTestCase test waited behind its shard's
+        # TestCases (Django runs them first) and its shard took 28 minutes against the others' 15
+        cost = test_shards.Cost
+        costs = {'a.tests': cost(1000.0, 0.0, 50.0, 0.0), 'b.tests': cost(600.0, 0.0, 50.0, 0.0),
+                 'c.tests': cost(600.0, 0.0, 50.0, 0.0), 'slow.tests': cost(10.0, 900.0, 10.0, 900.0)}
+        shards, seconds = test_shards.plan(costs, costs, 2)
+        self.assertEqual(shards, [['a.tests', 'b.tests', 'c.tests'], ['slow.tests']])
+        self.assertEqual(seconds, [550.0, 902.5])
+        self.assertEqual(test_shards.shard_seconds(cost(610.0, 900.0, 50.0, 900.0)), 1052.5, 'behind 610 s of TestCases')
+
+    def test_a_module_the_timing_file_does_not_know_still_lands_in_a_shard(self):
+        shards, _load = test_shards.plan([*self.times, 'farm.tests.test_brand_new'], self.times, 8)
+        self.assertEqual(sum(shard.count('farm.tests.test_brand_new') for shard in shards), 1)
+
+    def test_the_plan_depends_on_the_modules_not_their_order(self):
+        modules = list(self.times)
+        first = test_shards.plan(modules, self.times, 8)
+        random.Random(7).shuffle(modules)
+        self.assertEqual(test_shards.plan(modules, self.times, 8), first)
+
+    def test_the_shards_of_a_suite_add_up_to_it_each_in_its_order(self):
+        tests = self.cases_in(['a.tests', 'b.tests.test_x', 'c.tests.test_y', 'd.tests', 'e.tests'])
+        for of in (1, 2, 3, 8):
+            with self.subTest(of=of):
+                costs = {'a.tests': test_shards.Cost(50.0, 0.0, 50.0, 0.0)}
+                kept = [test_shards.select(tests, index, of, costs)[0] for index in range(1, of + 1)]
+                self.assertCountEqual([test for shard in kept for test in shard], tests)
+                where = {}
+                for index, shard in enumerate(kept):
+                    self.assertEqual(shard, [test for test in tests if test in shard], "in the suite's order")
+                    for test in shard:
+                        where.setdefault(test_shards.module_of(test), set()).add(index)
+                self.assertEqual({module: len(shards) for module, shards in where.items()},
+                                 dict.fromkeys(where, 1), 'a module wholly in one shard')
+
+    def test_test_shard_is_an_index_and_a_count(self):
+        self.assertEqual(test_shards.parse('3/8'), (3, 8))
+        self.assertIsNone(test_shards.from_environ({}))
+        for wrong in ('0/8', '9/8', '3', 'a/b', '3/8/1'):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                test_shards.parse(wrong)
+
+    def test_the_runner_keeps_its_shard_and_writes_it_down(self):
+        labels = ['config.tests', 'core.test_datamap']
+        with mock.patch.dict('os.environ', {'TEST_SHARD': '', 'TEST_RECORD': ''}):
+            whole = [test.id() for test in test_runner.FastPasswordRunner(verbosity=0).build_suite(labels)]
+        ran = []
+        for index in (1, 2):
+            record = self.tmp / str(index)
+            with mock.patch.dict('os.environ', {'TEST_SHARD': f'{index}/2', 'TEST_RECORD': str(record)}):
+                tests = list(test_runner.FastPasswordRunner(verbosity=0).build_suite(labels))
+            self.assertEqual(len({test_shards.module_of(test) for test in tests}), 1, 'one module each')
+            ids = [test.id() for test in tests]
+            self.assertEqual((record / 'ids.txt').read_text(encoding='utf-8').split(), ids)
+            suite = json.loads((record / 'suite.json').read_text(encoding='utf-8'))
+            self.assertEqual((suite['shard'], suite['kept'], suite['tests']), (f'{index}/2', len(ids), len(whole)))
+            self.assertEqual(suite['digest'], test_shards.digest(whole))
+            ran += ids
+        self.assertCountEqual(ran, whole)
+
+    def test_each_worker_writes_the_seconds_of_what_it_ran(self):
+        self.assertIs(test_runner.TestByTestParallelSuite.run_subsuite, test_runner.run_subsuite_timed)
+        test_shards.record_time(self.tmp, self.cases_in(['a.tests']), 1.5)
+        test_shards.record_time(self.tmp, self.cases_in(['a.tests']), 2.0)
+        self.assertEqual(test_shards.worker_seconds(self.tmp), {'a.tests': 3.5})
+
+    def test_a_subsuite_run_as_a_worker_runs_it_is_written_under_its_own_module(self):
+        # CI run 47512501678: read after the run, the suite held None for each test, and every class was "NoneType"
+        suite = unittest.TestSuite(self.cases_in(['b.tests.test_timed']))
+        with mock.patch.dict('os.environ', {'TEST_RECORD': str(self.tmp)}):
+            index, events = test_runner.run_subsuite_timed((test_runner.SubtestsKeptRunner, 4, suite, False, False))
+        self.assertEqual((index, [event[0] for event in events].count('addSuccess')), (4, 2))
+        [line] = list(test_shards.time_lines(self.tmp))
+        self.assertEqual((line[:3], line[4]), (('b.tests.test_timed', 'Case', 2), 'case'))
+        with self.assertRaises(ValueError):
+            test_shards.record_time(self.tmp, [None, None], 1.0)
+
+    def test_a_slow_class_is_handed_to_the_workers_in_parts(self):
+        slow_class = type('Slow', (unittest.TestCase,), {'__module__': 'c.tests', **{
+            f'test_{name}': lambda self: None for name in 'abcd'}})
+        slow = [slow_class(f'test_{name}') for name in 'abcd']
+        subsuites = [unittest.TestSuite(slow), unittest.TestSuite(self.cases_in(['c.tests.test_quick']))]
+        handed = test_runner.TestByTestParallelSuite.split(subsuites, {'c.tests.Slow': 3})
+        self.assertEqual([len(list(suite)) for suite in handed], [1, 1, 2, 2])
+        self.assertEqual([test for suite in handed[:3] for test in suite], slow, 'in order, each test once')
+        self.assertIs(handed[3], subsuites[1], 'a class not listed stays whole')
+        self.assertEqual(test_shards.parts_of(list(range(5)), 9), [[0], [1], [2], [3], [4]])
+
+    def test_the_timing_file_lists_the_parts_of_classes_slower_than_a_part(self):
+        record = self.tmp / 'record'
+        record.mkdir()
+        lines = [('d.tests', 'Slow', 9, test_shards.PART_SECONDS * 2.5, 'case'),
+                 ('d.tests', 'Quick', 9, 10.0, 'case'),
+                 ('d.tests', 'Lone', 1, test_shards.PART_SECONDS * 3, 'case'),
+                 ('d.tests', 'Migration', 1, test_shards.PART_SECONDS, 'transaction'),
+                 ('d.tests', 'Migration', 1, test_shards.PART_SECONDS, 'transaction')]
+        (record / 'times-1.tsv').write_text(''.join('\t'.join(map(str, line)) + '\n' for line in lines),
+                                            encoding='utf-8')
+        made = json.loads(test_shards.times([record], 'a test'))
+        self.assertEqual(made['parts'], {'d.tests.Slow': 3})
+        part = test_shards.PART_SECONDS
+        self.assertEqual(made['modules']['d.tests'], [part * 5.5 + 10.0, part * 2.0, part * 3.0, part * 1.0])
+        (self.tmp / 'made.json').write_text(test_shards.times([record], 'a test'), encoding='utf-8')
+        self.assertEqual(test_shards.load_times(self.tmp / 'made.json'),
+                         {'d.tests': test_shards.Cost(part * 5.5 + 10.0, part * 2.0, part * 3.0, part * 1.0)})
+
+    def test_the_timing_file_is_the_mean_of_the_runs_given(self):
+        for run, seconds in (('slow', 300.0), ('fast', 100.0)):
+            (self.tmp / run).mkdir()
+            (self.tmp / run / 'times-1.tsv').write_text(f'e.tests\tWalks\t2\t{seconds}\tcase\n', encoding='utf-8')
+        made = json.loads(test_shards.times([self.tmp / 'slow', self.tmp / 'fast'], 'two runs'))
+        self.assertEqual((made['modules'], made['parts']), ({'e.tests': [200.0, 0.0, 200.0, 0.0]}, {}))
+
+    def write_record(self, name, shard, ids, whole, outcome='success'):
+        record = self.tmp / name / 'test-record'
+        record.mkdir(parents=True)
+        (record / 'ids.txt').write_text(''.join(f'{test}\n' for test in ids), encoding='utf-8')
+        (record / 'suite.json').write_text(json.dumps({'shard': shard, 'kept': len(ids), 'tests': len(whole),
+                                                       'digest': test_shards.digest(whole)}), encoding='utf-8')
+        (record / 'outcome').write_text(outcome + '\n', encoding='utf-8')
+        return record.parent
+
+    def quietly(self, check, *args):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return check(*args)
+
+    def test_verify_accepts_shards_that_add_up_to_the_suite(self):
+        whole = ['a.tests.T.test_1', 'a.tests.T.test_2', 'b.tests.U.test_1']
+        self.write_record('shard-1', '1/2', whole[:2], whole)
+        self.write_record('shard-2', '2/2', whole[2:], whole)
+        self.assertEqual(self.quietly(test_shards.verify, self.tmp, 2), [])
+
+    def test_verify_refuses_a_missing_failed_doubled_or_other_shard(self):
+        whole = ['a.tests.T.test_1', 'a.tests.T.test_2', 'b.tests.U.test_1']
+        self.write_record('shard-1', '1/3', whole[:2], whole)
+        self.write_record('shard-2', '2/3', whole[1:], whole, outcome='failure')
+        problems = '\n'.join(self.quietly(test_shards.verify, self.tmp, 3))
+        self.assertIn('shard 3 of 3 left no record', problems)
+        self.assertIn('shard 2 of 3: its tests ended failure', problems)
+        self.assertIn('a.tests.T.test_2 ran in shard 1 and in shard 2', problems)
+        self.write_record('shard-3', '3/3', [], whole[:2])
+        self.assertIn('the shards built different suites', '\n'.join(self.quietly(test_shards.verify, self.tmp, 3)))
+
+    def test_verify_reads_a_lone_artifact_downloaded_into_the_folder_itself(self):
+        whole = ['a.tests.T.test_1', 'b.tests.U.test_1']
+        self.write_record('', '1/1', whole, whole)                   # the folder itself holds test-record/
+        self.assertEqual(self.quietly(test_shards.verify, self.tmp, 1), [])
+
+    def test_verify_refuses_shards_that_leave_a_test_out(self):
+        whole = ['a.tests.T.test_1', 'b.tests.U.test_1']
+        self.write_record('shard-1', '1/1', whole[:1], whole)
+        self.assertIn('the shards ran 1 different tests; the whole suite holds 2',
+                      '\n'.join(self.quietly(test_shards.verify, self.tmp, 1)))
+
+    def test_the_pages_merge_from_every_shard_and_a_page_kept_twice_fails(self):
+        for index, page in ((1, 'water-en.json'), (2, 'feeding-nb.json')):
+            folder = self.write_record(f'shard-{index}', f'{index}/2', [], [])
+            (folder / 'island-props').mkdir()
+            (folder / 'island-props' / page).write_text('{}', encoding='utf-8')
+        build = self.tmp / 'build'
+        self.assertEqual(self.quietly(test_shards.merge_pages, self.tmp, 2, build), [])
+        self.assertEqual(sorted(path.name for path in (build / 'island-props').iterdir()),
+                         ['feeding-nb.json', 'water-en.json'])
+        (self.tmp / 'shard-2' / 'island-props' / 'water-en.json').write_text('{}', encoding='utf-8')
+        self.assertEqual(self.quietly(test_shards.merge_pages, self.tmp, 2, self.tmp / 'again'),
+                         ['island-props/water-en.json: kept by shard 1 and shard 2'])
+
+    def test_the_timing_file_names_modules_with_their_costs(self):
+        self.assertTrue(self.times)
+        for module, cost in self.times.items():
+            self.assertRegex(module, r'^[a-z_]+(\.[a-z_0-9]+)+$')
+            self.assertTrue(0 <= cost.longest_case <= cost.case and 0 <= cost.longest_transaction <= cost.transaction,
+                            module)
+        for name, parts in test_shards.load_parts().items():
+            self.assertIn(name.rsplit('.', 1)[0], self.times, name)
+            self.assertGreater(parts, 1, name)

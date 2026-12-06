@@ -8931,6 +8931,7 @@ takes a shard's whole time on its own, and the rest fills the other six to about
 |---|---|---|
 | The whole suite | 1 h 42 (47492348477; 92 minutes of tests) | 36 minutes (47535233056: shards of 11 to 29 minutes, then 7 minutes of page tests) |
 | With the two midnights | 1 h 53 (47362041178; the UTC midnight alone 1 h 53) | 42 minutes from its start (47535274555: 26 jobs at once, beyond the account's limit, so some shards waited up to 15 minutes for a runner; the midnights done at 34) |
+| The whole suite, the midnights 4 at a time, and the go-live stack (2026-12-06, a086d731, after the merge of main) | | 66 minutes (47665481323): the landing check green at 30 (shards of 9 to 24 minutes, then 6 minutes of page tests, 739 of them), the stack at 27, the midnights at 66; 7035 tests in each of the three, the same digest |
 
 Both passed with the same 7000 tests, each in exactly one shard (the same digest), 5 skipped as in the single job, and
 the page tests the same 659 as the single job's (none skipped). **The runner decides the rest**: GitHub hands out runners

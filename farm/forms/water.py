@@ -17,7 +17,7 @@ from django.http import QueryDict
 from django.utils import formats, timezone
 from django.utils.html import format_html_join
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
 from core.crud import Fieldset, TabbedForm, tab_fields
 from core.widgets import MomentInput
@@ -488,8 +488,9 @@ class WaterLimitForm(TabbedForm):
         code = self.current('parameter')
         if code in parameters.BY_CODE:
             measure = parameters.get(code)
-            self.tab_help['limit'] = gettext('%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d '
-                                                 'decimals.') % {
+            self.tab_help['limit'] = ngettext(
+                '%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d decimal.',
+                '%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d decimals.', measure.decimals) % {
                 'parameter': measure.label, 'low': measure.low, 'high': measure.high, 'decimals': measure.decimals}
 
 

@@ -261,9 +261,10 @@ jobs:
         run: |
           TEST_DB_PASSWORD=$(openssl rand -hex 16)
           export TEST_DB_PASSWORD
-          # The islands' props and the monitoring pages for the page tests are made by these tests
-          # (core/island_props.py, monitoring/tests/test_next_pages.py): a run with labels makes them too.
-          if [[ -n "$LABELS" ]]; then LABELS="$LABELS farm.tests.test_island_pages sensors.tests.test_pages_next farm.tests.test_production_overview_next farm.tests.test_production_units_next farm.tests.test_system_water_next monitoring.tests.test_next_pages farm.tests.test_feeding_pages_next farm.tests.test_harvest_pages_next farm.tests.test_health_pages_next farm.tests.test_farm_dialogs_next inventory.tests.test_dialogs_next messaging.tests.test_dialogs_next reports.tests.test_pages_next sensors.tests.test_dialogs_next"; fi
+          # The islands' props and the monitoring pages for the page tests are made by the test modules of
+          # frontend/test/page-producers.json (core/island_props.py, monitoring/tests/test_next_pages.py): a run with
+          # labels makes them too. The pages job checks that list against the modules that kept pages.
+          if [[ -n "$LABELS" ]]; then LABELS="$LABELS $(python3 -I config/test_shards.py producers)"; fi
           mkdir -p .build/island-props .build/monitor-pages .build/test-record   # the runner's own: the container (root) writes into them
           # shellcheck disable=SC2086 # the labels are words, split on purpose
           bash scripts/test.sh $LABELS
@@ -311,10 +312,16 @@ jobs:
         with:
           pattern: shard-*
           path: ${{ runner.temp }}/shards
+      # A test module that kept pages and is not in frontend/test/page-producers.json fails here, and in a whole-suite
+      # run so does one listed there that kept none: the list a run with labels takes stays the modules that keep pages.
       - name: The pages every shard kept, merged (config/test_shards.py merge-pages)
         env:
           OF: ${{ needs.plan.outputs.of }}
-        run: python3 -I config/test_shards.py merge-pages "$RUNNER_TEMP/shards" "$OF"
+          LABELS: ${{ inputs.labels }}
+        run: |
+          whole=()
+          [[ -n "$LABELS" ]] || whole=(--whole)
+          python3 -I config/test_shards.py merge-pages "$RUNNER_TEMP/shards" "$OF" "${whole[@]}"
       - name: Allow Chrome's sandbox
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Island pages in a browser (npm run test:pages)

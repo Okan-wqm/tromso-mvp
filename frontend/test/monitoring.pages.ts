@@ -666,6 +666,31 @@ function designBig(tab: Page): Promise<string[]> {
   });
 }
 
+/** A board of a fixed card width (compact, comfortable): its cards at least the board's width, whatever their kind and
+ *  whatever the screen's mode (monitor-design-2 REVIEW-2 R2-L4, the coordinator's decision of 2026-12-07: the
+ *  screen's mode sizes the columns of the automatic width only), as many to a row as that width fits, and the band
+ *  saying the board's own screen, Simple. [] when the grid is so. */
+function boardWidth(tab: Page, least: string): Promise<string[]> {
+  return tab.evaluate((least) => {
+    const wrong: string[] = [];
+    const grid = document.querySelector<HTMLElement>('.monitor-grid');
+    if (!grid) return ['no grid'];
+    const style = getComputedStyle(grid);
+    const min = style.getPropertyValue('--card-min').trim();
+    if (min !== least) wrong.push(`the cards at least ${min}, the board's width is ${least}`);
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const gap = parseFloat(style.columnGap) || 0;
+    const room = grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const fits = Math.max(1, Math.floor((room + gap) / (parseFloat(least) * rem + gap)));
+    const cards = Array.from(grid.querySelectorAll<HTMLElement>(':scope > .monitor-card'));
+    const columns = new Set(cards.map((card) => Math.round(card.getBoundingClientRect().left))).size;
+    if (columns !== fits) wrong.push(`${columns} cards to a row, the board's width fits ${fits}`);
+    const band = grid.querySelector<HTMLElement>(':scope > .monitor-band');
+    if (band?.dataset.mode !== 'simple') wrong.push(`the band says the screen is ${band?.dataset.mode}, the board's is simple`);
+    return wrong;
+  }, least);
+}
+
 /** The design's cards that flow (Simple, Detailed: "Suderra Console", Monitoring, the flowing cards; the owner's
  *  decision of 2026-12-04, the monitoring cards follow the design): columns of at least the design's width, 330 px for
  *  Simple and 380 px for Detailed (three and two to a row at 1440 px, four at 1920, one on a phone), each row as tall
@@ -1171,6 +1196,22 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
         await shot(tab, `simple-flip-en-${width}`);
         await tab.close();
       });
+    }
+    // a board of a fixed card width keeps it, its cards Detailed and its address asking for Detailed by hand: the
+    // screen's mode sizes the columns of the automatic width only (REVIEW-2 R2-L4)
+    for (const [key, least] of [['board-compact-en', '17rem'], ['board-comfortable-en', '28rem']] as const) {
+      for (const width of [1440, 1920]) {
+        await t.test(`${key} at ${width} px: the board's card width wins over the screen's mode`, async () => {
+          mode = 'cards';
+          const { tab, violations } = await open(key, width, 900);
+          await tab.waitForSelector('.monitor-grid[data-poll-state="live"] > .monitor-card');
+          assert.deepEqual(await uncut(tab), [], 'nothing cut that must never be');
+          assert.deepEqual(await boardWidth(tab, least), [], 'the board\u2019s card width');
+          assert.deepEqual(violations, [], 'CSP violations');
+          await shot(tab, `${key}-${width}`);
+          await tab.close();
+        });
+      }
     }
 
     for (const key of ['big-states-en', 'big-reader-en']) {

@@ -516,14 +516,15 @@ class NextPagesTests(FrozenClock, TestCase):
         - an empty unit's card says the unit in four cells;
         - the "Next meal" box: "No ration" beside the dash where there is none, why a batch has none, the day's line,
           and where one batch plans the day's meals and has a ration, the meal board's pips of them with its words ("N
-          of M meals done"), none where the line says why there is no ration (REVIEW-1 M2);
+          meals done, M planned"), none where the line says why there is no ration (REVIEW-1 M2);
         - the fish's further figures under the box, the treatments after the tasks (render.flow_moves);
         - the Detailed card's week of feeding under "Feeding", its water under "Water by sampling point", each point's
           head saying its state in a glyph and a word, the water's own judgement of the point (TT-01's oxygen, decided
           critical by a sample, makes its point critical: REVIEW-1 H1; TW-12's oxygen a day old, critical as its card),
           never OK for a value with no limit or an old one (M1), a point with no value saying "no data" (the cases of
           REVIEW-2 R2-H1 below);
-        - the screen's mode on its band, from which the grid takes the design's columns (M5).
+        - the screen's mode on its band, from which the grid takes the design's columns (M5): the mode the switch says
+          the screen is in, so a board's address asking for Detailed is the board's own, Simple's (REVIEW-2 R2-L4).
         The classic cards say none of it; every card says what the classic one says (the parity test above)."""
         for screen in ('simple', 'detailed'):
             with self.subTest(screen=screen, part='empty'):
@@ -544,7 +545,7 @@ class NextPagesTests(FrozenClock, TestCase):
                 card = self.flowing(screen, 'TW-01')
                 pips = re.findall(r'<span class="monitor-pip(?: is-(\w+))?"></span>', card)
                 self.assertEqual(pips, ['coming', '', '', ''])
-                self.assertIn('<span class="monitor-meal-count">0 of 4 meals done</span>', card)
+                self.assertIn('<span class="monitor-meal-count">0 meals done, 4 planned</span>', card)
             with self.subTest(screen=screen, part='order'):
                 card = self.flowing(screen, 'TW-01')
                 order = [card.find(part) for part in ('class="metrics monitor-figures"', 'class="monitor-meal-box"',
@@ -563,6 +564,8 @@ class NextPagesTests(FrozenClock, TestCase):
             flipped = {**SCREENS['simple'], 'flip': str(self.units['TT-01'].pk)}
             self.assertIn('data-key="band" data-mode="simple"', self.fragment(flipped))
             self.assertNotIn('data-mode=', self.fragment(SCREENS['simple'], look=''))
+            board = {**self.screens['operator'], 'mode': 'detailed'}
+            self.assertIn('data-key="band" data-mode="simple"', self.fragment(board))
         detailed = self.flowing('detailed', 'TW-01')
         with self.subTest(part='detailed'):
             self.assertRegex(detailed, r'<h4 class="monitor-part-name">Feeding</h4>\s*<dl class="monitor-rows">')
@@ -611,13 +614,14 @@ class NextPagesTests(FrozenClock, TestCase):
                 self.assertEqual(figures['Fed today'], '0.15 kg')
                 self.assertEqual(len({figures['Ration'], figures['Fed today'], figures['Remaining']}), 3, figures)
                 self.assertEqual(re.findall(r'<span class="monitor-pip(?: is-(\w+))?"></span>', card), ['fed', 'coming', '', ''])
-                self.assertIn('1 of 4 meals done', card)
+                self.assertIn('<span class="monitor-meal-count">1 meal done, 4 planned</span>', card)
 
     def test_the_card_counts_the_days_meals_once(self):
-        """REVIEW-2 R2-L2: the card says ONE count of the day's meals fed, the day's (UnitDay.meals_done), in its line
-        ("5 meals") and in the pips' words ("5 of 4 meals done"), never "4 of 4 meals done" beside "5 meals" (the
-        batch's count toward its plan stops at the plan): a fifth meal on a plan of four draws the plan's four pips,
-        each fed."""
+        """REVIEW-2 R2-L2, the coordinator's decision of 2026-12-07: ONE count of the day's meals fed and ONE wording of
+        it, the day's (UnitDay.meals_done), never capped at the plan, on the card and on the meal board in both looks
+        alike, through the board's own helper (farm.templatetags.feeding day_meals): a fifth meal on a plan of four is
+        "5 meals done, 4 planned" beside the line's "5 meals", never "4 of 4 meals done", and draws the plan's four
+        pips, each fed."""
         from datetime import time
         from farm.feeding.services import record_feeding
         from farm.stock.dates import local_today
@@ -628,14 +632,25 @@ class NextPagesTests(FrozenClock, TestCase):
             with self.subTest(screen=screen):
                 card = self.flowing(screen, 'TW-01')
                 self.assertIn('<span class="monitor-line-pair">5 meals</span>', card)
-                self.assertIn('<span class="monitor-meal-count">5 of 4 meals done</span>', card)
+                self.assertIn('<span class="monitor-meal-count">5 meals done, 4 planned</span>', card)
                 self.assertEqual(re.findall(r'<span class="monitor-pip(?: is-(\w+))?"></span>', card), ['fed'] * 4)
+        with self.subTest(board='classic'):
+            board = self.ask(reverse('farm:meal_board'), look='').content.decode()
+            said = re.findall(r'aria-label="(\d+ meals? done, \d+ planned)"', board)
+            self.assertEqual(said.count('5 meals done, 4 planned'), 1, said)
+            self.assertNotIn('of 4 meals done', board)
+        with self.subTest(board='next'):
+            from core.island_props import props_of
+            rows = props_of(self.ask(reverse('farm:meal_board')).content.decode(), 'list-page')['table']['rows']
+            today = next(row['cells']['today'] for row in rows if row['cells']['unit']['text'] == 'TW-01')
+            self.assertEqual(today['pips'], {'states': ['done'] * 4, 'label': '5 meals done, 4 planned'})
 
     def test_no_pip_is_drawn_for_a_fast_nor_for_several_batches(self):
         """REVIEW-2 R2-L3: the day's pips are drawn only for ONE production batch that plans the day's meals and has a
         ration (cards meal_line). TW-01 fasting before a transport planned for tomorrow (the handling rules' fast, 24 h:
         its line says why, and it has no ration), TW-03 holding a second batch of salmon (two lines, each with its
-        ration): neither card draws a pip or says "N of M meals done"; each says its day's line, TW-01 why it fasts."""
+        ration): neither card draws a pip or says "N meals done, M planned"; each says its day's line, TW-01 why it
+        fasts."""
         from farm.stock.dates import local_today
         from farm.tests.helpers import stock_fish
         tw01, tw03 = self.units['TW-01'], self.units['TW-03']
@@ -649,7 +664,7 @@ class NextPagesTests(FrozenClock, TestCase):
                 with self.subTest(screen=screen, card=code):
                     card = self.flowing(screen, code)
                     self.assertNotIn('monitor-pip', card)
-                    self.assertNotIn('meals done', card)
+                    self.assertNotIn('monitor-meal-count', card)
                     self.assertIn('class="monitor-meal-line"', card)
             with self.subTest(screen=screen, part='why'):
                 box = next(node for node in Tree(self.flowing(screen, 'TW-01')).root.walk()
@@ -1494,6 +1509,25 @@ class NextPagesTests(FrozenClock, TestCase):
         index['simple-flip-en'] = {'page': self.keep('page-simple-flip-en', page), 'lang': 'en',
                                    'cards': self.keep('cards-simple-flip-en', self.ask(CARDS, flipped)),
                                    'nonce': re.search(r'nonce="([^"]+)"', page.content.decode()).group(1)}
+        # boards of a fixed card width, compact and comfortable, of Detailed cards, their address asking for Detailed by
+        # hand (an old link): the board's width wins over the screen's mode, and the band says the screen the switch
+        # says, the board's own (monitor-design-2 REVIEW-2 R2-L4, the coordinator's decision of 2026-12-07)
+        from monitoring.cards import builtin
+        from monitoring.models import CardWidth
+        hall = Tank.objects.filter(production_department=self.units['TW-01'].production_department).order_by('code')
+        for name, width in (('board-compact-en', CardWidth.COMPACT), ('board-comfortable-en', CardWidth.COMFORTABLE)):
+            fixed = MonitorBoard.objects.create(name=f'Test {name}', default_template_id=builtin.DETAILED,
+                                                card_width=width)
+            for unit in hall:
+                fixed.rows.create(unit=unit)
+            query = {'board': str(fixed.pk), 'occupancy': 'all', 'mode': 'detailed'}
+            page, cards = self.ask(PAGE, query), self.ask(CARDS, query)
+            self.assertIn(f'data-card-width="{width}"', page.content.decode())
+            self.assertIn('data-key="band" data-mode="simple"', cards.content.decode())
+            self.assertIn(' in-design-order"', cards.content.decode())             # (Detailed, the board's own)
+            index[name] = {'page': self.keep(f'page-{name}', page), 'lang': 'en',
+                           'cards': self.keep(f'cards-{name}', cards),
+                           'nonce': re.search(r'nonce="([^"]+)"', page.content.decode()).group(1)}
         # the design's Big card in the states the world's Big screen has not (REVIEW-1 M5): a withdrawal in force on TW-02
         # with the Deffeyes chart's source that could not be read, and the screen of a person who may read the stock but
         # not the water

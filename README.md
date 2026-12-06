@@ -3116,7 +3116,9 @@ Q-S5): a delivery that names a known lot reuses it (any case), a different expir
 without a printed number is one lot per expiry. An operation (`InventoryOperation`) is what a person did,
 with its date on the clock of the sites of its locations: a **delivery** from a supplier (lines of lots into
 locations, a cost per kg with its currency, the supplier's own document number, the one free text: a number,
-not a link), an **issue** (taken out for something other than feeding: a treatment, samples, maintenance), a
+not a link; the currency is a three-letter code in capitals, the database check's own rule
+`farm.models.feed.currency_code`, which the delivery form and the service apply on its field before the check: "kr"
+was a server error that lost the typed delivery, G-B), an **issue** (taken out for something other than feeding: a treatment, samples, maintenance), a
 **write-off** (expired, damaged, contaminated, spilled), a **return to the supplier** (it leaves the store), a
 **transfer** (one lot from one location to another, on the same site or another, owner decision Q-S6) or a
 **count** (one location at the end of a day). Its lines (`InventoryLine`) say how much of which lot came into

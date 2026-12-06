@@ -15,6 +15,7 @@ from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, Ta
 from core.widgets import DependentSelect
 from farm.forms.stock import DATE, DECIMAL, NOTES, ServiceErrors
 from farm.models import Equipment, EquipmentType, Feed, Site, Supplier
+from farm.models.feed import currency_code
 from farm.models.supplier import SupplyCategory
 from farm.stock.dates import shown_date, site_today
 
@@ -212,6 +213,12 @@ class ReceiptLineForm(forms.Form):
         cleaned = super().clean()
         currency = (cleaned.get('currency') or '').strip().upper()
         cleaned['currency'] = currency
+        if currency:
+            try:
+                currency_code(currency)          # the database check's rule (G-B: "kr" was a server error)
+            except ValidationError as error:
+                self.add_error('currency', error)
+                return cleaned
         if 'unit_cost' in cleaned and (cleaned['unit_cost'] is None) != (not currency):
             self.add_error('currency' if cleaned['unit_cost'] is not None else 'unit_cost',
                            _('A unit cost needs its currency, and a currency a unit cost.'))

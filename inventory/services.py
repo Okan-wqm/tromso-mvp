@@ -28,6 +28,7 @@ from django.utils.translation import gettext as _
 
 from core import access, audit
 from core.models import AuditLog, EntryKey
+from farm.models.feed import currency_code
 from farm.models.supplier import SupplyCategory
 from farm.stock.dates import check_site_date, shown_date, site_today
 from farm.stock.services import AlreadyRecorded, locked, needs_notes, voided
@@ -281,12 +282,19 @@ def receive(user, *, supplier, day, lines, reference='', notes='', token=None):
     access.require(user, RECORD)
     if not lines:
         raise ValidationError({'lines': _('List what was delivered.')})
-    entries = [Entry(NewLot(item_for(feed, user), number, expiry), location, LineKind.IN, quantity,
-                     unit_cost=unit_cost, currency=(currency or '').strip().upper())
-               for feed, number, expiry, location, quantity, unit_cost, currency in lines]
-    for entry in entries:
-        if (entry.unit_cost is None) != (not entry.currency):
+    given = [(feed, number, expiry, location, quantity, unit_cost, (currency or '').strip().upper())
+             for feed, number, expiry, location, quantity, unit_cost, currency in lines]
+    for *_line, unit_cost, currency in given:
+        if currency:
+            try:
+                currency_code(currency)      # the database check's rule (G-B: "kr" was a server error)
+            except ValidationError as error:
+                raise ValidationError({'lines': error.messages}) from None
+        if (unit_cost is None) != (not currency):
             raise ValidationError({'lines': _('A unit cost needs its currency, and a currency a unit cost.')})
+    entries = [Entry(NewLot(item_for(feed, user), number, expiry), location, LineKind.IN, quantity,
+                     unit_cost=unit_cost, currency=currency)
+               for feed, number, expiry, location, quantity, unit_cost, currency in given]
     return _commit(user, OperationKind.RECEIPT, day, entries, supplier=supplier, reference=reference, notes=notes,
                    token=token)
 

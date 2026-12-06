@@ -39,6 +39,10 @@ FRACTIONS_MESSAGE = _('Protein, fat, carbohydrate, fibre, ash and moisture are p
 PHOSPHORUS_MESSAGE = _('Phosphorus is part of the ash: it cannot be more than the ash.')
 DIGESTIBLE_MESSAGE = _('The digestible energy cannot be more than the gross energy.')
 CURRENCY_MESSAGE = _('The currency is a three-letter code, e.g. NOK or EUR.')
+# THE currency rule, the database checks' own pattern (CURRENCY): the fields' validator, and what a form that is no
+# model form and a service call on a code they were given, after taking it to capitals (G-B, REVIEW-04-05: "kr" passed
+# the store's delivery form and its service, and the check refused it with a server error).
+currency_code = RegexValidator(CURRENCY, CURRENCY_MESSAGE)
 PRICE_CURRENCY_MESSAGE = _('A price needs its currency, and a currency needs a price.')
 WEIGHT_BAND_MESSAGE = _('The lower weight must be below the upper weight.')
 SAME_STAGE_MESSAGE = _('Two rows have the same species and life stage.')
@@ -159,8 +163,7 @@ class Feed(CodedMixin, AuditedModel):
                                                   null=True, blank=True, validators=ENERGY)
     price_per_kg = models.DecimalField(_('Price per kg'), max_digits=10, decimal_places=2, null=True, blank=True,
                                        validators=[MinValueValidator(Decimal('0.01')), MaxValueValidator(100000)])
-    currency = models.CharField(_('Currency'), max_length=3, blank=True,
-                                validators=[RegexValidator(CURRENCY, CURRENCY_MESSAGE)])
+    currency = models.CharField(_('Currency'), max_length=3, blank=True, validators=[currency_code])
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
     # The species it suits, through the suitability rows. A deleted species keeps its rows, out of sight:
     # they come back with the species (core.softdelete, FeedSuitability.objects).

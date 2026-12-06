@@ -29,7 +29,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, 
 
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
 from farm.models import Equipment, EquipmentType, Feed, Site, Supplier
-from farm.models.feed import CURRENCY, CURRENCY_MESSAGE
+from farm.models.feed import CURRENCY, currency_code
 from farm.models.supplier import SupplierLink, SupplyCategory
 
 # Quantities to the gram, as a feeding record's kilos (FeedingRecord.amount_kg).
@@ -367,8 +367,7 @@ class InventoryLine(models.Model):
     quantity = models.DecimalField(_('Quantity'), **QUANTITY)
     pair = models.PositiveSmallIntegerField(null=True, blank=True)   # transfer out ↔ in of one operation
     unit_cost = models.DecimalField(_('Unit cost'), max_digits=14, decimal_places=4, null=True, blank=True)
-    currency = models.CharField(_('Currency'), max_length=3, blank=True,
-                                validators=[RegexValidator(CURRENCY, CURRENCY_MESSAGE)])
+    currency = models.CharField(_('Currency'), max_length=3, blank=True, validators=[currency_code])
 
     class Meta:
         db_table = 'inventory_lines'

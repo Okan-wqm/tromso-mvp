@@ -4485,7 +4485,9 @@ model through them for a reader with hidden work and compares each answer with w
 checks that the system's answer differs for the relations fixed here). The mirror: a rule that guards what a trial's
 fish were given reads as the system (an assigned feeding protocol's or temperature profile's table, fixed fields and
 status, `Assignable._assigned`), so a person who cannot see the trial cannot rewrite, draft or retire the table it
-feeds by; the refusal says neither where nor how many.
+feeds by; the refusal says neither where nor how many. That the table is fixed still tells such a person that it is
+assigned somewhere (its in-force count reads 0 to them): any refusal tells it, and none would let them rewrite what a
+trial's fish were fed by; hiding it would take sealing a protocol a trial uses (LOW, in the gaps backlog).
 
 **Oversee** (a column of the role matrix, offered by Experiments): the fish of every confidential experiment's tanks as
 farm facts (stock, mortality, feeding, water, health, lice, withdrawal, tasks, alarms), a private experiment's too

@@ -168,11 +168,28 @@ def on_a_closed_site(unit):
     return unit.production_department.site.status == Site.Status.CLOSED
 
 
+def closed_lately():
+    """Q: the units of a site Closed after the first day a record on it may still be dated (farm.stock.dates.
+    site_earliest): fish that came before the close may still be recorded there (Site.is_closed_on; review 1 of
+    core-fixes-1, L5), so the stocking and move dialogs offer them and the one write path judges the day."""
+    from farm.stock.dates import site_earliest
+    sites = [site.pk for site in Site.objects.filter(status=Site.Status.CLOSED, closed_on__isnull=False)
+             if site.closed_on > site_earliest(site)]
+    return Q(production_department__site__in=sites)
+
+
+def arriving():
+    """The units an arrival may be recorded into on some day it may still be dated (Q): those that take fish
+    (TAKES_FISH), and those of a site closed lately (`closed_lately`): the stocking dialog's list."""
+    return TAKES_FISH | (Q(status__in=ARRIVAL_STATUSES) & ON_A_SITE & closed_lately())
+
+
 def arrivals_from(source):
-    """The units the fish in `source` may move into (Q): those that take fish, and the units of its own site of a
-    status that takes fish when that site is Closed (its fish are moved, graded or emptied while it winds down)."""
+    """The units the fish in `source` may move into (Q): those that take fish, the units of its own site of a status
+    that takes fish when that site is Closed (its fish are moved, graded or emptied while it winds down), and those of a
+    site closed lately (`closed_lately`: a move dated before the close)."""
     own_site = Q(production_department__site_id=source.production_department.site_id)
-    return Q(status__in=ARRIVAL_STATUSES) & ON_A_SITE & (ON_AN_OPEN_SITE | own_site)
+    return Q(status__in=ARRIVAL_STATUSES) & ON_A_SITE & (ON_AN_OPEN_SITE | own_site | closed_lately())
 
 
 def takes_fish(unit):

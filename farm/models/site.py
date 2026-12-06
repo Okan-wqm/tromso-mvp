@@ -142,12 +142,12 @@ class Site(CodedMixin, AuditedModel):
 
     def save(self, *args, **kwargs):
         """Keeps the day it was closed (`closed_on`): today on its clock when its status becomes Closed, none once it is
-        not; a site that was Closed already keeps its day."""
+        not; a site that was Closed already keeps its day, and one made Closed has none (nothing is known of it being
+        open: closed on every day)."""
         if self.status != self.Status.CLOSED:
             self.closed_on = None
-        else:
-            stored = (None if self._state.adding else
-                      type(self).all_objects.filter(pk=self.pk).values_list('status', flat=True).first())
+        elif not self._state.adding:
+            stored = type(self).all_objects.filter(pk=self.pk).values_list('status', flat=True).first()
             if stored != self.Status.CLOSED:
                 self.closed_on = localdate(timezone=zone_of(self))
         if kwargs.get('update_fields') is not None and 'status' in kwargs['update_fields']:

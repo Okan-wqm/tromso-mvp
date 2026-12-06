@@ -9,6 +9,7 @@ Who may read it: the right to read stock operations (the page's gate, as Product
 its own right (monitoring/read.py `sections_for`) and the card says so for one the person may not read. The fragment has
 the same gate. The Deffeyes chart in a card's window is the water page's endpoint (farm:water_unit_chart), which needs
 the right to read water samples."""
+import dataclasses
 import json
 from types import SimpleNamespace
 from urllib.parse import urlencode
@@ -75,11 +76,25 @@ def _unavailable():
                         content_type='text/plain; charset=utf-8')
 
 
+def big_by_design(request, params):
+    """Whether the screen's full-height cards are the design's Big card (templates/monitoring/_card_big.html: the owner's
+    decision of 2026-12-04, "the monitoring cards follow the design console's design, Big included"): in the new look, on
+    the desk. A wall keeps its full-height card drawn at the size of its cell (monitoring/_card_fit.html), and so does
+    the pane beside the overview, which never asks this; the designer's preview draws what the desk draws (`preview`,
+    REVIEW-1 M4)."""
+    return ui.is_next(request) and not params.wall
+
+
 def _grid(request, params, board, now=None):
     """The context of the grid: the cards after the filters and the occupancy, how many units are not shown, the band
     above them (the tally per state and the chips of what needs a look) and the switch of the page's cards."""
     units = read.units_for(params, board)
-    found = read.cards(units, request.user, resolve.Choice.of(board, params), params.occupancy, now)
+    choice = resolve.Choice.of(board, params)
+    design = big_by_design(request, params)
+    if design:
+        # (the design's Big card draws the pH window under its chart: its scales are read, one query for the screen)
+        choice = dataclasses.replace(choice, scales=True)
+    found = read.cards(units, request.user, choice, params.occupancy, now)
     farm = Tank.objects.count()
     band = read.band(found)
     # (review R2) critical units no chip has room for: a wall of exactly those, one click from the band
@@ -88,7 +103,7 @@ def _grid(request, params, board, now=None):
     return {
         'band_hidden_url': f'{reverse("monitoring:monitor")}?{hidden}' if band.hidden else '',
         'rows': [{'card': card, 'flip': _flip_urls(params, card), 'zoom': _zoom_urls(params, card),
-                  'open': openers.get(card.unit.pk)} for card in found],
+                  'open': openers.get(card.unit.pk), 'design': design and card.template.fill} for card in found],
         'openers': openers,
         'band': band, 'modes': _modes(params, board), 'chart_views': _chart_views(params, found),
         'params': params, 'card_width': board.card_width if board is not None else CardWidth.AUTO,
@@ -346,7 +361,8 @@ def preview(request):
     """The designer's preview: {layout, unit, name?, state?, measure?} as JSON; answers {html, problems}. The layout is
     checked by the validator first, with the measure the form has now ([width, height] in card units: a fitted
     template, whose card is drawn fitted; none: a card that flows): an error draws nothing, then the same card read
-    and the same _card.html as the wall draw it for that one unit, with the previewer's own rights. Nothing is written
+    and the same _card.html as the desk draws it for that one unit (a full-height template in the new look: the design's
+    Big card, as on the desk), with the previewer's own rights. Nothing is written
     and nothing is logged. `state` forces the frame's state for a look at it; it is accepted here only, and the card
     says it is a preview."""
     if len(request.body) > PREVIEW_BYTES:
@@ -372,8 +388,11 @@ def preview(request):
     name = str(asked.get('name') or '').strip()[:100] or _('New template')
     chosen = resolve.Resolved(SimpleNamespace(pk='', shown_name=name, expanded_id=None, measure=measure),
                               validate.upgrade(layout), resolve.PREVIEW)
+    # (a full-height template is previewed as the desk draws it: in the new look the design's Big card, its pH window's
+    # scales read; REVIEW-1 M4, a farm saw one layout in the designer and another on the desk)
+    design = ui.is_next(request) and chosen.fill
     try:
-        cards = read.cards([unit], request.user, resolve.Choice(preview=chosen), read.ALL)
+        cards = read.cards([unit], request.user, resolve.Choice(preview=chosen, scales=design), read.ALL)
     except read.Unavailable:
         return _unavailable()
     if not cards:
@@ -381,5 +400,6 @@ def preview(request):
     card = cards[0]
     if asked.get('state') in read.RANK and asked['state'] != read.EMPTY_STATE:
         card.__dict__['state'] = read.State(asked['state'], card.state.reasons, card.state.basis)   # the preview only
-    html = render_to_string('monitoring/_card.html', {'row': {'card': card, 'flip': {}, 'preview': True}}, request)
+    html = render_to_string('monitoring/_card.html', {'row': {'card': card, 'flip': {}, 'preview': True, 'design': design}},
+                            request)
     return JsonResponse({'html': html, 'problems': found})

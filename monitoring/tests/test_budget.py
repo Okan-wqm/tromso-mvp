@@ -21,7 +21,9 @@ from . import ALL_RIGHTS, MonitoringCase, chosen
 # The ceilings, set at the first green run and never raised without a review: a card read costs this many queries
 # for a person who may read everything, whatever the number of units.
 PEOPLE = itertools.count()
-CEILINGS = {'simple': 80, 'detailed': 100, 'mixed': 100, 'small': 80, 'big': 80}
+# ('big-desk': the Big screen on the desk in the new look, which reads the pH window's scales too, one query for the
+# screen: resolve.Choice.scales, REVIEW-1 L5)
+CEILINGS = {'simple': 80, 'detailed': 100, 'mixed': 100, 'small': 80, 'big': 80, 'big-desk': 80}
 
 
 class Counting:
@@ -30,7 +32,7 @@ class Counting:
                  for index, unit in enumerate(units)}
         # 'small': the screen's view, every card as the Small template (which shows the unit's chart)
         choice = (Choice(view=builtin.SMALL) if mode == 'small' else Choice(view=builtin.BIG) if mode == 'big'
-                  else chosen(modes))
+                  else Choice(view=builtin.BIG, scales=True) if mode == 'big-desk' else chosen(modes))
         user = self.as_person(f'budget-{mode}-{len(units)}-{next(PEOPLE)}', *ALL_RIGHTS)
         read.sections_for(user)                                   # the person's rights are cached on the user
         with CaptureQueriesContext(connection) as log:
@@ -45,7 +47,7 @@ class Counting:
 class BudgetTests(Counting, MonitoringCase):
     def test_the_counts_at_six_and_twenty_four_units_are_equal_in_every_mode(self):
         units = self.farm_of(24)
-        for mode in ('simple', 'detailed', 'mixed', 'small', 'big'):
+        for mode in ('simple', 'detailed', 'mixed', 'small', 'big', 'big-desk'):
             with self.subTest(mode=mode):
                 self.count(units[:6], mode)                           # warm what the first call loads once
                 six, twenty_four = self.count(units[:6], mode), self.count(units, mode)

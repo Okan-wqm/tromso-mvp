@@ -901,7 +901,7 @@ updated), an optional one says "Could not be read: Tasks" on the frame, where no
 
 **In the new look** (`?ui=next`, see The new look; 2026-11-24). The same page, the same card read (`read.cards`,
 `_ladder`, `water_rungs`), the same templates, fragment, pane and polls (poll.ts's start-up gate, the merge by key, the
-announcer). A fitted card (Small, Big, the pane's, a wall's) is the same markup in both looks, byte for byte (but an empty
+announcer). A fitted card (Small; Big in the pane and on a wall) is the same markup in both looks, byte for byte (but an empty
 unit's Big card, which says more in the new look, the other points' ages, the chart's frame, a stop of the keyboard,
 and a full-height card's region of reasons and the chart's least height: below); a card that
 FLOWS (Simple, every unit's default; Detailed; Operator view; a farm's template without a measure) is the design's card
@@ -981,6 +981,30 @@ loads `static/css/glyphs.css` and `static/css/monitor-next.css` only in the new 
   old one hollow (a browser test emulates forced colours); the pH lines dashed, a chart that cannot be drawn a dashed
   box with its reason. The sheet judges and counts nothing: it reads the
   server's `in-co2`, `in-nh3`, `is-critical`, `is-old`, `data-fill`, `data-state` and `data-tiles`.
+  - **On the desk it is the design's own Big card** (the owner's decision of 2026-12-04, "the monitoring cards follow
+    the design console's design, Big included"; it supersedes REVIEW-1 item 7 and decisions 10 to 12 for the new look's desk):
+    `templates/monitoring/_card.html` draws `monitoring/_card_big.html` for a full-height card where
+    `monitoring/views.py big_by_design` says so (the new look, not a wall; the pane never asks; the designer's preview of a
+    full-height template draws it too, as the desk does, the template form loading the new look's sheets: REVIEW-1 M4),
+    from the card's own widgets in the design's order (`render.big_parts`): the head (the code large, the name and
+    department, the unit's status, the withdrawal, the water's link, the flip link, the state large in its tone), every
+    reason (the card flows: nothing folds, so no "N more alerts"; inset under the code, its shape first and its words
+    wrapping beside it), the Deffeyes chart first with its words and its switch of the view (on a phone the picture
+    scrolls in its frame and the words stay in sight at the frame's left: REVIEW-1 H1), the pH window at the water's
+    alkalinity with the scale's ends and the water's pH under it (its scales are read for the screen where the design
+    draws it: `resolve.Choice.scales`; a template's own pH window takes that place and says what its widget says when it
+    cannot be drawn, is not shown to the person or could not be read), the values (the template's tiles, each saying in
+    sight where its value came from, how old it is and "old" whenever it is, never only to a screen reader: the
+    coordinator's decision on REVIEW-1 M2; then every other value of the middle point as a tile, four to a line and on
+    past eight, two on a phone; a value a tile already shows is said once in sight, its row the table's for a screen
+    reader: `WaterRow.bound`, `data-bound`), the boxes (what to dose, the other sampling points, the stock and any
+    other widget of a farm's template, each with its name), and the foot. Two cards to a row at 1440 px, three at 1920
+    (the design's least width, 520 px), one on a phone. The chart's words keep the card's size where its labels stand
+    apart (1440 px) and shrink with a narrower chart only (three cards at 1920 px), never under the card's unit, 14 px,
+    whose smallest step is 11.2 px (REVIEW-2 R2-M1); a figure's atoms (an age, an arrival, a batch's code, a weight, a
+    density) never break over lines (`cards atom`). It says what the classic Big card says, text for text, pair for
+    pair and link for link (`test_next_pages`), a withdrawal, a source that could not be read and a person who may
+    not read the water included; a wall of Big cards and the pane keep the fitted card.
   - **Its water** is the design's tiles where the server says they fit: `monitoring/cards/render.py tiled` (the one rule:
     ONE column of at most `WATER_TILES` values, on a full-height card whose template gives the water a place that holds
     the lines of tiles; the water's `tiles` (4 to a line, 2 lines) and `tile_units` (one tile's least width and height)
@@ -7003,7 +7027,7 @@ without a redesign yet, and are redesigned one page at a time.
   files, and its ratchet is one count per class name; the contrast test reads six-digit hex only and does not check chart
   series or text on zone fills (`--text-3` on `--zone-safe` is 4.24 to 4.26:1 in Polarnatt and Nordlys); `.sensor-chart`
   keeps `max-width: 960px`; the Deffeyes chart's text is 6 to 11 px below a 768 px window; a Big card's chart text is 11.2 to
-  14 px, not wall legibility (the wall slice); Safari and iOS, screen readers and a real wall TV were not tested.
+  15 px, its smallest step never under 11.2 px (0.8 of the card's least unit, 14 px), not wall legibility (the wall slice); Safari and iOS, screen readers and a real wall TV were not tested.
 - **Parts.** `static/css/ui.css` is the design system's `components.css` (the `ui-*` classes) with the app's additions
   at its end; the shell's layout is `app.css`.
 - **Tailwind.** A redesigned page may be drawn with Tailwind v4 utilities beside the `ui-*` parts

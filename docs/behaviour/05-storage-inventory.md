@@ -1,6 +1,6 @@
 # Chapter 5: storage and inventory
 
-Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` a086d731 (2026-12-06), on the branch
+Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` 22beb99d (2026-12-06), on the branch
 `wip/behaviour-ch04-05`; every claim cites the file and line it was read from. The end-to-end walk of this chapter is
 `StoreStory.chapter_05` in `farm/tests/story_ch04_05.py`, run by `farm/tests/test_e2e_ch04_05.py` after chapters 0-4.
 
@@ -75,7 +75,7 @@ lot in a location below 0 on its day or later; then it writes the activity log.
   without its currency refused; two lots delivered, the flash and the log's lines word for word.
 - **Issue** (for a use other than feeding: treatment, samples, maintenance, other) and **write-off** (expired, damaged,
   contaminated, spilled, other): one lot out of one location; "other" needs its words (inventory/models.py:238-251;
-  inventory/services.py:299-312; farm/stock/services.py:849-851). Walked: an issue with "other" and no notes refused; a
+  inventory/services.py:299-312; farm/stock/services.py:858-860). Walked: an issue with "other" and no notes refused; a
   write-off of 700 kg from 600 refused ("Only 600 kg of Test Grower 3 mm (TG-3), lot L-2612, are in TSI-1 on
   20.11.2026.").
 - **Return to supplier** takes stock out (inventory/services.py:315-319). Its dialog proposes the supplier of the lot's

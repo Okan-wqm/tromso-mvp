@@ -22551,6 +22551,10 @@ msgstr "pH-sensor"
 msgid "pH window"
 msgstr "pH-vindu"
 
+#, python-format
+msgid "pH window at alkalinity %(alkalinity)s meq/L"
+msgstr "pH-vindu ved alkalitet %(alkalinity)s meq/L"
+
 msgid "pH window scale"
 msgstr "pH-vinduets skala"
 

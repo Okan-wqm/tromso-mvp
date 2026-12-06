@@ -359,7 +359,15 @@ class LoggedFieldsTests(FrozenClock, TestCase):
         changed here."""
         before = self.logged(rows, record, self.members(rows, record))
         members = self.members(rows, record)
-        name, value = other_value(members[0], column)
+        try:
+            name, value = other_value(members[0], column)
+        except Unchangeable:
+            # a link the test world has no other record for (one treatment): logged when the record it points at is
+            # named in what the log keeps, so another one would be
+            linked = getattr(members[0], column.name) if isinstance(column, models.ForeignKey) else None
+            if linked is not None and str(linked) in str(before):
+                return True
+            raise
         setattr(members[0], name, value)
         return self.logged(rows, record, members) != before
 

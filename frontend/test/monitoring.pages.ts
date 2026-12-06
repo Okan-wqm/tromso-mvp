@@ -684,10 +684,13 @@ function designFlow(tab: Page, screen: string): Promise<string[]> {
       rows.set(top, [...(rows.get(top) ?? []), card]);
     }
     for (const [top, row] of rows) {
-      // (the room under each card's last part; the row's longest card has none to spare beyond its padding)
+      // (the blank above each card's foot, which the foot's own margin pushes to the card's bottom: the row's longest
+      // card has none to spare; REVIEW-1 M4, the card's box measured nothing)
       const spare = row.map((card) => {
-        const last = Array.from(card.children).filter((part) => (part as HTMLElement).getBoundingClientRect().height > 0).pop() as HTMLElement | undefined;
-        return last ? card.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom : 0;
+        const foot = card.querySelector<HTMLElement>(':scope > .monitor-card-foot');
+        const parts = Array.from(card.children).filter((part) => part !== foot && (part as HTMLElement).getBoundingClientRect().height > 0) as HTMLElement[];
+        const before = parts.filter((part) => foot && part.getBoundingClientRect().bottom <= foot.getBoundingClientRect().top + 1).pop();
+        return foot && before ? foot.getBoundingClientRect().top - before.getBoundingClientRect().bottom : 0;
       });
       const least = Math.min(...spare);
       if (least > 24) wrong.push(`the row at ${top} px: ${Math.round(least)} px of blank under its longest card`);
@@ -725,6 +728,15 @@ function designFlow(tab: Page, screen: string): Promise<string[]> {
       const tasks = top('.w-tasks');
       const health = top('.w-health');
       if (tasks !== undefined && health !== undefined && health < tasks) wrong.push(`${code}: the treatments before the tasks`);
+      // each term of the meal's line kept with its figure (REVIEW-1 L2: "Remaining" ended one line, "0.6 kg" began the
+      // next); a point's state said in words beside its glyph
+      for (const pair of Array.from(card.querySelectorAll<HTMLElement>('.monitor-line-pair'))) {
+        const tops = new Set(Array.from(pair.getClientRects()).map((box) => Math.round(box.top)));
+        if (tops.size > 1) wrong.push(`${code}: "${(pair.textContent ?? '').trim()}" breaks over lines`);
+      }
+      for (const state of Array.from(card.querySelectorAll<HTMLElement>('.monitor-point-state'))) {
+        if (!(state.textContent ?? '').trim() || !state.querySelector('.monitor-shape') || state.getBoundingClientRect().width < 2) wrong.push(`${code}: a point's state without its word or glyph`);
+      }
       // every sampling point says its values or "no data" under its name
       for (const point of Array.from(card.querySelectorAll<HTMLElement>('.monitor-point:has(> p.row-sub:first-child)'))) {
         const said = Boolean(point.querySelector('dt')) || point.querySelectorAll(':scope > p.row-sub').length > 1;
@@ -1146,6 +1158,21 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
     // the design's Big card in the states the world's Big screen has not (REVIEW-1 M5; monitoring/tests/test_next_pages.py
     // keeps them): a withdrawal in force and the chart's source that could not be read, and a person who may read the
     // stock but not the water; each said whole, nothing of the card cut
+    // a card flipped to Detailed on the Simple screen keeps the screen's columns, the design's by the screen's mode
+    // (REVIEW-1 M5: one flipped card made every row of the screen two cards instead of three)
+    for (const width of [1440, 1920]) {
+      await t.test(`simple-flip-en at ${width} px: a card flipped to Detailed keeps the Simple screen's columns`, async () => {
+        mode = 'cards';
+        const { tab, violations } = await open('simple-flip-en', width, 900);
+        await tab.waitForSelector('.monitor-grid[data-poll-state="live"] > .monitor-card');
+        assert.deepEqual(await uncut(tab), [], 'nothing cut that must never be');
+        assert.deepEqual(await designFlow(tab, 'simple'), [], 'the Simple screen\u2019s columns, a flipped card among them');
+        assert.deepEqual(violations, [], 'CSP violations');
+        await shot(tab, `simple-flip-en-${width}`);
+        await tab.close();
+      });
+    }
+
     for (const key of ['big-states-en', 'big-reader-en']) {
       for (const width of [1440, 390]) {
         await t.test(`${key} at ${width} px: the design's Big card with a withdrawal, a source that could not be read, a reader without the water`, async () => {

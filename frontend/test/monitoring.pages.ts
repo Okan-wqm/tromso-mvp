@@ -708,6 +708,14 @@ function designFlow(tab: Page, screen: string): Promise<string[]> {
       const box = card.querySelector<HTMLElement>('.monitor-meal-box')?.getBoundingClientRect();
       if (pips && meal && meets(pips, meal)) wrong.push(`${code}: the meal's pips over its figure`);
       if (pips && box && (pips.right > box.right + 1 || pips.top < box.top - 1)) wrong.push(`${code}: the meal's pips out of its box`);
+      // the design's order: the fish's three figures, the "Next meal" box, then the fish's further figures; the treatments
+      // after the tasks
+      const top = (selector: string): number | undefined => card.querySelector<HTMLElement>(selector)?.getBoundingClientRect().top;
+      const order = ['.monitor-figures', '.monitor-meal-box', '.monitor-figures-more'].map(top);
+      if (order.every((at) => at !== undefined) && !((order[0] ?? 0) < (order[1] ?? 0) && (order[1] ?? 0) < (order[2] ?? 0))) wrong.push(`${code}: the fish's figures, the meal and the further figures not in the design's order`);
+      const tasks = top('.w-tasks');
+      const health = top('.w-health');
+      if (tasks !== undefined && health !== undefined && health < tasks) wrong.push(`${code}: the treatments before the tasks`);
       // every sampling point says its values or "no data" under its name
       for (const point of Array.from(card.querySelectorAll<HTMLElement>('.monitor-point:has(> p.row-sub:first-child)'))) {
         const said = Boolean(point.querySelector('dt')) || point.querySelectorAll(':scope > p.row-sub').length > 1;

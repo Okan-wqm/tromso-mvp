@@ -60,6 +60,23 @@ EMPTY_BIG = ('Status', 'Volume', 'Max density', 'Max biomass', 'No chart: there 
              'No fish: nothing to dose.', 'Other sampling points', 'Stock', 'No fish')
 
 
+def _pairs_unsaid(was, now):
+    """The pairs of a classic card (`was`, golden.cards_say) that the new look's (`now`) does not say: as a pair of its
+    own, or as the same words, its term and its figure each a text of the card (a line of the design's, "Ration 0.6 kg ·
+    Fed today 0 kg"). Each pair and each text of the new card says one of the classic card's once."""
+    from collections import Counter
+    pairs, texts, unsaid = Counter(tuple(pair) for pair in now['pairs']), Counter(now['texts']), []
+    for pair in map(tuple, was['pairs']):
+        words = [part for part in pair if part]
+        if pairs[pair] > 0:
+            pairs[pair] -= 1
+        elif words and all(texts[part] >= words.count(part) for part in words):
+            texts.subtract(words)
+        else:
+            unsaid.append(list(pair))
+    return unsaid
+
+
 def _articles(html):
     """{the card's key (data-key): its markup} of the cards of a fragment, in its order."""
     return {re.search(r'data-key="([^"]+)"', article).group(1): article
@@ -200,7 +217,11 @@ class NextPagesTests(FrozenClock, TestCase):
         pairs and its links the same, no text and no title gone. On the desk the new look's Big card is the design's
         (monitoring/_card_big.html, the owner's decision of 2026-12-04): it shows every reason where the card flows,
         so it has no need of the words that count the reasons the fitted card folds ("3 more alerts") nor of the line
-        that says the card is too full to show them (UNFOLDED: they are left out of the classic card's words)."""
+        that says the card is too full to show them (UNFOLDED: they are left out of the classic card's words). A pair of
+        the classic card (a term and its figure) is said as a pair, or as a line of the same words, the term and its figure
+        each a text of the card (_pairs_unsaid: the coordinator's decision of 2026-12-06 on the design's cards that flow,
+        "a pair can become a sub-line with the same words", the design's "Next meal" line and its "Losses 212 dead · 4
+        culled"); the new look may say more pairs."""
         for name, query in self.screens.items():
             for language in ('en', 'nb', 'tr'):
                 classic = self.fragment(query, look='', language=language)
@@ -210,8 +231,9 @@ class NextPagesTests(FrozenClock, TestCase):
                 for code, was in classic.items():
                     now = new[code]
                     with self.subTest(screen=name, language=language, card=code):
-                        for part in ('state', 'reasons', 'pairs', 'links'):
+                        for part in ('state', 'reasons', 'links'):
                             self.assertEqual(now[part], was[part], f'{name} {language} {code}: {part}')
+                        self.assertEqual(_pairs_unsaid(was, now), [], f'{name} {language} {code}: pairs that are gone')
                         self.assertEqual(multiset_missing(was['texts'], now['texts']), [], 'texts that are gone')
                         self.assertEqual(multiset_missing(was['titles'], now['titles']), [], 'titles that are gone')
 
@@ -410,9 +432,11 @@ class NextPagesTests(FrozenClock, TestCase):
         """The owner's decision of 2026-12-04 (the monitoring cards follow the design), the design's Simple and Detailed
         cards ("Suderra Console", Monitoring, the flowing cards): in the new look an empty unit's card says the unit in
         four cells; the "Next meal" box holds why a batch has no ration, and where one batch plans the day's meals the
-        design's pips of them, one ringed for the next meal; the Detailed card's week of feeding is under its name
-        "Feeding" and its water under "Water by sampling point", each point's head with its state's glyph, a point with no
-        value saying "no data". Each is the new look's only: the classic cards say none of it (their markup is the golden
+        design's pips of them, one ringed for the next meal, and the day's figures as the design's line under the meal;
+        the fish's further figures (bFCR, eFCR, survival; the losses, batches and last weighing as the design's lines)
+        under the box; the Detailed card's week of feeding is under its name "Feeding", its water under "Water by sampling
+        point", each point's head with its state's glyph, a point with no value saying "no data", and its treatments
+        after its tasks (render.flow_moves). Each is the new look's only: the classic cards say none of it (their markup is the golden
         one, test_golden), and every card still says what the classic one says (the parity test above)."""
         def card(screen, code, look=ui.NEXT):
             articles = _articles(self.fragment(SCREENS[screen], look=look))
@@ -433,7 +457,16 @@ class NextPagesTests(FrozenClock, TestCase):
                 self.assertIn('<span class="monitor-pips" aria-hidden="true">', card(screen, 'TW-01'))
                 self.assertNotIn('monitor-meal-box', card(screen, 'TT-01', look=''))
                 self.assertNotIn('monitor-pip', card(screen, 'TW-01', look=''))
+        for screen in ('simple', 'detailed'):
+            article = card(screen, 'TW-01')
+            order = [article.find(part) for part in ('class="monitor-meal-box"', 'class="monitor-meal-line"',
+                                                     'class="metrics monitor-figures-more"')]
+            self.assertNotIn(-1, order, screen)
+            self.assertEqual(order, sorted(order), screen)
+            self.assertLess(article.find('class="metrics monitor-figures"'), order[0], screen)
         detailed = card('detailed', 'TW-01')
+        self.assertRegex(detailed, r'<p class="row-sub monitor-fish-line"><span class="monitor-line-name">Losses</span> <span>0</span> · ')
+        self.assertLess(detailed.find('class="w w-tasks'), detailed.find('class="w w-health'))
         self.assertRegex(detailed, r'<h4 class="monitor-part-name">Feeding</h4>\s*<dl class="monitor-rows">')
         self.assertIn('<h4 class="monitor-part-name">Water by sampling point</h4>', detailed)
         points = [node for node in Tree(detailed).root.walk() if 'monitor-point' in node.classes]

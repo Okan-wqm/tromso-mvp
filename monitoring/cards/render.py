@@ -78,9 +78,10 @@ class WidgetView:
 
 
 # The widgets a card that flows draws with markup of its own in the new look (templates/monitoring/widgets/next/): the
-# feeding as the design's "Next meal" box. Every other widget keeps its classic markup there, restyled by
-# static/css/monitor-next.css. The ones it draws in the card's foot, as actions: the Deffeyes chart's button.
-NEXT_LOOK = frozenset({'feeding'})
+# feeding as the design's "Next meal" box, the water as the design's points (each its head with its state, a point with
+# no value saying so). Every other widget keeps its classic markup there, restyled by static/css/monitor-next.css. The
+# ones it draws in the card's foot, as actions: the Deffeyes chart's button.
+NEXT_LOOK = frozenset({'feeding', 'water_table'})
 FOOT = frozenset({'deffeyes'})
 
 

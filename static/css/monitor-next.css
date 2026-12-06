@@ -283,14 +283,33 @@ html[data-ui="next"] .is-next .capacity-line > span:first-child { color: var(--t
 html[data-ui="next"] .is-next .capacity-line > span:last-child { font-weight: 600; }
 html[data-ui="next"] .is-next .capacity-bar { height: .65em; }
 html[data-ui="next"] .is-next .capacity-note { font-size: var(--fs-caption); }
-/* The next meal: the design's sunken box, the meal large, the day's ration, what was fed and what remains under it. */
-html[data-ui="next"] .is-next .monitor-meal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35em .9em; margin: 0; padding: .65em .8em; background: var(--surface-sunken); }
+/* The next meal: the design's sunken box, the meal large with the day's meals as the design's pips beside it (one
+   filled for each meal fed, the next one ringed, the rest dashed: drawn only, the meals are said in words), the day's
+   ration, what was fed and what remains under it, and why a batch has no ration, in the box. */
+html[data-ui="next"] .is-next .monitor-meal-box { position: relative; display: grid; gap: .35em; padding: .65em .8em; background: var(--surface-sunken); }
+html[data-ui="next"] .is-next .monitor-meal-box > p.row-sub { margin: 0; }
+html[data-ui="next"] .is-next .monitor-pips { position: absolute; top: .85em; right: .8em; display: flex; gap: 5px; }
+html[data-ui="next"] .is-next .monitor-pip { width: 12px; height: 12px; box-sizing: border-box; border: 2px dashed var(--line-control); }
+html[data-ui="next"] .is-next .monitor-pip.is-fed { border: 2px solid var(--text-1); background: var(--text-1); }
+html[data-ui="next"] .is-next .monitor-pip.is-coming { border: 2px solid var(--action); box-shadow: 0 0 0 2px var(--action-tint); }
+html[data-ui="next"] .is-next .monitor-meal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35em .9em; margin: 0; padding: 0; background: none; }
 html[data-ui="next"] .is-next .monitor-meal > div { min-width: 0; }
 html[data-ui="next"] .is-next .monitor-meal-next { grid-column: 1 / -1; }
 html[data-ui="next"] .is-next .monitor-meal dt { color: var(--text-2); font-size: var(--fs-caption); }
 html[data-ui="next"] .is-next .monitor-meal dd { margin: 0; font-family: var(--font-display); font-size: 1.1em; font-weight: 600; }
 html[data-ui="next"] .is-next .monitor-meal-next dd { font-size: 1.7em; font-weight: 700; line-height: 1.1; }
 html[data-ui="next"] .is-next .monitor-meal dd.row-sub { color: var(--text-2); font-family: var(--font-text); font-size: var(--fs-caption); font-weight: 400; }
+/* the name of a part of the card, as the design's: "Feeding", "Water by sampling point" */
+html[data-ui="next"] .is-next .monitor-part-name { margin: .75em 0 .3em; font-size: var(--fs-caption); font-weight: 600; letter-spacing: .04em; color: var(--text-3); }
+/* (an empty unit: the unit in four cells, two to a line, as the design's card of an empty unit) */
+html[data-ui="next"] .is-next > .monitor-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6em 1em; margin-top: .6em; }
+html[data-ui="next"] .is-next > .monitor-cells > div { padding: 0; border: 0; }
+/* (the head of a sampling point: its name, its state's glyph on the right) */
+html[data-ui="next"] .is-next .monitor-point > p.row-sub:first-child { display: flex; align-items: center; justify-content: space-between; gap: .5em; }
+html[data-ui="next"] .is-next .monitor-point > p.row-sub:first-child > .monitor-shape { flex: none; width: .9em; height: .9em; }
+/* (the treatments of the last 90 days: their name and what they are on one line, as the design's) */
+html[data-ui="next"] .is-next .monitor-health > .op-meta { display: inline; margin: 0 .4em 0 0; color: var(--text-3); }
+html[data-ui="next"] .is-next .monitor-health > .op-meta + p { display: inline; margin: 0; }
 /* A list of the design's rows: the name on the left, the figure on the right, a hairline between (the feeding's week). */
 html[data-ui="next"] .is-next .monitor-rows { margin: 0; }
 html[data-ui="next"] .is-next .monitor-rows > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2em .9em; padding: .3em 0; border-top: 1px solid var(--line-hair); }

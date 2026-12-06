@@ -19833,6 +19833,9 @@ msgstr "Vann"
 msgid "Water Quality Management Chart"
 msgstr "Diagram for styring av vannkvalitet"
 
+msgid "Water by sampling point"
+msgstr "Vann per prøvepunkt"
+
 msgid "Water capacity (m³)"
 msgstr "Vannkapasitet (m³)"
 

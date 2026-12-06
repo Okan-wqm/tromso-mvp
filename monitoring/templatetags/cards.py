@@ -118,6 +118,42 @@ def chart(card):
     return render.chart(card)
 
 
+@register.simple_tag
+def meal_pips(day):
+    """The design's pips of a card's meals (the flowing card's "Next meal" box in the new look): 'fed' for each meal
+    recorded, 'coming' for the next one, 'planned' for the rest of the meals its fish's table plans. None where the unit has
+    not exactly one production batch with its meals planned (several batches plan their own meals, a batch with no
+    ration plans none) or no day: nothing is guessed."""
+    shares = getattr(day, 'production', None)
+    if not shares or len(shares) != 1:
+        return ()
+    planned = getattr(getattr(shares[0], 'end', None), 'meals', None)
+    if not planned:
+        return ()
+    done = min(day.meals_done, planned)
+    return ('fed',) * done + (('coming',) if done < planned else ()) + ('planned',) * max(0, planned - done - 1)
+
+
+@register.simple_tag
+def point_state(water, now):
+    """The state of one sampling point's water as the design's head of a point says it (the flowing Detailed card in the
+    new look): 'critical' or 'warning' where a value of it is, else 'blind' where a value of it is old, 'ok' where it has
+    values, '' where it has none. Each value says its own state beside it; this is the head's glyph only."""
+    worst = ''
+    for reading in water.readings.values():
+        said = render.face(reading, now)
+        alert = render.alert_of(said.tone)
+        if alert == 'critical':
+            return 'critical'
+        if alert == 'warning':
+            worst = 'warning'
+        elif said.stale and worst != 'warning':
+            worst = 'blind'
+        elif not worst:
+            worst = 'ok'
+    return worst
+
+
 @register.filter
 def atom(value):
     """A figure's words kept on one line, its spaces no-break spaces ("1 d", "22.11 07:42", "0.5 kg/m³"): a line breaks

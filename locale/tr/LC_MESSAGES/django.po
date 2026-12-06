@@ -19882,6 +19882,9 @@ msgstr "Su"
 msgid "Water Quality Management Chart"
 msgstr "Su Kalitesi Yönetim Çizelgesi"
 
+msgid "Water by sampling point"
+msgstr "Örnekleme noktasına göre su"
+
 msgid "Water capacity (m³)"
 msgstr "Su kapasitesi (m³)"
 

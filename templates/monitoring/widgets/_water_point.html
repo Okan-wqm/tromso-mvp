@@ -1,10 +1,11 @@
 {% load i18n water feeding cards %}{% key_water as water_labels %}<div class="monitor-point">
-  {% if named %}<p class="row-sub">{% if water.point %}{{ water.point.name }}{% else %}{{ water.standing_said }}{% endif %}</p>{% endif %}
+  {% if named %}<p class="row-sub">{% if water.point %}{{ water.point.name }}{% else %}{{ water.standing_said }}{% endif %}{% if head %}{% point_state water card.now as head_state %}{% if head_state %}<span class="monitor-shape monitor-shape-{{ head_state }}" aria-hidden="true"></span>{% endif %}{% endif %}</p>{% endif %}
   <dl class="metrics">
     {% if view.opts.parameters == "all" %}{% for reading in water.readings.values %}
     <div><dt>{{ reading.parameter.short }}</dt>{% with seen=reading|decided %}<dd>{% include "farm/_water_value.html" with latest=True tag="span" own=seen.own %}</dd>{% if seen %}<dd class="row-sub wq-decided wq-{{ seen.status }}">{% blocktrans trimmed with value=seen.figure source=seen.source %}worst {{ value }} · {{ source }}{% endblocktrans %}{% if seen.place %} · {{ seen.place }}{% endif %}</dd>{% endif %}{% endwith %}{% with said=reading|face:card.now %}{% if not said.missing %}<dd class="row-sub wq-said">{% include "farm/_water_source.html" with origin=said.origin age=said.age %}</dd>{% endif %}{% endwith %}</div>
     {% endfor %}{% else %}{% for code, label in water_labels %}
     <div><dt>{{ label }}</dt>{% with reading=water.readings|lookup:code %}{% with seen=reading|decided %}<dd>{% include "farm/_water_value.html" with latest=True tag="span" own=seen.own %}</dd>{% if seen %}<dd class="row-sub wq-decided wq-{{ seen.status }}">{% blocktrans trimmed with value=seen.figure source=seen.source %}worst {{ value }} · {{ source }}{% endblocktrans %}{% if seen.place %} · {{ seen.place }}{% endif %}</dd>{% endif %}{% endwith %}{% if reading %}{% with said=reading|face:card.now %}{% if not said.missing %}<dd class="row-sub wq-said">{% include "farm/_water_source.html" with origin=said.origin age=said.age %}</dd>{% endif %}{% endwith %}{% endif %}{% endwith %}</div>
     {% endfor %}{% endif %}
-  </dl>
+  </dl>{% if head and not water.readings %}
+  <p class="row-sub">{% trans "no data" %}</p>{% endif %}
 </div>

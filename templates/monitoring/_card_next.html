@@ -10,6 +10,8 @@
    - the head: the code large, the name under it, the state as the design's chip on the right; the withdrawal is a
      chip of its own under the head (an hourglass, as the design's);
    - the reasons: each with the state's glyph, in the state's tone;
+   - an empty unit's card says the unit in four cells (its status, volume, maximum density and biomass), as the
+     design's card of an empty unit;
    - the actions at the foot, as the design's: the Deffeyes chart's button (it opens the unit's chart in the movable
      window, frontend/windows.ts, as the design's button opens its window "Deffeyes chart of <unit>"), the link to the
      tank's water history, then the line of what the state is from and which template draws the card, and the flip
@@ -29,7 +31,7 @@
   {% if state.reasons %}<ul class="monitor-reasons" role="list">{% for reason in state.reasons %}<li><span class="monitor-shape monitor-shape-{{ state.key }}" aria-hidden="true"></span>{{ reason }}</li>{% endfor %}</ul>{% endif %}
   {% if card.failed %}<p class="monitor-failed row-sub" role="status">{% trans "Could not be read" %}: {{ card.failed_text }}</p>{% endif %}
   {% if chosen.error %}<p class="monitor-template-error">{% blocktrans trimmed with name=chosen.name %}Template error: “{{ name }}” cannot be drawn; this card is shown as Detailed.{% endblocktrans %}</p>{% endif %}
-  {% if state.key == "empty" %}<p class="empty-unit">{% trans "Empty" %}</p>{% endif %}
+  {% if state.key == "empty" %}<p class="empty-unit">{% trans "Empty" %}</p>{% include "monitoring/_empty_cells.html" %}{% endif %}
   <div class="card-grid">{% for view in card.widgets %}{% if not view.in_foot %}
     <div class="w w-{{ view.type }} {{ view.place }}">{% if view.hidden %}{% if view.hidden == "feeding" %}{% include "monitoring/_card_hidden.html" with section=_("Feeding") %}{% elif view.hidden == "water" %}{% include "monitoring/_card_hidden.html" with section=_("Water") %}{% elif view.hidden == "health" %}{% include "monitoring/_card_hidden.html" with section=_("Health") %}{% else %}{% include "monitoring/_card_hidden.html" with section=_("Tasks") %}{% endif %}{% elif view.failed %}<p class="monitor-hidden row-sub">{% trans "no data" %}</p>{% else %}{% include view.next_renderer %}{% endif %}</div>{% endif %}{% endfor %}
   </div>

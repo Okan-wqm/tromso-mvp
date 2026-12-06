@@ -7942,6 +7942,10 @@ msgstr "Fôr i dag"
 msgid "Feed type"
 msgstr "Fôrtype"
 
+#, python-format
+msgid "Feed until %(time)s"
+msgstr "Fôr til kl. %(time)s"
+
 msgid "Feed was recorded for the cleaner fish this month, but the report says none was given."
 msgstr "Det er registrert fôr til rensefisken denne måneden, men rapporten sier at det ikke ble gitt noe."
 
@@ -12889,8 +12893,8 @@ msgstr "Valgfritt: nummeret på returseddelen."
 msgid "Optional: the receiving site’s locality number (5 digits)."
 msgstr "Valgfritt: mottakslokalitetens lokalitetsnummer (5 sifre)."
 
-msgid "Optional: the time of the feeding, or of its first meal."
-msgstr "Valgfritt: tidspunktet for fôringen, eller første måltid."
+msgid "Optional: the time of the feeding, or of its last meal: a fast is counted from it."
+msgstr "Valgfritt: tidspunktet for fôringen, eller for siste måltid: sultingen regnes fra det."
 
 msgid "Optional: the wellboat or haulage company that carries them."
 msgstr "Valgfritt: brønnbåt- eller transportselskapet som frakter dem."
@@ -14055,6 +14059,10 @@ msgstr "Registrer at den ble sendt inn"
 
 msgid "Record the round"
 msgstr "Registrer runden"
+
+#, python-format
+msgid "Record the time of the last meal: feeding must stop at %(time)s."
+msgstr "Registrer klokkeslettet for siste måltid: fôringen må stoppe kl. %(time)s."
 
 msgid "Record transfer"
 msgstr "Registrer flytting"
@@ -18863,6 +18871,22 @@ msgstr "Dette forsøket er startet."
 
 msgid "This experiment was deleted meanwhile."
 msgstr "Dette forsøket ble slettet i mellomtiden."
+
+#, python-format
+msgid ""
+"This feeding is after the fast began (%(start)s): the fast before %(date)s now counts from the "
+"last feeding, and the rule asks for %(asks)s."
+msgstr ""
+"Denne fôringen er etter at sultingen begynte (%(start)s): sultingen før %(date)s regnes nå fra "
+"siste fôring, og regelen krever %(asks)s."
+
+#, python-format
+msgid ""
+"This feeding is after the fast began (%(start)s): the fish fast %(hours)s before %(date)s, and "
+"the rule asks for %(asks)s."
+msgstr ""
+"Denne fôringen er etter at sultingen begynte (%(start)s): fisken sulter %(hours)s før %(date)s, "
+"og regelen krever %(asks)s."
 
 msgid "This file is not a PDF."
 msgstr "Denne filen er ikke en PDF."

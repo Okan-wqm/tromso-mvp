@@ -147,6 +147,18 @@ def on_clock_or_earlier(wall, zone):
         return wall.replace(fold=0, tzinfo=zone)
 
 
+def on_clock_or_later(wall, zone):
+    """`on_clock`, never refused, the later instant where there are two: a wall time the clocks show twice (an autumn
+    night) is its second pass, and one they skip (a spring night) is read at the offset before the change, as far past
+    the change as it was typed past its hour (02:30 is 03:30 summer time). For a moment kept as typed that a span is
+    counted from and must never overstate: a feeding's time, from which the fish's fast is counted
+    (farm.feeding.read.fed_moment; review 2 of core-fixes-2, L1)."""
+    try:
+        return on_clock(wall, zone)
+    except ValidationError as error:
+        return wall.replace(fold=1 if error.code == 'repeated' else 0, tzinfo=zone)
+
+
 def _shaped(text):
     """Whether `text` is a real calendar date in an accepted shape, inside the window or not."""
     for shape in formats.get_format('DATE_INPUT_FORMATS'):

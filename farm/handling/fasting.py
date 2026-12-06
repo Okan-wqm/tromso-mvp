@@ -10,9 +10,10 @@ harvest **purging** in degree-days: the fish are held without feed, in clean wat
 rule has the one or the other or both, and each that is set must be reached: the later decides.
 
 How long the fish have fasted (`fasted`), never overstated (owner rule):
-- **hours** from the fish's last feeding (farm.feeding.read.last_fed_at; a record without a time counts from the end
-  of its day) to the start of the handling's day on the site's clock, since an operation has a date and no time. A
-  feeding on the day itself gives 0 hours;
+- **hours** from the fish's last feeding (farm.feeding.read.last_fed_at: a record's time is its last meal's; one without
+  a time counts from the end of its day) to the start of the handling's day on the site's clock, since an operation has a date and no time. A
+  feeding on the day itself gives 0 hours. They are real hours (core.elapsed), never the wall clock's: on the night the
+  clocks go forward a fast from 00:00 two days before is 47 hours, not 48;
 - **degree-days** are the batch's daily mean water temperatures of the **full days after the day of the last feeding
   up to the day before the handling**: the days of the feeding and of the handling are not counted. The days and their
   sum are farm/water/degree_days.py's one walk (`BatchWater.walk`), the one the medicine withdrawal adds up (the
@@ -22,11 +23,15 @@ How long the fish have fasted (`fasted`), never overstated (owner rule):
 
 When feeding must stop for a handling on day D (`start_of_fast`, **the one function** the meal board, the plan rows and
 the earliest harvest date ask): the fast starts at the later of the two starts the rule asks for, counted back from D.
-By hours it is the start of D's day less the hours; by degree-days, the day s such that the full days s to D − 1 add up
-to the rule's degree-days (the same walk, backward from D − 1: a day not over or still to come at the mean of the
-batch's last 7 measured days, else the species' assumed temperature; with none, the degree-days are unknown and the
-hours rule alone applies, and it is said). Every day from the day the fast starts on to D is a fasting day in full, for
-the whole unit (two batches in a unit cannot be fed apart).
+By hours it is the start of D's day less the hours, real ones (core.elapsed: a spring fast of 48 hours starts at 23:00
+three evenings before); by degree-days, the day s such that the full days s to
+D − 1 add up to the rule's degree-days (the same walk, backward from D − 1: a day not over or still to come at the mean
+of the batch's last 7 measured days, else the species' assumed temperature; with none, the degree-days are unknown and
+the hours rule alone applies, and it is said). Every day after the one the fast starts on, to D, is a fasting day in
+full, for the whole unit (two batches in a unit cannot be fed apart); the day it starts on, when it starts inside it, is
+fed until then, its ration the share of the day before the start in real hours, and a feeding of it needs its time, the
+last meal's (the owner's decision of 2026-12-06: `Fast.feeds_until`, `fed_share`, `feeding_stops`); a feeding after the
+start is kept and said (`fast_broken`).
 
 **The days looked at.** No horizon is a constant. A purge in degree-days is looked for back to the batch's first day
 on the farm (its presence): a fast the water has not reached since the fish came starts on that day and says "not
@@ -40,14 +45,16 @@ for "which day is it reached", for the earliest harvest date too (farm/handling/
 A planned harvest or transport (HandlingPlanItem, planned or overdue) asks the unit to fast so. The meal board asks
 `fasting_on`."""
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
 
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
-from core import versions
+from core import elapsed, versions
+from core.dates import on_clock
 from farm.models import HandlingPlanItem, HandlingRule
 from farm.models.handling import MAX_FASTING_HOURS, HandlingKind
 from farm.models.site import zone_of
@@ -90,8 +97,30 @@ def rule_of(kind, species, rules=None):
 
 
 def shown_moment(moment, unit):
-    """A moment on the unit's site clock as the language writes it: 2 Nov 2026, 18:00."""
-    return formats.date_format(moment.astimezone(zone_of(unit.production_department.site)), 'DATETIME_FORMAT')
+    """A moment on the unit's site clock as the language writes it: 2 Nov 2026, 18:00; in the hour the clocks go back,
+    with its offset (`offset_said`)."""
+    return shown_clock(moment, unit, 'DATETIME_FORMAT')
+
+
+def shown_clock(moment, unit, shape='TIME_FORMAT'):
+    """A moment on the unit's site clock in `shape` (a time, 18:00, by default), with its offset when the clocks show
+    that time twice (`offset_said`)."""
+    zone = zone_of(unit.production_department.site)
+    local = moment.astimezone(zone)
+    return formats.date_format(local, shape) + offset_said(local, zone)
+
+
+def offset_said(local, zone):
+    """' (UTC+01:00)' for a moment of the hour the clocks go back on `zone` (core.dates.on_clock, the one check of a wall
+    time on a clock: that wall time is there twice), so "02:00" says which of the two it is; '' for any other moment
+    (round 4 of core-fixes-2, N4)."""
+    try:
+        on_clock(local.replace(tzinfo=None), zone)
+    except ValidationError as error:
+        if error.code == 'repeated':
+            offset = local.strftime('%z')
+            return f' (UTC{offset[:3]}:{offset[3:]})'
+    return ''
 
 
 # ---- what a rule asks, in words ----------------------------------------------------------------------
@@ -163,8 +192,9 @@ class Fasted:
 
 
 def hours_since(unit, day, moment):
-    """The hours from `moment` to the start of `day` on the unit's site clock, never rounded up."""
-    hours = max(Decimal((start_of(day, unit) - moment).total_seconds()) / 3600, Decimal(0))
+    """The real hours from `moment` to the start of `day` on the unit's site clock, never rounded up (core.elapsed: on
+    the night the clocks go forward the wall clock would say an hour more than the fish fasted)."""
+    hours = max(Decimal(elapsed.between(moment, start_of(day, unit)).total_seconds()) / 3600, Decimal(0))
     return hours.quantize(HOUR, rounding=ROUND_DOWN)
 
 
@@ -201,9 +231,9 @@ def complete_on(unit, fed, requirement, water=None, batch_ids=()):
     degree-days are never reached (nothing to project at, or a projection of 0 °C or below)."""
     day = fed.record.date
     if requirement.hours:
-        due = fed.moment + timedelta(hours=requirement.hours)
+        due = elapsed.shifted(fed.moment, timedelta(hours=requirement.hours))      # real hours after the feeding
         day = day_of(due, unit)
-        if start_of(day, unit) < due:
+        if elapsed.between(start_of(day, unit), due) > timedelta(0):
             day += DAY
     if requirement.degree_days is not None:
         for batch_id in batch_ids:
@@ -262,7 +292,8 @@ def start_of_fast(unit, day, requirement, water=None, batch_id=None, since=None)
     before the fish were last fed); else the batch's first day on the farm."""
     candidates, accrual = [], None
     if requirement.hours:
-        candidates.append(start_of(day, unit) - timedelta(hours=requirement.hours))
+        # the hours are real ones before the start of the handling's day (core.elapsed), on the site's clock
+        candidates.append(elapsed.shifted(start_of(day, unit), -timedelta(hours=requirement.hours)))
     if requirement.degree_days:
         # Back to `since` (the batch's first day on the farm), never further: reached, or the fast starts on that day.
         first = max(since or water.began(batch_id), water.began(batch_id))
@@ -270,7 +301,8 @@ def start_of_fast(unit, day, requirement, water=None, batch_id=None, since=None)
         accrual = water.walk(batch_id, day - DAY, backward=True, needed=requirement.degree_days, days=max(walked, 0))
         if not accrual.unknown and (accrual.reached or accrual.last) is not None:
             candidates.append(start_of(accrual.reached or accrual.last, unit))
-    return Start(min(candidates, default=None), accrual)
+    # the earlier of the two by real time: a start of real hours may be in the hour the clocks go back
+    return Start(min(candidates, key=lambda moment: moment.astimezone(UTC), default=None), accrual)
 
 
 # ---- the fasts plans ask for --------------------------------------------------------------------------
@@ -299,14 +331,54 @@ class Fast:
 
     @property
     def first_day(self):
-        """The first fasting day; None when the fast cannot be worked out (degrees asked, none known, no hours)."""
+        """The first day the fast reaches, the day it starts on; None when the fast cannot be worked out (degrees asked,
+        none known, no hours). A fast that starts inside it leaves it fed until then (`feeds_until`)."""
         return self.starts_at.date() if self.starts_at is not None else None
 
     def covers(self, day):
+        """Whether the fast reaches `day`: from its first day, in part or whole, to the handling's."""
         return self.first_day is not None and self.first_day <= day <= self.on
 
-    def why(self):
-        """Fasting before the harvest of 15 Nov 2026: from 12 Nov 2026, 00:00 (72 h)."""
+    def feeds_until(self, day):
+        """The moment feeding stops on `day`, when the fast starts inside it (the owner's decision of 2026-12-06,
+        behaviour catalogue 6-G8): the fish may be fed that day until the fast's start, their feedings timed, so the fast
+        keeps its real length; None on any other day (one the fast covers whole, or one it does not reach)."""
+        starts = self.starts_at
+        if starts is None or day != starts.date():
+            return None
+        return starts if elapsed.between(start_of(day, self.item.unit), starts) > timedelta(0) else None
+
+    def fed_share(self, day):
+        """The share of `day` the fish may still be fed: 1 on a day the fast does not reach, 0 on one it covers whole,
+        and on its first day the real hours before its start over the day's real hours (23 of 24 for a fast from 23:00;
+        11 of 23 from 12:00 on the night the clocks go forward). The day's ration is pro rata to it: the code keeps no
+        meal times (FeedingProtocol), so the share of the ration is the share of the day."""
+        if not self.covers(day):
+            return Decimal(1)
+        until = self.feeds_until(day)
+        if until is None:
+            return Decimal(0)
+        begins = start_of(day, self.item.unit)
+        return (Decimal(elapsed.between(begins, until).total_seconds())
+                / Decimal(elapsed.between(begins, start_of(day + DAY, self.item.unit)).total_seconds()))
+
+    def broken_text(self, last):
+        """What a feeding after the fast began leaves of it, from the fish's LAST feeding (`last`, its moment:
+        farm.feeding.read.last_fed_at, whichever was entered last; review 4 of core-fixes-2, L1): This feeding is after the
+        fast began (02.12.2026 12:00): the fish fast 35.5 h before 04.12.2026, and the rule asks for 36 h. A rule that asks
+        degree-days says the rule alone (they are not hours): … the fast before 04.12.2026 now counts from the last
+        feeding, and the rule asks for 20 degree-days."""
+        params = {'start': shown_moment(self.starts_at, self.item.unit),
+                  'date': formats.date_format(self.on, 'DATE_FORMAT'), 'asks': self.requirement.text()}
+        if self.requirement.degree_days:
+            return _('This feeding is after the fast began (%(start)s): the fast before %(date)s now counts from the '
+                     'last feeding, and the rule asks for %(asks)s.') % params
+        return _('This feeding is after the fast began (%(start)s): the fish fast %(hours)s before %(date)s, and the '
+                 'rule asks for %(asks)s.') % {**params, 'hours': hours_text(hours_since(self.item.unit, self.on, last))}
+
+    def why(self, day=None):
+        """Fasting before the harvest of 15 Nov 2026: from 12 Nov 2026, 00:00 (72 h). Of `day`, the fast's first day when
+        it starts inside it, the words say until when the fish may be fed: … (72 h). Feed until 23:00."""
         start = self.start
         params = {'date': formats.date_format(self.on, 'DATE_FORMAT'), 'asks': self.requirement.text(),
                   'start': shown_moment(self.starts_at, self.item.unit) if self.starts_at is not None else ''}
@@ -330,7 +402,28 @@ class Fast:
             text += ' ' + (projected_sentence(start.assumed) if start.projected_at_assumed else
                            _('Projected at the mean water temperature of the last days measured.'))
         counted = accrual_text(start.accrual)
-        return f'{text} {counted}' if counted else text
+        text = f'{text} {counted}' if counted else text
+        until = self.feeds_until(day) if day is not None else None
+        return f'{text} {feed_until_text(until, self.item.unit)}.' if until is not None else text
+
+
+def feed_until_text(until, unit):
+    """Feed until 23:00: the moment feeding stops on a fast's first day, on the unit's site clock (in the hour the clocks
+    go back, with its offset: Feed until 02:00 (UTC+01:00))."""
+    return _('Feed until %(time)s') % {'time': shown_clock(until, unit)}
+
+
+def time_needed(unit, day, target='production'):
+    """The refusal of a feeding of `unit` on `day` without a time, when `day` is the first day of a fast that starts
+    inside it: the fast is counted from the last meal's time (the owner's decision of 2026-12-06; the feeding service's
+    rule, every way in); None otherwise, and for a feeding of the cleaner fish (`target`), which the fast is not counted
+    from (farm.feeding.read.last_fed_of reads the production fish's; review 4 of core-fixes-2, L1)."""
+    if target != 'production':
+        return None
+    stops = feeding_stops(unit, day)
+    if stops is None:
+        return None
+    return _('Record the time of the last meal: feeding must stop at %(time)s.') % {'time': shown_clock(stops, unit)}
 
 
 def fast_of(item, water=None, requirement=None, done_too=False):
@@ -409,13 +502,32 @@ def fasts(units, first, last, as_of=None):
         day = max(fast.first_day, first)
         while day <= min(fast.on, last):
             key = (item.unit_id, day)
-            if key not in found or fast.starts_at < found[key].starts_at:
+            # the fast that starts first, in real time (core.elapsed): a start may be in the hour the clocks go back
+            if key not in found or elapsed.between(found[key].starts_at, fast.starts_at) < timedelta(0):
                 found[key] = fast
             day += DAY
     return found
 
 
 def fasting_on(unit, day):
-    """Why the fish of `unit` fast on `day` (the meal board shows no ration with it), or None."""
+    """Why the fish of `unit` fast on `day` (the meal board shows no ration with it), or None; on the first day of a
+    fast that starts inside it, until when they may be fed (`Fast.why`)."""
     fast = fasts([unit], day, day).get((unit.pk, day))
-    return fast.why() if fast is not None else None
+    return fast.why(day) if fast is not None else None
+
+
+def fast_broken(unit, day, moment):
+    """The fast of `unit` that a feeding at `moment` on `day` falls inside: one that reaches the day and had begun before
+    it (a feeding at its very start leaves it whole); None otherwise. A feeding recorded so is kept, a late real entry
+    must be, and the dialog says how short the fast now is (`Fast.broken_text`; review 3 of core-fixes-2, L4)."""
+    fast = fasts([unit], day, day).get((unit.pk, day))
+    if fast is None or fast.starts_at is None or elapsed.between(fast.starts_at, moment) <= timedelta(0):
+        return None
+    return fast
+
+
+def feeding_stops(unit, day):
+    """The moment feeding stops on `day` for the fish of `unit`: the start of a fast that starts inside that day
+    (`Fast.feeds_until`), or None (no fast reaches the day, or one covers it whole)."""
+    fast = fasts([unit], day, day).get((unit.pk, day))
+    return fast.feeds_until(day) if fast is not None else None

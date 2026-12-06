@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 
+from core import elapsed
 from core.platform import correction_window_days, window_way_out
 
 from farm.models.site import zone_of
@@ -64,8 +65,9 @@ def start_of(day, unit):
 
 
 def end_of(day, unit):
-    """The last moment of `day` on the clock of the unit's site."""
-    return start_of(day + timedelta(days=1), unit) - timedelta(microseconds=1)
+    """The last moment of `day` on the clock of the unit's site: the moment before the next day starts there, in real
+    time (core.elapsed), so a day whose clock goes back at its end ends on the second pass of that hour."""
+    return elapsed.shifted(start_of(day + timedelta(days=1), unit), -timedelta(microseconds=1))
 
 
 def shown_date(day):

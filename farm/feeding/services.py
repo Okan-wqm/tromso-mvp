@@ -5,7 +5,8 @@ dates (farm/stock/dates.py), the form's token, and one void for every daily reco
 (farm.stock.services.voided).
 
 A failure raises ValidationError (a dict of field to message: 'unit', 'date', 'feed', 'feeder', 'target',
-'amount_kg', 'meals', 'high_rate_ack', 'reason' or NON_FIELD_ERRORS) and nothing is written."""
+'amount_kg', 'meals', 'time' (a fast's first day needs the last meal's time), 'high_rate_ack', 'reason' or
+NON_FIELD_ERRORS) and nothing is written."""
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -13,6 +14,7 @@ from django.utils.translation import gettext as _, gettext_lazy
 
 from core import access, audit
 from core.models import EntryKey
+from farm.handling import fasting
 from farm.health import withdrawal
 from farm.models import Feed, FeedingRecord
 from farm.models.feeding import FeedTarget
@@ -43,7 +45,9 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
     """Feed given to `unit` on `day`, for its production fish or for the cleaner fish beside them (`target`, D-1).
     It needs fish of its target in the unit at the start or the end of that day (the stock ledger), a feed that is
     active, and, above FEEDING_ACK_PERCENT of their book biomass, the person's acknowledgement (stored on the record;
-    owner decision Q-F5): a kilo typed for a gram is caught here, a hatchery's fry may well be fed more."""
+    owner decision Q-F5): a kilo typed for a gram is caught here, a hatchery's fry may well be fed more. On the first day
+    of a fast that starts inside it, a feeding needs its time, the last meal's, from which the fast is counted (the
+    owner's decision of 2026-12-06; here, so every way in obeys it: the dialog shows the refusal on its field)."""
     access.require(user, RECORD)
     with transaction.atomic():
         unit, batch_ids = _lock_fish(unit, day)
@@ -64,6 +68,9 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
                     else _('%(unit)s holds no fish on %(date)s.'))
             raise ValidationError({'target' if read.book_on(unit, day).has_fish else 'date': text % {
                 'unit': unit.code, 'date': shown_date(day)}})
+        # the first day of a fast needs the last meal's time, after the fish and the feed are known (review 4, N6)
+        if time is None and (needed := fasting.time_needed(unit, day, target)) is not None:
+            raise ValidationError({'time': needed})
         record = FeedingRecord(unit=unit, date=day, time=time, feed=feed, target=target, amount_kg=amount_kg,
                                meals=meals, feeder=feeder, notes=notes, created_by=user, updated_by=user)
         record.full_clean()

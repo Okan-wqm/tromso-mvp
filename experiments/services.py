@@ -404,6 +404,8 @@ def _wanted(experiment, places):
     if window is None:
         raise _refused(_('Set day 0 on the Details tab first: a tank is booked for days.'))
     replicates = {replicate.pk: replicate for replicate in Replicate.objects.filter(group__experiment=experiment)}
+    # the Closed sites as stored now, never as a place's objects were read: nothing on one is booked (2-G11)
+    closed = {site.pk: site for site in Site.objects.filter(status=Site.Status.CLOSED)}
     for place in places:
         replicate = replicates.get(place.replicate.pk)
         if replicate is None:
@@ -422,12 +424,12 @@ def _wanted(experiment, places):
             elif tank.production_department.site_id != experiment.site_id:
                 errors.append(_('%(tank)s is not on the site of the experiment (%(site)s).') % {
                     'tank': tank.code, 'site': experiment.site.name})
-            elif on_a_closed_site(tank):
-                errors.append(closed_site_refusal(tank.code, tank.production_department.site))
+            elif tank.production_department.site_id in closed:
+                errors.append(closed_site_refusal(tank.code, closed[tank.production_department.site_id]))
             wanted.append((replicate, tank, first, last))
         for system in place.systems:
-            if system.site.status == Site.Status.CLOSED:
-                errors.append(closed_site_refusal(system.code, system.site))
+            if system.site_id in closed:
+                errors.append(closed_site_refusal(system.code, closed[system.site_id]))
     seen = {}
     for replicate, tank, first, last in wanted:
         for other_first, other_last, other in seen.get(tank.pk, []):

@@ -945,13 +945,18 @@ design's points, `widgets/next/_water_table.html`). Its head has the code
 large and the state as the design's chip (filled for critical, tinted for a warning), the withdrawal a chip with an
 hourglass, each reason the state's glyph in the state's tone, the figures in hairline boxes of three, the water a row a
 value (its figure in its status's tone with its glyph: octagon, triangle, clock), each sampling point of "every active
-point" a box under its name, under "Water by sampling point", its head saying its state in a glyph and a word as the
-card judges its values (`cards point_state`: the status that decides each value, the worst first; never OK for a
-value with no limit, an old one or one not measured), and "no data" where it has no value. The "Next meal" box holds
+point" a box under its name, under "Water by sampling point", its head saying its state in a glyph and a word: the
+water's own judgement of the point, the one that makes the card's state (`cards point_state`: a stocked unit's middle
+point by `read.water_rungs`, its oxygen with no fresh value critical, a value the chemistry core refuses a warning, a
+missing or old temperature no recent data; any other point by `PointWater.status`), never better, the values the card
+shows making it only worse (an old value, one with no figure or not measured: no recent data; a value that takes a
+limit and has none for these fish: no limit; NH₄-N, which takes none, never), and "no data" where it has no value
+(REVIEW-2 R2-H1, R2-M1). The "Next meal" box holds
 "No ration" beside the dash where there is none, the day as the design's line ("Ration … · Fed today … · N meals ·
 Remaining …", each term kept with its figure), why a batch has no ration and, where one production batch plans the
-day's meals and has a ration, the meal board's pips and words ("N of M meals done": `cards meal_line`, the board's
-`meal_pips`; more than eight in words only); the fish's three figures stand over it and its further figures (bFCR,
+day's meals and has a ration (none for a fast, none for several batches), the meal board's pips and words ("N of M
+meals done": `cards meal_line`, `day_meals`, the board's `meal_pips` rule on the card's one count of the meals fed, the
+day's, the count its line says too; more than eight in words only); the fish's three figures stand over it and its further figures (bFCR,
 eFCR, survival, and the losses, batches and last weighing as the design's lines) under it, the treatments after the
 tasks: on a built-in template only (`render.flow_moves`, `resolve.Resolved.builtin`, `in-design-order`: a farm's own
 template and the designer's preview keep the farm's layout), where each part is on the card once and the person may

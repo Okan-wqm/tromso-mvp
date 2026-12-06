@@ -177,10 +177,11 @@ function uncut(tab: Page): Promise<string[]> {
       // (a Big card of a stocked unit is as tall as the tallest of its ROW, its rows each as high as their own cards;
       // an empty unit's Big card takes its own height: review H2, the coordinator's item 4)
       const fill = card.hasAttribute('data-fill') || card.hasAttribute('data-big');
-      // (on a grid that mixes kinds of card, the cards that flow of a row one size: review 2, N8)
-      const mixed = Boolean(card.parentElement?.querySelector(':scope > .is-fit'));
       const kind = fill ? (card.dataset.state === 'empty' ? '' : `a row of Big cards at ${Math.round(box.top)}`)
-        : card.className.includes('is-fit') ? 'fit' : mixed ? `a row of cards that flow at ${Math.round(box.top)}` : 'flow';
+        // (cards that flow: one size a row, each row as tall as its own longest card, as the design's grid draws them, on a
+        // grid that mixes kinds of card too (review 2, N8); the whole screen one size left rows of blank under the
+        // shorter cards: REVIEW-1, the coordinator's monitor-design-2)
+        : card.className.includes('is-fit') ? 'fit' : `a row of cards that flow at ${Math.round(box.top)}`;
       if (kind && !sizes.has(kind)) sizes.set(kind, new Set());
       sizes.get(kind)?.add(`${Math.round(box.width)}x${Math.round(box.height)}`);
       const code = card.querySelector('h3')?.textContent?.trim() ?? '?';
@@ -665,6 +666,36 @@ function designBig(tab: Page): Promise<string[]> {
   });
 }
 
+/** The design's cards that flow (Simple, Detailed: "Suderra Console", Monitoring, the flowing cards; the owner's
+ *  decision of 2026-12-04, the monitoring cards follow the design): columns of at least the design's width, 330 px for
+ *  Simple and 380 px for Detailed (three and two to a row at 1440 px, four at 1920, one on a phone), each row as tall
+ *  as its longest card, no more (no card ends in a blank its row does not need). [] when the grid is so. */
+function designFlow(tab: Page, screen: string): Promise<string[]> {
+  return tab.evaluate((screen) => {
+    const wrong: string[] = [];
+    const cards = Array.from(document.querySelectorAll<HTMLElement>('.monitor-grid > .monitor-card.is-next'));
+    if (!cards.length) return ['no card that flows'];
+    const columns = new Set(cards.map((card) => Math.round(card.getBoundingClientRect().left))).size;
+    const expected = innerWidth < 640 ? 1 : innerWidth >= 1800 ? 4 : innerWidth >= 1100 && innerWidth < 1600 ? (screen === 'detailed' ? 2 : 3) : 0;
+    if (expected && columns !== expected) wrong.push(`${columns} cards to a row at ${innerWidth} px, the design has ${expected}`);
+    const rows = new Map<number, HTMLElement[]>();
+    for (const card of cards) {
+      const top = Math.round(card.getBoundingClientRect().top);
+      rows.set(top, [...(rows.get(top) ?? []), card]);
+    }
+    for (const [top, row] of rows) {
+      // (the room under each card's last part; the row's longest card has none to spare beyond its padding)
+      const spare = row.map((card) => {
+        const last = Array.from(card.children).filter((part) => (part as HTMLElement).getBoundingClientRect().height > 0).pop() as HTMLElement | undefined;
+        return last ? card.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom : 0;
+      });
+      const least = Math.min(...spare);
+      if (least > 24) wrong.push(`the row at ${top} px: ${Math.round(least)} px of blank under its longest card`);
+    }
+    return wrong;
+  }, screen);
+}
+
 /** Every word of a card that lies outside the card (content running out of its card: review H2, review 2 N10), or
  *  outside the frame that holds it; a word in a frame that scrolls is that frame's (it is reached by scrolling). [] when
  *  every word is inside its card. */
@@ -1025,6 +1056,7 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
                 .map((card) => [card.classList.contains('is-next'),
                   Boolean(card.querySelector<HTMLElement>('.monitor-card-actions > button[data-window]')?.offsetParent)]));
               assert.ok(flowing.every(([next, chart]) => next && chart), JSON.stringify(flowing));
+              if (['simple', 'detailed'].includes(screen)) assert.deepEqual(await designFlow(tab, screen), [], 'the design’s cards that flow: its columns, each row as tall as its longest card');
             }
             if (width >= 1100) {
               // the rail keeps its width beside the top bar, whatever the strip says (its alarms sentence is long here)

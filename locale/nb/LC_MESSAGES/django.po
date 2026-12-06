@@ -1429,8 +1429,10 @@ msgid "%(owner)s cannot have a point of this kind: %(kinds)s."
 msgstr "%(owner)s kan ikke ha et punkt av denne typen: %(kinds)s."
 
 #, python-format
-msgid "%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d decimals."
-msgstr "%(parameter)s: grenser fra %(low)s til %(high)s, høyst %(decimals)d desimaler."
+msgid "%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d decimal."
+msgid_plural "%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d decimals."
+msgstr[0] "%(parameter)s: grenser fra %(low)s til %(high)s, høyst %(decimals)d desimal."
+msgstr[1] "%(parameter)s: grenser fra %(low)s til %(high)s, høyst %(decimals)d desimaler."
 
 #, python-format
 msgid ""
@@ -4612,12 +4614,16 @@ msgid "At least 10 fish a cage, 20 in the spring weeks (lakselusforskriften, Ved
 msgstr "Minst 10 fisk per merd, 20 i vårukene (lakselusforskriften, vedlegg 1)."
 
 #, python-format
-msgid "At most %(decimals)d decimals for this parameter."
-msgstr "Høyst %(decimals)d desimaler for denne parameteren."
+msgid "At most %(decimals)d decimal for this parameter."
+msgid_plural "At most %(decimals)d decimals for this parameter."
+msgstr[0] "Høyst %(decimals)d desimal for denne parameteren."
+msgstr[1] "Høyst %(decimals)d desimaler for denne parameteren."
 
 #, python-format
-msgid "At most %(decimals)d decimals."
-msgstr "Høyst %(decimals)d desimaler."
+msgid "At most %(decimals)d decimal."
+msgid_plural "At most %(decimals)d decimals."
+msgstr[0] "Høyst %(decimals)d desimal."
+msgstr[1] "Høyst %(decimals)d desimaler."
 
 #, python-format
 msgid "At most %(max)s."

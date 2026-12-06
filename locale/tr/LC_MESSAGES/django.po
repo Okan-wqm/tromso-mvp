@@ -1434,8 +1434,10 @@ msgid "%(owner)s cannot have a point of this kind: %(kinds)s."
 msgstr "%(owner)s bu türde bir noktaya sahip olamaz: %(kinds)s."
 
 #, python-format
-msgid "%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d decimals."
-msgstr "%(parameter)s: sınırlar %(low)s ile %(high)s arasında, en çok %(decimals)d ondalık."
+msgid "%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d decimal."
+msgid_plural "%(parameter)s: bounds from %(low)s to %(high)s, at most %(decimals)d decimals."
+msgstr[0] "%(parameter)s: sınırlar %(low)s ile %(high)s arasında, en çok %(decimals)d ondalık."
+msgstr[1] "%(parameter)s: sınırlar %(low)s ile %(high)s arasında, en çok %(decimals)d ondalık."
 
 #, python-format
 msgid ""
@@ -4622,12 +4624,16 @@ msgid "At least 10 fish a cage, 20 in the spring weeks (lakselusforskriften, Ved
 msgstr "Kafes başına en az 10 balık, bahar haftalarında 20 (lakselusforskriften, Vedlegg 1)."
 
 #, python-format
-msgid "At most %(decimals)d decimals for this parameter."
-msgstr "Bu parametre için en çok %(decimals)d ondalık."
+msgid "At most %(decimals)d decimal for this parameter."
+msgid_plural "At most %(decimals)d decimals for this parameter."
+msgstr[0] "Bu parametre için en çok %(decimals)d ondalık."
+msgstr[1] "Bu parametre için en çok %(decimals)d ondalık."
 
 #, python-format
-msgid "At most %(decimals)d decimals."
-msgstr "En çok %(decimals)d ondalık."
+msgid "At most %(decimals)d decimal."
+msgid_plural "At most %(decimals)d decimals."
+msgstr[0] "En çok %(decimals)d ondalık."
+msgstr[1] "En çok %(decimals)d ondalık."
 
 #, python-format
 msgid "At most %(max)s."

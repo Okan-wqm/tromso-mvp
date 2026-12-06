@@ -8877,7 +8877,9 @@ the same on every run and the midnight check leaves it alone. `Story(test).throu
 it first, so it stands on what they really leave behind. A new chapter adds its `chapter_NN` method and a test module
 that walks `through(NN)` (chapters 0 and 1: `core/tests_e2e_ch00_01.py`; chapters 2 and 3: `FarmStory` in
 `farm/tests/story_ch02_03.py`, a subclass of the Story in its own module, walked by `farm/tests/test_e2e_ch02_03.py`;
-each with both looks and three languages).
+chapters 4 and 5: `StoreStory` in `farm/tests/story_ch04_05.py`, on FarmStory, walked by `farm/tests/test_e2e_ch04_05.py`;
+each with both looks and three languages). A gap a chapter walks as it is today (the store's same-day count, 5-G3) says
+so beside its assertion, so the fix turns it red first.
 
 ## CI and dependency updates
 

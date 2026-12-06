@@ -22434,6 +22434,7 @@
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
         "farm/tests/test_private_contacts.py",
+        "farm/tests/test_site_structure.py",
         "farm/tests/test_stock.py",
         "farm/tests/test_suppliers.py",
         "inventory/tests/helpers.py",

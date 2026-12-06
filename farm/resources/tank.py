@@ -5,17 +5,26 @@ from core.crud import NONE, Resource, filter_by
 
 from ..forms import TankForm
 from ..models import ProductionDepartment, Site, System, Tank
-from ..models.tank import KIND_FIELDS
 from ..water import points
 from .withdrawal_input import WithdrawalInput
 
-# What the activity log compares for a unit: every field it is described by, the calculated volumes
-# and max biomass (which a change of a measure or of the density moves), and the status with its reason.
-LOGGED_FIELDS = [
-    'name', 'code', 'kind', 'status', 'status_reason', 'water_type', 'regulatory_unit_id', 'production_department',
-    'system', *(name for name in KIND_FIELDS if name != 'stated_volume_m3'), 'depth', 'max_density_kg_m3',
-    'volume_m3', 'water_volume_m3', 'max_biomass_kg', 'installation_date', 'description', 'notes',
-]
+# The column the volume line shows: a shape of its own has its volume entered, and the volume the database works out is
+# that one, so it is not logged twice.
+SHOWN_BY_THE_VOLUME = 'stated_volume_m3'
+# The columns the database works out from the measures and the max density (a change of one moves them).
+WORKED_OUT = ['volume_m3', 'water_volume_m3', 'max_biomass_kg']
+
+
+def logged_fields():
+    """What the activity log compares for a unit: every column its form saves (TankForm's Meta.fields: a field added to
+    the form is logged with it; a hand list once left out the water origin, behaviour catalogue 2-G8) but the stated
+    volume, and after the max density the columns worked out with it. Under the model's labels, as ever."""
+    saved = [name for name in TankForm.Meta.fields if name != SHOWN_BY_THE_VOLUME]
+    after = saved.index('max_density_kg_m3') + 1
+    return [*saved[:after], *WORKED_OUT, *saved[after:]]
+
+
+LOGGED_FIELDS = logged_fields()
 
 
 class TankResource(WithdrawalInput, Resource):

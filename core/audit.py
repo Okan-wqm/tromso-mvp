@@ -71,7 +71,8 @@ class HiddenEntries(models.Expression):
     """The rows of an ABOUT model (the activity log, the read log, the form keys) about a record hidden from whoever is
     looking, as a condition on the rows' own columns, built when the SQL is compiled: FALSE for the system and for a
     person from whom nothing is hidden; otherwise `_hidden_entries`, compiled in place (no join: the record type, the
-    record's id and the stamp are the rows' own)."""
+    record's id and the stamp are the rows' own), each sealed model's hidden rows a statement of its own
+    (sealing.apart), so the log read inside another query keeps the seal's table names apart from it."""
 
     contains_aggregate = False
 
@@ -115,8 +116,10 @@ def _hidden_entries(model, found):
             if rows is None:
                 continue
             ids = sealing.unsealed(seal.model).filter(rows).annotate(log_id=Cast('pk', models.CharField())).values(
-                'log_id')
-            each = models.Q(entity_type__in=entity_types(seal.model), entity_id__in=ids)
+                'log_id').order_by()
+            # A statement of its own (sealing.apart): resolved into a log read nested in another query, its subqueries'
+            # table names were renamed wrongly (the Users list, run 47282840959).
+            each = models.Q(entity_type__in=entity_types(seal.model), entity_id__in=sealing.apart(ids))
             condition = each if condition is None else condition | each
     if model is AuditLog:
         # And those stamped, when they were written, with a work hidden from the person (`stamp`): an entry's text was

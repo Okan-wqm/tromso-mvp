@@ -172,9 +172,11 @@ class ChannelCalibrations(RowList):
 
     @classmethod
     def describe(cls, row):
-        """e.g. "2026-11-01 07:00 UTC: × 1.02 + -0.1 (Kari)", in English."""
+        """e.g. "2026-11-01 07:00 UTC: × 1.02 + -0.1 (Kari) · two-point buffer", in English, its note too (review 1 of
+        core-fixes-1, M2: a change of the note alone wrote no entry)."""
         text = f'{row.valid_from:%Y-%m-%d %H:%M} UTC: × {row.gain} + {row.offset}'
-        return f'{text} ({row.performed_by})' if row.performed_by else text
+        text = f'{text} ({row.performed_by})' if row.performed_by else text
+        return f'{text} · {row.note}' if row.note else text
 
 
 class ChannelResource(Resource):

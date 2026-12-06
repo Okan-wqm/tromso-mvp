@@ -25,6 +25,7 @@ from django.core import checks
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Exists, ExpressionWrapper, F, Func, OuterRef, Q, Value
+from django.db.models.expressions import RawSQL
 from django.db.models.functions import Cast, Coalesce, Now
 
 
@@ -753,6 +754,19 @@ def unsealed(model):
     = 'all_objects': the escape, harvest, delivery and opening-balance records), and narrowed it leaves out the very
     rows the seal asks for: a rule that looks for the hidden rows then finds none and hides nothing."""
     return models.QuerySet(model)
+
+
+def apart(queryset):
+    """`queryset` (a seal's hidden rows) as a statement of its own, for a condition built while the query it goes into
+    is being compiled: compiled now by a compiler of its own, so its table names are its own, and never resolved
+    against that query. A seal's condition carries subqueries already resolved against the query they were built in
+    (a cell's days against the row's day); resolved again inside a query that is itself a subquery of another (the
+    activity log read in the users' query, core.accountmail.with_password_set), Django renamed its tables for the
+    outer one and left a reference to a name no FROM gave ("missing FROM-clause entry for table W1", run 47282840959).
+    HiddenRows and core.versions.HiddenVersions compile theirs the same way; core/tests_sealed_subqueries.py reads
+    every sealed model inside other queries."""
+    sql, params = queryset.query.sql_with_params()
+    return RawSQL(sql, params)
 
 
 def _child(spec):

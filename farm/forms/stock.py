@@ -21,7 +21,7 @@ from ..models.handling import HandlingKind
 from ..models.harvest import offered_facilities
 from ..models.stock import (
     PROVENANCE_OF_ORIGIN, TAKES_FISH, CullReason, InputStage, MortalityCause, OperationKind, Origin, TransferReason,
-    WeightSource,
+    WeightSource, arrivals_from,
 )
 from ..models.supplier import SupplyCategory
 from ..stock import services
@@ -570,6 +570,13 @@ InputLineFormSet = forms.formset_factory(InputLineForm, extra=0, min_num=1, vali
 def stockable_units():
     """The units fish can go into: on a site, with a status that takes fish."""
     return (Tank.objects.filter(TAKES_FISH)
+            .select_related('production_department__site').order_by('code'))
+
+
+def destinations(source):
+    """The units the fish in `source` can be moved or graded into: those that take fish, and on a Closed site its own
+    (farm.models.stock.arrivals_from); never the source itself."""
+    return (Tank.objects.filter(arrivals_from(source)).exclude(pk=source.pk)
             .select_related('production_department__site').order_by('code'))
 
 

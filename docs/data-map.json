@@ -3864,6 +3864,7 @@
         "core/tests_platform.py",
         "core/tests_private_log.py",
         "core/tests_scope.py",
+        "core/tests_sealed_subqueries.py",
         "core/tests_sealing.py",
         "core/tests_service_tab.py",
         "core/tests_workspaces.py",
@@ -3968,6 +3969,7 @@
         "experiments/tests/test_pages.py",
         "experiments/tests/test_places.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_sealed_restore.py",
         "experiments/tests/test_start.py",
         "monitoring/tests/test_boards.py",
         "monitoring/tests/test_designer.py",
@@ -4179,6 +4181,131 @@
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py"
+      ]
+    },
+    {
+      "app": "core",
+      "model": "DetachedLink",
+      "table": "core_detached_links",
+      "description": "A link a delete cleared on a record that stays (SET_NULL, core.softdelete.execute), kept so that the restore of that delete puts it back (core.softdelete.restore; behaviour catalogue 2-G9: a system's units had to be put back into it by hand, one by one): the record (its model, as app_label.model_name, and its id), the link, what it pointed at, and the delete's moment, by which the restore finds it.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "entity_type",
+          "field": "entity_type",
+          "type": "varchar(100)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.softdelete.execute when a delete clears the link"
+        },
+        {
+          "name": "entity_id",
+          "field": "entity_id",
+          "type": "varchar(64)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.softdelete.execute when a delete clears the link"
+        },
+        {
+          "name": "link",
+          "field": "link",
+          "type": "varchar(100)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.softdelete.execute when a delete clears the link"
+        },
+        {
+          "name": "target_type",
+          "field": "target_type",
+          "type": "varchar(100)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.softdelete.execute when a delete clears the link"
+        },
+        {
+          "name": "target_id",
+          "field": "target_id",
+          "type": "varchar(64)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.softdelete.execute when a delete clears the link"
+        },
+        {
+          "name": "deleted_at",
+          "field": "deleted_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        }
+      ],
+      "constraints": [],
+      "screens": {
+        "create": {
+          "status": "none",
+          "paths": [],
+          "why": "written by the code: a delete that clears a link its model names (AuditedModel.relinked_on_restore: a unit's system) keeps it (core.softdelete.execute)"
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "a kept link belongs to the delete that cleared it"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "removed by the code: the restore of that delete puts the link back and removes the row (core.softdelete.restore)"
+        },
+        "read": {
+          "status": "none",
+          "paths": [],
+          "why": "read only by the restore of a delete (the admin's Restore), to put back what the delete cleared"
+        }
+      },
+      "note": "A system's delete takes its units out of it; its restore puts them back (behaviour catalogue 2-G9).",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Administration",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_sealing.py",
+        "experiments/tests/test_sealed_restore.py"
       ]
     },
     {
@@ -13757,6 +13884,7 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
+        "farm/tests/test_site_structure.py",
         "farm/tests/test_withdrawal_wording.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_cross_review.py",
@@ -22777,6 +22905,7 @@
         "experiments/tests/test_design.py",
         "experiments/tests/test_places.py",
         "experiments/tests/test_preflight.py",
+        "experiments/tests/test_sealed_restore.py",
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_university.py",
         "experiments/tests/world.py",
@@ -23834,6 +23963,7 @@
         "core/test_world.py",
         "core/tests_data_access.py",
         "core/tests_rev.py",
+        "core/tests_sealed_subqueries.py",
         "core/tests_sealing.py",
         "core/tests_ui_look.py",
         "core/tests_workspaces.py",
@@ -23897,6 +24027,7 @@
         "farm/tests/test_withdrawal_lots.py",
         "inventory/tests/test_services.py",
         "experiments/tests/test_access.py",
+        "experiments/tests/test_amend.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_design.py",
@@ -23906,6 +24037,7 @@
         "experiments/tests/test_preflight.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_seal_budget.py",
+        "experiments/tests/test_sealed_restore.py",
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_university.py",
@@ -47311,6 +47443,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_logged_fields.py",
         "core/tests_panel_next.py",
         "core/tests_private_log.py",
         "core/tests_workspaces.py",
@@ -48307,6 +48440,7 @@
         "core/test_world.py",
         "core/tests_data_access.py",
         "core/tests_formpanels.py",
+        "core/tests_logged_fields.py",
         "core/tests_panel_next.py",
         "core/tests_private_log.py",
         "core/tests_sealing.py",

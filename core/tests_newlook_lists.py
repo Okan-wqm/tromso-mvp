@@ -129,6 +129,28 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
                     first = next(iter(props['table']['rows'][0]['cells'].values()))
                     self.assertRegex(first['href'], r'/view/')
 
+    def test_a_person_who_may_only_read_users_is_offered_neither_edit_nor_invitation(self):
+        """Review 1, R1-3: a viewer with the users' Read right only (not the platform admin) sees the same people as the
+        classic list and no Edit, no Send invitation, no Add. It was a server error in both looks (run 47282840959:
+        "missing FROM-clause entry for table W1"): each person's last password set is read from the activity log in a
+        subquery of the users' query, and the log's seal, for a reader from whom an experiment is hidden, put its own
+        subqueries into it with their table names renamed wrongly (core.sealing.apart)."""
+        from farm.tests.helpers import role
+        reader = get_user_model().objects.create_user('users.reader', 'reader@example.com', 'x')
+        reader.groups.add(role('Users reader role', 'view_user'))
+        invited = get_user_model().objects.create_user('not.invited', 'ni@example.com')
+        invited.set_unusable_password()
+        invited.save()
+        self.signed_in = reader
+        self.client.force_login(reader)
+        for language in LANGUAGES:
+            with self.subTest(language=language):
+                props = self.assert_page_says_all(reverse('core:user_list'), language=language, island='list-page')
+                self.assertTrue(props['table']['rows'])
+                self.assertEqual([action for row in props['table']['rows'] for action in row['actions']], [])
+                self.assertIsNone(props['toolbar']['add'])
+                self.assertTrue(all(not row['cells']['username']['href'] for row in props['table']['rows']))
+
     def test_the_activity_log_filtered_to_nothing_says_so_in_the_empty_state(self):
         main = self.assert_page_says_all(reverse('core:activity_log'), {'q': 'zz-no-such-record'})
         self.assertIn('class="ui-empty"', main)

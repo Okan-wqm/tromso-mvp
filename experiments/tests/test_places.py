@@ -151,6 +151,24 @@ class SavePlacesTests(PlacesTestCase):
                 self.assertEqual(self.refused(self.place, places=places), messages)
         self.assertEqual(self.stored(), [])
 
+    def test_nothing_on_a_closed_site_is_booked_nor_offered(self):
+        # Behaviour catalogue 2-G11, review 1 of core-fixes-1 (L5): a Closed site takes no fish, and no experiment's tank
+        # or loop either.
+        from farm.models import Site
+        from ..forms import places_forms
+        loop = System.objects.create(site=self.trial.site, name='Loop', code='LP')
+        Site.objects.filter(pk=self.trial.site_id).update(status=Site.Status.CLOSED)
+        self.trial.refresh_from_db()
+        refusal = 'T-01 is on Bergen, which is closed: nothing on a closed site is booked.'
+        self.assertEqual(self.refused(self.place, places=[services.Place(self.slots[0], [self.tanks[0]])]), [refusal])
+        self.assertEqual(self.refused(self.place, places=[services.Place(self.slots[0], [self.tanks[0]],
+                                                                         systems=[loop])]),
+                         [refusal, 'LP is on Bergen, which is closed: nothing on a closed site is booked.'])
+        self.assertEqual(self.stored(), [])
+        form, rows = places_forms(self.trial)
+        self.assertEqual([len(options) for _label, options in form.fields['pool'].choices], [0, 0])
+        self.assertEqual((list(rows.form_kwargs['tanks']), list(rows.form_kwargs['systems'])), ([], []))
+
     def test_a_tank_may_be_in_two_replicates_on_days_that_do_not_meet(self):
         middle = self.today + timedelta(days=28)
         places = [services.Place(self.slots[0], [self.tanks[0]], self.today, middle),

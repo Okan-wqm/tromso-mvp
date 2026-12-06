@@ -838,6 +838,32 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
             self.assertEqual(rows[f'{self.t6.pk}-{batch.pk}']['cells']['unit']['alert']['kind'], 'warning')
             self.assertIsNone(rows[f'{self.t4.pk}-{self.c.pk}']['cells']['unit'].get('alert'))   # measured at T-04
 
+    def test_the_work_s_kilos_move_the_run_out_and_order_by_days_for_whoever_looks(self):
+        # Review REVIEW-4 F4-4, the owner's words of 2026-12-03: sealed feed counts for everyone "as amounts in the
+        # site's need, stock run-out and order dates", a correct order day over hiding the amount. T-06, the work's, is
+        # stocked: Tromso · Grower 4 needs 66.1561 kg + T-06's 12.1 + 13.31 + 14.641 + 16.1051 against 100 kg on hand,
+        # a day's end 65.8, 39.18, 9.898, −22.3122 kg: it runs out on D3, order by D3 − 2 − 1 = D0, today: critical.
+        # The planner, not in the work, reads the days and the status the work's lead reads.
+        key = f'{self.tromso.pk}-{self.f2.pk}'
+
+        def judged(user):
+            self.client.force_login(user)
+            props = self.client.get(reverse('inventory:feed_plan'), {'ui': 'next'}).context['props']
+            row = {row['key']: row for row in props['table']['rows']}[key]
+            body = self.client.get(reverse('inventory:feed_plan'), {'format': 'csv'}).content.decode()
+            days = {(each['runs_out_on'], each['order_by'], each['status']) for each in csv.DictReader(io.StringIO(body))
+                    if each['site'] == 'Tromso' and each['feed_code'] == 'GR-4'}
+            return (row['cells']['runs_out']['text'], row['cells']['order_by']['text'], row['status'],
+                    row['cells']['status'], days)
+
+        before = judged(self.user)
+        self.assertEqual(before[:3], ('Beyond the horizon', '—', None))
+        self.stock_the_work(self.t6)
+        planner = judged(self.user)
+        self.assertEqual(planner[:3], (shown(self.ahead(3)), shown(self.ahead(0)), feed_plan.CRITICAL))
+        self.assertEqual(planner[4], {(self.ahead(3).isoformat(), self.ahead(0).isoformat(), feed_plan.CRITICAL)})
+        self.assertEqual(planner, judged(self.lead))
+
     def test_sealed_work_adds_no_notice_for_an_outsider_only_its_kilos(self):
         # The owner approved the kilos of confidential work in the totals and one anonymous line of them, nothing more
         # (2026-12-03): no count of its batches and no notice that only it makes appear (NonInterferenceTests). The

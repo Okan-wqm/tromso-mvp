@@ -270,9 +270,10 @@ LOG_PAST_THE_SEAL = {
 }
 
 
-def call_sites(found, skip_management=False):
+def call_sites(found, skip_management=False, named=False):
     """{'file:function'} of the project's code (no tests, migrations or tools) where `found(node, imported)` is true for a
-    node; `imported`: the names the module imports from core.sealing."""
+    node; `imported`: the names the module imports from core.sealing. `named`: `found` returns the names it found at the
+    node (a relation), and each site is `file:function:name`, so a second name at a named site is a new site."""
     import ast
     import pathlib
     root = pathlib.Path(__file__).resolve().parent.parent
@@ -292,8 +293,10 @@ def call_sites(found, skip_management=False):
                 inner = where
                 if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                     inner = f'{where}.{child.name}' if where else child.name
-                if found(child, imported):
-                    sites.add(f'{relative}:{where or "<module>"}')
+                hit = found(child, imported)
+                if hit:
+                    site = f'{relative}:{where or "<module>"}'
+                    sites.update({f'{site}:{name}' for name in hit} if named else {site})
                 walk(child, inner)
         walk(tree, '')
     return sites
@@ -437,25 +440,36 @@ def sealed_relation_names():
 
 
 JOIN_AGGREGATES = ('Count', 'Sum', 'Max', 'Min', 'Avg', 'ArrayAgg', 'StringAgg', 'JSONBAgg', 'BoolOr', 'BoolAnd')
-# the calls whose string arguments name a lookup path, and those whose keywords do
+# the calls whose string arguments name a lookup path (core.crud's filter_by takes its column's), those whose keywords do,
+# and the lists of lookup paths a class declares (a tab's or the admin's search)
 JOIN_PATHS = (*JOIN_AGGREGATES, 'filter', 'exclude', 'Q', 'annotate', 'aggregate', 'values', 'values_list', 'order_by',
-              'F', 'OuterRef')
+              'F', 'OuterRef', 'filter_by')
 JOIN_KEYWORDS = ('filter', 'exclude', 'Q', 'get')
+JOIN_LISTS = ('search_fields',)
 
 
 def joins_a_sealed_relation(node, imported, names):
-    """An aggregate or a lookup whose path starts with a relation into a sealed model (`sealed_relation_names`):
-    `Count('weighings')`, `filter(assignments__is_deleted=False)`, `values('units')`."""
+    """{the lookup paths an aggregate, a lookup or a declared list of lookups starts with a relation into a sealed model
+    (`sealed_relation_names`)}: `Count('weighings')`, `filter(assignments__is_deleted=False)`, `values('units')`,
+    `filter_by(…, 'system_links__system')`, `search_fields = ['units__code']`; empty for none. The whole path, so a
+    second join of a named relation at a named site (`exclude(system_links__system__is_deleted=False)` beside
+    `filter_by(…, 'system_links__system')`) is a new one."""
     import ast
-    called = _called(node)
-    if called is None:
-        return False
-    name = called[1]
-    if name in JOIN_PATHS and any(isinstance(arg, ast.Constant) and isinstance(arg.value, str)
-                                  and arg.value.split('__')[0] in names for arg in node.args):
-        return True
-    return name in JOIN_KEYWORDS and any(keyword.arg and keyword.arg.split('__')[0] in names
-                                         for keyword in node.keywords)
+    if isinstance(node, ast.Assign) and isinstance(node.value, (ast.List, ast.Tuple)) and any(
+            isinstance(target, ast.Name) and target.id in JOIN_LISTS for target in node.targets):
+        # a path that goes through a relation (`units__code`); a name alone is the record's own field (`notes`)
+        paths = [each.value for each in node.value.elts
+                 if isinstance(each, ast.Constant) and isinstance(each.value, str) and '__' in each.value]
+    else:
+        called = _called(node)
+        if called is None:
+            return set()
+        paths = []
+        if called[1] in JOIN_PATHS:
+            paths += [arg.value for arg in node.args if isinstance(arg, ast.Constant) and isinstance(arg.value, str)]
+        if called[1] in JOIN_KEYWORDS:
+            paths += [keyword.arg for keyword in node.keywords if keyword.arg]
+    return {path for path in paths if path.split('__')[0] in names}
 
 
 # Joins into a sealed relation outside core/sealing.py, each named: why it reads nothing hidden from the person. Every
@@ -465,46 +479,66 @@ def joins_a_sealed_relation(node, imported, names):
 SAME_SEAL = ('the outer rows are sealed with the rows the join reaches (`via` their parent): it counts only what the '
              'person may see')
 REPORT = 'a regulatory report\'s figures, read as the system: they count every fish (reports are exempt)'
-TREATMENT_UNITS = ('a treatment is hidden when any of its units lies in a cell hidden from the person on its days, so '
-                   'the units of a treatment the person sees are all theirs to see')
+TREATMENT_UNITS = ('a treatment or a health event is hidden when any of its units lies in a cell hidden from the person '
+                   'on its days, so the units of one the person sees are all theirs to see')
+HARVESTED = 'the `__in` rows are the sealed manager\'s own (the harvest lines the person sees)'
+CHOSEN_SYSTEM = ('the equipment of a system the person chose among those they see (filter_by checks the choice): its '
+                 'links to that system are sealed by the system, so as visible as it')
+ROLES = '`groups` here is a person\'s roles (auth), not an experiment\'s groups: a shared name'
+
+
+def _joins(site, paths, why):
+    """{site:path: why} for each lookup path a site joins through."""
+    return {f'{site}:{path}': why for path in paths}
+
+
 SEALED_JOINS = {
-    'alarms/outbox.py:_annotated': f'an alarm\'s delivery attempts: {SAME_SEAL}',
-    'alarms/read.py:listing': f'an alarm\'s acknowledgements, notifications and escalations: {SAME_SEAL}',
-    'core/people.py:who_can': '`groups` here is a person\'s roles (auth), not an experiment\'s groups: a shared name',
-    'experiments/preflight.py:report': 'the preflight report, the platform admin\'s checks before go-live, run as the '
-                                       'system',
-    'experiments/resources.py:ExperimentResource.filter_list': 'Mine: the person\'s own membership rows, which a member '
-                                                               'reads with the team',
-    'experiments/resources.py:ShareForm.__init__': '`groups` here is a person\'s roles (auth), not an experiment\'s '
-                                                   'groups: a shared name',
-    'farm/forms/water.py:RoundScopeForm.points': 'the equipment of a system the person chose among those they see: its '
-                                                 'links to that system are as visible as the system',
-    'farm/harvest/views.py:_filtered': 'the `__in` rows are the sealed manager\'s own (the harvests the person sees)',
-    'farm/health/read.py:concerning': TREATMENT_UNITS,
-    'farm/health/read.py:dated_records': TREATMENT_UNITS,
-    'farm/health/read.py:treatments_on': TREATMENT_UNITS,
-    'farm/health/views.py:_filtered_treatments': TREATMENT_UNITS,
-    'farm/health/withdrawal.py:covered': TREATMENT_UNITS,
-    'farm/resources/equipment.py:EquipmentResource.filter_list': '`children` here is a piece of equipment\'s parts '
-                                                                 '(Equipment is exempt), not a system\'s nested loops: '
-                                                                 'a shared name',
-    'reports/compute/biomass.py:scope': REPORT,
-    'reports/compute/cleaner.py:scope': REPORT,
-    'reports/compute/lice.py:left_out': REPORT,
-    'reports/compute/lice.py:scope': REPORT,
-    'reports/compute/lice.py:week_treatments': REPORT,
-    'reports/compute/slaughter.py:scope': REPORT,
-    'reports/compute/stock.py:scope_rows': REPORT,
+    **_joins('alarms/outbox.py:_annotated', ('attempts', 'attempts__attempted_at', 'attempts__outcome'),
+             f'an alarm\'s delivery attempts: {SAME_SEAL}'),
+    **_joins('alarms/read.py:listing', ('acknowledgements', 'escalations__level', 'notifications'),
+             f'an alarm\'s acknowledgements, notifications and escalations: {SAME_SEAL}'),
+    **_joins('core/people.py:who_can', ('groups__permissions__in',), ROLES),
+    **_joins('experiments/preflight.py:report', ('placements__is_deleted',),
+             'the preflight report, the platform admin\'s checks before go-live, run as the system'),
+    **_joins('experiments/resources.py:ExperimentResource.filter_list', ('members__user',),
+             'Mine: the person\'s own membership rows, which a member reads with the team'),
+    **_joins('experiments/resources.py:ShareForm.__init__', ('groups__isnull',), ROLES),
+    **_joins('farm/forms/water.py:RoundScopeForm.points', ('system_links__system',), CHOSEN_SYSTEM),
+    **_joins('farm/harvest/views.py:_filtered', ('batches__movements__in', 'harvests__operation__movements__in',
+                                                 'movements__in', 'tanks__movements__in'), HARVESTED),
+    **_joins('farm/health/read.py:concerning', ('units__in', 'units__isnull'), TREATMENT_UNITS),
+    **_joins('farm/health/read.py:dated_records', ('units__in',), TREATMENT_UNITS),
+    **_joins('farm/health/read.py:treatments_on', ('units',), TREATMENT_UNITS),
+    **_joins('farm/health/views.py:_filtered_treatments', ('units', 'units__production_department__site'),
+             TREATMENT_UNITS),
+    **_joins('farm/health/withdrawal.py:covered', ('units',), TREATMENT_UNITS),
+    **_joins('farm/resources/equipment.py:EquipmentResource.filter_list', ('children', 'children__is_deleted'),
+             '`children` here is a piece of equipment\'s parts (Equipment is exempt), not a system\'s nested loops: a '
+             'shared name'),
+    **_joins('farm/resources/equipment.py:EquipmentResource.filter_list', ('system_links__system',), CHOSEN_SYSTEM),
+    **_joins('farm/resources/health_event.py:HealthEventResource', ('units__code',),
+             f'the search by a unit\'s code: {TREATMENT_UNITS}'),
+    **_joins('reports/compute/biomass.py:scope', ('feedings__date__lte', 'feedings__unit__in'), REPORT),
+    **_joins('reports/compute/cleaner.py:scope', ('feedings__date__gte', 'feedings__date__lte', 'feedings__unit__in'),
+             REPORT),
+    **_joins('reports/compute/lice.py:left_out', ('units__production_department__site',), REPORT),
+    **_joins('reports/compute/lice.py:scope', ('plan_items__in', 'treatments__in', 'units__production_department__site'),
+             REPORT),
+    **_joins('reports/compute/lice.py:week_treatments', ('units__production_department__site',), REPORT),
+    **_joins('reports/compute/slaughter.py:scope', ('plan_items__date__gte', 'plan_items__date__lte',
+                                                    'plan_items__facility', 'plan_items__kind'), REPORT),
+    **_joins('reports/compute/stock.py:scope_rows', ('batches__in', 'movements__batch_id__in'), REPORT),
 }
 
 
 class SealedJoinSiteTests(SimpleTestCase):
     def test_only_the_named_places_join_a_relation_into_a_sealed_model(self):
         """Feed-plan REVIEW-4, §4: an aggregate or an existence check through a join into a sealed model reads the rows
-        hidden from the person; each that remains says why it reads nothing hidden."""
+        hidden from the person; each that remains says why it reads nothing hidden. A site is named with the relation it
+        joins, so another join at a named site is a new one."""
         names = sealed_relation_names()
         self.assertTrue({'weighings', 'assignments', 'system_links', 'movements'} <= names)
-        found = call_sites(lambda node, imported: joins_a_sealed_relation(node, imported, names))
+        found = call_sites(lambda node, imported: joins_a_sealed_relation(node, imported, names), named=True)
         self.assertEqual(sorted(found), sorted(SEALED_JOINS))
 
 

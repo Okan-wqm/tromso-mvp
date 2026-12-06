@@ -185,3 +185,18 @@ class FoldTests(SimpleTestCase):
         variance = next(item for item in fold.variances if item.op == count)
         self.assertEqual((variance.book, variance.difference), (400, -10))
         self.assertEqual(fold.on_hand(nov(4)), {('WH', 'A'): 390})
+
+    def test_a_count_cuts_only_the_lines_of_its_own_location(self):
+        # A count of the silo moves no line of the store: a write-off from WH-1 entered before it stays covered by a
+        # delivery into WH-1 entered after it, the same day (arrivals before departures, as on a day with no count).
+        ledger = Ledger()
+        ledger.receive(nov(1), 100)
+        ledger.receive(nov(1), 50, location='SILO')
+        ledger.out(nov(4), 120)                                  # WH-1 holds 100 until the delivery below
+        count = ledger.count(nov(4), 'SILO', {'A': 45})
+        ledger.receive(nov(4), 30)                               # WH-1, entered after the silo's count
+        self.assertIsNone(physical(ledger.lines, ledger.counts))
+        fold = ledger.fold()
+        self.assertEqual(fold.on_hand(nov(4)), {('WH', 'A'): 10, ('SILO', 'A'): 45})
+        self.assertEqual([(item.bucket, item.difference) for item in fold.variances if item.op == count],
+                         [(('SILO', 'A'), -5)])

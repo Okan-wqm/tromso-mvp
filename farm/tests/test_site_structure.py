@@ -2,6 +2,8 @@
 site's stock only through its production departments, so a site is not deleted from under live units, a live production
 department is always on a site (the database holds it for every new or changed row), and the few departments a deleted
 site left without one before (legacy rows) take no fish until they are put on a site again."""
+import uuid
+from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
 
@@ -16,7 +18,7 @@ from django.utils import translation
 from core.softdelete import plan_delete
 
 from ..forms.stock import stockable_units
-from ..models import ProductionDepartment, Site, Tank
+from ..models import ProductionDepartment, Site, Supplier, Tank
 from ..models.stock import takes_fish
 from ..stock import integrity, services
 from .helpers import leave_without_site, make_species, stock_fish
@@ -195,15 +197,45 @@ class ClosedSiteTests(SiteStructureTestCase):
         site = Site.objects.get(pk=self.bergen.pk)
         site.status = Site.Status.CLOSED
         site.save()
-        today = services.local_today(self.unit)
-        self.assertEqual(Site.objects.get(pk=site.pk).closed_on, today)
         stock_fish(self.user, Tank.objects.get(pk=self.unit.pk), species=self.salmon, days_ago=3)
         with self.assertRaisesMessage(ValidationError, 'T-02 is on Bergen, which is closed, so it cannot take fish'):
             stock_fish(self.user, Tank.objects.get(pk=self.other.pk), species=self.salmon, days_ago=0)
         self.assertEqual((self.unit.has_stock(), self.other.has_stock()), (True, False))
+        self.assertEqual(Site.objects.get(pk=site.pk).closed_on, services.local_today(self.unit))
         site.status = Site.Status.ACTIVE
         site.save()
         self.assertIsNone(Site.objects.get(pk=site.pk).closed_on)
+        # a site made Closed has no day: closed on every day (nothing is known of it being open)
+        made = Site.objects.create(name='Alta', code='AL', status=Site.Status.CLOSED)
+        self.assertEqual((made.closed_on, made.is_closed_on(services.local_today(self.unit) - timedelta(days=30))),
+                         (None, True))
+
+    def test_the_stocking_dialog_takes_fish_dated_before_the_close(self):
+        # The same from the page: a unit of a site closed within the correction window is offered, so fish that came
+        # before the close can be recorded there; the day decides, and today's are refused with the reason.
+        site = Site.objects.get(pk=self.bergen.pk)
+        site.status = Site.Status.CLOSED
+        site.save()
+        supplier = Supplier.objects.create(name='Smolt AS', code='SMA', supplies=['live_fish', 'transport'])
+        today = services.local_today(self.unit)
+
+        def stocking(day):
+            return {'token': str(uuid.uuid4()), 'species': str(self.salmon.pk), 'input_stage': 'fry',
+                    'input_date': day.isoformat(), 'count': '500', 'avg_weight_g': '2.5', 'origin': 'purchased',
+                    'supplier': str(supplier.pk), 'supplier_batch_ref': 'S-9', 'strain': '', 'name': '',
+                    'expected_harvest_date': '', 'notes': '', 'provenance': '', 'year_class': '',
+                    'units-TOTAL_FORMS': '1', 'units-INITIAL_FORMS': '0', 'units-MIN_NUM_FORMS': '1',
+                    'units-MAX_NUM_FORMS': '20', 'units-0-unit': str(self.unit.pk), 'units-0-count': '500'}
+
+        url = reverse('farm:stock_input')
+        refused = self.client.post(url, stocking(today), headers={'X-Modal': '1'})
+        self.assertContains(refused, 'T-01 is on Bergen, which is closed, so it cannot take fish', status_code=422)
+        self.assertEqual(self.client.post(url, stocking(today - timedelta(days=3)), headers={'X-Modal': '1'}).status_code,
+                         204)
+        self.assertTrue(Tank.objects.get(pk=self.unit.pk).has_stock())
+        # a site closed longer ago than the correction window is not offered: no day of it can be recorded any more
+        Site.objects.filter(pk=site.pk).update(closed_on=today - timedelta(days=400))
+        self.assertNotIn(self.other, stockable_units())
 
     def test_a_removal_from_a_closed_site_may_be_voided(self):
         # The decision on review 1 of core-fixes-1 (L5), read from the coordinator's call (a Closed site's own fish may
@@ -225,6 +257,7 @@ class ClosedSiteRaceTests(TransactionTestCase):
     """An arrival and the site's close at once (review 1 of core-fixes-1, L5): the arrival locks the sites of the units
     fish come into, after the units (the lock order), so a close waits for it and the two never cross: no fish come onto
     a site closed while they were being recorded."""
+    serialized_rollback = True      # the rows migrations write (the platform's settings) are there, and come back
 
     def setUp(self):
         self.user = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')

@@ -1,6 +1,6 @@
 # Chapter 4: reference data
 
-Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` 2793ce7d (2026-12-05), on the branch
+Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` c2577861 (2026-12-05), on the branch
 `wip/behaviour-ch04-05`; every claim cites the file and line it was read from. The end-to-end walk of this chapter is
 `StoreStory.chapter_04` in `farm/tests/story_ch04_05.py`, run by `farm/tests/test_e2e_ch04_05.py` after chapters 0-3.
 
@@ -23,8 +23,8 @@ which brings back what its delete took along (core/admin.py:26-56; core/softdele
 | Feeds (`/feeds/`) | list, search by name, code or manufacturer; filters by feed type, manufacturer, species suited and status; create, edit, delete; a Suitable for list (`/feeds/<id>/suitability/`) | Feeds (:20) | farm/models/feed.py:94-320; farm/forms/feed.py; farm/resources/feed.py:16-169 |
 | Medicines (`/medicines/`) | list, search by name, substance, MT number or manufacturer; filters by kind, administration and status; create, edit, delete; a Withdrawal list (`/medicines/<id>/withdrawals/`) | Medicines (:24) | farm/models/health.py:57-271; farm/forms/health.py:48-152; farm/resources/medicine.py |
 | Weight sources (`/weight-sources/`) | list with the number of live weighings naming each; create, edit, delete | Weight sources (:28) | farm/models/stock.py:368-410; farm/forms/weight_source.py; farm/resources/weight_source.py |
-| Water limits (`/water-limits/`) | list grouped by species, with a warning above it naming the fish kept today that no limit judges; filters by species and parameter; create, edit, delete | Water limits (:21) | farm/models/water.py:258-382; farm/forms/water.py:452-493; farm/resources/water_limit.py |
-| Water freshness (`/water-freshness/`) | list of the rows the platform made, one per water parameter; **edit only**: no page adds or deletes one | Water freshness: Read and Edit only (:23) | farm/models/water.py:285-310; farm/forms/water.py:885-899; farm/resources/water_freshness.py; farm/water/freshness.py |
+| Water limits (`/water-limits/`) | list grouped by species, with a warning above it naming the fish kept today that no limit judges; filters by species and parameter; create, edit, delete | Water limits (:21) | farm/models/water.py:258-383; farm/forms/water.py:452-494; farm/resources/water_limit.py |
+| Water freshness (`/water-freshness/`) | list of the rows the platform made, one per water parameter; **edit only**: no page adds or deletes one | Water freshness: Read and Edit only (:23) | farm/models/water.py:285-310; farm/forms/water.py:886-900; farm/resources/water_freshness.py; farm/water/freshness.py |
 
 The menu: Reference data and Purchasing are groups of Production › Setup, folded away (config/navigation.py:176, 188-218).
 
@@ -168,13 +168,14 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
   critical above; each inside the parameter's plausible range and at its precision (farm/models/water.py:259-282,
   349-382; farm/water/parameters.py:79-151). A value on a bound is in the inner band. Walked: oxygen 5, 7, 15, 20 mg/L
   accepted; a critical below 8 above the warning 7 refused; pH 13 refused ("Between 2 and 12 for this parameter."); pH
-  6.125 refused ("At most 2 decimals for this parameter.").
+  6.125 refused ("At most 2 decimals for this parameter."); a temperature of 16.25 refused ("At most 1 decimal for this
+  parameter.", 4-G3).
 - **The parameters a limit is set on:** the 15 measured ones and the worked-out NH₃-N; NH₄-N takes none
   (farm/water/parameters.py:150-151).
 - **Nothing is seeded**; the list warns about the fish kept today that no limit judges (farm/models/water.py:321-322;
   farm/resources/water_limit.py:61-69). No fish yet here: chapter 9 walks the warning.
 - **The parameter's unit and range** are said on the form once it is chosen; the form is drawn again when it changes
-  (farm/forms/water.py:462-493).
+  (farm/forms/water.py:462-494).
 
 ### Water freshness
 
@@ -217,9 +218,9 @@ limits (2×, No check); the feed's price and the medicine's margin as each langu
 |---|---|---|---|
 | 4-G1 | **medium** | **A supplier's status is only a label.** The form says "Blocked: never buy from it", yet a blocked or suspended supplier is offered and accepted everywhere a supplier is chosen: a feed's or a medicine's manufacturer, equipment, bought fish, a treatment's vet, a harvest's transport, the store's deliveries and returns. The lists only add "· Blocked" after its name, and the store's write path checks only that the supplier is live and supplies the category. Walked as it is: the blocked vet taken as Test Salmosan's manufacturer; the other links read, not walked. Owner decision: refuse a new purchase from a blocked supplier (and a suspended one?), or warn. Not fixed here. | farm/forms/supplier.py:34-35; farm/forms/feed.py:68-70; farm/forms/health.py:23-27; farm/forms/stock.py:389, 680; farm/forms/harvest.py:23; farm/forms/equipment.py:133; inventory/forms.py:144-154; inventory/services.py:189-197 |
 | 4-G2 | low-medium | **"Prescription only" is a label.** A treatment with such a medicine is recorded without "Prescribed by" or the prescription number, though the form's help says the number is for a prescription-only medicine. To be checked with treatments in chapter 10. | farm/models/health.py:132, 351-352; farm/forms/health.py:254; farm/health/services.py:229-230, 268 |
-| 4-G3 | low | **"At most 1 decimals for this parameter."**: the precision refusal of a water limit, and the limit tab's help, have no plural form, so the seven parameters kept to one decimal (temperature, oxygen saturation, CO₂, nitrate, TGP, salinity, turbidity) read "1 decimals". A one-line fix with ngettext, deferred: it changes message ids, so the catalogs must be rebuilt (manage.py update_catalogs, which the approved one-minute container does not cover), and the locale files are being changed by wip/feed-plan in flight. | farm/models/water.py:374-376; farm/forms/water.py:491-493 |
+| 4-G3 | low (**FIXED on this branch**) | **"At most 1 decimals"**: the precision refusal of a water limit and the limit tab's help, and a water sample's refusal of a value or a phosphate with too many decimals, had no plural form, so the seven parameters kept to one decimal (temperature, oxygen saturation, CO₂, nitrate, TGP, salinity, turbidity) read "1 decimals" (nb "1 desimaler"). Now said with ngettext in all four places, Norwegian with both forms, Turkish with its one. Red first: CI run 47662782841 (ref `ci/behaviour-ch04-05-red`, head b6c79a72: the tests without the fix) failed on "1 decimals" in English and "1 desimaler" in Norwegian, for the limit (through the page and the model), the tab's help and a sample's value; the tab help's Norwegian line and the phosphate's stood after a failing assertion and were not seen red on their own. | farm/models/water.py:374-377; farm/forms/water.py:491-494; farm/water/services.py:82-86, 94-98, 182; farm/tests/test_decimals_said.py |
 | 4-G4 | low | **The feed's price per kg is read by nothing.** The store values stock at what the deliveries cost (chapter 5), so the two prices of one feed can disagree without a word. | farm/models/feed.py:160-163; farm/resources/feed.py:165; inventory/read.py:145-158 |
-| 4-G5 | low | **Two refusals are said above the form, not on their field:** the freshness hours (the database check's message; the form field has no bounds of its own), and a weight source's code already taken (its unique constraint holds over deleted sources too, so Django checks it, where the live-only codes of the other lists are put on their field by core/crud.py). Walked, both. | farm/models/water.py:302-305; farm/forms/water.py:888-899; farm/models/stock.py:391-392; core/crud.py:255-284 |
+| 4-G5 | low | **Two refusals are said above the form, not on their field:** the freshness hours (the database check's message; the form field has no bounds of its own), and a weight source's code already taken (its unique constraint holds over deleted sources too, so Django checks it, where the live-only codes of the other lists are put on their field by core/crud.py). Walked, both. | farm/models/water.py:302-305; farm/forms/water.py:889-900; farm/models/stock.py:391-392; core/crud.py:255-284 |
 
 Not gaps, by design: nothing is seeded for water limits or medicine withdrawals (the farm and its vet enter them); the
 catalogue fills in only empty fields; a deleted species' feed and withdrawal rows wait for its restore.

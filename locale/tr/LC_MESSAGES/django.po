@@ -11663,6 +11663,9 @@ msgstr "Bu balıklara atanmış protokol yok."
 msgid "No question for the authority is recorded."
 msgstr "Kuruma sorulan bir soru kaydedilmemiş."
 
+msgid "No ration"
+msgstr "Rasyon yok"
+
 msgid "No recent data"
 msgstr "Güncel veri yok"
 

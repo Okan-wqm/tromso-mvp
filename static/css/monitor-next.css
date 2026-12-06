@@ -289,12 +289,22 @@ html[data-ui="next"] .is-next .capacity-note { font-size: var(--fs-caption); }
 /* The next meal: the design's sunken box, the meal large with the day's meals as the design's pips beside it (one
    filled for each meal fed, the next one ringed, the rest dashed: drawn only, the meals are said in words), the day's
    ration, what was fed and what remains under it, and why a batch has no ration, in the box. */
-html[data-ui="next"] .is-next .monitor-meal-box { position: relative; display: grid; gap: .35em; padding: .65em .8em; background: var(--surface-sunken); }
+html[data-ui="next"] .is-next .monitor-meal-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35em .8em; padding: .65em .8em; background: var(--surface-sunken); }
+html[data-ui="next"] .is-next .monitor-meal-box > :not(.monitor-meal, .monitor-meal-pips) { grid-column: 1 / -1; }
 html[data-ui="next"] .is-next .monitor-meal-box > p.row-sub { margin: 0; }
-html[data-ui="next"] .is-next .monitor-pips { position: absolute; top: .85em; right: .8em; display: flex; gap: 5px; }
+/* (the pips beside the meal, never over its words: a column of their own, wrapping; the meals in words under them) */
+html[data-ui="next"] .is-next .monitor-meal-pips { display: grid; justify-items: end; align-content: start; gap: .3em; max-width: 9.5em; margin: .2em 0 0; font-size: var(--fs-caption); color: var(--text-2); text-align: right; }
+html[data-ui="next"] .is-next .monitor-pips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+html[data-ui="next"] .is-next .monitor-no-ration { margin: 0; color: var(--text-2); font-weight: 600; }
+html[data-ui="next"] .is-next .monitor-line-pair { white-space: nowrap; }
 html[data-ui="next"] .is-next .monitor-pip { width: 12px; height: 12px; box-sizing: border-box; border: 2px dashed var(--line-control); }
 html[data-ui="next"] .is-next .monitor-pip.is-fed { border: 2px solid var(--text-1); background: var(--text-1); }
 html[data-ui="next"] .is-next .monitor-pip.is-coming { border: 2px solid var(--action); box-shadow: 0 0 0 2px var(--action-tint); }
+@media (forced-colors: active) {
+  html[data-ui="next"] .is-next .monitor-pip { forced-color-adjust: none; border-color: CanvasText; }
+  html[data-ui="next"] .is-next .monitor-pip.is-fed { background: CanvasText; }
+  html[data-ui="next"] .is-next .monitor-pip.is-coming { border-color: Highlight; box-shadow: none; }
+}
 html[data-ui="next"] .is-next .monitor-meal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35em .9em; margin: 0; padding: 0; background: none; }
 html[data-ui="next"] .is-next .monitor-meal > div { min-width: 0; }
 html[data-ui="next"] .is-next .monitor-meal-next { grid-column: 1 / -1; }
@@ -309,6 +319,7 @@ html[data-ui="next"] .is-next :is(.monitor-meal-line, .monitor-fish-line) .monit
 /* (the fish's further figures under the meal, as the design's: three cells, then the losses, the batches, the last
    weighing each a line of the design's, "Losses 212 dead · 4 culled") */
 html[data-ui="next"] .is-next .monitor-figures-more { margin-top: .6em; }
+html[data-ui="next"] .is-next .monitor-figures-more:not(:has(> div:nth-child(3))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 html[data-ui="next"] .is-next .monitor-fish-line { margin: .45em 0 0; font-size: 1em; color: var(--text-2); }
 /* the name of a part of the card, as the design's: "Feeding", "Water by sampling point" */
 html[data-ui="next"] .is-next .monitor-part-name { margin: .75em 0 .3em; font-size: var(--fs-caption); font-weight: 600; letter-spacing: .04em; color: var(--text-3); }
@@ -317,7 +328,10 @@ html[data-ui="next"] .is-next > .monitor-cells { grid-template-columns: repeat(2
 html[data-ui="next"] .is-next > .monitor-cells > div { padding: 0; border: 0; }
 /* (the head of a sampling point: its name, its state's glyph on the right) */
 html[data-ui="next"] .is-next .monitor-point > p.row-sub:first-child { display: flex; align-items: center; justify-content: space-between; gap: .5em; }
-html[data-ui="next"] .is-next .monitor-point > p.row-sub:first-child > .monitor-shape { flex: none; width: .9em; height: .9em; }
+html[data-ui="next"] .is-next .monitor-point-state { display: inline-flex; align-items: center; gap: .3em; flex: none; font-weight: 400; color: var(--text-2); font-size: var(--fs-caption); }
+html[data-ui="next"] .is-next .monitor-point-state.is-critical { color: var(--crit-text); font-weight: 600; }
+html[data-ui="next"] .is-next .monitor-point-state.is-warning { color: var(--warn-text); font-weight: 600; }
+html[data-ui="next"] .is-next .monitor-point-state > .monitor-shape { width: .9em; height: .9em; }
 /* (the treatments of the last 90 days: their name and what they are on one line, as the design's) */
 html[data-ui="next"] .is-next .monitor-health > .op-meta { display: inline; margin: 0 .4em 0 0; color: var(--text-3); }
 html[data-ui="next"] .is-next .monitor-health > .op-meta + p { display: inline; margin: 0; }

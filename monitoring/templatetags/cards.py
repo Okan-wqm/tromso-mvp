@@ -125,39 +125,46 @@ def flow_moves(card):
 
 
 @register.simple_tag
-def meal_pips(day):
-    """The design's pips of a card's meals (the flowing card's "Next meal" box in the new look): 'fed' for each meal
-    recorded, 'coming' for the next one, 'planned' for the rest of the meals its fish's table plans. None where the unit has
-    not exactly one production batch with its meals planned (several batches plan their own meals, a batch with no
-    ration plans none) or no day: nothing is guessed."""
-    shares = getattr(day, 'production', None)
-    if not shares or len(shares) != 1:
-        return ()
-    planned = getattr(getattr(shares[0], 'end', None), 'meals', None)
-    if not planned:
-        return ()
-    done = min(day.meals_done, planned)
-    return ('fed',) * done + (('coming',) if done < planned else ()) + ('planned',) * max(0, planned - done - 1)
+def meal_line(card):
+    """The one production batch line whose day's meals the "Next meal" box of a card that flows draws as the design's
+    pips (the new look), counted as the meal board counts them (farm/templatetags/feeding.py meal_pips on its share,
+    with its words "N of M meals done"): None where the unit has not exactly one production batch, or where that batch
+    has no ration (its line says why) or fasts, or is cleaner fish: no pip is ringed for a meal that is not due."""
+    lines = [line for line in card.lines if not getattr(line['share'].end, 'cleaner_fish', False)]
+    if len(lines) != 1:
+        return None
+    line = lines[0]
+    if line['why'] or not line['share'].planned_meals or not line['share'].ration_kg:
+        return None
+    return line
 
 
 @register.simple_tag
-def point_state(water, now):
-    """The state of one sampling point's water as the design's head of a point says it (the flowing Detailed card in the
-    new look): 'critical' or 'warning' where a value of it is, else 'blind' where a value of it is old, 'ok' where it has
-    values, '' where it has none. Each value says its own state beside it; this is the head's glyph only."""
-    worst = ''
-    for reading in water.readings.values():
-        said = render.face(reading, now)
-        alert = render.alert_of(said.tone)
-        if alert == 'critical':
-            return 'critical'
-        if alert == 'warning':
-            worst = 'warning'
-        elif said.stale and worst != 'warning':
-            worst = 'blind'
-        elif not worst:
-            worst = 'ok'
-    return worst
+def point_state(water, now, view):
+    """(key, word) of one sampling point's water, as the head of a point says it on the design's Detailed card (the new
+    look), from the values the card shows of it (every value, or the key ones), each judged as the card's state judges
+    it: by the status that decides it (render.Face.status: where another fresh value decided a value, that one's), worst
+    first in the card's own order: critical, warning (a value that cannot be evaluated too), no recent data (an old
+    value, one shown with no figure, one not measured), no limit (a value the fish have no limit for: never OK), and OK
+    only where every value shown is judged OK. None where the point shows no value."""
+    from .. import read
+    from ..cards.catalogue import KEY_WATER
+    from farm.water.evaluate import Status
+    readings = list(water.readings.values()) if view.opts.get('parameters') == 'all' else [
+        water.readings.get(code) for code in KEY_WATER]
+    if not [reading for reading in readings if reading is not None]:
+        return None
+    worst = read.OK
+    for reading in readings:
+        said = render.face(reading, now) if reading is not None else None
+        if said is None or not said.status or said.status == Status.NOT_MEASURED:
+            key = read.BLIND
+        else:
+            key = render.alert_of(said.status) or (read.BLIND if said.stale or said.status == Status.STALE else
+                                                   read.UNJUDGED if said.status == Status.NO_LIMIT else read.OK)
+        if read.RANK[key] < read.RANK[worst]:
+            worst = key
+    return worst, dict(read.STATES)[worst]
 
 
 @register.filter

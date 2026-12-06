@@ -51,16 +51,16 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
   offer it, and nothing refuses a blocked supplier (4-G1). Walked as it is: the vet blocked, then taken as a
   medicine's manufacturer.
 - **Every edit carries the version it was opened at**; a save from a form opened before another change is refused and
-  nothing is overwritten (core/confirmed.py:26-46). Walked: the owner opens the vet's form, the deputy blocks the vet,
+  nothing is overwritten (core/confirmed.py:27-45). Walked: the owner opens the vet's form, the deputy blocks the vet,
   the owner's save from the form opened before is refused ("Someone else changed this supplier while you were editing
   it. ..."). A person's own second save from an old form gets a sentence of its own ("Your earlier save of this supplier
   was recorded ..."), seen in CI run 47515827361.
 - **Rating** 1 to 5, or none; a website typed without its scheme gets https:// (farm/models/supplier.py:19, 142, 191-193;
   farm/forms/supplier.py:36-38).
-- **Contacts** are rows saved as a whole list, at most one primary (farm/models/contact.py:8, 11-37;
+- **Contacts** are rows saved as a whole list, at most one primary (farm/models/contact.py:8, 11-35;
   farm/models/supplier.py:237-255; farm/resources/supplier.py:11-17).
 - **Delete:** refused while a live record links to it with PROTECT: every link above but equipment ("1 feed still
-  belongs to it.", core/softdelete.py:167-196, 212-219), and while a harvest's transport names it (a plain row the plan
+  belongs to it.", core/softdelete.py:167-195, 212-219), and while a harvest's transport names it (a plain row the plan
   does not follow: farm/models/supplier.py:226-230). Its equipment is detached (SET_NULL: the piece keeps no supplier,
   and a restore does not give it back: core/softdelete.py:313); its contacts and its sites stay with it and come back with it. Walked: the mill
   with its feed is not deleted, and the confirmation says why.
@@ -155,7 +155,7 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
   species 7 days; Atlantic salmon 150 degree-days + 12.5 % = 168.75, rounded up to 169; two rows for the salmon refused
   ("Two rows are for the same species."); the log's words.
 - **A change of the withdrawal of a medicine already given** is logged as critical and goes through the withdrawal guard,
-  which asks before it moves a course's end (farm/resources/medicine.py:36-55). Chapter 10 walks it.
+  which asks before it moves a course's end (farm/resources/medicine.py:37-56). Chapter 10 walks it.
 - **Status:** an inactive medicine is refused for a new treatment (farm/forms/health.py:268; farm/health/services.py:114).
 - **Delete:** refused while a treatment names it (PROTECT, farm/models/health.py:117, 338). Its withdrawal rows stay with
   it and come back with it (farm/models/health.py:216).

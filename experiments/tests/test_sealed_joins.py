@@ -17,8 +17,6 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from core import sealing
-from core.testing import NoMidnightInside
-from experiments import services as experiment_services
 from farm.feeding import protocols
 from farm.models import (
     Equipment, EquipmentSystem, FeedingProtocol, ProtocolAssignment, StockMovement, StockOperation, Tank,
@@ -28,7 +26,7 @@ from farm.resources.feeding_protocol import FeedingProtocolResource, ProtocolAss
 from farm.resources.weight_source import WeightSourceResource
 
 from . import world
-from ..models import Experiment
+from ..models import ReplicateUnit
 
 # The relations whose join the pages fixed here followed: the world must hold a hidden row of each.
 FIXED = {('farm.WeightSource', 'weighings'), ('farm.Equipment', 'system_links'), ('farm.FeedingProtocol', 'assignments'),
@@ -48,9 +46,7 @@ def relations_into_sealed_models():
     return found
 
 
-class SealedJoinsTests(NoMidnightInside, TestCase):
-    # Its set-up reads today (the trial's days) and its tests let the code read it again (a tank released yesterday):
-    # a midnight between the two made "yesterday" the day before (run 47690551217).
+class SealedJoinsTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         world.build_open(cls)
@@ -137,13 +133,13 @@ class SealedJoinsTests(NoMidnightInside, TestCase):
         self.assertEqual(FeedingProtocol.objects.get(pk=diet.pk).bands.count(), 1)
 
     def test_a_tanks_history_after_its_cell_lists_no_operation_only_its_sealed_line_put_there(self):
-        # X's third tank leaves the trial yesterday: it is visible again, but the line of the open batch moved into it
-        # inside the cell stays sealed. The mixed transfer is shown with the open tank's line; in this tank's history
-        # it is not listed at all (REVIEW-4, §4 (d)).
-        experiment = Experiment.objects.get(pk=self.experiment.pk)
-        placement = self.placements[2]
-        experiment_services.release_unit(self.boss, placement, self.today - timedelta(days=1), 'The trial no longer '
-                                         'needs it', experiment.version)
+        # X's third tank left the trial the day the open batch's fish were moved into it: it is visible again, but that
+        # line, inside the cell, stays sealed. The mixed transfer is shown with the open tank's line; in this tank's
+        # history it is not listed at all (REVIEW-4, §4 (d)). The cell's last day is written as stored: the seal reads
+        # the database's clock and the release service the code's, and a midnight between the two (the midnight check,
+        # a class clock moved past one) left the cell current on one or the release refused on the other (runs
+        # 47690551217, 47706647722); two days back it is over on both.
+        ReplicateUnit.objects.filter(pk=self.placements[2].pk).update(until_on=self.today - timedelta(days=2))
         tank = self.sealed_tanks[2]
         self.client.force_login(self.staff)
         with sealing.as_viewer(self.staff):

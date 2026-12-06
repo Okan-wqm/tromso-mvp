@@ -25,7 +25,8 @@ from django.urls import reverse
 from core.testing import FrozenClock
 
 from ..feeding import read as feeding_read, services as feeding_services
-from ..models import FeedingRecord, HandlingPlanItem
+from ..models import FeedingRecord, HandlingPlanItem, HandlingRule
+from .test_cleaner_fish import CleanerFishTestCase
 from .test_production_plan import PlanTestCase, shown
 from .test_protocols import ProtocolTestCase
 
@@ -143,16 +144,15 @@ class AfterTheMomentTests(FrozenClock, FirstDayCase):
         self.assertTrue(line['why'].startswith('Fasting before the transport of'), line['why'])
         self.assertEqual((line['fasting'], line['feed_until']), (True, ''))
 
-    def test_feed_after_the_start_is_over_the_ration_and_never_growth_at_a_measured_temperature(self):
-        # The coordinator's rule for feed given during a fast (round 4, L3): the ration is 0 from the fast's start, so
-        # all of it is over the ration, credited by the one over-ration rule (Q4: never growth where the temperature is
-        # measured or a profile's). 1 kg at 08:00, within the morning's 3.04 kg: credited, 0.8 kg grown; 1 kg at 13:00:
-        # over the ration, nothing grown. 608 kg + 0.8 kg = 608.8 kg over 10,000 fish: 60.88 g.
+    def test_feed_given_on_the_first_day_grows_the_fish_as_without_the_fast(self):
+        # The coordinator's decision after review 4 (M1): a day inside a fast credits feed exactly as it would without the
+        # fast, so growth never depends on the plan's state; the fast stops the ration and the board's meals only. 1 kg
+        # at 08:00 and 1 kg at 13:00, within the day's 6.08 kg: both credited, 1.6 kg grown, 609.6 kg: 60.96 g.
         for clock, kilos in (('08:00', '1'), ('13:00', '1')):
             self.assertEqual(self.post(time=clock, amount_kg=kilos).status_code, 204)
         share = self.today_of_t1().production[0]
         self.assertEqual((share.fed_kg, share.credited_kg, share.over_kg, share.end_g),
-                         (D(2), D(1), D(1), D('60.88')))
+                         (D(2), D(2), D(0), D('60.96')))
         # the dialog after the stop says the fasting day's sentence again
         self.assertContains(self.client.get(reverse('farm:feeding_record', args=[self.t1.pk]),
                                             headers={'X-Modal': '1'}), 'A feeding can still be recorded.')
@@ -174,21 +174,47 @@ class AfterTheMomentTests(FrozenClock, FirstDayCase):
             f'This feeding is after the fast began ({shown(self.today)} 12:00): the fish fast 35.5 h before '
             f'{shown(self.day(-2))}, and the rule asks for 36 h.'])
         self.assertEqual(FeedingRecord.objects.filter(date=self.today).count(), 2)
+        # Review 4, L1: the fish's last feeding, not the one entered: with 14:00 recorded, a 13:00 entered after it says
+        # the fast from 14:00, 34 h
+        self.assertEqual(self.post(time='14:00').status_code, 204)
+        late = self.post(time='13:00')
+        self.assertEqual(fast_said(late)[-1], f'This feeding is after the fast began ({shown(self.today)} 12:00): the '
+                                              f'fish fast 34.0 h before {shown(self.day(-2))}, and the rule asks for '
+                                              f'36 h.')
 
 
 class DuringTheFastTests(FrozenClock, FirstDayCase):
     """The transport tomorrow: its fast of 36 h began at 12:00 yesterday, and today is a fasting day whole. Feed given
-    during a fast is over the ration, which is 0 then, credited by the one over-ration rule (round 4, L3): at today's
-    measured 10 °C never growth. The 5 kg recorded yesterday without a time count from the end of that day, after the
-    fast began, but that day's ration was read at a stand-in (the water was first measured today), where feed over the
-    ration counts: the estimate before today stays 60.8 g."""
+    during a fast grows the fish as on a day without it (the coordinator's decision after review 4, M1): what the fish
+    grew from what they ate never depends on whether the plan is open, done, cancelled, moved or entered late. 1 kg
+    today: credited, 0.8 kg grown, 60.8 g to 60.88 g."""
     NOW = datetime(2026, 12, 2, 15, 0, tzinfo=UTC)
     ahead = 1
 
-    def test_feed_given_during_the_fast_is_never_growth_at_a_measured_temperature(self):
+    def test_feed_given_during_the_fast_grows_the_fish_as_without_it(self):
         self.assertEqual(self.post(time='08:00', amount_kg='1').status_code, 204)
         share = self.today_of_t1().production[0]
-        self.assertEqual((share.fed_kg, share.credited_kg, share.over_kg, share.end_g), (D(1), D(0), D(1), D('60.8')))
+        self.assertEqual((share.fed_kg, share.credited_kg, share.over_kg, share.end_g), (D(1), D(1), D(0), D('60.88')))
+
+    def test_the_estimate_does_not_depend_on_the_plan(self):
+        # open, cancelled, moved past today, gone, and entered after the feeding: the same 60.88 g every time
+        self.assertEqual(self.post(time='08:00', amount_kg='1').status_code, 204)
+        item = HandlingPlanItem.objects.get()
+        seen = [self.today_of_t1().production[0].end_g]
+        item.cancelled_reason = 'Postponed'
+        item.save()
+        seen.append(self.today_of_t1().production[0].end_g)
+        item.cancelled_reason = ''
+        item.date = self.day(-20)
+        item.save()
+        seen.append(self.today_of_t1().production[0].end_g)
+        HandlingPlanItem.objects.filter(pk=item.pk).delete()
+        seen.append(self.today_of_t1().production[0].end_g)
+        HandlingPlanItem.objects.create(kind='transport', date=self.day(-1), unit=self.t1, batch=self.batch)
+        seen.append(self.today_of_t1().production[0].end_g)
+        self.assertEqual(seen, [D('60.88')] * 5)
+        # the fast still stops the ration: the board says it
+        self.assertTrue(feeding_read.meal_lines(self.today_of_t1(), {}, self.today)[0]['fasting'])
 
 
 class PlanAheadTests(FirstDayCase):
@@ -204,3 +230,53 @@ class PlanAheadTests(FirstDayCase):
         self.assertEqual((first[1], first[4], first[5], first[13]), ('62.5200', '3.114', '21.500', ''))
         self.assertEqual([(row[1], row[4], row[13]) for row in (second, third)],
                          [('62.5200', '0.000', 'yes'), ('62.5200', '0.000', 'yes')])
+
+
+class DegreeDayFastTests(FrozenClock, FirstDayCase):
+    """A harvest two days ahead under a purge of 20 degree-days alone: at 10 °C a day it starts at the start of today, a
+    fasting day whole. A feeding after it began says the rule, not hours against degree-days (review 4, L1)."""
+    NOW = datetime(2026, 12, 2, 15, 0, tzinfo=UTC)
+
+    def setUp(self):
+        super().setUp()
+        HandlingPlanItem.objects.all().delete()
+        HandlingRule.objects.filter(kind='harvest').update(min_fasting_hours=None, min_fasting_degree_days=D(20))
+        HandlingPlanItem.objects.create(kind='harvest', date=self.day(-2), unit=self.t1, batch=self.batch,
+                                        facility=self.facility)
+
+    def test_a_feeding_during_a_purge_in_degree_days_says_the_rule(self):
+        response = self.post(time='08:00')
+        self.assertEqual(response.status_code, 204)
+        said = [str(each) for each in get_messages(response.wsgi_request)
+                if str(each).startswith('This feeding is after the fast')]
+        self.assertEqual(said, [f'This feeding is after the fast began ({shown(self.today)} 00:00): the fast before '
+                                f'{shown(self.day(-2))} now counts from the last feeding, and the rule asks for 20 '
+                                f'degree-days.'])
+
+
+class CleanerFishFirstDayTests(FrozenClock, CleanerFishTestCase):
+    """The cleaner-fish cage (2,000 salmon, 10,000 lumpfish) with a transport two days ahead under 36 h: its fast starts
+    at 12:00 today. The fast is counted from the production fish's feedings (the handling check reads those, D-1): a
+    cleaner-fish feeding needs no time on the first day and never says the fast is short (review 4, L1)."""
+    NOW = datetime(2026, 12, 2, 15, 0, tzinfo=UTC)
+
+    def setUp(self):
+        super().setUp()
+        HandlingRule.objects.update_or_create(kind='transport', species=None, is_deleted=False,
+                                              defaults={'min_fasting_hours': 36, 'min_fasting_degree_days': None})
+        HandlingPlanItem.objects.create(kind='transport', date=self.day(-2), unit=self.cage, batch=self.salmon_batch)
+
+    def test_a_cleaner_fish_feeding_needs_no_time_and_warns_of_nothing(self):
+        feeding_services.record_feeding(self.user, unit=self.cage, day=self.today, feed=self.block,
+                                        amount_kg=D('1'), target='cleaner_fish')
+        url = reverse('farm:feeding_record', args=[self.cage.pk])
+        for target, feed, warned in (('cleaner_fish', self.block, False), ('production', self.feed, True)):
+            with self.subTest(target=target):
+                response = self.client.post(url, {
+                    'token': str(uuid.uuid4()), 'date': self.today.isoformat(), 'feed': str(feed.pk),
+                    'amount_kg': '1', 'meals': '1', 'time': '13:00', 'feeder': '', 'notes': '', 'target': target},
+                    headers={'X-Modal': '1'})
+                self.assertEqual(response.status_code, 204)
+                said = [str(each) for each in get_messages(response.wsgi_request)
+                        if str(each).startswith('This feeding is after the fast')]
+                self.assertEqual(bool(said), warned, said)

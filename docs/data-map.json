@@ -14233,6 +14233,7 @@
         "core/test_languages.py",
         "core/tests_workspaces.py",
         "farm/tests/test_degree_days_sources.py",
+        "farm/tests/test_fast_first_day.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",

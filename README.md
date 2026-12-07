@@ -71,8 +71,11 @@ delete is a soft delete. Differences from the source:
   cannot take fish: set the site’s status to Active first."). The fish already there may still be moved and graded
   between its own units while it winds down (`arrivals_from`, the move dialog's `destinations`), leave it, die or be
   harvested. No experiment's tank or loop on it is booked or offered (`experiments.services.closed_site_refusal`).
-  The day it was closed is kept (`Site.closed_on`, on its clock, set when the status becomes Closed and cleared when it
-  is opened again; a site Closed before farm 0061, or made Closed, has none: closed on every day), and an arrival is
+  The first day it is closed is kept ("Closed from" on the site form, `Site.closed_on`, on its clock: the first day it
+  takes no fish, open on the days before, so a site closed on the afternoon of a day fish came in is closed from the
+  next day; left empty, today when the status becomes Closed; cleared when it is opened again; none for a site Closed
+  before farm 0061, or made Closed: closed on every day; the list says "Closed from" and the day; L7 of REVIEW-1 of
+  core-fixes-3), and an arrival is
   judged on the site's status on its own day (`Site.is_closed_on`): fish that came before the close may still be
   recorded within the correction window. So the stocking and move dialogs offer the units of a site closed after the
   first day a record on it may be dated (`farm.models.stock.closed_lately`, `arriving`, `arrivals_from`), and the write

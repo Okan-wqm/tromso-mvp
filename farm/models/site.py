@@ -94,7 +94,10 @@ class Site(CodedMixin, AuditedModel):
     # The day its status was set to Closed, on its clock (`save`): an arrival is judged on the site's status on its own
     # day (`is_closed_on`). None while it is not Closed, and for a site closed before the day was kept (farm 0061):
     # closed on every day.
-    closed_on = models.DateField(_('Closed on'), null=True, blank=True, editable=False)
+    closed_on = models.DateField(
+        _('Closed from'), null=True, blank=True,
+        help_text=_('The first day the site takes no fish; it is open on the days before. If fish came in on the day '
+                    'it closes, close it from the next day. Left empty, it is closed from today.'))
     is_active = models.BooleanField(_('Active'), default=True, db_index=True)
     description = models.TextField(_('Description'), blank=True)
 
@@ -141,15 +144,17 @@ class Site(CodedMixin, AuditedModel):
     metadata = models.JSONField(_('Metadata'), null=True, blank=True)
 
     def save(self, *args, **kwargs):
-        """Keeps the day it was closed (`closed_on`): today on its clock when its status becomes Closed, none once it is
-        not; a site that was Closed already keeps its day, and one made Closed has none (nothing is known of it being
-        open: closed on every day)."""
+        """Keeps the first day it is closed (`closed_on`, "Closed from"): the day given, else today on its clock when its
+        status becomes Closed; none once it is not. A site that was Closed already keeps its day when an edit leaves it
+        out, and one made Closed with no day has none (nothing is known of it being open: closed on every day)."""
         if self.status != self.Status.CLOSED:
             self.closed_on = None
-        elif not self._state.adding:
-            stored = type(self).all_objects.filter(pk=self.pk).values_list('status', flat=True).first()
-            if stored != self.Status.CLOSED:
+        elif not self._state.adding and self.closed_on is None:
+            stored = type(self).all_objects.filter(pk=self.pk).values_list('status', 'closed_on').first()
+            if stored is None or stored[0] != self.Status.CLOSED:
                 self.closed_on = localdate(timezone=zone_of(self))
+            else:
+                self.closed_on = stored[1]
         if kwargs.get('update_fields') is not None and 'status' in kwargs['update_fields']:
             kwargs['update_fields'] = {*kwargs['update_fields'], 'closed_on'}
         super().save(*args, **kwargs)

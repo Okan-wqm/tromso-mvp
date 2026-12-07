@@ -5365,6 +5365,7 @@
         "farm/tests/test_protocols.py",
         "farm/tests/test_resolve.py",
         "farm/tests/test_review_texts.py",
+        "farm/tests/test_site_structure.py",
         "farm/tests/test_size_mix.py",
         "farm/tests/test_size_mix_chips.py",
         "farm/tests/test_species.py",
@@ -18679,9 +18680,11 @@
           "null": true,
           "choices": [],
           "link": null,
-          "on_form": [],
-          "how": "system",
-          "why": "not editable: set by the code"
+          "on_form": [
+            "SiteForm › Basic info"
+          ],
+          "how": "form",
+          "why": ""
         },
         {
           "name": "is_active",
@@ -19154,6 +19157,7 @@
             "description": "Basic info",
             "type": "Basic info",
             "status": "Basic info",
+            "closed_on": "Basic info",
             "area_m2": "Basic info",
             "timezone": "Basic info",
             "country": "Location",

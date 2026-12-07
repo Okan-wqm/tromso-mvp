@@ -668,7 +668,7 @@ What the platform keeps about a person beyond Django's account.
 - **how it works**: Today the profile holds the language only: chosen with the language switcher, or on the Users tab.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › profiles
 - **forms**: `UserForm`
-- **tests that mention it**: `core/test_languages.py`, `core/tests_account_mail.py`, `core/tests_matrix_notes.py` and 50 more
+- **tests that mention it**: `core/test_languages.py`, `core/tests_account_mail.py`, `core/tests_matrix_notes.py` and 51 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1943,7 +1943,7 @@ A physical facility (locality).
 | reports_from | date | yes |  | SiteForm › Reports |
 | type | varchar(20) |  |  | SiteForm › Basic info |
 | status | varchar(20) |  |  | SiteForm › Basic info |
-| closed_on | date | yes |  | system: not editable: set by the code |
+| closed_on | date | yes |  | SiteForm › Basic info |
 | is_active | boolean |  |  | gap: no field on the Site form |
 | description | text |  |  | SiteForm › Basic info |
 | latitude | numeric(9, 6) | yes |  | SiteForm › Location |

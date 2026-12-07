@@ -46,8 +46,10 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
     units while it winds down (`arrivals_from`, the move dialog's `destinations`; the coordinator's call on review 1 of
     core-fixes-1), leave, die or be harvested (farm/tests/test_site_structure.py `ClosedSiteTests`). No experiment's
     tank or loop on it is booked or offered ("T-01 is on Bergen, which is closed: nothing on a closed site is
-    booked.", experiments/services.py `closed_site_refusal`). The day it was closed is kept (`Site.closed_on`, on its
-    clock; none for a site Closed before farm 0061: closed on every day) and an arrival is judged on the site's
+    booked.", experiments/services.py `closed_site_refusal`). The first day it is closed is kept
+    ("Closed from" on the site form, `Site.closed_on`, on its clock: open on the days before, so a site closed on the
+    afternoon of a day fish came in is closed from the next day; left empty, today; none for a site Closed before farm
+    0061: closed on every day) and an arrival is judged on the site's
     status on its own day (`Site.is_closed_on`): fish stocked three days before the close are still taken, today's
     are refused. The write path locks the units' production departments and sites after the units
     (`_places_locked`), so a close waits for an arrival being recorded (`ClosedSiteRaceTests`, two real

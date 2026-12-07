@@ -5912,6 +5912,13 @@ msgstr "Lukket av"
 msgid "Closed by the daily job"
 msgstr "Lukket av den daglige jobben"
 
+msgid "Closed from"
+msgstr "Stengt fra"
+
+#, python-format
+msgid "Closed from %(date)s"
+msgstr "Stengt fra %(date)s"
+
 msgid "Closed on"
 msgstr "Avsluttet"
 
@@ -17072,6 +17079,13 @@ msgstr "Første dag i ansettelsen."
 
 msgid "The first day of the course."
 msgstr "Første dag i behandlingen."
+
+msgid ""
+"The first day the site takes no fish; it is open on the days before. If fish came in on the day "
+"it closes, close it from the next day. Left empty, it is closed from today."
+msgstr ""
+"Den første dagen lokaliteten ikke tar imot fisk; den er åpen dagene før. Kom det fisk inn den "
+"dagen den stenges, steng den fra dagen etter. Står det tomt, er den stengt fra i dag."
 
 msgid "The fish cannot move into the unit they leave."
 msgstr "Fisken kan ikke flyttes til enheten den forlater."

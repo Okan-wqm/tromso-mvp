@@ -13053,6 +13053,30 @@
          "initial": null
         },
         {
+         "name": "closed_on",
+         "label": "Closed from",
+         "help": {
+          "text": "The first day the site takes no fish; it is open on the days before. If fish came in on the day it closes, close it from the next day. Left empty, it is closed from today."
+         },
+         "required": false,
+         "disabled": false,
+         "fieldset": false,
+         "errors": [],
+         "widget": {
+          "kind": "day",
+          "name": "closed_on",
+          "value": null,
+          "attrs": {
+           "aria-describedby": "id_closed_on_helptext",
+           "id": "id_closed_on",
+           "placeholder": "26.10.2026",
+           "autocomplete": "off",
+           "data-date-input": "day"
+          }
+         },
+         "initial": null
+        },
+        {
          "name": "area_m2",
          "label": "Total area (m²)",
          "help": null,
@@ -13943,6 +13967,30 @@
             ]
            }
           ]
+         },
+         "initial": null
+        },
+        {
+         "name": "closed_on",
+         "label": "Closed from",
+         "help": {
+          "text": "The first day the site takes no fish; it is open on the days before. If fish came in on the day it closes, close it from the next day. Left empty, it is closed from today."
+         },
+         "required": false,
+         "disabled": false,
+         "fieldset": false,
+         "errors": [],
+         "widget": {
+          "kind": "day",
+          "name": "closed_on",
+          "value": null,
+          "attrs": {
+           "aria-describedby": "id_closed_on_helptext",
+           "id": "id_closed_on",
+           "placeholder": "26.10.2026",
+           "autocomplete": "off",
+           "data-date-input": "day"
+          }
          },
          "initial": null
         },
@@ -15257,6 +15305,30 @@
             ]
            }
           ]
+         },
+         "initial": null
+        },
+        {
+         "name": "closed_on",
+         "label": "Closed from",
+         "help": {
+          "text": "The first day the site takes no fish; it is open on the days before. If fish came in on the day it closes, close it from the next day. Left empty, it is closed from today."
+         },
+         "required": false,
+         "disabled": false,
+         "fieldset": false,
+         "errors": [],
+         "widget": {
+          "kind": "day",
+          "name": "closed_on",
+          "value": null,
+          "attrs": {
+           "aria-describedby": "id_closed_on_helptext",
+           "id": "id_closed_on",
+           "placeholder": "26.10.2026",
+           "autocomplete": "off",
+           "data-date-input": "day"
+          }
          },
          "initial": null
         },

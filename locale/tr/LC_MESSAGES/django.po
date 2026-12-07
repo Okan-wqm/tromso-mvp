@@ -5933,6 +5933,13 @@ msgstr "Kapatan"
 msgid "Closed by the daily job"
 msgstr "Günlük iş tarafından kapatıldı"
 
+msgid "Closed from"
+msgstr "Kapalı olduğu ilk gün"
+
+#, python-format
+msgid "Closed from %(date)s"
+msgstr "Kapalı olduğu ilk gün %(date)s"
+
 msgid "Closed on"
 msgstr "Kapanış tarihi"
 
@@ -17110,6 +17117,13 @@ msgstr "İstihdamın ilk günü."
 
 msgid "The first day of the course."
 msgstr "Kürün ilk günü."
+
+msgid ""
+"The first day the site takes no fish; it is open on the days before. If fish came in on the day "
+"it closes, close it from the next day. Left empty, it is closed from today."
+msgstr ""
+"Sahanın balık almadığı ilk gün; önceki günlerde açıktır. Kapandığı gün balık geldiyse, ertesi "
+"günden itibaren kapatın. Boş bırakılırsa bugünden itibaren kapalıdır."
 
 msgid "The fish cannot move into the unit they leave."
 msgstr "Balıklar çıktıkları birime taşınamaz."

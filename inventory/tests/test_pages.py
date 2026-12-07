@@ -110,7 +110,7 @@ class DialogTests(StoreTestCase):
         self.receive('500', days_ago=5)
         lot = self.lot()
         counted = services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(500))])
-        at = timezone.localtime(counted.created_at, zone_of(self.bergen)).strftime('%H:%M')
+        at = timezone.localtime(counted.ordered_at, zone_of(self.bergen)).strftime('%H:%M')
         url = f'{reverse("inventory:issue")}?location={self.store.pk}&lot={lot.pk}'
         self.assertNotContains(self.client.get(url, headers=MODAL), 'name="count_side"')
         data = departure_data(self, self.store, lot, reason='samples')

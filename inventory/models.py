@@ -27,7 +27,7 @@ from django.db.models import Case, F, Q, Value, When
 from django.db.models.functions import Lower, Upper
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, pgettext_lazy
 
-from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
+from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin, now
 from farm.models import Equipment, EquipmentType, Feed, Site, Supplier
 from farm.models.feed import CURRENCY, currency_code
 from farm.models.supplier import SupplierLink, SupplyCategory
@@ -235,6 +235,13 @@ class OperationKind(models.TextChoices):
     COUNT = 'count', _('Count')
 
 
+class CountSide(models.TextChoices):
+    """Which side of its day's count an entry happened on: asked of an entry dated a day that has a count (H1, REVIEW-1
+    of core-fixes-3), with no default."""
+    BEFORE = 'before', _('Before the count')
+    AFTER = 'after', _('After the count')
+
+
 class WriteOffReason(models.TextChoices):
     EXPIRED = 'expired', _('Expired')
     DAMAGED = 'damaged', _('Damaged')
@@ -298,6 +305,13 @@ class InventoryOperation(AuditedModel):
     reason = models.CharField(_('Reason'), max_length=20, blank=True)
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
+    # Its place in its day's order (inventory/fold.py reads it, with its id, as the order of entry): the moment it was
+    # entered; just before the count it happened before, when its day has one and the person says so; a voided
+    # operation's own when it is entered again in that one's place (`replaces`): a correction never moves an entry in
+    # time (H1, REVIEW-1 of core-fixes-3; inventory/services.py `_placed`).
+    ordered_at = models.DateTimeField(_('Placed at'), default=now, editable=False)
+    replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='replaced_by',
+                                    editable=False, verbose_name=_('Entered again in place of'))
 
     class Meta:
         db_table = 'inventory_operations'

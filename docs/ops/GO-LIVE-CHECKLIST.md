@@ -42,11 +42,19 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 - [ ] `dc ps`: every service healthy; `release` exited 0 with "release: done".
 - [ ] `sh scripts/check-roles.sh`: "every role holds".
 - [ ] The records add up on this release, after any data was brought in: `dc exec jobs python manage.py check_stock`
-      and `dc exec jobs python manage.py check_inventory` ("The store adds up."). The store's book cuts a day at each
-      count in the order entered (5-G3, core-fixes-3): an operation dated a count's day and entered after the count
-      comes after it, so a ledger where such an entry was already counted in may now read short and be named here.
-      Each one named is corrected (voided and entered again on the right side of the count) before go-live; the
-      owner's decision on entries back-dated after a count (Q-S7) is recorded in the farm's record.
+      and `dc exec jobs python manage.py check_inventory` ("The store adds up."). The store's book places a day's
+      entries on the side of its count they happened on (5-G3, core-fixes-3): an operation written before this release,
+      dated a count's day and typed after the count, now comes after it. `check_inventory` first lists every item and
+      location whose book reads otherwise than before ("470 kg read before, 70 kg now"), each read by a person while
+      its day is inside the correction window:
+      - where the entry happened after the count, the new reading is right: nothing to do;
+      - where it happened before the count (the count already saw it), it is moved there: void it (Storage, Movements,
+        Void), then enter it as a new entry on the same day from Receive delivery or the departure's dialog, and answer
+        "Before the count" when the dialog asks which side of the count it happened on. Not from "Enter again" on the
+        voided row: an entry entered again keeps the voided one's place, which is after the count;
+      - an item whose old shortfall is past the correction window no longer stops later writes (only a write that makes
+        a shortfall, or deepens one, is refused), so it is noted in the farm's record rather than repaired.
+      The owner's decision on entries back-dated after a count (Q-S7) is recorded in the farm's record.
 - [ ] `curl -sI https://<SITE_HOST>/accounts/login/`: 200, `Strict-Transport-Security`, `Content-Security-Policy`.
 - [ ] `http://<SITE_HOST>/` answers 301 to https (or is closed, with Cloudflare).
 - [ ] The certificate's name and expiry checked; its renewal set up (Let's Encrypt) or its date in the record.

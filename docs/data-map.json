@@ -32800,6 +32800,8 @@
             "token": "",
             "date": "",
             "notes": "",
+            "replaces": "",
+            "count_side": "",
             "source": "",
             "quantity": "",
             "reason": ""
@@ -32812,6 +32814,8 @@
             "token": "",
             "date": "",
             "notes": "",
+            "replaces": "",
+            "count_side": "",
             "source": "",
             "quantity": "",
             "reason": ""
@@ -32824,6 +32828,8 @@
             "token": "",
             "date": "",
             "notes": "",
+            "replaces": "",
+            "count_side": "",
             "source": "",
             "quantity": "",
             "supplier": "",
@@ -32837,6 +32843,8 @@
             "token": "",
             "date": "",
             "notes": "",
+            "replaces": "",
+            "count_side": "",
             "source": "",
             "quantity": "",
             "destination": ""
@@ -33426,6 +33434,32 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "ordered_at",
+          "field": "ordered_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code"
+        },
+        {
+          "name": "replaces_id",
+          "field": "replaces",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "inventory_operations",
+            "model": "inventory.InventoryOperation",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code"
         }
       ],
       "constraints": [
@@ -33570,6 +33604,8 @@
             "token": "",
             "date": "",
             "notes": "",
+            "replaces": "",
+            "count_side": "",
             "supplier": "",
             "reference": ""
           }
@@ -33581,6 +33617,8 @@
             "token": "",
             "date": "",
             "notes": "",
+            "replaces": "",
+            "count_side": "",
             "source": "",
             "quantity": "",
             "reason": ""
@@ -33593,6 +33631,8 @@
             "token": "",
             "date": "",
             "notes": "",
+            "replaces": "",
+            "count_side": "",
             "source": "",
             "quantity": "",
             "reason": ""
@@ -33605,6 +33645,8 @@
             "token": "",
             "date": "",
             "notes": "",
+            "replaces": "",
+            "count_side": "",
             "source": "",
             "quantity": "",
             "supplier": "",
@@ -33618,6 +33660,8 @@
             "token": "",
             "date": "",
             "notes": "",
+            "replaces": "",
+            "count_side": "",
             "source": "",
             "quantity": "",
             "destination": ""
@@ -33630,6 +33674,7 @@
             "token": "",
             "date": "",
             "notes": "",
+            "replaces": "",
             "location": ""
           }
         },

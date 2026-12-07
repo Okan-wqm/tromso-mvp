@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal
 
+from django.db.models import Q
 
 from core import sealing
 from farm.feeding import read as feeding_read
@@ -29,12 +30,16 @@ EXPIRING_DAYS = 30
 
 
 def _op(operation):
-    return Op(operation.pk, operation.kind, operation.date, (operation.created_at, str(operation.pk)),
+    """The operation as the fold reads it: its place in its day's order is `ordered_at` (H1: when it was entered, before
+    the count it happened before, or the place of the voided one it is entered again for), then its id."""
+    return Op(operation.pk, operation.kind, operation.date, (operation.ordered_at, str(operation.pk)),
               operation.location_id)
 
 
-def _counts():
-    return [_op(op) for op in InventoryOperation.objects.filter(kind=OperationKind.COUNT)]
+def _counts(also=None):
+    """The live counts, and the operation `also` (a void's, voided meanwhile) when it is one."""
+    live = Q(is_deleted=False) | Q(pk=also) if also is not None else Q(is_deleted=False)
+    return [_op(op) for op in InventoryOperation.all_objects.filter(live, kind=OperationKind.COUNT)]
 
 
 def _places():
@@ -42,9 +47,10 @@ def _places():
             for pk, site_id, code in StorageLocation.all_objects.values_list('pk', 'site_id', 'code')}
 
 
-def _lines(items=None, exclude_op=None):
-    """{item id: [fold.Line]} of the live operations."""
-    rows = InventoryLine.objects.filter(operation__is_deleted=False).select_related('operation', 'lot')
+def _lines(items=None, exclude_op=None, also=None):
+    """{item id: [fold.Line]} of the live operations (and of `also`, a void's, voided meanwhile)."""
+    live = Q(operation__is_deleted=False) | Q(operation=also) if also is not None else Q(operation__is_deleted=False)
+    rows = InventoryLine.objects.filter(live).select_related('operation', 'lot')
     if items is not None:
         rows = rows.filter(lot__item__in=items)
     if exclude_op is not None:
@@ -114,9 +120,10 @@ def undelivered():
     return {feeds[feed_id]: Folded([], [], feeding.get(feed_id, {}), {}, places) for feed_id in feed_ids}
 
 
-def physical_lines(items):
-    """({item id: [fold.Line]}, [count fold.Op]): what a write path checks (the lines alone)."""
-    return _lines(items), _counts()
+def physical_lines(items, also=None):
+    """({item id: [fold.Line]}, [count fold.Op]): what a write path checks (the lines alone); with `also`, the
+    operation a void took out, back in (the book before the void)."""
+    return _lines(items, also=also), _counts(also)
 
 
 def sites():

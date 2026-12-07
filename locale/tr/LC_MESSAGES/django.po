@@ -3777,6 +3777,9 @@ msgstr ""
 "%(formula)s sonrasında CO₂, havayla dengedeki bir suyun tuttuğu %(air)s mg/L’nin altında: sıyırma"
 " onu oraya indiremez."
 
+msgid "After the count"
+msgstr "Sayımdan sonra"
+
 msgid "Against its limits"
 msgstr "Sınırlara göre"
 
@@ -4934,6 +4937,9 @@ msgstr "Yatak tipi"
 
 msgid "Before handling"
 msgstr "Elleçlemeden önce"
+
+msgid "Before the count"
+msgstr "Sayımdan önce"
 
 msgid "Begun at"
 msgstr "Başlangıç"
@@ -7317,6 +7323,9 @@ msgstr "Enerji"
 msgid "English"
 msgstr "İngilizce"
 
+msgid "Enter again"
+msgstr "Yeniden gir"
+
 msgid "Enter at least one value."
 msgstr "En az bir değer girin."
 
@@ -7330,6 +7339,17 @@ msgid "Enter the email address on your account. We will send you a link to set a
 msgstr ""
 "Hesabınızdaki e-posta adresini girin. Yeni bir parola belirlemeniz için size bir bağlantı "
 "göndereceğiz."
+
+msgid "Entered again in place of"
+msgstr "Yerine yeniden girildiği kayıt"
+
+#, python-format
+msgid ""
+"Entered again in place of the voided %(operation)s of %(date)s: it keeps its place in that day’s "
+"order."
+msgstr ""
+"%(date)s tarihli iptal edilen %(operation)s yerine yeniden giriliyor: o günün sırasındaki yerini "
+"korur."
 
 #, python-format
 msgid ""
@@ -12664,6 +12684,9 @@ msgstr "Yemleme makinesini yalnızca bir silo besler."
 msgid "Only a silo fills a feeder: clear the feeder, or make the location a silo."
 msgstr "Yemleme makinesini yalnızca bir silo besler: yemleme makinesini temizleyin ya da yeri silo yapın."
 
+msgid "Only a voided operation of the same kind is entered again in its place, once."
+msgstr "Yalnızca aynı türden iptal edilmiş bir işlem, yerine bir kez yeniden girilir."
+
 #, python-format
 msgid "Only an active protocol can be assigned; this one is %(status)s."
 msgstr "Yalnızca aktif bir protokol atanabilir; bunun durumu: %(status)s."
@@ -15410,6 +15433,9 @@ msgstr "Hasta"
 
 msgid "Side (m)"
 msgstr "Kenar (m)"
+
+msgid "Side of the count"
+msgstr "Sayımdan önce mi, sonra mı"
 
 msgid "Side outlet"
 msgstr "Yan çıkış"
@@ -18892,6 +18918,10 @@ msgstr "Bu parti iptal edildi."
 
 msgid "This copy was made by the first press of the button; nothing more was made."
 msgstr "Bu kopya düğmeye ilk basışta yapıldı; başka bir şey yapılmadı."
+
+#, python-format
+msgid "This day has a count at %(time)s. Did this happen before or after the count?"
+msgstr "Bu günde saat %(time)s itibarıyla bir sayım var. Bu, sayımdan önce mi yoksa sonra mı oldu?"
 
 msgid "This day is already a holiday for this site."
 msgstr "Bu gün bu saha için zaten tatil."

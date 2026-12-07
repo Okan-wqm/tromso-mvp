@@ -175,11 +175,37 @@ def _movements(request, context):
     operations = operations.distinct().order_by('-date', '-created_at')
     page = Paginator(operations, PAGE_SIZE).get_page(request.GET.get('page'))
     here = request.get_full_path()
+    replaced = set(InventoryOperation.all_objects.filter(replaces__in=[operation.pk for operation in page.object_list])
+                   .values_list('replaces', flat=True))
     return {**common, 'page': page, 'operations': [
         {'operation': operation, 'lines': list(operation.lines.all()),
          'void_url': f'{reverse("inventory:void", args=[operation.pk])}?{urlencode({"next": here})}'
-         if context['can_void'] and _voidable(operation) else ''}
+         if context['can_void'] and _voidable(operation) else '',
+         'again_url': _again_url(operation, here)
+         if context['can_record'] and operation.is_deleted and operation.pk not in replaced else ''}
         for operation in page.object_list]}
+
+
+# The dialog a voided operation of each kind is entered again with (H1 of REVIEW-1 of core-fixes-3).
+AGAIN = {OperationKind.RECEIPT: 'receive', OperationKind.ISSUE: 'issue', OperationKind.WRITE_OFF: 'write_off',
+         OperationKind.RETURN: 'return', OperationKind.TRANSFER: 'transfer', OperationKind.COUNT: 'count'}
+
+
+def _again_url(operation, here):
+    """The dialog that enters a voided operation again in its place (it keeps its place in its day's order), with what
+    picks the same lot in the same location (a departure's source, a count's location), or '' when its day is past the
+    correction window."""
+    lines = list(operation.lines.all())
+    sites = {line.location.site for line in lines} | ({operation.location.site} if operation.location_id else set())
+    if not all(operation.date >= site_earliest(site) for site in sites):
+        return ''
+    query = {'replaces': str(operation.pk), 'next': here}
+    source = next((line for line in lines if line.quantity < 0), None)
+    if source is not None:
+        query.update(location=str(source.location_id), lot=str(source.lot_id))
+    elif operation.kind == OperationKind.COUNT:
+        query['location'] = str(operation.location_id)
+    return reverse(f"inventory:{AGAIN[operation.kind]}") + "?" + urlencode(query)
 
 
 def _voidable(operation):
@@ -284,9 +310,33 @@ def receive(request):
                 else:
                     messages.success(request, _recorded(operation))
                     return done(request, back)
-        return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form, 'rows': rows}, refused=True)
-    return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': ReceiptForm(),
+        return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form, 'rows': rows,
+                                                               'again': _again(form)}, refused=True)
+    form = ReceiptForm()
+    replaced = _replaced(request, OperationKind.RECEIPT)
+    if replaced is not None:
+        form.initial.update(replaces=replaced.pk, date=replaced.date, supplier=replaced.supplier_id,
+                            reference=replaced.reference)
+    return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form, 'again': _again(form),
                                                            'rows': ReceiptLineFormSet(prefix='lines')})
+
+
+def _replaced(request, kind):
+    """The voided operation of `kind` that `?replaces=` names (the movements' Enter again), or None."""
+    value = request.GET.get('replaces', '')
+    if not _is_uuid(value):
+        return None
+    return InventoryOperation.all_objects.filter(pk=value, kind=kind, is_deleted=True).first()
+
+
+def _again(form):
+    """What a dialog that enters a voided operation again says: it keeps that one's place in its day's order."""
+    replaced = form['replaces'].value() if 'replaces' in form.fields else None
+    operation = InventoryOperation.all_objects.filter(pk=replaced).first() if replaced and _is_uuid(replaced) else None
+    if operation is None:
+        return ''
+    return _('Entered again in place of the voided %(operation)s of %(date)s: it keeps its place in that day’s order.') % {
+        'operation': operation.get_kind_display().lower(), 'date': shown_date(operation.date)}
 
 
 DEPARTURES = {
@@ -322,8 +372,17 @@ def departure(request, kind):
             else:
                 messages.success(request, _recorded(operation))
                 return done(request, back)
-        return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form}, refused=True)
+        return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form, 'again': _again(form)},
+                            refused=True)
     form = form_class(buckets=buckets, site=preset.site if preset else None)
+    replaced = _replaced(request, kind)
+    if replaced is not None:
+        line = replaced.lines.filter(quantity__lt=0).first()
+        form.initial.update(replaces=replaced.pk, date=replaced.date, reason=replaced.reason,
+                            quantity=-line.quantity if line is not None else None)
+        if kind == 'return':
+            form.initial.update(supplier=replaced.supplier_id, reference=replaced.reference)
+        context['again'] = _again(form)
     if preset is not None:
         form.initial['source'] = chosen
         if kind == 'return':
@@ -356,7 +415,8 @@ def count(request):
                         lines=[(line.cleaned_data['lot'], line.cleaned_data['quantity']) for line in lines.forms],
                         found=[(row['feed'], row['lot_number'], row['expiry_date'], row['quantity'])
                                for row in kept_rows(rows)],
-                        notes=form.cleaned_data['notes'], token=form.cleaned_data['token'])
+                        notes=form.cleaned_data['notes'], token=form.cleaned_data['token'],
+                        replaces=form.cleaned_data.get('replaces'))
             except AlreadyRecorded as recorded:
                 return already.answer(request, recorded, form, lines, rows, back=back, shown_at='inventory:void')
             except ValidationError as error:
@@ -371,12 +431,17 @@ def count(request):
     data = request.POST if request.method == 'POST' else {}
     location = _location(data.get('location', request.GET.get('location', '')))
     typed = data.get('date', '')
+    replaced = _replaced(request, OperationKind.COUNT) if not data else None
     if typed.strip():
         day = read_day(typed, request)                  # a day it cannot read is said back and kept, never today's
+    elif replaced is not None:
+        day = replaced.date                             # entered again in the voided count's place: its day
     else:
         day = site_today(location.site) if location else None
     form = CountForm(initial={'location': location.pk if location else None, 'date': day or typed,
-                              'notes': data.get('notes', '')}, site=location.site if location else None)
+                              'notes': data.get('notes', ''),
+                              'replaces': data.get('replaces') or (replaced.pk if replaced else None)},
+                     site=location.site if location else None)
     book = read.book_at(location, day) if location and day else []
     lines = CountLineFormSet(prefix='lots', initial=[{'lot': lot.pk} for lot, _quantity in book])
     rows = FoundLotFormSet(prefix='found', initial=_posted_rows(data, 'found', FoundLotFormSet.form.base_fields))

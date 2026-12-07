@@ -3768,6 +3768,9 @@ msgstr ""
 "Etter %(formula)s er CO₂ under de %(air)s mg/L et vann holder i likevekt med luften: lufting kan "
 "ikke få det dit."
 
+msgid "After the count"
+msgstr "Etter tellingen"
+
 msgid "Against its limits"
 msgstr "Mot grensene"
 
@@ -4926,6 +4929,9 @@ msgstr "Biomedietype"
 
 msgid "Before handling"
 msgstr "Før håndtering"
+
+msgid "Before the count"
+msgstr "Før tellingen"
 
 msgid "Begun at"
 msgstr "Startet"
@@ -7298,6 +7304,9 @@ msgstr "Energi"
 msgid "English"
 msgstr "Engelsk"
 
+msgid "Enter again"
+msgstr "Registrer på nytt"
+
 msgid "Enter at least one value."
 msgstr "Legg inn minst én verdi."
 
@@ -7309,6 +7318,17 @@ msgstr "Skriv inn dagen i måneden."
 
 msgid "Enter the email address on your account. We will send you a link to set a new password."
 msgstr "Skriv inn e-postadressen på kontoen din. Vi sender deg en lenke for å velge nytt passord."
+
+msgid "Entered again in place of"
+msgstr "Registrert på nytt i stedet for"
+
+#, python-format
+msgid ""
+"Entered again in place of the voided %(operation)s of %(date)s: it keeps its place in that day’s "
+"order."
+msgstr ""
+"Registreres på nytt i stedet for den annullerte %(operation)s fra %(date)s: den beholder sin "
+"plass i dagens rekkefølge."
 
 #, python-format
 msgid ""
@@ -12636,6 +12656,9 @@ msgstr "Bare en silo fyller en fôrautomat."
 msgid "Only a silo fills a feeder: clear the feeder, or make the location a silo."
 msgstr "Bare en silo fyller en fôrautomat: fjern fôrautomaten, eller gjør lagerplassen til en silo."
 
+msgid "Only a voided operation of the same kind is entered again in its place, once."
+msgstr "Bare en annullert operasjon av samme slag registreres på nytt i sin plass, og bare én gang."
+
 #, python-format
 msgid "Only an active protocol can be assigned; this one is %(status)s."
 msgstr "Bare en aktiv protokoll kan tildeles; denne har status %(status)s."
@@ -15380,6 +15403,9 @@ msgstr "Syk"
 
 msgid "Side (m)"
 msgstr "Side (m)"
+
+msgid "Side of the count"
+msgstr "Før eller etter tellingen"
 
 msgid "Side outlet"
 msgstr "Sideutløp"
@@ -18837,6 +18863,10 @@ msgstr "Denne gruppen er annullert."
 
 msgid "This copy was made by the first press of the button; nothing more was made."
 msgstr "Denne kopien ble laget ved første trykk på knappen; ingenting mer ble laget."
+
+#, python-format
+msgid "This day has a count at %(time)s. Did this happen before or after the count?"
+msgstr "Denne dagen har en telling kl. %(time)s. Skjedde dette før eller etter tellingen?"
 
 msgid "This day is already a holiday for this site."
 msgstr "Denne dagen er allerede en fridag for denne lokaliteten."

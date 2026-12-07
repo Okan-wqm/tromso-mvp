@@ -8,9 +8,12 @@
    back), live locations, arrivals into active locations only, the lot of the item, a live supplier that
    supplies the item's category, lot number and expiry where the category needs them (owner decision
    Q-S5: not for feed, yes for medicines);
-3. writes the operation and its lines, a lot the delivery (or count) names for the first time with them;
-4. folds every item it touches, its lines alone (inventory/fold.py `physical`), and refuses when a
-   departure would take a lot in a location below 0, on its day or later: a backdated operation is
+3. places the operation in its day (`_placed`: a move dated a day that has a count says which side of it it
+   happened on, asked with no default; one entered again in place of a voided one keeps that one's place),
+   and writes it and its lines, a lot the delivery (or count) names for the first time with them;
+4. folds every item it touches, its lines alone (inventory/fold.py `made_short`), and refuses when a
+   departure would take a lot in a location below 0, on its day or later, where it was not (a shortfall
+   already in the book, past the correction window, is not this write's): a backdated operation is
    placed where it belongs and accepted only if every later day stays right. Feeding is not part of
    this check: it is drawn on read and never refuses or is refused (Q-S1);
 5. writes the activity log.
@@ -20,24 +23,28 @@ A failure raises ValidationError (a dict of field to message: 'date', 'location'
 is the undo: the farm's one void (farm.stock.services.voided) and step 4 without the operation; a lot left
 without live lines goes with it."""
 from dataclasses import dataclass
+from datetime import timedelta
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import connection, transaction
 from django.db.models.functions import Upper
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from core import access, audit
 from core.models import AuditLog, EntryKey
 from farm.models.feed import currency_code
+from farm.models.site import zone_of
 from farm.models.supplier import SupplyCategory
 from farm.stock.dates import check_site_date, shown_date, site_today
 from farm.stock.services import AlreadyRecorded, locked, needs_notes, voided
 from farm.templatetags.feeding import amount
 
 from . import read
-from .fold import physical
+from .fold import made_short
 from .models import (
-    InventoryItem, InventoryLine, InventoryLot, InventoryOperation, LineKind, OperationKind, StorageLocation, Unit,
+    CountSide, InventoryItem, InventoryLine, InventoryLot, InventoryOperation, LineKind, OperationKind, StorageLocation,
+    Unit,
 )
 
 __all__ = ['AlreadyRecorded', 'count', 'issue', 'item_for', 'receive', 'return_to_supplier', 'transfer', 'void',
@@ -134,8 +141,9 @@ def _already(token):
 
 
 def _commit(user, kind, day, entries, *, location=None, supplier=None, reference='', reason='', notes='',
-            token=None):
-    """Writes an operation and its lines (see the module's docstring); returns the operation."""
+            token=None, count_side=None, replaces=None):
+    """Writes an operation and its lines (see the module's docstring); returns the operation, placed in its day's
+    order (`_placed`: `count_side`, `replaces`)."""
     with transaction.atomic():
         items = locked(InventoryItem, {entry.lot.item.pk for entry in entries}
                        | set(_items_at(location) if location is not None else ()))
@@ -155,10 +163,11 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
                 raise ValidationError({'lines': _('Lot %(lot)s of %(item)s in %(location)s is listed twice.') % {
                     'lot': lot_label(entry.lot), 'item': entry.lot.item, 'location': entry.location.code}})
             seen.add(key)
+        ordered_at, replaces, side = _placed(kind, day, places, count_side, replaces)
         operation = InventoryOperation.objects.create(
             kind=kind, date=day, location=locations[location.pk] if location is not None else None,
             supplier=supplier, reference=reference.strip(), reason=reason, notes=notes.strip(),
-            created_by=user, updated_by=user)
+            ordered_at=ordered_at, replaces=replaces, created_by=user, updated_by=user)
         if token is not None:
             EntryKey.note(token, operation)
         InventoryLine.objects.bulk_create([
@@ -166,9 +175,39 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
                           quantity=entry.quantity, pair=entry.pair, unit_cost=entry.unit_cost,
                           currency=entry.currency)
             for entry in entries])
-        _check_timeline(set(items), operation.pk)
-        _log(user, AuditLog.Action.CREATE, operation)
+        _check_timeline(set(items), new_op_id=operation.pk)
+        _log(user, AuditLog.Action.CREATE, operation, side)
         return operation
+
+
+def _placed(kind, day, places, count_side, replaces):
+    """(the moment the operation takes its place in its day's order at, the voided operation it replaces or None): H1 of
+    REVIEW-1 of core-fixes-3. Entered again in place of a voided operation of its kind (`replaces`, once), it keeps that
+    one's place: a correction never moves an entry in time (corrected after the day's count, a delivery the count had
+    seen was added on top of it, an issue taken twice). A move dated a day that has a count in one of its locations
+    (the latest of them) says on which side of it it happened, with no default: before it, it takes its place just
+    before the count; after it, now. A move dated another day, or a count, is placed when it is entered."""
+    if replaces is not None:
+        stored = InventoryOperation.all_objects.select_for_update(of=('self',)).filter(pk=replaces.pk).first()
+        if (stored is None or not stored.is_deleted or stored.kind != kind
+                or InventoryOperation.all_objects.filter(replaces=stored).exists()):
+            raise ValidationError({'replaces': _('Only a voided operation of the same kind is entered again in its '
+                                                 'place, once.')})
+        return stored.ordered_at, stored, ''
+    now = timezone.now()
+    if kind == OperationKind.COUNT:
+        return now, None, ''
+    counted = (InventoryOperation.objects.filter(kind=OperationKind.COUNT, date=day, location__in=places)
+               .select_related('location__site').order_by('-ordered_at').first())
+    if counted is None:
+        return now, None, ''
+    if count_side not in CountSide.values:
+        at = timezone.localtime(counted.ordered_at, zone_of(counted.location.site)).strftime('%H:%M')
+        raise ValidationError({'count_side': _('This day has a count at %(time)s. Did this happen before or after '
+                                               'the count?') % {'time': at}})
+    if count_side == CountSide.BEFORE:
+        return counted.ordered_at - timedelta(microseconds=1), None, count_side
+    return now, None, count_side
 
 
 def _items_at(location):
@@ -198,12 +237,19 @@ def _check_static(kind, day, entries, locations, supplier):
                     'supplier': supplier, 'category': str(SupplyCategory(category).label).lower()}})
 
 
-def _check_timeline(item_ids, new_op_id=None):
-    """Step 4: the physical book of every item (its lines alone) never below 0; and no deleted location
-    holds stock again (a void that brings back what left it)."""
+def _check_timeline(item_ids, new_op_id=None, removed_op_id=None):
+    """Step 4: the physical book of every item (its lines alone) taken below 0 by no departure the write makes short
+    (`fold.made_short`: a shortfall already in the book, a past one no void can reach any more, is not this write's,
+    and stops only a write that deepens it: M2, REVIEW-1 of core-fixes-3); and no deleted location holds stock again
+    (a void that brings back what left it). `new_op_id`: the operation written, `removed_op_id`: the one voided."""
     lines, counts = read.physical_lines(list(item_ids))
+    if removed_op_id is not None:
+        before_lines, before_counts = read.physical_lines(list(item_ids), also=removed_op_id)
+    else:
+        before_lines = {item: [line for line in found if line.op.id != new_op_id] for item, found in lines.items()}
+        before_counts = [op for op in counts if op.id != new_op_id]
     for item_id in item_ids:
-        shortfall = physical(lines.get(item_id, []), counts)
+        shortfall = made_short(lines.get(item_id, []), counts, before_lines.get(item_id, []), before_counts)
         if shortfall is not None:
             raise _explain(shortfall, new_op_id)
     deleted = StorageLocation.all_objects.filter(is_deleted=True, lines__lot__item__in=item_ids).distinct()
@@ -258,7 +304,7 @@ def label(operation, lines=None):
                                         lots, operation.date.isoformat()) if part)
 
 
-def _log(user, action, operation):
+def _log(user, action, operation, side=''):
     lines = list(operation.lines.select_related('location', 'lot__item__feed'))
     with audit.source_language():
         names = ['kind', 'date', 'location', 'supplier', 'reference', 'notes']
@@ -267,6 +313,10 @@ def _log(user, action, operation):
         if operation.reason:
             changes[str(_('Reason'))] = [None, audit.message(operation.reason_label())]
         changes[str(_('Lines'))] = [None, '; '.join(describe(line) for line in lines) or '-']
+        if side:
+            changes[str(_('Side of the count'))] = [None, str(CountSide(side).label)]
+        if operation.replaces_id:
+            changes[str(_('Entered again in place of'))] = [None, label(operation.replaces)]
         audit.record(user, action, operation, changes, label=label(operation, lines))
 
 
@@ -276,7 +326,7 @@ def _log(user, action, operation):
 RECORD, VOID = 'inventory.add_inventoryoperation', 'inventory.delete_inventoryoperation'
 
 
-def receive(user, *, supplier, day, lines, reference='', notes='', token=None):
+def receive(user, *, supplier, day, lines, reference='', notes='', token=None, count_side=None, replaces=None):
     """A delivery from a supplier: `lines` = [(feed, lot number, expiry, location, quantity, unit cost,
     currency)]; a lot named for the first time is made, a known one reused (its expiry must agree)."""
     access.require(user, RECORD)
@@ -296,7 +346,7 @@ def receive(user, *, supplier, day, lines, reference='', notes='', token=None):
                      unit_cost=unit_cost, currency=currency)
                for feed, number, expiry, location, quantity, unit_cost, currency in given]
     return _commit(user, OperationKind.RECEIPT, day, entries, supplier=supplier, reference=reference, notes=notes,
-                   token=token)
+                   token=token, count_side=count_side, replaces=replaces)
 
 
 def _departure(user, kind, *, location, lot, day, quantity, notes='', token=None, **fields):
@@ -304,30 +354,32 @@ def _departure(user, kind, *, location, lot, day, quantity, notes='', token=None
                    **fields)
 
 
-def issue(user, *, location, lot, day, quantity, reason, notes='', token=None):
+def issue(user, *, location, lot, day, quantity, reason, notes='', token=None, count_side=None, replaces=None):
     """Taken out for a use other than feeding (a treatment, samples, maintenance)."""
     access.require(user, RECORD)
     needs_notes(reason, notes)
     return _departure(user, OperationKind.ISSUE, location=location, lot=lot, day=day, quantity=quantity,
-                      reason=reason, notes=notes, token=token)
+                      reason=reason, notes=notes, token=token, count_side=count_side, replaces=replaces)
 
 
-def write_off(user, *, location, lot, day, quantity, reason, notes='', token=None):
+def write_off(user, *, location, lot, day, quantity, reason, notes='', token=None, count_side=None, replaces=None):
     """Thrown away: expired, damaged, contaminated, spilled."""
     access.require(user, RECORD)
     needs_notes(reason, notes)
     return _departure(user, OperationKind.WRITE_OFF, location=location, lot=lot, day=day, quantity=quantity,
-                      reason=reason, notes=notes, token=token)
+                      reason=reason, notes=notes, token=token, count_side=count_side, replaces=replaces)
 
 
-def return_to_supplier(user, *, location, lot, day, quantity, supplier, reference='', notes='', token=None):
+def return_to_supplier(user, *, location, lot, day, quantity, supplier, reference='', notes='', token=None,
+                       count_side=None, replaces=None):
     """Sent back to a supplier: it leaves the store (the source's return added stock, STR-03)."""
     access.require(user, RECORD)
     return _departure(user, OperationKind.RETURN, location=location, lot=lot, day=day, quantity=quantity,
-                      supplier=supplier, reference=reference, notes=notes, token=token)
+                      supplier=supplier, reference=reference, notes=notes, token=token, count_side=count_side,
+                      replaces=replaces)
 
 
-def transfer(user, *, source, lot, destination, day, quantity, notes='', token=None):
+def transfer(user, *, source, lot, destination, day, quantity, notes='', token=None, count_side=None, replaces=None):
     """A lot moved from one location to another, on the same site or another one (owner decision Q-S6),
     dated on both sites' clocks: a pair of lines, out and in, of the same lot."""
     access.require(user, RECORD)
@@ -335,10 +387,11 @@ def transfer(user, *, source, lot, destination, day, quantity, notes='', token=N
         raise ValidationError({'destination': _('Choose another location than the one it leaves.')})
     entries = [Entry(lot, source, LineKind.TRANSFER_OUT, -quantity, pair=1),
                Entry(lot, destination, LineKind.TRANSFER_IN, quantity, pair=1)]
-    return _commit(user, OperationKind.TRANSFER, day, entries, notes=notes, token=token)
+    return _commit(user, OperationKind.TRANSFER, day, entries, notes=notes, token=token, count_side=count_side,
+                   replaces=replaces)
 
 
-def count(user, *, location, day, lines, found=(), notes='', token=None):
+def count(user, *, location, day, lines, found=(), notes='', token=None, replaces=None):
     """One location counted at the end of `day`: `lines` = [(lot, quantity counted)], `found` = [(feed, lot
     number, expiry, quantity)] for lots the book did not have there (a lot never delivered is made, its
     supplier unknown). Everything else the book has there is counted as 0. One person records it, no
@@ -347,7 +400,8 @@ def count(user, *, location, day, lines, found=(), notes='', token=None):
     entries = [Entry(lot, location, LineKind.COUNT, quantity) for lot, quantity in lines]
     entries += [Entry(NewLot(item_for(feed, user), number, expiry), location, LineKind.COUNT, quantity)
                 for feed, number, expiry, quantity in found]
-    return _commit(user, OperationKind.COUNT, day, entries, location=location, notes=notes, token=token)
+    return _commit(user, OperationKind.COUNT, day, entries, location=location, notes=notes, token=token,
+                   replaces=replaces)
 
 
 def void(user, operation, reason):
@@ -365,7 +419,7 @@ def void(user, operation, reason):
         places = locked(StorageLocation, {line.location_id for line in lines} | (
             {operation.location_id} if operation.location_id else set()))
         voided(user, operation, reason, [place.site for place in places.values()], label(operation, lines),
-               check=lambda: _check_timeline(item_ids))
+               check=lambda: _check_timeline(item_ids, removed_op_id=operation.pk))
         for lot in {line.lot for line in lines}:
             if not InventoryLine.objects.filter(lot=lot, operation__is_deleted=False).exists():
                 lot.soft_delete(user)

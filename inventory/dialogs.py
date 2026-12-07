@@ -12,6 +12,8 @@ from core.dialogs import props, register, rows_grid, voiding
 def operation(request, context):
     rows = context.get('rows')
     intro = [formpanels.notice(context['empty'], 'warning')] if context.get('empty') else []
+    if context.get('again'):
+        intro.append(formpanels.notice(context['again']))          # entered again in a voided one's place
     return props(request, context, intro,
                  grid=rows_grid(rows, legend=context['rows_label'], add=context['add_label']) if rows is not None else None)
 

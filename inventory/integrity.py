@@ -5,9 +5,10 @@ are for the developer, in English."""
 from collections import Counter, defaultdict
 
 from farm.stock.dates import site_today
+from farm.templatetags.feeding import amount
 
 from . import read
-from .fold import physical
+from .fold import ZERO, physical, physical_end
 from .models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, LineKind, OperationKind
 from .models import StorageLocation
 from .services import LOT_REQUIRED
@@ -83,4 +84,31 @@ def problems():
                 place = deleted.get(bucket[0])
                 if place is not None and fold.balance(bucket, site_today(place.site)):
                     found.append(f'Location {place.code} is deleted but holds stock.')
+    return found
+
+
+def reading_changes():
+    """['Grower 4 (GR-4) in WH-1: 470 kg read before, 70 kg now (-400 kg).']: every item and location whose physical
+    book (its lines alone) reads otherwise than before 5-G3 (inventory/fold.py `legacy`: a day's moves, then its
+    counts), where an entry dated a count's day was typed after it (M2 of REVIEW-1 of core-fixes-3). Not a broken rule:
+    each is read by a person before go-live (docs/ops/GO-LIVE-CHECKLIST.md) and corrected on the side of its count
+    where it is wrong."""
+    lines, counts = read.physical_lines(None)
+    items = InventoryItem.all_objects.select_related('feed').in_bulk(list(lines))
+    places = StorageLocation.all_objects.in_bulk()
+    found = []
+    for item_id, item_lines in lines.items():
+        now, before = defaultdict(lambda: ZERO), defaultdict(lambda: ZERO)
+        for (location, _lot), balance in physical_end(item_lines, counts).items():
+            now[location] += balance
+        for (location, _lot), balance in physical_end(item_lines, counts, legacy=True).items():
+            before[location] += balance
+        item = items[item_id]
+        unit = item.get_unit_display()
+        for location in sorted(set(now) | set(before), key=lambda pk: places[pk].code):
+            difference = now[location] - before[location]
+            if difference:
+                found.append(f'{item} in {places[location].code}: {amount(before[location])} {unit} read before, '
+                             f'{amount(now[location])} {unit} now ({"+" if difference > 0 else "-"}'
+                             f'{amount(abs(difference))} {unit}).')
     return found

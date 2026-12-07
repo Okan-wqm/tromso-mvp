@@ -210,7 +210,7 @@
           <td>{{ operation.supplier|default:"—" }}{% if operation.reference %}<span class="ui-cell-sub">{{ operation.reference }}</span>{% endif %}</td>
           <td>{{ operation.created_by.get_username|default:"system" }}<span class="ui-cell-sub">{{ operation.created_at|company_clock|date:"DATETIME_FORMAT" }}</span></td>
           <td>{{ operation.notes }}{% if operation.is_deleted %}<span class="ui-cell-sub">{% blocktrans trimmed with reason=operation.void_reason name=operation.deleted_by.get_username|default:"system" %}voided by {{ name }}: {{ reason }}{% endblocktrans %}</span>{% endif %}</td>
-          <td class="ui-actions">{% if row.void_url %}<a class="ui-btn" data-variant="link" href="{{ row.void_url }}">{% trans "Void" %}</a>{% elif operation.is_deleted %}{% trans "Voided" as voided %}{% include "ui/_chip.html" with kind="neutral" text=voided %}{% endif %}</td>
+          <td class="ui-actions">{% if row.void_url %}<a class="ui-btn" data-variant="link" href="{{ row.void_url }}">{% trans "Void" %}</a>{% elif operation.is_deleted %}{% trans "Voided" as voided %}{% include "ui/_chip.html" with kind="neutral" text=voided %}{% if row.again_url %} <a class="ui-btn" data-variant="link" href="{{ row.again_url }}">{% trans "Enter again" %}</a>{% endif %}{% endif %}</td>
         </tr>
         {% endwith %}{% endfor %}
       </tbody>
@@ -233,7 +233,7 @@
 {% for entry in counts %}{% with operation=entry.operation %}
 <section class="ui-plate" data-span="12"{% if operation.is_deleted %} data-voided=""{% endif %}>
   <div class="ui-plate-head"><h2 class="ui-plate-title" id="count-{{ forloop.counter }}">{% blocktrans trimmed with location=operation.location.code site=operation.location.site.name date=operation.date|date:"DATE_FORMAT" %}{{ location }} ({{ site }}), {{ date }}{% endblocktrans %}</h2>
-    {% if entry.void_url %}<a class="ui-plate-link" href="{{ entry.void_url }}">{% trans "Void" %}</a>{% elif operation.is_deleted %}{% trans "Voided" as voided %}{% include "ui/_chip.html" with kind="neutral" text=voided %}{% endif %}</div>
+    {% if entry.void_url %}<a class="ui-plate-link" href="{{ entry.void_url }}">{% trans "Void" %}</a>{% elif operation.is_deleted %}{% trans "Voided" as voided %}{% include "ui/_chip.html" with kind="neutral" text=voided %}{% if entry.again_url %} <a class="ui-plate-link" href="{{ entry.again_url }}">{% trans "Enter again" %}</a>{% endif %}{% endif %}</div>
   <div class="ui-plate-body"><p class="ui-cell-sub">{% blocktrans trimmed with name=operation.created_by.get_username|default:"system" when=operation.created_at|company_clock|date:"DATETIME_FORMAT" %}Counted by {{ name }}, recorded {{ when }}{% endblocktrans %}{% if operation.notes %} · {{ operation.notes }}{% endif %}{% if operation.is_deleted %} · {% blocktrans trimmed with reason=operation.void_reason %}voided: {{ reason }}{% endblocktrans %}{% endif %}</p>
   {% if operation.is_deleted %}{% elif not entry.variances %}<p>{% trans "Nothing was there, and the book had nothing." %}</p>{% endif %}</div>
   {% if not operation.is_deleted and entry.variances %}

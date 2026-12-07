@@ -364,7 +364,7 @@ class CountSideTests(StoreTestCase):
 
     def test_a_new_entry_on_a_counted_day_says_its_side_or_is_refused(self):
         counted = self.count('1470')
-        at = timezone.localtime(counted.created_at, zone_of(self.bergen)).strftime('%H:%M')
+        at = timezone.localtime(counted.ordered_at, zone_of(self.bergen)).strftime('%H:%M')
         errors = self.refused(self.receive, '100', days_ago=2)
         self.assertEqual(errors, {'count_side': [f'This day has a count at {at}. Did this happen before or after the '
                                                  f'count?']})

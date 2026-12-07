@@ -15,10 +15,11 @@ Each day, in this order:
 4. counts: a count sets every bucket of its location to the quantity counted (0 for what it does not
    list) at the end of the day; its variance is the counted quantity less the book just before it
    (owner decision Q-S7);
-5. what was entered after a count, dated its day (5-G3): the lines of its location in the order entered,
-   arrivals then departures, from what was counted. A count is the end of its day for what was entered
-   before it in its location; each location is cut at its own counts only, so a count of the silo moves
-   no line of the store (`_stages`). Folded before the count, a transfer out entered after it was
+5. what is placed after a count, dated its day (5-G3): the lines of its location in their place in the
+   day (Op.seq: the operation's `ordered_at`, where the person placed it, then its id), arrivals then
+   departures, from what was counted. A count is the end of its day for what is placed before it in its
+   location; each location is cut at its own counts only, so a count of the silo moves no line of the
+   store (`_stages`). Folded before the count, a transfer out entered after it was
    undone at its source by the count and kept at its destination (kilos that do not exist, the variance
    read the other way), and a lot the count found could not leave until the next day. Feeding names no
    time of day: it is drawn before the day's counts.
@@ -45,7 +46,7 @@ class Op:
     id: object
     kind: str
     day: date
-    seq: object            # the order of entry (created_at, id): orders the operations of a day
+    seq: object            # its place in its day (ordered_at, id): orders the operations of a day
     location: object = None   # a count's location
 
 
@@ -135,12 +136,16 @@ def _ordered(lines):
     return sorted(lines, key=lambda line: (line.op.day, line.op.seq, line.id))
 
 
-def _stages(moves, day_counts):
+def _stages(moves, day_counts, legacy=False):
     """[(lines, counts)]: a day's moves and counts (each in the order entered), each location cut at its own
     counts only: stage n holds every line entered after n counts of its location that day, arrivals first
     and then departures, followed by the counts that are the (n + 1)th of their location. A count of the
     silo moves no line of the store (a departure entered before it stays covered by an arrival entered
-    after it, as on any day); with no count the day is one stage, as before."""
+    after it, as on any day); with no count the day is one stage, as before. `legacy`: the reading before
+    5-G3 (every move of the day, then its counts), which `check_inventory` compares the book with."""
+    if legacy:
+        return [([line for line in moves if line.kind in ARRIVALS] + [line for line in moves if line.kind in DEPARTURES],
+                 list(day_counts))]
     entered = defaultdict(list)                  # location -> the order of entry of its counts that day
     for op in day_counts:
         entered[op.location].append(op.seq)
@@ -153,8 +158,9 @@ def _stages(moves, day_counts):
              counts) for lines, counts in (stages[n] for n in sorted(stages))]
 
 
-def _physical(lines, counts):
-    """The lines alone: each bucket's segments, the counts' resets, the first shortfall."""
+def _physical(lines, counts, legacy=False):
+    """The lines alone: each bucket's segments, the counts' resets, the first shortfall, and the lowest balance of
+    each bucket on each day ({(bucket, day): (balance, the line that took it there, what was there before it)})."""
     days = defaultdict(lambda: ([], []))     # day -> (arrivals and departures in the order entered, counts)
     for line in _ordered(lines):
         if line.kind in ARRIVALS or line.kind in DEPARTURES:
@@ -167,15 +173,17 @@ def _physical(lines, counts):
         days[op.day][1].append(op)
     balance = defaultdict(lambda: ZERO)
     segments = defaultdict(lambda: [_Segment()])
-    resets, shortfall = [], None
+    resets, shortfall, lows = [], None, {}
     for day in sorted(days):
-        for stage, stage_counts in _stages(*days[day]):
+        for stage, stage_counts in _stages(*days[day], legacy=legacy):
             for line in stage:
                 bucket = (line.location, line.lot)
                 before = balance[bucket]
                 balance[bucket] = before + line.quantity
                 if shortfall is None and balance[bucket] < 0:
                     shortfall = Shortfall(line, max(before, ZERO))
+                if balance[bucket] < lows.get((bucket, day), (ZERO,))[0]:
+                    lows[(bucket, day)] = (balance[bucket], line, max(before, ZERO))
                 segments[bucket][-1].point(day, balance[bucket])
             for op in stage_counts:
                 found = counted.get(op.id, {})
@@ -192,7 +200,22 @@ def _physical(lines, counts):
     for chain in segments.values():
         for segment in chain:
             segment.close()
-    return dict(segments), resets, shortfall
+    return dict(segments), resets, shortfall, lows
+
+
+def made_short(lines, counts, before_lines, before_counts):
+    """The first departure that takes its bucket below 0 on a day where, without the write (`before_*`: the
+    lines and counts as they were), it was not that low, or None: the rule a write keeps (inventory/services.py).
+    A shortfall already in the book (a past one, older than the correction window, that no void can reach any
+    more) is not the write's, and stops nothing but a write that makes it deeper (M2, REVIEW-1 of core-fixes-3:
+    every later write of its item was refused)."""
+    after = _physical(lines, counts)[3]
+    before = _physical(before_lines, before_counts)[3]
+    found = [(key, low) for key, low in after.items() if low[0] < min(before.get(key, (ZERO,))[0], ZERO)]
+    if not found:
+        return None
+    _key, (_balance, line, available) = min(found, key=lambda item: (item[0][1], item[1][1].op.seq, item[1][1].id))
+    return Shortfall(line, available)
 
 
 def physical(lines, counts=()):
@@ -201,9 +224,9 @@ def physical(lines, counts=()):
     return _physical(lines, counts)[2]
 
 
-def physical_end(lines, counts=()):
-    """{bucket: balance} of the physical book after its last day."""
-    segments = _physical(lines, counts)[0]
+def physical_end(lines, counts=(), legacy=False):
+    """{bucket: balance} of the physical book after its last day (`legacy`: as it read before 5-G3)."""
+    segments = _physical(lines, counts, legacy)[0]
     return {bucket: chain[-1].values[-1] if chain[-1].values else ZERO for bucket, chain in segments.items()}
 
 
@@ -213,7 +236,7 @@ class Folded:
 
     def __init__(self, lines, counts, feeding, lots, places):
         self.lots, self.places = lots, places
-        self.segments, resets, self.shortfall = _physical(lines, counts)
+        self.segments, resets, self.shortfall, _lows = _physical(lines, counts)
         self.first_arrival = {}
         for line in _ordered(lines):
             if line.kind in (*ARRIVALS, 'count'):

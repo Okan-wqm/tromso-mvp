@@ -3152,12 +3152,27 @@ lines alone (it may never take a lot in a location below 0, on its day or later)
 what no later departure of the same lot needs. A count sets every lot of its location to the quantity
 counted (0 for one it does not list) at the end of its day; its variance is the counted quantity less the
 book just before it, feeding of that day included, **worked out on read, never stored** (owner decision
-Q-S7). One person records a count; there is no approval step. A count is the end of its day for what was
-entered before it: what is entered after it in its location, dated its day, comes after it, arrivals then
-departures from what it counted, and each location is cut at its own counts only (5-G3, REVIEW-04-05: folded before the count,
-a transfer out entered after it was undone at its source and kept at its destination, 400 kg that did not
-exist and a variance of −30 read as +370; and a lot the count found could not be written off until the next
-day). The count dialog's prefill is the book after everything entered so far for that day.
+Q-S7). One person records a count; there is no approval step. A day's entries and counts are read in their
+place in the day (`InventoryOperation.ordered_at`, then the id): each location is cut at its own counts only,
+and what is placed after a count, dated its day, comes after it, arrivals then departures from what it counted
+(5-G3, REVIEW-04-05: folded before the count, a transfer out entered after it was undone at its source and
+kept at its destination, 400 kg that did not exist and a variance of −30 read as +370; and a lot the count
+found could not be written off until the next day). An entry's place is never when it happened to be typed
+(H1, REVIEW-1 of core-fixes-3: corrected after a count, a delivery the count had seen was added on top of it):
+- a move dated a day that has a count in one of its locations says on which side of the count it happened:
+  the dialog asks "This day has a count at HH:MM. Did this happen before or after the count?" with no default,
+  and the service refuses a move without the answer (`count_side`); before it, it is placed just before the
+  count; after it, when it is entered;
+- a voided entry entered again in its place (Movements, Show voided, "Enter again"; `replaces`) keeps the voided
+  one's place, a count's too: a correction never moves an entry in time (the corrected delivery reads 1570 and
+  −30, the corrected issue 400, as before the fix);
+- an entry dated before the count's day is before it, unasked. The count dialog's prefill is the book after
+  everything placed so far on that day. The side asked, and the entry replaced, are in the activity log.
+A write is refused only for a shortfall it makes or deepens (`inventory.fold.made_short`): a past one, older than
+the correction window and no longer voidable, stops no later write of its item (M2). `check_inventory` names first
+every item and location whose book reads otherwise than before 5-G3 (`integrity.reading_changes`: the old
+reading, a day's moves then its counts, beside the new), for a person to read before go-live
+(docs/ops/GO-LIVE-CHECKLIST.md).
 
 **One write path** (`inventory/services.py`, `_commit`): it locks the items, then the locations, each in
 primary-key order (a feeding takes no lock), refuses a form sent twice (its token), checks the date on the

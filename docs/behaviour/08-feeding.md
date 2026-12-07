@@ -20,11 +20,11 @@ All in Operations › Feeding (config/navigation.py:110-114). Right: **Feeding r
 
 | Page (address) | Actions | Code |
 |---|---|---|
-| Meal board (`/operations/feeding/board/`) | Today, on each site's clock, per unit with fish: the fish, their measured and estimated weight, the water temperature, the protocol and why (or why none), the band, SFR, ration, meals, feed and pellet, fed today, remaining, the next meal, and **Record meal** (the next meal filled in). Filters: site, department, system. | farm/feeding/views.py:244-294; farm/feeding/pages.py:169-230 |
-| Records (`/operations/feeding/`) | **List**: every feeding, with filters for site, unit, batch, feed, from/to and voided. **By unit and day**: the calculated ration against the feed given, the deviation, and the weighings' corrections; 7 days by default, at most 31 a page. | farm/feeding/views.py:116-237; pages.py:244-388 |
+| Meal board (`/operations/feeding/board/`) | Today, on each site's clock, per unit with fish: the fish, their measured and estimated weight, the water temperature, the protocol and why (or why none), the band, SFR, ration, meals, feed and pellet, fed today, remaining, the next meal, and **Record meal** (the next meal filled in). Filters: site, department, system. | farm/feeding/views.py:244-294; farm/feeding/pages.py:169-228 |
+| Records (`/operations/feeding/`) | **List**: every feeding, with filters for site, unit, batch, feed, from/to and voided. **By unit and day**: the calculated ration against the feed given, the deviation, and the weighings' corrections; 7 days by default, at most 31 a page. | farm/feeding/views.py:116-235; pages.py:244-388 |
 | Record feeding (`/operations/feeding/new/`, then `/operations/units/<unit>/feeding/`) | Choose a unit: those with fish, plus those whose fish left on a day that may still be dated. Then the dialog: date, feed, kilos, meals, time, feeder, notes, "fed to" (production or cleaner fish), and the high-rate box. | farm/feeding/views.py:319-412; farm/forms/feeding.py |
-| Void (`/operations/feeding/void/<pk>/`) | Void with a reason. | farm/feeding/views.py:415-437; farm/feeding/services.py:109-124 |
-| A unit's drawer (Production units) | Its feedings (the last 10), the ration and Record feeding. | farm/feeding/views.py:439-464; farm/stock/views.py:268-276 |
+| Void (`/operations/feeding/void/<pk>/`) | Void with a reason. | farm/feeding/views.py:415-435; farm/feeding/services.py:109-124 |
+| A unit's drawer (Production units) | Its feedings (the last 10), the ration and Record feeding. | farm/feeding/views.py:439-464; farm/stock/views.py:268-274 |
 
 ## 8.2 Rules
 
@@ -105,7 +105,7 @@ only, so feed can never raise the biomass it is rationed on (FP-01) (farm/feedin
   - the realised bFCR since the previous point;
   - the expected FCR of the feed given meanwhile (Σ feed ÷ Σ expected growth)
 
-  (:28-33). These are shown on Records by day (farm/feeding/pages.py:303-308).
+  (:28-33). These are shown on Records by day (farm/feeding/pages.py:303-306).
 
 ### FCR, feed rate and last fed
 Computed on read (farm/feeding/read.py:1-26).
@@ -154,12 +154,16 @@ TT-02 300 at 60 g, 18 kg; TT-03 200 at 75 g, 15 kg), with chapter 6's protocol (
 ## 8.4 What it logs
 
 - **A feeding:** created, with unit, date, time, feed, fed to, kilos, meals, feeder, notes, and `high_rate_ack` when
-  ticked. The label is "Feeding · TF-01 · 2026-11-23 · 0.3 kg · TG-4", in English (farm/feeding/services.py:28-37,
+  ticked. The label is "Feeding · TF-01 · 2026-11-23 · 0.3 kg · TG-4", in English (farm/feeding/services.py:28-36,
   93-95).
-- **A void:** "Voided", with the reason (farm/stock/services.py:756-763).
+- **A void:** "Voided", with the reason (farm/stock/services.py:756-762).
 - Nothing about rations or estimates is logged, because nothing about them is stored.
 
 ## 8.5 Both looks, three languages, empty states
+
+Walked (`test_both_looks_and_three_languages`): the meal board in the classic look and the new one, in English, Norwegian and
+Turkish, says TT-02's fast that starts at 12:00 ("Feed until 12:00", "Fôr til kl. 12:00", "Yemleme bitişi: 12:00") with the
+menu's words. Not walked: a stock or feeding dialog through `?ui=next`, a phone's width.
 
 - **New look:**
   - the Meal board, Records (list and by day) and the choose-unit list are the shared list page with the props of

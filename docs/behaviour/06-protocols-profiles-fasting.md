@@ -15,9 +15,9 @@ in the stock area (config/navigation.py:198).
 
 | Page (address) | Actions | Right (role matrix area) | Code |
 |---|---|---|---|
-| Protocols (`/operations/feeding/protocols/`) | list (search: name, species, notes; filters: species, status; the count of rows in force today); create (always a draft); edit; delete; **Feeding table** tab (a grid of weight bands × temperature columns, saved as a whole, a draft refresh when the columns are typed); **Duplicate** (a draft copy with its table) | Feeding protocols (config/access.py:47) | farm/resources/feeding_protocol.py:29-148, 217-266; farm/forms/feeding_protocol.py; farm/feeding/protocols.py |
+| Protocols (`/operations/feeding/protocols/`) | list (search: name, species, notes; filters: species, status; the count of rows in force today); create (always a draft); edit; delete; **Feeding table** tab (a grid of weight bands × temperature columns, saved as a whole, a draft refresh when the columns are typed); **Duplicate** (a draft copy with its table) | Feeding protocols (config/access.py:47) | farm/resources/feeding_protocol.py:29-147, 217-264; farm/forms/feeding_protocol.py; farm/feeding/protocols.py |
 | Assignments (`/operations/feeding/assignments/`) | list (search: protocol, unit, batch, notes); new (one or several units, a whole batch, or a batch in chosen units: a row each, one group); edit one row; delete before its first day | Protocol assignments (config/access.py:48) | farm/resources/feeding_protocol.py:268-286; farm/resources/assignment_tab.py:56-; farm/forms/assignment.py; farm/feeding/assignments.py |
-| Temperature profiles (`/operations/feeding/temperature-profiles/`) | list; create (draft); edit; delete; **Points** tab (a row list, editable until assigned); Duplicate | Temperature profiles (config/access.py:51) | farm/resources/temperature_profile.py:26-190; farm/feeding/profiles.py |
+| Temperature profiles (`/operations/feeding/temperature-profiles/`) | list; create (draft); edit; delete; **Points** tab (a row list, editable until assigned); Duplicate | Temperature profiles (config/access.py:51) | farm/resources/temperature_profile.py:26-188; farm/feeding/profiles.py |
 | Profile assignments | as protocol assignments | Profile assignments (config/access.py:52) | farm/resources/temperature_profile.py:191-; the same farm/forms/assignment.py |
 | Handling rules (`/handling-rules/`) | list (search: species, note); create; edit; delete; the fast typed as hours or days | Handling rules (config/access.py:26) | farm/resources/handling_rule.py; farm/forms/handling.py; farm/models/handling.py:41-100 |
 
@@ -45,7 +45,7 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
   - uneaten feed 0–50 % (empty: none);
   - expected mortality 0–30 % a month (empty: none; read by the plan ahead only);
   - each between-band rule `smooth` (a new protocol's) or `step` (farm/models/assignment.py:36-39;
-    farm/forms/feeding_protocol.py:84-90 keeps the stored one when the form does not send it).
+    farm/forms/feeding_protocol.py:85-90 keeps the stored one when the form does not send it).
 - **The feeding table** (farm/forms/feeding_protocol.py:93-215; farm/feeding/protocols.py:46-86):
   - temperature columns are typed as "4 8 12 16" (a decimal comma or point). There are 2 to 12 of them
     (MAX_COLUMNS, :21), each once, at most one decimal, within the temperature parameter's range (:100-122). Two
@@ -101,10 +101,10 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
   (farm/models/temperature_profile.py:1-12; farm/feeding/growth.py:86-97).
 - **The same status rules as a protocol** (`Assignable`). Species and the between-points rule are fixed once assigned,
   and so are the points (the Points list is shown only while unassigned) (farm/models/temperature_profile.py:33-70;
-  farm/resources/temperature_profile.py:48-51).
+  farm/resources/temperature_profile.py:48-50).
 - **Points**: at most 30 (MAX_POINTS, farm/models/temperature_profile.py:30), one per weight (a unique constraint),
   weight 0–max and temperature within the parameter's range (:95-100). An active profile keeps at least one point
-  (farm/resources/temperature_profile.py:57-64).
+  (farm/resources/temperature_profile.py:57-63).
 - **What reads it** (farm/feeding/ration.py:480-526):
   - the plan ahead, at the fish's projected weight;
   - **today's ration and any past day's ration with no measured temperature**: with neither, the stand-in (the
@@ -126,7 +126,7 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
   kinds need hours (farm/models/handling.py:16-18, 63-91; farm/forms/handling.py:12-24). Walked: the salmon's harvest
   typed as 2 days, kept as 48 h; 31 days refused ("At most 720 hours (30 days)."); a salmon transport of 36 h.
 - **Which rule applies**: the species' own row, else the row for every species, else none; none means "not checked",
-  never a default. A grading takes the longer of its own rule and the transport's (farm/handling/fasting.py:73-97).
+  never a default. A grading takes the longer of its own rule and the transport's (farm/handling/fasting.py:73-96).
 - **The hours fasted** run from the last feeding (its time, else the end of its day) to the start of the handling's
   day on the site's clock, in **real** hours: across a clock change a fast from 00:00 two days before is 47 hours in
   spring, not 48 (farm/handling/fasting.py:12-16, 194-198; core/elapsed.py). The draft's bug 6-B1 (wall-clock hours) is
@@ -135,10 +135,10 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
   chapter 9 and the withdrawal share (farm/handling/fasting.py:17-22).
 - **When feeding must stop** for a planned harvest or transport on day D (`start_of_fast`, the one function the board,
   the plans and the earliest harvest date ask) is the later of two starts: D's start less the rule's real hours, and the
-  degree-days' day walked back (farm/handling/fasting.py:24-36, 288-307). **The day it starts on, when it starts inside
+  degree-days' day walked back (farm/handling/fasting.py:24-36, 288-305). **The day it starts on, when it starts inside
   it, is fed until then** (the owner's decision of 2026-12-06): its ration is the share of the day before the start in
   real hours, and a feeding of that day needs its time; every later day to D is a fasting day in full, for the whole
-  unit (farm/handling/fasting.py:30-35, 342-363). Feed given during a fast is credited as it would be without it
+  unit (farm/handling/fasting.py:30-34, 342-363). Feed given during a fast is credited as it would be without it
   (core-fixes-2). Walked in chapter 8: a transport planned on 10.12 under the 36 h rule starts its fast at 08.12 12:00,
   and on 08.12 the board says "Feed until 12:00" with half the day's ration.
 - Too short a fast never blocks: the stock operation stores an acknowledgement and logs it as critical (chapter 7;
@@ -176,13 +176,16 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
 - **Assignment rows**: each logged as created (protocol, unit, batch, first and last day, notes)
   (farm/feeding/assignments.py:19-23, 61-64, 89-92); an edit or an end has before and after (:113-117).
 - **Profiles**: points logged as a row list ("50 g 10 °C; 150 g 14 °C") (farm/feeding/profiles.py:22-25;
-  farm/resources/temperature_profile.py:53-55); Duplicate as created.
+  farm/resources/temperature_profile.py:53-54); Duplicate as created.
 - **Handling rules**: the stored hours and degree-days, not the amount and unit typed
-  (farm/resources/handling_rule.py:24-30).
+  (farm/resources/handling_rule.py:25-29).
 - **Versions and conflicts**: every table here is an `AuditedModel`. A table saved over a newer version is refused
   (farm/feeding/protocols.py:70-73).
 
 ## 6.5 Both looks, three languages, empty states
+
+Walked: the protocol, profile, rule and assignment pages in the classic look only; "Protocols" in the menu in three
+languages (the looks test of farm/tests/test_e2e_ch06_08.py). The rest below is read, not walked.
 
 - **New look**:
   - the protocol and assignment lists draw from `list_rows` (farm/resources/feeding_protocol.py:43-44, 281-282);
@@ -222,12 +225,12 @@ The end-to-end walk: farm/tests/test_e2e_ch06_08.py (FeedingStory.chapter_06, an
 | 6-G5 | low | **"Assigned for today or later" (retire) uses the company's today**, not each row's site clock. A row ending "yesterday" on a site ahead of the company still blocks retiring for a few hours. | farm/models/assignment.py:77-80 |
 | 6-G6 | low (docs) | **The temperature profile model says it is read for the days ahead only**, but today's ration and a past day without a measured temperature read it (the owner's 2026-12-01 rule). Docstring stale; the README section should be checked too. | farm/models/temperature_profile.py:7-9; farm/feeding/ration.py:518-526 |
 | 6-G7 | low (**FIXED on this branch**) | **The band-gap refusal printed its weights unlocalised** (`.normalize():f`: "62.5" in nb and tr). Now formatted in the person's language, as the pages' band ranges write a weight (62,50 g in Turkish). Red first: CI 47744951057 (ref `ci/behaviour-ch06-08-red-g7b`, head 4f76dd3f: the Turkish assertion without the fix). | farm/forms/feeding_protocol.py:206-211; farm/feeding/ration.py:394-399; farm/tests/story_ch06_08.py |
-| 6-G8 | low (**DECIDED and done on main**) | **A fasting day was a whole day.** The owner decided on 2026-12-06 that a fast starting inside a day leaves that day fed until its start, its ration pro rata; core-fixes-2 does it (`Fast.feeds_until`, `fed_share`). Walked in chapter 8. | farm/handling/fasting.py:30-35, 342-363 |
+| 6-G8 | low (**DECIDED and done on main**) | **A fasting day was a whole day.** The owner decided on 2026-12-06 that a fast starting inside a day leaves that day fed until its start, its ration pro rata; core-fixes-2 does it (`Fast.feeds_until`, `fed_share`). Walked in chapter 8. | farm/handling/fasting.py:30-34, 342-363 |
 | 6-G9 | low | **Handling rules' starting values (migration 0017) are flagged "to be checked with the farm's veterinarian"**: an owner task before go-live, not code. | farm/models/handling.py:53-55 |
 | 6-G10 | info | No export of a protocol's table (CSV) and no import; a farm with many tables types them by hand. | farm/resources/feeding_protocol.py |
 
 ## Bugs (sure of)
 
 None open. The draft's 6-B1 (a fast counted in wall-clock hours, one hour long across the spring clock change) is fixed
-on main by core-fixes-2: every elapsed time is real time (core/elapsed.py; farm/handling/fasting.py:194-198, 288-307),
+on main by core-fixes-2: every elapsed time is real time (core/elapsed.py; farm/handling/fasting.py:194-198, 288-305),
 held by farm/tests/test_fasting_clock_change.py. 6-G2 and 6-G4 are the nearest to a fault.

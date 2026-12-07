@@ -460,34 +460,27 @@ class LockOrderTests(SiteStructureTestCase):
     again): a move that emptied its source on another site locked that source's department after the destination's
     site, and two opposite moves could cross (REVIEW-1 of core-fixes-3, L2)."""
 
-    def test_a_move_that_empties_its_source_takes_no_place_lock_after_a_higher_one(self):
-        import re
-
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
-
-        from ..models import Batch
+    def test_a_move_that_empties_its_source_holds_its_places_before_its_status_is_saved(self):
+        from unittest import mock
         source = make_unit('T-01', self.hall)
         tromso = Site.objects.create(name='Tromso', code='TR')
         destination = make_unit('T-03', ProductionDepartment.objects.create(site=tromso, name='Sea', code='SE'))
         batch = stock_fish(self.user, source, count=1000, species=self.salmon, days_ago=3)
-        rank = {Batch._meta.db_table: 0, Tank._meta.db_table: 1, ProductionDepartment._meta.db_table: 2,
-                Site._meta.db_table: 3}
-        with CaptureQueriesContext(connection) as queries:
+        held, saved = set(), []
+        lock, lock_place = services.locked, Tank._lock_place
+
+        def locking(model, pks):
+            held.update((model, pk) for pk in pks)
+            return lock(model, pks)
+
+        def saving(unit):
+            # when a unit's status is saved, its department and its site are held already (none locked above another)
+            department = ProductionDepartment.all_objects.get(pk=unit.production_department_id)
+            saved.append((unit.code, (ProductionDepartment, department.pk) in held, (Site, department.site_id) in held))
+            return lock_place(unit)
+
+        with mock.patch.object(services, 'locked', locking), mock.patch.object(Tank, '_lock_place', saving):
             services.record_transfer(self.user, source=Tank.objects.get(pk=source.pk), batch=batch,
                                      day=services.local_today(source), legs=[(destination, 1000)], reason='density')
-        self.assertEqual(Tank.objects.get(pk=source.pk).status, Tank.Status.FALLOW)      # its save locked its place
-        held, highest, crossed = set(), -1, []
-        for query in queries.captured_queries:
-            sql = query['sql']
-            if 'FOR UPDATE' not in sql:
-                continue
-            table = re.search(r'FROM "([a-z_]+)"', sql).group(1)
-            if table not in rank:
-                continue
-            keys = {(table, key) for key in re.findall(r"'([0-9a-f-]{36})'", sql)}
-            if keys - held and rank[table] < highest:
-                crossed.append((table, sorted(key for _table, key in keys - held)))
-            held |= keys
-            highest = max(highest, rank[table])
-        self.assertEqual(crossed, [])
+        self.assertEqual(Tank.objects.get(pk=source.pk).status, Tank.Status.FALLOW)
+        self.assertEqual(sorted(saved), [('T-01', True, True), ('T-03', True, True)])

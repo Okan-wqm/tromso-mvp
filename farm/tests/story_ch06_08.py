@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from django.urls import reverse
 
-from core.tests_e2e_story import form_on
+from core.tests_e2e_story import LEAVER_PASSWORD, OWNER, OWNER_PASSWORD, form_on
 
 from .story_ch02_03 import _saved
 from .story_ch04_05 import StoreStory, _sent
@@ -20,6 +20,14 @@ D = Decimal
 
 class FeedingStory(StoreStory):
     """The story through chapter 8: chapters 0 to 5 (StoreStory), then the feeding tables, the fish and their feeding."""
+
+    def sign_in_again(self):
+        """The owner and the reader sign in again on their own browsers. A session ends two weeks after it was last
+        saved (Django's default SESSION_COOKIE_AGE; config/settings.py sets none, and a plain page does not save it), and
+        the story's clock has run that far since chapter 0: a form sent after that goes to the sign-in page and is lost
+        (7-G9)."""
+        self.sign_in(OWNER, OWNER_PASSWORD, browser=self.facts['admin'])
+        self.sign_in('test.reader', LEAVER_PASSWORD, browser=self.facts['reader_browser'])
 
     # =====================================================================================================================
     # Chapter 6: feeding protocols and their tables, temperature profiles, fasting (handling) rules, assignments
@@ -249,6 +257,7 @@ class FeedingStory(StoreStory):
         # are weighed at 55 g, which sets TT-01 to 480 × 55 = 26.400 kg (a grading weighs the whole lot, it does not
         # conserve the grams). Without the remainder's weight: refused.
         self.travel(datetime(2026, 12, 7, 8, 0, tzinfo=UTC))
+        self.sign_in_again()
         classes = [{'unit': str(tt03.pk), 'count': '200', 'avg_weight_g': '75', 'size_class': 'Large'}]
         unweighed = dialog(tank, 'grading', rows=classes, remainder_avg_weight_g='')
         t.assertContains(unweighed, '480 fish stay in TT-01: weigh them too.', status_code=422)
@@ -319,6 +328,7 @@ class FeedingStory(StoreStory):
 
         # Tuesday 08.12, 07:00 UTC (08:00 in Oslo).
         self.travel(datetime(2026, 12, 8, 7, 0, tzinfo=UTC))
+        self.sign_in_again()
 
         # 8.1 The protocol for the whole batch B-2026-001 from today: the batch's fish in TT-02 and TT-03 are fed by it, those
         # in TT-01 by TT-01's own row (the most specific row wins: the batch in the unit, else the unit's, else the

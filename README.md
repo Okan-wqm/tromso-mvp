@@ -4522,7 +4522,7 @@ revoked) they read nothing of it from their next page on (`experiments/tests/tes
 For anyone else a sealed or private experiment **does not exist**: its pages answer as an unknown id (404), and its
 cells (a tank or a system it books, for the days it books them: the view `experiment_cells`) and every record on them
 dated inside them are absent from every page, list, count, choice, export, chart, the activity log, the delete plan
-("N restricted records", never named, and a delete that reaches one is refused to them), alarms and their notifications
+(said to be there, never named nor counted, and a delete that reaches one is refused to them), alarms and their notifications
 (an alarm on a sealed cell reaches only who may see it), and the database viewer. A tank or system itself is hidden
 only while today is inside one of its cells, so a booking for next month hides nothing today. A tank joins or leaves a
 system that is booked from today on only once the booking is over, and "today" is the experiment's site's day at the
@@ -4547,7 +4547,8 @@ checks that the system's answer differs for the relations fixed here). The mirro
 fish were given reads as the system (an assigned feeding protocol's or temperature profile's table, fixed fields and
 status, `Assignable._assigned`), so a person who cannot see the trial cannot rewrite, draft or retire the table it
 feeds by; the refusal says neither where nor how many. That the table is fixed still tells such a person that it is
-assigned somewhere (its in-force count reads 0 to them): any refusal tells it, and none would let them rewrite what a
+assigned somewhere (its in-force count reads 0 to them), and the retire refusal ("It is assigned for today or later")
+that such an assignment still runs: any refusal tells it, and none would let them rewrite what a
 trial's fish were fed by; hiding it would take sealing a protocol a trial uses (LOW, in the gaps backlog).
 
 **Oversee** (a column of the role matrix, offered by Experiments): the fish of every confidential experiment's tanks as
@@ -4575,7 +4576,13 @@ digest of what they read, added to the token so a grant, a share's end or an aud
 itself is never read on a poll. Each of the seal's rules has one owner: the audience rule (who reads an experiment only as team or grantee: for the platform admin the private ones, for anyone else all but open) is `experiments.sealing.barred_audiences`, read by the seal's statement, the token, the viewer and the read log; Oversee is `holders` (SQL) and `holds_oversee` (Python); the channels that can leave are `alarms.transports.connected_channels`; a subject key's unit is made and read in `alarms/place.py` (`water_key`, `unit_subject`; `unit_of_key`, `water_key_parts`); a moment's day on a cell's clock is `core.sealing.day_on` / `_cell_day`, and a cell's today is `core.sealing.cell_today` (`experiments.sealing.today`), one function on one clock, the code's, for the seal's statement (the moment written into it when it is compiled) and for every rule about a trial's cells: a tank's last day on its release ("yesterday at the earliest"), a replacement's first, the days passed a seal would take, day 0 come, the overview, the deviations and the tanks' cards. The seal had read it on the database's clock while the release rule read the code's, so with a midnight between them a tank released yesterday was still hidden as in its cell; the code's clock because a release also ends the diet's farm assignment, judged on it like every daily record, and because the tests hold it. `experiments.tests.test_one_clock` holds the code's clock past the database's midnight, and refuses any other day made in the cells' modules (`OneDayTests`). The booking guard's trigger (experiments 0010) still reads the database's clock, the one a trigger has: a backstop that may judge a system's booking a day apart from the code near a midnight. `core/tests_sealing.py` (`RULE_OWNERS`) fails when another place states one of them (a comparison with an audience, in words or as a literal; a key or name that begins `unit:`; a `localtime(...).date()` in the experiments or the alarms; a read of `ALARM_TRANSPORTS`); the view `experiment_cells` states the audience rule in SQL, and a test holds it to the owner. The activity log's pages and the database viewer's audit_log decide from the seals
 at read time and also leave out an entry stamped with a work hidden from the person: an entry's text is written once
 and may name what its record reached then (a transfer from an open tank into a sealed one names both units). A person who reads no confidential work gets the token as before. The delete plan says that records the person may not see are
-reached, never how many. The seal's own reads (its parents and children, the stamp, the log's read-time rule) take a
+reached, never how many; and the records that hold a delete (a weight source's weighings, a protocol's assignments, a
+site's units, a facility's harvests, a point's samples, a supplier's plain rows) are counted as the person may see
+them, while those they may not see hold it all the same, said with no number when only they hold it
+(`core.softdelete.held`; M1 of REVIEW-1 of core-fixes-3: the plan, collected as the system, said "13 weighings name
+it" where the list said 12, and "1 protocol assignment" of a trial's diet the person sees none of). That the delete
+is refused still tells such a person that something they may not see holds the record (LOW, inherent: allowing it
+would delete under hidden work), as the fixed table of an assigned protocol does. The seal's own reads (its parents and children, the stamp, the log's read-time rule) take a
 model's rows as stored (`core.sealing.unsealed`), never through a manager that may itself be sealed; the log has one
 order, newest first and then by id, whatever a statement's plan. The seal reads the person when the SQL is compiled, so a queryset built at import is never
 bound to anyone (`core.sealing.Viewing`; `core/tests_boot.py` starts the server as a server). It is decided from the

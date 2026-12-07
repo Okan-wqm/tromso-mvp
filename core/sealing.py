@@ -211,6 +211,12 @@ def restore(captured):
         _current.reset(token)
 
 
+def is_person(captured):
+    """Whether a captured reading context (`capture`) is a person's (a request's or `as_viewer`'s), not the system's or
+    nobody's: the delete plan counts its blockers as that person (core.softdelete.held)."""
+    return isinstance(captured, _Lazy)
+
+
 def viewer():
     """The viewer of the moment; None when reading as the system. Raises NoViewer when nobody is looking."""
     current = _current.get()

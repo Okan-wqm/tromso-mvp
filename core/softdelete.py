@@ -28,6 +28,7 @@ every record it touches gets its own activity-log row, written in English like e
 (core.audit). Every record the delete takes along is stamped with the delete's moment, so a restore brings
 back the record and what that delete took along (`restore`), never what was deleted on its own before.
 """
+import contextvars
 from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
@@ -122,13 +123,23 @@ class DeletePlan:
         ]
 
 
+# Who asks for the plan of the moment (core.sealing.capture before it is collected as the system): the blockers count
+# what they may see (`held`).
+_PERSON = contextvars.ContextVar('softdelete_person', default=None)
+
+
 def plan_delete(obj):
     """What deleting `obj` would do, without doing it. Collected as the system (a delete reaches every record its links
-    reach), then shown as the person: what they may not see is counted ("N restricted records"), never named, and a
-    delete that reaches it is refused to them (core.sealing)."""
+    reach), then shown as the person: what they may not see is never named nor counted (the page says only that there
+    is some), a delete that reaches it is refused to them, and a delete it holds is refused all the same, said with what
+    the person may see (`held`; M1 of REVIEW-1 of core-fixes-3: "13 weighings name it" where the list said 12)."""
     plan = DeletePlan(obj)
-    with sealing.system('the delete plan'):
-        _collect(obj, plan, {(type(obj), obj.pk)})
+    person = _PERSON.set(sealing.capture())
+    try:
+        with sealing.system('the delete plan'):
+            _collect(obj, plan, {(type(obj), obj.pk)})
+    finally:
+        _PERSON.reset(person)
     deleted = {(type(record), record.pk) for record in plan.cascade}
     plan.detach = [(record, link) for record, link in plan.detach if (type(record), record.pk) not in deleted]
     plan.unlinked = list({(type(record), record.pk): record for record in plan.unlinked
@@ -153,6 +164,23 @@ def _hide(plan):
     changed = {(type(record), record.pk) for record in [*plan.cascade, *(record for record, _link in plan.detach)]}
     if changed & plan.hidden:
         plan.blockers.append(reaches_hidden())
+
+
+def held(rows, said):
+    """The blocker of the live records of `rows` (a queryset) that hold a record against its delete, or None. Whether
+    they hold it is read as the system (the plan is: a record the person may not see holds it all the same, so the
+    outcome never turns on what they may see); how many is said as they may see them (`said(count)`), and when they may
+    see none of those that hold it, with no number (`reaches_hidden`): a count would say how much hidden work lies
+    there (review F8). Outside a plan (a restore, the withdrawal gate) every record is counted."""
+    every = rows.count()
+    if not every:
+        return None
+    person = _PERSON.get()
+    if not sealing.is_person(person):
+        return said(every)
+    with sealing.restore(person):
+        seen = rows.all().count()
+    return said(seen) if seen else reaches_hidden()
 
 
 def reaches_hidden():
@@ -199,7 +227,7 @@ def _collect(obj, plan, seen):
             plan.detach.extend((child, link) for child in children)
             plan.via.update({(type(child), child.pk, link): (link, (type(obj), obj.pk)) for child in children})
         elif action in (models.PROTECT, models.RESTRICT):
-            plan.blockers.append(protected(model, len(children)))
+            plan.blockers.append(held(model.objects.filter(**{link: obj}), lambda count: protected(model, count)))
 
 
 def _keep(model, pks, plan):

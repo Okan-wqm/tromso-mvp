@@ -7,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.fields import ChoiceArrayField
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
-from core.softdelete import protected
+from core.softdelete import held, protected
 
 from .contact import ONE_PRIMARY, Contact
 from .site import Site
@@ -105,8 +105,7 @@ class SupplierLink(models.ForeignKey):
         the delete plan does not follow; a farm record's link is in the plan (core.softdelete)."""
         if issubclass(self.model, AuditedModel) or self.remote_field.on_delete is not models.PROTECT:
             return None
-        count = self.records(supplier).count()
-        return protected(self.model, count) if count else None
+        return held(self.records(supplier), lambda count: protected(self.model, count))
 
 
 class Supplier(CodedMixin, AuditedModel):

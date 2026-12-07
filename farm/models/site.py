@@ -9,7 +9,7 @@ from django.utils.translation import gettext, gettext_lazy as _
 
 from core.dates import company_zone as company_zone_info
 from core.models import AuditedModel, CodedMixin
-from core.softdelete import protected
+from core.softdelete import held, protected
 
 from ..health import lice
 from .contact import ONE_PRIMARY, Contact
@@ -168,8 +168,8 @@ class Site(CodedMixin, AuditedModel):
         from .tank import Tank
         if StockMovement.objects.filter(unit__production_department__site=self, operation__is_deleted=False).exists():
             return [gettext('Its units have stock records: set its status to Closed instead.')]
-        units = Tank.objects.filter(production_department__site=self).count()
-        return [protected(Tank, units)] if units else []
+        blocker = held(Tank.objects.filter(production_department__site=self), lambda count: protected(Tank, count))
+        return [blocker] if blocker else []
 
     class Meta:
         db_table = 'sites'

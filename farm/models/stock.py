@@ -440,9 +440,13 @@ class WeightSource(AuditedModel):
     def delete_blockers(self):
         if self.code == self.MANUAL:
             return [gettext('It is the source of a weighing that names none: it is kept.')]
-        count = self.weighings.count()
-        return [ngettext('%(count)d weighing names it: it is kept with them.',
-                         '%(count)d weighings name it: it is kept with them.', count) % {'count': count}] if count else []
+        # Counted as the person may see them, held by those they may not (core.softdelete.held: M1 of REVIEW-1 of
+        # core-fixes-3, a weighing in a sealed tank counted on the delete page where the list leaves it out).
+        from core.softdelete import held
+        blocker = held(self.weighings.all(), lambda count: ngettext(
+            '%(count)d weighing names it: it is kept with them.', '%(count)d weighings name it: it is kept with them.',
+            count) % {'count': count})
+        return [blocker] if blocker else []
 
 
 def _check(name, condition):

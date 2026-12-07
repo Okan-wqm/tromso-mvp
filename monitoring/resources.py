@@ -9,7 +9,7 @@ from django.urls import path
 from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _, ngettext, ngettext_lazy
 
-from core import formpanels
+from core import formpanels, sealing
 from core.crud import Resource, RowList
 
 from .forms import (BoardUnitFormSet, CardTemplateAssignmentForm, CardTemplateForm, MonitorBoardForm,
@@ -125,10 +125,8 @@ class MonitorBoardResource(Resource):
 
 
 def _count(queryset, link):
-    """A subquery counting the rows of `queryset` per template through `link` (an edit locks the row FOR UPDATE,
-    which a GROUP BY of a join refuses)."""
-    return Coalesce(Subquery(queryset.filter(**{link: OuterRef('pk')}).order_by().values(link)
-                             .annotate(n=Count('pk')).values('n'), output_field=IntegerField()), Value(0))
+    """`queryset`'s rows per template through `link` (core.sealing.count_of)."""
+    return sealing.count_of(queryset.filter(**{link: OuterRef('pk')}), link)
 
 
 def layout_lines(layout):

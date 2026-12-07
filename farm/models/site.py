@@ -95,7 +95,7 @@ class Site(CodedMixin, AuditedModel):
     # day (`is_closed_on`). None while it is not Closed, and for a site closed before the day was kept (farm 0061):
     # closed on every day.
     closed_on = models.DateField(_('Closed on'), null=True, blank=True, editable=False)
-    is_active =models.BooleanField(_('Active'), default=True, db_index=True)
+    is_active = models.BooleanField(_('Active'), default=True, db_index=True)
     description = models.TextField(_('Description'), blank=True)
 
     latitude = models.DecimalField(

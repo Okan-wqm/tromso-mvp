@@ -796,8 +796,21 @@ def apart(queryset):
 # ---- counting and asking through a relation into a sealed model --------------------------------------------------------
 def _through(model, link, conditions, where):
     """The rows of `model` the viewer of the moment may see (its own manager: sealed, and live where the manager keeps
-    only live rows) whose `link` points at the outer row."""
+    only live rows) whose `link` points at the outer row. A model sealed ABOUT another (its rows filtered by no manager:
+    the log's, the versions') is refused: its manager would not narrow it."""
+    seal = seal_of(model)
+    if seal is not None and seal.mode == ABOUT:
+        raise ValueError(f'{model._meta.label} is sealed about its records: its manager narrows nothing to count by.')
     return model._default_manager.filter(*conditions, **where, **{link: OuterRef('pk')}).order_by()
+
+
+def count_of(rows, by):
+    """THE count of `rows` per outer row, as an annotation: `rows` a queryset tied to the outer row (an OuterRef in its
+    filter) through the field `by` names, counted in a subquery of its own (its manager's, so a sealed model's rows
+    are counted as the person may read them; and a record's edit locks its row, which a GROUP BY refuses), 0 when none.
+    The one copy (the sensors', the monitoring templates', the experiments' and the tasks' counts read it)."""
+    found = rows.order_by().values(by).annotate(guard_n=models.Count('pk')).values('guard_n')[:1]
+    return Coalesce(models.Subquery(found, output_field=models.IntegerField()), Value(0))
 
 
 def visible_count(model, link, *conditions, **where):
@@ -806,8 +819,7 @@ def visible_count(model, link, *conditions, **where):
     into a sealed model: a join (`Count('weighings')`) passes no manager and counts the rows hidden from the person too
     (feed-plan REVIEW-4: a weighing in a sealed tank counted on the weight sources' list). core/tests_sealing.py names
     every join into a sealed relation that remains, with why it reads nothing hidden."""
-    rows = _through(model, link, conditions, where).values(link).annotate(guard_n=models.Count('pk')).values('guard_n')
-    return Coalesce(models.Subquery(rows[:1]), Value(0))
+    return count_of(_through(model, link, conditions, where), link)
 
 
 def visible_exists(model, link, *conditions, **where):

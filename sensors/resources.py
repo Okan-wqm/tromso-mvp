@@ -7,13 +7,12 @@ import uuid
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Count, F, IntegerField, OuterRef, Q, Subquery, Value
-from django.db.models.functions import Coalesce
+from django.db.models import F, Q
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext as gettext_now, gettext_lazy as _, ngettext_lazy
 
-from core import formpanels, listprops
+from core import formpanels, listprops, sealing
 from core.crud import CreateView, Resource, RowList, done, filter_by, refusal_text, render_page
 from core.models import AuditLog
 from farm.models import Equipment, Site, System, Tank
@@ -23,13 +22,6 @@ from . import alarms, bindings, credentials, lists, words
 from .forms import (AlarmRuleForm, BindForm, BindingForm, CalibrationFormSet, ChannelForm, ConnectionForm,
                     CredentialForm, DeviceForm, PayloadFormatForm, place_of)
 from .models import AlarmRule, Binding, Channel, Connection, Credential, Device, PayloadFormat, Role
-
-
-def _count(model, link, **condition):
-    """A live count of `model` rows pointing at the row (a subquery: an edit locks the row, which a GROUP BY refuses)."""
-    found = (model.objects.filter(**{link: OuterRef('pk')}, **condition).order_by().values(link)
-             .annotate(n=Count('pk')).values('n'))
-    return Coalesce(Subquery(found, output_field=IntegerField()), Value(0))
 
 
 class ConnectionResource(Resource):
@@ -49,7 +41,7 @@ class ConnectionResource(Resource):
 
     @classmethod
     def queryset(cls):
-        return super().queryset().annotate(device_count=_count(Device, 'connection'))
+        return super().queryset().annotate(device_count=sealing.visible_count(Device, 'connection'))
 
 
 class PayloadFormatResource(Resource):
@@ -70,7 +62,7 @@ class PayloadFormatResource(Resource):
 
     @classmethod
     def queryset(cls):
-        return super().queryset().annotate(device_count=_count(Device, 'payload_format'))
+        return super().queryset().annotate(device_count=sealing.visible_count(Device, 'payload_format'))
 
 
 class DeviceResource(Resource):
@@ -94,7 +86,7 @@ class DeviceResource(Resource):
     @classmethod
     def queryset(cls):
         return (super().queryset().select_related('connection', 'payload_format', 'site', 'credential', 'equipment')
-                .annotate(channel_count=_count(Channel, 'device')))
+                .annotate(channel_count=sealing.visible_count(Channel, 'device')))
 
     @classmethod
     def filter_list(cls, request, objects):
@@ -284,7 +276,7 @@ class CredentialResource(Resource):
 
     @classmethod
     def queryset(cls):
-        return super().queryset().annotate(device_count=_count(Device, 'credential'))
+        return super().queryset().annotate(device_count=sealing.visible_count(Device, 'credential'))
 
     @classmethod
     def after_save(cls, request, obj, created):

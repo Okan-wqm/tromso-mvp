@@ -10,10 +10,10 @@ from dataclasses import dataclass
 from functools import reduce
 from operator import or_
 
-from django.db.models import BooleanField, Case, Count, F, IntegerField, OuterRef, Q, Subquery, Value, When
+from django.db.models import BooleanField, Case, Count, F, IntegerField, OuterRef, Q, Value, When
 from django.db.models.functions import Coalesce
 
-from core import people
+from core import people, sealing
 from farm.clocks import clocks
 
 from .models import CLOSED_STATUSES, OPEN_STATUSES, PRIORITY_RANK, Status, Task, TaskChecklistItem, TaskSeries
@@ -43,10 +43,6 @@ def done_today(now):
     return Q(status=Status.DONE) & _any(clock.on() & Q(completed_at__gte=clock.start) for clock in now)
 
 
-def _count(rows):
-    return Coalesce(Subquery(rows.annotate(n=Count('pk')).values('n')[:1], output_field=IntegerField()), Value(0))
-
-
 def priority_rank():
     return Case(*(When(priority=value, then=Value(rank)) for value, rank in PRIORITY_RANK.items()),
                 default=Value(len(PRIORITY_RANK)), output_field=IntegerField())
@@ -55,12 +51,12 @@ def priority_rank():
 def annotated(tasks, now):
     """Tasks with `site_key`, `overdue` (a flag worked out in the query), their checklist's `lines` and
     `lines_done`, their place and their people."""
-    ticked = TaskChecklistItem.objects.filter(task=OuterRef('pk'), done_at__isnull=False).values('task')
-    every = TaskChecklistItem.objects.filter(task=OuterRef('pk')).values('task')
+    ticked = TaskChecklistItem.objects.filter(task=OuterRef('pk'), done_at__isnull=False)
+    every = TaskChecklistItem.objects.filter(task=OuterRef('pk'))
     return (tasks.with_site()
             .annotate(overdue=Case(When(overdue(now), then=Value(True)), default=Value(False),
                                    output_field=BooleanField()),
-                      lines=_count(every), lines_done=_count(ticked))
+                      lines=sealing.count_of(every, 'task'), lines_done=sealing.count_of(ticked, 'task'))
             .select_related('site', 'production_department__site', 'system__site', 'unit__production_department__site',
                             'equipment__production_department__site', 'batch', 'series', 'started_by',
                             'completed_by', 'cancelled_by')

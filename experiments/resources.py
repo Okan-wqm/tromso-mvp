@@ -11,8 +11,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import BooleanField, Count, ExpressionWrapper, OuterRef, Q, Subquery
-from django.db.models.functions import Coalesce, Now
+from django.db.models import BooleanField, ExpressionWrapper, OuterRef, Q
+from django.db.models.functions import Now
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
@@ -43,12 +43,6 @@ ADD_FACTOR = 'add_factor'          # the marker of the button that adds a factor
 READ_TABS = {'overview': _('Overview'), 'data': _('Data'), 'team': _('Team'), 'looked': _('Who looked')}
 # The part a read tab shows (experiments.sealing): a grantee sees the tabs of the parts they hold; Team is the shell.
 TAB_PARTS = {'overview': 'results', 'data': 'data'}
-
-
-def counted(rows, by):
-    """The number of `rows` (a sealed queryset with an outer reference, grouped `by` the field it names it with) as an
-    annotation: a subquery, so the rows are counted as the person may read them, 0 when none is."""
-    return Coalesce(Subquery(rows.order_by().values(by).annotate(n=Count('pk')).values('n')[:1]), 0)
 
 
 def data_links(user, cell):
@@ -174,8 +168,8 @@ class ExperimentResource(Resource):
         # Counted through the design's own sealed managers (a subquery each), never a join, which would count past the
         # design's seal: a grantee of the water reads no count of the groups or replicates (review L7).
         objects = objects.annotate(
-            group_count=counted(ExperimentGroup.objects.filter(experiment=OuterRef('pk')), 'experiment'),
-            replicate_count=counted(Replicate.objects.filter(group__experiment=OuterRef('pk'), group__is_deleted=False),
+            group_count=core_sealing.count_of(ExperimentGroup.objects.filter(experiment=OuterRef('pk')), 'experiment'),
+            replicate_count=core_sealing.count_of(Replicate.objects.filter(group__experiment=OuterRef('pk'), group__is_deleted=False),
                                     'group__experiment'))
         # The list shows the experiments it finds: a sealed one outside the person's team is a read (review F8).
         sealing.note_reads(list(objects.values_list('pk', flat=True)[:cls.page_size]), 'experiments:experiment_list')

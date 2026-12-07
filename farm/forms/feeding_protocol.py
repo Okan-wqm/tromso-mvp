@@ -205,7 +205,7 @@ class BaseBandFormSet(forms.BaseFormSet):
             if previous['max_weight_g'] is None:
                 raise ValidationError(_('Only the last band can be without an upper weight.'))
             if row['min_weight_g'] != previous['max_weight_g']:
-                # the weights as the language writes them, as the grid does (62,5 in nb and tr; behaviour catalogue 6-G7)
+                # the weights as the language writes them, as the pages' band ranges do (62,50 in nb and tr: 6-G7)
                 raise ValidationError(_('The bands must meet: one starts at %(start)s g, the band before it ends at '
                                         '%(end)s g.') % {'start': floatformat(row['min_weight_g'], '-2'),
                                                           'end': floatformat(previous['max_weight_g'], '-2')})

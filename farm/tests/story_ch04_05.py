@@ -460,7 +460,11 @@ class StoreStory(FarmStory):
         # the counted location entered after the count adds to what was counted: 10 kg of L-2620 recorded now bring the
         # feed store to 1470 + 20 + 10 = 1500 kg, and the count reads as it did (L-2620 was not in its book). Voided again
         # (entered for the story's evidence).
-        late = delivery([line(lot_number='L-2620', expiry_date='2027-06-30', quantity='10')], reference='TFM-DN-1003')
+        # Entered on a day that has a count, it says its side (H1 of REVIEW-1 of core-fixes-3): asked, with no default.
+        asked = delivery([line(lot_number='L-2620', expiry_date='2027-06-30', quantity='10')], reference='TFM-DN-1003')
+        t.assertContains(asked, 'Did this happen before or after the count?', status_code=422)
+        late = delivery([line(lot_number='L-2620', expiry_date='2027-06-30', quantity='10')], reference='TFM-DN-1003',
+                        count_side='after')
         t.assertIn('Delivery from Test Feed Mill AS (TFM) recorded: 1 line.', flashed(late))
 
         def held_in(location):
@@ -477,7 +481,7 @@ class StoreStory(FarmStory):
         # L-2611 still reads 1500 → 1470 (−30; before the fix the count undid the 400 kg at the source and they were made:
         # +370). Voided again. And the expired lot the count found is written off the same day, its 20 kg the Stock tab
         # offers (before the fix: "Only 0 kg"); voided again.
-        departure('transfer', store, l2611, destination=str(sea_store.pk), quantity='400')
+        departure('transfer', store, l2611, destination=str(sea_store.pk), quantity='400', count_side='after')
         t.assertEqual((held_in(store), held_in(sea_store)), (D(1090), D(800)))
         t.assertEqual([(lot.number, difference) for lot, _book, _found, difference in read.count_variances(count)],
                       [('L-2599', D(20)), ('L-2611', D(-30))])
@@ -486,7 +490,7 @@ class StoreStory(FarmStory):
         t.assertEqual((held_in(store), held_in(sea_store)), (D(1490), D(400)))
         l2599 = InventoryLot.objects.get(number='L-2599')
         t.assertIn('Write-off recorded: 20 kg of Test Grower 3 mm (TG-3) from TFS-1.',
-                   flashed(departure('write_off', store, l2599, quantity='20', reason='expired')))
+                   flashed(departure('write_off', store, l2599, quantity='20', reason='expired', count_side='after')))
         t.assertEqual(held_in(store), D(1470))
         expired_write_off = InventoryOperation.objects.filter(kind='write_off').latest('created_at')
         admin.post(reverse('inventory:void', args=[expired_write_off.pk]), {'reason': 'Test: evidence for the story'})

@@ -450,23 +450,37 @@ JOIN_AGGREGATES = ('Count', 'Sum', 'Max', 'Min', 'Avg', 'ArrayAgg', 'StringAgg',
 # the calls whose string arguments name a lookup path (core.crud's filter_by takes its column's), those whose keywords do,
 # and the lists of lookup paths a class declares (a tab's or the admin's search)
 JOIN_PATHS = (*JOIN_AGGREGATES, 'filter', 'exclude', 'Q', 'annotate', 'aggregate', 'values', 'values_list', 'order_by',
-              'F', 'OuterRef', 'filter_by')
+              'F', 'OuterRef', 'filter_by', 'select_related')
 JOIN_KEYWORDS = ('filter', 'exclude', 'Q', 'get')
 JOIN_LISTS = ('search_fields',)
 
 
-def joins_a_sealed_relation(node, imported, names):
-    """{the lookup paths an aggregate, a lookup or a declared list of lookups starts with a relation into a sealed model
-    (`sealed_relation_names`)}: `Count('weighings')`, `filter(assignments__is_deleted=False)`, `values('units')`,
-    `filter_by(…, 'system_links__system')`, `search_fields = ['units__code']`; empty for none. The whole path, so a
-    second join of a named relation at a named site (`exclude(system_links__system__is_deleted=False)` beside
-    `filter_by(…, 'system_links__system')`) is a new one."""
+def _strings(node):
+    """The string constants of a list, a tuple or their concatenation (`[...] + [...]`)."""
     import ast
-    if isinstance(node, ast.Assign) and isinstance(node.value, (ast.List, ast.Tuple)) and any(
-            isinstance(target, ast.Name) and target.id in JOIN_LISTS for target in node.targets):
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return _strings(node.left) + _strings(node.right)
+    if isinstance(node, (ast.List, ast.Tuple)):
+        return [each.value for each in node.elts if isinstance(each, ast.Constant) and isinstance(each.value, str)]
+    return []
+
+
+def joins_a_sealed_relation(node, imported, names):
+    """{the lookup paths of an aggregate, a lookup or a declared list of lookups that go through a relation into a sealed
+    model (`sealed_relation_names`) at any step}: `Count('weighings')`, `filter(assignments__is_deleted=False)`,
+    `values('units')`, `order_by('-movements__…')`, `select_related('harvest_record')`, `filter_by(…,
+    'system_links__system')`, `filter(**{'units__in': …})`, `search_fields = ['units__code']` (annotated or added up
+    too), `production_departments__tanks__movements__in`; empty for none. The whole path, so a second join of a named
+    relation at a named site (`exclude(system_links__system__is_deleted=False)` beside `filter_by(…,
+    'system_links__system')`) is a new one. What it cannot see: a path built at run time (`f'{name}__in'`, a variable
+    as a `**` key), named so nobody counts on it."""
+    import ast
+    if isinstance(node, (ast.Assign, ast.AnnAssign)):
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        if node.value is None or not any(isinstance(target, ast.Name) and target.id in JOIN_LISTS for target in targets):
+            return set()
         # a path that goes through a relation (`units__code`); a name alone is the record's own field (`notes`)
-        paths = [each.value for each in node.value.elts
-                 if isinstance(each, ast.Constant) and isinstance(each.value, str) and '__' in each.value]
+        paths = [each for each in _strings(node.value) if '__' in each]
     else:
         called = _called(node)
         if called is None:
@@ -476,7 +490,10 @@ def joins_a_sealed_relation(node, imported, names):
             paths += [arg.value for arg in node.args if isinstance(arg, ast.Constant) and isinstance(arg.value, str)]
         if called[1] in JOIN_KEYWORDS:
             paths += [keyword.arg for keyword in node.keywords if keyword.arg]
-    return {path for path in paths if path.split('__')[0] in names}
+            paths += [key.value for keyword in node.keywords if keyword.arg is None and isinstance(keyword.value, ast.Dict)
+                      for key in keyword.value.keys if isinstance(key, ast.Constant) and isinstance(key.value, str)]
+    paths = [path.lstrip('-') for path in paths]
+    return {path for path in paths if set(path.split('__')) & names}
 
 
 # Joins into a sealed relation outside core/sealing.py, each named: why it reads nothing hidden from the person. Every
@@ -515,7 +532,26 @@ SEALED_JOINS = {
     **_joins('experiments/resources.py:ShareForm.__init__', ('groups__isnull',), ROLES),
     **_joins('farm/forms/water.py:RoundScopeForm.points', ('system_links__system',), CHOSEN_SYSTEM),
     **_joins('farm/harvest/views.py:_filtered', ('batches__movements__in', 'harvests__operation__movements__in',
-                                                 'movements__in', 'tanks__movements__in'), HARVESTED),
+                                                 'movements__in', 'production_departments__tanks__movements__in',
+                                                 'tanks__movements__in'), HARVESTED),
+    **_joins('farm/health/withdrawal.py:_harvest_lines', ('operation__delivery_record',
+                                                          'operation__harvest_record__facility'),
+             'the withdrawal\'s facts, read as the system (SYSTEM_CALLS): the harvests of every unit'),
+    **_joins('farm/stock/read.py:ledger', ('operation__opening_balance',),
+             'the stock fold, read as the system (SYSTEM_CALLS)'),
+    **_joins('farm/stock/views.py:_drawer', ('delivery_record', 'escape_record', 'harvest_record__facility',
+                                             'harvest_record__transport', 'opening_balance'),
+             f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
+    **_joins('alarms/floods.py:recent', ('notification__alarm__clearance__cleared_at',),
+             f'an attempt\'s notification\'s alarm\'s clearance, each sealed via its parent: {SAME_SEAL}'),
+    **_joins('alarms/read.py:ended', ('end',), f'a snooze\'s end: {SAME_SEAL}'),
+    **_joins('alarms/read.py:history', ('end', 'end__user'), f'a snooze\'s end: {SAME_SEAL}'),
+    **_joins('alarms/read.py:listing', ('clearance',), f'an alarm\'s clearance: {SAME_SEAL}'),
+    **_joins('alarms/services.py:drop_delivered', ('notification__attempts__outcome__in',),
+             f'a notification\'s attempts: {SAME_SEAL}'),
+    **_joins('alarms/services.py:shelve', ('end',), f'a snooze\'s end: {SAME_SEAL}'),
+    **_joins('alarms/views.py:alarm_snoozes', ('end', 'end__user'), f'a snooze\'s end: {SAME_SEAL}'),
+    **_joins('reports/compute/slaughter.py:items_of', ('operation__harvest_record__facility',), REPORT),
     **_joins('farm/health/read.py:concerning', ('units__in', 'units__isnull'), TREATMENT_UNITS),
     **_joins('farm/health/read.py:dated_records', ('units__in',), TREATMENT_UNITS),
     **_joins('farm/health/read.py:treatments_on', ('units',), TREATMENT_UNITS),

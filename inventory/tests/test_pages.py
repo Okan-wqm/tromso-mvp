@@ -8,10 +8,12 @@ from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
 from django.core.management import call_command
 from django.urls import reverse
+from django.utils import timezone
 
 from core import access, navigation
 from core.models import AuditLog, Profile
 from farm.models import Equipment, EquipmentType, ProductionDepartment, Supplier
+from farm.models.site import zone_of
 from farm.tests.helpers import role, rows_data
 
 from .. import read, services
@@ -102,6 +104,41 @@ class DialogTests(StoreTestCase):
         self.assertEqual(self.client.post(void_url, {'reason': 'Wrong lot'}, headers=MODAL).status_code, 204)
         self.assertEqual(self.on_hand(self.store), 500)
         return operation
+
+    def test_an_entry_on_a_counted_day_asks_its_side_in_the_dialog(self):
+        # H1 (REVIEW-1 of core-fixes-3): asked only when the day has a count, with no default; the answer places it
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        counted = services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(500))])
+        at = timezone.localtime(counted.created_at, zone_of(self.bergen)).strftime('%H:%M')
+        url = f'{reverse("inventory:issue")}?location={self.store.pk}&lot={lot.pk}'
+        self.assertNotContains(self.client.get(url, headers=MODAL), 'name="count_side"')
+        data = departure_data(self, self.store, lot, reason='samples')
+        asked = self.client.post(url, data, headers=MODAL)
+        self.assertContains(asked, f'This day has a count at {at}. Did this happen before or after the count?',
+                            status_code=422)
+        self.assertContains(asked, 'name="count_side"', status_code=422)
+        self.assertNotContains(asked, 'checked', status_code=422)
+        self.assertEqual(self.client.post(url, {**data, 'count_side': 'after'}, headers=MODAL).status_code, 204)
+        self.assertEqual(self.on_hand(self.store), 490)
+
+    def test_a_voided_entry_is_entered_again_in_its_place_from_the_movements(self):
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        issued = services.issue(self.user, location=self.store, lot=lot, day=self.day(1), quantity=D(100),
+                                reason='samples')
+        services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(400))])
+        services.void(self.user, issued, 'Typed on the wrong lot')
+        movements = self.client.get(reverse('inventory:storage'), {'tab': 'movements', 'voided': '1'})
+        self.assertContains(movements, f'replaces={issued.pk}')
+        again = (f'{reverse("inventory:issue")}?location={self.store.pk}&lot={lot.pk}&replaces={issued.pk}')
+        form = self.client.get(again, headers=MODAL)
+        self.assertEqual(str(form.context['form'].initial['replaces']), str(issued.pk))
+        posted = self.client.post(again, departure_data(self, self.store, lot, reason='samples', quantity='100',
+                                                        replaces=str(issued.pk)), headers=MODAL)
+        self.assertEqual(posted.status_code, 204)
+        self.assertEqual(self.on_hand(self.store), 400)
+        self.assertEqual(InventoryOperation.objects.get(replaces=issued).kind, 'issue')
 
     def test_an_issue(self):
         operation = self.departure('issue', reason='samples')

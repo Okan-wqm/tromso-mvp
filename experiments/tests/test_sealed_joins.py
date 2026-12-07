@@ -17,6 +17,7 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from core import sealing
+from farm import withdrawal_gate
 from farm.feeding import protocols
 from farm.models import (
     Equipment, EquipmentSystem, FeedingProtocol, ProtocolAssignment, StockMovement, StockOperation, Tank,
@@ -26,7 +27,8 @@ from farm.resources.feeding_protocol import FeedingProtocolResource, ProtocolAss
 from farm.resources.weight_source import WeightSourceResource
 
 from . import world
-from ..models import ReplicateUnit
+from .. import sealing as experiment_sealing, services as experiment_services
+from ..models import Experiment
 
 # The relations whose join the pages fixed here followed: the world must hold a hidden row of each.
 FIXED = {('farm.WeightSource', 'weighings'), ('farm.Equipment', 'system_links'), ('farm.FeedingProtocol', 'assignments'),
@@ -133,13 +135,15 @@ class SealedJoinsTests(TestCase):
         self.assertEqual(FeedingProtocol.objects.get(pk=diet.pk).bands.count(), 1)
 
     def test_a_tanks_history_after_its_cell_lists_no_operation_only_its_sealed_line_put_there(self):
-        # X's third tank left the trial the day the open batch's fish were moved into it: it is visible again, but that
-        # line, inside the cell, stays sealed. The mixed transfer is shown with the open tank's line; in this tank's
-        # history it is not listed at all (REVIEW-4, §4 (d)). The cell's last day is written as stored: the seal reads
-        # the database's clock and the release service the code's, and a midnight between the two (the midnight check,
-        # a class clock moved past one) left the cell current on one or the release refused on the other (runs
-        # 47690551217, 47706647722); two days back it is over on both.
-        ReplicateUnit.objects.filter(pk=self.placements[2].pk).update(until_on=self.today - timedelta(days=2))
+        # X's third tank leaves the trial yesterday, through the release itself: it is visible again, but the line of
+        # the open batch moved into it inside the cell stays sealed. The mixed transfer is shown with the open tank's
+        # line; in this tank's history it is not listed at all (REVIEW-4, §4 (d)). Yesterday is the seal's
+        # (experiments.sealing.today): one clock for the release and the seal, whatever midnight lies between the
+        # class's set-up and this test (runs 47690551217, 47706647722).
+        experiment = Experiment.objects.get(pk=self.experiment.pk)
+        experiment_services.release_unit(self.boss, self.placements[2],
+                                         experiment_sealing.today(experiment.site) - timedelta(days=1),
+                                         'The trial no longer needs it', experiment.version)
         tank = self.sealed_tanks[2]
         self.client.force_login(self.staff)
         with sealing.as_viewer(self.staff):
@@ -148,3 +152,69 @@ class SealedJoinsTests(TestCase):
         response = self.client.get(reverse('farm:production_units'), {'unit': str(tank.pk)})
         self.assertEqual(response.status_code, 200)
         self.assertNotIn(self.mixed_transfer.pk, [entry['operation'].pk for entry in response.context['history']])
+
+    # ---- the delete page (M1 of REVIEW-1 of core-fixes-3) -------------------------------------------------------
+    @withdrawal_gate.opened('test: weighings named by a camera, one in X\'s tank')
+    def test_the_delete_page_counts_what_the_reader_may_see_and_what_they_may_not_still_holds(self):
+        # The plan is collected as the system (a delete reaches every record its links reach), so its blockers counted
+        # every record: "2 weighings name it" where the weight sources' list says 1, "1 protocol assignment still
+        # belongs to it" of a trial's diet the person sees none of. Now each count is the person's, what they may not
+        # see holds the delete all the same, and when only that holds it the page says so with no number.
+        from decimal import Decimal
+
+        from core.softdelete import plan_delete, reaches_hidden
+        from farm.models import WeightSource
+        from farm.stock import services as stock_services
+        camera = WeightSource.objects.create(name='Biomass camera', code='camera')
+        lens = WeightSource.objects.create(name='Second camera', code='lens')
+        day = self.today - timedelta(days=1)
+        stock_services.record_weighing(self.boss, unit=self.open_tank, batch=self.open_batch, day=day,
+                                       avg_weight_g=Decimal('80'), source=camera)
+        for days, source in ((2, camera), (3, lens)):
+            stock_services.record_weighing(self.boss, unit=self.sealed_tanks[0], batch=self.sealed_batch,
+                                           day=self.today - timedelta(days=days),
+                                           avg_weight_g=Decimal('61'), source=source)
+        with sealing.as_viewer(self.staff):
+            shown = {source.code: plan_delete(source) for source in (camera, lens)}
+            diet = plan_delete(FeedingProtocol.objects.get(pk=self.sealed_diet.pk))
+        self.assertEqual(shown['camera'].blockers, ['1 weighing names it: it is kept with them.'])
+        self.assertEqual(shown['lens'].blockers, [reaches_hidden()])
+        self.assertEqual((diet.blockers, diet.can_delete), ([reaches_hidden()], False))
+        self.client.force_login(self.staff)
+        page = self.client.get(reverse(FeedingProtocolResource.url_name('delete'), args=[self.sealed_diet.pk]))
+        self.assertContains(page, 'It reaches records you may not see')
+        self.assertNotContains(page, 'protocol assignment')
+
+    def test_a_units_harvest_marks_are_the_harvests_the_reader_may_see(self):
+        # Tank › Water marks a unit's harvests (farm.stock.read.harvests_on): through the lines' sealed manager, a
+        # harvest taken in a trial's cell is not marked for a person who may not see the cell (REVIEW-1, L6).
+        from farm.stock.read import harvests_on
+        second, day = self.sealed_tanks[1], self.today - timedelta(days=1)
+        with sealing.system('the test: every harvest'):
+            self.assertEqual([operation.pk for operation in harvests_on(second, day, day)], [self.harvest.pk])
+        with sealing.as_viewer(self.staff):
+            self.assertEqual(list(harvests_on(second, day, day)), [])
+
+    def test_no_list_page_joins_a_relation_into_a_sealed_model(self):
+        # The pages' own querysets, run (REVIEW-1 of core-fixes-3, L4): every tab's list, as a reader with hidden work,
+        # its filters' and its annotations' joins read; a reverse join into a model whose seal filters its rows (a
+        # Count('weighings') brought back) would read the rows hidden from them.
+        from django.db.models import ForeignObjectRel, QuerySet
+
+        from core.crud import Resource
+        found, request = [], self.request(self.student)
+        with sealing.as_viewer(self.student):
+            for resource in Resource.registry:
+                objects = resource.list_queryset(request)
+                if not isinstance(objects, QuerySet):
+                    continue
+                objects, _context = resource.filter_list(request, objects)
+                if not isinstance(objects, QuerySet):
+                    continue
+                for join in objects.query.alias_map.values():
+                    relation = getattr(join, 'join_field', None)
+                    seal = sealing.seal_of(relation.related_model) if isinstance(relation, ForeignObjectRel) else None
+                    if seal is not None and seal.filters:
+                        found.append(f'{resource.__name__}: {join.table_name}')
+        self.assertGreater(len(Resource.registry), 30)
+        self.assertEqual(found, [])

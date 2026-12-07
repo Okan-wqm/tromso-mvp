@@ -427,3 +427,67 @@ class ResitingTests(SiteStructureTestCase):
         self.assertEqual(self.errors(self.tromso),
                          ['Its units have stock records, and the site they were recorded on is not known: it cannot be '
                           'put on another one.'])
+
+
+class ClosedSiteMoveTests(SiteStructureTestCase):
+    """A move from another site onto a site closed today (Site.save stamps the day), dated before the close: the move
+    dialog offers the closed site's units (closed_lately) and the write path takes it; dated today it is refused
+    (REVIEW-1 of core-fixes-3, L6: the dialog's branch had no test)."""
+
+    def test_fish_from_another_site_dated_before_the_close_are_moved_in(self):
+        from ..forms.stock import destinations
+        unit = make_unit('T-01', self.hall)
+        tromso = Site.objects.create(name='Tromso', code='TR')
+        away = make_unit('T-03', ProductionDepartment.objects.create(site=tromso, name='Sea', code='SE'))
+        batch = stock_fish(self.user, away, species=self.salmon, days_ago=5)
+        site = Site.objects.get(pk=self.bergen.pk)
+        site.status = Site.Status.CLOSED
+        site.save()
+        away = Tank.objects.get(pk=away.pk)
+        self.assertIn('T-01', [each.code for each in destinations(away)])
+        today = services.local_today(away)
+        with self.assertRaisesMessage(ValidationError, 'T-01 is on Bergen, which is closed, so it cannot take fish'):
+            services.record_transfer(self.user, source=away, batch=batch, day=today, legs=[(unit, 10)],
+                                     reason='density')
+        services.record_transfer(self.user, source=away, batch=batch, day=today - timedelta(days=1),
+                                 legs=[(Tank.objects.get(pk=unit.pk), 10)], reason='density')
+        self.assertTrue(Tank.objects.get(pk=unit.pk).has_stock())
+
+
+class LockOrderTests(SiteStructureTestCase):
+    """A stock operation locks its fish, then the places of every unit it touches going up (core.softdelete's LOCK ORDER:
+    batches, units, production departments, sites), before a unit's status is saved (Tank._lock_place locks its place
+    again): a move that emptied its source on another site locked that source's department after the destination's
+    site, and two opposite moves could cross (REVIEW-1 of core-fixes-3, L2)."""
+
+    def test_a_move_that_empties_its_source_takes_no_place_lock_after_a_higher_one(self):
+        import re
+
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from ..models import Batch
+        source = make_unit('T-01', self.hall)
+        tromso = Site.objects.create(name='Tromso', code='TR')
+        destination = make_unit('T-03', ProductionDepartment.objects.create(site=tromso, name='Sea', code='SE'))
+        batch = stock_fish(self.user, source, count=1000, species=self.salmon, days_ago=3)
+        rank = {Batch._meta.db_table: 0, Tank._meta.db_table: 1, ProductionDepartment._meta.db_table: 2,
+                Site._meta.db_table: 3}
+        with CaptureQueriesContext(connection) as queries:
+            services.record_transfer(self.user, source=Tank.objects.get(pk=source.pk), batch=batch,
+                                     day=services.local_today(source), legs=[(destination, 1000)], reason='density')
+        self.assertEqual(Tank.objects.get(pk=source.pk).status, Tank.Status.FALLOW)      # its save locked its place
+        held, highest, crossed = set(), -1, []
+        for query in queries.captured_queries:
+            sql = query['sql']
+            if 'FOR UPDATE' not in sql:
+                continue
+            table = re.search(r'FROM "([a-z_]+)"', sql).group(1)
+            if table not in rank:
+                continue
+            keys = {(table, key) for key in re.findall(r"'([0-9a-f-]{36})'", sql)}
+            if keys - held and rank[table] < highest:
+                crossed.append((table, sorted(key for _table, key in keys - held)))
+            held |= keys
+            highest = max(highest, rank[table])
+        self.assertEqual(crossed, [])

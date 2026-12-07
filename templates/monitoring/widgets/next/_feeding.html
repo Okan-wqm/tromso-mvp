@@ -11,7 +11,7 @@
     <div><dt>{% trans "Remaining" %}</dt><dd>{{ day.remaining_kg|feed_kg }}</dd></div>
   </dl>
   {% endwith %}
-  {% for line in card.lines %}{% with basis=line.share.end %}{% if line.why %}<p class="row-sub warn-text">{{ line.batch.code }}: {{ line.why }}</p>{% elif basis.stand_in_note %}<p class="row-sub warn-text">{{ line.batch.code }}: {{ basis.stand_in_note }}</p>{% elif basis.profile_said %}<p class="row-sub">{{ line.batch.code }}: {{ basis.profile_said }}</p>{% endif %}{% endwith %}{% endfor %}
+  {% for line in card.lines %}{% with basis=line.share.end %}{% if line.why %}<p class="row-sub warn-text">{{ line.batch.code }}: {{ line.why }}</p>{% elif basis.stand_in_note %}<p class="row-sub warn-text">{{ line.batch.code }}: {{ basis.stand_in_note }}</p>{% elif basis.profile_said %}<p class="row-sub">{{ line.batch.code }}: {{ basis.profile_said }}</p>{% endif %}{% if line.feed_until %}<p class="row-sub">{{ line.batch.code }}: {{ line.feed_until }}</p>{% endif %}{% endwith %}{% endfor %}
   {% if view.opts.week and card.feeding %}
   {% with week=card.feeding.week %}
   <dl class="monitor-rows">

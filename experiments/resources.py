@@ -27,7 +27,6 @@ from core.ui import is_next
 from core.widgets import DayInput
 from farm.models import Site, Species, System, Tank
 from farm.models.site import zone_of
-from farm.stock.dates import site_today
 
 from . import design as design_module, rawdata, read, sealing, services, words
 from .dialogs import findings_blocks
@@ -253,7 +252,7 @@ class ExperimentResource(Resource):
         tab = request.GET.get('tab', '')
         tab = tab if tab in offered else offered[0]
         cls.log_read(request, experiment, TAB_PARTS.get(tab, ''))
-        today = site_today(experiment.site)
+        today = sealing.today(experiment.site)
         extras = {
             'tab': tab, 'tabs': [(key, READ_TABS[key], f'?tab={key}') for key in offered],
             'parts': parts, 'is_lead': lead, 'in_team': sealing.in_team(experiment),
@@ -666,7 +665,7 @@ class ExperimentAmendView(ResourceView):
     def get(self, request, pk, placement):
         experiment = self.get_object(pk)
         row = self.get_placement(experiment, placement)
-        today = site_today(experiment.site)
+        today = sealing.today(experiment.site)
         return self.page(self.form(experiment, row, initial={'version': experiment.version, **self.initial(today)}),
                          experiment, row)
 

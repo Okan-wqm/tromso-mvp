@@ -26,7 +26,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Exists, ExpressionWrapper, F, Func, OuterRef, Q, Value
 from django.db.models.expressions import RawSQL
-from django.db.models.functions import Cast, Coalesce, Now
+from django.db.models.functions import Cast, Coalesce
 
 
 # The parts of a confidential piece of work a grant can open (experiments: the owner's five).
@@ -668,10 +668,28 @@ def day_on(moment, zone):
     return timezone.localtime(moment, zone).date()
 
 
+def cell_today(zone):
+    """THE today of a cell: today on the clock of `zone` (a cell's site's; a time zone or its name), read on the code's
+    clock. The one source of "today" for the seal's cell day (`_today`: the same moment written into its statement) and
+    for the code that ends, replaces, starts, seals or shows a cell (experiments.sealing.today; a guard holds the cells'
+    modules to it, experiments.tests.test_one_clock). The seal read it on the database's clock (`Now()` in its
+    statement) and the release rule on the code's, so with the two a midnight apart a tank released yesterday was
+    still hidden as in its cell (the coordinator, 2026-12-07). The code's clock, because every day a cell's service
+    writes is judged on it too (a release ends the diet's farm assignment, whose rule reads it:
+    farm.feeding.assignments.end; every daily record's date, farm.stock.dates) and the tests hold it (a database's
+    clock cannot be held). A share's and a team place's window are moments the database writes and reads
+    (experiments.sealing.live), each on one clock."""
+    from zoneinfo import ZoneInfo
+
+    from django.utils import timezone
+    return day_on(timezone.now(), ZoneInfo(zone) if isinstance(zone, str) else zone)
+
+
 def _today():
-    """Today on the cell's site's clock, read by the database when the query runs (never the day the queryset was
-    built)."""
-    return _cell_day(Now())
+    """Today on the cell's site's clock (`cell_today`'s moment), written into the statement when it is compiled, that is
+    when the query runs: a queryset built earlier never keeps an old day."""
+    from django.utils import timezone
+    return _cell_day(Value(timezone.now(), output_field=models.DateTimeField()))
 
 
 def _day_ref(model, path):

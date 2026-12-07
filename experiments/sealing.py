@@ -46,6 +46,15 @@ def live():
     return (Q(valid_from__isnull=True) | Q(valid_from__lte=now)) & (Q(valid_until__isnull=True) | Q(valid_until__gt=now))
 
 
+def today(site):
+    """Today on the clock of `site` (an experiment's, a cell's) as the seal reads it (core.sealing.cell_today): the one
+    day every rule about a trial's cells takes as today: a tank's last day ("yesterday at the earliest"), a
+    replacement's first, days passed that a seal would take, day 0 come, the overview, the deviations and the tanks'
+    cards. A day made anywhere else in the cells' code is refused (experiments.tests.test_one_clock, OneDayTests)."""
+    from farm.models.site import zone_of
+    return sealing.cell_today(zone_of(site))
+
+
 def _members(user_id):
     """The person's live team places."""
     return Member._base_manager.filter(live(), user_id=user_id)

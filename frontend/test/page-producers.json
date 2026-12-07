@@ -1,0 +1,87 @@
+{
+ "about": "The Django test modules that keep pages for the browser tests (npm run test:pages), and which of them read each one's: the one list of them. A run with labels adds them to its labels (.github/workflows/ci.yml, config/test_shards.py producers); a whole-suite run fails when a module kept pages and is not here, or is here and kept none (config/test_shards.py merge_pages); prodrest.pages.ts fails when its EXPECTED names a module not here. README, CI and dependency updates, Shards.",
+ "producers": {
+  "core.tests_newlook_auth": [
+   "prodrest.pages.ts"
+  ],
+  "core.tests_newlook_lists": [
+   "prodrest.pages.ts"
+  ],
+  "core.tests_newlook_reads": [
+   "prodrest.pages.ts"
+  ],
+  "core.tests_ui_look": [
+   "look-switch.pages.ts"
+  ],
+  "experiments.tests.test_amend": [
+   "prodrest.pages.ts"
+  ],
+  "experiments.tests.test_dialogs_next": [
+   "prodrest.pages.ts"
+  ],
+  "farm.tests.test_farm_dialogs_next": [
+   "prodrest.pages.ts"
+  ],
+  "farm.tests.test_feeding_pages_next": [
+   "prodrest.pages.ts"
+  ],
+  "farm.tests.test_harvest_pages_next": [
+   "prodrest.pages.ts"
+  ],
+  "farm.tests.test_health_pages_next": [
+   "prodrest.pages.ts"
+  ],
+  "farm.tests.test_island_pages": [
+   "production.pages.ts",
+   "calculator.pages.ts"
+  ],
+  "farm.tests.test_plan_charts": [
+   "prodrest.pages.ts"
+  ],
+  "farm.tests.test_production_overview_next": [
+   "prodrest.pages.ts"
+  ],
+  "farm.tests.test_production_units_next": [
+   "prodrest.pages.ts"
+  ],
+  "farm.tests.test_setup_lists_next": [
+   "prodrest.pages.ts"
+  ],
+  "farm.tests.test_stock_dialogs_next": [
+   "prodrest.pages.ts"
+  ],
+  "farm.tests.test_system_water_next": [
+   "prodrest.pages.ts"
+  ],
+  "farm.tests.test_systems_next": [
+   "prodrest.pages.ts"
+  ],
+  "farm.tests.test_water_page_next": [
+   "prodrest.pages.ts"
+  ],
+  "hr.tests.test_dialogs_next": [
+   "prodrest.pages.ts"
+  ],
+  "inventory.tests.test_dialogs_next": [
+   "prodrest.pages.ts"
+  ],
+  "messaging.tests.test_dialogs_next": [
+   "prodrest.pages.ts"
+  ],
+  "monitoring.tests.test_next_pages": [
+   "monitoring.pages.ts"
+  ],
+  "reports.tests.test_pages_next": [
+   "prodrest.pages.ts"
+  ],
+  "sensors.tests.test_dialogs_next": [
+   "prodrest.pages.ts"
+  ],
+  "sensors.tests.test_pages_next": [
+   "prodrest.pages.ts"
+  ],
+  "tasks.tests.test_dialogs_next": [
+   "prodrest.pages.ts"
+  ]
+ }
+}

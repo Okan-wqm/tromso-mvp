@@ -9084,7 +9084,10 @@ is regenerated on its branch (README, chemcore, Upgrading).
   `tests/run.sh` and the crate's `rust-version` together).
 - **Django**: we are on 6.1, a non-LTS release (security fixes until about December 2027); the move to the 6.2 LTS (due
   April 2027, security fixes for three years) is planned as such a branch, once 6.2.1 is out, with the 6.1 deprecations
-  already gone (they fail the suite).
+  already gone (they fail the suite). A security release's notes are read for what it changes and what it asks after
+  the upgrade: 6.1.4 (2026-12-02) makes the `range` lookup take exactly two values (every `__range` here passes a pair)
+  and asks to clear caches that `cache_page()` or the cache middleware filled; we have neither, and the one cache we
+  have lives in each process and is emptied by the upgrade's restart (docs/ops/upgrade.md, Afterwards).
 - **Deprecation warnings are errors** (Tests, Warnings are errors), so a removal in the next release never surprises us: a
   deprecated call fails the suite the day the release that deprecates it lands in a pull request, long before the release
   that removes it.

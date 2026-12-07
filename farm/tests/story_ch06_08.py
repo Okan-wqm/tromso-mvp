@@ -64,6 +64,10 @@ class FeedingStory(StoreStory):
         gap = admin.post(table, table_data(protocol.version, '8 12', [band_1, {**band_2, 'min_weight_g': '110'}]))
         t.assertEqual(gap.context['bands'].non_form_errors(),
                       ['The bands must meet: one starts at 110 g, the band before it ends at 100 g.'])
+        # the same refusal in the deputy's Turkish writes a weight with a decimal as the grid does, 62,5 (6-G7)
+        turkish = f['deputy'].post(table, table_data(protocol.version, '8 12', [{**band_1, 'max_weight_g': '62.5'},
+                                                                               {**band_2, 'min_weight_g': '70'}]))
+        t.assertContains(turkish, 'biri 70 g’dan başlıyor, ondan önceki 62,5 g’da bitiyor.', status_code=422)
         t.assertFalse(protocol.bands.exists())
         _saved(t, admin.post(table, table_data(protocol.version, '8 12', [band_1, band_2])))
         t.assertEqual([(band.min_weight_g, band.max_weight_g, band.meals_per_day, band.expected_fcr,

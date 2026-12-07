@@ -237,6 +237,45 @@ class ClosedSiteTests(SiteStructureTestCase):
         Site.objects.filter(pk=site.pk).update(closed_on=today - timedelta(days=400))
         self.assertNotIn(self.other, stockable_units())
 
+    def test_the_site_form_and_list_say_the_first_day_it_is_closed_in_both_looks_and_three_languages(self):
+        # L7 (the coordinator's call on REVIEW-1 of core-fixes-3): the day is the first day the site takes no fish; it
+        # is open on the days before, so fish stocked on the morning of the day it closes need it closed from the next
+        # day. The form says so where the day is entered, and the list where it is shown.
+        from core.models import Profile
+        from django.utils import formats
+        site = Site.objects.get(pk=self.bergen.pk)
+        site.status, site.closed_on = Site.Status.CLOSED, services.local_today(self.unit) + timedelta(days=1)
+        site.save()
+        words = {'en': ('Closed from', 'The first day the site takes no fish'),
+                 'nb': ('Stengt fra', 'Den første dagen lokaliteten ikke tar imot fisk'),
+                 'tr': ('Kapalı olduğu ilk gün', 'Sahanın balık almadığı ilk gün')}
+        day = formats.date_format(site.closed_on, 'DATE_FORMAT')
+        for language, (label, help_text) in words.items():
+            Profile.objects.update_or_create(user=self.user, defaults={'language': language})
+            for look in ('classic', 'next'):
+                with self.subTest(language=language, look=look):
+                    form = self.client.get(reverse('farm:site_edit', args=[site.pk]), {'ui': look})
+                    self.assertContains(form, label)
+                    self.assertContains(form, help_text)
+                    self.assertContains(self.client.get(reverse('farm:site_list'), {'ui': look}), f'{label} {day}')
+
+    def test_a_site_closed_from_tomorrow_takes_todays_fish_and_one_closed_with_no_day_is_closed_from_today(self):
+        today = services.local_today(self.unit)
+        site = Site.objects.get(pk=self.bergen.pk)
+        site.status, site.closed_on = Site.Status.CLOSED, today + timedelta(days=1)
+        site.save()
+        stock_fish(self.user, Tank.objects.get(pk=self.unit.pk), species=self.salmon, days_ago=0)
+        site.status, site.closed_on = Site.Status.ACTIVE, None
+        site.save()
+        site.status = Site.Status.CLOSED
+        site.save()
+        self.assertEqual(Site.objects.get(pk=site.pk).closed_on, today)
+        # an edit that leaves the day out keeps it
+        site = Site.objects.get(pk=site.pk)
+        site.closed_on, site.description = None, 'Wound down'
+        site.save()
+        self.assertEqual(Site.objects.get(pk=site.pk).closed_on, today)
+
     def test_a_removal_from_a_closed_site_may_be_voided(self):
         # The decision on review 1 of core-fixes-1 (L5), read from the coordinator's call (a Closed site's own fish may
         # still be handled; none come from elsewhere): a void corrects the record, the fish never left, so voiding a

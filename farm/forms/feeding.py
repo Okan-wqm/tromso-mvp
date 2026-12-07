@@ -63,7 +63,9 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
         help_texts = {
             'amount_kg': _('As given, to the gram (0.035 for 35 g).'),
             'meals': _('Optional: how many meals it was given in.'),
-            'time': _('Optional: the time of the feeding, or of its first meal.'),
+            # the last meal's: a fast is counted from it, never overstated (review 3 of core-fixes-2, F1: a record of
+            # several meals timed at its first read a fast longer than it was)
+            'time': _('Optional: the time of the feeding, or of its last meal: a fast is counted from it.'),
         }
 
     def __init__(self, *args, unit, stock=None, **kwargs):
@@ -123,6 +125,8 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
                 cleaned['target'] = FeedTarget.CLEANER_FISH if ours else FeedTarget.PRODUCTION
             elif feed is not None and 'feed' not in self.errors:
                 self.add_error('target', _('Say whom the feed is for: the production fish or the cleaner fish.'))
+        # A feeding of a fast's first day without its time is the feeding service's refusal (fasting.time_needed),
+        # shown on the time field (ServiceErrors), so every way in obeys it.
         return cleaned
 
     @property

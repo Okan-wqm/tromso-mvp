@@ -32,9 +32,10 @@ average, the days since the previous measured point, the realised bFCR between t
 rule of farm/feeding/read.py) and the expected FCR of the feed given meanwhile, on feed given as the realised one is
 (Σ feed ÷ Σ expected growth: the economic FCR, equal to the entered one when nothing is left uneaten)."""
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
+from core import elapsed
 from farm.models.feeding import FeedTarget
 from farm.models.stock import MovementKind, OperationKind
 
@@ -133,6 +134,7 @@ class ShareDay:
     portions_kg: Decimal = ZERO   # what those meals count in the calculated ration
     fed_since_kg: Decimal = ZERO  # the feed with an expected FCR since its measured point, its fish's part: 0 when the
     #                               estimate is still the measured weight
+    now: object = None            # the moment the day is read at (the walk's now): whether its feeding has stopped
 
     @property
     def biomass_kg(self):
@@ -153,7 +155,17 @@ class ShareDay:
         return ration / self.planned_meals if ration is not None else None
 
     @property
+    def stopped(self):
+        """Whether feeding has stopped for the day: a fast starts inside it (ration.Basis.until) and that moment has
+        passed (the owner's decision of 2026-12-06: fed until the fast's start, no ration after it). The meal board, Record
+        meal and what is left of today's ration for the plan from today read it here."""
+        until = self.end.until
+        return until is not None and self.now is not None and elapsed.between(until, self.now) >= timedelta(0)
+
+    @property
     def meals_left(self):
+        if self.stopped:
+            return 0
         return max(0, self.planned_meals - self.meals) if self.planned_meals else 0
 
     @property
@@ -252,35 +264,46 @@ class UnitDay:
         return HUNDRED * (self.fed_kg - calculated) / calculated if calculated else None
 
 
-def feed(track, fish, measured_g, last_weighed, day, parts, basis_of):
+def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None, grown_of=None):
     """Credits a batch's feeding of one day to its track, in the day's order, and returns the ShareDay. `parts`:
-    [(feeding, kg of it this batch got)]; `basis_of(weight)`: the ration.Basis at an estimated average."""
+    [(feeding, kg of it this batch got)]; `basis_of(weight)`: the ration.Basis at an estimated average, the day as
+    asked (a fast's ration and meals: the board's); `grown_of(weight)`: the day without its fast, which the feed is
+    credited by (None: the same day, no fast reaches it). A fast never changes what the fish grew from what they ate:
+    whether a plan is open, done, cancelled, moved or entered late, the estimate is the same (the coordinator's decision
+    after review 4 of core-fixes-2, M1). `now`: the moment the day is read at (ShareDay.stopped)."""
     start_g = track.grams / fish
     start = basis_of(start_g)
     result = ShareDay(None, fish, measured_g, last_weighed, start_g, start_g, track.measured_on, 0, start, start,
-                      track.grams)
+                      track.grams, now=now)
+    portions, meals_counted = ZERO, 0     # the meals of the day without its fast, which the credit is capped by
     for feeding, part in parts:
         basis = basis_of(track.grams / fish)
+        grown = grown_of(track.grams / fish) if grown_of is not None else basis
         result.fed_kg += part
-        if basis.fcr is None:
-            if not basis.cleaner_fish:      # cleaner fish without a table of their own are not modelled: no gap
+        if grown.fcr is None:
+            if not grown.cleaner_fish:      # cleaner fish without a table of their own are not modelled: no gap
                 track.blind_days.add(day)
             continue
         credit = part
-        if basis.has_ration:
-            ration, meals = basis.ration_kg(track.grams / 1000), basis.meals
-            planned = result.portions_kg + max(0, meals - result.meals) * ration / meals
+        if grown.has_ration:
+            ration, meals = grown.ration_kg(track.grams / 1000), grown.meals
+            planned = portions + max(0, meals - meals_counted) * ration / meals
             # Q4: never growth above the ration, where the ration caps it (measured or a profile's temperature)
-            credit = min(part, max(ZERO, planned - result.credited_kg)) if basis.caps_growth else part
+            credit = min(part, max(ZERO, planned - result.credited_kg)) if grown.caps_growth else part
+            taken = min(feeding.meals or 1, max(0, meals - meals_counted))
+            portions += taken * ration / meals
+            meals_counted += taken
+        if basis.has_ration:              # the board's meals and portions: the day as asked, a fast's share included
+            ration, meals = basis.ration_kg(track.grams / 1000), basis.meals
             taken = min(feeding.meals or 1, max(0, meals - result.meals))
             result.portions_kg += taken * ration / meals
             result.meals += taken
         result.credited_kg += credit
-        track.grams += growth.step(credit * 1000, basis.fcr, basis.uneaten_pct).growth
+        track.grams += growth.step(credit * 1000, grown.fcr, grown.uneaten_pct).growth
         track.feed_kg += part
         # what the feed given was expected to grow: Σ feed ÷ this is the interval's expected FCR on feed given (the
         # economic one), which is what a weighing's realised FCR, also on feed given, is compared with
-        track.feed_per_fcr += growth.step(part, basis.fcr, basis.uneaten_pct).growth
+        track.feed_per_fcr += growth.step(part, grown.fcr, grown.uneaten_pct).growth
     result.grams = track.grams
     result.fed_since_kg = track.feed_kg
     result.end_g = track.grams / fish
@@ -295,9 +318,10 @@ class Projector:
     reads. `asked`: the (unit id, day) pairs whose UnitDay is kept (`days`); the corrections are kept per batch in a
     unit, oldest first."""
 
-    def __init__(self, policy, asked=()):
+    def __init__(self, policy, asked=(), now=None):
         self.policy = policy
         self.asked = set(asked)
+        self.now = now            # the moment the days are read at (ShareDay.stopped)
         self.tracks = {}          # (unit id, batch id) -> Track
         self.moved = {}           # (operation id, pair) -> Track of the fish a plain transfer moves
         self.estimates = {}       # (unit id, batch id) -> (estimated average, Track) before a weighing
@@ -372,9 +396,13 @@ class Projector:
                      if batch_id in split.get(feeding.id, {})]
             if not parts and not asked:
                 continue
+            # a day a fast reaches credits its feed as without the fast (`feed`): that basis too, only then
+            fasted = self.policy.fasting is not None and self.policy.fasting(unit_id, day) is not None
             share_day = feed(self.tracks[(unit_id, batch_id)], share.count, share.avg_weight_g, share.last_weighed,
                              day, parts, lambda weight, batch_id=batch_id: self.policy.basis(unit_id, batch_id, day,
-                                                                                             weight, beside))
+                                                                                             weight, beside), self.now,
+                             (lambda weight, batch_id=batch_id: self.policy.basis(unit_id, batch_id, day, weight, beside,
+                                                                                  fasts=False)) if fasted else None)
             share_day.batch_id = batch_id
             found.append(share_day)
         if asked:

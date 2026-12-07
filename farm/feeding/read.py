@@ -37,6 +37,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core import platform, versions
+from core.dates import on_clock_or_later
 from farm.handling import fasting
 from farm.models import (
     Batch, Feed, FeedingProtocol, FeedingRecord, ProtocolAssignment, ProtocolBand, ProtocolRate, StockMovement, Tank,
@@ -288,7 +289,7 @@ def project(unit_ids, days=(), now=None, ahead_days=0):
     first = min([record.date for record in records] + [day for _unit, day in days],
                 default=timezone.localdate(now, zone_of(None)))
     read = {(record.unit_id, record.date) for record in records} | set(days)
-    projector = Projector(policy(units, batch_ids, first, now, read, ahead_days), days)
+    projector = Projector(policy(units, batch_ids, first, now, read, ahead_days), days, now)
     return Projection(walk(ledger(batch_ids), records, days, projector=projector), projector)
 
 
@@ -383,10 +384,14 @@ class LastFed:
 
 
 def fed_moment(record):
-    """A feeding's moment on its site's clock: its date and time, or the end of its day without a time."""
+    """A feeding's moment on its site's clock: its date and time, or the end of its day without a time. A time of the hour
+    the clocks go back is there twice, and one of the hour they go forward not at all; the record keeps the time as it
+    was typed, so it is read as the later of its two instants (core.dates.on_clock_or_later, beside the one check of a
+    wall time on a clock), so a fast is never overstated (review 2 of core-fixes-2, L1: the earlier reading made a fast
+    an hour longer than it may have been)."""
     if record.time is None:
         return start_of(record.date + timedelta(days=1), record.unit)
-    return datetime.combine(record.date, record.time, tzinfo=zone_of(record.unit.production_department.site))
+    return on_clock_or_later(datetime.combine(record.date, record.time), zone_of(record.unit.production_department.site))
 
 
 @dataclass(frozen=True)
@@ -521,7 +526,8 @@ def last_fed_of(asked, lines=None):
         counted = {each.pk: (each, moment) for place in where for each, moment in by_unit.get(place.unit_id, ())
                    if place.first <= each.date <= place.last}
         if counted:
-            winner, moment = max(counted.values(), key=lambda each: (each[1], each[0].created_at))
+            # the latest in real time (review 3 of core-fixes-2, L5: two moments of one zone compare by the wall)
+            winner, moment = max(counted.values(), key=lambda each: (each[1].astimezone(UTC), each[0].created_at))
             record = FeedingRecord.from_db(rows.db, columns, winner.row)
             record.unit = winner.unit
             found[unit_id] = LastFed(moment, record)
@@ -818,7 +824,8 @@ def meal_lines(unit_day, batches, today):
     """The line of each batch of a unit's day (projection.UnitDay, None: no day): its ShareDay, its batch (`batches`:
     by id), why it has no ration, whether its fish are cleaner fish (marked as such; without a feeding table of their
     own they have no ration and no why, D-1), the drift of its estimate and the days since its measured point. The meal
-    board and the monitoring cards print these and nothing computed beside them.
+    board and the monitoring cards print these and nothing computed beside them. On the first day of a fast that starts
+    inside it, the line has its ration until that moment and the fast's why after it (`fast_said`).
 
     The day names its batches; `batches` is what the caller has (the unit's stock now) and may lack one: the day is the
     fold at the end of the unit's TODAY, the stock the fold of every line there is, so a line dated after today (a clock
@@ -829,11 +836,24 @@ def meal_lines(unit_day, batches, today):
     missing = {share.batch_id for share in shares} - batches.keys()
     if missing:
         batches = {**batches, **Batch.all_objects.select_related('species').in_bulk(missing)}
-    return [{'share': share, 'batch': batches[share.batch_id], 'why': share.end.why(batches[share.batch_id]),
+    return [{'share': share, 'batch': batches[share.batch_id], **fast_said(share, batches[share.batch_id]),
              'cleaner': batches[share.batch_id].species.is_cleaner_fish,
              'drift': drift(today, share.measured_on),
              'estimate_days': (today - share.measured_on).days if share.measured_on else None}
             for share in shares]
+
+
+def fast_said(share, batch):
+    """What a line says of a batch's day (`why`, whether it is `fasting`, `feed_until`), the fast first whatever the
+    ration's state (review 3 of core-fixes-2, F2: water outside the table hid the fast): on a day a fast covers whole,
+    and on its first day once it has started (ShareDay.stopped), the fast's why; before that moment, why there is no
+    ration if there is none, and until when the fish may be fed (the owner's decision of 2026-12-06)."""
+    end = share.end
+    fasts = end.fast is not None and (end.until is None or share.stopped) and not end.cleaner_fish
+    return {'why': end.fast.why() if fasts else end.why(batch),
+            'fasting': fasts,
+            'feed_until': fasting.feed_until_text(end.until, end.fast.item.unit)
+            if end.until is not None and not share.stopped else ''}
 
 
 def fed_in(unit, start, end):
@@ -843,7 +863,7 @@ def fed_in(unit, start, end):
     first, last = start.astimezone(zone).date(), end.astimezone(zone).date()
     found = [(fed_moment(record), record) for record in FeedingRecord.objects.filter(unit=unit, date__gte=first, date__lte=last)
              .select_related('unit__production_department__site', 'feed')]
-    return sorted(((at, record) for at, record in found if start <= at < end), key=lambda pair: pair[0])
+    return sorted(((at, record) for at, record in found if start <= at < end), key=lambda pair: pair[0].astimezone(UTC))
 
 
 def records(unit_ids, first, last, target=None):

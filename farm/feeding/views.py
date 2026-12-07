@@ -21,7 +21,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _, ngettext
 
-from core import already, dialogs, navigation
+from core import already, dialogs, elapsed, navigation
 from core.crud import done, render_page
 from core.dates import read_day
 from core.ui import is_next
@@ -30,7 +30,7 @@ from .. import placements
 from ..clocks import clocks, own_days
 from ..forms.feeding import FeedingForm, feed_label
 from ..forms.stock import VoidForm
-from ..handling.fasting import fasting_on
+from ..handling.fasting import fast_broken, fasting_on, feeding_stops
 from ..health import withdrawal as health_withdrawal
 from ..models import Batch, Feed, FeedingRecord, Site, Tank
 from ..models.feeding import FeedTarget
@@ -212,8 +212,10 @@ def _by_day(request):
         rows.append({
             'unit': by_id[unit_id], 'day': day, 'unit_day': unit_day, 'given_kg': given.get((unit_id, day), 0),
             'cleaner_kg': cleaner.get((unit_id, day), 0),
+            # the first day of a fast that starts inside it: the fast and until when (review 3 of core-fixes-2, L2)
             'shares': [{'share': share, 'batch': batches[share.batch_id],
-                        'why': share.end.why(batches[share.batch_id])} for share in shares],
+                        'why': share.end.why(batches[share.batch_id]),
+                        'fast': share.end.fast.why(day) if share.end.until is not None else ''} for share in shares],
             'corrections': [{'correction': correction, 'batch': batches[correction.batch_id]}
                             for correction in corrections.get((unit_id, day), [])]})
     page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get('page'))
@@ -344,6 +346,15 @@ def _split(unit, day, target=FeedTarget.PRODUCTION):
                             key=lambda item: item[0])}
 
 
+def _fasting(unit, day):
+    """What the feeding dialog says of a fast on `day` (`fasting`), and whether the fish may still be fed then
+    (`fasting_feeds`: the first day of a fast that starts inside it, before its start), when "A feeding can still be
+    recorded." (a fasting day's) is not said beside "Feed until 12:00" (round 4 of core-fixes-2, N7)."""
+    stops = feeding_stops(unit, day)
+    return {'fasting': fasting_on(unit, day),
+            'fasting_feeds': stops is not None and elapsed.between(timezone.now(), stops) > timedelta(0)}
+
+
 @permission_required(RECORD, raise_exception=True)
 def record_feeding(request, pk):
     """Feed given to one unit: in the dialog of its drawer, or of the list's Record feeding."""
@@ -372,6 +383,12 @@ def record_feeding(request, pk):
                         '%(feed)s is not listed as suitable for %(species)s at %(weight)s (Reference data › Feeds).')
                         % {'feed': record.feed, 'species': form.species_for[record.target],
                            'weight': grams(stock.of(record.target).avg_weight_g)})
+                # Fed after a planned fast began: recorded (a late, real entry must be), and how short it now is, from
+                # the fish's last feeding; a cleaner fish's feeding is not theirs (the handling check's rule, D-1)
+                broken = (fast_broken(unit, record.date, read.fed_moment(record))
+                          if record.target == FeedTarget.PRODUCTION else None)
+                if broken is not None:
+                    messages.warning(request, broken.broken_text(read.last_fed_at(unit, broken.on).moment))
                 if record.feed.feed_type == Feed.Type.MEDICATED and not health_withdrawal.covered(record):
                     # Medicated feed holds the fish with an unknown withdrawal until its treatment is recorded.
                     messages.warning(request, _('No in-feed treatment covers this day: record it under Health › '
@@ -382,7 +399,7 @@ def record_feeding(request, pk):
         meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
         return dialogs.page(request, 'farm/feeding_form.html', {
             **context, 'form': form, 'meal': meal, 'split': _split(unit, day, form.fed_to),
-            'fasting': fasting_on(unit, day)}, refused=True)
+            **_fasting(unit, day)}, refused=True)
     form = FeedingForm(unit=unit, stock=stock)
     meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
     if meal is not None:
@@ -392,7 +409,7 @@ def record_feeding(request, pk):
                              **({'feed': feed.pk} if feed is not None and feed.status == Feed.Status.ACTIVE else {})})
     return dialogs.page(request, 'farm/feeding_form.html',
                        {**context, 'form': form, 'meal': meal, 'split': _split(unit, local_today(unit)),
-                        'fasting': fasting_on(unit, local_today(unit))})
+                        **_fasting(unit, local_today(unit))})
 
 
 @permission_required(VOID, raise_exception=True)

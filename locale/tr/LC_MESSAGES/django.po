@@ -8107,6 +8107,10 @@ msgstr "Bugün verilen yem"
 msgid "Feed type"
 msgstr "Yem türü"
 
+#, python-format
+msgid "Feed until %(time)s"
+msgstr "Yemleme bitişi: %(time)s"
+
 msgid "Feed was recorded for the cleaner fish this month, but the report says none was given."
 msgstr "Bu ay temizleyici balıklar için yem kaydedildi, ancak rapor hiç verilmediğini söylüyor."
 
@@ -13142,8 +13146,8 @@ msgstr "İsteğe bağlı: iade belgesinin numarası."
 msgid "Optional: the receiving site’s locality number (5 digits)."
 msgstr "İsteğe bağlı: alıcı sahanın lokalite numarası (5 hane)."
 
-msgid "Optional: the time of the feeding, or of its first meal."
-msgstr "İsteğe bağlı: yemlemenin ya da ilk öğünün saati."
+msgid "Optional: the time of the feeding, or of its last meal: a fast is counted from it."
+msgstr "İsteğe bağlı: yemlemenin ya da son öğününün saati; aç bırakma bundan itibaren sayılır."
 
 msgid "Optional: the wellboat or haulage company that carries them."
 msgstr "İsteğe bağlı: onları taşıyan kuyulu tekne veya nakliye şirketi."
@@ -14350,6 +14354,10 @@ msgstr "Sunulduğunu kaydet"
 
 msgid "Record the round"
 msgstr "Turu kaydet"
+
+#, python-format
+msgid "Record the time of the last meal: feeding must stop at %(time)s."
+msgstr "Son öğünün saatini kaydedin: yemleme %(time)s itibarıyla durmalı."
 
 msgid "Record transfer"
 msgstr "Transfer kaydet"
@@ -19243,6 +19251,22 @@ msgstr "Bu deney başladı."
 
 msgid "This experiment was deleted meanwhile."
 msgstr "Bu deney bu arada silindi."
+
+#, python-format
+msgid ""
+"This feeding is after the fast began (%(start)s): the fast before %(date)s now counts from the "
+"last feeding, and the rule asks for %(asks)s."
+msgstr ""
+"Bu yemleme aç bırakma başladıktan sonra (%(start)s): %(date)s öncesindeki aç bırakma artık son "
+"yemlemeden itibaren sayılır, kural %(asks)s istiyor."
+
+#, python-format
+msgid ""
+"This feeding is after the fast began (%(start)s): the fish fast %(hours)s before %(date)s, and "
+"the rule asks for %(asks)s."
+msgstr ""
+"Bu yemleme aç bırakma başladıktan sonra (%(start)s): balıklar %(date)s öncesinde %(hours)s aç "
+"kalır, kural %(asks)s istiyor."
 
 msgid "This file is not a PDF."
 msgstr "Bu dosya bir PDF değil."

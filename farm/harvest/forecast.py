@@ -24,7 +24,8 @@ measured weights beside it, and the plan as it was from any measured point. Comp
   a StandIn, or None for measured), and a temperature held that is not fresh says how old it is.
 - The expected mortality a month of the band (else the protocol's, else none) lowers the fish, so the biomass and the
   feed, never the average weight.
-- A fasting day ahead (a planned harvest or transport, farm/handling/fasting.py) gives no feed and no growth.
+- A fasting day ahead (a planned harvest or transport, farm/handling/fasting.py) gives no feed and no growth; the first
+  day of a fast that starts inside it is fed the share of its ration before the start (ration.Basis.day_sfr_pct).
 - No protocol, a weight outside its bands or a temperature outside its table stops the walk: the page shows the
   basis's reason, never a default FCR or SFR. The platform owner's horizon (core.platform.plan_horizon_days) stops it too."""
 import uuid
@@ -195,7 +196,8 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
             source = None
             if not held and not board:
                 held.append(read)
-        return growth.Terms(basis.sfr.value, basis.fcr, basis.uneaten_pct, basis.mortality_pct_month, read.value_c,
+        # the day's SFR, of the share of the day before a fast that starts inside it (ration.Basis.day_sfr_pct)
+        return growth.Terms(basis.day_sfr_pct, basis.fcr, basis.uneaten_pct, basis.mortality_pct_month, read.value_c,
                             temperature_from=source, feed=basis.band.feed)
 
     if start == today:

@@ -201,6 +201,11 @@ test('the rest of Production and Sensors in a browser', { skip: skipWithout(BROW
     }
   }
   assert.deepEqual(keys.filter((key) => !Object.values(EXPECTED).flat().includes(key)), [], 'a page no test is known to keep');
+  // the one list of the test modules that keep pages (a run with labels runs them, CI checks it against the modules that
+  // kept pages): every test this one reads is in it, for this test
+  const producers = JSON.parse(readFileSync(resolve('frontend/test/page-producers.json'), 'utf8')) as { producers: Record<string, string[]> };
+  assert.deepEqual(Object.keys(EXPECTED).filter((source) => !(producers.producers[source] ?? []).includes('prodrest.pages.ts')), [],
+    'a test this one reads pages of is not in frontend/test/page-producers.json for prodrest.pages.ts');
   const server = await serve();
   const address = server.address();
   const origin = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;

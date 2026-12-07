@@ -22,6 +22,8 @@ from pathlib import Path
 
 from django.conf import settings
 
+from config import test_shards
+
 from . import ui
 
 OUT = Path(settings.BASE_DIR) / '.build' / 'island-props'
@@ -61,7 +63,9 @@ def render_next(client, url, query=None, language=None):
 
 
 def keep(name, props):
-    """Writes the props for the browser tests: .build/island-props/<name>.json. Returns the path."""
+    """Writes the props for the browser tests: .build/island-props/<name>.json. Returns the path. The test's module is
+    written down as one that keeps pages (config.test_shards.record_producer: frontend/test/page-producers.json)."""
+    test_shards.record_producer()
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f'{name}.json'
     path.write_text(json.dumps(props, ensure_ascii=False, indent=1), encoding='utf-8')
@@ -69,7 +73,9 @@ def keep(name, props):
 
 
 def keep_page(name, html):
-    """Writes a whole page of the new look for the browser tests: .build/island-props/<name>.html. Returns the path."""
+    """Writes a whole page of the new look for the browser tests: .build/island-props/<name>.html. Returns the path. The
+    test's module is written down as `keep` does."""
+    test_shards.record_producer()
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f'{name}.html'
     path.write_text(html, encoding='utf-8')

@@ -3,6 +3,7 @@ import io
 import json
 import random
 import tempfile
+import threading
 import unittest
 import warnings
 from pathlib import Path
@@ -336,6 +337,49 @@ class ShardTests(SimpleTestCase):
         self.assertEqual(self.quietly(test_shards.merge_pages, self.tmp, 2, self.tmp / 'again'),
                          ['island-props/water-en.json: kept by shard 1 and shard 2'])
 
+    def test_a_kept_page_names_the_module_of_the_test_that_kept_it_through_a_helper(self):
+        record = self.tmp / 'record'
+
+        def helper():                                   # as core.testing's assert_dialog_says_all keeps for its caller
+            test_shards.record_producer({'TEST_RECORD': str(record)})
+
+        def keeps(case):                                # a test returns None (another value is deprecated)
+            helper()
+
+        keeper = type('Keeper', (unittest.TestCase,), {'__module__': 'f.tests.test_pages', 'test_keeps': keeps})
+        result = unittest.TestResult()
+        unittest.TestSuite([keeper('test_keeps')]).run(result)
+        self.assertEqual((result.errors, result.failures), ([], []))
+        self.assertEqual([path.read_text(encoding='utf-8') for path in record.glob('producers-*.txt')],
+                         ['f.tests.test_pages\n'])
+        self.assertIsNone(test_shards.record_producer({}), 'nothing written without TEST_RECORD')
+        # a thread of its own, started with a function that holds no test (a closure over `self` would put the test case
+        # in the thread's frames: CI run 47705610948)
+        raised = []
+        thread = threading.Thread(target=keep_outside_a_test, args=(record, raised))
+        thread.start()
+        thread.join()
+        self.assertEqual(raised, ['refused'], 'a page kept where no test case is on the stack is refused')
+
+    def test_the_merge_refuses_a_module_keeping_pages_off_the_list_and_a_listed_one_keeping_none(self):
+        for index, keepers in ((1, 'a.tests.test_pages\na.tests.test_pages\n'), (2, 'b.tests.test_dialogs\n')):
+            folder = self.write_record(f'shard-{index}', f'{index}/2', [], [])
+            (folder / 'test-record' / 'producers-7.txt').write_text(keepers, encoding='utf-8')
+        listed = {'a.tests.test_pages': ['prodrest.pages.ts'], 'c.tests.test_gone': ['prodrest.pages.ts']}
+        off_the_list = ('b.tests.test_dialogs keeps pages for the browser tests but is not in '
+                        'frontend/test/page-producers.json: a run with labels would leave its pages out')
+        self.assertEqual(self.quietly(test_shards.merge_pages, self.tmp, 2, self.tmp / 'build', False, listed),
+                         [off_the_list])
+        self.assertEqual(self.quietly(test_shards.merge_pages, self.tmp, 2, self.tmp / 'again', True, listed),
+                         [off_the_list, 'c.tests.test_gone is in frontend/test/page-producers.json but kept no page '
+                                        'in this whole-suite run'])
+
+    def test_the_list_of_page_keepers_names_test_modules_and_the_browser_tests_that_read_them(self):
+        pages = {path.name for path in test_shards.PRODUCERS.parent.glob('*.pages.ts')}
+        for module, readers in test_shards.load_producers().items():
+            self.assertRegex(module, r'^[a-z_]+(\.[a-z_0-9]+)+$')
+            self.assertTrue(readers and set(readers) <= pages, (module, readers))
+
     def test_the_timing_file_names_modules_with_their_costs(self):
         self.assertTrue(self.times)
         for module, cost in self.times.items():
@@ -345,3 +389,13 @@ class ShardTests(SimpleTestCase):
         for name, parts in test_shards.load_parts().items():
             self.assertIn(name.rsplit('.', 1)[0], self.times, name)
             self.assertGreater(parts, 1, name)
+
+
+def keep_outside_a_test(record, raised):
+    """Keeps a page with no test case on the stack (ShardTests, in a thread of its own)."""
+    try:
+        test_shards.record_producer({'TEST_RECORD': str(record)})
+    except RuntimeError:
+        raised.append('refused')
+    else:
+        raised.append('written')

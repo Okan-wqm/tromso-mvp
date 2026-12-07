@@ -28,7 +28,8 @@ exactly, none twice.
 Run by CI on the runner, outside the test runner's image (the standard library only):
 
     python3 -I config/test_shards.py verify DIR OF               the records of OF shards, one folder each under DIR
-    python3 -I config/test_shards.py merge-pages DIR OF          their kept pages into .build/ for npm run test:pages
+    python3 -I config/test_shards.py merge-pages DIR OF [--whole] their kept pages into .build/ for npm run test:pages
+    python3 -I config/test_shards.py producers                   the modules of frontend/test/page-producers.json
     python3 -I config/test_shards.py times MEASURED RUN... > config/test_times.json   the timing file, runs' mean
 
 Its own tests are config.tests.ShardTests."""
@@ -39,6 +40,7 @@ import os
 import shutil
 import statistics
 import sys
+import unittest
 from collections import namedtuple
 from pathlib import Path
 
@@ -50,6 +52,9 @@ TIMES = Path(__file__).resolve().parent / 'test_times.json'
 PART_SECONDS = 240
 # The kept pages the browser tests read (core/island_props.py, monitoring/tests/test_next_pages.py), under .build/.
 PAGES = ('island-props', 'monitor-pages')
+# The test modules that keep those pages, the one list of them: a run with labels adds them (ci.yml), and a
+# whole-suite run checks it against the modules that kept pages (merge_pages).
+PRODUCERS = Path(__file__).resolve().parent.parent / 'frontend' / 'test' / 'page-producers.json'
 # The workers of each CI shard (WORKERS in .github/workflows/ci.yml): the plan reads a shard's time on as many.
 WORKERS = 4
 # A module's cost, in worker seconds: its TestCase classes (and SimpleTestCase ones, kind `case`), its
@@ -238,11 +243,46 @@ def verify(root, of):
     return problems
 
 
-def merge_pages(root, of, build=Path('.build')):
+def record_producer(environ=os.environ):
+    """With TEST_RECORD, writes down the test module whose test keeps a page for the browser tests (core/island_props.py,
+    monitoring/tests/test_next_pages.py call it): the module of the test case on the stack, the nearest `self` or `cls`
+    that is a unittest TestCase, so a page a helper keeps (core.testing's assert_dialog_says_all) is its caller's."""
+    folder = environ.get('TEST_RECORD')
+    if not folder:
+        return None
+    frame = sys._getframe(1)
+    while frame is not None:
+        owner = frame.f_locals.get('self', frame.f_locals.get('cls'))
+        case = owner if isinstance(owner, type) else type(owner)
+        if issubclass(case, unittest.TestCase):
+            Path(folder).mkdir(parents=True, exist_ok=True)
+            with open(Path(folder) / f'producers-{os.getpid()}.txt', 'a', encoding='utf-8') as out:
+                out.write(f'{case.__module__}\n')
+            return case.__module__
+        frame = frame.f_back
+    raise RuntimeError('a page for the browser tests was kept outside a test case: its module cannot be named')
+
+
+def load_producers(path=PRODUCERS):
+    """{module: the browser tests that read its pages} of frontend/test/page-producers.json."""
+    return json.loads(path.read_text(encoding='utf-8'))['producers']
+
+
+def merge_pages(root, of, build=Path('.build'), whole=False, producers=None):
     """Copies the pages each shard's tests kept into build/island-props and build/monitor-pages. A shard missing, or
-    two shards keeping the same page, is a problem (a page kept by two tests: one of them would silently win)."""
+    two shards keeping the same page, is a problem (a page kept by two tests: one of them would silently win). So is a
+    test module that kept pages but is not in frontend/test/page-producers.json (a run with labels makes the pages of
+    those modules only, ci.yml), and, in a whole-suite run (`whole`), a module listed there that kept none."""
     found = shard_folders(root, of)
     problems = [f'shard {index} of {of} left no record' for index in range(1, of + 1) if index not in found]
+    listed = set(load_producers() if producers is None else producers)
+    kept = {line for _folder, record in found.values() for path in sorted(record.glob('producers-*.txt'))
+            for line in path.read_text(encoding='utf-8').split()}
+    problems += [f'{module} keeps pages for the browser tests but is not in frontend/test/page-producers.json: a run '
+                 f'with labels would leave its pages out' for module in sorted(kept - listed)]
+    if whole:
+        problems += [f'{module} is in frontend/test/page-producers.json but kept no page in this whole-suite run'
+                     for module in sorted(listed - kept)]
     origin = {}
     for index, (folder, _record) in sorted(found.items()):
         for kind in PAGES:
@@ -296,17 +336,23 @@ def times(runs, measured):
 
 
 USAGE = '''usage: python3 -I config/test_shards.py verify DIR OF
-       python3 -I config/test_shards.py merge-pages DIR OF
+       python3 -I config/test_shards.py merge-pages DIR OF [--whole]
+       python3 -I config/test_shards.py producers
        python3 -I config/test_shards.py times MEASURED RUN...   (a folder per run; MEASURED: which, as "CI runs 47...")'''
 
 
 def main(argv):
     command, *args = argv or ['']
-    if command in ('verify', 'merge-pages') and len(args) == 2:
-        problems = (verify if command == 'verify' else merge_pages)(Path(args[0]), int(args[1]))
+    if command == 'verify' and len(args) == 2 or command == 'merge-pages' and len(args) in (2, 3) and args[2:] in (
+            [], ['--whole']):
+        problems = verify(Path(args[0]), int(args[1])) if command == 'verify' else merge_pages(
+            Path(args[0]), int(args[1]), whole=args[2:] == ['--whole'])
         for problem in problems:
             print(f'::error::{problem}')
         return 1 if problems else 0
+    if command == 'producers' and not args:
+        print(' '.join(sorted(load_producers())))
+        return 0
     if command == 'times' and len(args) >= 2:
         sys.stdout.write(times([Path(folder) for folder in args[1:]], args[0]))
         return 0

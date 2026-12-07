@@ -18,8 +18,9 @@ Computed on read, once per request; nothing derived is stored.
 - **Confidential work** (FP1-1, the owner 2026-12-03, review REVIEW-5): the totals are a stock figure, the need read
   as the system (`need`), so a tank booked to a sealed experiment counts for whoever looks, in every day, run-out and
   order-by day. What a person is shown by name is their own reading of the same reader (`need_as_read`), through the
-  sealed managers as on every other page: the batches, their gaps, the notices and the stand-in warnings. The kilos of a
-  site and feed their reading does not account for are one anonymous line ("Fish in confidential work"), never named.
+  sealed managers as on every other page: the batches, their gaps, the notices and the stand-in warnings. What their
+  reading does not account for of a site and feed's need, the system's kilos less theirs, is one signed line, never
+  named ("Difference from confidential work").
   The need handed to a service (`plain`) is the reader read as an anonymous viewer, nothing granted, through the same
   managers: no confidential work is in it, and it says whether it is complete (the owner: no sealed data to an AI).
 - **The stock** of a feed at a site: the store's fold summed over the site's storage locations at the end of the
@@ -218,8 +219,8 @@ def need_as_read(total=None):
     part of it (the tanks: systems; the fish, their protocols and rations: data; their temperatures: water) exactly as
     on every other page, Production plans among them (review REVIEW-5: one way to hide). A batch they may not see is not
     in it; one they see is projected as they may see it, its stop's reason and its stand-in temperature their own.
-    `total` (the system's need), when nothing confidential is hidden from them (the system, and every person on a farm
-    with no confidential work): the same reading."""
+    `total` (the system's need), when nothing confidential is hidden from them (the system, every person on a farm with
+    no confidential work, every person in the team of all of it): the same reading."""
     if not sealing.reach_key():
         return need() if total is None else total
     return _walk()
@@ -271,7 +272,7 @@ class Line:
     incomplete: tuple = ()         # their stays not counted to their horizon, eating it (or nothing) here
     warning_days: int = 7
     order_margin_days: int = 0
-    hidden_kg: Decimal = ZERO      # the system's kilos here their reading does not account for: the anonymous line
+    hidden_kg: Decimal = ZERO      # signed: the need here less the eaters' kilos (the difference confidential work makes)
     lots: tuple = ()               # (expiry date or None, kg) of the lots on hand at the site
 
     @property
@@ -419,9 +420,12 @@ def plan(found=None, seen=None):
     - the batches named, their gaps (a row's Incomplete), the notices and the stand-in warnings are the person's own
       reading (`seen`, None: `need_as_read()`), through the sealed managers as on every other page, so nothing the seal
       hides from them is ever named, nor a reason that names it.
-    The kilos of a row their reading does not account for, the system's less theirs (never below 0), are its one
-    anonymous line (`hidden_kg`): no row, reason or notice of its own. The store's stock is the Storage page's
-    (inventory/read.py `buckets`, the store's book as the system: every feeding draws on it, review F5)."""
+    A row's need less its eaters' kilos is its one signed line (`hidden_kg`; review REVIEW-6 F6-2): positive where
+    confidential work eats more than the person's reading shows, negative where their reading counts more than the
+    system does (a fast before a transport into a tank they may not see), so the eaters and the line always add up to
+    the row's need. It has no row, reason or notice of its own. A feed the person's reading eats has its row even where
+    the system's need of it is none (F6-8). The store's stock is the Storage page's (inventory/read.py `buckets`, the
+    store's book as the system: every feeding draws on it, review F5)."""
     found = need() if found is None else found
     seen = need_as_read(found) if seen is None else seen
     daily = found.by_site_feed_day()
@@ -430,12 +434,14 @@ def plan(found=None, seen=None):
     lots = read.site_lots(rows)
     reorder = read.site_reorder_levels()
     stocked = read.stocked_feeds()
-    keys = set(daily) | {key for key, quantity_held in stock.items() if quantity_held}
-    # the feeds and sites on hand that nothing needs are read here, the others came with the need
-    feeds = {**found.feeds, **Feed.all_objects.select_related('manufacturer').in_bulk(
-        {feed_id for _site, feed_id in keys} - set(found.feeds))}
-    sites = {**found.sites, **Site.all_objects.in_bulk({site_id for site_id, _feed in keys} - set(found.sites))}
     eaters, eaten_by = _eaters(seen.stays)
+    keys = set(daily) | set(eaters) | {key for key, quantity_held in stock.items() if quantity_held}
+    # the feeds and sites on hand that nothing needs are read here, the others came with the need
+    named = {**found.feeds, **seen.feeds}
+    feeds = {**named, **Feed.all_objects.select_related('manufacturer').in_bulk(
+        {feed_id for _site, feed_id in keys} - set(named))}
+    places = {**found.sites, **seen.sites}
+    sites = {**places, **Site.all_objects.in_bulk({site_id for site_id, _feed in keys} - set(places))}
     lines = []
     for site_id, feed_id in keys:
         site, today = sites[site_id], site_today(sites[site_id])
@@ -452,11 +458,11 @@ def plan(found=None, seen=None):
         # every row of its site (review REVIEW-3 F3-1: confidential work reaches a row by its kilos alone)
         gaps = tuple(stay for stay in seen.stays if stay.site is not None and stay.site.pk == site_id and stay.why
                      and (feed_id in eaten_by[stay.key] or not eaten_by[stay.key]))
-        named = sorted(eaters.get((site_id, feed_id), []),
-                       key=lambda eater: (eater.stay.unit.code, eater.stay.batch.code))
-        hidden = max(sum(need_of.values(), ZERO) - sum((eater.kg for eater in named), ZERO), ZERO)
+        here = sorted(eaters.get((site_id, feed_id), []),
+                      key=lambda eater: (eater.stay.unit.code, eater.stay.batch.code))
+        difference = sum(need_of.values(), ZERO) - sum((eater.kg for eater in here), ZERO)
         lines.append(Line(site, feeds[feed_id], today, on_hand, feed_id in stocked, reorder.get((site_id, feed_id)),
-                          tuple(days), tuple(named), gaps, found.warning_days, found.order_margin_days, hidden,
+                          tuple(days), tuple(here), gaps, found.warning_days, found.order_margin_days, difference,
                           tuple(lots.get((site_id, feed_id), ()))))
     lines.sort(key=lambda line: (RANK[line.status], line.order_by or line.runs_out or date.max, line.site.name,
                                  line.feed.name))

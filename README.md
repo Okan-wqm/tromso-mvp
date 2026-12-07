@@ -3261,37 +3261,56 @@ from the Storage overview and from Production plans. Computed on read, once per 
   may see eating it (or, eating nothing, a batch of its site) is not counted to its horizon, or some of it is expired
   or expires before it is eaten; otherwise OK. A feed first needed far ahead with nothing on hand is not red today
   ("Never delivered to the store" / "None on hand here" is said beside its stock). The most urgent row first.
-- **Confidential work** (FP1-1, the owner 2026-12-03, the feed plan's REVIEW-5): two readings of the one reader, each
-  part through the managers the page that owns it reads it by:
+- **Confidential work** (FP1-1, the owner 2026-12-03, the feed plan's REVIEW-5 and REVIEW-6): two readings of the one
+  reader, each part through the managers the page that owns it reads it by:
   - the **totals** (every day's need, the projected stock, the run-out and order-by days, so the status and the rows'
     order) are the need read as the system (`need()`, `sealing.reads_as_system`, a stock figure like the store's book),
     so a tank booked to a sealed experiment counts for whoever looks: "as amounts in the site's need, stock run-out and
     order dates", a correct order day over hiding the amount;
   - the **batches named**, their gaps (a row's "Incomplete"), the notices and the stand-in warnings are the person's own
     reading of the same reader (`need_as_read()`), through the sealed managers exactly as Production plans and every
-    other page read them: the tanks by `Tank.objects` (part systems), the fish in them by the stock's live lines
-    (`farm.stock.read.stock_of`, part data), their targets, protocols and rations by their own managers (data), their
+    other page read them: the tanks by `Tank.objects` (part systems); which batches are in them by the stock's live
+    lines (`farm.stock.read.stock_of`'s `present()`, part data), their count and weight by the stock's fold (read as
+    the system, as Production units reads it); their targets, protocols and rations by their own managers (data); their
     temperatures by the water readers (water). A batch the seal hides from them is not in it, and a batch they see is
     projected as they may see it: a trial's diet that begins on a later day, or that stops the fish, is never named, nor
     a reason that names it; their plan stops there as on Production plans;
   - the **store's stock** is the Storage page's (`inventory/read.py` `buckets`: the store's book read as the system,
     every feeding drawing on it, a sealed tank's too, review F5), the same for everyone who may read the store, and a
     test holds the feed plan's on hand to that page's totals for the same person;
-  - the **anonymous line** "Fish in confidential work" on a feed at a site is the difference: the system's kilos less
-    those of the batches the person's reading names, per site and feed, never below 0. It has no row, reason, count or
-    notice of its own.
+  - the **difference** on a feed at a site, "Difference from confidential work", is one signed line: the row's need less
+    the kilos of the batches the person's reading names. It is positive where confidential work eats more than their
+    reading shows, negative where their reading counts more than the system does (a fast before a transport into a
+    tank they may not see; a stand-in temperature where a share holder may not read the water), so the eaters and the
+    line always add up to the row's need; its words claim no tank. It has no row, reason, count or notice of its own. A
+    feed their reading eats keeps its row even where the system's need of it is none. When nothing confidential is
+    hidden from them, both readings are one and it is read once.
 
   `plain()` (a later purchasing agent, whoever asks) is the same reader read as an anonymous viewer, a person with no
   team place and no share (`sealing.as_viewer(AnonymousUser())`), through the same managers as above: no confidential
   work is in it, by the seal itself, not a batch in a cell, nor a diet, temperature or reason of the work (the owner: no
   sealed data to an AI). It says `complete: False` when the system's need holds a batch or a kilo it leaves out.
-  What "only kilos" cannot hide, by its nature: a batch named yesterday that vanishes from the named eaters today, its
-  tank having become a cell, while the anonymous line grows by its kilos, is found by elimination; and the day a booked
-  tank's own plan stops is the day the anonymous kilos begin (the owner allowed the per-day kilos). The non-interference
-  guard (`experiments/tests/test_confidential.py`) reads the page, a feed at a site
-  and both files with and without a sealed experiment, with a trial booked ahead on tanks of the compared farm, and as
-  people holding a share of the water or of the systems alone, and allows these kilos alone (`KILOS_ONLY`: the need and
-  stock figures, each one quantity, and one anonymous line of a fixed shape).
+
+  What "only kilos" cannot hide, by its nature (the owner allowed the kilos per site, feed and day):
+  - a batch named yesterday that vanishes from the named eaters today, its tank having become a cell, while the
+    difference grows by its kilos, is found by elimination;
+  - the day a booked tank's own plan stops is the day the difference begins;
+  - a feed eaten only by confidential work has a row of its own, named after the feed, with the difference alone (the
+    coordinator, 2026-12-07; the Storage page shows the feed's stock anyway);
+  - for a share holder of the data but not of the water, the difference on a row is what the measured temperature
+    makes of their stand-in projection, nothing the totals do not already show (the coordinator, 2026-12-07).
+
+  The two readings cost two walks for whoever has confidential work hidden from them, measured by
+  `test_the_two_readings_stay_within_their_budget` (it prints both), which holds the page's queries for them to at
+  most twice those of one reading and a few more. The two walks are separate reads: a feeding saved between them, or
+  a site's midnight, would show in the difference for that one answer.
+
+  The non-interference guard (`experiments/tests/test_confidential.py`) reads the page, a feed at a site and both files
+  with and without a sealed experiment, with a trial booked ahead on tanks of the compared farm, and as people holding
+  a share of the water or of the systems alone (its limit: fish stocked inside the cell; fish there before it are
+  shown to such a holder by the stock's own reading, as on Production units). It allows these kilos alone
+  (`KILOS_ONLY`: the need and stock figures, each one quantity by the amount rule, and one difference line of a fixed
+  shape).
 - **Expiry** (the owner): expired lots are counted in the stock and said ("5 kg expired"), and so are the lots that
   expire before they would be eaten, eaten first expiring first as the store's book draws them ("7.9 kg expires before
   it is eaten").

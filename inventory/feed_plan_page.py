@@ -31,7 +31,7 @@ from farm.templatetags.feeding import celsius
 from farm.templatetags.stock import DASH, fish, grams, number
 
 from . import feed_plan
-from .templatetags.inventory import quantity
+from .templatetags.inventory import delta, quantity
 
 SET_TARGET = 'farm.add_productionplan'
 GROWTH = 'farm.view_productionplan'
@@ -284,8 +284,9 @@ def page_props(request, plan, lines, sites, chosen, csv_url):
 
 def eaters_section(request, line):
     """The batches in units that eat the feed here, with their kilos and days; their fish, weight and target only for
-    who may read the production plans (FP1-7); the batches in confidential work the person is not in, one anonymous
-    line of their kilos."""
+    who may read the production plans (FP1-7); then one signed line, the need here less those batches' kilos: the
+    difference confidential work the person may not read makes, more or less (review REVIEW-6 F6-2), with no claim of
+    what eats it."""
     figures = request.user.has_perm(GROWTH)
     rows = []
     for eater in line.eaters:
@@ -305,10 +306,11 @@ def eaters_section(request, line):
             cells.update({'fish': L.cell(fish(stay.fish)), 'weight': L.cell(grams(stay.weight_g)),
                           'target': L.cell(target)})
         rows.append(L.row(f'{stay.unit.pk}-{stay.batch.pk}', cells))
-    if line.hidden_kg:                 # the owner's one anonymous line (2026-12-03): its kilos, nothing else
-        hidden = {'unit': L.cell(_('Fish in confidential work'), strong=True,
-                                 sub=[_('A tank booked to confidential work you are not in: its need counts, unnamed.')]),
-                  'until': L.cell(DASH), 'eats': L.cell(DASH), 'kg': L.cell(quantity(line.hidden_kg), strong=True)}
+    if line.hidden_kg:                 # the owner's one line of kilos (2026-12-03), signed: nothing else
+        hidden = {'unit': L.cell(_('Difference from confidential work'), strong=True,
+                                 sub=[_('The need here less the batches named above: what confidential work you may '
+                                        'not read adds or takes away.')]),
+                  'until': L.cell(DASH), 'eats': L.cell(DASH), 'kg': L.cell(delta(line.hidden_kg), strong=True)}
         if figures:
             hidden.update({'fish': L.cell(DASH), 'weight': L.cell(DASH), 'target': L.cell(DASH)})
         rows.append(L.row('confidential', hidden))

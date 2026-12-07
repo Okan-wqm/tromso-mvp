@@ -345,14 +345,19 @@ KILOS_ONLY = ('inventory:feed_plan', 'inventory:feed_plan_line')
 KILOS = (re.compile(r'\.cells\.(today|need|stock)\.text$'), re.compile(r'\.series\[\d+\]\.values\[\d+\]$'),
          re.compile(r'\.file\[\d+\]\.(need_kg|projected_stock_kg)$'))
 KILOS_SAID = 'Need to the horizon'                          # the chart's words: [term, text]
-# One quantity as the pages write it in English (inventory's `quantity`: "4,997.32 kg", "-1.5 kg"), or a dash: one
-# number and its unit, no other word or number (F4-3); the file's decimal.
-KILO_TEXT = re.compile(r'\u2014|[\u2212-]?\d{1,3}(?:,\d{3})*(?:\.\d+)? kg')
-KILO_FILE = re.compile(r'-?\d+\.\d{3}')
+# One quantity as the pages write it in English, signed or not (inventory's `quantity` and `delta`: "4,997.32 kg",
+# "0.525 kg", "-1.5 kg", "+56.16 kg"), or a dash: one number by the amount rule (under a kilogram to three decimals,
+# else two; no leading zero, so "01.12" or "12.2026" is no amount) and its unit, no other word or number (F4-3, F6-6);
+# the file's decimal, at most seven figures before its point (20261209.000 is a date).
+KILO_TEXT = re.compile(r'\u2014|[+\u2212-]?(?:0(?:\.\d{1,3})?|[1-9]\d{0,2}(?:,\d{3})*(?:\.\d{1,2})?) kg')
+KILO_FILE = re.compile(r'-?(?:0|[1-9]\d{0,6})\.\d{3}')
 # The anonymous line (inventory/feed_plan_page.py eaters_section), in the words the guard's person reads (English).
 ANONYMOUS = (re.compile(r'\.sections\[\d+\]\.rows$'), 'confidential')
-ANONYMOUS_UNIT = 'Fish in confidential work'
-ANONYMOUS_SUB = 'A tank booked to confidential work you are not in: its need counts, unnamed.'
+ANONYMOUS_UNIT = 'Difference from confidential work'
+ANONYMOUS_SUB = ('The need here less the batches named above: what confidential work you may not read adds or takes '
+                 'away.')
+# A figure the chart draws is kilos: under 10,000 tonnes (an epoch, a date written as a number, is far beyond).
+KILO_BOUND = 10_000_000
 
 
 @dataclass(frozen=True)
@@ -391,7 +396,7 @@ def kilos(value):
     if isinstance(value, bool):
         return False
     if isinstance(value, (int, float)):
-        return True
+        return abs(value) < KILO_BOUND
     return isinstance(value, str) and bool(KILO_TEXT.fullmatch(value) or KILO_FILE.fullmatch(value))
 
 
@@ -600,8 +605,12 @@ class NonInterferenceTests(TestCase):
 
     def test_a_share_of_the_water_or_the_systems_alone_reads_the_feed_plan_as_kilos(self):
         # Review REVIEW-5 F5-2: X's lead shares one part of X: its water with one person, its systems with another.
-        # Either shows them X's tanks, never X's fish, their feed or their temperature: the feed plan reads every part
-        # as the person through the same sealed managers as every other page, so for both X's need is kilos only.
+        # Either shows them X's tanks but not the fish stocked into them inside X's cell, their feed or their
+        # temperature: the feed plan reads every part as the person through the same sealed managers as every other
+        # page, so for both X's need is kilos only. Its limit (review REVIEW-6 F6-7): fish already in a tank before its
+        # cell began are shown to such a holder by the stock's own reading (farm.stock.read `stock_of`: which batches is
+        # part data, their count the system's fold), on the feed plan as on Production units; that is the seal's rule
+        # on main, not tested here.
         from datetime import timedelta
         from farm.models import Tank
         from ..models import ExperimentShare

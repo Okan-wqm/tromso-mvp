@@ -3351,9 +3351,6 @@ msgstr "Sistem, oluşturulduğu sahada kalır."
 msgid "A table has at most %(count)d temperature columns."
 msgstr "Bir tabloda en fazla %(count)d sıcaklık sütunu olabilir."
 
-msgid "A tank booked to confidential work you are not in: its need counts, unnamed."
-msgstr "Dahil olmadığınız gizli bir çalışmaya ayrılmış bir tank: ihtiyacı sayılır, adı verilmez."
-
 msgid "A tank or a system was booked by another experiment meanwhile: look at the places and try again."
 msgstr "Bu arada başka bir deney bir tank ya da sistem ayırdı: yerlere bakıp yeniden deneyin."
 
@@ -6944,6 +6941,9 @@ msgstr "Yem rejimi"
 msgid "Difference"
 msgstr "Fark"
 
+msgid "Difference from confidential work"
+msgstr "Gizli çalışmadan gelen fark"
+
 msgid "Diflubenzuron"
 msgstr "Diflubenzuron"
 
@@ -8340,9 +8340,6 @@ msgstr "Balık sağlığı"
 
 msgid "Fish held again by a withdrawal"
 msgstr "Arınma süresiyle yeniden tutulan balık"
-
-msgid "Fish in confidential work"
-msgstr "Gizli çalışmadaki balıklar"
 
 msgid "Fish injured"
 msgstr "Yaralı balık"
@@ -17745,6 +17742,13 @@ msgid ""
 msgstr ""
 "İzlemenin adlandırılmış duvar ekranları: bir ad, kartlarının varsayılan olarak çizildiği şablon, "
 "kartlarının genişliği ve ekranlarının ne sıklıkla sorduğu."
+
+msgid ""
+"The need here less the batches named above: what confidential work you may not read adds or takes"
+" away."
+msgstr ""
+"Buradaki ihtiyaç eksi yukarıda adı geçen partiler: okuyamadığınız gizli çalışmanın eklediği ya da"
+" çıkardığı."
 
 #, python-format
 msgid "The need of %(count)d batch in a unit is not counted to its horizon:"

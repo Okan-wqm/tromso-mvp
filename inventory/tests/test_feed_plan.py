@@ -71,7 +71,7 @@ from farm.water import services as water_services
 
 from .. import feed_plan, services
 from ..models import InventoryItem, ReorderLevel, StorageLocation
-from ..templatetags.inventory import quantity
+from ..templatetags.inventory import delta
 
 D = Decimal
 MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
@@ -735,7 +735,7 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
             self.assertEqual(lines[(self.tromso, self.f2)].need_kg, D('66.1561'))
             drill = self.client.get(self.drill, {'ui': look}).content.decode()
             said = drill if look == 'classic' else str(props_of(drill, 'list-page'))
-            self.assertIn('Fish in confidential work', said)
+            self.assertIn('Difference from confidential work', said)
             self.assertIn('56.16 kg', said)
             self.assertIn(f'T-03 · {self.b.code}', said)
             for text in (page.content.decode(), drill):
@@ -749,7 +749,7 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
         self.client.force_login(self.lead)
         said = self.client.get(self.drill, {'ui': 'classic'}).content.decode()
         self.assertIn(f'T-04 · {self.c.code}', said)
-        self.assertNotIn('Fish in confidential work', said)
+        self.assertNotIn('Difference from confidential work', said)
 
     def test_the_need_a_service_hands_on_leaves_the_sealed_work_out(self):
         plain = feed_plan.plain()
@@ -837,7 +837,7 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
                 self.assertNotIn('stand-in', [notice['key'] for notice in props['notices']], (url, look))
         eaters = next(section for section in props['sections'] if section['key'] == 'eaters')
         anonymous = next(row for row in eaters['rows'] if row['key'] == 'confidential')
-        self.assertEqual(anonymous['cells']['kg']['text'], quantity(hidden))
+        self.assertEqual(anonymous['cells']['kg']['text'], delta(hidden))
         self.assertEqual([row['cells']['unit'].get('alert') for row in eaters['rows']], [None, None])
 
     def test_the_team_is_warned_of_its_batch_at_a_stand_in_temperature(self):
@@ -897,6 +897,68 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
             planned = {(line.site.pk, line.feed.pk): line.on_hand for line in lines if line.on_hand}
             self.assertEqual(planned, store, user.username)
             self.assertEqual(store[(self.tromso.pk, self.f2.pk)], D(95))
+
+    def test_the_eaters_and_the_signed_line_add_up_to_the_need_of_every_row(self):
+        # Review REVIEW-6 F6-2, the coordinator's call: one signed line, the row's need less its eaters' kilos,
+        # whichever way confidential work makes them differ, so the eaters and the line always add up to the need.
+        # Positive at Tromso · Grower 4: C (T-04, the work's) eats 56.1561 kg the planner's reading does not hold.
+        # Negative at
+        # Bergen · Grower 4: A's transport from T-02 goes into T-04, so the plan item is the work's (sealed through its
+        # destination); the planner's reading has no fast before it and counts A in T-02 eating on D4 too, 146.41 g ×
+        # 10 % × 500 = 7.3205 kg the system does not.
+        HandlingPlanItem.objects.filter(unit=self.t2).update(destination_unit=self.t4)
+        lines = {(line.site, line.feed): line for line in self.client.get(reverse('inventory:feed_plan'),
+                                                                           {'ui': 'classic'}).context['lines']}
+        for line in lines.values():
+            self.assertEqual(sum((eater.kg for eater in line.eaters), D(0)) + line.hidden_kg, line.need_kg,
+                             (line.site.name, line.feed.name))
+        self.assertEqual(lines[(self.tromso, self.f2)].hidden_kg, D('56.1561'))
+        self.assertEqual(lines[(self.bergen, self.f2)].hidden_kg, D('-7.3205'))
+        self.assertEqual(lines[(self.bergen, self.f2)].need_kg, D('52.756'))                  # the system's, unchanged
+        for site, sign in ((self.tromso, '+56.16 kg'), (self.bergen, '−7.32 kg')):
+            drill = reverse('inventory:feed_plan_line', args=[site.pk, self.f2.pk])
+            sections = self.client.get(drill, {'ui': 'next'}).context['props']['sections']
+            rows = {row['key']: row for section in sections for row in section['rows']}
+            self.assertEqual(rows['confidential']['cells']['kg']['text'], sign)
+            self.assertEqual(rows['confidential']['cells']['unit']['text'], 'Difference from confidential work')
+
+    def test_a_feed_only_the_work_eats_keeps_its_row_with_the_difference_alone(self):
+        # Review REVIEW-6 F6-4, the coordinator's call: a feed eaten only by confidential work keeps its row, its kilos
+        # in the one signed line and no batch named, as the owner's "only kilos" per feed gives it (the Storage page
+        # shows the feed's stock anyway). T-07, the work's, eats Trial feed on the work's own protocol.
+        trial = Feed.objects.create(name='Trial feed', code='TF-1', feed_type='grower', manufacturer=self.mill)
+        diet = self.protocol('Trial diet', self.salmon, [(0, None, trial, None)])
+        batch = self.stock_the_work(self.t7)
+        ProtocolAssignment.objects.create(protocol=diet, unit=self.t7, valid_from=self.day(3))
+        line = next(line for line in self.client.get(reverse('inventory:feed_plan'), {'ui': 'classic'}).context['lines']
+                    if line.site == self.tromso and line.feed == trial)
+        self.assertEqual(line.eaters, ())
+        self.assertGreater(line.need_kg, 0)
+        self.assertEqual(line.hidden_kg, line.need_kg)
+        drill = self.client.get(reverse('inventory:feed_plan_line', args=[self.tromso.pk, trial.pk]), {'ui': 'next'})
+        said = str(drill.context['props'])
+        for canary in ('T-07', batch.code, 'Trial diet', 'XQZ'):
+            self.assertNotIn(canary, said, canary)
+
+    def test_the_two_readings_stay_within_their_budget(self):
+        # Review REVIEW-6 F6-5: whoever has confidential work hidden from them is read twice (the system's need for the
+        # totals, their own for the names); the work's lead, from whom nothing is hidden, once. Measured and held: the
+        # planner's page costs at most twice the lead's queries and a few more (the seal's own reach and the grant
+        # tables), never a query per batch.
+        self.stock_the_work(self.t6)
+
+        def measured(user):
+            self.client.force_login(user)
+            started = clock.perf_counter()
+            with CaptureQueriesContext(connection) as queries:
+                self.client.get(reverse('inventory:feed_plan'), {'ui': 'next'})
+            return len(queries), clock.perf_counter() - started
+
+        lead, lead_time = measured(self.lead)
+        planner, planner_time = measured(self.user)
+        print(f'\nfeed plan page with confidential work: the lead (one reading) {lead_time:.2f} s, {lead} queries; '
+              f'the planner (two readings) {planner_time:.2f} s, {planner} queries')
+        self.assertLessEqual(planner, 2 * lead + 6)
 
     def test_sealed_work_adds_no_notice_for_an_outsider_only_its_kilos(self):
         # The owner approved the kilos of confidential work in the totals and one anonymous line of them, nothing more

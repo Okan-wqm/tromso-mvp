@@ -3336,9 +3336,6 @@ msgstr "Et system blir værende på lokaliteten det ble opprettet på."
 msgid "A table has at most %(count)d temperature columns."
 msgstr "En tabell har høyst %(count)d temperaturkolonner."
 
-msgid "A tank booked to confidential work you are not in: its need counts, unnamed."
-msgstr "En tank booket til konfidensielt arbeid du ikke er med i: behovet telles, uten navn."
-
 msgid "A tank or a system was booked by another experiment meanwhile: look at the places and try again."
 msgstr ""
 "Et kar eller et system ble booket av et annet forsøk i mellomtiden: se på plasseringene og prøv "
@@ -6915,6 +6912,9 @@ msgstr "Fôrregime"
 msgid "Difference"
 msgstr "Differanse"
 
+msgid "Difference from confidential work"
+msgstr "Forskjell fra konfidensielt arbeid"
+
 msgid "Diflubenzuron"
 msgstr "Diflubenzuron"
 
@@ -8313,9 +8313,6 @@ msgstr "Fiskehelse"
 
 msgid "Fish held again by a withdrawal"
 msgstr "Fisk holdt tilbake igjen av en tilbakeholdelsestid"
-
-msgid "Fish in confidential work"
-msgstr "Fisk i konfidensielt arbeid"
 
 msgid "Fish injured"
 msgstr "Skadde fisk"
@@ -17704,6 +17701,13 @@ msgid ""
 msgstr ""
 "Overvåkingens navngitte veggskjermer: et navn, malen kortene tegnes med som standard, hvor brede "
 "kortene er og hvor ofte skjermene spør."
+
+msgid ""
+"The need here less the batches named above: what confidential work you may not read adds or takes"
+" away."
+msgstr ""
+"Behovet her minus partiene nevnt over: det konfidensielt arbeid du ikke kan lese, legger til "
+"eller trekker fra."
 
 #, python-format
 msgid "The need of %(count)d batch in a unit is not counted to its horizon:"

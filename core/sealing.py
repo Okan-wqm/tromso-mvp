@@ -735,27 +735,6 @@ def hidden(seal, part=None, depth=None):
     return Q(Sealed(result, fact=fact))
 
 
-def hidden_cells(model):
-    """The cells (the provider's, a queryset) on whose days `model`'s rows are hidden from whoever is looking, whichever
-    days those are; None when no cell hides anything from them: the system, a person from whom nothing is hidden, a
-    holder of Oversee for a farm fact. For a reader that counts days ahead of today on rows read as the system (the feed
-    plan): a master record is sealed only while today is inside a cell (`day` None), so a cell that begins next week
-    does not hide a tank today, yet the days counted from then on are the work's (the feed plan's review REVIEW-4
-    F4-1). The rule is the seal's own (`hidden`, `Sealed`): the same hidden work, the same Oversee, read when the
-    statement runs."""
-    seal = seal_of(model)
-    if _provider is None or seal is None or not seal.filters or who() is None:
-        return None
-    fact = seal.cls == FACT and seal.work is None
-    found = _reach_of_person()
-    if found is not None and (not any(found.hidden.values()) or (fact and found.oversee)):
-        return None
-    rows = _provider.cells().filter(work__in=HiddenWork(seal.part, _provider.hidden_work(seal.part)))
-    if fact and found is None:
-        rows = rows.filter(~Exists(_provider.oversees()))
-    return rows
-
-
 def _shown(model, part, depth):
     """The rows of a parent or child model the person may see: every row as stored, narrowed by its seal alone (`depth`
     None), or, for a bounded reading, its own condition that far. Never through a manager that also leaves rows out for

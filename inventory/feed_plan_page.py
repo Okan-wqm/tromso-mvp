@@ -163,9 +163,10 @@ def how_line():
 
 def notices(request, plan, site_id=None):
     """What the plan does not count, the batches counted without a target and those whose need stops early: of the
-    batches the person may see (`plan.shown`); a batch in confidential work they are not in is never named."""
-    stays = [stay for stay in plan.need.stays if stay.key in plan.shown
-             and (site_id is None or (stay.site is not None and stay.site.pk == site_id))]
+    person's own reading (`plan.seen`, through the sealed managers), so a batch, a protocol or a temperature the seal
+    hides from them is never named, nor a reason that names it (review REVIEW-5)."""
+    stays = [stay for stay in plan.seen.stays
+             if site_id is None or (stay.site is not None and stay.site.pk == site_id)]
     said = [L.notice('orders', 'info', _('Orders not delivered yet are not counted: the store has no record of them '
                                          'until they are received.')),
             L.notice('cleaner-fish', 'info', _('The feed of cleaner fish kept beside production fish is not counted '
@@ -195,9 +196,9 @@ def notices(request, plan, site_id=None):
             'counted to its end.', len(short)) % {'count': len(short)},
             items=[f'{stay.unit.code} · {stay.batch.code}' for stay in short]))
     # a plan read at a stand-in temperature, or at a measured one held that is not fresh, is said wherever its feed is
-    # planned (the owner's rule, 2026-12-01). Of the batches the person may see only: of confidential work they are not
-    # in, nothing but its kilos is shown (the owner, 2026-12-03), no count and no notice that only it would make appear
-    # (experiments/tests/test_confidential.py NonInterferenceTests)
+    # planned (the owner's rule, 2026-12-01). Of the person's own reading only, at the temperature they may read: of
+    # confidential work they are not in, nothing but its kilos is shown (the owner, 2026-12-03), no count and no notice
+    # that only it would make appear (experiments/tests/test_confidential.py NonInterferenceTests)
     standing = [stay for stay in stays if temperature_note(stay)]
     if standing:
         said.append(L.notice('stand-in', 'warning', ngettext(

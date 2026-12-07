@@ -205,7 +205,7 @@ class NeedTests(FeedPlanWorld, TestCase):
 
     def test_the_plain_need_is_for_a_service_ids_as_text_and_the_same_kilos(self):
         need = feed_plan.need()
-        plain = need.plain()
+        plain = feed_plan.plain()
         self.assertEqual(plain['rules'], {'margin_days': 2, 'default_days': 4, 'warning_days': 7,
                                           'order_margin_days': 1})
         self.assertTrue(plain['complete'])                 # no batch is left out: none is in confidential work
@@ -752,13 +752,30 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
         self.assertNotIn('Fish in confidential work', said)
 
     def test_the_need_a_service_hands_on_leaves_the_sealed_work_out(self):
-        plain = feed_plan.need().plain()
+        plain = feed_plan.plain()
         self.assertFalse(plain['complete'])
         self.assertEqual({row['batch'] for row in plain['stays']}, {self.a.code, self.b.code})
         tromso_f2 = sum((row['kg'] for row in plain['rows'] if row['site'] == 'Tromso' and row['feed'] == 'Grower 4'),
                         D(0))
         self.assertEqual(tromso_f2, D(10))                 # B's alone: C's 56.1561 kg is not handed on
         self.assertNotIn('T-04', str(plain))
+
+    def test_the_need_handed_to_a_service_holds_no_cell_diet_or_reason_of_confidential_work(self):
+        # The owner: no sealed data to an AI. `plain` reads the need as an anonymous viewer, a person with no team place
+        # and no share, through the same managers as every page (the coordinator, review REVIEW-5: one way to hide).
+        # The work's T-04 eats (a sealed cell). T-07, the work's, is stocked with 121 g salmon on the work's own diet
+        # for fish up to 100 g (a sealed diet): read as the system, its plan stops today with a reason that names the
+        # diet. No cell, diet, reason or batch of the work reaches the service.
+        diet = self.protocol('XQZ diet', self.salmon, [(0, 100, self.f2, None)])
+        batch = self.stock_the_work(self.t7)
+        ProtocolAssignment.objects.create(protocol=diet, unit=self.t7, valid_from=self.day(3), notes='XQZ diet')
+        stopped = next(stay for stay in feed_plan.need().stays if stay.batch == batch)
+        self.assertIn('XQZ diet', stopped.why)                     # as the system reads it
+        plain = feed_plan.plain()
+        for canary in ('T-04', 'T-06', 'T-07', 'XQZ', self.c.code, batch.code):
+            self.assertNotIn(canary, str(plain), canary)
+        self.assertFalse(plain['complete'])
+        self.assertEqual({row['batch'] for row in plain['stays']}, {self.a.code, self.b.code})
 
     def stock_the_work(self, unit):
         """One of the work's empty tanks at Tromso stocked with 121 g salmon, a batch of its own: T-06 fed by the Salmon

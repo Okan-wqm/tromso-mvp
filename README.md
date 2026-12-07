@@ -3230,8 +3230,8 @@ the defaults of the open points in `QUESTIONS.md` beside it). Read with the Stor
 from the Storage overview and from Production plans. Computed on read, once per request; nothing derived is stored.
 
 - **The need** (`inventory/feed_plan.py`, `need()`: THE reader of "the need per site, feed and day", which the page, its
-  file and its charts read, and `Need.plain()` hands on as plain values to a later purchasing agent, which interprets
-  and proposes but never orders): every batch in stock in every unit (the unit's production fish) is walked ahead by the
+  file and its charts read, and `plain()` hands on as plain values to a later purchasing agent, which interprets and
+  proposes but never orders): every batch in stock in every unit (the unit's production fish) is walked ahead by the
   production plan's one projection (`farm/harvest/forecast.py` `forecasts`, the growth rule `farm/feeding/growth.py`),
   each day's ration attributed to the feed its protocol band names at that day's projected weight (`growth.Point.feed`;
   a fasting day before a planned harvest or transport gives none; the expected mortality lowers the fish and so the
@@ -3281,12 +3281,14 @@ from the Storage overview and from Production plans. Computed on read, once per 
     those of the batches the person's reading names, per site and feed, never below 0. It has no row, reason, count or
     notice of its own.
 
-  `Need.plain()` (a later purchasing agent) leaves confidential work out whoever asks: a batch whose unit or system is a
-  sealed cell on a day from today to the last day its plan read (`Need.confidential`; the owner: no sealed data to an
-  AI), saying `complete: False`. What "only kilos" cannot hide, by its nature: a batch named yesterday that vanishes from
-  the named eaters today, its tank having become a cell, while the anonymous line grows by its kilos, is found by
-  elimination; and the day a booked tank's own plan stops is the day the anonymous kilos begin (the owner allowed the
-  per-day kilos). The non-interference guard (`experiments/tests/test_confidential.py`) reads the page, a feed at a site
+  `plain()` (a later purchasing agent, whoever asks) is the same reader read as an anonymous viewer, a person with no
+  team place and no share (`sealing.as_viewer(AnonymousUser())`), through the same managers as above: no confidential
+  work is in it, by the seal itself, not a batch in a cell, nor a diet, temperature or reason of the work (the owner: no
+  sealed data to an AI). It says `complete: False` when the system's need holds a batch or a kilo it leaves out.
+  What "only kilos" cannot hide, by its nature: a batch named yesterday that vanishes from the named eaters today, its
+  tank having become a cell, while the anonymous line grows by its kilos, is found by elimination; and the day a booked
+  tank's own plan stops is the day the anonymous kilos begin (the owner allowed the per-day kilos). The non-interference
+  guard (`experiments/tests/test_confidential.py`) reads the page, a feed at a site
   and both files with and without a sealed experiment, with a trial booked ahead on tanks of the compared farm, and as
   people holding a share of the water or of the systems alone, and allows these kilos alone (`KILOS_ONLY`: the need and
   stock figures, each one quantity, and one anonymous line of a fixed shape).

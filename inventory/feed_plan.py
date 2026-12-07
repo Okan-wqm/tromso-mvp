@@ -20,8 +20,8 @@ Computed on read, once per request; nothing derived is stored.
   order-by day. What a person is shown by name is their own reading of the same reader (`need_as_read`), through the
   sealed managers as on every other page: the batches, their gaps, the notices and the stand-in warnings. The kilos of a
   site and feed their reading does not account for are one anonymous line ("Fish in confidential work"), never named.
-  The need handed to a service (`Need.plain`) leaves confidential work out whoever asks and says it is not complete (the
-  owner: no sealed data to an AI).
+  The need handed to a service (`plain`) is the reader read as an anonymous viewer, nothing granted, through the same
+  managers: no confidential work is in it, and it says whether it is complete (the owner: no sealed data to an AI).
 - **The stock** of a feed at a site: the store's fold summed over the site's storage locations at the end of the
   site's today (inventory/read.py `site_stock`), expired lots included and said, as are the lots that expire before they
   would be eaten (eaten first expiring first, `Line.expiring`); its reorder level, the site's locations' levels together.
@@ -39,6 +39,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.contrib.auth.models import AnonymousUser
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
@@ -99,12 +100,6 @@ class Stay:
         return points[-1].day if points else self.today
 
     @property
-    def read_until(self):
-        """The last day its plan read: its last day counted, or, when the plan stopped, the day after it, read for its
-        stop and not counted (review REVIEW-5 F5-1)."""
-        return self.end + DAY if self.curve is not None and self.curve.why else self.end
-
-    @property
     def why(self):
         """Why its need is not counted to its horizon ('' when it is): its plan stopped before the target (the
         projection's own reason), it has no estimate, or its unit has no site to draw feed from. A stop after the target,
@@ -157,32 +152,15 @@ class Need:
                 found[(stay.site.pk, feed_id)][day] += kg
         return {key: dict(days) for key, days in found.items()}
 
-    def confidential(self):
-        """The keys of the stays in confidential work for anyone: their unit, or its system, is a sealed cell on some
-        day from today to the last day their plan read (`read_until`; core.sealing's provider, `cells`; none without
-        one). For `plain`, which hands the need on whoever asks; a person's page reads the need as they may
-        (`need_as_read`)."""
-        found = sealing.provider()
-        if found is None or not self.stays:
-            return frozenset()
-        cells = list(found.cells().values_list('unit', 'system', 'from_on', 'until_on'))
-        return frozenset(stay.key for stay in self.stays if any(
-            (unit == stay.unit.pk or (system is not None and system == stay.unit.system_id))
-            and first <= stay.read_until and last >= stay.today for unit, system, first, last in cells))
-
-    def plain(self):
-        """The need as a service hands it on (a later purchasing agent, which interprets and proposes but never orders):
-        plain values only, ids as text, kilos as Decimal, ordered by site, feed and day. A batch in a tank booked to any
-        confidential work (`confidential`) is left out, its kilos too, whoever asks (the owner: no sealed data to an AI),
-        and `complete` says whether anything was.
+    def values(self, complete):
+        """This need as plain values (`plain`): ids as text, kilos as Decimal, ordered by site, feed and day.
           rows: [{site_id, site, feed_id, feed, day, kg}]
           stays: [{unit_id, unit, batch_id, batch, site_id, fish, weight_g, target_g, target_day, last_day, why}]
           rules: {margin_days, default_days, warning_days, order_margin_days}
           complete: bool"""
-        sealed = self.confidential()
-        stays = [stay for stay in self.stays if stay.key not in sealed]
+        stays = self.stays
         rows = []
-        for (site_id, feed_id), days in self.by_site_feed_day(stays).items():
+        for (site_id, feed_id), days in self.by_site_feed_day().items():
             for day, kg in days.items():
                 rows.append({'site_id': str(site_id), 'site': self.sites[site_id].name, 'feed_id': str(feed_id),
                              'feed': self.feeds[feed_id].name, 'day': day, 'kg': kg})
@@ -195,7 +173,7 @@ class Need:
                        'target_day': stay.reached, 'last_day': stay.end, 'why': stay.why} for stay in stays],
             'rules': {'margin_days': self.margin_days, 'default_days': self.default_days,
                       'warning_days': self.warning_days, 'order_margin_days': self.order_margin_days},
-            'complete': len(stays) == len(self.stays),
+            'complete': complete,
         }
 
 
@@ -229,8 +207,9 @@ def _walk():
 def need():
     """THE need per site, feed and day (the module's docstring), read as the system: every batch in stock counts, a
     tank booked to confidential work too (a stock figure, like the store's book: the owner chose a correct order day
-    over hiding the amount, 2026-12-03). The page's totals, its file, its charts and `Need.plain` read it; what a person
-    is shown of its batches is their own reading (`need_as_read`). A test holds the page's totals to it."""
+    over hiding the amount, 2026-12-03). The page's totals, its file and its charts read it; what a person is shown of
+    its batches is their own reading (`need_as_read`), and a service is handed an anonymous viewer's (`plain`). A test
+    holds the page's totals to it."""
     return _walk()
 
 
@@ -244,6 +223,21 @@ def need_as_read(total=None):
     if not sealing.reach_key():
         return need() if total is None else total
     return _walk()
+
+
+def plain():
+    """The need as a service hands it on, whoever asks (a later purchasing agent, which interprets and proposes but never
+    orders), as plain values (`Need.values`). It is the reader read as an anonymous viewer: a person with no team place
+    and no share (Django's AnonymousUser, as alarms/routing.py reads for a person with nothing granted), through the same
+    sealed managers as every page. So no confidential work is in it, by the seal itself: no batch in a cell, no diet,
+    temperature or reason of the work (the owner: no sealed data to an AI; the coordinator, review REVIEW-5: one way to
+    hide). `complete`: whether the system's need (`need`) holds nothing more, no batch and no kilo it leaves out."""
+    total = need()
+    with sealing.as_viewer(AnonymousUser()):
+        found = _walk()
+    complete = ({stay.key for stay in found.stays} == {stay.key for stay in total.stays}
+                and found.by_site_feed_day() == total.by_site_feed_day())
+    return found.values(complete)
 
 
 # ---- the plan: day by day per site and feed ----------------------------------------------------------------------

@@ -2,6 +2,7 @@
 site's stock only through its production departments, so a site is not deleted from under live units, a live production
 department is always on a site (the database holds it for every new or changed row), and the few departments a deleted
 site left without one before (legacy rows) take no fish until they are put on a site again."""
+import json
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -255,9 +256,11 @@ class ClosedSiteTests(SiteStructureTestCase):
             for look in ('classic', 'next'):
                 with self.subTest(language=language, look=look):
                     form = self.client.get(reverse('farm:site_edit', args=[site.pk]), {'ui': look})
-                    self.assertContains(form, label)
-                    self.assertContains(form, help_text)
-                    self.assertContains(self.client.get(reverse('farm:site_list'), {'ui': look}), f'{label} {day}')
+                    listed = self.client.get(reverse('farm:site_list'), {'ui': look})
+                    for page, text in ((form, label), (form, help_text), (listed, f'{label} {day}')):
+                        # the new look carries its words in the island's JSON, its letters past ASCII escaped
+                        content = page.content.decode()
+                        self.assertTrue(text in content or json.dumps(text)[1:-1] in content, text)
 
     def test_a_site_closed_from_tomorrow_takes_todays_fish_and_one_closed_with_no_day_is_closed_from_today(self):
         today = services.local_today(self.unit)

@@ -6,7 +6,7 @@
 #           which encrypts and copies the backups off the server (docs/ops/backup-and-restore.md); runs as postgres
 # Build context: deploy/.
 # The same image, by the same digest, as development (docker-compose.yml), the tests (scripts/test.sh) and CI.
-FROM timescale/timescaledb:2.32.1-pg17@sha256:2f5e6969faa5cd7f4b075d65f124e30dc50d456b7b807e5c1acd9d51ba7df51c AS db
+FROM timescale/timescaledb:2.32.2-pg17@sha256:844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc AS db
 RUN mkdir -p /wal-archive /etc/balik/sql \
  && chown postgres:postgres /wal-archive \
  && chmod 0700 /wal-archive

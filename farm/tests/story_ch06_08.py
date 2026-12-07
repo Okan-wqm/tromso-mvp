@@ -247,7 +247,7 @@ class FeedingStory(StoreStory):
         self.travel(datetime(2026, 12, 7, 8, 0, tzinfo=UTC))
         classes = [{'unit': str(tt03.pk), 'count': '200', 'avg_weight_g': '75', 'size_class': 'Large'}]
         unweighed = dialog(tank, 'grading', rows=classes, remainder_avg_weight_g='')
-        t.assertEqual(unweighed.context['form'].errors['remainder_avg_weight_g'], ['480 fish stay in TT-01: weigh them too.'])
+        t.assertContains(unweighed, '480 fish stay in TT-01: weigh them too.', status_code=422)
         _saved(t, dialog(tank, 'grading', rows=classes, remainder_avg_weight_g='55'))
         tt03.refresh_from_db()
         t.assertEqual(book(tank, tt02, tt03), {'TT-01': (480, D('26.4'), D(55)), 'TT-02': (290, D('17.4'), D(60)),

@@ -9073,6 +9073,16 @@ and the two move together. The TimescaleDB image is pinned by hand in `docker-co
 pull request that moves a pin of `requirements.txt` fails the chemcore job (the lock must name the same pins) until the lock
 is regenerated on its branch (README, chemcore, Upgrading).
 
+A crate yanked from crates.io after our `Cargo.lock` took it is not always seen where it is: `cargo deny` checks yanks
+against the local copy of the crates.io index, and the rust job restores `~/.cargo` from its cache. Seen on 2026-12-07:
+pin-project-lite 0.2.17 had been yanked for four days, and on two pull requests whose rust jobs restored the same cache,
+`cargo deny` passed on main's unchanged `sensors-ingest/Cargo.lock` (Django's pull request 32) and failed on Dependabot's
+changed one (pull request 34, "detected yanked crate"). Most likely cargo refreshed the index only where the lock asked
+for crates the cache did not hold; that is inferred, not proven. So a red "yanked" on a pull request that moves an
+unrelated crate is about the whole lock: move the yanked crate in a commit of its own (`cargo update -p <crate>
+--precise <version>`), as `wip/deps-security` did, and every branch that changes the lock takes that commit. Nothing
+yet makes the job read a fresh index on an unchanged lock (an open gap).
+
 **Upgrade policy:**
 
 - **Security patches at once**: a pull request for a security fix (Dependabot's, or a RustSec, pip-audit or npm audit
@@ -9087,7 +9097,10 @@ is regenerated on its branch (README, chemcore, Upgrading).
   already gone (they fail the suite). A security release's notes are read for what it changes and what it asks after
   the upgrade: 6.1.4 (2026-12-02) makes the `range` lookup take exactly two values (every `__range` here passes a pair)
   and asks to clear caches that `cache_page()` or the cache middleware filled; we have neither, and the one cache we
-  have lives in each process and is emptied by the upgrade's restart (docs/ops/upgrade.md, Afterwards).
+  have lives in each process and is emptied by the upgrade's restart (docs/ops/upgrade.md, Afterwards). Its admin
+  changelist fix (CVE-2026-119642) reaches us: the admin (`/admin/`) lists `ReportSnapshot`, whose primary key is a
+  `OneToOneField` to its report (`reports/admin.py`); the other such models (the harvest, escape and delivery records,
+  the opening balance, the alarm queues and clearances) are not in the admin.
 - **Deprecation warnings are errors** (Tests, Warnings are errors), so a removal in the next release never surprises us: a
   deprecated call fails the suite the day the release that deprecates it lands in a pull request, long before the release
   that removes it.

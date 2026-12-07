@@ -672,6 +672,40 @@ class NextPagesTests(FrozenClock, TestCase):
                            if 'monitor-meal-box' in node.classes)
                 self.assertIn('Fasting before the transport', box.text())
 
+    def test_a_template_the_validator_refuses_is_drawn_as_the_built_in_detailed_whole(self):
+        """REVIEW-2 N4, the coordinator's decision of 2026-12-07: a template is used whole or not at all, never half. A
+        farm's own template whose stored layout the validator refuses is drawn as the built-in Detailed card whole, its
+        order too: TW-01's card on a board whose row names a copy of Detailed laid out in the reverse order, with an
+        option no widget has, draws the built-in Detailed card's parts in the built-in's order and in the design's
+        order (the fish's further figures under the "Next meal" box, the treatments after the tasks)."""
+        from monitoring import read
+        from monitoring.cards import builtin, validate
+        from monitoring.models import MonitorBoard
+        from monitoring.services import copy_template
+        detailed = read.cards([self.units['TW-01']], self.admin, read.resolve.Choice(view=builtin.DETAILED), read.ALL)
+        own = copy_template(self.admin, detailed[0].template.template)
+        bottom = max(widget['y'] + widget['h'] for widget in builtin.DETAILED_LAYOUT['widgets'])
+        layout = {**builtin.DETAILED_LAYOUT, 'widgets': [
+            {**widget, 'y': bottom - widget['y'] - widget['h'],
+             **({'opts': {**widget.get('opts', {}), 'nonsense': '1'}} if widget['id'] == 'w1' else {})}
+            for widget in builtin.DETAILED_LAYOUT['widgets']]}
+        self.assertTrue([problem for problem in validate.validate(layout) if problem.severity == validate.ERROR])
+        type(own).objects.filter(pk=own.pk).update(layout=layout)       # (stored as an older version would have)
+        board = MonitorBoard.objects.create(name='Test refused template', default_template_id=builtin.DETAILED)
+        board.rows.create(unit=self.units['TW-01'], template=own)
+        with self.assertLogs('monitoring.cards.resolve', 'ERROR'):
+            card = self.flowing('detailed', 'TW-01', query={'board': str(board.pk), 'occupancy': 'all'})
+        self.assertIn(f'data-template="{own.pk}"', card)
+        detailed = self.flowing('detailed', 'TW-01')
+
+        def parts(html):
+            return re.findall(r'class="w w-([a-z_]+)', html)
+        self.assertEqual(parts(card), parts(detailed))
+        self.assertIn(' in-design-order"', card)
+        self.assertLess(card.find('class="w w-tasks'), card.find('class="w w-health'))
+        box = card.split('class="monitor-meal-box"')[1].split('<div class="w w-')[0]
+        self.assertIn('class="monitor-fish-more"', box)
+
     def test_a_points_head_is_never_better_than_its_waters_own_judgement(self):
         """REVIEW-2 R2-H1 (safety): the head of a stocked unit's middle point on the design's Detailed card says the
         water's own judgement of the point, the one that makes the card's state (read.water_rungs), never a better one

@@ -1491,8 +1491,9 @@ unit, for its system, for its system's type, for the species of its fish (an emp
 its kind, the board's default (no board: the page's `mode=simple|detailed`, the built-ins), the global rule, and with no rule
 at all Simple from the code. `?flip=` shows a card's flip target and its link goes back. Only live templates and live rules
 of live units, systems and species count; a rule of something deleted counts again when it is restored. A stored layout the
-validator refuses (a hand edit) never blanks a card: it is drawn with the built-in Detailed layout from the code and the error
-is logged once per template per process. The live templates and rules are two queries, whatever the number of units.
+validator refuses (a hand edit) never blanks a card: it is drawn as the built-in Detailed card from the code, whole, its order
+in the new look too (`Resolved.builtin`: a template is used whole or not at all, never half; the coordinator's decision of
+2026-12-07, monitor-design-2 REVIEW-2 N4), and the error is logged once per template per process. The live templates and rules are two queries, whatever the number of units.
 
 **What the read reads** (`monitoring/read.py`): `SOURCES` is the one table of the card's sources, each with the right that reads
 it and whether the card can be drawn without it (it replaced `PERMISSIONS`). `needs` is the union of the sources of every

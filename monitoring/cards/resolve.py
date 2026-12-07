@@ -88,9 +88,11 @@ class Resolved:
     def builtin(self):
         """A built-in template that flows (Simple, Detailed, Operator view): the new look draws it in the design's
         reading order (render.flow_moves), where a farm's own template, and the designer's preview, keep the farm's
-        layout, which the farm designed (the coordinator's decision of 2026-12-06, REVIEW-1 M7)."""
-        return self.template is None or getattr(self.template, 'pk', None) in (builtin.SIMPLE, builtin.DETAILED,
-                                                                              builtin.OPERATOR)
+        layout, which the farm designed (the coordinator's decision of 2026-12-06, REVIEW-1 M7). A template whose stored
+        layout the validator refuses is drawn as the built-in Detailed card whole, its order too: a template is used
+        whole or not at all, never half (`error`; the coordinator's decision of 2026-12-07, REVIEW-2 N4)."""
+        return self.error or self.template is None or getattr(self.template, 'pk', None) in (
+            builtin.SIMPLE, builtin.DETAILED, builtin.OPERATOR)
 
     @property
     def fill(self):

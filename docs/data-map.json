@@ -12999,6 +12999,7 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
+        "farm/tests/test_e2e_ch06_08.py",
         "farm/tests/test_equipment.py",
         "farm/tests/test_fast_first_day.py",
         "farm/tests/test_fast_of_the_unit.py",

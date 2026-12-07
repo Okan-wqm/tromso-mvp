@@ -5,8 +5,8 @@ code that changes a unit's status for stock reasons. In one transaction it:
 1. locks the batches, then the units, each in primary-key order (the same order everywhere, so two
    writers never deadlock, and two writers of the same unit or batch take turns); a harvest locks every batch in
    its unit, not only the one it names (`_locked_for`: a medicine withdrawal is the unit's); then the production
-   departments and the sites of the units fish come into (`_places_locked`), so a site's close and an arrival onto
-   it take turns;
+   departments and the sites of every unit it touches (`_places_locked`), so a site's close and an arrival onto
+   it take turns, and a unit's status saved after (Tank._lock_place) takes no place lock above one it holds;
 2. refuses a form sent twice (its token), and checks what needs no folding: the date (not in the
    future, at most the correction window back, in the farm's own time zone; not before the batch was
    stocked), live units and batches, units that may take fish (owner decision Q5), species that may
@@ -196,11 +196,14 @@ def _locked_for(kind, day, batch_ids, unit_ids):
 
 
 def _places_locked(units):
-    """Step 1, last: the production departments, then the sites, of the units fish come into, locked in primary-key
-    order (the LOCK ORDER of core.softdelete: the fish, then the place going up); returns {site id: site} as it stands
-    now. A site's close waits for an arrival being recorded, and the arrival reads the site's status after any close
-    that came first (review 1 of core-fixes-1, L5: read before the lock, a site closed meanwhile took the fish). A
-    unit's own save takes the same locks in the same order (Tank._lock_place)."""
+    """Step 1, last: the production departments, then the sites, of every unit the operation touches, locked in
+    primary-key order (the LOCK ORDER of core.softdelete: the fish, then the place going up); returns {site id: site}
+    as it stands now. A site's close waits for an arrival being recorded, and the arrival reads the site's status after
+    any close that came first (review 1 of core-fixes-1, L5: read before the lock, a site closed meanwhile took the
+    fish). A unit whose status follows its fish is saved afterwards (`_follow_status`; Tank._lock_place locks its place
+    again): every place is held by then, so no lock is taken above one held (L2 of REVIEW-1 of core-fixes-3: a move that
+    emptied its source locked that source's department after the destination's site, and two opposite moves could
+    cross)."""
     departments = locked(ProductionDepartment, {unit.production_department_id for unit in units
                                                 if unit.production_department_id})
     return locked(Site, {department.site_id for department in departments.values() if department.site_id})
@@ -228,7 +231,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
         batches, units, sharing = _locked_for(kind, day,
                                               {entry.batch.pk for entry in entries if entry.batch is not None},
                                               {entry.unit.pk for entry in entries})
-        sites = _places_locked(units[entry.unit.pk] for entry in entries if entry.count_delta > 0)
+        sites = _places_locked(units.values())
         _already(token)
         _check_static(kind, day, entries, batches, units, new_batch, opening, sites)
         if health_event is not None:
@@ -1060,6 +1063,7 @@ def void(user, operation, reason, withdrawal_ack=None, ack=False, size_mix_ack=F
         lines = list(operation.movements.select_related('unit', 'batch'))
         batches, units, sharing = _locked_for(operation.kind, operation.date, {line.batch_id for line in lines},
                                               {line.unit_id for line in lines})
+        _places_locked(units.values())                  # before a unit's status is saved (L2)
 
         def write():
             before = read.unit_counts(list(units))

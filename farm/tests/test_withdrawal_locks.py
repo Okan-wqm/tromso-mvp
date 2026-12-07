@@ -204,7 +204,12 @@ class TwoHopsTests(TakeTurnsTests):
     def setUp(self):
         super().setUp()
         hall = self.t1.production_department
-        self.t4, self.t5 = make_unit('T-04', hall), make_unit('T-05', hall)
+        # T-05 on another site: every write locks the places of its units (L2 of REVIEW-1 of core-fixes-3), so on one
+        # site the move and the harvest would wait for each other anyway, and the last two tests could not show what
+        # the batches' reach alone holds.
+        sea = ProductionDepartment.objects.create(site=Site.objects.create(name='Tromso', code='TR', timezone='UTC'),
+                                                  name='Sea', code='SE')
+        self.t4, self.t5 = make_unit('T-04', hall), make_unit('T-05', sea)
         self.c = stock_fish(self.user, self.t4, 3000, '125', 9, species=self.a.species)
         stock_services.record_transfer(self.user, source=self.t3, batch=self.b, day=self.day(1),
                                        legs=[(self.t4, 200)], reason='density')

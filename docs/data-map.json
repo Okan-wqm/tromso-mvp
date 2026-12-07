@@ -9219,7 +9219,6 @@
         "farm/tests/test_plan_charts.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_protocols.py",
-        "farm/tests/test_site_structure.py",
         "farm/tests/test_size_mix.py",
         "farm/tests/test_stock.py",
         "farm/tests/test_stock_dialogs_next.py",

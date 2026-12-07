@@ -774,10 +774,19 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
         # and no share, through the same managers as every page (the coordinator, review REVIEW-5: one way to hide).
         # The work's T-04 eats (a sealed cell). T-07, the work's, is stocked with 121 g salmon on the work's own diet
         # for fish up to 100 g (a sealed diet): read as the system, its plan stops today with a reason that names the
-        # diet. No cell, diet, reason or batch of the work reaches the service.
+        # diet. No cell, diet, reason or batch of the work reaches the service, though the work holds a live share of
+        # its data to a person and another to a role (review REVIEW-6 F6-1: an anonymous viewer is granted none).
+        from django.contrib.auth.models import Group
+        from experiments.models import Experiment, ExperimentShare
         diet = self.protocol('XQZ diet', self.salmon, [(0, 100, self.f2, None)])
         batch = self.stock_the_work(self.t7)
         ProtocolAssignment.objects.create(protocol=diet, unit=self.t7, valid_from=self.day(3), notes='XQZ diet')
+        work = Experiment.objects.get(name='XQZ trial')
+        auditors = Group.objects.create(name='Auditors')
+        auditors.user_set.add(get_user_model().objects.create_user('auditor', 'auditor@example.com', 'eski-sifre-123'))
+        for grantee in ({'user': self.user}, {'group': auditors}):
+            ExperimentShare.objects.create(experiment=work, part='data', reason='Audit',
+                                           valid_until=timezone.now() + timedelta(days=5), **grantee)
         stopped = next(stay for stay in feed_plan.need().stays if stay.batch == batch)
         self.assertIn('XQZ diet', stopped.why)                     # as the system reads it
         plain = feed_plan.plain()

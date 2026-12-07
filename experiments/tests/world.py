@@ -271,27 +271,34 @@ def build_sealed_feed(cls):
 AHEAD = 2
 
 
-def build_booked_ahead(cls):
-    """World B with the feed plan (build_feed) and a confidential trial Y started before its day 0, as an experiment may
-    be (review REVIEW-4 F4-1): tank XQZ-9 in Bergen's hall, stocked three days back, fed by the open protocol until the
-    day before day 0 and by Y's diet (a protocol of its own: the plan feed at 2 % a day) from day 0, the tank placed
-    from day 0. Today the tank is no cell yet, so the farm's pages show it as any tank (a booking ahead never hides the
-    fish a technician feeds today, farm/sealing.py); the feed plan counts its days from day 0 too, which are the work's:
-    whoever is not in Y reads its need as kilos only. Its texts carry the canary, the tank's code with them."""
-    from farm.models import FeedingProtocol, ProtocolAssignment, ProtocolBand, ProtocolRate
+def build_ahead_tanks(cls):
+    """Two tanks in Bergen's hall that a trial will book from day 0 (build_booked_ahead), in the world compared with and
+    without it (review REVIEW-5 F5-3: the same farm, the trial alone added): T-09 with 300 salmon of 60 g, T-08 with 200
+    of 150 g, both stocked three days back and fed by the open protocol until the day before day 0. Without the trial no
+    protocol is theirs from day 0, so their plans stop there, for everyone; they are any tanks today, on every page."""
+    from farm.models import ProtocolAssignment
     cls.ahead_day0 = cls.today + timedelta(days=AHEAD)
-    cls.ahead_tank = make_unit('XQZ-9', cls.hall)
-    Tank.objects.filter(pk=cls.ahead_tank.pk).update(name='XQZ tank booked ahead')
-    cls.ahead_batch = stock_fish(cls.boss, cls.ahead_tank, 300, '60', days_ago=3, species=cls.salmon,
-                                 name='XQZ batch booked ahead')
-    ProtocolAssignment.objects.create(protocol=cls.protocol, unit=cls.ahead_tank,
-                                      valid_from=cls.today - timedelta(days=5),
-                                      valid_until=cls.ahead_day0 - timedelta(days=1))
+    cls.ahead_tanks = [make_unit(code, cls.hall) for code in ('T-09', 'T-08')]
+    cls.ahead_batches = [stock_fish(cls.boss, tank, fish, weight, days_ago=3, species=cls.salmon)
+                         for tank, fish, weight in zip(cls.ahead_tanks, (300, 200), ('60', '150'))]
+    for tank in cls.ahead_tanks:
+        ProtocolAssignment.objects.create(protocol=cls.protocol, unit=tank, valid_from=cls.today - timedelta(days=5),
+                                          valid_until=cls.ahead_day0 - timedelta(days=1))
+
+
+def build_booked_ahead(cls):
+    """A confidential trial Y started before its day 0, as an experiment may be (reviews REVIEW-4 F4-1, REVIEW-5 F5-1):
+    it books build_ahead_tanks' two tanks from day 0, with a diet of its own from day 0 (the plan feed at 2 % a day, for
+    fish up to 100 g). Its diet feeds T-09 (about 62 g on day 0) and stops T-08 there (its fish outside the diet's band:
+    the projection, read as the system, gives the stop's reason with the diet's name). Today the tanks are no cell, so
+    the farm's pages show them as any tanks; the days from day 0 are Y's. Y's texts carry the canary, its diet's name
+    with them."""
+    from farm.models import FeedingProtocol, ProtocolAssignment, ProtocolBand, ProtocolRate
     diet = FeedingProtocol.objects.create(
         name='XQZ diet ahead', species=cls.salmon, expected_fcr=Decimal('1.00'), status='active', fcr_between='step',
         uneaten_between='step', sfr_between='step')
-    band = ProtocolBand.objects.create(protocol=diet, min_weight_g=Decimal(0), max_weight_g=None, feed=cls.plan_feed,
-                                       meals_per_day=4)
+    band = ProtocolBand.objects.create(protocol=diet, min_weight_g=Decimal(0), max_weight_g=Decimal(100),
+                                       feed=cls.plan_feed, meals_per_day=4)
     for column in ('0', '30'):
         ProtocolRate.objects.create(band=band, temperature_c=Decimal(column), sfr_pct=Decimal(2))
     last = cls.ahead_day0 + timedelta(days=28)
@@ -301,13 +308,15 @@ def build_booked_ahead(cls):
         primary_endpoint='bfcr', notes='XQZ ahead')
     group = ExperimentGroup.objects.create(experiment=experiment, name='XQZ ahead group SQZ DQZ')
     replicate = Replicate.objects.create(group=group, number=1)
-    ReplicateUnit.objects.create(replicate=replicate, unit=cls.ahead_tank, from_on=cls.ahead_day0, until_on=last)
-    # started past the service, as build_sealed: started before its day 0, its cell begins on day 0
+    for tank in cls.ahead_tanks:
+        ReplicateUnit.objects.create(replicate=replicate, unit=tank, from_on=cls.ahead_day0, until_on=last)
+    # started past the service, as build_sealed: started before its day 0, its cells begin on day 0
     Experiment.objects.filter(pk=experiment.pk).update(status='running', allocation_method='manual',
                                                        allocation_note='XQZ by hand SQZ')
     Member.objects.create(experiment=experiment, user=cls.lead, role='lead')
-    ProtocolAssignment.objects.create(protocol=diet, unit=cls.ahead_tank, valid_from=cls.ahead_day0, valid_until=last,
-                                      notes='XQZ diet ahead')
+    for tank in cls.ahead_tanks:
+        ProtocolAssignment.objects.create(protocol=diet, unit=tank, valid_from=cls.ahead_day0, valid_until=last,
+                                          notes='XQZ diet ahead')
     cls.ahead_experiment = experiment
 
 

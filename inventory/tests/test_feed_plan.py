@@ -864,6 +864,23 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
         self.assertEqual(planner[4], {(self.ahead(3).isoformat(), self.ahead(0).isoformat(), feed_plan.CRITICAL)})
         self.assertEqual(planner, judged(self.lead))
 
+    def test_the_stock_on_hand_is_the_storage_page_s_for_the_same_person(self):
+        # The coordinator's rule (review REVIEW-5): every part is read as the page that owns it reads it for the person.
+        # The feed on hand is the store's: the Storage page's Stock tab (inventory/views.py `_stock`, read.buckets: the
+        # store's book, every feeding drawing on it, a sealed tank's too, review F5). 5 kg of Grower 4 fed today in
+        # T-04, the work's, leave 95 kg at Tromso: on both pages, for the planner (not in the work) and for the lead.
+        from farm.feeding import services as feeding_services
+        boss = get_user_model().objects.create_superuser('boss', 'boss@example.com', 'eski-sifre-123')
+        feeding_services.record_feeding(boss, unit=self.t4, day=self.today, feed=self.f2, amount_kg=D(5))
+        for user in (self.user, self.lead):
+            self.client.force_login(user)
+            totals = self.client.get(reverse('inventory:storage'), {'tab': 'stock', 'ui': 'classic'}).context['totals']
+            store = {(row['site'].pk, row['item'].feed_id): row['quantity'] for row in totals if row['quantity']}
+            lines = self.client.get(reverse('inventory:feed_plan'), {'ui': 'classic'}).context['lines']
+            planned = {(line.site.pk, line.feed.pk): line.on_hand for line in lines if line.on_hand}
+            self.assertEqual(planned, store, user.username)
+            self.assertEqual(store[(self.tromso.pk, self.f2.pk)], D(95))
+
     def test_sealed_work_adds_no_notice_for_an_outsider_only_its_kilos(self):
         # The owner approved the kilos of confidential work in the totals and one anonymous line of them, nothing more
         # (2026-12-03): no count of its batches and no notice that only it makes appear (NonInterferenceTests). The

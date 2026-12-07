@@ -27,6 +27,7 @@ from django.urls import URLResolver, get_resolver, reverse
 from django.urls.converters import IntConverter, UUIDConverter
 from django.utils import timezone
 
+from core import sealing
 from core.crud import Resource
 from core.models import AuditLog
 from core.testing import CLOCK
@@ -344,8 +345,9 @@ KILOS_ONLY = ('inventory:feed_plan', 'inventory:feed_plan_line')
 KILOS = (re.compile(r'\.cells\.(today|need|stock)\.text$'), re.compile(r'\.series\[\d+\]\.values\[\d+\]$'),
          re.compile(r'\.file\[\d+\]\.(need_kg|projected_stock_kg)$'))
 KILOS_SAID = 'Need to the horizon'                          # the chart's words: [term, text]
-# A quantity as the pages write it (inventory's `quantity`: "4,997.32 kg", "−1.5 kg") or a dash; the file's decimal.
-KILO_TEXT = re.compile(r'\u2014|[\u2212-]?\d[\d,.\u00a0\u202f ]* kg')
+# One quantity as the pages write it in English (inventory's `quantity`: "4,997.32 kg", "-1.5 kg"), or a dash: one
+# number and its unit, no other word or number (F4-3); the file's decimal.
+KILO_TEXT = re.compile(r'\u2014|[\u2212-]?\d{1,3}(?:,\d{3})*(?:\.\d+)? kg')
 KILO_FILE = re.compile(r'-?\d+\.\d{3}')
 # The anonymous line (inventory/feed_plan_page.py eaters_section), in the words the guard's person reads (English).
 ANONYMOUS = (re.compile(r'\.sections\[\d+\]\.rows$'), 'confidential')
@@ -539,24 +541,32 @@ class NonInterferenceTests(TestCase):
             found = self.differences(without, eating, kilos=True)
             self.assertFalse(found, f'{len(found)} differences with X eating:\n' + '\n'.join(found))
 
-    def feed_plan_answers(self):
-        """The feed plan's answers alone, in both looks, as the guard's outsider reads them: its page, its file and the
-        page and file of each of its rows."""
+    def feed_plan_answers(self, user=None):
+        """The feed plan's answers alone, in both looks, as `user` (the guard's outsider when none) reads them: its
+        page, its file and the page and file of each of its rows."""
         found = {}
         for look in ('', 'next'):
             client = in_look(Client(), look)
-            client.force_login(self.researcher)
+            client.force_login(user or self.researcher)
             for name, path in [('inventory:feed_plan', reverse('inventory:feed_plan')), *self.beside()]:
                 found[f'{look}:{name} {path}'] = self.answer(client, name, path)
         return found
 
+    def kilos_only(self, without, with_x):
+        """The feed plan's answers with X differ from those without it by the allowance alone (KILOS_ONLY), and none
+        carries the canary: [finding]."""
+        found = self.differences(without, with_x, kilos=True)
+        return found + [f'{name}: the canary' for name, answer in sorted(with_x.items())
+                        if world.CANARY.encode() in (answer.data if isinstance(answer, Drawn) else answer)]
+
     def test_work_booked_to_start_ahead_is_kilos_only_on_the_feed_plan(self):
-        # Review REVIEW-4 F4-1: a trial started before its day 0 (world.build_booked_ahead: tank XQZ-9, its cell and
-        # its diet from day 0, inside the feed plan's days). Today the tank is no cell, so every other page shows it as
-        # any tank (a booking ahead never hides the fish fed today: farm/sealing.py), and only the feed plan's answers
-        # are compared. The plan counts the tank's days of the work, read as the system: whoever is not in the work
-        # reads them as kilos and the one anonymous line (KILOS_ONLY), never the tank, its batch, its diet or its days.
-        from core import sealing
+        # Reviews REVIEW-4 F4-1 and REVIEW-5 F5-1, F5-3: tanks T-09 and T-08, fed by the open protocol until the day
+        # before day 0 (world.build_ahead_tanks), are the same farm with and without the trial Y that books them from
+        # day 0 with a diet of its own (world.build_booked_ahead). Today they are no cell: every page shows them, the
+        # feed plan too, as the person's own reading projects them (no protocol they may see from day 0: their plans
+        # stop there). Y's diet feeds T-09 from day 0 and stops T-08 there, its fish outside the diet's band. Whoever is
+        # not in Y reads Y's kilos in the totals and the one anonymous line, never its diet, the diet's band or the
+        # stop's reason (the canary is on the diet's name).
         from farm.models import Tank
         from inventory import feed_plan
         still = mock.patch(CLOCK, return_value=timezone.now())
@@ -564,19 +574,53 @@ class NonInterferenceTests(TestCase):
         self.addCleanup(still.stop)
         world.build_open(self)
         world.build_feed(self)
+        world.build_ahead_tanks(self)
         without = self.feed_plan_answers()
         world.build_booked_ahead(self)
         ahead = self.feed_plan_answers()
-        stay = next(stay for stay in feed_plan.need().stays if stay.unit.pk == self.ahead_tank.pk)
-        self.assertGreaterEqual(max(day for day, _feed, _kg in stay.days()), self.ahead_day0, 'its days of the work')
+        stays = {stay.unit.pk: stay for stay in feed_plan.need().stays}
+        nine, eight = (stays[tank.pk] for tank in self.ahead_tanks)
+        self.assertGreaterEqual(max(day for day, _feed, _kg in nine.days()), self.ahead_day0, 'T-09 eats on Y days')
+        self.assertIn(world.CANARY, eight.why, 'T-08 stops on day 0 on the diet, as the system reads it')
         with sealing.as_viewer(self.researcher):
-            self.assertTrue(Tank.objects.filter(pk=self.ahead_tank.pk).exists(), 'the tank is no cell today')
-        found = self.differences(without, ahead, kilos=True)
-        found += [f'{name}: the canary' for name, answer in sorted(ahead.items())
-                  if world.CANARY.encode() in (answer.data if isinstance(answer, Drawn) else answer)]
+            self.assertEqual(Tank.objects.filter(pk__in=[tank.pk for tank in self.ahead_tanks]).count(), 2)
+        found = self.kilos_only(without, ahead)
         self.assertFalse(found, f'{len(found)} differences with work booked ahead:\n' + '\n'.join(found))
-        # the work's lead reads the tank named, its days of the work counted
+        # Y's kilos are counted for the outsider (review REVIEW-5 F5-4): their total is the lead's, and the anonymous
+        # line is on the feed's page
+        drill = reverse('inventory:feed_plan_line', args=[self.site.pk, self.plan_feed.pk])
         lead = in_look(Client(), 'next')
         lead.force_login(self.lead)
-        page = lead.get(reverse('inventory:feed_plan_line', args=[self.site.pk, self.plan_feed.pk]))
-        self.assertIn(f'XQZ-9 · {self.ahead_batch.code}', str(page.context['props']))
+        named = lead.get(drill).context['props']
+        outsider = ahead[f'next:inventory:feed_plan_line {drill}'].drawn['props']
+        self.assertEqual(outsider['sections'][0]['rows'][0]['cells']['need'],
+                         named['sections'][0]['rows'][0]['cells']['need'])
+        self.assertIn('confidential', [row['key'] for row in outsider['sections'][1]['rows']])
+        self.assertIn(f'T-09 · {self.ahead_batches[0].code}', str(named))
+
+    def test_a_share_of_the_water_or_the_systems_alone_reads_the_feed_plan_as_kilos(self):
+        # Review REVIEW-5 F5-2: X's lead shares one part of X: its water with one person, its systems with another.
+        # Either shows them X's tanks, never X's fish, their feed or their temperature: the feed plan reads every part
+        # as the person through the same sealed managers as every other page, so for both X's need is kilos only.
+        from datetime import timedelta
+        from farm.models import Tank
+        from ..models import ExperimentShare
+        still = mock.patch(CLOCK, return_value=timezone.now())
+        still.start()
+        self.addCleanup(still.stop)
+        world.build_open(self)
+        world.build_feed(self)
+        readers = {part: world.person(f'{part}-share', *world.area_perms(exclude_apps=('reports',)),
+                                      *world.EXPERIMENT_RIGHTS) for part in ('water', 'systems')}
+        without = {part: self.feed_plan_answers(user) for part, user in readers.items()}
+        world.build_sealed(self, mixed=False)
+        world.build_sealed_feed(self)
+        for part, user in readers.items():
+            ExperimentShare.objects.create(experiment=self.experiment, user=user, part=part, reason='Audit',
+                                           valid_until=timezone.now() + timedelta(days=5))
+        for part, user in readers.items():
+            with self.subTest(part):
+                with sealing.as_viewer(user):
+                    self.assertTrue(Tank.objects.filter(pk=self.sealed_tanks[0].pk).exists(), 'the share shows it')
+                found = self.kilos_only(without[part], self.feed_plan_answers(user))
+                self.assertFalse(found, f'{len(found)} differences with a {part} share:\n' + '\n'.join(found))

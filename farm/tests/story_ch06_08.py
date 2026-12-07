@@ -205,7 +205,7 @@ class FeedingStory(StoreStory):
         _saved(t, stocking(tank, input_date='2026-11-23'))
         batch = Batch.objects.get()
         tank.refresh_from_db()
-        t.assertEqual((batch.code, batch.species, tank.status), ('B-2026-1', salmon, 'active'))   # preparing → active
+        t.assertEqual((batch.code, batch.species, tank.status), ('B-2026-001', salmon, 'active'))   # preparing → active
         t.assertEqual(book(tank), {'TT-01': (1000, D(50), D(50))})
 
         # 7.2 Thursday 26.11 (D3): the operator records 20 dead (disease), no weight: they leave at the share's own
@@ -265,9 +265,9 @@ class FeedingStory(StoreStory):
         # its fish came on 07.12; a new batch of 120 g into TT-01 beside its 55 g fish (120 ÷ 55 = 2.18, above the
         # salmon's limit of 2: chapter 4) is asked first.
         many = dialog(tt02, 'mortality', count='1000', cause='disease')
-        t.assertContains(many, 'Only 290 fish of B-2026-1 are in TT-02 on 07.12.2026.', status_code=422)
+        t.assertContains(many, 'Only 290 fish of B-2026-001 are in TT-02 on 07.12.2026.', status_code=422)
         early = dialog(tt03, 'weighing', date='2026-12-05', sample_count='', sample_weight_kg='', avg_weight_g='70')
-        t.assertContains(early, 'No fish of B-2026-1 are in TT-03 on 05.12.2026 to weigh.', status_code=422)
+        t.assertContains(early, 'No fish of B-2026-001 are in TT-03 on 05.12.2026 to weigh.', status_code=422)
         mixed = stocking(tank, avg_weight_g='120', input_date='2026-12-07')
         t.assertIn('size_mix_ack', mixed.context['form'].errors)
         t.assertEqual(Batch.objects.count(), 1)
@@ -276,7 +276,7 @@ class FeedingStory(StoreStory):
         # TT-02 holds its 300 fish again, 18.000 kg.
         refused = admin.post(reverse('farm:stock_void', args=[transfer.pk]), {'reason': 'Test: typed twice'})
         t.assertContains(refused, 'The cull of 05.12.2026 in TT-02 would be left without its fish: only 0 fish of '
-                                  'B-2026-1 would be there that day. Void that operation first, or correct this one.',
+                                  'B-2026-001 would be there that day. Void that operation first, or correct this one.',
                          status_code=422)
         cull = StockOperation.objects.get(kind='cull')
         # the fish it brings back are asked about as any arrival: TT-02 holds 18 kg above its 15.70 again
@@ -316,7 +316,7 @@ class FeedingStory(StoreStory):
         # Tuesday 08.12, 07:00 UTC (08:00 in Oslo).
         self.travel(datetime(2026, 12, 8, 7, 0, tzinfo=UTC))
 
-        # 8.1 The protocol for the whole batch B-2026-1 from today: the batch's fish in TT-02 and TT-03 are fed by it, those
+        # 8.1 The protocol for the whole batch B-2026-001 from today: the batch's fish in TT-02 and TT-03 are fed by it, those
         # in TT-01 by TT-01's own row (the most specific row wins: the batch in the unit, else the unit's, else the
         # batch's).
         create = reverse('farm:protocolassignment_create')

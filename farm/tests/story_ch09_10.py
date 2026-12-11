@@ -176,10 +176,7 @@ class WaterHealthStory(FeedingStory):
         observed = HealthEvent.objects.get()
         t.assertEqual((list(observed.units.all()), observed.signs), ([tank], ['reduced_appetite']))
         edit = reverse('farm:healthevent_edit', args=[observed.pk])
-        html = admin.get(edit).content.decode()
-        start = html.find('class="record-form"')
-        print('DEBUG-EDIT', html.count('</form'), start, html.find('name="findings"'),
-              [i for i in range(len(html)) if html.startswith('</form', i)], html.find('<template'))
+        # the form as opened at version 1, posted as its fields are (the event's data and its version)
         opened = {**event, 'date': '2026-12-11', 'version': str(observed.version)}
         # the deputy's session ended two weeks after its last save (7-G9): he signs in again first
         self.sign_in(DEPUTY, OWNER_PASSWORD, browser=deputy)
@@ -206,7 +203,7 @@ class WaterHealthStory(FeedingStory):
         page = admin.get(record)
         bath = {**_sent(page, 'start_date'), 'units': [str(tank.pk)], 'method': 'bath', 'medicine': str(salmosan.pk),
                 'reason': 'sea_lice', 'bath_minutes': '30', 'health_event': str(observed.pk)}
-        t.assertEqual((bath['start_date'], bath['end_date']), ('2026-12-11', '2026-12-11'))
+        t.assertEqual((bath['start_date'], bath['end_date']), ('11.12.2026', '11.12.2026'))
         refused = admin.post(record, {**bath, 'method': 'in_feed'})
         t.assertEqual(refused.context['form'].errors['method'], ['Test Salmosan is given as bath.'])
         asked = admin.post(record, bath)

@@ -4551,7 +4551,11 @@ a role and, through the roles' join, every share to a person; and the seal never
 Reach: it compiles its condition whole, the id read in the statement (`core.sealing._reach_of_person`). Before the fix
 (REVIEW-6 F6-1) an anonymous viewer read every shared part of every experiment, and an alarm on the cell of an
 experiment with a live water share was routed as open to all (`experiments/tests/test_viewer_without_id.py`, which also
-fails on any lookup on a person in `experiments/sealing.py` that does not go through `_person` or `Viewing`).
+fails on any lookup on a person in `experiments/sealing.py` that does not go through `_person` or `Viewing`). A person's
+Reach asked of a provider that reads none (the framework allows one: the seal then compiles its condition whole) is
+refused, `core.sealing.NoReach`, as a read with nobody looking is: it was "nothing hidden", so a reader of it (the
+change token, a cache key such as `reach_key`'s, the activity log's and the versions' rule) would have shown everything
+the seal hid (REVIEW-6 F6-9).
 
 **Raw data** (owner 2026-11-24): the platform keeps the fish's welfare, collects clean data and keeps it confidential;
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the

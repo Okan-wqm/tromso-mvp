@@ -12,7 +12,8 @@ The rule is applied in one place, the managers: a model declared with a filterin
 which following a link to one record uses (`movement.unit`), is not narrowed: a visible row never points at a sealed
 record because a leaf is sealed by the same cell as its master (the tests prove it per link).
 
-Fail closed: a read of a sealed model with no viewer and no `system(...)` raises `NoViewer`. A request gets its viewer
+Fail closed: a read of a sealed model with no viewer and no `system(...)` raises `NoViewer`, and a person's Reach asked
+of a provider that reads none raises `NoReach`. A request gets its viewer
 from `SealingMiddleware`; management commands (but runserver) and the test runner read as the system (`enter_process_system`);
 a few named reads that must count everything (a legal figure, a fold, the delete plan, the booking check) run inside
 `system(reason)`, and a test names every such call site."""
@@ -44,6 +45,10 @@ KEYED = ('farm.Tank', 'farm.System', 'farm.Batch', 'farm.SamplingPoint', 'farm.E
 
 class NoViewer(RuntimeError):
     """A sealed model was read with nobody looking: no request's viewer, no `as_viewer`, no `system(...)`."""
+
+
+class NoReach(RuntimeError):
+    """A person's Reach (`reach`, `reach_key`) was asked of a provider that reads none: refused, never "nothing hidden"."""
 
 
 @dataclass(frozen=True)
@@ -340,8 +345,9 @@ SEES_ALL = Reach()
 
 
 def reach():
-    """The Reach of the person looking, once per request (`memo`); SEES_ALL for the system, which hides nothing. The
-    seal reads the same one (`_reach`), so the change token's read of it costs no statement of its own."""
+    """The Reach of the person looking, once per request (`memo`); SEES_ALL for the system, which hides nothing; for a
+    person, NoReach when the provider reads none (never "nothing hidden"). The seal reads the same one (`_reach`), so
+    the change token's read of it costs no statement of its own."""
     return _reach()
 
 
@@ -353,8 +359,13 @@ def _reach():
         current.who()
     elif who() is None:
         return SEES_ALL
-    if _provider is None or not hasattr(_provider, 'reach'):
+    if _provider is None:
         return SEES_ALL
+    if not hasattr(_provider, 'reach'):
+        # The seal's own reads compile their condition whole without one (`_reach_of_person`); a reader of the Reach
+        # (a cache key, the change token, the activity log's and the versions' rule) would take "nothing hidden" and
+        # show everything (REVIEW-6 F6-9).
+        raise NoReach('A person\'s Reach was asked of a provider that reads none.')
     return memo(('reach',), lambda: _provider.reach(current.user))
 
 

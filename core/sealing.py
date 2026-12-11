@@ -313,8 +313,14 @@ class HiddenWork(models.Expression):
 
 
 def _reach_of_person():
-    """The Reach of the person looking, or None when the provider reads none (the condition is then compiled whole)."""
+    """The Reach of the person looking, or None when the condition is compiled whole: when the provider reads none, and
+    for a viewer with no id (an anonymous visitor, `as_viewer(AnonymousUser())`), whose grants the seal never takes from
+    a Reach: the statement reads them with the id a bound NULL (`Viewing('user')`), which equals no grant, so every
+    barred work is hidden from them whatever a Reach would say (REVIEW-6 F6-1)."""
     if _provider is None or not hasattr(_provider, 'reach'):
+        return None
+    current = who()
+    if current is not None and current.user_id is None:
         return None
     return _reach()
 

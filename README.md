@@ -4543,6 +4543,16 @@ and the Users list failed for a reader from whom an experiment is hidden ("missi
 run 47282840959). `core/tests_sealed_subqueries.py` reads every sealed model as a subquery, one and two levels deep,
 inside an unsealed and a sealed query, for such a reader.
 
+**A viewer with no id** (an anonymous visitor, `as_viewer(AnonymousUser())`: the alarm router reads as one to know which
+alarms lie on a sealed cell) holds no team place and no share: every experiment of a barred audience is hidden from
+them, for every part. The provider compares a missing id as a bound NULL, which equals no row
+(`experiments.sealing._person`), never as Django's `= None`, which compiles to `IS NULL` and matched every live share to
+a role and, through the roles' join, every share to a person; and the seal never takes such a viewer's grants from a
+Reach: it compiles its condition whole, the id read in the statement (`core.sealing._reach_of_person`). Before the fix
+(REVIEW-6 F6-1) an anonymous viewer read every shared part of every experiment, and an alarm on the cell of an
+experiment with a live water share was routed as open to all (`experiments/tests/test_viewer_without_id.py`, which also
+fails on any lookup on a person in `experiments/sealing.py` that does not go through `_person` or `Viewing`).
+
 **Raw data** (owner 2026-11-24): the platform keeps the fish's welfare, collects clean data and keeps it confidential;
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
 experiment's data (its team, a grantee of the data or the results) every value recorded on its tanks on their days:

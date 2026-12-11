@@ -10,7 +10,7 @@ import hashlib
 import uuid
 
 from django.contrib.auth import get_user_model
-from django.db.models import BooleanField, ExpressionWrapper, Q
+from django.db.models import BooleanField, ExpressionWrapper, IntegerField, Q, Value
 from django.db.models.functions import Now
 from django.utils import timezone
 
@@ -45,14 +45,24 @@ def live(at=None):
     return (Q(valid_from__isnull=True) | Q(valid_from__lte=at)) & (Q(valid_until__isnull=True) | Q(valid_until__gt=at))
 
 
+def _person(user_id):
+    """A person's id as every grant lookup compares it: the id, `Viewing('user')` (read when the statement runs), or, for
+    a viewer with no id (an anonymous visitor, `as_viewer(AnonymousUser())`), a bound NULL, which equals no row. Never
+    None itself: Django compiles `= None` to IS NULL, which every share to a role (its person is NULL) and, through the
+    roles' join, every share to a person matched, so a viewer with no id read every shared part (REVIEW-6 F6-1). A
+    viewer with no id holds no team place and no share; experiments.tests.test_viewer_without_id holds every lookup on a
+    person here to it."""
+    return Value(None, output_field=IntegerField()) if user_id is None else user_id
+
+
 def _members(user_id, at=None):
     """The person's live team places."""
-    return Member._base_manager.filter(live(at), user_id=user_id)
+    return Member._base_manager.filter(live(at), user_id=_person(user_id))
 
 
 def _shares(user_id, at=None):
     """The live shares the person holds, given to them or to one of their roles."""
-    return ExperimentShare._base_manager.filter(live(at), Q(user_id=user_id) | Q(group__user=user_id),
+    return ExperimentShare._base_manager.filter(live(at), Q(user_id=_person(user_id)) | Q(group__user=_person(user_id)),
                                                 revoked_at__isnull=True)
 
 
@@ -117,7 +127,8 @@ def reach(user):
     (hidden_work's rule: not open and not theirs; for the platform admin only the private ones), whether they hold
     Oversee, and a digest of what they read (each experiment they read some part of, with those parts). The
     digest names nothing they may not read, so a sealed experiment made, changed or ended elsewhere never moves it;
-    a grant, a share's end, a team change or an audience change that opens or closes one to them does."""
+    a grant, a share's end, a team change or an audience change that opens or closes one to them does. A viewer with no
+    id (`_person`) has every experiment of a barred audience hidden, for every part."""
     flags = {f'_{part}': ExpressionWrapper(_seen(user.pk, part), output_field=BooleanField()) for part in REACH_PARTS}
     rows = Experiment._base_manager.annotate(**flags).values_list('pk', 'audience', *flags).order_by('pk')
     # Oversee as `load` reads it (the platform admin is not an overseer: what the seal shows them is the audience's

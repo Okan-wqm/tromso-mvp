@@ -699,7 +699,6 @@ class StockTests(FeedPlanWorld, TestCase):
         self.assertEqual({stay.site for stay in feed_plan.need().stays if stay.batch == split}, {self.bergen, self.tromso})
 
 
-@override_settings(ISLANDS_MANIFEST=MANIFEST)
 class ConfidentialWorld(FeedPlanWorld):
     """The module's farm with confidential work: T-04 (batch C) is booked to a sealed experiment (`work`), with two more
     of its tanks at Tromso, T-06 and T-07, empty; its lead is in its team, the planner is not."""
@@ -729,6 +728,7 @@ class ConfidentialWorld(FeedPlanWorld):
         self.work, self.replicate = experiment, replicate
 
 
+@override_settings(ISLANDS_MANIFEST=MANIFEST)
 class ConfidentialTests(ConfidentialWorld, TestCase):
     """T-04 (batch C) is booked to a sealed experiment (FP1-1, the coordinator's decision of 30.11.2026): its feed is a
     stock figure, counted for every viewer; who is not in the work sees it only as one signed difference per site and
@@ -1062,6 +1062,7 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
         self.assertEqual(notices(), before)
 
 
+@override_settings(ISLANDS_MANIFEST=MANIFEST)
 class SnapshotTests(ConfidentialWorld, TransactionTestCase):
     """The answer's readings see one snapshot (feed_plan.snapshot; review REVIEW-6 F6-5, the coordinator): the system's
     need, the person's reading and the store's run in one read-only REPEATABLE READ transaction. Outside a test's own

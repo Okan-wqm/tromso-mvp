@@ -275,10 +275,11 @@ html[data-ui="next"] .is-next .metrics dd { font-size: 1.5em; font-weight: 600; 
 html[data-ui="next"] .is-next .metrics dd.row-sub { font-family: var(--font-text); font-size: var(--fs-caption); font-weight: 400; }
 html[data-ui="next"] .is-next .monitor-stock > .row-sub:first-child { color: var(--text-2); font-size: 1em; }
 /* (the fish's three figures as the design's: each cell the container its figure is sized by, clamp(15px, 13cqi, 20px)
-   at the card's 13 px, on one line; the further figures at the design's 17 px, on one line: "100.0 %" never split,
+   (15 px at the least, whatever the density, as the design's; 20 px scaled by it at the most), on one line; the
+   further figures at the design's 17 px, on one line: "100.0 %" never split,
    REVIEW-3 R3-L4) */
 html[data-ui="next"] .is-next .monitor-figures > div { container-type: inline-size; padding: .615em .77em; }
-html[data-ui="next"] .is-next .monitor-figures > div > dd { font-size: clamp(1.154em, 13cqi, 1.538em); line-height: 1.1; white-space: nowrap; }
+html[data-ui="next"] .is-next .monitor-figures > div > dd { font-size: clamp(calc(var(--fs-body) / var(--k, 1)), 13cqi, 1.538em); line-height: 1.1; white-space: nowrap; }
 html[data-ui="next"] .is-next .monitor-figures-more > div > dd { font-size: 1.308em; line-height: 1.1; white-space: nowrap; }
 /* a value of its own (the Operator view's oxygen and temperature): one box, its figure large when the template says */
 html[data-ui="next"] .is-next .monitor-value { grid-template-columns: minmax(0, 1fr); }
@@ -659,6 +660,9 @@ html[data-ui="next"]:not([data-wall]) .monitor-filter-name { position: absolute;
 html[data-ui="next"]:not([data-wall]) .monitor-units { order: 2; }
 html[data-ui="next"]:not([data-wall]) .monitor-actions { order: 3; }
 html[data-ui="next"] .monitor-band .monitor-modes { margin-left: auto; }
+/* (on a phone the band's line of when and how many may wrap: a long language reached past a 360 px screen with it,
+   REVIEW-3 R3-L3; on the desk it keeps its one line) */
+@media (max-width: 639px) { html[data-ui="next"] .monitor-band .monitor-head { flex-shrink: 1; min-width: 0; } }
 
 /* ---- the band (desk page; a wall keeps its own one-row band: monitor.css, "the wall") ----------------------------- */
 html[data-ui="next"]:not([data-wall]) .monitor-band { padding: .7em 1em; border: 1px solid var(--line-hair); background: var(--plate); }

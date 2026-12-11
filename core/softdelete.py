@@ -147,6 +147,7 @@ def plan_delete(obj):
     kept = {model: {pk for pk in pks if (model, pk) not in deleted} for model, pks in plan.kept_records.items()}
     plan.kept_records = {model: pks for model, pks in kept.items() if pks}
     _hide(plan)
+    plan.blockers = list(dict.fromkeys(plan.blockers))     # a sentence once: `held` and `_hide` may both say one
     return plan
 
 

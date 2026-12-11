@@ -4554,7 +4554,10 @@ seal adds nothing to their reads (compiling the seal whole for them instead read
 pass: `alarms.tests.test_open_alarms`). Before the fix
 (REVIEW-6 F6-1) an anonymous viewer read every shared part of every experiment, and an alarm on the cell of an
 experiment with a live water share was routed as open to all (`experiments/tests/test_viewer_without_id.py`, which also
-fails on any lookup on a person in `experiments/sealing.py` that does not go through `_person` or `Viewing`). A person's
+fails on any lookup on a person in `experiments/sealing.py` that does not go through `_person` or `Viewing`, and on one
+given None or a raw id in any module that looks a person up, the seal, the experiments, the alarms, the tasks and the
+messages, unless listed with why; `experiments.services.share` refuses neither a person nor a role, or both, before it
+touches a row: with neither it revoked every live role share of the part, REVIEW-1 L-1). A person's
 Reach asked of a provider that reads none (the framework allows one: the seal then compiles its condition whole) is
 refused, `core.sealing.NoReach`, as a read with nobody looking is: it was "nothing hidden", so a reader of it (the
 change token, a cache key such as `reach_key`'s, the activity log's and the versions' rule) would have shown everything

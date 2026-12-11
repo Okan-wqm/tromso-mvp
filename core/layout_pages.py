@@ -135,7 +135,7 @@ def _meal():
     def share(next_kg, fish=15830, blind=0, end=None):
         return N(fish=fish, biomass_kg=Decimal('1048.3'), end_g=Decimal('66.2'), measured_g=Decimal('66.0'),
                  last_weighed=date(2026, 11, 3), blind_days=blind, next_meal_kg=next_kg,
-                 remaining_kg=None if next_kg is None else next_kg * 4, over_kg=Decimal('0'),
+                 left_kg=None if next_kg is None else next_kg * 4, over_kg=Decimal('0'),
                  ration_kg=None if next_kg is None else next_kg * 4, planned_meals=4, meal_kg=next_kg, meals=0,
                  end=end or basis())
 

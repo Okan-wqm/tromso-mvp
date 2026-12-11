@@ -105,9 +105,12 @@ def difference(value, decimals=1):
 @register.filter
 def meal_pips(share):
     """The day's meals of a batch line as the meal board draws them (docs/design/system, MealBoard): one state per
-    planned meal, 'done' for each meal recorded, 'next' for the first one still to come, '' for the later ones; none
-    when no meals are planned. The counts are the line's own (ShareDay.planned_meals, .meals): nothing is worked out
-    here."""
+    planned meal, 'done' for each meal recorded, 'next' for the first one still to come when there is a next meal, ''
+    for the others; none when no meals are planned. The counts are the line's own (ShareDay.planned_meals, .meals: the
+    meals the records say, a record without them one) and the next meal is the one rule's (ShareDay.next_meal_kg, by the
+    kilos left: 8-G4): a day's ration given in fewer records leaves no meal "next", four rounds without meals leave
+    all four done while kilos are still due. Nothing is worked out here."""
     planned = share.planned_meals or 0
     done = min(share.meals, planned)
-    return ['done'] * done + (['next'] if done < planned else []) + [''] * max(planned - done - 1, 0)
+    coming = done < planned and share.next_meal_kg is not None
+    return ['done'] * done + (['next'] if coming else []) + [''] * (planned - done - (1 if coming else 0))

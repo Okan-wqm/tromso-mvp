@@ -60,7 +60,7 @@ def _next_meal(line):
         # a meal read at a stand-in temperature: a short warning beside its figure, seen on a phone too (REVIEW-5 P5-4)
         alert = L.chip('warning', _('stand-in temperature')) if basis.stand_in_note else None
         return L.cell(feed_kg(share.next_meal_kg), figure=True, sub=sub, alert=alert)
-    if share.remaining_kg is not None:
+    if share.ration_kg is not None:            # nothing left of the day's ration (ShareDay.left_kg, 8-G4)
         return L.cell(str(words.MEALS_DONE))
     return L.cell(str(words.NO_DATA))
 
@@ -71,8 +71,8 @@ def _today(line):
         return L.cell(DASH)
     states = meal_pips(share)
     sub = []
-    if share.remaining_kg is not None:
-        sub.append(_('%(kilos)s left') % {'kilos': feed_kg(share.remaining_kg)})
+    if share.ration_kg is not None:            # what is left today: the one rule (ShareDay.left_kg, 8-G4)
+        sub.append(_('%(kilos)s left') % {'kilos': feed_kg(share.left_kg)})
         if share.over_kg > 0:
             sub.append(_('%(kilos)s over the ration') % {'kilos': feed_kg(share.over_kg)})
     pips = L.pips(states, _('%(done)s of %(planned)s meals done') % {'done': share.meals, 'planned': share.planned_meals}) \

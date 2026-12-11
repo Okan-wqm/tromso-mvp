@@ -24,8 +24,15 @@ rations sized on biomass that feed itself raised (FP-01) cannot happen.
 
 The day's calculated ration follows the same rule: with M meals a day in the band and R the ration at the estimate
 (farm/feeding/ration.py), each recorded meal counts R ÷ M at the estimate just before it (a record's meals, or one
-when it does not say, counted up to M), and the meals still to come count R ÷ M at the current estimate. The next meal
-is R ÷ M at the current estimate (the owner's rule: "as soon as it is fed, the next meal is computed again").
+when it does not say, counted up to M), and the meals still to come count R ÷ M at the current estimate.
+
+What is left of today and the next meal are ONE rule (8-G4, REVIEW-06-08 M1), read by the meal board, Record meal,
+the unit's drawer, the monitoring cards and the plan from today: left is the calculated ration less the feed recorded
+that day, in kg, never below 0, and nothing once the day's feeding has stopped (`ShareDay.left_kg`, the owner's rule of
+2026-11-30); the next meal is R ÷ M at the current estimate (the owner's rule: "as soon as it is fed, the next meal is
+computed again"), never more than what is left, and none when nothing is (`ShareDay.next_meal_kg`). The meals recorded
+count the records, the left counts the kilos: a day's total recorded as one record without its meals leaves what the
+kilos leave, never three more meals; four small rounds without meals leave the rest of the ration, never "meals done".
 
 A weighing is a correction point: just before it resets the estimate, the walk keeps the estimated and the measured
 average, the days since the previous measured point, the realised bFCR between that point and this one (the window
@@ -164,35 +171,49 @@ class ShareDay:
 
     @property
     def meals_left(self):
+        """The band's meals not yet counted by a record (a part of the calculated ration, `to_come_kg`); never what the
+        board offers: that is `next_meal_kg`, by the kilos left."""
         if self.stopped:
             return 0
         return max(0, self.planned_meals - self.meals) if self.planned_meals else 0
 
     @property
-    def next_meal_kg(self):
-        return self.meal_kg if self.meals_left and self.meal_kg is not None else None
-
-    @property
-    def remaining_kg(self):
+    def to_come_kg(self):
+        """The meals not yet counted, at the current estimate: the calculated ration's part to come (None without a
+        ration)."""
         return self.meals_left * self.meal_kg if self.meal_kg is not None else None
 
     @property
     def calculated_kg(self):
         """The day's calculated ration: the portions of the meals recorded and the meals to come."""
-        remaining = self.remaining_kg
-        return self.portions_kg + remaining if remaining is not None else None
+        to_come = self.to_come_kg
+        return self.portions_kg + to_come if to_come is not None else None
 
     @property
     def left_kg(self):
         """What is left of the day's ration (the owner, 2026-11-30): the calculated ration less the feed recorded that
-        day, in kg, never below 0; 0 without a ration (no protocol, a fast, outside the table). THE rule of today's part
-        of a plan from today (growth.curve_from_today, read by forecast._ahead): with what was recorded it makes the
-        day's ration, so feed above the ration is never planned, however the feed was recorded (a meal of another size,
-        rounds that say no meals). The ration is the meal board's, read by the one temperature rule (ration.Policy.basis:
-        measured, a profile's, the species' optimum, the default setting), so the board, the estimate and the plan read
-        the same one; feed above it is never growth where the ration caps it (Basis.caps_growth: measured or a profile)."""
+        day, in kg, never below 0; 0 without a ration (no protocol, a fast, outside the table) and once the day's
+        feeding has stopped (`stopped`: a fast began inside it). THE rule of what is left today (8-G4): the meal board's
+        "left", the drawer's "to go", the cards' "Remaining", and today's part of a plan from today
+        (growth.curve_from_today, read by forecast._ahead): with what was recorded it makes the day's ration, so feed
+        above the ration is never planned nor offered, however the feed was recorded (a meal of another size, rounds that
+        say no meals, a day's total in one record). The ration is the meal board's, read by the one temperature rule
+        (ration.Policy.basis: measured, a profile's, the species' optimum, the default setting), so the board, the
+        estimate and the plan read the same one; feed above it is never growth where the ration caps it
+        (Basis.caps_growth: measured or a profile)."""
         calculated = self.calculated_kg
-        return max(ZERO, calculated - self.fed_kg) if calculated is not None else ZERO
+        if calculated is None or self.stopped:
+            return ZERO
+        return max(ZERO, calculated - self.fed_kg)
+
+    @property
+    def next_meal_kg(self):
+        """The next meal (8-G4): the band's meal at the estimate now, never more than what is left today (`left_kg`);
+        None without a ration and when nothing is left. What the meal board shows and Record meal fills in."""
+        left = self.left_kg
+        if self.meal_kg is None or left <= 0:
+            return None
+        return min(self.meal_kg, left)
 
     @property
     def over_kg(self):
@@ -245,8 +266,10 @@ class UnitDay:
         return self._total('ration_kg')
 
     @property
-    def remaining_kg(self):
-        return self._total('remaining_kg')
+    def left_kg(self):
+        """What is left of today's ration in the unit (ShareDay.left_kg, Σ of its production batches); None when one of
+        them has no ration (its line says why)."""
+        return self._total('left_kg') if self.ration_kg is not None else None
 
     @property
     def next_meal_kg(self):

@@ -279,6 +279,37 @@ class ClosedSiteTests(SiteStructureTestCase):
         site.save()
         self.assertEqual(Site.objects.get(pk=site.pk).closed_on, today)
 
+    def test_a_site_closed_from_a_later_day_takes_fish_and_is_offered_until_then_and_refuses_them_from_it(self):
+        # H2-11 (REVIEW-2 of core-fixes-3): one rule for "Closed from": every reader asks Site.is_closed_on for the day in
+        # question (the drawer's "ready to stock" and the lists today, a planned transport its date), never the status
+        from datetime import datetime, time
+        from unittest import mock
+
+        from ..forms.harvest import HandlingPlanItemForm
+        from ..models import HandlingPlanItem
+        from ..models.site import zone_of
+        today = services.local_today(self.unit)
+        closes = today + timedelta(days=2)
+        Site.objects.filter(pk=self.bergen.pk).update(status=Site.Status.CLOSED, closed_on=closes)
+        unit = Tank.objects.get(pk=self.unit.pk)
+        self.assertTrue(takes_fish(unit))
+        self.assertIn(unit, stockable_units())
+
+        def offered(day):
+            form = HandlingPlanItemForm(instance=HandlingPlanItem(kind='transport', date=day))
+            return sorted(each.code for each in form.fields['destination_unit'].queryset)
+        self.assertEqual((offered(closes - timedelta(days=1)), offered(closes)), (['T-01', 'T-02', 'T-03'], ['T-03']))
+        stock_fish(self.user, unit, species=self.salmon, days_ago=0)
+        self.assertTrue(unit.has_stock())
+        # on the day it closes
+        with mock.patch('django.utils.timezone.now',
+                        return_value=datetime.combine(closes, time(12), tzinfo=zone_of(self.bergen))):
+            other = Tank.objects.get(pk=self.other.pk)
+            self.assertFalse(takes_fish(other))
+            with self.assertRaisesMessage(ValidationError, 'T-02 is on Bergen, which is closed, so it cannot take fish'):
+                stock_fish(self.user, other, species=self.salmon, days_ago=0)
+        self.assertFalse(Tank.objects.get(pk=self.other.pk).has_stock())
+
     def test_a_removal_from_a_closed_site_may_be_voided(self):
         # The decision on review 1 of core-fixes-1 (L5), read from the coordinator's call (a Closed site's own fish may
         # still be handled; none come from elsewhere): a void corrects the record, the fish never left, so voiding a

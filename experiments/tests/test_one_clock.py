@@ -120,6 +120,34 @@ class OneDayTests(SimpleTestCase):
     def test_no_cell_code_makes_its_own_today(self):
         self.assertEqual(own_days(), [])
 
+    def test_the_guard_sees_each_way_a_day_is_made(self):
+        import ast
+        made = {
+            "_cell_day(Now())": '_cell_day(Now())',
+            "sealing._cell_day(models.functions.Now())": '_cell_day(Now())',
+            "day_on(timezone.now(), zone)": 'day_on(now())',
+            "sealing.day_on(timezone.now(), ZoneInfo('UTC'))": 'day_on(now())',
+            "timezone.now().astimezone(zone).date()": 'astimezone(...).date()',
+            "moment.astimezone(zone).date()": 'astimezone(...).date()',
+            "TruncDate(Now())": 'TruncDate(Now())',
+            "Cast(Now(), DateField())": 'Cast(Now())',
+            "_cell_day(Value(timezone.now()))": '_cell_day(now())',
+            "RawSQL('SELECT current_date', [])": "'current_date' in SQL",
+            "cursor.execute('SELECT CURRENT_DATE')": "'current_date' in SQL",
+            "site_today(site)": 'site_today',
+            "timezone.localtime(moment).date()": 'localtime(...).date()',
+            "date.today()": 'date.today',
+        }
+        for code, what in made.items():
+            with self.subTest(code):
+                found = [made_day(node) for node in ast.walk(ast.parse(code)) if made_day(node)]
+                self.assertEqual(found[:1], [what])
+        for code in ("day_on(event.opened_at, zone)", "Q(valid_until__lte=Now())", "TruncDate('opened_at')",
+                     "cell_today(zone)", "sealing.today(site)"):
+            with self.subTest(code):
+                self.assertEqual([made_day(node) for node in ast.walk(ast.parse(code)) if made_day(node)], [])
+
+
 
 # The modules of the cells' code, and the owners of the day rule in them (file, function) with why.
 CELL_MODULES = ('core/sealing.py', 'experiments/sealing.py', 'experiments/services.py', 'experiments/read.py',

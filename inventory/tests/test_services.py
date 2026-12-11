@@ -522,9 +522,11 @@ class OldReadingTests(StoreTestCase):
     def changed_later(self):
         """This test's entries as a farm's ledger written before the release: marked so by the migrations (their places
         kept, so the new reading is the one these entries were given)."""
+        from farm import withdrawal_gate
         from farm.models import FeedingRecord
         InventoryOperation.all_objects.update(legacy=True)
-        FeedingRecord.all_objects.update(legacy=True)
+        with withdrawal_gate.opened('test: the mark farm 0062 sets on the records it finds'):
+            FeedingRecord.all_objects.update(legacy=True)
 
     def test_check_inventory_compares_the_whole_book_feeding_and_variances_included(self):
         # H2-4 (REVIEW-2 of core-fixes-3): WH-1 counted 500, then 400 moved out typed after the count, 300 kg fed on
@@ -750,6 +752,7 @@ class FeedingAtItsTimeTests(StoreTestCase):
         from core.testing import CLOCK
         from farm.feeding import services as feeding
 
+        may_record(self.user, 'delete_feedingrecord')
         self.receive('1000', days_ago=5, location=self.silo)
         lot = self.lot()
         zone = zone_of(self.bergen)
@@ -774,9 +777,10 @@ class FeedingAtItsTimeTests(StoreTestCase):
         from unittest import mock
 
         from core.testing import CLOCK
+        from farm import withdrawal_gate
         from farm.models import FeedingRecord
         held = datetime(2020, 1, 6, 12, 0, tzinfo=zone_of(self.bergen))
-        with mock.patch(CLOCK, return_value=held):
+        with mock.patch(CLOCK, return_value=held), withdrawal_gate.opened('test fixture: a feeding row of 2020'):
             record = FeedingRecord.objects.create(unit=self.unit, date=date(2020, 1, 6), feed=self.feed,
                                                   amount_kg=D(10), created_by=self.user, updated_by=self.user)
         self.assertEqual(read._feeding([self.feed.pk])[self.feed.pk],

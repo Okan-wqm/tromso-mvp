@@ -21,7 +21,7 @@ class Migration(migrations.Migration):
             model_name='feedingrecord',
             name='replaces',
             field=models.OneToOneField(blank=True, editable=False, null=True,
-                                       on_delete=django.db.models.deletion.PROTECT, related_name='replaced_by',
+                                       on_delete=django.db.models.deletion.PROTECT, related_name='entered_again_as',
                                        to='farm.feedingrecord', verbose_name='Entered again in place of'),
         ),
         migrations.AddField(

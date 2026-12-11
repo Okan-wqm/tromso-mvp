@@ -81,8 +81,9 @@ class FeedingRecord(AuditedModel):
     # the store's book (`placed_by`, the moment it was first recorded, which the store's fold places a feeding with no
     # time by and orders two of one minute by: inventory.read._feeding), as a store entry entered again keeps its own
     # (the coordinator's call after REVIEW-3 of core-fixes-3).
-    replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='replaced_by',
-                                    editable=False, verbose_name=_('Entered again in place of'))
+    replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name='entered_again_as', editable=False,
+                                    verbose_name=_('Entered again in place of'))
     placed_by = models.DateTimeField(_('Placed as recorded at'), null=True, blank=True, editable=False)
     # Written before the store's book drew a feeding at its time: set once, by farm 0062, on every record it found; the
     # store draws such a record before its day's counts, as main did (inventory.read._feeding).

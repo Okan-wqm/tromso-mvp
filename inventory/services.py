@@ -441,7 +441,7 @@ def return_to_supplier(user, *, location, lot, day, quantity, supplier, referenc
     """Sent back to a supplier: it leaves the store (the source's return added stock, STR-03)."""
     access.require(user, RECORD)
     return _departure(user, OperationKind.RETURN, location=location, lot=lot, day=day, quantity=quantity,
-                      supplier=supplier, reference=reference, notes=notes, token=token, at=at,
+                      supplier=supplier, reference=reference, notes=notes, token=token, at=at, side=side,
                       replaces=replaces)
 
 
@@ -453,7 +453,7 @@ def transfer(user, *, source, lot, destination, day, quantity, notes='', token=N
         raise ValidationError({'destination': _('Choose another location than the one it leaves.')})
     entries = [Entry(lot, source, LineKind.TRANSFER_OUT, -quantity, pair=1),
                Entry(lot, destination, LineKind.TRANSFER_IN, quantity, pair=1)]
-    return _commit(user, OperationKind.TRANSFER, day, entries, notes=notes, token=token, at=at,
+    return _commit(user, OperationKind.TRANSFER, day, entries, notes=notes, token=token, at=at, side=side,
                    replaces=replaces)
 
 

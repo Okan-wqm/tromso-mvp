@@ -428,6 +428,9 @@ def band_range(lower, upper):
 
 
 READ = object()     # Policy.basis: the day's temperature by the one rule (measured, a profile's, a stand-in)
+# The least the platform owner's limit on a measured temperature's age may be (core.models.RATION_TEMPERATURE_AGE): a
+# value younger is never asked about, so a fresh sensor reading costs no read of the setting.
+YOUNGEST_TOO_OLD = timedelta(hours=1)
 
 
 @dataclass(frozen=True)
@@ -484,7 +487,9 @@ class Policy:
     profiles: dict = field(default_factory=dict)
     load_profiles: object = None
     stand_in: object = None
-    too_old: object = None        # hours: a measured temperature older gives way to a profile in force (L8); None: never
+    # hours, or () -> hours read the first time a measured temperature is old enough to ask (the platform owner's setting,
+    # read once and only then): a measured temperature older gives way to a profile in force (L8); None: never
+    too_old: object = None
 
     def __post_init__(self):
         self._protocols = Resolver(self.assignments, 'protocol',
@@ -506,6 +511,12 @@ class Policy:
         policy's."""
         return replace(self, assignments=assignments, tables=tables, profile_rows=profile_rows, profiles=profiles,
                        fasting=fasting, load_profiles=None)
+
+    def _too_old_hours(self):
+        """The hours after which a measured temperature gives way to a profile (`too_old`), read once."""
+        if callable(self.too_old):
+            self.too_old = self.too_old()
+        return self.too_old
 
     def resolve(self, unit_id, batch_id, day):
         """(the protocol's assignment row in force, a unit's row of another species read past)."""
@@ -554,13 +565,13 @@ class Policy:
             if temperature is None:
                 planned = self.planned_temperature(unit_id, batch_id, day, weight_g)
                 temperature = planned if isinstance(planned, PlannedTemperature) else None
-            elif self.too_old is not None and temperature.age > timedelta(hours=self.too_old):
+            elif self.too_old is not None and temperature.age > YOUNGEST_TOO_OLD                     and temperature.age > timedelta(hours=self._too_old_hours()):
                 # A measured temperature older than the platform owner's limit gives way to a profile in force (REVIEW-06-08
                 # L8): a probe dead since the summer no longer feeds the winter. Without one it stays, however old (A11:
                 # never a stand-in, which would let feed above the ration grow the fish); the pages say which.
                 planned = self.planned_temperature(unit_id, batch_id, day, weight_g)
                 if isinstance(planned, PlannedTemperature):
-                    temperature = replace(planned, measured=temperature, after_hours=self.too_old)
+                    temperature = replace(planned, measured=temperature, after_hours=self._too_old_hours())
         if temperature is None and self.stand_in is not None:
             # a profile in force without points is no profile (REVIEW-4 P4-6): the stand-in, the profile named
             planned = self.planned_temperature(unit_id, batch_id, day, weight_g)

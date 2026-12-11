@@ -23,6 +23,7 @@ from core.testing import platform_settings_data
 
 from ..feeding import read as feeding_read
 from ..feeding.ration import PlannedTemperature
+from .. import withdrawal_gate
 from ..models import WaterMeasurement
 from .test_production_plan import PlanTestCase
 
@@ -37,7 +38,8 @@ class StaleTemperatureTests(PlanTestCase):
     def measured(self, hours):
         """T-01's one measurement, taken `hours` ago."""
         at = timezone.now() - timedelta(hours=hours)
-        WaterMeasurement.objects.update(measured_at=at)
+        with withdrawal_gate.opened('test fixture: the one sample moved back in time'):
+            WaterMeasurement.objects.update(measured_at=at)
         return at
 
     def basis(self):

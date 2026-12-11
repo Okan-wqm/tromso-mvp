@@ -84,6 +84,15 @@ readings arrive (Sensors). Write the release and the date in the farm's record.
   never `docker system prune` or `docker volume prune` on a farm's server: they remove what nobody named, and a
   stopped service's volume can be the database's.
 - The old static files stay in the `static` volume (pages still open in a browser load their own); they are small.
+- **Caches, when a release's notes ask for it.** Some Django security releases say to clear caches after the upgrade,
+  as what was cached before it may be wrong. Django 6.1.4 does (CVE-2026-125673): `build_absolute_uri()` collapsed `.`
+  and `..` segments of a request's path, so `cache_page()` and `UpdateCacheMiddleware` could have stored a response
+  under another URL. The console uses neither, and nginx caches no page (only the hashed static files carry a long
+  `Cache-Control`, for the browser). Its one cache is the attention reading (`alarms/read.py`, `snapshot`, kept
+  `ATTENTION_CACHE_SECONDS`, 15 s by default) in Django's default local-memory cache, inside each process: step 5
+  stops web, jobs and alarms and step 6 starts them with an empty cache, so after this release there is nothing left
+  to clear. A shared cache (`CACHES` with Redis or Memcached) or a page cache added later outlives the restart: after
+  such a release, clear it before step 6 starts web again (`cache.clear()` for each of `CACHES`), and say so here.
 
 ## Patch cadence
 

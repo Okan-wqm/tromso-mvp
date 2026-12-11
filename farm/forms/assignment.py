@@ -44,10 +44,11 @@ def batches_in_stock():
             .order_by('-input_date', '-code'))
 
 
-def within_window(day, stored=None, unit=None):
+def within_window(day, stored=None, units=()):
     """A first day changed or new is at most the correction window back, as every daily record (farm/stock/dates.py):
-    the days before are history."""
-    if day != stored and day < earliest(unit):
+    the days before are history. Counted on the clock of each of `units`' sites (6-G4: the units chosen, a batch's
+    units, `assignments.places`), the company's without any."""
+    if day != stored and day < max((earliest(unit) for unit in units), default=earliest()):
         raise ValidationError(too_old(_('An assignment can start at most %(days)d days back.')))
     return day
 
@@ -103,9 +104,6 @@ class NewAssignmentBase(TabbedForm):
         self.rows = []
         self.unvisited = []
 
-    def clean_valid_from(self):
-        return within_window(self.cleaned_data['valid_from'])
-
     def _check_conditional_constraints(self, cleaned):
         """The form's own record is not one of the rows it writes (a row per unit chosen): each row is checked
         against the constraints in clean()."""
@@ -117,6 +115,12 @@ class NewAssignmentBase(TabbedForm):
         units, batch = list(cleaned.get('units') or []), cleaned.get('batch')
         if not units and batch is None:
             self.add_error('units', _('Choose units, a batch, or a batch and units.'))
+            return cleaned
+        try:
+            # on the clocks of the units chosen, or of the batch's (6-G4): known only once both are cleaned
+            within_window(cleaned['valid_from'], units=units or assignments.places(None, batch))
+        except ValidationError as error:
+            self.add_error('valid_from', error)
             return cleaned
         self.rows, errors = assignments.rows(cleaned[self._meta.model.SUBJECT], units, batch, cleaned['valid_from'],
                                              cleaned.get('valid_until'), cleaned.get('notes', ''))
@@ -183,4 +187,5 @@ class AssignmentBase(TabbedForm):
         return until
 
     def clean_valid_from(self):
-        return within_window(self.cleaned_data['valid_from'], self.instance.valid_from, self.instance.unit)
+        return within_window(self.cleaned_data['valid_from'], self.instance.valid_from,
+                             assignments.places(self.instance.unit, self.instance.batch))

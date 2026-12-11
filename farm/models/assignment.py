@@ -12,6 +12,7 @@ constraints). One rule each, written once here:
   deleted; from its first day only its last day and notes change. A unit or a batch keeps its rows when it is deleted
   or voided (DO_NOTHING), and the database refuses a hard delete."""
 import uuid
+from datetime import timedelta
 
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
@@ -75,8 +76,10 @@ class Assignable:
             if self.status == ProtocolStatus.DRAFT:
                 errors['status'] = gettext('It is assigned: it cannot go back to draft.')
         if self.status == ProtocolStatus.RETIRED and stored is not None and stored.status != ProtocolStatus.RETIRED:
-            today = timezone.localdate(timezone=zone_of(None))
-            if self.assignments.filter(Q(valid_until__isnull=True) | Q(valid_until__gte=today)).exists():
+            # each row on its own place's clock (6-G4): a site's day may be a day behind or ahead of the company's
+            near = timezone.localdate(timezone=zone_of(None)) - timedelta(days=2)
+            if any(row.runs_today_or_later() for row in self.assignments.filter(
+                    Q(valid_until__isnull=True) | Q(valid_until__gte=near)).select_related('unit__production_department__site')):
                 errors['status'] = gettext('It is assigned for today or later: end those assignments first.')
         if errors:
             raise ValidationError(errors)
@@ -154,10 +157,23 @@ class TargetedAssignment(AuditedModel):
     def covers(self, day):
         return self.valid_from <= day and (self.valid_until is None or day <= self.valid_until)
 
+    def todays(self):
+        """Today on the clock of each place the row feeds on (6-G4): its unit's site, else the sites of the units its
+        batch is in now (farm.feeding.assignments.places); the company's without any."""
+        from farm.feeding.assignments import places
+        from farm.stock.dates import local_today
+        found = places(self.unit if self.unit_id else None, self.batch if self.batch_id else None)
+        return [local_today(unit) for unit in found] or [local_today()]
+
     def today(self):
-        """Today on the clock of the unit's site, else the company's."""
-        site = self.unit.production_department.site if self.unit_id else None
-        return timezone.localdate(timezone=zone_of(site))
+        """Today for the row: on its unit's site's clock; for a whole batch on several sites, the latest of their days
+        (it has started where the day is furthest on), so its started days are never edited on another clock."""
+        return max(self.todays())
+
+    def runs_today_or_later(self):
+        """Whether the row still feeds today or later on one of its places' clocks: its last day is not before the
+        earliest of their days (a protocol it names may not be retired then)."""
+        return self.valid_until is None or self.valid_until >= min(self.todays())
 
     def started(self):
         return self.valid_from <= self.today()

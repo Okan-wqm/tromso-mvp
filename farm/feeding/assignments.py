@@ -14,7 +14,6 @@ from django.utils.translation import gettext as _
 from core import access, audit
 from farm.models import Tank
 from farm.models.assignment import ProtocolStatus
-from farm.stock.dates import local_today
 
 # The fields the activity log shows of an assignment (and the assignment's form, on its one tab).
 # Who may assign a protocol (Feeding protocols › Assignments: Create), asked by `save` itself (the data-layering audit,
@@ -35,6 +34,19 @@ class RowError:
     unit: Tank
     field: str
     message: str
+
+
+def places(unit, batch):
+    """The units on whose sites' clocks an assignment's days are counted (6-G4: never the company's while it has a
+    place): its unit, else the units its batch is in now (`farm.stock.read.present`); none, the company's clock, for a
+    batch with no fish now."""
+    if unit is not None:
+        return [unit]
+    if batch is None:
+        return []
+    from farm.stock.read import present
+    return list(Tank.all_objects.filter(pk__in=present('unit_id', batch_id=batch.pk).values('unit_id'))
+                .select_related('production_department__site'))
 
 
 def rows(subject, units, batch, first, last, notes=''):
@@ -108,7 +120,8 @@ def end(user, row, last_day):
         if row.valid_until is not None and last_day > row.valid_until:
             raise ValidationError({'valid_until': _('The row ends on %(day)s already: it is only ever shortened.') % {
                 'day': row.valid_until.isoformat()}})
-        if row.valid_from <= local_today(row.unit) and last_day < local_today(row.unit) - timedelta(days=1):
+        today = row.today()          # on the row's own place's clock (6-G4)
+        if row.valid_from <= today and last_day < today - timedelta(days=1):
             raise ValidationError({'valid_until': str(type(row).KEPT)})
         before = recorded(row)
         row.valid_until, row.updated_by = last_day, user

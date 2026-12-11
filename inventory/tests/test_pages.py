@@ -258,6 +258,29 @@ class DialogTests(StoreTestCase):
         self.assertNotContains(evening, 'come after this count')
         self.assertEqual(book(draft('')), [('L1', D(400))])             # no time yet on a past day: its end
 
+    def test_the_count_dialog_previews_a_count_entered_again_at_its_own_place(self):
+        # R3-H1 (REVIEW-3 of core-fixes-3): a count entered again keeps its time and its order of entry, so an issue said
+        # at its minute and entered after it stays after it in the dialog's book as in the fold
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        counted = services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(500))],
+                                 at=time(16, 0))
+        services.issue(self.user, location=self.store, lot=lot, day=self.day(1), quantity=D(100), reason='samples',
+                       at=time(16, 0))
+        services.void(self.user, counted, 'Recount the same')
+        page = self.client.get(f'{reverse("inventory:count")}?location={self.store.pk}&replaces={counted.pk}',
+                               headers=MODAL)
+        self.assertEqual([(str(each), quantity) for _form, each, quantity in page.context['pairs']], [('L1', D(500))])
+        self.assertContains(page, 'come after this count')
+
+    def test_the_count_dialog_says_a_time_not_given(self):
+        self.receive('500', days_ago=5)
+        self.receive('100', days_ago=0)                                     # today, no time: now, not given
+        page = self.client.post(reverse('inventory:count'), {
+            '_draft': 'at', 'location': str(self.store.pk), 'date': self.today.isoformat(), 'at': '00:00',
+            **rows_data('found', [])}, headers=MODAL)
+        self.assertContains(page, '(time not given)')
+
     def test_a_count_day_it_cannot_read_is_said_and_never_replaced_by_today(self):
         """A typo in the count's day on a reload (a draft) is said back and kept in the box; the book shown is no day's,
         never today's in its place."""

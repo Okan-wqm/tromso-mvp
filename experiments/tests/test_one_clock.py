@@ -123,6 +123,14 @@ class OneDayTests(SimpleTestCase):
     def test_no_cell_code_makes_its_own_today(self):
         self.assertEqual(own_days(), [])
 
+    def test_the_guard_sees_what_review_3_found_it_missed(self):
+        import ast
+        for code in ("from django.utils.timezone import now as clock\nday_on(clock(), zone)", "TruncDay(Now())",
+                     "Trunc(Now(), 'day')", "ExtractDay(Now())", "RawSQL(\"SELECT (now() AT TIME ZONE 'UTC')::date\", [])",
+                     "cursor.execute('SELECT statement_timestamp()')"):
+            with self.subTest(code):
+                self.assertTrue([made_day(node) for node in ast.walk(ast.parse(code)) if made_day(node)])
+
     def test_the_guard_sees_each_way_a_day_is_made(self):
         import ast
         made = {

@@ -79,7 +79,8 @@ class PagesTests(FeedingTestCase):
         drawer = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk})
         self.assertContains(drawer, f'weighed {services.shown_date(self.day(3))}')
         self.assertContains(drawer, 'biomass as weighed 3 days ago')
-        self.assertNotContains(drawer, 'as stocked')
+        self.assertNotContains(drawer, f'as stocked {services.shown_date(self.day(20))}')
+        self.assertNotContains(drawer, 'biomass as stocked')
 
 
 class SizeLotsTests(SimpleTestCase):

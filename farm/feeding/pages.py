@@ -21,7 +21,7 @@ from core.pagesays import squash
 from .. import words
 from ..stock.units_next import mix_chips, placement_chips
 from ..templatetags.feeding import age, celsius, fcr, feed_kg, meal_pips, weights
-from ..templatetags.stock import fish, grams, kilos, percent, tonnes
+from ..templatetags.stock import fish, grams, kilos, measured_said, percent, tonnes
 
 DASH = '—'
 SFR_SAID = 'Specific feeding rate: the share of the body weight fed a day'
@@ -107,10 +107,7 @@ def _batch(line):
 
 def _weight(line):
     share = line['share']
-    if share.last_weighed:
-        said = _('%(weight)s weighed %(date)s') % {'weight': grams(share.measured_g), 'date': _day(share.last_weighed)}
-    else:
-        said = _('%(weight)s as stocked') % {'weight': grams(share.measured_g)}
+    said = measured_said(share)                 # 7-G3: a stocking's mean weight is said with its day, "as stocked"
     chips = []
     days = line['estimate_days']
     if line['drift'] == 'now':
@@ -125,6 +122,8 @@ def _weight(line):
             'Estimate incomplete: %(days)s feeding day without an expected FCR',
             'Estimate incomplete: %(days)s feeding days without an expected FCR', share.blind_days)
             % {'days': share.blind_days}))
+    if share.outside_days:                      # fed outside the table, counted at its nearest column (8-G1)
+        chips.append(L.chip('warning', share.estimate_outside_said))
     return L.cell(grams(share.end_g), sub=[said], chips=chips)
 
 
@@ -271,7 +270,8 @@ def records_props(request, context):
                            chips=[L.chip('neutral', str(words.VOIDED))] if record.is_deleted else ()),
             'unit': L.cell(unit.code, strong=True, sub=[_department(unit, ' · ')]),
             'batches': L.cell(' + '.join(batch.code for batch in row['batches']) or DASH,
-                              sub=[str(words.CLEANER_FISH) if record.target == 'cleaner_fish' else '']),
+                              sub=[str(words.CLEANER_FISH) if record.target == 'cleaner_fish' else ''],
+                              alert=L.chip('warning', str(words.FED_OUTSIDE_THE_TABLE)) if row['outside'] else None),
             'feed': L.cell(feed.name, sub=[feed.code + (f' · {_pellet(feed)}' if feed.pellet_size_mm else '')]),
             'given': L.cell(feed_kg(record.amount_kg)),
             'meals': L.cell(record.meals or DASH),
@@ -324,6 +324,8 @@ def _shares(row):
             if share.over_kg > 0:
                 said += ' · ' + _('%(kilos)s over the ration') % {'kilos': feed_kg(share.over_kg)}
         lines += [head, said]
+        if share.outside_kg:
+            lines.append(share.outside_said)                 # fed outside the table, counted at its nearest column (8-G1)
         if item['fast']:
             lines.append(str(item['fast']))                  # the fast's first day, fed until its start (review 3, L2)
         if basis.stand_in_note and not item['why']:

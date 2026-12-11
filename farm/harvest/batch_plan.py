@@ -268,10 +268,12 @@ def _uses_cell(part):
     if forecast.held is not None:
         sources.append(f'{celsius(forecast.temperature_c)}, {words.MEASURED_HELD}')
     note = forecast.stand_in_note or str(forecast.stale)
+    # the estimate the unit's plan starts from counted feed given outside the table (8-G1)
+    outside = [forecast.outside_said] if forecast.outside_said else []
     return L.cell(feed_kg(sum((use.kg for use in uses), 0)) if uses else DASH, sub=[part.covers(), *(
         _('%(feed)s: %(kilos)s, %(first)s–%(last)s') % {'feed': use.feed.name, 'kilos': feed_kg(use.kg),
                                                        'first': _day(use.first), 'last': _day(use.last)}
-        for use in uses), *sources], alert=L.chip('warning', note) if note else None)
+        for use in uses), *sources, *outside], alert=L.chip('warning', note) if note else None)
 
 
 def _at_stand_in(made):

@@ -575,7 +575,8 @@ def _questions(lines, baseline, unit_ids, day, cleaner, change):
 def _estimates(states, units, batches):
     """{(unit id, day): {batch id: the estimate over the measured average}} where a unit holds two lots of a species
     with a size limit: the feeding walk's estimate (farm/feeding/projection.py) on that day, for a batch fed since its
-    measured point; one walk for all of them, none when no unit can hold a mix."""
+    measured point, the one a threshold reads, whose growth never goes above the day's ration (REVIEW-06-08 M5); one walk
+    for all of them, none when no unit can hold a mix."""
     days = set()
     for unit_id, found in states.items():
         for key, _grams, held in found:
@@ -592,7 +593,7 @@ def _estimates(states, units, batches):
     found = {}
     for (unit_id, day) in days:
         unit_day = projection.days.get((unit_id, day))
-        found[(unit_id, day)] = {share.batch_id: share.end_g / share.measured_g for share in
+        found[(unit_id, day)] = {share.batch_id: share.capped_end_g / share.measured_g for share in
                                  (unit_day.shares if unit_day else []) if share.fed_since_kg > 0 and share.measured_g}
     return found
 

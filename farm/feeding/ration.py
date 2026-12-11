@@ -142,6 +142,16 @@ class Table:
         """The temperature columns of the table (every band has them all)."""
         return tuple(cell.temperature_c for cell in self.bands[0].cells) if self.bands else ()
 
+    def nearest_sfr(self, weight_g, temperature_c):
+        """The Sfr of fish of `weight_g` at the table's column nearest to a temperature outside it: its first column
+        below the table, its last above it (the owner's 8-G1, 2026-12-06: "6 °C water → the 8 °C row"). None inside the
+        table, outside the bands, or for a table without columns. What feed given outside the table is credited up to,
+        never a ration (Q1)."""
+        columns = self.columns()
+        if not columns or columns[0] <= temperature_c <= columns[-1]:
+            return None
+        return self.sfr_at(weight_g, columns[0] if temperature_c < columns[0] else columns[-1])
+
     def used(self):
         """The values the table actually gives over the fish's weight, for a person to see (the protocol's page) and a
         test to hold against the plan: a Used at every band's lower weight and at every band's anchor weight (where
@@ -245,6 +255,7 @@ class Basis:
     fast: object = None           # the fast a planned harvest or transport asks for (farm.handling.fasting.Fast)
     until: object = None          # the moment feeding stops on the day, when that fast starts inside it
     share: Decimal = None         # ... and the share of the day before it (Fast.fed_share); None: the whole day
+    nearest: Sfr = None           # a temperature outside the table (OUTSIDE_TABLE): the SFR at its nearest column (8-G1)
 
     @property
     def protocol(self):
@@ -288,6 +299,34 @@ class Basis:
         profile's; one read at a stand-in (the species' optimum, the default setting) caps nothing (the owner,
         2026-12-01)."""
         return self.has_ration and not isinstance(self.temperature, StandIn)
+
+    @property
+    def credit_sfr_pct(self):
+        """The % of the body weight a day the feed of the day is credited as growth up to, in the estimate the pages show;
+        None: all of it. THE rule of the estimate's cap (projection.feed): where the ration caps growth (Q4: a measured or
+        a profile's temperature) the day's ration; where such a temperature is outside the table, the ration of the
+        table's nearest column (the owner's 8-G1, 2026-12-06: 6 °C water against columns from 8 °C counts at the 8 °C
+        column, and no more, as a cell of 0 % caps it at 0); at a stand-in, or with no temperature, nothing caps it (the
+        owner, 2026-12-01)."""
+        if isinstance(self.temperature, StandIn) or not (self.has_ration or self.nearest is not None):
+            return None
+        return self.threshold_sfr_pct
+
+    @property
+    def threshold_sfr_pct(self):
+        """The % a day the estimate a threshold reads is credited up to (REVIEW-06-08 M5): the day's ration, or the nearest
+        column's outside the table, at ANY temperature, a stand-in's included; 0 with neither (no temperature at all). A
+        threshold read against feed credited above the ration would rise with the feed it is meant to question (FP-01):
+        the 10 % acknowledgement and the size check read that estimate (projection.ShareDay.capped_start_g)."""
+        if self.has_ration:
+            return self.day_sfr_pct
+        return self.nearest.value if self.nearest is not None else ZERO
+
+    @property
+    def fed_outside_table(self):
+        """Whether feed given on this basis is credited up to the table's nearest column (8-G1): a measured or a
+        profile's temperature outside the table. A stand-in outside it caps nothing, and its `why` says so."""
+        return self.missing == OUTSIDE_TABLE and self.nearest is not None and not isinstance(self.temperature, StandIn)
 
     @property
     def measured_temperature(self):
@@ -535,5 +574,8 @@ class Policy:
             return Basis(weight_g, table, assignment, band, missing=NO_TEMPERATURE, **fasted)
         sfr = table.sfr_at(weight_g, temperature.value_c)
         if sfr is None:
-            return Basis(weight_g, table, assignment, band, temperature, missing=OUTSIDE_TABLE, **fasted)
+            # no ration outside the table (Q1: never extrapolated); the feed given is credited up to the nearest column's
+            # (8-G1: Basis.credit_sfr_pct)
+            return Basis(weight_g, table, assignment, band, temperature, missing=OUTSIDE_TABLE,
+                         nearest=table.nearest_sfr(weight_g, temperature.value_c), **fasted)
         return Basis(weight_g, table, assignment, band, temperature, sfr, **fasted)

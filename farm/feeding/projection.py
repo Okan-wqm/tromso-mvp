@@ -35,9 +35,12 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.utils.translation import gettext as _, ngettext
+
 from core import elapsed
 from farm.models.feeding import FeedTarget
 from farm.models.stock import MovementKind, OperationKind
+from farm.templatetags.feeding import celsius, feed_kg
 
 from . import growth
 from .fold import PointKind, Window
@@ -49,30 +52,67 @@ HUNDRED = Decimal(100)
 @dataclass
 class Track:
     """A batch's estimated grams in a unit, the day of the measured point they run from, and the feed since then:
-    the feed with an expected FCR and Σ feed ÷ FCR (their ratio is the interval's expected FCR), and the feeding days
-    without one."""
+    the feed with an expected FCR and Σ feed ÷ FCR (their ratio is the interval's expected FCR), the feeding days
+    without one and the feeding days fed outside the table (8-G1). `capped`: the same estimate with no growth above the
+    day's ration at any temperature, a stand-in's included, which a threshold reads (REVIEW-06-08 M5; None at the start:
+    the measured grams)."""
     grams: Decimal = ZERO
     measured_on: date = None
     feed_kg: Decimal = ZERO
     feed_per_fcr: Decimal = ZERO
     blind_days: set = field(default_factory=set)
+    outside_days: set = field(default_factory=set)
+    capped: Decimal = None
+
+    def __post_init__(self):
+        if self.capped is None:
+            self.capped = self.grams
 
     @property
     def expected_fcr(self):
         return self.feed_kg / self.feed_per_fcr if self.feed_per_fcr else None
 
-    def part(self, grams, share):
-        """The track of some of its fish, `share` of them, weighing `grams`."""
-        return Track(grams, self.measured_on, self.feed_kg * share, self.feed_per_fcr * share, set(self.blind_days))
+    def part(self, grams, share, capped=None):
+        """The track of some of its fish, `share` of them, weighing `grams` (`capped` in the threshold's estimate)."""
+        return Track(grams, self.measured_on, self.feed_kg * share, self.feed_per_fcr * share, set(self.blind_days),
+                     set(self.outside_days), grams if capped is None else capped)
 
     def merge(self, other):
         """Fish of another track join this one; the older measured point is the estimate's age."""
         self.grams += other.grams
+        self.capped += other.capped
         if other.measured_on is not None and (self.measured_on is None or other.measured_on < self.measured_on):
             self.measured_on = other.measured_on
         self.feed_kg += other.feed_kg
         self.feed_per_fcr += other.feed_per_fcr
         self.blind_days |= other.blind_days
+        self.outside_days |= other.outside_days
+
+
+@dataclass
+class _Credit:
+    """One estimate's crediting of a day's feed: the portions of the ration its feedings have taken, the meals counted
+    toward the band's meals, and the feed credited as growth so far."""
+    portions: Decimal = ZERO
+    meals: int = 0
+    credited: Decimal = ZERO
+
+    def take(self, part, given, sfr_pct, biomass_kg, meals):
+        """The kilos of `part` credited as growth: all of it without a cap (`sfr_pct` None), else no more than the day's
+        ration (`sfr_pct` % of `biomass_kg`) allows, counted meal by meal (Q4): a feeding of `given` meals takes their
+        portions of the ration (the band's `meals` a day), and feed beyond the portions taken and the meals still to come
+        is no growth."""
+        if sfr_pct is None:
+            credit = part
+        else:
+            ration = biomass_kg * sfr_pct / HUNDRED
+            planned = self.portions + max(0, meals - self.meals) * ration / meals
+            credit = min(part, max(ZERO, planned - self.credited))
+            taken = min(given, max(0, meals - self.meals))
+            self.portions += taken * ration / meals
+            self.meals += taken
+        self.credited += credit
+        return credit
 
 
 @dataclass(frozen=True)
@@ -135,6 +175,13 @@ class ShareDay:
     fed_since_kg: Decimal = ZERO  # the feed with an expected FCR since its measured point, its fish's part: 0 when the
     #                               estimate is still the measured weight
     now: object = None            # the moment the day is read at (the walk's now): whether its feeding has stopped
+    as_stocked: bool = False      # the measured average is the stocking's (7-G3: said "as stocked" with its day)
+    outside_kg: Decimal = ZERO    # the feed given that day outside the table, credited up to its nearest column (8-G1)
+    outside_at: Decimal = None    # ... that column's temperature
+    outside_days: int = 0         # the feeding days fed outside the table since the measured point (8-G1)
+    capped_start_g: Decimal = None   # the threshold's estimate (Track.capped, REVIEW-06-08 M5) at the start of the
+    capped_end_g: Decimal = None     # day's feeding and now
+    outside_feedings: list = field(default_factory=list)   # the ids of its feedings fed outside the table (8-G1)
 
     @property
     def biomass_kg(self):
@@ -198,6 +245,29 @@ class ShareDay:
     def over_kg(self):
         """Feed above the ration, not credited as growth."""
         return self.fed_kg - self.credited_kg if self.end.fcr is not None else ZERO
+
+    @property
+    def outside_said(self):
+        """The day's feed given outside the table, in words ('' when none was): what every page that shows the day's
+        feeding and its growth says (8-G1)."""
+        if not self.outside_kg:
+            return ''
+        said = _('Fed outside the table: %(kilos)s, counted as growth up to the ration at %(temperature)s, the table’s '
+                 'nearest temperature') % {'kilos': feed_kg(self.outside_kg), 'temperature': celsius(self.outside_at)}
+        if self.over_kg > 0:
+            said = f"{said}; {_('%(kilos)s not counted') % {'kilos': feed_kg(self.over_kg)}}"
+        return said
+
+    @property
+    def estimate_outside_said(self):
+        """The estimate's feeding days fed outside the table since its measured point, in words ('' when none): what every
+        page that shows the estimate says beside it (8-G1)."""
+        if not self.outside_days:
+            return ''
+        return ngettext('Fed outside the table on %(days)s feeding day: counted as growth at the table’s nearest '
+                        'temperature, no more',
+                        'Fed outside the table on %(days)s feeding days: counted as growth at the table’s nearest '
+                        'temperature, no more', self.outside_days) % {'days': self.outside_days}
 
 
 @dataclass
@@ -274,8 +344,9 @@ def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None, 
     start_g = track.grams / fish
     start = basis_of(start_g)
     result = ShareDay(None, fish, measured_g, last_weighed, start_g, start_g, track.measured_on, 0, start, start,
-                      track.grams, now=now)
-    portions, meals_counted = ZERO, 0     # the meals of the day without its fast, which the credit is capped by
+                      track.grams, now=now, capped_start_g=track.capped / fish)
+    # the day without its fast, which the credit is capped by: the estimate's, and the threshold's (REVIEW-06-08 M5)
+    credited, capped = _Credit(), _Credit()
     for feeding, part in parts:
         basis = basis_of(track.grams / fish)
         grown = grown_of(track.grams / fish) if grown_of is not None else basis
@@ -284,15 +355,20 @@ def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None, 
             if not grown.cleaner_fish:      # cleaner fish without a table of their own are not modelled: no gap
                 track.blind_days.add(day)
             continue
-        credit = part
-        if grown.has_ration:
-            ration, meals = grown.ration_kg(track.grams / 1000), grown.meals
-            planned = portions + max(0, meals - meals_counted) * ration / meals
-            # Q4: never growth above the ration, where the ration caps it (measured or a profile's temperature)
-            credit = min(part, max(ZERO, planned - result.credited_kg)) if grown.caps_growth else part
-            taken = min(feeding.meals or 1, max(0, meals - meals_counted))
-            portions += taken * ration / meals
-            meals_counted += taken
+        given = feeding.meals or 1
+        # Q4: never growth above the ration where it caps it (a measured or a profile's temperature), and outside the
+        # table never above the nearest column's (8-G1): Basis.credit_sfr_pct
+        credit = credited.take(part, given, grown.credit_sfr_pct, track.grams / 1000, grown.meals)
+        if grown.fed_outside_table:
+            result.outside_kg += part
+            result.outside_at = grown.nearest.temperature_c
+            result.outside_feedings.append(feeding.id)
+            track.outside_days.add(day)
+        # the threshold's estimate, read at its own weight, never above the day's ration at any temperature
+        held = grown if track.capped == track.grams else (grown_of or basis_of)(track.capped / fish)
+        if held.fcr is not None:
+            held_credit = capped.take(part, given, held.threshold_sfr_pct, track.capped / 1000, held.meals)
+            track.capped += growth.step(held_credit * 1000, held.fcr, held.uneaten_pct).growth
         if basis.has_ration:              # the board's meals and portions: the day as asked, a fast's share included
             ration, meals = basis.ration_kg(track.grams / 1000), basis.meals
             taken = min(feeding.meals or 1, max(0, meals - result.meals))
@@ -307,8 +383,10 @@ def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None, 
     result.grams = track.grams
     result.fed_since_kg = track.feed_kg
     result.end_g = track.grams / fish
+    result.capped_end_g = track.capped / fish
     result.end = basis_of(result.end_g)
     result.blind_days = len(track.blind_days)
+    result.outside_days = len(track.outside_days)
     return result
 
 
@@ -327,6 +405,7 @@ class Projector:
         self.estimates = {}       # (unit id, batch id) -> (estimated average, Track) before a weighing
         self.days = {}            # (unit id, day) -> UnitDay
         self.corrections = {}     # (unit id, batch id) -> [Correction]
+        self.outside = set()      # the ids of the feedings credited at the table's nearest column (8-G1)
         self.cleaner = set()      # the batches of a cleaner-fish species seen
 
     # ---- the stock lines --------------------------------------------------------------------------
@@ -343,21 +422,24 @@ class Projector:
         elif k < 0:
             before = share.count - k
             if line.avg_weight_g is not None:
-                out = -k * line.avg_weight_g           # graded fish leave at their measured weight
+                out = held = -k * line.avg_weight_g    # graded fish leave at their measured weight
             elif not share.count:
-                out = track.grams                      # the last fish take the whole estimate
+                out, held = track.grams, track.capped  # the last fish take the whole estimate
             else:
                 out = track.grams * -k / before        # at the estimate's own average
+                held = track.capped * -k / before
             if line.kind == MovementKind.TRANSFER_OUT:
-                self.moved[(line.op.id, line.pair)] = track.part(out, Decimal(-k) / before)
+                self.moved[(line.op.id, line.pair)] = track.part(out, Decimal(-k) / before, held)
             track.grams = track.grams - out if share.count else ZERO
+            track.capped = track.capped - held if share.count else ZERO
         else:
             if line.kind == MovementKind.TRANSFER_IN and line.op.kind != OperationKind.GRADING:
                 incoming = self.moved[(line.op.id, line.pair)]
             elif line.kind in (MovementKind.INPUT, MovementKind.TRANSFER_IN):
                 incoming = Track(grams, line.op.date)  # stocked or graded fish: as measured
             else:
-                incoming = track.part(track.grams * k / (share.count - k), Decimal(0))
+                incoming = track.part(track.grams * k / (share.count - k), Decimal(0),
+                                      track.capped * k / (share.count - k))
             if track is None or share.count == k:
                 self.tracks[key] = incoming            # the batch had no fish here
             else:
@@ -404,6 +486,8 @@ class Projector:
                              (lambda weight, batch_id=batch_id: self.policy.basis(unit_id, batch_id, day, weight, beside,
                                                                                   fasts=False)) if fasted else None)
             share_day.batch_id = batch_id
+            share_day.as_stocked = share.as_stocked
+            self.outside.update(share_day.outside_feedings)
             found.append(share_day)
         if asked:
             self.days[(unit_id, day)] = UnitDay(unit_id, day, found, ordered, frozenset(self.cleaner))

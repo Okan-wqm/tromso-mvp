@@ -130,6 +130,8 @@ STALE = _('stale')
 SYSTEM = _('System')
 CLEAR_FILTERS = _('Clear filters')
 ABOVE_THE_USUAL_FEED_RATE_ACCEPTED = _('Above the usual feed rate, accepted')
+# A feeding given while the water was outside the feeding table (8-G1): counted as growth up to the nearest column's ration.
+FED_OUTSIDE_THE_TABLE = _('Fed outside the table: counted as growth at the table’s nearest temperature, no more')
 FASTING = _('Fasting')
 RECORD_MEAL = _('Record meal')
 RECORD_WATER_SAMPLE = _('Record water sample')

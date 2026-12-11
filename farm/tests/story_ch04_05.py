@@ -51,6 +51,7 @@ class StoreStory(FarmStory):
 
         # The next morning: 08:00 UTC on Thursday 19.11 (09:00 in Oslo, 17:00 in Tokyo).
         self.travel(datetime(2026, 11, 19, 8, 0, tzinfo=UTC))
+        self.signs_in_again()                      # the night was longer than the 8 hours a session waits (7-G9)
 
         # 4.1 Suppliers (Production › Setup › Purchasing). The organisation number is kept without its spaces; what it
         # supplies is kept in the categories' order; its own e-mail is private in the activity log (the log never holds
@@ -316,6 +317,7 @@ class StoreStory(FarmStory):
 
         # Friday 20.11, 08:00 UTC: 09:00 in Oslo, 17:00 in Tokyo; the same day on both sites' clocks.
         self.travel(datetime(2026, 11, 20, 8, 0, tzinfo=UTC))
+        self.signs_in_again()                      # a night again (7-G9)
 
         # 5.1 Storage locations (Company › Facility): a feed store and a silo on North, a store on the sea site. The silo
         # names the feeder it fills (TFD-1, a feeder of Test Hall A on North). Capacities: 5000 kg, 600 kg, 300 kg.
@@ -439,6 +441,7 @@ class StoreStory(FarmStory):
         # 5.8 At the end of the day (16:30 UTC: 17:30 in Oslo, 01:30 on 21.11 in Tokyo). A transfer dated 21.11 is today on
         # the sea site's clock and tomorrow on North's: refused.
         self.travel(datetime(2026, 11, 20, 16, 30, tzinfo=UTC))
+        self.signs_in_again()                      # eight and a half hours since the morning's last page (7-G9)
         t.assertContains(departure('transfer', sea_store, l2611, destination=str(store.pk), date='2026-11-21'),
                          'The date cannot be in the future.', status_code=422)
         # The count of the feed store, read off its dialog: the book has 1500 kg of L-2611 there; 1470 kg are found, and a

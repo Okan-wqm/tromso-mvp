@@ -944,7 +944,9 @@ the feeding as the design's "Next meal" box, `templates/monitoring/widgets/next/
 design's points, `widgets/next/_water_table.html`). Its head has the code
 large and the state as the design's chip (filled for critical, tinted for a warning), the withdrawal a chip with an
 hourglass, each reason the state's glyph in the state's tone, the figures in hairline boxes of three, the water a row a
-value (its figure in its status's tone with its glyph: octagon, triangle, clock), each sampling point of "every active
+value (its figure in its status's tone with its glyph: octagon, triangle, clock; its name never broken inside a word,
+and on a card narrower than Simple's least width, a board's compact one, where it came from on a line under it), each
+sampling point of "every active
 point" a box under its name, under "Water by sampling point", its head saying its state in a glyph and a word: the
 water's own judgement of the point, the one that makes the card's state (`cards point_state`: a stocked unit's middle
 point by `read.water_rungs`, its oxygen with no fresh value critical, a value the chemistry core refuses a warning, a

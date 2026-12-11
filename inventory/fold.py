@@ -160,7 +160,10 @@ def _stages(moves, day_counts, legacy=False):
 
 def _physical(lines, counts, legacy=False):
     """The lines alone: each bucket's segments, the counts' resets, the first shortfall, and the lowest balance of
-    each bucket on each day ({(bucket, day): (balance, the line that took it there, what was there before it)})."""
+    each bucket in each stage of each day ({(bucket, day, the count of its location that opened the stage, or None):
+    (balance, the line that took it there, what was there before it)}). Arrivals come first in a stage, so its lowest
+    balance is its last, and a stage compared with itself compares every point in time (H2-7, REVIEW-2 of
+    core-fixes-3: one lowest balance a day let an older shortfall before a count hide a new one after it)."""
     days = defaultdict(lambda: ([], []))     # day -> (arrivals and departures in the order entered, counts)
     for line in _ordered(lines):
         if line.kind in ARRIVALS or line.kind in DEPARTURES:
@@ -175,6 +178,9 @@ def _physical(lines, counts, legacy=False):
     segments = defaultdict(lambda: [_Segment()])
     resets, shortfall, lows = [], None, {}
     for day in sorted(days):
+        openers = defaultdict(list)          # location -> the order of its counts that day (each opens a stage)
+        for op in days[day][1]:
+            openers[op.location].append(op.seq)
         for stage, stage_counts in _stages(*days[day], legacy=legacy):
             for line in stage:
                 bucket = (line.location, line.lot)
@@ -182,8 +188,11 @@ def _physical(lines, counts, legacy=False):
                 balance[bucket] = before + line.quantity
                 if shortfall is None and balance[bucket] < 0:
                     shortfall = Shortfall(line, max(before, ZERO))
-                if balance[bucket] < lows.get((bucket, day), (ZERO,))[0]:
-                    lows[(bucket, day)] = (balance[bucket], line, max(before, ZERO))
+                seqs = openers[line.location]
+                opened = None if legacy else bisect_left(seqs, line.op.seq)
+                key = (bucket, day, seqs[opened - 1] if opened else None)
+                if balance[bucket] < lows.get(key, (ZERO,))[0]:
+                    lows[key] = (balance[bucket], line, max(before, ZERO))
                 segments[bucket][-1].point(day, balance[bucket])
             for op in stage_counts:
                 found = counted.get(op.id, {})
@@ -215,6 +224,7 @@ def made_short(lines, counts, before_lines, before_counts):
     if not found:
         return None
     _key, (_balance, line, available) = min(found, key=lambda item: (item[0][1], item[1][1].op.seq, item[1][1].id))
+    # the earliest day, then the earliest line: the first point in time the write took below where it was
     return Shortfall(line, available)
 
 

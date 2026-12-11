@@ -725,12 +725,13 @@ function designParts(tab: Page): Promise<string[]> {
         if (lines(figure) > 1) wrong.push(`${code}: "${(figure.textContent ?? '').trim()}" on ${lines(figure)} lines`);
       }
       for (const figure of Array.from(card.querySelectorAll<HTMLElement>('.monitor-figures > div > dd'))) {
-        // (the design's: clamp(15px, 13cqi, 20px), its cell the container)
+        // (the design's: clamp(15px, 13cqi, calc(20px * var(--k))), its cell the container, k the density)
         const cell = figure.parentElement as HTMLElement;
         const style = getComputedStyle(cell);
         const room = cell.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
         const size = Number.parseFloat(getComputedStyle(figure).fontSize);
-        const design = Math.min(20, Math.max(15, 0.13 * room));
+        const k = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--k')) || 1;
+        const design = Math.min(20 * k, Math.max(15, 0.13 * room));
         if (Math.abs(size - design) > 0.75) wrong.push(`${code}: a fish figure at ${size} px, the design's ${design.toFixed(1)} in its cell`);
       }
       const bar = card.querySelector<SVGElement>('.capacity-bar');

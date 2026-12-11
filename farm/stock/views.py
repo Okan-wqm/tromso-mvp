@@ -128,8 +128,7 @@ def production_units(request):
     units = list(Tank.objects.select_related('production_department__site', 'system'))
     units.sort(key=lambda unit: (unit.production_department.site.name if unit.production_department.site else '',
                                  unit.production_department.name, unit.code))
-    # density and capacity at the estimate now (REVIEW-06-08 M2): one walk for the list and the drawer
-    stock = feeding_read.with_estimates(read.stock_of(units))
+    stock = read.stock_of(units)
     params = _clean(_params(request), units)
     shown = [unit for unit in units if _matches(unit, stock.get(unit.pk), params)]
 
@@ -143,7 +142,10 @@ def production_units(request):
     kinds_present = {unit.kind for unit in units}
     biomass = sum((stock[unit.pk].biomass_kg for unit in shown if unit.pk in stock), start=0)
     drawer_unit = next((unit for unit in units if str(unit.pk) == params['unit']), None)
-    feeding = feeding_views.unit_figures(request.user, stock, details=[drawer_unit] if drawer_unit else ())
+    # today's ration of every unit too: its walk gives the estimate density and capacity are read at (REVIEW-06-08 M2),
+    # one walk for the list and the drawer; a person who may not read the feeding gets a walk of its own
+    feeding = feeding_views.unit_figures(request.user, stock, details=[drawer_unit] if drawer_unit else (), ration=True)
+    feeding_read.with_estimates(stock, days={pk: found.ration for pk, found in feeding.items()} if feeding else None)
     water = water_views.unit_water(request.user, shown)
     withdrawals = check.in_force_now([unit for unit in shown if unit.pk in stock])
     chips = placements.of(shown, request.user)

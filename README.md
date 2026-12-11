@@ -4547,8 +4547,11 @@ inside an unsealed and a sealed query, for such a reader.
 alarms lie on a sealed cell) holds no team place and no share: every experiment of a barred audience is hidden from
 them, for every part. The provider compares a missing id as a bound NULL, which equals no row
 (`experiments.sealing._person`), never as Django's `= None`, which compiles to `IS NULL` and matched every live share to
-a role and, through the roles' join, every share to a person; and the seal never takes such a viewer's grants from a
-Reach: it compiles its condition whole, the id read in the statement (`core.sealing._reach_of_person`). Before the fix
+a role and, through the roles' join, every share to a person; and the seal never asks the provider for such a viewer's
+Reach as for a person's: it reads the provider's own statement of the hidden work, per part, with the id a bound NULL, in
+one statement (`core.sealing._reach_of_nobody`). On a farm without confidential work that Reach hides nothing and the
+seal adds nothing to their reads (compiling the seal whole for them instead read the whole alarm history on every alarm
+pass: `alarms.tests.test_open_alarms`). Before the fix
 (REVIEW-6 F6-1) an anonymous viewer read every shared part of every experiment, and an alarm on the cell of an
 experiment with a live water share was routed as open to all (`experiments/tests/test_viewer_without_id.py`, which also
 fails on any lookup on a person in `experiments/sealing.py` that does not go through `_person` or `Viewing`). A person's

@@ -318,14 +318,8 @@ class HiddenWork(models.Expression):
 
 
 def _reach_of_person():
-    """The Reach of the person looking, or None when the condition is compiled whole: when the provider reads none, and
-    for a viewer with no id (an anonymous visitor, `as_viewer(AnonymousUser())`), whose grants the seal never takes from
-    a Reach: the statement reads them with the id a bound NULL (`Viewing('user')`), which equals no grant, so every
-    barred work is hidden from them whatever a Reach would say (REVIEW-6 F6-1)."""
+    """The Reach of the person looking, or None when the provider reads none (the condition is then compiled whole)."""
     if _provider is None or not hasattr(_provider, 'reach'):
-        return None
-    current = who()
-    if current is not None and current.user_id is None:
         return None
     return _reach()
 
@@ -361,12 +355,33 @@ def _reach():
         return SEES_ALL
     if _provider is None:
         return SEES_ALL
+    if current.who().user_id is None:
+        return memo(('reach',), _reach_of_nobody)
     if not hasattr(_provider, 'reach'):
         # The seal's own reads compile their condition whole without one (`_reach_of_person`); a reader of the Reach
         # (a cache key, the change token, the activity log's and the versions' rule) would take "nothing hidden" and
         # show everything (REVIEW-6 F6-9).
         raise NoReach('A person\'s Reach was asked of a provider that reads none.')
     return memo(('reach',), lambda: _provider.reach(current.user))
+
+
+def _reach_of_nobody():
+    """The Reach of a viewer with no id (an anonymous visitor; `as_viewer(AnonymousUser())`, as the alarm router reads
+    which alarms lie on a sealed cell): no grant and no Oversee, so per part the work hidden from them is the provider's
+    own statement of it (`hidden_work`) read with the id a bound NULL (`Viewing('user')`), which equals no grant. One
+    statement, as a person's Reach is; never the provider's Reach of a person, so the seal never takes an id-less
+    viewer's grants as matches whatever a provider would answer for one (REVIEW-6 F6-1: the provider's read every live
+    share as theirs)."""
+    seals = _registry.values()
+    parts = sorted(set(PARTS) | {seal.part for seal in seals} | {part for seal in seals for part in seal.log_parts})
+    flags = {f'_{index}': ExpressionWrapper(Q(pk__in=_provider.hidden_work(part)), output_field=models.BooleanField())
+             for index, part in enumerate(parts)}
+    hidden = {part: set() for part in parts}
+    for pk, *hides in unsealed(_provider.hidden_work(parts[0]).model).annotate(**flags).values_list('pk', *flags):
+        for part, hid in zip(parts, hides):
+            if hid:
+                hidden[part].add(str(pk))
+    return Reach(hidden={part: frozenset(ids) for part, ids in hidden.items() if ids})
 
 
 def reach_key():

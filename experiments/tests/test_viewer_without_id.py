@@ -80,9 +80,10 @@ class ManagerTests(WithoutIdCase):
                 self.assertEqual(anonymous[label] & set(pks), set())
 
     def test_the_seal_never_takes_a_reach_for_a_viewer_with_no_id(self):
-        """The core's own guarantee, whatever the provider answers: for a viewer with no id the seal is compiled whole,
-        its grants read inside the statement with the id a bound NULL, which equals no grant. A provider whose Reach
-        hides nothing from them opens no row."""
+        """The core's own guarantee, whatever the provider answers: the Reach of a viewer with no id is never the
+        provider's Reach of a person, but the provider's statement of the hidden work read with the id a bound NULL,
+        which equals no grant (core.sealing._reach_of_nobody). A provider whose Reach would hide nothing from them opens
+        no row."""
         with mock.patch.object(provider.Provider, 'reach', staticmethod(lambda user: sealing.Reach())):
             anonymous = self.rows(AnonymousUser())
         self.assertEqual(anonymous, self.rows(self.staff))

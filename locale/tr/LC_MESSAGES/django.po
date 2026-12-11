@@ -1129,16 +1129,21 @@ msgstr "%(kilos)s kg"
 #, python-format
 msgid ""
 "%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg "
-"%(unit)s holds in the book; more than %(limit)s %% a day is unusual. Tick the box below to record"
-" it anyway."
+"estimated in %(unit)s at the start of that day (the last weighing and the growth since); more "
+"than %(limit)s %% a day is unusual. Tick the box below to record it anyway."
 msgstr ""
-"%(date)s tarihinde bu yemleme dahil verilen %(kilos)s kg, %(unit)s biriminin kayıttaki "
-"%(biomass)s kg biyokütlesinin %%%(rate)s kadarı; günde %%%(limit)s üzeri olağan dışıdır. Yine de "
-"kaydetmek için aşağıdaki kutuyu işaretleyin."
+"%(date)s tarihinde bu yemleme dahil verilen %(kilos)s kg, %(unit)s biriminde o günün başında "
+"tahmin edilen %(biomass)s kg biyokütlenin (son tartım ve o zamandan beri büyüme) %%%(rate)s "
+"kadarı; günde %%%(limit)s üzeri olağan dışıdır. Yine de kaydetmek için aşağıdaki kutuyu "
+"işaretleyin."
 
 #, python-format
 msgid "%(kilos)s left"
 msgstr "%(kilos)s kaldı"
+
+#, python-format
+msgid "%(kilos)s not counted"
+msgstr "%(kilos)s sayılmadı"
 
 #, python-format
 msgid ""
@@ -1927,6 +1932,14 @@ msgid ""
 msgstr ""
 "%(unit)s biriminde salmonidler vardı ve sayım %(date)s tarihine kadar yapılmalıydı: sayın, yoksa "
 "sahanın ortalaması her kafesi kapsamaz."
+
+#, python-format
+msgid "%(unit)s holds %(species)s on %(date)s; the profile is for %(protocol_species)s."
+msgstr "%(unit)s biriminde %(date)s tarihinde %(species)s var; profil %(protocol_species)s için."
+
+#, python-format
+msgid "%(unit)s holds %(species)s on %(date)s; the protocol is for %(protocol_species)s."
+msgstr "%(unit)s biriminde %(date)s tarihinde %(species)s var; protokol %(protocol_species)s için."
 
 #, python-format
 msgid ""
@@ -4899,6 +4912,9 @@ msgstr "Parti planı"
 msgid "Batch plan · %(batch)s"
 msgstr "Parti planı · %(batch)s"
 
+msgid "Batch survival"
+msgstr "Partinin yaşama oranı"
+
 msgid "Batches"
 msgstr "Partiler"
 
@@ -7864,6 +7880,31 @@ msgid ""
 msgstr ""
 "İşlemin yapıldığı gün yemlendi (%(at)s): %(day)s öncesinde açlık yok; %(kind)s kuralı %(asked)s "
 "istiyor."
+
+#, python-format
+msgid ""
+"Fed outside the table on %(days)s feeding day: counted as growth at the table’s nearest "
+"temperature, no more"
+msgid_plural ""
+"Fed outside the table on %(days)s feeding days: counted as growth at the table’s nearest "
+"temperature, no more"
+msgstr[0] ""
+"Tablonun dışında beslendi, %(days)s yemleme günü: büyüme tablonun en yakın sıcaklığında sayıldı, "
+"fazlası değil"
+msgstr[1] ""
+"Tablonun dışında beslendi, %(days)s yemleme günü: büyüme tablonun en yakın sıcaklığında sayıldı, "
+"fazlası değil"
+
+#, python-format
+msgid ""
+"Fed outside the table: %(kilos)s, counted as growth up to the ration at %(temperature)s, the "
+"table’s nearest temperature"
+msgstr ""
+"Tablonun dışında beslendi: %(kilos)s, tablonun en yakın sıcaklığı olan %(temperature)s "
+"sıcaklığındaki rasyona kadar büyüme sayıldı"
+
+msgid "Fed outside the table: counted as growth at the table’s nearest temperature, no more"
+msgstr "Tablonun dışında beslendi: büyüme tablonun en yakın sıcaklığında sayıldı, fazlası değil"
 
 msgid "Fed to"
 msgstr "Yemlenen"
@@ -12385,6 +12426,12 @@ msgstr "Gözlem"
 msgid "Observed on"
 msgstr "Gözlem tarihi"
 
+msgid "Of the fish of the batch since it was stocked, in every unit: dead fish only"
+msgstr "Partinin stoklandığından beri tüm birimlerdeki balıkları: yalnızca ölü balıklar"
+
+msgid "Of the fish that came into this unit, since they came: dead fish only"
+msgstr "Bu birime gelen balıkların, geldiklerinden beri: yalnızca ölü balıklar"
+
 msgid "Off"
 msgstr "İzinli"
 
@@ -16076,6 +16123,9 @@ msgstr "Yüzey alanı (m²)"
 
 msgid "Survival"
 msgstr "Yaşama"
+
+msgid "Survival here"
+msgstr "Buradaki yaşama oranı"
 
 msgid "Suspected"
 msgstr "Şüpheli"
@@ -21160,6 +21210,10 @@ msgstr "besi balığı gibi"
 msgid "as stocked"
 msgstr "stoklandığı gibi"
 
+#, python-format
+msgid "as stocked %(date)s"
+msgstr "stoklamada %(date)s"
+
 msgid "assistant"
 msgstr "asistan"
 
@@ -21235,6 +21289,10 @@ msgstr "yedek"
 msgid "batch"
 msgstr "parti"
 
+#, python-format
+msgid "batch %(percent)s"
+msgstr "parti %(percent)s"
+
 msgid "batches"
 msgstr "partiler"
 
@@ -21243,6 +21301,12 @@ msgstr "sayımdan önce"
 
 msgid "biomass as stocked"
 msgstr "stoklamadaki biyokütle"
+
+#, python-format
+msgid "biomass as stocked %(days)s day ago"
+msgid_plural "biomass as stocked %(days)s days ago"
+msgstr[0] "%(days)s gün önce stoklandığı gibi biyokütle"
+msgstr[1] "%(days)s gün önce stoklandığı gibi biyokütle"
 
 #, python-format
 msgid "biomass as weighed %(days)s day ago"
@@ -22682,6 +22746,9 @@ msgstr "pH, uyarı alt sınır (NBS ölçeği)"
 msgid "part of %(code)s"
 msgstr "%(code)s parçası"
 
+msgid "part of the batch is in confidential work"
+msgstr "partinin bir kısmı gizli bir çalışmada"
+
 msgid "participant"
 msgstr "katılımcı"
 
@@ -22926,6 +22993,10 @@ msgstr "vardiyalar"
 #, python-format
 msgid "since %(date)s"
 msgstr "%(date)s tarihinden beri"
+
+#, python-format
+msgid "since the takeover on %(date)s"
+msgstr "%(date)s devrinden beri"
 
 msgid "site"
 msgstr "saha"

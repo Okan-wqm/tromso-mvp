@@ -3877,6 +3877,7 @@
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_delete_plan.py",
         "farm/tests/test_derived_fresh.py",
+        "farm/tests/test_entering_questions.py",
         "farm/tests/test_equipment.py",
         "farm/tests/test_escape_delivery.py",
         "farm/tests/test_fast_of_the_unit.py",
@@ -5352,6 +5353,7 @@
         "farm/tests/test_core_refusal.py",
         "farm/tests/test_deffeyes.py",
         "farm/tests/test_equipment.py",
+        "farm/tests/test_fed_outside_table.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeds.py",
         "farm/tests/test_harvest.py",
@@ -9205,6 +9207,7 @@
         "core/tests_data_access.py",
         "core/tests_sealing.py",
         "farm/tests/test_batch_details.py",
+        "farm/tests/test_batch_survival.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_cleaner_size_limit.py",
         "farm/tests/test_emptied_unit.py",
@@ -18178,6 +18181,7 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
+        "farm/tests/test_unit_assignment_species.py",
         "reports/tests/test_compute.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_design.py",
@@ -21534,6 +21538,7 @@
         "core/tests_workspaces.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_cleaner_size_limit.py",
+        "farm/tests/test_entering_questions.py",
         "farm/tests/test_escape_delivery.py",
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_fix_seed_size_mix.py",
@@ -24454,7 +24459,8 @@
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_plan_charts.py",
         "farm/tests/test_production_plan.py",
-        "farm/tests/test_production_plans_reads.py"
+        "farm/tests/test_production_plans_reads.py",
+        "farm/tests/test_unit_assignment_species.py"
       ]
     },
     {
@@ -24985,7 +24991,8 @@
         "core/tests_workspaces.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_production_plan.py",
-        "farm/tests/test_production_plans_reads.py"
+        "farm/tests/test_production_plans_reads.py",
+        "farm/tests/test_unit_assignment_species.py"
       ]
     },
     {

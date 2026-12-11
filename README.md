@@ -576,8 +576,10 @@ picked (accent tint and bar) and a row over its max biomass (amber, an "Over" ma
 different. A unit holding lots of one species further apart in weight than the species' size limit (stocked with the
 acknowledgement, or weighed apart since) has a warning chip by its code, on this page and on the Meal board, at the
 weights each page shows: here the measured ones with their day ("Mixed sizes: 4,217 g as stocked 10 Oct 2026 and 78.0 g
-weighed 3 Nov 2026 (limit 2×)", `UnitStock.size_mixes`), on the board its estimates ("4,602 g est."), so the chip and
-the line beside it never disagree; cleaner fish against their own species only. The filters and the open unit are in the address, so a view can be linked and the back
+weighed 3 Nov 2026 (limit 2×)", `UnitStock.size_mixes`), on the board its estimates ("4,602 g est."), the estimate a
+threshold reads (REVIEW-06-08 M5: no growth above a day's ration), so the chip and the line beside it agree wherever every
+feeding was within its ration, and after feed above a stand-in's ration the chip's weight is the lower one; cleaner fish
+against their own species only. The filters and the open unit are in the address, so a view can be linked and the back
 button works; a row is one link. Two empty states: no units at all (with a link to Setup) and no match
 (with "Clear filters"). The column chooser and sorting come next.
 For people who may read the water (see Water chemistry), the table also has **Temp. (°C)** and **O₂ (mg/L)**
@@ -1888,8 +1890,9 @@ the server's reason on its field:
   fish) is refused while a recorded feeding would be left without fish, naming it;
 - a new record takes an active feed; a record keeps its feed whatever the feed's status becomes;
 - above `FEEDING_ACK_PERCENT` (10 %) of the biomass of the target's fish estimated at the start of the day (the owner's
-  8-G2, 2026-12-06: each batch's book biomass then at its estimate over its measured average, the threshold's estimate
-  above, `read.threshold_biomass_kg`; the book does not grow between weighings, so a month after one a normal ration of
+  8-G2, 2026-12-06: each batch's estimate after the day's stock operations, a weighing that day restarting it, and
+  before its feed, times its fish: the threshold's estimate above, `read.threshold_biomass_kg`; the book does not grow
+  between weighings, so a month after one a normal ration of
   fast growers read above 10 % and the box was ticked by habit) in a day (the day's feedings of the target in
   the unit, this one included: two feedings of 6 % are 12 %, audit F-081), the person is asked to confirm,
   and the confirmation is stored on the record (a kilo typed for a gram is caught; fry may be fed more);

@@ -80,7 +80,9 @@ class WorkspaceMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        key = navigation.workspace_of(request.path)
+        # a poll's address is a fragment's (a rail badge of another panel), never the panel the person is in: it moves
+        # nothing, and writes no session (a write renews it, 7-G9: a page left open would never idle out)
+        key = None if request.headers.get(POLL) else navigation.workspace_of(request.path)
         if key and request.session.get(navigation.SESSION_KEY) != key:
             request.session[navigation.SESSION_KEY] = key
         return self.get_response(request)

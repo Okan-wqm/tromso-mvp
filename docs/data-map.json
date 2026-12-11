@@ -3389,6 +3389,7 @@
         "farm/tests/test_company_overview.py",
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_salt_added_salinity.py",
+        "farm/tests/test_site_structure.py",
         "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water_history_page.py",
         "experiments/tests/test_change_token.py",

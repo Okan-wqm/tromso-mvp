@@ -120,7 +120,8 @@ class FeedingTimedInAClockChangeTests(SimpleTestCase):
 def fast_before(day, zone, hours, kind='harvest'):
     """The Fast a plan of `kind` on `day` asks under a rule of `hours`, on a unit whose site reads `zone`."""
     unit, requirement = unit_in(zone), Requirement(None, hours, None)
-    return Fast(SimpleNamespace(unit=unit, date=day, kind=kind), requirement, start_of_fast(unit, day, requirement))
+    return Fast(SimpleNamespace(unit=unit, date=day, kind=kind, time=None), requirement,
+                start_of_fast(unit, day, requirement))
 
 
 class FirstFastingDayTests(SimpleTestCase):

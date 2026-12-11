@@ -385,7 +385,8 @@ class Fast:
     def too_long(self):
         """Whether the fast runs longer than the rule's longest (HandlingRule.max_fasting_hours): by its degree-days, or by
         the rule's own hours."""
-        maximum = self.requirement.rule.max_fasting_hours
+        rule = self.requirement.rule
+        maximum = rule.max_fasting_hours if rule is not None else None      # a requirement without its rule: none
         return maximum is not None and self.planned_hours is not None and self.planned_hours > maximum
 
     @cached_property
@@ -393,8 +394,8 @@ class Fast:
         """The feedings of the unit's production fish without a time on the fast's first day, when it starts inside it
         (REVIEW-06-08 L7): each counts from the end of that day (farm.feeding.read.fed_moment), after the start."""
         first = self.first_day
-        if first is None or self.feeds_until(first) is None:
-            return ()
+        if not isinstance(self.item, HandlingPlanItem) or first is None or self.feeds_until(first) is None:
+            return ()                   # a fast of no stored plan (a what-if) reads no feedings
         return tuple(FeedingRecord.objects.filter(unit_id=self.item.unit_id, date=first, time__isnull=True,
                                                   target=FeedTarget.PRODUCTION).order_by('created_at'))
 

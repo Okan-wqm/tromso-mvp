@@ -86,14 +86,16 @@ lot in a location below 0 on its day or later; then it writes the activity log.
   the lines alone, would take it.
 - **Transfer:** a lot from one location to another, on the same site or another, a pair of lines
   (inventory/services.py:322-330). Walked: 400 kg to the sea site; to the same location refused.
-- **Count:** one location at the end of a day; the dialog lists the lots the book has there then, each to be filled in (0
+- **Count:** one location at a time of a day; the dialog lists the lots the book has there then, each to be filled in (0
   when none is left), plus the lots found that the book did not have there (any feed, an inactive one too: inventory/forms.py:370); everything else there counts as 0; no
   approval; the variance is worked out on read against the book just before it (inventory/models.py:267-281;
   inventory/services.py:333-342; inventory/views.py:339-384; inventory/read.py:400-412). Walked: read off the dialog; L-2611
   1500 → 1470 (−30); L-2599 found, 0 → 20 (+20).
-- **A same-day operation entered after a count of its location comes after it** (5-G3, fixed on wip/core-fixes-3: the
-  count is the end of its day for what was entered before it, Q-S7's intent; each location is cut at its own counts
-  only, inventory/fold.py `_stages`). Walked, each voided again:
+- **A same-day operation that happened after a count of its location comes after it** (5-G3, fixed on
+  wip/core-fixes-3; REVIEW-2's "the truth is the time it happened": an entry on a day that has a count at one of its
+  locations is asked the time it happened, with no default, the day's counts listed, inventory/services.py `_placed`;
+  each location is cut at its own counts only, inventory/fold.py `_stages`). Walked, at 17:30, the count's minute (in
+  the order entered: after it), each voided again:
   - 10 kg delivered after the count bring the store to 1470 + 20 + 10 = 1500 kg; the count reads as it did;
   - 400 kg transferred out of the feed store after the count move what was counted: the feed store 1490 − 400 = 1090
     kg, the sea store 400 → 800 kg, and the count's L-2611 still 1500 → 1470 (−30);

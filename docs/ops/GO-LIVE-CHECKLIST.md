@@ -49,9 +49,9 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
       its day is inside the correction window:
       - where the entry happened after the count, the new reading is right: nothing to do;
       - where it happened before the count (the count already saw it), it is moved there: void it (Storage, Movements,
-        Void), then enter it as a new entry on the same day from Receive delivery or the departure's dialog, and answer
-        "Before the count" when the dialog asks which side of the count it happened on. Not from "Enter again" on the
-        voided row: an entry entered again keeps the voided one's place, which is after the count;
+        Void), then enter it again (Show voided, "Enter again", or a new entry on the same day) and give the time it
+        happened, before the count's: given no time, an entry entered again keeps the voided one's, which is after the
+        count;
       - an item whose old shortfall is past the correction window no longer stops later writes (only a write that makes
         a shortfall, or deepens one, is refused), so it is noted in the farm's record rather than repaired.
       The owner's decision on entries back-dated after a count (Q-S7) is recorded in the farm's record.

@@ -143,9 +143,11 @@ def production_units(request):
     biomass = sum((stock[unit.pk].biomass_kg for unit in shown if unit.pk in stock), start=0)
     drawer_unit = next((unit for unit in units if str(unit.pk) == params['unit']), None)
     # today's ration of every unit too: its walk gives the estimate density and capacity are read at (REVIEW-06-08 M2),
-    # one walk for the list and the drawer; a person who may not read the feeding gets a walk of its own
+    # one walk for the list and the drawer; for a person who may read the feeding only (the estimate is made from its
+    # records), as the monitoring cards: anyone else sees the book
     feeding = feeding_views.unit_figures(request.user, stock, details=[drawer_unit] if drawer_unit else (), ration=True)
-    feeding_read.with_estimates(stock, days={pk: found.ration for pk, found in feeding.items()} if feeding else None)
+    if feeding:
+        feeding_read.with_estimates(stock, days={pk: found.ration for pk, found in feeding.items()})
     water = water_views.unit_water(request.user, shown)
     withdrawals = check.in_force_now([unit for unit in shown if unit.pk in stock])
     chips = placements.of(shown, request.user)

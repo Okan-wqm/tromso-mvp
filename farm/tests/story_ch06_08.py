@@ -292,7 +292,12 @@ class FeedingStory(StoreStory):
                                   'B-2026-001 would be there that day. Void that operation first, or correct this one.',
                          status_code=422)
         cull = StockOperation.objects.get(kind='cull')
-        # the fish it brings back are asked about as any arrival: TT-02 holds 18 kg above its 15.70 again
+        # the fish it brings back are asked about as any arrival: TT-02 holds 18 kg above its 15.70 again. Unticked, the
+        # void is refused and the cull still counts; ticked, it goes.
+        asked = admin.post(reverse('farm:stock_void', args=[cull.pk]), {'reason': 'Test: the wrong unit'})
+        t.assertEqual(asked.status_code, 422)
+        t.assertTrue(asked.context['form'].errors['over_capacity_ack'][0].startswith('TT-02 would hold 18 kg on '))
+        t.assertTrue(StockOperation.objects.filter(pk=cull.pk).exists())
         _saved(t, admin.post(reverse('farm:stock_void', args=[cull.pk]), {'reason': 'Test: the wrong unit',
                                                                        'over_capacity_ack': 'on'}))
         t.assertEqual(book(tt02), {'TT-02': (300, D(18), D(60))})

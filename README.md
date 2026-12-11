@@ -3148,8 +3148,8 @@ was a server error that lost the typed delivery, G-B), an **issue** (taken out f
 (+) or left (−) which location, or was counted there. Nothing about the quantity is stored anywhere else.
 
 **Feeding never waits for the store.** The feed given is read from the feeding records of the units of a
-site (the unit's production department's site), per feed and day, and drawn on read from the site's lots,
-first expired first out (lots not expired that day by expiry, a lot without one last, then the day it first
+site (the unit's production department's site), each record at its time, and drawn on read from the site's
+lots, first expired first out (lots not expired that day by expiry, a lot without one last, then the day it first
 arrived, its number, the location's code; then expired lots, which the overview reports). What the book
 cannot cover is **feeding beyond the book**, per site and day: shown on the overview and the item's page,
 never refused, and never filled by a later delivery (owner decision Q-S1): it is fixed by recording the
@@ -3158,12 +3158,12 @@ site (F-212), so every feeding draws on a store; a unit left without a site befo
 `check_stock` names it.
 
 **The fold** (`inventory/fold.py`, pure; `inventory/read.py` loads it), per item over every location of every
-site, day by day: arrivals, departures, the feeding's draw, counts. The lines are facts and the feeding is an
+site, day by day, each day in the order things happened: arrivals, departures, the feeding's draw, counts. The lines are facts and the feeding is an
 estimate of which lots were fed (a record names no lot), so a departure is checked against the book of the
 lines alone (it may never take a lot in a location below 0, on its day or later), and the feeding draws only
 what no later departure of the same lot needs. A count sets every lot of its location to the quantity
 counted (0 for one it does not list) at its time; its variance is the counted quantity less the book just
-before it, feeding of that day included, **worked out on read, never stored** (owner decision Q-S7). One
+before it, the feeding given before it included, **worked out on read, never stored** (owner decision Q-S7). One
 person records a count; there is no approval step. **The truth is the time it happened** (REVIEW-2 of
 core-fixes-3): every entry and every count has the time of its day it happened (`InventoryOperation.ordered_at`,
 a minute on the clock of its first location's site), and a day is read in that order, two of one minute in the
@@ -3171,19 +3171,29 @@ order entered (`entered`, a database sequence). Each location is cut at its own 
 after a count comes after it, arrivals then departures from what it counted (5-G3, REVIEW-04-05: folded before
 the count, a transfer out entered after it was undone at its source and kept at its destination, 400 kg that did
 not exist and a variance of −30 read as +370; and a lot the count found could not be written off until the next
-day). The time is never when the entry happened to be typed (H1, REVIEW-1: corrected after a count, a delivery
-the count had seen was added on top of it), and never one answer about "the latest count" (H2-1, REVIEW-2: on a
-stock-take day with two counts among an entry's locations no answer placed it right):
+day). A time said is the truth; a correction never moves an entry in time (H1, REVIEW-1: corrected after a
+count, a delivery the count had seen was added on top of it), and a time is never one answer about "the latest
+count" (H2-1, REVIEW-2: on a stock-take day with two counts among an entry's locations no answer placed it right).
+Feeding too (R3-H2, REVIEW-3, the coordinator's call): each feeding record is drawn at its time through the same
+fold, so feed given after a mid-day count comes after it (drawn before every count of its day, the 10:00 count that
+found the true 950 read +50, and the afternoon's 50 kg stayed in the book):
 - every dialog has the time ("Time", HH:MM, on the site's clock), never offered. An entry dated a day that has a
   count at one of its locations, live or voided and not entered again yet, is asked it with no default, the day's
   counts listed: "This day has a count: WH-1 at 10:00, SI-1 at 10:30. What time did this happen?"; a count of a
   past day is asked its own ("What time was it counted?"). The service refuses either without one (`at`; the new
   look's dialog posts to the same view and service; there is no other API), and a time still to come;
-- left empty otherwise, an entry of today is placed now, and one of another day at its start: a count entered for
-  that day later has it in its book, as the book read it before 5-G3;
+- a time not given follows one rule for entries, counts and feeding (`inventory.fold.occurred`, a function of what
+  is stored): recorded on its own day, the minute it was recorded; else the start of its day (a count entered for
+  that day later has it in its book). A feeding of a count's minute recorded after the count comes after it, and
+  before it when the two were recorded at one moment. Whether a person said the time is stored
+  (`InventoryOperation.time_given`): the time question, the count dialog and the ledger say "time not given" for a
+  time the rule placed (R3-M1, REVIEW-3). A feeding record's time is "the time of the feeding, or of its last
+  meal", so a record of several meals is drawn whole at its last;
 - a voided entry entered again (Movements, Show voided, "Enter again"; `replaces`) keeps the voided one's time on
-  the same day at the same locations, a count's too: a correction never moves an entry in time (the corrected
-  delivery reads 1570 and −30, the corrected issue 400). Dated another day or at other locations it is a new entry
+  the same day at the same locations, its order of entry too (and the same time said again keeps both), a count's
+  too: a correction never moves an entry in time, also against a count of its minute (the corrected delivery reads
+  1570 and −30, the corrected issue 400; R3-H1, REVIEW-3: a new order of entry put a correction at a count's minute
+  on the count's other side, 300 for 400). Dated another day or at other locations it is a new entry
   and asked like one (H2-2: kept, an issue moved to the day after a count stayed before it, 1500 for 1400). What is
   entered while a count is voided is asked its time, so the count entered again in its place, at its own time,
   stays before what came after it (H2-3: not 1670);
@@ -3191,17 +3201,26 @@ stock-take day with two counts among an entry's locations no answer placed it ri
   one of its locations, and lists a day in the order it happened. The time is in the activity log ("Happened at"),
   with the entry replaced. The count dialog asks its time too (now on today) and shows the book at that time, before
   what happened later that day, which it lists with the times as information, so the counter sees what lands after
-  the count (the coordinator on REVIEW-2: `read.book_at` folds a count not written, `read.placed_after`).
+  the count (the coordinator on REVIEW-2: `read.book_at` folds a count not written, `read.placed_after`); a count
+  entered again is previewed at its own place, its order of entry included.
+- an operation entered before inventory 0003 is placed by the same rule from when it was typed (`place_existing`):
+  typed on its own day, that minute; typed on a later day, the start of its day, in the order typed; its time not
+  given. So a count typed the next morning is now read at the start of its day, before that day's entries, where
+  main read every count at the end of its day: an issue typed that day at 10:00 now comes after it (main 400 and
+  0, now 300 and −100). `check_inventory` names every such row (`integrity.placement_changes`), before the
+  balances, for a person to correct (void the count and enter it again with its time).
 A write is refused only for a shortfall it makes or deepens (`inventory.fold.made_short`), at any point in time
-after it: each stage of a day (between two counts of a location) is compared on its own (H2-7, REVIEW-2: one
-lowest balance a day let an older shortfall before a count hide a new one after it). A past one, older than the
+after it: every departure is judged on its own balance before and after the write (H2-7, REVIEW-2: one lowest
+balance a day let an older shortfall before a count hide a new one after it; R3-L1, REVIEW-3: a stage's lowest
+balance, re-keyed when a count was added or voided, took a void that left an issue short). A past one, older than the
 correction window and no longer voidable, stops no later write of its item (M2). `check_inventory` names first
 what the whole book reads otherwise than before 5-G3 (`integrity.reading_changes`: the old reading, a day's moves
 then its counts, beside the new, each over its feeding): every location's balance, every count's variance and
 every site's feeding beyond the book (H2-4, REVIEW-2: the lines alone missed a feeding drawn from another lot and
 the variances). It reads only the operations entered before the store began to read a day in the order things
-happened (when inventory 0003 was applied; `--as-of` names another moment), so a correct entry made since is never
-listed; for a person to read before go-live (docs/ops/GO-LIVE-CHECKLIST.md).
+happened (when inventory 0003 was applied; `--as-of` names another moment, today at the latest), and the feeding
+recorded before it, so a correct entry made since is never listed and a later feeding never turns a line into
+another (R3-L3, REVIEW-3); for a person to read before go-live (docs/ops/GO-LIVE-CHECKLIST.md).
 
 **One write path** (`inventory/services.py`, `_commit`): it locks the items, then the locations, each in
 primary-key order (a feeding takes no lock), then a voided operation it is entered again in place of (a void

@@ -44,8 +44,10 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 - [ ] The records add up on this release, after any data was brought in: `dc exec jobs python manage.py check_stock`
       and `dc exec jobs python manage.py check_inventory` ("The store adds up."). The store's book reads a day in the
       order things happened (5-G3, core-fixes-3): an operation written before this release, dated a count's day and
-      typed after the count, now comes after it. `check_inventory` first lists what the operations entered before
-      this release read otherwise than before: a location's balance ("500 kg read before, 300 kg now"), a count's
+      typed after the count, now comes after it, and one typed on a later day than its own (a count typed the next
+      morning) is placed at the start of its day, its time not given. `check_inventory` first names every such row
+      placed on the other side of a count than before ("now after the count of WH-1 at 00:00 (time not given)"),
+      then lists what the operations entered before this release read otherwise than before: a location's balance ("500 kg read before, 300 kg now"), a count's
       variance ("a variance of +400 kg read before, 0 kg now") and a site's feeding beyond the book, the feeding drawn
       included. Entries made after the release are never listed (`--as-of <moment>` reads the operations entered
       before another moment). Each is read by a person while its day is inside the correction window:

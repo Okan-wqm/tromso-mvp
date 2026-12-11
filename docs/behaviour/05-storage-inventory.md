@@ -92,6 +92,9 @@ lot in a location below 0 on its day or later; then it writes the activity log.
   approval; the variance is worked out on read against the book just before it (inventory/models.py:267-281;
   inventory/services.py:333-342; inventory/views.py:339-384; inventory/read.py:400-412). Walked: read off the dialog; L-2611
   1500 → 1470 (−30); L-2599 found, 0 → 20 (+20).
+- **Feeding is drawn at its time** (R3-H2 of REVIEW-3, the coordinator's call): a feeding after a mid-day count of
+  its site's store is drawn from what was counted, one with no time by the rule of any entry (inventory/fold.py
+  `occurred`).
 - **A same-day operation that happened after a count of its location comes after it** (5-G3, fixed on
   wip/core-fixes-3; REVIEW-2's "the truth is the time it happened": an entry on a day that has a count at one of its
   locations is asked the time it happened, with no default, the day's counts listed, inventory/services.py `_placed`;

@@ -288,7 +288,7 @@ def _lineage_units(unit_ids):
     hidden = set(unit_ids) - seen
     if hidden:
         with sealing.system('the feeding walk: the clock and site of a lineage unit hidden today'):
-            units.update(Tank.all_objects.select_related('production_department__site').in_bulk(hidden))
+            units = {**units, **Tank.all_objects.select_related('production_department__site').in_bulk(hidden)}
     return units, seen
 
 

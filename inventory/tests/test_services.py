@@ -556,3 +556,36 @@ class ShortfallEveryPointTests(StoreTestCase):
         services.issue(self.user, location=self.store, lot=lot, day=self.day(1), quantity=D(1000), reason='samples',
                        at=time(11, 0))
         self.assertEqual(self.on_hand(self.store), 0)
+
+
+class StoreLockOrderTests(StoreTestCase):
+    """H2-10 (REVIEW-2 of core-fixes-3): a void and an entry entered again in the voided one's place lock in one order,
+    the items, then the locations, then the operation: a second Void from a stale page racing the Enter again waits
+    for it instead of a deadlock Postgres breaks."""
+
+    def locks(self, call):
+        import re
+
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as seen:
+            call()
+        order = []
+        for query in seen.captured_queries:
+            if ' FOR UPDATE' in query['sql'] or ' FOR NO KEY UPDATE' in query['sql']:
+                table = re.search(r'FROM "(\w+)"', query['sql']).group(1)
+                if table not in order:
+                    order.append(table)
+        return order
+
+    def test_a_void_and_an_entry_entered_again_lock_the_operation_after_the_items_and_the_locations(self):
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        issued = services.issue(self.user, location=self.store, lot=lot, day=self.day(1), quantity=D(10),
+                                reason='samples')
+        voiding = self.locks(lambda: services.void(self.user, issued, 'Typed on the wrong lot'))
+        again = self.locks(lambda: services.issue(self.user, location=self.store, lot=lot, day=self.day(1),
+                                                  quantity=D(10), reason='samples', replaces=issued))
+        for name, order in (('void', voiding), ('enter again', again)):
+            with self.subTest(name):
+                self.assertLess(order.index('inventory_items'), order.index('inventory_operations'), order)
+                self.assertLess(order.index('storage_locations'), order.index('inventory_operations'), order)

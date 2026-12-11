@@ -447,17 +447,20 @@ def count(user, *, location, day, lines, found=(), notes='', token=None, at=None
 def void(user, operation, reason):
     """The undo: the operation stops counting, with its reason, within the backdating window of its sites.
     Refused when a later departure needs its stock (the message names it); a lot left without live lines
-    is voided with it."""
+    is voided with it. It locks as `_commit` does, the items, then the locations, then the operation (an entry
+    entered again in its place locks it last too: H2-10, REVIEW-2 of core-fixes-3, a second Void from a stale page
+    racing its Enter again was a deadlock); its lines, which never change, say which."""
     access.require(user, VOID)
     with transaction.atomic():
-        operation = InventoryOperation.all_objects.select_for_update(of=('self',)).get(pk=operation.pk)
-        lines = list(operation.lines.select_related('location__site', 'lot__item__feed'))
+        lines = list(InventoryLine.objects.filter(operation=operation.pk).select_related('location__site',
+                                                                                          'lot__item__feed'))
+        counted = InventoryOperation.all_objects.filter(pk=operation.pk).values_list('location_id', flat=True).first()
         item_ids = {line.lot.item_id for line in lines}
-        if operation.location_id:
-            item_ids |= set(_items_at(operation.location_id))
+        if counted:
+            item_ids |= set(_items_at(counted))
         locked(InventoryItem, item_ids)
-        places = locked(StorageLocation, {line.location_id for line in lines} | (
-            {operation.location_id} if operation.location_id else set()))
+        places = locked(StorageLocation, {line.location_id for line in lines} | ({counted} if counted else set()))
+        operation = InventoryOperation.all_objects.select_for_update(of=('self',)).get(pk=operation.pk)
         voided(user, operation, reason, [place.site for place in places.values()], label(operation, lines),
                check=lambda: _check_timeline(item_ids, removed_op_id=operation.pk))
         for lot in {line.lot for line in lines}:

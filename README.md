@@ -3190,7 +3190,8 @@ reading, a day's moves then its counts, beside the new), for a person to read be
 (docs/ops/GO-LIVE-CHECKLIST.md).
 
 **One write path** (`inventory/services.py`, `_commit`): it locks the items, then the locations, each in
-primary-key order (a feeding takes no lock), refuses a form sent twice (its token), checks the date on the
+primary-key order (a feeding takes no lock), then a voided operation it is entered again in place of (a void
+locks in the same order, its operation last: H2-10, REVIEW-2), refuses a form sent twice (its token), checks the date on the
 clock of every site it touches (`farm.stock.dates.check_site_date`: the farm's today at the latest, at most
 the correction window back), live locations, arrivals into active locations only, a live supplier that
 supplies the item's category (feed), lot number and expiry where the category needs them, then writes the

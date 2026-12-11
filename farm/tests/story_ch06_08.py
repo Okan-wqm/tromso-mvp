@@ -393,5 +393,20 @@ class FeedingStory(StoreStory):
         response, _row, share = board(tt02)
         t.assertEqual(share.ration_kg, D('0.144'))
         t.assertContains(response, 'Feed until 12:00')
+        # Record meal on TT-02 fills in the next meal, 0.144 ÷ 4 meals = 0.036 kg, timed now (08:00 on North's clock). The
+        # fast is counted from the last meal, so a feeding of this day without its time is refused and nothing is kept;
+        # timed 08:00, before the 12:00 start, it is taken.
+        _response, row, _share = board(tt02)
+        page = admin.get(row['record_url'])
+        t.assertEqual((page.context['form'].initial['amount_kg'], page.context['form'].initial['time'].isoformat()),
+                      (D('0.036'), '08:00:00'))
+        untimed = admin.post(row['record_url'], {**_sent(page, 'amount_kg'), 'time': ''})
+        t.assertEqual(untimed.status_code, 422)
+        t.assertEqual(untimed.context['form'].errors['time'],
+                      ['Record the time of the last meal: feeding must stop at 12:00.'])
+        t.assertFalse(FeedingRecord.objects.filter(unit=tt02).exists())
+        _saved(t, admin.post(row['record_url'], _sent(page, 'amount_kg')))
+        t.assertEqual([(fed.amount_kg, fed.time.isoformat()) for fed in FeedingRecord.objects.filter(unit=tt02)],
+                      [(D('0.036'), '08:00:00')])
 
         f.update(feeding=record)

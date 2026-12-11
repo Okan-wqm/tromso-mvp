@@ -80,3 +80,17 @@ class PagesTests(FeedingTestCase):
         self.assertContains(drawer, f'weighed {services.shown_date(self.day(3))}')
         self.assertContains(drawer, 'biomass as weighed 3 days ago')
         self.assertNotContains(drawer, 'as stocked')
+
+
+class SizeLotsTests(SimpleTestCase):
+    def test_a_lot_read_from_the_share_says_how_it_was_measured(self):
+        """The size check's fallback lot (sizes.Lots._reconciled, when the lots kept do not add up to the share) reads the
+        share's last measured day: a stocking's mean weight is a stocked lot, never a weighed one (7-G3)."""
+        from ..stock.fold import Share
+        from ..stock.sizes import STOCKED, WEIGHED, Lots
+        stocked = Share(count=10, grams=D(500), since=date(2026, 1, 1), last_weighed=date(2026, 1, 1), as_stocked=True)
+        lot, = Lots._reconciled([], stocked, op(1, 'input', 1))
+        self.assertEqual((lot.measured_on, lot.how), (date(2026, 1, 1), STOCKED))
+        weighed = Share(count=10, grams=D(600), since=date(2026, 1, 1), last_weighed=date(2026, 1, 5))
+        lot, = Lots._reconciled([], weighed, op(2, 'weighing', 5))
+        self.assertEqual((lot.measured_on, lot.how), (date(2026, 1, 5), WEIGHED))

@@ -81,6 +81,22 @@ class SessionTimeTests(TestCase):
         self.assertEqual(self.expires(), self.start + timedelta(minutes=10 + IDLE))
         self.assertSignedOut(self.get(10 + IDLE + 1, strip, poll=True), strip)
 
+    def test_a_poll_never_moves_the_panel(self):
+        """A poll's address is a fragment's, never the panel the person is in (core.middleware.WorkspaceMiddleware): a
+        page of the Company panel polling the Messages badge of the Production panel keeps the panel, and the session is
+        not written (a write would renew it: the page would never idle out)."""
+        from core import navigation
+        self.user.is_superuser = True
+        self.user.save()
+        self.sign_in()
+        company, badge = reverse('core:user_list'), reverse('messaging:unread')
+        self.assertEqual((navigation.workspace_of(company), navigation.workspace_of(badge)), ('company', 'production'))
+        self.assertEqual(self.get(10, company).status_code, 200)
+        first = self.expires()
+        self.get(20, badge, poll=True)
+        self.assertEqual(self.client.session[navigation.SESSION_KEY], 'company')
+        self.assertEqual(self.expires(), first)
+
     def test_a_renewal_is_written_at_most_every_few_minutes(self):
         every = settings.SESSION_RENEW_SECONDS // 60
         self.sign_in()

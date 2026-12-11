@@ -46,6 +46,17 @@ class EstimatedBiomassTests(ProtocolTestCase):
         share = estimate.production[0]
         self.assertEqual((share.capped_start_g, share.capped_end_g), (share.start_g, share.end_g))
 
+    def test_on_a_weighing_day_the_estimate_is_the_weighings(self):
+        # weighed yesterday before the day's feeding at 65 g: 650 kg (the book at the start of the day said 500 kg, the
+        # estimate 590 kg): 64 kg is 9.8 % of it, 66 kg 10.2 %
+        stock_services.record_weighing(self.user, unit=self.t1, batch=self.batch, day=self.day(1), avg_weight_g=Decimal(65))
+        try:
+            self.assertFalse(self.record(kilos='64').high_rate_ack)
+        except ValidationError as error:
+            self.fail(f'64 kg of the 650 kg weighed that day was asked about: {error}')
+        errors = self.refused(self.record, kilos='2.1', days_ago=1)            # 66.1 kg that day
+        self.assertIn('is 10.2 % of the 650.0 kg estimated in T-01', errors['high_rate_ack'][0])
+
     def test_the_days_total_counts_against_the_estimate_and_the_dialog_asks_with_it(self):
         self.record(kilos='30')                                     # 30 kg of 590 kg
         response = self.client.post(self.url(), self.data(amount_kg='30'), headers={'X-Modal': '1'})

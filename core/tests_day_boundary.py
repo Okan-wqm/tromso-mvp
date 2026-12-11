@@ -5,10 +5,10 @@ of those five, or a neighbour found by the same sweep (README, Tests). The origi
 from core.testing import at_bad_hours
 from farm.tests import test_feeding, test_health, test_size_mix
 from hr.tests import test_attendance
-from monitoring.tests import test_pages
 
+
+# (test_pages.WallTests left: since 7-G9 the wall's session counts no day of its own; its tests hold their own clock.)
 at_bad_hours(globals(),
-             test_pages.WallTests,
              test_size_mix.CleanerFishAreAnotherSpeciesTests,
              test_health.WithdrawalTests,
              test_feeding.FiguresTests,

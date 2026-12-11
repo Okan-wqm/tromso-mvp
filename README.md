@@ -4599,7 +4599,9 @@ the growth plan and its CSV (`plan`), a weighing dialog's estimate and the size-
 person it credits every feeding they may read in every unit of the lineage, a tank in a cell of work hidden from them
 today included: its feedings dated before the cell are open to everyone, so fish grown there and moved out carry that
 growth for everyone, as the system reads it. Such a tank's row is read as the system for the clock and the site its
-ration's days are read on (`_lineage_units`, a named system read), and its days are never kept, so it is named nowhere.
+ration's days are read on (`_lineage_units`, a named system read), and its days are never kept, so it is named nowhere;
+the last feeding of fish moved out of it (`last_fed_of`: Production units, the drawer, Production plans, the handling
+check) is read on its clock the same way and names it "a restricted unit".
 Before the hotfix the walk asked that tank's ration with the tank missing among the units the person sees, and
 Production plans failed (a 500) for everyone outside the work (REVIEW-6 F6-3); leaving the tank out instead gave those
 fish a stale estimate with no growth, said nowhere (sealing-hotfix REVIEW-1 H-1). `experiments/tests/test_hidden_lineage.py`

@@ -211,7 +211,7 @@ class SealedStateTests(PartialShareCase):
         for holder in self.holders:
             for look in ('', 'next'):
                 with self.subTest(holder=holder.username, look=look):
-                    response = page(self, holder, 'monitoring:monitor', look=look)
+                    response = page(self, holder, 'monitoring:monitor', look=look, full='1')
                     cards = {row['card'].unit.pk: row['card'] for row in response.context['rows']}
                     self.assertIn(self.tank.pk, cards)
                     self.assertIsNone(cards[self.tank.pk].stock)
@@ -238,7 +238,7 @@ class SealedWriteTests(PartialShareCase):
 
     def test_every_write_into_the_tank_is_refused(self):
         before_cell = self.today - timedelta(days=world.BEGAN + 1)
-        stocking = self.early.movements.get().operation
+        stocking = self.early.movements.get(count_delta=300).operation
         writes = {
             'mortality in the cell': lambda: stock_services.record_mortality(
                 self.recorder, unit=self.tank, batch=self.early, day=self.today - timedelta(days=1), count=1,

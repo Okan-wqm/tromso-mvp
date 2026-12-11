@@ -153,3 +153,20 @@ class EstimateTests(TestCase):
                 text = world.page_text(self.page(self.researcher, route))
                 self.assertIn(self.open.code, text)
                 self.assertNotIn(world.CANARY, text)
+
+    def test_a_last_feeding_in_the_hidden_tank_names_a_restricted_unit(self):
+        """The fish's last meal was in the tank hidden today (the open tank's own feeding voided): the drawer says when,
+        and names that tank as a restricted unit to someone outside X (by its code to the lead). The last feeding read
+        the tank among the units the person sees: a KeyError, a 500 on Production units and Production plans."""
+        from farm.feeding.services import void_feeding
+        void_feeding(self.boss, FeedingRecord.objects.get(unit=self.open), 'a test: the open tank fed nothing')
+
+        def drawer(user):
+            client = Client()
+            client.force_login(user)
+            response = client.get(reverse('farm:production_units'), {'unit': str(self.open.pk)})
+            self.assertEqual(response.status_code, 200)
+            return response
+        self.assertEqual(drawer(self.researcher).context['feeding'].last_fed_in.code, 'a restricted unit')
+        self.assertEqual(drawer(self.lead).context['feeding'].last_fed_in.code, self.hidden.code)
+        self.assertEqual(self.page(self.researcher, 'farm:productionplan_list').status_code, 200)

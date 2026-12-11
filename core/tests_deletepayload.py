@@ -50,3 +50,20 @@ class DeletePayloadTests(TestCase):
                 with translation.override(language):
                     old, payload, head = self.said(self.site)
                     self.assertEqual(unsaid(old, payload, ignore=head), [])
+
+
+class OneSentenceTests(TestCase):
+    """REVIEW-2 of core-fixes-3 (NIT): a hidden holder (`held`) and a reach into hidden records (`_hide`) both say
+    "It reaches records you may not see"; the plan says a sentence once."""
+
+    def test_a_blocker_said_twice_is_said_once(self):
+        from unittest import mock
+
+        from . import softdelete
+        site = Site.objects.create(name='Bergen', code='BG')
+
+        def collect(obj, plan, seen):
+            plan.blockers.extend([softdelete.reaches_hidden(), 'The other blocker.', softdelete.reaches_hidden()])
+        with mock.patch.object(softdelete, '_collect', collect):
+            self.assertEqual(plan_delete(site).blockers, [softdelete.reaches_hidden(), 'The other blocker.'])
+

@@ -1,9 +1,74 @@
+from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import logout
 from django.core.exceptions import PermissionDenied
 from django.db import OperationalError
+from django.urls import Resolver404, resolve
+from django.utils import timezone
 from django.utils.translation import gettext
 
 from . import navigation, platform
+
+# The session's own clock (7-G9), in seconds since the epoch (a session is JSON): when its person signed in, and when it
+# was last renewed by use.
+SIGNED_IN, USED = 'session_signed_in', 'session_used'
+POLL = 'X-Poll'                 # the header frontend/poll.ts sends with a poll: no use of the session
+
+
+def signed_in(sender, request, user, **kwargs):
+    """A sign-in (django.contrib.auth.signals.user_logged_in): the session's maximum counts from now, and it is in use."""
+    request.session[SIGNED_IN] = request.session[USED] = timezone.now().timestamp()
+
+
+def polls_are_use(predicate):
+    """Marks a view whose polls are use of the session when `predicate(request)` holds: a monitoring wall's (the owner,
+    2026-11-04: a wall must not sign itself out; it stays up until SESSION_MAX_DAYS)."""
+    def mark(view):
+        view.polls_are_use = predicate
+        return view
+    return mark
+
+
+class SessionTimeMiddleware:
+    """How long a session lasts (7-G9, 0-G8; README › Sign-in and sessions): it ends SESSION_IDLE_MINUTES after its last
+    use (Django's own expiry, SESSION_COOKIE_AGE from the session's last save) and, whatever the use, SESSION_MAX_DAYS
+    after its sign-in (signed out here, so the sign-in page follows with the address asked for). Use renews it: a page,
+    a form sent, a person's own click on a polled part; a poll (X-Poll) is no use, so a page left open idles out, except a
+    view's whose polls are use (`polls_are_use`: a wall). The renewal is a session write at most every
+    SESSION_RENEW_SECONDS (a changed session is saved with a new expiry), never one per request
+    (SESSION_SAVE_EVERY_REQUEST stays off). A session from before these rules counts its maximum from its next request.
+    After AuthenticationMiddleware, before anything reads the person (core.sealing) or asks for a signed-in one."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = getattr(request, 'user', None)
+        if user is not None and user.is_authenticated:
+            self.keep(request)
+        return self.get_response(request)
+
+    def keep(self, request):
+        session, now = request.session, timezone.now().timestamp()
+        started = session.get(SIGNED_IN)
+        if started is None:
+            session[SIGNED_IN] = started = now
+        if now - started > settings.SESSION_MAX_DAYS * 24 * 60 * 60:
+            logout(request)
+            return
+        if request.headers.get(POLL) and not self.polls_are_use(request):
+            return
+        if now - session.get(USED, 0) >= settings.SESSION_RENEW_SECONDS:
+            session[USED] = now
+
+    @staticmethod
+    def polls_are_use(request):
+        try:
+            view = resolve(request.path_info).func
+        except Resolver404:
+            return False
+        predicate = getattr(view, 'polls_are_use', None)
+        return bool(predicate and predicate(request))
 
 
 class WorkspaceMiddleware:

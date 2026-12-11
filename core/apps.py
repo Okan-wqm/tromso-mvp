@@ -11,6 +11,11 @@ class CoreConfig(AppConfig):
         from . import checks, dates  # noqa: F401  checks registers the system checks
         from .language import end_request_language
         request_finished.connect(end_request_language, dispatch_uid='core.language.end_request_language')
+        # A sign-in starts the session's own clock (7-G9: core.middleware.SessionTimeMiddleware).
+        from django.contrib.auth.signals import user_logged_in
+
+        from .middleware import signed_in
+        user_logged_in.connect(signed_in, dispatch_uid='core.middleware.signed_in')
         # Every form's date and moment, a model form's too: the shared box typed dd.mm.yyyy [HH:MM] (owner rule), never the
         # browser's own; the shape said in an error, one window of dates, a moment's time required (core/dates.py).
         dates.install()

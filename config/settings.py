@@ -103,6 +103,8 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # A session ends after SESSION_IDLE_MINUTES without use and SESSION_MAX_DAYS after its sign-in (7-G9); use renews it.
+    'core.middleware.SessionTimeMiddleware',
     # Who is looking: every read of a confidential cell is narrowed for the signed-in person (core.sealing).
     'core.sealing.SealingMiddleware',
     # A signed-in person's saved language wins over the cookie.
@@ -402,6 +404,19 @@ if not CSRF_TRUSTED_ORIGINS and _production and PUBLIC_BASE_URL:
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'login'
+
+# How long a session lasts (behaviour catalogue 7-G9 and 0-G8; REVIEW-06-08 M4, the coordinator's call; README › Sign-in
+# and sessions; the go-live checklist asks the owner to confirm both): it ends SESSION_IDLE_MINUTES after its last use (a
+# shift: a person who works all day stays signed in, a tablet left on the floor overnight does not), and in any case
+# SESSION_MAX_DAYS after its sign-in. Use is a page or a form sent: a poll (frontend/poll.ts, X-Poll) is not, but a
+# monitoring wall's polls are (the owner, 2026-11-04: a wall must not sign itself out before the maximum). The renewal is
+# written at most every SESSION_RENEW_SECONDS (core.middleware.SessionTimeMiddleware), not on every request.
+SESSION_IDLE_MINUTES = int(os.environ.get('SESSION_IDLE_MINUTES', str(8 * 60)))
+SESSION_MAX_DAYS = int(os.environ.get('SESSION_MAX_DAYS', '14'))
+SESSION_RENEW_SECONDS = 5 * 60
+SESSION_COOKIE_AGE = SESSION_IDLE_MINUTES * 60
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+SESSION_SAVE_EVERY_REQUEST = False
 
 # The rail menu (core.navigation).
 RAIL_MENU = 'config.navigation.WORKSPACES'

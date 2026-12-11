@@ -4557,6 +4557,17 @@ refused, `core.sealing.NoReach`, as a read with nobody looking is: it was "nothi
 change token, a cache key such as `reach_key`'s, the activity log's and the versions' rule) would have shown everything
 the seal hid (REVIEW-6 F6-9).
 
+**A share of a part never shows more of the data than an outsider sees.** A holder of an experiment's water or systems
+sees its tanks while they are in its cells, never their fish: the stock is the data part. The stock fold counts every
+line of a batch as the system (a fold over part of a batch's lines is a wrong figure), so `farm.stock.read.stock_of`,
+which every stock page reads (Production units, the overviews, Production plans, the meal board), keeps only the units
+whose data the person may read today, by the tank's own seal read for the part `data` (`data_shown`). Before it
+(REVIEW-6 §4) fish stocked into such a tank before its cell were shown to the holder with the count the system keeps,
+the cell's own deaths and harvests folded in, while an outsider reads nothing of them; fish stocked inside the cell
+were already absent, as their lines are. Such a tank now shows no fish to them whenever its fish came
+(`experiments/tests/test_partial_shares.py`). A grantee of the data or the results, the team and a holder of Oversee
+read the fish as the system keeps them.
+
 **Raw data** (owner 2026-11-24): the platform keeps the fish's welfare, collects clean data and keeps it confidential;
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
 experiment's data (its team, a grantee of the data or the results) every value recorded on its tanks on their days:

@@ -38,7 +38,7 @@ one void of the farm's daily records, a stock operation's and a feeding's.
 
 Fields the errors are reported on: 'date', 'count', 'unit', 'batch', 'species', 'provenance', 'notes',
 'avg_weight_g', 'measured_weight_kg', 'destinations', 'over_capacity_ack', 'size_mix_ack', 'handling_ack', 'facility',
-'transport', 'vessel', 'plan_item', 'health_event', 'cause', 'destination' and NON_FIELD_ERRORS.
+'transport', 'vessel', 'plan_item', 'health_event', 'cause', 'destination', 'reason' and NON_FIELD_ERRORS.
 
 A harvest, a transfer and a grading run the handling check (farm/handling/check.py) after the locks: a
 medicine withdrawal in force (a harvest only) or too short a fast is a warning, and the person goes on by acknowledging the
@@ -53,8 +53,9 @@ had when it started using the platform: the platform owner's, its batch's stocki
 window, OpeningBalance), a mortality, a cull, a weighing, a
 transfer (out of one unit into one or several: a split is a transfer into several), a grading (a
 transfer whose fish are weighed per size class, the fish that stay weighed too), a harvest, a delivery of live
-fish out of the company (with who received them, DeliveryRecord) and an escape (a count adjustment with its cause,
-EscapeRecord); each is voidable."""
+fish out of the company (with who received them, DeliveryRecord), an escape (a count adjustment with its cause,
+EscapeRecord) and a count correction (a count adjustment of the reason count_correction, fewer or more fish than the
+book with the reason the person gives: REVIEW-06-08 M3); each is voidable."""
 from bisect import bisect_right
 from dataclasses import dataclass, field
 from datetime import date
@@ -268,9 +269,11 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 record = HarvestRecord(operation=operation, **harvest)
                 record.full_clean()
                 record.save()
-            for given, model, wanted in ((escape, EscapeRecord, OperationKind.ADJUSTMENT),
-                                         (delivery, DeliveryRecord, OperationKind.DELIVERY)):
-                if (given is not None) != (kind == wanted):
+            escaped = kind == OperationKind.ADJUSTMENT and any(entry.reason == AdjustmentReason.ESCAPE
+                                                               for entry in entries)
+            for given, model, wanted in ((escape, EscapeRecord, escaped),
+                                         (delivery, DeliveryRecord, kind == OperationKind.DELIVERY)):
+                if (given is not None) != wanted:
                     raise ValueError(f'An operation of kind {kind} and its {model.__name__} go together.')
                 if given is not None:
                     record = model(operation=operation, **given)
@@ -363,6 +366,8 @@ def _check_static(kind, day, entries, batches, units, new_batch, opening=None):
     sources = {units[entry.unit.pk].production_department.site_id for entry in entries if entry.count_delta < 0}
     for entry in entries:
         unit = units[entry.unit.pk]
+        if entry.reason == AdjustmentReason.COUNT_CORRECTION:
+            continue            # fish a recount finds were in the unit all along: no arrival (its questions are asked)
         if entry.count_delta > 0 and not on_a_site(unit.production_department):
             raise ValidationError({'unit': _('%(unit)s is not on any site, so it cannot take fish: put its production '
                                              'department on a site first.') % {'unit': unit.code}})
@@ -692,7 +697,12 @@ def label(operation, lines=None):
     lines = lines if lines is not None else list(operation.movements.select_related('unit', 'batch'))
     codes = list(dict.fromkeys(line.unit.code for line in lines))
     batches = ', '.join(dict.fromkeys(line.batch.code for line in lines))
-    kind = _('Escape') if operation.escape is not None else operation.kind_label()
+    if operation.escape is not None:
+        kind = _('Escape')
+    elif any(line.reason == AdjustmentReason.COUNT_CORRECTION for line in lines):
+        kind = _('Count correction')          # a recount (REVIEW-06-08 M3): searchable as what it is
+    else:
+        kind = operation.kind_label()
     head, tail = f'{audit.english(kind)} · ', f' · {batches} · {operation.date.isoformat()}'
     units = ', '.join(codes)
     room = audit.LABEL_LENGTH - len(head) - len(tail)
@@ -1014,6 +1024,34 @@ def record_escape(user, *, unit, batch, day, count, cause, suspected=False, foun
     return _commit(user, OperationKind.ADJUSTMENT, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token, escape={
         'found_time': found_time, 'suspected': suspected, 'cause': cause.strip(),
         'health_status': health_status.strip(), 'recaptured': recaptured})
+
+
+def record_count_correction(user, *, unit, batch, day, count_delta, reason, ack=False, size_mix_ack=False,
+                            token=None, withdrawal_ack=None):
+    """A recount of `batch` in `unit` on `day` found `count_delta` fish more (above 0) or fewer (below 0) than the book
+    (REVIEW-06-08 M3): a count adjustment of the reason count_correction, with `reason`, the person's account of the
+    count (required, kept as the operation's notes). It is neither a death nor an escape: the fish leave or join the book
+    at the batch's average in the unit, the monthly biomass report counts them as its "counting error" (both ways), and no
+    escape notice starts. Fish found were in the unit all along, so its status does not stop them, but they are asked
+    about as an arrival is (above the max biomass, a size mix: `ack`, `size_mix_ack`); a recount finds fish of a batch
+    the unit holds on that day, never of one it does not."""
+    access.require(user, RECORD)
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError({'reason': _('Say why the count differs from the book: how and when the fish were '
+                                           'counted.')})
+    if not count_delta:
+        raise ValidationError({'count': _('Give the number of fish: at least 1.')})
+    entry = Entry(unit, batch, MovementKind.ADJUSTMENT, count_delta, reason=AdjustmentReason.COUNT_CORRECTION)
+    with transaction.atomic():
+        if count_delta > 0:
+            _locked_for(OperationKind.ADJUSTMENT, day, {batch.pk}, {unit.pk})
+            if not read.share_on(unit.pk, batch.pk, day).count:
+                raise ValidationError({'count': _('No fish of %(batch)s are in %(unit)s on %(date)s: a recount corrects '
+                                                  'the fish that are there.') % {
+                    'batch': batch.code, 'unit': unit.code, 'date': shown_date(day)}})
+        return _commit(user, OperationKind.ADJUSTMENT, day, [entry], notes=reason, ack=ack, size_mix_ack=size_mix_ack,
+                       token=token, withdrawal_ack=withdrawal_ack)
 
 
 def record_delivery(user, *, unit, batch, day, count, destination, destination_site_number=None,

@@ -38,7 +38,7 @@ ARGUMENTS = {'placement': 'experiments.ReplicateUnit'}
 # The record the `pk` of a route outside a tab names. A route in neither list is tried with every sealed record.
 ROUTE_RECORDS = {
     **{f'farm:stock_{kind}': 'farm.Tank' for kind in ('mortality', 'weighing', 'transfer', 'grading', 'cull', 'harvest',
-                                                      'delivery', 'escape')},
+                                                      'delivery', 'escape', 'count')},
     'farm:stock_void': 'farm.StockOperation', 'farm:stock_batch': 'farm.Batch', 'farm:feeding_record': 'farm.Tank',
     'farm:feeding_void': 'farm.FeedingRecord', 'farm:water_unit_chart': 'farm.Tank',
     'farm:water_system_chart': 'farm.System', 'farm:water_void': 'farm.WaterMeasurement',

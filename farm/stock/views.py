@@ -33,14 +33,14 @@ from core.platform import correction_window_days
 from ..feeding import read as feeding_read, views as feeding_views
 from ..health import read as health_read, views as health_views
 from ..forms.stock import (
-    BatchDetailsForm, BatchInputForm, CullForm, DeliveryForm, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
+    BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
 )
 from ..harvest import read as harvest_read, views as harvest_views
 from .. import placements
 from ..handling import check
 from ..models import Batch, HandlingPlanItem, StockMovement, StockOperation, Tank
-from ..models.stock import takes_fish
+from ..models.stock import AdjustmentReason, takes_fish
 from ..templatetags.stock import fish, number, tonnes
 from ..water import views as water_views
 from . import read, services
@@ -389,6 +389,7 @@ OPERATIONS = {
     'harvest': (HarvestForm, gettext_lazy('Harvest')),
     'delivery': (DeliveryForm, gettext_lazy('Deliver fish')),
     'escape': (EscapeForm, gettext_lazy('Record escape')),
+    'count': (CountCorrectionForm, gettext_lazy('Count correction')),
 }
 
 
@@ -411,6 +412,10 @@ def _recorded(operation):
     if operation.kind == 'delivery':
         return _('Delivery recorded: %(count)s fish of %(batch)s from %(unit)s to %(destination)s.') % {
             **params, 'destination': operation.delivery_record.destination}
+    if operation.kind == 'adjustment' and line.reason == AdjustmentReason.COUNT_CORRECTION:
+        text = (_('Count corrected: %(count)s more fish of %(batch)s in %(unit)s.') if line.count_delta > 0 else
+                _('Count corrected: %(count)s fewer fish of %(batch)s in %(unit)s.'))
+        return text % params
     if operation.kind == 'adjustment':
         return _('Escape recorded: %(count)s fish of %(batch)s from %(unit)s.') % params
     if operation.kind == 'harvest':

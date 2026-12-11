@@ -30,9 +30,10 @@ def polls_are_use(predicate):
 
 
 class SessionTimeMiddleware:
-    """How long a session lasts (7-G9, 0-G8; README › Sign-in and sessions): it ends SESSION_IDLE_MINUTES after its last
-    use (Django's own expiry, SESSION_COOKIE_AGE from the session's last save) and, whatever the use, SESSION_MAX_DAYS
-    after its sign-in (signed out here, so the sign-in page follows with the address asked for). Use renews it: a page,
+    """How long a session lasts (7-G9, 0-G8; README › Security in the pages, How long a session lasts): it ends
+    SESSION_IDLE_MINUTES after its last use (Django's own expiry, SESSION_COOKIE_AGE from the session's last save) and,
+    whatever the use, SESSION_MAX_DAYS after its sign-in (signed out here, so the sign-in page follows with the address
+    asked for). Use renews it: a page,
     a form sent, a person's own click on a polled part; a poll (X-Poll) is no use, so a page left open idles out, except a
     view's whose polls are use (`polls_are_use`: a wall). The renewal is a session write at most every
     SESSION_RENEW_SECONDS (a changed session is saved with a new expiry), never one per request

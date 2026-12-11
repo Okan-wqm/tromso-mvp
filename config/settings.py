@@ -405,8 +405,8 @@ LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'login'
 
-# How long a session lasts (behaviour catalogue 7-G9 and 0-G8; REVIEW-06-08 M4, the coordinator's call; README › Sign-in
-# and sessions; the go-live checklist asks the owner to confirm both): it ends SESSION_IDLE_MINUTES after its last use (a
+# How long a session lasts (behaviour catalogue 7-G9 and 0-G8; REVIEW-06-08 M4, the coordinator's call; README › Security
+# in the pages, How long a session lasts; the go-live checklist asks the owner to confirm both): it ends SESSION_IDLE_MINUTES after its last use (a
 # shift: a person who works all day stays signed in, a tablet left on the floor overnight does not), and in any case
 # SESSION_MAX_DAYS after its sign-in. Use is a page or a form sent: a poll (frontend/poll.ts, X-Poll) is not, but a
 # monitoring wall's polls are (the owner, 2026-11-04: a wall must not sign itself out before the maximum). The renewal is

@@ -4,7 +4,8 @@ made, so a person working every day in one panel was sent to the sign-in page ev
 was lost (the walk's grading); and renewing it on every request alone would keep a shared floor tablet signed in as its
 last person for as long as anyone used it (0-G8).
 
-Now (settings.SESSION_IDLE_MINUTES and SESSION_MAX_DAYS, from the environment; README › Sign-in and sessions):
+Now (settings.SESSION_IDLE_MINUTES and SESSION_MAX_DAYS, from the environment; README › Security in the pages, How
+long a session lasts):
 - a session ends 8 hours (a shift) after its last use: every page or form sent slides it on, renewed at most every
   SESSION_RENEW_SECONDS so a page is not a session write;
 - a poll (frontend/poll.ts sends X-Poll: the status strip, the rail's badges, a list's new rows, the monitoring cards on

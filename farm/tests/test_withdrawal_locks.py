@@ -194,6 +194,25 @@ class TakeTurnsTests(TransactionTestCase):
             self.assertIn('ORDER BY', statement)
             self.assertTrue(first)
 
+    def unseen(self, cut):
+        """The harvest first, then the move, with a part of the reach cut out: what each did, and the harvests left
+        inside a withdrawal with no acknowledgement."""
+        seen = self.answered()
+        with cut:
+            done = self.one_after_the_other(self.harvest, lambda: self.move(withdrawal_ack=seen))
+        return done, [found.operation_id for found in withdrawal.harvests_inside()]
+
+    def test_without_the_reach_the_two_writes_do_not_wait_and_the_harvest_goes_unseen(self):
+        """What the lock is for, shown by taking it away: the tests above cannot pass without `_reach`. (The move
+        still comes to wait at its very end: the acknowledgement row it stores names the harvested batch, a foreign
+        key the harvest's lock holds. By then it has read, and seen no harvest: a wait is no proof, what the later
+        write SAW is.)"""
+        done, inside = self.unseen(mock.patch.object(
+            stock_services, '_reach', lambda unit_ids, batch_ids, first: set(batch_ids)))
+        self.assertEqual((outcome(done['first']), outcome(done['second'])), ('harvest', 'transfer'))
+        self.assertEqual(inside, [done['first'].pk])                   # inside a withdrawal, and nobody was asked
+        self.assertFalse(HandlingAcknowledgement.objects.filter(operation=done['first']).exists())
+
 
 class TwoHopsTests(TakeTurnsTests):
     """The verifier's schedule (V-9): as above, and C in T-04; 200 of the B fish of T-03 went on to T-04 yesterday and
@@ -229,25 +248,6 @@ class TwoHopsTests(TakeTurnsTests):
             statement, first = self.locks(job)
             self.assertIn(self.c.pk.hex, statement.replace('-', ''))
             self.assertTrue(first)
-
-    def unseen(self, cut):
-        """The harvest first, then the move, with a part of the reach cut out: what each did, and the harvests left
-        inside a withdrawal with no acknowledgement."""
-        seen = self.answered()
-        with cut:
-            done = self.one_after_the_other(self.harvest, lambda: self.move(withdrawal_ack=seen))
-        return done, [found.operation_id for found in withdrawal.harvests_inside()]
-
-    def test_without_the_reach_the_two_writes_do_not_wait_and_the_harvest_goes_unseen(self):
-        """What the lock is for, shown by taking it away: the tests above cannot pass without `_reach`. (The move
-        still comes to wait at its very end: the acknowledgement row it stores names the harvested batch, a foreign
-        key the harvest's lock holds. By then it has read, and seen no harvest: a wait is no proof, what the later
-        write SAW is.)"""
-        done, inside = self.unseen(mock.patch.object(
-            stock_services, '_reach', lambda unit_ids, batch_ids, first: set(batch_ids)))
-        self.assertEqual((outcome(done['first']), outcome(done['second'])), ('harvest', 'transfer'))
-        self.assertEqual(inside, [done['first'].pk])                   # inside a withdrawal, and nobody was asked
-        self.assertFalse(HandlingAcknowledgement.objects.filter(operation=done['first']).exists())
 
     def test_without_the_batches_downstream_neither(self):
         done, inside = self.unseen(mock.patch.object(stock_read, 'downstream', lambda found, unit_ids, first=None: set()))

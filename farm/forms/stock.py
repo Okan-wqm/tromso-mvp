@@ -15,7 +15,7 @@ from django.utils.translation import gettext_lazy as _, ngettext, pgettext_lazy
 from core.crud import DRAFT, BoundedModelForm
 from core.widgets import DayInput
 
-from ..handling import check
+from ..handling import check, fasting
 from ..models import Batch, HandlingPlanItem, HealthEvent, SlaughterFacility, Species, Supplier, Tank
 from ..models.handling import HandlingKind
 from ..models.harvest import offered_facilities
@@ -193,7 +193,10 @@ class HandlingChecked:
                 self._handling = check.Assessment(self.handling_kind, self.unit, None, batch, notes=[
                     _('Choose the date first: the fast and the medicine withdrawal are checked for that day.')])
             else:
-                self._handling = check.assess(self.handling_kind, self.unit, day, batch, operation=self.operation)
+                # a plan of that day with a time: the fast is counted to it, as the service counts it (L9)
+                plan = data.get('plan_item') or getattr(self, 'plan', None)
+                self._handling = check.assess(self.handling_kind, self.unit, day, batch, operation=self.operation,
+                                              at=fasting.at_of(plan, day))
             self.fields['handling_ack'].widget.fingerprint = self._handling.fingerprint
         return self._handling
 

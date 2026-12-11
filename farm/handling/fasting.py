@@ -43,10 +43,22 @@ a fast is complete is asked of the same walk, forward from the day after the fee
 for "which day is it reached", for the earliest harvest date too (farm/handling/check.py).
 
 A planned harvest or transport (HandlingPlanItem, planned or overdue) asks the unit to fast so. The meal board asks
-`fasting_on`."""
+`fasting_on`.
+
+**A plan's time** (REVIEW-06-08 L9): a plan may say when the fish are handled, on the site's clock
+(`handling_moment`); its fast is then counted to that moment, not to 00:00 of its day, so the fast keeps its real length
+and does not run on past the rule by the hours of the handling's day. The handling check of the operation recorded from
+that plan on its day counts the fish's fast to the same moment (`at_of`). A rule's longest fast
+(HandlingRule.max_fasting_hours) is said wherever a plan's fast is said when the fast runs longer (`Fast.too_long`).
+
+**A feeding without a time on the fast's first day** (REVIEW-06-08 L7): it counts from the end of its day, as everywhere
+(farm.feeding.read.fed_moment), so it is after the fast's start whichever was entered first, the feeding or the plan.
+Entered after the plan, the feeding service asks its time (`time_needed`); entered before, the plan says what it does to
+the fast and what to do, wherever its fast is said (`Fast.untimed_said`), and the check counts the same hours."""
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
+from functools import cached_property
 
 from django.core.exceptions import ValidationError
 from django.db.models import Q
@@ -55,7 +67,8 @@ from django.utils.translation import gettext as _, ngettext
 
 from core import elapsed, versions
 from core.dates import on_clock
-from farm.models import HandlingPlanItem, HandlingRule
+from farm.models import FeedingRecord, HandlingPlanItem, HandlingRule
+from farm.models.feeding import FeedTarget
 from farm.models.handling import MAX_FASTING_HOURS, HandlingKind
 from farm.models.site import zone_of
 from farm.stock import read as stock_read
@@ -191,11 +204,35 @@ class Fasted:
                          None if self.degree_days is None else degree_days_text(self.degree_days))
 
 
-def hours_since(unit, day, moment):
-    """The real hours from `moment` to the start of `day` on the unit's site clock, never rounded up (core.elapsed: on
-    the night the clocks go forward the wall clock would say an hour more than the fish fasted)."""
-    hours = max(Decimal(elapsed.between(moment, start_of(day, unit)).total_seconds()) / 3600, Decimal(0))
+def hours_since(unit, day, moment, at=None):
+    """The real hours from `moment` to the start of `day` on the unit's site clock (`at`: to a planned handling's own
+    moment instead, `at_of`), never rounded up (core.elapsed: on the night the clocks go forward the wall clock would say
+    an hour more than the fish fasted)."""
+    hours = max(Decimal(elapsed.between(moment, at or start_of(day, unit)).total_seconds()) / 3600, Decimal(0))
     return hours.quantize(HOUR, rounding=ROUND_DOWN)
+
+
+def handling_moment(item):
+    """The moment a planned handling is counted to (REVIEW-06-08 L9): its day and time on its unit's site clock, else the
+    start of its day. A time the clocks show twice is its earlier pass, and one they skip is read at the offset after the
+    change, the earlier instant too: the fast is never overstated."""
+    if item.time is None:
+        return start_of(item.date, item.unit)
+    zone = zone_of(item.unit.production_department.site)
+    wall = datetime.combine(item.date, item.time)
+    try:
+        return on_clock(wall, zone)
+    except ValidationError as error:
+        return wall.replace(fold=0 if error.code == 'repeated' else 1, tzinfo=zone)
+
+
+def at_of(item, day):
+    """The moment the handling check counts a fast to for an operation recorded from `item` on `day`: the plan's time when
+    it has one and the operation is of its day (the operation itself has a date only); None, the start of the day,
+    otherwise."""
+    if item is None or item.time is None or item.date != day:
+        return None
+    return handling_moment(item)
 
 
 def fed_since(requirement, day):
@@ -206,12 +243,12 @@ def fed_since(requirement, day):
     return day - LOOKBACK_DAYS * DAY
 
 
-def fasted(unit, day, fed, requirement, water=None, batch_ids=()):
-    """The Fasted of fish last fed as `fed` (farm.feeding.read.LastFed) for a handling on `day`, against the
-    requirement (None: only the hours are told). `water` (farm.water.degree_days.BatchWater of the batches) and the
-    `batch_ids` are needed when the requirement asks for degree-days; with several batches the fewest degree-days
-    count (the fast is never overstated)."""
-    hours = hours_since(unit, day, fed.moment)
+def fasted(unit, day, fed, requirement, water=None, batch_ids=(), at=None):
+    """The Fasted of fish last fed as `fed` (farm.feeding.read.LastFed) for a handling on `day` (`at`: a plan's time,
+    `at_of`), against the requirement (None: only the hours are told). `water` (farm.water.degree_days.BatchWater of the
+    batches) and the `batch_ids` are needed when the requirement asks for degree-days; with several batches the fewest
+    degree-days count (the fast is never overstated)."""
+    hours = hours_since(unit, day, fed.moment, at)
     degrees, accrual = None, None
     if requirement is not None and requirement.degree_days is not None:
         accruals = [water.accrue(batch_id, fed.record.date + DAY, day - DAY) for batch_id in batch_ids]
@@ -285,15 +322,17 @@ class Start:
         return self.accrual.assumed if self.accrual is not None else None
 
 
-def start_of_fast(unit, day, requirement, water=None, batch_id=None, since=None):
+def start_of_fast(unit, day, requirement, water=None, batch_id=None, since=None, at=None):
     """The Start of the fast for a handling on `day`: the later of the hours' start and the degree-days' start (module
     docstring). `water` (BatchWater with `batch_id`) is needed when the requirement asks for degree-days. `since`: the
     earliest day the fast can start on when the caller knows it (the day after the last feeding: a fast does not start
-    before the fish were last fed); else the batch's first day on the farm."""
+    before the fish were last fed); else the batch's first day on the farm. `at`: the handling's own moment (a plan's
+    time, `handling_moment`); None: the start of its day."""
     candidates, accrual = [], None
     if requirement.hours:
-        # the hours are real ones before the start of the handling's day (core.elapsed), on the site's clock
-        candidates.append(elapsed.shifted(start_of(day, unit), -timedelta(hours=requirement.hours)))
+        # the hours are real ones before the handling (its time, else the start of its day; core.elapsed), on the site's
+        # clock
+        candidates.append(elapsed.shifted(at or start_of(day, unit), -timedelta(hours=requirement.hours)))
     if requirement.degree_days:
         # Back to `since` (the batch's first day on the farm), never further: reached, or the fast starts on that day.
         first = max(since or water.began(batch_id), water.began(batch_id))
@@ -328,6 +367,54 @@ class Fast:
     @property
     def on(self):
         return self.item.date
+
+    @property
+    def at(self):
+        """The moment the handling is planned for: its time on the site's clock, else the start of its day."""
+        return handling_moment(self.item)
+
+    @property
+    def planned_hours(self):
+        """The real hours of the fast the plan asks for, from its start to the handling (REVIEW-06-08 L9); None when its
+        start cannot be worked out."""
+        if self.starts_at is None:
+            return None
+        return (Decimal(elapsed.between(self.starts_at, self.at).total_seconds()) / 3600).quantize(HOUR, ROUND_DOWN)
+
+    @property
+    def too_long(self):
+        """Whether the fast runs longer than the rule's longest (HandlingRule.max_fasting_hours): by its degree-days, or by
+        the rule's own hours."""
+        maximum = self.requirement.rule.max_fasting_hours
+        return maximum is not None and self.planned_hours is not None and self.planned_hours > maximum
+
+    @cached_property
+    def untimed(self):
+        """The feedings of the unit's production fish without a time on the fast's first day, when it starts inside it
+        (REVIEW-06-08 L7): each counts from the end of that day (farm.feeding.read.fed_moment), after the start."""
+        first = self.first_day
+        if first is None or self.feeds_until(first) is None:
+            return ()
+        return tuple(FeedingRecord.objects.filter(unit_id=self.item.unit_id, date=first, time__isnull=True,
+                                                  target=FeedTarget.PRODUCTION).order_by('created_at'))
+
+    def untimed_said(self):
+        """What the feedings without a time on the fast's first day do to it, and what to do ('' without one): The feeding
+        of 02.12.2026 has no time: it counts from the end of its day, so the fish fast 24.0 h before 04.12.2026, and the
+        rule asks for 36 h. Void it and enter it again with the time of its last meal."""
+        if not self.untimed:
+            return ''
+        record = self.untimed[-1]
+        params = {'day': formats.date_format(record.date, 'DATE_FORMAT'),
+                  'date': formats.date_format(self.on, 'DATE_FORMAT'), 'asks': self.requirement.text()}
+        if self.requirement.degree_days:
+            return _('The feeding of %(day)s has no time: it counts from the end of its day, and the fast before '
+                     '%(date)s counts from then; the rule asks for %(asks)s. Void it and enter it again with the time '
+                     'of its last meal.') % params
+        ends = start_of(record.date + DAY, self.item.unit)              # the end of its day
+        return _('The feeding of %(day)s has no time: it counts from the end of its day, so the fish fast %(hours)s '
+                 'before %(date)s, and the rule asks for %(asks)s. Void it and enter it again with the time of its '
+                 'last meal.') % {**params, 'hours': hours_text(hours_since(self.item.unit, self.on, ends, self.at))}
 
     @property
     def first_day(self):
@@ -374,16 +461,26 @@ class Fast:
             return _('This feeding is after the fast began (%(start)s): the fast before %(date)s now counts from the '
                      'last feeding, and the rule asks for %(asks)s.') % params
         return _('This feeding is after the fast began (%(start)s): the fish fast %(hours)s before %(date)s, and the '
-                 'rule asks for %(asks)s.') % {**params, 'hours': hours_text(hours_since(self.item.unit, self.on, last))}
+                 'rule asks for %(asks)s.') % {**params, 'hours': hours_text(hours_since(self.item.unit, self.on, last,
+                                                                                     self.at))}
 
     def why(self, day=None):
         """Fasting before the harvest of 15 Nov 2026: from 12 Nov 2026, 00:00 (72 h). Of `day`, the fast's first day when
         it starts inside it, the words say until when the fish may be fed: … (72 h). Feed until 23:00."""
         start = self.start
         params = {'date': formats.date_format(self.on, 'DATE_FORMAT'), 'asks': self.requirement.text(),
-                  'start': shown_moment(self.starts_at, self.item.unit) if self.starts_at is not None else ''}
+                  'start': shown_moment(self.starts_at, self.item.unit) if self.starts_at is not None else '',
+                  'time': shown_clock(self.at, self.item.unit)}
         harvest = self.item.kind == HandlingPlanItem.Kind.HARVEST
-        if self.starts_at is None:
+        if self.item.time is not None:          # the plan's time, which the fast is counted to (L9)
+            if self.starts_at is None:
+                text = (_('Fasting before the harvest of %(date)s at %(time)s: %(asks)s.') if harvest
+                        else _('Fasting before the transport of %(date)s at %(time)s: %(asks)s.')) % params
+            elif harvest:
+                text = _('Fasting before the harvest of %(date)s at %(time)s: from %(start)s (%(asks)s).') % params
+            else:
+                text = _('Fasting before the transport of %(date)s at %(time)s: from %(start)s (%(asks)s).') % params
+        elif self.starts_at is None:
             text = (_('Fasting before the harvest of %(date)s: %(asks)s.') if harvest
                     else _('Fasting before the transport of %(date)s: %(asks)s.')) % params
         elif harvest:
@@ -403,8 +500,18 @@ class Fast:
                            _('Projected at the mean water temperature of the last days measured.'))
         counted = accrual_text(start.accrual)
         text = f'{text} {counted}' if counted else text
+        if self.too_long:
+            text += ' ' + _('The planned fast is %(hours)s, longer than the rule’s maximum of %(max)s.') % {
+                'hours': hours_text(whole(self.planned_hours)), 'max': hours_text(self.requirement.rule.max_fasting_hours)}
+        untimed = self.untimed_said()
+        text = f'{text} {untimed}' if untimed else text
         until = self.feeds_until(day) if day is not None else None
         return f'{text} {feed_until_text(until, self.item.unit)}.' if until is not None else text
+
+
+def whole(hours):
+    """Hours as a whole number where they are one (72, not 72.0), for `hours_text`."""
+    return int(hours) if hours == hours.to_integral_value() else hours
 
 
 def feed_until_text(until, unit):
@@ -439,7 +546,8 @@ def fast_of(item, water=None, requirement=None, done_too=False):
         return None
     if requirement.degree_days and water is None:
         water = BatchWater({item.batch_id}, local_today(item.unit))
-    return Fast(item, requirement, start_of_fast(item.unit, item.date, requirement, water, item.batch_id))
+    return Fast(item, requirement, start_of_fast(item.unit, item.date, requirement, water, item.batch_id,
+                                                 at=handling_moment(item)))
 
 
 def planned_as_of(units, first, moment):

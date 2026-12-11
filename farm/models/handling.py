@@ -50,6 +50,11 @@ class HandlingRule(AuditedModel):
     or the other or both (a database check) and, with both, each must be reached. Hours stay required for every
     other kind.
 
+    A rule may also say the longest fast its sources allow (`max_fasting_hours`, REVIEW-06-08 L9): a planned harvest or
+    transport whose fast runs longer (by the rule's degree-days, or its hours past its own maximum) says so wherever its
+    fast is said; it is never a block. The starting rules have their sources' maxima (farm 0061: harvest 72 h, transport,
+    grading and treatment 48 h).
+
     These are the farm's own rules: the starting values the migration writes (0017) are to be checked with
     the farm's veterinarian, and each says where it comes from. Too short a fast is a warning; going on
     stores an acknowledgement and logs it as critical (farm/handling)."""
@@ -66,6 +71,11 @@ class HandlingRule(AuditedModel):
     min_fasting_degree_days = models.DecimalField(
         _('Purging before it (degree-days)'), max_digits=6, decimal_places=1, null=True, blank=True,
         validators=[MinValueValidator(0), MaxValueValidator(MAX_FASTING_DEGREE_DAYS)])
+    # The longest fast the rule's sources allow (REVIEW-06-08 L9; the starting rules': 0017's maxima, farm 0061): a plan
+    # whose fast runs longer says so. None: no maximum is checked.
+    max_fasting_hours = models.PositiveSmallIntegerField(
+        _('Longest fast before it (hours)'), null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_FASTING_HOURS, message=HOURS_MESSAGE)])
     note = models.CharField(_('Source of the value'), max_length=500, blank=True)
 
     class Meta:
@@ -82,6 +92,8 @@ class HandlingRule(AuditedModel):
             models.CheckConstraint(condition=Q(kind__in=HandlingKind.values), name='chk_handling_rules_kind'),
             models.CheckConstraint(condition=Q(min_fasting_hours__lte=MAX_FASTING_HOURS),
                                    name='chk_handling_rules_hours', violation_error_message=HOURS_MESSAGE),
+            models.CheckConstraint(condition=Q(max_fasting_hours__gte=1, max_fasting_hours__lte=MAX_FASTING_HOURS),
+                                   name='chk_handling_rules_max_hours', violation_error_message=HOURS_MESSAGE),
             models.CheckConstraint(
                 condition=Q(min_fasting_degree_days__gte=0, min_fasting_degree_days__lte=MAX_FASTING_DEGREE_DAYS),
                 name='chk_handling_rules_degree_days'),

@@ -928,10 +928,12 @@ def fast_said(share, batch):
     ration if there is none, and until when the fish may be fed (the owner's decision of 2026-12-06)."""
     end = share.end
     fasts = end.fast is not None and (end.until is None or share.stopped) and not end.cleaner_fish
-    return {'why': end.fast.why() if fasts else end.why(batch),
-            'fasting': fasts,
-            'feed_until': fasting.feed_until_text(end.until, end.fast.item.unit)
-            if end.until is not None and not share.stopped else ''}
+    feed_until = ''
+    if end.until is not None and not share.stopped:
+        # a feeding without a time on this first day is after the fast's start (REVIEW-06-08 L7): said beside it
+        untimed = end.fast.untimed_said()
+        feed_until = fasting.feed_until_text(end.until, end.fast.item.unit) + (f'. {untimed}' if untimed else '')
+    return {'why': end.fast.why() if fasts else end.why(batch), 'fasting': fasts, 'feed_until': feed_until}
 
 
 def fed_in(unit, start, end):

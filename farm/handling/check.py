@@ -238,11 +238,12 @@ def _batches_in(unit, day):
     return list(Batch.all_objects.filter(pk__in=handled(unit, day)).select_related('species').order_by('code'))
 
 
-def assess(kind, unit, day, batch=None, with_earliest=True, operation=None):
+def assess(kind, unit, day, batch=None, with_earliest=True, operation=None, at=None):
     """The warnings and notes of handling the fish of `batch` (or every batch) in `unit` on `day`; for a harvest and a
     live delivery, with the earliest suitable date among the notes (`with_earliest`: the save, which needs only the
     warnings, leaves it). `operation`: the stock operation the handling is, when known (a live delivery is a transport
-    whose withdrawal is asked: `asks_withdrawal`)."""
+    whose withdrawal is asked: `asks_withdrawal`). `at`: the moment the fast is counted to when the handling fulfils a
+    plan of that day with a time (farm.handling.fasting.at_of, REVIEW-06-08 L9); None: the start of the day."""
     result = Assessment(kind, unit, day, batch)
     # The fish of the unit are one group (S-01, S-02): the fast and the withdrawal are the unit's, whichever batch the
     # handling names; `batch` only says which fish the operation books.
@@ -250,7 +251,7 @@ def assess(kind, unit, day, batch=None, with_earliest=True, operation=None):
     asked = asks_withdrawal(kind, operation)
     if asked:
         _withdrawal(result)
-    _fasting(result, batches)
+    _fasting(result, batches, at)
     if asked and with_earliest:
         _earliest(result, batches)
     return result
@@ -359,7 +360,7 @@ def _withdrawal(result):
         result.notes.append(_('No medicine withdrawal in force.'))
 
 
-def _fasting(result, batches):
+def _fasting(result, batches, at=None):
     unit, day = result.unit, result.day
     if not batches:
         return
@@ -383,7 +384,7 @@ def _fasting(result, batches):
     water = None
     if requirement is not None and requirement.degree_days is not None:
         water = BatchWater(batch_ids, local_today(unit), fed.record.date + DAY)
-    done = fasting.fasted(unit, day, fed, requirement, water, batch_ids)
+    done = fasting.fasted(unit, day, fed, requirement, water, batch_ids, at=at)
     if requirement is not None and not done.ok:
         # ONE line (flow fault M-05): the warning says when the fish were fed, how long before the day and what the
         # rule asks; the notes do not say the same feeding a second time. What is stored is unchanged: the moment the

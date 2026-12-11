@@ -90,7 +90,7 @@ def plan_items(view, objects, context):
         target = item.facility.name if item.facility else (item.destination_unit.code if item.destination_unit else DASH)
         carrier = ' · '.join(part for part in ((item.transport.name if item.transport else ''), item.vessel) if part)
         rows.append(L.row(item.pk, {
-            'date': L.cell(_day(item.date)),
+            'date': L.cell(_day(item.date), sub=[formats.time_format(item.time, 'TIME_FORMAT')] if item.time else ()),
             'plan': L.title(view, context, item, item.get_kind_display()),
             'unit': _unit(item.unit),
             'batch': L.cell(item.batch.code, sub=[item.batch.species.common_name]),

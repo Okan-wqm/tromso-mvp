@@ -262,6 +262,9 @@ class HandlingPlanItem(AuditedModel):
 
     kind = models.CharField(_('Plan'), max_length=10, choices=PlanKind.choices)
     date = models.DateField(_('Date'))
+    # The time of the handling on the site's clock (REVIEW-06-08 L9): its fast is counted to it; without one, to the start
+    # of its day (farm.handling.fasting.handling_moment).
+    time = models.TimeField(_('Time'), null=True, blank=True)
     unit = models.ForeignKey(Tank, on_delete=models.DO_NOTHING, related_name='plan_items', verbose_name=_('Unit'))
     batch = models.ForeignKey(Batch, on_delete=models.PROTECT, related_name='plan_items', verbose_name=_('Batch'))
     planned_count = models.PositiveIntegerField(_('Planned fish'), null=True, blank=True,

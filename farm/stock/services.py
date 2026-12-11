@@ -71,7 +71,7 @@ from core.codes import next_code
 from core.models import AuditLog, EntryKey
 from farm.feeding import read as feeding_read
 from farm.feeding.fold import walk
-from farm.handling import check
+from farm.handling import check, fasting
 from farm.health import read as health_read, withdrawal
 from farm.models import (
     Batch, DeliveryRecord, EscapeRecord, HandlingPlanItem, HarvestRecord, HealthEvent, OpeningBalance, Species,
@@ -220,7 +220,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
         _check_static(kind, day, entries, batches, units, new_batch, opening)
         if health_event is not None:
             _check_event(health_event, day, units.values())
-        assessment = _handling(user, kind, day, entries, batches, units, handling_ack)
+        assessment = _handling(user, kind, day, entries, batches, units, handling_ack, plan_item)
 
         def write(batches):
             before = read.unit_counts(list(units))
@@ -300,19 +300,20 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                                   exclude_operation=lambda operation: operation.pk, combining=True)
 
 
-def _handling(user, kind, day, entries, batches, units, seen):
+def _handling(user, kind, day, entries, batches, units, seen, plan_item=None):
     """The handling check of a harvest, transfer or grading (farm/handling/check.py), on the source unit and
     batch, after the locks: with warnings, the person must have seen exactly these (`seen`, their
     fingerprint) and gone on; otherwise they are asked (again). None for other operations. A medicine withdrawal is
     asked of the unit, of every batch in it, not of the source batch (the check's rule; `_locked_for` locks them), for
     the operations whose fish leave the farm and may be eaten: a harvest and a live delivery
-    (check.WITHDRAWAL_OPERATIONS, the owner's decision 12)."""
+    (check.WITHDRAWAL_OPERATIONS, the owner's decision 12). Recorded from a plan of that day with a time, the fast is
+    counted to it (`plan_item`; farm.handling.fasting.at_of, REVIEW-06-08 L9), as the dialog counts it."""
     handling = KIND_OF_OPERATION.get(kind)
     if handling is None:
         return None
     source = next(entry for entry in entries if entry.count_delta < 0)
     assessment = check.assess(handling, units[source.unit.pk], day, batches[source.batch.pk], with_earliest=False,
-                              operation=kind)
+                              operation=kind, at=fasting.at_of(plan_item, day))
     check.require_acknowledged(assessment, seen, user=user)
     return assessment
 

@@ -123,7 +123,7 @@ class ProductionPlanForm(TabbedForm):
 
 # ---- planned harvests and transports ------------------------------------------------------------------
 PLAN_ITEM_TABS = [
-    ('plan', _('Plan'), ['kind', 'date', 'unit', 'batch', 'planned_count', 'planned_kg', 'facility',
+    ('plan', _('Plan'), ['kind', 'date', 'time', 'unit', 'batch', 'planned_count', 'planned_kg', 'facility',
                          'destination_unit', 'transport', 'vessel', 'notes', 'cancelled_reason']),
 ]
 FROM_ADDRESS = ('kind', 'unit', 'batch', 'date', 'planned_count', 'planned_kg')
@@ -154,8 +154,11 @@ class HandlingPlanItemForm(TabbedForm):
             'planned_kg': _('Optional: their round (live) weight, in kg.'),
             'transport': _('Optional: the wellboat or haulage company.'),
             'cancelled_reason': _('Fill it in to cancel the plan; clear it to plan it again.'),
+            'time': _('Optional: when the fish are handled, on the site’s clock. The fast is counted to it; without '
+                      'it, to the start of the day, and the fish fast longer by the hours before the handling.'),
         }
-        widgets = {'date': DATE, 'planned_kg': forms.TextInput(attrs=DECIMAL),
+        widgets = {'date': DATE, 'time': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+                   'planned_kg': forms.TextInput(attrs=DECIMAL),
                    'vessel': forms.TextInput(attrs={'placeholder': _('e.g. MS Ronja Harvest')}),
                    'notes': forms.Textarea(attrs={'rows': 3})}
 

@@ -30,6 +30,7 @@
   {% if card.failed %}<p class="monitor-failed row-sub" role="status">{% trans "Could not be read" %}: {{ card.failed_text }}</p>{% endif %}
   {% if chosen.error %}<p class="monitor-template-error">{% blocktrans trimmed with name=chosen.name %}Template error: “{{ name }}” cannot be drawn; this card is shown as Detailed.{% endblocktrans %}</p>{% endif %}
   {% if state.key == "empty" %}<p class="empty-unit">{% trans "Empty" %}</p>{% endif %}
+  {% if card.sealed %}<p class="empty-unit">{% trans "In confidential work — fish data not shared" %}</p>{% endif %}
   <div class="card-grid">{% for view in card.widgets %}{% if not view.in_foot %}
     <div class="w w-{{ view.type }} {{ view.place }}">{% if view.hidden %}{% if view.hidden == "feeding" %}{% include "monitoring/_card_hidden.html" with section=_("Feeding") %}{% elif view.hidden == "water" %}{% include "monitoring/_card_hidden.html" with section=_("Water") %}{% elif view.hidden == "health" %}{% include "monitoring/_card_hidden.html" with section=_("Health") %}{% else %}{% include "monitoring/_card_hidden.html" with section=_("Tasks") %}{% endif %}{% elif view.failed %}<p class="monitor-hidden row-sub">{% trans "no data" %}</p>{% else %}{% include view.next_renderer %}{% endif %}</div>{% endif %}{% endfor %}
   </div>

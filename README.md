@@ -4570,14 +4570,26 @@ of history with a sealed trial running).
 
 **A share of a part never shows more of the data than an outsider sees.** A holder of an experiment's water or systems
 sees its tanks while they are in its cells, never their fish: the stock is the data part. The stock fold counts every
-line of a batch as the system (a fold over part of a batch's lines is a wrong figure), so `farm.stock.read.stock_of`,
-which every stock page reads (Production units, the overviews, Production plans, the meal board), keeps only the units
-whose data the person may read today, by the tank's own seal read for the part `data` (`data_shown`). Before it
-(REVIEW-6 §4) fish stocked into such a tank before its cell were shown to the holder with the count the system keeps,
-the cell's own deaths and harvests folded in, while an outsider reads nothing of them; fish stocked inside the cell
-were already absent, as their lines are. Such a tank now shows no fish to them whenever its fish came
-(`experiments/tests/test_partial_shares.py`). A grantee of the data or the results, the team and a holder of Oversee
-read the fish as the system keeps them.
+line of a batch as the system (a fold over part of a batch's lines is a wrong figure), so `farm.stock.read.stock_of`
+keeps only the units whose data the person may read today, by the tank's own seal read for the part `data`
+(`withheld`, one statement a request; none for a person from whom nothing is hidden). Before it (REVIEW-6 §4) fish
+stocked into such a tank before its cell were shown to the holder with the count the system keeps, the cell's own
+deaths and harvests folded in, while an outsider reads nothing of them. The pages that read `stock_of` (Production
+units and its drawer, the meal board, the monitoring wall, the overviews, the attention ladder, Production plans, the
+growth and batch plans, the harvest form, the health page) show such a tank no fish whenever they came. It is never
+"Empty — ready to stock" (sealing-hotfix REVIEW-1 M-2, the coordinator's decision): it says **In confidential work —
+fish data not shared**, with no count, which tells the holder nothing they do not know (their share names the work);
+Production units keeps it with the stocked units, not under Empty, and its drawer offers no stock or feeding dialog
+and no void; the monitoring wall keeps its card on the Stocked view with its water's values (never its fish, feeding,
+health or tasks, nor the chart, the pH window or the dosing read against its fish's limits), its state from its water
+alone; the attention ladder keeps its water's rung. The stock and feeding services refuse any write into such a unit,
+and any row the writer could not read (a line dated inside a cell), in one guard of the service layer
+(`farm.stock.services.refuse_withheld`, read as the writer), whatever a form offers. A grantee of the data or the
+results, the team, a holder of Oversee and the platform admin (but on a private experiment) read the fish as the
+system keeps them (`experiments/tests/test_partial_shares.py`). **Not through `stock_of`:** the regulatory reports
+count every unit by design, for whoever may read reports; and the reads of the person's own lines (`present()`,
+`unit_counts`, `Presence`: the Assignments tab's fish, the assignment and harvest forms' batch choices,
+`offered_day`) count a stocking dated before a cell for everyone, outsider and holder alike, as main did.
 
 The feeding walk with the projected weight (`farm.feeding.read.project`) follows a batch into every unit it was ever
 in, and every page that reads an estimate or a ration reads it as the person: the meal board's ration and Record meal's

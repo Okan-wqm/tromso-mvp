@@ -6241,7 +6241,8 @@
         "experiments/tests/test_pages.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_triggers.py",
-        "experiments/tests/world.py"
+        "experiments/tests/world.py",
+        "alarms/tests/test_open_alarms.py"
       ]
     },
     {
@@ -7481,7 +7482,8 @@
         "experiments/tests/test_start.py",
         "experiments/tests/test_triggers.py",
         "experiments/tests/test_university.py",
-        "experiments/tests/world.py"
+        "experiments/tests/world.py",
+        "alarms/tests/test_open_alarms.py"
       ]
     },
     {
@@ -7745,7 +7747,8 @@
         "experiments/tests/test_review.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_triggers.py",
-        "experiments/tests/world.py"
+        "experiments/tests/world.py",
+        "alarms/tests/test_open_alarms.py"
       ]
     },
     {
@@ -8661,7 +8664,8 @@
         "experiments/tests/test_triggers.py",
         "experiments/tests/test_university.py",
         "experiments/tests/test_viewer_without_id.py",
-        "experiments/tests/world.py"
+        "experiments/tests/world.py",
+        "alarms/tests/test_open_alarms.py"
       ]
     },
     {
@@ -12339,6 +12343,7 @@
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_hidden_lineage.py",
         "experiments/tests/test_oversee.py",
+        "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_university.py",
@@ -21008,6 +21013,7 @@
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_overview.py",
+        "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_university.py"
       ]
     },

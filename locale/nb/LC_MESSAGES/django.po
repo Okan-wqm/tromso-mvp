@@ -18678,6 +18678,12 @@ msgstr "Uken også (fôringsgrad, sist fôret, fôr i bruk)"
 msgid "The weighing of %(date)s in %(unit)s would find no fish of %(batch)s. Void that weighing first."
 msgstr "Veiingen %(date)s i %(unit)s ville ikke funnet fisk av %(batch)s. Annuller den veiingen først."
 
+#, python-format
+msgid "The weight measured %(date)s, %(days)s day ago, with no estimate since"
+msgid_plural "The weight measured %(date)s, %(days)s days ago, with no estimate since"
+msgstr[0] "Vekten målt %(date)s, for %(days)s dag siden, uten estimat siden"
+msgstr[1] "Vekten målt %(date)s, for %(days)s dager siden, uten estimat siden"
+
 msgid "The width cannot be more than the length."
 msgstr "Bredden kan ikke være større enn lengden."
 

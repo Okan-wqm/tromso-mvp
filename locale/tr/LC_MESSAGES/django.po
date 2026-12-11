@@ -18732,6 +18732,12 @@ msgstr "Haftası da (yemleme oranı, son yemleme, kullanılan yem)"
 msgid "The weighing of %(date)s in %(unit)s would find no fish of %(batch)s. Void that weighing first."
 msgstr "%(unit)s içindeki %(date)s tarihli tartım %(batch)s balığı bulamazdı. Önce o tartımı iptal edin."
 
+#, python-format
+msgid "The weight measured %(date)s, %(days)s day ago, with no estimate since"
+msgid_plural "The weight measured %(date)s, %(days)s days ago, with no estimate since"
+msgstr[0] "%(date)s tarihinde ölçülen ağırlık (%(days)s gün önce), o zamandan beri tahmin yok"
+msgstr[1] "%(date)s tarihinde ölçülen ağırlık (%(days)s gün önce), o zamandan beri tahmin yok"
+
 msgid "The width cannot be more than the length."
 msgstr "Genişlik uzunluktan fazla olamaz."
 

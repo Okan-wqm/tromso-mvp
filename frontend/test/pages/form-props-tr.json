@@ -9382,7 +9382,7 @@
     "blocks": [
      {
       "kind": "help",
-      "text": "Her ağırlık bandı için bir satır: alt ağırlığından üst ağırlığına kadar (üst ağırlık dahil değil); bantlar boşluksuz birleşir ve yalnızca sonuncusu üst ağırlıksız olabilir. Bantların dışındaki ya da ilk ve son sıcaklık sütununun dışındaki sudaki balıklara rasyon verilmez. Her hücrede SFR, yani günde verilen yemin vücut ağırlığına oranı (%) bulunur; 0, o sıcaklıkta yemleme yok demektir. Boş bırakılan FCR, yenmeyen pay ya da ölüm oranı protokolünkidir. İki bant arasındaki balığın nasıl okunacağı (yumuşak ya da sınırda basamak) Genel sekmesinde seçilir; verdiği değerler kaydedilen tablonun altında gösterilir. Tablo bütün olarak kaydedilir."
+      "text": "Her ağırlık bandı için bir satır: alt ağırlığından üst ağırlığına kadar (üst ağırlık dahil değil); bantlar boşluksuz birleşir ve yalnızca sonuncusu üst ağırlıksız olabilir. Bantların dışındaki ya da ilk ve son sıcaklık sütununun dışındaki sudaki balıklara rasyon verilmez; sütunların dışındaki suda verilen yem, yalnızca tablonun en yakın sütunundaki rasyona kadar büyüme sayılır. Her hücrede SFR, yani günde verilen yemin vücut ağırlığına oranı (%) bulunur; 0, o sıcaklıkta yemleme yok demektir. Boş bırakılan FCR, yenmeyen pay ya da ölüm oranı protokolünkidir. İki bant arasındaki balığın nasıl okunacağı (yumuşak ya da sınırda basamak) Genel sekmesinde seçilir; verdiği değerler kaydedilen tablonun altında gösterilir. Tablo bütün olarak kaydedilir."
      },
      {
       "kind": "form",

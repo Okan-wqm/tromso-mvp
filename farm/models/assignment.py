@@ -202,16 +202,14 @@ class TargetedAssignment(AuditedModel):
         batch; cleaner fish beside the production fish take a table of their own species, D-1; an empty unit takes a
         planned stocking's). The fish the person may read (the stock's sealed manager): a refusal never names what is
         hidden from them."""
-        from farm.models import Batch
-        from farm.stock.read import Presence
+        from farm.stock.read import Presence, batches_of
         today = self.today()
         first = min(self.valid_from, today)
         last = today if self.valid_until is None else max(first, min(self.valid_until, today))
         presence = Presence.of_units([self.unit_id])
         days = [first + timedelta(days=offset) for offset in range((last - first).days + 1)]
         held = {day: presence.batches_in(self.unit_id, day) for day in days}
-        species = Batch.all_objects.select_related('species').in_bulk(
-            {batch_id for found in held.values() for batch_id in found})
+        species = batches_of({batch_id for found in held.values() for batch_id in found})
         for day in days:
             kinds = {species[batch_id].species_id for batch_id in held[day]}
             if kinds and subject.species_id not in kinds:

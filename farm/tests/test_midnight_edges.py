@@ -94,6 +94,9 @@ class MealDialogTests(OnAZone, FeedingTestCase):
     def test_a_meal_shown_before_midnight_and_saved_after_it_keeps_the_day_the_dialog_said(self):
         def in_zone(today):
             with self.at(-1):
+                # the clock is up to a day and a half past the set-up's sign-in: more than a session waits without use
+                # (7-G9, 8 hours), so the person signs in again on the evening the dialog is opened
+                self.client.force_login(self.user)
                 form = self.client.get(self.url(), headers={'X-Modal': '1'}).context['form']
                 shown = (form['date'].value(), form['time'].value())
             self.assertEqual(shown[0], today)

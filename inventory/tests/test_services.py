@@ -534,3 +534,25 @@ class OldReadingTests(StoreTestCase):
         services.issue(self.user, location=self.store, lot=lot, day=self.day(0), quantity=D(90), reason='samples')
         self.assertIn('quantity', self.refused(services.issue, self.user, location=self.store, lot=lot,
                                                day=self.day(0), quantity=D(5), reason='samples'))
+
+
+class ShortfallEveryPointTests(StoreTestCase):
+    """H2-7 (REVIEW-2 of core-fixes-3): a write is refused for a shortfall it makes or deepens at any point in time after
+    it, each stage of a day (between two counts of a location) on its own: one lowest balance a day let an older
+    shortfall before a count hide a new one after it."""
+
+    def test_a_new_shortfall_after_a_count_is_refused_though_an_older_one_sits_before_it_that_day(self):
+        self.receive('100', days_ago=5)
+        lot = self.lot()
+        old = InventoryOperation.objects.create(
+            kind='write_off', date=self.day(1), reason='spilled', created_by=self.user, updated_by=self.user,
+            ordered_at=datetime.combine(self.day(1), time(8, 0), tzinfo=zone_of(self.bergen)))
+        InventoryLine.objects.create(operation=old, lot=lot, location=self.store, kind='out', quantity=D(-600))
+        services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(1000))], at=time(10, 0))
+        self.assertEqual(self.refused(services.issue, self.user, location=self.store, lot=lot, day=self.day(1),
+                                      quantity=D(1200), reason='samples', at=time(11, 0)),
+                         {'quantity': [f'Only 1,000 kg of Grower 4 (GR-4), lot L1, are in WH-1 on '
+                                       f'{self.day(1).strftime("%d.%m.%Y")}.']})
+        services.issue(self.user, location=self.store, lot=lot, day=self.day(1), quantity=D(1000), reason='samples',
+                       at=time(11, 0))
+        self.assertEqual(self.on_hand(self.store), 0)

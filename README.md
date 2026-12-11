@@ -762,7 +762,8 @@ Differences from the source (details in the bug document, STK-01 to STK-73):
   deaths and culls (owner decision Q2). Capacity and density computed on every read.
 - **Batch survival** (7-G2, `read.BatchLife`): the batch since it was stocked, in every unit it was in, 100 × (1 − its
   deaths ÷ its fish stocked), deaths only; for fish taken over by an opening balance since the takeover (their earlier
-  deaths are not known, and the page says "since the takeover on …"). It is never made with lines the person may not
+  deaths are not known, and the page says "since the takeover on …"); the drawer, the list, the monitoring card of a unit
+  of one batch and the Batch plan (Operations › Harvest › Production plans) say it. It is never made with lines the person may not
   read: when part of the batch is in a confidential trial's tank hidden from them, it is not shown, with that reason
   (`experiments/tests/test_batch_survival_sealed.py`); the lines they may read are counted only when some work is hidden
   from them, so nobody else pays a query.

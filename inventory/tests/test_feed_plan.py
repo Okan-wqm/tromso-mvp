@@ -1052,12 +1052,14 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
         holder = self.person('water-holder')
         ExperimentShare.objects.create(experiment=self.work, user=holder, part='water', reason='Audit',
                                        valid_until=timezone.now() + timedelta(days=5))
-        lines = self.client.get(reverse('inventory:feed_plan'), {'ui': 'classic'}).context['lines']
-        for line in lines:
+        page = self.client.get(reverse('inventory:feed_plan'), {'ui': 'classic'})
+        for line in page.context['lines']:
             self.assertNotIn(self.t3, {eater.stay.unit for eater in line.eaters}, (line.site.name, line.feed.name))
             self.assertAddsUp(line)
-        grower_6 = next(line for line in lines if line.site == self.tromso and line.feed == self.f3)
+        grower_6 = next(line for line in page.context['lines'] if line.site == self.tromso and line.feed == self.f3)
         self.assertEqual(grower_6.hidden_kg, grower_6.need_kg)                 # B alone eats Grower 6
+        for props in (page.context['props'], self.client.get(self.drill, {'ui': 'next'}).context['props']):
+            self.assertNotIn(self.b.code, str(props))                          # no notice names B either
 
     def test_sealed_work_adds_no_notice_for_an_outsider_only_its_kilos(self):
         # The owner approved the kilos of confidential work in the totals and one anonymous line of them, nothing more

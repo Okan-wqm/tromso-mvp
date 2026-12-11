@@ -12,9 +12,12 @@ from core.tests_e2e_story import LEAVER_PASSWORD, NOW, Story, flashed, form_on, 
 
 
 def _saved(test, response):
-    """Asserts a form was saved (the redirect after it); says the form's errors when it was not."""
+    """Asserts a form was saved (the redirect after it); says the form's errors when it was not. A redirect to the
+    sign-in page is no save: the session had ended, and what was sent is lost (7-G9)."""
     form = response.context['form'] if response.context and 'form' in response.context else None
     test.assertEqual(response.status_code, 302, form.errors if form is not None else response.content[:2000])
+    test.assertFalse(response['Location'].startswith(reverse('login')),
+                     'sent to the sign-in page: the session had ended (7-G9)')
 
 
 def _site_card(response, code):

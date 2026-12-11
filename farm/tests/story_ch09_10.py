@@ -157,7 +157,7 @@ class WaterHealthStory(FeedingStory):
         t, f = self.test, self.facts
         admin, deputy, tank, tt03, salmosan = f['admin'], f['deputy'], f['tank'], f['tt03'], f['salmosan']
         from core.models import AuditLog
-        from core.tests_e2e_story import flashed, form_on
+        from core.tests_e2e_story import DEPUTY, OWNER_PASSWORD, flashed
         from farm.models import Feed, FeedingRecord, HealthEvent, LiceCount, Medicine, Treatment
         from farm.tests.helpers import rows_data
         from farm.tests.test_feeds import feed_data
@@ -176,12 +176,16 @@ class WaterHealthStory(FeedingStory):
         observed = HealthEvent.objects.get()
         t.assertEqual((list(observed.units.all()), observed.signs), ([tank], ['reduced_appetite']))
         edit = reverse('farm:healthevent_edit', args=[observed.pk])
-        page = admin.get(edit)
-        html = page.content.decode()
-        print('DEBUG-EDIT', page.status_code, html.count('<form'), 'findings' in html, html.count('name="findings"'),
-              [html[i:i + 160] for i in range(len(html)) if html.startswith('<form', i)][:4])
+        html = admin.get(edit).content.decode()
+        start = html.find('class="record-form"')
+        print('DEBUG-EDIT', html.count('</form'), start, html.find('name="findings"'),
+              [i for i in range(len(html)) if html.startswith('</form', i)], html.find('<template'))
         opened = {**event, 'date': '2026-12-11', 'version': str(observed.version)}
+        # the deputy's session ended two weeks after its last save (7-G9): he signs in again first
+        self.sign_in(DEPUTY, OWNER_PASSWORD, browser=deputy)
         _saved(t, deputy.post(edit, {**opened, 'recommendations': 'Test: count them'}))
+        observed.refresh_from_db()
+        t.assertEqual((observed.recommendations, observed.version), ('Test: count them', 2))
         stale = admin.post(edit, {**opened, 'outcome': 'Test: none'}, follow=True)
         t.assertIn('Someone else changed this health event while you were editing it. The form now shows their version; '
                    'make your changes again.', flashed(stale))
@@ -275,6 +279,10 @@ class WaterHealthStory(FeedingStory):
         t.assertEqual(admin.post(lice, {**_sent(admin.get(lice), 'date'), **count}).context['form'].errors['date'],
                       ['TT-01 already has a count on 12.12.2026: void it first to correct it.'])
         t.assertEqual(LiceCount.objects.get().adult_females, 3)
+        # North's week 50: one unit counted, so the site's averages are TT-01's: 3 ÷ 20 = 0.15 adult females, 5 ÷ 20 = 0.25
+        # mobile, 8 ÷ 20 = 0.4 attached per fish.
+        week = next(week for week in admin.get(reverse('farm:lice_counts')).context['weeks'] if week.site == f['north'])
+        t.assertEqual((week.week, week.adult_females, week.mobile, week.attached), (50, D('0.15'), D('0.25'), D('0.4')))
 
         # 10.8 Rights: the operator's role reaches neither the treatments nor the counts.
         for name in ('farm:treatments', 'farm:lice_counts'):

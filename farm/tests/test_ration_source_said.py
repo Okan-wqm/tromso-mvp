@@ -27,7 +27,8 @@ READS_ITS_FIGURE = re.compile(r'(basis|end)\.temperature\.value_c')
 COMPUTE = {'farm/feeding/ration.py', 'farm/feeding/projection.py', 'farm/harvest/forecast.py'}
 # not pages: the layout guard's fixed lines carry the attributes the template reads (core/layout_pages.py); the feeding
 # views put the next meal's kilos in the record dialog's amount, and the board's template says its source
-NOT_A_PAGE = {'core/layout_pages.py', 'farm/feeding/views.py'}
+# farm/templatetags/feeding.py: the meal board's pips ask whether there is a next meal (8-G4), never show it
+NOT_A_PAGE = {'core/layout_pages.py', 'farm/feeding/views.py', 'farm/templatetags/feeding.py'}
 
 
 def sources():

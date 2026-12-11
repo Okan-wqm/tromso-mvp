@@ -28,6 +28,8 @@ from .test_fast_first_day import FirstDayCase
 from .test_production_plan import PlanTestCase
 
 D = Decimal
+# the board's Next meal cell when nothing is left (the pips' label says "N of M meals done" too)
+MEALS_DONE = '<span class="ui-why">meals done</span>'
 
 
 class LeftTodayCase(PlanTestCase):
@@ -111,7 +113,7 @@ class FourRoundsWithoutMealsTests(LeftTodayCase):
         self.assertEqual(self.today_planned()[4], '4.884')
         response, line = self.board()
         self.assertContains(response, '4.88 kg left')
-        self.assertNotContains(response, 'Meals done')
+        self.assertNotContains(response, MEALS_DONE)
         self.assertEqual(self.record_meal(), D('1.522'))
         # the pips count the meals recorded: four of the band's four, none to come, while kilos are still due
         self.assertEqual(meal_pips(line['share']), ['done', 'done', 'done', 'done'])
@@ -127,7 +129,7 @@ class AboveTheRationTests(LeftTodayCase):
         share = day.production[0]
         self.assertEqual((share.left_kg, share.next_meal_kg, day.left_kg, day.next_meal_kg), (D(0), None, D(0), None))
         response, line = self.board()
-        self.assertContains(response, 'Meals done')
+        self.assertContains(response, MEALS_DONE)                    # where the next meal would be
         self.assertIsNone(self.record_meal())
         self.assertEqual(meal_pips(line['share']), ['done', '', '', ''])
 

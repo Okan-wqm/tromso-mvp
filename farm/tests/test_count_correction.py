@@ -116,7 +116,7 @@ class CountCorrectionTests(StockTestCase):
         props = props_of(page.content.decode(), 'record-form')
         names = {field['name'] for tab in props['form']['tabs'] for fieldset in tab['fieldsets']
                  for field in fieldset['fields']}
-        self.assertTrue({'batch', 'date', 'direction', 'count', 'reason'} <= names, names)
+        self.assertTrue({'date', 'direction', 'count', 'reason'} <= names, names)     # one batch: hidden, not asked
         saved = self.client.post(f'{self.url()}?ui=next', self.data(direction='more', count='10'))
         self.assertEqual(saved.status_code, 302)
         self.assertEqual(read.stock_of([self.t1])[self.t1.pk].count, 2010)

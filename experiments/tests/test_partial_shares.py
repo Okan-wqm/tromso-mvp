@@ -99,3 +99,23 @@ class ProductionUnitsTests(PartialShareCase):
                     self.assertIn(self.tank.code, text)
                     self.assertNotIn(EARLY, text)
                     self.assertNotIn(self.early.code, text)
+
+    def test_the_drawer_shows_a_holder_no_fish_and_only_what_an_outsider_reads(self):
+        """The tank's drawer, where a unit's fish, deaths and history are detailed: no fish, and of its history only the
+        operations an outsider reads too (the stocking before the cell names the batch to everyone; the death in the
+        cell is not there)."""
+        from farm.models import StockOperation
+        with sealing.as_viewer(self.staff):
+            open_to_all = set(StockOperation.all_objects.values_list('pk', flat=True))
+        for holder in self.holders:
+            with self.subTest(holder=holder.username):
+                client = Client()
+                client.force_login(holder)
+                response = client.get(reverse('farm:production_units'), {'unit': str(self.tank.pk)})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context['drawer'], self.tank)
+                self.assertIsNone(response.context['drawer_stock'])
+                self.assertEqual(response.context['batch_rows'], [])
+                shown = {item['operation'].pk for item in response.context['history']}
+                self.assertTrue(shown)
+                self.assertLessEqual(shown, open_to_all)

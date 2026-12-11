@@ -41,7 +41,10 @@ PAGE, CARDS, PANE = reverse('monitoring:monitor'), reverse('monitoring:cards'), 
 # The screens the browser test lays out: {name: the page's query}
 # The statements of Production units with a unit's drawer open (REVIEW-FINAL-5 F5-3), measured in the test world: a
 # stocked unit with several points (TW-16) and an empty one (TW-07), the classic look.
-BUDGET_DRAWER_STOCKED, BUDGET_DRAWER_EMPTY = 192, 80      # (measured 186 and 76 at cdda8fb1)
+# REVIEW-06-08 M2 (core-fixes-5): the list's density and capacity read the estimate, so the page walks the feeding with
+# today's ration of every unit even when the drawer's unit is empty: the policy's reads (assignments, tables, species,
+# temperatures, fasts) once for the page, 96 statements for TW-07 at 35078958, where 76 was a plain walk.
+BUDGET_DRAWER_STOCKED, BUDGET_DRAWER_EMPTY = 192, 100     # (measured 186 and 76 at cdda8fb1; TW-07 96 at 35078958)
 SCREENS = {'small': {'mode': 'small', 'occupancy': 'all'}, 'simple': {'occupancy': 'all'},
            'detailed': {'mode': 'detailed', 'occupancy': 'all'}, 'big': {'mode': 'big', 'occupancy': 'all'},
            'wall': {'mode': 'small', 'occupancy': 'all', 'wall': '1'},

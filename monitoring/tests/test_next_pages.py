@@ -881,7 +881,7 @@ class NextPagesTests(FrozenClock, TestCase):
         for screen in ('simple', 'detailed'):
             with self.subTest(screen=screen):
                 card = self.flowing(screen, 'TW-01')
-                self.assertEqual(len(re.findall(r'<span class="monitor-pip', card)), 4)
+                self.assertEqual(len(re.findall(r'<span class="monitor-pip(?: is-\w+)?"></span>', card)), 4)
                 box = next(node for node in Tree(card).root.walk() if 'monitor-meal-box' in node.classes)
                 self.assertIn('until 23:00', box.text())                # ("… until 23:00")
 

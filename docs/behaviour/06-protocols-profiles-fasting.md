@@ -78,8 +78,14 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
   grading each part resolves its own row (farm/feeding/resolve.py:6-9).
 - **On create** (farm/forms/assignment.py:74-145; farm/feeding/assignments.py:40-58):
   - only an active table is offered (farm/forms/assignment.py:92-94) and accepted (farm/models/assignment.py:175-181);
-  - a batch must be of the table's species ("%(batch)s is %(species)s; the protocol is for …", farm/models/assignment.py:182-184). **A unit-only
-    row is not checked against the species of the fish in it** (6-G2);
+  - a batch must be of the table's species ("%(batch)s is %(species)s; the protocol is for …", farm/models/assignment.py:182-184), and
+    since core-fixes-4 a unit-only row the species of the fish in the unit (6-G2): it is refused when, on a day it covers
+    up to today (today's fish for a row that starts later), the unit held fish none of which are of the table's species
+    ("T-01 holds Atlantic salmon (SAL) on 11.12.2026; the protocol is for Rainbow trout (RBT).", said on the dialog's
+    Units). Cleaner fish beside the production fish take a table of their own species; an empty unit takes any species'
+    row (a planned stocking); a started row is ended whatever came into its unit since (`TargetedAssignment.clean`,
+    `_other_species`, farm/models/assignment.py; the dialog, the edit form and an experiment's start alike; test
+    farm/tests/test_unit_assignment_species.py);
   - the batches offered are those with fish now (farm/forms/assignment.py:40-44);
   - the first day may be at most the correction window back (31 days by default, 45 in the story) (farm/forms/assignment.py:47-52). On create this is read on
     the company's clock, not each unit's (6-G4);
@@ -225,7 +231,7 @@ The end-to-end walk: farm/tests/test_e2e_ch06_08.py (FeedingStory.chapter_06, an
 | # | Severity | Gap | Where |
 |---|---|---|---|
 | 6-G1 | medium | **No feeding table is ever applied without a person assigning it**, and nothing tells a farm that a stocked batch has no protocol except the board's "No protocol is assigned to these fish." (a grep for the reason finds it in farm/feeding/ration.py only; the overview's feed tiles, farm/feeding/views.py:467-498, count kilos only). There is no list of "batches in stock without a protocol" and no warning at stocking. A new batch is fed at the operator's guess until someone assigns. | farm/feeding/ration.py:508-513 |
-| 6-G2 | low-medium | **A unit-only row is not checked against the species of the fish in the unit** (only a row with a batch is). A salmon protocol assigned to a trout tank is accepted silently; on read the trout get "no protocol" with the reason. A notice at saving (as for units the batch has not been in) would catch the slip. | farm/models/assignment.py:175-184; farm/feeding/resolve.py:37-40 |
+| 6-G2 | closed (core-fixes-4; red in run 48843527281) | **A unit-only row was not checked against the species of the fish in the unit** (only a row with a batch was); now it is, as above. A salmon protocol assigned to a trout tank is accepted silently; on read the trout get "no protocol" with the reason. A notice at saving (as for units the batch has not been in) would catch the slip. | farm/models/assignment.py:175-184; farm/feeding/resolve.py:37-40 |
 | 6-G3 | low | **A retired protocol's or profile's started rows cannot be told apart from live ones on the list** except by reading the status column. Retiring needs every row ended first, so this is cosmetic. | farm/models/assignment.py:77-80 |
 | 6-G4 | low (a **defect**, review 06-08 L10) | **A new assignment's first day is checked against the company's correction window, an edit's against the unit's site.** One function, called with no unit on create and with the unit on edit, though the farm's rule is that today is the site's day (chapter 7). On a site whose clock is ahead of the company's, a new row can start one day before that site's window. Fix: on create, check each chosen unit's site. | farm/forms/assignment.py:106-107 vs 185-186; farm/stock/dates.py:44-53 |
 | 6-G5 | low | **"Assigned for today or later" (retire) uses the company's today**, not each row's site clock. A row ending "yesterday" on a site ahead of the company still blocks retiring for a few hours. | farm/models/assignment.py:77-80 |

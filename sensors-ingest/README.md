@@ -50,7 +50,9 @@ that names the wrong role never writes (the data-layering audit, L-14).
   `cargo fmt --check`, `cargo test` (unit, property, database as role `sensors_ingest`, live MQTT), `cargo clippy -D
   warnings`, `cargo deny check` (licences: permissive only, `rodbus` banned; advisories; sources) and THIRD_PARTY
   freshness. CI runs the same on every pull request (the root README, CI and dependency updates), on the toolchain
-  pinned in `rust-toolchain.toml` (1.88.0, as the Dockerfile and `tests/run.sh`'s image).
+  pinned in `rust-toolchain.toml` (1.88.0, as the Dockerfile and `tests/run.sh`'s image). CI's deny checks yanked
+  crates against a crates.io index fetched anew in every run; `tests/run.sh` reads the index kept in its `si-cargo`
+  volume, which can miss a recent yank.
 - `simulator/check.sh`: the Node-RED simulator's devices and switches; every run has its own containers, network and
   MQTT client id, so runs at the same time never disturb each other (`simulator/test_isolation.sh`).
 - `simulator/farm-check.sh`: the farm flow on its own database with Django's demo sensors; per parameter code, values

@@ -194,6 +194,35 @@ class TakeTurnsTests(TransactionTestCase):
             self.assertIn('ORDER BY', statement)
             self.assertTrue(first)
 
+    def locked_rows(self, job):
+        """{(table, id without dashes)} of the rows a write locks (its FOR UPDATE and FOR NO KEY UPDATE statements), the
+        write rolled back."""
+        import re
+        with CaptureQueriesContext(connection) as queries, transaction.atomic():
+            try:
+                job()
+            except (ValidationError, WithdrawalChanged):
+                pass
+            transaction.set_rollback(True)
+        found = set()
+        for query in queries.captured_queries:
+            if ' FOR UPDATE' in query['sql'] or ' FOR NO KEY UPDATE' in query['sql']:
+                table = re.search(r'FROM "(\w+)"', query['sql']).group(1)
+                found |= {(table, value.replace('-', '')) for value in re.findall(r"'([0-9a-f-]{32,36})'", query['sql'])}
+        return found
+
+    def test_the_pair_shares_no_lock_but_the_harvested_batch(self):
+        """H2-8 (REVIEW-2 of core-fixes-3): what the tests above see the later write wait for can only be the batch: the
+        move and the harvest lock no unit, no department and no site in common (on one site, every stock write's lock
+        of its site made them wait whatever the batches)."""
+        seen = self.answered()
+        common = self.locked_rows(lambda: self.move(withdrawal_ack=seen)) & self.locked_rows(self.harvest)
+        self.assertEqual({table for table, _row in common}, {'batches'}, common)
+        self.assertIn(('batches', self.harvested().pk.hex), common)
+
+    def harvested(self):
+        return self.b
+
 
 class TwoHopsTests(TakeTurnsTests):
     """The verifier's schedule (V-9): as above, and C in T-04; 200 of the B fish of T-03 went on to T-04 yesterday and

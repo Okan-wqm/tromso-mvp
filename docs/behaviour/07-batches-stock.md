@@ -123,8 +123,10 @@ Both are asked only of the operations that bring fish in (farm/models/stock.py:1
   - Mixing exactly at the limit is allowed. Over the limit counts.
   - The weights compared are the lots' measured averages, or the feeding estimate where feed was credited since.
 
-Both are asked of every later day too: a backdated stocking before a later one (farm/stock/services.py:19-27). A void asks the same of the
-fish it brings back (farm/stock/services.py:1040-1055).
+Both are asked of every later day too: a backdated stocking before a later one (farm/stock/services.py:19-27). A void asks about the fish
+it brings back too, but only where they put a unit over (or mix it) that was not without the void; a unit over its max
+biomass already is not asked again, however many fish come back (7-G10) (farm/stock/services.py:504-511, 534-536,
+1040-1063).
 
 ### Unit statuses follow the fish
 - An arrival into an empty unit that is preparing, fallow, cleaning or inactive makes it **active**.
@@ -183,8 +185,9 @@ weight sources (chapter 4), the protocol and profile on TT-01 (chapter 6), the s
   recorded once ticked, the box kept on the operation.
 - **Voids**: the transfer refused while the cull needs its fish ("The cull of 05.12.2026 in TT-02 would be left without
   its fish: only 0 fish of B-2026-001 would be there that day. Void that operation first, or correct this one."); the
-  cull's void asked about TT-02's capacity again for the fish it brings back (unticked: refused, 422, the cull still
-  counts), then voided once ticked: TT-02 holds 300 fish, 18.000 kg (farm/stock/services.py:1050-1063).
+  cull voided with no box ticked, although the 10 fish it brings back leave TT-02 at 18 kg above its 15.70: TT-02 was
+  over without the void too (17.4 kg), so nothing is asked (7-G10); TT-02 holds 300 fish, 18.000 kg
+  (farm/stock/services.py:534-536). The draft read "asked about TT-02's capacity again": the walk shows otherwise.
 - **Rights**: an operator role (Production units and Feeding records: Read and Create) given to the reader records the
   mortality and is refused its void (403).
 - **Two clocks**: at 16:30 UTC on 07.12 (08.12 in Tokyo) lumpfish, farmed, are stocked into the sea cage TC-01 dated
@@ -247,6 +250,7 @@ The end-to-end walk: farm/tests/test_e2e_ch06_08.py (FeedingStory.chapter_07).
 | 7-G7 | low | **The correction window is one number for every record kind** (31 days by default). A stock count found wrong after 32 days can only be corrected by an adjustment, and there is no count adjustment dialog except escape and "everything" at harvest. A plain "count adjusted" correction (found more or fewer fish) has no page. | farm/models/stock.py:64-75 (ADJUSTMENT); farm/stock/views.py:383-392 |
 | 7-G8 | low | **Unit status moves are logged as the person's**: the unit's log says the operator changed the status, not that the stock did. The label could say "by the stock operation …". | farm/stock/services.py:658-664 |
 | 7-G9 | low-medium (found by the walk) | **A session ends two weeks after it was last saved, even while used every day, and a form sent after that is lost.** config/settings.py sets no session age and no SESSION_SAVE_EVERY_REQUEST, so Django's default of two weeks applies, counted from the session's last save. A session is saved only when it changes: Django saves it at sign-in (and on a password change), and the project's own code changes it only when the person moves to another panel (the workspace middleware remembers the panel, core/middleware.py:16-19). A page view in the same panel does not save it. Only the monitoring wall keeps its session alive, once a day, for this very reason (monitoring/views.py:50-57, an owner decision); working pages do not. In the walk the admin's session was last saved on 23.11 08:00 and the grading sent on 07.12 08:00 went to the sign-in page (302). A person working daily on a floor tablet is sent to the sign-in page every fortnight, and a form posted then (a grading with its rows, in the walk) goes to the sign-in page with nothing kept. The story signs in again (`FeedingStory.sign_in_again`). Owner decision: renew the session on use (SESSION_SAVE_EVERY_REQUEST), set an age, or keep a refused form. Belongs with chapter 0's sessions (0-G8). | config/settings.py:96-118, 389; core/middleware.py:16-19; monitoring/views.py:50-57; farm/tests/story_ch06_08.py |
+| 7-G10 | low (found by the walk) | **A void that brings fish back into a unit already over its max biomass is not asked.** A void asks only about a unit it puts over that was not over without it, so a unit at 16 kg against 15.70 can take any number of fish back by a void with no box ticked and no answer in the log. A new operation that brings production fish in is asked whenever it leaves the unit over. Owner question: ask a void as an arrival is, whenever the fish it brings back leave the unit over? | farm/stock/services.py:504-511, 534-536 |
 
 ## Bugs (sure of)
 

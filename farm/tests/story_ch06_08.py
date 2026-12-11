@@ -292,14 +292,10 @@ class FeedingStory(StoreStory):
                                   'B-2026-001 would be there that day. Void that operation first, or correct this one.',
                          status_code=422)
         cull = StockOperation.objects.get(kind='cull')
-        # the fish it brings back are asked about as any arrival: TT-02 holds 18 kg above its 15.70 again. Unticked, the
-        # void is refused and the cull still counts; ticked, it goes.
-        asked = admin.post(reverse('farm:stock_void', args=[cull.pk]), {'reason': 'Test: the wrong unit'})
-        t.assertEqual(asked.status_code, 422)
-        t.assertTrue(asked.context['form'].errors['over_capacity_ack'][0].startswith('TT-02 would hold 18 kg on '))
-        t.assertTrue(StockOperation.objects.filter(pk=cull.pk).exists())
-        _saved(t, admin.post(reverse('farm:stock_void', args=[cull.pk]), {'reason': 'Test: the wrong unit',
-                                                                       'over_capacity_ack': 'on'}))
+        # The 10 fish it brings back put TT-02 at 18 kg, above its 15.70, but TT-02 was over without the void too (290 × 60
+        # g = 17.4 kg): a void asks only about a unit it puts over that was not, so it goes with no box ticked (7-G10).
+        _saved(t, admin.post(reverse('farm:stock_void', args=[cull.pk]), {'reason': 'Test: the wrong unit'}))
+        t.assertFalse(StockOperation.objects.filter(pk=cull.pk).exists())
         t.assertEqual(book(tt02), {'TT-02': (300, D(18), D(60))})
 
         # 7.9 Two clocks: at 16:30 UTC on 07.12 it is 08.12 in Tokyo. Lumpfish (a cleaner fish, farmed) stocked into the

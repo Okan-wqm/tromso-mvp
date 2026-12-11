@@ -242,11 +242,11 @@ def physical_end(lines, counts=(), legacy=False):
 
 class Folded:
     """The book of one item: what each bucket holds on any day, the feeding drawn and left uncovered, and
-    the counts' variances."""
+    the counts' variances (`legacy`: the whole book as it read before 5-G3, which `check_inventory` compares)."""
 
-    def __init__(self, lines, counts, feeding, lots, places):
+    def __init__(self, lines, counts, feeding, lots, places, legacy=False):
         self.lots, self.places = lots, places
-        self.segments, resets, self.shortfall, _lows = _physical(lines, counts)
+        self.segments, resets, self.shortfall, _lows = _physical(lines, counts, legacy)
         self.first_arrival = {}
         for line in _ordered(lines):
             if line.kind in (*ARRIVALS, 'count'):

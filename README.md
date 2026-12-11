@@ -3185,9 +3185,12 @@ A write is refused only for a shortfall it makes or deepens (`inventory.fold.mad
 after it: each stage of a day (between two counts of a location) is compared on its own (H2-7, REVIEW-2: one
 lowest balance a day let an older shortfall before a count hide a new one after it). A past one, older than the
 correction window and no longer voidable, stops no later write of its item (M2). `check_inventory` names first
-every item and location whose book reads otherwise than before 5-G3 (`integrity.reading_changes`: the old
-reading, a day's moves then its counts, beside the new), for a person to read before go-live
-(docs/ops/GO-LIVE-CHECKLIST.md).
+what the whole book reads otherwise than before 5-G3 (`integrity.reading_changes`: the old reading, a day's moves
+then its counts, beside the new, each over its feeding): every location's balance, every count's variance and
+every site's feeding beyond the book (H2-4, REVIEW-2: the lines alone missed a feeding drawn from another lot and
+the variances). It reads only the operations entered before the store began to read a day in the order things
+happened (when inventory 0003 was applied; `--as-of` names another moment), so a correct entry made since is never
+listed; for a person to read before go-live (docs/ops/GO-LIVE-CHECKLIST.md).
 
 **One write path** (`inventory/services.py`, `_commit`): it locks the items, then the locations, each in
 primary-key order (a feeding takes no lock), then a voided operation it is entered again in place of (a void

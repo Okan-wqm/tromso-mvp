@@ -511,16 +511,61 @@ class OldReadingTests(StoreTestCase):
     the correction window, which no void can reach) no longer stops every later write of its item: a write is refused
     only for a shortfall it makes or deepens."""
 
-    def test_check_inventory_names_what_reads_differently_than_before(self):
+    def changed_later(self):
+        """The release of inventory 0003 after this test's entries, as on a farm whose ledger was written before it."""
+        from django.db.migrations.recorder import MigrationRecorder
+        MigrationRecorder.Migration.objects.filter(app='inventory', name='0003_operation_place').update(
+            applied=timezone.now() + timedelta(hours=1))
+
+    def test_check_inventory_compares_the_whole_book_feeding_and_variances_included(self):
+        # H2-4 (REVIEW-2 of core-fixes-3): WH-1 counted 500, then 400 moved out typed after the count, 300 kg fed on
+        # Bergen the next day, WH-1 counted 200 the day after; SI-1 holds another lot. The lines alone end the same;
+        # the feeding drawn from SI-1 and both counts' variances do not
+        stock_fish(self.user, Tank.objects.create(
+            name='Tank 1', code='T-01', kind='tank', production_department=self.hall, water_type='freshwater',
+            status='preparing', shape='rectangular', material='fiberglass', length=10, width=5, depth=2,
+            max_density_kg_m3=50), count=8000, weight='500', days_ago=20, species=make_species())
+        self.receive('500', days_ago=6, expiry_in=20)
+        self.receive('500', days_ago=6, number='L2', expiry_in=40, location=self.silo)
+        lot = self.lot()
+        first = services.count(self.user, location=self.store, day=self.day(4), lines=[(lot, D(500))], at=time(10, 0))
+        services.transfer(self.user, source=self.store, lot=lot, destination=self.far, day=self.day(4),
+                          quantity=D(400), at=time(14, 0))
+        may_record(self.user, 'add_feedingrecord')
+        feeding_services.record_feeding(self.user, unit=Tank.objects.get(code='T-01'), day=self.day(3), feed=self.feed,
+                                        amount_kg=D(300), ack=True)
+        second = services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(200))],
+                                at=time(10, 0))
+        self.assertEqual((self.on_hand(self.silo, 'L2'), [row[3] for row in read.count_variances(first)],
+                          [row[3] for row in read.count_variances(second)]), (300, [0], [200]))
+        self.changed_later()
+        said = ['Grower 4 (GR-4) in SI-1: 500 kg read before, 300 kg now (-200 kg).',
+                f'Grower 4 (GR-4), lot L1, in WH-1, counted {self.day(4).strftime("%d.%m.%Y")}: a variance of +400 kg '
+                f'read before, 0 kg now.',
+                f'Grower 4 (GR-4), lot L1, in WH-1, counted {self.day(2).strftime("%d.%m.%Y")}: a variance of 0 kg read '
+                f'before, +200 kg now.']
+        self.assertEqual(integrity.reading_changes(), said)
+        out = io.StringIO()
+        call_command('check_inventory', stdout=out)
+        for line in said:
+            self.assertIn(line, out.getvalue())
+
+    def test_check_inventory_reads_only_what_was_entered_before_the_change_or_as_of_a_moment(self):
+        # a correct entry made after inventory 0003 (the time it happened said) is never listed; --as-of reads to then
         self.receive('500', days_ago=5)
         lot = self.lot()
         services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(470))], at=time(10, 0))
         services.transfer(self.user, source=self.store, lot=lot, destination=self.far, day=self.day(2),
                           quantity=D(400), at=time(14, 0))
-        said = 'Grower 4 (GR-4) in WH-1: 470 kg read before, 70 kg now (-400 kg).'
-        self.assertEqual(integrity.reading_changes(), [said])
+        self.assertEqual(integrity.reading_changes(), [])
         out = io.StringIO()
         call_command('check_inventory', stdout=out)
+        self.assertNotIn('read before', out.getvalue())
+        said = 'Grower 4 (GR-4) in WH-1: 470 kg read before, 70 kg now (-400 kg).'
+        later = timezone.now() + timedelta(minutes=1)
+        self.assertEqual(integrity.reading_changes(as_of=later), [said])
+        out = io.StringIO()
+        call_command('check_inventory', as_of=later.isoformat(), stdout=out)
         self.assertIn(said, out.getvalue())
 
     def test_a_shortfall_of_the_past_does_not_stop_a_write_but_one_it_makes_or_deepens_does(self):

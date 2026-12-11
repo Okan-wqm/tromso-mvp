@@ -36,10 +36,14 @@ def _op(operation):
               operation.location_id)
 
 
-def _counts(also=None):
-    """The live counts, and the operation `also` (a void's, voided meanwhile) when it is one."""
+def _counts(also=None, entered_before=None):
+    """The live counts, and the operation `also` (a void's, voided meanwhile) when it is one; with `entered_before`,
+    those entered before that moment only."""
     live = Q(is_deleted=False) | Q(pk=also) if also is not None else Q(is_deleted=False)
-    return [_op(op) for op in InventoryOperation.all_objects.filter(live, kind=OperationKind.COUNT)]
+    rows = InventoryOperation.all_objects.filter(live, kind=OperationKind.COUNT)
+    if entered_before is not None:
+        rows = rows.filter(created_at__lt=entered_before)
+    return [_op(op) for op in rows]
 
 
 def _places():
@@ -47,12 +51,15 @@ def _places():
             for pk, site_id, code in StorageLocation.all_objects.values_list('pk', 'site_id', 'code')}
 
 
-def _lines(items=None, exclude_op=None, also=None):
-    """{item id: [fold.Line]} of the live operations (and of `also`, a void's, voided meanwhile)."""
+def _lines(items=None, exclude_op=None, also=None, entered_before=None):
+    """{item id: [fold.Line]} of the live operations (and of `also`, a void's, voided meanwhile; with `entered_before`,
+    of those entered before that moment only)."""
     live = Q(operation__is_deleted=False) | Q(operation=also) if also is not None else Q(operation__is_deleted=False)
     rows = InventoryLine.objects.filter(live).select_related('operation', 'lot')
     if items is not None:
         rows = rows.filter(lot__item__in=items)
+    if entered_before is not None:
+        rows = rows.filter(operation__created_at__lt=entered_before)
     if exclude_op is not None:
         rows = rows.exclude(operation=exclude_op)
     found = defaultdict(list)
@@ -90,17 +97,19 @@ def _feeding(feed_ids):
     return found
 
 
-def folds(items=None):
-    """{item id: fold.Folded} of these items (InventoryItem rows; None: every item)."""
+def folds(items=None, entered_before=None, legacy=False):
+    """{item id: fold.Folded} of these items (InventoryItem rows; None: every item). `entered_before`: the operations
+    entered before that moment only, and `legacy`: read as before 5-G3 (`integrity.reading_changes`)."""
     items = list(InventoryItem.all_objects.all() if items is None else items)
-    lines = _lines(items)
-    counts = _counts()
+    lines = _lines(items, entered_before=entered_before)
+    counts = _counts(entered_before=entered_before)
     places = _places()
     feeding = _feeding([item.feed_id for item in items if item.feed_id])
     lots = defaultdict(dict)
     for lot in InventoryLot.all_objects.filter(item__in=items):
         lots[lot.item_id][lot.pk] = Lot(lot.pk, lot.number, lot.expiry_date)
-    return {item.pk: Folded(lines.get(item.pk, []), counts, feeding.get(item.feed_id, {}), lots[item.pk], places)
+    return {item.pk: Folded(lines.get(item.pk, []), counts, feeding.get(item.feed_id, {}), lots[item.pk], places,
+                            legacy=legacy)
             for item in items}
 
 

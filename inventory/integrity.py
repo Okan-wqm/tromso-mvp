@@ -8,7 +8,7 @@ from farm.stock.dates import site_today
 from farm.templatetags.feeding import amount
 
 from . import read
-from .fold import ZERO, physical, physical_end
+from .fold import ZERO, physical
 from .models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, LineKind, OperationKind
 from .models import StorageLocation
 from .services import LOT_REQUIRED
@@ -87,28 +87,66 @@ def problems():
     return found
 
 
-def reading_changes():
-    """['Grower 4 (GR-4) in WH-1: 470 kg read before, 70 kg now (-400 kg).']: every item and location whose physical
-    book (its lines alone) reads otherwise than before 5-G3 (inventory/fold.py `legacy`: a day's moves, then its
-    counts), where an entry dated a count's day was typed after it (M2 of REVIEW-1 of core-fixes-3). Not a broken rule:
-    each is read by a person before go-live (docs/ops/GO-LIVE-CHECKLIST.md) and corrected on the side of its count
-    where it is wrong."""
-    lines, counts = read.physical_lines(None)
-    items = InventoryItem.all_objects.select_related('feed').in_bulk(list(lines))
-    places = StorageLocation.all_objects.in_bulk()
+def changed_at():
+    """When the store began to read a day in the order things happened: the moment inventory 0003 was applied here."""
+    from django.db.migrations.recorder import MigrationRecorder
+    return MigrationRecorder.Migration.objects.filter(app='inventory', name='0003_operation_place').values_list(
+        'applied', flat=True).first()
+
+
+def _signed(value, unit):
+    return f'{"+" if value > 0 else "-" if value < 0 else ""}{amount(abs(value))} {unit}'
+
+
+def reading_changes(as_of=None):
+    """['Grower 4 (GR-4) in SI-1: 500 kg read before, 300 kg now (-200 kg).', 'Grower 4 (GR-4), lot L1, in WH-1, counted
+    22.11.2026: a variance of +400 kg read before, 0 kg now.']: what the whole book (its lines, the feeding drawn from
+    them, the counts' variances, the feeding beyond the book) reads otherwise than before 5-G3 (inventory/fold.py
+    `legacy`: a day's moves, then its counts), where an entry dated a count's day was typed after it (M2 of REVIEW-1,
+    H2-4 of REVIEW-2 of core-fixes-3): each location's balance at its site's today, each count's variance, each site's
+    feeding beyond the book. Read over the operations entered before the change (`changed_at`, or `as_of`), so a
+    correct entry made since, its time said, is never listed. Not a broken rule: each is read by a person before
+    go-live (docs/ops/GO-LIVE-CHECKLIST.md) and corrected on the side of its count where it is wrong."""
+    cutoff = as_of or changed_at()
+    if cutoff is None:
+        return []
+    items = list(InventoryItem.all_objects.select_related('feed'))
+    now, before = read.folds(items, entered_before=cutoff), read.folds(items, entered_before=cutoff, legacy=True)
+    places = StorageLocation.all_objects.select_related('site').in_bulk()
+    lots = InventoryLot.all_objects.in_bulk()
+    sites = read.sites()
     found = []
-    for item_id, item_lines in lines.items():
-        now, before = defaultdict(lambda: ZERO), defaultdict(lambda: ZERO)
-        for (location, _lot), balance in physical_end(item_lines, counts).items():
-            now[location] += balance
-        for (location, _lot), balance in physical_end(item_lines, counts, legacy=True).items():
-            before[location] += balance
-        item = items[item_id]
+    for item in sorted(items, key=str):
+        new, old = now[item.pk], before[item.pk]
         unit = item.get_unit_display()
-        for location in sorted(set(now) | set(before), key=lambda pk: places[pk].code):
-            difference = now[location] - before[location]
+        held, had = defaultdict(lambda: ZERO), defaultdict(lambda: ZERO)
+        for bucket in set(new.segments) | set(old.segments):
+            today = site_today(places[bucket[0]].site)
+            held[bucket[0]] += new.balance(bucket, today)
+            had[bucket[0]] += old.balance(bucket, today)
+        for location in sorted(set(held) | set(had), key=lambda pk: places[pk].code):
+            difference = held[location] - had[location]
             if difference:
-                found.append(f'{item} in {places[location].code}: {amount(before[location])} {unit} read before, '
-                             f'{amount(now[location])} {unit} now ({"+" if difference > 0 else "-"}'
-                             f'{amount(abs(difference))} {unit}).')
+                found.append(f'{item} in {places[location].code}: {amount(had[location])} {unit} read before, '
+                             f'{amount(held[location])} {unit} now ({_signed(difference, unit)}).')
+        variances = defaultdict(lambda: [ZERO, ZERO])     # (count, bucket) -> [before, now]
+        days = {}
+        for index, fold in enumerate((old, new)):
+            for variance in fold.variances:
+                variances[(variance.op.id, variance.bucket)][index] = variance.difference
+                days[variance.op.id] = variance.op.day
+        for (op, bucket), (was, is_) in sorted(variances.items(), key=lambda entry: (
+                days[entry[0][0]], places[entry[0][1][0]].code, lots[entry[0][1][1]].number)):
+            if was != is_:
+                found.append(f'{item}, lot {lots[bucket[1]].number or "-"}, in {places[bucket[0]].code}, counted '
+                             f'{days[op].strftime("%d.%m.%Y")}: a variance of {_signed(was, unit)} read before, '
+                             f'{_signed(is_, unit)} now.')
+        beyond = defaultdict(lambda: [ZERO, ZERO])          # site -> [before, now]
+        for index, fold in enumerate((old, new)):
+            for site, _day, kilos in fold.uncovered:
+                beyond[site][index] += kilos
+        for site, (was, is_) in sorted(beyond.items(), key=lambda entry: sites[entry[0]].name):
+            if was != is_:
+                found.append(f'{item} fed at {sites[site].name} beyond the book: {amount(was)} {unit} read before, '
+                             f'{amount(is_)} {unit} now.')
     return found

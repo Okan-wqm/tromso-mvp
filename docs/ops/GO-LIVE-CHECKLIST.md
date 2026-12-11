@@ -42,11 +42,13 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 - [ ] `dc ps`: every service healthy; `release` exited 0 with "release: done".
 - [ ] `sh scripts/check-roles.sh`: "every role holds".
 - [ ] The records add up on this release, after any data was brought in: `dc exec jobs python manage.py check_stock`
-      and `dc exec jobs python manage.py check_inventory` ("The store adds up."). The store's book places a day's
-      entries on the side of its count they happened on (5-G3, core-fixes-3): an operation written before this release,
-      dated a count's day and typed after the count, now comes after it. `check_inventory` first lists every item and
-      location whose book reads otherwise than before ("470 kg read before, 70 kg now"), each read by a person while
-      its day is inside the correction window:
+      and `dc exec jobs python manage.py check_inventory` ("The store adds up."). The store's book reads a day in the
+      order things happened (5-G3, core-fixes-3): an operation written before this release, dated a count's day and
+      typed after the count, now comes after it. `check_inventory` first lists what the operations entered before
+      this release read otherwise than before: a location's balance ("500 kg read before, 300 kg now"), a count's
+      variance ("a variance of +400 kg read before, 0 kg now") and a site's feeding beyond the book, the feeding drawn
+      included. Entries made after the release are never listed (`--as-of <moment>` reads the operations entered
+      before another moment). Each is read by a person while its day is inside the correction window:
       - where the entry happened after the count, the new reading is right: nothing to do;
       - where it happened before the count (the count already saw it), it is moved there: void it (Storage, Movements,
         Void), then enter it again (Show voided, "Enter again", or a new entry on the same day) and give the time it

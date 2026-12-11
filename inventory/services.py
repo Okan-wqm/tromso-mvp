@@ -24,7 +24,6 @@ A failure raises ValidationError (a dict of field to message: 'date', 'at', 'loc
 is the undo: the farm's one void (farm.stock.services.voided) and step 4 without the operation; a lot left
 without live lines goes with it."""
 from dataclasses import dataclass
-from datetime import datetime, time
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import connection, transaction
@@ -43,7 +42,7 @@ from farm.stock.services import AlreadyRecorded, locked, needs_notes, voided
 from farm.templatetags.feeding import amount
 
 from . import read
-from .fold import made_short
+from .fold import made_short, occurred
 from .models import (
     InventoryItem, InventoryLine, InventoryLot, InventoryOperation, LineKind, OperationKind, StorageLocation,
     Unit,
@@ -166,11 +165,12 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
                     'lot': lot_label(entry.lot), 'item': entry.lot.item, 'location': entry.location.code}})
             seen.add(key)
         clock = locations[(location or entries[0].location).pk]     # the site whose clock `at` is read on
-        ordered_at, replaces = _placed(kind, day, places, clock, at, replaces)
+        ordered_at, replaces, entered, given = _placed(kind, day, places, clock, at, replaces)
+        kept = {'entered': entered} if entered is not None else {}       # entered again: its order of entry (R3-H1)
         operation = InventoryOperation.objects.create(
             kind=kind, date=day, location=locations[location.pk] if location is not None else None,
             supplier=supplier, reference=reference.strip(), reason=reason, notes=notes.strip(),
-            ordered_at=ordered_at, replaces=replaces, created_by=user, updated_by=user)
+            ordered_at=ordered_at, time_given=given, replaces=replaces, created_by=user, updated_by=user, **kept)
         if token is not None:
             EntryKey.note(token, operation)
         InventoryLine.objects.bulk_create([
@@ -184,20 +184,21 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
 
 
 def _placed(kind, day, places, clock, at, replaces):
-    """(the time it happened, the voided operation it is entered again in place of or None): the truth is the time it
-    happened (REVIEW-2 of core-fixes-3). The fold orders a day by it, so it decides which side of each count an entry is
+    """(the time it happened, the voided operation it is entered again in place of or None, the order of entry it keeps
+    or None, whether the time was said): the truth is the time it happened (REVIEW-2 of core-fixes-3). The fold orders a day by it, so it decides which side of each count an entry is
     on; one answer about "the latest count" could not be right on a day with two counts among its locations (H2-1).
 
     `at` (a time of `day` on the clock of `clock`'s site, to the minute) is the time said. Without one:
     - entered again in place of a voided operation of its kind (`replaces`, once) on the same day at the same
-      locations, it keeps that one's time: a correction never moves an entry in time (H1, REVIEW-1). On another day or
-      at other locations it is a new entry (H2-2);
+      locations, it keeps that one's time and its order of entry, and whether the time was said: a correction never
+      moves an entry in time, also against a count of its minute (H1, REVIEW-1; R3-H1, REVIEW-3). The same time said
+      again keeps the order of entry too. On another day or at other locations it is a new entry (H2-2);
     - a day that has a count at one of its locations, live or voided and not entered again yet (H2-3: what is entered
       while a count is out keeps its own time, and the count entered again keeps its own), asks the time, with no
       default, listing the day's counts with their locations and times;
     - a count of a past day asks its own time;
-    - today, it is now; another day, its start: a count entered for that day later has it in its book (as it read
-      before 5-G3)."""
+    - else the one rule for a time not given (fold.occurred, the coordinator's call on REVIEW-2): today, now; another
+      day, its start: a count entered for that day later has it in its book (as it read before 5-G3)."""
     zone = zone_of(clock.site)
     now = timezone.now()
     stored = None
@@ -207,13 +208,16 @@ def _placed(kind, day, places, clock, at, replaces):
                 or InventoryOperation.all_objects.filter(replaces=stored).exists()):
             raise ValidationError({'replaces': _('Only a voided operation of the same kind is entered again in its '
                                                  'place, once.')})
+    same = stored is not None and stored.date == day and _places_of(stored) == set(places)
     if at is not None:
-        moment = datetime.combine(day, at.replace(second=0, microsecond=0), tzinfo=zone)
+        moment, _said = occurred(day, at, now, zone)
         if moment > now:
             raise ValidationError({'at': _('That time has not come yet.')})
-        return moment, stored
-    if stored is not None and stored.date == day and _places_of(stored) == set(places):
-        return stored.ordered_at, stored
+        if same and moment == stored.ordered_at:
+            return moment, stored, stored.entered, True
+        return moment, stored, None, True
+    if same:
+        return stored.ordered_at, stored, stored.entered, stored.time_given
     counts = list(InventoryOperation.all_objects.filter(Q(is_deleted=False) | Q(replaced_by__isnull=True),
                                                         kind=OperationKind.COUNT, date=day, location__in=places)
                   .exclude(pk=getattr(stored, 'pk', None)).select_related('location').order_by('ordered_at', 'entered'))
@@ -222,11 +226,10 @@ def _placed(kind, day, places, clock, at, replaces):
         raise ValidationError({'at': (
             _('This day has a count: %(counts)s. What time was it counted?') if kind == OperationKind.COUNT else
             _('This day has a count: %(counts)s. What time did this happen?')) % {'counts': listed}})
-    if day == site_today(clock.site):
-        return now.replace(second=0, microsecond=0), stored
-    if kind == OperationKind.COUNT:
+    if kind == OperationKind.COUNT and day != site_today(clock.site):
         raise ValidationError({'at': _('What time was it counted?')})
-    return datetime.combine(day, time(0), tzinfo=zone), stored
+    moment, _said = occurred(day, None, now, zone)
+    return moment, stored, None, False
 
 
 def _places_of(operation):
@@ -236,12 +239,15 @@ def _places_of(operation):
 
 
 def _count_at(counted, zone):
-    """A count as the time question lists it: its location and its time on the clock the answer is read on."""
-    at = timezone.localtime(counted.ordered_at, zone).strftime('%H:%M')
+    """A count as the time question lists it: its location and its time on the clock the answer is read on, said as
+    not given when the rule placed it (R3-M1 of REVIEW-3 of core-fixes-3)."""
+    said = _('%(location)s at %(time)s') % {'location': counted.location.code,
+                                            'time': timezone.localtime(counted.ordered_at, zone).strftime('%H:%M')}
+    if not counted.time_given:
+        said = _('%(count)s (time not given)') % {'count': said}
     if counted.is_deleted:
-        return _('%(location)s at %(time)s (voided, not entered again yet)') % {'location': counted.location.code,
-                                                                               'time': at}
-    return _('%(location)s at %(time)s') % {'location': counted.location.code, 'time': at}
+        said = _('%(count)s (voided, not entered again yet)') % {'count': said}
+    return said
 
 
 def said_time(operation, zone):

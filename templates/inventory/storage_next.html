@@ -204,7 +204,7 @@
       <tbody>
         {% for row in operations %}{% with operation=row.operation %}
         <tr{% if operation.is_deleted %} data-voided=""{% endif %}>
-          <th scope="row" class="nowrap">{{ operation.date|date:"DATE_FORMAT" }}{% if row.time %}<span class="ui-cell-sub">{{ row.time }}</span>{% endif %}</th>
+          <th scope="row" class="nowrap">{{ operation.date|date:"DATE_FORMAT" }}{% if row.time %}<span class="ui-cell-sub">{{ row.time }}{% if row.untimed %} ({% trans "time not given" %}){% endif %}</span>{% endif %}</th>
           <td>{{ operation.get_kind_display }}{% if operation.reason %}<span class="ui-cell-sub">{{ operation.reason_label }}</span>{% endif %}{% if operation.location %}<span class="ui-cell-sub">{{ operation.location.code }}</span>{% endif %}</td>
           <td>{% for line in row.lines %}<span class="ui-cell-sub">{% include "inventory/_line.html" %}</span>{% empty %}<span class="ui-cell-sub">{% trans "Nothing found" %}</span>{% endfor %}</td>
           <td>{{ operation.supplier|default:"—" }}{% if operation.reference %}<span class="ui-cell-sub">{{ operation.reference }}</span>{% endif %}</td>

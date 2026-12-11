@@ -304,10 +304,14 @@ class InventoryOperation(AuditedModel):
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
     # The time it happened, a minute of its day on its site's clock (inventory/services.py `_placed`): said by the
     # person, and asked with no default when its day has a count at one of its locations, or of a count of a past day;
-    # else now on today and the start of the day on another day; a voided operation's own when it is entered again in
-    # its place on its day at its locations. The fold orders a day by it, then by `entered` (the truth is the time it
-    # happened: REVIEW-2 of core-fixes-3). An operation entered before inventory 0003 has its created_at.
+    # else the one rule for a time not given (inventory.fold.occurred: the minute it was recorded on its own day, the
+    # start of its day on another); a voided operation's own when it is entered again in its place on its day at its
+    # locations. The fold orders a day by it, then by `entered` (the truth is the time it happened: REVIEW-2 of
+    # core-fixes-3). An operation entered before inventory 0003 was placed by the same rule from its created_at.
     ordered_at = models.DateTimeField(_('Happened at'), default=now, editable=False)
+    # Whether a person said that time (R3-M1 of REVIEW-3): the time question, the count dialog and the ledger say "time
+    # not given" for a time the rule placed.
+    time_given = models.BooleanField(_('Time given'), default=False, editable=False)
     # The order of entry: a database sequence, so two operations of one minute are read in the order they were entered
     # whatever the code's clock says (a held test clock gives them one created_at, and an id is random).
     entered = models.BigIntegerField(_('Order of entry'), db_default=ENTERED, editable=False)

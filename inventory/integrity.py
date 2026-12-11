@@ -4,6 +4,7 @@ these on every write; this finds a row that got past it (a hand edit in the data
 are for the developer, in English."""
 from collections import Counter, defaultdict
 
+from farm.models.site import zone_of
 from farm.stock.dates import site_today
 from farm.templatetags.feeding import amount
 
@@ -92,6 +93,44 @@ def changed_at():
     from django.db.migrations.recorder import MigrationRecorder
     return MigrationRecorder.Migration.objects.filter(app='inventory', name='0003_operation_place').values_list(
         'applied', flat=True).first()
+
+
+def placement_changes(as_of=None):
+    """['Issue · WH-1 · GR-4 L1 · 2026-12-09: now after the count of WH-1 at 00:00 (time not given); before 5-G3 it was
+    read before it.']: every operation entered before the change (`changed_at`, or `as_of`) whose side of a count of its
+    day at one of its locations is not the side main read it on (main: a day's moves, then its counts, each in the order
+    entered), and every two counts of one location and day read in the other order (R3-M1 of REVIEW-3 of core-fixes-3:
+    inventory 0003 places a row typed on a later day than its own at the start of that day, a row typed on its day at
+    the minute it was typed, neither a time said)."""
+    from django.utils import timezone
+
+    from .services import label
+    cutoff = as_of or changed_at()
+    if cutoff is None:
+        return []
+    rows = InventoryOperation.objects.filter(created_at__lt=cutoff)
+    counts = defaultdict(list)          # (day, location) -> its counts, in the order entered
+    for count in rows.filter(kind=OperationKind.COUNT).select_related('location__site').order_by('entered'):
+        counts[(count.date, count.location_id)].append(count)
+
+    def at(count):
+        said = timezone.localtime(count.ordered_at, zone_of(count.location.site)).strftime('%H:%M')
+        return said if count.time_given else f'{said} (time not given)'
+    found = []
+    for operation in (rows.exclude(kind=OperationKind.COUNT).order_by('date', 'entered')
+                      .prefetch_related('lines__location', 'lines__lot__item__feed')):
+        for place in sorted({line.location_id for line in operation.lines.all()}, key=str):
+            for count in counts.get((operation.date, place), []):
+                if (count.ordered_at, count.entered) < (operation.ordered_at, operation.entered):
+                    found.append(f'{label(operation)}: now after the count of {count.location.code} at {at(count)}; '
+                                 f'before 5-G3 it was read before it.')
+    for (_day, _place), same in sorted(counts.items(), key=lambda entry: (entry[0][0], str(entry[0][1]))):
+        for index, first in enumerate(same):
+            for later in same[index + 1:]:
+                if (later.ordered_at, later.entered) < (first.ordered_at, first.entered):
+                    found.append(f'{label(later)} at {at(later)}: now before {label(first)} at {at(first)}, which was '
+                                 f'entered first; before 5-G3 it was read after it.')
+    return found
 
 
 def _signed(value, unit):

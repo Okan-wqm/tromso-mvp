@@ -6,23 +6,25 @@ Each day, in this order:
 
 1. arrivals: delivered and moved-in lines add to their bucket;
 2. departures: issued, written-off, returned and moved-out lines take from theirs, in the order entered;
-3. feeding (feed only): the kilos the site's units were fed that day (the feeding records) are drawn
-   from the site's buckets, first expired first out: lots not expired that day by expiry (none last),
+3. feeding (feed only): the kilos each feeding record gave the site's units are drawn, at the feeding's
+   time, from the site's buckets, first expired first out: lots not expired that day by expiry (none last),
    then by the day the lot first arrived, its number, the location's code; then expired lots, which is
    reported ("the book says feed of an expired lot was used"); what is left is **uncovered** feeding,
    reported per site and day and never refused (owner decision Q-S1: no later delivery fills it; it is
    fixed by recording the missing delivery on or before its day);
 4. counts: a count sets every bucket of its location to the quantity counted (0 for what it does not
-   list) at the end of the day; its variance is the counted quantity less the book just before it
-   (owner decision Q-S7);
-5. what is placed after a count, dated its day (5-G3): the lines of its location in their place in the
-   day (Op.seq: the operation's `ordered_at`, where the person placed it, then its id), arrivals then
-   departures, from what was counted. A count is the end of its day for what is placed before it in its
-   location; each location is cut at its own counts only, so a count of the silo moves no line of the
-   store (`_stages`). Folded before the count, a transfer out entered after it was
-   undone at its source by the count and kept at its destination (kilos that do not exist, the variance
-   read the other way), and a lot the count found could not leave until the next day. Feeding names no
-   time of day: it is drawn before the day's counts.
+   list) at its time; its variance is the counted quantity less the book just before it (owner decision
+   Q-S7);
+5. the truth is the time it happened (REVIEW-2 and REVIEW-3 of core-fixes-3): what happened after a count,
+   dated its day, comes after it (5-G3): the lines of its location in their place in the day (Op.seq: the
+   operation's `ordered_at`, the time it happened, then `entered`, the order of entry), arrivals then
+   departures, from what was counted; and a feeding after a count is drawn from what was counted (its
+   time, `occurred`; a feeding and a count of one minute in the order they were recorded, the feeding
+   first when that ties). Each location is cut at its own counts only, so a count of the silo moves no
+   line of the store (`_stages`). Folded before the count, a transfer out entered after it was undone at
+   its source by the count and kept at its destination, and feed given after a mid-day count was taken
+   off the book before it (the count read +50 where it found the truth, and 50 kg stayed in the book).
+   A time not given follows one rule for entries, counts and feeding alike (`occurred`).
 
 The lines are facts a person recorded; the feeding is an estimate of which lots were fed (a record names
 no lot). So a departure is checked against the **physical** book, the lines alone (`physical`): it may
@@ -33,10 +35,23 @@ departure never turns wrong because of a feeding (the source refused the feeding
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, time, timezone as dt_timezone
 from decimal import Decimal
 
 ZERO = Decimal(0)
+LAST = datetime.max.replace(tzinfo=dt_timezone.utc)     # a count being entered: after every record of its minute
+
+
+def occurred(day, said, recorded, zone):
+    """(the moment, whether it was said): THE rule for the time a stock entry, a count or a feeding happened
+    (REVIEW-3 of core-fixes-3, the coordinator's call). A time said is a minute of `day` on the clock of `zone`.
+    Without one: recorded on its own day (on that clock), the minute it was recorded; else the start of its day.
+    A function of what is stored (the day, the time said, the moment recorded), so a place never moves overnight."""
+    if said is not None:
+        return datetime.combine(day, said.replace(second=0, microsecond=0), tzinfo=zone), True
+    if recorded.astimezone(zone).date() == day:
+        return recorded.replace(second=0, microsecond=0), False
+    return datetime.combine(day, time(0), tzinfo=zone), False
 ARRIVALS = ('in', 'transfer_in')
 DEPARTURES = ('out', 'transfer_out')
 
@@ -46,8 +61,9 @@ class Op:
     id: object
     kind: str
     day: date
-    seq: object            # its place in its day (ordered_at, id): orders the operations of a day
+    seq: object            # its place in its day (ordered_at, entered): orders the operations of a day
     location: object = None   # a count's location
+    created: object = None    # when it was recorded: a feeding of a count's minute is before it or after by this
 
 
 @dataclass(frozen=True)
@@ -106,8 +122,10 @@ class Variance:
 class _Segment:
     """The physical balance of a bucket between two counts: points (day, balance after that day's moves),
     and the lowest balance from each point on (`floor`). It starts after `after` (a count's day) or at
-    the beginning."""
+    the beginning; `opened`: the count that opened it, (its time, when it was recorded), which a feeding of that day
+    is drawn after when it came later."""
     after: date = None
+    opened: tuple = None
     days: list = field(default_factory=list)
     values: list = field(default_factory=list)
     floor: list = field(default_factory=list)
@@ -132,7 +150,16 @@ class _Segment:
         return index if index >= 0 else None
 
 
-def _ordered(lines):
+def _entered(op):
+    """The order an operation was entered in (Op.seq's second part; a test's plain number is its own)."""
+    return op.seq[1] if isinstance(op.seq, tuple) else op.seq
+
+
+def _ordered(lines, legacy=False):
+    """The lines in their day's order: the time it happened, then the order of entry; `legacy`, the order of entry
+    alone, as main read a day (inventory 0003 placed a back-dated row at the start of its day, which main never did)."""
+    if legacy:
+        return sorted(lines, key=lambda line: (line.op.day, _entered(line.op), line.id))
     return sorted(lines, key=lambda line: (line.op.day, line.op.seq, line.id))
 
 
@@ -159,28 +186,24 @@ def _stages(moves, day_counts, legacy=False):
 
 
 def _physical(lines, counts, legacy=False):
-    """The lines alone: each bucket's segments, the counts' resets, the first shortfall, and the lowest balance of
-    each bucket in each stage of each day ({(bucket, day, the count of its location that opened the stage, or None):
-    (balance, the line that took it there, what was there before it)}). Arrivals come first in a stage, so its lowest
-    balance is its last, and a stage compared with itself compares every point in time (H2-7, REVIEW-2 of
-    core-fixes-3: one lowest balance a day let an older shortfall before a count hide a new one after it)."""
+    """The lines alone: each bucket's segments, the counts' resets, the first shortfall, and the balance each
+    departure line leaves its bucket ({line id: (balance, the line, what was there before it)}): a write is judged on
+    every departure's own balance, before and after it (R3-L1 of REVIEW-3 of core-fixes-3: a lowest balance per stage
+    re-keyed when a count was added or voided, so a void that left an issue short was taken)."""
     days = defaultdict(lambda: ([], []))     # day -> (arrivals and departures in the order entered, counts)
-    for line in _ordered(lines):
+    for line in _ordered(lines, legacy):
         if line.kind in ARRIVALS or line.kind in DEPARTURES:
             days[line.op.day][0].append(line)
     counted = defaultdict(dict)          # count op id -> {bucket: quantity}
     for line in lines:
         if line.kind == 'count':
             counted[line.op.id][(line.location, line.lot)] = line.quantity
-    for op in sorted(counts, key=lambda op: op.seq):
+    for op in sorted(counts, key=_entered if legacy else (lambda op: op.seq)):
         days[op.day][1].append(op)
     balance = defaultdict(lambda: ZERO)
     segments = defaultdict(lambda: [_Segment()])
     resets, shortfall, lows = [], None, {}
     for day in sorted(days):
-        openers = defaultdict(list)          # location -> the order of its counts that day (each opens a stage)
-        for op in days[day][1]:
-            openers[op.location].append(op.seq)
         for stage, stage_counts in _stages(*days[day], legacy=legacy):
             for line in stage:
                 bucket = (line.location, line.lot)
@@ -188,11 +211,8 @@ def _physical(lines, counts, legacy=False):
                 balance[bucket] = before + line.quantity
                 if shortfall is None and balance[bucket] < 0:
                     shortfall = Shortfall(line, max(before, ZERO))
-                seqs = openers[line.location]
-                opened = None if legacy else bisect_left(seqs, line.op.seq)
-                key = (bucket, day, seqs[opened - 1] if opened else None)
-                if balance[bucket] < lows.get(key, (ZERO,))[0]:
-                    lows[key] = (balance[bucket], line, max(before, ZERO))
+                if line.kind in DEPARTURES:
+                    lows[line.id] = (balance[bucket], line, max(before, ZERO))
                 segments[bucket][-1].point(day, balance[bucket])
             for op in stage_counts:
                 found = counted.get(op.id, {})
@@ -201,7 +221,8 @@ def _physical(lines, counts, legacy=False):
                     segment = segments[bucket][-1]
                     resets.append((op, bucket, len(segments[bucket]) - 1, balance[bucket], found.get(bucket, ZERO)))
                     balance[bucket] = found.get(bucket, ZERO)
-                    fresh = _Segment(after=day)
+                    fresh = _Segment(after=day, opened=(op.seq[0], op.created or LAST)
+                                     if isinstance(op.seq, tuple) and not legacy else None)
                     fresh.point(day, balance[bucket])
                     segments[bucket].append(fresh)
                     if not segment.days:
@@ -213,18 +234,18 @@ def _physical(lines, counts, legacy=False):
 
 
 def made_short(lines, counts, before_lines, before_counts):
-    """The first departure that takes its bucket below 0 on a day where, without the write (`before_*`: the
-    lines and counts as they were), it was not that low, or None: the rule a write keeps (inventory/services.py).
-    A shortfall already in the book (a past one, older than the correction window, that no void can reach any
-    more) is not the write's, and stops nothing but a write that makes it deeper (M2, REVIEW-1 of core-fixes-3:
-    every later write of its item was refused)."""
+    """The first departure the write leaves below 0 and lower than it was without the write (`before_*`: the lines
+    and counts as they were; a departure the write adds was at 0 before), or None: the rule a write keeps
+    (inventory/services.py), every departure judged on its own balance, so every point in time after the write
+    (H2-7, R3-L1). A shortfall already in the book (a past one, older than the correction window, that no void can
+    reach any more) is not the write's, and stops nothing but a write that makes it deeper (M2, REVIEW-1 of
+    core-fixes-3: every later write of its item was refused)."""
     after = _physical(lines, counts)[3]
     before = _physical(before_lines, before_counts)[3]
-    found = [(key, low) for key, low in after.items() if low[0] < min(before.get(key, (ZERO,))[0], ZERO)]
+    found = [low for key, low in after.items() if low[0] < min(before.get(key, (ZERO,))[0], ZERO)]
     if not found:
         return None
-    _key, (_balance, line, available) = min(found, key=lambda item: (item[0][1], item[1][1].op.seq, item[1][1].id))
-    # the earliest day, then the earliest line: the first point in time the write took below where it was
+    _balance, line, available = min(found, key=lambda low: (low[1].op.day, low[1].op.seq, low[1].id))
     return Shortfall(line, available)
 
 
@@ -245,6 +266,9 @@ class Folded:
     the counts' variances (`legacy`: the whole book as it read before 5-G3, which `check_inventory` compares)."""
 
     def __init__(self, lines, counts, feeding, lots, places, legacy=False):
+        """`feeding`: [(site, day, (its time, when it was recorded), kilos)] (inventory.read._feeding, `occurred`), or
+        {(site, day): kilos} with no time (drawn before the day's counts, as main read every feeding; `legacy` reads
+        every feeding so)."""
         self.lots, self.places = lots, places
         self.segments, resets, self.shortfall, _lows = _physical(lines, counts, legacy)
         self.first_arrival = {}
@@ -253,31 +277,38 @@ class Folded:
                 self.first_arrival.setdefault(line.lot, line.op.day)
         self.drawn = defaultdict(lambda: defaultdict(list))   # bucket -> segment index -> [(day, kg)]
         self.draws, self.uncovered = [], []
-        for (site, day), kilos in sorted(feeding.items(), key=lambda item: (item[0][1], str(item[0][0]))):
-            self._feed(site, day, kilos)
+        if isinstance(feeding, dict):
+            feeding = [(site, day, None, kilos) for (site, day), kilos in feeding.items()]
+        if legacy:
+            feeding = [(site, day, None, kilos) for site, day, _at, kilos in feeding]
+        for site, day, at, kilos in sorted(feeding, key=lambda fed: (fed[1], fed[2] is not None, fed[2] or (), str(fed[0]))):
+            self._feed(site, day, kilos, at)
         self.variances = [
             Variance(op, bucket, before - self._drawn_in(bucket, index, op.day), counted)
             for op, bucket, index, before, counted in resets]
         self.lines = lines
 
     # ---- the feeding draw ------------------------------------------------------------------------
-    def _segment(self, bucket, day, counted=False):
-        """(index, segment) in force on `day` before its counts (the feeding's), or after them (`counted`,
-        the end of the day)."""
+    def _segment(self, bucket, day, counted=False, at=None):
+        """(index, segment) in force on `day`: before its counts, after them (`counted`, the end of the day), or at
+        the moment `at` ((its time, when it was recorded): after the counts that came before it)."""
         chain = self.segments.get(bucket)
         if not chain:
             return None, None
         for index in range(len(chain) - 1, -1, -1):
-            after = chain[index].after
+            segment = chain[index]
+            after = segment.after
             if after is None or after < day or counted and after == day:
-                return index, chain[index]
+                return index, segment
+            if after == day and at is not None and segment.opened is not None and segment.opened < at:
+                return index, segment
         return None, None
 
     def _drawn_in(self, bucket, index, until):
         return sum((kg for day, kg in self.drawn[bucket][index] if day <= until), ZERO)
 
-    def _headroom(self, bucket, day):
-        index, segment = self._segment(bucket, day)
+    def _headroom(self, bucket, day, at=None):
+        index, segment = self._segment(bucket, day, at=at)
         if segment is None:
             return ZERO
         point = segment.index(day)
@@ -291,16 +322,16 @@ class Folded:
         return (expired, lot.expiry is None, lot.expiry or date.max, self.first_arrival.get(lot.id, date.max),
                 lot.number, self.places[bucket[0]].code)
 
-    def _feed(self, site, day, kilos):
+    def _feed(self, site, day, kilos, at=None):
         buckets = [bucket for bucket in self.segments if self.places[bucket[0]].site == site]
         left = kilos
         for bucket in sorted(buckets, key=lambda bucket: self._order(bucket, day)):
             if left <= 0:
                 break
-            take = min(self._headroom(bucket, day), left)
+            take = min(self._headroom(bucket, day, at), left)
             if take <= 0:
                 continue
-            index, _segment = self._segment(bucket, day)
+            index, _segment = self._segment(bucket, day, at=at)
             self.drawn[bucket][index].append((day, take))
             lot = self.lots[bucket[1]]
             self.draws.append(Draw(day, site, bucket, take, lot.expiry is not None and lot.expiry < day))

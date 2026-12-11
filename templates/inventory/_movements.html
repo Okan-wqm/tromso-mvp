@@ -63,7 +63,7 @@
     <tbody>
       {% for row in operations %}{% with operation=row.operation %}
       <tr{% if operation.is_deleted %} class="is-voided"{% endif %}>
-        <td class="nowrap">{{ operation.date|date:"DATE_FORMAT" }}{% if row.time %}<span class="row-sub">{{ row.time }}</span>{% endif %}</td>
+        <td class="nowrap">{{ operation.date|date:"DATE_FORMAT" }}{% if row.time %}<span class="row-sub">{{ row.time }}{% if row.untimed %} ({% trans "time not given" %}){% endif %}</span>{% endif %}</td>
         <td>{{ operation.get_kind_display }}{% if operation.reason %}<span class="row-sub">{{ operation.reason_label }}</span>{% endif %}{% if operation.location %}<span class="row-sub">{{ operation.location.code }}</span>{% endif %}</td>
         <td><ul class="op-lines">{% for line in row.lines %}<li>{% include "inventory/_line.html" %}</li>{% empty %}<li>{% trans "Nothing found" %}</li>{% endfor %}</ul></td>
         <td>{{ operation.supplier|default:"—" }}{% if operation.reference %}<span class="row-sub">{{ operation.reference }}</span>{% endif %}</td>

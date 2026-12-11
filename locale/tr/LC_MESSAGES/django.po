@@ -13,7 +13,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.19.0\n"
+"Generated-By: Babel 2.18.0\n"
 
 msgid "\"oversendes årlig til Mattilsynet innen 1. oktober\"; changes of the plan are notified at once"
 msgstr ""
@@ -588,6 +588,14 @@ msgid "%(count)d withdrawal row saved."
 msgid_plural "%(count)d withdrawal rows saved."
 msgstr[0] "%(count)d bekleme süresi satırı kaydedildi."
 msgstr[1] "%(count)d bekleme süresi satırı kaydedildi."
+
+#, python-format
+msgid "%(count)s (time not given)"
+msgstr "%(count)s (saat verilmedi)"
+
+#, python-format
+msgid "%(count)s (voided, not entered again yet)"
+msgstr "%(count)s (iptal edildi, henüz yeniden girilmedi)"
 
 #, python-format
 msgid "%(count)s channel"
@@ -1268,10 +1276,6 @@ msgstr "%(location)s (%(site)s), %(date)s"
 #, python-format
 msgid "%(location)s at %(time)s"
 msgstr "%(location)s saat %(time)s"
-
-#, python-format
-msgid "%(location)s at %(time)s (voided, not entered again yet)"
-msgstr "%(location)s saat %(time)s (iptal edildi, henüz yeniden girilmedi)"
 
 #, python-format
 msgid "%(location)s is deleted and would hold stock again: restore it first."
@@ -7367,12 +7371,13 @@ msgstr "Yerine yeniden girildiği kayıt"
 #, python-format
 msgid ""
 "Entered again in place of the voided %(operation)s of %(date)s, which happened at %(time)s: on "
-"that day at the same locations it keeps that time unless you give another; on another day or at "
-"other locations, give the time it happened when it is asked."
+"that day at the same locations it keeps that time and its place unless you give another; on "
+"another day or at other locations it is a new entry, whose time is asked when its day has a "
+"count."
 msgstr ""
 "%(date)s tarihli ve saati %(time)s olan iptal edilmiş %(operation)s yerine yeniden giriliyor: o "
-"gün aynı yerlerde, başka bir saat vermezseniz o saati korur; başka bir günde ya da başka "
-"yerlerde, sorulduğunda olduğu saati verin."
+"gün aynı yerlerde, başka bir saat vermezseniz o saati ve yerini korur; başka bir günde ya da "
+"başka yerlerde yeni bir kayıttır ve o günde bir sayım varsa saati sorulur."
 
 #, python-format
 msgid "Entered again in place of the voided %(operation)s of %(date)s."
@@ -19337,6 +19342,9 @@ msgstr "Zaman ve sıra"
 msgid "Time found"
 msgstr "Bulunma saati"
 
+msgid "Time given"
+msgstr "Saat verildi"
+
 msgid "Time is written as"
 msgstr "Zaman yazım biçimi"
 
@@ -23247,6 +23255,9 @@ msgstr "tüm saha"
 
 msgid "this card’s own scale"
 msgstr "ölçek bu karta özgü"
+
+msgid "time not given"
+msgstr "saat verilmedi"
 
 msgid "to"
 msgstr "bitiş"

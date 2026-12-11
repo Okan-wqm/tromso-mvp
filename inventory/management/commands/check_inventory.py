@@ -2,7 +2,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from core.dates import company_zone
+from core.dates import company_today, company_zone
 from inventory import integrity
 
 
@@ -28,6 +28,15 @@ class Command(BaseCommand):
                 raise CommandError(f'--as-of {options["as_of"]!r} is not a moment (e.g. 2026-12-11T09:00).')
             if timezone.is_naive(as_of):
                 as_of = timezone.make_aware(as_of, company_zone())
+            if timezone.localtime(as_of, company_zone()).date() > company_today():
+                raise CommandError(f'--as-of {options["as_of"]!r} is after today: the comparison reads what was entered '
+                                   f'by then.')
+        placed = integrity.placement_changes(as_of=as_of)
+        if placed:
+            self.stdout.write('Placed otherwise than before 5-G3 (a row typed on a later day than its own is at the start '
+                              'of its day, its time not given):')
+            for line in placed:
+                self.stdout.write(f'  {line}')
         changed = integrity.reading_changes(as_of=as_of)
         if changed:
             self.stdout.write('Read otherwise than before a count cut its day in the order things happened (5-G3):')

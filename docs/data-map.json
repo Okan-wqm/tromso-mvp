@@ -33451,6 +33451,17 @@
           "why": "not editable: set by the code"
         },
         {
+          "name": "time_given",
+          "field": "time_given",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code"
+        },
+        {
           "name": "entered",
           "field": "entered",
           "type": "bigint",

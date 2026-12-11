@@ -13,7 +13,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.19.0\n"
+"Generated-By: Babel 2.18.0\n"
 
 msgid "\"oversendes årlig til Mattilsynet innen 1. oktober\"; changes of the plan are notified at once"
 msgstr "«oversendes årlig til Mattilsynet innen 1. oktober»; endringer av planen varsles umiddelbart"
@@ -585,6 +585,14 @@ msgid "%(count)d withdrawal row saved."
 msgid_plural "%(count)d withdrawal rows saved."
 msgstr[0] "%(count)d tilbakeholdelsesrad lagret."
 msgstr[1] "%(count)d tilbakeholdelsesrader lagret."
+
+#, python-format
+msgid "%(count)s (time not given)"
+msgstr "%(count)s (klokkeslett ikke oppgitt)"
+
+#, python-format
+msgid "%(count)s (voided, not entered again yet)"
+msgstr "%(count)s (annullert, ikke registrert på nytt ennå)"
 
 #, python-format
 msgid "%(count)s channel"
@@ -1262,10 +1270,6 @@ msgstr "%(location)s (%(site)s), %(date)s"
 #, python-format
 msgid "%(location)s at %(time)s"
 msgstr "%(location)s kl. %(time)s"
-
-#, python-format
-msgid "%(location)s at %(time)s (voided, not entered again yet)"
-msgstr "%(location)s kl. %(time)s (annullert, ikke registrert på nytt ennå)"
 
 #, python-format
 msgid "%(location)s is deleted and would hold stock again: restore it first."
@@ -7344,13 +7348,14 @@ msgstr "Registrert på nytt i stedet for"
 #, python-format
 msgid ""
 "Entered again in place of the voided %(operation)s of %(date)s, which happened at %(time)s: on "
-"that day at the same locations it keeps that time unless you give another; on another day or at "
-"other locations, give the time it happened when it is asked."
+"that day at the same locations it keeps that time and its place unless you give another; on "
+"another day or at other locations it is a new entry, whose time is asked when its day has a "
+"count."
 msgstr ""
 "Registreres på nytt i stedet for den annullerte %(operation)s fra %(date)s, som skjedde kl. "
-"%(time)s: samme dag på de samme lagerplassene beholder den det klokkeslettet med mindre du oppgir"
-" et annet; en annen dag eller på andre lagerplasser oppgir du klokkeslettet det skjedde når du "
-"blir spurt."
+"%(time)s: samme dag på de samme lagerplassene beholder den det klokkeslettet og sin plass med "
+"mindre du oppgir et annet; en annen dag eller på andre lagerplasser er den en ny registrering, og"
+" klokkeslettet spørres om når dagen har en telling."
 
 #, python-format
 msgid "Entered again in place of the voided %(operation)s of %(date)s."
@@ -19286,6 +19291,9 @@ msgstr "Tid og sekvens"
 msgid "Time found"
 msgstr "Tidspunkt funnet"
 
+msgid "Time given"
+msgstr "Klokkeslett oppgitt"
+
 msgid "Time is written as"
 msgstr "Tiden skrives som"
 
@@ -23190,6 +23198,9 @@ msgstr "hele lokaliteten"
 
 msgid "this card’s own scale"
 msgstr "skalaen gjelder dette kortet"
+
+msgid "time not given"
+msgstr "klokkeslett ikke oppgitt"
 
 msgid "to"
 msgstr "til"

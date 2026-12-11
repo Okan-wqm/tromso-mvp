@@ -21,7 +21,7 @@
   {% if later %}
   <div class="notice" role="note">
     <p>{% blocktrans trimmed with location=location.code %}These entries of that day at {{ location }} have a later time: they come after this count, not in its book.{% endblocktrans %}</p>
-    <ul class="op-lines">{% for entry in later %}<li>{{ entry.time }} · {{ entry.operation.get_kind_display }}: {% for line in entry.lines %}{% include "inventory/_line.html" %}{% if not forloop.last %}; {% endif %}{% empty %}{% trans "Nothing found" %}{% endfor %}</li>{% endfor %}</ul>
+    <ul class="op-lines">{% for entry in later %}<li>{{ entry.time }}{% if entry.untimed %} ({% trans "time not given" %}){% endif %} · {{ entry.operation.get_kind_display }}: {% for line in entry.lines %}{% include "inventory/_line.html" %}{% if not forloop.last %}; {% endif %}{% empty %}{% trans "Nothing found" %}{% endfor %}</li>{% endfor %}</ul>
   </div>
   {% endif %}
   {% if pairs %}

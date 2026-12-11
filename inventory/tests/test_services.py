@@ -3,9 +3,12 @@ write-off, a return, a count and its variance, voids; the feeding drawn first ex
 a shortfall shown and never refused; the rules of lots, locations, suppliers, dates and the form's token; the
 integrity check."""
 import io
+from importlib import import_module
 import threading
 from datetime import datetime, time, timedelta
 
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.apps import apps as django_apps
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 from django.test import TransactionTestCase
@@ -19,8 +22,11 @@ from farm.models.supplier import SupplyCategory
 from farm.tests.helpers import correction_window, make_species, may_record, stock_fish
 
 from .. import integrity, read, services
+from ..fold import occurred
 from ..models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, StorageLocation
 from .helpers import D, StoreFixtures, StoreTestCase
+
+MIGRATION = import_module('inventory.migrations.0003_operation_place')
 
 
 class LedgerTests(StoreTestCase):
@@ -448,12 +454,15 @@ class OccurrenceTimeTests(StoreTestCase):
         self.assertEqual(today.ordered_at.second, 0)                          # a minute, as any time said
 
     def test_a_time_still_to_come_is_refused(self):
+        # the clock held at noon of today, so the hour to come is always today's (REVIEW-3: near midnight it asserted nothing)
+        from unittest import mock
+
+        from core.testing import CLOCK
         self.receive('500', days_ago=5)
-        later = (timezone.localtime(timezone.now(), zone_of(self.bergen)) + timedelta(hours=1)).time()
-        if later.hour == 0:                                                   # an hour from now is tomorrow
-            return
-        self.assertEqual(self.refused(self.issue, '10', at=later, days_ago=0),
-                         {'at': ['That time has not come yet.']})
+        noon = datetime.combine(self.today, time(12, 0), tzinfo=zone_of(self.bergen))
+        with mock.patch(CLOCK, return_value=noon):
+            self.assertEqual(self.refused(self.issue, '10', at=time(13, 0), days_ago=0),
+                             {'at': ['That time has not come yet.']})
 
     def test_an_entry_back_dated_to_a_day_with_no_count_is_in_the_book_of_a_count_entered_for_it_later(self):
         # every operation is placed inside its own day: unasked on a past day with no count, at its start, so a count
@@ -637,3 +646,238 @@ class StoreLockOrderTests(StoreTestCase):
             with self.subTest(name):
                 self.assertLess(order.index('inventory_items'), order.index('inventory_operations'), order)
                 self.assertLess(order.index('storage_locations'), order.index('inventory_operations'), order)
+
+
+class EnteredAgainTests(StoreTestCase):
+    """R3-H1 (REVIEW-3 of core-fixes-3): entered again in its place, an entry keeps its order of entry as well as its
+    time, so at a count's minute it stays on its side of the count: every time is cut to the minute, so two of one
+    minute are routine (the story's 17:30, today's "now")."""
+
+    def test_an_issue_entered_again_at_the_counts_minute_stays_before_it(self):
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        issued = services.issue(self.user, location=self.store, lot=lot, day=self.day(2), quantity=D(100),
+                                reason='samples', at=time(16, 0))
+        counted = services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(400))],
+                                 at=time(16, 0))
+        services.void(self.user, issued, 'Typed on the wrong lot')
+        again = services.issue(self.user, location=self.store, lot=lot, day=self.day(2), quantity=D(100),
+                               reason='samples', replaces=issued)
+        self.assertEqual((self.on_hand(self.store), read.count_variances(counted)),
+                         (400, [(lot, D(400), D(400), D(0))]))
+        # the same time said again keeps its order of entry too
+        services.void(self.user, again, 'Once more')
+        services.issue(self.user, location=self.store, lot=lot, day=self.day(2), quantity=D(100), reason='samples',
+                       at=time(16, 0), replaces=again)
+        self.assertEqual((self.on_hand(self.store), read.count_variances(counted)),
+                         (400, [(lot, D(400), D(400), D(0))]))
+
+    def test_a_count_entered_again_at_its_minute_stays_before_what_came_after_it(self):
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        counted = services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(500))],
+                                 at=time(16, 0))
+        services.issue(self.user, location=self.store, lot=lot, day=self.day(2), quantity=D(100), reason='samples',
+                       at=time(16, 0))
+        services.void(self.user, counted, 'Recount the same')
+        again = services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(500))],
+                               replaces=counted)
+        self.assertEqual((self.on_hand(self.store), read.count_variances(again)),
+                         (400, [(lot, D(500), D(500), D(0))]))
+
+    def test_now_twice_in_one_minute_and_the_first_entered_again(self):
+        from unittest import mock
+
+        from core.testing import CLOCK
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        first = timezone.localtime(timezone.now(), zone_of(self.bergen)).replace(second=20, microsecond=0)
+        with mock.patch(CLOCK, return_value=first):
+            issued = services.issue(self.user, location=self.store, lot=lot, day=self.today, quantity=D(100),
+                                    reason='samples')
+        with mock.patch(CLOCK, return_value=first + timedelta(seconds=20)):
+            counted = services.count(self.user, location=self.store, day=self.today, lines=[(lot, D(400))])
+            services.void(self.user, issued, 'Typed on the wrong lot')
+            services.issue(self.user, location=self.store, lot=lot, day=self.today, quantity=D(100),
+                           reason='samples', replaces=issued)
+            self.assertEqual((self.on_hand(self.store), read.count_variances(counted)),
+                             (400, [(lot, D(400), D(400), D(0))]))
+
+
+class FeedingAtItsTimeTests(StoreTestCase):
+    """R3-H2 (REVIEW-3 of core-fixes-3), the coordinator's call: the truth is the time it happened, for feeding too. A
+    feeding is drawn at its time through the same fold, so feed given after a mid-day count comes after it (it was
+    drawn before every count of its day: the 10:00 count that found the true 950 read +50, and 50 kg stayed in the
+    book); a feeding with no time follows the rule of any entry."""
+
+    def setUp(self):
+        super().setUp()
+        self.unit = Tank.objects.create(name='Tank 1', code='T-01', kind='tank', production_department=self.hall,
+                                        water_type='freshwater', status='preparing', shape='rectangular',
+                                        material='fiberglass', length=10, width=5, depth=2, max_density_kg_m3=50)
+        stock_fish(self.user, self.unit, count=8000, weight='500', days_ago=20, species=make_species())
+        may_record(self.user, 'add_feedingrecord')
+
+    def feed_fish(self, kilos, days_ago, at=None):
+        return feeding_services.record_feeding(self.user, unit=self.unit, day=self.day(days_ago), feed=self.feed,
+                                               amount_kg=D(kilos), time=at, ack=True)
+
+    def test_the_ten_oclock_count_reads_what_was_there_and_the_afternoon_feeding_comes_after_it(self):
+        self.receive('1000', days_ago=5, location=self.silo)
+        lot = self.lot()
+        self.feed_fish('50', days_ago=2, at=time(8, 0))
+        counted = services.count(self.user, location=self.silo, day=self.day(2), lines=[(lot, D(950))],
+                                 at=time(10, 0))
+        self.feed_fish('50', days_ago=2, at=time(15, 0))
+        self.assertEqual(read.count_variances(counted), [(lot, D(950), D(950), D(0))])
+        self.assertEqual(self.on_hand(self.silo), 900)
+        ten = datetime.combine(self.day(2), time(10, 0), tzinfo=zone_of(self.bergen))
+        self.assertEqual(read.book_at(self.silo, self.day(2), ten), [(lot, D(950))])      # the dialog's "book then"
+
+    def test_a_feeding_of_the_counts_minute_recorded_after_it_comes_after_it(self):
+        self.receive('1000', days_ago=5, location=self.silo)
+        lot = self.lot()
+        counted = services.count(self.user, location=self.silo, day=self.day(2), lines=[(lot, D(1000))],
+                                 at=time(10, 0))
+        self.feed_fish('50', days_ago=2, at=time(10, 0))
+        self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
+                         ([(lot, D(1000), D(1000), D(0))], 950))
+
+    def test_a_back_dated_feeding_with_no_time_is_at_the_start_of_its_day(self):
+        self.receive('1000', days_ago=5, location=self.silo)
+        lot = self.lot()
+        counted = services.count(self.user, location=self.silo, day=self.day(2), lines=[(lot, D(970))],
+                                 at=time(10, 0))
+        self.feed_fish('30', days_ago=2)
+        self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
+                         ([(lot, D(970), D(970), D(0))], 970))
+
+
+class TransitionTests(StoreTestCase):
+    """R3-M1 (REVIEW-3 of core-fixes-3): a row written before inventory 0003 was placed at its created_at, a time on
+    another day when it was typed on a later day than its own, and the dialogs printed it as a time of its day. 0003
+    places it by the rule for a time not given (the coordinator's call): typed on its own day, the minute it was typed;
+    else the start of its day, in the order typed; never a time said."""
+
+    def typed(self, operation, day, at):
+        """The operation as a row written before inventory 0003: typed at `at` on `day` (the site's clock), placed by
+        0003's step (`place_existing`, the rule for a time not given)."""
+        typed = datetime.combine(day, at, tzinfo=zone_of(self.bergen))
+        InventoryOperation.all_objects.filter(pk=operation.pk).update(created_at=typed)
+        MIGRATION.place_existing(django_apps, None)
+
+    def test_a_count_typed_the_next_morning_is_at_the_start_of_its_day_and_an_issue_after_it_comes_after(self):
+        # L1: the count of day 2 (17:00) typed on day 1 at 09:00; an issue of day 2 at 18:00 entered after the release
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        counted = services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(500))],
+                                 at=time(17, 0))
+        self.typed(counted, self.day(1), time(9, 0))
+        services.issue(self.user, location=self.store, lot=lot, day=self.day(2), quantity=D(100), reason='samples',
+                       at=time(18, 0))
+        self.assertEqual(self.on_hand(self.store), 400)
+        self.assertEqual(self.refused(services.issue, self.user, location=self.store, lot=lot, day=self.day(2),
+                                      quantity=D(10), reason='samples'), {'at': ['This day has a count: WH-1 at 00:00 (time not given). What time did this happen?']})
+
+    def test_a_delivery_typed_the_next_morning_is_in_the_book_of_a_count_of_its_day(self):
+        # L2: a delivery of day 2 typed on day 1 at 09:00; the count of day 2 at 17:00 entered after the release
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        delivered = self.receive('100', days_ago=2, at=time(7, 0))
+        self.typed(delivered, self.day(1), time(9, 0))
+        counted = services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(600))],
+                                 at=time(17, 0))
+        self.assertEqual((self.on_hand(self.store), read.count_variances(counted)),
+                         (600, [(lot, D(600), D(600), D(0))]))
+
+    def test_an_old_count_typed_the_next_morning_is_read_before_its_days_entries_and_check_inventory_says_so(self):
+        # the rule's price: main read every count at the end of its day; placed at the start of it, an issue typed that
+        # day at 10:00 now comes after the count (main: 400, variance 0; now: 300, -100), and check_inventory names it
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        issued = services.issue(self.user, location=self.store, lot=lot, day=self.day(2), quantity=D(100),
+                                reason='samples', at=time(10, 0))
+        self.typed(issued, self.day(2), time(10, 0))
+        counted = services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(400))],
+                                 at=time(17, 0))
+        self.typed(counted, self.day(1), time(9, 0))
+        self.assertEqual((self.on_hand(self.store), read.count_variances(counted)),
+                         (300, [(lot, D(500), D(400), D(-100))]))
+        self.assertEqual(integrity.placement_changes(), [
+            f'Issue · WH-1 · GR-4 L1 · {self.day(2).isoformat()}: now after the count of WH-1 at 00:00 (time not '
+            f'given); before 5-G3 it was read before it.'])
+
+    def test_the_migrations_rule_is_the_live_rule(self):
+        from datetime import timezone as utc
+        zone = zone_of(self.bergen)
+        for day, said, recorded in [
+                (self.day(2), time(17, 30, 12), datetime(2026, 12, 10, 8, tzinfo=utc.utc)),
+                (self.day(2), None, datetime.combine(self.day(2), time(15, 0, 33), tzinfo=zone)),
+                (self.day(2), None, datetime.combine(self.day(1), time(0, 30), tzinfo=zone)),
+                (self.day(2), None, datetime.combine(self.day(2), time(23, 59, 59), tzinfo=zone))]:
+            self.assertEqual(MIGRATION.occurred(day, said, recorded, zone), occurred(day, said, recorded, zone))
+
+
+class ShortfallPerLineTests(StoreTestCase):
+    """R3-L1 (REVIEW-3 of core-fixes-3): every departure is judged on its own balance before and after a write. A stage's
+    lowest balance was re-keyed when a count was added or voided: a void that left an issue short was taken, and a count
+    that made an old shortfall shallower was refused."""
+
+    def old_write_off(self, quantity, at):
+        old = InventoryOperation.objects.create(
+            kind='write_off', date=self.day(1), reason='spilled', created_by=self.user, updated_by=self.user,
+            ordered_at=datetime.combine(self.day(1), at, tzinfo=zone_of(self.bergen)))
+        InventoryLine.objects.create(operation=old, lot=self.lot(), location=self.store, kind='out', quantity=-D(quantity))
+
+    def test_a_count_that_leaves_an_old_shortfall_shallower_is_taken(self):
+        self.receive('100', days_ago=5)
+        self.old_write_off('600', time(8, 0))                        # -500 in the book, older than any write here
+        try:
+            services.count(self.user, location=self.store, day=self.day(1), lines=[(self.lot(), D(200))],
+                           at=time(7, 0))
+            refused = None
+        except ValidationError as error:
+            refused = error.message_dict
+        self.assertIsNone(refused)
+
+    def test_a_void_of_a_count_that_leaves_a_later_issue_short_is_refused(self):
+        self.receive('100', days_ago=5)
+        self.old_write_off('600', time(8, 0))
+        lot = self.lot()
+        counted = services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(0))], at=time(10, 0))
+        self.receive('600', days_ago=1, at=time(10, 30))
+        services.issue(self.user, location=self.store, lot=lot, day=self.day(1), quantity=D(200), reason='samples',
+                       at=time(11, 0))
+        self.assertIn(NON_FIELD_ERRORS, self.refused(services.void, self.user, counted, 'Counted the wrong store'))
+
+
+class CheckInventoryBoundsTests(StoreTestCase):
+    """R3-L3 (REVIEW-3 of core-fixes-3): check_inventory reads the feeding recorded before its cutoff as it reads the
+    operations, so a later feeding never turns its lines into others; and --as-of is today at the latest."""
+
+    def test_a_feeding_recorded_after_the_cutoff_changes_nothing_it_lists(self):
+        unit = Tank.objects.create(name='Tank 1', code='T-01', kind='tank', production_department=self.hall,
+                                   water_type='freshwater', status='preparing', shape='rectangular',
+                                   material='fiberglass', length=10, width=5, depth=2, max_density_kg_m3=50)
+        stock_fish(self.user, unit, count=8000, weight='500', days_ago=20, species=make_species())
+        may_record(self.user, 'add_feedingrecord')
+        self.receive('500', days_ago=6, expiry_in=20)
+        self.receive('500', days_ago=6, number='L2', expiry_in=40, location=self.silo)
+        lot = self.lot()
+        services.count(self.user, location=self.store, day=self.day(4), lines=[(lot, D(500))], at=time(10, 0))
+        services.transfer(self.user, source=self.store, lot=lot, destination=self.far, day=self.day(4),
+                          quantity=D(400), at=time(14, 0))
+        feeding_services.record_feeding(self.user, unit=unit, day=self.day(3), feed=self.feed, amount_kg=D(300),
+                                        ack=True)
+        services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(200))], at=time(10, 0))
+        cutoff = timezone.now()
+        said = integrity.reading_changes(as_of=cutoff)
+        feeding_services.record_feeding(self.user, unit=unit, day=self.day(3), feed=self.feed, amount_kg=D(100),
+                                        ack=True)
+        self.assertEqual(integrity.reading_changes(as_of=cutoff), said)
+
+    def test_an_as_of_after_today_is_refused(self):
+        from django.core.management.base import CommandError
+        later = (timezone.now() + timedelta(days=2)).isoformat()
+        with self.assertRaisesMessage(CommandError, 'is after today'):
+            call_command('check_inventory', as_of=later, stdout=io.StringIO())

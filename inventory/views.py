@@ -10,7 +10,6 @@ the server's reasons on their fields (422), back to the page they came from (`ne
 area Storage (config/access.py): Read the page, Create records an operation, Delete voids one; the
 buttons a person cannot use are not shown, and the views refuse them too."""
 from collections import defaultdict
-from datetime import datetime
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -45,6 +44,7 @@ from .forms import (
     TransferForm, WriteOffForm, kept_rows,
 )
 from .models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, StorageLocation
+from .fold import occurred
 from .services import said_time
 
 VIEW, RECORD, VOID = 'inventory.view_inventoryoperation', services.RECORD, services.VOID
@@ -187,6 +187,7 @@ def _movements(request, context):
     counted = _counted_days(page.object_list)
     return {**common, 'page': page, 'operations': [
         {'operation': operation, 'lines': list(operation.lines.all()), 'time': _row_time(operation, counted),
+         'untimed': not operation.time_given,
          'void_url': f'{reverse("inventory:void", args=[operation.pk])}?{urlencode({"next": here})}'
          if context['can_void'] and _voidable(operation) else '',
          'again_url': _again_url(operation, here)
@@ -365,8 +366,8 @@ def _again(form):
     if not time:
         return _('Entered again in place of the voided %(operation)s of %(date)s.') % params
     return _('Entered again in place of the voided %(operation)s of %(date)s, which happened at %(time)s: on that day at '
-             'the same locations it keeps that time unless you give another; on another day or at other locations, '
-             'give the time it happened when it is asked.') % {**params, 'time': time}
+             'the same locations it keeps that time and its place unless you give another; on another day or at other '
+             'locations it is a new entry, whose time is asked when its day has a count.') % {**params, 'time': time}
 
 
 def _zone(operation):
@@ -464,7 +465,7 @@ def count(request):
         moment = _count_moment(location, day, request.POST.get('at', ''), _voided_count(request.POST.get('replaces')))
         return _refused(request, 'inventory/count.html', {
             **context, 'form': form, 'lines': lines, 'rows': rows, 'location': location,
-            'pairs': _pairs(lines, read.book_at(location, day, moment) if location and day else []),
+            'pairs': _pairs(lines, read.book_at(location, day, *moment) if location and day else []),
             'later': _later(location, day, moment)})
     data = request.POST if request.method == 'POST' else {}
     location = _location(data.get('location', request.GET.get('location', '')))
@@ -481,7 +482,7 @@ def count(request):
                               'replaces': data.get('replaces') or (replaced.pk if replaced else None)},
                      site=location.site if location else None)
     moment = _count_moment(location, day, data.get('at', ''), replaced or _voided_count(data.get('replaces')))
-    book = read.book_at(location, day, moment) if location and day else []
+    book = read.book_at(location, day, *moment) if location and day else []
     lines = CountLineFormSet(prefix='lots', initial=[{'lot': lot.pk} for lot, _quantity in book])
     rows = FoundLotFormSet(prefix='found', initial=_posted_rows(data, 'found', FoundLotFormSet.form.base_fields))
     return render_page(request, 'inventory/count.html', {**context, 'form': form, 'lines': lines, 'rows': rows,
@@ -497,34 +498,42 @@ def _voided_count(value):
 
 
 def _count_moment(location, day, typed, replaced):
-    """The moment a count of `location` on `day` takes its place at, as far as the dialog knows it (inventory.services
-    `_placed`): the time typed; the voided count's own when it is entered again on its day at its location; now on
-    today; else None, until a time is given (the book shown is then the end of the day)."""
+    """(moment, order of entry, when recorded) a count of `location` on `day` takes its place at, as far as the dialog
+    knows it (inventory.services `_placed`): the time typed; the voided count's own, its order of entry too, when it is
+    entered again on its day at its location (R3-H1 of REVIEW-3); now on today; else (None, None, None), until a time is
+    given (the book shown is then the end of the day)."""
+    nothing = (None, None, None)
     if location is None or day is None:
-        return None
+        return nothing
     zone = zone_of(location.site)
     try:
         at = parse_time((typed or '').strip())
     except ValueError:
         at = None
+    same = replaced is not None and replaced.date == day and replaced.location_id == location.pk
     if at is not None:
-        return datetime.combine(day, at.replace(second=0, microsecond=0), tzinfo=zone)
-    if replaced is not None and replaced.date == day and replaced.location_id == location.pk:
-        return replaced.ordered_at
+        moment, _said = occurred(day, at, timezone.now(), zone)
+        if same and moment == replaced.ordered_at:
+            return replaced.ordered_at, replaced.entered, replaced.created_at
+        return moment, None, None
+    if same:
+        return replaced.ordered_at, replaced.entered, replaced.created_at
     if day == site_today(location.site):
-        return timezone.now()
-    return None
+        return occurred(day, None, timezone.now(), zone)[0], None, None
+    return nothing
 
 
 def _later(location, day, moment):
-    """[{'time', 'operation', 'lines'}]: the day's entries at the location with a later time than the count's, said in
-    the dialog so the counter sees what lands after the count (the coordinator on REVIEW-2 of core-fixes-3)."""
-    if location is None or day is None or moment is None:
+    """[{'time', 'untimed', 'operation', 'lines'}]: the day's entries at the location after the count, said in the dialog
+    so the counter sees what lands after it (the coordinator on REVIEW-2 of core-fixes-3), a time the rule placed said
+    as not given (R3-M1)."""
+    at, entered, _recorded = moment
+    if location is None or day is None or at is None:
         return []
     zone = zone_of(location.site)
-    return [{'time': timezone.localtime(operation.ordered_at, zone).strftime('%H:%M'), 'operation': operation,
-             'lines': [line for line in operation.lines.all() if line.location_id == location.pk]}
-            for operation in read.placed_after(location, day, moment)]
+    return [{'time': timezone.localtime(operation.ordered_at, zone).strftime('%H:%M'), 'untimed': not operation.time_given,
+             'operation': operation, 'lines': [line for line in operation.lines.all() if line.location_id == location.pk]}
+            for operation in read.placed_after(location, day, at, entered)]
 
 
 def _location(value):

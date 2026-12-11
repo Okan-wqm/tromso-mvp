@@ -3158,6 +3158,7 @@ One thing a person did in the store, the unit of void and of the activity log: a
 | notes | varchar(2000) |  |  | ReceiptForm, IssueForm, WriteOffForm, ReturnForm, TransferForm, CountForm |
 | void_reason | varchar(500) |  |  | VoidForm.reason |
 | ordered_at | timestamp with time zone |  |  | system: not editable: set by the code |
+| time_given | boolean |  |  | system: not editable: set by the code |
 | entered | bigint |  |  | system: not editable: set by the code |
 | replaces_id | uuid | yes | inventory_operations (PROTECT) | system: not editable: set by the code |
 

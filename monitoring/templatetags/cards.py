@@ -148,16 +148,19 @@ POINT_KEYS = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warn
 
 @register.simple_tag
 def meal_feeds(card):
-    """[the feed of the next meal, as the meal board says it beside it ("TF-3, 3 mm")] of a card's batch lines that have
-    a next meal, each once, in their order: what the design's "Next meal" box names before the day's figures
-    (REVIEW-3)."""
+    """[the feed of the day's meals, as the meal board says it beside the next meal ("TF-3, 3 mm")] of a card's batch
+    lines that are fed by a table today (a ration: never a line that says why it has none), each once, in their order:
+    what the design's "Next meal" box names before the day's figures (REVIEW-3). It names the feed only: the meal's
+    figures, and a stand-in temperature's warning beside them, are the box's own."""
     from farm.templatetags.feeding import feed_said
     found = []
     for line in card.lines:
         basis = line['share'].end
         band = getattr(basis, 'band', None)
-        if line['share'].next_meal_kg is not None and band is not None and feed_said(band.feed) not in found:
-            found.append(feed_said(band.feed))
+        if not line['why'] and getattr(basis, 'has_ration', False) and band is not None:
+            said = feed_said(band.feed)
+            if said not in found:
+                found.append(said)
     return found
 
 

@@ -281,11 +281,16 @@ class Projection:
 def project(unit_ids, days=(), now=None, ahead_days=0):
     """One walk of the units' lineage with the projected weight, keeping the UnitDay of each (unit id, day) of
     `days`. Every feeding of those units is walked: the estimate runs from the last measured point, wherever the
-    fish were then. `ahead_days`: the policy reads the fasts that far past today too (a production plan's days ahead)."""
+    fish were then. `ahead_days`: the policy reads the fasts that far past today too (a production plan's days ahead).
+    Read as a person, a unit the seal hides from them today (a tank in a cell of work they may not read, reached through
+    a visible batch's lineage) is not walked, as no other read shows it: none of its feedings, none of its days, no
+    ration of it (whose temperature reads the unit among those they see: REVIEW-6 F6-3, a KeyError, a 500 on
+    Production plans for everyone outside the work)."""
     now = now or timezone.now()
     unit_ids, batch_ids = lineage(unit_ids)
-    records = feedings(unit_ids)
     units = Tank.all_objects.select_related('production_department__site').in_bulk(unit_ids)
+    records = feedings(list(units))
+    days = [(unit_id, day) for unit_id, day in days if unit_id in units]
     first = min([record.date for record in records] + [day for _unit, day in days],
                 default=timezone.localdate(now, zone_of(None)))
     read = {(record.unit_id, record.date) for record in records} | set(days)

@@ -4568,6 +4568,13 @@ were already absent, as their lines are. Such a tank now shows no fish to them w
 (`experiments/tests/test_partial_shares.py`). A grantee of the data or the results, the team and a holder of Oversee
 read the fish as the system keeps them.
 
+The feeding walk with the projected weight (`farm.feeding.read.project`: Production plans, the meal board, the drawer)
+follows a batch into every unit it was ever in. Read as a person it walks only the units they see: a tank in a cell of
+work hidden from them today, reached through a visible batch that was moved and fed there before the cell, is left out
+with its feedings and its days, and named nowhere. Before it (REVIEW-6 F6-3) the walk asked that tank's ration, whose
+temperature read the tank among the units the person sees, and Production plans failed (a 500) for everyone outside the
+work (`experiments/tests/test_hidden_lineage.py`).
+
 **Raw data** (owner 2026-11-24): the platform keeps the fish's welfare, collects clean data and keeps it confidential;
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
 experiment's data (its team, a grantee of the data or the results) every value recorded on its tanks on their days:

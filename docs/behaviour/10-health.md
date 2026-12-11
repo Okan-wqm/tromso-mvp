@@ -1,0 +1,174 @@
+# Chapter 10: health — events, treatments, medicine withdrawal, medicated feed, sea lice
+
+Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` fb0d3f70 with chapters 6-8 merged
+(`wip/behaviour-ch06-08`), on the branch `wip/behaviour-ch09-10`; every claim cites the file and line it was read from.
+The end-to-end walk of this chapter is `WaterHealthStory.chapter_10` in `farm/tests/story_ch09_10.py`, run by
+`farm/tests/test_e2e_ch09_10.py` after chapters 0-9.
+
+Where the inputs come from:
+- the medicines and their withdrawal per species, the species' assumed water temperature, the vets and the feeds are
+  chapter 4's;
+- the fasting rules are chapter 6's; the fish and their moves are chapter 7's; the feedings are chapter 8's;
+- the water temperature the degree-days add up is chapter 9's.
+
+Out of scope here: the harvest that a withdrawal warns (chapter 11), the regulatory reports and the disease notice
+(chapter 12), and **medicine stock**: the owner decided on 2026-12-06 that medicine stock and lots are in the MVP, but
+nothing of it is built (5-G1). Section 10.4 says what is planned.
+
+## 10.1 Pages and actions
+
+All under Operations › Health (config/navigation.py:125-129).
+
+| Page or dialog | What it does | Right | Where |
+|---|---|---|---|
+| Treatments (`/operations/health/treatments/`) | Every treatment, newest first, with the batches it reached and the withdrawal it puts on each ("until about 28.12.2026 (harvest from about 29.12.2026)"); filters by site, unit, batch, method, medicine, dates, "under withdrawal today", vaccinations, voided; the courses whose unknown end has stopped holding fish (rule 8). | Treatments: Read | farm/health/views.py:98-173; farm/handling/withdrawal.py:53-64 |
+| Record treatment | The units (those with fish, of one site), method, medicine, reason, first and last day, dose and amount with their units, bath time, prescription, vet, the health event it answers, notes; the fast before it and its box; the withdrawal guard's question and its box. From a unit's drawer, that unit ticked. | Treatments: Create | farm/health/views.py:176-202; farm/forms/health.py:228-314 |
+| Change last day | The course ended on another day: the withdrawal counts from the new last day. | Treatments: Edit | farm/health/views.py:205-223; farm/health/services.py:305-338 |
+| Void treatment | With a reason; its withdrawal goes with it, through the guard. | Treatments: Delete | farm/health/views.py:226-245; farm/health/services.py:341-356 |
+| Health events (`/operations/health/events/`) | Observations, vet or fish-health visits, lab results, rises in mortality: a site, some of its units or the whole site, the signs, the diagnosis and its confirmation, the examination, the closing. Edited on their form; voided with a reason. A listed disease suspected or confirmed and not yet notified raises "Notify Mattilsynet". | Health events: all four | farm/resources/health_event.py:16-45; farm/forms/health.py:156-214; farm/health/lists.py:1-8 |
+| Sea-lice counts (`/operations/health/lice/`) | The site's weekly averages per stage against the statutory limit (12 weeks), then every count; Record count; Void. | Sea-lice counts: Read, Create, Delete | farm/health/views.py:296-364; config/access.py:70-71 |
+| A unit's drawer, Health section | Its health and every unit's withdrawal line, shown to everyone who sees the units: it is food safety. | Production units: Read | farm/health/views.py:1-8, 389 |
+
+## 10.2 Rules and computed numbers
+
+### A treatment
+- **The one write path** for treatments, sea-lice counts and an event's void, each in one transaction with the stock's
+  own rules where they are the same: the units locked as a stock operation locks them (a treatment and a harvest take
+  turns), the farm's dates, the form's key, the one void of every daily record (farm/health/services.py:1-9).
+- **Units**: at least one, each once, all on one site, none deleted, each holding fish on the first day
+  (farm/health/services.py:236-247, 258-260).
+- **Days**: the first day by the farm's date rule; the last day not before the first and at most 28 days ahead
+  (farm/health/services.py:93-99; farm/models/health.py:35).
+- **Method and medicine**: a bath, medicated feed, an injection or a dip names its medicine and is given the way the
+  medicine is ("Test Salmosan is given as bath."); a treatment without a medicine names none; the medicine is active; a
+  vaccine is a vaccination and a vaccination a vaccine; "other" (method or reason) says what it was in the notes; only
+  a bath, a dip or a freshwater bath has a bath time (farm/health/services.py:102-121, 251-255; farm/models/health.py:275-298).
+- **The health event** it answers is of the same site and not dated after it (farm/health/services.py:124-131).
+- **The fast before it** (the shared handling check, kind treatment; 24 hours for every species, chapter 6): every
+  unit on the first day, except medicated feed, which is the feeding itself. Too short a fast is a warning; the person
+  goes on by ticking the box, which carries the warnings' fingerprint, so warnings that changed are asked again; going
+  on is stored on the treatment and makes its log entry critical. Never a block (farm/health/services.py:19-23,
+  195-205, 261-262, 275-282; farm/handling/check.py:585-603).
+- **A sea-lice medicine given for another reason** is a warning too: the weekly sea-lice report will not list it
+  (farm/health/services.py:177-192).
+- **A prescription-only medicine** asks for no prescription (4-G2): the walk records one without.
+
+### The medicine withdrawal (worked out on read, nothing stored)
+- **Per species**: the medicine's row for the batch's species, else its row for every species, else none, and then the
+  end is unknown and said so ("no withdrawal is recorded for …"), never silently none. Days, degree-days or both, and
+  the farm's safety margin on top, rounded up (farm/health/withdrawal.py:8-14).
+- **It holds the fish that were exposed, not their batch**: the fish of the batch in a treated unit on a course day;
+  every move out of a held lot holds the lot the fish go into; a unit is held as a whole (fish that share it are held,
+  and stay held after either moves on); fish that left before the first day are not held
+  (farm/health/withdrawal.py:15-30).
+- **Days**: the first day the fish may be harvested is the last day + the days + 1 (farm/health/withdrawal.py:41-42).
+- **Degree-days**: the batch's daily mean temperature from the day after the last day until the sum reaches the
+  degree-days; the next day is the first free day. The batch's day is the lowest of every unit it is in, a unit never
+  treated included (the safe side). Days not reached yet are projected at the mean of the last 7 days with a
+  temperature within 30 days, shown as "about" (farm/health/withdrawal.py:37-40, 43-50, 58-61; chapter 9's
+  degree-days).
+- **An end never moves earlier without a question** (farm/health/withdrawal.py:51-55).
+- **Days and degree-days both**: the later end wins; several treatments: the latest end shows
+  (farm/health/withdrawal.py:56-57).
+- **Medicated feed** that fed fish on a day no live in-feed treatment of the unit covers holds them with an unknown
+  end, until such a treatment is recorded or the feeding voided; such an end holds for 180 days (the platform setting)
+  and is then listed as an unresolved old course. Never for degree-days (farm/health/withdrawal.py:62-76).
+- **The words**: "harvest from 29.12.2026", "harvest from about …" when projected, "end unknown"; the Treatments list
+  says both days, "until 28.12.2026 (harvest from 29.12.2026)" (farm/handling/withdrawal.py:26-37, 53-64).
+
+### The withdrawal guard
+- **Every write that can create, grow, shorten or end a withdrawal** goes through one function: a treatment, its last
+  day and its void, a medicated feeding and its void, a medicine's withdrawal rows, a water sample and its void, a stock
+  operation and its void, a feed's type, a species' assumed temperature, a sampling point (farm/health/withdrawal.py:
+  1475-1481).
+- It works the withdrawals out before and after the write, in a savepoint, and asks when the write brings a recorded
+  harvest inside a withdrawal, or makes the withdrawal of fish held today end earlier, and for a stock operation when it
+  combines held fish with fish that are not. The box carries what was shown; going on is stored and logged as critical
+  (farm/health/withdrawal.py:1482-1497).
+- **A second person**: where the platform owner asks for a second approval of a withdrawal warning, the approval flow
+  does not exist yet, so going on is refused (fails closed) (farm/handling/check.py:606-638).
+
+### Health events
+- A site chosen once (it renders the form again with its units), some of its units or none (the whole site); the date
+  by the farm's rule when it is entered or changed (farm/forms/health.py:165-214).
+- A listed disease is notified to Mattilsynet at once, on suspicion (dyrehelseforskriften § 7); sea lice are the
+  exception, reported weekly (farm/health/diseases.py:1-15). That Mattilsynet was told is the filing of a notice, not a
+  field of the event (farm/health/notices.py:1-13).
+- Two people on one event: the save from the form opened before is refused (the shared edit page's version check)
+  (core/crud.py:1079-1094, 1104-1117).
+
+### Sea-lice counts
+- The unit holds production fish that day (the lice are counted on the salmon, not on the cleaner fish beside them);
+  one live count per unit and day: a correction is a void and a new count (farm/health/services.py:360-383;
+  farm/health/read.py:45-49).
+- **The site's week**: each unit counted in the ISO week, its latest live count; per stage the unit's average is its
+  lice ÷ its fish examined, the site's average the mean of the units' averages, every unit weighing the same
+  (farm/health/read.py:1-8, 67-91).
+- **The limit** (lakselusforskriften § 8): below 0.5 adult females per fish, below 0.2 in the spring weeks of the
+  site's area; the minimum fish examined and how often (farm/health/lice.py:1-15; farm/health/read.py:93-118).
+
+## 10.3 What the story walks (WaterHealthStory.chapter_10, numbers by hand)
+
+The state chapters 0-9 leave: B-2026-001's salmon in TT-01 (480), TT-02 (300) and TT-03 (200); the salmon's lice
+medicine Test Salmosan, a bath, prescription only, 150 degree-days + 12.5 % = 169 for salmon, 7 days for every other
+species; the salmon's assumed water temperature 4 °C; on 09.12 TT-01 at 11.0 °C, TT-02 at 10.5, TT-03 at 10.8.
+
+- **A health event** (Friday 11.12): lice seen on TT-01's fish, an observation with reduced appetite; dated tomorrow,
+  refused ("The date cannot be in the future."); today, taken. The deputy adds a recommendation; the owner's save from
+  the form opened before is refused ("Someone else changed this health event while you were editing it. …"), nothing
+  overwritten.
+- **TT-01 fed** its next meal from the board at 08:00: 0.3973395 ÷ 4 = 0.099334875, **0.099 kg**.
+- **A bath with Test Salmosan** in TT-01 today, answering the event: refused as medicated feed ("Test Salmosan is given
+  as bath."); then asked about the fast ("Fed on the day of the handling itself …"); taken once the box carries what
+  was shown, without a prescription (4-G2); its log entry critical, with the warnings acknowledged.
+- **Its withdrawal**: it holds B-2026-001 in TT-01 only (the fish in TT-02 and TT-03 left before the course). 169
+  degree-days from 12.12, every day ahead projected at the batch's one measured day, 09.12, at its coldest unit, TT-02's
+  10.5 °C: 16 days give 168.0, the 17th 178.5, reached on 28.12, so **until about 28.12.2026 (harvest from about
+  29.12.2026)**.
+- **Medicated feed** (8-G3), Saturday 12.12: an antibacterial given in feed (10 days for every species) and a medicated
+  feed are added; TT-03 is fed 0.050 kg of it with no in-feed treatment: taken, with the warning "No in-feed treatment
+  covers this day: …", and its fish held with an end unknown.
+- **The in-feed treatment that covers it** in TT-03 today: 12.12 + 10 + 1 = **harvest from 23.12.2026**, earlier than
+  "unknown", so the withdrawal guard asks first; taken once its box carries what was shown. No fast is asked.
+- **A sea-lice count** in TT-01: 20 fish, 3 adult females, 5 mobile, 8 attached; a second count of the same day refused
+  ("TT-01 already has a count on 12.12.2026: void it first to correct it."). North's week 50: **0.15** adult females,
+  **0.25** mobile, **0.4** attached per fish.
+- **Rights**: the operator's role reaches neither Treatments nor the counts (403).
+- **Both looks and three languages**: the Treatments list's "until about 28.12.2026 (harvest from about 29.12.2026)"
+  and the meal board's three-day-old temperature, in English, Norwegian and Turkish, classic and new look.
+- **Not walked**: a change of a last day and a void of a treatment (and the guard on them), a hold that follows fish
+  moved (rule 1 B, C), the unknown end of a species without a row, the 180-day give-up and the unresolved courses, a
+  listed disease and its notice, a vaccination, a second person's approval, the harvest's withdrawal warning (chapter
+  11), the lice limit's spring weeks and the minimum sample, a health event's void, a lice count's void.
+
+## 10.4 Medicine stock: planned, not built
+
+The owner decided on 2026-12-06 that medicine stock and lots are in the MVP (5-G1). Today the store keeps feed only: an
+item links to a feed and nothing else, and the rule that a medicine's lot needs its number and expiry is written but
+cannot be reached (docs/behaviour/05-storage-inventory.md, 5-G1; inventory/models.py:149-191). A treatment's "amount
+used" is a number on the treatment, drawn from no stock (farm/forms/health.py:252). When it is built, chapter 5's
+store and this chapter's treatment meet: a treatment would draw its amount from a lot, and a lot's expiry would be
+checked at the treatment.
+
+## 10.5 What it logs
+
+- **A treatment**: created with its fields, labelled with its units and days; critical when the person went on past a
+  fast's warning, with "Handling warnings acknowledged" and, for a sea-lice medicine given for another reason,
+  "Warnings acknowledged" (farm/health/services.py:275-282, 288-296).
+- **A last day changed**: the old and the new day (farm/health/services.py:327-335).
+- **A void**: "Voided" with its reason (farm/health/services.py:352-353).
+- **The withdrawal guard's acknowledgement**: one per warning, and a critical entry on the record
+  (farm/health/withdrawal.py:1489-1491).
+
+## GAPS
+
+| # | Severity | Gap | Where |
+|---|---|---|---|
+| 10-G1 | high (owner-decided, to be built) | **No medicine stock** (5-G1): a treatment's amount is drawn from nothing, a lot's expiry is never checked at a treatment, and a medicine given cannot be traced to its lot. | inventory/models.py:149-191; farm/forms/health.py:252 |
+| 10-G2 | low-medium (chapter 4's 4-G2, walked) | **A prescription-only medicine is recorded without a prescription**: the walk's bath with Test Salmosan (prescription only) is taken with no "Prescribed by" and no prescription number, though the form's help says the number is for such a medicine. | farm/forms/health.py:254; farm/health/services.py:228-285 |
+| 10-G3 | low-medium (chapter 8's 8-G3, walked) | **A medicated feeding with no in-feed treatment only warns after it is saved.** The fish are then held with an end unknown, which warns at a harvest and holds them for 180 days (the platform setting); from the next day they are not held, with no warning, and the course is listed as unresolved. Owner question: ask for the treatment in the feeding's own dialog, before it is saved? | farm/feeding/views.py:392-395; farm/health/withdrawal.py:62-76 |
+| 10-G4 | info (a vet's question, named in the code) | **The degree-days of a withdrawal are the exposed batch's, at its coldest unit, a unit never treated included.** The walk's bath in TT-01 counts at TT-02's 10.5 °C. The safe side, kept until a vet says whether they follow the held fish alone. | farm/health/withdrawal.py:37-40 |
+
+## Bugs (sure of)
+
+None found in this chapter's code.

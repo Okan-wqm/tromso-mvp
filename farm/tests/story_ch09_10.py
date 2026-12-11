@@ -159,6 +159,7 @@ class WaterHealthStory(FeedingStory):
         from core.models import AuditLog
         from core.tests_e2e_story import DEPUTY, OWNER_PASSWORD, flashed
         from farm.models import Feed, FeedingRecord, HealthEvent, LiceCount, Medicine, Treatment
+        from farm.templatetags.health import held_until
         from farm.tests.helpers import rows_data
         from farm.tests.test_feeds import feed_data
         from farm.tests.test_health import event_data, medicine_data
@@ -226,7 +227,8 @@ class WaterHealthStory(FeedingStory):
         listed = admin.get(reverse('farm:treatments'))
         (part,) = next(row for row in listed.context['rows'] if row['treatment'] == treatment)['batches']
         t.assertEqual((part.batch, part.held, part.where), (f['batch'], True, ('TT-01',)))
-        t.assertEqual((part.withdrawal.until, part.withdrawal.approximate), (date(2026, 12, 29), True))
+        t.assertEqual((part.withdrawal.until, held_until(part.withdrawal)),
+                      (date(2026, 12, 29), 'until about 28.12.2026 (harvest from about 29.12.2026)'))
 
         # 10.5 Medicated feed (8-G3). An antibacterial given in feed, withdrawal 10 days for every species, and a
         # medicated feed. Saturday 12.12: TT-03 is fed 0.050 kg of it with no in-feed treatment recorded: taken, with a
@@ -264,7 +266,8 @@ class WaterHealthStory(FeedingStory):
         listed = admin.get(reverse('farm:treatments'))
         (part,) = next(row for row in listed.context['rows'] if row['treatment'] == course)['batches']
         t.assertEqual((part.batch, part.held, part.where), (f['batch'], True, ('TT-03',)))
-        t.assertEqual((part.withdrawal.until, part.withdrawal.approximate), (date(2026, 12, 23), False))
+        t.assertEqual((part.withdrawal.until, held_until(part.withdrawal)),
+                      (date(2026, 12, 23), 'until 22.12.2026 (harvest from 23.12.2026)'))
 
         # 10.7 A sea-lice count in TT-01: 20 fish, 3 adult females, 5 mobile, 8 attached. A second count of the same unit
         # and day is refused: a correction is a void and a new count.

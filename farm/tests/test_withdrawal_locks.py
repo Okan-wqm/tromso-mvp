@@ -47,16 +47,22 @@ def outcome(value):
 
 
 class TakeTurnsTests(TransactionTestCase):
-    """T-01: A, bathed 6 days ago (harvest from 2 days ahead). T-02: B, never treated; 500 of B went on to T-03 two days
-    ago. The move: 500 of A into T-02, dated 3 days ago, which holds B in T-02 and in T-03. The harvest: B out of
-    T-03, today."""
+    """T-01: A, bathed 6 days ago (harvest from 2 days ahead). T-02: B, never treated; 500 of B went on to T-03, on
+    another site, two days ago. The move: 500 of A into T-02, dated 3 days ago, which holds B in T-02 and in T-03. The
+    harvest: B out of T-03, today. The two writes share no unit and no place: the batch the move's reach adds (B) is
+    the only lock they have in common, so the "waited" each test asserts is the batch lock's (H2-8 of REVIEW-2 of
+    core-fixes-3: on one site every stock write's site lock made them wait whatever the batches), and with `_reach` cut
+    out the harvest goes unseen (`test_without_the_reach_the_two_writes_do_not_wait_and_the_harvest_goes_unseen`)."""
     serialized_rollback = True      # the rows migrations write come back for later tests
 
     def setUp(self):
         self.user = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
         site = Site.objects.create(name='Bergen', code='BG', timezone='UTC')
         hall = ProductionDepartment.objects.create(site=site, name='Hall A', code='HA')
-        self.t1, self.t2, self.t3 = (make_unit(code, hall) for code in ('T-01', 'T-02', 'T-03'))
+        self.sea = ProductionDepartment.objects.create(
+            site=Site.objects.create(name='Tromso', code='TR', timezone='UTC'), name='Sea', code='SE')
+        self.t1, self.t2 = (make_unit(code, hall) for code in ('T-01', 'T-02'))
+        self.t3 = make_unit('T-03', self.sea)
         self.today = local_today(self.t1)
         salmon = make_species()
         self.a = stock_fish(self.user, self.t1, 2000, '125', 10, species=salmon)
@@ -194,22 +200,36 @@ class TakeTurnsTests(TransactionTestCase):
             self.assertIn('ORDER BY', statement)
             self.assertTrue(first)
 
+    def unseen(self, cut):
+        """The harvest first, then the move, with a part of the reach cut out: what each did, and the harvests left
+        inside a withdrawal with no acknowledgement."""
+        seen = self.answered()
+        with cut:
+            done = self.one_after_the_other(self.harvest, lambda: self.move(withdrawal_ack=seen))
+        return done, [found.operation_id for found in withdrawal.harvests_inside()]
+
+    def test_without_the_reach_the_two_writes_do_not_wait_and_the_harvest_goes_unseen(self):
+        """What the lock is for, shown by taking it away: the tests above cannot pass without `_reach`. (The move
+        still comes to wait at its very end: the acknowledgement row it stores names the harvested batch, a foreign
+        key the harvest's lock holds. By then it has read, and seen no harvest: a wait is no proof, what the later
+        write SAW is.)"""
+        done, inside = self.unseen(mock.patch.object(
+            stock_services, '_reach', lambda unit_ids, batch_ids, first: set(batch_ids)))
+        self.assertEqual((outcome(done['first']), outcome(done['second'])), ('harvest', 'transfer'))
+        self.assertEqual(inside, [done['first'].pk])                   # inside a withdrawal, and nobody was asked
+        self.assertFalse(HandlingAcknowledgement.objects.filter(operation=done['first']).exists())
+
 
 class TwoHopsTests(TakeTurnsTests):
     """The verifier's schedule (V-9): as above, and C in T-04; 200 of the B fish of T-03 went on to T-04 yesterday and
     300 of C went on to T-05 today. The harvest: C out of T-05, today. C was never in a unit of the move (T-01, T-02)
     nor in T-03, so the only lock the two writes have in common is the one `_reach` adds (read.downstream): with it
-    cut out, the tests of this class fail, and the last two show what happens then."""
+    cut out, the tests of this class fail, and the two mutants show what happens then. T-05 is on the other site, as
+    T-03 is (H2-8)."""
 
     def setUp(self):
         super().setUp()
-        hall = self.t1.production_department
-        # T-05 on another site: every write locks the places of its units (L2 of REVIEW-1 of core-fixes-3), so on one
-        # site the move and the harvest would wait for each other anyway, and the last two tests could not show what
-        # the batches' reach alone holds.
-        sea = ProductionDepartment.objects.create(site=Site.objects.create(name='Tromso', code='TR', timezone='UTC'),
-                                                  name='Sea', code='SE')
-        self.t4, self.t5 = make_unit('T-04', hall), make_unit('T-05', sea)
+        self.t4, self.t5 = make_unit('T-04', self.t1.production_department), make_unit('T-05', self.sea)
         self.c = stock_fish(self.user, self.t4, 3000, '125', 9, species=self.a.species)
         stock_services.record_transfer(self.user, source=self.t3, batch=self.b, day=self.day(1),
                                        legs=[(self.t4, 200)], reason='density')
@@ -229,25 +249,6 @@ class TwoHopsTests(TakeTurnsTests):
             statement, first = self.locks(job)
             self.assertIn(self.c.pk.hex, statement.replace('-', ''))
             self.assertTrue(first)
-
-    def unseen(self, cut):
-        """The harvest first, then the move, with a part of the reach cut out: what each did, and the harvests left
-        inside a withdrawal with no acknowledgement."""
-        seen = self.answered()
-        with cut:
-            done = self.one_after_the_other(self.harvest, lambda: self.move(withdrawal_ack=seen))
-        return done, [found.operation_id for found in withdrawal.harvests_inside()]
-
-    def test_without_the_reach_the_two_writes_do_not_wait_and_the_harvest_goes_unseen(self):
-        """What the lock is for, shown by taking it away: the tests above cannot pass without `_reach`. (The move
-        still comes to wait at its very end: the acknowledgement row it stores names the harvested batch, a foreign
-        key the harvest's lock holds. By then it has read, and seen no harvest: a wait is no proof, what the later
-        write SAW is.)"""
-        done, inside = self.unseen(mock.patch.object(
-            stock_services, '_reach', lambda unit_ids, batch_ids, first: set(batch_ids)))
-        self.assertEqual((outcome(done['first']), outcome(done['second'])), ('harvest', 'transfer'))
-        self.assertEqual(inside, [done['first'].pk])                   # inside a withdrawal, and nobody was asked
-        self.assertFalse(HandlingAcknowledgement.objects.filter(operation=done['first']).exists())
 
     def test_without_the_batches_downstream_neither(self):
         done, inside = self.unseen(mock.patch.object(stock_read, 'downstream', lambda found, unit_ids, first=None: set()))

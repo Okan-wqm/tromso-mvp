@@ -20,7 +20,7 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 
 ## Server
 
-- [ ] Size as planned; OS supported and patched; unattended security upgrades on; clock synchronised.
+- [ ] Size as planned; OS supported and patched; unattended security upgrades on; clock synchronised. The database runs on this host, in the stack (deploy/compose.yml `db`): a trial's cells are judged on the app's clock and a share's window and the booking guard on the database's, which are one clock only on one host (README, the seal's rule owners; H2-9 of REVIEW-2 of core-fixes-3).
 - [ ] ssh: keys only, no root, no password login, from the operators' addresses only; who has access recorded.
 - [ ] Firewall: only 22 (restricted) and 51820/udp; `HTTPS_BIND`/`HTTP_BIND` are 127.0.0.1 or the VPN address
       unless public access was chosen on purpose (Docker publishes past ufw).

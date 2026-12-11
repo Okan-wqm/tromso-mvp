@@ -115,29 +115,82 @@ class CellDayTests(TestCase):
 class OneDayTests(SimpleTestCase):
     """No code that seals, ends, replaces, starts or shows a cell computes its own today: each asks the one function
     (experiments.sealing.today, core.sealing.cell_today). A day made elsewhere (`site_today`, `local_today`,
-    `localdate`, `date.today()`, `now().date()`, `localtime(...).date()`) was on another clock than the seal's."""
+    `localdate`, `date.today()`, `now().date()`, `localtime(...).date()`) was on another clock than the seal's. H2-9 of
+    REVIEW-2 of core-fixes-3 widened it: every module of the experiments app and the farm assignment a release ends,
+    and a day made of the database's clock (`_cell_day(Now())`, `TruncDate(Now())`, `Cast(Now(), DateField())`,
+    `current_date` in raw SQL) or of now by hand (`day_on(timezone.now(), zone)`, `now().astimezone(zone).date()`)."""
 
     def test_no_cell_code_makes_its_own_today(self):
         self.assertEqual(own_days(), [])
 
+    def test_the_guard_sees_each_way_a_day_is_made(self):
+        import ast
+        made = {
+            "_cell_day(Now())": '_cell_day(Now())',
+            "sealing._cell_day(models.functions.Now())": '_cell_day(Now())',
+            "day_on(timezone.now(), zone)": 'day_on(now())',
+            "sealing.day_on(timezone.now(), ZoneInfo('UTC'))": 'day_on(now())',
+            "timezone.now().astimezone(zone).date()": 'astimezone(...).date()',
+            "moment.astimezone(zone).date()": 'astimezone(...).date()',
+            "TruncDate(Now())": 'TruncDate(Now())',
+            "Cast(Now(), DateField())": 'Cast(Now())',
+            "_cell_day(Value(timezone.now()))": '_cell_day(now())',
+            "RawSQL('SELECT current_date', [])": "'current_date' in SQL",
+            "cursor.execute('SELECT CURRENT_DATE')": "'current_date' in SQL",
+            "site_today(site)": 'site_today',
+            "timezone.localtime(moment).date()": 'localtime(...).date()',
+            "date.today()": 'date.today',
+        }
+        for code, what in made.items():
+            with self.subTest(code):
+                found = [made_day(node) for node in ast.walk(ast.parse(code)) if made_day(node)]
+                self.assertEqual(found[:1], [what])
+        for code in ("day_on(event.opened_at, zone)", "Q(valid_until__lte=Now())", "TruncDate('opened_at')",
+                     "cell_today(zone)", "sealing.today(site)"):
+            with self.subTest(code):
+                self.assertEqual([made_day(node) for node in ast.walk(ast.parse(code)) if made_day(node)], [])
 
-# The modules of the cells' code, and the owners of the day rule in them (file, function) with why.
-CELL_MODULES = ('core/sealing.py', 'experiments/sealing.py', 'experiments/services.py', 'experiments/read.py',
-                'experiments/resources.py', 'experiments/design.py')
+
+def cell_modules():
+    """The modules of the cells' code: the seal's core, every module of the experiments app (its tests and migrations
+    aside), and the farm assignment a release ends (farm.feeding.assignments): REVIEW-2's H2-9, six modules were
+    guarded and a day made in another one was not seen."""
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parents[2]
+    found = ['core/sealing.py', 'farm/feeding/assignments.py']
+    found += sorted(f'experiments/{path.name}' for path in (root / 'experiments').glob('*.py'))
+    return found
+
+
+# The owners of the day rule in the cells' modules (file, function) with why.
 DAY_OWNERS = {
     ('core/sealing.py', 'day_on'): 'THE day rule in Python: a moment\'s day on a cell\'s site\'s clock',
     ('core/sealing.py', 'cell_today'): 'THE today of a cell: day_on of the code\'s now',
+    ('core/sealing.py', '_today'): 'THE today of a cell in SQL: _cell_day of the code\'s now, a value written into the '
+                                   'seal\'s statement when it is compiled',
+    ('experiments/preflight.py', 'report'): 'the go-live report\'s day (the approvals ended by today on the company\'s '
+                                            'clock): printed once for the owner, never a cell\'s day',
+    ('experiments/rawdata.py', 'filename'): 'the raw-data file\'s name says the day it was made on the company\'s clock: '
+                                            'a label, never a cell\'s day',
+    ('experiments/forms.py', 'save'): 'an experiment\'s code takes the year of its site\'s today (E-2026-001): a label, '
+                                      'never a cell\'s day',
+    ('farm/feeding/assignments.py', 'end'): 'the farm\'s day rule for a feeding assignment (farm.stock.dates, the '
+                                               'code\'s clock on the unit\'s site): the clock and the zone of '
+                                               'core.sealing.cell_today, so a release ends it on the day the seal reads',
 }
 DAY_MAKERS = {'site_today', 'local_today', 'company_today', 'localdate'}
+NOW_CALLS = ('now', 'Now')
+DAY_OF = ('_cell_day', 'day_on', 'TruncDate', 'Cast')
+DATABASE_DAYS = ('current_date', 'localtimestamp', 'now()::date')
 
 
 def own_days():
-    """['file:function: what'] of the calls in CELL_MODULES that make a day of their own."""
+    """['file:function: what'] of the calls in the cells' modules that make a day of their own."""
     import ast
     import pathlib
     root = pathlib.Path(__file__).resolve().parents[2]
     found = []
-    for relative in CELL_MODULES:
+    for relative in cell_modules():
         tree = ast.parse((root / relative).read_text(encoding='utf-8'))
 
         def walk(node, where):
@@ -153,21 +206,35 @@ def own_days():
     return found
 
 
-def made_day(node):
-    """What a call makes a day of its own with, or ''."""
+def _name(func):
     import ast
+    return func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else ''
+
+
+def made_day(node):
+    """What a call (or a string of SQL) makes a day of its own with, or ''."""
+    import ast
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        lowered = node.value.lower()
+        said = next((word for word in DATABASE_DAYS if word in lowered), '')
+        return f"'{said}' in SQL" if said else ''
     if not isinstance(node, ast.Call):
         return ''
     func = node.func
-    name = func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else ''
+    name = _name(func)
     if name in DAY_MAKERS:
         return name
     if name == 'today' and isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) \
             and func.value.id in ('date', 'datetime'):
         return f'{func.value.id}.today'
+    now = next((_name(inner.func) for argument in node.args for inner in ast.walk(argument)
+                if isinstance(inner, ast.Call) and _name(inner.func) in NOW_CALLS), '') if name in DAY_OF else ''
+    if now:
+        return f'{name}({now}())'
     if name == 'date' and isinstance(func, ast.Attribute) and isinstance(func.value, ast.Call):
-        inner = func.value.func
-        inner_name = inner.attr if isinstance(inner, ast.Attribute) else inner.id if isinstance(inner, ast.Name) else ''
+        inner_name = _name(func.value.func)
         if inner_name in ('now', 'localtime'):
             return f'{inner_name}(...).date()'
+        if inner_name == 'astimezone':
+            return 'astimezone(...).date()'
     return ''

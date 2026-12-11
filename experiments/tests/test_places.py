@@ -169,6 +169,25 @@ class SavePlacesTests(PlacesTestCase):
         self.assertEqual([len(options) for _label, options in form.fields['pool'].choices], [0, 0])
         self.assertEqual((list(rows.form_kwargs['tanks']), list(rows.form_kwargs['systems'])), ([], []))
 
+    def test_a_site_closed_from_a_later_day_books_the_days_before_it_and_refuses_them_from_it(self):
+        # H2-11 (REVIEW-2 of core-fixes-3): "Closed from" is asked for the days of the booking, never "closed now"
+        from farm.models import Site
+        from ..forms import places_forms
+        loop = System.objects.create(site=self.trial.site, name='Loop', code='LP')
+        closes = self.today + timedelta(days=29)
+        Site.objects.filter(pk=self.trial.site_id).update(status=Site.Status.CLOSED, closed_on=closes)
+        self.trial.refresh_from_db()
+        before = closes - timedelta(days=1)
+        form, rows = places_forms(self.trial)
+        self.assertEqual([len(options) > 0 for _label, options in form.fields['pool'].choices], [True, True])
+        self.place(places=[services.Place(self.slots[0], [self.tanks[0]], self.today, before, systems=[loop])])
+        self.assertEqual(self.stored(), [('Control R1', 'T-01', self.today, before)])
+        self.assertEqual(self.refused(self.place, places=[
+            services.Place(self.slots[0], [self.tanks[0]], self.today, before),
+            services.Place(self.slots[1], [self.tanks[1]], self.today, closes, systems=[loop])]), [
+            f'T-02 is on Bergen, which is closed from {closes.isoformat()}: nothing on it is booked from that day.',
+            f'LP is on Bergen, which is closed from {closes.isoformat()}: nothing on it is booked from that day.'])
+
     def test_a_tank_may_be_in_two_replicates_on_days_that_do_not_meet(self):
         middle = self.today + timedelta(days=28)
         places = [services.Place(self.slots[0], [self.tanks[0]], self.today, middle),

@@ -218,6 +218,18 @@ class ReplaceTests(AmendTestCase):
                          ['T-05 is on Bergen, which is closed: nothing on a closed site is booked.'])
         self.assertEqual(ReplicateUnit.objects.filter(replicate__group__experiment=self.trial).count(), 4)
 
+    def test_a_tank_on_a_site_closed_from_a_later_day_comes_in_only_for_days_before_it(self):
+        # H2-11 (REVIEW-2 of core-fixes-3): the new tank stays to the placement's last day, the day in question
+        from farm.models import Site
+        site = self.tanks[4].production_department.site_id
+        Site.objects.filter(pk=site).update(status=Site.Status.CLOSED, closed_on=self.end)
+        self.assertEqual(self.refused(self.replace, self.tanks[0], Tank.objects.get(pk=self.tanks[4].pk)),
+                         [f'T-05 is on Bergen, which is closed from {self.end.isoformat()}: nothing on it is booked '
+                          f'from that day.'])
+        Site.objects.filter(pk=site).update(closed_on=self.end + timedelta(days=1))
+        self.replace(self.tanks[0], Tank.objects.get(pk=self.tanks[4].pk))
+        self.assertEqual(self.placed(self.tanks[4]).until_on, self.end)
+
     def test_a_replacement_may_be_replaced_again_but_not_on_or_before_the_day_it_came_in(self):
         self.replace(self.tanks[0], self.tanks[4], from_day=self.today)
         later = self.today + timedelta(days=3)

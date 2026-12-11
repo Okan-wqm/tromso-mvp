@@ -183,6 +183,12 @@ msgid "%(code)s is booked by another experiment from %(first)s to %(last)s."
 msgstr "%(code)s, %(first)s ile %(last)s arasında başka bir deney için ayrılmış."
 
 #, python-format
+msgid "%(code)s is on %(site)s, which is closed from %(day)s: nothing on it is booked from that day."
+msgstr ""
+"%(code)s, %(day)s tarihinden itibaren kapalı olan %(site)s sahasında: o günden itibaren orada "
+"hiçbir şey ayrılmaz."
+
+#, python-format
 msgid "%(code)s is on %(site)s, which is closed: nothing on a closed site is booked."
 msgstr "%(code)s kapalı olan %(site)s sahasında: kapalı bir sahada hiçbir şey ayrılmaz."
 
@@ -1979,6 +1985,10 @@ msgid ""
 msgstr ""
 "%(unit)s hiçbir sahada değil, bu yüzden balık alamaz: önce üretim departmanını bir sahaya "
 "bağlayın."
+
+#, python-format
+msgid "%(unit)s is on %(site)s, which is closed from %(day)s: it takes no fish on the plan’s day."
+msgstr "%(unit)s, %(day)s tarihinden itibaren kapalı olan %(site)s sahasında: planın gününde balık almaz."
 
 #, python-format
 msgid ""

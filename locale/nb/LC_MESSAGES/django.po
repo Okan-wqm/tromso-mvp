@@ -180,6 +180,10 @@ msgid "%(code)s is booked by another experiment from %(first)s to %(last)s."
 msgstr "%(code)s er booket av et annet forsøk fra %(first)s til %(last)s."
 
 #, python-format
+msgid "%(code)s is on %(site)s, which is closed from %(day)s: nothing on it is booked from that day."
+msgstr "%(code)s er på %(site)s, som er stengt fra %(day)s: ingenting der bookes fra den dagen."
+
+#, python-format
 msgid "%(code)s is on %(site)s, which is closed: nothing on a closed site is booked."
 msgstr "%(code)s er på %(site)s, som er stengt: ingenting på en stengt lokalitet bookes."
 
@@ -1967,6 +1971,10 @@ msgid ""
 msgstr ""
 "%(unit)s er ikke på noen lokalitet, så den kan ikke ta imot fisk: legg produksjonsavdelingen på "
 "en lokalitet først."
+
+#, python-format
+msgid "%(unit)s is on %(site)s, which is closed from %(day)s: it takes no fish on the plan’s day."
+msgstr "%(unit)s er på %(site)s, som er stengt fra %(day)s: den tar ikke imot fisk på planens dag."
 
 #, python-format
 msgid ""

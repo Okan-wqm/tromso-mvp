@@ -12,9 +12,9 @@ from core.widgets import DependentSelect
 
 from ..models import Batch, HandlingPlanItem, ProductionPlan, SlaughterFacility, Species, Supplier, Tank
 from ..models.harvest import PlanKind, offered_facilities
-from ..models.stock import ON_AN_OPEN_SITE
+from ..models.stock import on_a_closed_site, on_an_open_site
 from ..stock import read as stock_read
-from ..stock.dates import local_today
+from ..stock.dates import local_today, shown_date
 from .stock import DATE, DECIMAL, TransportChoice, transport_suppliers
 
 
@@ -203,10 +203,11 @@ class HandlingPlanItemForm(TabbedForm):
                                            if not species or batch.species_id in species]
             DependentSelect.apply(self.fields['facility'], 'batch', takes)
         if 'destination_unit' in self.fields:
-            # No unit of a Closed site (behaviour catalogue 2-G11, review 1 of core-fixes-1, L5): it takes no fish; the
-            # plan's own destination stays offered, so an edit does not lose it unseen.
+            # No unit of a site closed on the plan's day (behaviour catalogue 2-G11, review 1 of core-fixes-1, L5; H2-11
+            # of REVIEW-2 of core-fixes-3: on that day, not now): it takes no fish; the plan's own destination stays
+            # offered, so an edit does not lose it unseen.
             self.fields['destination_unit'].queryset = (
-                Tank.objects.filter(ON_AN_OPEN_SITE | Q(pk=item.destination_unit_id)).order_by('code'))
+                Tank.objects.filter(on_an_open_site(item.date) | Q(pk=item.destination_unit_id)).order_by('code'))
             self.fields['destination_unit'].empty_label = _('Not chosen yet')
         self.fields['transport'].queryset = transport_suppliers()
         self.fields['transport'].empty_label = _('None')
@@ -215,6 +216,19 @@ class HandlingPlanItemForm(TabbedForm):
 
     def clean_cancelled_reason(self):
         return self.cleaned_data['cancelled_reason'].strip()
+
+    def clean(self):
+        """A destination chosen, or a day changed, onto a site closed on the plan's day is refused (H2-11): the list was
+        drawn for the day the form opened with."""
+        data = super().clean()
+        unit, day = data.get('destination_unit'), data.get('date')
+        if (unit is not None and day is not None and on_a_closed_site(unit, day)
+                and (unit.pk != self.instance.destination_unit_id or day != self.instance.date)):
+            site = unit.production_department.site
+            self.add_error('destination_unit', _('%(unit)s is on %(site)s, which is closed from %(day)s: it takes '
+                                                 'no fish on the plan’s day.') % {
+                'unit': unit.code, 'site': site.name, 'day': shown_date(site.closed_on or day)})
+        return data
 
 
 def planned_kg(count, target_g):

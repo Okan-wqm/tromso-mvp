@@ -403,7 +403,8 @@ def _wanted(experiment, places):
     if window is None:
         raise _refused(_('Set day 0 on the Details tab first: a tank is booked for days.'))
     replicates = {replicate.pk: replicate for replicate in Replicate.objects.filter(group__experiment=experiment)}
-    # the Closed sites as stored now, never as a place's objects were read: nothing on one is booked (2-G11)
+    # the Closed sites as stored now, never as a place's objects were read: nothing on one is booked (2-G11) on a day
+    # it is closed (Site.is_closed_on, H2-11 of REVIEW-2 of core-fixes-3: closed from a later day, it is booked before)
     closed = {site.pk: site for site in Site.objects.filter(status=Site.Status.CLOSED)}
     for place in places:
         replicate = replicates.get(place.replicate.pk)
@@ -423,11 +424,12 @@ def _wanted(experiment, places):
             elif tank.production_department.site_id != experiment.site_id:
                 errors.append(_('%(tank)s is not on the site of the experiment (%(site)s).') % {
                     'tank': tank.code, 'site': experiment.site.name})
-            elif tank.production_department.site_id in closed:
+            elif tank.production_department.site_id in closed and closed[tank.production_department.site_id].is_closed_on(
+                    last):
                 errors.append(closed_site_refusal(tank.code, closed[tank.production_department.site_id]))
             wanted.append((replicate, tank, first, last))
         for system in place.systems:
-            if system.site_id in closed:
+            if system.site_id in closed and closed[system.site_id].is_closed_on(last):
                 errors.append(closed_site_refusal(system.code, closed[system.site_id]))
     seen = {}
     for replicate, tank, first, last in wanted:
@@ -443,7 +445,10 @@ def _wanted(experiment, places):
 
 def closed_site_refusal(code, site):
     """Why a tank or a system on a Closed site is not booked: a Closed site takes no fish, and no experiment (behaviour
-    catalogue 2-G11, review 1 of core-fixes-1, L5)."""
+    catalogue 2-G11, review 1 of core-fixes-1, L5), from the day it is closed."""
+    if site.closed_on is not None:
+        return _('%(code)s is on %(site)s, which is closed from %(day)s: nothing on it is booked from that day.') % {
+            'code': code, 'site': site.name, 'day': site.closed_on.isoformat()}
     return _('%(code)s is on %(site)s, which is closed: nothing on a closed site is booked.') % {
         'code': code, 'site': site.name}
 
@@ -930,7 +935,7 @@ def replace_unit(user, placement, new_unit, from_day, reason, version):
         if new_unit.production_department.site_id != locked.site_id:
             errors.append(_('%(tank)s is not on the site of the experiment (%(site)s).') % {
                 'tank': new_unit.code, 'site': locked.site.name})
-        elif on_a_closed_site(new_unit):
+        elif on_a_closed_site(new_unit, row.until_on):          # it stays to the placement's last day (H2-11)
             errors.append(closed_site_refusal(new_unit.code, new_unit.production_department.site))
         today = sealing.today(locked.site)
         if from_day < today:

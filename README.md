@@ -65,12 +65,13 @@ delete is a soft delete. Differences from the source:
   as their tabs arrive. Its health events stay with it, out of sight, and come back with it.
 - **A Closed site takes no fish** (behaviour catalogue 2-G11): a site whose units have stock records is set Closed
   instead of deleted, so Closed says the locality is done. Its units are not offered for a stocking, a move from
-  another site or a planned transport (`farm.models.stock.TAKES_FISH`, `takes_fish`: the forms' lists and the pages'
-  buttons), and the one stock write path refuses every line that brings fish into one from anywhere but its own site,
+  another site or a planned transport (`farm.models.stock.takes_fish_now`, `takes_fish`: the forms' lists and the
+  pages' buttons), and the one stock write path refuses every line that brings fish into one from anywhere but its own site,
   a stocking or a transfer or grading from another site, with the reason ("T-01 is on Bergen, which is closed, so it
   cannot take fish: set the site’s status to Active first."). The fish already there may still be moved and graded
   between its own units while it winds down (`arrivals_from`, the move dialog's `destinations`), leave it, die or be
-  harvested. No experiment's tank or loop on it is booked or offered (`experiments.services.closed_site_refusal`).
+  harvested. No experiment's tank or loop on it is booked or offered (`experiments.services.closed_site_refusal`)
+  for a day it is closed.
   The first day it is closed is kept ("Closed from" on the site form, `Site.closed_on`, on its clock: the first day it
   takes no fish, open on the days before, so a site closed on the afternoon of a day fish came in is closed from the
   next day; left empty, today when the status becomes Closed; cleared when it is opened again; none for a site Closed
@@ -79,8 +80,13 @@ delete is a soft delete. Differences from the source:
   judged on the site's status on its own day (`Site.is_closed_on`): fish that came before the close may still be
   recorded within the correction window. So the stocking and move dialogs offer the units of a site closed after the
   first day a record on it may be dated (`farm.models.stock.closed_lately`, `arriving`, `arrivals_from`), and the write
-  path refuses a day on or after the close with the reason above. The drawer's buttons and "ready to stock" still read
-  the status now (`takes_fish`). The write path locks the production departments and the sites of every unit a stock write touches,
+  path refuses a day on or after the close with the reason above. One rule for "Closed from" (H2-11, REVIEW-2 of
+  core-fixes-3): every reader asks `Site.is_closed_on` for the day in question, never the status alone
+  (`farm.models.stock.closed_site_ids`, `on_an_open_site`, `on_a_closed_site`): the drawer's buttons, "ready to stock"
+  and the lists today on the site's clock, a planned transport's destinations the plan's day (a destination chosen or
+  a day changed onto a closed day is refused), an experiment's places the days of each booking (the list the
+  experiment's first day), a replacement tank the placement's last day. A site closed from a later day takes fish and
+  bookings until then. The write path locks the production departments and the sites of every unit a stock write touches,
   after the units (`_places_locked`), so a close waits for an arrival being recorded and is never crossed by one. The
   lock is FOR NO KEY UPDATE (H2-6, REVIEW-2 of core-fixes-3): a close, an edit or a delete of the place (an UPDATE of
   its columns) waits for it, a row that only names the place (an alarm the worker writes, a health event, a device) is

@@ -12,20 +12,21 @@ the fish). The Water column keeps showing what was measured, stale.
 
 The fish (farm/tests/test_production_plan.py, PlanTestCase): 10,000 salmon in T-01 on a site that reads UTC, one band at
 10 and 12 °C, the water measured at 10 °C; the profile Hall A gives 12 °C at every weight."""
-from datetime import UTC, timedelta
+from datetime import UTC
 from decimal import Decimal
 
 from django.urls import reverse
-from django.utils import timezone
 
 from core.models import PlatformSettings
 from core.testing import platform_settings_data
 
 from ..feeding import read as feeding_read
 from ..feeding.ration import PlannedTemperature
-from .. import withdrawal_gate
 from ..models import WaterMeasurement
+from ..water import services as water_services
+from .helpers import may_record
 from .test_production_plan import PlanTestCase
+from .test_protocols import ProtocolTestCase
 
 D = Decimal
 
@@ -36,11 +37,14 @@ class StaleTemperatureTests(PlanTestCase):
         self.profile = self.profile_through_its_pages('Hall A', [('0', '12'), ('1000', '12')])
 
     def measured(self, hours):
-        """T-01's one measurement, taken `hours` ago."""
-        at = timezone.now() - timedelta(hours=hours)
-        with withdrawal_gate.opened('test fixture: the one sample moved back in time'):
-            WaterMeasurement.objects.update(measured_at=at)
-        return at
+        """T-01's one measurement, taken `hours` ago: the set-up's sample is voided and one of that age recorded, as a
+        person would (a sample's time is never moved: the samples are a hypertable, and a row moved across its chunks
+        is refused)."""
+        may_record(self.user, 'delete_watermeasurement')
+        for sample in WaterMeasurement.objects.all():
+            water_services.void(self.user, sample, 'Test: replaced by an older sample')
+        ProtocolTestCase.water(self, '10', hours=hours)
+        return WaterMeasurement.objects.get().measured_at
 
     def basis(self):
         day = feeding_read.project([self.t1.pk], [(self.t1.pk, self.today)]).days[(self.t1.pk, self.today)]

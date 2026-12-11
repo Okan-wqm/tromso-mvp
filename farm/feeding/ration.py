@@ -17,7 +17,9 @@ walk (farm/feeding/fold.py) asks it at every feeding, so the projected growth an
   profile's caps growth (feed above it is never growth, Q4); one read at a stand-in does not (`Basis.caps_growth`).
 - The SFR at a temperature: the band's cell there; between two columns c1 < T < c2 it is interpolated,
   SFR(c1) + (SFR(c2) − SFR(c1)) × (T − c1) / (c2 − c1); outside the first and last column there is none (no
-  extrapolation, owner decision Q1): a cold or a hot unit is not fed at the edge's rate.
+  extrapolation, owner decision Q1): a cold or a hot unit is not fed at the edge's rate. Feed given there anyway, at a
+  measured or a profile's temperature, is credited as growth up to the ration of the table's nearest column, and no
+  more (the owner's 8-G1, 2026-12-06: `Basis.nearest`, `credit_sfr_pct`); it is never a ration.
 - The day's ration R = projected biomass × SFR / 100 (kg a day), a meal R / meals a day, at full precision. On the
   first day of a fast that starts inside it (the owner, 2026-12-06), R × the share of the day before the start, in real
   hours (`Basis.day_sfr_pct`, farm.handling.fasting.Fast.fed_share): no meal times are kept, so the meals stay the band's

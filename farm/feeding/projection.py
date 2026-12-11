@@ -1,8 +1,9 @@
 """The fish's estimated weight between weighings and the day's ration it gives (owner requirement 2; feeding-protocols
 §6.6 with owner decisions Q4, Q7 and Q9). A track of its own beside the measured book, kept by the feeding walk
 (farm/feeding/fold.py calls a Projector at every stock line, measured point and feeding day) and never written back:
-bFCR, eFCR, density, capacity and the feeding acknowledgement read the measured book only, so the source's loop of
-rations sized on biomass that feed itself raised (FP-01) cannot happen.
+bFCR, eFCR, density and capacity read the measured book only, and a threshold (the 10 % feeding acknowledgement, the
+size check) the estimate whose growth never goes above the day's ration at any temperature (`Track.capped`; REVIEW-06-08
+M5), so the source's loop of rations and thresholds sized on biomass that feed itself raised (FP-01) cannot happen.
 
 - The estimate restarts at the measured value at every measured point: a stocking, a weighing (a grading's remainder
   too) and fish graded into a unit where the batch had none.
@@ -12,7 +13,9 @@ rations sized on biomass that feed itself raised (FP-01) cannot happen.
 - After each feeding of the day (in their order: time, then entry), the batch gains what its part of the feed grows
   by the one growth rule (farm/feeding/growth.py, `step`): the part eaten (the feed less the protocol's uneaten
   share) ÷ the expected FCR, both read at its estimated weight then (Q7, Q9; ration.Basis), but only up to the day's
-  calculated ration (Q4): feed above it is "over the ration" and not growth. That cap holds where the ration is read
+  calculated ration (Q4): feed above it is "over the ration" and not growth. Outside the table, at a measured or a
+  profile's temperature, the cap is the ration of the table's nearest column (the owner's 8-G1, 2026-12-06), and the
+  day is said "fed outside the table" (`ShareDay.outside_said`, `estimate_outside_said`). That cap holds where the ration is read
   at a measured temperature or a temperature profile's; read at a stand-in (the species' optimum, the default setting:
   nothing measured and no profile), the feed recorded all counts as growth (the owner, 2026-12-01). The next meal is read at the new
   estimate. A day without a recorded feeding adds nothing: only the plan ahead (farm/harvest/forecast.py) counts a

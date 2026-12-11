@@ -45,7 +45,12 @@ No page registers a new account, and no page deletes one (people are deactivated
   inactive user both at sign-in and when the session's user is read). Walked in `Story.chapter_00` step 0.9.
 - An account created on the Users page has no usable password (core/forms.py:115-117), so it cannot sign in until
   the person sets one through a link (core/tests_account_mail.py:108).
-- Sessions: Django's defaults (two weeks, no idle time-out); secure cookies in production (config/settings.py:389-390).
+- Sessions (since core-fixes-4, 7-G9 and 0-G8, REVIEW-06-08 M4): a session ends 8 hours after its last use and in any
+  case 14 days after its sign-in (`SESSION_IDLE_MINUTES`, `SESSION_MAX_DAYS`, from the environment; config/settings.py),
+  renewed by use at most every 5 minutes; a timed poll is no use (X-Poll), a monitoring wall's polls are
+  (core/middleware.py `SessionTimeMiddleware`; core/tests_session_time.py, monitoring/tests/test_pages.py `WallTests`).
+  Secure cookies in production (config/settings.py, `SESSION_COOKIE_SECURE`). The story signs its people in again after
+  every night (`Story.signs_in_again`).
 - A page whose menu line is hidden for the person is refused at its address too (core/middleware.py:38-52).
 
 ### Passwords
@@ -170,7 +175,7 @@ Severity: **high** = a real farm can be hurt by it before go-live; **medium** = 
 | 0-G5 | low | **Roles and users have no version**: two admins saving one role (or one user) at once, the second overwrites the first silently. Every other tab refuses a stale save. At most two platform admins, and both saves are logged with old and new values. | core/crud.py:1104-1116 (`versioned` only when the model has `version`); core/resources.py:19-21, 79-81 |
 | 0-G6 | low | **A deleted role cannot be restored**: a `Group` is deleted outright, and its people lose it. Only the log says what it held. | core/resources.py:19-27; core/admin.py:73-75 |
 | 0-G7 | low | **The platform admin is made on the command line only**; no page shows who holds it beyond the badge, nothing limits how many there are (docs say "at most two"), and `createsuperuser` may skip the password validators (0.3 Passwords). | docs/ops/first-admin.md:5-20; core/forms.py:80-83 |
-| 0-G8 | **medium** | **No idle session time-out**: Django's two weeks. A shared tablet on the floor stays signed in as its last person, and records are written under that person's name for up to 14 days (a VPN does not help here). | config/settings.py (no `SESSION_COOKIE_AGE`, `SESSION_EXPIRE_AT_BROWSER_CLOSE`) |
+| 0-G8 | closed (core-fixes-4) | **No idle session time-out**: Django's two weeks. A shared tablet on the floor stayed signed in as its last person, and records were written under that person's name for up to 14 days (a VPN does not help here). Now a session ends 8 hours after its last use (a shift) and 14 days after its sign-in whatever the use (REVIEW-06-08 M4); a tablet used by several people in one shift still writes under whoever signed in last: signing out between people stays a farm rule (2FA and per-person devices, 0-G1, are the stronger answer). | config/settings.py `SESSION_IDLE_MINUTES`, `SESSION_MAX_DAYS`; core/middleware.py `SessionTimeMiddleware` |
 | 0-G9 | low | **The invite/member flow IS built** (the catalogue plan's note "invite/member flow not built" is out of date): create user → invitation mail → set password → sign in, resend, reset, deactivate, all walked in step 0.4-0.9. What is not built: self sign-up, an invitation that expires into a visible state other than the row's text, and an invitation by a non-admin (a team lead cannot invite their own staff). | core/resources.py:58-217; F:/dev/balik-notes/plan/BEHAVIOUR-CATALOGUE.md:11 |
 | 0-G10 | closed | New look: the Users and Roles lists and the password pages were classic bodies in the new frame; newlook-reads-admin (main 92250002) drew them in the new look. | core/tests_newlook_coverage.py (`GAPS`) |
 | 0-G12 | low | **User and role entries of the activity log are readable by every holder of Activity log: Read**: e-mail addresses, roles, "Sent to", "Link sent to". Only HR's people entries are restricted. | hr/apps.py:13-14, core/audit.py:31-50 |

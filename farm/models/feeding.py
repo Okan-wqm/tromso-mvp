@@ -74,7 +74,7 @@ class FeedingRecord(AuditedModel):
         error_messages={'invalid': _('Choose a feeder: equipment of the Feeding category.')},
     )
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
-    # The person accepted a feeding above FEEDING_ACK_PERCENT of the book biomass a day (owner decision Q-F5).
+    # The person accepted a feeding above FEEDING_ACK_PERCENT of the estimated biomass a day (owner decision Q-F5; 8-G2).
     high_rate_ack = models.BooleanField(_('Above the usual feed rate, accepted'), default=False)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
 

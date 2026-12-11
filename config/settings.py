@@ -434,7 +434,8 @@ DATABASE_VIEWER = 'config.database.VIEWER'
 # Tests hash passwords quickly (config/test_runner.py).
 TEST_RUNNER = 'config.test_runner.FastPasswordRunner'
 
-# A feeding above this % of the unit's book biomass a day asks for an acknowledgement, stored on the record
+# A feeding above this % of the unit's biomass estimated at the start of the day (8-G2; the estimate a threshold reads,
+# capped by the ration: REVIEW-06-08 M5) a day asks for an acknowledgement, stored on the record
 # (farm/feeding/services.py; owner decision Q-F5): a kilo typed for a gram is caught, fry may be fed more.
 FEEDING_ACK_PERCENT = 10
 

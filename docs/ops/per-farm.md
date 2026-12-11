@@ -14,6 +14,7 @@ Install each with [install.md](install.md); this page is what must differ, and t
 | Database | the server's `pgdata` volume, `DB_NAME` | one database per farm; never two farms in one database or on one server |
 | Backup repository | `RESTIC_REPOSITORY`, `backup.env`, `restic_password` | its own path or bucket and its own password; a farm's backup key opens no other farm's backups |
 | Company | `COMPANY_NAME`, `COMPANY_TIME_ZONE` | the farm's legal name and its time zone (a sea site in Norway: `Europe/Oslo`) |
+| Sessions | `SESSION_IDLE_MINUTES`, `SESSION_MAX_DAYS` | how long a session waits without use (480 minutes, a shift) and lives at most (14 days), as the owner confirmed them (README, Security in the pages, How long a session lasts) |
 | Mail | `EMAIL_*`, `DEFAULT_FROM_EMAIL` | a sender the farm's mail domain allows (SPF/DKIM) |
 | Sensor VPN | WireGuard on the server, `MQTT_BIND_ADDRESS` | its own range (`10.8.<n>.0/24`, n per farm) and its own keys |
 | MQTT CA | `SECRETS_DIR/mqtt`, `mqtt-ca` | its own CA: a device certificate of one farm is refused by every other |

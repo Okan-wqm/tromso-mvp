@@ -52,7 +52,7 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 - [ ] Roles made; every user invited with their own account; no shared account.
 - [ ] Access: the Cloudflare Access policy (staff, guests) or the VPN peers set, each person tested.
 - [ ] Sign-in rate limit seen working (429 after repeated tries).
-- [ ] The session times confirmed with the owner and set in `farm.env` if they differ (README, Security in the pages,
+- [ ] The session times confirmed with the owner and set in `farm.env` (README, Security in the pages,
       How long a session lasts): `SESSION_IDLE_MINUTES` (default 480: a session ends 8 hours after its last use, a
       shift) and `SESSION_MAX_DAYS` (default 14: and in any case 14 days after its sign-in; a monitoring wall stays up
       until then and is signed in again). Seen working: a page left open over its idle time goes to the sign-in page.

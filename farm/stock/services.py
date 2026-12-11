@@ -27,7 +27,8 @@ code that changes a unit's status for stock reasons. In one transaction it:
    the units the operation brings fish into, as it leaves them, and of every later day: the timeline with the
    operation is folded against the timeline without it, and a unit over its capacity, or a mix, that appears on a
    day from the operation's date on because of it is asked about too (a backdated stocking before a later one). A
-   void asks the same of the fish it brings back, its answer kept in its log entry;
+   void asks exactly the same of the fish it brings back, at the voided operation's own moment (7-G10: `entering` is
+   the one source of the fish a change brings into a unit), its answer kept in its log entry;
 6. moves the unit statuses that follow the fish (a unit going from empty to stocked, or back), and
    writes the activity log.
 
@@ -454,13 +455,40 @@ def _validate(batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None, aske
         return [], []
     if removed_op_id is not None:
         baseline = read.ledger(batch_ids, include_op=removed_op_id)
+        change = entering([line for line in baseline if line.op.id == removed_op_id], voided=True)
     else:
         baseline = [line for line in lines if line.op.id != new_op_id]
-    return _questions(lines, baseline, set(unit_ids), day, cleaner, new_op_id, removed_op_id)
+        change = entering([line for line in lines if line.op.id == new_op_id])
+    return _questions(lines, baseline, set(unit_ids), day, cleaner, change)
 
 
 START = 0                    # a timeline's state at the start of the day checked from, before its first operation
 AFTER = 1                    # the state after an operation
+
+
+@dataclass(frozen=True)
+class Entering:
+    """The fish a change brings into units, and when (`entering`): what step 5's questions are asked of at the change's
+    own moment, the same for a new operation and for a void (7-G10)."""
+    moment: tuple = None                  # (date, AFTER, the operation's order) of the change
+    units: frozenset = frozenset()        # the units fish come into
+    production: frozenset = frozenset()   # ... those production fish come into (the capacity is theirs, D-2)
+
+
+def entering(lines, voided=False):
+    """THE fish a change brings into units (7-G10: one source for every way in, so none asks less than an arrival):
+    `lines`, an operation's lines; a new operation brings in the fish of its lines that add fish (a stocking, a transfer
+    or a grading into a unit), the void of an operation (`voided`) brings back the fish its lines took out (a mortality,
+    a cull, a harvest, a delivery, an escape, a transfer or a grading out of a unit), at that operation's own moment.
+    farm.tests.test_entering_questions records and voids every kind of operation against a unit over its capacity."""
+    lines = list(lines)
+    if not lines:
+        return Entering()
+    sign = -1 if voided else 1
+    coming = [line for line in lines if sign * line.count_delta > 0]
+    op = lines[0].op
+    return Entering((op.date, AFTER, op.seq), frozenset(line.unit_id for line in coming),
+                    frozenset(line.unit_id for line in coming if not line.cleaner))
 
 
 def _states(lines, unit_ids, day, cleaner):
@@ -501,23 +529,19 @@ def _state_at(states, key):
     return states[bisect_right(keys, key) - 1]
 
 
-def _questions(lines, baseline, unit_ids, day, cleaner, new_op_id=None, removed_op_id=None):
+def _questions(lines, baseline, unit_ids, day, cleaner, change):
     """Step 5: (capacity messages, size messages). The timeline with the change (`lines`) is folded against the one
-    without it (`baseline`), from `day` on, for the units of the change. At the new operation itself, a unit it brings
-    fish into is asked whenever it is left over its capacity (production fish arriving) or holding a mix; at every
-    other moment, from `day` to the last operation, a unit is asked about what is over or mixed with the change and was
-    not without it. The sizes are compared at the feeding walk's estimates where feed was credited (sizes.size_mixes),
+    without it (`baseline`), from `day` on, for the units of the change. At the change's own moment, a unit it brings
+    fish into (`change`, an Entering: a new operation's arrivals, or the fish a void brings back) is asked whenever it is
+    left over its capacity (production fish coming in) or holding a mix, however it was before (7-G10); at every other
+    moment, from `day` to the last operation, a unit is asked about what is over or mixed with the change and was not
+    without it. The sizes are compared at the feeding walk's estimates where feed was credited (sizes.size_mixes),
     each message once per unit (and species), at its first day."""
     with_states, base_states = _states(lines, unit_ids, day, cleaner), _states(baseline, unit_ids, day, cleaner)
-    new_op = next((line.op for line in lines if line.op.id == new_op_id), None)
-    own = (new_op.date, AFTER, new_op.seq) if new_op is not None else None
-    arriving = {line.unit_id for line in lines if line.op.id == new_op_id and line.count_delta > 0}
-    arriving_production = {line.unit_id for line in lines if line.op.id == new_op_id and line.count_delta > 0
-                           and not line.cleaner}
+    own, arriving, arriving_production = change.moment, change.units, change.production
     moments = {state[0] for states in with_states.values() for state in states}
-    removed = next((line.op for line in baseline if line.op.id == removed_op_id), None)
-    if removed is not None:
-        moments.add((removed.date, AFTER, removed.seq))
+    if own is not None:
+        moments.add(own)
     units = Tank.all_objects.in_bulk(unit_ids)
     batches = Batch.all_objects.select_related('species').in_bulk(
         {batch_id for states in (*with_states.values(), *base_states.values()) for state in states

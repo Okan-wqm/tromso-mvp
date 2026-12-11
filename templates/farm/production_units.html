@@ -80,7 +80,7 @@
             <th scope="col" class="num">{% trans "Biomass" %}</th>
             <th scope="col">{% trans "Density · capacity" %}</th>
             {% if show_feeding %}<th scope="col" class="num"><abbr title="{% trans "Biological feed conversion ratio: the feed given per kg of growth, dead fish credited, from stocking to the last weighing" %}">{% trans "bFCR" %}</abbr></th>{% endif %}
-            <th scope="col" class="num">{% trans "Survival" %}</th>
+            <th scope="col" class="num"><abbr title="{% trans "Of the fish that came into this unit, since they came: dead fish only" %}">{% trans "Survival here" %}</abbr></th>
             {% if show_water %}<th scope="col" class="num">{% trans "Temp. (°C)" %}</th><th scope="col" class="num">{% trans "O₂ (mg/L)" %}</th>{% endif %}
             {% if show_feeding %}<th scope="col">{% trans "Last fed" %}</th>{% endif %}
             <th scope="col" class="sticky-end"><span class="sr-only">{% trans "Actions" %}</span></th>
@@ -122,7 +122,7 @@
               {% else %}—{% endif %}
             </td>
             {% if show_feeding %}{% with conversion=row.feeding.conversion %}<td class="num"{% if row.feeding and not conversion.biological %} title="{{ conversion.why_no_biological }}"{% endif %}>{{ conversion.biological|fcr }}</td>{% endwith %}{% endif %}
-            <td class="num">{{ stock.survival|percent:1 }}</td>
+            <td class="num">{{ stock.survival|percent:1 }}{% with only=stock.one_batch %}{% if only and only.batch_survival is not None %}<span class="ui-sub">{% blocktrans trimmed with percent=only.batch_survival|percent:1 %}batch {{ percent }}{% endblocktrans %}</span>{% endif %}{% endwith %}</td>
             {% if show_water %}{% with reading=row.water.readings.temperature_c %}{% include "farm/_water_face.html" %}{% endwith %}{% with reading=row.water.readings.oxygen_mg_l %}{% include "farm/_water_face.html" %}{% endwith %}{% endif %}
             {% if show_feeding %}<td class="nowrap">{% if row.feeding %}{{ row.feeding.last_fed|fed_on:row.feeding.today }}{% if row.feeding.last_fed_in %}<span class="ui-sub">{% blocktrans trimmed with unit=row.feeding.last_fed_in.code %}in {{ unit }}{% endblocktrans %}</span>{% endif %}{% else %}—{% endif %}</td>{% endif %}
             <td class="sticky-end"><a class="ui-btn" href="{{ row.href }}" aria-label="{% blocktrans trimmed with unit=unit.code %}Open {{ unit }}{% endblocktrans %}">{% include "icons/_icon.html" with name="more" %}</a></td>

@@ -2787,6 +2787,9 @@ msgstr "Bir yer, oluşturulduğu sahada kalır."
 msgid "A lot of %(category)s needs its number and its expiry date."
 msgstr "%(category)s lotunun numarası ve son kullanma tarihi olmalı."
 
+msgid "A measured temperature gives the ration for (hours)"
+msgstr "Ölçülen sıcaklığın rasyonu belirlediği süre (saat)"
+
 #, python-format
 msgid "A medicine has at most %(num)d row."
 msgid_plural "A medicine has at most %(num)d rows."
@@ -6231,6 +6234,14 @@ msgstr "Sayı düzeltildi"
 msgid "Count adjustment"
 msgstr "Sayı düzeltmesi"
 
+#, python-format
+msgid "Count corrected: %(count)s fewer fish of %(batch)s in %(unit)s."
+msgstr "Sayım düzeltildi: %(unit)s içinde %(batch)s partisinden %(count)s balık daha az."
+
+#, python-format
+msgid "Count corrected: %(count)s more fish of %(batch)s in %(unit)s."
+msgstr "Sayım düzeltildi: %(unit)s içinde %(batch)s partisinden %(count)s balık daha fazla."
+
 msgid "Count correction"
 msgstr "Sayım düzeltmesi"
 
@@ -8034,6 +8045,9 @@ msgstr "Şu an yemlediği"
 msgid "Feeds when the fish trigger it."
 msgstr "Balıklar tetiklediğinde yem verir."
 
+msgid "Fewer fish than the book"
+msgstr "Kayıttakinden az balık"
+
 #, python-format
 msgid "Fewer than %(fish)s fish examined in:"
 msgstr "%(fish)s balıktan az incelenen birimler:"
@@ -9265,6 +9279,13 @@ msgstr ""
 msgid "How an average weight was measured: a sample weighed by hand, a biomass camera."
 msgstr "Ortalama ağırlığın nasıl ölçüldüğü: elle tartılan bir örnek, bir biyokütle kamerası."
 
+msgid ""
+"How and when the fish were counted, e.g. counted at vaccination. It is not a mortality nor an "
+"escape: record those with their own dialogs."
+msgstr ""
+"Balıkların nasıl ve ne zaman sayıldığı, ör. aşılamada sayıldı. Bu ne ölüm ne de kaçıştır: onları "
+"kendi pencerelerinden kaydedin."
+
 msgid "How deep the top of the cage can be lowered."
 msgstr "Kafesin üst kısmının ne kadar derine indirilebileceği."
 
@@ -9294,6 +9315,17 @@ msgstr "Nasıl uygulandığı; onunla yapılan tedavi aynı yöntemi kullanır."
 
 msgid "How it was made"
 msgstr "Nasıl oluşturuldu"
+
+msgid ""
+"How long a measured water temperature gives the ration. Past it, a temperature profile in force "
+"for the fish (Operations › Feeding › Temperature profiles) gives the ration instead, and the meal"
+" board says the measured one is too old; without a profile the measured one stays, however old. 1"
+" to 8760 hours; 48 until you set another."
+msgstr ""
+"Ölçülen su sıcaklığının rasyonu ne kadar süre belirlediği. Bu süre geçince balıklar için geçerli "
+"bir sıcaklık profili (Operasyonlar › Yemleme › Sıcaklık profilleri) rasyonu belirler ve öğün "
+"panosu ölçülen sıcaklığın çok eski olduğunu söyler; profil yoksa ölçülen sıcaklık, ne kadar eski "
+"olursa olsun, kalır. 1 ile 8760 saat arası; siz başka bir değer girene kadar 48."
 
 msgid "How long after a failed attempt the notification is tried again. 1 to 3600."
 msgstr "Başarısız bir denemeden ne kadar sonra bildirimin yeniden deneneceği. 1 ile 3600 arası."
@@ -9395,6 +9427,9 @@ msgstr ""
 "Vardiya planında bir seferde kaç günün planlanabileceği (haftanın tablosunda bir boyama: kişi "
 "sayısı çarpı gün). Bundan fazlası reddedilir; kişi daha azını boyayıp tekrarlar. 1 ile 5000 "
 "arası; siz başka bir değer verene kadar 500."
+
+msgid "How many fewer or more than the book: the difference, not the count."
+msgstr "Kayıttakinden kaç balık az ya da fazla: sayımın kendisi değil, fark."
 
 msgid "How many heartbeats a value stays fresh without a new one; then the place shows no recent data."
 msgstr ""
@@ -10937,6 +10972,9 @@ msgstr "Aylık biyokütle"
 msgid "More"
 msgstr "Diğer"
 
+msgid "More fish than the book"
+msgstr "Kayıttakinden çok balık"
+
 #, python-format
 msgid "More than %(count)d widgets: a card this full is hard to read from a distance."
 msgstr "%(count)d bileşenden fazla: bu kadar dolu bir kart uzaktan zor okunur."
@@ -11505,6 +11543,12 @@ msgstr "%(date)s tarihinde %(unit)s içinde tartılacak %(batch)s balığı yok.
 #, python-format
 msgid "No fish of %(batch)s are in %(unit)s on %(date)s."
 msgstr "%(date)s tarihinde %(unit)s içinde %(batch)s balığı yok."
+
+#, python-format
+msgid "No fish of %(batch)s are in %(unit)s on %(date)s: a recount corrects the fish that are there."
+msgstr ""
+"%(date)s tarihinde %(unit)s içinde %(batch)s partisinden balık yok: yeniden sayım orada olan "
+"balıkları düzeltir."
 
 msgid "No fish: nothing to dose."
 msgstr "Balık yok: dozlanacak bir şey yok."
@@ -14794,6 +14838,9 @@ msgstr "Neden iptal edildiğini yazın."
 msgid "Say why the alarm is snoozed."
 msgstr "Alarmın neden ertelendiğini yazın."
 
+msgid "Say why the count differs from the book: how and when the fish were counted."
+msgstr "Sayımın kayıttan neden farklı olduğunu yazın: balıkların nasıl ve ne zaman sayıldığını."
+
 msgid ""
 "Say why the default rule is switched off: a probe of this quantity that stops sending is then "
 "warned of by nothing."
@@ -16745,6 +16792,9 @@ msgstr "Kopyanın bir adı olmalı."
 #, python-format
 msgid "The correction window is the platform owner’s setting: it is changed in %(where)s."
 msgstr "Düzeltme penceresi platform sahibinin ayarıdır: %(where)s altında değiştirilir."
+
+msgid "The count found"
+msgstr "Sayımda bulunan"
 
 msgid "The credential was created."
 msgstr "Kimlik bilgisi oluşturuldu."
@@ -20572,6 +20622,9 @@ msgstr "Neden kapatıldı"
 msgid "Why it was set"
 msgstr "Neden belirlendi"
 
+msgid "Why the count differs"
+msgstr "Sayım neden farklı"
+
 msgid "Why the text could not be read"
 msgstr "Metnin neden okunamadığı"
 
@@ -23107,6 +23160,10 @@ msgstr "balığın sınırı yalnızca %(limit)s cinsinden tanımlı ve bu değe
 
 msgid "the layout being designed"
 msgstr "tasarlanan yerleşim"
+
+#, python-format
+msgid "the measured %(temperature)s °C of %(when)s is older than %(hours)s h"
+msgstr "%(when)s tarihli ölçülen %(temperature)s °C, %(hours)s sa'ten eski"
 
 #, python-format
 msgid "the oldest since %(since)s"

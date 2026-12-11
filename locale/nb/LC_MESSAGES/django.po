@@ -2777,6 +2777,9 @@ msgstr "En lagerplass blir på lokaliteten den ble opprettet på."
 msgid "A lot of %(category)s needs its number and its expiry date."
 msgstr "Et parti %(category)s trenger nummer og utløpsdato."
 
+msgid "A measured temperature gives the ration for (hours)"
+msgstr "En målt temperatur gir rasjonen i (timer)"
+
 #, python-format
 msgid "A medicine has at most %(num)d row."
 msgid_plural "A medicine has at most %(num)d rows."
@@ -6210,6 +6213,14 @@ msgstr "Antall korrigert"
 msgid "Count adjustment"
 msgstr "Antallskorrigering"
 
+#, python-format
+msgid "Count corrected: %(count)s fewer fish of %(batch)s in %(unit)s."
+msgstr "Antallet korrigert: %(count)s færre fisk av %(batch)s i %(unit)s."
+
+#, python-format
+msgid "Count corrected: %(count)s more fish of %(batch)s in %(unit)s."
+msgstr "Antallet korrigert: %(count)s flere fisk av %(batch)s i %(unit)s."
+
 msgid "Count correction"
 msgstr "Tellingskorrigering"
 
@@ -8012,6 +8023,9 @@ msgstr "Fôrer nå"
 msgid "Feeds when the fish trigger it."
 msgstr "Fôrer når fisken utløser den."
 
+msgid "Fewer fish than the book"
+msgstr "Færre fisk enn i beholdningen"
+
 #, python-format
 msgid "Fewer than %(fish)s fish examined in:"
 msgstr "Færre enn %(fish)s fisk undersøkt i:"
@@ -9237,6 +9251,13 @@ msgstr ""
 msgid "How an average weight was measured: a sample weighed by hand, a biomass camera."
 msgstr "Hvordan en snittvekt ble målt: en prøve veid for hånd, et biomassekamera."
 
+msgid ""
+"How and when the fish were counted, e.g. counted at vaccination. It is not a mortality nor an "
+"escape: record those with their own dialogs."
+msgstr ""
+"Hvordan og når fisken ble telt, f.eks. telt ved vaksinering. Det er verken dødelighet eller "
+"rømming: registrer dem i sine egne dialoger."
+
 msgid "How deep the top of the cage can be lowered."
 msgstr "Hvor dypt toppen av merden kan senkes."
 
@@ -9266,6 +9287,17 @@ msgstr "Hvordan det gis; en behandling med det bruker samme metode."
 
 msgid "How it was made"
 msgstr "Hvordan den ble laget"
+
+msgid ""
+"How long a measured water temperature gives the ration. Past it, a temperature profile in force "
+"for the fish (Operations › Feeding › Temperature profiles) gives the ration instead, and the meal"
+" board says the measured one is too old; without a profile the measured one stays, however old. 1"
+" to 8760 hours; 48 until you set another."
+msgstr ""
+"Hvor lenge en målt vanntemperatur gir rasjonen. Etter det gir en temperaturprofil som gjelder for"
+" fisken (Drift › Fôring › Temperaturprofiler) rasjonen i stedet, og måltidstavlen sier at den "
+"målte er for gammel; uten en profil blir den målte stående, uansett hvor gammel. 1 til 8760 "
+"timer; 48 til du setter en annen."
 
 msgid "How long after a failed attempt the notification is tried again. 1 to 3600."
 msgstr "Hvor lenge etter et mislykket forsøk varselet prøves igjen. 1 til 3600."
@@ -9364,6 +9396,9 @@ msgstr ""
 "Hvor mange dager i vaktplanen som kan planlegges på én gang (en maling over ukens rutenett: "
 "personer ganger dager). Flere enn dette avvises, og personen maler færre og gjentar. 1 til 5000; "
 "500 til dere setter noe annet."
+
+msgid "How many fewer or more than the book: the difference, not the count."
+msgstr "Hvor mange færre eller flere enn i beholdningen: differansen, ikke tellingen."
 
 msgid "How many heartbeats a value stays fresh without a new one; then the place shows no recent data."
 msgstr "Hvor mange hjerteslag en verdi forblir fersk uten en ny; deretter viser stedet ingen nye data."
@@ -10898,6 +10933,9 @@ msgstr "Månedlig biomasse"
 msgid "More"
 msgstr "Mer"
 
+msgid "More fish than the book"
+msgstr "Flere fisk enn i beholdningen"
+
 #, python-format
 msgid "More than %(count)d widgets: a card this full is hard to read from a distance."
 msgstr "Mer enn %(count)d elementer: et så fullt kort er vanskelig å lese på avstand."
@@ -11473,6 +11511,10 @@ msgstr "Det er ingen fisk av %(batch)s å veie i %(unit)s %(date)s."
 #, python-format
 msgid "No fish of %(batch)s are in %(unit)s on %(date)s."
 msgstr "Det er ingen fisk av %(batch)s i %(unit)s %(date)s."
+
+#, python-format
+msgid "No fish of %(batch)s are in %(unit)s on %(date)s: a recount corrects the fish that are there."
+msgstr "Ingen fisk av %(batch)s er i %(unit)s den %(date)s: en ny telling korrigerer fisken som er der."
 
 msgid "No fish: nothing to dose."
 msgstr "Ingen fisk: ingenting å dosere."
@@ -14764,6 +14806,9 @@ msgstr "Skriv hvorfor den annulleres."
 msgid "Say why the alarm is snoozed."
 msgstr "Oppgi hvorfor alarmen slumres."
 
+msgid "Say why the count differs from the book: how and when the fish were counted."
+msgstr "Si hvorfor tellingen avviker fra beholdningen: hvordan og når fisken ble telt."
+
 msgid ""
 "Say why the default rule is switched off: a probe of this quantity that stops sending is then "
 "warned of by nothing."
@@ -16706,6 +16751,9 @@ msgstr "Kopien trenger et navn."
 #, python-format
 msgid "The correction window is the platform owner’s setting: it is changed in %(where)s."
 msgstr "Korreksjonsvinduet er plattformeierens innstilling: det endres i %(where)s."
+
+msgid "The count found"
+msgstr "Tellingen fant"
 
 msgid "The credential was created."
 msgstr "Legitimasjonen ble opprettet."
@@ -20522,6 +20570,9 @@ msgstr "Hvorfor den er slått av"
 msgid "Why it was set"
 msgstr "Hvorfor det ble satt"
 
+msgid "Why the count differs"
+msgstr "Hvorfor tellingen avviker"
+
 msgid "Why the text could not be read"
 msgstr "Hvorfor teksten ikke kunne leses"
 
@@ -23051,6 +23102,10 @@ msgstr "fiskens grense er bare satt i %(limit)s, og denne verdien kan ikke regne
 
 msgid "the layout being designed"
 msgstr "oppsettet som utformes"
+
+#, python-format
+msgid "the measured %(temperature)s °C of %(when)s is older than %(hours)s h"
+msgstr "den målte %(temperature)s °C fra %(when)s er eldre enn %(hours)s t"
 
 #, python-format
 msgid "the oldest since %(since)s"

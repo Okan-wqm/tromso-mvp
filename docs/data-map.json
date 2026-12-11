@@ -3874,6 +3874,7 @@
         "farm/tests/test_batch_details.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_cleaner_size_limit.py",
+        "farm/tests/test_count_correction.py",
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_delete_plan.py",
         "farm/tests/test_derived_fresh.py",
@@ -4990,6 +4991,19 @@
           "why": ""
         },
         {
+          "name": "ration_temperature_max_age_hours",
+          "field": "ration_temperature_max_age_hours",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Plans"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "plan_batch_cells",
           "field": "plan_batch_cells",
           "type": "smallint",
@@ -5044,6 +5058,12 @@
         },
         {
           "name": "chk_platform_settings_ration_temperature",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_ration_temperature_age",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -5141,6 +5161,7 @@
             "clock_tolerance_seconds": "Clocks",
             "plan_horizon_days": "Plans",
             "ration_default_temperature_c": "Plans",
+            "ration_temperature_max_age_hours": "Plans",
             "sensor_day_hours": "Degree-days",
             "sensor_hold_seconds": "Degree-days",
             "assumption_cap_days": "Degree-days",
@@ -5178,6 +5199,7 @@
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_second_approval_said_first.py",
+        "farm/tests/test_stale_temperature.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_delivery_after.py",
         "farm/tests/test_withdrawal_delivery_paths.py",
@@ -9225,6 +9247,7 @@
         "farm/tests/test_withdrawal_spread_matrix.py",
         "reports/tests/test_cleaner.py",
         "reports/tests/test_compute.py",
+        "reports/tests/test_count_correction.py",
         "reports/tests/test_cross_review.py",
         "reports/tests/test_lice.py",
         "reports/tests/test_probe_review.py",
@@ -10455,6 +10478,7 @@
         "left_out": false
       },
       "tests": [
+        "farm/tests/test_count_correction.py",
         "farm/tests/test_escape_delivery.py",
         "experiments/tests/test_change_token.py"
       ]
@@ -17444,6 +17468,7 @@
         "core/tests_ui_look.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch02_03.py",
+        "farm/tests/test_assignment_site_day.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_company_overview.py",
@@ -18172,6 +18197,7 @@
         "core/test_world.py",
         "core/tests_versions.py",
         "core/tests_workspaces.py",
+        "farm/tests/test_assignment_site_day.py",
         "farm/tests/test_assignments.py",
         "farm/tests/test_cleaner_ration.py",
         "farm/tests/test_migration_row_versions.py",
@@ -19188,6 +19214,7 @@
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
         "farm/tests/story_ch02_03.py",
+        "farm/tests/test_assignment_site_day.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_clocks.py",
@@ -20468,7 +20495,8 @@
             "GradingForm",
             "HarvestForm",
             "DeliveryForm",
-            "EscapeForm"
+            "EscapeForm",
+            "CountCorrectionForm"
           ],
           "how": "form",
           "why": ""
@@ -20528,6 +20556,7 @@
             "HarvestForm.count",
             "DeliveryForm.count",
             "EscapeForm.count",
+            "CountCorrectionForm.count",
             "InputLineForm.count"
           ],
           "how": "form",
@@ -20582,7 +20611,8 @@
           "link": null,
           "on_form": [
             "CullForm",
-            "TransferForm"
+            "TransferForm",
+            "CountCorrectionForm"
           ],
           "how": "form",
           "why": ""
@@ -20754,6 +20784,7 @@
               "how": "with-parent",
               "label": "with StockOperation: farm.stock.views.record_operation",
               "url_names": [
+                "farm:stock_count",
                 "farm:stock_cull",
                 "farm:stock_delivery",
                 "farm:stock_escape",
@@ -20764,6 +20795,7 @@
                 "farm:stock_weighing"
               ],
               "routes": [
+                "/operations/units/<uuid:pk>/count/",
                 "/operations/units/<uuid:pk>/cull/",
                 "/operations/units/<uuid:pk>/delivery/",
                 "/operations/units/<uuid:pk>/escape/",
@@ -20959,6 +20991,20 @@
           }
         },
         {
+          "form": "CountCorrectionForm",
+          "module": "farm.forms.stock",
+          "fields": {
+            "token": "",
+            "batch": "",
+            "date": "",
+            "direction": "",
+            "count": "",
+            "reason": "",
+            "over_capacity_ack": "",
+            "size_mix_ack": ""
+          }
+        },
+        {
           "form": "InputLineForm",
           "module": "farm.forms.stock",
           "fields": {
@@ -21138,7 +21184,7 @@
           "link": null,
           "on_form": [],
           "how": "computed",
-          "why": "which dialog was used: stocking, mortality, cull, weighing, transfer, grading, harvest, delivery or escape"
+          "why": "which dialog was used: stocking, mortality, cull, weighing, transfer, grading, harvest, delivery, escape or count correction"
         },
         {
           "name": "date",
@@ -21155,7 +21201,8 @@
             "GradingForm",
             "HarvestForm",
             "DeliveryForm",
-            "EscapeForm"
+            "EscapeForm",
+            "CountCorrectionForm"
           ],
           "how": "form",
           "why": ""
@@ -21190,6 +21237,7 @@
           "on_form": [
             "TransferForm",
             "GradingForm",
+            "CountCorrectionForm",
             "StockVoidForm"
           ],
           "how": "form",
@@ -21205,6 +21253,7 @@
           "on_form": [
             "TransferForm",
             "GradingForm",
+            "CountCorrectionForm",
             "StockVoidForm"
           ],
           "how": "form",
@@ -21292,6 +21341,7 @@
               "how": "view",
               "label": "farm.stock.views.record_operation",
               "url_names": [
+                "farm:stock_count",
                 "farm:stock_cull",
                 "farm:stock_delivery",
                 "farm:stock_escape",
@@ -21302,6 +21352,7 @@
                 "farm:stock_weighing"
               ],
               "routes": [
+                "/operations/units/<uuid:pk>/count/",
                 "/operations/units/<uuid:pk>/cull/",
                 "/operations/units/<uuid:pk>/delivery/",
                 "/operations/units/<uuid:pk>/escape/",
@@ -21497,6 +21548,20 @@
           }
         },
         {
+          "form": "CountCorrectionForm",
+          "module": "farm.forms.stock",
+          "fields": {
+            "token": "",
+            "batch": "",
+            "date": "",
+            "direction": "",
+            "count": "",
+            "reason": "",
+            "over_capacity_ack": "",
+            "size_mix_ack": ""
+          }
+        },
+        {
           "form": "InputLineForm",
           "module": "farm.forms.stock",
           "fields": {
@@ -21534,6 +21599,7 @@
         "core/tests_workspaces.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_cleaner_size_limit.py",
+        "farm/tests/test_count_correction.py",
         "farm/tests/test_escape_delivery.py",
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_fix_seed_size_mix.py",
@@ -27191,6 +27257,7 @@
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_rederive_ph.py",
+        "farm/tests/test_stale_temperature.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_ionic_inputs.py",
         "farm/tests/test_water_oxygen_basis.py",
@@ -41326,6 +41393,7 @@
         "reports/tests/test_api_call.py",
         "reports/tests/test_cleaner.py",
         "reports/tests/test_compute.py",
+        "reports/tests/test_count_correction.py",
         "reports/tests/test_cross_review.py",
         "reports/tests/test_deadline.py",
         "reports/tests/test_delivery.py",

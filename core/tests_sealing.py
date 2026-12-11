@@ -244,6 +244,7 @@ RAW_SQL = {
     'core/versions.py:HiddenVersions.as_sql': 'the database viewer’s versions narrowed: the seal’s own condition '
                                               'over the rows now and over their versions (the ABOUT rule)',
     'core/versions.py:resync': 'the repair bringing a kept table’s versions in step with its rows, as the system',
+    'inventory/feed_plan.py:snapshot': 'the isolation of the feed plan’s answer (one read-only snapshot), no rows',
     'inventory/services.py:item_for': 'an advisory lock, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',
     'sensors/alarms.py:_extremes': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',

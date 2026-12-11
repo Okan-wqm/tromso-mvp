@@ -1074,12 +1074,12 @@ class SnapshotTests(ConfidentialWorld, TransactionTestCase):
         answer is being read."""
         from core import sealing
         from farm.feeding import services as feeding_services
-        boss = get_user_model().objects.filter(username='boss').first() or get_user_model().objects.create_superuser(
-            'boss', 'boss@example.com', 'eski-sifre-123')
         failed = []
 
-        def write():
+        def write():                            # all of it on the thread's own connection, committed there
             try:
+                boss = get_user_model().objects.filter(username='boss').first() or (
+                    get_user_model().objects.create_superuser('boss', 'boss@example.com', 'eski-sifre-123'))
                 with sealing.as_viewer(boss):
                     feeding_services.record_feeding(boss, unit=self.t1, day=self.today, feed=self.f1, amount_kg=D(2))
             except Exception as error:          # reported in the test's own thread

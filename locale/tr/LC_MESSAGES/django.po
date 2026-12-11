@@ -2040,6 +2040,16 @@ msgstr ""
 " anda tek üretim balığı türü bulunur."
 
 #, python-format
+msgid ""
+"%(unit)s would hold an estimated %(kilos)s kg on %(date)s (the last weighing and the growth "
+"since), %(percent)s %% of its max biomass (%(max)s kg at %(density)s kg/m³). Tick the box below "
+"to stock it anyway."
+msgstr ""
+"%(unit)s %(date)s tarihinde tahminen %(kilos)s kg tutacak (son tartım ve o zamandan beri büyüme):"
+" azami biyokütlesinin %%%(percent)s kadarı (%(density)s kg/m³ ile %(max)s kg). Yine de stoklamak "
+"için aşağıdaki kutuyu işaretleyin."
+
+#, python-format
 msgid "%(unit)s · %(batch)s: %(fish)s fish at %(weight)s on %(date)s (%(start)s)."
 msgstr "%(unit)s · %(batch)s: %(date)s tarihinde %(weight)s ağırlığında %(fish)s balık (%(start)s)."
 
@@ -7426,6 +7436,16 @@ msgstr "%(date)s tarihinde tahmini %(weight)s"
 msgid "Estimated before it"
 msgstr "Ondan önceki tahmin"
 
+#, python-format
+msgid "Estimated from the weight measured %(date)s, %(days)s day ago, and the feed since"
+msgid_plural "Estimated from the weight measured %(date)s, %(days)s days ago, and the feed since"
+msgstr[0] ""
+"%(date)s tarihinde ölçülen ağırlıktan (%(days)s gün önce) ve o zamandan beri verilen yemden "
+"tahmin edildi"
+msgstr[1] ""
+"%(date)s tarihinde ölçülen ağırlıktan (%(days)s gün önce) ve o zamandan beri verilen yemden "
+"tahmin edildi"
+
 msgid "Estimated now"
 msgstr "Şimdiki tahmin"
 
@@ -7836,12 +7856,28 @@ msgid "Fasting before it (hours)"
 msgstr "Öncesinde aç bırakma (saat)"
 
 #, python-format
+msgid "Fasting before the harvest of %(date)s at %(time)s: %(asks)s."
+msgstr "%(date)s %(time)s hasadı öncesi aç bırakma: %(asks)s."
+
+#, python-format
+msgid "Fasting before the harvest of %(date)s at %(time)s: from %(start)s (%(asks)s)."
+msgstr "%(date)s %(time)s hasadı öncesi aç bırakma: %(start)s itibarıyla (%(asks)s)."
+
+#, python-format
 msgid "Fasting before the harvest of %(date)s: %(asks)s."
 msgstr "%(date)s hasadı öncesi aç bırakma: %(asks)s."
 
 #, python-format
 msgid "Fasting before the harvest of %(date)s: from %(start)s (%(asks)s)."
 msgstr "%(date)s hasadı öncesi aç bırakma: %(start)s itibarıyla (%(asks)s)."
+
+#, python-format
+msgid "Fasting before the transport of %(date)s at %(time)s: %(asks)s."
+msgstr "%(date)s %(time)s taşıması öncesi aç bırakma: %(asks)s."
+
+#, python-format
+msgid "Fasting before the transport of %(date)s at %(time)s: from %(start)s (%(asks)s)."
+msgstr "%(date)s %(time)s taşıması öncesi aç bırakma: %(start)s itibarıyla (%(asks)s)."
 
 #, python-format
 msgid "Fasting before the transport of %(date)s: %(asks)s."
@@ -10517,6 +10553,9 @@ msgstr "Lokalitetsnummer"
 msgid "Long axis (m)"
 msgstr "Uzun eksen (m)"
 
+msgid "Longest fast before it (hours)"
+msgstr "Öncesinde en uzun aç bırakma (saat)"
+
 msgid "Longest snooze (minutes)"
 msgstr "En uzun erteleme (dakika)"
 
@@ -12956,6 +12995,14 @@ msgstr ""
 msgid "Optional: the last day. Empty: until it is ended."
 msgstr "İsteğe bağlı: son gün. Boş: sona erdirilene kadar."
 
+msgid ""
+"Optional: the longest fast the sources allow, in hours (e.g. no more than 72 h before a harvest)."
+" A planned harvest or transport whose fast is longer says so; nothing is blocked. 1 to 720."
+msgstr ""
+"İsteğe bağlı: kaynakların izin verdiği en uzun aç bırakma, saat olarak (ör. hasattan önce en "
+"fazla 72 sa). Aç bırakması daha uzun olan planlı bir hasat ya da taşıma bunu söyler; hiçbir şey "
+"engellenmez. 1 ile 720 arası."
+
 msgid "Optional: the number of the delivery note or invoice."
 msgstr "İsteğe bağlı: irsaliye ya da fatura numarası."
 
@@ -12982,6 +13029,14 @@ msgstr "İsteğe bağlı: sağlık durumları, örneğin tedavi edilmiş veya ha
 
 msgid "Optional: what was done or found, e.g. “2 dead fish removed”."
 msgstr "İsteğe bağlı: ne yapıldı veya ne bulundu, örn. “2 ölü balık çıkarıldı”."
+
+msgid ""
+"Optional: when the fish are handled, on the site’s clock. The fast is counted to it; without it, "
+"to the start of the day, and the fish fast longer by the hours before the handling."
+msgstr ""
+"İsteğe bağlı: balıkların işleneceği saat, sahanın saatiyle. Aç bırakma bu saate kadar sayılır; "
+"saat yoksa günün başına kadar sayılır ve balıklar işlemden önceki saatler kadar daha uzun aç "
+"kalır."
 
 msgid "Optional; the batch number is given on saving."
 msgstr "İsteğe bağlı; parti numarası kaydedilirken verilir."
@@ -17069,6 +17124,26 @@ msgid "The feeding of %(date)s in %(unit)s would have no fish: void it first."
 msgstr "%(unit)s biriminin %(date)s tarihli yemlemesinde balık kalmazdı: önce onu iptal edin."
 
 #, python-format
+msgid ""
+"The feeding of %(day)s has no time: it counts from the end of its day, and the fast before "
+"%(date)s counts from then; the rule asks for %(asks)s. Void it and enter it again with the time "
+"of its last meal."
+msgstr ""
+"%(day)s tarihli yemlemenin saati yok: gününün sonundan itibaren sayılır ve %(date)s öncesi aç "
+"bırakma oradan sayılır; kural %(asks)s istiyor. Onu iptal edip son öğününün saatiyle yeniden "
+"girin."
+
+#, python-format
+msgid ""
+"The feeding of %(day)s has no time: it counts from the end of its day, so the fish fast %(hours)s"
+" before %(date)s, and the rule asks for %(asks)s. Void it and enter it again with the time of its"
+" last meal."
+msgstr ""
+"%(day)s tarihli yemlemenin saati yok: gününün sonundan itibaren sayılır, bu yüzden balıklar "
+"%(date)s öncesinde %(hours)s aç kalır ve kural %(asks)s istiyor. Onu iptal edip son öğününün "
+"saatiyle yeniden girin."
+
+#, python-format
 msgid "The feeding protocol %(protocol)s is for %(species)s, not for %(trial)s."
 msgstr "%(protocol)s yemleme protokolü %(species)s içindir, %(trial)s için değil."
 
@@ -17723,6 +17798,10 @@ msgstr "%(start)s başlangıçlı plan çizilmedi: %(why)s"
 
 msgid "The plan from a past start reads the records as they stood that day."
 msgstr "Geçmiş bir başlangıçtan plan, kayıtları o günkü halleriyle okur."
+
+#, python-format
+msgid "The planned fast is %(hours)s, longer than the rule’s maximum of %(max)s."
+msgstr "Planlanan aç bırakma %(hours)s, kuralın en fazla %(max)s sınırından uzun."
 
 #, python-format
 msgid ""
@@ -21253,6 +21332,10 @@ msgstr "en az: tuzluluk ölçülmedi"
 
 msgid "at least: the safe-side basis"
 msgstr "en az: güvenli taraftaki temel"
+
+#, python-format
+msgid "at most %(hours)s h"
+msgstr "en fazla %(hours)s sa"
 
 msgid "at once"
 msgstr "derhal"

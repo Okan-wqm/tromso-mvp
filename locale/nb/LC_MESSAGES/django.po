@@ -2027,6 +2027,16 @@ msgstr ""
 "siden av rensefisken."
 
 #, python-format
+msgid ""
+"%(unit)s would hold an estimated %(kilos)s kg on %(date)s (the last weighing and the growth "
+"since), %(percent)s %% of its max biomass (%(max)s kg at %(density)s kg/m³). Tick the box below "
+"to stock it anyway."
+msgstr ""
+"%(unit)s ville hatt anslått %(kilos)s kg %(date)s (siste veiing og veksten siden), %(percent)s %%"
+" av maks. biomasse (%(max)s kg ved %(density)s kg/m³). Kryss av i boksen under for å sette ut "
+"likevel."
+
+#, python-format
 msgid "%(unit)s · %(batch)s: %(fish)s fish at %(weight)s on %(date)s (%(start)s)."
 msgstr "%(unit)s · %(batch)s: %(fish)s fisk på %(weight)s den %(date)s (%(start)s)."
 
@@ -7405,6 +7415,12 @@ msgstr "Estimert %(weight)s %(date)s"
 msgid "Estimated before it"
 msgstr "Estimert før den"
 
+#, python-format
+msgid "Estimated from the weight measured %(date)s, %(days)s day ago, and the feed since"
+msgid_plural "Estimated from the weight measured %(date)s, %(days)s days ago, and the feed since"
+msgstr[0] "Anslått fra vekten målt %(date)s, for %(days)s dag siden, og fôret siden"
+msgstr[1] "Anslått fra vekten målt %(date)s, for %(days)s dager siden, og fôret siden"
+
 msgid "Estimated now"
 msgstr "Estimert nå"
 
@@ -7814,12 +7830,28 @@ msgid "Fasting before it (hours)"
 msgstr "Sulting før (timer)"
 
 #, python-format
+msgid "Fasting before the harvest of %(date)s at %(time)s: %(asks)s."
+msgstr "Sulting før høstingen %(date)s kl. %(time)s: %(asks)s."
+
+#, python-format
+msgid "Fasting before the harvest of %(date)s at %(time)s: from %(start)s (%(asks)s)."
+msgstr "Sulting før høstingen %(date)s kl. %(time)s: fra %(start)s (%(asks)s)."
+
+#, python-format
 msgid "Fasting before the harvest of %(date)s: %(asks)s."
 msgstr "Sulting før høstingen %(date)s: %(asks)s."
 
 #, python-format
 msgid "Fasting before the harvest of %(date)s: from %(start)s (%(asks)s)."
 msgstr "Sulting før høstingen %(date)s: fra %(start)s (%(asks)s)."
+
+#, python-format
+msgid "Fasting before the transport of %(date)s at %(time)s: %(asks)s."
+msgstr "Sulting før transporten %(date)s kl. %(time)s: %(asks)s."
+
+#, python-format
+msgid "Fasting before the transport of %(date)s at %(time)s: from %(start)s (%(asks)s)."
+msgstr "Sulting før transporten %(date)s kl. %(time)s: fra %(start)s (%(asks)s)."
 
 #, python-format
 msgid "Fasting before the transport of %(date)s: %(asks)s."
@@ -10480,6 +10512,9 @@ msgstr "Lokalitetsnummer"
 msgid "Long axis (m)"
 msgstr "Lang akse (m)"
 
+msgid "Longest fast before it (hours)"
+msgstr "Lengste sulting før (timer)"
+
 msgid "Longest snooze (minutes)"
 msgstr "Lengste slumring (minutter)"
 
@@ -12926,6 +12961,14 @@ msgstr ""
 msgid "Optional: the last day. Empty: until it is ended."
 msgstr "Valgfritt: siste dag. Tom: til den avsluttes."
 
+msgid ""
+"Optional: the longest fast the sources allow, in hours (e.g. no more than 72 h before a harvest)."
+" A planned harvest or transport whose fast is longer says so; nothing is blocked. 1 to 720."
+msgstr ""
+"Valgfritt: den lengste sultingen kildene tillater, i timer (f.eks. ikke mer enn 72 t før "
+"høsting). En planlagt høsting eller transport med lengre sulting sier fra; ingenting blokkeres. 1"
+" til 720."
+
 msgid "Optional: the number of the delivery note or invoice."
 msgstr "Valgfritt: nummeret på følgeseddelen eller fakturaen."
 
@@ -12952,6 +12995,13 @@ msgstr "Valgfritt: helsetilstanden deres, for eksempel behandlet eller sykdomsfr
 
 msgid "Optional: what was done or found, e.g. “2 dead fish removed”."
 msgstr "Valgfritt: hva som ble gjort eller funnet, f.eks. «2 døde fisk fjernet»."
+
+msgid ""
+"Optional: when the fish are handled, on the site’s clock. The fast is counted to it; without it, "
+"to the start of the day, and the fish fast longer by the hours before the handling."
+msgstr ""
+"Valgfritt: når fisken håndteres, etter lokalitetens klokke. Sultingen regnes fram til da; uten "
+"det til starten av dagen, og fisken sulter lenger med timene før håndteringen."
 
 msgid "Optional; the batch number is given on saving."
 msgstr "Valgfritt; gruppenummeret gis ved lagring."
@@ -17027,6 +17077,26 @@ msgid "The feeding of %(date)s in %(unit)s would have no fish: void it first."
 msgstr "Fôringen %(date)s i %(unit)s ville ikke ha fisk: annuller den først."
 
 #, python-format
+msgid ""
+"The feeding of %(day)s has no time: it counts from the end of its day, and the fast before "
+"%(date)s counts from then; the rule asks for %(asks)s. Void it and enter it again with the time "
+"of its last meal."
+msgstr ""
+"Fôringen %(day)s har ikke klokkeslett: den regnes fra slutten av dagen, og sultingen før %(date)s"
+" regnes derfra; regelen krever %(asks)s. Annuller den og registrer den på nytt med klokkeslettet "
+"for siste måltid."
+
+#, python-format
+msgid ""
+"The feeding of %(day)s has no time: it counts from the end of its day, so the fish fast %(hours)s"
+" before %(date)s, and the rule asks for %(asks)s. Void it and enter it again with the time of its"
+" last meal."
+msgstr ""
+"Fôringen %(day)s har ikke klokkeslett: den regnes fra slutten av dagen, så fisken sulter "
+"%(hours)s før %(date)s, og regelen krever %(asks)s. Annuller den og registrer den på nytt med "
+"klokkeslettet for siste måltid."
+
+#, python-format
 msgid "The feeding protocol %(protocol)s is for %(species)s, not for %(trial)s."
 msgstr "Fôringsprotokollen %(protocol)s er for %(species)s, ikke for %(trial)s."
 
@@ -17678,6 +17748,10 @@ msgstr "Planen fra %(start)s er ikke tegnet: %(why)s"
 
 msgid "The plan from a past start reads the records as they stood that day."
 msgstr "Planen fra en tidligere start leser registreringene slik de var den dagen."
+
+#, python-format
+msgid "The planned fast is %(hours)s, longer than the rule’s maximum of %(max)s."
+msgstr "Den planlagte sultingen er %(hours)s, lengre enn regelens maksimum på %(max)s."
 
 #, python-format
 msgid ""
@@ -21198,6 +21272,10 @@ msgstr "minst: ingen salinitet målt"
 
 msgid "at least: the safe-side basis"
 msgstr "minst: grunnlaget for den sikre siden"
+
+#, python-format
+msgid "at most %(hours)s h"
+msgstr "høyst %(hours)s t"
 
 msgid "at once"
 msgstr "straks"

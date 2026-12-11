@@ -5193,6 +5193,7 @@
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
         "farm/tests/test_degree_days_sources.py",
+        "farm/tests/test_estimated_density.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
         "farm/tests/test_plan_charts.py",
         "farm/tests/test_production_plan.py",
@@ -12350,6 +12351,7 @@
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_size_mix_review.py",
+        "farm/tests/test_untimed_before_plan.py",
         "farm/tests/test_withdrawal_gate.py",
         "reports/tests/test_compute.py",
         "experiments/tests/test_access.py",
@@ -13036,6 +13038,7 @@
         "farm/tests/test_size_mix_review.py",
         "farm/tests/test_stock.py",
         "farm/tests/test_suppliers.py",
+        "farm/tests/test_untimed_before_plan.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_combined.py",
         "farm/tests/test_withdrawal_delivery.py",
@@ -13592,6 +13595,19 @@
           "why": ""
         },
         {
+          "name": "time",
+          "field": "time",
+          "type": "time",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "HandlingPlanItemForm › Plan"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "unit_id",
           "field": "unit",
           "type": "uuid",
@@ -13871,6 +13887,7 @@
           "fields": {
             "kind": "Plan",
             "date": "Plan",
+            "time": "Plan",
             "unit": "Plan",
             "batch": "Plan",
             "planned_count": "Plan",
@@ -13907,10 +13924,12 @@
         "farm/tests/test_plan_charts.py",
         "farm/tests/test_plan_form_notice.py",
         "farm/tests/test_plan_moved.py",
+        "farm/tests/test_plan_time.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_site_structure.py",
+        "farm/tests/test_untimed_before_plan.py",
         "farm/tests/test_withdrawal_wording.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_cross_review.py",
@@ -14105,6 +14124,19 @@
           "why": ""
         },
         {
+          "name": "max_fasting_hours",
+          "field": "max_fasting_hours",
+          "type": "smallint",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "HandlingRuleForm › Rule"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "note",
           "field": "note",
           "type": "varchar(500)",
@@ -14136,6 +14168,12 @@
         },
         {
           "name": "chk_handling_rules_hours",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_handling_rules_max_hours",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -14235,6 +14273,7 @@
             "species": "Rule",
             "min_fasting_hours": "",
             "min_fasting_degree_days": "Rule",
+            "max_fasting_hours": "Rule",
             "note": "Rule",
             "version": "",
             "fasting_amount": "Rule",
@@ -14262,6 +14301,7 @@
         "farm/tests/test_health.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_purging.py",
+        "farm/tests/test_plan_time.py",
         "farm/tests/test_production_plans_reads.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_deadline.py"

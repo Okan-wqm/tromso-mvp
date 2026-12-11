@@ -7,8 +7,9 @@ Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main
 **The store keeps feed only.** There is no medicine, chemical or consumable stock: a store item links to a feed and to
 nothing else, and the rule that a medicine's lot needs its number and expiry is written but cannot be reached (5-G1;
 the owner decided on 2026-12-06 that medicine stock and lots are in the MVP). So this chapter is the feed store. What the store's book draws from the feeding records (the days of cover, the feeding
-beyond the book, which lot was fed first) needs fish and feedings, and is walked in chapter 8; it is described here from
-the code and held by inventory/tests.
+beyond the book, which lot was fed first) needs fish and feedings; it is described here from the code and held by
+inventory/tests. Chapter 8 walks the days of cover and the lot fed first; the feeding beyond the book and a draw from an
+expired lot are not walked (8.3).
 
 ## 5.1 Pages and actions
 
@@ -66,7 +67,7 @@ folding, writes the operation and its lines, then folds every item it touches an
 lot in a location below 0 on its day or later; then it writes the activity log.
 
 - **The date** is on the clock of every site the operation touches: not in the future, at most the correction window
-  back (inventory/services.py:182; farm/stock/dates.py:95-101). Walked: a delivery dated tomorrow refused; at 16:30 UTC a
+  back (inventory/services.py:182; farm/stock/dates.py:97-103). Walked: a delivery dated tomorrow refused; at 16:30 UTC a
   transfer dated 21.11 from the sea site (21.11 already in Tokyo) to North (still 20.11 in Oslo) refused ("The date cannot
   be in the future.").
 - **Delivery:** a live supplier of what is delivered, one to 30 lines of feed, lot, location, kilos and, optionally, the
@@ -119,7 +120,8 @@ lot in a location below 0 on its day or later; then it writes the activity log.
   counts), less the feeding drawn (inventory/fold.py:130-171, 255-263).
 - **Feeding draws on read, never refused:** each day's feeding of a site's units takes from the site's lots, the earliest
   expiry first, never what a later departure needs; what nothing covers is "beyond the book" (inventory/fold.py:207-252).
-  A feeding is never refused or delayed by the store. Chapter 8 walks it.
+  A feeding is never refused or delayed by the store. Chapter 8 walks the earliest-expiry draw, not the feed beyond the
+  book.
 - **The store reads every feeding, a confidential experiment's too**, summed per site, feed and day (the Movements tab's
   feeding rows, the days of cover, the draw): the store's tables are exempt from the seal (inventory/read.py:63, 78,
   101; inventory/views.py:195; inventory/sealing.py) (5-G11).

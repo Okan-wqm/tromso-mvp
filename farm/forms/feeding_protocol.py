@@ -6,6 +6,7 @@ from decimal import Decimal, InvalidOperation
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.template.defaultfilters import floatformat
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, TabbedForm, tab_fields
@@ -204,9 +205,10 @@ class BaseBandFormSet(forms.BaseFormSet):
             if previous['max_weight_g'] is None:
                 raise ValidationError(_('Only the last band can be without an upper weight.'))
             if row['min_weight_g'] != previous['max_weight_g']:
+                # the weights as the language writes them, as the pages' band ranges do (62,50 in nb and tr: 6-G7)
                 raise ValidationError(_('The bands must meet: one starts at %(start)s g, the band before it ends at '
-                                        '%(end)s g.') % {'start': f"{row['min_weight_g'].normalize():f}",
-                                                          'end': f"{previous['max_weight_g'].normalize():f}"})
+                                        '%(end)s g.') % {'start': floatformat(row['min_weight_g'], '-2'),
+                                                          'end': floatformat(previous['max_weight_g'], '-2')})
 
 
 BandFormSet = forms.formset_factory(BandRowForm, formset=BaseBandFormSet, extra=0, can_delete=True,

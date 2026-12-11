@@ -42,10 +42,9 @@ class WaterHealthStory(FeedingStory):
 
         # 9.1 Nothing measured yet. A unit that holds fish with no fresh oxygen is critical (owner decision of 2026-11-23):
         # TT-01, TT-02, TT-03 and the sea cage TC-01 with its lumpfish, four points. TT-01's ration is read at its
-        # temperature profile, at its
-        # estimate after chapter 8's one meal, (26 400 + 89.3) g ÷ 480 = 55.18604 g: 10 + (14 − 10) × (55.18604 − 50) ÷
-        # (150 − 50) = 10.2074416 °C. TT-03's, with no profile and no water, at the species' optimum, a stand-in: 200 fish
-        # at 75 g = 15 kg × 1.6 % (the 12 °C column) = 0.240 kg.
+        # temperature profile, at its estimate after chapter 8's one meal, (26 400 + 89.3) g ÷ 480 = 55.18604 g: 10 + (14 −
+        # 10) × (55.18604 − 50) ÷ (150 − 50) = 10.2074416 °C. TT-03's, with no profile and no water, at the species'
+        # optimum, a stand-in: 200 fish at 75 g = 15 kg × 1.6 % (the 12 °C column) = 0.240 kg.
         page = admin.get(water)
         t.assertEqual((page.context['critical_count'], page.context['warning_count']), (4, 0))
         row = next(row for row in page.context['rows'] if row['point'] == middle)

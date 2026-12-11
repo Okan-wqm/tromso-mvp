@@ -40,12 +40,17 @@ class WaterHealthStory(FeedingStory):
         middle = SamplingPoint.objects.get(unit=tank, kind='middle')
         water = reverse('farm:water')
 
-        # 9.1 Nothing measured yet: no unit is judged, and TT-01's ration is read at its temperature profile, at its
+        # 9.1 Nothing measured yet. A unit that holds fish with no fresh oxygen is critical (owner decision of 2026-11-23):
+        # TT-01, TT-02, TT-03 and the sea cage TC-01 with its lumpfish, four points. TT-01's ration is read at its
+        # temperature profile, at its
         # estimate after chapter 8's one meal, (26 400 + 89.3) g ÷ 480 = 55.18604 g: 10 + (14 − 10) × (55.18604 − 50) ÷
         # (150 − 50) = 10.2074416 °C. TT-03's, with no profile and no water, at the species' optimum, a stand-in: 200 fish
         # at 75 g = 15 kg × 1.6 % (the 12 °C column) = 0.240 kg.
         page = admin.get(water)
-        t.assertEqual((page.context['critical_count'], page.context['warning_count']), (0, 0))
+        t.assertEqual((page.context['critical_count'], page.context['warning_count']), (4, 0))
+        row = next(row for row in page.context['rows'] if row['point'] == middle)
+        t.assertEqual((row['water'].point_status, row['water'].holds_fish), ('critical', True))
+        t.assertIsNone(row['water'].silent_oxygen.reading)
         _response, _row, share = self.board(tank)
         t.assertEqual(share.end.temperature_said, 'at 10.2 °C, temperature profile Test salmon water')
         _response, _row, share = self.board(tt03)
@@ -86,11 +91,11 @@ class WaterHealthStory(FeedingStory):
                       ([None, '11.0'], [None, '6.50']))
 
         # 9.3 Judged on read against the salmon's oxygen limits (chapter 4: critical below 5, warning below 7): 6.50 is a
-        # warning. The ration now reads the measured temperature, not the profile's: at 55.18604 g the smooth table
+        # warning, and TT-01 is no longer silent: three points critical, one warning. The ration now reads the measured temperature, not the profile's: at 55.18604 g the smooth table
         # reads the first band (below its middle, 75 g): SFR 1.2 + (1.6 − 1.2) × (11.0 − 8) ÷ (12 − 8) = 1.5 % a day;
         # biomass 26.4893 kg (the estimate), ration 26.4893 × 1.5 % = 0.3973395 kg, 4 meals of 0.099334875 kg.
         page = admin.get(water)
-        t.assertEqual((page.context['critical_count'], page.context['warning_count']), (0, 1))
+        t.assertEqual((page.context['critical_count'], page.context['warning_count']), (3, 1))
         row = next(row for row in page.context['rows'] if row['point'] == middle)
         t.assertEqual(row['water'].get('oxygen_mg_l').status, 'warning')
         _response, row, share = self.board(tank)
@@ -101,7 +106,7 @@ class WaterHealthStory(FeedingStory):
 
         # 9.4 The hall's morning round (temperature and oxygen, the middle point of each unit and the loop): TT-02 at
         # 10.5 °C and 7.20 mg/L, TT-03 at 10.8 °C and 4.80 mg/L; the other rows left empty are skipped. TT-03's 4.80 is
-        # critical (below 5). Its ration now reads 10.8 °C, measured: 75 g is the first band's middle, SFR 1.2 + 0.4 ×
+        # critical (below 5); TT-02's 7.20 is OK; TC-01 is still silent. Its ration now reads 10.8 °C, measured: 75 g is the first band's middle, SFR 1.2 + 0.4 ×
         # (10.8 − 8) ÷ 4 = 1.48 %, 15 kg × 1.48 % = 0.222 kg.
         round_url = f"{reverse('farm:water_round')}?site={f['north'].pk}&production_department={f['hall'].pk}"
         page = admin.get(round_url)
@@ -113,12 +118,12 @@ class WaterHealthStory(FeedingStory):
         _saved(t, admin.post(round_url, sent))
         t.assertEqual(WaterMeasurement.objects.count(), 3)
         page = admin.get(water)
-        t.assertEqual((page.context['critical_count'], page.context['warning_count']), (1, 1))
+        t.assertEqual((page.context['critical_count'], page.context['warning_count']), (2, 1))
         _response, _row, share = self.board(tt03)
         t.assertEqual((share.ration_kg, share.end.temperature_said), (D('0.222'), 'at 10.8 °C, measured'))
 
         # 9.5 TT-03's 4.80 was typed for 8.40: voided (a reason is asked first), and the value recorded again. A sample
-        # is never edited. TT-03 is OK again.
+        # is never edited. TT-03 is OK again; TC-01 stays critical, silent.
         wrong = WaterMeasurement.objects.get(point__unit=tt03)
         void = reverse('farm:water_void', args=[wrong.pk])
         t.assertIn('reason', admin.post(void, {'reason': ''}).context['form'].errors)
@@ -130,7 +135,7 @@ class WaterHealthStory(FeedingStory):
         _saved(t, admin.post(again, {**_sent(admin.get(again), 'measured_at'), 'temperature_c': '10.8',
                                      'oxygen_mg_l': '8.40'}))
         page = admin.get(water)
-        t.assertEqual((page.context['critical_count'], page.context['warning_count']), (0, 1))
+        t.assertEqual((page.context['critical_count'], page.context['warning_count']), (1, 1))
 
         # 9.6 Rights: the operator's role (chapter 7: Production units and Feeding records) does not reach the water.
         t.assertEqual(f['operator_browser'].get(water).status_code, 403)

@@ -54,6 +54,14 @@ class BatchSurvivalTests(StockTestCase):
         self.assertIn('<dd>98.0 %</dd>', html)
         self.assertIn('batch 98.0 %', html)                                  # the list's row, under the stay's figure
 
+    def test_the_batch_plan_says_the_batchs_survival(self):
+        from .helpers import role
+        self.user.groups.add(role('Planner', 'view_productionplan'))
+        with self.settings(ISLANDS_MANIFEST=MANIFEST):
+            page = self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk, 'ui': 'next'})
+        self.assertIn(f'Batch survival since its stocking on {services.shown_date(self.day(10))}: 98.0 %',
+                      props_of(page.content.decode(), 'list-page')['lines'])
+
     def test_the_new_look_list_says_the_same(self):
         with self.settings(ISLANDS_MANIFEST=MANIFEST):
             page = self.client.get(reverse('farm:production_units'), {'ui': 'next'})

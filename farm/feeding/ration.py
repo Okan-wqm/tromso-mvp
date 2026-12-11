@@ -291,6 +291,24 @@ class Basis:
         return self.has_ration and not isinstance(self.temperature, StandIn)
 
     @property
+    def credit_sfr_pct(self):
+        """The % of the body weight a day the feed of the day is credited as growth up to, in the estimate the pages show;
+        None: all of it. THE rule of the estimate's cap (projection.feed): where the ration caps growth (Q4: a measured or
+        a profile's temperature) the day's ration; at a stand-in, or without a ration, nothing caps it (the owner,
+        2026-12-01)."""
+        if isinstance(self.temperature, StandIn) or not self.has_ration:
+            return None
+        return self.threshold_sfr_pct
+
+    @property
+    def threshold_sfr_pct(self):
+        """The % a day the estimate a threshold reads is credited up to (REVIEW-06-08 M5): the day's ration at ANY
+        temperature, a stand-in's included; 0 without one. A threshold read against feed credited above the ration
+        would rise with the feed it is meant to question (FP-01): the 10 % acknowledgement, the size check, and the
+        stock's density, capacity and capacity question (M2) read that estimate (projection.ShareDay.capped_*)."""
+        return self.day_sfr_pct if self.has_ration else ZERO
+
+    @property
     def measured_temperature(self):
         """The temperature when it was measured (the Water column's); None for a stand-in, and for a profile's unless
         the profile gives the ration because the measured one is too old (that one, stale: REVIEW-06-08 L8)."""

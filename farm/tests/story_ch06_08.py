@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from django.urls import reverse
 
-from core.tests_e2e_story import LEAVER_PASSWORD, OWNER, OWNER_PASSWORD, form_on
+from core.tests_e2e_story import form_on
 
 from .story_ch02_03 import _saved
 from .story_ch04_05 import StoreStory, _sent
@@ -20,14 +20,6 @@ D = Decimal
 
 class FeedingStory(StoreStory):
     """The story through chapter 8: chapters 0 to 5 (StoreStory), then the feeding tables, the fish and their feeding."""
-
-    def sign_in_again(self):
-        """The owner and the reader sign in again on their own browsers. A session ends two weeks after it was last
-        saved (Django's default SESSION_COOKIE_AGE; config/settings.py sets none, and a plain page does not save it), and
-        the story's clock has run that far since chapter 0: a form sent after that goes to the sign-in page and is lost
-        (7-G9)."""
-        self.sign_in(OWNER, OWNER_PASSWORD, browser=self.facts['admin'])
-        self.sign_in('test.reader', LEAVER_PASSWORD, browser=self.facts['reader_browser'])
 
     # =====================================================================================================================
     # Chapter 6: feeding protocols and their tables, temperature profiles, fasting (handling) rules, assignments
@@ -42,6 +34,7 @@ class FeedingStory(StoreStory):
 
         # Saturday 21.11, 08:00 UTC (09:00 in Oslo).
         self.travel(datetime(2026, 11, 21, 8, 0, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
 
         # 6.1 A feeding protocol, made as a draft on its form as the page draws it: Atlantic salmon, expected FCR 1.10, 5 %
         # of the feed uneaten; a new protocol is smooth between its bands (FCR, uneaten share, SFR).
@@ -199,6 +192,7 @@ class FeedingStory(StoreStory):
 
         # 7.1 Monday 23.11 (D0), 08:00 UTC: a new batch of 1000 salmon at 50 g into TT-01, from the own hatchery.
         self.travel(datetime(2026, 11, 23, 8, 0, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         new_batch = reverse('farm:stock_input')
 
         def stocking(unit, browser=admin, **fields):
@@ -223,6 +217,7 @@ class FeedingStory(StoreStory):
         # 7.2 Thursday 26.11 (D3): the operator records 20 dead (disease), no weight: they leave at the share's own
         # average, 980 × 50 g = 49.000 kg, average 50 g. The operator may not void.
         self.travel(datetime(2026, 11, 26, 8, 0, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         _saved(t, dialog(tank, 'mortality', browser=reader_browser, count='20', cause='disease'))
         t.assertEqual(book(tank), {'TT-01': (980, D(49), D(50))})
         mortality = StockOperation.objects.get(kind='mortality')
@@ -231,6 +226,7 @@ class FeedingStory(StoreStory):
         # 7.3 Thursday 03.12 (D10): a weighing, 50 fish weighing 3.000 kg together: 3.000 × 1000 ÷ 50 = 60.0000 g; from
         # that day the share is 980 × 60 g = 58.800 kg. The farm has two weight sources (chapter 4), so the dialog asks.
         self.travel(datetime(2026, 12, 3, 8, 0, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         page = admin.get(reverse('farm:stock_weighing', args=[tank.pk]))
         t.assertIn('weight_source', page.context['form'].fields)
         _saved(t, dialog(tank, 'weighing', sample_count='50', sample_weight_kg='3.000', avg_weight_g=''))
@@ -239,6 +235,7 @@ class FeedingStory(StoreStory):
         # 7.4 Friday 04.12 (D11): 300 fish to TT-02. They leave at the source's 60 g: 300 × 60 = 18.000 kg, and arrive with
         # exactly those grams; TT-01 keeps 680 × 60 = 40.800 kg. TT-02 would hold 18.000 kg against its 15.70: asked first.
         self.travel(datetime(2026, 12, 4, 8, 0, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         move = [{'unit': str(tt02.pk), 'count': '300'}]
         asked = dialog(tank, 'transfer', rows=move, reason='density')
         t.assertIn('over_capacity_ack', asked.context['form'].errors)
@@ -250,6 +247,7 @@ class FeedingStory(StoreStory):
 
         # 7.5 Saturday 05.12 (D12): 10 culled in TT-02 for their small size: 290 × 60 = 17.400 kg.
         self.travel(datetime(2026, 12, 5, 8, 0, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         _saved(t, dialog(tt02, 'cull', count='10', reason='small_size'))
         t.assertEqual(book(tt02), {'TT-02': (290, D('17.4'), D(60))})
 
@@ -257,7 +255,7 @@ class FeedingStory(StoreStory):
         # are weighed at 55 g, which sets TT-01 to 480 × 55 = 26.400 kg (a grading weighs the whole lot, it does not
         # conserve the grams). Without the remainder's weight: refused.
         self.travel(datetime(2026, 12, 7, 8, 0, tzinfo=UTC))
-        self.sign_in_again()
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         classes = [{'unit': str(tt03.pk), 'count': '200', 'avg_weight_g': '75', 'size_class': 'Large'}]
         unweighed = dialog(tank, 'grading', rows=classes, remainder_avg_weight_g='')
         t.assertContains(unweighed, '480 fish stay in TT-01: weigh them too.', status_code=422)
@@ -268,11 +266,18 @@ class FeedingStory(StoreStory):
         t.assertEqual(tt03.status, 'active')
         # The batch: 480 + 290 + 200 = 970 = 1000 − 20 − 10 fish; 26.4 + 17.4 + 15.0 = 58.8 kg.
         # TT-01: density 26.400 ÷ 15.080 = 1.7507 kg/m³; capacity 100 × 26.400 ÷ 754 = 3.501 %; survival over its stay
-        # 100 × (1 − 20 ÷ 1000) = 98 %. TT-02: 100 % (a cull is no death), losses 10.
+        # 100 × (1 − 20 ÷ 1000) = 98 %. TT-02: 100 % over its stay (a cull is no death), losses 10; the batch's own since
+        # its stocking (7-G2), the same in both: 100 × (1 − 20 ÷ 1000) = 98 %. TT-02's drawer says both, each named.
         stock = read.stock_of([tank, tt02])
         t.assertEqual((round(stock[tank.pk].density, 4), round(stock[tank.pk].capacity, 2), stock[tank.pk].survival,
                        stock[tt02.pk].survival, stock[tt02.pk].losses),
                       (D('1.7507'), D('3.50'), D(98), D(100), 10))
+        t.assertEqual((stock[tank.pk].one_batch.batch_survival, stock[tt02.pk].one_batch.batch_survival), (D(98), D(98)))
+        drawer = admin.get(reverse('farm:production_units'), {'unit': tt02.pk, 'ui': 'classic'})
+        t.assertContains(drawer, 'Survival here')
+        t.assertContains(drawer, '<dd>98.0 %</dd>', html=True)
+        # TT-02's fish were moved there after the weighing of 03.12: their average is that weighing's (7-G3)
+        t.assertContains(drawer, 'weighed 03.12.2026')
 
         # 7.7 Refusals by the whole timeline: 1000 dead in TT-02 (it holds 290); a weighing of TT-03 dated 05.12, before
         # its fish came on 07.12; a new batch of 120 g into TT-01 beside its 55 g fish (120 ÷ 55 = 2.18, above the
@@ -292,9 +297,14 @@ class FeedingStory(StoreStory):
                                   'B-2026-001 would be there that day. Void that operation first, or correct this one.',
                          status_code=422)
         cull = StockOperation.objects.get(kind='cull')
-        # The 10 fish it brings back put TT-02 at 18 kg, above its 15.70, but TT-02 was over without the void too (290 × 60
-        # g = 17.4 kg): a void asks only about a unit it puts over that was not, so it goes with no box ticked (7-G10).
-        _saved(t, admin.post(reverse('farm:stock_void', args=[cull.pk]), {'reason': 'Test: the wrong unit'}))
+        # The 10 fish it brings back leave TT-02 at 18 kg, above its 15.70: a void asks what an arrival asks of the fish it
+        # brings back (7-G10), however over the unit was without it (290 × 60 g = 17.4 kg), at the cull's own day.
+        void = reverse('farm:stock_void', args=[cull.pk])
+        asked = admin.post(void, {'reason': 'Test: the wrong unit'})
+        t.assertEqual(asked.status_code, 422)
+        t.assertTrue(asked.context['form'].errors['over_capacity_ack'][0].startswith('TT-02 would hold 18 kg on 05.12.2026'))
+        t.assertTrue(StockOperation.objects.filter(pk=cull.pk).exists())
+        _saved(t, admin.post(void, {'reason': 'Test: the wrong unit', 'over_capacity_ack': 'on'}))
         t.assertFalse(StockOperation.objects.filter(pk=cull.pk).exists())
         t.assertEqual(book(tt02), {'TT-02': (300, D(18), D(60))})
 
@@ -302,6 +312,7 @@ class FeedingStory(StoreStory):
         # sea cage TC-01 dated 08.12 are taken (the cage's site is on 08.12); the same day is the future for North's
         # TT-03.
         self.travel(datetime(2026, 12, 7, 16, 30, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         _saved(t, stocking(cage, species=str(lumpfish.pk), provenance='farmed', count='500', avg_weight_g='30',
                            input_date='2026-12-08', **{'units-0-count': '500'}))
         t.assertEqual(Batch.objects.get(species=lumpfish).input_date, date(2026, 12, 8))
@@ -329,7 +340,7 @@ class FeedingStory(StoreStory):
 
         # Tuesday 08.12, 07:00 UTC (08:00 in Oslo).
         self.travel(datetime(2026, 12, 8, 7, 0, tzinfo=UTC))
-        self.sign_in_again()
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
 
         # 8.1 The protocol for the whole batch B-2026-001 from today: the batch's fish in TT-02 and TT-03 are fed by it, those
         # in TT-01 by TT-01's own row (the most specific row wins: the batch in the unit, else the unit's, else the
@@ -364,10 +375,13 @@ class FeedingStory(StoreStory):
         _response, _row, share = board(tank)
         t.assertEqual(share.end_g, (D(26400) + D('89.3')) / 480)
 
-        # 8.4 3 kg more on TT-01 today is above 10 % of its fish a day (3.094 kg against 26.4 kg): asked first, not saved.
+        # 8.4 3 kg more on TT-01 today is above 10 % of its fish a day: 3.094 kg against the 26.4 kg estimated at the start of
+        # the day (8-G2: the estimate, not the book; here the same, the grading's remainder of yesterday, nothing fed since
+        # until today), 11.7 %: asked first, not saved.
         high = admin.post(row['record_url'], {**_sent(admin.get(row['record_url']), 'amount_kg'), 'amount_kg': '3',
                                               'meals': ''})
-        t.assertIn('high_rate_ack', high.context['form'].errors)
+        t.assertIn('is 11.7 % of the 26.4 kg estimated in TT-01 at the start of that day',
+                   high.context['form'].errors['high_rate_ack'][0])
         t.assertEqual(FeedingRecord.objects.filter(unit=tank).count(), 1)
 
         # 8.5 The store draws the feeding from North's lots, the earliest expiry first among those not expired: L-2612 in

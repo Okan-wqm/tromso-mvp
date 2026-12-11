@@ -47,7 +47,8 @@ pub fn decode(format: &Format, channels: &[ChannelMap], payload: &[u8]) -> Decod
     if payload.len() > MAX_PAYLOAD {
         return fault_only(DeadReason::Oversize);
     }
-    // serde_json refuses nesting deeper than 128 levels, so hostile input cannot exhaust the stack.
+    // serde_json refuses nesting deeper than 128 levels and, from 1.0.157 (RUSTSEC-2026-0650), a raw value nested in
+    // another's text, so hostile input cannot exhaust the stack (both tested below).
     let Ok(root) = serde_json::from_slice::<Value>(payload) else {
         return fault_only(DeadReason::NotJson);
     };
@@ -272,6 +273,42 @@ mod tests {
         let ch = [ChannelMap { channel_no: 1, value_path: "/v".into(), item_name: String::new() }];
         let deep = "[".repeat(50_000);
         assert_eq!(decode(&object(), &ch, deep.as_bytes()).faults, vec![DeadReason::NotJson]);
+    }
+
+    // RUSTSEC-2026-0650: with serde_json's raw_value feature, which axum turns on for the whole build, a map keyed
+    // "$serde_json::private::RawValue" had its text parsed again under a fresh nesting limit, so such maps nested in
+    // each other's text overflowed the stack and aborted the ingest (serde_json before 1.0.157; two layers parsed, the
+    // message silently replaced by its inner text). Two layers, and the most that fit in MAX_PAYLOAD on a thread with
+    // a small stack, are refused as not JSON.
+    #[test]
+    fn nested_raw_values_are_not_json_and_do_not_overflow_the_stack() {
+        fn wrapped(inner: &str) -> String {
+            let text = format!("{}{inner}{}", "[".repeat(120), "]".repeat(120))
+                .replace('\\', "\\u005c")
+                .replace('"', "\\u0022");
+            format!(r#"{{"$serde_json::private::RawValue":"{text}"}}"#)
+        }
+        let ch = [ChannelMap { channel_no: 1, value_path: "/v".into(), item_name: String::new() }];
+        let two = wrapped(&wrapped("1"));
+        assert_eq!(decode(&object(), &ch, two.as_bytes()).faults, vec![DeadReason::NotJson]);
+
+        let (mut most, mut layers) = ("1".to_string(), 0);
+        loop {
+            let next = wrapped(&most);
+            if next.len() > MAX_PAYLOAD {
+                break;
+            }
+            most = next;
+            layers += 1;
+        }
+        assert!(layers > 2, "{layers} layers fit");
+        let faults = std::thread::Builder::new()
+            .stack_size(256 * 1024)
+            .spawn(move || decode(&object(), &ch, most.as_bytes()).faults)
+            .unwrap()
+            .join()
+            .unwrap();
+        assert_eq!(faults, vec![DeadReason::NotJson]);
     }
 
     #[test]

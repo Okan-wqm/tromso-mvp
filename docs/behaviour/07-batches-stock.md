@@ -39,7 +39,7 @@ Every operation goes through `_commit` (farm/stock/services.py:1-46, 203), in on
 5. It asks two questions, the capacity and the size mix.
 6. It moves the unit statuses and writes the log.
 
-The right is asked by each writer itself (farm/stock/services.py:798-800; e.g. :763).
+The right is asked by each writer itself (farm/stock/services.py:798-800; e.g. farm/stock/services.py:772).
 
 ### Dates
 - **Today is the site's own day**, never the server's or the browser's (farm/stock/dates.py:1-7, 20-22).
@@ -129,7 +129,9 @@ biomass already is not asked again, however many fish come back (7-G10) (farm/st
 1040-1063).
 
 ### Unit statuses follow the fish
-- An arrival into an empty unit that is preparing, fallow, cleaning or inactive makes it **active**.
+- An arrival into an empty unit that is preparing or fallow makes it **active**. A cleaning or inactive unit takes no
+  arrival; only a void that brings fish back into one makes it active (farm/models/stock.py:155;
+  farm/stock/services.py:375-378, 640-654).
 - Losing the last fish makes active → **fallow**, and harvesting or quarantine → **cleaning**. Maintenance stays.
 - A deleted unit that would hold fish again is refused: "… restore it first." (farm/stock/services.py:101, 640-664;
   farm/models/tank.py:200).
@@ -168,7 +170,7 @@ weight sources (chapter 4), the protocol and profile on TT-01 (chapter 6), the s
 | 23.11 | Stock B-2026-001: 1000 salmon at 50 g, own hatchery | 1000 fish, 50.000 kg, 50 g; preparing → **active** | | |
 | 26.11 | Mortality 20, disease, by the operator | 980 × 50 = **49.000 kg** | | |
 | 03.12 | Weighing: 50 fish weigh 3.000 kg → 3.000 × 1000 ÷ 50 = **60.0000 g** | 980 × 60 = **58.800 kg** | | |
-| 04.12 | Transfer 300 to TT-02 (asked: 18 kg above its 15.70; ticked) | 680 × 60 = **40.800 kg** | 300 fish, **18.000 kg**, 60 g; active | |
+| 04.12 | Transfer 300 to TT-02 (asked: 18 kg above its 15.70; ticked) | 680 × 60 = **40.800 kg** | 300 fish, **18.000 kg**, 60 g (its status not asserted) | |
 | 05.12 | Cull 10 in TT-02, small size | | 290 × 60 = **17.400 kg** | |
 | 07.12 | Grading of TT-01: 200 to TT-03 at 75 g; the 480 that stay weighed at 55 g | 480 × 55 = **26.400 kg** | | 200 fish, **15.000 kg**, 75 g; active |
 
@@ -200,7 +202,7 @@ weight sources (chapter 4), the protocol and profile on TT-01 (chapter 6), the s
 ## 7.4 What it logs
 
 - **Every operation**, in English: kind, date, notes, the two acknowledgements when ticked, the health event, and its
-  lines. One line looks like "TT-01 · B-2026-1: −20 fish, Disease"; a weighing like "weighed, average 60 g (50 fish,
+  lines. One line looks like "TT-01 · B-2026-001: -20 fish, Disease"; a weighing like "weighed, average 60 g (50 fish,
   3 kg)" (farm/stock/services.py:667-686, 709-735).
 - Its label names the units, the batches and the date, so a search for a code finds it (farm/stock/services.py:689-706).
 - **Critical entries**: handling warnings gone past, and every opening balance (farm/stock/services.py:731-735).
@@ -243,17 +245,21 @@ The end-to-end walk: farm/tests/test_e2e_ch06_08.py (FeedingStory.chapter_07).
 |---|---|---|---|
 | 7-G1 | low-medium | **No page shows a batch's past.** The Batch plan (Operations › Harvest › Production plans › Batch plan) shows the units a batch is in **now**, with their plan ahead (farm/harvest/views.py:181-193; farm/harvest/batch_plan.py:97-108). No page in the files read lists a batch's operations across units, or its life since stocking. A farm tracing a batch reads the units' drawers. | farm/stock/views.py; farm/urls.py:21-27 |
 | 7-G2 | medium | **Survival is per unit stay, never per batch** (stock read and batch plan read; a grep finds no batch survival in farm/harvest). After a split, TT-02 reads 100 % while the batch lost 2 % before it was moved. There is no batch-level survival in the book. | farm/stock/read.py:400-401, 549-550; farm/stock/fold.py:173-178 |
-| 7-G3 | low-medium | **A plain stocking leaves "last weighed" empty**: only an opening balance counts as weighed on its day. The drawer says "never weighed" for fish whose average was measured at stocking, while the estimate (chapter 8) does restart there. Confirm the wording. | farm/stock/fold.py:174-175 |
+| 7-G3 | low-medium | **"Last weighed" is cleared on every arrival into an empty share** except an opening balance: a stocking, fish moved in by a plain transfer and fish graded in. The drawer and the meal board then say "as stocked" (TT-02 "60 g as stocked": weighed on 03.12 in TT-01, never stocked at 60 g; TT-03 "75 g as stocked", measured at the grading). The estimate does carry the measured day (chapter 8), and the regulatory biomass report reads it there. Carry the measured day through transfers, or print the estimate's. | farm/stock/fold.py:174-175; templates/farm/_unit_drawer.html:46; templates/farm/_meal_board_table.html:42 |
 | 7-G4 | low-medium | **A weighing's spread is not kept.** A sample is reduced to its average, and lots keep a weighing's spread only as a share (sizes.py). Coefficient of variation, the usual grading trigger, cannot be shown. | farm/stock/services.py:891-907; farm/stock/sizes.py:9-11 |
 | 7-G5 | low | **The weighed weight of dead fish never enters the book**, by design, and is used only by FCR (chapter 8). A large mortality of fish visibly lighter than the average leaves the book's biomass low until the next weighing, and the page does not say so. | farm/stock/fold.py:51-53 |
 | 7-G6 | low (**FIXED on main**) | **A Closed site took fish** (2-G11): core-fixes-1 refuses a line that brings fish onto a Closed site's unit unless every fish of the operation comes from that site (a site winding down moves its own fish). | farm/models/stock.py:160-180; farm/stock/services.py:361-374 |
-| 7-G7 | low | **The correction window is one number for every record kind** (31 days by default). A stock count found wrong after 32 days can only be corrected by an adjustment, and there is no count adjustment dialog except escape and "everything" at harvest. A plain "count adjusted" correction (found more or fewer fish) has no page. | farm/models/stock.py:64-75 (ADJUSTMENT); farm/stock/views.py:383-392 |
+| 7-G7 | **medium** (review 06-08, M3) | **A fish count cannot be corrected at all.** The database knows the reason "Count correction", and the regulatory biomass statistics have a column for counting errors that reads it, but no page writes it: a unit offers mortality, weighing, transfer, grading, cull, harvest, delivery and escape, and an adjustment is written only by the escape dialog and by a harvest of "everything". A count that finds fewer fish can only be entered as a mortality (inflating the mortality the reports count) or an escape (an escape record, read by the escape notice); a count that finds more fish cannot be entered at all. Routine in salmon farming (a vaccination count, a counter at a transfer). A "Count correction" dialog (± fish, notes required, logged, reported apart). | farm/models/stock.py:146-150; farm/stock/views.py:383-392; farm/stock/services.py:988-990, 1003-1016; reports/compute/biomass.py:28-37 |
+| 7-G11 | low | **The correction window is one number for every record kind** (31 days by default): a record found wrong after it can no longer be voided. | core/models.py:437-439 |
 | 7-G8 | low | **Unit status moves are logged as the person's**: the unit's log says the operator changed the status, not that the stock did. The label could say "by the stock operation …". | farm/stock/services.py:658-664 |
-| 7-G9 | low-medium (found by the walk) | **A session ends two weeks after it was last saved, even while used every day, and a form sent after that is lost.** config/settings.py sets no session age and no SESSION_SAVE_EVERY_REQUEST, so Django's default of two weeks applies, counted from the session's last save. A session is saved only when it changes: Django saves it at sign-in (and on a password change), and the project's own code changes it only when the person moves to another panel (the workspace middleware remembers the panel, core/middleware.py:16-19). A page view in the same panel does not save it. Only the monitoring wall keeps its session alive, once a day, for this very reason (monitoring/views.py:50-57, an owner decision); working pages do not. In the walk the admin's session was last saved on 23.11 08:00 and the grading sent on 07.12 08:00 went to the sign-in page (302). A person working daily on a floor tablet is sent to the sign-in page every fortnight, and a form posted then (a grading with its rows, in the walk) goes to the sign-in page with nothing kept. The story signs in again (`FeedingStory.sign_in_again`). Owner decision: renew the session on use (SESSION_SAVE_EVERY_REQUEST), set an age, or keep a refused form. Belongs with chapter 0's sessions (0-G8). | config/settings.py:96-118, 389; core/middleware.py:16-19; monitoring/views.py:50-57; farm/tests/story_ch06_08.py |
-| 7-G10 | low (found by the walk) | **A void that brings fish back into a unit already over its max biomass is not asked.** A void asks only about a unit it puts over that was not over without it, so a unit at 16 kg against 15.70 can take any number of fish back by a void with no box ticked and no answer in the log. A new operation that brings production fish in is asked whenever it leaves the unit over. Owner question: ask a void as an arrival is, whenever the fish it brings back leave the unit over? | farm/stock/services.py:504-511, 534-536 |
+| 7-G9 | low-medium (found by the walk) | **A session ends two weeks after it was last saved, even while used every day, and a form sent after that is lost.** config/settings.py sets no session age and no SESSION_SAVE_EVERY_REQUEST, so Django's default of two weeks applies, counted from the session's last save. A session is saved only when it changes: Django saves it at sign-in (and on a password change), and the project's own code changes it only when the person moves to another panel (the workspace middleware remembers the panel, core/middleware.py:16-19). A page view in the same panel does not save it. Only the monitoring wall keeps its session alive, once a day, for this very reason (monitoring/views.py:50-57, an owner decision); working pages do not. In the walk the admin's session was last saved on 23.11 08:00 and the grading sent on 07.12 08:00 went to the sign-in page (302). A person working daily on a floor tablet is sent to the sign-in page every fortnight, and a form posted then (a grading with its rows, in the walk) goes to the sign-in page with nothing kept. The story signs in again (`FeedingStory.sign_in_again`). Renewing the session on use alone would make 0-G8 worse (a shared tablet stays signed in as its last person for as long as anyone uses it): **7-G9 and 0-G8 are one item**, and the coordinator decides the session policy in core-fixes-4 (an idle limit renewed on use, and a POST refused for an expired session keeping its form, are the candidates). The walk does not assert the 302 before `sign_in_again`, so a fix turns nothing red. | config/settings.py:96-118, 389; core/middleware.py:16-19; monitoring/views.py:50-57; farm/tests/story_ch06_08.py |
+| 7-G10 | low (found by the walk) | **A void that brings fish back into a unit already over its max biomass is not asked.** A void asks only about a unit it puts over that was not over without it, so a unit at 16 kg against 15.70 can take any number of fish back by a void with no box ticked and no answer in the log. A new operation that brings production fish in is asked whenever it leaves the unit over. The void's own docstring says the opposite ("asked about as an arrival is"), so whichever way it is decided, the docstring changes too. Taken into core-fixes-4. | farm/stock/services.py:504-511, 534-536, 1036-1040 |
+| 7-G12 | **medium** (review 06-08, M2) | **Density, capacity and the arrival's capacity question read the last weighing's biomass.** The book's biomass moves only at a measured point, so as the fish grow the real density runs above the page's: a tank weighed at 80 % of its max biomass is about 125 % thirty days later at 1.5 % a day (1.015³⁰ = 1.563), while the drawer and the monitoring cards still say 80 %, with no age beside it, and a transfer in is asked against the 80 %. The unsafe direction: density is the welfare figure. FP-01 (the ration loop) does not require them on the book. Owner question: show the estimated density and capacity beside the book's with the measured point's age, and ask the capacity question on the estimate. | farm/stock/read.py:513-520; farm/stock/fold.py:166-170; templates/farm/_unit_capacity.html:1-5; farm/stock/services.py:534-536 |
 
 ## Bugs (sure of)
 
-None found with certainty in this chapter's code. The nearest candidates are 7-G2 and 7-G3, which are questions of
-definition, not faults. The stock write path is the most defended code read: locks, whole-timeline folds and database
-checks on every line sign (farm/models/stock.py:363-366).
+- 7-G3: "as stocked" is written for fish whose average was measured (a transfer, a grading).
+- 7-G10: the void's docstring says the opposite of what the code does.
+
+The stock write path itself is the most defended code read: locks, whole-timeline folds and database checks on
+every line sign (farm/models/stock.py:363-366).

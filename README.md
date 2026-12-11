@@ -9187,6 +9187,27 @@ and the two move together. The TimescaleDB image is pinned by hand in `docker-co
 pull request that moves a pin of `requirements.txt` fails the chemcore job (the lock must name the same pins) until the lock
 is regenerated on its branch (README, chemcore, Upgrading).
 
+A crate yanked from crates.io after our `Cargo.lock` took it is not always seen where it is: `cargo deny` checks yanks
+against the local copy of the crates.io index, and the rust job restores `~/.cargo` from its cache. Seen on 2026-12-07:
+pin-project-lite 0.2.17 had been yanked for four days, and on two pull requests whose rust jobs restored the same cache,
+`cargo deny` passed on main's unchanged `sensors-ingest/Cargo.lock` (Django's pull request 32) and failed on Dependabot's
+changed one (pull request 34, "detected yanked crate"). Most likely cargo refreshed the index only where the lock asked
+for crates the cache did not hold; that is inferred, not proven. So a red "yanked" on a pull request that moves an
+unrelated crate is about the whole lock: move the yanked crate in a commit of its own (`cargo update -p <crate>
+--precise <version>`), as `wip/deps-security` did, and every branch that changes the lock takes that commit. Nothing
+yet makes the job read a fresh index on an unchanged lock (an open gap).
+
+An advisory, unlike a yank, is read fresh every run, so it turns main's nightly red by itself. From 2026-12-07 four
+nightlies failed on serde_json 1.0.154 in `sensors-ingest`: RUSTSEC-2026-0649 (a `RawValue` taken from a map was not
+checked to be JSON), RUSTSEC-2026-0650 (a map keyed `$serde_json::private::RawValue` was parsed again from its text
+under a fresh nesting limit, so such maps nested in each other's text overflowed the stack) and RUSTSEC-2026-0659 (an
+error message that was not UTF-8). The second one is ours: axum turns serde_json's `raw_value` on for the whole build,
+and the ingest parses every MQTT payload, which a device or anyone with a broker login sends, into a `serde_json::Value`
+(`src/decode.rs`); the report aborted a stock axum server with 127 KB, and a tighter encoding needs less, so a payload
+under our 64 KiB limit may be enough to abort the ingest (not measured). serde_json is at 1.0.157, which refuses a
+raw value nested in another (`Cargo.toml` asks for at least that), and `decode`'s tests send it two such layers and the
+most that fit in 64 KiB, on a thread with a small stack.
+
 **Upgrade policy:**
 
 - **Security patches at once**: a pull request for a security fix (Dependabot's, or a RustSec, pip-audit or npm audit
@@ -9198,7 +9219,13 @@ is regenerated on its branch (README, chemcore, Upgrading).
   `tests/run.sh` and the crate's `rust-version` together).
 - **Django**: we are on 6.1, a non-LTS release (security fixes until about December 2027); the move to the 6.2 LTS (due
   April 2027, security fixes for three years) is planned as such a branch, once 6.2.1 is out, with the 6.1 deprecations
-  already gone (they fail the suite).
+  already gone (they fail the suite). A security release's notes are read for what it changes and what it asks after
+  the upgrade: 6.1.4 (2026-12-02) makes the `range` lookup take exactly two values (every `__range` here passes a pair)
+  and asks to clear caches that `cache_page()` or the cache middleware filled; we have neither, and the one cache we
+  have lives in each process and is emptied by the upgrade's restart (docs/ops/upgrade.md, Afterwards). Its admin
+  changelist fix (CVE-2026-119642) reaches us: the admin (`/admin/`) lists `ReportSnapshot`, whose primary key is a
+  `OneToOneField` to its report (`reports/admin.py`); the other such models (the harvest, escape and delivery records,
+  the opening balance, the alarm queues and clearances) are not in the admin.
 - **Deprecation warnings are errors** (Tests, Warnings are errors), so a removal in the next release never surprises us: a
   deprecated call fails the suite the day the release that deprecates it lands in a pull request, long before the release
   that removes it.

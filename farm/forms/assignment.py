@@ -121,8 +121,12 @@ class NewAssignmentBase(TabbedForm):
         self.rows, errors = assignments.rows(cleaned[self._meta.model.SUBJECT], units, batch, cleaned['valid_from'],
                                              cleaned.get('valid_until'), cleaned.get('notes', ''))
         for error in errors:
-            # What concerns a field the form shows is said once by the form's own check of the record; what
+            # What concerns a field the form shows is said once by the form's own check of the record; what concerns a
+            # unit (the fish in it are of another species, 6-G2: the message names the unit) is said on the units; what
             # concerns the row as a whole (another table on those days) is said per unit.
+            if error.field == 'unit' and error.unit is not None:
+                self.add_error('units', error.message)
+                continue
             if error.field != NON_FIELD_ERRORS:
                 continue
             if error.unit is not None:

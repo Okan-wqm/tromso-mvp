@@ -12,13 +12,15 @@ constraints). One rule each, written once here:
   deleted; from its first day only its last day and notes change. A unit or a batch keeps its rows when it is deleted
   or voided (DO_NOTHING), and the database refuses a hard delete."""
 import uuid
+from datetime import timedelta
 
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q, Value
-from django.utils import timezone
+from django.utils import formats, timezone
+from django.utils.text import get_text_list
 from django.utils.translation import gettext, gettext_lazy as _
 
 from core.models import AuditedModel
@@ -120,6 +122,7 @@ class TargetedAssignment(AuditedModel):
     SUBJECT = ''
     ONLY_ACTIVE = ''          # "Only an active protocol can be assigned; this one is %(status)s."
     OTHER_SPECIES = ''        # "%(batch)s is %(species)s; the protocol is for %(protocol_species)s."
+    UNIT_SPECIES = ''         # "%(unit)s holds %(species)s on %(date)s; the protocol is for %(protocol_species)s."
     STARTED = ''              # "It has started: set its last day instead. …"
     KEPT = ''                 # "The days before yesterday keep their protocol: …" (a started row's last day)
 
@@ -182,5 +185,36 @@ class TargetedAssignment(AuditedModel):
             elif self.batch_id and self.batch.species_id != subject.species_id:
                 errors['batch'] = str(self.OTHER_SPECIES) % {
                     'batch': self.batch.code, 'species': self.batch.species, 'protocol_species': subject.species}
+            elif changed and self.unit_id and not self.batch_id and self.valid_from is not None:
+                other = self._other_species(subject)
+                if other is not None:
+                    day, species = other
+                    errors['unit'] = str(self.UNIT_SPECIES) % {
+                        'unit': self.unit.code, 'species': get_text_list([str(each) for each in species], _('and')),
+                        'date': formats.date_format(day, 'DATE_FORMAT'), 'protocol_species': subject.species}
         if errors:
             raise ValidationError(errors)
+
+    def _other_species(self, subject):
+        """(the first day, the species) on which a unit row's unit held fish none of which are of its table's species,
+        among the days the row covers up to today (today's fish for a row that starts later); None when every such day
+        has fish of the species, or none (6-G2: a unit's row is compared with the fish in it, as a batch's row with its
+        batch; cleaner fish beside the production fish take a table of their own species, D-1; an empty unit takes a
+        planned stocking's). The fish the person may read (the stock's sealed manager): a refusal never names what is
+        hidden from them."""
+        from farm.models import Batch
+        from farm.stock.read import Presence
+        today = self.today()
+        first = min(self.valid_from, today)
+        last = today if self.valid_until is None else max(first, min(self.valid_until, today))
+        presence = Presence.of_units([self.unit_id])
+        days = [first + timedelta(days=offset) for offset in range((last - first).days + 1)]
+        held = {day: presence.batches_in(self.unit_id, day) for day in days}
+        species = Batch.all_objects.select_related('species').in_bulk(
+            {batch_id for found in held.values() for batch_id in found})
+        for day in days:
+            kinds = {species[batch_id].species_id for batch_id in held[day]}
+            if kinds and subject.species_id not in kinds:
+                named = sorted({species[batch_id].species for batch_id in held[day]}, key=str)
+                return day, named
+        return None

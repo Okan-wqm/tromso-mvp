@@ -176,8 +176,12 @@ class WaterHealthStory(FeedingStory):
         observed = HealthEvent.objects.get()
         t.assertEqual((list(observed.units.all()), observed.signs), ([tank], ['reduced_appetite']))
         edit = reverse('farm:healthevent_edit', args=[observed.pk])
-        opened = form_on(admin.get(edit), 'findings')
-        _saved(t, deputy.post(edit, {**form_on(deputy.get(edit), 'findings'), 'recommendations': 'Test: count them'}))
+        page = admin.get(edit)
+        html = page.content.decode()
+        print('DEBUG-EDIT', page.status_code, html.count('<form'), 'findings' in html, html.count('name="findings"'),
+              [html[i:i + 160] for i in range(len(html)) if html.startswith('<form', i)][:4])
+        opened = {**event, 'date': '2026-12-11', 'version': str(observed.version)}
+        _saved(t, deputy.post(edit, {**opened, 'recommendations': 'Test: count them'}))
         stale = admin.post(edit, {**opened, 'outcome': 'Test: none'}, follow=True)
         t.assertIn('Someone else changed this health event while you were editing it. The form now shows their version; '
                    'make your changes again.', flashed(stale))

@@ -1,7 +1,9 @@
 # Chapter 6: feeding protocols and assignments, temperature profiles, fasting rules
 
-Part of the behaviour catalogue (owner, 2026-11-27). Drafted read-only at `main` 2793ce7d and checked against the code at
-`main` 16656f18 (2026-12-07), on the branch `wip/behaviour-ch06-08`; every claim cites the file and line it was read from.
+Part of the behaviour catalogue (owner, 2026-11-27). Drafted read-only at `main` 2793ce7d, its citations moved to
+`main` 16656f18 (2026-12-07) on the branch `wip/behaviour-ch06-08`; every claim cites the file and line it was read
+from. What the walk does is checked by it; the claims on code changed since the draft (fasting, the first day's ration,
+the estimate's credit, a Closed site, the backdating window) were read again; the rest is the draft's reading, cited.
 The end-to-end walk of this chapter is `FeedingStory.chapter_06` in `farm/tests/story_ch06_08.py`, run by
 `farm/tests/test_e2e_ch06_08.py` after chapters 0-5; what it needs fish for is walked in chapter 8.
 
@@ -48,47 +50,47 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
     farm/forms/feeding_protocol.py:85-90 keeps the stored one when the form does not send it).
 - **The feeding table** (farm/forms/feeding_protocol.py:93-215; farm/feeding/protocols.py:46-86):
   - temperature columns are typed as "4 8 12 16" (a decimal comma or point). There are 2 to 12 of them
-    (MAX_COLUMNS, :21), each once, at most one decimal, within the temperature parameter's range (:100-122). Two
+    (MAX_COLUMNS, farm/feeding/protocols.py:21), each once, at most one decimal, within the temperature parameter's range (farm/feeding/protocols.py:100-122). Two
     columns are the minimum: the SFR is read between them, never outside;
   - a band runs from its lower weight up to, not including, its upper weight; only the last band may lack an upper
-    weight; the bands meet without gaps, and at least one is needed (:197-210). The database refuses an overlap
+    weight; the bands meet without gaps, and at least one is needed (farm/feeding/protocols.py:197-210). The database refuses an overlap
     (exclusion constraint) and two bands starting at one weight (farm/models/feeding_protocol.py:203-208);
-  - each band has its feed (a feed named by a live protocol cannot be deleted, :170), meals a day 1–48, and optionally
-    its own FCR, uneaten share and mortality (empty: the protocol's) (:154-179);
+  - each band has its feed (a feed named by a live protocol cannot be deleted, farm/models/feeding_protocol.py:170), meals a day 1–48, and optionally
+    its own FCR, uneaten share and mortality (empty: the protocol's) (farm/models/feeding_protocol.py:154-179);
   - every band has an SFR in every column, 0–15 % a day (0 is "do not feed at this temperature")
     (farm/feeding/protocols.py:46-50; farm/models/feeding_protocol.py:41-43, 216-239);
   - saving replaces the stored bands and cells in one transaction, under the protocol's lock and version. It is
     refused when the protocol is assigned or was changed meanwhile, and an active protocol cannot lose its table
     (farm/feeding/protocols.py:61-86).
 - **Duplicate** writes a draft named "… (copy)", "… (copy 2)" …, with the general fields and the whole table
-  (farm/feeding/protocols.py:89-119). It needs the add right (:100-101; farm/resources/feeding_protocol.py:69-71).
+  (farm/feeding/protocols.py:89-119). It needs the add right (farm/feeding/protocols.py:100-101; farm/resources/feeding_protocol.py:69-71).
 - **Delete** follows core.crud. A protocol that rows name is protected (`ProtocolAssignment.protocol` PROTECT,
   farm/models/feeding_protocol.py:269-270).
 
 ### Assignments (protocols and temperature profiles alike)
 - **One rule, written once** for both tables (farm/models/assignment.py:1-13). A row targets a unit, a whole batch or
-  a batch in one unit (:142-152). The database keeps one live row in force per unit, per batch and per batch in a unit
-  on any day (three exclusion constraints, :89-111), and a row must name a unit or a batch, its last day on or after
-  its first (:93-97).
+  a batch in one unit (farm/models/assignment.py:142-152). The database keeps one live row in force per unit, per batch and per batch in a unit
+  on any day (three exclusion constraints, farm/models/assignment.py:89-111), and a row must name a unit or a batch, its last day on or after
+  its first (farm/models/assignment.py:93-97).
 - **The most specific row wins**: the batch in this unit, else the unit's row, else the whole batch's
   (farm/feeding/resolve.py:29-44). A unit's row for another species is read past and kept, so the page can say why
-  (:39-40; farm/feeding/ration.py:357-364). A whole-batch row follows the batch through transfers and splits; after a
+  (farm/feeding/resolve.py:39-40; farm/feeding/ration.py:357-364). A whole-batch row follows the batch through transfers and splits; after a
   grading each part resolves its own row (farm/feeding/resolve.py:6-9).
 - **On create** (farm/forms/assignment.py:74-145; farm/feeding/assignments.py:40-58):
-  - only an active table is offered (:93-96) and accepted (farm/models/assignment.py:175-181);
-  - a batch must be of the table's species ("%(batch)s is %(species)s; the protocol is for …", :182-184). **A unit-only
+  - only an active table is offered (farm/feeding/assignments.py:93-96) and accepted (farm/models/assignment.py:175-181);
+  - a batch must be of the table's species ("%(batch)s is %(species)s; the protocol is for …", farm/models/assignment.py:182-184). **A unit-only
     row is not checked against the species of the fish in it** (6-G2);
   - the batches offered are those with fish now (farm/forms/assignment.py:40-44);
-  - the first day may be at most the correction window back (31 days by default) (:47-52). On create this is read on
+  - the first day may be at most the correction window back (31 days by default) (farm/forms/assignment.py:47-52). On create this is read on
     the company's clock, not each unit's (6-G4);
   - units the chosen batch has not been in yet are accepted, with a notice after saving ("… has not been in TT-03 yet:
-    the row applies once it is.") (:132-145);
+    the row applies once it is.") (farm/forms/assignment.py:132-145);
   - the rows are written together, each logged, after the table is locked and asked again whether it is still active
     ("… is no longer active: it was changed meanwhile.") (farm/feeding/assignments.py:76-93). The right is asked by the
-    write itself (`access.require`, :67-73).
+    write itself (`access.require`, farm/feeding/assignments.py:67-73).
 - **On edit**, the unit and the batch are fixed (farm/forms/assignment.py:154). Before its first day everything else may
   change. From its first day only the last day and the notes change, and the last day is yesterday at the earliest
-  ("The days before yesterday keep their protocol …") (:172-183; farm/models/feeding_protocol.py:264-267). A started row
+  ("The days before yesterday keep their protocol …") (farm/forms/assignment.py:172-183; farm/models/feeding_protocol.py:264-267). A started row
   cannot be deleted (`delete_blockers`, farm/models/assignment.py:162-166).
 - **Ending a row from code** (an experiment): shortened only, never before its first day, yesterday at the earliest once
   started; logged as an edit with before and after (farm/feeding/assignments.py:96-118).
@@ -103,7 +105,7 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
   and so are the points (the Points list is shown only while unassigned) (farm/models/temperature_profile.py:33-70;
   farm/resources/temperature_profile.py:48-50).
 - **Points**: at most 30 (MAX_POINTS, farm/models/temperature_profile.py:30), one per weight (a unique constraint),
-  weight 0–max and temperature within the parameter's range (:95-100). An active profile keeps at least one point
+  weight 0–max and temperature within the parameter's range (farm/models/temperature_profile.py:95-100). An active profile keeps at least one point
   (farm/resources/temperature_profile.py:57-63).
 - **What reads it** (farm/feeding/ration.py:480-526):
   - the plan ahead, at the fish's projected weight;
@@ -134,13 +136,15 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
 - **Degree-days**: the daily means of the full days after the feeding day up to the day before the handling, the walk
   chapter 9 and the withdrawal share (farm/handling/fasting.py:17-22).
 - **When feeding must stop** for a planned harvest or transport on day D (`start_of_fast`, the one function the board,
-  the plans and the earliest harvest date ask) is the later of two starts: D's start less the rule's real hours, and the
-  degree-days' day walked back (farm/handling/fasting.py:24-36, 288-305). **The day it starts on, when it starts inside
-  it, is fed until then** (the owner's decision of 2026-12-06): its ration is the share of the day before the start in
-  real hours, and a feeding of that day needs its time; every later day to D is a fasting day in full, for the whole
-  unit (farm/handling/fasting.py:30-34, 342-363). Feed given during a fast is credited as it would be without it
-  (core-fixes-2). Walked in chapter 8: a transport planned on 10.12 under the 36 h rule starts its fast at 08.12 12:00,
-  and on 08.12 the board says "Feed until 12:00" with half the day's ration.
+  the plans and the earliest harvest date ask) is the earlier moment of two starts, so both are reached (the code's
+  docstrings say "the later", counted back from D): D's start less the rule's real hours, and the degree-days' day
+  walked back (farm/handling/fasting.py:24-36, 288-305). **The day it starts on, when it starts inside it, is fed
+  until then** (the owner's decision of 2026-12-06): its ration is the share of the day before the start in real
+  hours, and a feeding of that day needs its time; every later day to D is a fasting day in full, for the whole unit
+  (farm/handling/fasting.py:30-34, 342-363). Feed given during a fast is credited as it would be without it
+  (core-fixes-2; farm/feeding/ration.py:527-528; farm/feeding/projection.py:267-273, 281). Walked in chapter 8: a
+  transport planned on 10.12 under the 36 h rule starts its fast at 08.12 12:00, and on 08.12 the board says "Feed
+  until 12:00" with half the day's ration.
 - Too short a fast never blocks: the stock operation stores an acknowledgement and logs it as critical (chapter 7;
   farm/models/handling.py:53-55).
 
@@ -174,7 +178,7 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
   (farm/feeding/protocols.py:28-43, 85).
 - **Duplicate**: logged as created, with its fields and its table (farm/feeding/protocols.py:117-118).
 - **Assignment rows**: each logged as created (protocol, unit, batch, first and last day, notes)
-  (farm/feeding/assignments.py:19-23, 61-64, 89-92); an edit or an end has before and after (:113-117).
+  (farm/feeding/assignments.py:19-23, 61-64, 89-92); an edit or an end has before and after (farm/feeding/assignments.py:113-117).
 - **Profiles**: points logged as a row list ("50 g 10 °C; 150 g 14 °C") (farm/feeding/profiles.py:22-25;
   farm/resources/temperature_profile.py:53-54); Duplicate as created.
 - **Handling rules**: the stored hours and degree-days, not the amount and unit typed
@@ -190,7 +194,7 @@ languages (the looks test of farm/tests/test_e2e_ch06_08.py). The rest below is 
 - **New look**:
   - the protocol and assignment lists draw from `list_rows` (farm/resources/feeding_protocol.py:43-44, 281-282);
   - the protocol form's Feeding table is a panel of the record-form island, with a draft refresh on the columns
-    (:76-80);
+    (farm/resources/feeding_protocol.py:76-80);
   - the profile list and its Points panel likewise (farm/resources/temperature_profile.py:122-160).
   - Since newlook-store-messages, the bands grid (7 + one column per temperature) is drawn as cards under 640 px
     (RowGrid, `table[data-cards]`). The walk should open it at 390 px in both looks.

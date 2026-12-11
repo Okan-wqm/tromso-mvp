@@ -146,9 +146,22 @@ class OneDayTests(SimpleTestCase):
                 found = [made_day(node) for node in ast.walk(ast.parse(code)) if made_day(node)]
                 self.assertEqual(found[:1], [what])
         for code in ("day_on(event.opened_at, zone)", "Q(valid_until__lte=Now())", "TruncDate('opened_at')",
-                     "cell_today(zone)", "sealing.today(site)"):
+                     "cell_today(zone)", "sealing.today(site)", '"""Read at the current_date, AT TIME ZONE."""'):
             with self.subTest(code):
-                self.assertEqual([made_day(node) for node in ast.walk(ast.parse(code)) if made_day(node)], [])
+                self.assertEqual(made_days(code), [])
+        # R3-L2 of REVIEW-3 of core-fixes-3: what the guard missed
+        missed = {
+            "from django.utils.timezone import now as clock\nday_on(clock(), zone)": 'day_on(now())',
+            "from django.db.models.functions import Now as database_now\n_cell_day(database_now())": '_cell_day(Now())',
+            "TruncDay(Now())": 'TruncDay(Now())',
+            "Trunc(Now(), 'day')": 'Trunc(Now())',
+            "ExtractDay(Now())": 'ExtractDay(Now())',
+            "RawSQL(\"SELECT (now() AT TIME ZONE 'UTC')::date\", [])": "'at time zone' in SQL",
+            "cursor.execute('SELECT statement_timestamp()')": "'statement_timestamp' in SQL",
+        }
+        for code, what in missed.items():
+            with self.subTest(code):
+                self.assertEqual([found for _where, found in made_days(code)][:1], [what])
 
 
 def cell_modules():
@@ -180,29 +193,46 @@ DAY_OWNERS = {
 }
 DAY_MAKERS = {'site_today', 'local_today', 'company_today', 'localdate'}
 NOW_CALLS = ('now', 'Now')
-DAY_OF = ('_cell_day', 'day_on', 'TruncDate', 'Cast')
-DATABASE_DAYS = ('current_date', 'localtimestamp', 'now()::date')
+DAY_OF = ('_cell_day', 'day_on', 'Cast')                 # and every Trunc* and Extract* (R3-L2 of REVIEW-3)
+DATABASE_DAYS = ('current_date', 'localtimestamp', 'now()::date', 'at time zone', 'statement_timestamp',
+                 'transaction_timestamp', 'current_timestamp')
 
 
 def own_days():
     """['file:function: what'] of the calls in the cells' modules that make a day of their own."""
-    import ast
     import pathlib
     root = pathlib.Path(__file__).resolve().parents[2]
     found = []
     for relative in cell_modules():
-        tree = ast.parse((root / relative).read_text(encoding='utf-8'))
+        for where, what in made_days((root / relative).read_text(encoding='utf-8')):
+            if (relative, where.split('.')[-1]) not in DAY_OWNERS:
+                found.append(f'{relative}:{where}: {what}')
+    return found
 
-        def walk(node, where):
-            for child in ast.iter_child_nodes(node):
-                inner = where
-                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                    inner = f'{where}.{child.name}' if where else child.name
-                what = made_day(child)
-                if what and (relative, (where or '<module>').split('.')[-1]) not in DAY_OWNERS:
-                    found.append(f'{relative}:{where or "<module>"}: {what}')
-                walk(child, inner)
-        walk(tree, '')
+
+def made_days(source):
+    """[(where, what)] of the days a module's source makes of its own: its calls and its strings of SQL, a `now` or a
+    `Now` imported under another name seen as what it is (R3-L2), prose (a docstring, a bare string) skipped."""
+    import ast
+    tree = ast.parse(source)
+    nows = {name: name for name in NOW_CALLS}             # the name it goes by -> now or Now
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            nows.update({alias.asname: alias.name for alias in node.names if alias.name in NOW_CALLS and alias.asname})
+    found = []
+
+    def walk(node, where):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.Expr) and isinstance(child.value, ast.Constant) and isinstance(child.value.value, str):
+                continue
+            inner = where
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                inner = f'{where}.{child.name}' if where else child.name
+            what = made_day(child, nows)
+            if what:
+                found.append((where or '<module>', what))
+            walk(child, inner)
+    walk(tree, '')
     return found
 
 
@@ -211,9 +241,10 @@ def _name(func):
     return func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else ''
 
 
-def made_day(node):
-    """What a call (or a string of SQL) makes a day of its own with, or ''."""
+def made_day(node, nows=None):
+    """What a call (or a string of SQL) makes a day of its own with, or ''. `nows`: {its name: now or Now}."""
     import ast
+    nows = nows or {name: name for name in NOW_CALLS}
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         lowered = node.value.lower()
         said = next((word for word in DATABASE_DAYS if word in lowered), '')
@@ -227,13 +258,16 @@ def made_day(node):
     if name == 'today' and isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) \
             and func.value.id in ('date', 'datetime'):
         return f'{func.value.id}.today'
-    now = next((_name(inner.func) for argument in node.args for inner in ast.walk(argument)
-                if isinstance(inner, ast.Call) and _name(inner.func) in NOW_CALLS), '') if name in DAY_OF else ''
+    of_day = name in DAY_OF or name.startswith(('Trunc', 'Extract'))
+    now = next((nows[_name(inner.func)] for argument in node.args for inner in ast.walk(argument)
+                if isinstance(inner, ast.Call) and _name(inner.func) in nows), '') if of_day else ''
     if now:
         return f'{name}({now}())'
     if name == 'date' and isinstance(func, ast.Attribute) and isinstance(func.value, ast.Call):
         inner_name = _name(func.value.func)
-        if inner_name in ('now', 'localtime'):
+        if inner_name in nows or inner_name == 'localtime':
+            inner_name = nows.get(inner_name, inner_name)
+
             return f'{inner_name}(...).date()'
         if inner_name == 'astimezone':
             return 'astimezone(...).date()'

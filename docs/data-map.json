@@ -12221,6 +12221,17 @@
           "on_form": [],
           "how": "system",
           "why": "not editable: set by the code"
+        },
+        {
+          "name": "legacy",
+          "field": "legacy",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code"
         }
       ],
       "constraints": [
@@ -12368,6 +12379,7 @@
         "farm/tests/test_protocols.py",
         "farm/tests/test_size_mix_review.py",
         "farm/tests/test_withdrawal_gate.py",
+        "inventory/tests/test_services.py",
         "reports/tests/test_compute.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_confidential.py",
@@ -33483,6 +33495,17 @@
         {
           "name": "time_given",
           "field": "time_given",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code"
+        },
+        {
+          "name": "legacy",
+          "field": "legacy",
           "type": "boolean",
           "null": false,
           "choices": [],

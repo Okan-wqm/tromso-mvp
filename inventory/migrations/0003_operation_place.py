@@ -4,11 +4,12 @@ said it; `entered`, the order of entry (a sequence), which orders two of one mom
 operation one is entered again in place of.
 
 The release never rewrites history (the coordinator's call on REVIEW-3): every existing operation, voided ones too, is
-placed so the fold reads the ledger exactly as main did (`order_existing`, held to main's reading by
+placed so the fold reads the ledger exactly as main did, and marked so (`legacy`, set once here) (`order_existing`, held to main's reading by
 inventory.tests.test_fold.OldLedgerTests on random ledgers): on its day, the moves before the counts, each in the order
 typed (created_at, then id), a second apart from the start of the day on its site's clock (its counted location's, or
 its first line's: the source of a transfer), the order of entry numbered the same way; never a time said. A feeding
-recorded before this migration is drawn before its day's counts, as main drew it (inventory.read._feeding). An entry
+written before farm 0062 is marked so there and drawn before its day's counts, as main drew it
+(inventory.read._feeding). Nothing compares a time with this migration's moment (a held or skewed clock would). An entry
 made since on a day with such a count is asked on which side of it it happened. Back, the columns and the sequence
 go."""
 from datetime import datetime, time, timedelta
@@ -51,9 +52,9 @@ def place_existing(apps, schema_editor):
     changed = []
     for operation in operations._base_manager.all():
         operation.ordered_at, operation.entered = placed[operation.pk]
-        operation.time_given = False
+        operation.time_given, operation.legacy = False, True
         changed.append(operation)
-    operations._base_manager.bulk_update(changed, ['ordered_at', 'entered', 'time_given'], batch_size=500)
+    operations._base_manager.bulk_update(changed, ['ordered_at', 'entered', 'time_given', 'legacy'], batch_size=500)
     with schema_editor.connection.cursor() as cursor:
         cursor.execute("SELECT setval('inventory_operations_entered_seq', %s, false)", [len(rows) + 1])
 
@@ -74,6 +75,12 @@ class Migration(migrations.Migration):
             model_name='inventoryoperation',
             name='time_given',
             field=models.BooleanField(default=False, editable=False, verbose_name='Time given'),
+        ),
+        migrations.AddField(
+            model_name='inventoryoperation',
+            name='legacy',
+            field=models.BooleanField(default=False, editable=False,
+                                      verbose_name='Written before the store read a day in order'),
         ),
         migrations.RunSQL('CREATE SEQUENCE inventory_operations_entered_seq',
                           'DROP SEQUENCE IF EXISTS inventory_operations_entered_seq'),

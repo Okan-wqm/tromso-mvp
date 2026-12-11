@@ -20861,6 +20861,12 @@ msgstr "Skriv notatet først."
 msgid "Write-off"
 msgstr "Kassering"
 
+msgid "Written before feeding was drawn at its time"
+msgstr "Registrert før fôring ble trukket på sitt klokkeslett"
+
+msgid "Written before the store read a day in order"
+msgstr "Registrert før lageret leste en dag i rekkefølge"
+
 msgid "Year"
 msgstr "År"
 

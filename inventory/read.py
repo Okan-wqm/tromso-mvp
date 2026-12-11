@@ -37,13 +37,23 @@ def _op(operation):
               operation.location_id, operation.created_at)
 
 
-def _counts(also=None, entered_before=None):
-    """The live counts, and the operation `also` (a void's, voided meanwhile) when it is one; with `entered_before`,
-    those entered before that moment only."""
+LEGACY = 'legacy'     # `written`: the rows the migrations marked written before (inventory 0003, farm 0062)
+
+
+def _written(rows, written, prefix=''):
+    """`rows` written before: all (None), those the migrations marked (LEGACY), or those entered before a moment."""
+    if written is None:
+        return rows
+    if written == LEGACY:
+        return rows.filter(**{f'{prefix}legacy': True})
+    return rows.filter(**{f'{prefix}created_at__lt': written})
+
+
+def _counts(also=None, written=None):
+    """The live counts, and the operation `also` (a void's, voided meanwhile) when it is one; `written`: see
+    `_written`."""
     live = Q(is_deleted=False) | Q(pk=also) if also is not None else Q(is_deleted=False)
-    rows = InventoryOperation.all_objects.filter(live, kind=OperationKind.COUNT)
-    if entered_before is not None:
-        rows = rows.filter(created_at__lt=entered_before)
+    rows = _written(InventoryOperation.all_objects.filter(live, kind=OperationKind.COUNT), written)
     return [_op(op) for op in rows]
 
 
@@ -52,15 +62,14 @@ def _places():
             for pk, site_id, code in StorageLocation.all_objects.values_list('pk', 'site_id', 'code')}
 
 
-def _lines(items=None, exclude_op=None, also=None, entered_before=None):
-    """{item id: [fold.Line]} of the live operations (and of `also`, a void's, voided meanwhile; with `entered_before`,
-    of those entered before that moment only)."""
+def _lines(items=None, exclude_op=None, also=None, written=None):
+    """{item id: [fold.Line]} of the live operations (and of `also`, a void's, voided meanwhile; `written`: see
+    `_written`)."""
     live = Q(operation__is_deleted=False) | Q(operation=also) if also is not None else Q(operation__is_deleted=False)
     rows = InventoryLine.objects.filter(live).select_related('operation', 'lot')
     if items is not None:
         rows = rows.filter(lot__item__in=items)
-    if entered_before is not None:
-        rows = rows.filter(operation__created_at__lt=entered_before)
+    rows = _written(rows, written, 'operation__')
     if exclude_op is not None:
         rows = rows.exclude(operation=exclude_op)
     found = defaultdict(list)
@@ -90,49 +99,39 @@ def feeding_days(*, feed_ids=None, site=None, item=None, first=None, last=None):
 
 
 @sealing.reads_as_system('the store')    # feed drawn from the store is a stock figure: every feeding counts (review F5)
-def _feeding(feed_ids, entered_before=None):
+def _feeding(feed_ids, written=None):
     """{feed id: [(site id, day, (its time, when it was recorded), kg)]} of the live feeding records, by the site of the
     unit's department, each at the time it happened on its site's clock (fold.occurred: its time, else the minute it was
     recorded on its own day, else the start of its day; R3-H2 of REVIEW-3 of core-fixes-3, the coordinator's call: the
     truth is the time it happened, for feeding too), a record of several meals at its last meal's (its time is "the time
-    of the feeding, or of its last meal"); one recorded before inventory 0003, before its day's counts (no time: None).
-    `entered_before`: those recorded before that moment only."""
-    rows = FeedingRecord.objects.filter(unit__production_department__site__isnull=False, feed_id__in=feed_ids)
-    if entered_before is not None:
-        rows = rows.filter(created_at__lt=entered_before)
+    of the feeding, or of its last meal"); one farm 0062 marked written before it (`legacy`), before its day's counts as
+    main drew it (no time: None). `written`: see `_written`."""
+    rows = _written(FeedingRecord.objects.filter(unit__production_department__site__isnull=False,
+                                                 feed_id__in=feed_ids), written)
     zones = {site.pk: zone_of(site) for site in Site.all_objects.all()}
-    old = changed_at()
     found = defaultdict(list)
-    for row in (rows.order_by().values('feed_id', SITE, 'date', 'time', 'created_at', 'placed_by')
+    for row in (rows.order_by().values('feed_id', SITE, 'date', 'time', 'created_at', 'placed_by', 'legacy')
                 .annotate(kg=feeding_read.given())):
         if row['kg']:
             recorded = row['placed_by'] or row['created_at']       # entered again: the voided record's place
-            if old is not None and recorded < old:
-                at = None              # recorded before inventory 0003: before its day's counts, as main drew it
+            if row['legacy']:
+                at = None              # written before farm 0062: before its day's counts, as main drew it
             else:
                 at = (occurred(row['date'], row['time'], recorded, zones[row[SITE]])[0], recorded)
             found[row['feed_id']].append((row[SITE], row['date'], at, row['kg']))
     return found
 
 
-def changed_at():
-    """When the store began to read a day in the order things happened: the moment inventory 0003 was applied here.
-    What was recorded before it is read as main read it (the coordinator's call on REVIEW-3: the release never rewrites
-    history)."""
-    from django.db.migrations.recorder import MigrationRecorder
-    return MigrationRecorder.Migration.objects.filter(app='inventory', name='0003_operation_place').values_list(
-        'applied', flat=True).first()
 
-
-def folds(items=None, entered_before=None, legacy=False, also_counts=()):
-    """{item id: fold.Folded} of these items (InventoryItem rows; None: every item). `entered_before`: the operations
-    entered before that moment only, and `legacy`: read as before 5-G3 (`integrity.reading_changes`); `also_counts`:
-    counts not written, folded with the others (`book_at`)."""
+def folds(items=None, written=None, legacy=False, also_counts=()):
+    """{item id: fold.Folded} of these items (InventoryItem rows; None: every item). `written`: the operations and the
+    feeding written before (`_written`: the migrations' mark, or a moment), and `legacy`: read as before 5-G3
+    (`integrity.reading_changes`); `also_counts`: counts not written, folded with the others (`book_at`)."""
     items = list(InventoryItem.all_objects.all() if items is None else items)
-    lines = _lines(items, entered_before=entered_before)
-    counts = _counts(entered_before=entered_before) + list(also_counts)
+    lines = _lines(items, written=written)
+    counts = _counts(written=written) + list(also_counts)
     places = _places()
-    feeding = _feeding([item.feed_id for item in items if item.feed_id], entered_before)
+    feeding = _feeding([item.feed_id for item in items if item.feed_id], written)
     lots = defaultdict(dict)
     for lot in InventoryLot.all_objects.filter(item__in=items):
         lots[lot.item_id][lot.pk] = Lot(lot.pk, lot.number, lot.expiry_date)

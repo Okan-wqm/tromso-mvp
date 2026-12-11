@@ -3210,7 +3210,8 @@ found the true 950 read +50, and the afternoon's 50 kg stayed in the book):
 - the release never rewrites history (the coordinator's call on REVIEW-3): inventory 0003 places every existing
   operation so the fold reads the ledger exactly as main did (`order_existing`: on its day, the moves, then the
   counts, each in the order typed, a second apart from the start of its day, the order of entry the same; its time
-  not given), and a feeding recorded before it is drawn before its day's counts, as main drew it. Held by
+  not given; marked `legacy` once there), and a feeding written before farm 0062 (marked `legacy` there) is drawn
+  before its day's counts, as main drew it; nothing compares a time with a migration's moment. Held by
   `inventory.tests.test_fold.OldLedgerTests` on 3000 random ledgers with feeding, and by `check_inventory`, which
   names a row placed otherwise (`integrity.placement_changes`) and compares the readings: for old rows it lists
   nothing.

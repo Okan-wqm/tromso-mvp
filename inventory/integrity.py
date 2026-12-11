@@ -88,12 +88,12 @@ def problems():
     return found
 
 
-changed_at = read.changed_at
 
 
 def placement_changes(as_of=None):
     """['Issue · WH-1 · GR-4 L1 · 2026-12-09: now after the count of WH-1 at 00:00 (time not given); before 5-G3 it was
-    read before it.']: every operation entered before the change (`changed_at`, or `as_of`) whose side of a count of its
+    read before it.']: every operation written before the change (the migration's mark, or entered before `as_of`)
+    whose side of a count of its
     day at one of its locations is not the side main read it on (main: a day's moves, then its counts, each in the order
     entered), and every two counts of one location and day read in the other order (R3-M1 of REVIEW-3 of core-fixes-3:
     inventory 0003 places a row typed on a later day than its own at the start of that day, a row typed on its day at
@@ -101,10 +101,7 @@ def placement_changes(as_of=None):
     from django.utils import timezone
 
     from .services import label
-    cutoff = as_of or changed_at()
-    if cutoff is None:
-        return []
-    rows = InventoryOperation.objects.filter(created_at__lt=cutoff)
+    rows = InventoryOperation.objects.filter(**({'created_at__lt': as_of} if as_of else {'legacy': True}))
     counts = defaultdict(list)          # (day, location) -> its counts, in the order entered
     for count in rows.filter(kind=OperationKind.COUNT).select_related('location__site').order_by('entered'):
         counts[(count.date, count.location_id)].append(count)
@@ -139,14 +136,13 @@ def reading_changes(as_of=None):
     them, the counts' variances, the feeding beyond the book) reads otherwise than before 5-G3 (inventory/fold.py
     `legacy`: a day's moves, then its counts), where an entry dated a count's day was typed after it (M2 of REVIEW-1,
     H2-4 of REVIEW-2 of core-fixes-3): each location's balance at its site's today, each count's variance, each site's
-    feeding beyond the book. Read over the operations entered before the change (`changed_at`, or `as_of`), so a
+    feeding beyond the book. Read over the operations and the feeding written before the change (the migrations' mark,
+    or entered before `as_of`), so a
     correct entry made since, its time said, is never listed. Not a broken rule: each is read by a person before
     go-live (docs/ops/GO-LIVE-CHECKLIST.md) and corrected on the side of its count where it is wrong."""
-    cutoff = as_of or changed_at()
-    if cutoff is None:
-        return []
+    written = as_of or read.LEGACY
     items = list(InventoryItem.all_objects.select_related('feed'))
-    now, before = read.folds(items, entered_before=cutoff), read.folds(items, entered_before=cutoff, legacy=True)
+    now, before = read.folds(items, written=written), read.folds(items, written=written, legacy=True)
     places = StorageLocation.all_objects.select_related('site').in_bulk()
     lots = InventoryLot.all_objects.in_bulk()
     sites = read.sites()

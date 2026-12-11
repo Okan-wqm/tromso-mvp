@@ -84,6 +84,9 @@ class FeedingRecord(AuditedModel):
     replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='replaced_by',
                                     editable=False, verbose_name=_('Entered again in place of'))
     placed_by = models.DateTimeField(_('Placed as recorded at'), null=True, blank=True, editable=False)
+    # Written before the store's book drew a feeding at its time: set once, by farm 0062, on every record it found; the
+    # store draws such a record before its day's counts, as main did (inventory.read._feeding).
+    legacy = models.BooleanField(_('Written before feeding was drawn at its time'), default=False, editable=False)
 
     class Meta:
         db_table = 'feeding_records'

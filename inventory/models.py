@@ -320,6 +320,9 @@ class InventoryOperation(AuditedModel):
     # Whether a person said that time (R3-M1 of REVIEW-3): the time question, the count dialog and the ledger say "time
     # not given" for a time the rule placed.
     time_given = models.BooleanField(_('Time given'), default=False, editable=False)
+    # Written before the store read a day in the order things happened: set once, by inventory 0003, on every operation
+    # it found (its place is main's); check_inventory compares these with main's reading.
+    legacy = models.BooleanField(_('Written before the store read a day in order'), default=False, editable=False)
     # The order of entry: a database sequence, so two operations of one minute are read in the order they were entered
     # whatever the code's clock says (a held test clock gives them one created_at, and an id is random).
     entered = models.BigIntegerField(_('Order of entry'), db_default=ENTERED, editable=False)

@@ -1311,7 +1311,7 @@ Feed given to one unit on one day: the farm's feeding record.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › feeding_records
 - **forms**: `FeedingForm`
 - **constraints**: chk_feeding_records_amount (check); chk_feeding_records_target (check); chk_feeding_records_meals (check); chk_feeding_records_void_reason (check)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_workspaces.py` and 19 more
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_workspaces.py` and 20 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1337,6 +1337,7 @@ Feed given to one unit on one day: the farm's feeding record.
 | void_reason | varchar(500) |  |  | system: the reason typed in the void dialog |
 | replaces_id | uuid | yes | feeding_records (PROTECT) | system: not editable: set by the code |
 | placed_by | timestamp with time zone | yes |  | system: not editable: set by the code |
+| legacy | boolean |  |  | system: not editable: set by the code |
 
 <a id="farmfeed"></a>
 ### farm.Feed (`feeds`)
@@ -3161,6 +3162,7 @@ One thing a person did in the store, the unit of void and of the activity log: a
 | void_reason | varchar(500) |  |  | VoidForm.reason |
 | ordered_at | timestamp with time zone |  |  | system: not editable: set by the code |
 | time_given | boolean |  |  | system: not editable: set by the code |
+| legacy | boolean |  |  | system: not editable: set by the code |
 | entered | bigint |  |  | system: not editable: set by the code |
 | replaces_id | uuid | yes | inventory_operations (PROTECT) | system: not editable: set by the code |
 

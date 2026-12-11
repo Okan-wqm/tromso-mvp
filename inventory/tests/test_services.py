@@ -520,10 +520,11 @@ class OldReadingTests(StoreTestCase):
     only for a shortfall it makes or deepens."""
 
     def changed_later(self):
-        """The release of inventory 0003 after this test's entries, as on a farm whose ledger was written before it."""
-        from django.db.migrations.recorder import MigrationRecorder
-        MigrationRecorder.Migration.objects.filter(app='inventory', name='0003_operation_place').update(
-            applied=timezone.now() + timedelta(hours=1))
+        """This test's entries as a farm's ledger written before the release: marked so by the migrations (their places
+        kept, so the new reading is the one these entries were given)."""
+        from farm.models import FeedingRecord
+        InventoryOperation.all_objects.update(legacy=True)
+        FeedingRecord.all_objects.update(legacy=True)
 
     def test_check_inventory_compares_the_whole_book_feeding_and_variances_included(self):
         # H2-4 (REVIEW-2 of core-fixes-3): WH-1 counted 500, then 400 moved out typed after the count, 300 kg fed on
@@ -766,6 +767,21 @@ class FeedingAtItsTimeTests(StoreTestCase):
             self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
                              ([(lot, D(950), D(950), D(0))], 950))
 
+    def test_a_feeding_recorded_under_a_held_past_clock_is_not_old(self):
+        # the coordinator after REVIEW-3: what is old is marked by the migrations, never judged by comparing a moment
+        # with the migration's (a held or skewed clock would)
+        from datetime import date
+        from unittest import mock
+
+        from core.testing import CLOCK
+        from farm.models import FeedingRecord
+        held = datetime(2020, 1, 6, 12, 0, tzinfo=zone_of(self.bergen))
+        with mock.patch(CLOCK, return_value=held):
+            record = FeedingRecord.objects.create(unit=self.unit, date=date(2020, 1, 6), feed=self.feed,
+                                                  amount_kg=D(10), created_by=self.user, updated_by=self.user)
+        self.assertEqual(read._feeding([self.feed.pk])[self.feed.pk],
+                         [(self.bergen.pk, date(2020, 1, 6), (held, record.created_at), D(10))])
+
     def test_a_back_dated_feeding_with_no_time_is_at_the_start_of_its_day(self):
         self.receive('1000', days_ago=5, location=self.silo)
         lot = self.lot()
@@ -789,13 +805,10 @@ class TransitionTests(StoreTestCase):
         from types import SimpleNamespace
 
         from django.db import connection
-        from django.db.migrations.recorder import MigrationRecorder
         for operation, day, at in operations_typed:
             InventoryOperation.all_objects.filter(pk=operation.pk).update(
                 created_at=datetime.combine(day, at, tzinfo=zone_of(self.bergen)))
         MIGRATION.place_existing(django_apps, SimpleNamespace(connection=connection))
-        MigrationRecorder.Migration.objects.filter(app='inventory', name='0003_operation_place').update(
-            applied=timezone.now())
 
     def test_an_old_count_typed_the_next_morning_reads_as_main_read_it(self):
         # an issue of day 2 typed that day at 10:00, the count of day 2 typed on day 1 at 09:00: main read the count
@@ -810,7 +823,8 @@ class TransitionTests(StoreTestCase):
         self.assertEqual((self.on_hand(self.store), read.count_variances(counted)),
                          (400, [(lot, D(400), D(400), D(0))]))
         self.assertEqual((integrity.placement_changes(), integrity.reading_changes()), ([], []))
-        self.assertFalse(InventoryOperation.objects.get(pk=counted.pk).time_given)
+        self.assertEqual((InventoryOperation.objects.get(pk=counted.pk).time_given,
+                          InventoryOperation.objects.get(pk=counted.pk).legacy), (False, True))
 
     def test_an_issue_on_the_day_of_an_old_count_is_asked_its_side_and_the_answer_places_it(self):
         # L1: the count of day 2 typed on day 1 at 09:00 (it found 500); an issue of day 2 entered after the release

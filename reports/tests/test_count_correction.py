@@ -1,0 +1,56 @@
+"""A count correction in the monthly biomass report to Fiskeridirektoratet (REVIEW-06-08 M3): its lines go to the loss
+cause "counting error" (reports/compute/biomass.py, ADJUSTMENT_CAUSE), never to the dead fish or the escapes, in both
+directions: fish found missing are a counting error of so many fish and kilos, fish found above the book one of minus
+so many. A count correction starts no escape notice (reports/due.py reads the escape records; it has none).
+
+M-01 on the sea site: 1,000 salmon of 500 g stocked on 1 October; on 10 October a recount finds 20 fewer, on 15 October
+another finds 5 more."""
+from decimal import Decimal
+
+from farm.models import Batch
+from farm.stock import services
+
+from .. import compute
+from ..models import Report
+from .helpers import OCTOBER, ReportTestCase, day
+
+
+class CountCorrectionInTheBiomassReportTests(ReportTestCase):
+    def setUp(self):
+        super().setUp()
+        self.batch = self.stock(self.m1, 1000, '500', day(10, 1))
+        Batch.all_objects.update(year_class=2026)
+
+    def correct(self, delta, on):
+        return services.record_count_correction(self.user, unit=self.m1, batch=self.batch, day=on, count_delta=delta,
+                                                reason='Counted at the vaccination')
+
+    def row(self):
+        result = compute.compute(self.report(Report.Kind.BIOMASS, OCTOBER, site=self.sea))
+        self.assertEqual(result.problems, [])
+        row, = result.content['units'].values()
+        return row
+
+    def test_fewer_fish_found_are_a_counting_error(self):
+        self.correct(-20, day(10, 10))
+        row = self.row()
+        self.assertEqual(row['losses'], [{'species': 'SAL', 'cause': 'counting_error', 'fish': 20, 'kg': '10.0'}])
+        self.assertEqual([item['fish'] for item in row['stock']], [980])
+        self.assertReportsAddUp()
+
+    def test_more_fish_found_are_a_counting_error_of_minus_so_many(self):
+        self.correct(5, day(10, 15))
+        row = self.row()
+        self.assertEqual(row['losses'], [{'species': 'SAL', 'cause': 'counting_error', 'fish': -5, 'kg': '-2.5'}])
+        self.assertEqual([item['fish'] for item in row['stock']], [1005])
+        self.assertReportsAddUp()
+
+    def test_both_directions_in_one_month_and_no_dead_fish_or_escape(self):
+        self.correct(-20, day(10, 10))
+        self.correct(5, day(10, 15))
+        row = self.row()
+        self.assertEqual(row['losses'], [{'species': 'SAL', 'cause': 'counting_error', 'fish': 20, 'kg': '10.0'},
+                                         {'species': 'SAL', 'cause': 'counting_error', 'fish': -5, 'kg': '-2.5'}])
+        self.assertFalse([loss for loss in row['losses'] if loss['cause'] in ('dead', 'escape')])
+        self.assertEqual([item['fish'] for item in row['stock']], [985])
+        self.assertEqual(Decimal(row['stock'][0]['biomass_kg']), Decimal('492.5'))

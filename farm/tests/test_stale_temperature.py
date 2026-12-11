@@ -1,0 +1,91 @@
+"""A measured temperature too old for the ration gives way to the temperature profile in force (REVIEW-06-08 L8; owner
+amendment A11 of 2026-11-08 narrowed). Before, the newest measured temperature gave the ration however old it was, said
+only as "(N days old)", and a profile assigned to the unit sat unused: a probe dead since the summer fed the winter's
+rations at the summer's temperature.
+
+The rule (farm/feeding/ration.py, Policy.basis): a measured temperature older than the platform owner's limit
+(PlatformSettings.ration_temperature_max_age_hours, Company › Administration › Platform settings; 48 h until the owner
+sets another) is read past when a temperature profile with points is in force for the fish: the ration is the
+profile's, and every page that says the ration's temperature says the profile and that the measured one is too old.
+Without a profile the old measured temperature stays (A11: never a stand-in, which would let feed above the ration grow
+the fish). The Water column keeps showing what was measured, stale.
+
+The fish (farm/tests/test_production_plan.py, PlanTestCase): 10,000 salmon in T-01 on a site that reads UTC, one band at
+10 and 12 °C, the water measured at 10 °C; the profile Hall A gives 12 °C at every weight."""
+from datetime import UTC, timedelta
+from decimal import Decimal
+
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import PlatformSettings
+from core.testing import platform_settings_data
+
+from ..feeding import read as feeding_read
+from ..feeding.ration import PlannedTemperature
+from ..models import WaterMeasurement
+from .test_production_plan import PlanTestCase
+
+D = Decimal
+
+
+class StaleTemperatureTests(PlanTestCase):
+    def setUp(self):
+        super().setUp()
+        self.profile = self.profile_through_its_pages('Hall A', [('0', '12'), ('1000', '12')])
+
+    def measured(self, hours):
+        """T-01's one measurement, taken `hours` ago."""
+        at = timezone.now() - timedelta(hours=hours)
+        WaterMeasurement.objects.update(measured_at=at)
+        return at
+
+    def basis(self):
+        day = feeding_read.project([self.t1.pk], [(self.t1.pk, self.today)]).days[(self.t1.pk, self.today)]
+        return day.production[0].end
+
+    def test_the_limit_is_the_platform_owners_and_48_hours_until_they_set_another(self):
+        self.assertEqual(PlatformSettings.get().ration_temperature_max_age_hours, 48)
+
+    def test_within_the_limit_the_measured_temperature_gives_the_ration(self):
+        self.assign_profile(self.profile, unit=self.t1)
+        self.measured(47)
+        basis = self.basis()
+        self.assertEqual((basis.temperature.value_c, basis.temperature_said), (D('10'), 'at 10.0 °C, measured'))
+        self.assertFalse(basis.temperature.fresh)          # stale for the water (24 h), still the ration's
+
+    def test_past_the_limit_the_profile_gives_the_ration_and_the_pages_say_why(self):
+        self.assign_profile(self.profile, unit=self.t1)
+        at = self.measured(49)
+        basis = self.basis()
+        self.assertIsInstance(basis.temperature, PlannedTemperature)
+        said = (f'at 12.0 °C, temperature profile Hall A; the measured 10.0 °C of {at.astimezone(UTC):%d.%m.%Y %H:%M} '
+                f'is older than 48 h')
+        self.assertEqual((basis.temperature.value_c, basis.temperature_said), (D('12'), said))
+        self.assertTrue(basis.caps_growth)                 # a profile's ration caps growth (Q4)
+        # the Water column still shows what was measured, stale
+        self.assertEqual(basis.measured_temperature.value_c, D('10'))
+        board = self.client.get(reverse('farm:meal_board'))
+        row = next(row for row in board.context['rows'] if row['unit'] == self.t1)
+        self.assertEqual(row['temperature'].value_c, D('10'))
+        self.assertContains(board, said)
+        drawer = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk, 'ui': 'classic'})
+        self.assertContains(drawer, said)
+
+    def test_without_a_profile_the_old_measured_temperature_stays(self):
+        self.measured(24 * 30)
+        basis = self.basis()
+        self.assertEqual((basis.temperature.value_c, basis.temperature_said, basis.stand_in_note),
+                         (D('10'), 'at 10.0 °C, measured', ''))
+
+    def test_the_platform_owner_sets_the_limit_on_the_settings_page(self):
+        self.assign_profile(self.profile, unit=self.t1)
+        self.measured(25)
+        self.assertEqual(self.basis().temperature.value_c, D('10'))
+        saved = self.client.post(reverse('core:platformsettings_edit', args=[PlatformSettings.get().pk]),
+                                 platform_settings_data(ration_temperature_max_age_hours='24'))
+        self.assertEqual(saved.status_code, 302)
+        self.assertEqual(self.basis().temperature.value_c, D('12'))
+        refused = self.client.post(reverse('core:platformsettings_edit', args=[PlatformSettings.get().pk]),
+                                   platform_settings_data(ration_temperature_max_age_hours='0'))
+        self.assertIn('ration_temperature_max_age_hours', refused.context['form'].errors)

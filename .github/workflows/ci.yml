@@ -20,7 +20,8 @@
 #             the design-system gate (npm run check:ds), the npm licence gate (npm run check:licences), the browser
 #             build (tokens, icons, tsc, the islands with Vite, Tailwind) and the TypeScript tests (npm test: unit and
 #             browser tests, the islands' component gallery included)
-#   rust      sensors-ingest: rustfmt, clippy, the tests against the real schema and a broker, cargo deny, THIRD_PARTY
+#   rust      sensors-ingest: rustfmt, clippy, the tests against the real schema and a broker, cargo deny (yanks
+#             read from a freshly fetched crates.io index), THIRD_PARTY
 #   chemcore  chemcore/scripts/test.sh in the chemcore-tools stage of docker/testrunner.Dockerfile
 #   security  pip-audit, the Python licence gate, npm audit
 #   go-live-stack  by hand only, with the input `stack`: the production stack of deploy/compose.yml
@@ -636,10 +637,22 @@ jobs:
           REQUIRE_DB: "1"
         run: cargo test --locked --all-targets
 
-      - name: cargo deny (licences, bans, sources, advisories)
+      # cargo-deny reads yanks only from cargo's local copy of the crates.io index ("the local registry indices are
+      # checked for yanked crates"; its own fetch is `cargo fetch`), and the rust-cache restores that copy. On an
+      # unchanged lock cargo does not read those entries again, so main passed deny on crates yanked days before
+      # (README, CI and dependency updates). So the copy is removed and every crate of the lock fetched anew: an
+      # explicit fetch, whose failure fails the step (cargo-deny only logs a failed fetch of its own), and a crate
+      # whose entry is still missing fails too (`--deny index-failure`; a warning by default, which skips its yank).
+      - name: cargo deny (licences, bans, sources, advisories, yanks on a fresh index)
         run: |
           command -v cargo-deny >/dev/null || cargo install --locked cargo-deny@0.20.2
-          cargo deny --locked check
+          index="${CARGO_HOME:-$HOME/.cargo}/registry/index"
+          rm -rf "$index"
+          if [ -e "$index" ]; then echo "::error::$index is still there"; exit 1; fi
+          echo "removed cargo's cached index ($index); fetching every crate of Cargo.lock from crates.io"
+          cargo fetch --locked
+          echo "index entries fetched: $(find "$index" -type f -path '*/.cache/*' | wc -l)"
+          cargo deny --locked check --deny index-failure
       - name: THIRD_PARTY matches Cargo.lock
         run: |
           cargo metadata --format-version 1 --locked --filter-platform x86_64-unknown-linux-gnu > "$RUNNER_TEMP/meta.json"

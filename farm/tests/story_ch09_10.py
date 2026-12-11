@@ -3,7 +3,7 @@ chapters 0 to 8 (farm.tests.story_ch06_08.FeedingStory): the water the fish are 
 a void and its correction, the values judged against the fish's limits, how long a value counts, the temperature a
 ration is read at); then their health. Every step goes through the real pages; every number is worked out by hand beside
 it."""
-from datetime import datetime, timezone as dt_timezone
+from datetime import date, datetime, timezone as dt_timezone
 from decimal import Decimal
 
 from django.urls import reverse
@@ -149,3 +149,131 @@ class WaterHealthStory(FeedingStory):
         t.assertEqual(row['temperature'].warning, 'Based on the temperature from 09.12.2026 08:00 (2 days old)')
 
         f.update(middle=middle, first_sample=first)
+
+    # =====================================================================================================================
+    # Chapter 10: health: an event, a treatment and its withdrawal, medicated feed, a sea-lice count
+    # =====================================================================================================================
+    def chapter_10(self):
+        t, f = self.test, self.facts
+        admin, deputy, tank, tt03, salmosan = f['admin'], f['deputy'], f['tank'], f['tt03'], f['salmosan']
+        from core.models import AuditLog
+        from core.tests_e2e_story import flashed, form_on
+        from farm.models import Feed, FeedingRecord, HealthEvent, LiceCount, Medicine, Treatment
+        from farm.tests.helpers import rows_data
+        from farm.tests.test_feeds import feed_data
+        from farm.tests.test_health import event_data, medicine_data
+
+        # Still Friday 11.12, 07:00 UTC (08:00 in Oslo), after chapter 9.
+        # 10.1 A health event: lice seen on TT-01's fish. Dated tomorrow it is refused; today it is taken. Two people on
+        # its form: the deputy adds a recommendation; the owner's save from the form opened before is refused, nothing
+        # overwritten.
+        create = reverse('farm:healthevent_create')
+        event = event_data(f['north'], units=[str(tank.pk)], kind='observation', signs=['reduced_appetite'],
+                           findings='Test: lice seen on the fish')
+        refused = admin.post(create, {**event, 'date': '2026-12-12'})
+        t.assertEqual(refused.context['form'].errors['date'], ['The date cannot be in the future.'])
+        _saved(t, admin.post(create, {**event, 'date': '2026-12-11'}))
+        observed = HealthEvent.objects.get()
+        t.assertEqual((list(observed.units.all()), observed.signs), ([tank], ['reduced_appetite']))
+        edit = reverse('farm:healthevent_edit', args=[observed.pk])
+        opened = form_on(admin.get(edit), 'findings')
+        _saved(t, deputy.post(edit, {**form_on(deputy.get(edit), 'findings'), 'recommendations': 'Test: count them'}))
+        stale = admin.post(edit, {**opened, 'outcome': 'Test: none'}, follow=True)
+        t.assertIn('Someone else changed this health event while you were editing it. The form now shows their version; '
+                   'make your changes again.', flashed(stale))
+        observed.refresh_from_db()
+        t.assertEqual((observed.recommendations, observed.outcome), ('Test: count them', ''))
+
+        # 10.2 TT-01 is fed its next meal from the board at 08:00: 0.3973395 ÷ 4 = 0.099334875, 0.099 kg to the gram.
+        _response, row, _share = self.board(tank)
+        page = f['operator_browser'].get(row['record_url'])
+        _saved(t, f['operator_browser'].post(row['record_url'], _sent(page, 'amount_kg')))
+        t.assertEqual(FeedingRecord.objects.filter(unit=tank, date=date(2026, 12, 11)).get().amount_kg, D('0.099'))
+
+        # 10.3 A bath with the salmon's lice medicine (chapter 4: prescription only, 150 degree-days + 12.5 % = 169 for
+        # salmon) in TT-01 today, answering the event. Refused first: as medicated feed ("given as bath"). Then the fast
+        # before a treatment (24 hours, the seeded rule): fed this morning, no fast at all: asked, and taken once the box
+        # carries what was shown. Nobody is asked for the prescription (4-G2).
+        record = f"{reverse('farm:treatment_record')}?unit={tank.pk}"
+        page = admin.get(record)
+        bath = {**_sent(page, 'start_date'), 'units': [str(tank.pk)], 'method': 'bath', 'medicine': str(salmosan.pk),
+                'reason': 'sea_lice', 'bath_minutes': '30', 'health_event': str(observed.pk)}
+        t.assertEqual((bath['start_date'], bath['end_date']), ('2026-12-11', '2026-12-11'))
+        refused = admin.post(record, {**bath, 'method': 'in_feed'})
+        t.assertEqual(refused.context['form'].errors['method'], ['Test Salmosan is given as bath.'])
+        asked = admin.post(record, bath)
+        t.assertEqual(asked.status_code, 422)
+        t.assertEqual(asked.context['form'].errors['handling_ack'], ['Tick the box to go on despite these warnings.'])
+        warning = asked.context['form'].handling.messages()[0]
+        t.assertTrue(warning.startswith('Fed on the day of the handling itself'), warning)
+        _saved(t, admin.post(record, {**bath, 'handling_ack': asked.context['form'].handling.fingerprint}))
+        treatment = Treatment.objects.get()
+        t.assertEqual((treatment.medicine, treatment.prescribed_by, treatment.health_event), (salmosan, '', observed))
+        logged = self.entries('treatment', AuditLog.Action.CREATE, entity_id=str(treatment.pk)).get()
+        t.assertEqual(logged.severity, 'critical')
+        t.assertIn('Handling warnings acknowledged', logged.changes)
+
+        # 10.4 Its withdrawal, worked out on read. It holds the fish it reached: B-2026-001's lot in TT-01, not its fish
+        # in TT-02 and TT-03, which left before the course. 169 degree-days from 12.12, the day after its last day. No day
+        # ahead is measured, so each is projected at the mean of the batch's measured days: 09.12 alone, the lowest of
+        # its three units that day (TT-02's 10.5 °C: a batch in several units takes the coldest). 16 days give 168.0, the
+        # 17th 178.5 ≥ 169: reached on 28.12, so harvest from about 29.12.2026.
+        listed = admin.get(reverse('farm:treatments'))
+        (part,) = next(row for row in listed.context['rows'] if row['treatment'] == treatment)['batches']
+        t.assertEqual((part.batch, part.held, part.where), (f['batch'], True, ('TT-01',)))
+        t.assertEqual((part.withdrawal.until, part.withdrawal.approximate), (date(2026, 12, 29), True))
+
+        # 10.5 Medicated feed (8-G3). An antibacterial given in feed, withdrawal 10 days for every species, and a
+        # medicated feed. Saturday 12.12: TT-03 is fed 0.050 kg of it with no in-feed treatment recorded: taken, with a
+        # warning, and TT-03's fish are held with an end unknown.
+        self.travel(datetime(2026, 12, 12, 7, 0, tzinfo=UTC))
+        _saved(t, admin.post(reverse('farm:medicine_create'), medicine_data(
+            name='Test Florfenicol', kind='antibacterial', administration='in_feed', active_substance='florfenicol',
+            lice_report_code='')))
+        florfenicol = Medicine.objects.get(name='Test Florfenicol')
+        _saved(t, admin.post(reverse('farm:medicine_withdrawals', args=[florfenicol.pk]), rows_data('withdrawals', [
+            {'species': '', 'degree_days': '', 'days': '10', 'safety_margin_pct': '', 'note': ''}], record=florfenicol)))
+        _saved(t, admin.post(reverse('farm:feed_create'), feed_data(
+            name='Test Medicated 3 mm', code='tm-3', manufacturer=str(f['mill'].pk), feed_type='medicated')))
+        medicated = Feed.objects.get(code='TM-3')
+        fed = reverse('farm:feeding_record', args=[tt03.pk])
+        warned = admin.post(fed, {**_sent(admin.get(fed), 'amount_kg'), 'feed': str(medicated.pk), 'amount_kg': '0.050',
+                                  'meals': '1', 'time': '08:00'}, follow=True)
+        t.assertIn('No in-feed treatment covers this day: record it under Health › Treatments, or the fish’s withdrawal '
+                   'stays unknown.', flashed(warned))
+        t.assertTrue(FeedingRecord.objects.filter(unit=tt03, feed=medicated).exists())
+
+        # 10.6 The in-feed treatment that covers it, today in TT-03: its 10 days give an end, harvest from 12.12 + 10 + 1
+        # = 23.12.2026, earlier than "unknown": fish held today would be freed sooner, so the withdrawal guard asks first,
+        # and the treatment is taken once its box carries what was shown. No fast is asked: medicated feed is the
+        # feeding itself.
+        record = f"{reverse('farm:treatment_record')}?unit={tt03.pk}"
+        in_feed = {**_sent(admin.get(record), 'start_date'), 'units': [str(tt03.pk)], 'method': 'in_feed',
+                   'medicine': str(florfenicol.pk), 'reason': 'bacterial'}
+        asked = admin.post(record, in_feed)
+        t.assertEqual(asked.status_code, 422)
+        change = asked.context['form'].withdrawal_change
+        t.assertIsNotNone(change)
+        _saved(t, admin.post(record, {**in_feed, 'withdrawal_ack': change.fingerprint}))
+        course = Treatment.objects.get(medicine=florfenicol)
+        listed = admin.get(reverse('farm:treatments'))
+        (part,) = next(row for row in listed.context['rows'] if row['treatment'] == course)['batches']
+        t.assertEqual((part.batch, part.held, part.where), (f['batch'], True, ('TT-03',)))
+        t.assertEqual((part.withdrawal.until, part.withdrawal.approximate), (date(2026, 12, 23), False))
+
+        # 10.7 A sea-lice count in TT-01: 20 fish, 3 adult females, 5 mobile, 8 attached. A second count of the same unit
+        # and day is refused: a correction is a void and a new count.
+        lice = f"{reverse('farm:lice_record')}?unit={tank.pk}"
+        count = {'unit': str(tank.pk), 'date': '2026-12-12', 'fish_counted': '20', 'adult_females': '3', 'mobile': '5',
+                 'attached': '8'}
+        _saved(t, admin.post(lice, {**_sent(admin.get(lice), 'date'), **count}))
+        # a new form (its own key): the same form sent twice would be the one count, not a second
+        t.assertEqual(admin.post(lice, {**_sent(admin.get(lice), 'date'), **count}).context['form'].errors['date'],
+                      ['TT-01 already has a count on 12.12.2026: void it first to correct it.'])
+        t.assertEqual(LiceCount.objects.get().adult_females, 3)
+
+        # 10.8 Rights: the operator's role reaches neither the treatments nor the counts.
+        for name in ('farm:treatments', 'farm:lice_counts'):
+            t.assertEqual(f['operator_browser'].get(reverse(name)).status_code, 403)
+
+        f.update(event=observed, bath=treatment, florfenicol=florfenicol, medicated=medicated)

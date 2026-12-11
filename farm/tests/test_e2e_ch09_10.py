@@ -24,23 +24,30 @@ class WaterHealthStoryTests(StartedClock, TestCase):
     NOW = NOW
 
     def test_chapters_09_to_10(self):
-        WaterHealthStory(self).through(9)
+        WaterHealthStory(self).through(10)
 
     def test_both_looks_and_three_languages(self):
-        """The meal board after chapter 9 in the classic look and the new one, in English, Norwegian and Turkish: TT-01's
-        ration read at a temperature two days old, said in each language, and the menu's word for the water."""
-        story = WaterHealthStory(self).through(9)
+        """After chapter 10, in the classic look and the new one, in English, Norwegian and Turkish: the meal board's
+        ration read at TT-01's temperature of three days before, and the Treatments list's withdrawal of the bath, each
+        said in its language, with the menu's words for the water and the treatments."""
+        story = WaterHealthStory(self).through(10)
         admin = story.facts['admin']
-        board = reverse('farm:meal_board')
-        for language, stale, words in (
-                ('en', 'Based on the temperature from 09.12.2026 08:00 (2 days old)', ('Water chemistry',)),
-                ('nb', 'Basert på temperaturen fra 09.12.2026 08:00 (2 dager gammel)', ('Vannkjemi',)),
-                ('tr', '09.12.2026 08:00 tarihli sıcaklığa göre (2 günlük)', ('Su kimyası',))):
+        board, treatments = reverse('farm:meal_board'), reverse('farm:treatments')
+        for language, stale, held, words in (
+                ('en', 'Based on the temperature from 09.12.2026 08:00 (3 days old)',
+                 'until about 28.12.2026 (harvest from about 29.12.2026)', ('Water chemistry', 'Treatments')),
+                ('nb', 'Basert på temperaturen fra 09.12.2026 08:00 (3 dager gammel)',
+                 'til og med omtrent 28.12.2026 (høsting fra omtrent 29.12.2026)', ('Vannkjemi', 'Behandlinger')),
+                ('tr', '09.12.2026 08:00 tarihli sıcaklığa göre (3 günlük)',
+                 'yaklaşık 28.12.2026 tarihine kadar (hasat yaklaşık 29.12.2026 tarihinden itibaren)',
+                 ('Su kimyası', 'Tedaviler'))):
             with self.subTest(language=language):
                 admin.post(reverse('core:set_language'), {'language': language, 'next': board})
                 for look in ('classic', 'next'):
-                    page = admin.get(board, {'ui': look})
-                    # the new look's rows are the island's props (their words unescaped there), the menu is the page's
-                    said = page.content.decode() + str((page.context or {}).get('props', ''))
-                    for text in (stale, 'TT-01', *words):
-                        self.assertIn(text, said, f'{language}, {look}: {text}')
+                    for address, text in ((board, stale), (treatments, held)):
+                        page = admin.get(address, {'ui': look})
+                        # the new look's rows are the island's props (their words unescaped there), the menu is the
+                        # page's
+                        said = page.content.decode() + str((page.context or {}).get('props', ''))
+                        for each in (text, 'TT-01', *words):
+                            self.assertIn(each, said, f'{language}, {look}, {address}: {each}')

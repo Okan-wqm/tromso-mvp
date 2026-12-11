@@ -151,7 +151,7 @@ class PasswordResetForm(auth_forms.PasswordResetForm):
 PLATFORM_TABS = [
     ('records', _('Records'), ['correction_window_days', 'second_approval_withdrawal', 'unknown_withdrawal_days']),
     ('clocks', _('Clocks'), ['clock_tolerance_seconds']),
-    ('plans', _('Plans'), ['plan_horizon_days', 'ration_default_temperature_c', 'ration_temperature_max_age_hours']),
+    ('plans', _('Plans'), ['plan_horizon_days', 'ration_default_temperature_c']),
     ('degree_days', _('Degree-days'), ['sensor_day_hours', 'sensor_hold_seconds', 'assumption_cap_days',
                                          'probe_sample_tolerance_c']),
     ('schedule', _('Shift schedule'), ['plan_batch_cells']),
@@ -202,11 +202,6 @@ class PlatformSettingsForm(TabbedForm):
                                               'temperature of its own (Setup › Reference data › Species). Feed '
                                               'recorded above a ration read at it still counts as growth. 0 to 40 °C; '
                                               '10.0 until you set another.'),
-            'ration_temperature_max_age_hours': _('How long a measured water temperature gives the ration. Past it, a '
-                                                  'temperature profile in force for the fish (Operations › Feeding › '
-                                                  'Temperature profiles) gives the ration instead, and the meal board '
-                                                  'says the measured one is too old; without a profile the measured one '
-                                                  'stays, however old. 1 to 8760 hours; 48 until you set another.'),
             'sensor_day_hours': _('How many of a day’s hours must each hold a good reading of a temperature probe before '
                                   'the probe’s daily mean counts for a medicine withdrawal or a purging fast. 12 to '
                                   '24; 20 until you set another. It applies to the days closed from now on: a closed '

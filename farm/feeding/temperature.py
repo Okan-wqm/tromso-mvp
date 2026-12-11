@@ -14,11 +14,7 @@ the farm set another). The ration only ever sees a Temperature.
   farm/water/parameters.py).
 - **However old, the newest temperature gives the ration** (owner amendment A11, 2026-11-08, the one explicit exception
   to A9.3 "a stale value never enters a calculation"; it replaced the 7-day cut-off of decision Q5): a stale one says
-  so, "Based on the temperature from dd.mm.yyyy HH:MM (5 days old)" (`Temperature.warning`). **Unless a temperature
-  profile is in force** for the fish and the measured one is older than the platform owner's limit (REVIEW-06-08 L8:
-  PlatformSettings.ration_temperature_max_age_hours, 48 h until they set another): the profile then gives the ration
-  and the pages say the measured one is too old (farm/feeding/ration.py, Policy.basis). This book still returns the
-  measured one, which the Water column shows.
+  so, "Based on the temperature from dd.mm.yyyy HH:MM (5 days old)" (`Temperature.warning`).
 - No temperature ever recorded: None here. The ration then reads the temperature profile in force, else a stand-in
   the farm chose and the page names (the species' optimum, else the platform's default temperature for rations: the
   owner, 2026-12-01, farm/feeding/ration.py StandIn); never a silent one (the source fed the full ration at an
@@ -55,23 +51,18 @@ class Temperature:
     sampling_point: object = None
 
     @property
-    def when(self):
-        """When it was measured, on its place's clock: 08.12.2026 09:30."""
-        if self.sampling_point is not None:
-            when = local_time(self.measured_at, self.sampling_point)
-        else:
-            when = self.measured_at.astimezone(zone_of(getattr(self.point, 'site', None)))
-        return f'{when:%d.%m.%Y %H:%M}'
-
-    @property
     def warning(self):
         """'' for a fresh temperature; else what the ration is based on and how old it is (owner amendment A11)."""
         if self.fresh:
             return ''
+        if self.sampling_point is not None:
+            when = local_time(self.measured_at, self.sampling_point)
+        else:
+            when = self.measured_at.astimezone(zone_of(getattr(self.point, 'site', None)))
         days = int(self.age / timedelta(days=1))
         return ngettext('Based on the temperature from %(when)s (%(days)d day old)',
                         'Based on the temperature from %(when)s (%(days)d days old)', days) % {
-            'when': self.when, 'days': days}
+            'when': f'{when:%d.%m.%Y %H:%M}', 'days': days}
 
 
 class TemperatureBook:

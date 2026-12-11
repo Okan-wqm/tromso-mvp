@@ -33,7 +33,6 @@ The feed (its pellet) and the meals a day are the band's own: they change in ste
 temperature columns because a step makes the ration jump by 15–20 % when a reading crosses a column by 0.1 °C, and
 between two bands (when the rule is smooth) for the same reason at a band's edge."""
 from dataclasses import dataclass, field, replace
-from datetime import timedelta
 from decimal import Decimal
 from functools import cached_property
 
@@ -292,11 +291,8 @@ class Basis:
 
     @property
     def measured_temperature(self):
-        """The temperature when it was measured (the Water column's); None for a stand-in, and for a profile's unless
-        the profile gives the ration because the measured one is too old (that one, stale: REVIEW-06-08 L8)."""
-        if isinstance(self.temperature, PlannedTemperature):
-            return self.temperature.measured
-        return None if isinstance(self.temperature, StandIn) else self.temperature
+        """The temperature when it was measured (the Water column's); None for a profile's or a stand-in."""
+        return None if isinstance(self.temperature, (StandIn, PlannedTemperature)) else self.temperature
 
     @property
     def temperature_said(self):
@@ -313,12 +309,6 @@ class Basis:
         else:
             source = _('measured')
         said = _('at %(temperature)s °C, %(source)s') % {'temperature': number(found.value_c, 1), 'source': source}
-        measured = getattr(found, 'measured', None)
-        if measured is not None:
-            # the profile gives the ration because the measured temperature is too old (REVIEW-06-08 L8): said with it
-            old = _('the measured %(temperature)s °C of %(when)s is older than %(hours)s h') % {
-                'temperature': number(measured.value_c, 1), 'when': measured.when, 'hours': found.after_hours}
-            said = f'{said}; {old}'
         return f'{said}; {self._gap_said()}' if self._gap_said() else said
 
     def _gap_said(self):
@@ -428,14 +418,9 @@ class Profile:
 
 @dataclass(frozen=True)
 class PlannedTemperature:
-    """A temperature a day ahead is planned at, not measured: a temperature profile's at the fish's weight that day. On
-    a day of the past or today, a profile's that gives the ration because the measured temperature is too old
-    (`measured`: that Temperature, still the Water column's; `after_hours`: the limit it is past, the platform owner's;
-    REVIEW-06-08 L8)."""
+    """A temperature a day ahead is planned at, not measured: a temperature profile's at the fish's weight that day."""
     value_c: Decimal
     profile: object = None
-    measured: object = None
-    after_hours: int = None
 
 
 @dataclass(frozen=True)
@@ -466,7 +451,6 @@ class Policy:
     profiles: dict = field(default_factory=dict)
     load_profiles: object = None
     stand_in: object = None
-    too_old: object = None        # hours: a measured temperature older gives way to a profile in force (L8); None: never
 
     def __post_init__(self):
         self._protocols = Resolver(self.assignments, 'protocol',
@@ -536,13 +520,6 @@ class Policy:
             if temperature is None:
                 planned = self.planned_temperature(unit_id, batch_id, day, weight_g)
                 temperature = planned if isinstance(planned, PlannedTemperature) else None
-            elif self.too_old is not None and temperature.age > timedelta(hours=self.too_old):
-                # A measured temperature older than the platform owner's limit gives way to a profile in force (REVIEW-06-08
-                # L8): a probe dead since the summer no longer feeds the winter. Without one it stays, however old (A11:
-                # never a stand-in, which would let feed above the ration grow the fish); the pages say which.
-                planned = self.planned_temperature(unit_id, batch_id, day, weight_g)
-                if isinstance(planned, PlannedTemperature):
-                    temperature = replace(planned, measured=temperature, after_hours=self.too_old)
         if temperature is None and self.stand_in is not None:
             # a profile in force without points is no profile (REVIEW-4 P4-6): the stand-in, the profile named
             planned = self.planned_temperature(unit_id, batch_id, day, weight_g)

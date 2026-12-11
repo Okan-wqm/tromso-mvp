@@ -66,7 +66,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
 from core import elapsed, versions
-from core.dates import on_clock
+from core.dates import on_clock, on_clock_or_sooner
 from farm.models import HandlingPlanItem, HandlingRule
 from farm.models.handling import MAX_FASTING_HOURS, HandlingKind
 from farm.models.site import zone_of
@@ -217,12 +217,7 @@ def handling_moment(item):
     change, the earlier instant too: the fast is never overstated."""
     if item.time is None:
         return start_of(item.date, item.unit)
-    zone = zone_of(item.unit.production_department.site)
-    wall = datetime.combine(item.date, item.time)
-    try:
-        return on_clock(wall, zone)
-    except ValidationError as error:
-        return wall.replace(fold=0 if error.code == 'repeated' else 1, tzinfo=zone)
+    return on_clock_or_sooner(datetime.combine(item.date, item.time), zone_of(item.unit.production_department.site))
 
 
 def at_of(item, day):

@@ -91,3 +91,24 @@ class StandInTests(ProtocolTestCase):
         self.assertEqual(item.estimate.biomass_kg, 506)
         self.assertEqual(item.density, D('5.06'))
         self.assertEqual(stock_services.local_today(self.t1), self.today)
+
+
+class WithoutAnEstimateTests(ProtocolTestCase):
+    """Fed without an expected FCR (no protocol: 'blind' feeding days, chapter 8's 8-G7): the estimate cannot grow, so
+    density and capacity stay at the book, and the page says the weight they rest on is old and why it is not estimated,
+    never a book figure in silence (REVIEW-06-08 M2: "at least say the age beside density")."""
+
+    def test_the_book_is_said_with_its_age_and_the_days_not_counted(self):
+        for days_ago in (3, 2, 1):
+            self.record(kilos='5', days_ago=days_ago)
+        item = feeding_read.with_estimates(stock_read.stock_of([self.t1]))[self.t1.pk]
+        self.assertEqual((item.estimate.estimated, item.estimate.blind_days, item.density), (False, 3, 5))
+        said = (f'The weight measured {shown(self.day(20))}, 20 days ago, with no estimate since; Estimate incomplete: '
+                f'3 feeding days without an expected FCR')
+        self.assertEqual(item.estimate.said, said)
+        page = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk, 'ui': 'classic'})
+        self.assertContains(page, said)
+
+    def test_fish_not_fed_since_their_measured_weight_need_no_word(self):
+        item = feeding_read.with_estimates(stock_read.stock_of([self.t1]))[self.t1.pk]
+        self.assertEqual((item.estimate.estimated, item.estimate.blind_days, item.estimate.said), (False, 0, ''))

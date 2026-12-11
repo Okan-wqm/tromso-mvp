@@ -993,24 +993,42 @@ class HiddenRows(models.Expression):
         return []
 
     def as_sql(self, compiler, connection):
-        if who() is None:
+        rows = _hidden_rows(self.seal, self.part)
+        if rows is None:
             return 'FALSE', []
-        seal = self.seal
-        fact = seal.cls == FACT and seal.work is None and _provider is not None
-        found = _reach_of_person()
-        if found is not None and (not any(found.hidden.values()) or (fact and found.oversee)):
-            return 'FALSE', []
-        token = _building.set(True)
-        try:
-            condition = hidden(seal, self.part)
-            if condition is None:
-                return 'FALSE', []
-            rows = unsealed(seal.model).filter(condition).order_by().values('pk')
-        finally:
-            _building.reset(token)
-        inner, inner_params = rows.query.get_compiler(connection=connection).as_sql()
+        inner, inner_params = rows.values('pk').query.get_compiler(connection=connection).as_sql()
         key, key_params = compiler.compile(self.key)
         return f'{key} IN ({inner})', [*key_params, *inner_params]
+
+
+def _hidden_rows(seal, part=None):
+    """The rows of `seal.model` hidden from whoever is looking (a queryset of the rows as stored, the seal's condition
+    built now), or None when the seal hides none of them from them: the system, a person from whom nothing is hidden, a
+    holder of Oversee for a farm fact. HiddenRows and `hidden_among` read it."""
+    if who() is None:
+        return None
+    fact = seal.cls == FACT and seal.work is None and _provider is not None
+    found = _reach_of_person()
+    if found is not None and (not any(found.hidden.values()) or (fact and found.oversee)):
+        return None
+    token = _building.set(True)
+    try:
+        condition = hidden(seal, part)
+        return None if condition is None else unsealed(seal.model).filter(condition).order_by()
+    finally:
+        _building.reset(token)
+
+
+def hidden_among(model, ids):
+    """The ids among `ids` of the rows of `model` hidden from whoever is looking, in one statement driven by those ids
+    (`pk IN ids AND the seal's condition`): what a question about given rows asks (the alarm router: which of a pass's
+    alarms lie on a sealed cell, which of those a person may see). A manager's read of them writes `NOT (pk IN (every
+    hidden row))`, whose subquery runs over the whole table: every alarm ever recorded, on every pass, wherever some work
+    was hidden (sealing-hotfix REVIEW-1 M-3)."""
+    ids = list(ids)
+    seal = seal_of(model)
+    rows = _hidden_rows(seal) if ids and seal is not None and seal.filters else None
+    return set() if rows is None else set(rows.filter(pk__in=ids).values_list('pk', flat=True))
 
 
 class SealedMixin:

@@ -4558,7 +4558,12 @@ fails on any lookup on a person in `experiments/sealing.py` that does not go thr
 Reach asked of a provider that reads none (the framework allows one: the seal then compiles its condition whole) is
 refused, `core.sealing.NoReach`, as a read with nobody looking is: it was "nothing hidden", so a reader of it (the
 change token, a cache key such as `reach_key`'s, the activity log's and the versions' rule) would have shown everything
-the seal hid (REVIEW-6 F6-9).
+the seal hid (REVIEW-6 F6-9). The alarm router asks which of a pass's alarms lie on a sealed cell (as a viewer with no
+id), and which of those a rule's person may see, of those alarms only: `core.sealing.hidden_among` writes `id IN (the
+pass's alarms) AND the seal's condition`. Read through the manager, the seal wrote `NOT (id IN (every hidden alarm))`,
+whose subquery ran over every alarm ever recorded, on every pass of a farm with confidential work (sealing-hotfix
+REVIEW-1 M-3; `alarms.tests.test_open_alarms.SealedHistoryTests` measures the notify step beside 50,000 and 100,000 alarms
+of history with a sealed trial running).
 
 **A share of a part never shows more of the data than an outsider sees.** A holder of an experiment's water or systems
 sees its tanks while they are in its cells, never their fish: the stock is the data part. The stock fold counts every

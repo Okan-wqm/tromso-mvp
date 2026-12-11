@@ -363,7 +363,7 @@ class CountForm(Dialog):
         super().__init__(*args, **kwargs)
         self.fields['location'].queryset = StorageLocation.objects.select_related('site').order_by('site__name', 'code')
         self.fields['location'].empty_label = _('Select a location')
-        for name in ('location', 'date'):
+        for name in ('location', 'date', 'at'):          # the time decides the book shown too
             self.fields[name].widget.attrs['data-refresh'] = '_draft'
 
 

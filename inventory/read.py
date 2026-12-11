@@ -97,12 +97,13 @@ def _feeding(feed_ids):
     return found
 
 
-def folds(items=None, entered_before=None, legacy=False):
+def folds(items=None, entered_before=None, legacy=False, also_counts=()):
     """{item id: fold.Folded} of these items (InventoryItem rows; None: every item). `entered_before`: the operations
-    entered before that moment only, and `legacy`: read as before 5-G3 (`integrity.reading_changes`)."""
+    entered before that moment only, and `legacy`: read as before 5-G3 (`integrity.reading_changes`); `also_counts`:
+    counts not written, folded with the others (`book_at`)."""
     items = list(InventoryItem.all_objects.all() if items is None else items)
     lines = _lines(items, entered_before=entered_before)
-    counts = _counts(entered_before=entered_before)
+    counts = _counts(entered_before=entered_before) + list(also_counts)
     places = _places()
     feeding = _feeding([item.feed_id for item in items if item.feed_id])
     lots = defaultdict(dict)
@@ -206,22 +207,37 @@ def holds_stock(location):
                if bucket[0] == location.pk)
 
 
-def book_at(location, day):
-    """[(lot, quantity)] the book has in `location` at the end of `day`, before a count of that day is
-    entered: the prefill of the count dialog (after everything entered so far for that day, a count of it
-    included: the new count comes after them, inventory/fold.py)."""
+def book_at(location, day, at=None):
+    """[(lot, quantity)] the book has in `location` just before a count of `day` at the moment `at` (the count dialog's
+    prefill: the book a count then reads, what happened before it that day included and what happened after it not, the
+    coordinator on REVIEW-2 of core-fixes-3), worked out by folding a count not written there; without a moment, at the
+    end of the day."""
     items = InventoryItem.all_objects.filter(lots__lines__location=location).distinct()
     held = []
-    for fold in folds(items).values():
-        for bucket in fold.segments:
-            if bucket[0] == location.pk:
-                quantity = fold.balance(bucket, day)
-                if quantity:
-                    held.append((bucket[1], quantity))
+    if at is not None:
+        asked = Op('the count asked for', OperationKind.COUNT, day, (at, float('inf')), location.pk)
+        for fold in folds(items, also_counts=[asked]).values():
+            held += [(variance.bucket[1], variance.book) for variance in fold.variances
+                     if variance.op is asked and variance.book]
+    else:
+        for fold in folds(items).values():
+            for bucket in fold.segments:
+                if bucket[0] == location.pk:
+                    quantity = fold.balance(bucket, day)
+                    if quantity:
+                        held.append((bucket[1], quantity))
     lots = InventoryLot.all_objects.select_related('item__feed').in_bulk([lot_id for lot_id, _q in held])
     rows = [(lots[lot_id], quantity) for lot_id, quantity in held]
     rows.sort(key=lambda row: (str(row[0].item), row[0].expiry_date or row[0].created_at.date(), row[0].number))
     return rows
+
+
+def placed_after(location, day, at):
+    """The live operations of `day` at `location` with a later time than `at`, in the order they happened: what a count
+    at `at` does not have in its book, which the count dialog lists."""
+    return list(InventoryOperation.objects.filter(Q(lines__location=location) | Q(location=location), date=day,
+                                                  ordered_at__gt=at).distinct()
+                .prefetch_related('lines__location', 'lines__lot__item__feed').order_by('ordered_at', 'entered'))
 
 
 # ---- the overview --------------------------------------------------------------------------------

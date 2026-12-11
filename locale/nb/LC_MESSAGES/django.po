@@ -6247,11 +6247,13 @@ msgstr ""
 "(lakselusforskriften, vedlegg 1)."
 
 msgid ""
-"Count everything in the location. A count is what it holds at the end of the day: every lot "
-"listed must be filled in, 0 when none is left; anything else the book has there counts as 0."
+"Count everything in the location. A count is what it holds at its time, and the book shown is the"
+" book then: every lot listed must be filled in, 0 when none is left; anything else the book has "
+"there counts as 0."
 msgstr ""
-"Tell alt på lagerplassen. En telling er det som er der ved dagens slutt: hvert parti på listen må"
-" fylles ut, 0 når ingenting er igjen; alt annet registeret har der regnes som 0."
+"Tell alt på lagerplassen. En telling er det som er der på tellingens klokkeslett, og registeret "
+"som vises er registeret da: hvert parti på listen må fylles ut, 0 når ingenting er igjen; alt "
+"annet registeret har der regnes som 0."
 
 #, python-format
 msgid "Count of %(location)s on %(date)s recorded."
@@ -16599,8 +16601,8 @@ msgstr "Bitene i en sensoravlesnings kvalitet, og hvilke av dem som gjør en avl
 msgid "The board lists the units with fish, from Production units."
 msgstr "Tavlen viser enhetene med fisk, fra Produksjonsenheter."
 
-msgid "The book has nothing in this location at the end of that day."
-msgstr "Registeret har ingenting på denne lagerplassen ved slutten av den dagen."
+msgid "The book has nothing in this location at that time."
+msgstr "Registeret har ingenting på denne lagerplassen på det klokkeslettet."
 
 #, python-format
 msgid "The book says %(kilos)s of %(item)s of an expired lot were fed at %(site)s."
@@ -18802,6 +18804,14 @@ msgstr ""
 
 msgid "These days are all weekends or holidays: nothing would be charged."
 msgstr "Disse dagene er alle helger eller helligdager: ingenting ville blitt belastet."
+
+#, python-format
+msgid ""
+"These entries of that day at %(location)s have a later time: they come after this count, not in "
+"its book."
+msgstr ""
+"Disse registreringene den dagen på %(location)s har et senere klokkeslett: de kommer etter denne "
+"tellingen, ikke i registeret den teller mot."
 
 msgid ""
 "These fish are kept today, and no limit judges these values for them: their monitoring cards say "

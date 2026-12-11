@@ -6270,11 +6270,13 @@ msgstr ""
 "(lakselusforskriften, Vedlegg 1)."
 
 msgid ""
-"Count everything in the location. A count is what it holds at the end of the day: every lot "
-"listed must be filled in, 0 when none is left; anything else the book has there counts as 0."
+"Count everything in the location. A count is what it holds at its time, and the book shown is the"
+" book then: every lot listed must be filled in, 0 when none is left; anything else the book has "
+"there counts as 0."
 msgstr ""
-"Yerdeki her şeyi sayın. Sayım, günün sonunda orada olandır: listelenen her lot doldurulmalı, hiç "
-"kalmadıysa 0; kayıtta orada olan başka her şey 0 sayılır."
+"Yerdeki her şeyi sayın. Sayım, sayımın saatinde orada olandır ve gösterilen kayıt o andaki "
+"kayıttır: listelenen her lot doldurulmalı, hiç kalmadıysa 0; kayıtta orada olan başka her şey 0 "
+"sayılır."
 
 #, python-format
 msgid "Count of %(location)s on %(date)s recorded."
@@ -16640,8 +16642,8 @@ msgstr "Bir sensör okumasının kalite bitleri ve bunlardan hangilerinin okumay
 msgid "The board lists the units with fish, from Production units."
 msgstr "Pano, Üretim birimleri sayfasındaki balıklı birimleri listeler."
 
-msgid "The book has nothing in this location at the end of that day."
-msgstr "Kayıtta o günün sonunda bu yerde hiçbir şey yok."
+msgid "The book has nothing in this location at that time."
+msgstr "Kayıtta o saatte bu yerde hiçbir şey yok."
 
 #, python-format
 msgid "The book says %(kilos)s of %(item)s of an expired lot were fed at %(site)s."
@@ -18853,6 +18855,14 @@ msgstr ""
 
 msgid "These days are all weekends or holidays: nothing would be charged."
 msgstr "Bu günlerin hepsi hafta sonu ya da tatil: hiçbir şey sayılmaz."
+
+#, python-format
+msgid ""
+"These entries of that day at %(location)s have a later time: they come after this count, not in "
+"its book."
+msgstr ""
+"O günün %(location)s yerindeki bu kayıtlarının saati daha geç: bu sayımdan sonra gelirler, "
+"sayımın kaydında değildirler."
 
 msgid ""
 "These fish are kept today, and no limit judges these values for them: their monitoring cards say "

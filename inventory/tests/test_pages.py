@@ -233,6 +233,31 @@ class DialogTests(StoreTestCase):
         self.assertEqual(self.on_hand(self.store, 'L2'), 40)
         self.assertStoreAddsUp()
 
+    def test_the_count_dialog_shows_the_book_at_the_counts_time_and_what_comes_after_it(self):
+        # the coordinator on REVIEW-2 of core-fixes-3: the prefill is the book at the time the count gives, not at the
+        # end of the day, and the day's entries at the location with a later time are listed with their times
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        services.issue(self.user, location=self.store, lot=lot, day=self.day(1), quantity=D(100), reason='samples',
+                       at=time(14, 0))
+        url = reverse('inventory:count')
+
+        def draft(at):
+            return self.client.post(url, {'_draft': 'at', 'location': str(self.store.pk), 'date': self.day(1).isoformat(),
+                                          'at': at, **rows_data('found', [])}, headers=MODAL)
+
+        def book(page):
+            return [(str(each), quantity) for _form, each, quantity in page.context['pairs']]
+        morning = draft('10:00')
+        self.assertEqual(book(morning), [('L1', D(500))])
+        self.assertContains(morning, 'These entries of that day at WH-1 have a later time: they come after this count, '
+                                     'not in its book.')
+        self.assertContains(morning, '14:00')
+        evening = draft('16:00')
+        self.assertEqual(book(evening), [('L1', D(400))])
+        self.assertNotContains(evening, 'come after this count')
+        self.assertEqual(book(draft('')), [('L1', D(400))])             # no time yet on a past day: its end
+
     def test_a_count_day_it_cannot_read_is_said_and_never_replaced_by_today(self):
         """A typo in the count's day on a reload (a draft) is said back and kept in the box; the book shown is no day's,
         never today's in its place."""

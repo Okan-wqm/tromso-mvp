@@ -3189,7 +3189,9 @@ stock-take day with two counts among an entry's locations no answer placed it ri
   stays before what came after it (H2-3: not 1670);
 - the ledger (Movements, both looks) shows the time of a count, and of every operation on a day that has a count at
   one of its locations, and lists a day in the order it happened. The time is in the activity log ("Happened at"),
-  with the entry replaced. The count dialog's prefill is the book at the end of the day so far.
+  with the entry replaced. The count dialog asks its time too (now on today) and shows the book at that time, before
+  what happened later that day, which it lists with the times as information, so the counter sees what lands after
+  the count (the coordinator on REVIEW-2: `read.book_at` folds a count not written, `read.placed_after`).
 A write is refused only for a shortfall it makes or deepens (`inventory.fold.made_short`), at any point in time
 after it: each stage of a day (between two counts of a location) is compared on its own (H2-7, REVIEW-2: one
 lowest balance a day let an older shortfall before a count hide a new one after it). A past one, older than the

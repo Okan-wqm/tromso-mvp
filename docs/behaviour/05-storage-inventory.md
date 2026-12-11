@@ -86,7 +86,8 @@ lot in a location below 0 on its day or later; then it writes the activity log.
   the lines alone, would take it.
 - **Transfer:** a lot from one location to another, on the same site or another, a pair of lines
   (inventory/services.py:322-330). Walked: 400 kg to the sea site; to the same location refused.
-- **Count:** one location at a time of a day; the dialog lists the lots the book has there then, each to be filled in (0
+- **Count:** one location at a time of a day; the dialog lists the lots the book has there at that time (and, as information,
+  the day's entries there with a later time: they come after the count), each to be filled in (0
   when none is left), plus the lots found that the book did not have there (any feed, an inactive one too: inventory/forms.py:370); everything else there counts as 0; no
   approval; the variance is worked out on read against the book just before it (inventory/models.py:267-281;
   inventory/services.py:333-342; inventory/views.py:339-384; inventory/read.py:400-412). Walked: read off the dialog; L-2611

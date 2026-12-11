@@ -1,8 +1,9 @@
 {% extends base_template %}
 {% load i18n inventory %}
-{% comment %} Count a location (inventory.views.count): the location and the day, the lots the book has there at the
-   end of that day, each to be filled in, and the lots found that the book did not have there. Changing the
-   location or the day renders the form again; the variance is worked out on read, never stored.{% endcomment %}
+{% comment %} Count a location (inventory.views.count): the location, the day and the time, the lots the book has
+   there at that time, each to be filled in, the day's entries there with a later time (they come after the count),
+   and the lots found that the book did not have there. Changing the location, the day or the time renders the form
+   again; the variance is worked out on read, never stored.{% endcomment %}
 {% block title %}{{ heading }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ heading }}{% endblock %}
@@ -16,7 +17,13 @@
   </div>
   {{ lines.management_form }}
   {% if location %}
-  <p class="panel-help">{% trans "Count everything in the location. A count is what it holds at the end of the day: every lot listed must be filled in, 0 when none is left; anything else the book has there counts as 0." %}</p>
+  <p class="panel-help">{% trans "Count everything in the location. A count is what it holds at its time, and the book shown is the book then: every lot listed must be filled in, 0 when none is left; anything else the book has there counts as 0." %}</p>
+  {% if later %}
+  <div class="notice" role="note">
+    <p>{% blocktrans trimmed with location=location.code %}These entries of that day at {{ location }} have a later time: they come after this count, not in its book.{% endblocktrans %}</p>
+    <ul class="op-lines">{% for entry in later %}<li>{{ entry.time }} · {{ entry.operation.get_kind_display }}: {% for line in entry.lines %}{% include "inventory/_line.html" %}{% if not forloop.last %}; {% endif %}{% empty %}{% trans "Nothing found" %}{% endfor %}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
   {% if pairs %}
   <div class="table-wrap">
     <table class="data-table">
@@ -33,7 +40,7 @@
     </table>
   </div>
   {% else %}
-  <p>{% trans "The book has nothing in this location at the end of that day." %}</p>
+  <p>{% trans "The book has nothing in this location at that time." %}</p>
   {% endif %}
   {% else %}
   <p class="panel-help">{% trans "Choose the location to count." %}</p>

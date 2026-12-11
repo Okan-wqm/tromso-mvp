@@ -590,10 +590,6 @@ msgstr[0] "%(count)d bekleme süresi satırı kaydedildi."
 msgstr[1] "%(count)d bekleme süresi satırı kaydedildi."
 
 #, python-format
-msgid "%(count)s (time not given)"
-msgstr "%(count)s (saat verilmedi)"
-
-#, python-format
 msgid "%(count)s (voided, not entered again yet)"
 msgstr "%(count)s (iptal edildi, henüz yeniden girilmedi)"
 
@@ -1272,6 +1268,10 @@ msgstr "%(location)s (%(site)s) %(held)s tutuyor, %(capacity)s kapasitesinin üs
 #, python-format
 msgid "%(location)s (%(site)s), %(date)s"
 msgstr "%(location)s (%(site)s), %(date)s"
+
+#, python-format
+msgid "%(location)s (time not given)"
+msgstr "%(location)s (saat verilmedi)"
 
 #, python-format
 msgid "%(location)s at %(time)s"
@@ -3799,6 +3799,9 @@ msgstr ""
 "%(formula)s sonrasında CO₂, havayla dengedeki bir suyun tuttuğu %(air)s mg/L’nin altında: sıyırma"
 " onu oraya indiremez."
 
+msgid "After this count"
+msgstr "Bu sayımdan sonra"
+
 msgid "Against its limits"
 msgstr "Sınırlara göre"
 
@@ -4956,6 +4959,9 @@ msgstr "Yatak tipi"
 
 msgid "Before handling"
 msgstr "Elleçlemeden önce"
+
+msgid "Before this count"
+msgstr "Bu sayımdan önce"
 
 msgid "Begun at"
 msgstr "Başlangıç"
@@ -12726,6 +12732,9 @@ msgstr "Yemleme makinesini yalnızca bir silo besler."
 msgid "Only a silo fills a feeder: clear the feeder, or make the location a silo."
 msgstr "Yemleme makinesini yalnızca bir silo besler: yemleme makinesini temizleyin ya da yeri silo yapın."
 
+msgid "Only a voided feeding is entered again in its place, once."
+msgstr "Yalnızca iptal edilmiş bir yemleme, yerine bir kez yeniden girilir."
+
 msgid "Only a voided operation of the same kind is entered again in its place, once."
 msgstr "Yalnızca aynı türden iptal edilmiş bir işlem, yerine bir kez yeniden girilir."
 
@@ -13479,6 +13488,9 @@ msgstr "Yer silindi"
 
 msgid "Placed"
 msgstr "Yerleştirilmiş"
+
+msgid "Placed as recorded at"
+msgstr "Kaydedildiği an olarak yerleştirildi"
 
 msgid "Placed at"
 msgstr "Yerleştirildiği yer"
@@ -15478,6 +15490,9 @@ msgstr "Hasta"
 
 msgid "Side (m)"
 msgstr "Kenar (m)"
+
+msgid "Side of the count"
+msgstr "Sayımdan önce mi, sonra mı"
 
 msgid "Side outlet"
 msgstr "Yan çıkış"
@@ -18978,6 +18993,10 @@ msgstr "Bu parti iptal edildi."
 
 msgid "This copy was made by the first press of the button; nothing more was made."
 msgstr "Bu kopya düğmeye ilk basışta yapıldı; başka bir şey yapılmadı."
+
+#, python-format
+msgid "This day has a count whose time was not given: %(counts)s. Did this happen before or after it?"
+msgstr "Bu günde saati verilmemiş bir sayım var: %(counts)s. Bu, ondan önce mi yoksa sonra mı oldu?"
 
 #, python-format
 msgid "This day has a count: %(counts)s. What time did this happen?"

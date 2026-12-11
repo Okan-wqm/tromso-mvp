@@ -88,11 +88,7 @@ def problems():
     return found
 
 
-def changed_at():
-    """When the store began to read a day in the order things happened: the moment inventory 0003 was applied here."""
-    from django.db.migrations.recorder import MigrationRecorder
-    return MigrationRecorder.Migration.objects.filter(app='inventory', name='0003_operation_place').values_list(
-        'applied', flat=True).first()
+changed_at = read.changed_at
 
 
 def placement_changes(as_of=None):

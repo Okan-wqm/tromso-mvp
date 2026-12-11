@@ -12195,6 +12195,32 @@
           "on_form": [],
           "how": "system",
           "why": "the reason typed in the void dialog"
+        },
+        {
+          "name": "replaces_id",
+          "field": "replaces",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "feeding_records",
+            "model": "farm.FeedingRecord",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code"
+        },
+        {
+          "name": "placed_by",
+          "field": "placed_by",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code"
         }
       ],
       "constraints": [
@@ -32805,6 +32831,7 @@
             "date": "",
             "at": "",
             "notes": "",
+            "side": "",
             "replaces": "",
             "source": "",
             "quantity": "",
@@ -32819,6 +32846,7 @@
             "date": "",
             "at": "",
             "notes": "",
+            "side": "",
             "replaces": "",
             "source": "",
             "quantity": "",
@@ -32833,6 +32861,7 @@
             "date": "",
             "at": "",
             "notes": "",
+            "side": "",
             "replaces": "",
             "source": "",
             "quantity": "",
@@ -32848,6 +32877,7 @@
             "date": "",
             "at": "",
             "notes": "",
+            "side": "",
             "replaces": "",
             "source": "",
             "quantity": "",
@@ -33631,6 +33661,7 @@
             "date": "",
             "at": "",
             "notes": "",
+            "side": "",
             "replaces": "",
             "supplier": "",
             "reference": ""
@@ -33644,6 +33675,7 @@
             "date": "",
             "at": "",
             "notes": "",
+            "side": "",
             "replaces": "",
             "source": "",
             "quantity": "",
@@ -33658,6 +33690,7 @@
             "date": "",
             "at": "",
             "notes": "",
+            "side": "",
             "replaces": "",
             "source": "",
             "quantity": "",
@@ -33672,6 +33705,7 @@
             "date": "",
             "at": "",
             "notes": "",
+            "side": "",
             "replaces": "",
             "source": "",
             "quantity": "",
@@ -33687,6 +33721,7 @@
             "date": "",
             "at": "",
             "notes": "",
+            "side": "",
             "replaces": "",
             "source": "",
             "quantity": "",
@@ -33701,6 +33736,7 @@
             "date": "",
             "at": "",
             "notes": "",
+            "side": "",
             "replaces": "",
             "location": ""
           }

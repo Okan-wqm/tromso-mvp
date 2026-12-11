@@ -24,6 +24,7 @@ A failure raises ValidationError (a dict of field to message: 'date', 'at', 'loc
 is the undo: the farm's one void (farm.stock.services.voided) and step 4 without the operation; a lot left
 without live lines goes with it."""
 from dataclasses import dataclass
+from datetime import timedelta
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import connection, transaction
@@ -44,7 +45,7 @@ from farm.templatetags.feeding import amount
 from . import read
 from .fold import made_short, occurred
 from .models import (
-    InventoryItem, InventoryLine, InventoryLot, InventoryOperation, LineKind, OperationKind, StorageLocation,
+    CountSide, InventoryItem, InventoryLine, InventoryLot, InventoryOperation, LineKind, OperationKind, StorageLocation,
     Unit,
 )
 
@@ -142,9 +143,9 @@ def _already(token):
 
 
 def _commit(user, kind, day, entries, *, location=None, supplier=None, reference='', reason='', notes='',
-            token=None, at=None, replaces=None):
+            token=None, at=None, side=None, replaces=None):
     """Writes an operation and its lines (see the module's docstring); returns the operation, placed in its day at the
-    time it happened (`_placed`: `at`, `replaces`)."""
+    time it happened (`_placed`: `at`, `side`, `replaces`)."""
     with transaction.atomic():
         items = locked(InventoryItem, {entry.lot.item.pk for entry in entries}
                        | set(_items_at(location) if location is not None else ()))
@@ -165,7 +166,7 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
                     'lot': lot_label(entry.lot), 'item': entry.lot.item, 'location': entry.location.code}})
             seen.add(key)
         clock = locations[(location or entries[0].location).pk]     # the site whose clock `at` is read on
-        ordered_at, replaces, entered, given = _placed(kind, day, places, clock, at, replaces)
+        ordered_at, replaces, entered, given = _placed(kind, day, places, clock, at, side, replaces)
         kept = {'entered': entered} if entered is not None else {}       # entered again: its order of entry (R3-H1)
         operation = InventoryOperation.objects.create(
             kind=kind, date=day, location=locations[location.pk] if location is not None else None,
@@ -183,19 +184,23 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
         return operation
 
 
-def _placed(kind, day, places, clock, at, replaces):
+def _placed(kind, day, places, clock, at, side, replaces):
     """(the time it happened, the voided operation it is entered again in place of or None, the order of entry it keeps
-    or None, whether the time was said): the truth is the time it happened (REVIEW-2 of core-fixes-3). The fold orders a day by it, so it decides which side of each count an entry is
-    on; one answer about "the latest count" could not be right on a day with two counts among its locations (H2-1).
+    or None, whether the time was said): the truth is the time it happened (REVIEW-2 of core-fixes-3). The fold orders a
+    day by it, so it decides which side of each count an entry is on; one answer about "the latest count" could not be
+    right on a day with two counts among its locations (H2-1).
 
-    `at` (a time of `day` on the clock of `clock`'s site, to the minute) is the time said. Without one:
+    `at` (a time of `day` on the clock of `clock`'s site, to the minute) is the time said; `side` ('before' or 'after')
+    the side of the day's counts whose time was not given. Without them:
     - entered again in place of a voided operation of its kind (`replaces`, once) on the same day at the same
       locations, it keeps that one's time and its order of entry, and whether the time was said: a correction never
       moves an entry in time, also against a count of its minute (H1, REVIEW-1; R3-H1, REVIEW-3). The same time said
       again keeps the order of entry too. On another day or at other locations it is a new entry (H2-2);
     - a day that has a count at one of its locations, live or voided and not entered again yet (H2-3: what is entered
-      while a count is out keeps its own time, and the count entered again keeps its own), asks the time, with no
-      default, listing the day's counts with their locations and times;
+      while a count is out keeps its own time, and the count entered again keeps its own), asks, with no default: for a
+      count whose time was not given (one written before inventory 0003, one placed now), only on which side of it the
+      entry happened, which places it just before or just after it (the coordinator's call after REVIEW-3: ask the
+      person instead of guessing); for a count with its time, the time, the day's timed counts listed;
     - a count of a past day asks its own time;
     - else the one rule for a time not given (fold.occurred, the coordinator's call on REVIEW-2): today, now; another
       day, its start: a count entered for that day later has it in its book (as it read before 5-G3)."""
@@ -209,23 +214,37 @@ def _placed(kind, day, places, clock, at, replaces):
             raise ValidationError({'replaces': _('Only a voided operation of the same kind is entered again in its '
                                                  'place, once.')})
     same = stored is not None and stored.date == day and _places_of(stored) == set(places)
-    if at is not None:
-        moment, _said = occurred(day, at, now, zone)
-        if moment > now:
-            raise ValidationError({'at': _('That time has not come yet.')})
-        if same and moment == stored.ordered_at:
-            return moment, stored, stored.entered, True
-        return moment, stored, None, True
-    if same:
+    if same and at is None and side is None:
         return stored.ordered_at, stored, stored.entered, stored.time_given
     counts = list(InventoryOperation.all_objects.filter(Q(is_deleted=False) | Q(replaced_by__isnull=True),
                                                         kind=OperationKind.COUNT, date=day, location__in=places)
                   .exclude(pk=getattr(stored, 'pk', None)).select_related('location').order_by('ordered_at', 'entered'))
-    if counts:
-        listed = ', '.join(_count_at(counted, zone) for counted in counts)
-        raise ValidationError({'at': (
-            _('This day has a count: %(counts)s. What time was it counted?') if kind == OperationKind.COUNT else
-            _('This day has a count: %(counts)s. What time did this happen?')) % {'counts': listed}})
+    untimed = [counted for counted in counts if not counted.time_given]
+    timed = [counted for counted in counts if counted.time_given]
+    asked = {}
+    if untimed and side not in CountSide.values:
+        asked['side'] = _('This day has a count whose time was not given: %(counts)s. Did this happen before or after '
+                          'it?') % {'counts': ', '.join(_count_at(counted, zone) for counted in untimed)}
+    before = untimed and side == CountSide.BEFORE
+    if timed and at is None and not before:
+        listed = ', '.join(_count_at(counted, zone) for counted in timed)
+        asked['at'] = (_('This day has a count: %(counts)s. What time was it counted?') if kind == OperationKind.COUNT
+                       else _('This day has a count: %(counts)s. What time did this happen?')) % {'counts': listed}
+    if asked:
+        raise ValidationError(asked)
+    if before:                    # just before the first of them, after what the day held before it
+        return untimed[0].ordered_at - timedelta(microseconds=1), stored, None, False
+    if at is not None:
+        moment, _said = occurred(day, at, now, zone)
+        if moment > now:
+            raise ValidationError({'at': _('That time has not come yet.')})
+        if untimed:               # after them, whatever minute was said
+            moment = max(moment, untimed[-1].ordered_at + timedelta(microseconds=1))
+        if same and moment == stored.ordered_at:
+            return moment, stored, stored.entered, True
+        return moment, stored, None, True
+    if untimed:                   # just after the last of them
+        return untimed[-1].ordered_at + timedelta(microseconds=1), stored, None, False
     if kind == OperationKind.COUNT and day != site_today(clock.site):
         raise ValidationError({'at': _('What time was it counted?')})
     moment, _said = occurred(day, None, now, zone)
@@ -239,12 +258,13 @@ def _places_of(operation):
 
 
 def _count_at(counted, zone):
-    """A count as the time question lists it: its location and its time on the clock the answer is read on, said as
-    not given when the rule placed it (R3-M1 of REVIEW-3 of core-fixes-3)."""
-    said = _('%(location)s at %(time)s') % {'location': counted.location.code,
-                                            'time': timezone.localtime(counted.ordered_at, zone).strftime('%H:%M')}
-    if not counted.time_given:
-        said = _('%(count)s (time not given)') % {'count': said}
+    """A count as the questions list it: its location and its time on the clock the answer is read on, or that its
+    time was not given (R3-M1 of REVIEW-3 of core-fixes-3)."""
+    if counted.time_given:
+        said = _('%(location)s at %(time)s') % {'location': counted.location.code,
+                                                'time': timezone.localtime(counted.ordered_at, zone).strftime('%H:%M')}
+    else:
+        said = _('%(location)s (time not given)') % {'location': counted.location.code}
     if counted.is_deleted:
         said = _('%(count)s (voided, not entered again yet)') % {'count': said}
     return said
@@ -372,7 +392,7 @@ def _log(user, action, operation, zone):
 RECORD, VOID = 'inventory.add_inventoryoperation', 'inventory.delete_inventoryoperation'
 
 
-def receive(user, *, supplier, day, lines, reference='', notes='', token=None, at=None, replaces=None):
+def receive(user, *, supplier, day, lines, reference='', notes='', token=None, at=None, side=None, replaces=None):
     """A delivery from a supplier: `lines` = [(feed, lot number, expiry, location, quantity, unit cost,
     currency)]; a lot named for the first time is made, a known one reused (its expiry must agree)."""
     access.require(user, RECORD)
@@ -392,7 +412,7 @@ def receive(user, *, supplier, day, lines, reference='', notes='', token=None, a
                      unit_cost=unit_cost, currency=currency)
                for feed, number, expiry, location, quantity, unit_cost, currency in given]
     return _commit(user, OperationKind.RECEIPT, day, entries, supplier=supplier, reference=reference, notes=notes,
-                   token=token, at=at, replaces=replaces)
+                   token=token, at=at, side=side, replaces=replaces)
 
 
 def _departure(user, kind, *, location, lot, day, quantity, notes='', token=None, **fields):
@@ -400,24 +420,24 @@ def _departure(user, kind, *, location, lot, day, quantity, notes='', token=None
                    **fields)
 
 
-def issue(user, *, location, lot, day, quantity, reason, notes='', token=None, at=None, replaces=None):
+def issue(user, *, location, lot, day, quantity, reason, notes='', token=None, at=None, side=None, replaces=None):
     """Taken out for a use other than feeding (a treatment, samples, maintenance)."""
     access.require(user, RECORD)
     needs_notes(reason, notes)
     return _departure(user, OperationKind.ISSUE, location=location, lot=lot, day=day, quantity=quantity,
-                      reason=reason, notes=notes, token=token, at=at, replaces=replaces)
+                      reason=reason, notes=notes, token=token, at=at, side=side, replaces=replaces)
 
 
-def write_off(user, *, location, lot, day, quantity, reason, notes='', token=None, at=None, replaces=None):
+def write_off(user, *, location, lot, day, quantity, reason, notes='', token=None, at=None, side=None, replaces=None):
     """Thrown away: expired, damaged, contaminated, spilled."""
     access.require(user, RECORD)
     needs_notes(reason, notes)
     return _departure(user, OperationKind.WRITE_OFF, location=location, lot=lot, day=day, quantity=quantity,
-                      reason=reason, notes=notes, token=token, at=at, replaces=replaces)
+                      reason=reason, notes=notes, token=token, at=at, side=side, replaces=replaces)
 
 
 def return_to_supplier(user, *, location, lot, day, quantity, supplier, reference='', notes='', token=None,
-                       at=None, replaces=None):
+                       at=None, side=None, replaces=None):
     """Sent back to a supplier: it leaves the store (the source's return added stock, STR-03)."""
     access.require(user, RECORD)
     return _departure(user, OperationKind.RETURN, location=location, lot=lot, day=day, quantity=quantity,
@@ -425,7 +445,7 @@ def return_to_supplier(user, *, location, lot, day, quantity, supplier, referenc
                       replaces=replaces)
 
 
-def transfer(user, *, source, lot, destination, day, quantity, notes='', token=None, at=None, replaces=None):
+def transfer(user, *, source, lot, destination, day, quantity, notes='', token=None, at=None, side=None, replaces=None):
     """A lot moved from one location to another, on the same site or another one (owner decision Q-S6),
     dated on both sites' clocks: a pair of lines, out and in, of the same lot."""
     access.require(user, RECORD)
@@ -437,7 +457,7 @@ def transfer(user, *, source, lot, destination, day, quantity, notes='', token=N
                    replaces=replaces)
 
 
-def count(user, *, location, day, lines, found=(), notes='', token=None, at=None, replaces=None):
+def count(user, *, location, day, lines, found=(), notes='', token=None, at=None, side=None, replaces=None):
     """One location counted at a time of `day` (`at`; asked of a past day): `lines` = [(lot, quantity counted)], `found` = [(feed, lot
     number, expiry, quantity)] for lots the book did not have there (a lot never delivered is made, its
     supplier unknown). Everything else the book has there is counted as 0. One person records it, no
@@ -447,7 +467,7 @@ def count(user, *, location, day, lines, found=(), notes='', token=None, at=None
     entries += [Entry(NewLot(item_for(feed, user), number, expiry), location, LineKind.COUNT, quantity)
                 for feed, number, expiry, quantity in found]
     return _commit(user, OperationKind.COUNT, day, entries, location=location, notes=notes, token=token, at=at,
-                   replaces=replaces)
+                   side=side, replaces=replaces)
 
 
 def void(user, operation, reason):

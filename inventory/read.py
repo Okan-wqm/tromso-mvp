@@ -94,18 +94,34 @@ def _feeding(feed_ids, entered_before=None):
     """{feed id: [(site id, day, (its time, when it was recorded), kg)]} of the live feeding records, by the site of the
     unit's department, each at the time it happened on its site's clock (fold.occurred: its time, else the minute it was
     recorded on its own day, else the start of its day; R3-H2 of REVIEW-3 of core-fixes-3, the coordinator's call: the
-    truth is the time it happened, for feeding too). `entered_before`: those recorded before that moment only."""
+    truth is the time it happened, for feeding too), a record of several meals at its last meal's (its time is "the time
+    of the feeding, or of its last meal"); one recorded before inventory 0003, before its day's counts (no time: None).
+    `entered_before`: those recorded before that moment only."""
     rows = FeedingRecord.objects.filter(unit__production_department__site__isnull=False, feed_id__in=feed_ids)
     if entered_before is not None:
         rows = rows.filter(created_at__lt=entered_before)
     zones = {site.pk: zone_of(site) for site in Site.all_objects.all()}
+    old = changed_at()
     found = defaultdict(list)
-    for row in (rows.order_by().values('feed_id', SITE, 'date', 'time', 'created_at')
+    for row in (rows.order_by().values('feed_id', SITE, 'date', 'time', 'created_at', 'placed_by')
                 .annotate(kg=feeding_read.given())):
         if row['kg']:
-            moment, _said = occurred(row['date'], row['time'], row['created_at'], zones[row[SITE]])
-            found[row['feed_id']].append((row[SITE], row['date'], (moment, row['created_at']), row['kg']))
+            recorded = row['placed_by'] or row['created_at']       # entered again: the voided record's place
+            if old is not None and recorded < old:
+                at = None              # recorded before inventory 0003: before its day's counts, as main drew it
+            else:
+                at = (occurred(row['date'], row['time'], recorded, zones[row[SITE]])[0], recorded)
+            found[row['feed_id']].append((row[SITE], row['date'], at, row['kg']))
     return found
+
+
+def changed_at():
+    """When the store began to read a day in the order things happened: the moment inventory 0003 was applied here.
+    What was recorded before it is read as main read it (the coordinator's call on REVIEW-3: the release never rewrites
+    history)."""
+    from django.db.migrations.recorder import MigrationRecorder
+    return MigrationRecorder.Migration.objects.filter(app='inventory', name='0003_operation_place').values_list(
+        'applied', flat=True).first()
 
 
 def folds(items=None, entered_before=None, legacy=False, also_counts=()):

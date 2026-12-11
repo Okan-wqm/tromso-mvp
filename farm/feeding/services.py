@@ -8,7 +8,7 @@ A failure raises ValidationError (a dict of field to message: 'unit', 'date', 'f
 'amount_kg', 'meals', 'time' (a fast's first day needs the last meal's time), 'high_rate_ack', 'reason' or
 NON_FIELD_ERRORS) and nothing is written."""
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
 from django.utils.translation import gettext as _, gettext_lazy
 
@@ -41,13 +41,15 @@ VIEW, RECORD, VOID = 'farm.view_feedingrecord', 'farm.add_feedingrecord', 'farm.
 
 
 def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, feeder=None, notes='', ack=False,
-                   target=FeedTarget.PRODUCTION, token=None, withdrawal_ack=None):
+                   target=FeedTarget.PRODUCTION, token=None, withdrawal_ack=None, replaces=None):
     """Feed given to `unit` on `day`, for its production fish or for the cleaner fish beside them (`target`, D-1).
     It needs fish of its target in the unit at the start or the end of that day (the stock ledger), a feed that is
     active, and, above FEEDING_ACK_PERCENT of their book biomass, the person's acknowledgement (stored on the record;
     owner decision Q-F5): a kilo typed for a gram is caught here, a hatchery's fry may well be fed more. On the first day
     of a fast that starts inside it, a feeding needs its time, the last meal's, from which the fast is counted (the
-    owner's decision of 2026-12-06; here, so every way in obeys it: the dialog shows the refusal on its field)."""
+    owner's decision of 2026-12-06; here, so every way in obeys it: the dialog shows the refusal on its field).
+    `replaces`: the voided record it is entered again in place of, once; on its day in its unit it keeps that one's
+    place in the store's book (`placed_by`)."""
     access.require(user, RECORD)
     with transaction.atomic():
         unit, batch_ids = _lock_fish(unit, day)
@@ -68,6 +70,16 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
                     else _('%(unit)s holds no fish on %(date)s.'))
             raise ValidationError({'target' if read.book_on(unit, day).has_fish else 'date': text % {
                 'unit': unit.code, 'date': shown_date(day)}})
+        placed_by = None
+        if replaces is not None:
+            voided = FeedingRecord.all_objects.select_for_update(of=('self',)).filter(pk=replaces.pk).first()
+            if (voided is None or not voided.is_deleted
+                    or FeedingRecord.all_objects.filter(replaces=voided).exists()):
+                raise ValidationError({NON_FIELD_ERRORS: _('Only a voided feeding is entered again in its place, '
+                                                           'once.')})
+            if voided.date == day and voided.unit_id == unit.pk:
+                placed_by = voided.placed_by or voided.created_at
+            replaces = voided
         # the first day of a fast needs the last meal's time, after the fish and the feed are known (review 4, N6)
         if time is None and (needed := fasting.time_needed(unit, day, target)) is not None:
             raise ValidationError({'time': needed})
@@ -93,7 +105,7 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
         def write():
             saved = FeedingRecord(unit=unit, date=day, time=time, feed=feed, target=target, amount_kg=amount_kg,
                                   meals=meals, feeder=feeder, notes=notes, created_by=user, updated_by=user,
-                                  high_rate_ack=record.high_rate_ack)
+                                  high_rate_ack=record.high_rate_ack, replaces=replaces, placed_by=placed_by)
             saved.save()
             if token is not None:
                 EntryKey.note(token, saved)

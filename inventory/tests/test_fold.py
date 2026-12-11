@@ -200,3 +200,67 @@ class FoldTests(SimpleTestCase):
         self.assertEqual(fold.on_hand(nov(4)), {('WH', 'A'): 10, ('SILO', 'A'): 45})
         self.assertEqual([(item.bucket, item.difference) for item in fold.variances if item.op == count],
                          [(('SILO', 'A'), -5)])
+
+
+class OldLedgerTests(SimpleTestCase):
+    """The release never rewrites history (the coordinator's call on REVIEW-3 of core-fixes-3): rows written before
+    inventory 0003, placed by its `order_existing`, and feeding recorded before it (no time: before its day's counts),
+    fold exactly as main read them (`legacy`): on random ledgers, every bucket's balance on every day, every count's
+    variance, the feeding drawn and left uncovered, the first shortfall."""
+
+    def test_random_old_ledgers_read_as_main_read_them(self):
+        import random
+        from datetime import datetime, timedelta
+        from importlib import import_module
+        from zoneinfo import ZoneInfo
+        placing = import_module('inventory.migrations.0003_operation_place').order_existing
+        zone, rng = ZoneInfo('Europe/Oslo'), random.Random(20261211)
+        places = {'WH': Place('WH', 'S1', 'WH-1'), 'SILO': Place('SILO', 'S1', 'SI-1'), 'FAR': Place('FAR', 'S2', 'FA-1')}
+        lots = {'A': Lot('A', 'A-1', nov(28)), 'B': Lot('B', 'B-1', nov(25))}
+        for ledger in range(3000):
+            ops, raw = [], []
+            typed = datetime(2026, 11, 1, 8, tzinfo=zone)
+            for number in range(rng.randint(1, 14)):
+                day = nov(rng.randint(10, 15))
+                kind = rng.choice(['receipt', 'receipt', 'issue', 'transfer', 'count'])
+                typed += timedelta(minutes=rng.randint(0, 3000))
+                ops.append((f'L{ledger}-{number}', day, kind, typed))
+            placed = placing([(pk, day, kind == 'count', created, zone) for pk, day, kind, created in ops])
+            lines, counts, line_id = [], [], 0
+            for pk, day, kind, created in ops:
+                at, entered = placed[pk]
+                location = rng.choice(list(places))
+                op = Op(pk, kind, day, (at, entered), location if kind == 'count' else None, created)
+                raw.append(op)
+                lot = rng.choice(list(lots))
+                quantity = D(rng.randint(1, 60) * 10)
+                if kind == 'count':
+                    counts.append(op)
+                    for counted in rng.sample(list(lots), rng.randint(0, 2)):
+                        line_id += 1
+                        lines.append(Line(line_id, op, counted, location, 'count', D(rng.randint(0, 60) * 10)))
+                elif kind == 'receipt':
+                    line_id += 1
+                    lines.append(Line(line_id, op, lot, location, 'in', quantity))
+                elif kind == 'issue':
+                    line_id += 1
+                    lines.append(Line(line_id, op, lot, location, 'out', -quantity))
+                else:
+                    target = rng.choice([place for place in places if place != location])
+                    line_id += 2
+                    lines += [Line(line_id - 1, op, lot, location, 'transfer_out', -quantity),
+                              Line(line_id, op, lot, target, 'transfer_in', quantity)]
+            feeding = [(site, nov(rng.randint(10, 16)), None, D(rng.randint(1, 30) * 10))
+                       for site in rng.sample(['S1', 'S2'], rng.randint(0, 2))]
+            new = Folded(lines, counts, feeding, lots, places)
+            old = Folded(lines, counts, feeding, lots, places, legacy=True)
+            with self.subTest(ledger=ledger):
+                for bucket in set(new.segments) | set(old.segments):
+                    self.assertEqual([new.balance(bucket, nov(day)) for day in range(9, 18)],
+                                     [old.balance(bucket, nov(day)) for day in range(9, 18)])
+                self.assertEqual(sorted((v.op.id, v.bucket, v.book, v.counted) for v in new.variances),
+                                 sorted((v.op.id, v.bucket, v.book, v.counted) for v in old.variances))
+                self.assertEqual(sorted(new.draws, key=str), sorted(old.draws, key=str))
+                self.assertEqual(sorted(new.uncovered, key=str), sorted(old.uncovered, key=str))
+                self.assertEqual(getattr(new.shortfall, 'line', None) and new.shortfall.line.id,
+                                 getattr(old.shortfall, 'line', None) and old.shortfall.line.id)

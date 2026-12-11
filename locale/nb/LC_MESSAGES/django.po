@@ -587,10 +587,6 @@ msgstr[0] "%(count)d tilbakeholdelsesrad lagret."
 msgstr[1] "%(count)d tilbakeholdelsesrader lagret."
 
 #, python-format
-msgid "%(count)s (time not given)"
-msgstr "%(count)s (klokkeslett ikke oppgitt)"
-
-#, python-format
 msgid "%(count)s (voided, not entered again yet)"
 msgstr "%(count)s (annullert, ikke registrert på nytt ennå)"
 
@@ -1266,6 +1262,10 @@ msgstr "%(location)s (%(site)s) har %(held)s, over kapasiteten på %(capacity)s.
 #, python-format
 msgid "%(location)s (%(site)s), %(date)s"
 msgstr "%(location)s (%(site)s), %(date)s"
+
+#, python-format
+msgid "%(location)s (time not given)"
+msgstr "%(location)s (klokkeslett ikke oppgitt)"
 
 #, python-format
 msgid "%(location)s at %(time)s"
@@ -3788,6 +3788,9 @@ msgstr ""
 "Etter %(formula)s er CO₂ under de %(air)s mg/L et vann holder i likevekt med luften: lufting kan "
 "ikke få det dit."
 
+msgid "After this count"
+msgstr "Etter denne tellingen"
+
 msgid "Against its limits"
 msgstr "Mot grensene"
 
@@ -4946,6 +4949,9 @@ msgstr "Biomedietype"
 
 msgid "Before handling"
 msgstr "Før håndtering"
+
+msgid "Before this count"
+msgstr "Før denne tellingen"
 
 msgid "Begun at"
 msgstr "Startet"
@@ -12697,6 +12703,9 @@ msgstr "Bare en silo fyller en fôrautomat."
 msgid "Only a silo fills a feeder: clear the feeder, or make the location a silo."
 msgstr "Bare en silo fyller en fôrautomat: fjern fôrautomaten, eller gjør lagerplassen til en silo."
 
+msgid "Only a voided feeding is entered again in its place, once."
+msgstr "Bare en annullert fôring registreres på nytt i stedet for seg selv, én gang."
+
 msgid "Only a voided operation of the same kind is entered again in its place, once."
 msgstr "Bare en annullert operasjon av samme slag registreres på nytt i sin plass, og bare én gang."
 
@@ -13448,6 +13457,9 @@ msgstr "Sted slettet"
 
 msgid "Placed"
 msgstr "Plassert"
+
+msgid "Placed as recorded at"
+msgstr "Plassert som registrert"
 
 msgid "Placed at"
 msgstr "Plassert ved"
@@ -15447,6 +15459,9 @@ msgstr "Syk"
 
 msgid "Side (m)"
 msgstr "Side (m)"
+
+msgid "Side of the count"
+msgstr "Før eller etter tellingen"
 
 msgid "Side outlet"
 msgstr "Sideutløp"
@@ -18922,6 +18937,12 @@ msgstr "Denne gruppen er annullert."
 
 msgid "This copy was made by the first press of the button; nothing more was made."
 msgstr "Denne kopien ble laget ved første trykk på knappen; ingenting mer ble laget."
+
+#, python-format
+msgid "This day has a count whose time was not given: %(counts)s. Did this happen before or after it?"
+msgstr ""
+"Denne dagen har en telling der klokkeslettet ikke ble oppgitt: %(counts)s. Skjedde dette før "
+"eller etter den?"
 
 #, python-format
 msgid "This day has a count: %(counts)s. What time did this happen?"

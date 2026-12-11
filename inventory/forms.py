@@ -13,7 +13,7 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm, tab_fields
 from core.widgets import DependentSelect
-from farm.forms.stock import DATE, DECIMAL, NOTES, ServiceErrors
+from farm.forms.stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
 from farm.models import Equipment, EquipmentType, Feed, Site, Supplier
 from farm.models.feed import currency_code
 from farm.models.supplier import SupplyCategory
@@ -22,7 +22,7 @@ from farm.stock.dates import shown_date, site_today
 from . import services
 from .templatetags.inventory import shown_quantity
 from .models import (
-    QUANTITY, InventoryLot, InventoryOperation, IssueReason, ReorderLevel, StorageLocation, WriteOffReason,
+    QUANTITY, CountSide, InventoryLot, InventoryOperation, IssueReason, ReorderLevel, StorageLocation, WriteOffReason,
 )
 
 QUANTITY_FIELD = {**QUANTITY, 'min_value': Decimal('0.001'), 'localize': True, 'widget': forms.TextInput(attrs=DECIMAL)}
@@ -127,7 +127,7 @@ ReorderLevelFormSet = forms.inlineformset_factory(
 
 
 # ---- the dialogs of Operations › Storage ---------------------------------------------------------
-class Dialog(ServiceErrors, forms.Form):
+class Dialog(Acknowledged, ServiceErrors, forms.Form):
     """What every dialog has: the token, the date (the farm's today on the site's clock), the time it happened and
     notes."""
 
@@ -139,6 +139,11 @@ class Dialog(ServiceErrors, forms.Form):
                          help_text=_('On the site’s clock. Asked when the day has a count; left empty, it is now on '
                                      'today and the start of the day on another day.'))
     notes = forms.CharField(label=_('Notes'), max_length=2000, required=False, widget=NOTES)
+    # On which side of the day's count whose time was not given it happened: shown only once the service asks
+    # (`shown_acks`), with no default.
+    side = forms.ChoiceField(label=_('Side of the count'), choices=CountSide.choices, required=False,
+                             widget=forms.RadioSelect)
+    ack_fields = ('side',)
     # The voided operation it is entered again in place of (the movements' "Enter again"): on its day at its locations it
     # keeps that one's time (H1 of REVIEW-1, H2-2 of REVIEW-2 of core-fixes-3).
     replaces = forms.ModelChoiceField(queryset=InventoryOperation.all_objects.filter(is_deleted=True), required=False,
@@ -153,7 +158,8 @@ class Dialog(ServiceErrors, forms.Form):
 
     def placed(self):
         """The keywords that place the operation in its day (inventory.services `_placed`: `at`, `replaces`)."""
-        return {'at': self.cleaned_data.get('at'), 'replaces': self.cleaned_data.get('replaces')}
+        return {'at': self.cleaned_data.get('at'), 'side': self.cleaned_data.get('side') or None,
+                'replaces': self.cleaned_data.get('replaces')}
 
 
 class SupplierChoice(forms.ModelChoiceField):

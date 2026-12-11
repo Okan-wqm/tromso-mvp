@@ -1,12 +1,17 @@
 """An operation's place in its day's order (REVIEW-1, REVIEW-2 and REVIEW-3 of core-fixes-3): `ordered_at`, the time it
 happened, which the fold orders the day's entries and counts by (it read `created_at`); `time_given`, whether a person
-said it; `entered`, the order of entry (a sequence, numbered for the existing ones in the order of their created_at),
-which orders two of one minute; and `replaces`, the voided operation one is entered again in place of. An existing
-operation is placed by the one rule for a time not given (inventory.fold.occurred, copied here as it stands, and held
-to it by inventory.tests.test_services.MigrationPlaceTests): typed on its own day on its site's clock, the minute it
-was typed; typed on a later day, the start of its day, in the order typed; never a time said. Back, the columns and
-the sequence go."""
-from datetime import datetime, time
+said it; `entered`, the order of entry (a sequence), which orders two of one moment; and `replaces`, the voided
+operation one is entered again in place of.
+
+The release never rewrites history (the coordinator's call on REVIEW-3): every existing operation, voided ones too, is
+placed so the fold reads the ledger exactly as main did (`order_existing`, held to main's reading by
+inventory.tests.test_fold.OldLedgerTests on random ledgers): on its day, the moves before the counts, each in the order
+typed (created_at, then id), a second apart from the start of the day on its site's clock (its counted location's, or
+its first line's: the source of a transfer), the order of entry numbered the same way; never a time said. A feeding
+recorded before this migration is drawn before its day's counts, as main drew it (inventory.read._feeding). An entry
+made since on a day with such a count is asked on which side of it it happened. Back, the columns and the sequence
+go."""
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import django.db.models.deletion
@@ -15,34 +20,42 @@ from django.db import migrations, models
 import core.models
 
 
-def occurred(day, said, recorded, zone):
-    """inventory.fold.occurred as it stands at this migration."""
-    if said is not None:
-        return datetime.combine(day, said.replace(second=0, microsecond=0), tzinfo=zone), True
-    if recorded.astimezone(zone).date() == day:
-        return recorded.replace(second=0, microsecond=0), False
-    return datetime.combine(day, time(0), tzinfo=zone), False
+def order_existing(rows):
+    """{pk: (ordered_at, entered)} of the existing operations, `rows` = [(pk, day, is a count, created_at, zone)]: main's
+    order of a day (its moves, then its counts, each in the order typed) as times a second apart from the day's start,
+    and as the order of entry."""
+    placed, day, rank = {}, None, 0
+    for entered, (pk, when, counted, _created, zone) in enumerate(
+            sorted(rows, key=lambda row: (row[1], row[2], row[3], str(row[0]))), start=1):
+        rank = rank + 1 if when == day else 0
+        day = when
+        placed[pk] = (datetime.combine(when, time(0), tzinfo=zone) + timedelta(seconds=rank), entered)
+    return placed
 
 
 def place_existing(apps, schema_editor):
-    """Each existing operation, voided ones too, at its time by the rule, on the clock of its counted location's site or
-    its first line's (the source of a transfer)."""
     from django.conf import settings
     operations = apps.get_model('inventory', 'InventoryOperation')
     lines = apps.get_model('inventory', 'InventoryLine')
     locations = apps.get_model('inventory', 'StorageLocation')
-    zones = {pk: ZoneInfo(zone) if zone else ZoneInfo(settings.COMPANY_TIME_ZONE)
+    company = ZoneInfo(settings.COMPANY_TIME_ZONE)
+    zones = {pk: ZoneInfo(zone) if zone else company
              for pk, zone in locations._base_manager.values_list('pk', 'site__timezone')}
     first = {}
     for operation_id, location_id in lines._base_manager.order_by('id').values_list('operation_id', 'location_id'):
         first.setdefault(operation_id, location_id)
-    placed = []
+    rows = [(pk, day, kind == 'count', created, zones.get(location or first.get(pk), company))
+            for pk, day, kind, created, location in operations._base_manager.values_list(
+                'pk', 'date', 'kind', 'created_at', 'location_id')]
+    placed = order_existing(rows)
+    changed = []
     for operation in operations._base_manager.all():
-        place = operation.location_id or first.get(operation.pk)
-        zone = zones.get(place, ZoneInfo(settings.COMPANY_TIME_ZONE))
-        operation.ordered_at, operation.time_given = occurred(operation.date, None, operation.created_at, zone)
-        placed.append(operation)
-    operations._base_manager.bulk_update(placed, ['ordered_at', 'time_given'], batch_size=500)
+        operation.ordered_at, operation.entered = placed[operation.pk]
+        operation.time_given = False
+        changed.append(operation)
+    operations._base_manager.bulk_update(changed, ['ordered_at', 'entered', 'time_given'], batch_size=500)
+    with schema_editor.connection.cursor() as cursor:
+        cursor.execute("SELECT setval('inventory_operations_entered_seq', %s, false)", [len(rows) + 1])
 
 
 class Migration(migrations.Migration):
@@ -72,13 +85,8 @@ class Migration(migrations.Migration):
                                        template="nextval('inventory_operations_entered_seq')"),
                 editable=False, verbose_name='Order of entry'),
         ),
-        migrations.RunSQL(
-            "UPDATE inventory_operations AS operation SET entered = numbered.n FROM (SELECT id, row_number() OVER "
-            "(ORDER BY created_at, id) AS n FROM inventory_operations) AS numbered WHERE operation.id = numbered.id; "
-            "SELECT setval('inventory_operations_entered_seq', "
-            "(SELECT coalesce(max(entered), 0) + 1 FROM inventory_operations), false); "
-            "ALTER SEQUENCE inventory_operations_entered_seq OWNED BY inventory_operations.entered",
-            migrations.RunSQL.noop),
+        migrations.RunSQL('ALTER SEQUENCE inventory_operations_entered_seq OWNED BY inventory_operations.entered',
+                          migrations.RunSQL.noop),
         migrations.RunPython(place_existing, migrations.RunPython.noop),
         migrations.AddField(
             model_name='inventoryoperation',

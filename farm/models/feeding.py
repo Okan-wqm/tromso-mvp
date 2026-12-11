@@ -77,6 +77,13 @@ class FeedingRecord(AuditedModel):
     # The person accepted a feeding above FEEDING_ACK_PERCENT of the book biomass a day (owner decision Q-F5).
     high_rate_ack = models.BooleanField(_('Above the usual feed rate, accepted'), default=False)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
+    # Entered again in place of a voided record (`replaces`, once): on its day in its unit it keeps that one's place in
+    # the store's book (`placed_by`, the moment it was first recorded, which the store's fold places a feeding with no
+    # time by and orders two of one minute by: inventory.read._feeding), as a store entry entered again keeps its own
+    # (the coordinator's call after REVIEW-3 of core-fixes-3).
+    replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='replaced_by',
+                                    editable=False, verbose_name=_('Entered again in place of'))
+    placed_by = models.DateTimeField(_('Placed as recorded at'), null=True, blank=True, editable=False)
 
     class Meta:
         db_table = 'feeding_records'

@@ -235,6 +235,14 @@ class OperationKind(models.TextChoices):
     COUNT = 'count', _('Count')
 
 
+class CountSide(models.TextChoices):
+    """On which side of its day's count whose time was not given an entry happened: asked, with no default, of an entry
+    dated a day with such a count at one of its locations (inventory.services `_placed`, after REVIEW-3 of
+    core-fixes-3)."""
+    BEFORE = 'before', _('Before this count')
+    AFTER = 'after', _('After this count')
+
+
 class WriteOffReason(models.TextChoices):
     EXPIRED = 'expired', _('Expired')
     DAMAGED = 'damaged', _('Damaged')

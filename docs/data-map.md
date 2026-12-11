@@ -1335,6 +1335,8 @@ Feed given to one unit on one day: the farm's feeding record.
 | notes | varchar(2000) |  |  | FeedingForm |
 | high_rate_ack | boolean |  |  | FeedingForm |
 | void_reason | varchar(500) |  |  | system: the reason typed in the void dialog |
+| replaces_id | uuid | yes | feeding_records (PROTECT) | system: not editable: set by the code |
+| placed_by | timestamp with time zone | yes |  | system: not editable: set by the code |
 
 <a id="farmfeed"></a>
 ### farm.Feed (`feeds`)

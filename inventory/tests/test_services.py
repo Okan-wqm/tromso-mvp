@@ -766,6 +766,21 @@ class FeedingAtItsTimeTests(StoreTestCase):
             self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
                              ([(lot, D(950), D(950), D(0))], 950))
 
+    def test_a_feeding_recorded_under_a_held_past_clock_is_not_old(self):
+        # the coordinator after REVIEW-3: what is old is marked by the migrations, never judged by comparing a moment
+        # with the migration's (a held or skewed clock would)
+        from datetime import date
+        from unittest import mock
+
+        from core.testing import CLOCK
+        from farm.models import FeedingRecord
+        held = datetime(2020, 1, 6, 12, 0, tzinfo=zone_of(self.bergen))
+        with mock.patch(CLOCK, return_value=held):
+            record = FeedingRecord.objects.create(unit=self.unit, date=date(2020, 1, 6), feed=self.feed,
+                                                  amount_kg=D(10), created_by=self.user, updated_by=self.user)
+        self.assertEqual(read._feeding([self.feed.pk])[self.feed.pk],
+                         [(self.bergen.pk, date(2020, 1, 6), (held, record.created_at), D(10))])
+
     def test_a_back_dated_feeding_with_no_time_is_at_the_start_of_its_day(self):
         self.receive('1000', days_ago=5, location=self.silo)
         lot = self.lot()

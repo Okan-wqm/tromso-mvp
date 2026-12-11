@@ -147,6 +147,21 @@ POINT_KEYS = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warn
 
 
 @register.simple_tag
+def meal_feeds(card):
+    """[the feed of the next meal, as the meal board says it beside it ("TF-3, 3 mm")] of a card's batch lines that have
+    a next meal, each once, in their order: what the design's "Next meal" box names before the day's figures
+    (REVIEW-3)."""
+    from farm.templatetags.feeding import feed_said
+    found = []
+    for line in card.lines:
+        basis = line['share'].end
+        band = getattr(basis, 'band', None)
+        if line['share'].next_meal_kg is not None and band is not None and feed_said(band.feed) not in found:
+            found.append(feed_said(band.feed))
+    return found
+
+
+@register.simple_tag
 def point_state(card, water, view):
     """(key, word) of a sampling point's water, as the head of a point says it on the design's Detailed card (the new
     look). ONE rule, the water's own (REVIEW-2 R2-H1): never better than the water's judgement of the point, the one

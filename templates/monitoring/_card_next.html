@@ -9,7 +9,9 @@
    What the design moves:
    - the head: the code large, the name under it, the state as the design's chip on the right; the withdrawal is a
      chip of its own under the head (an hourglass, as the design's);
-   - the reasons: each with the state's glyph, in the state's tone;
+   - the reasons: each with the state's glyph, in the state's tone, the value and the bound it is past as the design's
+     (the band's brief, read.Reason.brief: "O₂ (mg/L) 6.50 · warning limit 7.00"), the whole sentence for a screen
+     reader (REVIEW-3 R3-M1);
    - an empty unit's card says the unit in four cells (its status, volume, maximum density and biomass), as the
      design's card of an empty unit;
    - the design's order where a template's differs (render.flow_moves): the fish's further figures under the "Next
@@ -30,7 +32,7 @@
     <div class="monitor-card-state">{% include "monitoring/_state_word.html" %}</div>
   </header>
   {% if card.withdrawal %}<p class="monitor-chips"><span class="ui-chip" data-status="note" title="{% for block in card.withdrawal %}{{ block.batch.code }}: {{ block|harvest_from }} {% endfor %}">{% include "icons/_icon.html" with name="hourglass" %}{% trans "Withdrawal" %} · {{ card.withdrawal.0|harvest_from }}</span></p>{% endif %}
-  {% if state.reasons %}<ul class="monitor-reasons" role="list">{% for reason in state.reasons %}<li><span class="monitor-shape monitor-shape-{{ state.key }}" aria-hidden="true"></span>{{ reason }}</li>{% endfor %}</ul>{% endif %}
+  {% if state.reasons %}<ul class="monitor-reasons" role="list">{% for reason in state.reasons %}{% with short=reason|brief %}<li><span class="monitor-shape monitor-shape-{{ state.key }}" aria-hidden="true"></span>{% if short.sign %}<span><span class="monitor-reason-figure">{{ short.figure }}</span> <span class="monitor-reason-bound">· {{ short.bound }}</span><span class="sr-only"> ({{ reason }})</span></span>{% else %}{{ reason }}{% endif %}</li>{% endwith %}{% endfor %}</ul>{% endif %}
   {% if card.failed %}<p class="monitor-failed row-sub" role="status">{% trans "Could not be read" %}: {{ card.failed_text }}</p>{% endif %}
   {% if chosen.error %}<p class="monitor-template-error">{% blocktrans trimmed with name=chosen.name %}Template error: “{{ name }}” cannot be drawn; this card is shown as Detailed.{% endblocktrans %}</p>{% endif %}
   {% if state.key == "empty" %}<p class="empty-unit">{% trans "Empty" %}</p>{% include "monitoring/_empty_cells.html" %}{% endif %}

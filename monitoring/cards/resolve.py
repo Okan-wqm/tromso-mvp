@@ -173,6 +173,11 @@ def _resolved(template, why, templates, flipped=False, flip_to=None):
     layout, error = _layout(template)
     if not flipped:
         flip_to = templates.get(template.expanded_id)
+        if error:
+            # a template the validator refuses is used not at all: its card is the built-in Detailed, whose flip link is
+            # the built-in's own, never the refused template's (REVIEW-3 R3-L2; the coordinator's decision of 2026-12-07)
+            detailed = templates.get(builtin.DETAILED)
+            flip_to = templates.get(detailed.expanded_id) if detailed is not None else None
     return Resolved(template, layout, why, error, flipped, flip_to)
 
 

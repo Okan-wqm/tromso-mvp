@@ -7,8 +7,9 @@
    classic widget (monitoring/widgets/_feeding.html), in the design's order: the next meal first ("No ration" beside
    its dash where there is none, as the design's), the design's pips of the day's meals beside it where one batch
    plans them and has a ration (cards meal_line), the meal board's own pips and words of them (farm feeding day_meals:
-   the one count of the meals fed, the day's, which the line says too, never capped, "5 meals done, 4 planned"; more
-   than eight are said in the words only), each term of the day's line kept with its figure,
+   the batch's own meals of the day, never capped, "5 meals done, 4 planned", each clause kept whole; more than eight
+   are said in the words only), the next meal's feed as the meal board names it (cards meal_feeds, "TF-3, 3 mm")
+   before the day's line, as the design's box names it, each term of the day's line kept with its figure,
    and why a batch has no ration in the box; the week's list under its name, "Feeding". {% endcomment %}
 <section class="monitor-section monitor-feeding">
   {% with day=card.day %}
@@ -16,8 +17,8 @@
   <dl class="monitor-meal">
     <div class="monitor-meal-next"><dt>{% trans "Next meal" %}</dt><dd>{{ day.next_meal_kg|feed_kg }}</dd>{% if day and day.ration_kg is None %}<dd class="monitor-no-ration">{% trans "No ration" %}</dd>{% endif %}</div>
   </dl>
-  {% meal_line card as meal %}{% if meal %}{% day_meals meal.share day as meals %}<p class="monitor-meal-pips">{% if meals.pips|length <= 8 %}<span class="monitor-pips" aria-hidden="true">{% for state in meals.pips %}<span class="monitor-pip{% if state == "done" %} is-fed{% elif state == "next" %} is-coming{% endif %}"></span>{% endfor %}</span>{% endif %}<span class="monitor-meal-count">{{ meals.words }}</span></p>{% endif %}
-  <p class="monitor-meal-line"><span class="monitor-line-pair"><span class="monitor-line-name">{% trans "Ration" %}</span> <b>{{ day.ration_kg|feed_kg }}</b></span> · <span class="monitor-line-pair"><span class="monitor-line-name">{% trans "Fed today" %}</span> <b>{{ day.fed_kg|feed_kg }}</b></span>{% if day %} · <span class="monitor-line-pair">{% blocktrans trimmed count meals=day.meals_done %}{{ meals }} meal{% plural %}{{ meals }} meals{% endblocktrans %}</span>{% endif %} · <span class="monitor-line-pair"><span class="monitor-line-name">{% trans "Remaining" %}</span> <b>{{ day.remaining_kg|feed_kg }}</b></span></p>
+  {% meal_line card as meal %}{% if meal %}{% day_meals meal.share as meals %}<p class="monitor-meal-pips">{% if meals.pips|length <= 8 %}<span class="monitor-pips" aria-hidden="true">{% for state in meals.pips %}<span class="monitor-pip{% if state == "done" %} is-fed{% elif state == "next" %} is-coming{% endif %}"></span>{% endfor %}</span>{% endif %}<span class="monitor-meal-count">{{ meals.kept }}</span></p>{% endif %}
+  {% meal_feeds card as feeds %}<p class="monitor-meal-line">{% if feeds %}<span class="monitor-meal-feed">{{ feeds|join:" · " }}</span> · {% endif %}<span class="monitor-line-pair"><span class="monitor-line-name">{% trans "Ration" %}</span> <b>{{ day.ration_kg|feed_kg }}</b></span> · <span class="monitor-line-pair"><span class="monitor-line-name">{% trans "Fed today" %}</span> <b>{{ day.fed_kg|feed_kg }}</b></span>{% if day %} · <span class="monitor-line-pair">{% blocktrans trimmed count meals=day.meals_done %}{{ meals }} meal{% plural %}{{ meals }} meals{% endblocktrans %}</span>{% endif %} · <span class="monitor-line-pair"><span class="monitor-line-name">{% trans "Remaining" %}</span> <b>{{ day.remaining_kg|feed_kg }}</b></span></p>
   {% for line in card.lines %}{% with basis=line.share.end %}{% if line.why %}<p class="row-sub warn-text">{{ line.batch.code }}: {{ line.why }}</p>{% elif basis.stand_in_note %}<p class="row-sub warn-text">{{ line.batch.code }}: {{ basis.stand_in_note }}</p>{% elif basis.profile_said %}<p class="row-sub">{{ line.batch.code }}: {{ basis.profile_said }}</p>{% endif %}{% if line.feed_until %}<p class="row-sub">{{ line.batch.code }}: {{ line.feed_until }}</p>{% endif %}{% endwith %}{% endfor %}</div>
   {% flow_moves card as moves %}{% if moves.fish %}{% include "monitoring/widgets/next/_fish_more.html" with view=moves.fish %}{% endif %}
   {% if view.opts.week and card.feeding %}

@@ -36,7 +36,7 @@ from django.db.models import Prefetch, Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from core import platform, versions
+from core import platform, sealing, versions
 from core.dates import on_clock_or_later
 from farm.handling import fasting
 from farm.models import (
@@ -278,19 +278,35 @@ class Projection:
                 if unit == unit_id and (batch_id is None or batch == batch_id) for correction in found]
 
 
+def _lineage_units(unit_ids):
+    """({unit id: Tank, with its department and site} of every unit of a lineage, {the ids of those the person sees}):
+    a unit hidden from them today is read as the system, for the clock and the site its ration's days are read on,
+    and never shown (`project`). One query, and a second only when a unit of the lineage is hidden."""
+    units = Tank.all_objects.select_related('production_department__site').in_bulk(unit_ids)
+    seen = set(units)
+    hidden = set(unit_ids) - seen
+    if hidden:
+        with sealing.system('the feeding walk: the clock and site of a lineage unit hidden today'):
+            units.update(Tank.all_objects.select_related('production_department__site').in_bulk(hidden))
+    return units, seen
+
+
 def project(unit_ids, days=(), now=None, ahead_days=0):
     """One walk of the units' lineage with the projected weight, keeping the UnitDay of each (unit id, day) of
     `days`. Every feeding of those units is walked: the estimate runs from the last measured point, wherever the
     fish were then. `ahead_days`: the policy reads the fasts that far past today too (a production plan's days ahead).
-    Read as a person, a unit the seal hides from them today (a tank in a cell of work they may not read, reached through
-    a visible batch's lineage) is not walked, as no other read shows it: none of its feedings, none of its days, no
-    ration of it (whose temperature reads the unit among those they see: REVIEW-6 F6-3, a KeyError, a 500 on
-    Production plans for everyone outside the work)."""
+
+    Read as a person, the walk credits every feeding they may read in every unit of the lineage (the seal leaves out a
+    cell's own days), a unit hidden from them today included: fish grown and fed in a tank before its cell, then moved
+    out, carry that growth for everyone (sealing-hotfix REVIEW-1 H-1; leaving the tank out gave them a stale estimate,
+    said nowhere). Such a unit's row is read as the system for the ration's clock and site only (`_lineage_units`); its
+    days are never kept (`days` keeps the units the person sees), so nothing of it is shown. Its in-cell feedings stay
+    hidden: fish moved out of a cell during it carry no growth of its days (README, Research › Experiments)."""
     now = now or timezone.now()
     unit_ids, batch_ids = lineage(unit_ids)
-    units = Tank.all_objects.select_related('production_department__site').in_bulk(unit_ids)
-    records = feedings(list(units))
-    days = [(unit_id, day) for unit_id, day in days if unit_id in units]
+    units, seen = _lineage_units(unit_ids)
+    records = feedings(unit_ids)
+    days = [(unit_id, day) for unit_id, day in days if unit_id in seen]
     first = min([record.date for record in records] + [day for _unit, day in days],
                 default=timezone.localdate(now, zone_of(None)))
     read = {(record.unit_id, record.date) for record in records} | set(days)

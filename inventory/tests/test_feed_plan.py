@@ -1042,6 +1042,23 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
         self.assertEqual(line.hidden_kg, D('56.1561'))
         self.assertAddsUp(line)
 
+    def test_a_share_of_the_water_never_names_fish_stocked_before_the_cell(self):
+        # Review REVIEW-6 §6, case 3 (F6-7): T-03 (B, stocked two days back) is placed in the work from yesterday, so
+        # B's stocking predates the cell. A holder of the work's water reads T-03 (its systems come with the water) but
+        # not its fish: B is named to them nowhere, and its kilos are the difference of the rows it eats.
+        from experiments.models import ExperimentShare, ReplicateUnit
+        ReplicateUnit.objects.create(replicate=self.replicate, unit=self.t3, from_on=self.day(1),
+                                     until_on=self.ahead(53))
+        holder = self.person('water-holder')
+        ExperimentShare.objects.create(experiment=self.work, user=holder, part='water', reason='Audit',
+                                       valid_until=timezone.now() + timedelta(days=5))
+        lines = self.client.get(reverse('inventory:feed_plan'), {'ui': 'classic'}).context['lines']
+        for line in lines:
+            self.assertNotIn(self.t3, {eater.stay.unit for eater in line.eaters}, (line.site.name, line.feed.name))
+            self.assertAddsUp(line)
+        grower_6 = next(line for line in lines if line.site == self.tromso and line.feed == self.f3)
+        self.assertEqual(grower_6.hidden_kg, grower_6.need_kg)                 # B alone eats Grower 6
+
     def test_sealed_work_adds_no_notice_for_an_outsider_only_its_kilos(self):
         # The owner approved the kilos of confidential work in the totals and one anonymous line of them, nothing more
         # (2026-12-03): no count of its batches and no notice that only it makes appear (NonInterferenceTests). The

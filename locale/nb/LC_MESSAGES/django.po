@@ -4906,6 +4906,17 @@ msgstr "Gruppeplan · %(batch)s"
 msgid "Batch survival"
 msgstr "Overlevelse i fiskegruppen"
 
+#, python-format
+msgid "Batch survival since its stocking on %(date)s: %(percent)s"
+msgstr "Overlevelse i fiskegruppen siden utsettet %(date)s: %(percent)s"
+
+#, python-format
+msgid "Batch survival since the takeover on %(date)s: %(percent)s"
+msgstr "Overlevelse i fiskegruppen siden overtakelsen %(date)s: %(percent)s"
+
+msgid "Batch survival: not shown, part of the batch is in confidential work."
+msgstr "Overlevelse i fiskegruppen: ikke vist, en del av fiskegruppen er i konfidensielt arbeid."
+
 msgid "Batches"
 msgstr "Fiskegrupper"
 

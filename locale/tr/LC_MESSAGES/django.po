@@ -4915,6 +4915,17 @@ msgstr "Parti planı · %(batch)s"
 msgid "Batch survival"
 msgstr "Partinin yaşama oranı"
 
+#, python-format
+msgid "Batch survival since its stocking on %(date)s: %(percent)s"
+msgstr "%(date)s tarihindeki stoklamasından beri partinin yaşama oranı: %(percent)s"
+
+#, python-format
+msgid "Batch survival since the takeover on %(date)s: %(percent)s"
+msgstr "%(date)s tarihindeki devirden beri partinin yaşama oranı: %(percent)s"
+
+msgid "Batch survival: not shown, part of the batch is in confidential work."
+msgstr "Partinin yaşama oranı: gösterilmiyor, partinin bir kısmı gizli bir çalışmada."
+
 msgid "Batches"
 msgstr "Partiler"
 

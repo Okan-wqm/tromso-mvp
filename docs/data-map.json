@@ -21570,6 +21570,7 @@
         "reports/tests/test_notices.py",
         "reports/tests/test_tabs.py",
         "experiments/tests/test_confidential.py",
+        "experiments/tests/test_partial_shares.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_pages.py",
         "sensors/tests/test_fresh_rule.py",

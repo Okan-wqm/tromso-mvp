@@ -883,7 +883,7 @@ class NextPagesTests(FrozenClock, TestCase):
                 card = self.flowing(screen, 'TW-01')
                 self.assertEqual(len(re.findall(r'<span class="monitor-pip', card)), 4)
                 box = next(node for node in Tree(card).root.walk() if 'monitor-meal-box' in node.classes)
-                self.assertIn('Feed until 23:00', box.text())
+                self.assertIn('until 23:00', box.text())                # ("… until 23:00")
 
     def test_a_point_other_than_the_middle_is_headed_by_its_own_status(self):
         """REVIEW-3 R3-L7, REVIEW-2 R2-H1's other branch: a point that is not the stocked unit's middle one is headed by

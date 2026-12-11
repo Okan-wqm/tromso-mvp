@@ -72,7 +72,7 @@ Computed on read, never stored (farm/feeding/ration.py:1-34).
 - The temperature, by one rule (farm/feeding/temperature.py:1-24):
   1. the unit's own newest fresh value (24 h), else the nearest system's;
   2. with nothing fresh, the newest of all, **however old** (owner amendment A11), saying "Based on the temperature from
-     … (5 days old)" (farm/feeding/temperature.py:52-66);
+     … (5 days old)" (farm/feeding/temperature.py:53-65);
   3. with none ever recorded, the temperature profile in force at the fish's weight;
   4. else the species' optimum;
   5. else the platform's default, said: "no temperature measured: ration at 10.0 °C, the default setting — record a
@@ -107,11 +107,11 @@ only, so feed can never raise the biomass it is rationed on (FP-01) (farm/feedin
     M);
   - the meals still to come count R ÷ M at the current estimate (farm/feeding/projection.py:23-27, 172-183);
   - the next meal is R ÷ M at the current estimate;
-  - left = max(0, calculated − fed) (farm/feeding/projection.py:186-197);
+  - left = max(0, calculated − fed) (farm/feeding/projection.py:186-195);
   - over = fed − credited (farm/feeding/projection.py:198-200);
   - deviation = fed − calculated, and in % of calculated (farm/feeding/projection.py:257-264).
 - **Not modelled.** A feeding of fish with no expected FCR (no protocol, outside the bands) adds nothing and is counted
-  as a "blind" day; the pages say the estimate is incomplete. There is never a default FCR (farm/feeding/projection.py:19-22, 282-285).
+  as a "blind" day; the pages say the estimate is incomplete. There is never a default FCR (farm/feeding/projection.py:20-21, 283-285).
 - **A day without a feeding** adds nothing. Only the plan ahead counts a ration as given (farm/feeding/projection.py:18-19).
 - **A weighing is a correction point.** The walk keeps:
   - the estimate and the measured value;
@@ -119,7 +119,7 @@ only, so feed can never raise the biomass it is rationed on (FP-01) (farm/feedin
   - the realised bFCR since the previous point;
   - the expected FCR of the feed given meanwhile (Σ feed ÷ Σ expected growth)
 
-  (farm/feeding/projection.py:28-33). These are shown on Records by day (farm/feeding/pages.py:303-306).
+  (farm/feeding/projection.py:30-33). These are shown on Records by day (farm/feeding/pages.py:303-306).
 
 ### FCR, feed rate and last fed
 Computed on read (farm/feeding/read.py:1-26).
@@ -158,7 +158,9 @@ TT-02 300 at 60 g, 18 kg; TT-03 200 at 75 g, 15 kg), with chapter 6's protocol (
   0.094 kg fed from TSI-1 on 08.12.
 - **A fast's first day** (the owner's decision of 2026-12-06): a transport of TT-02's fish to TT-03 planned on 10.12 under
   the salmon's 36 h rule starts its fast at 08.12 12:00; on 08.12 the board says "Feed until 12:00" and TT-02's ration is
-  12 of 24 hours of 0.288 kg = **0.144 kg**.
+  12 of 24 hours of 0.288 kg = **0.144 kg**. Record meal fills in 0.144 ÷ 4 = **0.036 kg**, timed now (08:00); sent
+  without its time it is refused ("Record the time of the last meal: feeding must stop at 12:00.", 422, nothing kept),
+  and timed 08:00 it is taken.
 - **Not walked**: a measured water temperature (chapter 9), a ration outside the table (too cold or too hot: 8-G1, being
   changed), the weighing that corrects the estimate and the realised FCR, Records by unit and day with its deviation,
   "blind" days, two batches in one unit, a medicated feed (chapter 10), a feeder, a void, a feeding refused for want of
@@ -222,7 +224,7 @@ The end-to-end walk: farm/tests/test_e2e_ch06_08.py (FeedingStory.chapter_08).
 
 ## Bugs (sure of)
 
-None found with certainty in this chapter's own code. 8-G1 is the strongest candidate: it is a rule question (Q4 with
-no ration), not a crash. Chapter 6's 6-B1 (wall-clock fasting hours across summer time) reached the meal
+None found with certainty in this chapter's own code. 8-G1 was the strongest candidate, a rule question (Q4 with no
+ration) rather than a crash; the owner decided it on 2026-12-06, and it is to be built. Chapter 6's 6-B1 (wall-clock fasting hours across summer time) reached the meal
 board through `fasting_on`; core-fixes-2 fixed it on main: fasts are counted in real hours (farm/handling/fasting.py:505-506,
 512-516).

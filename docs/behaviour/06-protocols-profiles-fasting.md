@@ -50,10 +50,10 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
     farm/forms/feeding_protocol.py:85-90 keeps the stored one when the form does not send it).
 - **The feeding table** (farm/forms/feeding_protocol.py:93-215; farm/feeding/protocols.py:46-86):
   - temperature columns are typed as "4 8 12 16" (a decimal comma or point). There are 2 to 12 of them
-    (MAX_COLUMNS, farm/feeding/protocols.py:21), each once, at most one decimal, within the temperature parameter's range (farm/feeding/protocols.py:100-122). Two
+    (MAX_COLUMNS, farm/forms/feeding_protocol.py:22), each once, at most one decimal, within the temperature parameter's range (farm/forms/feeding_protocol.py:101-123). Two
     columns are the minimum: the SFR is read between them, never outside;
   - a band runs from its lower weight up to, not including, its upper weight; only the last band may lack an upper
-    weight; the bands meet without gaps, and at least one is needed (farm/feeding/protocols.py:197-210). The database refuses an overlap
+    weight; the bands meet without gaps, and at least one is needed (farm/forms/feeding_protocol.py:198-210). The database refuses an overlap
     (exclusion constraint) and two bands starting at one weight (farm/models/feeding_protocol.py:203-208);
   - each band has its feed (a feed named by a live protocol cannot be deleted, farm/models/feeding_protocol.py:170), meals a day 1–48, and optionally
     its own FCR, uneaten share and mortality (empty: the protocol's) (farm/models/feeding_protocol.py:154-179);
@@ -63,13 +63,13 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
     refused when the protocol is assigned or was changed meanwhile, and an active protocol cannot lose its table
     (farm/feeding/protocols.py:61-86).
 - **Duplicate** writes a draft named "… (copy)", "… (copy 2)" …, with the general fields and the whole table
-  (farm/feeding/protocols.py:89-119). It needs the add right (farm/feeding/protocols.py:100-101; farm/resources/feeding_protocol.py:69-71).
+  (farm/feeding/protocols.py:89-119). It needs the add right (farm/feeding/protocols.py:103; farm/resources/feeding_protocol.py:69-71).
 - **Delete** follows core.crud. A protocol that rows name is protected (`ProtocolAssignment.protocol` PROTECT,
   farm/models/feeding_protocol.py:269-270).
 
 ### Assignments (protocols and temperature profiles alike)
 - **One rule, written once** for both tables (farm/models/assignment.py:1-13). A row targets a unit, a whole batch or
-  a batch in one unit (farm/models/assignment.py:142-152). The database keeps one live row in force per unit, per batch and per batch in a unit
+  a batch in one unit (farm/models/assignment.py:148-152). The database keeps one live row in force per unit, per batch and per batch in a unit
   on any day (three exclusion constraints, farm/models/assignment.py:89-111), and a row must name a unit or a batch, its last day on or after
   its first (farm/models/assignment.py:93-97).
 - **The most specific row wins**: the batch in this unit, else the unit's row, else the whole batch's
@@ -77,11 +77,11 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
   (farm/feeding/resolve.py:39-40; farm/feeding/ration.py:357-364). A whole-batch row follows the batch through transfers and splits; after a
   grading each part resolves its own row (farm/feeding/resolve.py:6-9).
 - **On create** (farm/forms/assignment.py:74-145; farm/feeding/assignments.py:40-58):
-  - only an active table is offered (farm/feeding/assignments.py:93-96) and accepted (farm/models/assignment.py:175-181);
+  - only an active table is offered (farm/forms/assignment.py:92-94) and accepted (farm/models/assignment.py:175-181);
   - a batch must be of the table's species ("%(batch)s is %(species)s; the protocol is for …", farm/models/assignment.py:182-184). **A unit-only
     row is not checked against the species of the fish in it** (6-G2);
   - the batches offered are those with fish now (farm/forms/assignment.py:40-44);
-  - the first day may be at most the correction window back (31 days by default) (farm/forms/assignment.py:47-52). On create this is read on
+  - the first day may be at most the correction window back (31 days by default, 45 in the story) (farm/forms/assignment.py:47-52). On create this is read on
     the company's clock, not each unit's (6-G4);
   - units the chosen batch has not been in yet are accepted, with a notice after saving ("… has not been in TT-03 yet:
     the row applies once it is.") (farm/forms/assignment.py:132-145);

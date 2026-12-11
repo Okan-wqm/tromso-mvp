@@ -32,14 +32,14 @@ void and a new entry (farm/models/stock.py:9-10).
 Every operation goes through `_commit` (farm/stock/services.py:1-46, 203), in one transaction:
 1. It locks batches, then units, in key order, so writers never deadlock. A harvest locks every batch in its unit.
 2. It refuses a form sent twice (its token).
-3. It checks what needs no folding (`_check_static`, farm/stock/services.py:346-388), then writes.
+3. It checks what needs no folding (`_check_static`, farm/stock/services.py:346-387), then writes.
 4. It folds every batch it touches and every batch ever in its units, over the **whole timeline**: no share ever below
    0 fish, a weighing only where fish are, one species per unit, and every later feeding, treatment and sea-lice count
    still finding fish (farm/stock/services.py:413-463).
 5. It asks two questions, the capacity and the size mix.
 6. It moves the unit statuses and writes the log.
 
-The right is asked by each writer itself (farm/stock/services.py:800-802; e.g. :763).
+The right is asked by each writer itself (farm/stock/services.py:798-800; e.g. :763).
 
 ### Dates
 - **Today is the site's own day**, never the server's or the browser's (farm/stock/dates.py:1-7, 20-22).
@@ -56,7 +56,9 @@ The right is asked by each writer itself (farm/stock/services.py:800-802; e.g. :
 - The batch has no count of its own: its input lines are the count. Its status is derived: in stock while its lines add
   up to more than 0 (farm/models/stock.py:203-208).
 - **A unit takes fish only when it is active, preparing or fallow and on a live site** (farm/models/stock.py:155-179;
-  farm/stock/services.py:365-380). A Closed site takes no fish (2-G11, fixed on main by core-fixes-1: farm/models/stock.py:164-180).
+  farm/stock/services.py:365-380). A Closed site takes no fish from a stocking or from another site, but its own fish may
+  move and be graded between its units while it winds down (2-G11, fixed on main by core-fixes-1:
+  farm/models/stock.py:160-180; farm/stock/services.py:361-374). Not walked.
 - **The species must be active or experimental** (farm/stock/services.py:99, 380-384).
 - **A cleaner fish needs its provenance**: farmed or wild-caught. The origin says it for the own hatchery and the wild
   catch (farm/stock/services.py:385-387, 791-792).
@@ -132,11 +134,11 @@ fish it brings back (farm/stock/services.py:1040-1055).
 
 ### Void
 - A reason is required. Voiding twice is refused. An operation older than the window is refused: "Operations older
-  than 31 days cannot be voided." (farm/stock/services.py:738-762).
+  than 31 days cannot be voided." at the default window, 45 in the story (farm/stock/services.py:738-762).
 - The timeline is checked without the operation, so a void is **refused when later records need its fish**. The
-  message names them: "The feeding of … in … would have no fish: void it first." (farm/stock/services.py:446-463).
-- **Voiding a stocking voids its batch** (farm/stock/services.py:1065-1069).
-- The withdrawal guard is asked as for a move (farm/stock/services.py:1072-1078).
+  message names them: "The feeding of … in … would have no fish: void it first." (farm/stock/services.py:441-452).
+- **Voiding a stocking voids its batch** (farm/stock/services.py:1068-1072).
+- The withdrawal guard is asked as for a move (farm/stock/services.py:1075-1078).
 
 ### The book
 Computed on read, never stored (farm/stock/read.py:1-14; farm/stock/fold.py:1-20):
@@ -146,7 +148,7 @@ Computed on read, never stored (farm/stock/read.py:1-14; farm/stock/fold.py:1-20
 - **density = B / water volume (else volume)** (farm/stock/read.py:508-515);
 - **capacity = 100 × B / max biomass** (farm/stock/read.py:518-524);
 - **survival = 100 × (1 − deaths / fish in)** over the current stay; culls are not deaths (owner decision Q2)
-  (farm/stock/read.py:399-401, 549-551);
+  (farm/stock/read.py:400-402, 548-550);
 - losses = deaths + culls;
 - days stocked = today − the start of the current stay;
 - last weighing = the latest weighing of the stay (it starts empty after a plain stocking: farm/stock/fold.py:174-175).
@@ -198,11 +200,11 @@ weight sources (chapter 4), the protocol and profile on TT-01 (chapter 6), the s
   lines. One line looks like "TT-01 · B-2026-1: −20 fish, Disease"; a weighing like "weighed, average 60 g (50 fish,
   3 kg)" (farm/stock/services.py:667-686, 709-735).
 - Its label names the units, the batches and the date, so a search for a code finds it (farm/stock/services.py:689-706).
-- **Critical entries**: handling warnings gone past, and every opening balance (farm/stock/services.py:727-734).
-- **Voids**: "Voided" with the reason and the questions answered (farm/stock/services.py:756-763).
-- **Unit statuses moved by stock**: logged as an update of the unit (farm/stock/services.py:656-664).
-- **Batch details**: logged as an update of the batch (farm/stock/services.py:847-854).
-- **A stocking's void**: also deletes its batch, logged (farm/stock/services.py:1065-1069).
+- **Critical entries**: handling warnings gone past, and every opening balance (farm/stock/services.py:731-735).
+- **Voids**: "Voided" with the reason and the questions answered (farm/stock/services.py:760-762).
+- **Unit statuses moved by stock**: logged as an update of the unit (farm/stock/services.py:658-664).
+- **Batch details**: logged as an update of the batch (farm/stock/services.py:845-854).
+- **A stocking's void**: also deletes its batch, logged (farm/stock/services.py:1068-1072).
 
 ## 7.5 Both looks, three languages, empty states
 
@@ -241,10 +243,10 @@ The end-to-end walk: farm/tests/test_e2e_ch06_08.py (FeedingStory.chapter_07).
 | 7-G3 | low-medium | **A plain stocking leaves "last weighed" empty**: only an opening balance counts as weighed on its day. The drawer says "never weighed" for fish whose average was measured at stocking, while the estimate (chapter 8) does restart there. Confirm the wording. | farm/stock/fold.py:174-175 |
 | 7-G4 | low-medium | **A weighing's spread is not kept.** A sample is reduced to its average, and lots keep a weighing's spread only as a share (sizes.py). Coefficient of variation, the usual grading trigger, cannot be shown. | farm/stock/services.py:891-907; farm/stock/sizes.py:9-11 |
 | 7-G5 | low | **The weighed weight of dead fish never enters the book**, by design, and is used only by FCR (chapter 8). A large mortality of fish visibly lighter than the average leaves the book's biomass low until the next weighing, and the page does not say so. | farm/stock/fold.py:51-53 |
-| 7-G6 | low (**FIXED on main**) | **A Closed site took fish** (2-G11): core-fixes-1 refuses every line that brings fish onto a Closed site's unit. | farm/models/stock.py:164-180 |
-| 7-G7 | low | **The correction window is one number for every record kind** (31 days). A stock count found wrong after 32 days can only be corrected by an adjustment, and there is no count adjustment dialog except escape and "everything" at harvest. A plain "count adjusted" correction (found more or fewer fish) has no page. | farm/models/stock.py:64-75 (ADJUSTMENT); farm/stock/views.py:383-392 |
-| 7-G8 | low | **Unit status moves are logged as the person's**: the unit's log says the operator changed the status, not that the stock did. The label could say "by the stock operation …". | farm/stock/services.py:656-664 |
-| 7-G9 | low-medium (found by the walk) | **A session ends two weeks after it was last saved, even while used every day, and a form sent after that is lost.** config/settings.py sets no session age and no SESSION_SAVE_EVERY_REQUEST, so Django's default of two weeks applies, counted from the session's last save. A session is saved only when it changes: at sign-in, and when the person moves to another panel (the workspace middleware remembers the panel, core/middleware.py:16-19). A page view in the same panel does not save it. Only the monitoring wall keeps its session alive, once a day, for this very reason (monitoring/views.py:50-57, an owner decision); working pages do not. In the walk the admin's session was last saved on 23.11 08:00 and the grading sent on 07.12 08:00 went to the sign-in page (302). A person working daily on a floor tablet is sent to the sign-in page every fortnight, and a form posted then (a grading with its rows, in the walk) goes to the sign-in page with nothing kept. The story signs in again (`FeedingStory.sign_in_again`). Owner decision: renew the session on use (SESSION_SAVE_EVERY_REQUEST), set an age, or keep a refused form. Belongs with chapter 0's sessions (0-G8). | config/settings.py:96-118, 389; core/middleware.py:16-19; monitoring/views.py:50-57; farm/tests/story_ch06_08.py |
+| 7-G6 | low (**FIXED on main**) | **A Closed site took fish** (2-G11): core-fixes-1 refuses a line that brings fish onto a Closed site's unit unless every fish of the operation comes from that site (a site winding down moves its own fish). | farm/models/stock.py:160-180; farm/stock/services.py:361-374 |
+| 7-G7 | low | **The correction window is one number for every record kind** (31 days by default). A stock count found wrong after 32 days can only be corrected by an adjustment, and there is no count adjustment dialog except escape and "everything" at harvest. A plain "count adjusted" correction (found more or fewer fish) has no page. | farm/models/stock.py:64-75 (ADJUSTMENT); farm/stock/views.py:383-392 |
+| 7-G8 | low | **Unit status moves are logged as the person's**: the unit's log says the operator changed the status, not that the stock did. The label could say "by the stock operation …". | farm/stock/services.py:658-664 |
+| 7-G9 | low-medium (found by the walk) | **A session ends two weeks after it was last saved, even while used every day, and a form sent after that is lost.** config/settings.py sets no session age and no SESSION_SAVE_EVERY_REQUEST, so Django's default of two weeks applies, counted from the session's last save. A session is saved only when it changes: Django saves it at sign-in (and on a password change), and the project's own code changes it only when the person moves to another panel (the workspace middleware remembers the panel, core/middleware.py:16-19). A page view in the same panel does not save it. Only the monitoring wall keeps its session alive, once a day, for this very reason (monitoring/views.py:50-57, an owner decision); working pages do not. In the walk the admin's session was last saved on 23.11 08:00 and the grading sent on 07.12 08:00 went to the sign-in page (302). A person working daily on a floor tablet is sent to the sign-in page every fortnight, and a form posted then (a grading with its rows, in the walk) goes to the sign-in page with nothing kept. The story signs in again (`FeedingStory.sign_in_again`). Owner decision: renew the session on use (SESSION_SAVE_EVERY_REQUEST), set an age, or keep a refused form. Belongs with chapter 0's sessions (0-G8). | config/settings.py:96-118, 389; core/middleware.py:16-19; monitoring/views.py:50-57; farm/tests/story_ch06_08.py |
 
 ## Bugs (sure of)
 

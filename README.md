@@ -651,7 +651,10 @@ does not grow between weighings, so a unit weighed at 80 % of its max biomass re
 the unsafe direction. Density, capacity and the Over mark read the estimated biomass now: each batch's book biomass at
 the estimate a threshold reads (above) over its measured average, where feed was credited since its measured point, the
 book otherwise. Where it differs from the book it is said with the age of the measured weight it runs from ("Estimated
-from the weight measured 21.11.2026, 20 days ago, and the feed since", and the estimate's incomplete days): the units
+from the weight measured 21.11.2026, 20 days ago, and the feed since", and the estimate's incomplete days); where feed
+was given without an expected FCR the estimate cannot grow, and the book is said with its age and the days not counted
+("The weight measured 21.11.2026, 20 days ago, with no estimate since; Estimate incomplete: 3 feeding days without an
+expected FCR"), never in silence: the units
 list in both looks, the drawer, the monitoring cards (their biomass and density, and their Over state, from the cards'
 own walk) and the alarms' snapshot. The room a dialog's unit list gives ("4,410 kg free") is at the estimate, and so is
 the capacity question of fish arriving, with the change and without it ("T-01 would hold an estimated 5,040 kg on …

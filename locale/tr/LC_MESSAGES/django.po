@@ -896,10 +896,14 @@ msgstr[0] "%(direct)s kişi"
 msgstr[1] "%(direct)s kişi"
 
 #, python-format
-msgid "%(done)s meal done, %(planned)s planned"
-msgid_plural "%(done)s meals done, %(planned)s planned"
-msgstr[0] "%(done)s öğün verildi, %(planned)s planlandı"
-msgstr[1] "%(done)s öğün verildi, %(planned)s planlandı"
+msgid "%(done)s meal done"
+msgid_plural "%(done)s meals done"
+msgstr[0] "%(done)s öğün verildi"
+msgstr[1] "%(done)s öğün verildi"
+
+#, python-format
+msgid "%(done)s, %(planned)s"
+msgstr "%(done)s, %(planned)s"
 
 #, python-format
 msgid "%(dose)s g/m³"
@@ -1494,6 +1498,10 @@ msgstr "%(person)s %(day)s tarihinde ayrıldı."
 #, python-format
 msgid "%(person)s, %(day)s: %(what)s"
 msgstr "%(person)s, %(day)s: %(what)s"
+
+#, python-format
+msgid "%(planned)s planned"
+msgstr "%(planned)s planlandı"
 
 #, python-format
 msgid "%(point)s cannot be evaluated: none of its newest %(count)d samples gives an evaluable value."

@@ -20,7 +20,7 @@ from core.pagesays import squash
 
 from .. import words
 from ..stock.units_next import mix_chips, placement_chips
-from ..templatetags.feeding import age, celsius, day_meals, fcr, feed_kg, weights
+from ..templatetags.feeding import age, celsius, day_meals, fcr, feed_kg, feed_said, weights
 from ..templatetags.stock import fish, grams, kilos, percent, tonnes
 
 DASH = '—'
@@ -54,7 +54,7 @@ def _next_meal(line):
         return L.cell(str(line['why']), chips=chips, sub=[str(line['feed_until'])] if line['feed_until'] else ())
     if share.next_meal_kg is not None:
         band = basis.band
-        sub = [band.feed.code + (f', {_pellet(band.feed)}' if band.feed.pellet_size_mm else '')] if band else []
+        sub = [feed_said(band.feed)] if band else []
         if line['feed_until']:            # the first day of a fast that starts inside it (the owner, 2026-12-06)
             sub = [*sub, str(line['feed_until'])]
         # a meal read at a stand-in temperature: a short warning beside its figure, seen on a phone too (REVIEW-5 P5-4)
@@ -65,11 +65,11 @@ def _next_meal(line):
     return L.cell(str(words.NO_DATA))
 
 
-def _today(line, day):
+def _today(line):
     share, basis = line['share'], line['share'].end
     if basis.cleaner_fish or line['why']:
         return L.cell(DASH)
-    meals = day_meals(share, day)
+    meals = day_meals(share)
     sub = []
     if share.remaining_kg is not None:
         sub.append(_('%(kilos)s left') % {'kilos': feed_kg(share.remaining_kg)})
@@ -195,7 +195,7 @@ def meal_board_props(request, context):
                 or (first and row['temperature'] and not row['temperature'].fresh) else None)
             rows.append(L.row(f"{unit.pk}-{line['batch'].pk}", {
                 'unit': unit_cell if first else L.cell(None),
-                'next': _next_meal(line), 'today': _today(line, day),
+                'next': _next_meal(line), 'today': _today(line),
                 'fed': fed if first else L.cell(None),
                 'ration': _ration(line), 'batch': _batch(line), 'weight': _weight(line),
                 'water': _water(row) if first else L.cell(None),

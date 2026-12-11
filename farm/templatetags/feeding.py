@@ -6,6 +6,7 @@ from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django import template
+from django.template.defaultfilters import floatformat
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
@@ -116,12 +117,14 @@ def meal_pips(share):
 
 @dataclass(frozen=True)
 class DayMeals:
-    """A batch line's meals of its unit's day: the ONE count and the ONE wording of them wherever they are said, the meal
-    board in both looks and Operations › Monitoring's card (monitor-design-2 REVIEW-2 R2-L2, the coordinator's decision
-    of 2026-12-07). `meals`: the meals the unit's fish were fed that day (UnitDay.meals_done, the count the board's "Fed
-    today" and the card's line say: every production feeding, a record that does not say counting as one), never capped
-    at the plan nor only those fed while the line had a ration; `planned_meals`: the meals the line's table plans
-    (ShareDay.planned_meals)."""
+    """A batch line's meals of the day: the ONE count and the ONE wording of them wherever they are said, the meal board
+    in both looks and Operations › Monitoring's card (monitor-design-2 REVIEW-2 R2-L2, the coordinator's decision of
+    2026-12-07, amended by REVIEW-3 R3-H1 on 2026-12-11: a count belongs to the fish it counts). `meals`: the meals the
+    line's OWN fish were fed that day (ShareDay.fed_meals: every feeding split to its batch, a record that does not
+    say counting as one), never capped at the plan, never only those fed while the line had a ration, never another
+    batch's (a cage's lumpfish line never says the salmon's meals); `planned_meals`: the meals the line's table plans
+    (ShareDay.planned_meals). Said in two clauses, which a card keeps whole where it draws them ("5 meals done",
+    "4 planned": REVIEW-3 R3-L1), joined as the language joins them."""
     meals: int
     planned_meals: int
 
@@ -131,16 +134,43 @@ class DayMeals:
         return meal_pips(self)
 
     @property
+    def done_said(self):
+        """'5 meals done'."""
+        return ngettext('%(done)s meal done', '%(done)s meals done', self.meals) % {'done': self.meals}
+
+    @property
+    def planned_said(self):
+        """'4 planned'."""
+        return _('%(planned)s planned') % {'planned': self.planned_meals}
+
+    @property
     def words(self):
         """'5 meals done, 4 planned': what the pips say in words, never only their picture ('' when none is planned)."""
         if not self.planned_meals:
             return ''
-        return ngettext('%(done)s meal done, %(planned)s planned', '%(done)s meals done, %(planned)s planned',
-                        self.meals) % {'done': self.meals, 'planned': self.planned_meals}
+        return _('%(done)s, %(planned)s') % {'done': self.done_said, 'planned': self.planned_said}
+
+    @property
+    def kept(self):
+        """The words as a narrow place draws them: each clause kept whole (its spaces no-break spaces), a line breaking
+        only between them, never "0 meals done, 4" over "planned" (REVIEW-3 R3-L1)."""
+        if not self.planned_meals:
+            return ''
+        whole = {'done': self.done_said.replace(' ', '\u00a0'), 'planned': self.planned_said.replace(' ', '\u00a0')}
+        return _('%(done)s, %(planned)s') % whole
 
 
 @register.simple_tag
-def day_meals(share, day):
-    """The DayMeals of a batch line (`share`, a ShareDay) on its unit's day (`day`, a UnitDay; None where nothing was
-    recorded that day)."""
-    return DayMeals(day.meals_done if day else 0, share.planned_meals or 0)
+def day_meals(share):
+    """The DayMeals of a batch line (`share`, a ShareDay): its own fish's meals of the day against its table's."""
+    return DayMeals(share.fed_meals, share.planned_meals or 0)
+
+
+@register.filter
+def feed_said(feed):
+    """A feed as the meal board says it beside the next meal (both looks): its code and its pellet size ("TF-3, 3 mm"),
+    the classic template's words and figure (floatformat "-2"). The monitoring card's "Next meal" box says the same
+    (REVIEW-3: the design's box names the feed)."""
+    if not feed.pellet_size_mm:
+        return feed.code
+    return '{}, {}'.format(feed.code, _('%(size)s mm') % {'size': floatformat(feed.pellet_size_mm, '-2')})

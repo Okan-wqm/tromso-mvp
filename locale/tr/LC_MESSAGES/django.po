@@ -1260,6 +1260,14 @@ msgid "%(location)s (%(site)s), %(date)s"
 msgstr "%(location)s (%(site)s), %(date)s"
 
 #, python-format
+msgid "%(location)s at %(time)s"
+msgstr "%(location)s saat %(time)s"
+
+#, python-format
+msgid "%(location)s at %(time)s (voided, not entered again yet)"
+msgstr "%(location)s saat %(time)s (iptal edildi, henüz yeniden girilmedi)"
+
+#, python-format
 msgid "%(location)s is deleted and would hold stock again: restore it first."
 msgstr "%(location)s silinmiş ve yeniden stok tutacaktı: önce onu geri yükleyin."
 
@@ -3777,9 +3785,6 @@ msgstr ""
 "%(formula)s sonrasında CO₂, havayla dengedeki bir suyun tuttuğu %(air)s mg/L’nin altında: sıyırma"
 " onu oraya indiremez."
 
-msgid "After the count"
-msgstr "Sayımdan sonra"
-
 msgid "Against its limits"
 msgstr "Sınırlara göre"
 
@@ -4937,9 +4942,6 @@ msgstr "Yatak tipi"
 
 msgid "Before handling"
 msgstr "Elleçlemeden önce"
-
-msgid "Before the count"
-msgstr "Sayımdan önce"
 
 msgid "Begun at"
 msgstr "Başlangıç"
@@ -7352,11 +7354,17 @@ msgstr "Yerine yeniden girildiği kayıt"
 
 #, python-format
 msgid ""
-"Entered again in place of the voided %(operation)s of %(date)s: it keeps its place in that day’s "
-"order."
+"Entered again in place of the voided %(operation)s of %(date)s, which happened at %(time)s: on "
+"that day at the same locations it keeps that time unless you give another; on another day or at "
+"other locations, give the time it happened when it is asked."
 msgstr ""
-"%(date)s tarihli iptal edilen %(operation)s yerine yeniden giriliyor: o günün sırasındaki yerini "
-"korur."
+"%(date)s tarihli ve saati %(time)s olan iptal edilmiş %(operation)s yerine yeniden giriliyor: o "
+"gün aynı yerlerde, başka bir saat vermezseniz o saati korur; başka bir günde ya da başka "
+"yerlerde, sorulduğunda olduğu saati verin."
+
+#, python-format
+msgid "Entered again in place of the voided %(operation)s of %(date)s."
+msgstr "%(date)s tarihli iptal edilmiş %(operation)s yerine yeniden giriliyor."
 
 #, python-format
 msgid ""
@@ -9044,6 +9052,9 @@ msgstr "Elleçleme uyarısı onaylandı"
 
 msgid "Handling warnings acknowledged"
 msgstr "Onaylanan elleçleme uyarıları"
+
+msgid "Happened at"
+msgstr "Olduğu saat"
 
 msgid "Happened on"
 msgstr "Olduğu gün"
@@ -12517,6 +12528,13 @@ msgstr "Yerin sahasının saatine göre. Şu ana kadarki ataması o zaman sona e
 msgid "On the clock of the place’s site; a task not done by then is overdue."
 msgstr "Yerin bulunduğu sahanın saatine göre; o zamana kadar yapılmayan görev gecikmiş olur."
 
+msgid ""
+"On the site’s clock. Asked when the day has a count; left empty, it is now on today and the start"
+" of the day on another day."
+msgstr ""
+"Tesisin saatine göre. O günde bir sayım varsa sorulur; boş bırakılırsa bugün için şimdi, başka "
+"bir gün için günün başlangıcıdır."
+
 msgid "On-call phone"
 msgstr "Nöbet telefonu"
 
@@ -12988,6 +13006,9 @@ msgstr "Ya da örnek yerine ölçülen ortalama ağırlık."
 
 msgid "Order"
 msgstr "Sıra"
+
+msgid "Order of entry"
+msgstr "Giriş sırası"
 
 msgid "Organisation number"
 msgstr "Kuruluş numarası"
@@ -15441,9 +15462,6 @@ msgstr "Hasta"
 msgid "Side (m)"
 msgstr "Kenar (m)"
 
-msgid "Side of the count"
-msgstr "Sayımdan önce mi, sonra mı"
-
 msgid "Side outlet"
 msgstr "Yan çıkış"
 
@@ -16384,6 +16402,9 @@ msgstr "%(name)s metni"
 
 msgid "That message is not in this conversation."
 msgstr "Bu mesaj bu konuşmada değil."
+
+msgid "That time has not come yet."
+msgstr "O saat henüz gelmedi."
 
 msgid "That unit or system is no longer there: the values are as entered."
 msgstr "O birim ya da sistem artık yok: değerler girildiği gibidir."
@@ -18934,8 +18955,12 @@ msgid "This copy was made by the first press of the button; nothing more was mad
 msgstr "Bu kopya düğmeye ilk basışta yapıldı; başka bir şey yapılmadı."
 
 #, python-format
-msgid "This day has a count at %(time)s. Did this happen before or after the count?"
-msgstr "Bu günde saat %(time)s itibarıyla bir sayım var. Bu, sayımdan önce mi yoksa sonra mı oldu?"
+msgid "This day has a count: %(counts)s. What time did this happen?"
+msgstr "Bu günde bir sayım var: %(counts)s. Bu, saat kaçta oldu?"
+
+#, python-format
+msgid "This day has a count: %(counts)s. What time was it counted?"
+msgstr "Bu günde bir sayım var: %(counts)s. Saat kaçta sayıldı?"
 
 msgid "This day is already a holiday for this site."
 msgstr "Bu gün bu saha için zaten tatil."
@@ -20324,6 +20349,9 @@ msgstr ""
 
 msgid "What the trial tests, before it starts. Needed to start it."
 msgstr "Denemenin başlamadan önce neyi sınadığı. Başlatmak için gereklidir."
+
+msgid "What time was it counted?"
+msgstr "Saat kaçta sayıldı?"
 
 msgid "What was delivered"
 msgstr "Teslim edilen"

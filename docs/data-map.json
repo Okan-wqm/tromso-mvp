@@ -32802,9 +32802,9 @@
           "fields": {
             "token": "",
             "date": "",
+            "at": "",
             "notes": "",
             "replaces": "",
-            "count_side": "",
             "source": "",
             "quantity": "",
             "reason": ""
@@ -32816,9 +32816,9 @@
           "fields": {
             "token": "",
             "date": "",
+            "at": "",
             "notes": "",
             "replaces": "",
-            "count_side": "",
             "source": "",
             "quantity": "",
             "reason": ""
@@ -32830,9 +32830,9 @@
           "fields": {
             "token": "",
             "date": "",
+            "at": "",
             "notes": "",
             "replaces": "",
-            "count_side": "",
             "source": "",
             "quantity": "",
             "supplier": "",
@@ -32845,9 +32845,9 @@
           "fields": {
             "token": "",
             "date": "",
+            "at": "",
             "notes": "",
             "replaces": "",
-            "count_side": "",
             "source": "",
             "quantity": "",
             "destination": ""
@@ -33194,7 +33194,7 @@
       "app": "inventory",
       "model": "InventoryOperation",
       "table": "inventory_operations",
-      "description": "One thing a person did in the store, the unit of void and of the activity log: a delivery (lines of lots into locations, with the supplier), an issue, a write-off or a return to the supplier (a lot out of a location), a transfer (a lot from one location to another, on any site, owner decision Q-S6) or a count (one location counted at the end of its day).",
+      "description": "One thing a person did in the store, the unit of void and of the activity log: a delivery (lines of lots into locations, with the supplier), an issue, a write-off or a return to the supplier (a lot out of a location), a transfer (a lot from one location to another, on any site, owner decision Q-S6) or a count (one location counted at a time of its day).",
       "columns": [
         {
           "name": "id",
@@ -33450,6 +33450,17 @@
           "why": "not editable: set by the code"
         },
         {
+          "name": "entered",
+          "field": "entered",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code"
+        },
+        {
           "name": "replaces_id",
           "field": "replaces",
           "type": "uuid",
@@ -33606,9 +33617,9 @@
           "fields": {
             "token": "",
             "date": "",
+            "at": "",
             "notes": "",
             "replaces": "",
-            "count_side": "",
             "supplier": "",
             "reference": ""
           }
@@ -33619,9 +33630,9 @@
           "fields": {
             "token": "",
             "date": "",
+            "at": "",
             "notes": "",
             "replaces": "",
-            "count_side": "",
             "source": "",
             "quantity": "",
             "reason": ""
@@ -33633,9 +33644,9 @@
           "fields": {
             "token": "",
             "date": "",
+            "at": "",
             "notes": "",
             "replaces": "",
-            "count_side": "",
             "source": "",
             "quantity": "",
             "reason": ""
@@ -33647,9 +33658,9 @@
           "fields": {
             "token": "",
             "date": "",
+            "at": "",
             "notes": "",
             "replaces": "",
-            "count_side": "",
             "source": "",
             "quantity": "",
             "supplier": "",
@@ -33662,9 +33673,9 @@
           "fields": {
             "token": "",
             "date": "",
+            "at": "",
             "notes": "",
             "replaces": "",
-            "count_side": "",
             "source": "",
             "quantity": "",
             "destination": ""
@@ -33676,6 +33687,7 @@
           "fields": {
             "token": "",
             "date": "",
+            "at": "",
             "notes": "",
             "replaces": "",
             "location": ""

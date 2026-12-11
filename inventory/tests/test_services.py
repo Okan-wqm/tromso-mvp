@@ -4,7 +4,7 @@ a shortfall shown and never refused; the rules of lots, locations, suppliers, da
 integrity check."""
 import io
 import threading
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
@@ -37,7 +37,8 @@ class LedgerTests(StoreTestCase):
                                     supplier=self.mill, reference='RN-1')
         # 1000 − 50 − 300 − 20 = 630 before the return; the return takes 100 out (the source added it, STR-03).
         self.assertEqual((before_return, self.on_hand(self.store, day=self.day(6))), (630, 530))
-        counted = services.count(self.user, location=self.store, day=self.day(5), lines=[(lot, D(520))])
+        counted = services.count(self.user, location=self.store, day=self.day(5), lines=[(lot, D(520))],
+                                 at=time(18, 0))
         self.assertEqual(read.count_variances(counted), [(lot, D(530), D(520), D(-10))])
         self.assertEqual((self.on_hand(self.store), self.on_hand(self.silo)), (520, 300))
 
@@ -89,7 +90,7 @@ class LedgerTests(StoreTestCase):
 
     def test_a_count_finds_a_lot_the_book_did_not_have(self):
         self.receive('100')
-        services.count(self.user, location=self.silo, day=self.day(2), lines=[],
+        services.count(self.user, location=self.silo, day=self.day(2), lines=[], at=time(12, 0),
                        found=[(self.feed, 'F-9', None, D('42.5')), (self.feed, 'L1', None, D(10))])
         self.assertEqual((self.on_hand(self.silo, 'F-9'), self.on_hand(self.silo, 'L1')), (D('42.5'), 10))
         self.assertEqual(self.on_hand(self.store, 'L1'), 100)
@@ -228,17 +229,17 @@ class RuleTests(StoreTestCase):
 
 
 class SameDayCountTests(StoreTestCase):
-    """5-G3 (REVIEW-04-05, F2): a count is the end of its day for what was entered before it (owner decision Q-S7: its
-    variance against the book of the end of its day); what is entered after it, dated its day, comes after it. Folded
-    before it, a transfer out entered after the count added kilos that do not exist (the count reset the source, the
-    destination kept them), and a lot the count found could not be written off until the next day."""
+    """5-G3 (REVIEW-04-05, F2): what happened after a count, dated its day, comes after it: a transfer out moves what was
+    counted (folded before it, it added kilos that do not exist), and a lot the count found leaves the same day. The time
+    it happened says so (REVIEW-2 of core-fixes-3: the truth is the time it happened)."""
 
-    def test_a_transfer_entered_after_a_same_day_count_moves_what_was_counted(self):
+    def test_a_transfer_after_a_same_day_count_moves_what_was_counted(self):
         self.receive('500', days_ago=5)
         lot = self.lot()
-        counted = services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(470))])
+        counted = services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(470))],
+                                 at=time(10, 0))
         services.transfer(self.user, source=self.store, lot=lot, destination=self.far, day=self.day(2), quantity=D(400),
-                          count_side='after')
+                          at=time(14, 0))
         # the count found 30 kg missing; the 400 kg moved after it leave 70 kg in WH-1: 470 kg in all, none made
         self.assertEqual(read.count_variances(counted), [(lot, D(500), D(470), D(-30))])
         self.assertEqual((self.on_hand(self.store), self.on_hand(self.far)), (70, 400))
@@ -248,19 +249,22 @@ class SameDayCountTests(StoreTestCase):
         self.receive('100', days_ago=5)
         self.receive('20', days_ago=5, number='L2', location=self.silo)
         found = self.lot('L2')
-        services.count(self.user, location=self.store, day=self.day(2), lines=[(self.lot(), D(100)), (found, D(20))])
+        services.count(self.user, location=self.store, day=self.day(2), lines=[(self.lot(), D(100)), (found, D(20))],
+                       at=time(10, 0))
         self.assertEqual(self.on_hand(self.store, 'L2', day=self.day(2)), 20)
         services.write_off(self.user, location=self.store, lot=found, day=self.day(2), quantity=D(20), reason='expired',
-                           count_side='after')
+                           at=time(15, 0))
         self.assertEqual((self.on_hand(self.store, 'L2'), self.on_hand(self.store)), (0, 100))
         self.assertStoreAddsUp()
 
-    def test_what_was_entered_before_a_count_is_in_its_book(self):
-        # the count's own rule (Q-S7) as it was: a departure entered before it, dated its day, is in the book it reads
+    def test_what_happened_before_a_count_is_in_its_book(self):
+        # the count's own rule (Q-S7) as it was: a departure before it, dated its day, is in the book it reads
         self.receive('500', days_ago=5)
         lot = self.lot()
-        services.issue(self.user, location=self.store, lot=lot, day=self.day(2), quantity=D(100), reason='samples')
-        counted = services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(390))])
+        services.issue(self.user, location=self.store, lot=lot, day=self.day(2), quantity=D(100), reason='samples',
+                       at=time(9, 0))
+        counted = services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(390))],
+                                 at=time(16, 0))
         self.assertEqual(read.count_variances(counted), [(lot, D(400), D(390), D(-10))])
         self.assertEqual(self.on_hand(self.store), 390)
 
@@ -327,71 +331,164 @@ class ConcurrencyTests(StoreFixtures, TransactionTestCase):
         self.assertEqual(case.on_hand(case.store), 40)
 
 
-class CountSideTests(StoreTestCase):
-    """H1 (REVIEW-1 of core-fixes-3): an entry dated a day that has a count takes its place on the side of the count it
-    happened on, never by when it was typed. A correction (the void of an entry and the same entered again, `replaces`)
-    keeps the voided entry's place: it never moves an entry in time (corrected the same day, a morning delivery the
-    count had seen was added on top of it, 1670 kg and +70; a corrected issue was taken twice, 300 kg and −100). A new
-    entry on such a day says its side: the service refuses one that does not ("This day has a count at HH:MM. Did this
-    happen before or after the count?"), with no default; an entry dated before the count's day is before it, unasked."""
+class OccurrenceTimeTests(StoreTestCase):
+    """The truth is the time it happened (the coordinator's call on REVIEW-2 of core-fixes-3, MVP-READY): every entry and
+    every count is placed in its day at the time it happened (`ordered_at`), and the fold orders by it (ties: as
+    entered). A move dated a day that has a count at any of its locations says its time ("This day has a count: WH-1 at
+    10:00. What time did this happen?", no default), refused without it; a count of a past day says its own. One answer
+    about "the latest count" could not be right (H2-1: two counts on one day, a transfer between two counted
+    locations); "Enter again" keeps the voided entry's time only on the same day and the same locations (H2-2), and a
+    count entered again keeps its own, so what was entered meanwhile keeps its time too (H2-3)."""
 
-    def setUp(self):
-        super().setUp()
+    def count(self, location, quantity, at, lot='L1', days_ago=2, **fields):
+        return services.count(self.user, location=location, day=self.day(days_ago),
+                              lines=[(self.lot(lot), D(quantity))], at=at, **fields)
+
+    def issue(self, quantity, at=None, days_ago=2, **fields):
+        return services.issue(self.user, location=self.store, lot=self.lot(), day=self.day(days_ago),
+                              quantity=D(quantity), reason='samples', at=at, **fields)
+
+    # ---- H2-1: two counts on one day ---------------------------------------------------------------------------
+    def test_a_transfer_before_both_counts_of_a_stock_take_is_before_both(self):
+        self.receive('500', days_ago=5)
+        self.receive('200', days_ago=5, location=self.silo)
+        self.count(self.store, '400', time(10, 0))
+        self.count(self.silo, '300', time(10, 30))
+        lot = self.lot()
+        self.assertEqual(self.refused(services.transfer, self.user, source=self.store, lot=lot, destination=self.silo,
+                                      day=self.day(2), quantity=D(100)),
+                         {'at': ['This day has a count: WH-1 at 10:00, SI-1 at 10:30. What time did this happen?']})
+        services.transfer(self.user, source=self.store, lot=lot, destination=self.silo, day=self.day(2),
+                          quantity=D(100), at=time(8, 0))
+        self.assertEqual((self.on_hand(self.store), self.on_hand(self.silo)), (400, 300))
+        services.transfer(self.user, source=self.store, lot=lot, destination=self.silo, day=self.day(2),
+                          quantity=D(50), at=time(14, 0))                       # after both: from what was counted
+        self.assertEqual((self.on_hand(self.store), self.on_hand(self.silo)), (350, 350))
+        self.assertStoreAddsUp()
+
+    def test_a_delivery_split_over_two_counted_locations_before_both_counts_is_counted_once(self):
+        self.receive('500', days_ago=5)
+        self.count(self.store, '600', time(10, 0))
+        self.count(self.silo, '100', time(10, 30))
+        expiry = self.today + timedelta(days=60)
+        services.receive(self.user, supplier=self.mill, day=self.day(2), at=time(7, 0), lines=[
+            (self.feed, 'L1', expiry, self.store, D(100), None, ''),
+            (self.feed, 'L1', expiry, self.silo, D(100), None, '')])
+        self.assertEqual((self.on_hand(self.store), self.on_hand(self.silo)), (600, 100))
+
+    def test_an_issue_before_two_counts_of_one_location_leaves_both_without_a_variance(self):
+        self.receive('1000', days_ago=5)
+        first = self.count(self.store, '900', time(10, 0))
+        second = self.count(self.store, '900', time(16, 0))
+        self.issue('100', at=time(8, 0))
+        lot = self.lot()
+        self.assertEqual((read.count_variances(first), read.count_variances(second)),
+                         ([(lot, D(900), D(900), D(0))], [(lot, D(900), D(900), D(0))]))
+
+    # ---- H1, as the time says it ----------------------------------------------------------------------------------
+    def test_a_delivery_corrected_after_the_count_keeps_its_time(self):
         self.receive('1500', days_ago=5)
-
-    def count(self, quantity, **fields):
-        return services.count(self.user, location=self.store, day=self.day(2), lines=[(self.lot(), D(quantity))],
-                              **fields)
-
-    def test_a_delivery_corrected_after_the_count_keeps_its_place_before_it(self):
-        morning = self.receive('100', days_ago=2)
-        counted = self.count('1570')                                  # 1600 in the book: 30 kg short
+        morning = self.receive('100', days_ago=2, at=time(7, 0))
+        counted = self.count(self.store, '1570', time(16, 0))                 # 1600 in the book: 30 kg short
         services.void(self.user, morning, 'Wrong lot number')
         self.receive('100', days_ago=2, replaces=morning)
         self.assertEqual(self.on_hand(self.store), 1570)
         self.assertEqual(read.count_variances(counted), [(self.lot(), D(1600), D(1570), D(-30))])
 
-    def test_an_issue_corrected_after_the_count_keeps_its_place_before_it(self):
-        lot = self.lot()
-        issued = services.issue(self.user, location=self.store, lot=lot, day=self.day(2), quantity=D(100),
-                                reason='samples')
-        counted = self.count('1400')
+    def test_an_issue_corrected_after_the_count_keeps_its_time(self):
+        self.receive('500', days_ago=5)
+        issued = self.issue('100', at=time(9, 0))
+        counted = self.count(self.store, '400', time(16, 0))
         services.void(self.user, issued, 'Typed on the wrong lot')
-        services.issue(self.user, location=self.store, lot=lot, day=self.day(2), quantity=D(100), reason='samples',
-                       replaces=issued)
+        self.issue('100', replaces=issued)
+        self.assertEqual(self.on_hand(self.store), 400)
+        self.assertEqual(read.count_variances(counted), [(self.lot(), D(400), D(400), D(0))])
+
+    # ---- H2-2: entered again on another day or at another place -----------------------------------------------
+    def test_an_entry_entered_again_on_another_day_is_asked_its_time(self):
+        self.receive('1500', days_ago=5)
+        issued = self.issue('100', at=time(9, 0), days_ago=3)                 # the wrong day, by mistake
+        self.count(self.store, '1500', time(16, 0))
+        services.void(self.user, issued, 'The wrong day')
+        self.assertIn('at', self.refused(self.issue, '100', replaces=issued))  # day 2 has a count: no time kept
+        self.issue('100', at=time(17, 0), replaces=issued)
         self.assertEqual(self.on_hand(self.store), 1400)
-        self.assertEqual(read.count_variances(counted), [(lot, D(1400), D(1400), D(0))])
 
-    def test_a_new_entry_on_a_counted_day_says_its_side_or_is_refused(self):
-        counted = self.count('1470')
-        at = timezone.localtime(counted.ordered_at, zone_of(self.bergen)).strftime('%H:%M')
-        errors = self.refused(self.receive, '100', days_ago=2)
-        self.assertEqual(errors, {'count_side': [f'This day has a count at {at}. Did this happen before or after the '
-                                                 f'count?']})
-        self.assertFalse(InventoryOperation.objects.filter(date=self.day(2), kind='receipt').exists())
-        # a forgotten morning delivery, entered late: before the count, which saw it (the count's variance says so)
-        self.receive('100', days_ago=2, count_side='before')
-        self.assertEqual(self.on_hand(self.store), 1470)
-        self.assertEqual(read.count_variances(counted), [(self.lot(), D(1600), D(1470), D(-130))])
-        # one that came after the count adds to what was counted
-        self.receive('50', days_ago=2, count_side='after')
-        self.assertEqual(self.on_hand(self.store), 1520)
+    def test_an_entry_entered_again_at_another_place_is_asked_its_time(self):
+        self.receive('1500', days_ago=5)
+        self.receive('100', days_ago=5, location=self.silo)
+        issued = services.issue(self.user, location=self.silo, lot=self.lot(), day=self.day(2), quantity=D(10),
+                                reason='samples', at=time(9, 0))
+        self.count(self.store, '1500', time(16, 0))
+        services.void(self.user, issued, 'The wrong location')
+        self.assertIn('at', self.refused(self.issue, '10', replaces=issued))
+        self.issue('10', at=time(17, 0), replaces=issued)
+        self.assertEqual((self.on_hand(self.store), self.on_hand(self.silo)), (1490, 100))
 
-    def test_an_entry_dated_before_the_counts_day_is_before_it_unasked(self):
-        self.count('1470')
+    # ---- H2-3: a count entered again ------------------------------------------------------------------------------
+    def test_a_count_entered_again_keeps_its_time_and_what_was_entered_meanwhile_keeps_its_own(self):
+        self.receive('1500', days_ago=5)
+        counted = self.count(self.store, '1570', time(16, 0))                 # a morning delivery of 100, forgotten
+        services.void(self.user, counted, 'A delivery was forgotten')
+        # a voided count not yet entered again still asks the time of what is entered on its day
+        self.assertIn('at', self.refused(self.receive, '100', days_ago=2))
+        self.receive('100', days_ago=2, at=time(7, 0))
+        self.issue('70', at=time(17, 0))                                      # after the count
+        self.count(self.store, '1570', None, replaces=counted)                # its own time, 16:00
+        self.assertEqual(self.on_hand(self.store), 1500)
+        self.assertEqual(read.count_variances(InventoryOperation.objects.get(replaces=counted)),
+                         [(self.lot(), D(1600), D(1570), D(-30))])
+
+    # ---- the rules of the time ------------------------------------------------------------------------------------
+    def test_a_count_of_a_past_day_says_its_time_and_one_of_today_is_counted_now(self):
+        self.receive('500', days_ago=5)
+        self.assertEqual(self.refused(self.count, self.store, '500', None),
+                         {'at': ['What time was it counted?']})
+        today = services.count(self.user, location=self.store, day=self.today, lines=[(self.lot(), D(500))])
+        self.assertEqual(today.ordered_at.second, 0)                          # a minute, as any time said
+
+    def test_a_time_still_to_come_is_refused(self):
+        self.receive('500', days_ago=5)
+        later = (timezone.localtime(timezone.now(), zone_of(self.bergen)) + timedelta(hours=1)).time()
+        if later.hour == 0:                                                   # an hour from now is tomorrow
+            return
+        self.assertEqual(self.refused(self.issue, '10', at=later, days_ago=0),
+                         {'at': ['That time has not come yet.']})
+
+    def test_an_entry_back_dated_to_a_day_with_no_count_is_in_the_book_of_a_count_entered_for_it_later(self):
+        # every operation is placed inside its own day: unasked on a past day with no count, at its start, so a count
+        # of that day entered later at 10:00 has it in its book (as main read it), never a delivery on top of the count
+        self.receive('500', days_ago=5)
+        late = self.receive('100', days_ago=2)
+        self.assertEqual(timezone.localtime(late.ordered_at, zone_of(self.bergen)).date(), self.day(2))
+        counted = self.count(self.store, '600', time(10, 0))
+        self.assertEqual(read.count_variances(counted), [(self.lot(), D(600), D(600), D(0))])
+        self.assertEqual(self.on_hand(self.store), 600)
+
+    def test_a_time_is_read_on_the_clock_of_the_site_it_leaves(self):
+        # a transfer between sites of two zones: the counts are listed, and the time read, on the source's clock
+        self.tromso.timezone = 'America/New_York'
+        self.tromso.save()
+        self.receive('500', days_ago=5)
+        self.receive('100', days_ago=5, location=self.far)
+        services.count(self.user, location=self.far, day=self.day(2), lines=[(self.lot(), D(100))], at=time(10, 0))
+        asked = self.refused(services.transfer, self.user, source=self.store, lot=self.lot(), destination=self.far,
+                             day=self.day(2), quantity=D(50))
+        in_bergen = (datetime.combine(self.day(2), time(10, 0), tzinfo=zone_of(self.tromso))
+                     .astimezone(zone_of(self.bergen)).strftime('%H:%M'))
+        self.assertEqual(asked, {'at': [f'This day has a count: TR-1 at {in_bergen}. What time did this happen?']})
+        services.transfer(self.user, source=self.store, lot=self.lot(), destination=self.far, day=self.day(2),
+                          quantity=D(50), at=time(12, 0))                 # 12:00 in Bergen: 06:00 in New York, before
+        self.assertEqual((self.on_hand(self.store), self.on_hand(self.far)), (450, 100))
+
+    def test_an_entry_dated_before_the_counts_day_is_asked_nothing(self):
+        self.receive('1500', days_ago=5)
+        self.count(self.store, '1470', time(16, 0))
         self.receive('100', days_ago=3)
         self.assertEqual(self.on_hand(self.store), 1470)
 
-    def test_a_count_corrected_keeps_its_place_before_what_came_after_it(self):
-        lot = self.lot()
-        counted = self.count('1470')
-        services.transfer(self.user, source=self.store, lot=lot, destination=self.far, day=self.day(2),
-                          quantity=D(400), count_side='after')
-        services.void(self.user, counted, 'Counted the wrong shelf')
-        self.count('1480', replaces=counted)
-        self.assertEqual((self.on_hand(self.store), self.on_hand(self.far)), (1080, 400))
-
     def test_only_a_voided_entry_of_the_same_kind_is_entered_again_and_only_once(self):
+        self.receive('1500', days_ago=5)
         lot = self.lot()
         issued = services.issue(self.user, location=self.store, lot=lot, day=self.day(1), quantity=D(10),
                                 reason='samples')
@@ -417,9 +514,9 @@ class OldReadingTests(StoreTestCase):
     def test_check_inventory_names_what_reads_differently_than_before(self):
         self.receive('500', days_ago=5)
         lot = self.lot()
-        services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(470))])
+        services.count(self.user, location=self.store, day=self.day(2), lines=[(lot, D(470))], at=time(10, 0))
         services.transfer(self.user, source=self.store, lot=lot, destination=self.far, day=self.day(2),
-                          quantity=D(400), count_side='after')
+                          quantity=D(400), at=time(14, 0))
         said = 'Grower 4 (GR-4) in WH-1: 470 kg read before, 70 kg now (-400 kg).'
         self.assertEqual(integrity.reading_changes(), [said])
         out = io.StringIO()

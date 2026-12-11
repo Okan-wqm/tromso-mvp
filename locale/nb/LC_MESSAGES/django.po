@@ -1256,6 +1256,14 @@ msgid "%(location)s (%(site)s), %(date)s"
 msgstr "%(location)s (%(site)s), %(date)s"
 
 #, python-format
+msgid "%(location)s at %(time)s"
+msgstr "%(location)s kl. %(time)s"
+
+#, python-format
+msgid "%(location)s at %(time)s (voided, not entered again yet)"
+msgstr "%(location)s kl. %(time)s (annullert, ikke registrert på nytt ennå)"
+
+#, python-format
 msgid "%(location)s is deleted and would hold stock again: restore it first."
 msgstr "%(location)s er slettet og ville fått beholdning igjen: gjenopprett den først."
 
@@ -3768,9 +3776,6 @@ msgstr ""
 "Etter %(formula)s er CO₂ under de %(air)s mg/L et vann holder i likevekt med luften: lufting kan "
 "ikke få det dit."
 
-msgid "After the count"
-msgstr "Etter tellingen"
-
 msgid "Against its limits"
 msgstr "Mot grensene"
 
@@ -4929,9 +4934,6 @@ msgstr "Biomedietype"
 
 msgid "Before handling"
 msgstr "Før håndtering"
-
-msgid "Before the count"
-msgstr "Før tellingen"
 
 msgid "Begun at"
 msgstr "Startet"
@@ -7331,11 +7333,18 @@ msgstr "Registrert på nytt i stedet for"
 
 #, python-format
 msgid ""
-"Entered again in place of the voided %(operation)s of %(date)s: it keeps its place in that day’s "
-"order."
+"Entered again in place of the voided %(operation)s of %(date)s, which happened at %(time)s: on "
+"that day at the same locations it keeps that time unless you give another; on another day or at "
+"other locations, give the time it happened when it is asked."
 msgstr ""
-"Registreres på nytt i stedet for den annullerte %(operation)s fra %(date)s: den beholder sin "
-"plass i dagens rekkefølge."
+"Registreres på nytt i stedet for den annullerte %(operation)s fra %(date)s, som skjedde kl. "
+"%(time)s: samme dag på de samme lagerplassene beholder den det klokkeslettet med mindre du oppgir"
+" et annet; en annen dag eller på andre lagerplasser oppgir du klokkeslettet det skjedde når du "
+"blir spurt."
+
+#, python-format
+msgid "Entered again in place of the voided %(operation)s of %(date)s."
+msgstr "Registreres på nytt i stedet for den annullerte %(operation)s fra %(date)s."
 
 #, python-format
 msgid ""
@@ -9017,6 +9026,9 @@ msgstr "Håndteringsadvarsel bekreftet"
 
 msgid "Handling warnings acknowledged"
 msgstr "Bekreftede håndteringsadvarsler"
+
+msgid "Happened at"
+msgstr "Skjedde kl."
 
 msgid "Happened on"
 msgstr "Skjedde"
@@ -12491,6 +12503,13 @@ msgstr "Etter klokken på stedets lokalitet. Tilknytningen til nå slutter da."
 msgid "On the clock of the place’s site; a task not done by then is overdue."
 msgstr "Etter klokken på stedets lokalitet; en oppgave som ikke er utført innen da, er forfalt."
 
+msgid ""
+"On the site’s clock. Asked when the day has a count; left empty, it is now on today and the start"
+" of the day on another day."
+msgstr ""
+"Etter klokken på lokaliteten. Spørres om når dagen har en telling; står det tomt, er det nå i dag"
+" og starten av dagen en annen dag."
+
 msgid "On-call phone"
 msgstr "Vakttelefon"
 
@@ -12960,6 +12979,9 @@ msgstr "Eller, i stedet for en prøve, snittvekten som målt."
 
 msgid "Order"
 msgstr "Rekkefølge"
+
+msgid "Order of entry"
+msgstr "Registreringsrekkefølge"
 
 msgid "Organisation number"
 msgstr "Organisasjonsnummer"
@@ -15411,9 +15433,6 @@ msgstr "Syk"
 msgid "Side (m)"
 msgstr "Side (m)"
 
-msgid "Side of the count"
-msgstr "Før eller etter tellingen"
-
 msgid "Side outlet"
 msgstr "Sideutløp"
 
@@ -16348,6 +16367,9 @@ msgstr "Tekst i %(name)s"
 
 msgid "That message is not in this conversation."
 msgstr "Den meldingen er ikke i denne samtalen."
+
+msgid "That time has not come yet."
+msgstr "Det klokkeslettet er ikke kommet ennå."
 
 msgid "That unit or system is no longer there: the values are as entered."
 msgstr "Den enheten eller det systemet finnes ikke lenger: verdiene er som lagt inn."
@@ -18879,8 +18901,12 @@ msgid "This copy was made by the first press of the button; nothing more was mad
 msgstr "Denne kopien ble laget ved første trykk på knappen; ingenting mer ble laget."
 
 #, python-format
-msgid "This day has a count at %(time)s. Did this happen before or after the count?"
-msgstr "Denne dagen har en telling kl. %(time)s. Skjedde dette før eller etter tellingen?"
+msgid "This day has a count: %(counts)s. What time did this happen?"
+msgstr "Denne dagen har en telling: %(counts)s. Hva var klokken da dette skjedde?"
+
+#, python-format
+msgid "This day has a count: %(counts)s. What time was it counted?"
+msgstr "Denne dagen har en telling: %(counts)s. Hva var klokken da det ble telt?"
 
 msgid "This day is already a holiday for this site."
 msgstr "Denne dagen er allerede en fridag for denne lokaliteten."
@@ -20270,6 +20296,9 @@ msgstr ""
 
 msgid "What the trial tests, before it starts. Needed to start it."
 msgstr "Hva forsøket tester, før det starter. Trengs for å starte det."
+
+msgid "What time was it counted?"
+msgstr "Hva var klokken da det ble telt?"
 
 msgid "What was delivered"
 msgstr "Det som ble levert"

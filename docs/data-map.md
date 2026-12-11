@@ -3127,7 +3127,7 @@ A lot of an item: its number and expiry as printed on the bag or box.
 <a id="inventoryinventoryoperation"></a>
 ### inventory.InventoryOperation (`inventory_operations`)
 
-One thing a person did in the store, the unit of void and of the activity log: a delivery (lines of lots into locations, with the supplier), an issue, a write-off or a return to the supplier (a lot out of a location), a transfer (a lot from one location to another, on any site, owner decision Q-S6) or a count (one location counted at the end of its day).
+One thing a person did in the store, the unit of void and of the activity log: a delivery (lines of lots into locations, with the supplier), an issue, a write-off or a return to the supplier (a lot out of a location), a transfer (a lot from one location to another, on any site, owner decision Q-S6) or a count (one location counted at a time of its day).
 
 - **create**: inventory.views.receive (`/operations/storage/receive/`); inventory.views.departure (`/operations/storage/issue/`, `/operations/storage/return/`, `/operations/storage/transfer/`, `/operations/storage/write-off/`); inventory.views.count (`/operations/storage/count/`)
 - **edit**: none, by design: a ledger is never edited: a mistake is voided and recorded again
@@ -3158,6 +3158,7 @@ One thing a person did in the store, the unit of void and of the activity log: a
 | notes | varchar(2000) |  |  | ReceiptForm, IssueForm, WriteOffForm, ReturnForm, TransferForm, CountForm |
 | void_reason | varchar(500) |  |  | VoidForm.reason |
 | ordered_at | timestamp with time zone |  |  | system: not editable: set by the code |
+| entered | bigint |  |  | system: not editable: set by the code |
 | replaces_id | uuid | yes | inventory_operations (PROTECT) | system: not editable: set by the code |
 
 <a id="inventoryreorderlevel"></a>

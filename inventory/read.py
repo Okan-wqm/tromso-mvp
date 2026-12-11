@@ -30,9 +30,9 @@ EXPIRING_DAYS = 30
 
 
 def _op(operation):
-    """The operation as the fold reads it: its place in its day's order is `ordered_at` (H1: when it was entered, before
-    the count it happened before, or the place of the voided one it is entered again for), then its id."""
-    return Op(operation.pk, operation.kind, operation.date, (operation.ordered_at, str(operation.pk)),
+    """The operation as the fold reads it: its place in its day's order is the time it happened (`ordered_at`), then
+    the order it was entered in (`entered`: two of one minute)."""
+    return Op(operation.pk, operation.kind, operation.date, (operation.ordered_at, operation.entered),
               operation.location_id)
 
 

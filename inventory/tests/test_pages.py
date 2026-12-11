@@ -3,17 +3,16 @@ delete) and the rows stored; the storage location tab with every field clearable
 overview's warnings; permissions; the delete plan; the activity log; the menu, the role matrix, the database
 viewer and the three languages."""
 import uuid
+from datetime import time
 
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
 from django.core.management import call_command
 from django.urls import reverse
-from django.utils import timezone
 
 from core import access, navigation
 from core.models import AuditLog, Profile
 from farm.models import Equipment, EquipmentType, ProductionDepartment, Supplier
-from farm.models.site import zone_of
 from farm.tests.helpers import role, rows_data
 
 from .. import read, services
@@ -105,29 +104,47 @@ class DialogTests(StoreTestCase):
         self.assertEqual(self.on_hand(self.store), 500)
         return operation
 
-    def test_an_entry_on_a_counted_day_asks_its_side_in_the_dialog(self):
-        # H1 (REVIEW-1 of core-fixes-3): asked only when the day has a count, with no default; the answer places it
+    def test_an_entry_on_a_counted_day_asks_its_time_in_the_dialog_and_shows_it_in_the_ledger(self):
+        # REVIEW-2 of core-fixes-3: asked, with the day's counts and no default, only when the day has a count; the time
+        # places it, and the ledger's rows of a counted day show their times
         self.receive('500', days_ago=5)
         lot = self.lot()
-        counted = services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(500))])
-        at = timezone.localtime(counted.ordered_at, zone_of(self.bergen)).strftime('%H:%M')
+        services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(500))], at=time(10, 0))
         url = f'{reverse("inventory:issue")}?location={self.store.pk}&lot={lot.pk}'
-        self.assertNotContains(self.client.get(url, headers=MODAL), 'name="count_side"')
-        data = departure_data(self, self.store, lot, reason='samples')
+        data = departure_data(self, self.store, lot, reason='samples')                  # dated day 1
         asked = self.client.post(url, data, headers=MODAL)
-        self.assertContains(asked, f'This day has a count at {at}. Did this happen before or after the count?',
-                            status_code=422)
-        self.assertContains(asked, 'name="count_side"', status_code=422)
-        self.assertNotContains(asked, 'checked', status_code=422)
-        self.assertEqual(self.client.post(url, {**data, 'count_side': 'after'}, headers=MODAL).status_code, 204)
+        self.assertContains(asked, 'This day has a count: WH-1 at 10:00. What time did this happen?', status_code=422)
+        self.assertContains(asked, 'name="at"', status_code=422)
+        self.assertIn(asked.context['form']['at'].value(), (None, ''))                  # no default
+        self.assertEqual(self.client.post(url, {**data, 'at': '08:15'}, headers=MODAL).status_code, 204)
+        self.assertEqual(self.on_hand(self.store), 500)                                # before the count: in its book
+        for look in ('classic', 'next'):
+            movements = self.client.get(reverse('inventory:storage'), {'tab': 'movements', 'ui': look})
+            self.assertContains(movements, '08:15')
+            self.assertContains(movements, '10:00')
+
+    def test_the_dialog_offers_no_time_so_a_date_changed_to_a_counted_day_is_asked(self):
+        # the advisor's case: a time offered for today would be sent, unasked, for the counted day the date is changed to
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(500))], at=time(10, 0))
+        url = f'{reverse("inventory:issue")}?location={self.store.pk}&lot={lot.pk}'
+        offered = self.client.get(url, headers=MODAL).context['form']
+        self.assertIn(offered['at'].value(), (None, ''))
+        data = {**departure_data(self, self.store, lot, reason='samples'), 'at': offered['at'].value() or ''}
+        asked = self.client.post(url, data, headers=MODAL)                                # dated day 1, as changed
+        self.assertContains(asked, 'What time did this happen?', status_code=422)
+        self.assertEqual(self.on_hand(self.store), 500)
+        today = {**data, 'date': self.today.isoformat(), 'token': str(uuid.uuid4())}
+        self.assertEqual(self.client.post(url, today, headers=MODAL).status_code, 204)     # today, no count: now
         self.assertEqual(self.on_hand(self.store), 490)
 
-    def test_a_voided_entry_is_entered_again_in_its_place_from_the_movements(self):
+    def test_a_voided_entry_is_entered_again_at_its_time_from_the_movements(self):
         self.receive('500', days_ago=5)
         lot = self.lot()
         issued = services.issue(self.user, location=self.store, lot=lot, day=self.day(1), quantity=D(100),
-                                reason='samples')
-        services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(400))])
+                                reason='samples', at=time(9, 0))
+        services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(400))], at=time(16, 0))
         services.void(self.user, issued, 'Typed on the wrong lot')
         movements = self.client.get(reverse('inventory:storage'), {'tab': 'movements', 'voided': '1'})
         self.assertContains(movements, f'replaces={issued.pk}')
@@ -194,7 +211,7 @@ class DialogTests(StoreTestCase):
         self.assertEqual(draft.context['pairs'], [])
         self.assertFalse(InventoryOperation.objects.filter(kind='count').exists())
         lots = [lot for _form, lot, _book in first.context['pairs']]
-        data = {'token': str(uuid.uuid4()), 'location': str(self.store.pk), 'date': self.day(1).isoformat(),
+        data = {'token': str(uuid.uuid4()), 'location': str(self.store.pk), 'date': self.day(1).isoformat(), 'at': '18:00',
                 'notes': 'Monthly count',
                 **rows_data('lots', [{'lot': str(lots[0].pk), 'quantity': '35'}, {'lot': str(lots[1].pk), 'quantity': ''}],
                             initial=2),
@@ -418,7 +435,8 @@ class AccessTests(StoreTestCase):
 class LanguageTests(StoreTestCase):
     def test_every_page_and_dialog_renders_in_each_language(self):
         self.receive('100', cost='1', currency='NOK')
-        services.count(self.user, location=self.store, day=self.day(1), lines=[(self.lot(), D(90))])
+        services.count(self.user, location=self.store, day=self.day(1), lines=[(self.lot(), D(90))],
+                       at=time(18, 0))
         item, lot = InventoryItem.objects.get(), self.lot()
         storage = reverse('inventory:storage')
         urls = [storage, *(f'{storage}?tab={tab}' for tab in ('stock', 'movements', 'counts')),

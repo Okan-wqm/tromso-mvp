@@ -30,6 +30,7 @@ from core.dates import read_day
 from core.ui import is_next
 from farm.forms.stock import VoidForm
 from farm.models import Feed, Site, Supplier
+from farm.models.site import zone_of
 from farm.stock.dates import shown_date, site_earliest, site_today
 from farm.stock.services import AlreadyRecorded
 from farm.stock.views import _is_uuid, _refused
@@ -41,6 +42,7 @@ from .forms import (
     TransferForm, WriteOffForm, kept_rows,
 )
 from .models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, StorageLocation
+from .services import said_time
 
 VIEW, RECORD, VOID = 'inventory.view_inventoryoperation', services.RECORD, services.VOID
 TABS = [('overview', gettext_lazy('Overview')), ('stock', gettext_lazy('Stock')),
@@ -155,7 +157,7 @@ def _movements(request, context):
     if params['kind'] == FEEDING:
         return {**common, **_feeding_days(params)}
     operations = InventoryOperation.all_objects.select_related(
-        'supplier', 'location', 'created_by', 'deleted_by').prefetch_related('lines__location__site', 'lines__lot__item__feed')
+        'supplier', 'location__site', 'created_by', 'deleted_by').prefetch_related('lines__location__site', 'lines__lot__item__feed')
     if not params['voided']:
         operations = operations.filter(is_deleted=False)
     if params['site']:
@@ -172,18 +174,37 @@ def _movements(request, context):
         operations = operations.filter(date__gte=params['from'])
     if params['to']:
         operations = operations.filter(date__lte=params['to'])
-    operations = operations.distinct().order_by('-date', '-created_at')
+    # A day in the order its operations happened (the order the book reads them in, REVIEW-2 of core-fixes-3), the
+    # newest first.
+    operations = operations.distinct().order_by('-date', '-ordered_at', '-entered')
     page = Paginator(operations, PAGE_SIZE).get_page(request.GET.get('page'))
     here = request.get_full_path()
     replaced = set(InventoryOperation.all_objects.filter(replaces__in=[operation.pk for operation in page.object_list])
                    .values_list('replaces', flat=True))
+    counted = _counted_days(page.object_list)
     return {**common, 'page': page, 'operations': [
-        {'operation': operation, 'lines': list(operation.lines.all()),
+        {'operation': operation, 'lines': list(operation.lines.all()), 'time': _row_time(operation, counted),
          'void_url': f'{reverse("inventory:void", args=[operation.pk])}?{urlencode({"next": here})}'
          if context['can_void'] and _voidable(operation) else '',
          'again_url': _again_url(operation, here)
          if context['can_record'] and operation.is_deleted and operation.pk not in replaced else ''}
         for operation in page.object_list]}
+
+
+def _counted_days(operations):
+    """{(day, location id)} of the live counts on the days of `operations`."""
+    days = {operation.date for operation in operations}
+    return set(InventoryOperation.objects.filter(kind=OperationKind.COUNT, date__in=days)
+               .values_list('date', 'location_id'))
+
+
+def _row_time(operation, counted):
+    """The time a ledger row says (REVIEW-2 of core-fixes-3): a count's, and an operation's on a day that has a count
+    at one of its locations, where the time decides its side of the count; else ''."""
+    places = {line.location_id for line in operation.lines.all()} | {operation.location_id}
+    if operation.kind != OperationKind.COUNT and not {(operation.date, place) for place in places} & counted:
+        return ''
+    return said_time(operation, _zone(operation))
 
 
 # The dialog a voided operation of each kind is entered again with (H1 of REVIEW-1 of core-fixes-3).
@@ -330,13 +351,25 @@ def _replaced(request, kind):
 
 
 def _again(form):
-    """What a dialog that enters a voided operation again says: it keeps that one's place in its day's order."""
+    """What a dialog that enters a voided operation again says: on its day at its locations it keeps that one's time
+    (inventory.services `_placed`)."""
     replaced = form['replaces'].value() if 'replaces' in form.fields else None
     operation = InventoryOperation.all_objects.filter(pk=replaced).first() if replaced and _is_uuid(replaced) else None
     if operation is None:
         return ''
-    return _('Entered again in place of the voided %(operation)s of %(date)s: it keeps its place in that day’s order.') % {
-        'operation': operation.get_kind_display().lower(), 'date': shown_date(operation.date)}
+    params = {'operation': operation.get_kind_display().lower(), 'date': shown_date(operation.date)}
+    time = said_time(operation, _zone(operation))
+    if not time:
+        return _('Entered again in place of the voided %(operation)s of %(date)s.') % params
+    return _('Entered again in place of the voided %(operation)s of %(date)s, which happened at %(time)s: on that day at '
+             'the same locations it keeps that time unless you give another; on another day or at other locations, '
+             'give the time it happened when it is asked.') % {**params, 'time': time}
+
+
+def _zone(operation):
+    """The clock an operation's time is read on: its first location's site (inventory.services `_commit`)."""
+    place = operation.location or next((line.location for line in operation.lines.all()), None)
+    return zone_of(place.site if place is not None else None)
 
 
 DEPARTURES = {
@@ -416,7 +449,7 @@ def count(request):
                         found=[(row['feed'], row['lot_number'], row['expiry_date'], row['quantity'])
                                for row in kept_rows(rows)],
                         notes=form.cleaned_data['notes'], token=form.cleaned_data['token'],
-                        replaces=form.cleaned_data.get('replaces'))
+                        **form.placed())
             except AlreadyRecorded as recorded:
                 return already.answer(request, recorded, form, lines, rows, back=back, shown_at='inventory:void')
             except ValidationError as error:
@@ -439,7 +472,7 @@ def count(request):
     else:
         day = site_today(location.site) if location else None
     form = CountForm(initial={'location': location.pk if location else None, 'date': day or typed,
-                              'notes': data.get('notes', ''),
+                              'at': data.get('at', ''), 'notes': data.get('notes', ''),
                               'replaces': data.get('replaces') or (replaced.pk if replaced else None)},
                      site=location.site if location else None)
     book = read.book_at(location, day) if location and day else []

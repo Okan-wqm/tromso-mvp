@@ -11,10 +11,12 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from core.island_props import props_of
 from core.test_world import MOMENT, world
 from core.testing import DialogPages, FrozenClock, LookPages
+from farm.models.site import zone_of
 
 from ..models import InventoryItem, InventoryLot, InventoryOperation, OperationKind, StorageLocation
 
@@ -98,6 +100,22 @@ class StoreDialogsNextTests(DialogPages, LookPages, FrozenClock, TestCase):
         self.assertEqual(InventoryOperation.objects.filter(kind=OperationKind.ISSUE).count(), before + 1)
         made = InventoryOperation.objects.get(kind=OperationKind.ISSUE, notes='Test issue')
         self.assertEqual(made.lines.get(quantity__lt=0).quantity, Decimal('-5'))
+
+    def test_an_issue_on_the_counted_day_asks_its_time_with_no_default(self):
+        # REVIEW-2 of core-fixes-3: the new look asks as the classic dialog does, the day's count listed, nothing offered
+        from datetime import timedelta
+        address = f"{reverse('inventory:issue')}?ui=next"
+        data = {'token': str(uuid.uuid4()), 'source': f'{self.store.pk}:{self.lot.pk}',
+                'date': (MOMENT.date() - timedelta(days=2)).isoformat(), 'quantity': '5', 'reason': 'samples',
+                'notes': 'Test issue'}
+        refused = self.client.post(address, data)
+        self.assertEqual(refused.status_code, 422)
+        at = fields_of(refused.content.decode())[1]['at']
+        self.assertEqual(at['errors'], ['This day has a count: TS-01 at 16:00. What time did this happen?'])
+        self.assertIn(at['widget']['value'], (None, ''))
+        self.assertEqual(self.client.post(address, {**data, 'at': '17:00'}).status_code, 302)
+        made = InventoryOperation.objects.get(kind=OperationKind.ISSUE, notes='Test issue')
+        self.assertEqual(timezone.localtime(made.ordered_at, zone_of(self.store.site)).strftime('%H:%M'), '17:00')
 
     def test_the_void_of_an_operation_says_everything_and_voids(self):
         issued = InventoryOperation.objects.filter(kind=OperationKind.ISSUE).order_by('date', 'created_at').first()

@@ -647,7 +647,7 @@ def storage_world(admin, client):
                                  reason='damaged', notes='Test bags')
     services.void(admin, written, 'Test: entered twice')
     services.count(admin, location=store, day=today - timedelta(days=2), lines=[(first, D(475)), (second, D(1000))],
-                   notes='Test count')
+                   notes='Test count', at=time(16, 0))           # a past day's count says its time
     ReorderLevel.objects.create(location=store, item=item, level=D(2000), created_by=admin)
     return [f'storage operations: {InventoryOperation.all_objects.exclude(kind=OperationKind.COUNT).count()} and counts']
 

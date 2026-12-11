@@ -235,13 +235,6 @@ class OperationKind(models.TextChoices):
     COUNT = 'count', _('Count')
 
 
-class CountSide(models.TextChoices):
-    """Which side of its day's count an entry happened on: asked of an entry dated a day that has a count (H1, REVIEW-1
-    of core-fixes-3), with no default."""
-    BEFORE = 'before', _('Before the count')
-    AFTER = 'after', _('After the count')
-
-
 class WriteOffReason(models.TextChoices):
     EXPIRED = 'expired', _('Expired')
     DAMAGED = 'damaged', _('Damaged')
@@ -271,18 +264,22 @@ def _reason_rule():
     return rule
 
 
+ENTERED = models.Func(template="nextval('inventory_operations_entered_seq')", output_field=models.BigIntegerField())
+
+
 class InventoryOperation(AuditedModel):
     """One thing a person did in the store, the unit of void and of the activity log: a delivery (lines of
     lots into locations, with the supplier), an issue, a write-off or a return to the supplier (a lot out of
     a location), a transfer (a lot from one location to another, on any site, owner decision Q-S6) or a
-    count (one location counted at the end of its day). created_by and created_at say who recorded it and
-    when; `date` is the day it happened, on the clock of the sites of its locations.
+    count (one location counted at a time of its day). created_by and created_at say who recorded it and
+    when; `date` is the day it happened, on the clock of the sites of its locations, and `ordered_at` the time it
+    happened in that day.
 
     A count counts its whole location (`location`): every lot it lists is set to the counted quantity at
-    the end of the day, and anything else the book has there to 0. Its variance is computed on read
-    against the book of the end of that day, never stored (owner decision Q-S7; the source froze an
-    expected quantity at the start and booked a stale variance, STR-05). It is the end of its day for what
-    was entered before it; what is entered after it, dated its day, comes after it (5-G3, inventory/fold.py).
+    its time, and anything else the book has there to 0. Its variance is computed on read against the book
+    just before it, never stored (owner decision Q-S7; the source froze an expected quantity at the start
+    and booked a stale variance, STR-05). What happened before it that day is in the book it counts; what
+    happened after it comes after it (5-G3, inventory/fold.py): the time each says decides it.
     One person records it; there is no approval step in the MVP.
 
     A return takes stock out (the source's return added it, STR-03). The source's "adjustment", which
@@ -305,11 +302,15 @@ class InventoryOperation(AuditedModel):
     reason = models.CharField(_('Reason'), max_length=20, blank=True)
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
-    # Its place in its day's order (inventory/fold.py reads it, with its id, as the order of entry): the moment it was
-    # entered; just before the count it happened before, when its day has one and the person says so; a voided
-    # operation's own when it is entered again in that one's place (`replaces`): a correction never moves an entry in
-    # time (H1, REVIEW-1 of core-fixes-3; inventory/services.py `_placed`).
-    ordered_at = models.DateTimeField(_('Placed at'), default=now, editable=False)
+    # The time it happened, a minute of its day on its site's clock (inventory/services.py `_placed`): said by the
+    # person, and asked with no default when its day has a count at one of its locations, or of a count of a past day;
+    # else now on today and the start of the day on another day; a voided operation's own when it is entered again in
+    # its place on its day at its locations. The fold orders a day by it, then by `entered` (the truth is the time it
+    # happened: REVIEW-2 of core-fixes-3). An operation entered before inventory 0003 has its created_at.
+    ordered_at = models.DateTimeField(_('Happened at'), default=now, editable=False)
+    # The order of entry: a database sequence, so two operations of one minute are read in the order they were entered
+    # whatever the code's clock says (a held test clock gives them one created_at, and an id is random).
+    entered = models.BigIntegerField(_('Order of entry'), db_default=ENTERED, editable=False)
     replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='replaced_by',
                                     editable=False, verbose_name=_('Entered again in place of'))
 

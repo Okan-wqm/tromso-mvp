@@ -233,7 +233,7 @@ class SealedWriteTests(PartialShareCase):
 
     def written(self):
         with sealing.system('a test: the rows as stored'):
-            return (StockMovement.all_objects.count(), StockOperation.all_objects.filter(is_deleted=True).count(),
+            return (StockMovement.objects.count(), StockOperation.all_objects.filter(is_deleted=True).count(),
                     FeedingRecord.all_objects.count())
 
     def test_every_write_into_the_tank_is_refused(self):

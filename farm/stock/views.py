@@ -128,7 +128,8 @@ def production_units(request):
     units = list(Tank.objects.select_related('production_department__site', 'system'))
     units.sort(key=lambda unit: (unit.production_department.site.name if unit.production_department.site else '',
                                  unit.production_department.name, unit.code))
-    stock = read.stock_of(units)
+    # density and capacity at the estimate now (REVIEW-06-08 M2): one walk for the list and the drawer
+    stock = feeding_read.with_estimates(read.stock_of(units))
     params = _clean(_params(request), units)
     shown = [unit for unit in units if _matches(unit, stock.get(unit.pk), params)]
 
@@ -338,7 +339,7 @@ def _is_uuid(value):
 
 def _unit_choices(units):
     """The units a row of a form can send fish to, each labelled with its room (form_kwargs of the rows)."""
-    stock = read.stock_of(list(units))
+    stock = feeding_read.with_estimates(read.stock_of(list(units)))        # the room at the estimate (M2)
     return {'units': units, 'labels': {unit.pk: _unit_choice(unit, stock.get(unit.pk)) for unit in units}}
 
 
@@ -347,7 +348,7 @@ def _unit_choice(unit, stock):
     if stock is None:
         room = _('empty, %(max)s kg max') % {'max': number(unit.max_biomass_kg or 0)}
     else:
-        free = (unit.max_biomass_kg or 0) - stock.biomass_kg
+        free = (unit.max_biomass_kg or 0) - stock.held_kg
         room = _('%(free)s kg free') % {'free': number(max(free, 0))}
     return f'{unit.code} · {unit.name} — {room}'
 

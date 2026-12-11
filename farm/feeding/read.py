@@ -34,7 +34,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.db.models import Prefetch, Q, Sum
 from django.utils import timezone
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, ngettext
 
 from core import platform, versions
 from core.dates import on_clock_or_later
@@ -46,7 +46,7 @@ from farm.models import (
 from farm.models.feeding import FeedTarget
 from farm.models.site import zone_of
 from farm.models.stock import MovementKind
-from farm.stock.dates import end_of, local_today, start_of
+from farm.stock.dates import end_of, local_today, shown_date, start_of
 from farm.stock.fold import operations
 from farm.stock.read import Measured as stock_measured, batches_ever_in, how_measured, ledger
 
@@ -291,6 +291,84 @@ def project(unit_ids, days=(), now=None, ahead_days=0):
     read = {(record.unit_id, record.date) for record in records} | set(days)
     projector = Projector(policy(units, batch_ids, first, now, read, ahead_days), days, now)
     return Projection(walk(ledger(batch_ids), records, days, projector=projector), projector)
+
+
+@dataclass(frozen=True)
+class Estimate:
+    """A unit's fish now at the growth model's estimate (REVIEW-06-08 M2): what its density, capacity and the room it
+    has left are read from (farm.stock.read.UnitStock.held_kg). Each batch's book biomass at the estimate a threshold
+    reads over its measured average, where feed was credited since its measured point (projection.ShareDay.capped_end_g:
+    growth never above the day's ration at any temperature, REVIEW-06-08 M5, the estimate the 10 % acknowledgement
+    reads); at the book otherwise. `measured_on`: the oldest measured point among them, the estimate's age;
+    `blind_days`: the most feeding days without an expected FCR a batch has since (the estimate is then incomplete)."""
+    biomass_kg: Decimal
+    book_kg: Decimal
+    measured_on: date
+    today: date
+    blind_days: int = 0
+
+    @property
+    def estimated(self):
+        """Whether the figure is not the book's: feed was credited since the measured point."""
+        return self.biomass_kg != self.book_kg
+
+    @property
+    def days(self):
+        return (self.today - self.measured_on).days if self.measured_on else None
+
+    @property
+    def said(self):
+        """The estimate as every page that shows a density or a capacity from it says it ('' when it is the book):
+        Estimated from the weight measured 21.11.2026, 20 days ago, and the feed since."""
+        if not self.estimated:
+            return ''
+        said = ngettext('Estimated from the weight measured %(date)s, %(days)s day ago, and the feed since',
+                        'Estimated from the weight measured %(date)s, %(days)s days ago, and the feed since',
+                        self.days) % {'date': shown_date(self.measured_on), 'days': self.days}
+        if self.blind_days:
+            incomplete = ngettext('Estimate incomplete: %(days)s feeding day without an expected FCR',
+                                  'Estimate incomplete: %(days)s feeding days without an expected FCR',
+                                  self.blind_days) % {'days': self.blind_days}
+            said = f'{said}; {incomplete}'
+        return said
+
+
+def estimate_of(item, unit_day):
+    """The Estimate of a unit's fish (`item`: farm.stock.read.UnitStock, its production fish) from its day of today
+    (`unit_day`: projection.UnitDay); None without a day."""
+    if unit_day is None:
+        return None
+    shares = {share.batch_id: share for share in unit_day.shares}
+    book = biomass = ZERO
+    measured, blind = [], 0
+    for share in item.counted:
+        found = shares.get(share.batch.pk)
+        grams = share.grams
+        if found is not None and found.fed_since_kg > 0 and found.measured_g and found.capped_end_g is not None:
+            grams = share.grams * found.capped_end_g / found.measured_g
+        book += share.grams
+        biomass += grams
+        on = found.measured_on if found is not None and found.measured_on else (share.last_weighed or share.since)
+        if on is not None:
+            measured.append(on)
+        blind = max(blind, found.blind_days if found is not None else 0)
+    return Estimate(biomass / 1000, book / 1000, min(measured, default=None), unit_day.day, blind)
+
+
+def with_estimates(stock, days=None, now=None):
+    """Gives each UnitStock of `stock` ({unit id: UnitStock}) its Estimate (UnitStock.estimate, REVIEW-06-08 M2), so
+    its density, capacity and room are read at the estimate; returns `stock`. `days`: {unit id: projection.UnitDay of the
+    unit's today} a caller's walk already holds (`figures` with `ration`: the monitoring cards, the alarms' snapshot);
+    else one walk of them all. A unit without a day keeps the book."""
+    if not stock:
+        return stock
+    if days is None:
+        today = {unit_id: local_today(item.unit) for unit_id, item in stock.items()}
+        projection = project(list(stock), list(today.items()), now=now)
+        days = {unit_id: projection.days.get((unit_id, day)) for unit_id, day in today.items()}
+    for unit_id, item in stock.items():
+        item.estimate = estimate_of(item, days.get(unit_id))
+    return stock
 
 
 @dataclass(frozen=True)

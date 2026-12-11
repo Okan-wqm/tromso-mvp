@@ -299,6 +299,10 @@ def _snapshot(now):
     stocked = [unit for unit in units if unit.pk in held]
     water, failed = _unit_water(stocked, now) if stocked else ({}, [])
     feeding, unfed = _unit_feeding(stocked, held) if stocked else ({}, [])
+    if feeding:
+        # the Over state at the estimate now, as the cards read it (REVIEW-06-08 M2): from the walk just made
+        from farm.feeding import read as feeding_read
+        feeding_read.with_estimates({pk: held[pk] for pk in feeding}, days={pk: found.ration for pk, found in feeding.items()})
     rungs = []
     for unit in stocked:
         site = unit.production_department.site_id if unit.production_department_id else None

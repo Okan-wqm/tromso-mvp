@@ -464,10 +464,13 @@ def offered(unit, stock, first):
 class UnitStock:
     """The fish in one unit now: every batch in it (`shares`), and the unit's figures, which are those of its
     production fish (`counted`). Cleaner fish beside them (D-1) are not in a unit's fish, biomass, density or
-    capacity (D-2): they are their own figures, `of(FeedTarget.CLEANER_FISH)`."""
+    capacity (D-2): they are their own figures, `of(FeedTarget.CLEANER_FISH)`. Density and capacity are of `held_kg`:
+    the estimate when a page gave it one (`estimate`: farm.feeding.read.with_estimates, REVIEW-06-08 M2), else the
+    book; the book alone does not grow between weighings."""
     unit: Tank
     shares: list = field(default_factory=list)
     target: str = FeedTarget.PRODUCTION
+    estimate: object = None       # farm.feeding.read.Estimate of these fish now, when a page asked for it
 
     @property
     def counted(self):
@@ -510,14 +513,20 @@ class UnitStock:
         return self.unit.water_volume_m3 or self.unit.volume_m3
 
     @property
+    def held_kg(self):
+        """The biomass density, capacity and the room left are read from: the estimate now when one was given (M2),
+        else the book."""
+        return self.estimate.biomass_kg if self.estimate is not None else self.biomass_kg
+
+    @property
     def density(self):
         volume = self.volume_m3
-        return self.biomass_kg / volume if volume else None
+        return self.held_kg / volume if volume else None
 
     @property
     def capacity(self):
         maximum = self.unit.max_biomass_kg
-        return HUNDRED * self.biomass_kg / maximum if maximum else None
+        return HUNDRED * self.held_kg / maximum if maximum else None
 
     @property
     def over_capacity(self):

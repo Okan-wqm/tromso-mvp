@@ -166,8 +166,10 @@ def density_cell(stock):
     # the design's: the density, and under it the share of the unit's capacity as a gauge (the classic page's .ui-gauge:
     # the bar and the share in words, so the bar is never the only cue; over capacity also said by its chip)
     share = _('%(percent)s of capacity') % {'percent': percent(stock.capacity)}
+    # at the estimate now where one was given, said with its age (REVIEW-06-08 M2)
+    said = [stock.estimate.said] if stock.estimate is not None and stock.estimate.said else []
     return L.cell(density(stock.density), gauge=L.gauge(stock.capacity, share, 'critical' if stock.over_capacity else None),
-                  chips=[L.chip('critical', _('Over'))] if stock.over_capacity else ())
+                  chips=[L.chip('critical', _('Over'))] if stock.over_capacity else (), sub=said)
 
 
 def fcr_cell(feeding):

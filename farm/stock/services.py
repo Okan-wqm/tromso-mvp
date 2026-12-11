@@ -469,9 +469,9 @@ AFTER = 1                    # the state after an operation
 
 
 def _states(lines, unit_ids, day, cleaner):
-    """{unit id: [(key, production grams, {batch id: [sizes.Lot]}, {batch id: species id})]} of the timeline `lines`:
-    its state at the start of `day` and after each operation dated `day` or later, in the fold's order; a key is
-    (date, START or AFTER, the operation's order)."""
+    """{unit id: [(key, {batch id: production grams}, {batch id: [sizes.Lot]})]} of the timeline `lines`: its state at
+    the start of `day` and after each operation dated `day` or later, in the fold's order; a key is (date, START or
+    AFTER, the operation's order)."""
     lots = Lots()
     found = {unit_id: [] for unit_id in unit_ids}
     started = []
@@ -480,8 +480,8 @@ def _states(lines, unit_ids, day, cleaner):
         for unit_id in unit_ids:
             held = {batch_id: lots.of.get((unit, batch_id), []) for (unit, batch_id), share in shares.items()
                     if unit == unit_id and share.count}
-            production = sum((share.grams for (unit, batch_id), share in shares.items()
-                              if unit == unit_id and share.count and batch_id not in cleaner), Decimal(0))
+            production = {batch_id: share.grams for (unit, batch_id), share in shares.items()
+                          if unit == unit_id and share.count and batch_id not in cleaner}
             found[unit_id].append((key, production, held))
 
     def before(op, shares):
@@ -511,8 +511,10 @@ def _questions(lines, baseline, unit_ids, day, cleaner, new_op_id=None, removed_
     without it (`baseline`), from `day` on, for the units of the change. At the new operation itself, a unit it brings
     fish into is asked whenever it is left over its capacity (production fish arriving) or holding a mix; at every
     other moment, from `day` to the last operation, a unit is asked about what is over or mixed with the change and was
-    not without it. The sizes are compared at the feeding walk's estimates where feed was credited (sizes.size_mixes),
-    each message once per unit (and species), at its first day."""
+    not without it. The capacity is asked of the biomass estimated on that day (REVIEW-06-08 M2: each batch's book grams
+    at the estimate a threshold reads, `_held_estimates`), the same estimate with the change and without it; the sizes
+    are compared at the feeding walk's estimates where feed was credited (sizes.size_mixes), each message once per unit
+    (and species), at its first day."""
     with_states, base_states = _states(lines, unit_ids, day, cleaner), _states(baseline, unit_ids, day, cleaner)
     new_op = next((line.op for line in lines if line.op.id == new_op_id), None)
     own = (new_op.date, AFTER, new_op.seq) if new_op is not None else None
@@ -528,17 +530,20 @@ def _questions(lines, baseline, unit_ids, day, cleaner, new_op_id=None, removed_
         {batch_id for states in (*with_states.values(), *base_states.values()) for state in states
          for batch_id in state[2]})
     factors = _estimates(with_states, units, batches)
+    held = _held_estimates(with_states, units)
     over, mixed = {}, {}
     for key in sorted(moments, key=lambda moment: (moment[0], moment[1], str(moment[2]))):
         for unit_id in sorted(unit_ids, key=lambda pk: units[pk].code):
             unit = units[unit_id]
-            _key, grams_with, held_with = _state_at(with_states[unit_id], key)
-            _key, grams_base, held_base = _state_at(base_states[unit_id], key)
+            _key, production_with, held_with = _state_at(with_states[unit_id], key)
+            _key, production_base, held_base = _state_at(base_states[unit_id], key)
             at_own = key == own
             maximum = unit.max_biomass_kg
+            day_held = held.get((unit_id, key[0]), {})
+            grams_with, grams_base = _estimated(production_with, day_held), _estimated(production_base, day_held)
             if maximum is not None and unit_id not in over and grams_with / 1000 > maximum and (
                     (at_own and unit_id in arriving_production) or (not at_own and grams_base / 1000 <= maximum)):
-                over[unit_id] = (key[0], grams_with / 1000)
+                over[unit_id] = (key[0], grams_with / 1000, grams_with != sum(production_with.values(), Decimal(0)))
             day_factors = factors.get((unit_id, key[0]))
             mixes = size_mixes(held_with, batches, day_factors)
             before = {mix.species.pk for mix in size_mixes(held_base, batches, day_factors)}
@@ -547,7 +552,7 @@ def _questions(lines, baseline, unit_ids, day, cleaner, new_op_id=None, removed_
                     continue
                 if (at_own and unit_id in arriving) or (not at_own and mix.species.pk not in before):
                     mixed[(unit_id, mix.species.pk)] = (key[0], mix)
-    return ([_capacity_message(units[unit_id], when, kilos) for unit_id, (when, kilos) in
+    return ([_capacity_message(units[unit_id], when, kilos, estimated) for unit_id, (when, kilos, estimated) in
              sorted(over.items(), key=lambda item: units[item[0]].code)],
             [_size_message(units[unit_id], when, mix) for (unit_id, _species), (when, mix) in
              sorted(mixed.items(), key=lambda item: (units[item[0][0]].code, str(item[1][1].species)))])
@@ -578,6 +583,29 @@ def _estimates(states, units, batches):
     return found
 
 
+def _held_estimates(states, units):
+    """{(unit id, day): {batch id: the estimate over the measured average}} of the units with a max biomass on the days
+    their capacity is asked (REVIEW-06-08 M2): the estimate a threshold reads, whose growth never goes above the day's
+    ration at any temperature (projection.ShareDay.capped_end_g, REVIEW-06-08 M5), for a batch fed since its measured
+    point; one walk for all of them, of the ledger as it stands with the change (written, not yet committed)."""
+    days = {(unit_id, key[0]) for unit_id, found in states.items() if units[unit_id].max_biomass_kg is not None
+            for key, production, _lots in found if production}
+    if not days:
+        return {}
+    projection = feeding_read.project(sorted({unit_id for unit_id, _day in days}, key=str), sorted(days, key=str))
+    found = {}
+    for (unit_id, day) in days:
+        unit_day = projection.days.get((unit_id, day))
+        found[(unit_id, day)] = {share.batch_id: share.capped_end_g / share.measured_g for share in
+                                 (unit_day.shares if unit_day else []) if share.fed_since_kg > 0 and share.measured_g}
+    return found
+
+
+def _estimated(production, factors):
+    """The production grams of a state (`production`: {batch id: book grams}) at the estimate (`factors`)."""
+    return sum((grams * factors.get(batch_id, 1) for batch_id, grams in production.items()), Decimal(0))
+
+
 def _size_message(unit, day, mix):
     return _('%(unit)s would hold %(species)s of very different sizes on %(date)s: %(heavy_batch)s at %(heavy)s and '
              '%(light_batch)s at %(light)s, %(ratio)s times as heavy, above the limit of %(limit)s (Setup › '
@@ -587,9 +615,14 @@ def _size_message(unit, day, mix):
         'light': mix.lightest.text, 'ratio': number(mix.ratio_shown, 2), 'limit': times(mix.limit)}
 
 
-def _capacity_message(unit, day, kilos):
-    return _('%(unit)s would hold %(kilos)s kg on %(date)s, %(percent)s %% of its max biomass (%(max)s kg at '
-             '%(density)s kg/m³). Tick the box below to stock it anyway.') % {
+def _capacity_message(unit, day, kilos, estimated=False):
+    """The capacity question; `estimated`: the kilos are the estimate's, not the book's (REVIEW-06-08 M2)."""
+    text = (_('%(unit)s would hold an estimated %(kilos)s kg on %(date)s (the last weighing and the growth since), '
+              '%(percent)s %% of its max biomass (%(max)s kg at %(density)s kg/m³). Tick the box below to stock it '
+              'anyway.') if estimated else
+            _('%(unit)s would hold %(kilos)s kg on %(date)s, %(percent)s %% of its max biomass (%(max)s kg at '
+              '%(density)s kg/m³). Tick the box below to stock it anyway.'))
+    return text % {
         'unit': unit.code, 'date': shown_date(day), 'kilos': number(kilos),
         'percent': number(100 * kilos / unit.max_biomass_kg), 'max': number(unit.max_biomass_kg),
         'density': number(unit.max_density_kg_m3, 2)}

@@ -412,6 +412,12 @@ def cards(units, user, choice, occupancy=STOCKED, now=None):
     feeding = (_required(FEEDING, lambda: feeding_read.figures(
         {unit.pk: stock[unit.pk] for unit in stocked}, details=[unit for unit in stocked if unit.pk in need[WEEK]],
         ration=True)) if FEEDING in sections and stocked else {})
+    if stocked and STOCK in sections:
+        # density and capacity, and the Over state, at the estimate now (REVIEW-06-08 M2): from the feeding's own walk
+        # when it was read (today's day of each unit), else one walk
+        _required(STOCK, lambda: feeding_read.with_estimates(
+            {unit.pk: stock[unit.pk] for unit in stocked},
+            days={pk: found.ration for pk, found in feeding.items()} if feeding else None, now=now))
     water = (_required(WATER, lambda: water_read.points_water(
         kept, now, middle_only=[unit.pk for unit in kept if unit.pk not in need[POINTS]]))
         if WATER in sections and kept else {})

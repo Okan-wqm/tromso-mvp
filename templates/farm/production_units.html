@@ -118,7 +118,7 @@
               <span class="ui-gauge"{% if stock.over_capacity %} data-status="critical"{% endif %}>
                 <svg class="ui-gauge-track" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="ui-gauge-fill" width="{{ stock.capacity|bar_width }}" height="1"/></svg>
                 <span class="ui-gauge-text">{{ stock.density|density }}, {{ stock.capacity|percent }}</span>{% if stock.over_capacity %}<span class="over-badge">{% trans "Over" %}</span>{% endif %}
-              </span>
+              </span>{% if stock.estimate.said %}<span class="ui-sub">{{ stock.estimate.said }}</span>{% endif %}
               {% else %}—{% endif %}
             </td>
             {% if show_feeding %}{% with conversion=row.feeding.conversion %}<td class="num"{% if row.feeding and not conversion.biological %} title="{{ conversion.why_no_biological }}"{% endif %}>{{ conversion.biological|fcr }}</td>{% endwith %}{% endif %}

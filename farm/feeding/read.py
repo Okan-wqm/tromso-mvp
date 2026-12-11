@@ -258,7 +258,7 @@ def policy(units, batch_ids, first, now, read=(), ahead_days=0):
 
     return Policy(rows, tables({row.protocol_id for row in rows}), species, temperature,
                   fasting=lambda unit_id, day: fasts.get((unit_id, day)), cleaner=cleaner, load_profiles=load_profiles,
-                  stand_in=stand_in)
+                  stand_in=stand_in, too_old=platform.ration_temperature_max_age_hours())
 
 
 @dataclass

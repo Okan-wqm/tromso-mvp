@@ -142,8 +142,9 @@ def scope(site, period, units=None, version=SCOPE_VERSION):
     biomass the feeding projection is read from, every feeding up to the month's end, their feeds, the protocol
     assignments of the units and their batches and (version 2) the temperature profiles assigned to them with their
     points (the measured temperatures it also reads are the water module's, and a past sample voided later is shown by
-    the page's own comparison, not by this fingerprint; the species' optimum and the default temperature for rations are
-    reference data and settings, read as they are now). Of `version` 1 for a report filed before version 2."""
+    the page's own comparison, not by this fingerprint; the species' optimum, the default temperature for rations and
+    how long a measured temperature gives the ration are reference data and settings, read as they are now). Of
+    `version` 1 for a report filed before version 2."""
     units = units if units is not None else stock.site_units(site)
     unit_ids = [unit.pk for unit in units]
     batch_ids = read.batches_ever_in(unit_ids)

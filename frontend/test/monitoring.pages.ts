@@ -666,6 +666,27 @@ function designBig(tab: Page): Promise<string[]> {
   });
 }
 
+/** No label of a sampling point's value breaks inside a word, however narrow the card (a board's compact width: "O₂
+ *  (mg/L)" was a letter a line beside its source at 17rem). A label is never on more lines than it has words. [] when
+ *  every label is whole. */
+function pointLabelsWhole(tab: Page): Promise<string[]> {
+  return tab.evaluate(() => {
+    const wrong: string[] = [];
+    for (const label of Array.from(document.querySelectorAll<HTMLElement>('.monitor-card.is-next .monitor-point dt'))) {
+      if (!label.getBoundingClientRect().height) continue;
+      const words = (label.textContent ?? '').trim().split(/\s+/).filter(Boolean).length;
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const lines = new Set(Array.from(range.getClientRects()).filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top))).size;
+      if (lines > words) {
+        const code = label.closest('.monitor-card')?.querySelector('h3')?.textContent?.trim() ?? '?';
+        wrong.push(`${code}: "${(label.textContent ?? '').trim()}" on ${lines} lines, ${words} words`);
+      }
+    }
+    return wrong;
+  });
+}
+
 /** A board of a fixed card width (compact, comfortable): its cards at least the board's width, whatever their kind and
  *  whatever the screen's mode (monitor-design-2 REVIEW-2 R2-L4, the coordinator's decision of 2026-12-07: the
  *  screen's mode sizes the columns of the automatic width only), as many to a row as that width fits, and the band
@@ -1133,6 +1154,7 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
                   Boolean(card.querySelector<HTMLElement>('.monitor-card-actions > button[data-window]')?.offsetParent)]));
               assert.ok(flowing.every(([next, chart]) => next && chart), JSON.stringify(flowing));
               if (['simple', 'detailed'].includes(screen)) assert.deepEqual(await designFlow(tab, screen), [], 'the design’s cards that flow: its columns, each row as tall as its longest card');
+              assert.deepEqual(await pointLabelsWhole(tab), [], 'no label of a value broken inside a word');
             }
             if (width >= 1100) {
               // the rail keeps its width beside the top bar, whatever the strip says (its alarms sentence is long here)
@@ -1207,6 +1229,7 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
           await tab.waitForSelector('.monitor-grid[data-poll-state="live"] > .monitor-card');
           assert.deepEqual(await uncut(tab), [], 'nothing cut that must never be');
           assert.deepEqual(await boardWidth(tab, least), [], 'the board\u2019s card width');
+          assert.deepEqual(await pointLabelsWhole(tab), [], 'no label of a value broken inside a word, at the board\u2019s width too');
           assert.deepEqual(violations, [], 'CSP violations');
           await shot(tab, `${key}-${width}`);
           await tab.close();

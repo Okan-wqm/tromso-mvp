@@ -226,7 +226,7 @@ Who is notified of which alarms: on a site (or every site) and a production depa
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Alarms › alarm_recipient_rules
 - **forms**: `RecipientRuleForm`
 - **constraints**: chk_alarm_recipient_rules_who (check); chk_alarm_recipient_rules_level (check); chk_alarm_recipient_rules_severity (check); chk_alarm_recipient_rules_channel (check)
-- **tests that mention it**: `core/tests_newlook_coverage.py`, `core/tests_newlook_lists.py`, `core/tests_workspaces.py` and 6 more
+- **tests that mention it**: `core/tests_newlook_coverage.py`, `core/tests_newlook_lists.py`, `core/tests_workspaces.py` and 7 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -925,7 +925,7 @@ A part of an experiment given by its lead to a person or a role outside its team
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Research › experiment_shares
 - **forms**: `ShareForm`
 - **constraints**: chk_experiment_shares_grantee (check); chk_experiment_shares_part (check); chk_experiment_shares_period (check); chk_experiment_shares_length (check); chk_experiment_shares_reason (check); chk_experiment_shares_revoked (check); uq_experiment_shares_user_part (unique: experiment, user, part); uq_experiment_shares_group_part (unique: experiment, group, part)
-- **tests that mention it**: `experiments/tests/test_access.py`, `experiments/tests/test_change_token.py`, `experiments/tests/test_collaborator.py` and 7 more
+- **tests that mention it**: `experiments/tests/test_access.py`, `experiments/tests/test_change_token.py`, `experiments/tests/test_collaborator.py` and 9 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -955,7 +955,7 @@ A trial of one species on one site: its design, its allocation and its dates; al
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Research › experiments
 - **forms**: `ExperimentForm`, `AudienceForm`
 - **constraints**: uq_experiments_code (unique: code); chk_experiments_code (check); chk_experiments_status (check); chk_experiments_audience (check); chk_experiments_approval (check); chk_experiments_endpoint (check); chk_experiments_duration (check); chk_experiments_template (check); chk_experiments_started (check); chk_experiments_allocation (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_entry_key.py` and 27 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_entry_key.py` and 28 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1228,7 +1228,7 @@ A weight band of a protocol's feeding table: fish from the lower weight up to, n
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › feeding_protocol_bands
 - **forms**: `BandRowForm`
 - **constraints**: chk_feeding_protocol_bands_min_weight (check); chk_feeding_protocol_bands_band (check); chk_feeding_protocol_bands_meals (check); chk_feeding_protocol_bands_expected_fcr (check); chk_feeding_protocol_bands_uneaten (check); chk_feeding_protocol_bands_mortality (check); uq_feeding_protocol_bands_start (unique: protocol, min_weight_g); excl_feeding_protocol_bands_overlap (exclusion: protocol, min_weight_g, max_weight_g)
-- **tests that mention it**: `core/test_world.py`, `farm/tests/test_migration_row_versions.py`, `farm/tests/test_production_plan.py` and 6 more
+- **tests that mention it**: `core/test_world.py`, `farm/tests/test_migration_row_versions.py`, `farm/tests/test_production_plan.py` and 7 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1254,7 +1254,7 @@ One cell of a feeding table: the SFR (% of the body weight a day) of a band at a
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › feeding_protocol_rates
 - **forms**: `ProtocolTableForm`
 - **constraints**: chk_feeding_protocol_rates_temperature (check); chk_feeding_protocol_rates_sfr (check); uq_feeding_protocol_rates_cell (unique: band, temperature_c)
-- **tests that mention it**: `core/test_world.py`, `farm/tests/test_migration_row_versions.py`, `farm/tests/test_production_plan.py` and 5 more
+- **tests that mention it**: `core/test_world.py`, `farm/tests/test_migration_row_versions.py`, `farm/tests/test_production_plan.py` and 6 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1275,7 +1275,7 @@ A feeding table for one species: weight bands with their feed, meals and expecte
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › feeding_protocols
 - **forms**: `ProtocolForm`
 - **constraints**: uq_feeding_protocols_name_live (unique: name); chk_feeding_protocols_status (check); chk_feeding_protocols_expected_fcr (check); chk_feeding_protocols_uneaten (check); chk_feeding_protocols_mortality (check); chk_feeding_protocols_fcr_between (check); chk_feeding_protocols_uneaten_between (check); chk_feeding_protocols_sfr_between (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_formpanels.py`, `core/tests_versions.py` and 15 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_formpanels.py`, `core/tests_versions.py` and 16 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1311,7 +1311,7 @@ Feed given to one unit on one day: the farm's feeding record.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › feeding_records
 - **forms**: `FeedingForm`
 - **constraints**: chk_feeding_records_amount (check); chk_feeding_records_target (check); chk_feeding_records_meals (check); chk_feeding_records_void_reason (check)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_workspaces.py` and 19 more
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_workspaces.py` and 20 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1863,7 +1863,7 @@ A protocol in force for a unit, a whole batch or a batch in one unit, from a day
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › protocol_assignments
 - **forms**: `AssignmentForm`, `NewAssignmentForm`
 - **constraints**: chk_protocol_assignments_target (check); chk_protocol_assignments_period (check); excl_protocol_assignments_unit (exclusion: unit, valid_from, valid_until); excl_protocol_assignments_batch (exclusion: batch, valid_from, valid_until); excl_protocol_assignments_batch_in_unit (exclusion: unit, batch, valid_from, valid_until)
-- **tests that mention it**: `core/test_world.py`, `core/tests_versions.py`, `core/tests_workspaces.py` and 11 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_versions.py`, `core/tests_workspaces.py` and 12 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2262,7 +2262,7 @@ A unit fish are held in: a tank, a pond or a cage.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › tanks
 - **forms**: `TankForm`
 - **constraints**: uq_tanks_code_live (unique: code); uq_tanks_regulatory_unit_id_live (unique: production_department, regulatory_unit_id); chk_tanks_kind (check); chk_tanks_status (check); chk_tanks_water_type (check); chk_tanks_water_origin (check); chk_tanks_shape_by_kind (check); chk_tanks_material_by_kind (check); chk_tanks_pond_type_by_kind (check); chk_tanks_liner_type_by_kind (check); chk_tanks_water_source_by_kind (check); chk_tanks_cage_type_by_kind (check); chk_tanks_frame_type_by_kind (check); chk_tanks_net_material_by_kind (check); chk_tanks_tank_required (check); chk_tanks_pond_required (check); chk_tanks_cage_required (check); chk_tanks_diameter_by_shape (check); chk_tanks_length_by_shape (check); chk_tanks_stated_volume_m3_by_shape (check); chk_tanks_width_by_shape (check); chk_tanks_square_sides (check); chk_tanks_long_side_first (check); chk_tanks_water_depth (check); chk_tanks_max_depth (check); chk_tanks_liner_by_pond_type (check); chk_tanks_liner_thickness (check); chk_tanks_submersion (check); chk_tanks_diameter_range (check); chk_tanks_length_range (check); chk_tanks_width_range (check); chk_tanks_stated_volume_m3_range (check); chk_tanks_depth_range (check); chk_tanks_surface_area_m2_range (check); chk_tanks_max_depth_range (check); chk_tanks_mesh_size_mm_range (check); chk_tanks_max_submersion_depth_range (check); chk_tanks_max_density_kg_m3_range (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_lean_endpoints.py` and 103 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_lean_endpoints.py` and 104 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

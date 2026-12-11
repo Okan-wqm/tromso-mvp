@@ -130,10 +130,13 @@ class NewBatch:
 
 
 # ---- the one write path --------------------------------------------------------------------------
-def locked(model, pks):
+def locked(model, pks, no_key=False):
     """The rows, locked for this transaction in primary-key order, deleted ones included (a feeding
-    locks its unit the same way, so a feeding and a stock operation of one unit take turns)."""
-    return model.all_objects.select_for_update(of=('self',)).filter(pk__in=pks).order_by('pk').in_bulk()
+    locks its unit the same way, so a feeding and a stock operation of one unit take turns). `no_key`: FOR NO KEY
+    UPDATE, which an UPDATE of the row's columns waits for and a row that only names it (its foreign-key check, FOR
+    KEY SHARE) does not."""
+    return model.all_objects.select_for_update(of=('self',), no_key=no_key).filter(pk__in=pks).order_by(
+        'pk').in_bulk()
 
 
 def lock_fish(unit_ids, first=None, also=()):
@@ -203,10 +206,12 @@ def _places_locked(units):
     fish). A unit whose status follows its fish is saved afterwards (`_follow_status`; Tank._lock_place locks its place
     again): every place is held by then, so no lock is taken above one held (L2 of REVIEW-1 of core-fixes-3: a move that
     emptied its source locked that source's department after the destination's site, and two opposite moves could
-    cross)."""
+    cross). FOR NO KEY UPDATE (H2-6, REVIEW-2 of core-fixes-3): a close, an edit or a delete of the place (an UPDATE of
+    its columns) still waits, and a row that only names it (an alarm, a health event, a device) is written meanwhile."""
     departments = locked(ProductionDepartment, {unit.production_department_id for unit in units
-                                                if unit.production_department_id})
-    return locked(Site, {department.site_id for department in departments.values() if department.site_id})
+                                                if unit.production_department_id}, no_key=True)
+    return locked(Site, {department.site_id for department in departments.values() if department.site_id},
+                  no_key=True)
 
 
 def _already(token):

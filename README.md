@@ -80,8 +80,11 @@ delete is a soft delete. Differences from the source:
   recorded within the correction window. So the stocking and move dialogs offer the units of a site closed after the
   first day a record on it may be dated (`farm.models.stock.closed_lately`, `arriving`, `arrivals_from`), and the write
   path refuses a day on or after the close with the reason above. The drawer's buttons and "ready to stock" still read
-  the status now (`takes_fish`). The write path locks the production departments and the sites of the units fish come into, after
-  the units (`_places_locked`), so a close waits for an arrival being recorded and is never crossed by one. A void of a
+  the status now (`takes_fish`). The write path locks the production departments and the sites of every unit a stock write touches,
+  after the units (`_places_locked`), so a close waits for an arrival being recorded and is never crossed by one. The
+  lock is FOR NO KEY UPDATE (H2-6, REVIEW-2 of core-fixes-3): a close, an edit or a delete of the place (an UPDATE of
+  its columns) waits for it, a row that only names the place (an alarm the worker writes, a health event, a device) is
+  written meanwhile (`SiteLockStrengthTests`). A void of a
   loss or of a move out of a Closed site is taken: the fish never left, so its own fish come back on it (the
   coordinator's call on review 1 of core-fixes-1, L5; `test_a_removal_from_a_closed_site_may_be_voided`). Only the
   latest close is kept: an arrival dated in an earlier closed spell of a site opened again since is taken.

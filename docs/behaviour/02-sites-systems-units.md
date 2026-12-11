@@ -52,8 +52,8 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
     0061: closed on every day) and an arrival is judged on the site's
     status on its own day (`Site.is_closed_on`): fish stocked three days before the close are still taken, today's
     are refused. The write path locks the units' production departments and sites after the units
-    (`_places_locked`), so a close waits for an arrival being recorded (`ClosedSiteRaceTests`, two real
-    transactions). A void of a loss or a move out of a Closed site is taken: the fish never left
+    (`_places_locked`, FOR NO KEY UPDATE), so a close waits for an arrival being recorded (`ClosedSiteRaceTests`, two
+    real transactions), and an alarm naming the site is written meanwhile (`SiteLockStrengthTests`). A void of a loss or a move out of a Closed site is taken: the fish never left
     (`test_a_removal_from_a_closed_site_may_be_voided`);
   - a site with live units is refused ("3 units still belong to it.");
   - it is refused too while records point at it with PROTECT: sensor devices, holidays of that site, regulatory reports,

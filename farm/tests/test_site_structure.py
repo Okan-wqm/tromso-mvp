@@ -343,6 +343,69 @@ class ClosedSiteRaceTests(TransactionTestCase):
         self.assertEqual((closed_meanwhile, results), (False, ['stocked']))
 
 
+class SiteLockStrengthTests(TransactionTestCase):
+    """H2-6 (REVIEW-2 of core-fixes-3): a stock write locks its sites and departments FOR NO KEY UPDATE, the weakest lock
+    that still makes a site's close, edit or delete (an UPDATE of its columns) wait for it: a row that only names the
+    site (an alarm the worker writes, with its 5 s lock_timeout; a health event, a device) is written meanwhile, where
+    FOR UPDATE held its foreign-key check until the stock write ended."""
+    serialized_rollback = True
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        self.bergen = Site.objects.create(name='Bergen', code='BG')
+        hall = ProductionDepartment.objects.create(site=self.bergen, name='Hall A', code='HA')
+        self.unit = make_unit('T-01', hall)
+        self.salmon = make_species()
+
+    def test_an_alarm_on_the_site_is_written_while_a_stock_write_holds_it_and_an_edit_waits(self):
+        import threading
+        from unittest import mock
+
+        from django.db import DatabaseError, connection
+        from django.utils import timezone
+
+        from alarms.models import Alarm
+        paused, go, results = threading.Event(), threading.Event(), []
+        original = services._handling
+
+        def held(*args, **kwargs):
+            paused.set()
+            go.wait(15)
+            return original(*args, **kwargs)
+
+        def stock():
+            try:
+                stock_fish(self.user, Tank.objects.get(pk=self.unit.pk), species=self.salmon, days_ago=1)
+                results.append('stocked')
+            finally:
+                connection.close()
+
+        def tried(write):
+            try:
+                with transaction.atomic():
+                    with connection.cursor() as cursor:
+                        cursor.execute("SET LOCAL lock_timeout = '2s'")
+                    write()
+                    with connection.cursor() as cursor:
+                        cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')       # the foreign keys checked here
+                return 'written'
+            except DatabaseError:
+                return 'waited'
+
+        with mock.patch.object(services, '_handling', side_effect=held):
+            thread = threading.Thread(target=stock)
+            thread.start()
+            self.assertTrue(paused.wait(15))
+            try:
+                alarm = tried(lambda: Alarm.objects.create(
+                    source='system', parameter='oxygen', severity='warning', site_id=self.bergen.pk,
+                    opened_at=timezone.now(), summary='T-01: oxygen'))
+                edit = tried(lambda: Site.all_objects.filter(pk=self.bergen.pk).update(notes='Edited meanwhile'))
+            finally:
+                go.set()
+                thread.join(30)
+        self.assertEqual((alarm, edit, results), ('written', 'waited', ['stocked']))
+
 def immediately():
     """Runs the deferred checks now (they otherwise run at commit, which a test's transaction never reaches)."""
     from django.db import connection
@@ -511,9 +574,9 @@ class LockOrderTests(SiteStructureTestCase):
         held, saved = set(), []
         lock, lock_place = services.locked, Tank._lock_place
 
-        def locking(model, pks):
+        def locking(model, pks, **how):
             held.update((model, pk) for pk in pks)
-            return lock(model, pks)
+            return lock(model, pks, **how)
 
         def saving(unit):
             # when a unit's status is saved, its department and its site are held already (none locked above another)

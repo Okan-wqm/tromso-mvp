@@ -766,7 +766,7 @@ class FeedingAtItsTimeTests(StoreTestCase):
         with at(10):
             feeding.void_feeding(self.user, fed, 'Typed the wrong feeder')
             feeding.record_feeding(self.user, unit=self.unit, day=self.today, feed=self.feed, amount_kg=D(50),
-                                   ack=True, replaces=fed)
+                                   ack=True)
             self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
                              ([(lot, D(950), D(950), D(0))], 950))
 

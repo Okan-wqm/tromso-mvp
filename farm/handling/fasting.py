@@ -67,8 +67,7 @@ from django.utils.translation import gettext as _, ngettext
 
 from core import elapsed, versions
 from core.dates import on_clock
-from farm.models import FeedingRecord, HandlingPlanItem, HandlingRule
-from farm.models.feeding import FeedTarget
+from farm.models import HandlingPlanItem, HandlingRule
 from farm.models.handling import MAX_FASTING_HOURS, HandlingKind
 from farm.models.site import zone_of
 from farm.stock import read as stock_read
@@ -396,8 +395,8 @@ class Fast:
         first = self.first_day
         if not isinstance(self.item, HandlingPlanItem) or first is None or self.feeds_until(first) is None:
             return ()                   # a fast of no stored plan (a what-if) reads no feedings
-        return tuple(FeedingRecord.objects.filter(unit_id=self.item.unit_id, date=first, time__isnull=True,
-                                                  target=FeedTarget.PRODUCTION).order_by('created_at'))
+        from farm.feeding import read as feeding_read          # the feeding's own read (it imports this module)
+        return feeding_read.untimed_on(self.item.unit_id, first)
 
     def untimed_said(self):
         """What the feedings without a time on the fast's first day do to it, and what to do ('' without one): The feeding

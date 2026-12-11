@@ -943,6 +943,14 @@ def fast_said(share, batch):
     return {'why': end.fast.why() if fasts else end.why(batch), 'fasting': fasts, 'feed_until': feed_until}
 
 
+def untimed_on(unit_id, day):
+    """The live feedings of a unit's production fish on `day` recorded without a time, in the order of entry: each counts
+    from the end of its day (`fed_moment`), which a fast starting inside that day says (farm.handling.fasting.Fast.untimed,
+    REVIEW-06-08 L7)."""
+    return tuple(FeedingRecord.objects.filter(unit_id=unit_id, date=day, time__isnull=True, target=FeedTarget.PRODUCTION)
+                 .order_by('created_at'))
+
+
 def fed_in(unit, start, end):
     """[(moment, record)] of the live feeding records of `unit` fed from `start` to before `end` (`fed_moment`), in time
     order: the feedings a unit's water history marks (Tank › Water)."""

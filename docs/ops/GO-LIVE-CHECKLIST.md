@@ -42,23 +42,15 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 - [ ] `dc ps`: every service healthy; `release` exited 0 with "release: done".
 - [ ] `sh scripts/check-roles.sh`: "every role holds".
 - [ ] The records add up on this release, after any data was brought in: `dc exec jobs python manage.py check_stock`
-      and `dc exec jobs python manage.py check_inventory` ("The store adds up."). The store's book reads a day in the
-      order things happened (5-G3, core-fixes-3): an operation written before this release, dated a count's day and
-      typed after the count, now comes after it, and one typed on a later day than its own (a count typed the next
-      morning) is placed at the start of its day, its time not given. `check_inventory` first names every such row
-      placed on the other side of a count than before ("now after the count of WH-1 at 00:00 (time not given)"),
-      then lists what the operations entered before this release read otherwise than before: a location's balance ("500 kg read before, 300 kg now"), a count's
-      variance ("a variance of +400 kg read before, 0 kg now") and a site's feeding beyond the book, the feeding drawn
-      included. Entries made after the release are never listed (`--as-of <moment>` reads the operations entered
-      before another moment). Each is read by a person while its day is inside the correction window:
-      - where the entry happened after the count, the new reading is right: nothing to do;
-      - where it happened before the count (the count already saw it), it is moved there: void it (Storage, Movements,
-        Void), then enter it again (Show voided, "Enter again", or a new entry on the same day) and give the time it
-        happened, before the count's: given no time, an entry entered again keeps the voided one's, which is after the
-        count;
-      - an item whose old shortfall is past the correction window no longer stops later writes (only a write that makes
-        a shortfall, or deepens one, is refused), so it is noted in the farm's record rather than repaired.
-      The owner's decision on entries back-dated after a count (Q-S7) is recorded in the farm's record.
+      and `dc exec jobs python manage.py check_inventory` ("The store adds up."). The release never rewrites history:
+      every store operation written before it is read exactly as before (inventory 0003 places them in main's order:
+      a day's moves, then its counts, in the order typed; their feeding before their counts), so `check_inventory`'s
+      comparison of the old and the new reading (rows placed on the other side of a count, balances, variances,
+      feeding beyond the book) lists nothing for them; anything it lists is a fault to report, not a correction to
+      make. Entries made after the release on a day with such a count say on which side of it they happened, asked
+      in their dialog. An item whose old shortfall is past the correction window no longer stops later writes (only
+      a write that makes a shortfall, or deepens one, is refused), so it is noted in the farm's record rather than
+      repaired. The owner's decision on entries back-dated after a count (Q-S7) is recorded in the farm's record.
 - [ ] `curl -sI https://<SITE_HOST>/accounts/login/`: 200, `Strict-Transport-Security`, `Content-Security-Policy`.
 - [ ] `http://<SITE_HOST>/` answers 301 to https (or is closed, with Cloudflare).
 - [ ] The certificate's name and expiry checked; its renewal set up (Let's Encrypt) or its date in the record.

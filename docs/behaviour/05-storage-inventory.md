@@ -98,8 +98,8 @@ lot in a location below 0 on its day or later; then it writes the activity log.
 - **A same-day operation that happened after a count of its location comes after it** (5-G3, fixed on
   wip/core-fixes-3; REVIEW-2's "the truth is the time it happened": an entry on a day that has a count at one of its
   locations is asked the time it happened, with no default, the day's counts listed, inventory/services.py `_placed`;
-  each location is cut at its own counts only, inventory/fold.py `_stages`). Walked, at 17:30, the count's minute (in
-  the order entered: after it), each voided again:
+  each location is cut at its own counts only, inventory/fold.py `_stages`). Walked, each answered "after" the count (counted now, its
+  time not given, so the side is asked), each voided again:
   - 10 kg delivered after the count bring the store to 1470 + 20 + 10 = 1500 kg; the count reads as it did;
   - 400 kg transferred out of the feed store after the count move what was counted: the feed store 1490 − 400 = 1090
     kg, the sea store 400 → 800 kg, and the count's L-2611 still 1500 → 1470 (−30);

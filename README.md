@@ -3184,7 +3184,11 @@ found the true 950 read +50, and the afternoon's 50 kg stayed in the book):
   look's dialog posts to the same view and service; there is no other API), and a time still to come;
 - a time not given follows one rule for entries, counts and feeding (`inventory.fold.occurred`, a function of what
   is stored): recorded on its own day, the minute it was recorded; else the start of its day (a count entered for
-  that day later has it in its book). A feeding of a count's minute recorded after the count comes after it, and
+  that day later has it in its book). A day with a count whose time was not given (placed by the rule, or written
+  before the release) asks only for it, with no default: "This day has a count whose time was not given: WH-1
+  (time not given). Did this happen before or after it?" (`side`); the answer places the entry just before or just
+  after that count. Its timed counts still ask the time (the coordinator's call after REVIEW-3: ask the person
+  instead of guessing; L1 and L2 of REVIEW-3); A feeding of a count's minute recorded after the count comes after it, and
   before it when the two were recorded at one moment. Whether a person said the time is stored
   (`InventoryOperation.time_given`): the time question, the count dialog and the ledger say "time not given" for a
   time the rule placed (R3-M1, REVIEW-3). A feeding record's time is "the time of the feeding, or of its last
@@ -3203,12 +3207,15 @@ found the true 950 read +50, and the afternoon's 50 kg stayed in the book):
   what happened later that day, which it lists with the times as information, so the counter sees what lands after
   the count (the coordinator on REVIEW-2: `read.book_at` folds a count not written, `read.placed_after`); a count
   entered again is previewed at its own place, its order of entry included.
-- an operation entered before inventory 0003 is placed by the same rule from when it was typed (`place_existing`):
-  typed on its own day, that minute; typed on a later day, the start of its day, in the order typed; its time not
-  given. So a count typed the next morning is now read at the start of its day, before that day's entries, where
-  main read every count at the end of its day: an issue typed that day at 10:00 now comes after it (main 400 and
-  0, now 300 and −100). `check_inventory` names every such row (`integrity.placement_changes`), before the
-  balances, for a person to correct (void the count and enter it again with its time).
+- the release never rewrites history (the coordinator's call on REVIEW-3): inventory 0003 places every existing
+  operation so the fold reads the ledger exactly as main did (`order_existing`: on its day, the moves, then the
+  counts, each in the order typed, a second apart from the start of its day, the order of entry the same; its time
+  not given), and a feeding recorded before it is drawn before its day's counts, as main drew it. Held by
+  `inventory.tests.test_fold.OldLedgerTests` on 3000 random ledgers with feeding, and by `check_inventory`, which
+  names a row placed otherwise (`integrity.placement_changes`) and compares the readings: for old rows it lists
+  nothing.
+- a feeding record voided and entered again in its place (`replaces`, once) on its day in its unit keeps its place
+  in the store's book (`placed_by`), as a store entry entered again keeps its own.
 A write is refused only for a shortfall it makes or deepens (`inventory.fold.made_short`), at any point in time
 after it: every departure is judged on its own balance before and after the write (H2-7, REVIEW-2: one lowest
 balance a day let an older shortfall before a count hide a new one after it; R3-L1, REVIEW-3: a stage's lowest

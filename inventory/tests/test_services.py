@@ -561,12 +561,15 @@ class OldReadingTests(StoreTestCase):
         out = io.StringIO()
         call_command('check_inventory', stdout=out)
         self.assertNotIn('read before', out.getvalue())
-        said = 'Grower 4 (GR-4) in WH-1: 470 kg read before, 70 kg now (-400 kg).'
+        said = ['Grower 4 (GR-4) in WH-1: 470 kg read before, 70 kg now (-400 kg).',
+                f'Grower 4 (GR-4), lot L1, in WH-1, counted {self.day(2).strftime("%d.%m.%Y")}: a variance of +370 kg '
+                f'read before, -30 kg now.']
         later = timezone.now() + timedelta(minutes=1)
-        self.assertEqual(integrity.reading_changes(as_of=later), [said])
+        self.assertEqual(integrity.reading_changes(as_of=later), said)
         out = io.StringIO()
         call_command('check_inventory', as_of=later.isoformat(), stdout=out)
-        self.assertIn(said, out.getvalue())
+        for line in said:
+            self.assertIn(line, out.getvalue())
 
     def test_a_shortfall_of_the_past_does_not_stop_a_write_but_one_it_makes_or_deepens_does(self):
         self.receive('100', days_ago=1)

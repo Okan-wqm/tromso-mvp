@@ -44,14 +44,16 @@ order by = runs out − delivery time − the order margin, 1 day here):
   Most urgent first: Bergen F1 (order by D−5), Tromso F3 (D−2), Bergen F2 (warning), then Tromso Grower 4, Tromso Start 2."""
 import csv
 import io
+import threading
 import time as clock
 from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import formats, timezone
@@ -69,7 +71,7 @@ from farm.tests.helpers import make_species, may_record, point_of, role
 from farm.tests.test_stock import STOCK_KEEPER, make_unit
 from farm.water import services as water_services
 
-from .. import feed_plan, services
+from .. import feed_plan, feed_plan_page, services
 from ..models import InventoryItem, ReorderLevel, StorageLocation
 from ..templatetags.inventory import delta
 
@@ -698,10 +700,9 @@ class StockTests(FeedPlanWorld, TestCase):
 
 
 @override_settings(ISLANDS_MANIFEST=MANIFEST)
-class ConfidentialTests(FeedPlanWorld, TestCase):
-    """T-04 (batch C) is booked to a sealed experiment (FP1-1, the coordinator's decision of 30.11.2026): its feed is a
-    stock figure, counted for every viewer; who is not in the work sees it only as one anonymous total per site and feed,
-    with no unit, batch or experiment named; and the need a service hands on (`plain`, a later AI agent) leaves it out."""
+class ConfidentialWorld(FeedPlanWorld):
+    """The module's farm with confidential work: T-04 (batch C) is booked to a sealed experiment (`work`), with two more
+    of its tanks at Tromso, T-06 and T-07, empty; its lead is in its team, the planner is not."""
 
     def setUp(self):
         super().setUp()
@@ -725,6 +726,14 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
         self.lead.groups.add(*self.user.groups.all())          # the planner's rights, and the work's team
         Member.objects.create(experiment=experiment, user=self.lead, role='lead')
         self.drill = reverse('inventory:feed_plan_line', args=[self.tromso.pk, self.f2.pk])
+        self.work, self.replicate = experiment, replicate
+
+
+class ConfidentialTests(ConfidentialWorld, TestCase):
+    """T-04 (batch C) is booked to a sealed experiment (FP1-1, the coordinator's decision of 30.11.2026): its feed is a
+    stock figure, counted for every viewer; who is not in the work sees it only as one signed difference per site and
+    feed, with no unit, batch or experiment named; and the need a service hands on (`plain`, a later AI agent) leaves it
+    out."""
 
     def test_the_sealed_need_is_counted_for_whoever_looks_and_named_only_to_the_team(self):
         canaries = ('T-04', self.c.code, 'XQZ')
@@ -960,6 +969,70 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
               f'the planner (two readings) {planner_time:.2f} s, {planner} queries')
         self.assertLessEqual(planner, 2 * lead + 6)
 
+    def person(self, username, *codenames):
+        """A planner like the module's, signed in, with these rights of their own (app.codename)."""
+        from django.contrib.auth.models import Permission
+        user = get_user_model().objects.create_user(username, f'{username}@example.com', 'eski-sifre-123')
+        user.groups.add(*self.user.groups.all())
+        for codename in codenames:
+            app, name = codename.split('.')
+            user.user_permissions.add(Permission.objects.get(content_type__app_label=app, codename=name))
+        self.client.force_login(user)
+        return user
+
+    def tromso_grower(self):
+        """The Line of Tromso · Grower 4 as the person signed in reads it (C, the work's, eats it)."""
+        return next(line for line in self.client.get(reverse('inventory:feed_plan'), {'ui': 'classic'}).context['lines']
+                    if line.site == self.tromso and line.feed == self.f2)
+
+    def assertAddsUp(self, line):
+        self.assertEqual(sum((eater.kg for eater in line.eaters), D(0)) + line.hidden_kg, line.need_kg)
+
+    def test_a_share_of_the_data_or_the_results_names_the_work_s_fish_never_its_water(self):
+        # Review REVIEW-6 §6, case 2: a share of the work's data, or of its results (which gives the data), shows its
+        # holder the work's batches, named, but never its water. C in T-04, measured at 10 °C two hours ago (inside the
+        # cell), is planned for them at the stand-in, said so; the work's lead reads it measured. The difference is
+        # whatever that makes (none here: the tables give 10 % at any of these temperatures), and the eaters and the
+        # line add up to the need.
+        from experiments.models import ExperimentShare
+        for part in ('data', 'results'):
+            with self.subTest(part):
+                holder = self.person(f'{part}-holder')
+                ExperimentShare.objects.create(experiment=self.work, user=holder, part=part, reason='Audit',
+                                               valid_until=timezone.now() + timedelta(days=5))
+                line = self.tromso_grower()
+                c = next(eater.stay for eater in line.eaters if eater.stay.unit == self.t4)
+                self.assertTrue(feed_plan_page.temperature_note(c))                     # a stand-in, said
+                self.assertEqual(line.hidden_kg, D(0))
+                self.assertAddsUp(line)
+        self.client.force_login(self.lead)
+        c = next(eater.stay for eater in self.tromso_grower().eaters if eater.stay.unit == self.t4)
+        self.assertEqual(feed_plan_page.temperature_note(c), '')                        # measured, for the team
+
+    def test_a_person_holding_oversee_reads_every_farm_fact_named(self):
+        # Review REVIEW-6 §6, case 4: Oversee shows every farm fact of confidential work, never its science. C is named
+        # to its holder at its measured temperature, with no difference left.
+        self.person('keeper', 'experiments.oversee_experiment')
+        line = self.tromso_grower()
+        c = next(eater.stay for eater in line.eaters if eater.stay.unit == self.t4)
+        self.assertEqual(feed_plan_page.temperature_note(c), '')
+        self.assertEqual(line.hidden_kg, D(0))
+        self.assertAddsUp(line)
+
+    def test_the_platform_admin_reads_a_sealed_work_named_and_a_private_one_as_a_difference(self):
+        # Review REVIEW-6 §6, case 4: the platform admin reads a sealed work's farm facts for support (owner amendment
+        # C4), but not a private one's. Sealed: C is named; private: C is not, its 56.1561 kg the difference.
+        get_user_model().objects.create_superuser('admin', 'admin@example.com', 'eski-sifre-123')
+        self.client.force_login(get_user_model().objects.get(username='admin'))
+        line = self.tromso_grower()
+        self.assertIn(self.t4, {eater.stay.unit for eater in line.eaters})
+        self.assertEqual(line.hidden_kg, D(0))
+        type(self.work).objects.filter(pk=self.work.pk).update(audience='private')
+        line = self.tromso_grower()
+        self.assertNotIn(self.t4, {eater.stay.unit for eater in line.eaters})
+        self.assertEqual(line.hidden_kg, D('56.1561'))
+        self.assertAddsUp(line)
+
     def test_sealed_work_adds_no_notice_for_an_outsider_only_its_kilos(self):
         # The owner approved the kilos of confidential work in the totals and one anonymous line of them, nothing more
         # (2026-12-03): no count of its batches and no notice that only it makes appear (NonInterferenceTests). The
@@ -987,4 +1060,85 @@ class ConfidentialTests(FeedPlanWorld, TestCase):
         need = next(line for line in feed_plan.plan().lines if line.site == self.tromso and line.feed == self.f2)
         self.assertEqual(need.need_kg, D('66.1561') + D('12.1') + D('13.31') + D('14.641') + D('16.1051'))  # T-06 too
         self.assertEqual(notices(), before)
+
+
+class SnapshotTests(ConfidentialWorld, TransactionTestCase):
+    """The answer's readings see one snapshot (feed_plan.snapshot; review REVIEW-6 F6-5, the coordinator): the system's
+    need, the person's reading and the store's run in one read-only REPEATABLE READ transaction. Outside a test's own
+    transaction, as a request runs in production; the database is put back after each test (serialized_rollback)."""
+    serialized_rollback = True
+
+    def feeding_meanwhile(self):
+        """2 kg of Start 2 recorded today in T-01, from another connection and committed: a feeding saved while an
+        answer is being read."""
+        from core import sealing
+        from farm.feeding import services as feeding_services
+        boss = get_user_model().objects.filter(username='boss').first() or get_user_model().objects.create_superuser(
+            'boss', 'boss@example.com', 'eski-sifre-123')
+        failed = []
+
+        def write():
+            try:
+                with sealing.as_viewer(boss):
+                    feeding_services.record_feeding(boss, unit=self.t1, day=self.today, feed=self.f1, amount_kg=D(2))
+            except Exception as error:          # reported in the test's own thread
+                failed.append(error)
+            finally:
+                connection.close()
+
+        writer = threading.Thread(target=write)
+        writer.start()
+        writer.join()
+        if failed:
+            raise failed[0]
+
+    def test_a_feeding_saved_between_the_two_readings_is_in_neither_of_them(self):
+        # The planner's page reads the system's need, then theirs (the work is hidden from them), then the store's. A
+        # feeding of T-01's batch A (named to them) is committed between the two readings. Read in one snapshot it is
+        # in none of them, so Bergen's rows keep no difference and the store its 30 kg of Start 2; the next answer has
+        # it in all of them, and still no difference. Read without one, their reading alone would have it: what is
+        # left of A's ration today would drop by 1.85 kg (10 − 8.15) and show as a difference of +1.85 kg.
+        original = feed_plan.need_as_read
+
+        def between(total=None):
+            self.feeding_meanwhile()
+            return original(total)
+
+        with mock.patch.object(feed_plan, 'need_as_read', between):
+            lines = self.client.get(reverse('inventory:feed_plan'), {'ui': 'classic'}).context['lines']
+        bergen = {line.feed: line for line in lines if line.site == self.bergen}
+        self.assertEqual({feed.name: line.hidden_kg for feed, line in bergen.items()},
+                         {'Start 2': D(0), 'Grower 4': D(0)})
+        self.assertEqual(bergen[self.f1].on_hand, D(30))
+        self.assertEqual(bergen[self.f1].need_today, D(15))
+        lines = self.client.get(reverse('inventory:feed_plan'), {'ui': 'classic'}).context['lines']
+        bergen = {line.feed: line for line in lines if line.site == self.bergen}
+        self.assertEqual(bergen[self.f1].hidden_kg, D(0))
+        self.assertEqual(bergen[self.f1].on_hand, D(28))
+        self.assertEqual(bergen[self.f1].need_today, D('13.15'))           # A in T-01: 8.15 left, T-02: 5
+
+    def test_every_answer_reads_without_writing(self):
+        # Read only: the page, a feed at a site and both files, as the planner (two readings) and as the lead (one), all
+        # inside their read-only transaction, which the database would refuse a write in.
+        for user in (self.user, self.lead):
+            self.client.force_login(user)
+            for url, query in ((reverse('inventory:feed_plan'), {'ui': 'next'}), (self.drill, {'ui': 'classic'}),
+                               (reverse('inventory:feed_plan'), {'format': 'csv'}), (self.drill, {'format': 'csv'})):
+                self.assertEqual(self.client.get(url, query).status_code, 200, (user.username, url, query))
+
+    def test_the_need_handed_to_a_service_reads_one_snapshot_too(self):
+        # plain(): the system's need, then the anonymous reading; a feeding saved between them is in neither, so Bergen's
+        # Start 2 today is 15 kg in the rows handed on, as the system read it.
+        original = feed_plan.need
+
+        def then():
+            found = original()
+            self.feeding_meanwhile()
+            return found
+
+        with mock.patch.object(feed_plan, 'need', then):
+            plain = feed_plan.plain()
+        today = sum((row['kg'] for row in plain['rows'] if row['site'] == 'Bergen' and row['feed'] == 'Start 2'
+                     and row['day'] == self.today), D(0))
+        self.assertEqual(today, D(15))
 

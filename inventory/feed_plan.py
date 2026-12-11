@@ -36,11 +36,13 @@ Computed on read, once per request; nothing derived is stored.
   some of it is expired or expires before it is eaten; otherwise OK. A feed first needed far ahead with nothing on hand
   is not red today."""
 from collections import defaultdict
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import AnonymousUser
+from django.db import connection, transaction
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
@@ -226,19 +228,37 @@ def need_as_read(total=None):
     return _walk()
 
 
+@contextmanager
+def snapshot():
+    """One read-only REPEATABLE READ transaction around an answer's reads (the system's reading, the person's, the
+    store's): every statement in it sees the database as it stood at its first, so a feeding saved meanwhile is in all of
+    them or in none, and never shows as a difference (review REVIEW-6 F6-5, the coordinator). Read only: nothing an
+    answer reads may write, and the database refuses it if it does. Inside a transaction already open (a test's, a
+    caller's), the reads join it: its isolation was set by its own first statement."""
+    if connection.in_atomic_block:
+        yield
+        return
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
+        yield
+
+
 def plain():
     """The need as a service hands it on, whoever asks (a later purchasing agent, which interprets and proposes but never
     orders), as plain values (`Need.values`). It is the reader read as an anonymous viewer: a person with no team place
     and no share (Django's AnonymousUser, as alarms/routing.py reads for a person with nothing granted), through the same
     sealed managers as every page. So no confidential work is in it, by the seal itself: no batch in a cell, no diet,
     temperature or reason of the work (the owner: no sealed data to an AI; the coordinator, review REVIEW-5: one way to
-    hide). `complete`: whether the system's need (`need`) holds nothing more, no batch and no kilo it leaves out."""
-    total = need()
-    with sealing.as_viewer(AnonymousUser()):
-        found = _walk()
-    complete = ({stay.key for stay in found.stays} == {stay.key for stay in total.stays}
-                and found.by_site_feed_day() == total.by_site_feed_day())
-    return found.values(complete)
+    hide). `complete`: whether the system's need (`need`) holds nothing more, no batch and no kilo it leaves out. Both
+    readings see one snapshot (`snapshot`)."""
+    with snapshot():
+        total = need()
+        with sealing.as_viewer(AnonymousUser()):
+            found = _walk()
+        complete = ({stay.key for stay in found.stays} == {stay.key for stay in total.stays}
+                    and found.by_site_feed_day() == total.by_site_feed_day())
+        return found.values(complete)
 
 
 # ---- the plan: day by day per site and feed ----------------------------------------------------------------------
@@ -425,7 +445,13 @@ def plan(found=None, seen=None):
     system does (a fast before a transport into a tank they may not see), so the eaters and the line always add up to
     the row's need. It has no row, reason or notice of its own. A feed the person's reading eats has its row even where
     the system's need of it is none (F6-8). The store's stock is the Storage page's (inventory/read.py `buckets`, the
-    store's book as the system: every feeding draws on it, review F5)."""
+    store's book as the system: every feeding draws on it, review F5). The readings and the store's see one snapshot
+    (`snapshot`)."""
+    with snapshot():
+        return _plan(found, seen)
+
+
+def _plan(found, seen):
     found = need() if found is None else found
     seen = need_as_read(found) if seen is None else seen
     daily = found.by_site_feed_day()

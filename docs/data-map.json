@@ -8137,6 +8137,7 @@
         "left_out": false
       },
       "tests": [
+        "inventory/tests/test_feed_plan.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_collaborator.py",

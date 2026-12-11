@@ -3303,8 +3303,12 @@ from the Storage overview and from Production plans. Computed on read, once per 
   The two readings cost two walks for whoever has confidential work hidden from them. In CI (run 47751095770, the
   ConfidentialTests farm) the page took 0.15 s and 50 queries for the work's lead (one reading) and 0.42 s and 75
   queries for the planner outside it (two readings). `test_the_two_readings_stay_within_their_budget` prints both and
-  holds the second to at most twice the first's queries and six more. The two walks are separate reads: a feeding
-  saved between them, or a site's midnight, would show in the difference for that one answer.
+  holds the second to at most twice the first's queries and six more. The readings of one answer (the system's, the
+  person's, the store's; and `plain()`'s two) run in one read-only REPEATABLE READ transaction (`feed_plan.snapshot`):
+  every statement sees the database as it stood at the first, so a feeding saved while the answer is read is in all of
+  them or in none and never shows as a difference, and nothing the answer reads may write (the database refuses it).
+  `SnapshotTests` (a TransactionTestCase, outside a test's own transaction as a request runs) commit a feeding from
+  another connection between the two readings and find it in neither.
 
   The non-interference guard (`experiments/tests/test_confidential.py`) reads the page, a feed at a site and both files
   with and without a sealed experiment, with a trial booked ahead on tanks of the compared farm, and as people holding

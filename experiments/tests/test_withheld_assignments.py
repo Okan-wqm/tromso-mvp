@@ -58,8 +58,7 @@ class WithheldAssignmentTests(PartialShareCase):
         self.assertEqual(response.status_code, 200)
         form = response.context['form']
         self.assertEqual((form.non_field_errors(), form.errors.get('units')), ([REFUSED], None))
-        self.assertNotContains(response, 'Atlantic salmon')
-        self.assertNotContains(response, 'holds')
+        self.assertNotContains(response, 'holds Atlantic salmon')        # (the protocols' list names their species)
         self.assertFalse(ProtocolAssignment.all_objects.filter(unit=self.tank).exists())
 
     def test_nor_change_or_delete_a_row_of_one(self):

@@ -66,7 +66,7 @@ def recorded(row):
         return audit.snapshot(row, fields_of(row.SUBJECT))
 
 
-def refuse_withheld(user, units):
+def _refuse_withheld(user, units):
     """No row is written into a unit whose fish data `user` may not read today (REVIEW-1 L10: a holder of a trial's water
     sees its tanks, never their fish, and a protocol put on one changes the trial's rations): the guard of every stock
     and feeding write (farm.stock.services.refuse_withheld), with the words of an assignment. A whole batch's row names
@@ -91,7 +91,7 @@ def write(user, made):
     takes the same lock and asks whether it is assigned) and its assignment never both commit, so an assigned table
     is the table its rows have always read."""
     with transaction.atomic():
-        refuse_withheld(user, {row.unit for row in made if row.unit_id})
+        _refuse_withheld(user, {row.unit for row in made if row.unit_id})
         subjects = {(type(row.subject), row.subject_id) for row in made}
         for model, pk in sorted(subjects, key=lambda pair: str(pair[1])):
             locked = model.all_objects.select_for_update().get(pk=pk)
@@ -116,7 +116,7 @@ def end(user, row, last_day):
         if row.is_deleted:
             raise ValidationError({'valid_until': _('This assignment was deleted meanwhile.')})
         if row.unit_id:
-            refuse_withheld(user, [row.unit])
+            _refuse_withheld(user, [row.unit])
         if last_day < row.valid_from:
             raise ValidationError({'valid_until': _('The last day comes on or after the first day.')})
         if row.valid_until is not None and last_day > row.valid_until:

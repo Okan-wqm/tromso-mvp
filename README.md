@@ -1749,7 +1749,7 @@ fish take a table of their own species, an empty unit takes any species' row, an
 into its unit since (one rule in `TargetedAssignment.clean`, for profiles too and an experiment's start); a row whose
 first day moves earlier, or last day later, is asked the fish of the days it gains (REVIEW-1 L10). No row is written,
 changed or deleted in a unit whose fish data the person may not read today (a trial's tank they hold the water or the
-systems of: the guard of every stock and feeding write, `farm.feeding.assignments.refuse_withheld`), and such a unit's
+systems of: the guard of every stock and feeding write, `farm.feeding.assignments._refuse_withheld`), and such a unit's
 fish are never named to them by the species check; a whole batch's row names no unit, and a trial's own rows, more
 specific, win in its tanks. A first day may be at most
 the correction window back (Platform settings). Before its first day a row may change or be deleted; from then on only its last day

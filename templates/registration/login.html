@@ -2,10 +2,9 @@
 {% load i18n %}
 {% block title %}{% trans "Sign in" %}{% endblock %}
 {% block content %}
-<h1>{% trans "Sign in" %}</h1>
-{% comment %} A form was sent by someone no longer signed in: nothing of it was saved (REVIEW-1 M6,
-   core.middleware.SignInRequiredMiddleware); the page it leads back to says it again. {% endcomment %}
-{% if request.GET.unsaved %}<div class="form-error" role="alert"><p>{% trans "What you entered was NOT saved — enter it again." %}</p></div>{% endif %}
+<h1>{% trans "Sign in" %}</h1>{% if request.GET.unsaved %}{% comment %} A form was sent by someone no longer signed in:
+   nothing of it was saved (REVIEW-1 M6, core.middleware.SignInRequiredMiddleware); the page it leads back to says it
+   again. {% endcomment %}<div class="form-error" role="alert"><p>{% trans "What you entered was NOT saved — enter it again." %}</p></div>{% endif %}
 <p class="lead">{% trans "Use your username and password to open the farm console." %}</p>
 <form method="post" novalidate>
   {% csrf_token %}

@@ -78,7 +78,10 @@ def monitoring_card(test, user, unit, look=''):
     """The detailed monitoring card of `unit`, as `user` sees it in `look`."""
     html = page(test, user, 'monitoring:monitor', look, mode='detailed', full='1', units=str(unit.pk))
     found = re.search(rf'<article[^>]*card:{unit.pk}.*?</article>', html, re.S)
-    test.assertIsNotNone(found, f'no card of {unit.code}')
+    if found is None:
+        grid = html[html.find('monitor-grid'):][:3000]
+        test.fail(f'no card of {unit.code} for {user.username}: keys {re.findall(r'data-key="([^"]+)"', html)}; '
+                  f'grid {grid}')
     return found.group(0)
 
 

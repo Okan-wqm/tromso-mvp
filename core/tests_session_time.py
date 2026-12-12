@@ -123,3 +123,40 @@ class SessionTimeTests(TestCase):
         for minutes in range(7 * HOUR, MAX, 7 * HOUR):
             self.assertEqual(self.get(minutes).status_code, 200, minutes)
         self.assertSignedOut(self.get(MAX + 1))
+
+    def test_a_session_from_before_these_rules_is_ended(self):
+        """REVIEW-1 L7: a session with no sign-in time (one signed in before these rules were deployed) counted its 14
+        days from its next request, so a session up to 14 days old could live 28. It is ended: everyone signs in once
+        after the deploy (the go-live checklist says so)."""
+        from core.middleware import SIGNED_IN
+        self.sign_in()
+        session = self.client.session
+        del session[SIGNED_IN]
+        session.save()
+        self.assertSignedOut(self.get(10))
+
+    def test_the_numbers_are_checked_when_the_server_starts(self):
+        """REVIEW-1 L7: SESSION_IDLE_MINUTES 0 ended every session at once, one below the renewal interval before its
+        renewal, SESSION_MAX_DAYS 0 on the first request; a system check (an error: `runserver`, `migrate` and `check`
+        stop) asks for an idle time of at least 5 minutes and no more than the maximum, and a maximum of no more than 90
+        days. The renewal is written at most every 5 minutes, and at most every half of the idle time."""
+        from django.test import override_settings
+
+        from core.checks import session_times
+
+        def found(**numbers):
+            with override_settings(**numbers):
+                return [error.id for error in session_times(None)]
+
+        self.assertEqual(found(), [])
+        self.assertEqual(found(SESSION_IDLE_MINUTES=5, SESSION_MAX_DAYS=1), [])
+        self.assertEqual(found(SESSION_MAX_DAYS=90), [])
+        self.assertEqual(found(SESSION_IDLE_MINUTES=4), ['core.E010'])
+        self.assertEqual(found(SESSION_IDLE_MINUTES=0), ['core.E010'])
+        self.assertEqual(found(SESSION_IDLE_MINUTES=2 * DAY, SESSION_MAX_DAYS=1), ['core.E010'])
+        self.assertEqual(found(SESSION_MAX_DAYS=91), ['core.E010'])
+        self.assertEqual(found(SESSION_MAX_DAYS=0), ['core.E010'])
+        from core.middleware import renew_seconds
+        self.assertEqual(renew_seconds(), 5 * 60)
+        with override_settings(SESSION_IDLE_MINUTES=6):
+            self.assertEqual(renew_seconds(), 3 * 60)              # half of a short idle time, renewed before it ends

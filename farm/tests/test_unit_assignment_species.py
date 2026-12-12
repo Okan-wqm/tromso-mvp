@@ -90,6 +90,22 @@ class UnitRowSpeciesTests(ProtocolTestCase):
             row.full_clean()
         self.assertIn('unit', caught.exception.message_dict)
 
+    def test_a_row_moved_to_start_earlier_is_asked_the_fish_of_the_days_it_gains(self):
+        """REVIEW-1 L10: a row that has not started may have its first day moved, and an earlier first day can cover days
+        with fish of another species: those days are asked as a new row's are. A row moved later, or ended sooner, gains
+        no day and is asked nothing."""
+        self.trout_after_salmon()
+        row = ProtocolAssignment.objects.create(protocol=self.trout_plan, unit=self.t1,
+                                                valid_from=self.today + timedelta(days=2))
+        row.valid_from = self.day(1)                                  # the trout's day: taken
+        row.full_clean()
+        row.valid_from = self.day(5)                                  # the salmon's days too
+        with self.assertRaises(ValidationError) as caught:
+            row.full_clean()
+        self.assertEqual(caught.exception.message_dict['unit'], [holds('T-01', 'Atlantic salmon (SAL)', self.day(5))])
+        row.valid_from = self.today + timedelta(days=4)               # later: nothing gained
+        row.full_clean()
+
 
 class TemperatureProfileRowTests(ProtocolTestCase):
     def test_a_profile_row_is_compared_the_same_way(self):

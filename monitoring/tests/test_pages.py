@@ -256,6 +256,49 @@ class WallTests(MonitoringCase):
         self.assertRedirects(response, f'{reverse("login")}?{urlencode({"next": poll}, safe="/")}',
                              fetch_redirect_response=False)
 
+    def wall_for(self, hours):
+        """The wall page, then a poll of its cards every half hour for `hours`, nobody using anything else."""
+        with self.at(0):
+            self.assertEqual(self.client.get(PAGE, {'wall': '1'}).status_code, 200)
+        for minutes in range(30, hours * 60 + 1, 30):
+            with self.at(minutes):
+                self.assertIn(self.client.get(f'{CARDS}?wall=1', headers={'X-Poll': '1'}).status_code, (200, 204),
+                              minutes)
+
+    def test_leaving_a_wall_nobody_used_for_eight_hours_asks_for_the_sign_in(self):
+        """REVIEW-1 M2: the wall's polls keep the wall up, never the person: on a shared PC the lead pressed Wall and
+        walked away, and whoever pressed Leave the wall hours later worked as the lead for up to 14 days. A page that is
+        not the wall's own counts the 8 hours from the last use that was not the wall's (a page, a form sent)."""
+        self.wall_for(10)
+        with self.at(10 * 60 + 1):
+            response = self.client.get(PAGE)                          # Leave the wall
+        self.assertRedirects(response, f'{reverse("login")}?next={PAGE}', fetch_redirect_response=False)
+        with self.at(10 * 60 + 2):                                    # and the wall itself is signed out with it
+            response = self.client.get(f'{CARDS}?wall=1', headers={'X-Poll': '1'})
+        self.assertTrue(response['Location'].startswith(reverse('login')))
+
+    def test_a_form_sent_from_a_session_only_a_wall_kept_is_refused(self):
+        self.wall_for(9)
+        before = FeedingRecord.objects.count()
+        with self.at(9 * 60 + 1):
+            response = self.client.post(reverse('farm:feeding_record', args=[self.t1.pk]),
+                                        {'date': timezone.localdate().isoformat(), 'amount_kg': '12'})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response['Location'].startswith(f'{reverse("login")}?'))
+        self.assertEqual(FeedingRecord.objects.count(), before)
+
+    def test_a_person_using_pages_beside_a_wall_stays_signed_in(self):
+        """The wall's polls every half hour and a page of the person's own every 7 hours: never 8 hours without use."""
+        with self.at(0):
+            self.client.get(PAGE, {'wall': '1'})
+        for minutes in range(30, 24 * 60, 30):
+            with self.at(minutes):
+                if minutes % (7 * 60) == 0:
+                    self.assertEqual(self.client.get(PAGE).status_code, 200, minutes)
+                else:
+                    self.assertIn(self.client.get(f'{CARDS}?wall=1', headers={'X-Poll': '1'}).status_code, (200, 204),
+                                  minutes)
+
     def test_a_desk_pages_polls_are_no_use(self):
         with self.at(0):
             self.assertEqual(self.client.get(PAGE).status_code, 200)

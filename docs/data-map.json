@@ -1770,6 +1770,7 @@
         "core/tests_newlook_lists.py",
         "core/tests_workspaces.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_viewer_without_id.py",
         "alarms/tests/__init__.py",
         "alarms/tests/test_alarms.py",
         "alarms/tests/test_outbox.py",
@@ -6242,7 +6243,8 @@
         "experiments/tests/test_pages.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_triggers.py",
-        "experiments/tests/world.py"
+        "experiments/tests/world.py",
+        "alarms/tests/test_open_alarms.py"
       ]
     },
     {
@@ -7482,7 +7484,8 @@
         "experiments/tests/test_start.py",
         "experiments/tests/test_triggers.py",
         "experiments/tests/test_university.py",
-        "experiments/tests/world.py"
+        "experiments/tests/world.py",
+        "alarms/tests/test_open_alarms.py"
       ]
     },
     {
@@ -7746,7 +7749,8 @@
         "experiments/tests/test_review.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_triggers.py",
-        "experiments/tests/world.py"
+        "experiments/tests/world.py",
+        "alarms/tests/test_open_alarms.py"
       ]
     },
     {
@@ -8057,11 +8061,13 @@
         "experiments/tests/test_collaborator.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_dialogs_next.py",
+        "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_preflight.py",
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_seal_budget.py",
-        "experiments/tests/test_sealing_schema.py"
+        "experiments/tests/test_sealing_schema.py",
+        "experiments/tests/test_viewer_without_id.py"
       ]
     },
     {
@@ -8659,7 +8665,9 @@
         "experiments/tests/test_start.py",
         "experiments/tests/test_triggers.py",
         "experiments/tests/test_university.py",
-        "experiments/tests/world.py"
+        "experiments/tests/test_viewer_without_id.py",
+        "experiments/tests/world.py",
+        "alarms/tests/test_open_alarms.py"
       ]
     },
     {
@@ -11294,6 +11302,7 @@
         "reports/tests/test_compute.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
+        "experiments/tests/test_hidden_lineage.py",
         "experiments/tests/test_start.py"
       ]
     },
@@ -11475,6 +11484,7 @@
         "farm/tests/test_protocols.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
+        "experiments/tests/test_hidden_lineage.py",
         "experiments/tests/test_start.py"
       ]
     },
@@ -11911,6 +11921,7 @@
         "experiments/tests/test_amend.py",
         "experiments/tests/test_copy.py",
         "experiments/tests/test_design.py",
+        "experiments/tests/test_hidden_lineage.py",
         "experiments/tests/test_start.py"
       ]
     },
@@ -12336,7 +12347,9 @@
         "reports/tests/test_compute.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_confidential.py",
+        "experiments/tests/test_hidden_lineage.py",
         "experiments/tests/test_oversee.py",
+        "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_university.py",
@@ -18197,6 +18210,7 @@
         "experiments/tests/test_amend.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
+        "experiments/tests/test_hidden_lineage.py",
         "experiments/tests/test_start.py"
       ]
     },
@@ -21014,6 +21028,7 @@
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_overview.py",
+        "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_university.py"
       ]
     },
@@ -21577,6 +21592,7 @@
         "reports/tests/test_notices.py",
         "reports/tests/test_tabs.py",
         "experiments/tests/test_confidential.py",
+        "experiments/tests/test_partial_shares.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_pages.py",
         "sensors/tests/test_fresh_rule.py",
@@ -24059,6 +24075,7 @@
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_oversee.py",
+        "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_places.py",
         "experiments/tests/test_preflight.py",
         "experiments/tests/test_review.py",

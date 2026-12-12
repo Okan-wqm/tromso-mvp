@@ -78,6 +78,8 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
                     or FeedingRecord.all_objects.filter(replaces=voided).exists()):
                 raise ValidationError({NON_FIELD_ERRORS: _('Only a voided feeding is entered again in its place, '
                                                            'once.')})
+            # the voided record is written too (it is entered again, once): never one the person may not read
+            refuse_withheld(user, [voided.unit], [(FeedingRecord, [voided.pk])])
             if voided.date == day and voided.unit_id == unit.pk:
                 placed_by = voided.placed_by or voided.created_at
             replaces = voided

@@ -83,9 +83,15 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
     up to today (today's fish for a row that starts later), the unit held fish none of which are of the table's species
     ("T-01 holds Atlantic salmon (SAL) on 11.12.2026; the protocol is for Rainbow trout (RBT).", said on the dialog's
     Units). Cleaner fish beside the production fish take a table of their own species; an empty unit takes any species'
-    row (a planned stocking); a started row is ended whatever came into its unit since (`TargetedAssignment.clean`,
-    `_other_species`, farm/models/assignment.py; the dialog, the edit form and an experiment's start alike; test
-    farm/tests/test_unit_assignment_species.py);
+    row (a planned stocking); a started row is ended whatever came into its unit since, and a row whose first day moves
+    earlier (or last day later) is asked the fish of the days it gains (core-fixes-4 REVIEW-1 L10) (`TargetedAssignment.clean`,
+    `_asked_days`, `_other_species`, farm/models/assignment.py; the dialog, the edit form and an experiment's start alike;
+    test farm/tests/test_unit_assignment_species.py);
+  - no row is written, changed or deleted in a unit whose fish data the person may not read today (a trial's tank they
+    hold the water or the systems of), as no stock or feeding is recorded there, nor a whole batch's row when a unit
+    holding the batch now is such a unit; the species check never names such a unit's fish to them, and the dialog
+    offers no batch they read only in such units (core-fixes-4 REVIEW-1 L10: `farm.feeding.assignments._refuse_withheld`,
+    `AssignmentTab.allowed`, `farm.forms.assignment.batches_in_stock`; experiments/tests/test_withheld_assignments.py);
   - the batches offered are those with fish now (farm/forms/assignment.py:40-44);
   - the first day may be at most the correction window back (31 days by default, 45 in the story) (farm/forms/assignment.py:47-52). On create this is read on
     the company's clock, not each unit's (6-G4);

@@ -13,7 +13,7 @@ What works today:
   and new value of every changed field. Rows are written in the same transaction as the change and a
   database trigger refuses to update or delete them. Each record's form has a History tab. An entry where
   someone went on past a handling warning is marked critical.
-- Every page needs a signed-in user (`LoginRequiredMiddleware`) unless its view opts out.
+- Every page needs a signed-in user (`core.middleware.SignInRequiredMiddleware`: Django's `LoginRequiredMiddleware`, and a form sent after the session ended is said not saved) unless its view opts out.
 - Roles (`/roles/`) and users (`/users/`), managed by the platform admin only (see Roles and users).
 - A database viewer (`/database/`): every table as a spreadsheet-style grid, for the platform admin
   (see Database viewer).
@@ -571,7 +571,15 @@ stock"), fish, average weight, biomass, density · capacity with its bar, biolog
 fed, both from the feeding records (see Feeding records; the source showed 0 and nothing). The survival column is
 **"Survival here"**, the stay's (the fish since they came into the unit), and under it, for a unit of one batch, the
 batch's own since it was stocked ("batch 98.0 %", 7-G2: after a split the tank the fish went into read 100 % while the
-batch had lost 2 % before the move). A row
+batch had lost 2 % before the move). Neither is shown to a person who may not read every line it is made of: the batch's
+with "part of the batch is in confidential work", the stay's (and its losses, the dead and culled) with "part of this
+stay is in confidential work" when a line of the stay lies in a confidential cell they may not read, a past one too (a
+trial tank's fish that stayed after the trial: REVIEW-1 M5; the count of fish there now is the tank's stock, shown as for
+any tank out of a cell; `farm.stock.read.LinesSeen`: one grouped statement, only for a person from whom work is hidden,
+and only when such a figure is shown, read as the person the stock was read for). Not closed: `stock_of` finds a unit's
+batches through the lines the person may read, so a tank all of whose lines are hidden from them reads as empty when it
+is asked alone (a monitoring page of that tank only) and stocked beside a unit that holds a line of the same batch they
+may read (Production units, the hall's page). A row
 picked (accent tint and bar) and a row over its max biomass (amber, an "Over" mark, a rust bar) look
 different. A unit holding lots of one species further apart in weight than the species' size limit (stocked with the
 acknowledgement, or weighed apart since) has a warning chip by its code, on this page and on the Meal board, at the
@@ -1292,8 +1300,9 @@ write its audit entry would leave a card up to a minute old: the token test enum
 without a request, so the shell's context (the menu, the unread count) is never worked out for a poll.
 
 **The wall.** `?wall=1` puts `data-wall` on `<html>` (no rail, no top bar, no width limit, larger figures), and the page and its
-polls are its use of the session, so it stays signed in until the session's 14 days (a desk page's polls are no use: it
-idles out after 8 hours; Security in the pages, How long a session lasts, 7-G9); the grid prints a
+polls are its use of the session, so it stays signed in until the session's 14 days, the wall and nothing else: Leave the
+wall after 8 hours without anybody's use asks for the sign-in (a desk page's polls are no use: it idles out after 8 hours;
+Security in the pages, How long a session lasts, 7-G9, REVIEW-1 M2); the grid prints a
 large notice from `data-poll-state` when the server cannot be reached or cannot read the cards, or the person is signed out,
 and the announcer says it aloud (and says when the grid is updated again). A wall of cards that flow (Simple, Detailed, a
 template without a measure) is as it was: larger figures, and the page scrolls. The alarms' notices (whether they are
@@ -1795,7 +1804,13 @@ of the fish in it (6-G2): a unit's row is refused when, on a day it covers up to
 later), the unit held fish none of which are of the table's species, naming the unit, the species and the day ("T-01
 holds Atlantic salmon (SAL) on 11.12.2026; the protocol is for Rainbow trout (RBT)."); cleaner fish beside the production
 fish take a table of their own species, an empty unit takes any species' row, and a started row is ended whatever came
-into its unit since (one rule in `TargetedAssignment.clean`, for profiles too and an experiment's start); a first day may be at most
+into its unit since (one rule in `TargetedAssignment.clean`, for profiles too and an experiment's start); a row whose
+first day moves earlier, or last day later, is asked the fish of the days it gains (REVIEW-1 L10). No row is written,
+changed or deleted in a unit whose fish data the person may not read today (a trial's tank they hold the water or the
+systems of: the guard of every stock and feeding write, `farm.feeding.assignments._refuse_withheld`), and such a unit's
+fish are never named to them by the species check; a whole batch's row is refused when a unit holding the batch now
+(the stock fold, every line) is such a unit, and the dialog offers no batch the person reads only in such units (its
+code and name never reach them). A first day may be at most
 the correction window back (Platform settings). **Its days are counted on the clock of the place it feeds** (6-G4): the
 window on the clock of each unit chosen, or of the units a whole batch is in now (`assignments.places`), never the
 company's; a row's today is its unit's site's, a whole batch's the latest of its sites' (it has started where the day
@@ -6614,14 +6629,33 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   person working every day in one panel was signed out every fortnight, and the walk lost a grading form to it), while a
   tablet left signed in on the floor ends overnight instead of writing the next shift's records under its last person's
   name (0-G8); 14 days bounds what one sign-in (or a stolen cookie) can do however busy it is kept. Use is a page or a
-  form sent, renewed at most every `SESSION_RENEW_SECONDS` (5 minutes: a page is not a session write;
-  `SESSION_SAVE_EVERY_REQUEST` stays off). A timed poll is no use (frontend/poll.ts sends `X-Poll: 1`; a person's own
-  `poll:now` is use), so a page left open idles out like any other, except a monitoring wall's (`?wall=1`), whose polls
-  are its use (`polls_are_use`): a wall stays signed in until the 14 days (the owner's 2026-11-04 decision that a wall
-  must not sign itself out, bounded by the maximum; before, it renewed itself once a day for ever), then says it is
-  signed out. A session from before these rules counts its 14 days from its next request. Open: a form sent after the
-  session ended is still lost (the sign-in page keeps the address, not the form); keeping it is an owner's choice
-  (REVIEW-06-08 M4).
+  form sent, renewed at most every `SESSION_RENEW_SECONDS` (5 minutes, or half the idle time when that is shorter: a
+  page is not a session write; `SESSION_SAVE_EVERY_REQUEST` stays off). A timed poll is no use (frontend/poll.ts sends
+  `X-Poll: 1`; a person's own `poll:now` is use), so a page left open idles out like any other, except a monitoring
+  wall's (`?wall=1`), whose polls are its use (`polls_are_use`): a wall stays signed in until the 14 days (the owner's
+  2026-11-04 decision that a wall must not sign itself out, bounded by the maximum; before, it renewed itself once a day
+  for ever), then says it is signed out. **A wall keeps only the wall up** (REVIEW-1 M2): the session keeps two clocks,
+  its last use (a wall's polls included: what keeps the wall signed in) and its last use that was not the wall's (a
+  page, a form sent), and any request that is not the wall's own (a read of a wall view: a form sent never is) is
+  signed out when the second is 8 hours old, except a timed poll of another part (a rail badge the wall's page hides,
+  polled while hidden; a desk page in another tab), which is answered as signed out and signs nobody out, so the wall
+  stays up. On a shared PC the lead pressed Wall and walked away; whoever pressed Leave the wall hours later worked,
+  recorded and voided as the lead for up to 14 days; now Leave the wall after 8 hours with nobody's use asks for the
+  sign-in, and a form sent from that session is refused (`monitoring/tests/test_pages.py` WallTests). Sign a wall in with an account of its
+  own that may only read (the go-live checklist). **A session from before these rules is ended** (no sign-in time:
+  everyone signs in once after the deploy; counting its 14 days from its next request let a session up to 14 days old
+  live 28, REVIEW-1 L7). **A system check** (`core.E010`, `core/checks.py`) stops `runserver`, `migrate` and `check` on
+  an idle time under 5 minutes or longer than the maximum, or a maximum past 90 days (an idle time of 0 ended every
+  session at once). **A form sent after its session ended is said not saved** (Sign out excepted, which saves nothing entered; REVIEW-1 M6,
+  `core.middleware.SignInRequiredMiddleware`, Django's `LoginRequiredMiddleware` with this added): nothing of it is
+  saved, and the sign-in page and the page it leads back to (the same dialog, empty or prefilled, which looked like the
+  one sent) say **"What you entered was NOT saved — enter it again."** (`unsaved=1` in both addresses, taken off the
+  page's own address once read, so its forms and links never carry it on and a meal saved from it is never followed
+  by the notice): a meal not
+  entered again shows as not given on the board, and the next shift feeds it again
+  (`farm/tests/test_unsaved_after_sign_out.py`). Open: the form itself is not kept across the sign-in (a short-lived copy
+  for the same person, redrawn filled and never saved by itself, is REVIEW-1 M6's before-go-live step) nor is a warning
+  given before the 14-day maximum.
 - **A Content-Security-Policy on every response** (`config/settings.py` SECURE_CSP, Django's own middleware): a page loads
   only from its own address; scripts are the project's files plus what carries the response's nonce (the import map,
   `core/templatetags/assets.py`); no inline script, no inline style (a monitoring widget's cell is a class,
@@ -9270,7 +9304,7 @@ a pull request, so run `scripts/test.sh` on the branch before asking for a merge
 
 | Job | What it runs | The same on a developer's machine |
 |---|---|---|
-| `plan` | the inputs checked once (`labels`: letters, digits, `_ . ` and spaces; `pg_image`: a TimescaleDB image pinned by digest) and the shards: `SHARDS` (7), one in a run with labels | none |
+| `plan` | the inputs checked once (`labels`: letters, digits, `_ . ` and spaces; `pg_image`: a TimescaleDB image pinned by digest) and the shards: `SHARDS` (7); a run with labels the fewest whose longest stays within `LABELS_SECONDS` (750 s, a whole-suite shard's) by `config/test_times.json`, at most 7 and never more than its modules (`python3 -I config/test_shards.py shards 7 farm` says how many: one shard took `farm` past the Django job's 45 minutes twice) | none |
 | `checks` | the browser build first (`npm ci`, `npm run build`: `check` fails on core.W001 without `static/js`), then `CHECKS=1 SUITE=0 scripts/test.sh` in the test runner's image (`scripts/testrunner/image.sh`, built with its layers cached; this job alone writes the cache, the others read it): `ruff check` (the linter, below); `compile_catalogs` (a fresh checkout has no `.mo`, and core.W002 would fail the check); `manage.py check --fail-level WARNING`; `check --deploy` with production-like settings (DEBUG off, a random key, a host, an SMTP server, a sender and an https public address: Email), and a random digest key, where any issue fails (`DEPLOY_OPEN` in `scripts/testrunner/in-container.sh` is empty since the production settings exist: Starting a production server); `makemigrations --check`; `data_map --check`; `update_catalogs`, then `git diff --exit-code -- locale` (the catalogs were up to date) | `CHECKS=1 SUITE=0 scripts/test.sh`, then `git diff -- locale` |
 | `suite` | except on a pull request, one job per shard ("Django suite (shard n of 7)"): the browser build, then `TEST_SHARD=<n>/7 TEST_RECORD=.build/test-record scripts/test.sh` with 4 workers on a TimescaleDB server of its own, warnings as errors; with `labels` one shard runs the labels and the test modules that keep the pages below (`frontend/test/page-producers.json`, the one list of them: `config/test_shards.py producers`). Its record and kept pages go up as `shard-<n>` | `TEST_SHARD=3/7 scripts/test.sh` |
 | `pages` | after every shard passed: the pages the shards' tests kept merged into `.build/` (`config/test_shards.py merge-pages`: a shard missing, or a page kept by two shards, fails; so does a test module that kept pages and is not in `frontend/test/page-producers.json`, and in a whole-suite run one listed there that kept none: each kept page names its test's module, `config.test_shards.record_producer`, so the list a labels run takes cannot drift; `prodrest.pages.ts` refuses an `EXPECTED` module the list lacks), then `npm run test:pages`, the Production, Sensors and Monitoring islands and pages in the runner's Chrome; in a whole-suite run the report must say that page tests ran and none was skipped (`# tests N`, `# skipped 0`: `look-switch.pages.ts` skips when its pages are missing, and a report without the summary fails too) | `scripts/test.sh`, then `npm run test:pages` |

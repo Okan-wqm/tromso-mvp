@@ -55,7 +55,7 @@ All in Operations › Feeding (config/navigation.py:110-114). Right: **Feeding r
   day, at its estimate after the day's measured points and before its feed; the estimate a threshold reads, whose growth
   never goes above the day's ration, REVIEW-06-08 M5, computed as the system: farm/feeding/read.py `threshold_of`,
   `ShareDay.capped_start_kg`), the box must be ticked. The record keeps
-  `high_rate_ack` and the log shows it (farm/feeding/services.py:77-91; config/settings.py:424;
+  `high_rate_ack` and the log shows it (farm/feeding/services.py:78-92; config/settings.py:424;
   farm/models/feeding.py:77-78). The unit is locked, so two feedings of one day take turns
   (farm/feeding/services.py:54, 130-135).
 - **Medicated feed** goes through the withdrawal guard (chapter 10). Without an in-feed treatment covering the day, it

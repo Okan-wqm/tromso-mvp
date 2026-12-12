@@ -123,7 +123,10 @@
          its content uses it. fluid (the default: lists, tables, dashboards) and wall reach the right edge; form keeps a
          field column with its sections as an outline beside it; prose keeps text at a reading measure. {% endcomment %}
       <main class="content" id="content" tabindex="-1" data-measure="{% block measure %}fluid{% endblock %}">
-        {% if messages %}
+        {% if request.unsaved %}{% comment %} Back from the sign-in a form sent after its
+           session ended led to: nothing of it was saved (REVIEW-1 M6, core.middleware.SignInRequiredMiddleware); on
+           this line, so a page without it renders as it did. {% endcomment %}<div class="flash-list" role="alert"><p class="flash flash-error">{% trans "What you entered was NOT saved — enter it again." %}</p></div>
+        {% endif %}{% if messages %}
         <div class="flash-list" role="status">
           {% for message in messages %}<p class="flash flash-{{ message.tags }}">{{ message }}</p>{% endfor %}
         </div>

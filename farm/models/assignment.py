@@ -200,8 +200,8 @@ class TargetedAssignment(AuditedModel):
             elif self.batch_id and self.batch.species_id != subject.species_id:
                 errors['batch'] = str(self.OTHER_SPECIES) % {
                     'batch': self.batch.code, 'species': self.batch.species, 'protocol_species': subject.species}
-            elif changed and self.unit_id and not self.batch_id and self.valid_from is not None:
-                other = self._other_species(subject)
+            elif self.unit_id and not self.batch_id and self.valid_from is not None:
+                other = self._other_species(subject, self._asked_days(stored, changed))
                 if other is not None:
                     day, species = other
                     errors['unit'] = str(self.UNIT_SPECIES) % {
@@ -210,19 +210,38 @@ class TargetedAssignment(AuditedModel):
         if errors:
             raise ValidationError(errors)
 
-    def _other_species(self, subject):
-        """(the first day, the species) on which a unit row's unit held fish none of which are of its table's species,
-        among the days the row covers up to today (today's fish for a row that starts later); None when every such day
-        has fish of the species, or none (6-G2: a unit's row is compared with the fish in it, as a batch's row with its
-        batch; cleaner fish beside the production fish take a table of their own species, D-1; an empty unit takes a
-        planned stocking's). The fish the person may read (the stock's sealed manager): a refusal never names what is
-        hidden from them."""
-        from farm.stock.read import Presence, batches_of
+    def _covered_days(self, first_day, until):
+        """The days a unit row from `first_day` until `until` is compared with the fish on: those it covers up to today,
+        today's alone for a row that starts later."""
         today = self.today()
-        first = min(self.valid_from, today)
-        last = today if self.valid_until is None else max(first, min(self.valid_until, today))
+        first = min(first_day, today)
+        last = today if until is None else max(first, min(until, today))
+        return [first + timedelta(days=offset) for offset in range((last - first).days + 1)]
+
+    def _asked_days(self, stored, changed):
+        """The days a unit row is asked the fish of: every day it covers when it is new, or its table, unit or first day
+        changed (REVIEW-1 L10: a row that has not started may start earlier, over fish of another species; one that starts
+        later is compared with today's fish, which may have changed since it was made); else, its last day alone moved,
+        those days it moved it onto: none for a row ended sooner (a started row that outlived its fish can still be
+        ended)."""
+        days = self._covered_days(self.valid_from, self.valid_until)
+        if changed or stored.unit_id != self.unit_id or stored.valid_from != self.valid_from:
+            return days
+        before = set(self._covered_days(stored.valid_from, stored.valid_until))
+        return [day for day in days if day not in before]
+
+    def _other_species(self, subject, days):
+        """(the first day, the species) on which a unit row's unit held fish none of which are of its table's species,
+        among `days` (`_asked_days`); None when every such day has fish of the species, or none (6-G2: a unit's row is
+        compared with the fish in it, as a batch's row with its batch; cleaner fish beside the production fish take a
+        table of their own species, D-1; an empty unit takes a planned stocking's). The fish the person may read (the
+        stock's sealed manager): a refusal never names what is hidden from them, and a unit whose fish data they may not
+        read today (a trial's tank they hold the water of: stock.read.withheld) is asked nothing, its row refused whole
+        when it is written (farm.feeding.assignments.write; REVIEW-1 L10)."""
+        from farm.stock.read import Presence, batches_of, withheld
+        if not days or withheld([self.unit]):
+            return None
         presence = Presence.of_units([self.unit_id])
-        days = [first + timedelta(days=offset) for offset in range((last - first).days + 1)]
         held = {day: presence.batches_in(self.unit_id, day) for day in days}
         species = batches_of({batch_id for found in held.values() for batch_id in found})
         for day in days:

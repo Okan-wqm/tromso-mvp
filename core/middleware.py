@@ -1,28 +1,44 @@
+from urllib.parse import urlsplit, urlunsplit
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout
+from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.middleware import LoginRequiredMiddleware
 from django.core.exceptions import PermissionDenied
 from django.db import OperationalError
+from django.http import QueryDict
 from django.urls import Resolver404, resolve
 from django.utils import timezone
 from django.utils.translation import gettext
 
 from . import navigation, platform
 
-# The session's own clock (7-G9), in seconds since the epoch (a session is JSON): when its person signed in, and when it
-# was last renewed by use.
-SIGNED_IN, USED = 'session_signed_in', 'session_used'
+# The session's own clocks (7-G9, REVIEW-1 M2), in seconds since the epoch (a session is JSON): when its person signed
+# in; when it was last renewed by use, a wall's polls included (Django's expiry: the wall stays up); and when by use
+# that was not the wall's (a page, a form sent): what any other page counts the idle time from.
+SIGNED_IN, USED, WORKED = 'session_signed_in', 'session_used', 'session_worked'
 POLL = 'X-Poll'                 # the header frontend/poll.ts sends with a poll: no use of the session
+# A form sent after its session ended (REVIEW-1 M6): the sign-in page and the page after it say it was not saved.
+UNSAVED = 'unsaved'
+
+
+def renew_seconds():
+    """How often use renews a session at most (a session write: a changed session is saved with a new expiry): never on
+    every request, SESSION_RENEW_SECONDS, and at most every half of the idle time, so a short one is renewed before it
+    ends (REVIEW-1 L7)."""
+    return min(settings.SESSION_RENEW_SECONDS, settings.SESSION_IDLE_MINUTES * 60 // 2)
 
 
 def signed_in(sender, request, user, **kwargs):
     """A sign-in (django.contrib.auth.signals.user_logged_in): the session's maximum counts from now, and it is in use."""
-    request.session[SIGNED_IN] = request.session[USED] = timezone.now().timestamp()
+    request.session[SIGNED_IN] = request.session[USED] = request.session[WORKED] = timezone.now().timestamp()
 
 
 def polls_are_use(predicate):
     """Marks a view whose polls are use of the session when `predicate(request)` holds: a monitoring wall's (the owner,
-    2026-11-04: a wall must not sign itself out; it stays up until SESSION_MAX_DAYS)."""
+    2026-11-04: a wall must not sign itself out; it stays up until SESSION_MAX_DAYS). They keep the wall up, never the
+    person: any other page counts the idle time from the last use that was not the wall's (REVIEW-1 M2)."""
     def mark(view):
         view.polls_are_use = predicate
         return view
@@ -33,12 +49,15 @@ class SessionTimeMiddleware:
     """How long a session lasts (7-G9, 0-G8; README › Security in the pages, How long a session lasts): it ends
     SESSION_IDLE_MINUTES after its last use (Django's own expiry, SESSION_COOKIE_AGE from the session's last save) and,
     whatever the use, SESSION_MAX_DAYS after its sign-in (signed out here, so the sign-in page follows with the address
-    asked for). Use renews it: a page,
-    a form sent, a person's own click on a polled part; a poll (X-Poll) is no use, so a page left open idles out, except a
-    view's whose polls are use (`polls_are_use`: a wall). The renewal is a session write at most every
-    SESSION_RENEW_SECONDS (a changed session is saved with a new expiry), never one per request
-    (SESSION_SAVE_EVERY_REQUEST stays off). A session from before these rules counts its maximum from its next request.
-    After AuthenticationMiddleware, before anything reads the person (core.sealing) or asks for a signed-in one."""
+    asked for). Use renews it: a page, a form sent, a person's own click on a polled part; a poll (X-Poll) is no use, so
+    a page left open idles out, except a view's whose polls are use (`polls_are_use`: a wall). A wall's requests keep the
+    wall up and nothing else: any request that is not the wall's own is signed out when the session's last use that was
+    not the wall's is SESSION_IDLE_MINUTES old (REVIEW-1 M2: the lead pressed Wall on a shared PC and walked away; whoever
+    pressed Leave the wall worked as the lead), a timed poll of another part answered as signed out without ending it. The renewal is a session write at most every `renew_seconds()` (a changed
+    session is saved with a new expiry), never one per request (SESSION_SAVE_EVERY_REQUEST stays off). A session from
+    before these rules (no sign-in time) is ended: everyone signs in once after the deploy (REVIEW-1 L7; a fresh 14 days
+    from its next request let one live 28). After AuthenticationMiddleware, before anything reads the person
+    (core.sealing) or asks for a signed-in one."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -52,24 +71,90 @@ class SessionTimeMiddleware:
     def keep(self, request):
         session, now = request.session, timezone.now().timestamp()
         started = session.get(SIGNED_IN)
-        if started is None:
-            session[SIGNED_IN] = started = now
-        if now - started > settings.SESSION_MAX_DAYS * 24 * 60 * 60:
+        if started is None or now - started > settings.SESSION_MAX_DAYS * 24 * 60 * 60:
             logout(request)
             return
-        if request.headers.get(POLL) and not self.polls_are_use(request):
+        wall = self.polls_are_use(request)
+        if not wall and now - session.get(WORKED, started) > settings.SESSION_IDLE_MINUTES * 60:
+            if request.headers.get(POLL):
+                # A timed poll of another part (a rail badge the wall's page hides, polled while hidden; a desk page in
+                # another tab) is answered as signed out, the session kept: the wall beside it stays up, and the poll
+                # does nothing as the person. Any other request ends the session.
+                request.user = AnonymousUser()
+                return
+            logout(request)
             return
-        if now - session.get(USED, 0) >= settings.SESSION_RENEW_SECONDS:
+        if request.headers.get(POLL) and not wall:
+            return
+        every = renew_seconds()
+        if not wall and not request.headers.get(POLL) and now - session.get(WORKED, 0) >= every:
+            session[WORKED] = now
+        if now - session.get(USED, 0) >= every:
             session[USED] = now
 
     @staticmethod
     def polls_are_use(request):
+        """Whether the request is a wall's own: a view marked `polls_are_use` whose predicate holds, read only (a form
+        sent never counts as the wall's)."""
+        if request.method not in ('GET', 'HEAD'):
+            return False
         try:
             view = resolve(request.path_info).func
         except Resolver404:
             return False
         predicate = getattr(view, 'polls_are_use', None)
         return bool(predicate and predicate(request))
+
+
+def unsaved(address):
+    """`address` with UNSAVED in its query (the rest of it as it was)."""
+    parts = urlsplit(address)
+    query = QueryDict(parts.query, mutable=True)
+    query[UNSAVED] = '1'
+    return urlunsplit(parts._replace(query=query.urlencode(safe='/')))
+
+
+class SignInRequiredMiddleware(LoginRequiredMiddleware):
+    """Every page needs a signed-in person unless its view is marked @login_not_required (Django's
+    LoginRequiredMiddleware), and a form sent by someone no longer signed in says so on the way back (REVIEW-1 M6): the
+    session ended with a form open (8 hours without use, the 14-day maximum in the middle of an entry), the form is sent,
+    nothing is saved, and the sign-in page and the page it leads back to say "What you entered was NOT saved — enter it
+    again" (UNSAVED in both addresses; templates/registration/login.html, app_base.html), as the page they come back to
+    looks like the one they sent, empty or prefilled."""
+
+    # Forms that save nothing the person entered: Sign out.
+    SAVES_NOTHING = frozenset({'logout'})
+
+    def process_request(self, request):
+        """A page asked for with UNSAVED says the notice (`request.unsaved`: the sign-in page, and the page after it)
+        and is the page without it: its forms and links (built from its address) never carry the notice on, so a form
+        saved from it is never followed by "NOT saved"."""
+        request.unsaved = False
+        if request.method in ('GET', 'HEAD') and UNSAVED in request.GET:
+            query = request.GET.copy()
+            del query[UNSAVED]
+            request.unsaved, request.GET = True, query
+            request.META['QUERY_STRING'] = query.urlencode()
+        return None
+
+    def handle_no_permission(self, request, view_func):
+        response = super().handle_no_permission(request, view_func)
+        if request.method in ('GET', 'HEAD', 'OPTIONS') or self.saves_nothing(request):
+            return response
+        field = self.get_redirect_field_name(view_func)
+        parts = urlsplit(response['Location'])
+        query = QueryDict(parts.query, mutable=True)
+        if query.get(field):
+            query[field] = unsaved(query[field])
+        query[UNSAVED] = '1'
+        response['Location'] = urlunsplit(parts._replace(query=query.urlencode(safe='/')))
+        return response
+
+    def saves_nothing(self, request):
+        try:
+            return resolve(request.path_info).url_name in self.SAVES_NOTHING
+        except Resolver404:
+            return False
 
 
 class WorkspaceMiddleware:

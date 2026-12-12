@@ -38,10 +38,20 @@ class SubjectChoice(forms.ModelChoiceField):
 
 
 def batches_in_stock():
-    """The live batches with fish now (farm.stock.read.present), the ones a table can be assigned to."""
+    """The live batches with fish now (farm.stock.read.present), the ones a table can be assigned to, but those the
+    person looking reads only in units whose fish data they may not (a trial's tank they hold the water of: its batch's
+    code and name never reach them, and no row is written for it, REVIEW-1 L10)."""
+    from types import SimpleNamespace
+
+    from core import sealing
+
     from ..stock import read
-    return (Batch.objects.filter(pk__in=read.present('batch_id').values('batch_id')).select_related('species')
-            .order_by('-input_date', '-code'))
+    ids = read.present('batch_id').values('batch_id')
+    if any(sealing.reach().hidden.values()):
+        rows = list(read.present('unit_id', 'batch_id').values_list('unit_id', 'batch_id'))
+        hidden = read.withheld([SimpleNamespace(pk=unit_id) for unit_id in {unit_id for unit_id, _batch_id in rows}])
+        ids = {batch_id for unit_id, batch_id in rows if unit_id not in hidden}
+    return Batch.objects.filter(pk__in=ids).select_related('species').order_by('-input_date', '-code')
 
 
 def within_window(day, stored=None, units=()):

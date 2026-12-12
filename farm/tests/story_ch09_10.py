@@ -38,6 +38,7 @@ class WaterHealthStory(FeedingStory):
         # Wednesday 09.12, 07:00 UTC (08:00 in Oslo). Nothing fed yet today; TT-02 fasts the whole day for its transport
         # on 10.12 (chapter 8).
         self.travel(datetime(2026, 12, 9, 7, 0, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         middle = SamplingPoint.objects.get(unit=tank, kind='middle')
         water = reverse('farm:water')
 
@@ -148,6 +149,7 @@ class WaterHealthStory(FeedingStory):
         # is two days old; however old, it still gives the ration (owner amendment A11), and the board says so. Nothing
         # was fed at TT-01 since, so the estimate and the ration are those of 9.3.
         self.travel(datetime(2026, 12, 11, 7, 0, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         _response, row, share = self.board(tank)
         t.assertEqual((share.ration_kg, share.end.temperature_said), (D('0.3973395'), 'at 11.0 °C, measured'))
         t.assertFalse(row['temperature'].fresh)
@@ -169,7 +171,7 @@ class WaterHealthStory(FeedingStory):
         t, f = self.test, self.facts
         admin, deputy, tank, tt03, salmosan = f['admin'], f['deputy'], f['tank'], f['tt03'], f['salmosan']
         from core.models import AuditLog
-        from core.tests_e2e_story import DEPUTY, OWNER_PASSWORD, flashed, form_on
+        from core.tests_e2e_story import flashed, form_on
         from farm.models import Feed, FeedingRecord, HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Treatment
         from farm.templatetags.health import held_until
         from farm.tests.helpers import rows_data
@@ -190,8 +192,6 @@ class WaterHealthStory(FeedingStory):
         t.assertEqual((list(observed.units.all()), observed.signs), ([tank], ['reduced_appetite']))
         edit = reverse('farm:healthevent_edit', args=[observed.pk])
         opened = form_on(admin.get(edit), 'findings')
-        # the deputy's session ended two weeks after its last save (7-G9): he signs in again first
-        self.sign_in(DEPUTY, OWNER_PASSWORD, browser=deputy)
         _saved(t, deputy.post(edit, {**form_on(deputy.get(edit), 'findings'), 'recommendations': 'Test: count them'}))
         observed.refresh_from_db()
         t.assertEqual((observed.recommendations, observed.version), ('Test: count them', 2))
@@ -246,6 +246,7 @@ class WaterHealthStory(FeedingStory):
         # medicated feed. Saturday 12.12: TT-03 is fed 0.050 kg of it with no in-feed treatment recorded: taken, with a
         # warning, and TT-03's fish are held with an end unknown.
         self.travel(datetime(2026, 12, 12, 7, 0, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         _saved(t, admin.post(reverse('farm:medicine_create'), medicine_data(
             name='Test Florfenicol', kind='antibacterial', administration='in_feed', active_substance='florfenicol',
             lice_report_code='')))
@@ -328,6 +329,7 @@ class WaterHealthStory(FeedingStory):
         # stays): 12. The 157 left are projected at 10.5 °C from today: 14 days give 147, the 15th 157.5, reached on
         # 29.12, so the end slips a day: harvest from about 30.12.2026.
         self.travel(datetime(2026, 12, 15, 7, 0, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
 
         def bath_end():
             listed = admin.get(reverse('farm:treatments'))

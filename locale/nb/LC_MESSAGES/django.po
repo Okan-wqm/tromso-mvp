@@ -3465,6 +3465,13 @@ msgstr ""
 "du kan ikke registrere eller annullere beholdningen eller fôringen der."
 
 msgid ""
+"A unit of this row is in confidential work whose fish data is not shared with you: you cannot "
+"assign it a feeding protocol or a temperature profile."
+msgstr ""
+"En enhet i denne raden er i konfidensielt arbeid der fiskedataene ikke er delt med deg: du kan "
+"ikke gi den en fôringsprotokoll eller en temperaturprofil."
+
+msgid ""
 "A unit takes the water values at its middle point; a system takes them as its own water. A "
 "process value goes to a system or a piece of equipment."
 msgstr ""
@@ -20569,6 +20576,9 @@ msgstr ""
 msgid "What you are about to record as filed"
 msgstr "Det du er i ferd med å registrere som sendt inn"
 
+msgid "What you entered was NOT saved — enter it again."
+msgstr "Det du skrev inn, ble IKKE lagret — skriv det inn på nytt."
+
 msgid "When"
 msgstr "Når"
 
@@ -22973,6 +22983,9 @@ msgstr "del av %(code)s"
 
 msgid "part of the batch is in confidential work"
 msgstr "en del av fiskegruppen er i konfidensielt arbeid"
+
+msgid "part of this stay is in confidential work"
+msgstr "en del av dette oppholdet er i konfidensielt arbeid"
 
 msgid "participant"
 msgstr "deltaker"

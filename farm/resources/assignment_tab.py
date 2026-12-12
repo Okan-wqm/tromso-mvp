@@ -75,6 +75,13 @@ class AssignmentTab:
         return (cls.form_class if 'instance' in kwargs else cls.new_form)(*args, **kwargs)
 
     @classmethod
+    def allowed(cls, request, obj, action):
+        """A row of a unit whose fish data the person may not read today (a trial's tank they hold the water of) is
+        neither changed nor deleted by them, as no row is written into one (REVIEW-1 L10,
+        farm.feeding.assignments._refuse_withheld): its edit and delete are refused (403)."""
+        return super().allowed(request, obj, action) and not (obj.unit_id and stock_read.withheld([obj.unit]))
+
+    @classmethod
     def queryset(cls):
         subject = cls.model.SUBJECT
         return (super().queryset().select_related(f'{subject}__species', 'unit__production_department__site',

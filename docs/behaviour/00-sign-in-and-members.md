@@ -35,8 +35,11 @@ No page registers a new account, and no page deletes one (people are deactivated
 
 ### Signing in
 - Every page needs a signed-in person unless its view is marked `@login_not_required`: Django's
-  `LoginRequiredMiddleware` (config/settings.py:117-118). A signed-out request is sent to `/accounts/login/?next=<path>`
-  (`LOGIN_URL`, config/settings.py:402). Held for every route by core/tests_routes.py:113.
+  `LoginRequiredMiddleware`, as `core.middleware.SignInRequiredMiddleware` (config/settings.py `MIDDLEWARE`). A
+  signed-out request is sent to `/accounts/login/?next=<path>` (`LOGIN_URL`). Held for every route by
+  core/tests_routes.py:113. A form sent by someone no longer signed in (the session ended with it open) is not saved,
+  and the sign-in page and the page it leads back to say "What you entered was NOT saved — enter it again." (`unsaved=1`
+  in both addresses; since core-fixes-4 REVIEW-1 M6, farm/tests/test_unsaved_after_sign_out.py).
 - A signed-in person with no role is refused (403) everywhere but a short named list (core/tests_routes.py:123).
 - The sign-in form asks for a username and a password only: **no second factor, no lockout** (docs/ops/first-admin.md:14-18).
   What slows a guesser is the proxy (`PROXY_SIGNIN_PER_MINUTE`, 10 submitted forms a minute per client address:
@@ -47,8 +50,12 @@ No page registers a new account, and no page deletes one (people are deactivated
   the person sets one through a link (core/tests_account_mail.py:108).
 - Sessions (since core-fixes-4, 7-G9 and 0-G8, REVIEW-06-08 M4): a session ends 8 hours after its last use and in any
   case 14 days after its sign-in (`SESSION_IDLE_MINUTES`, `SESSION_MAX_DAYS`, from the environment; config/settings.py),
-  renewed by use at most every 5 minutes; a timed poll is no use (X-Poll), a monitoring wall's polls are
-  (core/middleware.py `SessionTimeMiddleware`; core/tests_session_time.py, monitoring/tests/test_pages.py `WallTests`).
+  renewed by use at most every 5 minutes; a timed poll is no use (X-Poll), a monitoring wall's polls are, for the wall
+  only: any other page counts the 8 hours from the last use that was not the wall's, so leaving a wall nobody used for 8
+  hours asks for the sign-in (REVIEW-1 M2); a session from before these rules (no sign-in time) is ended, and the server
+  does not start on an idle time under 5 minutes or past the maximum, or a maximum past 90 days (`core.E010`, REVIEW-1
+  L7) (core/middleware.py `SessionTimeMiddleware`; core/tests_session_time.py, monitoring/tests/test_pages.py
+  `WallTests`).
   Secure cookies in production (config/settings.py, `SESSION_COOKIE_SECURE`). The story signs its people in again after
   every night (`Story.signs_in_again`).
 - A page whose menu line is hidden for the person is refused at its address too (core/middleware.py:38-52).

@@ -6,7 +6,7 @@
   {% include "farm/_unit_capacity.html" with drawer=unit %}
   {% if view.opts.figures == "full" %}
   <dl class="metrics">
-    <div><dt>{% trans "Losses" %}</dt><dd>{{ card.losses|fish }}</dd><dd class="row-sub">{% blocktrans trimmed with deaths=stock.deaths|fish culls=stock.culls|fish %}{{ deaths }} dead · {{ culls }} culled{% endblocktrans %}</dd></div>
+    <div><dt>{% trans "Losses" %}</dt><dd>{{ card.losses|fish }}</dd><dd class="row-sub">{% if stock.stay_seen is False %}{% trans "part of this stay is in confidential work" %}{% else %}{% blocktrans trimmed with deaths=stock.deaths|fish culls=stock.culls|fish %}{{ deaths }} dead · {{ culls }} culled{% endblocktrans %}{% endif %}</dd></div>
     <div><dt>{% trans "Batches" %}</dt><dd>{{ stock.batches|length }}</dd><dd class="row-sub">{{ stock.batches|join_codes }}</dd></div>
     <div><dt>{% trans "Last weighed" %}</dt><dd>{% if stock.last_weighed and not stock.as_stocked %}{{ stock.last_weighed|date:"DATE_FORMAT" }}{% else %}{{ stock|weighed_said }}{% endif %}</dd></div>
   </dl>

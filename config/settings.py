@@ -116,8 +116,9 @@ MIDDLEWARE = [
     'core.middleware.MenuAccessMiddleware',
     # The platform owner's settings are read once per request (core.platform).
     'core.middleware.PlatformSettingsMiddleware',
-    # Every page needs a signed-in user unless its view is marked @login_not_required.
-    'django.contrib.auth.middleware.LoginRequiredMiddleware',
+    # Every page needs a signed-in user unless its view is marked @login_not_required (Django's LoginRequiredMiddleware);
+    # a form sent by someone no longer signed in is said not saved on the way back (REVIEW-1 M6).
+    'core.middleware.SignInRequiredMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     # A write the database aborted for another at the same moment says "send it again" (core.softdelete, LOCK ORDER).
     'core.middleware.CrossedWritesMiddleware',
@@ -409,8 +410,11 @@ LOGOUT_REDIRECT_URL = 'login'
 # in the pages, How long a session lasts; the go-live checklist asks the owner to confirm both): it ends SESSION_IDLE_MINUTES after its last use (a
 # shift: a person who works all day stays signed in, a tablet left on the floor overnight does not), and in any case
 # SESSION_MAX_DAYS after its sign-in. Use is a page or a form sent: a poll (frontend/poll.ts, X-Poll) is not, but a
-# monitoring wall's polls are (the owner, 2026-11-04: a wall must not sign itself out before the maximum). The renewal is
-# written at most every SESSION_RENEW_SECONDS (core.middleware.SessionTimeMiddleware), not on every request.
+# monitoring wall's polls are (the owner, 2026-11-04: a wall must not sign itself out before the maximum), for the wall
+# only: any other page counts the idle time from the last use that was not the wall's (REVIEW-1 M2). The renewal is
+# written at most every SESSION_RENEW_SECONDS, or half the idle time when that is shorter
+# (core.middleware.SessionTimeMiddleware), not on every request. A system check (core.E010, core/checks.py) asks for an
+# idle time of at least 5 minutes and no more than the maximum, and a maximum of no more than 90 days.
 SESSION_IDLE_MINUTES = int(os.environ.get('SESSION_IDLE_MINUTES', str(8 * 60)))
 SESSION_MAX_DAYS = int(os.environ.get('SESSION_MAX_DAYS', '14'))
 SESSION_RENEW_SECONDS = 5 * 60

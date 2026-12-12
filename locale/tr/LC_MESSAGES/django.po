@@ -3424,6 +3424,13 @@ msgid "A unit cost needs its currency, and a currency a unit cost."
 msgstr "Birim maliyetin para birimi, para biriminin de birim maliyeti olmalı."
 
 msgid ""
+"A unit of this record is in confidential work whose fish data is not shared with you: you cannot "
+"record or void its stock or its feeding."
+msgstr ""
+"Bu kaydın bir birimi, balık verileri sizinle paylaşılmayan gizli bir çalışmada: orada stok ya da "
+"yemleme kaydedemez veya iptal edemezsiniz."
+
+msgid ""
 "A unit takes the water values at its middle point; a system takes them as its own water. A "
 "process value goes to a system or a piece of equipment."
 msgstr ""
@@ -9639,6 +9646,9 @@ msgstr "İmidakloprid"
 msgid "In"
 msgstr "Giriş"
 
+msgid "In confidential work — fish data not shared"
+msgstr "Gizli çalışmada — balık verileri paylaşılmıyor"
+
 msgid "In feed"
 msgstr "Yemle"
 
@@ -11421,6 +11431,9 @@ msgstr "Henüz kanal yok: Kanallar sayfasından ekleyin."
 
 msgid "No chart"
 msgstr "Grafik yok"
+
+msgid "No chart: the fish data of this unit is not shared."
+msgstr "Grafik yok: bu birimin balık verileri paylaşılmıyor."
 
 msgid "No chart: there is no fish in this unit."
 msgstr "Grafik yok: bu birimde balık yok."

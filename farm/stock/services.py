@@ -65,7 +65,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
 from django.utils.translation import gettext as _
 
-from core import access, atomic, audit
+from core import access, atomic, audit, sealing
 from core.already import AlreadyRecorded
 from core.codes import next_code
 from core.models import AuditLog, EntryKey
@@ -194,6 +194,22 @@ def _locked_for(kind, day, batch_ids, unit_ids):
     return locked(Batch, batch_ids), units, sharing
 
 
+def refuse_withheld(user, units, written=()):
+    """THE guard of every stock and feeding write (`_commit`, `void`, farm.feeding.services; sealing-hotfix REVIEW-1
+    M-2): `user` writes nothing into a unit whose fish data they may not read today (read.withheld: a tank in a
+    confidential cell of which they hold the water or the systems, or nothing), and no row they could not read
+    (`written`: [(model, ids)] of the rows just written or about to be voided, one dated inside such a cell), whatever a
+    form offers; the unit is in work whose fish are its team's. Read as `user` (their Reach, one statement: nothing more
+    for a person from whom nothing is hidden)."""
+    with sealing.as_viewer(user):
+        if not any(sealing.reach().hidden.values()):
+            return
+        if read.withheld(list(units)) or any(sealing.hidden_among(model, ids) for model, ids in written):
+            raise ValidationError({NON_FIELD_ERRORS: [_(
+                'A unit of this record is in confidential work whose fish data is not shared with you: you cannot '
+                'record or void its stock or its feeding.')]})
+
+
 def _already(token):
     if token is not None:
         done = EntryKey.record_of(token, StockOperation)
@@ -213,6 +229,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
     `ack` and `size_mix_ack` are the person's ticks of the two questions of step 5 (above the max biomass, batches of
     different sizes): a tick not needed is not stored."""
     with transaction.atomic():
+        refuse_withheld(user, {entry.unit for entry in entries})
         batches, units, sharing = _locked_for(kind, day,
                                               {entry.batch.pk for entry in entries if entry.batch is not None},
                                               {entry.unit.pk for entry in entries})
@@ -240,7 +257,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
             # every weighing line says how it was measured: by hand unless the entry names another source
             manual = WeightSource.manual() if any(entry.kind == MovementKind.WEIGHING and entry.weight_source is None
                                                   for entry in entries) else None
-            StockMovement.objects.bulk_create([
+            written = StockMovement.objects.bulk_create([
                 StockMovement(operation=operation, batch=batches[entry.batch.pk], unit=units[entry.unit.pk],
                               kind=entry.kind, count_delta=entry.count_delta, avg_weight_g=entry.avg_weight_g,
                               measured_weight_kg=entry.measured_weight_kg, pair=entry.pair, reason=entry.reason,
@@ -249,6 +266,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                               weight_source=(entry.weight_source or manual) if entry.kind == MovementKind.WEIGHING
                               else None)
                 for entry in entries])
+            refuse_withheld(user, units.values(), [(StockMovement, [line.pk for line in written])])
             if new_batch is not None:
                 # Logged once its lines exist: the entry is stamped with the works its lines lie in (core.audit.stamp; a
                 # batch is sealed with its lines), so a batch stocked into a sealed tank never moves an outsider's token.
@@ -1067,6 +1085,7 @@ def void(user, operation, reason, withdrawal_ack=None, ack=False, size_mix_ack=F
     with transaction.atomic():
         operation = StockOperation.all_objects.select_for_update().get(pk=operation.pk)
         lines = list(operation.movements.select_related('unit', 'batch'))
+        refuse_withheld(user, {line.unit for line in lines}, [(StockMovement, [line.pk for line in lines])])
         batches, units, sharing = _locked_for(operation.kind, operation.date, {line.batch_id for line in lines},
                                               {line.unit_id for line in lines})
 

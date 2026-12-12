@@ -103,7 +103,7 @@ class PastCellCountCorrectionTests(TestCase):
         rights = world.area_perms(actions=('view', 'add'), exclude_apps=('reports',))
         cls.writer = world.person('writer', *rights)                       # outside X
         cls.member = world.person('member', *rights, *world.EXPERIMENT_RIGHTS)
-        Member.objects.create(experiment=cls.experiment, user=cls.member, role='lead')
+        Member.objects.create(experiment=cls.experiment, user=cls.member)       # X's team (X has its lead)
 
     def refused(self, user, days_ago, count=1_000_000):
         with self.assertRaises(ValidationError) as caught:

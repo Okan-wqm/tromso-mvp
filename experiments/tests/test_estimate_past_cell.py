@@ -124,20 +124,25 @@ class PastCellCountsTests(TestCase):
         ProtocolAssignment.objects.create(protocol=cls.protocol, batch=cls.other_batch,
                                           valid_from=cls.today - timedelta(days=20))
         fed(cls, cls.other)
-        for tank in (cls.tank, cls.other):
-            WaterMeasurement.objects.create(point=point_of(tank), measured_at=timezone.now() - timedelta(days=14),
-                                            source='manual', temperature_c=D('2.0'))
+        with withdrawal_gate.opened('test fixture: water samples written straight in the database'):
+            for tank in (cls.tank, cls.other):
+                WaterMeasurement.objects.create(point=point_of(tank), measured_at=timezone.now() - timedelta(days=14),
+                                                source='manual', temperature_c=D('2.0'))
         rights = world.area_perms(actions=('view', 'add'), exclude_apps=('reports',))
         cls.writer = world.person('writer', *rights)                    # outside X, with the feeding and stock rights
         cls.member = world.person('member', *rights, *world.EXPERIMENT_RIGHTS)
-        Member.objects.create(experiment=cls.experiment, user=cls.member, role='lead')
+        Member.objects.create(experiment=cls.experiment, user=cls.member)       # X's team (X has its lead)
 
     def drawer(self, user, tank):
+        """The estimate's sentence in the tank's drawer, as `user` reads it (the capacity notes: the batch's own line
+        beside them is their own walk's, of the feedings they read)."""
         client = Client()
         client.force_login(user)
         response = client.get(reverse('farm:production_units'), {'unit': tank.pk, 'ui': 'classic'})
         self.assertEqual(response.status_code, 200)
-        return response.content.decode()
+        notes = re.findall(r'<p class="capacity-note">(.*?)</p>', response.content.decode(), re.S)
+        self.assertTrue(notes, f'no capacity notes in the drawer of {tank.code} for {user.username}')
+        return ' | '.join(notes)
 
     def refused(self, call, *args, **kwargs):
         with self.assertRaises(ValidationError) as caught:

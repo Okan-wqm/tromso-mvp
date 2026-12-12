@@ -118,7 +118,8 @@ species; the salmon's assumed water temperature 4 °C; on 09.12 TT-01 at 11.0 °
   refused ("The date cannot be in the future."); today, taken. The deputy adds a recommendation; the owner's save from
   the form opened before is refused ("Someone else changed this health event while you were editing it. …"), nothing
   overwritten.
-- **TT-01 fed** its next meal from the board at 08:00: 0.3973395 ÷ 4 = 0.099334875, **0.099 kg**.
+- **TT-01 fed** its next meal from the board at 08:00: its ration at the profile's 10.2 °C, 0.3763452 ÷ 4 = 0.0940863,
+  **0.094 kg**.
 - **A bath with Test Salmosan** in TT-01 today, answering the event: refused as medicated feed ("Test Salmosan is given
   as bath."); then asked about the fast ("Fed on the day of the handling itself …"); taken once the box carries what
   was shown, with no prescriber, no prescription number and no vet (4-G2); its log entry critical, with the warnings

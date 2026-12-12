@@ -147,8 +147,10 @@ the salmon's oxygen limits (critical below 5, warning below 7 mg/L) and an oxyge
 - **TT-01's water history**: its Tank › Water address redirects, in the classic look, to its history on Water
   chemistry (asserted), which shows the 6.50.
 - **Rights**: the operator's role of chapter 7 does not reach the page (403).
-- **Two days later** (Friday 11.12): TT-01's 11.0 °C still gives the ration, **0.3973395 kg** (nothing fed since), and
-  the board says "Based on the temperature from 09.12.2026 08:00 (2 days old)". The oxygen is two days old too, past its
+- **Two days later** (Friday 11.12): TT-01's 11.0 °C is past the platform's 48 hours, so its temperature profile gives
+  the ration again (8-G10, core-fixes-5): **0.3763452 kg** at 10.2 °C (nothing fed since), said "at 10.2 °C, temperature
+  profile Test salmon water; the measured 11.0 °C of 09.12.2026 08:00 is older than 48 h", and the Water column says
+  "Based on the temperature from 09.12.2026 08:00 (2 days old)". The oxygen is two days old too, past its
   12 hours (and the worked-out %'s 24): the four units with fish are critical again, TT-01 saying "Dissolved oxygen
   (mg/L O₂): no recent data, 2 days old".
 - **Both looks and three languages**: after chapter 10, the meal board's stale-temperature words (six days old) in

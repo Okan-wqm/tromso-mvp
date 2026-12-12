@@ -989,8 +989,8 @@ and the one wording on the card and on the board in both looks: the meals the li
 `ShareDay.fed_meals`, never capped, never another batch's, "5 meals done, 4 planned", each clause kept whole on the
 card; the coordinator's decisions of 2026-12-07 and, for cleaner fish, of 2026-12-11, REVIEW-3 R3-H1; more than eight
 in words only); the fish's three figures stand over it and its further figures (bFCR,
-eFCR, survival, and the losses, batches and last weighing as the design's lines) under it, the treatments after the
-tasks: on a built-in template only (`render.flow_moves`, `resolve.Resolved.builtin`, `in-design-order`: a farm's own
+eFCR, "Survival here" and, for a unit of one batch, "Batch survival", and the losses, batches and last weighing as the
+design's lines, a stocking's mean weight "as stocked" with its day) under it, the treatments after the tasks: on a built-in template only (`render.flow_moves`, `resolve.Resolved.builtin`, `in-design-order`: a farm's own
 template and the designer's preview keep the farm's layout), where each part is on the card once and the person may
 read both. The Detailed card's "Feeding" list is the design's; an empty unit's card says the unit in four cells. A
 term and its figure of the classic card may be a line of the same words there, the term immediately followed by its

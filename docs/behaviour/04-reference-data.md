@@ -92,7 +92,7 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
   else.
 - **Whether a species is a cleaner fish** is fixed once its fish have been stocked (farm/models/species.py:229-236).
 - **Status:** active and experimental species are offered for new batches; inactive and discontinued ones are refused
-  (farm/stock/services.py:99, 381). Chapter 7 walks it.
+  (farm/stock/services.py:99, 399). Chapter 7 walks it.
 - **An edit goes through the withdrawal guard**: a species' assumed temperature changes the degree-days of its fish's
   withdrawals, so the edit page asks first when fish are reached (farm/resources/withdrawal_input.py:8-20;
   farm/resources/species.py:27-32). No fish yet: nothing asked here; chapter 10 walks it.
@@ -126,7 +126,7 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
   overlap: nothing checks it.
 - **Status:** only active feeds are offered for a feeding, a feeding protocol and a delivery, and the feeding service
   refuses another (farm/forms/feeding.py:78; farm/forms/feeding_protocol.py:164; inventory/forms.py:208;
-  farm/feeding/services.py:62).
+  farm/feeding/services.py:63).
 - **An edit goes through the withdrawal guard** (a feed's type decides whether a medicated feeding holds the fish)
   (farm/resources/feed.py:66-71).
 - **Delete:** refused while a feeding record names it, while the store keeps an item of it (PROTECT:

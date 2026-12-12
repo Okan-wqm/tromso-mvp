@@ -342,8 +342,9 @@ class HarvestReportStory(WaterHealthStory):
         drill = reverse('inventory:feed_plan_line', args=[north.pk, f['grower'].pk])
         t.assertEqual(admin.get(drill).context['line'].on_hand, D('2089.671'))
 
-        # 11.12 Rights: the operator's role reaches neither the production plans nor the feed plan.
+        # 11.12 Rights: the operator's role does not reach the production plans. The same person, a store worker since
+        # chapter 5, reads the feed plan: it is read with the Storage page's right, batches and targets included.
         operator = f['operator_browser']
         t.assertEqual((operator.get(listed).status_code, operator.get(reverse('inventory:feed_plan')).status_code),
-                      (403, 403))
+                      (403, 200))
         f.update(production_plan=ProductionPlan.objects.get(batch=batch))

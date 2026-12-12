@@ -1,7 +1,7 @@
 # Chapter 9: water chemistry — samples, rounds, voids, the values judged, freshness, the ration's temperature
 
-Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` fb0d3f70 with chapters 6-8 merged
-(`wip/behaviour-ch06-08` 85056c1f), on the branch `wip/behaviour-ch09-10`; every claim cites the file and line it was
+Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` 014a9424 (chapters 6-8 landed), on the branch
+`wip/behaviour-ch09-10`; every claim cites the file and line it was
 read from. The end-to-end walk of this chapter is `WaterHealthStory.chapter_09` in `farm/tests/story_ch09_10.py`, run by
 `farm/tests/test_e2e_ch09_10.py` after chapters 0-8.
 

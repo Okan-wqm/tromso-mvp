@@ -2,17 +2,18 @@
 chapters 0 to 10 (farm.tests.story_ch09_10.WaterHealthStory): the fish leave the farm (the overdue transport, a slaughter
 facility, a planned harvest, the harvest itself with the warnings it is asked about, what was harvested); then the
 reports that read the book. Every step goes through the real pages; every number is worked out by hand beside it."""
-from datetime import date
+from datetime import date, datetime, timezone as dt_timezone
 from decimal import Decimal
 
 from django.urls import reverse
 
-from core.tests_e2e_story import _saved, form_on
+from core.tests_e2e_story import _saved, flashed, form_on
 
 from .story_ch04_05 import _sent
 from .story_ch09_10 import WaterHealthStory
 
 D = Decimal
+UTC = dt_timezone.utc
 
 
 class HarvestReportStory(WaterHealthStory):
@@ -42,6 +43,9 @@ class HarvestReportStory(WaterHealthStory):
         row = plan_row(transport)
         t.assertEqual((row['status'], transport.unit, transport.destination_unit), ('overdue', tt02, tt03))
         t.assertTrue(row['record_url'])
+        # Its fast ran to the day planned and stops there: today TT-02 has a ration again (11-G1).
+        _response, _row, share = self.board(tt02)
+        t.assertIsNotNone(share.ration_kg)
         # The dialog opened from the plan starts from it: the planned day (10.12, before today) and the leg to TT-03.
         page = admin.get(row['record_url'])
         sent = _sent(page, 'token')
@@ -54,7 +58,7 @@ class HarvestReportStory(WaterHealthStory):
         asked = admin.post(row['record_url'], moved)
         t.assertEqual(asked.status_code, 422)
         change = asked.context['form'].withdrawal_change
-        t.assertTrue(change is not None and change.messages(), 'the move of free fish into held ones is asked')
+        t.assertEqual((bool(change.combined), change.released, change.harvested), (True, [], []))
         _saved(t, admin.post(row['record_url'], {**moved, 'withdrawal_ack': change.fingerprint}))
         row = plan_row(transport)
         t.assertEqual((row['status'], row['actual_count'], row['actual_kg']), ('done', 300, D(18)))
@@ -172,19 +176,46 @@ class HarvestReportStory(WaterHealthStory):
         t.assertTrue(any('has no company that files for it' in problem for problem in shown['problems']),
                      shown['problems'])
 
-        # 12a.4 A listed disease: pancreas disease suspected in TT-01 today. It is notified to Mattilsynet at once, on
-        # suspicion: a disease notice is due for it, and the health events list says "Notify Mattilsynet".
+        # 12a.4 A listed disease: bacterial kidney disease (a disease of salmon in fresh water too) suspected in TT-01
+        # today. It is notified to Mattilsynet at once, on suspicion: a disease notice is due for it, and the health events
+        # list says "Notify Mattilsynet".
         create = reverse('farm:healthevent_create')
         _saved(t, admin.post(create, {**form_on(admin.get(create), 'date'), **event_data(
-            north, units=[str(tank.pk)], date='2026-12-15', kind='vet_visit', diagnosis='pd', confirmation='suspected',
-            findings='Test: pale gills')}))
-        suspected = HealthEvent.objects.get(diagnosis='pd')
+            north, units=[str(tank.pk)], date='2026-12-15', kind='vet_visit', diagnosis='bkd', confirmation='suspected',
+            findings='Test: white nodules in the kidney')}))
+        suspected = HealthEvent.objects.get(diagnosis='bkd')
         listed = admin.get(reports).context
         t.assertEqual([(row.kind, row.event) for row in listed['due'] if row.kind == 'disease'],
                       [('disease', suspected)])
         t.assertContains(admin.get(reverse('farm:healthevent_list')), 'Notify Mattilsynet')
+        (owed,) = [row for row in listed['due'] if row.kind == 'disease']
 
-        # 12a.5 Rights: the operator's role does not reach the reports.
+        # 12a.5 The notice, started from its row and filed. Recorded as filed through Altinn with no receipt, it is
+        # refused ("Give the receipt …"); as phoned in at once, it is recorded (a telephone notice needs no receipt). The
+        # notice is then no longer due, and the event no longer asks to notify Mattilsynet.
+        start = f"{reverse('reports:report_create')}?{'&'.join(f'{key}={value}' for key, value in owed.start_query.items())}"
+        _saved(t, admin.post(start, form_on(admin.get(start), 'contact_name')))
+        notice = Report.objects.get(kind='disease')
+        detail = reverse('reports:report_detail', args=[notice.pk])
+        filing = form_on(admin.get(detail), 'content_sha256')
+        submit = reverse('reports:report_submit', args=[notice.pk])
+        refused = admin.post(submit, {**filing, 'channel': 'altinn', 'reference': ''}, follow=True)
+        t.assertIn('Give the receipt or reference the authority gave.', ' '.join(flashed(refused)))
+        filed = admin.post(submit, {**filing, 'channel': 'telephone', 'reference': ''}, follow=True)
+        t.assertIn('Recorded as filed. What was filed is kept as it is.', flashed(filed))
+        notice.refresh_from_db()
+        t.assertIsNotNone(notice.submitted_at)
+        listed = admin.get(reports).context
+        t.assertFalse([row for row in listed['due'] if row.kind == 'disease'])
+        t.assertNotContains(admin.get(reverse('farm:healthevent_list')), 'Notify Mattilsynet')
+
+        # 12a.6 Rights: the operator's role does not reach the reports.
         t.assertEqual(f['operator_browser'].get(reports).status_code, 403)
 
-        f.update(slaughter_notice=notice, suspected=suspected)
+        # 12a.7 Wednesday 16.12: the planned-slaughter notice of week 51, due 15.12 and still a draft, is overdue.
+        self.travel(datetime(2026, 12, 16, 7, 0, tzinfo=UTC))
+        (owed,) = [row for row in admin.get(reports).context['due'] if row.kind == 'slaughter_planned']
+        t.assertEqual((owed.deadline, owed.overdue), (date(2026, 12, 15), True))
+
+        f.update(slaughter_notice=Report.objects.get(kind='slaughter_planned'), suspected=suspected,
+                 disease_notice=notice)

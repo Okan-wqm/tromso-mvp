@@ -28,8 +28,9 @@ from .test_fast_first_day import FirstDayCase
 from .test_production_plan import PlanTestCase
 
 D = Decimal
-# the board's Next meal cell when nothing is left (the pips' label says "N of M meals done" too)
-MEALS_DONE = '<span class="ui-why">meals done</span>'
+# the board's Next meal cell when nothing is left: "ration given", never "meals done", which a day's total recorded as
+# one meal would contradict beside the pips' "1 meal done, 4 planned" (REVIEW-1 of core-fixes-5, a NIT)
+RATION_GIVEN = '<span class="ui-why">ration given</span>'
 
 
 class LeftTodayCase(PlanTestCase):
@@ -113,7 +114,7 @@ class FourRoundsWithoutMealsTests(LeftTodayCase):
         self.assertEqual(self.today_planned()[4], '4.884')
         response, line = self.board()
         self.assertContains(response, '4.88 kg left')
-        self.assertNotContains(response, MEALS_DONE)
+        self.assertNotContains(response, RATION_GIVEN)
         self.assertEqual(self.record_meal(), D('1.522'))
         # the pips count the meals recorded: four of the band's four, none to come, while kilos are still due
         self.assertEqual(meal_pips(line['share']), ['done', 'done', 'done', 'done'])
@@ -121,15 +122,17 @@ class FourRoundsWithoutMealsTests(LeftTodayCase):
 
 class AboveTheRationTests(LeftTodayCase):
     """7 kg recorded today, one meal: above the day's calculated ration (6.11648 kg): nothing is left, no next meal, and
-    the board says the meals are done."""
+    the board says the ration is given. (The batch's own figures are asserted first, the next meal before what is left:
+    the meal board read before 8-G4 gave a next meal of 1.532 kg here, REVIEW-1 of core-fixes-5, L6.)"""
 
     def test_nothing_is_left_and_there_is_no_next_meal(self):
         self.record(kilos='7', days_ago=0, meals=1)
         day = self.today_of_t1()
         share = day.production[0]
-        self.assertEqual((share.left_kg, share.next_meal_kg, day.left_kg, day.next_meal_kg), (D(0), None, D(0), None))
+        self.assertEqual((share.next_meal_kg, share.left_kg), (None, D(0)))
+        self.assertEqual((day.left_kg, day.next_meal_kg), (D(0), None))
         response, line = self.board()
-        self.assertContains(response, MEALS_DONE)                    # where the next meal would be
+        self.assertContains(response, RATION_GIVEN)                  # where the next meal would be
         self.assertIsNone(self.record_meal())
         self.assertEqual(meal_pips(line['share']), ['done', '', '', ''])
 
@@ -137,7 +140,8 @@ class AboveTheRationTests(LeftTodayCase):
 class AfterTheFastBeganTests(FrozenClock, FirstDayCase):
     """15:00 on the day a transport's fast starts at 12:00 (farm/tests/test_fast_first_day.py): half the day was fed,
     3.04 kg in 4 meals of 0.76 kg. One meal of 0.5 kg was recorded at 08:00, under its portion of 0.76 kg. The fast has
-    begun: nothing is left of the day, whatever the portions say (before, 0.26 kg was left for the plan from today)."""
+    begun: nothing is left of the day, whatever the portions say (before, 0.26 kg was left for the plan from today; the
+    batch's figure is asserted before the unit's, REVIEW-1 of core-fixes-5, L6)."""
     NOW = datetime(2026, 12, 2, 15, 0, tzinfo=UTC)
 
     def test_nothing_is_left_once_the_fast_began(self):
@@ -147,4 +151,33 @@ class AfterTheFastBeganTests(FrozenClock, FirstDayCase):
         share = day.production[0]
         self.assertTrue(share.stopped)
         self.assertEqual((share.portions_kg, share.fed_kg), (D('0.76'), D('0.5')))
-        self.assertEqual((share.left_kg, share.next_meal_kg, day.left_kg, day.next_meal_kg), (D(0), None, D(0), None))
+        self.assertEqual((share.left_kg, share.next_meal_kg), (D(0), None))
+        self.assertEqual((day.left_kg, day.next_meal_kg), (D(0), None))
+
+
+class LessThanAGramLeftTests(LeftTodayCase):
+    """REVIEW-1 of core-fixes-5, L1: four meals recorded as Record meal fills each in, every prefill rounded to the gram
+    (1.520, 1.523, 1.526 and 1.529 kg), leave 0.264 g of the day's ration. Less than a gram left, the scale's resolution
+    (MIN_AMOUNT_KG), is nothing left: no next meal of "0 kg" on the board or a card, and no 0.000 kg in Record meal."""
+
+    def test_the_rounding_of_the_prefills_leaves_nothing_due(self):
+        filled = []
+        for _meal in range(4):
+            amount = self.record_meal()
+            filled.append(amount)
+            self.record(kilos=str(amount), days_ago=0, meals=1)
+        self.assertEqual(filled, [D('1.520'), D('1.523'), D('1.526'), D('1.529')])
+        share = self.today_of_t1().production[0]
+        self.assertEqual((share.next_meal_kg, share.left_kg), (None, D(0)))
+        self.assertIsNone(self.record_meal())
+        response, _line = self.board()
+        self.assertContains(response, RATION_GIVEN)
+
+    def test_less_than_a_gram_over_the_ration_is_not_over(self):
+        from ..feeding.projection import ShareDay
+        end = SimpleNamespace(fcr=D('1.00'))
+        share = ShareDay(None, 10000, D('60.8'), None, D('60.8'), D('60.8'), None, 0, end, end, fed_kg=D('6.0804'),
+                         credited_kg=D('6.08'))
+        self.assertEqual(share.over_kg, D(0))
+        share.fed_kg = D('6.082')
+        self.assertEqual(share.over_kg, D('0.002'))

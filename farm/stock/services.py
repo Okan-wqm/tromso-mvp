@@ -204,7 +204,7 @@ def _already(token):
 
 def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False, token=None, new_batch=None,
             handling_ack=None, harvest=None, plan_item=None, health_event=None, escape=None, delivery=None,
-            withdrawal_ack=None, opening=None):
+            withdrawal_ack=None, opening=None, large_count_ack=False):
     """Writes an operation and its lines (see the module's docstring); returns the operation. A harvest is
     checked for a medicine withdrawal, and a harvest, transfer or grading for the fast, first (`handling_ack` is the
     fingerprint of the warnings the person went on past); a harvest writes its record (`harvest`: its
@@ -212,13 +212,17 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
     or cull may name its `health_event`; an escape (a count adjustment) writes its `escape` record and a delivery
     its `delivery` record, the way a harvest writes its own; an opening balance (a stocking) its `opening` record.
     `ack` and `size_mix_ack` are the person's ticks of the two questions of step 5 (above the max biomass, batches of
-    different sizes): a tick not needed is not stored."""
+    different sizes): a tick not needed is not stored; `large_count_ack`, of a recount that finds more than a tenth of
+    the book (`_check_count_corrections`). A count adjustment is an escape with its record or a count correction without
+    one, never anything else (`_check_adjustment`)."""
+    _check_adjustment(kind, entries, escape)
     with transaction.atomic():
         batches, units, sharing = _locked_for(kind, day,
                                               {entry.batch.pk for entry in entries if entry.batch is not None},
                                               {entry.unit.pk for entry in entries})
         _already(token)
         _check_static(kind, day, entries, batches, units, new_batch, opening)
+        large = _check_count_corrections(day, entries, large_count_ack)
         if health_event is not None:
             _check_event(health_event, day, units.values())
         assessment = _handling(user, kind, day, entries, batches, units, handling_ack, plan_item)
@@ -270,8 +274,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 record = HarvestRecord(operation=operation, **harvest)
                 record.full_clean()
                 record.save()
-            escaped = kind == OperationKind.ADJUSTMENT and any(entry.reason == AdjustmentReason.ESCAPE
-                                                               for entry in entries)
+            escaped = kind == OperationKind.ADJUSTMENT and {entry.reason for entry in entries} == {AdjustmentReason.ESCAPE}
             for given, model, wanted in ((escape, EscapeRecord, escaped),
                                          (delivery, DeliveryRecord, kind == OperationKind.DELIVERY)):
                 if (given is not None) != wanted:
@@ -288,7 +291,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 record.save()
             if assessment is not None and assessment.warnings:
                 check.acknowledge(operation, assessment)
-            _log(user, AuditLog.Action.CREATE, operation, assessment)
+            _log(user, AuditLog.Action.CREATE, operation, assessment, large_count=large)
             if plan_item is not None:
                 _fulfil(user, plan_item, operation, entries)
             _follow_status(user, units, before)
@@ -346,6 +349,56 @@ def _fulfil(user, item, operation, entries):
         item.version += 1
         item.save()
         audit.record_update(user, item, {str(_('Recorded as')): None}, {str(_('Recorded as')): label(operation)})
+
+
+def _check_adjustment(kind, entries, escape):
+    """THE rule of a count adjustment's lines and records (REVIEW-1 of core-fixes-5, L2): an escape, every line of the
+    reason escape, with its escape record; or a count correction, every line of the reason count_correction, without one
+    (REVIEW-06-08 M3). Any other adjustment (another reason, reasons mixed) is refused here, whatever wrote it, as the
+    stock check refuses it afterwards (farm.stock.integrity). A programming error, never a person's."""
+    reasons = {entry.reason for entry in entries}
+    corrections = AdjustmentReason.COUNT_CORRECTION in reasons
+    if kind != OperationKind.ADJUSTMENT:
+        if corrections:
+            raise ValueError('A count correction is a count adjustment.')
+        return
+    if reasons == {AdjustmentReason.ESCAPE} and escape is not None:
+        return
+    if reasons == {AdjustmentReason.COUNT_CORRECTION} and escape is None:
+        return
+    raise ValueError(f'A count adjustment is an escape with its record or a count correction without one, not '
+                     f'{sorted(reasons)} {"with" if escape is not None else "without"} a record.')
+
+
+# A recount that finds more than this share of the book (%) is asked again, as a day's feeding above its share of the
+# biomass is (settings.FEEDING_ACK_PERCENT): REVIEW-1 of core-fixes-5, L2.
+LARGE_RECOUNT_PERCENT = 10
+
+
+def _check_count_corrections(day, entries, ack):
+    """A count correction's own checks, after the locks (and, once the guard of withheld units is in, after it: nothing
+    is read of a unit for a person before it): fish found are of a batch the unit holds on that day, never of one it
+    does not; fish found above a tenth of the book (`LARGE_RECOUNT_PERCENT`) are asked again (`ack`, the person's tick;
+    the log entry is then critical). Fish a recount finds were in the unit all along: its status and a Closed site do
+    not stop them (`_check_static`, the coordinator's call of 2026-12-12). Returns whether the larger recount was
+    ticked."""
+    asked = []
+    for entry in entries:
+        if entry.reason != AdjustmentReason.COUNT_CORRECTION or entry.count_delta <= 0:
+            continue
+        book = read.share_on(entry.unit.pk, entry.batch.pk, day).count
+        if not book:
+            raise ValidationError({'count': _('No fish of %(batch)s are in %(unit)s on %(date)s: a recount corrects the '
+                                              'fish that are there.') % {
+                'batch': entry.batch.code, 'unit': entry.unit.code, 'date': shown_date(day)}})
+        if entry.count_delta * 100 > book * LARGE_RECOUNT_PERCENT:
+            asked.append(_('%(count)s more fish of %(batch)s found in %(unit)s on %(date)s is more than %(limit)s %% of '
+                           'the %(book)s fish in the book. Tick the box below if the count is right.') % {
+                'count': number(entry.count_delta), 'batch': entry.batch.code, 'unit': entry.unit.code,
+                'date': shown_date(day), 'limit': LARGE_RECOUNT_PERCENT, 'book': number(book)})
+    if asked and not ack:
+        raise ValidationError({'large_count_ack': asked})
+    return bool(asked)
 
 
 def _check_static(kind, day, entries, batches, units, new_batch, opening=None):
@@ -762,10 +815,11 @@ def label(operation, lines=None):
     return f'{head}{units}{tail}'
 
 
-def _log(user, action, operation, assessment=None):
+def _log(user, action, operation, assessment=None, large_count=False):
     """The operation's activity-log entry: what, when, its lines, where a harvest went, and the handling
     warnings the person went on past, which make the entry critical; an opening balance (a carve-out from the correction
-    window) is critical too, with its source document and the real stocking date."""
+    window) is critical too, with its source document and the real stocking date, and a recount that found more than a
+    tenth of the book (`large_count`, ticked)."""
     lines = list(operation.movements.select_related('unit', 'batch'))
     with audit.source_language():
         names = ['kind', 'date', 'notes', *(['over_capacity_ack'] if operation.over_capacity_ack else []),
@@ -784,7 +838,9 @@ def _log(user, action, operation, assessment=None):
                                 if value is not None})
         if operation.opening is not None:
             changes[str(_('Stocked on'))] = [None, lines[0].batch.input_date.isoformat()]
-        critical = (assessment is not None and bool(assessment.warnings)) or operation.opening is not None
+        if large_count:
+            changes[str(_('Count correction above a tenth of the book acknowledged'))] = [None, str(_('Yes'))]
+        critical = (assessment is not None and bool(assessment.warnings)) or operation.opening is not None or large_count
         if assessment is not None and assessment.warnings:
             changes[str(_('Handling warnings acknowledged'))] = [None, ' '.join(assessment.messages())]
         audit.record(user, action, operation, changes, label=label(operation, lines),
@@ -1073,14 +1129,15 @@ def record_escape(user, *, unit, batch, day, count, cause, suspected=False, foun
 
 
 def record_count_correction(user, *, unit, batch, day, count_delta, reason, ack=False, size_mix_ack=False,
-                            token=None, withdrawal_ack=None):
+                            large_count_ack=False, token=None, withdrawal_ack=None):
     """A recount of `batch` in `unit` on `day` found `count_delta` fish more (above 0) or fewer (below 0) than the book
     (REVIEW-06-08 M3): a count adjustment of the reason count_correction, with `reason`, the person's account of the
     count (required, kept as the operation's notes). It is neither a death nor an escape: the fish leave or join the book
     at the batch's average in the unit, the monthly biomass report counts them as its "counting error" (both ways), and no
     escape notice starts. Fish found were in the unit all along, so its status does not stop them, but they are asked
     about as an arrival is (above the max biomass, a size mix: `ack`, `size_mix_ack`); a recount finds fish of a batch
-    the unit holds on that day, never of one it does not."""
+    the unit holds on that day, never of one it does not, and one that finds more than a tenth of the book is asked
+    again (`large_count_ack`), its log entry critical (`_check_count_corrections`, inside the write after its locks)."""
     access.require(user, RECORD)
     reason = reason.strip()
     if not reason:
@@ -1089,15 +1146,8 @@ def record_count_correction(user, *, unit, batch, day, count_delta, reason, ack=
     if not count_delta:
         raise ValidationError({'count': _('Give the number of fish: at least 1.')})
     entry = Entry(unit, batch, MovementKind.ADJUSTMENT, count_delta, reason=AdjustmentReason.COUNT_CORRECTION)
-    with transaction.atomic():
-        if count_delta > 0:
-            _locked_for(OperationKind.ADJUSTMENT, day, {batch.pk}, {unit.pk})
-            if not read.share_on(unit.pk, batch.pk, day).count:
-                raise ValidationError({'count': _('No fish of %(batch)s are in %(unit)s on %(date)s: a recount corrects '
-                                                  'the fish that are there.') % {
-                    'batch': batch.code, 'unit': unit.code, 'date': shown_date(day)}})
-        return _commit(user, OperationKind.ADJUSTMENT, day, [entry], notes=reason, ack=ack, size_mix_ack=size_mix_ack,
-                       token=token, withdrawal_ack=withdrawal_ack)
+    return _commit(user, OperationKind.ADJUSTMENT, day, [entry], notes=reason, ack=ack, size_mix_ack=size_mix_ack,
+                   large_count_ack=large_count_ack, token=token, withdrawal_ack=withdrawal_ack)
 
 
 def record_delivery(user, *, unit, batch, day, count, destination, destination_site_number=None,

@@ -150,7 +150,7 @@ class CountCorrectionGuardsTests(StockTestCase):
         operation = self.correct(201, large_count_ack=True)
         logged = AuditLog.objects.filter(entity_type='stock operation').latest('created_at')
         self.assertEqual((logged.entity_id, logged.severity), (str(operation.pk), AuditLog.Severity.CRITICAL))
-        self.assertIn('Count correction above 10 % of the book acknowledged', logged.changes)
+        self.assertIn('Count correction above a tenth of the book acknowledged', logged.changes)
 
     def test_a_tenth_of_the_book_or_fewer_fish_found_are_not_asked_again(self):
         operation = self.correct(200)

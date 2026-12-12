@@ -811,17 +811,22 @@ class CountCorrectionForm(Acknowledged, OperationForm):
     notes = None
     over_capacity_ack = acknowledgement()
     size_mix_ack = size_mix_acknowledgement()
+    large_count_ack = forms.BooleanField(
+        label=_('The count is right'), required=False,
+        help_text=_('More than a tenth of the book was found: tick it once the count is checked (the activity log marks '
+                    'it critical).'))
 
-    ack_fields = ('over_capacity_ack', 'size_mix_ack')
-    field_order = ['batch', 'date', 'direction', 'count', 'reason', 'over_capacity_ack', 'size_mix_ack']
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'large_count_ack')
+    field_order = ['batch', 'date', 'direction', 'count', 'reason', 'over_capacity_ack', 'size_mix_ack',
+                   'large_count_ack']
 
     def save(self, user, rows=None):
         data = self.cleaned_data
         delta = data['count'] if data['direction'] == self.MORE else -data['count']
         return services.record_count_correction(
             user, unit=self.unit, batch=data['batch'], day=data['date'], count_delta=delta, reason=data['reason'],
-            ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'])
+            ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], large_count_ack=data['large_count_ack'],
+            token=data['token'], withdrawal_ack=data['withdrawal_ack'])
 
 
 class DeliveryForm(HandlingChecked, OperationForm):

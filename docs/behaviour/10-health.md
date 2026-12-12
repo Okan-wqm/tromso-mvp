@@ -27,7 +27,8 @@ All under Operations › Health (config/navigation.py:125-129).
 | Void treatment | With a reason; its withdrawal goes with it, through the guard. | Treatments: Delete | farm/health/views.py:226-245; farm/health/services.py:341-356 |
 | Health events (`/operations/health/events/`) | Observations, vet or fish-health visits, lab results, rises in mortality: a site, some of its units or the whole site, the signs, the diagnosis and its confirmation, the examination, the closing. Edited on their form; voided with a reason. A listed disease suspected or confirmed and not yet notified raises "Notify Mattilsynet". | Health events: all four | farm/resources/health_event.py:16-45; farm/forms/health.py:156-214; farm/health/lists.py:1-8 |
 | Sea-lice counts (`/operations/health/lice/`) | The site's weekly averages per stage against the statutory limit (12 weeks), then every count; Record count; Void. | Sea-lice counts: Read, Create, Delete | farm/health/views.py:296-364; config/access.py:70-71 |
-| A unit's drawer, Health section | Its health and every unit's withdrawal line, shown to everyone who sees the units: it is food safety. | Production units: Read | farm/health/views.py:1-8, 389 |
+| A unit's drawer, Health section | Its open health events, its treatments of the last days and its latest sea-lice count, each shown to whoever may read those records (Treatments, Health events, Sea-lice counts: Read), with the dialogs they may use. | each part its own right | farm/health/views.py:389-415 |
+| A unit's drawer, Harvest and handling section | The withdrawal line of its fish, shown to everyone who sees the units: it is food safety. | Production units: Read | farm/health/views.py:1-8, 391-392 |
 
 ## 10.2 Rules and computed numbers
 
@@ -64,8 +65,8 @@ All under Operations › Health (config/navigation.py:125-129).
 - **Days**: the first day the fish may be harvested is the last day + the days + 1 (farm/health/withdrawal.py:41-42).
 - **Degree-days**: the batch's daily mean temperature from the day after the last day until the sum reaches the
   degree-days; the next day is the first free day. The batch's day is the lowest of every unit it is in, a unit never
-  treated included (the safe side). Days not reached yet are projected at the mean of the last 7 days with a
-  temperature within 30 days, shown as "about" (farm/health/withdrawal.py:37-40, 43-50, 58-61; chapter 9's
+  treated included (the safe side). Days not reached yet (today included) are projected at the mean of the batch's last 7
+  **measured** days within 30 days (an assumed day is not one), shown as "about" (farm/health/withdrawal.py:37-40, 43-50, 58-61; chapter 9's
   degree-days).
 - **An end never moves earlier without a question** (farm/health/withdrawal.py:51-55).
 - **Days and degree-days both**: the later end wins; several treatments: the latest end shows
@@ -120,7 +121,8 @@ species; the salmon's assumed water temperature 4 °C; on 09.12 TT-01 at 11.0 °
 - **TT-01 fed** its next meal from the board at 08:00: 0.3973395 ÷ 4 = 0.099334875, **0.099 kg**.
 - **A bath with Test Salmosan** in TT-01 today, answering the event: refused as medicated feed ("Test Salmosan is given
   as bath."); then asked about the fast ("Fed on the day of the handling itself …"); taken once the box carries what
-  was shown, without a prescription (4-G2); its log entry critical, with the warnings acknowledged.
+  was shown, with no prescriber, no prescription number and no vet (4-G2); its log entry critical, with the warnings
+  acknowledged.
 - **Its withdrawal**: it holds B-2026-001 in TT-01 only (the fish in TT-02 and TT-03 left before the course). 169
   degree-days from 12.12, every day ahead projected at the batch's one measured day, 09.12, at its coldest unit, TT-02's
   10.5 °C: 16 days give 168.0, the 17th 178.5, reached on 28.12, so **until about 28.12.2026 (harvest from about
@@ -135,7 +137,7 @@ species; the salmon's assumed water temperature 4 °C; on 09.12 TT-01 at 11.0 °
 - **The antibacterial's withdrawal shortened to 8 days** (chapter 4's promise): the course would end 12.12 + 8 + 1 =
   **21.12** instead of 23.12, so the rows are refused until the box carries what was shown; saved, the change is logged
   as critical.
-- **A sea-lice count** in TT-01: 20 fish, 3 adult females, 5 mobile, 8 attached; a second count of the same day refused
+- **A sea-lice count** in TT-01 (standing in: TT-01 is fresh water, 10-G5): 20 fish, 3 adult females, 5 mobile, 8 attached; a second count of the same day refused
   ("TT-01 already has a count on 12.12.2026: void it first to correct it."). North's week 50: **0.15** adult females,
   **0.25** mobile, **0.4** attached per fish.
 - **Rights**: the operator's role reaches neither Treatments nor the counts (403).
@@ -146,9 +148,10 @@ species; the salmon's assumed water temperature 4 °C; on 09.12 TT-01 at 11.0 °
   most at the cap, 10.5: 31.5, the 137.5 left reached on 28.12, **harvest from about 29.12** instead of 30.12. Fish
   held today would go sooner, so the species' form asks first; taken once its box carries what was shown.
 - **Both looks and three languages**: the Treatments list's "until about 28.12.2026 (harvest from about 29.12.2026)"
-  and the meal board's six-day-old temperature, in English, Norwegian and Turkish, classic and new look.
-- **Not walked**: a change of a last day and a void of a treatment (and the guard on them), a measured day after a
-  gap, a hold that follows fish
+  and the meal board's six-day-old temperature, in English, Norwegian and Turkish, classic and new look; Health events
+  and Sea-lice counts drawn with TT-01 on them, with their menu words.
+- **Not walked**: the drawer's Health and Harvest and handling sections, a change of a last day and a void of a
+  treatment (and the guard on them), a measured day after a gap, a hold that follows fish
   moved (rule 1 B, C), the unknown end of a species without a row, the 180-day give-up and the unresolved courses, a
   listed disease and its notice, a vaccination, a second person's approval, the harvest's withdrawal warning (chapter
   11), the lice limit's spring weeks and the minimum sample, a health event's void, a lice count's void.
@@ -157,7 +160,7 @@ species; the salmon's assumed water temperature 4 °C; on 09.12 TT-01 at 11.0 °
 
 The owner decided on 2026-12-06 that medicine stock and lots are in the MVP (5-G1). Today the store keeps feed only: an
 item links to a feed and nothing else, and the rule that a medicine's lot needs its number and expiry is written but
-cannot be reached (docs/behaviour/05-storage-inventory.md, 5-G1; inventory/models.py:149-191). A treatment's "amount
+cannot be reached (docs/behaviour/05-storage-inventory.md, 5-G1; inventory/services.py:45-47; inventory/models.py:194-197). A treatment's "amount
 used" is a number on the treatment, drawn from no stock (farm/forms/health.py:252). When it is built, chapter 5's
 store and this chapter's treatment meet: a treatment would draw its amount from a lot, and a lot's expiry would be
 checked at the treatment.
@@ -178,9 +181,10 @@ checked at the treatment.
 |---|---|---|---|
 | 10-G1 | high (owner-decided, to be built) | **No medicine stock** (5-G1): a treatment's amount is drawn from nothing, a lot's expiry is never checked at a treatment, and a medicine given cannot be traced to its lot. | inventory/models.py:149-191; farm/forms/health.py:252 |
 | 10-G2 | low-medium (chapter 4's 4-G2, walked) | **A prescription-only medicine is recorded without a prescription**: the walk's bath with Test Salmosan (prescription only) is taken with no "Prescribed by" and no prescription number, though the form's help says the number is for such a medicine. | farm/forms/health.py:254; farm/health/services.py:228-285 |
-| 10-G3 | low-medium (chapter 8's 8-G3, walked) | **A medicated feeding with no in-feed treatment only warns after it is saved.** The fish are then held with an end unknown, which warns at a harvest and holds them for 180 days (the platform setting); from the next day they are not held, with no warning, and the course is listed as unresolved. Owner question: ask for the treatment in the feeding's own dialog, before it is saved? | farm/feeding/views.py:392-395; farm/health/withdrawal.py:62-76 |
+| 10-G3 | **medium** (chapter 8's 8-G3, walked; beside 4-G6, review 09-10, M2) | **A medicated feeding with no in-feed treatment only warns after it is saved, and its hold lapses silently.** The fish are held with an end unknown, which warns at a harvest and holds them for 180 days (the platform setting); from the next day they are not held, with no warning, and the course is listed as unresolved: the same lapse as 4-G6's rule 8. At 3-4 °C, 180 days are 540-720 degree-days, and whether that covers the medicine is unknown, since **a medicated feed names no medicine**: any live in-feed treatment of the unit covering the day gives the hold its end, whatever its medicine (the guard asks once, as the walk's 10.6 shows; nothing compares the treatment's medicine with the feed). Owner questions: ask for the treatment in the feeding's own dialog; a medicated feed names its medicine, and only a treatment with that medicine covers it; one decision with 4-G6 on the lapse. | farm/feeding/views.py:392-395; farm/health/withdrawal.py:62-76, 717-720; farm/models/feed.py |
 | 10-G4 | info (a vet's question, named in the code) | **The degree-days of a withdrawal are the exposed batch's, at its coldest unit, a unit never treated included.** The walk's bath in TT-01 counts at TT-02's 10.5 °C. The safe side, kept until a vet says whether they follow the held fish alone. | farm/health/withdrawal.py:37-40 |
+| 10-G5 | low-medium (review 09-10, M3; acted out by the walk) | **A sea-lice count and a sea-lice bath are taken on salmon in fresh water, and the statutory lice week is worked out for a land site.** The count checks the unit, the date, the production fish and one count a day; the treatment checks method, medicine and reason; neither reads the unit's water type or the site's type, and the site's week works out the § 8 averages and limit for any site. The walk records lice, an azamethiphos bath and a count on TT-01, a freshwater RAS tank on the land site North: *Lepeophtheirus salmonis* is a marine parasite, and fresh water is itself a delousing method. These steps stand in until a chapter puts salmon in a sea cage (chapter 11). Refuse, or ask, a lice count and a sea-lice treatment in fresh water (brackish: the vet's call), and work the statutory week out for sea sites only. Which reports read the week is chapter 12's. | farm/health/services.py:102-121, 195-205, 360-383; farm/health/read.py:67-118 |
 
 ## Bugs (sure of)
 
-None found in this chapter's code.
+None in the product's behaviour.

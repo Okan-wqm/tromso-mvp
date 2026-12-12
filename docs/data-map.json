@@ -23993,6 +23993,7 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/story_ch06_08.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_calculator_loaded_ph.py",
         "farm/tests/test_charts_of.py",

@@ -88,14 +88,16 @@ The buttons a person cannot use are not shown, and the views refuse them too (fa
 - **Every species** the value concerns (the fish in its unit that day) judges it; the worst wins. No fish, or no limit
   for their species: "No limit" (farm/water/evaluate.py:11-13).
 - **A value older than its freshness is stale**, shown with its age, never OK (farm/water/evaluate.py:14-16). How long
-  a value counts is the farm's reference data, one row per parameter (chapter 4) (farm/water/freshness.py:1-10). A
-  worked-out value is never fresher than its oldest input (farm/water/freshness.py:9-10).
+  a value counts is the farm's reference data, one row per parameter (chapter 4) (farm/water/freshness.py:1-10). The
+  worked-out NH₃-N and NH₄-N are never fresher than their oldest input; the oxygen worked out in its other unit keeps its
+  own row's hours (9-G5) (farm/water/freshness.py:9-10; farm/water/read.py:993-1002).
 - **A unit that holds fish with no fresh oxygen is critical** (owner decision of 2026-11-23): "Dissolved oxygen (mg/L
   O₂): no recent data", with the age when it had one. Counted in the point's status, on every page and in the alarms. A
   unit without fish stays "no recent data", never red (farm/water/read.py:1036-1047, 2832-2847;
   farm/water/messages.py:526-534).
-- **Which value stands for a point and a place** (the newest fresh evidence, values of the same minute, a late result,
-  a stale value held) is one pure judge (farm/water/judge.py:1-37). Not walked beyond one value a point.
+- **Which worked-out value stands for a point and a place** (NH₃-N, NH₄-N: the newest fresh evidence, values of the
+  same minute, a late result, a stale value held) is one pure judge (farm/water/judge.py:1-37); a measured value is
+  chosen by the water's one rule (`read.choose`, owner rule A9). Not walked.
 - **Worked out on read, never stored**: the un-ionised ammonia NH₃-N (which takes limits) and NH₄-N, from the TAN, pH,
   temperature and salinity of the same sample (farm/water/parameters.py:129-150). Not walked.
 - The page counts the critical and the warning **points** (farm/water/views.py:223-227).
@@ -129,7 +131,7 @@ the salmon's oxygen limits (critical below 5, warning below 7 mg/L) and an oxyge
 - **Nothing measured** (Wednesday 09.12, 08:00 in Oslo): four points critical, the four units with fish and no fresh
   oxygen (TT-01, TT-02, TT-03, TC-01). TT-01's ration reads its profile at 55.18604 g: 10 + 4 × 5.18604 ÷ 100 =
   **10.2 °C**; TT-03's the salmon's optimum, a stand-in: 15 kg × 1.6 % = **0.240 kg**.
-- **A sample at TT-01's middle point**, from its drawer's address, the time filled in as 08:00. Refused first, nothing
+- **A sample at TT-01's middle point**, from the unit's address, the time filled in as 08:00. Refused first, nothing
   written: no value ("Enter at least one value."); 41 °C; an oxygen of 6.505; 09:00 ("The time cannot be in the
   future."); 24.10, 46 days back ("Samples can be dated at most 45 days back. …"). Then 11.0 °C and 6.50 mg/L, taken;
   the log keeps the time on the site's clock and the two values.
@@ -140,16 +142,20 @@ the salmon's oxygen limits (critical below 5, warning below 7 mg/L) and an oxyge
   **0.222 kg**.
 - **A void and its correction**: TT-03's 4.80, typed for 8.40, voided (a reason asked first), the log keeps the
   reason; 8.40 recorded again. One critical (TC-01, silent), one warning.
-- **TT-01's water history**: its Tank › Water address leads, in the classic look, to its history on Water chemistry,
-  which shows the 6.50.
+- **TT-01's water history**: its Tank › Water address redirects, in the classic look, to its history on Water
+  chemistry (asserted), which shows the 6.50.
 - **Rights**: the operator's role of chapter 7 does not reach the page (403).
 - **Two days later** (Friday 11.12): TT-01's 11.0 °C still gives the ration, **0.3973395 kg** (nothing fed since), and
-  the board says "Based on the temperature from 09.12.2026 08:00 (2 days old)".
-- **Both looks and three languages**: the meal board's stale-temperature words in English, Norwegian and Turkish, in the
-  classic look and the new one (the looks test of farm/tests/test_e2e_ch09_10.py).
+  the board says "Based on the temperature from 09.12.2026 08:00 (2 days old)". The oxygen is two days old too, past its
+  12 hours (and the worked-out %'s 24): the four units with fish are critical again, TT-01 saying "Dissolved oxygen
+  (mg/L O₂): no recent data, 2 days old".
+- **Both looks and three languages**: after chapter 10, the meal board's stale-temperature words (six days old) in
+  English, Norwegian and Turkish, in the classic look and the new one, and Water chemistry drawn with TT-01 on it (the
+  looks test of farm/tests/test_e2e_ch09_10.py).
 - **Not walked**: a pH on another scale, a phosphate as PO₄, a salinity asked with an oxygen, NH₃-N and its limits, the
-  history page's filters and "alerts only", the drawer's Water section, Tank › Water in the new look and the charts, a form sent twice, a void past the
-  window, a point made inactive, the sensors, the alarms, the calculator.
+  history page's filters and "alerts only", the drawer's Water section, Tank › Water in the new look and the
+  charts, a form sent twice, a void past the window, a point made inactive, the withdrawal guard on a water sample (no
+  withdrawal was in force in this chapter), the sensors, the alarms, the calculator.
 
 ## 9.4 What it logs
 
@@ -169,9 +175,11 @@ System › Water exist in the new look only (farm/water/views.py:710-716; farm/w
 |---|---|---|---|
 | 9-G1 | low | **A sample's void is not the shared void of the daily records.** It repeats the reason, the window and the "already voided" refusals in its own words ("This sample is already voided.") rather than going through `farm.stock.services.voided`, which says it is "one rule for all". Two places to keep in step. | farm/water/services.py:382-408; farm/stock/services.py:738-762 |
 | 9-G2 | info | **The form and the service word a range refusal differently**: the form's field gives Django's own words for its bounds and precision, the service "Between -3 and 40: check the value." and "At most 2 decimals.". Only the form's are seen on the page (the walk asserts only that the field is refused). | farm/forms/water.py:113-117; farm/water/services.py:89-99 |
-| 9-G3 | low-medium (chapter 4's 4-G8, judged here) | **A freshness of up to a year is accepted for every parameter, the oxygen included**, and the oxygen's freshness also decides the critical "no recent data" of a unit with fish (owner decision of 2026-11-23). A slip (2400 for 24 hours) keeps a hundred-day-old oxygen "fresh": its unit is judged on it and is never silent. One bound for all parameters; the oxygen and the temperature could have their own ceiling. | farm/water/freshness.py:25-26; farm/water/read.py:2842-2845 |
+| 9-G3 | **medium** (chapter 4's 4-G8, judged here; review 09-10, M1) | **One edit of a freshness row turns off the critical "no fresh oxygen" for up to 30 days, unasked, logged as normal.** Any freshness from one hour to a year is accepted, the oxygen's included, and that freshness decides whether a unit with fish has a fresh oxygen (owner decision of 2026-11-23). Raised from 12 to 720 hours, or 2400 typed for 24, the last oxygen typed by hand stays "fresh" for as long as the pages and the alarms read back, 30 days (the read window: an older sample is never read, and the unit is critical again): a hall whose rounds stop shows its last oxygen as current, and no page or alarm says "no recent data". Either oxygen row is enough (9-G5). A probe keeps its channel's own freshness, so this reaches manual samples only. The edit is a plain change: nothing asks, and the log entry is normal, though the shared edit's own rule says an edit that turns off something protecting fish says critical. Owner question: a ceiling for the oxygen and the temperature (e.g. 48 h), or a raise above the seeded value that asks first and logs critical. | farm/water/freshness.py:25-26, 81-84; farm/models/water.py:302-305; farm/resources/water_freshness.py:9-34; core/crud.py:651-655; farm/water/read.py:98, 2303-2308, 2842-2845 |
 | 9-G4 | info | **The water chapter of the plan is wider than this one**: sensors, alarms and the monitoring cards still need a chapter (9b), and the calculator its own walk. | BEHAVIOUR-CATALOGUE.md |
+| 9-G5 | low-medium (review 09-10, M4) | **The oxygen worked out in its other unit keeps its own row's freshness.** A sample with mg/L only gets its % worked out on read, and the % is fresh for the % row's hours, not the mg/L's: the farm's 12 hours for mg/L (chapter 4) act as the %'s 24, since one fresh unit is enough against the silence, and the % is judged through the mg/L limits. In the walk, TT-01's 6.50 at 08:00 goes stale at 20:00, its % not until 08:00 next morning. The default seeds (24 h both) hide it. One freshness for the oxygen's two units, or the other unit's value taking its inputs' freshness. | farm/water/read.py:993-1002, 2035-2058, 2842-2845; farm/migrations/0037_water_freshness.py |
 
 ## Bugs (sure of)
 
-None found in this chapter's code.
+None in the product's behaviour. A stale docstring: farm/feeding/temperature.py:13 says the temperature's freshness is
+24 hours in farm/water/parameters.py; it is reference data (WaterFreshness), as parameters.py itself says (10-11).

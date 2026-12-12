@@ -55,8 +55,8 @@ class LeftTodayCase(PlanTestCase):
 
     def card(self, day):
         lines = feeding_read.meal_lines(day, {}, self.today)
-        return [render_to_string(template, {'card': SimpleNamespace(day=day, lines=lines, feeding=None),
-                                            'view': SimpleNamespace(opts={})})
+        card = SimpleNamespace(day=day, lines=lines, feeding=None, template=SimpleNamespace(builtin=False))
+        return [render_to_string(template, {'card': card, 'view': SimpleNamespace(opts={})})
                 for template in ('monitoring/widgets/_feeding.html', 'monitoring/widgets/next/_feeding.html')]
 
 

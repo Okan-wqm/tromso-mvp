@@ -117,8 +117,7 @@ class OnThePlansDayTests(FrozenClock, PlanTimeCase):
                 'vessel': '', 'notes': '', 'plan_item': ''}
         response = self.client.post(url, data, headers={'X-Modal': '1'})
         self.assertEqual(response.status_code, 422)
-        [warning] = response.context['form'].handling.warnings
-        self.assertEqual(warning.fasted_hours, 62.5)
+        self.assertEqual([warning.fasted_hours for warning in response.context['form'].handling.warnings], [62.5])
 
     def test_moving_the_time_of_a_plan_of_today_is_logged_critical(self):
         """A NIT of REVIEW-1 of core-fixes-5: the time of today's plan moves the fasting check of today, as its date does."""
@@ -142,11 +141,11 @@ class DaylightSavingNightCase(PlanTimeCase):
         super().setUp()
         Site.objects.filter(pk=self.bergen.pk).update(timezone='Europe/Oslo')
 
-    def check_night(self, plan_day, starts_at, first_day, local_start):
+    def check_night(self, plan_day, starts_at, first_day, local_start, plan_at='02:30'):
         item = self.plan(days_ahead=(plan_day - self.today).days, at='02:30')
         fast = fasting.fast_of(HandlingPlanItem.objects.get(pk=item.pk))
         self.assertEqual(fast.starts_at.astimezone(UTC), starts_at)
-        said = f'Fasting before the harvest of {shown(plan_day)} at 02:30: from {shown(first_day)} {local_start} (72 h).'
+        said = f'Fasting before the harvest of {shown(plan_day)} at {plan_at}: from {shown(first_day)} {local_start} (72 h).'
         self.assertEqual(fast.why(), said)
         self.assertContains(self.client.get(reverse('farm:handlingplanitem_list')), said)
         self.assertEqual(fasting.feeding_stops(self.t1, first_day).astimezone(UTC), starts_at)
@@ -169,7 +168,9 @@ class AutumnNightTests(FrozenClock, DaylightSavingNightCase):
     NOW = datetime(2026, 10, 22, 0, 10, tzinfo=UTC)
 
     def test_the_repeated_half_hour(self):
-        self.check_night(date(2026, 10, 25), datetime(2026, 10, 22, 0, 30, tzinfo=UTC), date(2026, 10, 22), '02:30')
+        # a time the clocks show twice is said with its offset, as every clock of that hour is
+        self.check_night(date(2026, 10, 25), datetime(2026, 10, 22, 0, 30, tzinfo=UTC), date(2026, 10, 22), '02:30',
+                         plan_at='02:30 (UTC+02:00)')
 
 
 class UntimedReadOncePerListTests(FrozenClock, PlanTimeCase):

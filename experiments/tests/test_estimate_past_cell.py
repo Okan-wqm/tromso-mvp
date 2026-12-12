@@ -1,6 +1,6 @@
 """A tank's density is one figure whoever looks at it, also where a trial's cell hid some of its feed (REVIEW-1 of
 core-fixes-5, H1, its second scenario). Batch E is stocked into T-05 twenty days ago and fed every day; T-05 was a cell
-of trial X from 15 to 8 days ago, closed since. The feedings dated inside the cell are X's: hidden from whoever is not
+of trial X from 15 to 8 days ago, over since (the trial still runs). The feedings dated inside the cell are X's: hidden from whoever is not
 in X's team. Today T-05 is open again, and E with it.
 
 The estimate density and capacity read is computed as the system (farm.feeding.read.with_estimates; the coordinator's
@@ -51,8 +51,8 @@ class PastCellTests(TestCase):
         GroupLevel.objects.create(experiment=experiment, group=group, factor=factor, level=level)
         replicate = Replicate.objects.create(group=group, number=1)
         ReplicateUnit.objects.create(replicate=replicate, unit=cls.tank, from_on=began, until_on=ended)
-        Experiment.objects.filter(pk=experiment.pk).update(status='closed', allocation_method='manual',
-                                                           allocation_note='by hand')
+        Experiment.objects.filter(pk=experiment.pk).update(status='running', allocation_method='manual',
+                                                           allocation_note='by hand')     # its cell is over all the same
         Member.objects.create(experiment=experiment, user=cls.lead, role='lead')
         with withdrawal_gate.opened('test fixture: feedings written straight in the database'):
             for days_ago in range(19, 0, -1):

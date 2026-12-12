@@ -21,7 +21,7 @@ from django.urls import reverse
 from .. import withdrawal_gate
 from ..feeding import read as feeding_read, services as feeding_services
 from ..handling import check
-from ..models import Feed, FeedingProtocol, FeedingRecord, ProtocolAssignment, ProtocolBand, ProtocolRate
+from ..models import Feed, FeedingProtocol, FeedingRecord, ProtocolAssignment, ProtocolBand, ProtocolRate, Tank
 from ..stock import services as stock_services
 from .helpers import correction_window, make_species, role, stock_fish
 from .test_feeding import FEEDING_KEEPER
@@ -224,7 +224,7 @@ class CostCase(TestCase):
             'feeding write': measure(lambda: feeding_services.record_feeding(
                 self.user, unit=first, day=self.today, feed=self.feed, amount_kg=D('0.5'), meals=1)),
         }
-        print(f'\nM1 cost, {len(self.units)} units, {self.DAYS_BACK} days of feedings '
+        print(f'\nM1 cost, {Tank.objects.count()} units, {self.DAYS_BACK} days of feedings '
               f'({FeedingRecord.objects.count()} records): '
               + '; '.join(f'{what} {statements} statements, {seconds:.2f} s'
                           for what, (statements, seconds) in found.items()))
@@ -245,7 +245,9 @@ class ConstancyTests(CostCase):
     UNITS, DAYS_BACK = 6, 60
 
     def test_the_statements_do_not_grow_with_the_units(self):
-        """6 units against 24 with the same history: the same statements."""
+        """6 units against 24 with the same history: the same statements (measured once first, so what a first
+        request reads once, the rights and the settings, is read before either is counted)."""
+        self.costs()
         six = {what: statements for what, (statements, _seconds) in self.costs().items()}
         add_units(type(self), 18, self.DAYS_BACK)
         twenty_four = {what: statements for what, (statements, _seconds) in self.costs().items()}

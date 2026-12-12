@@ -94,6 +94,11 @@ def corrected_up(test, ack=False):
                                             reason='Recounted at the grading', ack=ack)
 
 
+def corrected_up_ticked(test, ack=False):
+    """Fish found, the box ticked (T-01 is over its capacity already): its void takes them out again."""
+    return corrected_up(test, ack=True)
+
+
 def corrected_down(test, ack=False):
     return services.record_count_correction(test.user, unit=test.t1, batch=test.batch, day=test.day(DAY),
                                             count_delta=-10, reason='Recounted at the grading')
@@ -113,7 +118,7 @@ KINDS = {
     (OperationKind.DELIVERY, None): [(delivered, False, delivered, True)],
     (OperationKind.ADJUSTMENT, AdjustmentReason.ESCAPE): [(escaped, False, escaped, True)],
     # a recount that finds more fish brings them in, and its void takes them out; one that finds fewer, the other way
-    (OperationKind.ADJUSTMENT, AdjustmentReason.COUNT_CORRECTION): [(corrected_up, True, corrected_up, False),
+    (OperationKind.ADJUSTMENT, AdjustmentReason.COUNT_CORRECTION): [(corrected_up, True, corrected_up_ticked, False),
                                                                     (corrected_down, False, corrected_down, True)],
     (OperationKind.ADJUSTMENT, AdjustmentReason.UNACCOUNTED_LOSS): None,
     (OperationKind.ADJUSTMENT, AdjustmentReason.OTHER): None,

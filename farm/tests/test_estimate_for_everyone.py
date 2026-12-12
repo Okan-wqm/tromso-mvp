@@ -19,6 +19,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from alarms import read as alarms_read
 from core import sealing
@@ -28,7 +29,8 @@ from monitoring.tests import chosen
 
 from ..models import Tank
 from ..stock import services as stock_services
-from .helpers import role
+from ..water import services as water_services
+from .helpers import may_record, point_of, role
 from .test_production_plan import shown
 from .test_protocols import ProtocolTestCase
 from .test_stock import STOCK_KEEPER
@@ -89,6 +91,10 @@ class TwoViewersTests(ProtocolTestCase):
                 self.assertIn('Over', str(row['cells']['density']))
 
     def test_the_card_and_the_strip_say_one_figure_to_both(self):
+        # a fresh oxygen value, so the stocked tank is not critical for its silent oxygen: its rung is the Over warning
+        may_record(self.user, 'add_watermeasurement')
+        water_services.record(self.user, point=point_of(self.t1), measured_at=timezone.now(), source='manual',
+                              values={'oxygen_mg_l': D('9')})
         for user in (self.kari, self.ola):
             with self.subTest(user=user.username), sealing.as_viewer(user):
                 units = monitoring_read.units_for(monitoring_read.Params())

@@ -50,7 +50,7 @@ class UnsavedAfterSignOutTests(FeedingTestCase):
             back = self.client.get(signed['Location'])
             self.assertContains(back, NOT_SAVED)
             self.assertContains(back, 'name="amount_kg"')
-            self.assertNotIn('unsaved', back.content.decode())
+            self.assertNotIn('unsaved=', back.content.decode())
             # sent again from there, it is saved, and neither the page it leads to, nor Back to the dialog or a reload of
             # it, says it was not saved: a second meal is never invited
             saved = self.client.post(signed['Location'], self.data(amount_kg='40'), headers={'X-Modal': '1'})

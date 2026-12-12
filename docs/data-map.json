@@ -12457,7 +12457,8 @@
             "notes": "",
             "high_rate_ack": "",
             "token": "",
-            "target": ""
+            "target": "",
+            "replaces": ""
           }
         }
       ],
@@ -12488,6 +12489,7 @@
         "farm/tests/test_protocols.py",
         "farm/tests/test_size_mix_review.py",
         "farm/tests/test_withdrawal_gate.py",
+        "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "reports/tests/test_compute.py",
         "experiments/tests/test_access.py",
@@ -24286,6 +24288,7 @@
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_lots.py",
+        "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_amend.py",
@@ -33699,6 +33702,17 @@
           "field": "legacy",
           "type": "boolean",
           "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code"
+        },
+        {
+          "name": "placed_by",
+          "field": "placed_by",
+          "type": "timestamp with time zone",
+          "null": true,
           "choices": [],
           "link": null,
           "on_form": [],

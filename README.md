@@ -3246,17 +3246,24 @@ found the true 950 read +50, and the afternoon's 50 kg stayed in the book):
   with the entry replaced. The count dialog asks its time too (now on today) and shows the book at that time, before
   what happened later that day, which it lists with the times as information, so the counter sees what lands after
   the count (the coordinator on REVIEW-2: `read.book_at` folds a count not written, `read.placed_after`); a count
-  entered again is previewed at its own place, its order of entry included.
+  entered again is previewed at its own place, its order of entry and the moment it was recorded included: entered
+  again in its place, an operation keeps the replaced one's recording moment (`placed_by`), which orders a feeding
+  and a count of one minute (R4-H1, REVIEW-4: a new one moved a feeding of the count's minute to its other side).
 - the release never rewrites history (the coordinator's call on REVIEW-3): inventory 0003 places every existing
   operation so the fold reads the ledger exactly as main did (`order_existing`: on its day, the moves, then the
-  counts, each in the order typed, a second apart from the start of its day, the order of entry the same; its time
-  not given; marked `legacy` once there), and a feeding written before farm 0063 (marked `legacy` there) is drawn
-  before its day's counts, as main drew it; nothing compares a time with a migration's moment. Held by
+  counts, each in the order typed, a second apart from the start of the day on the company's clock, every site's rows
+  in one order, the first a second after it, the order of entry the same; its time not given; marked `legacy` once
+  there), and a feeding written before farm 0063 (marked `legacy` there) is drawn before its day's counts, as main
+  drew it; nothing compares a time with a migration's moment. An old count stands after every feeding of its day,
+  whatever time a later feeding says, and nobody is asked: main read it as the day's close (R4-M2, REVIEW-4); entered
+  again in its place it keeps the mark, as it keeps its time. Held by
   `inventory.tests.test_fold.OldLedgerTests` on 3000 random ledgers with feeding, and by `check_inventory`, which
   names a row placed otherwise (`integrity.placement_changes`) and compares the readings: for old rows it lists
   nothing.
-- a feeding record voided and entered again in its place (`replaces`, once) on its day in its unit keeps its place
-  in the store's book (`placed_by`), as a store entry entered again keeps its own.
+- a feeding record voided and entered again in its place (Records, Show voided, "Enter again", both looks;
+  `replaces`, once) on its day in its unit keeps its place in the store's book (`placed_by`), as a store entry
+  entered again keeps its own; one written before farm 0063, its time the same, keeps the mark and is drawn where
+  it was, before its day's counts (R4-M1, REVIEW-4).
 A write is refused only for a shortfall it makes or deepens (`inventory.fold.made_short`), at any point in time
 after it: every departure is judged on its own balance before and after the write (H2-7, REVIEW-2: one lowest
 balance a day let an older shortfall before a count hide a new one after it; R3-L1, REVIEW-3: a stage's lowest

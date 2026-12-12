@@ -177,10 +177,11 @@ function uncut(tab: Page): Promise<string[]> {
       // (a Big card of a stocked unit is as tall as the tallest of its ROW, its rows each as high as their own cards;
       // an empty unit's Big card takes its own height: review H2, the coordinator's item 4)
       const fill = card.hasAttribute('data-fill') || card.hasAttribute('data-big');
-      // (on a grid that mixes kinds of card, the cards that flow of a row one size: review 2, N8)
-      const mixed = Boolean(card.parentElement?.querySelector(':scope > .is-fit'));
       const kind = fill ? (card.dataset.state === 'empty' ? '' : `a row of Big cards at ${Math.round(box.top)}`)
-        : card.className.includes('is-fit') ? 'fit' : mixed ? `a row of cards that flow at ${Math.round(box.top)}` : 'flow';
+        // (cards that flow: one size a row, each row as tall as its own longest card, as the design's grid draws them, on a
+        // grid that mixes kinds of card too (review 2, N8); the whole screen one size left rows of blank under the
+        // shorter cards: REVIEW-1, the coordinator's monitor-design-2)
+        : card.className.includes('is-fit') ? 'fit' : `a row of cards that flow at ${Math.round(box.top)}`;
       if (kind && !sizes.has(kind)) sizes.set(kind, new Set());
       sizes.get(kind)?.add(`${Math.round(box.width)}x${Math.round(box.height)}`);
       const code = card.querySelector('h3')?.textContent?.trim() ?? '?';
@@ -665,6 +666,231 @@ function designBig(tab: Page): Promise<string[]> {
   });
 }
 
+/** No label of a sampling point's value breaks inside a word, however narrow the card (a board's compact width: "O₂
+ *  (mg/L)" was a letter a line beside its source at 17rem): each run of the label between its spaces lies on one line
+ *  (REVIEW-3 R3-L3: a two-word label broken once inside its first word passed "no more lines than words"). [] when
+ *  every label is whole. */
+function pointLabelsWhole(tab: Page): Promise<string[]> {
+  return tab.evaluate(() => {
+    const wrong: string[] = [];
+    for (const label of Array.from(document.querySelectorAll<HTMLElement>('.monitor-card.is-next .monitor-point dt'))) {
+      if (!label.getBoundingClientRect().height) continue;
+      const walk = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+      for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+        for (const run of (node.textContent ?? '').matchAll(/[^ \t\n]+/g)) {
+          const range = document.createRange();
+          range.setStart(node, run.index ?? 0);
+          range.setEnd(node, (run.index ?? 0) + run[0].length);
+          const lines = new Set(Array.from(range.getClientRects()).filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top))).size;
+          if (lines > 1) {
+            const code = label.closest('.monitor-card')?.querySelector('h3')?.textContent?.trim() ?? '?';
+            wrong.push(`${code}: "${run[0]}" of "${(label.textContent ?? '').trim()}" broken over ${lines} lines`);
+          }
+        }
+      }
+    }
+    return wrong;
+  });
+}
+
+/** The design's parts of the cards that flow, as the design draws them (REVIEW-3, design fidelity): the Warning chip a
+ *  tint with no border, the No recent data chip the grey tint of the sunken surface (the "Next meal" box's) with no
+ *  border; the fish's three figures 15 to 20 px by their cell's width, each on one line ("100.0 %" never split, R3-L4);
+ *  the density bar's tick at 80 % of the bar; the meal's squares centred beside the meal's figure and its line; the
+ *  meal's words in two clauses, each on one line (R3-L1); "no data" of a point inset as its rows are (R3-L5). [] when
+ *  the cards are so. */
+function designParts(tab: Page): Promise<string[]> {
+  return tab.evaluate(() => {
+    const wrong: string[] = [];
+    const lines = (element: Element): number => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return new Set(Array.from(range.getClientRects()).filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top))).size;
+    };
+    const sunken = document.querySelector<HTMLElement>('.monitor-meal-box');
+    const tint = sunken ? getComputedStyle(sunken).backgroundColor : '';
+    for (const card of Array.from(document.querySelectorAll<HTMLElement>('.monitor-grid > .monitor-card.is-next'))) {
+      if (!card.getBoundingClientRect().height) continue;
+      const code = card.querySelector('h3')?.textContent?.trim() ?? '?';
+      const chip = card.querySelector<HTMLElement>(':scope > .monitor-card-head .monitor-card-state > .monitor-state');
+      if (chip && ['warning', 'blind'].includes(card.dataset.state ?? '')) {
+        const style = getComputedStyle(chip);
+        if (style.borderTopStyle !== 'none' && Number.parseFloat(style.borderTopWidth) > 0 && style.borderTopColor !== 'rgba(0, 0, 0, 0)') {
+          wrong.push(`${code}: its ${card.dataset.state} chip has a border`);
+        }
+        if (card.dataset.state === 'blind' && tint && style.backgroundColor !== tint) wrong.push(`${code}: its No recent data chip is ${style.backgroundColor}, not the grey tint ${tint}`);
+      }
+      for (const figure of Array.from(card.querySelectorAll<HTMLElement>('.monitor-figures > div > dd, .monitor-figures-more > div > dd'))) {
+        if (!figure.getBoundingClientRect().height) continue;
+        if (lines(figure) > 1) wrong.push(`${code}: "${(figure.textContent ?? '').trim()}" on ${lines(figure)} lines`);
+      }
+      for (const figure of Array.from(card.querySelectorAll<HTMLElement>('.monitor-figures > div > dd'))) {
+        // (the design's: clamp(15px, 13cqi, calc(20px * var(--k))), its cell the container, k the density)
+        const cell = figure.parentElement as HTMLElement;
+        const style = getComputedStyle(cell);
+        const room = cell.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+        const size = Number.parseFloat(getComputedStyle(figure).fontSize);
+        const k = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--k')) || 1;
+        const design = Math.min(20 * k, Math.max(15, 0.13 * room));
+        if (Math.abs(size - design) > 0.75) wrong.push(`${code}: a fish figure at ${size} px, the design's ${design.toFixed(1)} in its cell`);
+      }
+      const bar = card.querySelector<SVGElement>('.capacity-bar');
+      const tick = card.querySelector<SVGElement>('.capacity-bar .capacity-tick');
+      if (bar && !tick) wrong.push(`${code}: no 80 % tick on its density bar`);
+      if (bar && tick) {
+        const box = bar.getBoundingClientRect();
+        const mark = tick.getBoundingClientRect();
+        const at = (mark.left + mark.width / 2 - box.left) / box.width;
+        if (Math.abs(at - 0.8) > 0.02) wrong.push(`${code}: its density tick at ${Math.round(at * 100)} %`);
+        if (mark.top > box.top - 1 || mark.bottom < box.bottom + 1) wrong.push(`${code}: its density tick does not stand out of the bar`);
+      }
+      const pips = card.querySelector<HTMLElement>('.monitor-meal-box .monitor-pips');
+      const meal = card.querySelector<HTMLElement>('.monitor-meal-box > .monitor-meal');
+      const line = card.querySelector<HTMLElement>('.monitor-meal-box > .monitor-meal-line');
+      if (pips && meal && line && pips.getBoundingClientRect().height) {
+        const said = (meal.getBoundingClientRect().top + line.getBoundingClientRect().bottom) / 2;
+        const squares = pips.getBoundingClientRect();
+        const words = card.querySelector<HTMLElement>('.monitor-meal-count')?.getBoundingClientRect();
+        const block = words ? (squares.top + words.bottom) / 2 : (squares.top + squares.bottom) / 2;
+        if (Math.abs(block - said) > 4) wrong.push(`${code}: the meal's squares ${Math.round(block - said)} px off the middle of the meal`);
+        if (squares.left < meal.getBoundingClientRect().right - 1 && squares.left < line.getBoundingClientRect().right - 1) wrong.push(`${code}: the meal's squares not beside it`);
+      }
+      const count = card.querySelector<HTMLElement>('.monitor-meal-count');
+      const said = count?.firstChild;
+      if (count && said && said.nodeType === Node.TEXT_NODE && count.getBoundingClientRect().height) {
+        // (each clause, "5 meals done" and "4 planned", on one line: never "0 meals done, 4" / "planned")
+        for (const clause of (said.textContent ?? '').matchAll(/[^,]+/g)) {
+          const at = (clause.index ?? 0) + clause[0].length - clause[0].trimStart().length;
+          const range = document.createRange();
+          range.setStart(said, at);
+          range.setEnd(said, at + clause[0].trim().length);
+          if (new Set(Array.from(range.getClientRects()).filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top))).size > 1) {
+            wrong.push(`${code}: "${clause[0].trim()}" of the meal's words broken over lines`);
+          }
+        }
+      }
+      for (const point of Array.from(card.querySelectorAll<HTMLElement>('.monitor-point'))) {
+        const head = point.querySelector<HTMLElement>(':scope > p.row-sub:first-child');
+        const none = point.querySelector<HTMLElement>(':scope > p.row-sub:not(:first-child)');
+        if (!head || !none || !none.getBoundingClientRect().height) continue;
+        const range = document.createRange();
+        range.selectNodeContents(none);
+        const text = range.getBoundingClientRect().left;
+        const headText = document.createRange();
+        headText.selectNodeContents(head);
+        if (Math.abs(text - headText.getBoundingClientRect().left) > 1.5) wrong.push(`${code}: "${(none.textContent ?? '').trim()}" of a point not inset as its head (${Math.round(text - headText.getBoundingClientRect().left)} px)`);
+      }
+    }
+    return wrong;
+  });
+}
+
+/** A board of a fixed card width (compact, comfortable): its cards at least the board's width, whatever their kind and
+ *  whatever the screen's mode (monitor-design-2 REVIEW-2 R2-L4, the coordinator's decision of 2026-12-07: the
+ *  screen's mode sizes the columns of the automatic width only), as many to a row as that width fits, and the band
+ *  saying the board's own screen, Simple. [] when the grid is so. */
+function boardWidth(tab: Page, least: string): Promise<string[]> {
+  return tab.evaluate((least) => {
+    const wrong: string[] = [];
+    const grid = document.querySelector<HTMLElement>('.monitor-grid');
+    if (!grid) return ['no grid'];
+    const style = getComputedStyle(grid);
+    const min = style.getPropertyValue('--card-min').trim();
+    if (min !== least) wrong.push(`the cards at least ${min}, the board's width is ${least}`);
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const gap = parseFloat(style.columnGap) || 0;
+    const room = grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const fits = Math.max(1, Math.floor((room + gap) / (parseFloat(least) * rem + gap)));
+    const cards = Array.from(grid.querySelectorAll<HTMLElement>(':scope > .monitor-card'));
+    const columns = new Set(cards.map((card) => Math.round(card.getBoundingClientRect().left))).size;
+    if (columns !== fits) wrong.push(`${columns} cards to a row, the board's width fits ${fits}`);
+    const band = grid.querySelector<HTMLElement>(':scope > .monitor-band');
+    if (band?.dataset.mode !== 'simple') wrong.push(`the band says the screen is ${band?.dataset.mode}, the board's is simple`);
+    return wrong;
+  }, least);
+}
+
+/** The design's cards that flow (Simple, Detailed: "Suderra Console", Monitoring, the flowing cards; the owner's
+ *  decision of 2026-12-04, the monitoring cards follow the design): columns of at least the design's width, 330 px for
+ *  Simple and 380 px for Detailed (three and two to a row at 1440 px, four at 1920, one on a phone), each row as tall
+ *  as its longest card, no more (no card ends in a blank its row does not need). [] when the grid is so. */
+function designFlow(tab: Page, screen: string): Promise<string[]> {
+  return tab.evaluate((screen) => {
+    const wrong: string[] = [];
+    const cards = Array.from(document.querySelectorAll<HTMLElement>('.monitor-grid > .monitor-card.is-next'));
+    if (!cards.length) return ['no card that flows'];
+    const columns = new Set(cards.map((card) => Math.round(card.getBoundingClientRect().left))).size;
+    const expected = innerWidth < 640 ? 1 : innerWidth >= 1800 ? 4 : innerWidth >= 1100 && innerWidth < 1600 ? (screen === 'detailed' ? 2 : 3) : 0;
+    if (expected && columns !== expected) wrong.push(`${columns} cards to a row at ${innerWidth} px, the design has ${expected}`);
+    const rows = new Map<number, HTMLElement[]>();
+    for (const card of cards) {
+      const top = Math.round(card.getBoundingClientRect().top);
+      rows.set(top, [...(rows.get(top) ?? []), card]);
+    }
+    for (const [top, row] of rows) {
+      // (the blank above each card's foot, which the foot's own margin pushes to the card's bottom: the row's longest
+      // card has none to spare; REVIEW-1 M4, the card's box measured nothing)
+      const spare = row.map((card) => {
+        const foot = card.querySelector<HTMLElement>(':scope > .monitor-card-foot');
+        const parts = Array.from(card.children).filter((part) => part !== foot && (part as HTMLElement).getBoundingClientRect().height > 0) as HTMLElement[];
+        const before = parts.filter((part) => foot && part.getBoundingClientRect().bottom <= foot.getBoundingClientRect().top + 1).pop();
+        return foot && before ? foot.getBoundingClientRect().top - before.getBoundingClientRect().bottom : 0;
+      });
+      const least = Math.min(...spare);
+      if (least > 24) wrong.push(`the row at ${top} px: ${Math.round(least)} px of blank under its longest card`);
+    }
+    const meets = (a: DOMRect, b: DOMRect): boolean => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    for (const card of cards) {
+      const code = card.querySelector('h3')?.textContent?.trim() ?? '?';
+      // an empty unit says the unit in four cells, two to a line, as the design's card of an empty unit
+      if (card.dataset.state === 'empty') {
+        const cells = Array.from(card.querySelectorAll<HTMLElement>(':scope > .monitor-cells > div')).filter((cell) => cell.getBoundingClientRect().height > 0);
+        const lines = new Set(cells.map((cell) => Math.round(cell.getBoundingClientRect().top))).size;
+        if (cells.length !== 4 || lines !== 2) wrong.push(`${code}: an empty unit's ${cells.length} cells on ${lines} lines, the design's four on two`);
+      }
+      // why a batch has no ration is in the "Next meal" box; the meal's pips beside its figure, never over it
+      for (const line of Array.from(card.querySelectorAll<HTMLElement>('.monitor-feeding > p'))) wrong.push(`${code}: "${(line.textContent ?? '').trim().slice(0, 30)}" outside the meal's box`);
+      const pips = card.querySelector<HTMLElement>('.monitor-pips')?.getBoundingClientRect();
+      const box = card.querySelector<HTMLElement>('.monitor-meal-box')?.getBoundingClientRect();
+      // (the meal's words: its name and its figure, each line of them as the browser lays it out)
+      const said: DOMRect[] = [];
+      const meal = card.querySelector<HTMLElement>('.monitor-meal-next');
+      const walk = meal ? document.createTreeWalker(meal, NodeFilter.SHOW_TEXT) : null;
+      for (let node = walk?.nextNode(); node; node = walk?.nextNode()) {
+        if (!(node.textContent ?? '').trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        said.push(...Array.from(range.getClientRects()));
+      }
+      if (pips && said.some((words) => meets(pips, words))) wrong.push(`${code}: the meal's pips over its figure`);
+      if (pips && box && (pips.right > box.right + 1 || pips.top < box.top - 1)) wrong.push(`${code}: the meal's pips out of its box`);
+      // the design's order: the fish's three figures, the "Next meal" box, then the fish's further figures; the treatments
+      // after the tasks
+      const top = (selector: string): number | undefined => card.querySelector<HTMLElement>(selector)?.getBoundingClientRect().top;
+      const order = ['.monitor-figures', '.monitor-meal-box', '.monitor-figures-more'].map(top);
+      if (order.every((at) => at !== undefined) && !((order[0] ?? 0) < (order[1] ?? 0) && (order[1] ?? 0) < (order[2] ?? 0))) wrong.push(`${code}: the fish's figures, the meal and the further figures not in the design's order`);
+      const tasks = top('.w-tasks');
+      const health = top('.w-health');
+      if (tasks !== undefined && health !== undefined && health < tasks) wrong.push(`${code}: the treatments before the tasks`);
+      // each term of the meal's line kept with its figure (REVIEW-1 L2: "Remaining" ended one line, "0.6 kg" began the
+      // next); a point's state said in words beside its glyph
+      for (const pair of Array.from(card.querySelectorAll<HTMLElement>('.monitor-line-pair'))) {
+        const tops = new Set(Array.from(pair.getClientRects()).map((box) => Math.round(box.top)));
+        if (tops.size > 1) wrong.push(`${code}: "${(pair.textContent ?? '').trim()}" breaks over lines`);
+      }
+      for (const state of Array.from(card.querySelectorAll<HTMLElement>('.monitor-point-state'))) {
+        if (!(state.textContent ?? '').trim() || !state.querySelector('.monitor-shape') || state.getBoundingClientRect().width < 2) wrong.push(`${code}: a point's state without its word or glyph`);
+      }
+      // every sampling point says its values or "no data" under its name
+      for (const point of Array.from(card.querySelectorAll<HTMLElement>('.monitor-point:has(> p.row-sub:first-child)'))) {
+        const said = Boolean(point.querySelector('dt')) || point.querySelectorAll(':scope > p.row-sub').length > 1;
+        if (!said) wrong.push(`${code}: the point "${(point.querySelector('p')?.textContent ?? '').trim()}" says nothing under its name`);
+      }
+    }
+    return wrong;
+  }, screen);
+}
+
 /** Every word of a card that lies outside the card (content running out of its card: review H2, review 2 N10), or
  *  outside the frame that holds it; a word in a frame that scrolls is that frame's (it is reached by scrolling). [] when
  *  every word is inside its card. */
@@ -1006,9 +1232,11 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
     for (const language of LANGUAGES) {
       for (const screen of ['small', 'simple', 'detailed', 'big', 'operator', 'mixed']) {
         // every language: Small, Simple and Big (the Big card's tiles hold the longest words: Norwegian, Turkish)
-        if (language !== 'en' && !['small', 'simple', 'big'].includes(screen)) continue;
+        // (and Detailed, whose every parameter shows their longest names: REVIEW-3 R3-L3)
+        if (language !== 'en' && !['small', 'simple', 'detailed', 'big'].includes(screen)) continue;
         // (the board that mixes Small and Big cards at a tablet's width too: review H2)
-        for (const width of screen === 'mixed' ? [1440, 1920, 1024, 640, 390] : [1440, 1920, 390]) {
+        // (Simple and Detailed on a phone of 360 px too: a card under 20 rem, its sources under its values: R3-L3)
+        for (const width of screen === 'mixed' ? [1440, 1920, 1024, 640, 390] : ['simple', 'detailed'].includes(screen) ? [1440, 1920, 390, 360] : [1440, 1920, 390]) {
           await t.test(`${screen} ${language} at ${width} px: the cards, their links and glyphs, CSP, axe, 4.5:1`, async () => {
             mode = 'cards';
             const key = `${screen}-${language}`;
@@ -1025,6 +1253,9 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
                 .map((card) => [card.classList.contains('is-next'),
                   Boolean(card.querySelector<HTMLElement>('.monitor-card-actions > button[data-window]')?.offsetParent)]));
               assert.ok(flowing.every(([next, chart]) => next && chart), JSON.stringify(flowing));
+              if (['simple', 'detailed'].includes(screen)) assert.deepEqual(await designFlow(tab, screen), [], 'the design’s cards that flow: its columns, each row as tall as its longest card');
+              assert.deepEqual(await pointLabelsWhole(tab), [], 'no label of a value broken inside a word');
+              assert.deepEqual(await designParts(tab), [], 'the design\u2019s chips, figures, density bar, meal squares and words, and points');
             }
             if (width >= 1100) {
               // the rail keeps its width beside the top bar, whatever the strip says (its alarms sentence is long here)
@@ -1075,6 +1306,43 @@ test('Operations › Monitoring in the new look, in a browser', { skip: skipWith
     // the design's Big card in the states the world's Big screen has not (REVIEW-1 M5; monitoring/tests/test_next_pages.py
     // keeps them): a withdrawal in force and the chart's source that could not be read, and a person who may read the
     // stock but not the water; each said whole, nothing of the card cut
+    // a card flipped to Detailed on the Simple screen keeps the screen's columns, the design's by the screen's mode
+    // (REVIEW-1 M5: one flipped card made every row of the screen two cards instead of three)
+    for (const width of [1440, 1920]) {
+      await t.test(`simple-flip-en at ${width} px: a card flipped to Detailed keeps the Simple screen's columns`, async () => {
+        mode = 'cards';
+        const { tab, violations } = await open('simple-flip-en', width, 900);
+        await tab.waitForSelector('.monitor-grid[data-poll-state="live"] > .monitor-card');
+        assert.deepEqual(await uncut(tab), [], 'nothing cut that must never be');
+        assert.deepEqual(await designFlow(tab, 'simple'), [], 'the Simple screen\u2019s columns, a flipped card among them');
+        assert.deepEqual(violations, [], 'CSP violations');
+        await shot(tab, `simple-flip-en-${width}`);
+        await tab.close();
+      });
+    }
+    // a board of a fixed card width keeps it, its cards Detailed and its address asking for Detailed by hand: the
+    // screen's mode sizes the columns of the automatic width only (REVIEW-2 R2-L4)
+    for (const [key, least] of [['board-compact-en', '17rem'], ['board-comfortable-en', '28rem'], ['board-compact-nb', '17rem'],
+      ['board-compact-tr', '17rem'], ['board-auto-detailed-en', '']] as const) {
+      for (const width of [1440, 1920]) {
+        await t.test(`${key} at ${width} px: the board's card width wins over the screen's mode`, async () => {
+          mode = 'cards';
+          const { tab, violations } = await open(key, width, 900);
+          await tab.waitForSelector('.monitor-grid[data-poll-state="live"] > .monitor-card');
+          assert.deepEqual(await uncut(tab), [], 'nothing cut that must never be');
+          // (the automatic width: its Detailed cards in Simple's columns, the board's screen: REVIEW-2 R2-L4, R3-L6)
+          if (least) assert.deepEqual(await boardWidth(tab, least), [], 'the board\u2019s card width');
+          else assert.deepEqual(await designFlow(tab, 'simple'), [], 'a board of Detailed cards at the automatic width: Simple\u2019s columns');
+          assert.deepEqual(await sideways(tab), [], 'nothing scrolls sideways');
+          assert.deepEqual(await designParts(tab), [], 'the design\u2019s chips, figures, density bar, meal squares and words, and points');
+          assert.deepEqual(await pointLabelsWhole(tab), [], 'no label of a value broken inside a word, at the board\u2019s width too');
+          assert.deepEqual(violations, [], 'CSP violations');
+          await shot(tab, `${key}-${width}`);
+          await tab.close();
+        });
+      }
+    }
+
     for (const key of ['big-states-en', 'big-reader-en']) {
       for (const width of [1440, 390]) {
         await t.test(`${key} at ${width} px: the design's Big card with a withdrawal, a source that could not be read, a reader without the water`, async () => {

@@ -20,7 +20,7 @@ from core.pagesays import squash
 
 from .. import words
 from ..stock.units_next import mix_chips, placement_chips
-from ..templatetags.feeding import age, celsius, fcr, feed_kg, meal_pips, weights
+from ..templatetags.feeding import age, celsius, day_meals, fcr, feed_kg, feed_said, weights
 from ..templatetags.stock import fish, grams, kilos, measured_said, percent, tonnes
 
 DASH = '—'
@@ -54,7 +54,7 @@ def _next_meal(line):
         return L.cell(str(line['why']), chips=chips, sub=[str(line['feed_until'])] if line['feed_until'] else ())
     if share.next_meal_kg is not None:
         band = basis.band
-        sub = [band.feed.code + (f', {_pellet(band.feed)}' if band.feed.pellet_size_mm else '')] if band else []
+        sub = [feed_said(band.feed)] if band else []
         if line['feed_until']:            # the first day of a fast that starts inside it (the owner, 2026-12-06)
             sub = [*sub, str(line['feed_until'])]
         # a meal read at a stand-in temperature: a short warning beside its figure, seen on a phone too (REVIEW-5 P5-4)
@@ -69,14 +69,13 @@ def _today(line):
     share, basis = line['share'], line['share'].end
     if basis.cleaner_fish or line['why']:
         return L.cell(DASH)
-    states = meal_pips(share)
+    meals = day_meals(share)
     sub = []
     if share.remaining_kg is not None:
         sub.append(_('%(kilos)s left') % {'kilos': feed_kg(share.remaining_kg)})
         if share.over_kg > 0:
             sub.append(_('%(kilos)s over the ration') % {'kilos': feed_kg(share.over_kg)})
-    pips = L.pips(states, _('%(done)s of %(planned)s meals done') % {'done': share.meals, 'planned': share.planned_meals}) \
-        if states else None
+    pips = L.pips(meals.pips, meals.words) if meals.pips else None
     return L.cell(sub[0] if sub else None, sub=sub[1:], pips=pips)
 
 

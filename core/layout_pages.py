@@ -140,7 +140,7 @@ def _meal():
                  last_weighed=date(2026, 11, 3), as_stocked=False, outside_days=outside, estimate_outside_said=said,
                  blind_days=blind, next_meal_kg=next_kg,
                  remaining_kg=None if next_kg is None else next_kg * 4, over_kg=Decimal('0'),
-                 ration_kg=None if next_kg is None else next_kg * 4, planned_meals=4, meal_kg=next_kg, meals=0,
+                 ration_kg=None if next_kg is None else next_kg * 4, planned_meals=4, meal_kg=next_kg, meals=0, fed_meals=0,
                  end=end or basis())
 
     def line(batch, part, why='', drift=''):

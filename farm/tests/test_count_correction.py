@@ -125,3 +125,86 @@ class CountCorrectionTests(StockTestCase):
         self.correct(-60)
         self.correct(15, days_ago=1)
         self.assertEqual(integrity.problems(), [])
+
+
+class CountCorrectionGuardsTests(StockTestCase):
+    """The guards around a count correction (REVIEW-1 of core-fixes-5, L2): every refusal, the questions it is asked as an
+    arrival, what is skipped by decision (the coordinator's call of 2026-12-12), and the write path's one rule of a count
+    adjustment's records."""
+
+    def setUp(self):
+        super().setUp()
+        self.batch = self.stock(count=2000, weight='125', days_ago=10)
+
+    def correct(self, delta, unit=None, days_ago=2, **fields):
+        return services.record_count_correction(self.user, unit=unit or self.t1, batch=self.batch,
+                                                day=self.day(days_ago), count_delta=delta,
+                                                reason='Counted at vaccination', **fields)
+
+    def test_more_than_a_tenth_of_the_book_found_is_asked_again_and_logged_critical(self):
+        errors = self.refused(self.correct, 201)                  # 2,000 in the book: above 200 is asked
+        [message] = errors['large_count_ack']
+        self.assertIn('201 more fish of', message)
+        self.assertIn('more than 10 % of the 2,000 fish', message)
+        self.assertFalse(StockOperation.objects.filter(kind='adjustment').exists())
+        operation = self.correct(201, large_count_ack=True)
+        logged = AuditLog.objects.filter(entity_type='stock operation').latest('created_at')
+        self.assertEqual((logged.entity_id, logged.severity), (str(operation.pk), AuditLog.Severity.CRITICAL))
+        self.assertIn('Count correction above 10 % of the book acknowledged', logged.changes)
+
+    def test_a_tenth_of_the_book_or_fewer_fish_found_are_not_asked_again(self):
+        operation = self.correct(200)
+        self.assertEqual(AuditLog.objects.filter(entity_type='stock operation').latest('created_at').severity,
+                         AuditLog.Severity.NORMAL)
+        self.correct(-1500)                                        # fewer fish: bounded by the book itself
+        self.assertTrue(operation.pk)
+
+    def test_the_dialog_asks_with_its_box(self):
+        url = reverse('farm:stock_count', args=[self.t1.pk])
+        data = {'token': str(uuid.uuid4()), 'batch': str(self.batch.pk), 'date': self.day(1).isoformat(),
+                'direction': 'more', 'count': '300', 'reason': 'Counter at the sea transfer'}
+        refused = self.client.post(url, data, headers={'X-Modal': '1'})
+        self.assertEqual(refused.status_code, 422)
+        self.assertIn('large_count_ack', refused.context['form'].errors)
+        self.assertContains(refused, 'name="large_count_ack"', status_code=422)
+        saved = self.client.post(url, {**data, 'token': str(uuid.uuid4()), 'large_count_ack': 'on'},
+                                 headers={'X-Modal': '1'})
+        self.assertEqual(saved.status_code, 204)
+        self.assertEqual(read.stock_of([self.t1])[self.t1.pk].count, 2300)
+
+    def test_fish_found_of_a_batch_the_unit_does_not_hold_are_refused(self):
+        errors = self.refused(self.correct, 10, unit=self.t2)
+        self.assertEqual(errors, {'count': [f'No fish of {self.batch.code} are in T-02 on {services.shown_date(self.day(2))}: '
+                                            f'a recount corrects the fish that are there.']})
+
+    def test_the_units_status_and_a_closed_site_do_not_stop_fish_found_by_decision(self):
+        from ..models import Site, Tank
+        Tank.objects.filter(pk=self.t1.pk).update(status=Tank.Status.MAINTENANCE)
+        Site.objects.filter(pk=self.bergen.pk).update(status=Site.Status.CLOSED)
+        self.t1.refresh_from_db()
+        operation = self.correct(10)
+        self.assertEqual(operation.movements.get().count_delta, 10)
+
+    def test_a_void_of_fish_found_takes_them_out_again(self):
+        operation = self.correct(40)
+        services.void(self.user, operation, 'Counted twice')
+        self.assertEqual(read.stock_of([self.t1])[self.t1.pk].count, 2000)
+        self.assertStockAddsUp()
+
+    def test_fish_found_beside_a_lot_of_another_size_are_asked_the_size_question(self):
+        self.salmon.max_weight_ratio = Decimal(3)                 # 900 g beside 125 g: 7.2 times as heavy
+        self.salmon.save()
+        self.stock(count=100, weight='900', days_ago=5, size_mix_ack=True)
+        errors = self.refused(self.correct, 10)
+        self.assertIn('size_mix_ack', errors)
+        self.assertTrue(self.correct(10, size_mix_ack=True).size_mix_ack)
+
+    def test_the_write_path_takes_a_count_adjustment_only_as_an_escape_or_a_count_correction(self):
+        from ..models.stock import AdjustmentReason, MovementKind, OperationKind
+        for reasons in ([AdjustmentReason.OTHER], [AdjustmentReason.UNACCOUNTED_LOSS],
+                        [AdjustmentReason.COUNT_CORRECTION, AdjustmentReason.ESCAPE]):
+            with self.subTest(reasons=reasons), self.assertRaises(ValueError):
+                services._commit(self.user, OperationKind.ADJUSTMENT, self.day(2), [
+                    services.Entry(self.t1, self.batch, MovementKind.ADJUSTMENT, -5, reason=reason)
+                    for reason in reasons])
+        self.assertFalse(StockOperation.objects.filter(kind='adjustment').exists())

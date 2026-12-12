@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db.models import Q
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, ngettext
 
 from farm.feeding import read as feeding_read
 from farm.models import (
@@ -175,7 +175,7 @@ def _biomass(units, closing, period, warnings):
         return {}
     # The projection carries each share's last measured point, wherever the fish were measured (fish moved keep
     # the day of their last weighing or stocking), and counts its feeding days without an expected FCR. The figure is
-    # the estimate every figure of the stock reads (REVIEW-1 of core-fixes-5, L8: projection.ShareDay.held_factor, whose
+    # the estimate every figure of the stock reads (REVIEW-1 of core-fixes-5, L8: projection.ShareDay.capped_factor, whose
     # growth never goes above the day's ration at any temperature), so the report's biomass and a unit's density agree.
     unit_ids = {unit_id for unit_id, _share in shares}
     projection = feeding_read.estimated(unit_ids, [(unit_id, period.end) for unit_id in unit_ids])
@@ -187,10 +187,19 @@ def _biomass(units, closing, period, warnings):
             share.last_weighed or share.since)
         if (period.end - measured).days <= recent:
             figure = {'grams': share.grams, 'basis': {'method': BOOK, 'measured_on': measured.isoformat()}}
-        elif estimate is not None and not estimate.blind_days and estimate.held_factor() is not None:
-            figure = {'grams': share.grams * estimate.held_factor(),
-                      'basis': {'method': PROJECTED, 'measured_on': measured.isoformat(),
-                                'measured_avg_g': text(estimate.measured_g, 2)}}
+        elif estimate is not None and not estimate.blind_days and estimate.capped_factor is not None:
+            basis = {'method': PROJECTED, 'measured_on': measured.isoformat(),
+                     'measured_avg_g': text(estimate.measured_g, 2)}
+            if estimate.outside_days:
+                # feed given in water outside the feeding table counts up to its nearest column (8-G1): said in what is
+                # filed and in the warnings, not only in the docs (REVIEW-1 of core-fixes-4, L4)
+                basis['outside_days'] = estimate.outside_days
+                warnings.append(ngettext(
+                    'A batch’s projected biomass counts %(days)s feeding day in water outside the feeding table at the '
+                    'table’s nearest temperature.',
+                    'A batch’s projected biomass counts %(days)s feeding days in water outside the feeding table at the '
+                    'table’s nearest temperature.', estimate.outside_days) % {'days': estimate.outside_days})
+            figure = {'grams': share.grams * estimate.capped_factor, 'basis': basis}
         else:
             figure = {'grams': share.grams, 'basis': {'method': STALE, 'measured_on': measured.isoformat()}}
             if estimate is not None and not estimate.blind_days:

@@ -1,6 +1,6 @@
 """The monthly biomass report reads the estimate every other figure of the stock reads (REVIEW-1 of core-fixes-5, L8; the
 coordinator's call of 2026-12-12): its projected biomass is the growth model's estimate whose growth never goes above the
-day's ration at any temperature (projection.ShareDay.held_factor), the one density, capacity and the capacity question
+day's ration at any temperature (projection.ShareDay.capped_factor), the one density, capacity and the capacity question
 read, never the pages' estimate, which at a stand-in temperature credits every kilo fed. So the report's month-end
 biomass and a unit's density never disagree.
 

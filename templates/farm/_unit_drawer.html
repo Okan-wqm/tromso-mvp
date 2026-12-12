@@ -45,9 +45,9 @@
               <td class="num">{{ share.count|fish }}</td>
               <td class="num">{{ share.avg_weight_g|grams }}<span class="row-sub">{{ share|weighed_said }}</span></td>
               <td class="num">{{ share.biomass_kg|kilos }}</td>
-              <td class="num">{{ share.survival|percent:1 }}</td>
+              <td class="num">{{ share.survival|percent:1 }}{% if not share.stay_seen %}<span class="row-sub">{% trans "part of this stay is in confidential work" %}</span>{% endif %}</td>
               <td class="num">{{ share.batch_survival|percent:1 }}{% if share.batch_life and not share.batch_life.seen %}<span class="row-sub">{% trans "part of the batch is in confidential work" %}</span>{% elif share.batch_life.opening %}<span class="row-sub">{% blocktrans trimmed with date=share.batch_life.since|date:"DATE_FORMAT" %}since the takeover on {{ date }}{% endblocktrans %}</span>{% endif %}</td>
-              <td class="num">{{ share.losses|fish }}<span class="row-sub">{% blocktrans trimmed with deaths=share.deaths|fish culls=share.culls|fish %}{{ deaths }} dead · {{ culls }} culled{% endblocktrans %}</span></td>
+              <td class="num">{{ share.losses|fish }}<span class="row-sub">{% if share.stay_seen %}{% blocktrans trimmed with deaths=share.deaths|fish culls=share.culls|fish %}{{ deaths }} dead · {{ culls }} culled{% endblocktrans %}{% else %}{% trans "part of this stay is in confidential work" %}{% endif %}</span></td>
               {% if show_feeding %}<td class="num">{{ fed.fed_kg|kilos }}</td>
               {% with conversion=fed.conversion %}<td class="num"{% if not conversion.biological %} title="{{ conversion.why_no_biological }}"{% endif %}>{{ conversion.biological|fcr }}</td>{% endwith %}{% endif %}
             </tr>

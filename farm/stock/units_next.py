@@ -183,13 +183,14 @@ def fcr_cell(feeding):
 
 def survival_cell(stock):
     """The stay's survival, and under it the batch's since it was stocked for a unit of one batch (7-G2), as
-    templates/farm/production_units.html says them."""
+    templates/farm/production_units.html says them; in place of the stay's, why it is not shown (REVIEW-1 M5)."""
     if stock is None:
         return L.cell(percent(None, 1))
     only = stock.one_batch
+    hidden = [] if stock.stay_seen else [_('part of this stay is in confidential work')]
     batch = [_('batch %(percent)s') % {'percent': percent(only.batch_survival, 1)}] \
         if only is not None and only.batch_survival is not None else []
-    return L.cell(percent(stock.survival, 1), sub=batch)
+    return L.cell(percent(stock.survival, 1), sub=[*hidden, *batch])
 
 
 def fed_cell(feeding):

@@ -8,7 +8,7 @@ from django.test import SimpleTestCase
 from farm.feeding import services as feeding_services
 from farm.models import (
     Batch, Feed, FeedingProtocol, FeedingRecord, HandlingPlanItem, HandlingRule, ProtocolAssignment, ProtocolBand,
-    Supplier,
+    ProtocolRate, Supplier,
 )
 from farm.models.handling import HandlingKind
 from farm.stock import services
@@ -203,12 +203,15 @@ class BiomassTests(ReportTestCase):
         self.assertIn('A batch’s biomass is its last measured average from 2026-09-01: no weighing in the 30 days '
                       'before the month’s end, and no feeding with a feeding table was recorded since to project it '
                       'from.', warnings)
-        # Fed to a feeding table with an expected FCR of 1: 75 kg of feed is 75 kg of growth.
+        # Fed to a feeding table with an expected FCR of 1 whose ration (10 % a day) is above the 15 kg a day fed: 75 kg
+        # of feed is 75 kg of growth, in the estimate a threshold reads too (the report's, REVIEW-1 of core-fixes-5, L8).
         feed = Feed.objects.create(name='Grower', code='GR-1', feed_type='grower')
         protocol = FeedingProtocol.objects.create(name='P', species=self.salmon, expected_fcr=Decimal('1.00'),
                                                   status='active')
-        ProtocolBand.objects.create(protocol=protocol, min_weight_g=Decimal(0), max_weight_g=None, feed=feed,
-                                    meals_per_day=4, expected_fcr=Decimal('1.00'))
+        band = ProtocolBand.objects.create(protocol=protocol, min_weight_g=Decimal(0), max_weight_g=None, feed=feed,
+                                           meals_per_day=4, expected_fcr=Decimal('1.00'))
+        for column in ('4', '20'):
+            ProtocolRate.objects.create(band=band, temperature_c=Decimal(column), sfr_pct=Decimal('10.00'))
         ProtocolAssignment.objects.create(protocol=protocol, batch=batch, valid_from=day(9, 1))
         for number in range(21, 26):
             feeding_services.record_feeding(self.user, unit=self.m1, day=day(10, number), feed=feed,

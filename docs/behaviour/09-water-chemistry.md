@@ -118,7 +118,7 @@ The buttons a person cannot use are not shown, and the views refuse them too (fa
   daily mean of the 7 days before the gap (and the first day measured after it); 0 °C when the species has none
   (farm/water/degree_days.py:24-31).
 - A daily mean of 0 °C or below adds nothing; every sum says its sources (farm/water/degree_days.py:33-38). Walked
-  in chapter 10.
+  in chapter 10: past days at the assumed temperature, under the cap, and days ahead projected.
 
 ## 9.3 What the story walks (WaterHealthStory.chapter_09, numbers by hand)
 
@@ -168,7 +168,7 @@ System › Water exist in the new look only (farm/water/views.py:710-716; farm/w
 | # | Severity | Gap | Where |
 |---|---|---|---|
 | 9-G1 | low | **A sample's void is not the shared void of the daily records.** It repeats the reason, the window and the "already voided" refusals in its own words ("This sample is already voided.") rather than going through `farm.stock.services.voided`, which says it is "one rule for all". Two places to keep in step. | farm/water/services.py:382-408; farm/stock/services.py:738-762 |
-| 9-G2 | info | **The form and the service word a range refusal differently**: the form's field gives Django's "Ensure this value is less than or equal to 40.", the service "Between -3 and 40: check the value.". Only the form's is ever seen on the page. | farm/forms/water.py:113-117; farm/water/services.py:89-99 |
+| 9-G2 | info | **The form and the service word a range refusal differently**: the form's field gives Django's own words for its bounds and precision, the service "Between -3 and 40: check the value." and "At most 2 decimals.". Only the form's are seen on the page (the walk asserts only that the field is refused). | farm/forms/water.py:113-117; farm/water/services.py:89-99 |
 | 9-G3 | low-medium (chapter 4's 4-G8, judged here) | **A freshness of up to a year is accepted for every parameter, the oxygen included**, and the oxygen's freshness also decides the critical "no recent data" of a unit with fish (owner decision of 2026-11-23). A slip (2400 for 24 hours) keeps a hundred-day-old oxygen "fresh": its unit is judged on it and is never silent. One bound for all parameters; the oxygen and the temperature could have their own ceiling. | farm/water/freshness.py:25-26; farm/water/read.py:2842-2845 |
 | 9-G4 | info | **The water chapter of the plan is wider than this one**: sensors, alarms and the monitoring cards still need a chapter (9b), and the calculator its own walk. | BEHAVIOUR-CATALOGUE.md |
 

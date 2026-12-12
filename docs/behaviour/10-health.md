@@ -129,14 +129,26 @@ species; the salmon's assumed water temperature 4 °C; on 09.12 TT-01 at 11.0 °
   feed are added; TT-03 is fed 0.050 kg of it with no in-feed treatment: taken, with the warning "No in-feed treatment
   covers this day: …", and its fish held with an end unknown.
 - **The in-feed treatment that covers it** in TT-03 today: 12.12 + 10 + 1 = **harvest from 23.12.2026**, earlier than
-  "unknown", so the withdrawal guard asks first; taken once its box carries what was shown. No fast is asked.
+  "unknown", so the withdrawal guard asks first ("B-2026-001 in TT-03 is held (…): after this change its withdrawal
+  would end earlier, the fish may go to food from 23.12.2026 instead of an unknown end."); taken once its box carries
+  what was shown. No fast is asked.
+- **The antibacterial's withdrawal shortened to 8 days** (chapter 4's promise): the course would end 12.12 + 8 + 1 =
+  **21.12** instead of 23.12, so the rows are refused until the box carries what was shown; saved, the change is logged
+  as critical.
 - **A sea-lice count** in TT-01: 20 fish, 3 adult females, 5 mobile, 8 attached; a second count of the same day refused
   ("TT-01 already has a count on 12.12.2026: void it first to correct it."). North's week 50: **0.15** adult females,
   **0.25** mobile, **0.4** attached per fish.
 - **Rights**: the operator's role reaches neither Treatments nor the counts (403).
+- **Degree-days over past days** (Tuesday 15.12, nothing measured since 09.12): 12 to 14.12 count at the salmon's
+  assumed 4 °C (the cap, the coldest day measured before the gap, is 10.5): 12; the 157 left are projected at 10.5 from
+  today, reached on 29.12: the bath's end slips to **harvest from about 30.12.2026**.
+- **The salmon's assumed temperature set to 30 °C** (4-G7: any species may take 0 to 40): a past day still counts at
+  most at the cap, 10.5: 31.5, the 137.5 left reached on 28.12, **harvest from about 29.12** instead of 30.12. Fish
+  held today would go sooner, so the species' form asks first; taken once its box carries what was shown.
 - **Both looks and three languages**: the Treatments list's "until about 28.12.2026 (harvest from about 29.12.2026)"
-  and the meal board's three-day-old temperature, in English, Norwegian and Turkish, classic and new look.
-- **Not walked**: a change of a last day and a void of a treatment (and the guard on them), a hold that follows fish
+  and the meal board's six-day-old temperature, in English, Norwegian and Turkish, classic and new look.
+- **Not walked**: a change of a last day and a void of a treatment (and the guard on them), a measured day after a
+  gap, a hold that follows fish
   moved (rule 1 B, C), the unknown end of a species without a row, the 180-day give-up and the unresolved courses, a
   listed disease and its notice, a vaccination, a second person's approval, the harvest's withdrawal warning (chapter
   11), the lice limit's spring weeks and the minimum sample, a health event's void, a lice count's void.

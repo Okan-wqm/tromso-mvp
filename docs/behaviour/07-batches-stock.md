@@ -10,7 +10,7 @@ The end-to-end walk of this chapter is `FeedingStory.chapter_07` in `farm/tests/
 Out of scope here:
 - harvest, delivery and escape are only touched where the book needs them (chapter 11 holds the harvest);
 - the feeding a batch gets is chapter 8;
-- the handling check's withdrawal half is chapter 10.
+- the handling check's withdrawal half is the harvest's, chapter 11 (the withdrawal itself is chapter 10).
 
 ## 7.1 Pages and actions
 

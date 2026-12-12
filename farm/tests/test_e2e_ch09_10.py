@@ -28,17 +28,17 @@ class WaterHealthStoryTests(StartedClock, TestCase):
 
     def test_both_looks_and_three_languages(self):
         """After chapter 10, in the classic look and the new one, in English, Norwegian and Turkish: the meal board's
-        ration read at TT-01's temperature of three days before, and the Treatments list's withdrawal of the bath, each
+        ration read at TT-01's temperature of six days before, and the Treatments list's withdrawal of the bath, each
         said in its language, with the menu's words for the water and the treatments."""
         story = WaterHealthStory(self).through(10)
         admin = story.facts['admin']
         board, treatments = reverse('farm:meal_board'), reverse('farm:treatments')
         for language, stale, held, words in (
-                ('en', 'Based on the temperature from 09.12.2026 08:00 (3 days old)',
+                ('en', 'Based on the temperature from 09.12.2026 08:00 (6 days old)',
                  'until about 28.12.2026 (harvest from about 29.12.2026)', ('Water chemistry', 'Treatments')),
-                ('nb', 'Basert på temperaturen fra 09.12.2026 08:00 (3 dager gammel)',
+                ('nb', 'Basert på temperaturen fra 09.12.2026 08:00 (6 dager gammel)',
                  'til og med omtrent 28.12.2026 (høsting fra omtrent 29.12.2026)', ('Vannkjemi', 'Behandlinger')),
-                ('tr', '09.12.2026 08:00 tarihli sıcaklığa göre (3 günlük)',
+                ('tr', '09.12.2026 08:00 tarihli sıcaklığa göre (6 günlük)',
                  'yaklaşık 28.12.2026 tarihine kadar (hasat yaklaşık 29.12.2026 tarihinden itibaren)',
                  ('Su kimyası', 'Tedaviler'))):
             with self.subTest(language=language):

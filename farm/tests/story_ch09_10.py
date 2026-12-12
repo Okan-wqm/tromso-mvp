@@ -157,8 +157,8 @@ class WaterHealthStory(FeedingStory):
         t, f = self.test, self.facts
         admin, deputy, tank, tt03, salmosan = f['admin'], f['deputy'], f['tank'], f['tt03'], f['salmosan']
         from core.models import AuditLog
-        from core.tests_e2e_story import DEPUTY, OWNER_PASSWORD, flashed
-        from farm.models import Feed, FeedingRecord, HealthEvent, LiceCount, Medicine, Treatment
+        from core.tests_e2e_story import DEPUTY, OWNER_PASSWORD, flashed, form_on
+        from farm.models import Feed, FeedingRecord, HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Treatment
         from farm.templatetags.health import held_until
         from farm.tests.helpers import rows_data
         from farm.tests.test_feeds import feed_data
@@ -177,11 +177,10 @@ class WaterHealthStory(FeedingStory):
         observed = HealthEvent.objects.get()
         t.assertEqual((list(observed.units.all()), observed.signs), ([tank], ['reduced_appetite']))
         edit = reverse('farm:healthevent_edit', args=[observed.pk])
-        # the form as opened at version 1, posted as its fields are (the event's data and its version)
-        opened = {**event, 'date': '2026-12-11', 'version': str(observed.version)}
+        opened = form_on(admin.get(edit), 'findings')
         # the deputy's session ended two weeks after its last save (7-G9): he signs in again first
         self.sign_in(DEPUTY, OWNER_PASSWORD, browser=deputy)
-        _saved(t, deputy.post(edit, {**opened, 'recommendations': 'Test: count them'}))
+        _saved(t, deputy.post(edit, {**form_on(deputy.get(edit), 'findings'), 'recommendations': 'Test: count them'}))
         observed.refresh_from_db()
         t.assertEqual((observed.recommendations, observed.version), ('Test: count them', 2))
         stale = admin.post(edit, {**opened, 'outcome': 'Test: none'}, follow=True)
@@ -260,7 +259,10 @@ class WaterHealthStory(FeedingStory):
         asked = admin.post(record, in_feed)
         t.assertEqual(asked.status_code, 422)
         change = asked.context['form'].withdrawal_change
-        t.assertIsNotNone(change)
+        (said,) = change.messages()
+        t.assertTrue(said.startswith('B-2026-001 in TT-03 is held (') and said.endswith(
+            'after this change its withdrawal would end earlier, the fish may go to food from 23.12.2026 instead of an '
+            'unknown end.'), said)
         _saved(t, admin.post(record, {**in_feed, 'withdrawal_ack': change.fingerprint}))
         course = Treatment.objects.get(medicine=florfenicol)
         listed = admin.get(reverse('farm:treatments'))
@@ -268,6 +270,24 @@ class WaterHealthStory(FeedingStory):
         t.assertEqual((part.batch, part.held, part.where), (f['batch'], True, ('TT-03',)))
         t.assertEqual((part.withdrawal.until, held_until(part.withdrawal)),
                       (date(2026, 12, 23), 'until 22.12.2026 (harvest from 23.12.2026)'))
+
+        # 10.6b The antibacterial's withdrawal shortened to 8 days (a change of a medicine already given, chapter 4): the
+        # course in TT-03 would end on 12.12 + 8 + 1 = 21.12 instead of 23.12, fish held today freed sooner, so the rows
+        # are refused until the box carries what was shown; saved, the change is logged as critical.
+        rows = reverse('farm:medicine_withdrawals', args=[florfenicol.pk])
+        row = {'id': str(MedicineWithdrawal.objects.get(medicine=florfenicol).pk), 'species': '', 'degree_days': '',
+               'days': '8', 'safety_margin_pct': '', 'note': ''}
+        asked = admin.post(rows, rows_data('withdrawals', [row], initial=1, record=florfenicol))
+        t.assertEqual(asked.status_code, 422)
+        (said,) = asked.context['withdrawal_change'].messages()
+        t.assertTrue(said.endswith('the fish may go to food from 21.12.2026 instead of 23.12.2026.'), said)
+        _saved(t, admin.post(rows, {**rows_data('withdrawals', [row], initial=1, record=florfenicol),
+                                    'withdrawal_ack': asked.context['withdrawal_change'].fingerprint}))
+        t.assertEqual(self.entries('medicine', AuditLog.Action.UPDATE, entity_id=str(florfenicol.pk)).last().severity,
+                      'critical')
+        listed = admin.get(reverse('farm:treatments'))
+        (part,) = next(row for row in listed.context['rows'] if row['treatment'] == course)['batches']
+        t.assertEqual(held_until(part.withdrawal), 'until 20.12.2026 (harvest from 21.12.2026)')
 
         # 10.7 A sea-lice count in TT-01: 20 fish, 3 adult females, 5 mobile, 8 attached. A second count of the same unit
         # and day is refused: a correction is a void and a new count.
@@ -287,5 +307,29 @@ class WaterHealthStory(FeedingStory):
         # 10.8 Rights: the operator's role reaches neither the treatments nor the counts.
         for name in ('farm:treatments', 'farm:lice_counts'):
             t.assertEqual(f['operator_browser'].get(reverse(name)).status_code, 403)
+
+        # 10.9 Tuesday 15.12: nothing measured since 09.12. The bath's degree-days now count three past days, 12 to 14.12,
+        # at the salmon's assumed water temperature, 4 °C (capped by the coldest day measured before the gap, 10.5 °C: 4
+        # stays): 12. The 157 left are projected at 10.5 °C from today: 14 days give 147, the 15th 157.5, reached on
+        # 29.12, so the end slips a day: harvest from about 30.12.2026.
+        self.travel(datetime(2026, 12, 15, 7, 0, tzinfo=UTC))
+
+        def bath_end():
+            listed = admin.get(reverse('farm:treatments'))
+            (part,) = next(row for row in listed.context['rows'] if row['treatment'] == treatment)['batches']
+            return held_until(part.withdrawal)
+
+        t.assertEqual(bath_end(), 'until about 29.12.2026 (harvest from about 30.12.2026)')
+        # 10.10 The salmon's assumed temperature set to 30 °C: taken for any species from 0 to 40 (4-G7), but a past day
+        # counts at most at the cap, 10.5 °C: 3 × 10.5 = 31.5, 137.5 left, 14 days at 10.5 (147), reached on 28.12, harvest
+        # from about 29.12 instead of 30.12. Fish held today would go sooner, so the species' form asks first.
+        salmon_edit = reverse('farm:species_edit', args=[f['salmon'].pk])
+        species = {**form_on(admin.get(salmon_edit), 'scientific_name'), 'withdrawal_temperature_c': '30'}
+        asked = admin.post(salmon_edit, species)
+        t.assertEqual(asked.status_code, 422)
+        (said,) = asked.context['withdrawal_change'].messages()
+        t.assertTrue(said.endswith('the fish may go to food from 29.12.2026 instead of 30.12.2026.'), said)
+        _saved(t, admin.post(salmon_edit, {**species, 'withdrawal_ack': asked.context['withdrawal_change'].fingerprint}))
+        t.assertEqual(bath_end(), 'until about 28.12.2026 (harvest from about 29.12.2026)')
 
         f.update(event=observed, bath=treatment, florfenicol=florfenicol, medicated=medicated)

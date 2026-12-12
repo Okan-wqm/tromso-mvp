@@ -123,6 +123,18 @@ class OneDayTests(SimpleTestCase):
     def test_no_cell_code_makes_its_own_today(self):
         self.assertEqual(own_days(), [])
 
+    def test_only_the_seal_names_now_in_the_cells_modules(self):
+        # R3-L2 residual of REVIEW-4: whatever form a day is made in (now held in a variable, a DateField against Now(),
+        # date_trunc of now() in SQL, utcnow), it starts from a clock named in the code: only core/sealing.py names one
+        # in the cells' modules; every other is listed in CLOCK_OWNERS with why it is no cell's day
+        self.assertEqual(clocks_named(), [])
+        for code in ("moment = timezone.now()\nday_on(moment, zone)", "Q(until_on__lt=Now())",
+                     "RawSQL(\"SELECT date_trunc('day', now())\", [])", "datetime.utcnow().date()",
+                     "timezone.localdate()"):
+            with self.subTest(code):
+                self.assertTrue(clocks_in(code))
+        self.assertEqual(clocks_in("sealing.today(site)\ntimezone.localtime(moment, zone)\n'now() in prose'\n"), [])
+
     def test_the_guard_sees_each_way_a_day_is_made(self):
         import ast
         made = {
@@ -272,3 +284,67 @@ def made_day(node, nows=None):
         if inner_name == 'astimezone':
             return 'astimezone(...).date()'
     return ''
+
+
+# Where a clock is named in the cells' modules (file, function), outside core/sealing.py, with why it makes no cell's day.
+CLOCK_OWNERS = {
+    ('experiments/models.py', 'ExperimentShare'): 'a share\'s window starts on the database\'s clock (valid_from '
+                                                  'db_default=Now()): the windows\' clock by decision (H2-9)',
+    ('experiments/sealing.py', 'live'): 'a team place\'s and a share\'s window, on the database\'s clock (H2-9)',
+    ('experiments/resources.py', 'page'): 'the sharing page says Live or Ended by the windows\' clock, the database\'s',
+    ('experiments/rawdata.py', 'filename'): 'the raw-data file\'s name: a label on the company\'s clock',
+    ('experiments/read.py', '_ration_off_diet'): 'the moment a ration\'s policy is read at (its table\'s version), no day',
+    ('experiments/services.py', '_touch'): 'the moment a record was changed (updated_at)',
+    ('experiments/services.py', 'move_span'): 'the moment the placements were changed (updated_at)',
+    ('experiments/services.py', 'release_unit'): 'the moment the placement was changed (updated_at)',
+    ('experiments/services.py', 'replace_unit'): 'the moment the placement was changed (updated_at)',
+    ('experiments/services.py', 'share'): 'the moment a share was revoked or given (revoked_at)',
+    ('experiments/services.py', 'revoke'): 'the moment a share was revoked (revoked_at)',
+}
+CLOCK_NAMES = ('now', 'Now', 'utcnow')               # and localtime() or localdate() with no moment: the code's now
+
+
+def clocks_named():
+    """['file:function: what'] of every clock named in the cells' modules but core/sealing.py (`clocks_in`), not in
+    CLOCK_OWNERS."""
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parents[2]
+    found = []
+    for relative in cell_modules():
+        if relative == 'core/sealing.py':
+            continue
+        found += [f'{relative}:{where}: {what}'
+                  for where, what in clocks_in((root / relative).read_text(encoding='utf-8'))
+                  if (relative, where.split('.')[-1]) not in CLOCK_OWNERS]
+    return sorted(set(found))
+
+
+def clocks_in(source):
+    """[(where, what)] of the clocks a module's source names: now, Now, utcnow; a localtime() or localdate() given no
+    moment; a clock in SQL (now(), statement_timestamp, clock_timestamp). Prose (a docstring, a bare string) skipped."""
+    import ast
+    found = []
+
+    def walk(node, where):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.Expr) and isinstance(child.value, ast.Constant) and isinstance(child.value.value, str):
+                continue
+            inner = where
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                inner = f'{where}.{child.name}' if where else child.name
+            what = ''
+            if isinstance(child, ast.Name) and child.id in CLOCK_NAMES:
+                what = child.id
+            elif isinstance(child, ast.Attribute) and child.attr in CLOCK_NAMES:
+                what = ast.unparse(child)
+            elif (isinstance(child, ast.Call) and not child.args and getattr(child.func, 'attr', getattr(
+                    child.func, 'id', '')) in ('localtime', 'localdate')):
+                what = ast.unparse(child)
+            elif isinstance(child, ast.Constant) and isinstance(child.value, str) and any(
+                    word in child.value.lower() for word in ('now()', 'statement_timestamp', 'clock_timestamp')):
+                what = 'a clock in SQL'
+            if what:
+                found.append((where or '<module>', what))
+            walk(child, inner)
+    walk(ast.parse(source), '')
+    return found

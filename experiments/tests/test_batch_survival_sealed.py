@@ -7,6 +7,7 @@ history and is the same for both."""
 import re
 import uuid
 from datetime import timedelta
+from decimal import Decimal
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.test import Client, TestCase
@@ -14,10 +15,9 @@ from django.urls import reverse
 
 from core import sealing
 from core.island_props import props_of
+from farm.models import StockOperation
 from farm.stock import services as stock_services
 from farm.tests.test_production_plan import MANIFEST
-
-from farm.models import StockOperation
 
 from ..models import Member, ReplicateUnit
 from . import world
@@ -135,6 +135,22 @@ class PastCellCountCorrectionTests(TestCase):
         [message] = self.refused(self.member, 1)['large_count_ack']
         self.assertIn('is more than 10 % of the 95 fish in the book', message)
         self.assertEqual(set(self.refused(self.member, 3)), {'count'})
+
+    def test_a_feeding_dated_inside_the_cell_is_refused_before_its_ten_percent_question(self):
+        """The same class in the feeding's write: its 10 % question says the biomass estimated at the start of its day
+        (farm.feeding.read.threshold_of, as the system); dated inside the cell, it is the cell's. The guard of the
+        record just written answers first."""
+        from farm.feeding import services as feeding_services
+
+        def fed(user):
+            with self.assertRaises(ValidationError) as caught:
+                feeding_services.record_feeding(user, unit=self.tank, day=self.today - timedelta(days=1),
+                                                feed=self.feed, amount_kg=Decimal('50'))
+            return caught.exception.message_dict
+
+        self.assertEqual(fed(self.writer), {NON_FIELD_ERRORS: [GUARD]})
+        [message] = fed(self.member)['high_rate_ack']
+        self.assertIn('at the start of that day', message)
 
 
 def page(test, user, route, look='', **query):

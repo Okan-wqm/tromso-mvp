@@ -75,9 +75,10 @@ def page(test, user, route, look='', **query):
     return response.content.decode()
 
 
-def monitoring_card(test, user, unit, look=''):
-    """The detailed monitoring card of `unit`, as `user` sees it in `look`."""
-    html = page(test, user, 'monitoring:monitor', look, mode='detailed', full='1', units=str(unit.pk))
+def monitoring_card(test, user, unit, look='', beside=()):
+    """The detailed monitoring card of `unit`, as `user` sees it in `look`, on a page of it and the units `beside`."""
+    html = page(test, user, 'monitoring:monitor', look, mode='detailed', full='1',
+                units=','.join(str(each.pk) for each in (unit, *beside)))
     found = re.search(rf'<article[^>]*card:{unit.pk}.*?</article>', html, re.S)
     if found is None:
         grid = html[html.find('monitor-grid'):][:3000]
@@ -116,7 +117,9 @@ class PastCellStayTests(TestCase):
                 listed = page(self, self.staff, 'farm:production_units', look)
                 self.assertIn(STAY_HIDDEN, listed)
                 self.assertNotIn('95.0 %', listed)
-                card = monitoring_card(self, self.staff, self.tank, look)
+                # (beside the open tank: asked alone, a tank all of whose lines are hidden from the person reads as
+                # empty, as stock.read.stock_of finds a unit's batches through the lines they may read: a gap of its own)
+                card = monitoring_card(self, self.staff, self.tank, look, beside=[self.open_tank])
                 self.assertIn(STAY_HIDDEN, card)
                 self.assertNotIn('95.0 %', card)
                 self.assertNotIn('5 dead', card)

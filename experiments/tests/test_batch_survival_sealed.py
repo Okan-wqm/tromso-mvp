@@ -15,7 +15,8 @@ from django.urls import reverse
 
 from core import sealing
 from core.island_props import props_of
-from farm.models import StockOperation
+from farm.models import FeedingRecord, StockMovement, StockOperation
+from farm.models.stock import AdjustmentReason
 from farm.stock import services as stock_services
 from farm.tests.test_production_plan import MANIFEST
 
@@ -114,11 +115,14 @@ class PastCellCountCorrectionTests(TestCase):
 
     def test_an_outsider_is_given_the_guards_refusal_and_nothing_of_the_day(self):
         self.assertTrue(self.writer.has_perm(stock_services.RECORD))
+        before = (StockOperation.objects.count(), StockMovement.objects.count())   # X's escape is an adjustment too
         # yesterday: 95 fish in the book, the cell's deaths among them
         self.assertEqual(self.refused(self.writer, 1), {NON_FIELD_ERRORS: [GUARD]})
         # three days ago: the batch was not in the tank yet (it came in two days ago, inside the cell)
         self.assertEqual(self.refused(self.writer, 3), {NON_FIELD_ERRORS: [GUARD]})
-        self.assertFalse(StockOperation.objects.filter(kind='adjustment').exists())
+        # refused after its lines were written: nothing of the attempt is left
+        self.assertEqual((StockOperation.objects.count(), StockMovement.objects.count()), before)
+        self.assertFalse(StockMovement.objects.filter(reason=AdjustmentReason.COUNT_CORRECTION).exists())
 
     def test_the_dialog_says_nothing_of_the_day_either(self):
         client = Client()
@@ -148,7 +152,9 @@ class PastCellCountCorrectionTests(TestCase):
                                                 feed=self.feed, amount_kg=Decimal('50'))
             return caught.exception.message_dict
 
+        records = FeedingRecord.objects.count()
         self.assertEqual(fed(self.writer), {NON_FIELD_ERRORS: [GUARD]})
+        self.assertEqual(FeedingRecord.objects.count(), records)          # refused after its save: nothing left
         [message] = fed(self.member)['high_rate_ack']
         self.assertIn('at the start of that day', message)
 

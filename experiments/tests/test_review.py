@@ -118,7 +118,8 @@ class StoreTests(ReviewCase):
         for user in (self.boss, self.lead, self.researcher, self.hr):
             with sealing.as_viewer(user):
                 books[user.username] = store._feeding([self.feed.pk])
-        self.assertEqual(sum(books['root'][self.feed.pk].values()), 4)          # the open 2.5 kg and X's 1.5 kg
+        # the open 2.5 kg and X's 1.5 kg (each feeding at its time: [(site, day, place, kg)], core-fixes-3 REVIEW-3)
+        self.assertEqual(sum(kilos for _site, _day, _at, kilos in books['root'][self.feed.pk]), 4)
         self.assertTrue(all(book == books['root'] for book in books.values()))
 
 

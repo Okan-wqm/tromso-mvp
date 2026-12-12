@@ -1,5 +1,5 @@
 {
- "measured": "The mean of CI runs 47520067726, 47530583323, 47535233056 and 47535274555 (the suite's shards) and 47663705595 (a labels run on the merge of main c2577861: its four new test modules, with the page tests' own); the behaviour story modules from stack run 48909525952",
+ "measured": "The mean of CI runs 47520067726, 47530583323, 47535233056 and 47535274555 (the suite's shards) and 47663705595 (a labels run on the merge of main c2577861: its four new test modules, with the page tests' own); the behaviour story modules from stack run 48909525952; chapters 11-12a from labels run 48943310596",
  "part_seconds": 240,
  "parts": {
   "alarms.tests.test_who_ends_a_level.MatrixTests": 2,
@@ -184,6 +184,7 @@
   "farm.tests.test_e2e_ch04_05": [60.0, 0.0, 60.0, 0.0],
   "farm.tests.test_e2e_ch06_08": [137.0, 0.0, 137.0, 0.0],
   "farm.tests.test_e2e_ch09_10": [131.2, 0.0, 131.2, 0.0],
+  "farm.tests.test_e2e_ch11_12": [133.8, 0.0, 133.8, 0.0],
   "farm.tests.test_emptied_unit": [7.7, 0.0, 5.3, 0.0],
   "farm.tests.test_equipment": [15.1, 0.0, 2.4, 0.0],
   "farm.tests.test_escape_delivery": [7.4, 0.0, 3.8, 0.0],

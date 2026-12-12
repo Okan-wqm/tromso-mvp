@@ -8,16 +8,7 @@ from decimal import Decimal
 
 from django.urls import reverse
 
-from core.tests_e2e_story import LEAVER_PASSWORD, NOW, Story, flashed, form_on, perm_ids
-
-
-def _saved(test, response):
-    """Asserts a form was saved (the redirect after it); says the form's errors when it was not. A redirect to the
-    sign-in page is no save: the session had ended, and what was sent is lost (7-G9)."""
-    form = response.context['form'] if response.context and 'form' in response.context else None
-    test.assertEqual(response.status_code, 302, form.errors if form is not None else response.content[:2000])
-    test.assertFalse(response['Location'].startswith(reverse('login')),
-                     'sent to the sign-in page: the session had ended (7-G9)')
+from core.tests_e2e_story import LEAVER_PASSWORD, NOW, Story, _saved, flashed, form_on, perm_ids
 
 
 def _site_card(response, code):
@@ -55,8 +46,7 @@ class FarmStory(Story):
         errors = refused.context['form'].errors
         t.assertEqual((errors['latitude'], errors['longitude']),
                       (['Latitude is required for a sea cage.'], ['Longitude is required for a sea cage.']))
-        t.assertEqual(admin.post(reverse('farm:site_create'), {**sea, 'latitude': '69.6', 'longitude': '18.9'})
-                      .status_code, 302)
+        _saved(t, admin.post(reverse('farm:site_create'), {**sea, 'latitude': '69.6', 'longitude': '18.9'}))
         sea_site = Site.objects.get(code='TSS')
         t.assertEqual(sea_site.timezone, 'Asia/Tokyo')
         # each card says the day the site was created on its own clock: North at 09:5x UTC, 10:5x in Oslo, on 18.11;
@@ -74,7 +64,7 @@ class FarmStory(Story):
             return admin.post(reverse('farm:productiondepartment_create'), {
                 'name': name, 'code': code, 'type': 'hatchery', 'site': site.pk, 'manager': manager, 'capacity': '',
                 'notes': ''})
-        t.assertEqual(department('Test Hall A', 'tha', north, lead.pk).status_code, 302)
+        _saved(t, department('Test Hall A', 'tha', north, lead.pk))
         department('Test Cages', 'tcg', sea_site)
         hall, cages = ProductionDepartment.objects.get(code='THA'), ProductionDepartment.objects.get(code='TCG')
         t.assertEqual(hall.manager, lead)
@@ -89,7 +79,7 @@ class FarmStory(Story):
         data = form_on(admin.get(edit_reader), 'username')
         data['groups'] = [Group.objects.get(name='Test facility editor').pk, Group.objects.get(name='Test production '
                                                                                                     'worker').pk]
-        t.assertEqual(admin.post(edit_reader, data).status_code, 302)
+        _saved(t, admin.post(edit_reader, data))
         reader_browser = self.sign_in('test.reader', LEAVER_PASSWORD)
         hall_edit = reverse('farm:productiondepartment_edit', args=[hall.pk])
         page = reader_browser.get(hall_edit)
@@ -99,7 +89,7 @@ class FarmStory(Story):
         # Change edits imply Read: 2 boxes ticked + Read on Production departments; the capacity is changed, the manager
         # forged in the POST is not taken
         saved = reader_browser.post(hall_edit, {**data, 'manager': reader.pk, 'capacity': '120'})
-        t.assertEqual(saved.status_code, 302)
+        _saved(t, saved)
         hall.refresh_from_db()
         t.assertEqual((hall.capacity, hall.manager), (Decimal('120.00'), lead))
         t.assertEqual(reader_browser.get(reverse('farm:tank_list')).status_code, 403)      # no right on the units
@@ -107,8 +97,7 @@ class FarmStory(Story):
         # 2.3 Systems. A new system starts with its loop point, logged as the person's.
         def system(**fields):
             return admin.post(reverse('farm:system_create'), system_data(**fields))
-        t.assertEqual(system(site=north, name='Test Loop 1', code='tl1', type='ras',
-                             production_department=str(hall.pk)).status_code, 302)
+        _saved(t, system(site=north, name='Test Loop 1', code='tl1', type='ras', production_department=str(hall.pk)))
         loop = System.objects.get(code='TL1')
         t.assertEqual(list(SamplingPoint.objects.filter(system=loop).values_list('kind', 'name')), [('middle', 'Loop')])
         point = SamplingPoint.objects.get(system=loop)
@@ -131,8 +120,8 @@ class FarmStory(Story):
         # A circular tank, d = 4 m: surface π·4²/4 = 12.566370614…; depth 1.5 m → volume 12.566370614 × 1.5 =
         # 18.849555921 → 18.850 m³; water depth 1.2 m → 15.079644737 → 15.080 m³; max biomass 15.080 × 50 kg/m³ =
         # 754.00 kg; freeboard 1.50 − 1.20 = 0.30 m.
-        t.assertEqual(unit(name='Test tank 1', code='tt-01', diameter='4', depth='1.5', water_depth='1.2',
-                           max_density_kg_m3='50', system=str(loop.pk)).status_code, 302)
+        _saved(t, unit(name='Test tank 1', code='tt-01', diameter='4', depth='1.5', water_depth='1.2',
+                       max_density_kg_m3='50', system=str(loop.pk)))
         tank = Tank.objects.get(code='TT-01')
         t.assertEqual((tank.volume_m3, tank.water_volume_m3, tank.max_biomass_kg, tank.freeboard),
                       (Decimal('18.850'), Decimal('15.080'), Decimal('754.00'), Decimal('0.30')))
@@ -180,7 +169,7 @@ class FarmStory(Story):
         d_edit = reverse('farm:tank_edit', args=[d_tank.pk])
         data = form_on(admin.get(d_edit), 'code')
         t.assertEqual((data['status'], data['version']), ('preparing', '1'))
-        t.assertEqual(admin.post(d_edit, {**data, 'status': 'inactive'}).status_code, 302)
+        _saved(t, admin.post(d_edit, {**data, 'status': 'inactive'}))
         d_tank.refresh_from_db()
         t.assertEqual((d_tank.status, d_tank.version), ('inactive', 2))
 
@@ -190,8 +179,8 @@ class FarmStory(Story):
             return admin.post(url, {**form_on(admin.get(url), 'name'), **values})
         side = SamplingPoint.objects.get(unit=tank, kind='side_outlet')
         drain = SamplingPoint.objects.get(unit=tank, kind='bottom_drain')
-        t.assertEqual(point_edit(side, flow_share_pct='90').status_code, 302)
-        t.assertEqual(point_edit(drain, flow_share_pct='10').status_code, 302)       # 90 + 10 = 100: taken
+        _saved(t, point_edit(side, flow_share_pct='90'))
+        _saved(t, point_edit(drain, flow_share_pct='10'))       # 90 + 10 = 100: taken
 
         def new_point(browser, **values):
             return browser.post(reverse('farm:samplingpoint_create'), {
@@ -250,8 +239,8 @@ class FarmStory(Story):
                 'employee_number': number, 'user': '', 'first_name': '', 'last_name': '', 'employment_type': 'staff',
                 'joined_on': '2026-01-01', 'left_on': '', 'department': token(hall), 'title': 'Test operator',
                 'from_day': '2026-01-01', **fields})
-        t.assertEqual(person('E-1010', first_name='Test', last_name='Operator').status_code, 302)
-        t.assertEqual(person('E-1011', user=reader.pk).status_code, 302)
+        _saved(t, person('E-1010', first_name='Test', last_name='Operator'))
+        _saved(t, person('E-1011', user=reader.pk))
         operator = Employee.objects.get(employee_number='E-1010')
         production = admin.get(reverse('hr:production_employee_list'))
         t.assertEqual(sorted(row.employee_number for row in production.context['objects']), ['E-1010', 'E-1011'])
@@ -260,7 +249,7 @@ class FarmStory(Story):
         # the lead manages Test Hall A: she plans the operator's Thursday there
         planned = lead_browser.post(reverse('hr:production_shiftassignment_create'), {
             'employee': operator.pk, 'day': '2026-11-19', 'shift': f['day_shift'].pk, 'note': 'Test note'})
-        t.assertEqual(planned.status_code, 302)
+        _saved(t, planned)
         # the reader (a worker of Test Hall A with Crew) sees, under her own week, the operator's Thursday: his name,
         # the shift's code and times, nothing more (hr.read.CrewCell); the other days are empty
         week = reader_browser.get(reverse('hr:production_shiftassignment_list'), {'week': '2026-11-16'})
@@ -300,7 +289,7 @@ class FarmStory(Story):
         made = admin.post(reverse('farm:equipment_create'), equipment_data(
             pump_type, hall, links=[(loop, True, 'main pump', 4)], specs={'flowRate': '120', 'head': '8'},
             name='Test main pump', code='tmp-1', serial_number='SN-0001'))
-        t.assertEqual(made.status_code, 302)
+        _saved(t, made)
         pump = Equipment.objects.get(code='TMP-1')
         t.assertEqual((pump.specifications['flowRate'], pump.specifications['head']), (120, 8))
         created = self.entries('equipment', AuditLog.Action.CREATE, entity_id=str(pump.pk)).get()

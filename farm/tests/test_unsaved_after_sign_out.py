@@ -3,7 +3,8 @@ anyone think it was. The session ended (8 hours without use with a dialog open, 
 an entry); the feeder sends the meal; the sign-in page follows, and after the sign-in the same dialog, empty or
 prefilled with the next meal, which looked like the one they sent: a meal not entered again shows as not given on the
 board (the next shift feeds it again), and for a medicated feed no withdrawal starts. So the sign-in page says it, and
-so does the form they come back to: "What you entered was NOT saved — enter it again."
+so does the form they come back to: "What you entered was NOT saved — enter it again." Once (REVIEW-2 L2): the mark is
+the session's, never the address's, so Back to that page or a reload after the meal was entered again says nothing.
 
 The farm: the feeding tests' 10,000 salmon in T-01; the feeder signed in through the page."""
 from datetime import timedelta
@@ -37,23 +38,40 @@ class UnsavedAfterSignOutTests(FeedingTestCase):
             self.assertEqual(sent.status_code, 302)
             where = urlsplit(sent['Location'])
             asked = parse_qs(where.query)
-            self.assertEqual((where.path, asked), (reverse('login'), {'next': [f'{self.url()}&unsaved=1'],
-                                                                      'unsaved': ['1']}))
+            # the address is the plain way back: the mark is the session's, never in an address
+            self.assertEqual((where.path, asked), (reverse('login'), {'next': [self.url()]}))
             self.assertContains(self.client.get(sent['Location']), NOT_SAVED)
-            signed = self.client.post(sent['Location'], {'username': 'ali', 'password': PASSWORD,
-                                                         'next': asked['next'][0]})
-            self.assertRedirects(signed, asked['next'][0], fetch_redirect_response=False)
+            wrong = self.client.post(sent['Location'], {'username': 'ali', 'password': 'wrong', 'next': self.url()})
+            self.assertContains(wrong, NOT_SAVED)                    # said again while the person signs in
+            signed = self.client.post(sent['Location'], {'username': 'ali', 'password': PASSWORD, 'next': self.url()})
+            self.assertRedirects(signed, self.url(), fetch_redirect_response=False)
+            # a poll from a page left open neither says it nor takes it
+            self.client.get(self.url(), headers={'X-Poll': '1'})
             back = self.client.get(signed['Location'])
             self.assertContains(back, NOT_SAVED)
             self.assertContains(back, 'name="amount_kg"')
-            # the page is the dialog without the notice: its form, and every link built from its address, never carry it
-            self.assertNotIn('unsaved=1', back.content.decode())
-            # sent again from there (the browser's address still the one the sign-in led to), it is saved, and the page
-            # it leads to never says it was not saved
+            self.assertNotIn('unsaved', back.content.decode())
+            # sent again from there, it is saved, and neither the page it leads to, nor Back to the dialog or a reload of
+            # it, says it was not saved: a second meal is never invited
             saved = self.client.post(signed['Location'], self.data(amount_kg='40'), headers={'X-Modal': '1'})
             self.assertEqual(saved.status_code, 204, saved.content[:300])
             self.assertNotContains(self.client.get(saved['X-Modal-Redirect']), NOT_SAVED)
+            for again in ('back', 'reload'):
+                with self.subTest(again=again):
+                    self.assertNotContains(self.client.get(signed['Location']), NOT_SAVED)
+            # nor does an address typed with the old mark
+            self.assertNotContains(self.client.get(f'{self.url()}&unsaved=1'), NOT_SAVED)
         self.assertEqual(list(FeedingRecord.objects.values_list('amount_kg', flat=True)), [40])
+
+    def test_a_mark_left_longer_than_half_an_hour_greets_nobody(self):
+        """On a shared PC: the feeder walked away from the sign-in page; whoever signs in an hour later is not told that
+        what they entered was not saved."""
+        with self.later(8 * 60 + 1):
+            sent = self.client.post(self.url(), self.data(amount_kg='40'), headers={'X-Modal': '1'})
+        with self.later(8 * 60 + 1 + 31):
+            self.assertNotContains(self.client.get(sent['Location']), NOT_SAVED)
+            signed = self.client.post(sent['Location'], {'username': 'ali', 'password': PASSWORD, 'next': self.url()})
+            self.assertNotContains(self.client.get(signed['Location']), NOT_SAVED)
 
     def test_a_page_asked_for_after_the_session_ended_says_nothing_of_the_kind(self):
         with self.later(8 * 60 + 1):

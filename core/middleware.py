@@ -1,5 +1,3 @@
-from urllib.parse import urlsplit, urlunsplit
-
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout
@@ -7,7 +5,6 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.middleware import LoginRequiredMiddleware
 from django.core.exceptions import PermissionDenied
 from django.db import OperationalError
-from django.http import QueryDict
 from django.urls import Resolver404, resolve
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -19,8 +16,10 @@ from . import navigation, platform
 # that was not the wall's (a page, a form sent): what any other page counts the idle time from.
 SIGNED_IN, USED, WORKED = 'session_signed_in', 'session_used', 'session_worked'
 POLL = 'X-Poll'                 # the header frontend/poll.ts sends with a poll: no use of the session
-# A form sent after its session ended (REVIEW-1 M6): the sign-in page and the page after it say it was not saved.
+# A form sent after its session ended (REVIEW-1 M6): the sign-in page and the first page after it say it was not saved.
+# A mark in the session (the moment it was made), never in an address (REVIEW-2 L2), dropped after UNSAVED_MINUTES.
 UNSAVED = 'unsaved'
+UNSAVED_MINUTES = 30
 
 
 def renew_seconds():
@@ -106,12 +105,18 @@ class SessionTimeMiddleware:
         return bool(predicate and predicate(request))
 
 
-def unsaved(address):
-    """`address` with UNSAVED in its query (the rest of it as it was)."""
-    parts = urlsplit(address)
-    query = QueryDict(parts.query, mutable=True)
-    query[UNSAVED] = '1'
-    return urlunsplit(parts._replace(query=query.urlencode(safe='/')))
+class _Said:
+    """The notice of a page after the sign-in: true once, taken from the session when the page first asks whether to say
+    it (templates/app_base.html), so only a page that says it takes it; a page or a fragment that never asks leaves it
+    for the next."""
+
+    def __init__(self, session):
+        self.session, self.said = session, None
+
+    def __bool__(self):
+        if self.said is None:
+            self.said = self.session.pop(UNSAVED, None) is not None
+        return self.said
 
 
 class SignInRequiredMiddleware(LoginRequiredMiddleware):
@@ -119,35 +124,39 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
     LoginRequiredMiddleware), and a form sent by someone no longer signed in says so on the way back (REVIEW-1 M6): the
     session ended with a form open (8 hours without use, the 14-day maximum in the middle of an entry), the form is sent,
     nothing is saved, and the sign-in page and the page it leads back to say "What you entered was NOT saved — enter it
-    again" (UNSAVED in both addresses; templates/registration/login.html, app_base.html), as the page they come back to
-    looks like the one they sent, empty or prefilled."""
+    again" (templates/registration/login.html, app_base.html), as the page they come back to looks like the one they
+    sent, empty or prefilled. The mark is the session's, set on the way to the sign-in page (a session from nobody
+    signed in keeps it through the sign-in) and taken by the first page after the sign-in that says it: Back to that
+    page, a reload, or any address typed say nothing (REVIEW-2 L2: the mark lived in the address, so after the meal was
+    entered again and saved, Back said "NOT saved" again and invited a second meal)."""
 
     # Forms that save nothing the person entered: Sign out.
     SAVES_NOTHING = frozenset({'logout'})
 
     def process_request(self, request):
-        """A page asked for with UNSAVED says the notice (`request.unsaved`: the sign-in page, and the page after it)
-        and is the page without it: its forms and links (built from its address) never carry the notice on, so a form
-        saved from it is never followed by "NOT saved"."""
+        """`request.unsaved`: whether the page says the notice. While nobody is signed in it is the mark itself (the
+        sign-in page, and again after a wrong password); once someone is, the first page asked for (GET) that asks takes
+        it (`_Said`): a form sent or a poll neither says nor takes it. A mark older than UNSAVED_MINUTES is dropped: on a
+        shared PC it would greet whoever signs in next."""
         request.unsaved = False
-        if request.method in ('GET', 'HEAD') and UNSAVED in request.GET:
-            query = request.GET.copy()
-            del query[UNSAVED]
-            request.unsaved, request.GET = True, query
-            request.META['QUERY_STRING'] = query.urlencode()
+        if request.headers.get(POLL):
+            return None
+        marked = request.session.get(UNSAVED)
+        if marked is None:
+            return None
+        if timezone.now().timestamp() - marked > UNSAVED_MINUTES * 60:
+            del request.session[UNSAVED]
+            return None
+        if not request.user.is_authenticated:
+            request.unsaved = True
+        elif request.method in ('GET', 'HEAD'):
+            request.unsaved = _Said(request.session)
         return None
 
     def handle_no_permission(self, request, view_func):
         response = super().handle_no_permission(request, view_func)
-        if request.method in ('GET', 'HEAD', 'OPTIONS') or self.saves_nothing(request):
-            return response
-        field = self.get_redirect_field_name(view_func)
-        parts = urlsplit(response['Location'])
-        query = QueryDict(parts.query, mutable=True)
-        if query.get(field):
-            query[field] = unsaved(query[field])
-        query[UNSAVED] = '1'
-        response['Location'] = urlunsplit(parts._replace(query=query.urlencode(safe='/')))
+        if request.method not in ('GET', 'HEAD', 'OPTIONS') and not self.saves_nothing(request):
+            request.session[UNSAVED] = timezone.now().timestamp()
         return response
 
     def saves_nothing(self, request):

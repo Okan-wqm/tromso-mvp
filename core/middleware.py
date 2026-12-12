@@ -125,6 +125,18 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
     # Forms that save nothing the person entered: Sign out.
     SAVES_NOTHING = frozenset({'logout'})
 
+    def process_request(self, request):
+        """A page asked for with UNSAVED says the notice (`request.unsaved`: the sign-in page, and the page after it)
+        and is the page without it: its forms and links (built from its address) never carry the notice on, so a form
+        saved from it is never followed by "NOT saved"."""
+        request.unsaved = False
+        if request.method in ('GET', 'HEAD') and UNSAVED in request.GET:
+            query = request.GET.copy()
+            del query[UNSAVED]
+            request.unsaved, request.GET = True, query
+            request.META['QUERY_STRING'] = query.urlencode()
+        return None
+
     def handle_no_permission(self, request, view_func):
         response = super().handle_no_permission(request, view_func)
         if request.method in ('GET', 'HEAD', 'OPTIONS') or self.saves_nothing(request):

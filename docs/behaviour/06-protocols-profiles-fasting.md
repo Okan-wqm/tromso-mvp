@@ -24,7 +24,7 @@ in the stock area (config/navigation.py:198).
 | Handling rules (`/handling-rules/`) | list (search: species, note); create; edit; delete; the fast typed as hours or days | Handling rules (config/access.py:26) | farm/resources/handling_rule.py; farm/forms/handling.py; farm/models/handling.py:41-100 |
 
 There is no export. The rows of an assignment are also written and ended by an experiment's start and amendments, under
-the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter 12's.
+the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter 12c's.
 
 ## 6.2 Rules
 

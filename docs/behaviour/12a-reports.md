@@ -10,7 +10,7 @@ Where the inputs come from: the sites (chapter 2), the species' official codes (
 (chapter 7), the lice counts and the health events (chapter 10), the harvest plan and the slaughter facilities (chapter
 11).
 
-**Not walked here**: filing a report and what it freezes, a correction, the exports and the print page, the questions
+**Not walked here**: filing a periodic report and what it freezes (the disease notice's filing is walked), a correction, the exports and the print page, the questions
 for the authority, the yearly duties outside the system, closing a due row with a reason, and every report's figures
 but the planned slaughter's (the monthly biomass, the smolt, the cleaner fish, the sea lice, the yearly stock, an escape,
 a welfare event).
@@ -65,14 +65,19 @@ a harvest of 100 of TT-01's fish planned for 17.12 at Test Slaughter AS (M123) a
 
 - **Nothing set up**: North and the sea site, both holding fish, are listed as not set up for reports.
 - **North set up** on its site's form: food fish (matfisk), reports from 01.11.2026. It is no longer listed as not set up;
-  no sea-lice report is owed (a land site), so chapter 10's lice week at North reaches no report.
+  no sea-lice report is due for a land site, so chapter 10's lice week at North reaches no due report (a report started
+  by hand for it is not walked).
 - **The planned-slaughter notice** of Test Slaughter AS for week 51 (14-20.12) is owed: due **15.12** (Thursday of the
   week before, 10.12; the first day of the 48 h fast before 17.12, 15.12; never before the plan was agreed, 15.12), not
   overdue yet.
 - **Started from its due row**, a draft computed from the plan: approval number M123; North, salmon (SAL), Thursday:
   5.5 kg planned, reported as **6** (half up). Not ready: the facility has no company that files for it.
-- **A listed disease**: pancreas disease suspected in TT-01 today (a vet visit). A disease notice is owed for it at once,
-  and the health events list says "Notify Mattilsynet".
+- **A listed disease**: bacterial kidney disease (a disease of salmon in fresh water too) suspected in TT-01 today (a vet
+  visit). A disease notice is owed for it at once, and the health events list says "Notify Mattilsynet".
+- **The notice filed**: started from its row; recorded as filed through Altinn with no receipt, refused ("Give the
+  receipt or reference the authority gave."); recorded as phoned in, filed ("Recorded as filed. What was filed is kept
+  as it is."), with no receipt needed. It is then no longer due, and the event no longer asks to notify Mattilsynet.
+- **Overdue**: on Wednesday 16.12 the planned-slaughter notice of week 51, due 15.12 and still a draft, is marked overdue.
 - **Rights**: the operator's role does not reach the reports (403).
 - **Both looks and three languages**: the reports page drawn with Test Slaughter AS on it, and its menu word, in
   English, Norwegian and Turkish (the looks test of farm/tests/test_e2e_ch11_12.py).
@@ -88,6 +93,7 @@ in the activity log (reports/resources.py:180-181).
 |---|---|---|---|
 | 12a-G1 | low (the story stands in) | **The planned-slaughter notice reads the plan's day as the slaughter day**: the days are the days the fish leave their units; a wellboat or the slaughterhouse's pens can shift them, and the page asks the person to check (said, not modelled). | reports/compute/slaughter.py:5-7, 145 |
 | 12a-G2 | info | **Whether Mattilsynet's planned kilos are round or gutted is unverified**; the notice reports the plan's round kilos. | reports/compute/slaughter.py:5 |
+| 12a-G3 | low (the walk acts it out) | **A harvest recorded from its plan on another day of the same week stays on the plan's day in the notice**: the walk's fish left on Tuesday 15.12, the notice says Thursday with the planned kilos. The harvest dialog says so only for another week or facility. | farm/forms/stock.py:736-753; reports/compute/slaughter.py:48-56 |
 
 ## Bugs (sure of)
 

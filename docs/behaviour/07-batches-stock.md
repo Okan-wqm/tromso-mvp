@@ -41,7 +41,7 @@ Every operation goes through `_commit` (farm/stock/services.py:1-46, 219), in on
 
 The right is asked by each writer itself (farm/stock/services.py:816-818; e.g. farm/stock/services.py:790). Every stock write and void also refuses a person who may not read the fish data of a unit it touches (a tank
 in confidential work: "A unit of this record is in confidential work whose fish data is not shared with you: …";
-sealing-hotfix; chapter 12) (farm/stock/services.py:196-209, 231, 268, 1063).
+sealing-hotfix; chapter 12c) (farm/stock/services.py:196-209, 231, 268, 1063).
 
 ### Dates
 - **Today is the site's own day**, never the server's or the browser's (farm/stock/dates.py:1-7, 20-22).

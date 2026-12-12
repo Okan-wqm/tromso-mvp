@@ -44,7 +44,7 @@ All in Operations › Feeding (config/navigation.py:110-114). Right: **Feeding r
   active feed gives a notice, not a refusal (farm/feeding/views.py:379-385).
 - **The feeder must be equipment of the Feeding category on the unit's site** (farm/models/feeding.py:20-26, 104-107).
 - **Confidential work**: a feeding or its void is refused to a person who may not read the unit's fish data (the
-  stock's guard; chapter 12) (farm/feeding/services.py:53, 99, 118; farm/stock/services.py:196-209).
+  stock's guard; chapter 12c) (farm/feeding/services.py:53, 99, 118; farm/stock/services.py:196-209).
 - **Dates** follow the farm's rule: not in the future, at most the correction window back (farm/feeding/services.py:61;
   chapter 7). **A time later today is accepted** (8-G5).
 - **Fed to:** the production fish or the cleaner fish beside them (D-1). Each feed goes only to its own fish

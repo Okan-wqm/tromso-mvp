@@ -92,9 +92,10 @@ The state chapters 0-10 leave (Tuesday 15.12): B-2026-001 in TT-01 (480 fish, bo
 28.12), TT-02 (300 at 60 g, free) and TT-03 (200, held by the antibacterial to 20.12); TT-02's transport to TT-03,
 planned for 10.12 under the salmon's 36 h rule, never recorded.
 
-- **The overdue transport**: its row says overdue and offers "Record transfer". The dialog opened from it starts on the
+- **The overdue transport**: its row says overdue and offers "Record transfer"; its fast ran to the planned day and
+  stopped there, so TT-02 has a ration again today. The dialog opened from it starts on the
   planned day, 10.12, with the leg to TT-03. Recorded today instead, all 300 fish: free fish into held ones, so the
-  withdrawal guard asks first; ticked, it goes. The plan is done, planned against actual: **300** fish, 300 × 60 g =
+  withdrawal guard asks first (a combining, with nothing freed and no harvest inside); ticked, it goes. The plan is done, planned against actual: **300** fish, 300 × 60 g =
   **18 kg** of the book; TT-03 holds 500.
 - **A slaughter facility**, Test Slaughter AS, taking salmon: approval number "m-12" refused ("1 to 6 letters or digits,
   as Mattilsynet gives it."), " m123 " taken as **M123**.
@@ -124,7 +125,7 @@ planned for 10.12 under the salmon's 36 h rule, never recorded.
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 11-G1 | low-medium | **An overdue plan stays as it is until someone acts**: nothing says, beyond its row's status, that a transport planned five days ago never happened, and its fast is over once its day passed. The walk found TT-02's plan of 10.12 overdue on 15.12 by reading the list. | farm/models/harvest.py:323-328 |
+| 11-G1 | low-medium | **An overdue plan stays as it is until someone acts**: nothing says, beyond its row's status, that a transport planned five days ago never happened, and its fast is over once its day passed (the walk: on 15.12 TT-02 has a ration again). The walk found TT-02's plan of 10.12 overdue on 15.12 by reading the list. | farm/models/harvest.py:323-328 |
 | 11-G2 | low | **Recorded from an overdue plan, the dialog starts on the planned day**, not today: a transfer done late is dated in the past unless the person changes it, and dated back it rewrites the days between (feedings split, withdrawals reached). | farm/forms/stock.py:619-622 |
 | 11-G3 | low (the story stands in) | **Nothing asks about a harvest far under a harvest weight**: with no target set, 55 g salmon are harvested with no word; with one set, the production plan's target is not read by the harvest dialog. | farm/forms/stock.py:696-762; farm/models/harvest.py:195-198 |
 

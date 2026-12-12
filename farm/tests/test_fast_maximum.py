@@ -49,7 +49,7 @@ class NoMaximumBelowTheMinimumTests(PlanTimeCase):
         self.assertEqual(edited.status_code, 200)
         self.assertIn('max_fasting_hours', edited.context['form'].errors)
         rule.refresh_from_db()
-        self.assertEqual(rule.max_fasting_hours, 72)
+        self.assertEqual(rule.max_fasting_hours, 96)              # as seeded: unchanged
 
     def test_the_database_refuses_it(self):
         with self.assertRaises(IntegrityError), transaction.atomic():

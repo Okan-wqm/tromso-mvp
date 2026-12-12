@@ -34,8 +34,9 @@ class WithheldEstimateTests(PartialShareCase):
         client = Client()
         client.force_login(self.recorder)
         page = client.get(reverse('farm:stock_input'), headers={'X-Modal': '1'}).content.decode()
-        self.assertIn(f'{self.tank.code} · {self.tank.name} — {SEALED}', page)
-        self.assertNotIn(f'{self.tank.code} · {self.tank.name} — empty', page)
+        tank = Tank.all_objects.get(pk=self.tank.pk)            # its name as the world renamed it
+        self.assertIn(f'{tank.code} · {tank.name} — {SEALED}', page)
+        self.assertNotIn(f'{tank.code} · {tank.name} — empty', page)
 
     def test_the_guard_answers_before_the_count_corrections_question(self):
         """A batch that was never in the tank and the one that is: the same refusal, the guard's, whatever the tank held

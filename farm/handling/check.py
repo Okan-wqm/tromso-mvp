@@ -393,6 +393,12 @@ def _fasting(result, batches, at=None):
             AcknowledgedWarning.FASTING, result.kind, unit, day, last_fed_at=fed.moment, fasted_hours=done.hours,
             rule=requirement.rule, fasted_degree_days=done.degree_days, accrual=done.accrual, fed=fed))
         return
+    # The fish's actual fast against the longest the rule allows (REVIEW-1 of core-fixes-5, M3): said, never a block, as a
+    # fast stopped early or a plan handled late in its day may run longer than the sources allow.
+    maximum = requirement.rule.max_fasting_hours if requirement is not None and requirement.rule is not None else None
+    if maximum is not None and done.hours > maximum:
+        result.notes.append(_('The fish have fasted %(fasted)s, longer than the %(kind)s rule’s maximum of %(maximum)s.')
+                            % {'fasted': hours_text(done.hours), 'kind': label, 'maximum': hours_text(maximum)})
     if fed.record.date >= day:
         result.notes.append(_('Fed on the day of the handling itself (%(at)s).') % {'at': fed_at(fed, unit)})
     else:

@@ -38,8 +38,10 @@ No page registers a new account, and no page deletes one (people are deactivated
   `LoginRequiredMiddleware`, as `core.middleware.SignInRequiredMiddleware` (config/settings.py `MIDDLEWARE`). A
   signed-out request is sent to `/accounts/login/?next=<path>` (`LOGIN_URL`). Held for every route by
   core/tests_routes.py:113. A form sent by someone no longer signed in (the session ended with it open) is not saved,
-  and the sign-in page and the page it leads back to say "What you entered was NOT saved — enter it again." (`unsaved=1`
-  in both addresses; since core-fixes-4 REVIEW-1 M6, farm/tests/test_unsaved_after_sign_out.py).
+  and the sign-in page and the page it leads back to say "What you entered was NOT saved — enter it again." (since
+  core-fixes-4 REVIEW-1 M6). Said once (REVIEW-2 L2): a mark in the session, never in an address, taken by the first
+  page after the sign-in that says it, so Back or a reload after the entry was made again says nothing; a mark older
+  than 30 minutes is dropped (farm/tests/test_unsaved_after_sign_out.py).
 - A signed-in person with no role is refused (403) everywhere but a short named list (core/tests_routes.py:123).
 - The sign-in form asks for a username and a password only: **no second factor, no lockout** (docs/ops/first-admin.md:14-18).
   What slows a guesser is the proxy (`PROXY_SIGNIN_PER_MINUTE`, 10 submitted forms a minute per client address:

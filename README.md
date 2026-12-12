@@ -674,10 +674,15 @@ REVIEW-1 of core-fixes-5; the coordinator's call of 2026-12-12): the estimate is
 (`farm.feeding.read.estimated`, named among the seal's system readers), as the feed plan's totals are, so the units list
 in both looks, the drawer, the monitoring cards (their biomass and density, and their Over state), the attention strip,
 a dialog's room and the capacity question never disagree, whoever looks and whatever a trial's cell hid of the feed. The
-feed behind it stays the feeding right's: a person without it, or one from whom a trial's work is hidden, is told the
-estimate's age and that it is incomplete or partly at the table's nearest temperature, never how many feeding days, and
-never the kilos or the FCR. A tank whose fish data is withheld from the person is not in their stock at all, so it gets
-no estimate and no room. Where the figure differs from the book it is said with the age of the measured weight it runs
+feed behind it stays the feeding right's: a person without it is told the estimate's age and that it is incomplete or
+partly at the table's nearest temperature, never how many feeding days, and never the kilos or the FCR. The days are
+counted as the person, not as the system (REVIEW-2 M1 and M2; `farm.feeding.read.counts_shown`, the one rule of every
+sentence: the units list and the drawer, the cards, the 10 % question, the capacity and size questions of a stock write
+and the weighing dialog's estimate line): where a feeding on a day the estimate counts is hidden from the person (a day
+of a trial's cell they may not read), the sentence is said without its number, as a person without the right reads it;
+the figures stay the system's. A tank with no feeding hidden from the person keeps its counts, so what they read of it
+is the same with a trial and without it. A tank whose fish data is withheld from the person is not in their stock at
+all, so it gets no estimate and no room. Where the figure differs from the book it is said with the age of the measured weight it runs
 from ("Estimated from the weight measured 21.11.2026, 20 days ago, and the feed since"; "as stocked 21.11.2026" for a
 stocking's mean weight, 7-G3), with the estimate's incomplete days and its days fed outside the table ("Fed outside the
 table on 18 feeding days: counted as growth at the table's nearest temperature, no more", 8-G1); where feed was given
@@ -692,8 +697,11 @@ gives ("4,410 kg free") is at the estimate, and so is the capacity question of f
 without it ("T-01 would hold an estimated 5,040 kg on … (as stocked on 21.11.2026 and the growth since)": the
 estimate's own measured point, "the weighing on …" for a weighing, never "the last weighing" of fish never weighed).
 A tank whose fish data the person may not read gets no estimate and no room: a dialog's list says it is in confidential
-work, never "empty, N kg max", and the count correction's question about it is asked only after the guard of withheld
-units (`refuse_withheld`), so its answer tells nothing of the cell. The count line's
+work, never "empty, N kg max". A write dated inside a trial's cell the person may not read, in a tank open today, is
+refused by the guard of the rows just written (`refuse_withheld`) before anything of that day is said: the count
+correction's questions ("No fish of B are in T on D", "… more than 10 % of the 95 fish in the book") and a feeding's
+10 % question (the biomass estimated at the start of its day) are asked only after it (REVIEW-2 H1), so their answers
+tell nothing of the cell. The count line's
 tonnes, the drawer's table of batches and the reports' book figures stay the book's, said as weighed.
 
 **What the estimate costs** (REVIEW-1 of core-fixes-5, M1): feed given before a fish's last measured point (a weighing, a
@@ -6649,11 +6657,13 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   session at once). **A form sent after its session ended is said not saved** (Sign out excepted, which saves nothing entered; REVIEW-1 M6,
   `core.middleware.SignInRequiredMiddleware`, Django's `LoginRequiredMiddleware` with this added): nothing of it is
   saved, and the sign-in page and the page it leads back to (the same dialog, empty or prefilled, which looked like the
-  one sent) say **"What you entered was NOT saved — enter it again."** (`unsaved=1` in both addresses, taken off the
-  page's own address once read, so its forms and links never carry it on and a meal saved from it is never followed
-  by the notice): a meal not
-  entered again shows as not given on the board, and the next shift feeds it again
-  (`farm/tests/test_unsaved_after_sign_out.py`). Open: the form itself is not kept across the sign-in (a short-lived copy
+  one sent) say **"What you entered was NOT saved — enter it again."**: a meal not entered again shows as not given on
+  the board, and the next shift feeds it again. **Said once** (REVIEW-2 L2): the mark is the session's, never an
+  address's (it lived in the address, so after the meal was entered again and saved, Back or a reload said "NOT saved"
+  again and invited a second meal). It is set on the way to the sign-in page, kept through the sign-in (the sign-in
+  page says it again after a wrong password), and taken by the first page after the sign-in that says it; a form sent
+  or a poll neither says nor takes it, and a mark older than 30 minutes (`UNSAVED_MINUTES`) is dropped, so on a shared
+  PC it never greets whoever signs in next (`farm/tests/test_unsaved_after_sign_out.py`). Open: the form itself is not kept across the sign-in (a short-lived copy
   for the same person, redrawn filled and never saved by itself, is REVIEW-1 M6's before-go-live step) nor is a warning
   given before the 14-day maximum.
 - **A Content-Security-Policy on every response** (`config/settings.py` SECURE_CSP, Django's own middleware): a page loads

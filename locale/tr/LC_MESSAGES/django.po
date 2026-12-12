@@ -17231,12 +17231,6 @@ msgstr "Ekipman bu sisteme zaten bağlı."
 msgid "The escape was voided: the stock no longer says these fish escaped."
 msgstr "Kaçış iptal edildi: stok artık bu balıkların kaçtığını söylemiyor."
 
-#, python-format
-msgid "The estimate is incomplete: %(days)s feeding day without an expected FCR."
-msgid_plural "The estimate is incomplete: %(days)s feeding days without an expected FCR."
-msgstr[0] "Tahmin eksik: beklenen FCR’si olmayan %(days)s yemleme günü var."
-msgstr[1] "Tahmin eksik: beklenen FCR’si olmayan %(days)s yemleme günü var."
-
 msgid "The expected harvest comes after the stocking date."
 msgstr "Beklenen hasat stoklama tarihinden sonra gelir."
 

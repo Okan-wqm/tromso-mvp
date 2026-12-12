@@ -17182,12 +17182,6 @@ msgstr "Utstyret er allerede knyttet til dette systemet."
 msgid "The escape was voided: the stock no longer says these fish escaped."
 msgstr "Rømmingen er annullert: lageret sier ikke lenger at disse fiskene rømte."
 
-#, python-format
-msgid "The estimate is incomplete: %(days)s feeding day without an expected FCR."
-msgid_plural "The estimate is incomplete: %(days)s feeding days without an expected FCR."
-msgstr[0] "Estimatet er ufullstendig: %(days)s fôringsdag uten forventet FCR."
-msgstr[1] "Estimatet er ufullstendig: %(days)s fôringsdager uten forventet FCR."
-
 msgid "The expected harvest comes after the stocking date."
 msgstr "Forventet høsting kommer etter utsettsdatoen."
 

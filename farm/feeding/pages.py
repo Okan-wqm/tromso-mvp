@@ -61,7 +61,7 @@ def _next_meal(line):
         alert = L.chip('warning', _('stand-in temperature')) if basis.stand_in_note else None
         return L.cell(feed_kg(share.next_meal_kg), figure=True, sub=sub, alert=alert)
     if share.ration_kg is not None:            # nothing left of the day's ration (ShareDay.left_kg, 8-G4)
-        return L.cell(str(words.MEALS_DONE))
+        return L.cell(str(words.RATION_GIVEN))
     return L.cell(str(words.NO_DATA))
 
 

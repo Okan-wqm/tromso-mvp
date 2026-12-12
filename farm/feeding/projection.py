@@ -52,7 +52,7 @@ from decimal import Decimal
 from django.utils.translation import gettext as _, ngettext
 
 from core import elapsed
-from farm.models.feeding import FeedTarget
+from farm.models.feeding import MIN_AMOUNT_KG, FeedTarget
 from farm.models.stock import MovementKind, OperationKind
 from farm.templatetags.feeding import celsius, feed_kg
 
@@ -61,6 +61,9 @@ from .fold import PointKind, Window
 
 ZERO = Decimal(0)
 HUNDRED = Decimal(100)
+# What can be recorded: less than this left of a ration, or fed above it, is nothing (REVIEW-1 of core-fixes-5, L1: the
+# last of four meals filled in to the gram left 0.264 g "due", a next meal of "0 kg" and a 0.000 kg prefill).
+RESOLUTION_KG = MIN_AMOUNT_KG
 
 
 @dataclass
@@ -284,11 +287,13 @@ class ShareDay:
         say no meals, a day's total in one record). The ration is the meal board's, read by the one temperature rule
         (ration.Policy.basis: measured, a profile's, the species' optimum, the default setting), so the board, the
         estimate and the plan read the same one; feed above it is never growth where the ration caps it
-        (Basis.caps_growth: measured or a profile)."""
+        (Basis.caps_growth: measured or a profile). Less than a gram left, what can be recorded, is nothing left
+        (`RESOLUTION_KG`)."""
         calculated = self.calculated_kg
         if calculated is None or self.stopped:
             return ZERO
-        return max(ZERO, calculated - self.fed_kg)
+        left = calculated - self.fed_kg
+        return left if left >= RESOLUTION_KG else ZERO
 
     @property
     def next_meal_kg(self):
@@ -301,8 +306,22 @@ class ShareDay:
 
     @property
     def over_kg(self):
-        """Feed above the ration, not credited as growth."""
-        return self.fed_kg - self.credited_kg if self.end.fcr is not None else ZERO
+        """Feed above the ration, not credited as growth; less than a gram is none (`RESOLUTION_KG`)."""
+        over = self.fed_kg - self.credited_kg if self.end.fcr is not None else ZERO
+        return over if over >= RESOLUTION_KG else ZERO
+
+    def held_factor(self, start=False):
+        """THE factor of the estimate a threshold reads (Track.capped: growth never above the day's ration at any
+        temperature, nor above the table's nearest column outside it; REVIEW-06-08 M5, REVIEW-1 of core-fixes-5 L5): the
+        batch's measured grams times it are its grams at that estimate, at the start of the day's feeding (`start`) or
+        now; None where no feed was credited since its measured point (the book is the figure). Every reader of that
+        estimate reads it here: density, capacity and a unit's room (farm.feeding.read.Estimate), the capacity and size
+        questions of step 5 (farm.stock.services._held_estimates), the 10 % acknowledgement
+        (farm.feeding.read.threshold_biomass_kg), the meal board's size chip and the monthly biomass report."""
+        held = self.capped_start_g if start else self.capped_end_g
+        if held is None or not self.measured_g or self.fed_since_kg <= 0:
+            return None
+        return held / self.measured_g
 
     @property
     def outside_said(self):

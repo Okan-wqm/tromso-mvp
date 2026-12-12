@@ -105,7 +105,8 @@ def _grid(request, params, board, now=None):
         'rows': [{'card': card, 'flip': _flip_urls(params, card), 'zoom': _zoom_urls(params, card),
                   'open': openers.get(card.unit.pk), 'design': design and card.template.fill} for card in found],
         'openers': openers,
-        'band': band, 'modes': _modes(params, board), 'chart_views': _chart_views(params, found),
+        'band': band, 'modes': _modes(params, board), 'screen_mode': _screen(params, board) or read.SIMPLE,
+        'chart_views': _chart_views(params, found),
         'params': params, 'card_width': board.card_width if board is not None else CardWidth.AUTO,
         'computed_at': timezone.make_naive(now, company_zone()),     # naive: a template shows an aware one in UTC
         'shown': len(found), 'on_farm': farm,
@@ -125,6 +126,14 @@ BOARD_CHOICES = ((read.SMALL, gettext_lazy('Small')), (read.BIG, gettext_lazy('B
 CHART_CHOICES = (('', gettext_lazy('Close-up')), (read.CHART_FULL, gettext_lazy('Full scale')))
 
 
+def _screen(params, board):
+    """The kind of card a screen is in, as its switch says it (`_modes`) and its band too (`data-mode`, from which the new
+    look's grid takes the design's columns, at a board's automatic width only: monitor-design-2 REVIEW-2 R2-L4): Small or
+    Big wherever they are asked for, Detailed on the desk only (a board reads it as "As the board": the board's own
+    templates draw its cards), else '' (Simple, or the board's own)."""
+    return params.mode if params.mode in (read.SMALL, read.BIG) or (board is None and params.mode == read.DETAILED) else ''
+
+
 def _modes(params, board):
     """The band's switch of the screen's cards: [{label, url, current, id}], each the page drawn with that kind of card
     and no card flipped (and, for the full-height cards, no pane beside them: the pane is the way into ONE tank from
@@ -132,7 +141,7 @@ def _modes(params, board):
     them. Each has an id, so a poll that replaces the band gives the focus back (review R8)."""
     page = reverse('monitoring:monitor')
     on_board = board is not None
-    chosen = params.mode if params.mode in (read.SMALL, read.BIG) or (not on_board and params.mode == read.DETAILED) else ''
+    chosen = _screen(params, board)
     found = []
     for key, label in (BOARD_CHOICES if on_board else MODE_CHOICES):
         query = params.canonical(mode=key, flip=frozenset(), focus='' if key == read.BIG else params.focus)

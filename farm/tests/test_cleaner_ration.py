@@ -2,6 +2,7 @@
 and have no feeding table of their own. The meal board and every page that reads the ration mark them as cleaner fish
 instead of warning that no protocol is assigned (the production fish's warning); they stay listed with their fish and
 weight, and are never in the salmon's ration figures, a protocol of their own giving them a ration on their own line."""
+import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -9,6 +10,7 @@ from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase
 from django.urls import reverse
 
+from core.island_props import props_of
 from core.models import Profile
 
 from ..feeding import ration
@@ -150,3 +152,83 @@ class CleanerFishPolicyTests(SimpleTestCase):
         lump, salmon = (policy.basis('T1', batch, date(2026, 11, 5), D(50)) for batch in ('L1', 'B1'))
         self.assertEqual((lump.missing, lump.protocol.name), ('', 'Lumpfish'))
         self.assertEqual((salmon.missing, salmon.skipped.protocol_id), (ration.NO_PROTOCOL, 'L'))
+
+
+class CleanerFishMealsTests(CleanerFishTestCase):
+    """REVIEW-3 R3-H1, the coordinator's decision of 2026-12-11: a count belongs to the fish it counts. Each batch line on
+    the meal board, in both looks, and on the monitoring card says its own batch's meals of the day, never capped
+    ("N meals done, M planned", farm.templatetags.feeding day_meals on ShareDay.fed_meals), never another batch's: the
+    cage's salmon on their 4-meal table, its lumpfish on a 4-meal table of their own. A unit of lumpfish alone counts
+    them as its production fish (README, D-1): its card and its board's day say their ration, their feed and their
+    meals, never "No ration" and "0 meals done" while they are fed."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.groups.add(role('Protocol keeper', *PROTOCOL_KEEPER))
+        ProtocolTestCase.assign(self, ProtocolTestCase.make_protocol(self), unit=self.cage)
+        self.own = ProtocolTestCase.make_protocol(self, name='Lumpfish', species=self.lump, bands=((0, None, None),),
+                                                  sfr=(('2.00', '2.00'),))
+        ProtocolTestCase.assign(self, self.own, batch=self.lump_batch)
+        ProtocolTestCase.water(self, '13', unit=self.cage, hours=0)
+
+    def boards(self):
+        """{look: {batch code: the words of its line's meal squares, None without squares}} of the meal board of the
+        cages' site in the classic look and in the new one."""
+        classic = self.client.get(reverse('farm:meal_board'), {'site': self.fjord.pk, 'ui': 'classic'}).content.decode()
+        found = {'classic': {}}
+        for row in classic.split('<tr')[1:]:
+            code = re.search(r'<td><span class="ui-code">([^<]+)</span>', row)
+            said = re.search(r'class="ui-pips" role="img" aria-label="([^"]+)"', row)
+            if code:
+                found['classic'][code.group(1)] = said.group(1) if said else None
+        page = self.client.get(reverse('farm:meal_board'), {'site': self.fjord.pk, 'ui': 'next'}).content.decode()
+        found['next'] = {row['cells']['batch']['text']: (row['cells']['today'].get('pips') or {}).get('label')
+                         for row in props_of(page, 'list-page')['table']['rows']}
+        return found
+
+    def card(self, unit):
+        """The new look's monitoring card of `unit` (Simple)."""
+        from monitoring.tests import ALL_RIGHTS
+        self.user.groups.add(role('Monitor', *ALL_RIGHTS))
+        html = self.client.get(reverse('monitoring:cards'), {'units': str(unit.pk), 'occupancy': 'all',
+                                                             'ui': 'next'}).content.decode()
+        return re.search(r'<article .*?</article>', html, re.S).group(0)
+
+    def test_the_salmon_fed_and_the_lumpfish_not_each_line_says_its_own_meals(self):
+        self.record(kilos='2', days_ago=0, unit=self.cage, target=FeedTarget.PRODUCTION, meals=4)
+        for look, lines in self.boards().items():
+            with self.subTest(look=look):
+                self.assertEqual((lines[self.salmon_batch.code], lines[self.lump_batch.code]),
+                                 ('4 meals done, 4 planned', '0 meals done, 4 planned'))
+        card = self.card(self.cage)
+        self.assertIn('<span class="monitor-line-pair">4 meals</span>', card)       # the unit's production fish
+        self.assertNotIn('monitor-meal-count', card)                                  # (two lines: no squares)
+
+    def test_the_lumpfish_fed_and_the_salmon_not_each_line_says_its_own_meals(self):
+        self.record(kilos='1', days_ago=0, unit=self.cage, feed=self.block, target=FeedTarget.CLEANER_FISH, meals=1)
+        for look, lines in self.boards().items():
+            with self.subTest(look=look):
+                self.assertEqual((lines[self.salmon_batch.code], lines[self.lump_batch.code]),
+                                 ('0 meals done, 4 planned', '1 meal done, 4 planned'))
+        self.assertIn('<span class="monitor-line-pair">0 meals</span>', self.card(self.cage))
+
+    def test_a_unit_of_lumpfish_alone_counts_them_as_its_production_fish(self):
+        alone = self.stock(self.cage2, count=4000, weight='50', days_ago=5, species=self.lump)     # 200 kg
+        ProtocolTestCase.assign(self, self.own, batch=alone)
+        ProtocolTestCase.water(self, '13', unit=self.cage2, hours=0)
+        self.record(kilos='1.5', days_ago=0, unit=self.cage2, feed=self.block, target=FeedTarget.CLEANER_FISH, meals=2)
+        for look, lines in self.boards().items():
+            with self.subTest(look=look):
+                self.assertEqual(lines[alone.code], '2 meals done, 4 planned')
+        board = self.client.get(reverse('farm:meal_board'), {'site': self.fjord.pk, 'ui': 'classic'})
+        row = next(row for row in board.context['rows'] if row['unit'] == self.cage2)
+        day, share = row['day'], row['lines'][0]['share']
+        self.assertIsNotNone(share.ration_kg)
+        self.assertEqual((day.fed_kg, day.meals_done, day.ration_kg, day.next_meal_kg),
+                         (D('1.5'), 2, share.ration_kg, share.next_meal_kg))
+        card = self.card(self.cage2)
+        self.assertNotIn('No ration', card)
+        self.assertIn('<span class="monitor-line-pair">2 meals</span>', card)
+        self.assertIn('<span class="monitor-meal-count">2\u00a0meals\u00a0done, 4\u00a0planned</span>', card)
+        figures = dict(re.findall(r'<span class="monitor-line-name">([^<]+)</span> <b>([^<]+)</b>', card))
+        self.assertEqual(figures['Fed today'], '1.5 kg')

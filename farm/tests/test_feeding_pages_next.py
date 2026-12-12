@@ -88,7 +88,7 @@ class FeedingPagesNextTests(FrozenClock, TestCase):
         tank, cage = rows['TT-01']['cells'], rows['TM-01']['cells']
         self.assertTrue(tank['ration']['text'].endswith('kg'))
         self.assertEqual(tank['today']['pips']['states'][0], 'done')
-        self.assertRegex(tank['today']['pips']['label'], r'^1 of 4 meals done$')
+        self.assertRegex(tank['today']['pips']['label'], r'^1 meal done, 4 planned$')
         self.assertEqual(tank['protocol']['text'], 'Test hall table')
         self.assertEqual(cage['ration']['text'], 'no data')
         self.assertNotIn('pips', cage['today'])

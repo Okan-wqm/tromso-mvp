@@ -940,11 +940,45 @@ one size in both looks (`scripts/classic_snapshot.py --monitoring` renders every
 to compare before and after a change; `monitoring/tests/test_golden.py` holds the classic card to its golden file). The
 design's card is the same frame and the same widgets in the same reading order on the same grid; a widget keeps its
 classic markup there, restyled, unless the design draws it otherwise (`render.WidgetView.next_renderer`, `render.NEXT_LOOK`:
-the feeding as the design's "Next meal" box, `templates/monitoring/widgets/next/_feeding.html`). Its head has the code
-large and the state as the design's chip (filled for critical, tinted for a warning), the withdrawal a chip with an
-hourglass, each reason the state's glyph in the state's tone, the figures in hairline boxes of three, the water a row a
-value (its figure in its status's tone with its glyph: octagon, triangle, clock), each sampling point of "every active
-point" a box under its name. The **Deffeyes chart** is not in the card: as in the design, it opens in the movable window
+the feeding as the design's "Next meal" box, `templates/monitoring/widgets/next/_feeding.html`; the water as the
+design's points, `widgets/next/_water_table.html`). Its head has the code
+large and the state as the design's chip (filled for critical, tinted with no border for a warning, the sunken grey
+tint for no recent data), the withdrawal a chip with an hourglass, each reason the state's glyph in the state's tone
+and the value against the bound it is past (the band's brief, `read.Reason.brief`: "O₂ (mg/L) 6.50 · warning limit
+7.00", the whole sentence for a screen reader: REVIEW-3 R3-M1), the figures in hairline boxes of three (the fish's
+sized by their cell as the design's, each on one line), the density bar the design's (grey, a tick at 80 %, amber
+above it), the water a row a
+value (its figure in its status's tone with its glyph: octagon, triangle, clock; its name never broken inside a word,
+and on a card narrower than Simple's least width, a board's compact one, where it came from on a line under it), each
+sampling point of "every active
+point" a box under its name, under "Water by sampling point", its head saying its state in a glyph and a word: the
+water's own judgement of the point, the one that makes the card's state (`cards point_state`: a stocked unit's middle
+point by `read.water_rungs`, its oxygen with no fresh value critical, a value the chemistry core refuses a warning, a
+missing or old temperature no recent data; any other point by `PointWater.status`), never better, the values the card
+shows making it only worse (an old value, one with no figure or not measured: no recent data; a value that takes a
+limit and has none for these fish: no limit; NH₄-N, which takes none, never), and "no data", inset as its rows, where
+it has no value (REVIEW-2 R2-H1, R2-M1). The "Next meal" box holds
+"No ration" beside the dash where there is none, the day as the design's line, after the next meal's feed as the
+meal board names it ("TF-3, 3 mm · Ration … · Fed today … · N meals · Remaining …", each term kept with its figure:
+`cards meal_feeds`, `farm.templatetags.feeding.feed_said`), why a batch has no ration and, where one production batch
+plans the day's meals and has a ration (none for a fast, none for several batches: `cards meal_line`), the meal board's
+own pips and words of them, centred beside the meal and its line (`farm.templatetags.feeding.day_meals`, the one count
+and the one wording on the card and on the board in both looks: the meals the line's OWN batch was fed that day,
+`ShareDay.fed_meals`, never capped, never another batch's, "5 meals done, 4 planned", each clause kept whole on the
+card; the coordinator's decisions of 2026-12-07 and, for cleaner fish, of 2026-12-11, REVIEW-3 R3-H1; more than eight
+in words only); the fish's three figures stand over it and its further figures (bFCR,
+eFCR, survival, and the losses, batches and last weighing as the design's lines) under it, the treatments after the
+tasks: on a built-in template only (`render.flow_moves`, `resolve.Resolved.builtin`, `in-design-order`: a farm's own
+template and the designer's preview keep the farm's layout), where each part is on the card once and the person may
+read both. The Detailed card's "Feeding" list is the design's; an empty unit's card says the unit in four cells. A
+term and its figure of the classic card may be a line of the same words there, the term immediately followed by its
+own figure in one line (the coordinator's decision of 2026-12-06; `test_next_pages` `_pairs_unsaid`). The grid is the design's (the owner's decision of
+2026-12-04, REVIEW-1): columns of at least 330 px, 380 px on the Detailed screen (the screen's mode as its switch says
+it, on the band in the new look: a card flipped to Detailed keeps the screen's columns, and a board's address asking for
+Detailed is the board's own screen, Simple's), on a board of the automatic width only: a board's compact and
+comfortable widths win over the screen's mode (REVIEW-2 R2-L4, the coordinator's decision of 2026-12-07); each row as
+tall as its own longest card,
+the cards of a row one size. The **Deffeyes chart** is not in the card: as in the design, it opens in the movable window
 (`frontend/windows.ts`, the classic button's `data-window`, titled "Deffeyes chart · <unit>"), from its outlined button
 among the card's actions at its foot (`render.FOOT`), beside the link to the tank's water history; under them what the
 state is from and which template draws the card, and the flip link at the right. A screen's change token is its look's own
@@ -1466,8 +1500,10 @@ unit, for its system, for its system's type, for the species of its fish (an emp
 its kind, the board's default (no board: the page's `mode=simple|detailed`, the built-ins), the global rule, and with no rule
 at all Simple from the code. `?flip=` shows a card's flip target and its link goes back. Only live templates and live rules
 of live units, systems and species count; a rule of something deleted counts again when it is restored. A stored layout the
-validator refuses (a hand edit) never blanks a card: it is drawn with the built-in Detailed layout from the code and the error
-is logged once per template per process. The live templates and rules are two queries, whatever the number of units.
+validator refuses (a hand edit) never blanks a card: it is drawn as the built-in Detailed card from the code, whole, its order
+in the new look too, and its flip link the built-in Detailed's own (`Resolved.builtin`, `_resolved`: a template is used
+whole or not at all, never half; the coordinator's decision of 2026-12-07, monitor-design-2 REVIEW-2 N4, REVIEW-3
+R3-L2), and the error is logged once per template per process. The live templates and rules are two queries, whatever the number of units.
 
 **What the read reads** (`monitoring/read.py`): `SOURCES` is the one table of the card's sources, each with the right that reads
 it and whether the card can be drawn without it (it replaced `PERMISSIONS`). `needs` is the union of the sources of every
@@ -1780,7 +1816,11 @@ as for any fish): their
 line is marked **Cleaner fish**, with their fish and weight, and has no ration, no "No protocol is assigned" and no
 "Estimate incomplete" for their feedings (their estimate stays the measured weight); the drawer, Records' days view and
 the monitoring card say the same. A protocol of their own (their batch's row, or a unit's row of their species) gives
-them a ration on their own line, never in the production fish's figures or the next meal (D-1). **Record meal** opens the existing feeding dialog with today,
+them a ration on their own line, never in the production fish's figures or the next meal (D-1), and each line's meal
+squares say its own batch's meals ("1 meal done, 4 planned" on the lumpfish's line when the salmon had four:
+`ShareDay.fed_meals`, REVIEW-3 R3-H1). A unit of cleaner fish alone counts them as its production fish in its totals too
+(`UnitDay.cleaner_alone`: its ration, next meal, fed today and meals, on the board and the card, never "No ration" and
+"0 kg" while they are fed). **Record meal** opens the existing feeding dialog with today,
 now on the site's clock, the band's feed, the next meal's kilos and one meal, each batch's temperature and its source,
 and a stand-in as a warning (also when a refused save shows the dialog again), posts the existing feeding record path
 unchanged (`farm.feeding.services.record_feeding`) and comes back to the board. No new column on `feeding_records`.
@@ -7572,7 +7612,7 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   Production plans) and `farm/health/lists.py` (Health events), with each classic list's search placeholder and empty text
   as the tab's attributes (the same msgids). What the list page gained for them, each with its unit test: a check box
   filter ("Show voided", `listprops.check`), a day's meals as pips (`listprops.pips`, `ui/Pips.tsx`, the classic
-  `.ui-pips`, named by "2 of 4 meals done"), a cell's figure drawn large (`figure`, the classic `.ui-readout`: the meal
+  `.ui-pips`, named by "2 meals done, 4 planned"), a cell's figure drawn large (`figure`, the classic `.ui-readout`: the meal
   board's next meal) and tables of their own above the list (`listprops.section`: Sea-lice counts' weekly averages).
   The Meal board is a row per batch line, the unit's own cells (code, fed today, water, Record meal) on its first line;
   a line without a ration says why where its next meal would be, never a figure; a temperature that is not fresh is its

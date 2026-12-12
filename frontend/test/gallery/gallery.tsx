@@ -256,8 +256,8 @@ function Gallery({ rows, errors }: GalleryProps) {
       </Plate>
       <Plate title="Meals" span={6}>
         <div className="ui-plate-body" id="pips">
-          <Pips states={['done', 'next', '', '']} label="1 of 4 meals done" /><CellLines main="10.58 kg left" sub={undefined} />
-          <Pips states={['done', 'done', 'done']} label="3 of 3 meals done" /><CellLines main="0 kg left" sub={undefined} />
+          <Pips states={['done', 'next', '', '']} label="1 meal done, 4 planned" /><CellLines main="10.58 kg left" sub={undefined} />
+          <Pips states={['done', 'done', 'done']} label="3 meals done, 3 planned" /><CellLines main="0 kg left" sub={undefined} />
         </div>
       </Plate>
     </Plates>

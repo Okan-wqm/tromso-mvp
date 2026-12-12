@@ -896,8 +896,14 @@ msgstr[0] "%(direct)s kişi"
 msgstr[1] "%(direct)s kişi"
 
 #, python-format
-msgid "%(done)s of %(planned)s meals done"
-msgstr "%(planned)s öğünün %(done)s tanesi verildi"
+msgid "%(done)s meal done"
+msgid_plural "%(done)s meals done"
+msgstr[0] "%(done)s öğün verildi"
+msgstr[1] "%(done)s öğün verildi"
+
+#, python-format
+msgid "%(done)s, %(planned)s"
+msgstr "%(done)s, %(planned)s"
 
 #, python-format
 msgid "%(dose)s g/m³"
@@ -1492,6 +1498,10 @@ msgstr "%(person)s %(day)s tarihinde ayrıldı."
 #, python-format
 msgid "%(person)s, %(day)s: %(what)s"
 msgstr "%(person)s, %(day)s: %(what)s"
+
+#, python-format
+msgid "%(planned)s planned"
+msgstr "%(planned)s planlandı"
 
 #, python-format
 msgid "%(point)s cannot be evaluated: none of its newest %(count)d samples gives an evaluable value."
@@ -11690,6 +11700,9 @@ msgstr "Bu balıklara atanmış protokol yok."
 msgid "No question for the authority is recorded."
 msgstr "Kuruma sorulan bir soru kaydedilmemiş."
 
+msgid "No ration"
+msgstr "Rasyon yok"
+
 msgid "No recent data"
 msgstr "Güncel veri yok"
 
@@ -19967,6 +19980,9 @@ msgstr "Su"
 
 msgid "Water Quality Management Chart"
 msgstr "Su Kalitesi Yönetim Çizelgesi"
+
+msgid "Water by sampling point"
+msgstr "Örnekleme noktasına göre su"
 
 msgid "Water capacity (m³)"
 msgstr "Su kapasitesi (m³)"

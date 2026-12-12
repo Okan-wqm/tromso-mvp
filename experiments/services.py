@@ -1003,10 +1003,12 @@ def describe_share(share):
 def share(user, experiment, grantee, parts, until, reason, group=None):
     """The lead gives `grantee` (a person, or with `group` a role) the `parts` of the experiment until `until`, for
     `reason`; a part the grantee holds already is renewed (the old row revoked, history kept). Logged once on the
-    experiment ("Shares", the new rows). Returns the new rows."""
+    experiment ("Shares", the new rows). Returns the new rows. One person or one role, refused here whatever a form lets
+    through: with neither, `user=None` below would be IS NULL and revoke every live share of the part given to a role
+    (sealing-hotfix REVIEW-1 L-1)."""
     _lead_only(user, experiment)
     reason = (reason or '').strip()
-    if not reason or not parts or until is None:
+    if not reason or not parts or until is None or (grantee is None) == (group is None):
         raise _refused(_('Say who, which parts, until when and why.'))
     now = timezone.now()
     made = []

@@ -114,8 +114,10 @@ class BeforeTheMomentTests(FrozenClock, FirstDayCase):
         lines = feeding_read.meal_lines(day, {}, self.today)
         for template in ('monitoring/widgets/_feeding.html', 'monitoring/widgets/next/_feeding.html'):
             with self.subTest(template=template):
-                html = render_to_string(template, {'card': SimpleNamespace(day=day, lines=lines, feeding=None),
-                                                   'view': SimpleNamespace(opts={})})
+                # (the card a widget is drawn on: a farm's own template, so that no part moves into the new look's
+                # feeding: monitoring.cards.render.flow_moves)
+                card = SimpleNamespace(day=day, lines=lines, feeding=None, template=SimpleNamespace(builtin=False))
+                html = render_to_string(template, {'card': card, 'view': SimpleNamespace(opts={})})
                 self.assertIn(f'{self.batch.code}: Feed until 12:00', html)
         self.assertEqual(self.post(time='08:30').status_code, 204)
         days = self.client.get(reverse('farm:feeding_records'), {'view': 'days'})

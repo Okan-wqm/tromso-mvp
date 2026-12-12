@@ -598,8 +598,35 @@ def batches_of(batch_ids):
     return Batch.all_objects.select_related('species').in_bulk(batch_ids)
 
 
+def withheld(units):
+    """{the ids of those of `units` whose data the person looking may not read today}: the tank's own seal (core.sealing,
+    a master record sealed while today is inside a cell) read for the part `data`, the stock's. A holder of a
+    confidential experiment's water or systems sees its tanks, never their fish: the fold reads every line of a batch as
+    the system, so fish stocked before the cell were shown with the cell's own lines (a death, a harvest) folded in, more
+    of the data than an outsider, who reads none of it (REVIEW-6 §4). Such a tank says so, never "empty", and takes no
+    stock or feeding write from them (sealing-hotfix REVIEW-1 M-2). None for the system and a person from whom nothing
+    is hidden, with no query; one query a request for the same units otherwise (sealing.memo)."""
+    ids = [unit.pk for unit in units]
+    if not ids or not any(sealing.reach().hidden.values()):
+        return frozenset()
+
+    def read():
+        shown = set(sealing.narrow(Tank.all_objects.filter(pk__in=ids), part='data').values_list('pk', flat=True))
+        return frozenset(pk for pk in ids if pk not in shown)
+    return sealing.memo(('withheld', frozenset(ids)), read)
+
+
+def data_shown(units):
+    """`units` less those whose data the person looking may not read today (`withheld`)."""
+    units = list(units)
+    hidden = withheld(units)
+    return [unit for unit in units if unit.pk not in hidden] if hidden else units
+
+
 def stock_of(units):
-    """{unit id: UnitStock} of the units that hold fish now; a unit without fish is left out."""
+    """{unit id: UnitStock} of the units that hold fish now, of those whose data the person may read (`data_shown`); a
+    unit without fish is left out."""
+    units = data_shown(units)
     batch_ids = {row['batch_id'] for row in present('batch_id', unit_id__in=[unit.pk for unit in units])}
     if not batch_ids:
         return {}

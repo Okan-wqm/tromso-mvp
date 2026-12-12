@@ -14,7 +14,7 @@ views served under two mounts, the rows split by where a person is placed, hr/sc
 
 | Page (address) | Actions | Right (role matrix area, config/access.py) | Code |
 |---|---|---|---|
-| Platform settings (`/administration/platform-settings/`) | read, edit (one row, never added or deleted) | Platform settings: Read, Edit (config/access.py:176-179) | core/resources.py:220-239, core/forms.py:151-221, core/models.py:391-465 |
+| Platform settings (`/administration/platform-settings/`) | read, edit (one row, never added or deleted) | Platform settings: Read, Edit (config/access.py:176-179) | core/resources.py:220-239, core/forms.py:151-221, core/models.py:405-479 |
 | Roles, Users | chapter 0 | platform admin only | core/resources.py:19-217 |
 | Activity log (`/activity/`) | read, filter by text, person, record type, action, severity, dates; 50 a page | Activity log: Read (config/access.py:183) | core/views.py:67-108 |
 | Departments (`/hr/departments/`) | list (tree order, head count today), search, status filter, create, edit, delete; restore in the admin | Departments: Read, Create, Edit, Delete (config/access.py:99) | hr/resources/department.py:13-72, hr/forms/office_department.py, hr/models/office_department.py |
@@ -29,7 +29,7 @@ views served under two mounts, the rows split by where a person is placed, hr/sc
 | Team overview (`/hr/overview/`) | read a week in numbers | Shift schedule: Read; under Production > Team only for someone who leads production people (`LEADERS`, config/navigation.py:169); under Company > HR anyone with that Read whose HR is not all in Production (`OFFICE`, config/navigation.py:80), who sees their own row at least. The view asks only for the Read (hr/views.py:285-288) | hr/views.py:285-301, hr/read.py:598-623 |
 | Today & attendance (`/hr/`) | the board (polled every 30 s), the muster count, the person's own Clock in / Clock out | Attendance: Read (config/access.py:107-109) | hr/views.py:200-281, hr/read.py:482-561, hr/services.py:853-895 |
 | Attendance (`/hr/time/attendance/`) | the team's stretches of the last fortnight, Mark present (create, with a reason), correct, void | Attendance: Read, Create, Edit, Delete | hr/resources/attendance.py, hr/services.py:897-994 |
-| Admin (`/admin/hr/...`) | read-only lists of every HR record, deleted ones too; Restore for departments, shifts, holidays, leave types only | staff | hr/admin.py:1-6, core/admin.py:26-70 |
+| Admin (`/admin/hr/...`) | read-only lists of every HR record, deleted ones too; Restore for departments, shifts, holidays, leave types only | staff | hr/admin.py:1-6, core/admin.py:26-72 |
 
 Exports: none in this chapter. The only export is Administration > Database's CSV of a table (core/urls.py:16,
 platform admin only: `core.browse_database` is in no area, config/navigation.py:60) (GAPS 1-G9).
@@ -39,7 +39,7 @@ platform admin only: `core.browse_database` is in no area, config/navigation.py:
 - **The company's name and time zone are not on any page**: `COMPANY_NAME` and `COMPANY_TIME_ZONE` come from the
   server's environment (config/settings.py:234-236, 408-411) "until the platform owner's settings hold it"
   (GAPS 1-G1). The rail's foot and the mails say the name.
-- **Platform settings** (one row, a database check keeps it one, core/models.py:391-465): correction window (days,
+- **Platform settings** (one row, a database check keeps it one, core/models.py:405-479): correction window (days,
   1-3650, 31), a second person approves a withdrawal acknowledgement (fails closed: the approval is not built,
   core/forms.py:179-182), an unknown withdrawal end holds for (days, 1-3650, 180), clock tolerance (s, 0-3600, 300),
   plan horizon (days, 7-3650, 730), the default temperature a ration is read at (0-40 °C, 10.0; core/forms.py:200-204), days planned in one go on the shift schedule (1-5000, 500), and four degree-day
@@ -80,7 +80,8 @@ The matrix itself is chapter 0 (0.3). What chapter 1 adds:
 - **A department with a department under it is not deleted** (`parent` is PROTECT, hr/models/office_department.py:24-27),
   and one with people placed in it is made inactive, not deleted (`Posting` links are PROTECT, hr/models/posting.py:30-41).
 - Deleted: hidden, kept, logged; restored by the platform admin in the admin, checked like a new one
-  (core/admin.py:26-53, core/softdelete.py:308-360). Walked: delete Test Accounts, restore it (version: created 1, deleted 2, restored 3).
+  (core/admin.py:26-55, core/softdelete.py:326-403); what its delete took that does not come back is said
+  (core/admin.py:51-52). Walked: delete Test Accounts, restore it (version: created 1, deleted 2, restored 3).
 - The list: tree order, the head count the viewer may see today (hr/read.py:78-86), "No manager" / "No site" chips in the
   new look (hr/resources/department.py:55-72). The production departments are the farm's (chapter 2).
 - The organisation chart counts the same people per box, placed in it today (`direct`) and with the boxes below it
@@ -178,18 +179,18 @@ form opened at an older version is refused ("Someone else changed this … while
 their version; make your changes again.", core/confirmed.py:27-37, core/crud.py:1079-1094), and so is a delete of a
 record changed since its confirmation (core/crud.py:1199-1268). Walked: the platform settings and Test Office.
 The HR services' records (people, placements, plans, leave, attendance) are restored nowhere: entered again on their page
-(hr/screens.py:8-9, core/softdelete.py:326-332).
+(hr/screens.py:8-9, core/softdelete.py:357-363; core/admin.py:58-67: no Restore action for them).
 
 ## 1.10 Both looks and three languages
 
-- New look (`?ui=next`, kept in a cookie, core/ui.py:1-49): the Departments, Team, Leave, Shifts, Holidays, Leave types
+- New look (`?ui=next`, kept in a cookie, core/ui.py:1-66): the Departments, Team, Leave, Shifts, Holidays, Leave types
   and Attendance lists are the shared list island (each tab's `list_rows`), Scheduling settings, Today, the Team overview
   and the Organization chart have their own `_next` templates (hr/views.py:253-255, 298-300, 324-325). Since newlook-reads-admin (main
   92250002) a person's read page, a leave request's read page, the activity log and the platform settings are drawn in
   the new look too (none of them is in core/tests_newlook_coverage.py's `GAPS` any more). Walked: the department list in both looks, the same rows and counts, and the menu words; the rest of the walk is in
   the classic look (the other lists' new look is held by their own tests, e.g. hr/tests/test_list_next.py).
 - Three languages: every word above in en, nb and tr; the activity log is stored in English and shown in the reader's
-  language (core/audit.py:175-182). Walked: Departments / Avdelinger / Departmanlar, the log's actions in Turkish; a
+  language (core/audit.py:178-185). Walked: Departments / Avdelinger / Departmanlar, the log's actions in Turkish; a
   person's saved language beats the cookie (the lead's pages stay Norwegian).
 
 ## 1.11 Empty and error states
@@ -217,7 +218,7 @@ settings), core/tests_versions.py and core/tests_rev.py (versions), core/tests_p
 | 1-G3 | low (FIXED on this branch) | **The refusal over the allowance printed raw decimals**: a `Decimal` through `%`, so "2.50" in Norwegian and Turkish where the page says "2,50", and "2.00" where the Leave types list says "2". Now `floatformat(-2)`, as the list. Red first: CI run 47117956752 (ref `ci/behaviour-ch00-01-red`, head 229b7a51: the story without the fix), the story's step 1.8 in Norwegian. | hr/services.py:591-597 |
 | 1-G4 | medium | **Worked time is not summed anywhere**: no page totals a person's worked minutes of a day or week from the stretches (README: "Nothing in the code sums worked time yet"); payroll is postponed by the owner. | hr/read.py (no sum), README "Totals" |
 | 1-G5 | closed | **No production department in this chapter**: the Production > Team mount and the production realm were not walked by chapter 1 (its people are all office people). Chapter 2's walk places people in Test Hall A and walks Production > Team, the Crew block and the leaders-only Team overview (docs/behaviour/02-sites-systems-units.md, 2.2). All production is still held by hr/tests only. | hr/urls.py:11, hr/scope.py:24-28 |
-| 1-G6 | low | **Restore is in Django's admin only** (an English, classic page outside the app's look) and only for departments, shifts, holidays and leave types; a deleted role is not restorable at all (0-G6). | core/admin.py:26-53, hr/admin.py |
+| 1-G6 | low | **Restore is in Django's admin only** (an English, classic page outside the app's look) and only for departments, shifts, holidays and leave types; a deleted role is not restorable at all (0-G6). | core/admin.py:26-55, hr/admin.py |
 | 1-G7 | low | **The team lead cannot invite her own staff**: only the platform admin creates accounts (0-G9); HR's "Create" on Employees makes a person without an account. | core/resources.py:1-2 |
 | 1-G8 | closed | New look: a person's and a leave request's read pages, the activity log and the platform settings were classic bodies in the new frame; newlook-reads-admin (main 92250002) drew them in the new look. | core/tests_newlook_coverage.py (`GAPS`) |
 | 1-G9 | low | **No export** of the Team list, the leave list, the attendance or the activity log (CSV/PDF), short of the platform admin's database viewer. | core/urls.py:14-16 |

@@ -142,9 +142,9 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
   until then** (the owner's decision of 2026-12-06): its ration is the share of the day before the start in real
   hours, and a feeding of that day needs its time; every later day to D is a fasting day in full, for the whole unit
   (farm/handling/fasting.py:30-34, 342-363). Feed given during a fast is credited as it would be without it
-  (core-fixes-2; farm/feeding/ration.py:527-528; farm/feeding/projection.py:267-273, 281). Unit-tested, not walked (TT-02
+  (core-fixes-2; farm/feeding/ration.py:527-528; farm/feeding/projection.py:281-287, 295). Unit-tested, not walked (TT-02
   reads a stand-in, which never caps), and the unit test feeds 1 kg against a 6.08 kg ration, so it cannot tell a
-  capped credit from an uncapped one (farm/tests/test_fast_first_day.py:194-197). Walked in chapter 8: a
+  capped credit from an uncapped one (farm/tests/test_fast_first_day.py:196-199). Walked in chapter 8: a
   transport planned on 10.12 under the 36 h rule starts its fast at 08.12 12:00, and on 08.12 the board says "Feed
   until 12:00" with half the day's ration.
 - Too short a fast never blocks: the stock operation stores an acknowledgement and logs it as critical (chapter 7;

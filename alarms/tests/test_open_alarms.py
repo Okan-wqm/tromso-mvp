@@ -289,3 +289,49 @@ class OpenHistoryTests(OpenWorld, TransactionTestCase):
                            ('the open list', lambda: list(read.listing('open'))),
                            ('the open alarms', read.open_alarms)):
             assert_reads_do_not_grow(self, self.grow, look(what, call), HISTORY_TABLES, what)
+
+
+@override_settings(ALARM_TRANSPORTS=RECORDING)
+class SealedHistoryTests(OpenWorld, TransactionTestCase):
+    """The notify step on a farm with a confidential experiment (sealing-hotfix REVIEW-1 M-3): which of the pass's alarms
+    lie on a sealed cell (read as a viewer with no id) and which of those a rule's person may see are asked of those
+    alarms only. The seal's condition read as `NOT (id IN (every hidden alarm))` ran its subquery over every alarm ever
+    recorded, on every pass, wherever one experiment's work was hidden. A running sealed trial's cell holds a tank whose
+    point has an open critical at every look, and the operators' rule reaches it."""
+    serialized_rollback = True
+    grow = OpenHistoryTests.grow
+    fresh = OpenHistoryTests.fresh
+
+    def setUp(self):
+        super().setUp()
+        from core.codes import next_code
+        from experiments.models import Experiment, ExperimentGroup, Replicate, ReplicateUnit
+        from farm.stock.dates import site_today
+        from farm.tests.helpers import point_of
+        from farm.tests.test_stock import make_unit
+        today = site_today(self.bergen)
+        tank = make_unit('T-09', self.hall)
+        self.trial_point = point_of(tank)
+        trial = Experiment.objects.create(code=next_code(Experiment, f'E-{today.year}-'), name='Trial', site=self.bergen,
+                                          species=self.salmon, duration_days=56, starts_on=today - timedelta(days=1),
+                                          hypothesis='h', primary_endpoint='bfcr', notes='n')
+        replicate = Replicate.objects.create(group=ExperimentGroup.objects.create(experiment=trial, name='G'), number=1)
+        ReplicateUnit.objects.create(replicate=replicate, unit=tank, from_on=today - timedelta(days=1),
+                                     until_on=today + timedelta(days=30))
+        Experiment.objects.filter(pk=trial.pk).update(status='running', allocation_method='manual',
+                                                      allocation_note='by hand')
+        self.rule()
+
+    def test_the_notify_step_reads_the_open_alarms_never_the_history(self):
+        self.looks, opened = [], []
+
+        def notify():
+            self.fresh(opened, 'open')
+            opened.append(services.open_alarm(source='water_limit', point=self.trial_point, parameter='ph',
+                                              severity='critical', at=self.now, summary=f'T-09 pH {len(self.looks)}'))
+            summary = engine.Summary()
+            with transaction.atomic(), reads() as found:
+                engine.notify(self.now, summary, current())
+            self.assertFalse(summary.failed_steps)
+            return found
+        assert_reads_do_not_grow(self, self.grow, notify, HISTORY_TABLES, 'the notify step beside a sealed trial')

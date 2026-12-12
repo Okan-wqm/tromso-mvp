@@ -98,6 +98,28 @@ class ViewerTests(SimpleTestCase):
         with sealing.as_viewer(AnonymousUser()):
             self.assertEqual(sealing.viewer(), sealing.NOBODY)
 
+    def test_a_persons_reach_from_a_provider_that_reads_none_fails_closed(self):
+        """REVIEW-6 F6-9: with a provider that reads no Reach, a person's Reach was "nothing hidden" (SEES_ALL), so a
+        reader of it (a cache key, the change token, the activity log's and the versions' rule) showed everything while
+        the seal's own reads hid rows. It refuses (NoReach), as a read with nobody looking does; the system sees all."""
+        class Provider:
+            @staticmethod
+            def load(user):
+                return sealing.Viewer(user_id=user.pk, username='kari')
+
+        previous = sealing.provider()
+        sealing.register_provider(Provider)
+        self.addCleanup(sealing.register_provider, previous)
+        user = type('User', (), {'pk': 7, 'is_authenticated': True, 'is_superuser': False,
+                                 'get_username': lambda self: 'kari'})()
+        for read in (sealing.reach, sealing.reach_key):
+            with self.subTest(read=read.__name__), sealing.as_viewer(user):
+                with self.assertRaises(RuntimeError) as refused:
+                    read()
+                self.assertEqual(type(refused.exception).__name__, 'NoReach')
+        with sealing.system('a test: the system reads every row'):
+            self.assertEqual(sealing.reach(), sealing.SEES_ALL)
+
     def test_management_commands_but_runserver_read_as_the_system(self):
         self.assertEqual(sealing.process_reason(['manage.py', 'migrate']), 'command migrate')
         self.assertEqual(sealing.process_reason(['manage.py', 'test', 'core']), 'command test')
@@ -204,6 +226,9 @@ SYSTEM_CALLS = {
                                                       'profile: what it gave fish in a trial’s cell is kept from a '
                                                       'person who cannot see the cell; the refusal says neither where '
                                                       'nor how many (feed-plan REVIEW-4)',
+    'farm/feeding/read.py:_lineage_units': 'the feeding walk: the clock and site of a unit of a batch’s lineage hidden '
+                                           'today, for its ration’s days; the unit is never shown (sealing-hotfix '
+                                           'REVIEW-1 H-1)',
 }
 # Reading with SQL of its own (a cursor, raw(), RawSQL), which the managers' seal does not reach: each reads nothing
 # sealed or only what the seal already let through. Management commands read as the system and are not listed.

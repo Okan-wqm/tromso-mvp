@@ -236,12 +236,14 @@ html[data-ui="next"] .is-next .monitor-card-head .row-sub { color: var(--text-2)
 html[data-ui="next"] .is-next .monitor-card-head .monitor-status { color: var(--text-1); font-weight: 600; }
 /* (the hatch of a card with no recent data: the whole head, which has its own padding here) */
 html[data-ui="next"] .monitor-blind.is-next > .monitor-card-head::before { inset: 0; }
-/* The state as the design's chip: filled for critical, tinted for a warning, the plate's for the rest, the sunken tone
-   for an empty unit; one height, its word never cut. */
+/* The state as the design's chip: filled for critical, tinted for a warning (no border), the sunken tone for no recent
+   data (no border: the design's grey tint; its opaque tint keeps the word off the head's hatch) and for an empty
+   unit, the plate's for the rest; one height, its word never cut. */
 html[data-ui="next"] .is-next .monitor-card-state { flex: none; }
 html[data-ui="next"] .is-next .monitor-card-state > .monitor-state { gap: .4em; min-height: 2.15em; padding: 0 .65em; border: 1px solid var(--line-hair); background-color: var(--plate); font-size: 1.08em; white-space: nowrap; }
 html[data-ui="next"] .monitor-critical.is-next .monitor-card-state > .monitor-state { border-color: var(--crit); background-color: var(--crit); color: var(--on-crit); }
-html[data-ui="next"] .monitor-warning.is-next .monitor-card-state > .monitor-state { border-color: var(--warn); background-color: var(--warn-tint); color: var(--warn-text); }
+html[data-ui="next"] .monitor-warning.is-next .monitor-card-state > .monitor-state { border-color: transparent; background-color: var(--warn-tint); color: var(--warn-text); }
+html[data-ui="next"] .monitor-blind.is-next .monitor-card-state > .monitor-state { border-color: transparent; background-color: var(--surface-sunken); box-shadow: none; color: var(--text-2); }
 html[data-ui="next"] .monitor-ok.is-next .monitor-card-state > .monitor-state { border-color: transparent; background-color: transparent; }
 html[data-ui="next"] .monitor-empty.is-next .monitor-card-state > .monitor-state { border-color: var(--surface-sunken); background-color: var(--surface-sunken); color: var(--text-1); }
 /* the chips under the head (the withdrawal: an hourglass and its first day of harvest) */
@@ -258,6 +260,9 @@ html[data-ui="next"] .is-next > .empty-unit { color: var(--text-2); }
 /* The widgets on their template's grid: the rows as high as what they hold (a row no widget is in takes no room), a
    space before each widget instead of the grid's gap; a widget that has nothing to say (no experiment) takes none. */
 html[data-ui="next"] .is-next .card-grid { grid-auto-rows: auto; row-gap: 0; }
+/* (on a built-in template, a widget's row by the card's reading order, its columns by its template: the design's order
+   moves a part after another, render.flow_moves, and the rows follow it; a farm's own template keeps its rows) */
+html[data-ui="next"] .is-next.in-design-order .card-grid > .w { grid-row: auto / span var(--h); }
 html[data-ui="next"] .is-next .card-grid > .w { padding-top: .8em; }
 html[data-ui="next"] .is-next .card-grid > .w:not(:has(*)) { display: none; }
 html[data-ui="next"] .is-next .monitor-section { margin-top: 0; }
@@ -269,6 +274,13 @@ html[data-ui="next"] .is-next .metrics dt { color: var(--text-3); font-size: var
 html[data-ui="next"] .is-next .metrics dd { font-size: 1.5em; font-weight: 600; line-height: 1.15; }
 html[data-ui="next"] .is-next .metrics dd.row-sub { font-family: var(--font-text); font-size: var(--fs-caption); font-weight: 400; }
 html[data-ui="next"] .is-next .monitor-stock > .row-sub:first-child { color: var(--text-2); font-size: 1em; }
+/* (the fish's three figures as the design's: each cell the container its figure is sized by, clamp(15px, 13cqi, 20px)
+   (15 px at the least, whatever the density, as the design's; 20 px scaled by it at the most), on one line; the
+   further figures at the design's 17 px, on one line: "100.0 %" never split,
+   REVIEW-3 R3-L4) */
+html[data-ui="next"] .is-next .monitor-figures > div { container-type: inline-size; padding: .615em .77em; }
+html[data-ui="next"] .is-next .monitor-figures > div > dd { font-size: clamp(calc(var(--fs-body) / var(--k, 1)), 13cqi, 1.538em); line-height: 1.1; white-space: nowrap; }
+html[data-ui="next"] .is-next .monitor-figures-more > div > dd { font-size: 1.308em; line-height: 1.1; white-space: nowrap; }
 /* a value of its own (the Operator view's oxygen and temperature): one box, its figure large when the template says */
 html[data-ui="next"] .is-next .monitor-value { grid-template-columns: minmax(0, 1fr); }
 html[data-ui="next"] .is-next .monitor-value.is-large dd:first-of-type { font-size: 2.6em; font-weight: 700; }
@@ -281,16 +293,65 @@ html[data-ui="next"] .is-next .op-lines { font-size: 1em; }
 html[data-ui="next"] .is-next .drawer-capacity { gap: .3em; }
 html[data-ui="next"] .is-next .capacity-line > span:first-child { color: var(--text-3); }
 html[data-ui="next"] .is-next .capacity-line > span:last-child { font-weight: 600; }
-html[data-ui="next"] .is-next .capacity-bar { height: .65em; }
+html[data-ui="next"] .is-next .capacity-bar { height: .65em; overflow: visible; }
+html[data-ui="next"] .is-next .capacity-bar rect { fill: var(--text-3); }
+html[data-ui="next"] .is-next .capacity-bar.is-high rect { fill: var(--warn); }
+html[data-ui="next"] .is-next .is-over .capacity-bar rect { fill: var(--crit); }
+html[data-ui="next"] .is-next .capacity-tick { stroke: var(--text-1); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 html[data-ui="next"] .is-next .capacity-note { font-size: var(--fs-caption); }
-/* The next meal: the design's sunken box, the meal large, the day's ration, what was fed and what remains under it. */
-html[data-ui="next"] .is-next .monitor-meal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35em .9em; margin: 0; padding: .65em .8em; background: var(--surface-sunken); }
+/* The next meal: the design's sunken box, the meal large with the day's meals as the design's pips beside it (one
+   filled for each meal fed, the next one ringed, the rest dashed: drawn only, the meals are said in words), the day's
+   ration, what was fed and what remains under it, and why a batch has no ration, in the box. */
+html[data-ui="next"] .is-next .monitor-meal-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35em .8em; padding: .65em .8em; background: var(--surface-sunken); }
+html[data-ui="next"] .is-next .monitor-meal-box > :not(.monitor-meal, .monitor-meal-pips) { grid-column: 1 / -1; }
+/* (the squares beside the meal and its line, centred on them as the design's: REVIEW-3) */
+html[data-ui="next"] .is-next .monitor-meal-box > .monitor-meal { grid-column: 1; grid-row: 1; }
+html[data-ui="next"] .is-next .monitor-meal-box:has(> .monitor-meal-pips) > .monitor-meal-line { grid-column: 1; grid-row: 2; }
+html[data-ui="next"] .is-next .monitor-meal-box > .monitor-meal-pips { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+html[data-ui="next"] .is-next .monitor-meal-box > p.row-sub { margin: 0; }
+/* (the pips beside the meal, never over its words: a column of their own, wrapping; the meals in words under them) */
+html[data-ui="next"] .is-next .monitor-meal-pips { display: grid; justify-items: end; align-content: center; gap: .3em; max-width: 9.5em; margin: 0; font-size: var(--fs-caption); color: var(--text-2); text-align: right; }
+html[data-ui="next"] .is-next .monitor-pips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+html[data-ui="next"] .is-next .monitor-no-ration { margin: 0; color: var(--text-2); font-weight: 600; }
+html[data-ui="next"] .is-next .monitor-line-pair { white-space: nowrap; }
+html[data-ui="next"] .is-next .monitor-pip { width: 12px; height: 12px; box-sizing: border-box; border: 2px dashed var(--line-control); }
+html[data-ui="next"] .is-next .monitor-pip.is-fed { border: 2px solid var(--text-1); background: var(--text-1); }
+html[data-ui="next"] .is-next .monitor-pip.is-coming { border: 2px solid var(--action); box-shadow: 0 0 0 2px var(--action-tint); }
+@media (forced-colors: active) {
+  html[data-ui="next"] .is-next .monitor-pip { forced-color-adjust: none; border-color: CanvasText; }
+  html[data-ui="next"] .is-next .monitor-pip.is-fed { background: CanvasText; }
+  html[data-ui="next"] .is-next .monitor-pip.is-coming { border-color: Highlight; box-shadow: none; }
+}
+html[data-ui="next"] .is-next .monitor-meal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35em .9em; margin: 0; padding: 0; background: none; }
 html[data-ui="next"] .is-next .monitor-meal > div { min-width: 0; }
 html[data-ui="next"] .is-next .monitor-meal-next { grid-column: 1 / -1; }
 html[data-ui="next"] .is-next .monitor-meal dt { color: var(--text-2); font-size: var(--fs-caption); }
 html[data-ui="next"] .is-next .monitor-meal dd { margin: 0; font-family: var(--font-display); font-size: 1.1em; font-weight: 600; }
 html[data-ui="next"] .is-next .monitor-meal-next dd { font-size: 1.7em; font-weight: 700; line-height: 1.1; }
 html[data-ui="next"] .is-next .monitor-meal dd.row-sub { color: var(--text-2); font-family: var(--font-text); font-size: var(--fs-caption); font-weight: 400; }
+/* (the day under the next meal, the design's line: each figure after its name, "·" between) */
+html[data-ui="next"] .is-next .monitor-meal-line { margin: 0; font-size: var(--fs-caption); color: var(--text-2); }
+html[data-ui="next"] .is-next .monitor-meal-line b { font-weight: 600; color: var(--text-1); }
+html[data-ui="next"] .is-next :is(.monitor-meal-line, .monitor-fish-line) .monitor-line-name { color: var(--text-3); }
+/* (the fish's further figures under the meal, as the design's: three cells, then the losses, the batches, the last
+   weighing each a line of the design's, "Losses 212 dead · 4 culled") */
+html[data-ui="next"] .is-next .monitor-figures-more { margin-top: .6em; }
+html[data-ui="next"] .is-next .monitor-figures-more:not(:has(> div:nth-child(3))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-ui="next"] .is-next .monitor-fish-line { margin: .45em 0 0; font-size: 1em; color: var(--text-2); }
+/* the name of a part of the card, as the design's: "Feeding", "Water by sampling point" */
+html[data-ui="next"] .is-next .monitor-part-name { margin: .75em 0 .3em; font-size: var(--fs-caption); font-weight: 600; letter-spacing: .04em; color: var(--text-3); }
+/* (an empty unit: the unit in four cells, two to a line, as the design's card of an empty unit) */
+html[data-ui="next"] .is-next > .monitor-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6em 1em; margin-top: .6em; }
+html[data-ui="next"] .is-next > .monitor-cells > div { padding: 0; border: 0; }
+/* (the head of a sampling point: its name, its state's glyph on the right) */
+html[data-ui="next"] .is-next .monitor-point > p.row-sub:first-child { display: flex; align-items: center; justify-content: space-between; gap: .5em; }
+html[data-ui="next"] .is-next .monitor-point-state { display: inline-flex; align-items: center; gap: .3em; flex: none; font-weight: 400; color: var(--text-2); font-size: var(--fs-caption); }
+html[data-ui="next"] .is-next .monitor-point-state.is-critical { color: var(--crit-text); font-weight: 600; }
+html[data-ui="next"] .is-next .monitor-point-state.is-warning { color: var(--warn-text); font-weight: 600; }
+html[data-ui="next"] .is-next .monitor-point-state > .monitor-shape { width: .9em; height: .9em; }
+/* (the treatments of the last 90 days: their name and what they are on one line, as the design's) */
+html[data-ui="next"] .is-next .monitor-health > .op-meta { display: inline; margin: 0 .4em 0 0; color: var(--text-3); }
+html[data-ui="next"] .is-next .monitor-health > .op-meta + p { display: inline; margin: 0; }
 /* A list of the design's rows: the name on the left, the figure on the right, a hairline between (the feeding's week). */
 html[data-ui="next"] .is-next .monitor-rows { margin: 0; }
 html[data-ui="next"] .is-next .monitor-rows > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2em .9em; padding: .3em 0; border-top: 1px solid var(--line-hair); }
@@ -299,7 +360,15 @@ html[data-ui="next"] .is-next .monitor-rows dd { margin: 0 0 0 auto; font-weight
 /* The water: a row a value, its name, the figure (in its status's tone, with its glyph) and where it came from and
    how old; each sampling point of "every active point" a hairline box under its name on the sunken tone. */
 html[data-ui="next"] .is-next .monitor-point .metrics { display: block; border: 0; }
-html[data-ui="next"] .is-next .monitor-point .metrics > div { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, max-content); align-items: baseline; column-gap: .9em; padding: .4em 0; border: 0; border-top: 1px solid var(--line-hair); }
+/* (a name is never narrower than its longest word: where room is short, where the value came from wraps instead) */
+html[data-ui="next"] .is-next .monitor-point .metrics > div { display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(0, max-content); align-items: baseline; column-gap: .9em; padding: .4em 0; border: 0; border-top: 1px solid var(--line-hair); }
+/* a card narrower than Simple's least width (a board's compact width): where each value came from, and the figure that
+   decided it, on a line of their own under it, so the name and the figure keep the row (at 17rem "O₂ (mg/L)" was a
+   letter a line beside its source) */
+@container (max-width: 20rem) {
+  html[data-ui="next"] .is-next .monitor-point .metrics > div { grid-template-columns: minmax(min-content, 1fr) auto; }
+  html[data-ui="next"] .is-next .monitor-point .metrics > div > dd.row-sub { grid-column: 1 / -1; }
+}
 html[data-ui="next"] .is-next .monitor-point .metrics dt { color: var(--text-2); font-size: 1em; }
 html[data-ui="next"] .is-next .monitor-point .metrics dd { font-size: 1.25em; font-weight: 700; text-align: right; }
 html[data-ui="next"] .is-next .monitor-point .metrics dd.row-sub { color: var(--text-3); font-size: var(--fs-caption); }
@@ -307,6 +376,7 @@ html[data-ui="next"] .is-next .monitor-point + .monitor-point { margin-top: .6em
 html[data-ui="next"] .is-next .monitor-point:has(> p.row-sub:first-child) { border: 1px solid var(--line-hair); }
 html[data-ui="next"] .is-next .monitor-point > p.row-sub:first-child { margin: 0; padding: .35em .6em; background: var(--surface-sunken); color: var(--text-1); font-size: 1em; font-weight: 600; }
 html[data-ui="next"] .is-next .monitor-point:has(> p.row-sub:first-child) .metrics > div { padding-right: .6em; padding-left: .6em; }
+html[data-ui="next"] .is-next .monitor-point > p.row-sub:not(:first-child) { margin: 0; padding: .35em .65em; }
 html[data-ui="next"] .is-next :is(.monitor-point dd > *, .monitor-value dd).wq-critical { color: var(--crit-text); }
 html[data-ui="next"] .is-next :is(.monitor-point dd > *, .monitor-value dd).wq-warning { color: var(--warn-text); }
 html[data-ui="next"] .is-next :is(.monitor-point dd > *, .monitor-value dd).wq-stale { color: var(--text-2); font-style: italic; }
@@ -388,12 +458,20 @@ html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .w-value dd:not(.monitor-under) > span { overflow: visible; white-space: normal; }
 html[data-ui="next"]:not([data-wall]) .monitor-grid > .is-fit:not([data-fill]) .monitor-under { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ---- the cards that flow (Simple, Detailed, Operator view) on the desk page: one size for all of them, the tallest
-   card's (rows of one fraction each, sized to the longest card: nothing of a longer card is cut, a shorter one is as
-   tall as it), wherever they stand side by side (the design's Big cards on the desk: each row its own, below). On a phone (one column) each card is as tall as what it says: an empty
-   unit's card the height of the longest one would be a screen of nothing to scroll past. */
+/* ---- the cards that flow (Simple, Detailed, Operator view) on the desk page, as the design's grid draws them: columns
+   of at least the design's width by the screen's mode, as the design's: 330 px, 380 px on the Detailed screen (the
+   band's data-mode, the new look's: the mode the screen's switch says, so a board's address asking for Detailed is the
+   board's own, Simple's; a card flipped to Detailed keeps the screen's columns: REVIEW-1 M5), on a board of the
+   automatic width only: a board's compact and comfortable widths win over the screen's mode (REVIEW-2 R2-L4, the
+   coordinator's decision of 2026-12-07);
+   the cards of a row one size, the row as tall as its longest card and no taller (the screen's longest card for every
+   row left rows of blank under the shorter cards: REVIEW-1; the owner's decisions of 2026-11-24, one size, and
+   2026-12-04, the cards follow the design: one size a row, as the design). On a phone (one column) each card is as tall
+   as what it says. */
+html[data-ui="next"]:not([data-wall]) .monitor-grid[data-card-width="2"]:has(> .is-next):not(:has(> :is(.is-fit, .is-big))) { --card-min: 20.625rem; }
+html[data-ui="next"]:not([data-wall]) .monitor-grid[data-card-width="2"]:has(> .monitor-band[data-mode="detailed"]):has(> .is-next):not(:has(> :is(.is-fit, .is-big))) { --card-min: 23.75rem; }
 @media (min-width: 640px) {
-  html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .monitor-card:not(.is-fit)):not(:has(> :is(.is-fit, .is-big))) { grid-template-rows: auto; grid-auto-rows: 1fr; align-items: stretch; }
+  html[data-ui="next"]:not([data-wall]) .monitor-grid:has(> .monitor-card:not(.is-fit)):not(:has(> :is(.is-fit, .is-big))) { grid-template-rows: auto; grid-auto-rows: auto; align-items: stretch; }
 }
 
 /* ---- a grid with Big cards, or one that mixes kinds of card, on the desk page (the Big screen; a board of Small cards
@@ -582,6 +660,9 @@ html[data-ui="next"]:not([data-wall]) .monitor-filter-name { position: absolute;
 html[data-ui="next"]:not([data-wall]) .monitor-units { order: 2; }
 html[data-ui="next"]:not([data-wall]) .monitor-actions { order: 3; }
 html[data-ui="next"] .monitor-band .monitor-modes { margin-left: auto; }
+/* (on a phone the band's line of when and how many may wrap: a long language reached past a 360 px screen with it,
+   REVIEW-3 R3-L3; on the desk it keeps its one line) */
+@media (max-width: 639px) { html[data-ui="next"] .monitor-band .monitor-head { flex-shrink: 1; min-width: 0; } }
 
 /* ---- the band (desk page; a wall keeps its own one-row band: monitor.css, "the wall") ----------------------------- */
 html[data-ui="next"]:not([data-wall]) .monitor-band { padding: .7em 1em; border: 1px solid var(--line-hair); background: var(--plate); }

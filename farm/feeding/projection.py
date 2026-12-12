@@ -135,6 +135,10 @@ class ShareDay:
     fed_since_kg: Decimal = ZERO  # the feed with an expected FCR since its measured point, its fish's part: 0 when the
     #                               estimate is still the measured weight
     now: object = None            # the moment the day is read at (the walk's now): whether its feeding has stopped
+    # The meals its fish were fed that day: every feeding split to it, a record that does not say counting as one, never
+    # capped at the plan nor only those fed while it had a ration (`meals` is the count toward the plan): the count its
+    # line says, on the meal board and the monitoring card (REVIEW-3 R3-H1: a batch's count is its own fish's).
+    fed_meals: int = 0
 
     @property
     def biomass_kg(self):
@@ -205,7 +209,9 @@ class UnitDay:
     """A unit on a day: its batches (ShareDay) and the feedings recorded. Its totals (fed, meals, the ration) are
     those of its production fish and their feedings: cleaner fish beside them (`cleaner`, their batch ids) have their
     own lines and their own feedings (D-1), so a lumpfish batch without a feeding table leaves the salmon's ration
-    alone."""
+    alone. Cleaner fish ALONE in a unit are its production fish (D-1, README "cleaner fish alone in a unit are its
+    production fish"): its totals are theirs and their feedings' (REVIEW-3 R3-H1: a tank of lumpfish alone said "No
+    ration" and "Fed today 0 kg" while they were fed)."""
     unit_id: object
     day: date
     shares: list
@@ -213,12 +219,20 @@ class UnitDay:
     cleaner: frozenset = frozenset()
 
     @property
+    def cleaner_alone(self):
+        """Whether its fish are all cleaner fish: they are then its production fish."""
+        return bool(self.shares) and all(share.batch_id in self.cleaner for share in self.shares)
+
+    @property
     def production(self):
+        if self.cleaner_alone:
+            return list(self.shares)
         return [share for share in self.shares if share.batch_id not in self.cleaner]
 
     @property
     def production_feedings(self):
-        return [feeding for feeding in self.feedings if feeding.target == FeedTarget.PRODUCTION]
+        target = FeedTarget.CLEANER_FISH if self.cleaner_alone else FeedTarget.PRODUCTION
+        return [feeding for feeding in self.feedings if feeding.target == target]
 
     @property
     def fed_kg(self):
@@ -280,6 +294,7 @@ def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None, 
         basis = basis_of(track.grams / fish)
         grown = grown_of(track.grams / fish) if grown_of is not None else basis
         result.fed_kg += part
+        result.fed_meals += feeding.meals or 1
         if grown.fcr is None:
             if not grown.cleaner_fish:      # cleaner fish without a table of their own are not modelled: no gap
                 track.blind_days.add(day)

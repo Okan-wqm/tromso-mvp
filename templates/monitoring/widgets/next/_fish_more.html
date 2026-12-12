@@ -1,0 +1,19 @@
+{% load i18n stock feeding %}{% comment %} The fish's further figures on a card that flows, in the new look (`view`: the fish widget's view): the feed
+   conversion (bFCR, eFCR) for a person who may read the feeding and with every figure the survival, in the design's
+   three cells; with every figure the losses, the batches and the last weighing each a line of the design's ("Losses
+   212 dead · 4 culled"), and the cleaner fish. Drawn under the "Next meal" box where the card has one
+   (monitoring/widgets/next/_feeding.html), else under the fish (next/_fish.html): render.flow_moves. The same labels,
+   figures and titles as farm/_unit_metrics.html and monitoring/widgets/_fish.html. {% endcomment %}{% with stock=card.stock conversion=card.feeding.conversion %}<div class="monitor-fish-more">
+{% if card.feeding or view.opts.figures == "full" %}<dl class="metrics monitor-figures-more">
+  {% if card.feeding %}
+  <div><dt><abbr title="{% trans "Biological feed conversion ratio: the feed given per kg of growth, dead fish credited, from stocking to the last weighing" %}">{% trans "bFCR" %}</abbr></dt><dd title="{% if conversion.biological %}{% blocktrans trimmed with feed=conversion.feed_kg|kilos gain=conversion.gain_kg|kilos %}{{ feed }} fed, {{ gain }} grown{% endblocktrans %}{% else %}{{ conversion.why_no_biological }}{% endif %}">{{ conversion.biological|fcr }}</dd></div>
+  <div><dt><abbr title="{% trans "Economic feed conversion ratio: the feed given per kg of fish kept, harvested or moved on; dead, culled and lost fish are not credited" %}">{% trans "eFCR" %}</abbr></dt><dd title="{% if conversion.economic %}{% blocktrans trimmed with feed=conversion.feed_kg|kilos gain=conversion.economic_gain_kg|kilos %}{{ feed }} fed, {{ gain }} grown{% endblocktrans %}{% else %}{{ conversion.why_no_economic }}{% endif %}">{{ conversion.economic|fcr }}</dd></div>
+  {% endif %}
+  {% if view.opts.figures == "full" %}<div><dt>{% trans "Survival" %}</dt><dd>{{ stock.survival|percent:1 }}</dd></div>{% endif %}
+</dl>{% endif %}
+{% if view.opts.figures == "full" %}
+<p class="row-sub monitor-fish-line"><span class="monitor-line-name">{% trans "Losses" %}</span> <span>{{ card.losses|fish }}</span> · <span>{% blocktrans trimmed with deaths=stock.deaths|fish culls=stock.culls|fish %}{{ deaths }} dead · {{ culls }} culled{% endblocktrans %}</span></p>
+<p class="row-sub monitor-fish-line"><span class="monitor-line-name">{% trans "Batches" %}</span> <span>{{ stock.batches|length }}</span> · <span>{{ stock.batches|join_codes }}</span></p>
+<p class="row-sub monitor-fish-line"><span class="monitor-line-name">{% trans "Last weighed" %}</span> <span>{% if stock.last_weighed %}{{ stock.last_weighed|date:"DATE_FORMAT" }}{% else %}{% trans "as stocked" %}{% endif %}</span></p>
+{% if stock.cleaner %}{% with cleaner=stock.cleaner_stock %}<p class="row-sub">{% blocktrans trimmed with fish=cleaner.count|fish weight=cleaner.avg_weight_g|grams biomass=cleaner.biomass_kg|kilos %}Cleaner fish: {{ fish }} · {{ weight }} · {{ biomass }}{% endblocktrans %}</p>{% endwith %}{% endif %}
+{% endif %}</div>{% endwith %}

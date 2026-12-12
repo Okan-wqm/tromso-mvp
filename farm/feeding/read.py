@@ -25,6 +25,7 @@ growth since is not credited (bFCR slightly high when mortality is heavy).
 The rations (`project`): the same walk with a projector (farm/feeding/projection.py), over the units' lineage (every
 unit their batches were in), keeps the estimated weight and the day's ration of the days asked, from the protocols,
 assignments and temperatures loaded once into a ration.Policy (`policy`). Nothing of it is stored."""
+import copy
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -36,7 +37,7 @@ from django.db.models import Prefetch, Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from core import platform, versions
+from core import platform, sealing, versions
 from core.dates import on_clock_or_later
 from farm.handling import fasting
 from farm.models import (
@@ -278,14 +279,44 @@ class Projection:
                 if unit == unit_id and (batch_id is None or batch == batch_id) for correction in found]
 
 
+def _lineage_units(unit_ids):
+    """({unit id: Tank, with its department and site} of every unit of a lineage, {the ids of those the person sees}):
+    a unit hidden from them today is read as the system, for the clock and the site its ration's days are read on,
+    and never shown (`project`). One query, and a second only when a unit of the lineage is hidden."""
+    units = Tank.all_objects.select_related('production_department__site').in_bulk(unit_ids)
+    seen = set(units)
+    hidden = set(unit_ids) - seen
+    if hidden:
+        with sealing.system('the feeding walk: the clock and site of a lineage unit hidden today'):
+            units = {**units, **Tank.all_objects.select_related('production_department__site').in_bulk(hidden)}
+    return units, seen
+
+
+def _restricted(unit):
+    """A unit hidden from the person, as a page names it beside a feeding they may read: its clock and site kept (the
+    feeding's moment is read on them), its code and name "a restricted unit" (farm.health.withdrawal's word), never its
+    own. A copy, read-only: nothing saves it."""
+    shown = copy.copy(unit)
+    shown.code = shown.name = str(_('a restricted unit'))
+    return shown
+
+
 def project(unit_ids, days=(), now=None, ahead_days=0):
     """One walk of the units' lineage with the projected weight, keeping the UnitDay of each (unit id, day) of
     `days`. Every feeding of those units is walked: the estimate runs from the last measured point, wherever the
-    fish were then. `ahead_days`: the policy reads the fasts that far past today too (a production plan's days ahead)."""
+    fish were then. `ahead_days`: the policy reads the fasts that far past today too (a production plan's days ahead).
+
+    Read as a person, the walk credits every feeding they may read in every unit of the lineage (the seal leaves out a
+    cell's own days), a unit hidden from them today included: fish grown and fed in a tank before its cell, then moved
+    out, carry that growth for everyone (sealing-hotfix REVIEW-1 H-1; leaving the tank out gave them a stale estimate,
+    said nowhere). Such a unit's row is read as the system for the ration's clock and site only (`_lineage_units`); its
+    days are never kept (`days` keeps the units the person sees), so nothing of it is shown. Its in-cell feedings stay
+    hidden: fish moved out of a cell during it carry no growth of its days (README, Research › Experiments)."""
     now = now or timezone.now()
     unit_ids, batch_ids = lineage(unit_ids)
+    units, seen = _lineage_units(unit_ids)
     records = feedings(unit_ids)
-    units = Tank.all_objects.select_related('production_department__site').in_bulk(unit_ids)
+    days = [(unit_id, day) for unit_id, day in days if unit_id in seen]
     first = min([record.date for record in records] + [day for _unit, day in days],
                 default=timezone.localdate(now, zone_of(None)))
     read = {(record.unit_id, record.date) for record in records} | set(days)
@@ -509,9 +540,11 @@ def last_fed_of(asked, lines=None):
     # weighed by the one rule (`fed_moment`) on its unit's clock, and only the winners built as records, from the very
     # rows read. So a feeding voided, deleted or changed meanwhile can neither be missing from the answer nor disagree
     # with its own moment: the answer is of that one snapshot, as when the records were read whole. (The units are read
-    # beside it: no feeding names a unit that is not there, the database refuses a hard delete of one.)
+    # beside it: no feeding names a unit that is not there, the database refuses a hard delete of one. A unit of the
+    # fish's path hidden from the person today is read for its clock, and named as a restricted unit: `_lineage_units`,
+    # `_restricted`; its feedings dated before its cell are open to everyone, sealing-hotfix REVIEW-1 H-1.)
     unit_ids = {place.unit_id for place in every}
-    units = Tank.all_objects.select_related('production_department__site').in_bulk(unit_ids)
+    units, seen = _lineage_units(unit_ids)
     rows = FeedingRecord.objects.filter(unit_id__in=unit_ids, target=FeedTarget.PRODUCTION,
                                         date__gte=min(place.first for place in every),
                                         date__lte=max(place.last for place in every))
@@ -529,7 +562,7 @@ def last_fed_of(asked, lines=None):
             # the latest in real time (review 3 of core-fixes-2, L5: two moments of one zone compare by the wall)
             winner, moment = max(counted.values(), key=lambda each: (each[1].astimezone(UTC), each[0].created_at))
             record = FeedingRecord.from_db(rows.db, columns, winner.row)
-            record.unit = winner.unit
+            record.unit = winner.unit if winner.unit.pk in seen else _restricted(winner.unit)
             found[unit_id] = LastFed(moment, record)
     return found
 

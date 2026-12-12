@@ -321,17 +321,17 @@ class Estimate:
         """The estimate as every page that shows a density or a capacity from it says it: Estimated from the weight
         measured 21.11.2026, 20 days ago, and the feed since; where feed was given without an expected FCR, the book with
         its age and the days not counted; '' when nothing was fed since the measured weight (the book is the figure)."""
+        if self.measured_on is None or not (self.estimated or self.blind_days):
+            return ''                   # nothing fed since the measured weight (or no fish counted): the book is the figure
         params = {'date': shown_date(self.measured_on), 'days': self.days}
         if self.estimated:
             said = ngettext('Estimated from the weight measured %(date)s, %(days)s day ago, and the feed since',
                             'Estimated from the weight measured %(date)s, %(days)s days ago, and the feed since',
                             self.days) % params
-        elif self.blind_days:
+        else:
             # fed without an expected FCR: the book, said with its age and why it is not estimated, never in silence
             said = ngettext('The weight measured %(date)s, %(days)s day ago, with no estimate since',
                             'The weight measured %(date)s, %(days)s days ago, with no estimate since', self.days) % params
-        else:
-            return ''                   # nothing fed since the measured weight: the book is the figure
         if self.blind_days:
             incomplete = ngettext('Estimate incomplete: %(days)s feeding day without an expected FCR',
                                   'Estimate incomplete: %(days)s feeding days without an expected FCR',

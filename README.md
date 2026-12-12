@@ -3400,7 +3400,8 @@ from the Storage overview and from Production plans. Computed on read, once per 
   - the **batches named**, their gaps (a row's "Incomplete"), the notices and the stand-in warnings are the person's own
     reading of the same reader (`need_as_read()`), through the sealed managers exactly as Production plans and every
     other page read them: the tanks by `Tank.objects` (part systems); which batches are in them by the stock's live
-    lines (`farm.stock.read.stock_of`'s `present()`, part data), their count and weight by the stock's fold (read as
+    lines (`farm.stock.read.stock_of`'s `present()`, part data; none of a tank whose data the person may not read
+    today, `withheld`: a holder of only its water or its systems), their count and weight by the stock's fold (read as
     the system, as Production units reads it); their targets, protocols and rations by their own managers (data); their
     temperatures by the water readers (water). A batch the seal hides from them is not in it, and a batch they see is
     projected as they may see it: a trial's diet that begins on a later day, or that stops the fish, is never named, nor
@@ -3442,8 +3443,8 @@ from the Storage overview and from Production plans. Computed on read, once per 
 
   The non-interference guard (`experiments/tests/test_confidential.py`) reads the page, a feed at a site and both files
   with and without a sealed experiment, with a trial booked ahead on tanks of the compared farm, and as people holding
-  a share of the water or of the systems alone (its limit: fish stocked inside the cell; fish there before it are
-  shown to such a holder by the stock's own reading, as on Production units). It allows these kilos alone
+  a share of the water or of the systems alone: such a holder is shown no fish of the cell's tanks, those stocked
+  before the cell included (`farm.stock.read.withheld`, since sealing-hotfix; on Production units too). It allows these kilos alone
   (`KILOS_ONLY`: the need and stock figures, each one quantity by the amount rule, and one difference line of a fixed
   shape).
 - **Expiry** (the owner): expired lots are counted in the stock and said ("5 kg expired"), and so are the lots that

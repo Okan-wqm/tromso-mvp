@@ -1144,13 +1144,22 @@ msgstr "%(kilos)s kg"
 #, python-format
 msgid ""
 "%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg "
-"estimated in %(unit)s at the start of that day (the last weighing and the growth since); more "
-"than %(limit)s %% a day is unusual. Tick the box below to record it anyway."
+"estimated in %(unit)s at the start of that day (%(anchor)s and the growth since); more than "
+"%(limit)s %% a day is unusual. Tick the box below to record it anyway."
 msgstr ""
-"%(date)s tarihinde bu yemleme dahil verilen %(kilos)s kg, %(unit)s biriminde o günün başında "
-"tahmin edilen %(biomass)s kg biyokütlenin (son tartım ve o zamandan beri büyüme) %%%(rate)s "
-"kadarı; günde %%%(limit)s üzeri olağan dışıdır. Yine de kaydetmek için aşağıdaki kutuyu "
-"işaretleyin."
+"%(date)s tarihinde bu yemleme dahil verilen %(kilos)s kg, %(unit)s içinde o günün başında tahmin "
+"edilen %(biomass)s kg biyokütlenin yüzde %(rate)s kadarı (%(anchor)s ve o zamandan beri büyüme); "
+"günde yüzde %(limit)s üzeri olağan dışıdır. Yine de kaydetmek için aşağıdaki kutuyu işaretleyin."
+
+#, python-format
+msgid ""
+"%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg in "
+"%(unit)s at the start of that day; more than %(limit)s %% a day is unusual. Tick the box below to"
+" record it anyway."
+msgstr ""
+"%(date)s tarihinde bu yemleme dahil verilen %(kilos)s kg, %(unit)s içinde o günün başındaki "
+"%(biomass)s kg biyokütlenin yüzde %(rate)s kadarı; günde yüzde %(limit)s üzeri olağan dışıdır. "
+"Yine de kaydetmek için aşağıdaki kutuyu işaretleyin."
 
 #, python-format
 msgid "%(kilos)s left"
@@ -2073,13 +2082,13 @@ msgstr ""
 
 #, python-format
 msgid ""
-"%(unit)s would hold an estimated %(kilos)s kg on %(date)s (the last weighing and the growth "
-"since), %(percent)s %% of its max biomass (%(max)s kg at %(density)s kg/m³). Tick the box below "
-"to stock it anyway."
+"%(unit)s would hold an estimated %(kilos)s kg on %(date)s (%(anchor)s and the growth since), "
+"%(percent)s %% of its max biomass (%(max)s kg at %(density)s kg/m³). Tick the box below to stock "
+"it anyway."
 msgstr ""
-"%(unit)s %(date)s tarihinde tahminen %(kilos)s kg tutacak (son tartım ve o zamandan beri büyüme):"
-" azami biyokütlesinin %%%(percent)s kadarı (%(density)s kg/m³ ile %(max)s kg). Yine de stoklamak "
-"için aşağıdaki kutuyu işaretleyin."
+"%(unit)s, %(date)s tarihinde tahminen %(kilos)s kg tutacak (%(anchor)s ve o zamandan beri "
+"büyüme), en fazla biyokütlesinin yüzde %(percent)s kadarı (%(density)s kg/m³ ile %(max)s kg). "
+"Yine de stoklamak için aşağıdaki kutuyu işaretleyin."
 
 #, python-format
 msgid "%(unit)s · %(batch)s: %(fish)s fish at %(weight)s on %(date)s (%(start)s)."
@@ -17661,8 +17670,8 @@ msgstr ""
 msgid "The longest distance across the ellipse."
 msgstr "Elipsin en uzun çapı."
 
-msgid "The longest fast cannot be shorter than the fast the rule asks for."
-msgstr "En uzun aç bırakma, kuralın istediği aç bırakmadan kısa olamaz."
+msgid "The longest fast must be longer than the fast the rule asks for."
+msgstr "En uzun aç bırakma, kuralın istediği aç bırakmadan uzun olmalıdır."
 
 msgid "The loss is acknowledged: the heartbeat and the overview are quiet until the ingest loses more."
 msgstr ""
@@ -21491,6 +21500,10 @@ msgstr "stoklandığı gibi"
 msgid "as stocked %(date)s"
 msgstr "stoklamada %(date)s"
 
+#, python-format
+msgid "as stocked on %(date)s"
+msgstr "%(date)s tarihindeki stoklama"
+
 msgid "assistant"
 msgstr "asistan"
 
@@ -23505,6 +23518,10 @@ msgstr "%(profile)s sıcaklık profilinin noktası yok"
 
 msgid "the view chosen on this screen"
 msgstr "bu ekranda seçilen görünüm"
+
+#, python-format
+msgid "the weighing on %(date)s"
+msgstr "%(date)s tarihindeki tartım"
 
 msgid "the whole site"
 msgstr "tüm saha"

@@ -1139,12 +1139,22 @@ msgstr "%(kilos)s kg"
 #, python-format
 msgid ""
 "%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg "
-"estimated in %(unit)s at the start of that day (the last weighing and the growth since); more "
-"than %(limit)s %% a day is unusual. Tick the box below to record it anyway."
+"estimated in %(unit)s at the start of that day (%(anchor)s and the growth since); more than "
+"%(limit)s %% a day is unusual. Tick the box below to record it anyway."
 msgstr ""
 "%(kilos)s kg fôret %(date)s, denne fôringen medregnet, er %(rate)s %% av de %(biomass)s kg som er"
-" estimert i %(unit)s ved starten av dagen (siste veiing og veksten siden); mer enn %(limit)s %% "
-"per dag er uvanlig. Kryss av i boksen under for å registrere det likevel."
+" estimert i %(unit)s ved starten av dagen (%(anchor)s og veksten siden); mer enn %(limit)s %% per"
+" dag er uvanlig. Kryss av i boksen under for å registrere det likevel."
+
+#, python-format
+msgid ""
+"%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg in "
+"%(unit)s at the start of that day; more than %(limit)s %% a day is unusual. Tick the box below to"
+" record it anyway."
+msgstr ""
+"%(kilos)s kg fôret %(date)s, denne fôringen medregnet, er %(rate)s %% av de %(biomass)s kg i "
+"%(unit)s ved starten av dagen; mer enn %(limit)s %% per dag er uvanlig. Kryss av i boksen under "
+"for å registrere det likevel."
 
 #, python-format
 msgid "%(kilos)s left"
@@ -2058,12 +2068,12 @@ msgstr ""
 
 #, python-format
 msgid ""
-"%(unit)s would hold an estimated %(kilos)s kg on %(date)s (the last weighing and the growth "
-"since), %(percent)s %% of its max biomass (%(max)s kg at %(density)s kg/m³). Tick the box below "
-"to stock it anyway."
+"%(unit)s would hold an estimated %(kilos)s kg on %(date)s (%(anchor)s and the growth since), "
+"%(percent)s %% of its max biomass (%(max)s kg at %(density)s kg/m³). Tick the box below to stock "
+"it anyway."
 msgstr ""
-"%(unit)s ville hatt anslått %(kilos)s kg %(date)s (siste veiing og veksten siden), %(percent)s %%"
-" av maks. biomasse (%(max)s kg ved %(density)s kg/m³). Kryss av i boksen under for å sette ut "
+"%(unit)s ville hatt anslått %(kilos)s kg %(date)s (%(anchor)s og veksten siden), %(percent)s %% "
+"av maks. biomasse (%(max)s kg ved %(density)s kg/m³). Kryss av i boksen under for å sette ut "
 "likevel."
 
 #, python-format
@@ -17614,8 +17624,8 @@ msgstr ""
 msgid "The longest distance across the ellipse."
 msgstr "Den lengste avstanden over ellipsen."
 
-msgid "The longest fast cannot be shorter than the fast the rule asks for."
-msgstr "Den lengste sultingen kan ikke være kortere enn sultingen regelen krever."
+msgid "The longest fast must be longer than the fast the rule asks for."
+msgstr "Den lengste sultingen må være lengre enn sultingen regelen krever."
 
 msgid "The loss is acknowledged: the heartbeat and the overview are quiet until the ingest loses more."
 msgstr "Tapet er bekreftet: hjerteslaget og oversikten er stille til innhentingstjenesten taper flere."
@@ -21427,6 +21437,10 @@ msgstr "som ved utsett"
 msgid "as stocked %(date)s"
 msgstr "ved utsett %(date)s"
 
+#, python-format
+msgid "as stocked on %(date)s"
+msgstr "ved utsett %(date)s"
+
 msgid "assistant"
 msgstr "assistent"
 
@@ -23438,6 +23452,10 @@ msgstr "temperaturprofilen %(profile)s har ingen punkter"
 
 msgid "the view chosen on this screen"
 msgstr "visningen valgt på denne skjermen"
+
+#, python-format
+msgid "the weighing on %(date)s"
+msgstr "veiingen %(date)s"
 
 msgid "the whole site"
 msgstr "hele lokaliteten"

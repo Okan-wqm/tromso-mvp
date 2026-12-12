@@ -681,7 +681,11 @@ temperature not counted on 1 feeding day", L8 and REVIEW-1 of core-fixes-4 F2: t
 chips of the units list and the cards read the same estimate (L11). The
 average weight beside it is the measured one, said as such ("weighed …", "as stocked …"). The room a dialog's unit list
 gives ("4,410 kg free") is at the estimate, and so is the capacity question of fish arriving, with the change and
-without it ("T-01 would hold an estimated 5,040 kg on … (the last weighing and the growth since)"). The count line's
+without it ("T-01 would hold an estimated 5,040 kg on … (as stocked on 21.11.2026 and the growth since)": the
+estimate's own measured point, "the weighing on …" for a weighing, never "the last weighing" of fish never weighed).
+A tank whose fish data the person may not read gets no estimate and no room: a dialog's list says it is in confidential
+work, never "empty, N kg max", and the count correction's question about it is asked only after the guard of withheld
+units (`refuse_withheld`), so its answer tells nothing of the cell. The count line's
 tonnes, the drawer's table of batches and the reports' book figures stay the book's, said as weighed.
 
 **What the estimate costs** (REVIEW-1 of core-fixes-5, M1): feed given before a fish's last measured point (a weighing, a
@@ -3592,14 +3596,17 @@ without feed, in clean water, so that any off-flavour clears; only for fish that
 database check); with both, each must be reached and the later decides. One live rule per kind and species, and one for
 every species (the database's `NULLS NOT DISTINCT`, checked on the form too). A rule may also say its **longest fast**
 (`max_fasting_hours`, 1 to 720 hours, optional; REVIEW-06-08 L9): a planned harvest or transport whose fast runs longer,
-by its degree-days in cold water, says so wherever its fast is said ("The planned fast is 96 h, longer than the rule’s
-maximum of 72 h."), and the handling check of fish that fasted longer says so beside the fast ("The fish have fasted
-76.0 h, longer than the harvest rule’s maximum of 72 h.": feeding stopped early, or a plan handled late in its day;
-REVIEW-1 of core-fixes-5, M3); nothing is blocked. The longest fast is never below the rule's own minimum (the form, the
-model and a database check). Migration `0061` gives the four starting rules their sources' maxima only where the farm has
-changed nothing of them: 0017's note word for word, 0017's minimum, written by no one (harvest 72 h, BIM 2024 and RSPCA
-2015; transport 48 h, RSPCA 2015 T 2.9; grading 48 h, RSPCA 2015 FW 6.2; treatment 48 h, RSPCA 2024 before physical
-delousing, 72 h before a freshwater bath being the farm's to set). The list shows it ("at most 72 h"). **These are the farm's own rules; the starting values are to be
+by its degree-days in cold water, says so wherever its fast is said ("The planned fast is 120 h, longer than the rule’s
+maximum of 96 h."), and the handling check of fish that fasted longer says so beside the fast ("The fish have fasted
+100.0 h, longer than the harvest rule’s maximum of 96 h.": feeding stopped early, or a plan handled late in its day;
+REVIEW-1 of core-fixes-5, M3); nothing is blocked. The longest fast is always longer than the rule's own minimum (the
+form, the model and a database check; the coordinator's call of 2026-12-12: a fast is a window, never a point, else a
+last meal timed before the fast's start makes every such handling "longer than the maximum"). Migration `0061` gives the
+four starting rules their minimum and 24 h only where the farm has changed nothing of them: 0017's note word for word,
+0017's minimum, written by no one (harvest 96 h; transport, grading and treatment 48 h, the most their sources allow:
+RSPCA 2015 T 2.9 and FW 6.2, RSPCA 2024 before physical delousing; 72 h before a freshwater bath being the farm's to set).
+The farm's vet confirms each minimum and maximum before go-live (docs/ops/GO-LIVE-CHECKLIST.md). The list shows it ("at
+most 96 h"). **These are the farm's own rules; the starting values are to be
 checked with your veterinarian.** Migration `0017` writes four general rules, each with its source:
 
 | Handling | Hours | Why |

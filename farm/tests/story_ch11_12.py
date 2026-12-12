@@ -1,0 +1,125 @@
+"""Chapters 11 and 12a of the behaviour catalogue's story (docs/behaviour/11-harvest-plans.md, 12a-reports.md), on top of
+chapters 0 to 10 (farm.tests.story_ch09_10.WaterHealthStory): the fish leave the farm (the overdue transport, a slaughter
+facility, a planned harvest, the harvest itself with the warnings it is asked about, what was harvested); then the
+reports that read the book. Every step goes through the real pages; every number is worked out by hand beside it."""
+from datetime import date
+from decimal import Decimal
+
+from django.urls import reverse
+
+from core.tests_e2e_story import _saved, form_on
+
+from .story_ch04_05 import _sent
+from .story_ch09_10 import WaterHealthStory
+
+D = Decimal
+
+
+class HarvestReportStory(WaterHealthStory):
+    """The story through chapter 12a: chapters 0 to 10 (WaterHealthStory), then the harvest and the reports."""
+
+    # =====================================================================================================================
+    # Chapter 11: harvest plans, a slaughter facility, the harvest and what it is asked about, what was harvested
+    # =====================================================================================================================
+    def chapter_11(self):
+        t, f = self.test, self.facts
+        admin, tank, tt02, tt03, batch = f['admin'], f['tank'], f['tt02'], f['tt03'], f['batch']
+        from core.models import AuditLog
+        from farm.models import HandlingPlanItem, SlaughterFacility, StockOperation
+        from farm.stock import read
+
+        # Still Tuesday 15.12, 07:00 UTC (08:00 in Oslo), after chapter 10. Everyone signs in again first: the clock has
+        # run a week since the owner's last sign-in, and a save sent on an ended session is lost (7-G9).
+        self.sign_in_again()
+        plans = reverse('farm:handlingplanitem_list')
+
+        def plan_row(item):
+            return next(row for row in admin.get(plans).context['objects'] if row['item'] == item)
+
+        # 11.1 TT-02's transport to TT-03, planned in chapter 8 for 10.12, was never recorded: five days on, the plan is
+        # overdue, and its row offers "Record transfer".
+        transport = HandlingPlanItem.objects.get(kind='transport')
+        row = plan_row(transport)
+        t.assertEqual((row['status'], transport.unit, transport.destination_unit), ('overdue', tt02, tt03))
+        t.assertTrue(row['record_url'])
+        # The dialog opened from the plan starts from it: the planned day (10.12, before today) and the leg to TT-03.
+        page = admin.get(row['record_url'])
+        sent = _sent(page, 'token')
+        t.assertEqual((sent['date'], sent['rows-0-unit'], sent['plan_item']), ('10.12.2026', str(tt03.pk),
+                                                                               str(transport.pk)))
+        # It happens today: all 300 fish. TT-03's fish are held by the antibacterial to 21.12 (chapter 10); TT-02's are
+        # not: the move puts held and free fish together, so the withdrawal guard asks first. Ticked, it goes; the
+        # plan is done, planned against actual: 300 fish, 300 × 60 g = 18 kg of the book.
+        moved = {**sent, 'date': '2026-12-15', 'rows-0-count': '300'}
+        asked = admin.post(row['record_url'], moved)
+        t.assertEqual(asked.status_code, 422)
+        change = asked.context['form'].withdrawal_change
+        t.assertTrue(change is not None and change.messages(), 'the move of free fish into held ones is asked')
+        _saved(t, admin.post(row['record_url'], {**moved, 'withdrawal_ack': change.fingerprint}))
+        row = plan_row(transport)
+        t.assertEqual((row['status'], row['actual_count'], row['actual_kg']), ('done', 300, D(18)))
+        found = read.stock_of([tt02, tt03])
+        t.assertEqual((tt02.pk in found and found[tt02.pk].count, found[tt03.pk].count), (False, 500))
+
+        # 11.2 A slaughter facility (Setup › Harvest and logistics), taking salmon. Its approval number is Mattilsynet's,
+        # 1 to 6 letters or digits: "m-12" is refused; " m123 " is taken as M123.
+        create = reverse('farm:slaughterfacility_create')
+        facility = {**form_on(admin.get(create), 'name'), 'name': 'Test Slaughter AS', 'status': 'active',
+                    'species': [str(f['salmon'].pk)]}
+        t.assertEqual(admin.post(create, {**facility, 'approval_number': 'm-12'}).context['form'].errors[
+            'approval_number'], ['1 to 6 letters or digits, as Mattilsynet gives it.'])
+        _saved(t, admin.post(create, {**facility, 'approval_number': ' m123 '}))
+        slaughter = SlaughterFacility.objects.get(name='Test Slaughter AS')
+        t.assertEqual(slaughter.approval_number, 'M123')
+
+        # 11.3 TT-01 is fed its morning meal from the board at 08:00. Then a harvest of 100 of its fish is planned for
+        # Thursday 17.12 at Test Slaughter AS, 5.5 kg (100 × 55 g). The bath of chapter 10 holds them to about 28.12:
+        # the plan's row says so, and the earliest suitable day is 29.12, the withdrawal's (the purge of the salmon's
+        # 48 hours from this morning's meal is done by 17.12 08:00).
+        _response, meal, _share = self.board(tank)
+        operator = f['operator_browser']
+        _saved(t, operator.post(meal['record_url'], _sent(operator.get(meal['record_url']), 'amount_kg')))
+        plan_new = (f"{reverse('farm:handlingplanitem_create')}?kind=harvest&unit={tank.pk}&batch={batch.pk}")
+        planned = {**form_on(admin.get(plan_new), 'date'), 'date': '2026-12-17', 'planned_count': '100',
+                   'planned_kg': '5.5', 'facility': str(slaughter.pk)}
+        _saved(t, admin.post(plan_new, planned))
+        harvest_plan = HandlingPlanItem.objects.get(kind='harvest')
+        row = plan_row(harvest_plan)
+        t.assertEqual(row['status'], 'planned')
+        t.assertEqual([str(block.until) for block in row['withdrawal'] or []], ['2026-12-29'])
+        t.assertEqual(row['earliest'].day, date(2026, 12, 29))
+
+        # 11.4 The harvest, recorded from the plan today, two days early. The dialog asks about two things in one box: the
+        # medicine withdrawal ("Not suitable for harvest …") and the fast (fed on the day itself; the salmon's rule asks
+        # for 48 hours). Ticked, the harvest goes: 100 fish weighed at 5.8 kg; the log entry is critical. Nothing asks
+        # about harvesting 55 g fish: the story stands in, and no harvest weight is set.
+        record = plan_row(harvest_plan)['record_url']
+        harvest = {**_sent(admin.get(record), 'token'), 'measured_weight_kg': '5.8'}
+        t.assertEqual((harvest['date'], harvest['count'], harvest['facility']), ('15.12.2026', '100', str(slaughter.pk)))
+        asked = admin.post(record, harvest)
+        t.assertEqual(asked.status_code, 422)
+        t.assertEqual(asked.context['form'].errors['handling_ack'], ['Tick the box to go on despite these warnings.'])
+        said = asked.context['form'].handling.messages()
+        t.assertTrue(any(each.startswith('Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from '
+                                         'about 29.12.2026.') for each in said), said)
+        t.assertTrue(any(each.startswith('Fed on the day of the handling itself') for each in said), said)
+        _saved(t, admin.post(record, {**harvest, 'handling_ack': asked.context['form'].handling.fingerprint}))
+        operation = StockOperation.objects.get(kind='harvest')
+        logged = self.entries('stock operation', AuditLog.Action.CREATE, entity_id=str(operation.pk)).get()
+        t.assertEqual(logged.severity, 'critical')
+        row = plan_row(harvest_plan)
+        t.assertEqual((row['status'], row['actual_count'], row['actual_kg']), ('done', 100, D('5.8')))
+        t.assertEqual(read.stock_of([tank])[tank.pk].count, 380)
+
+        # 11.5 Harvested: the book against the scale. The 100 fish left the book at TT-01's average, 55 g: 5.5 kg; the
+        # scale said 5.8: 0.3 kg more, 0.3 ÷ 5.5 = 5.45 % of the book.
+        harvested = admin.get(reverse('farm:harvests'))
+        grand = harvested.context['grand']
+        t.assertEqual((grand.fish, grand.weighed_kg, grand.book_kg, grand.difference_kg, round(grand.difference_pct, 2)),
+                      (100, D('5.8'), D('5.5'), D('0.3'), D('5.45')))
+
+        # 11.6 Rights: the operator's role reaches neither Harvested nor the harvest plan.
+        for name in ('farm:harvests', 'farm:handlingplanitem_list'):
+            t.assertEqual(operator.get(reverse(name)).status_code, 403)
+
+        f.update(slaughter=slaughter, harvest_plan=harvest_plan, harvest=operation)

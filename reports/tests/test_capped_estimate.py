@@ -83,3 +83,34 @@ class CappedEstimateTests(ReportTestCase):
         self.assertNotContains(page, 'a correction is needed')
         # what was filed is as it was filed
         self.assertEqual(Report.objects.get(pk=report.pk).snapshot.content, filed)
+
+
+class ColdWaterTests(ReportTestCase):
+    """REVIEW-1 of core-fixes-4, L4: feed given while the measured water was outside the feeding table counts as growth up
+    to the ration of the table's nearest column (8-G1), and the report says so, in its warnings and in the basis it files,
+    not only in the docs. M-01: 1,000 salmon of 500 g stocked on 1 September, never weighed since; the water measured at
+    2 °C on 20 October against a table from 4 °C; 10 kg fed a day from 21 to 25 October."""
+
+    def test_the_projected_biomass_says_its_days_outside_the_table(self):
+        from farm.tests.helpers import may_record, point_of
+        from farm.water import services as water_services
+        self.stock(self.m1, 1000, '500', day(9, 1))
+        Batch.all_objects.update(year_class=2026)
+        feed = Feed.objects.create(name='Grower', code='GR-1', feed_type='grower')
+        protocol = FeedingProtocol.objects.create(name='P', species=self.salmon, expected_fcr=D('1.00'), status='active')
+        band = ProtocolBand.objects.create(protocol=protocol, min_weight_g=D(0), max_weight_g=None, feed=feed,
+                                           meals_per_day=4, expected_fcr=D('1.00'))
+        for column, sfr in (('4', '0.50'), ('20', '2.00')):
+            ProtocolRate.objects.create(band=band, temperature_c=D(column), sfr_pct=D(sfr))
+        ProtocolAssignment.objects.create(protocol=protocol, batch=Batch.objects.get(), valid_from=day(9, 1))
+        may_record(self.user, 'add_watermeasurement')
+        water_services.record(self.user, point=point_of(self.m1), measured_at=datetime(2026, 10, 20, 8, tzinfo=utc.utc),
+                              source='manual', values={'temperature_c': D('2')})
+        for number in range(21, 26):
+            feeding_services.record_feeding(self.user, unit=self.m1, day=day(10, number), feed=feed, amount_kg=D(10))
+        result = compute.compute(self.report(Report.Kind.BIOMASS, OCTOBER, site=self.sea))
+        row, = result.content['units'].values()
+        item, = row['stock']
+        self.assertEqual((item['basis']['method'], item['basis']['outside_days']), (biomass.PROJECTED, 5))
+        self.assertIn('A batch’s projected biomass counts 5 feeding days in water outside the feeding table at the '
+                      'table’s nearest temperature.', result.warnings)

@@ -173,6 +173,19 @@ class EnteringQuestionsTests(StockTestCase):
                 self.assertTrue(StockOperation.all_objects.get(pk=operation.pk).is_deleted)
                 transaction.set_rollback(True)
 
+    def test_the_gate_is_the_fish_coming_in_never_a_list_of_kinds(self):
+        """REVIEW-1 of core-fixes-4, L9: whether step 5 asks is decided by the fish a change brings in (`entering`, by
+        each line's count), never by a list of the kinds that may: a kind left off such a list would bring fish in
+        unasked. With the list emptied, a recount that finds fish is still asked, and a stocking."""
+        from unittest import mock
+        with mock.patch.object(services, 'ARRIVING_OPERATIONS', ()):
+            for record in (corrected_up, stocked):
+                with self.subTest(record=record.__name__), transaction.atomic():
+                    with self.assertRaises(ValidationError) as caught:
+                        record(self, ack=False)
+                    self.assertIn('over_capacity_ack', caught.exception.message_dict)
+                    transaction.set_rollback(True)
+
     def test_the_void_dialog_asks_with_the_box_for_a_unit_already_over(self):
         """The walk's case: the cull's void through its dialog, refused (422) with the box, saved once it is ticked."""
         from django.urls import reverse

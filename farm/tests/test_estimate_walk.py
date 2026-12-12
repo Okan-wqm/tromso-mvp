@@ -30,7 +30,7 @@ from .test_stock import STOCK_KEEPER, make_unit
 
 D = Decimal
 FIELDS = ('batch_id', 'fish', 'grams', 'end_g', 'capped_start_g', 'capped_end_g', 'measured_on', 'blind_days',
-          'outside_days', 'fed_since_kg', 'fed_kg', 'ration_kg', 'left_kg', 'next_meal_kg')
+          'outside_days', 'capped_days', 'start_fish', 'fed_since_kg', 'fed_kg', 'ration_kg', 'left_kg', 'next_meal_kg')
 
 
 def figures_of(unit_day):
@@ -131,6 +131,12 @@ class OnlyFromTheMeasuredPointTests(ProtocolTestCase):
         self.assertTrue(since)
         self.assertNotIn(None, since)
 
+    def test_the_records_page_reads_the_feed_from_the_last_weighing(self):
+        """The records list marks each record fed outside the table (8-G1): from the walk of the listed records' days."""
+        page, since = read_feedings(self, lambda: self.client.get(reverse('farm:feeding_records')))
+        self.assertEqual(page.status_code, 200)
+        self.assertNotIn(None, since)
+
     def test_the_capacity_question_reads_the_feed_from_the_last_weighing(self):
         _operation, since = read_feedings(self, lambda: stock_services.record_transfer(
             self.user, source=self.t2, batch=self.other, day=self.today, legs=[(self.t1, 10)], reason='split',
@@ -223,6 +229,8 @@ class CostCase(TestCase):
                 reverse('farm:stock_mortality', args=[first.pk]), headers={'X-Modal': '1'}).status_code, 200)),
             'feeding write': measure(lambda: feeding_services.record_feeding(
                 self.user, unit=first, day=self.today, feed=self.feed, amount_kg=D('0.5'), meals=1)),
+            'records page': measure(lambda: self.assertEqual(self.client.get(
+                reverse('farm:feeding_records')).status_code, 200)),
         }
         print(f'\nM1 cost, {Tank.objects.count()} units, {self.DAYS_BACK} days of feedings '
               f'({FeedingRecord.objects.count()} records): '

@@ -71,3 +71,16 @@ class PastCellTests(TestCase):
         lead, outsider = self.row_of(self.lead), self.row_of(self.staff)
         self.assertEqual(outsider, lead)
         self.assertNotEqual(lead[0], '50 kg')               # the book: E grew from the feed, the cell's days included
+
+    def test_xs_lead_and_an_outsider_read_one_ten_percent(self):
+        """The 10 % acknowledgement reads the same estimate (REVIEW-1 of core-fixes-4, M4): the same biomass whoever
+        records, so the gap between an outsider's and the system's reading never shows in its sentence."""
+        from core import sealing
+        from farm.feeding import read as feeding_read
+        found = []
+        for user in (self.lead, self.staff):
+            with sealing.as_viewer(user):
+                book = feeding_read.book_on(self.tank, self.today).production
+                found.append(feeding_read.threshold_biomass_kg(self.tank, self.today, book))
+        self.assertEqual(found[0], found[1])
+        self.assertGreater(found[0], 50)

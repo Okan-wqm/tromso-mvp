@@ -84,16 +84,18 @@ class StandInWeekTests(ProtocolTestCase):
     def test_a_week_fed_just_under_the_limit_does_not_raise_the_limit_with_it(self):
         for days_ago in range(7, 0, -1):
             self.assertFalse(self.record(kilos='49.5', days_ago=days_ago).high_rate_ack, days_ago)
+        # 60 kg today is 7.1 % of the pages' estimate and 11.2 % of the threshold's: asked, against the threshold's
+        # (asserted first, by its figure: the book's 500 kg or the pages' 846.5 kg would show here, REVIEW-1 of
+        # core-fixes-4, L6)
+        errors = self.refused(self.record, kilos='60', days_ago=0)
+        self.assertIn('is 11.2 % of the 536.1 kg estimated in T-01', errors['high_rate_ack'][0])
         today = feeding_read.project([self.t1.pk], [(self.t1.pk, self.today)]).days[(self.t1.pk, self.today)]
         share = today.production[0]
         # the pages' estimate: every kilo credited at the stand-in, 500 + 7 × 49.5 = 846.5 kg
         self.assertEqual(share.end_g * share.fish / 1000, Decimal('846.5'))
         self.assertEqual(share.end.temperature_said, 'at 10.0 °C, default setting')
         # the threshold's: the ration a day, 1 % of itself, 500 × 1.01⁷ = 536.0677 kg
-        self.assertEqual(round(share.capped_start_g * share.fish / 1000, 4), Decimal('536.0677'))
-        # 60 kg today is 7.1 % of the pages' estimate and 11.2 % of the threshold's: asked
-        errors = self.refused(self.record, kilos='60', days_ago=0)
-        self.assertIn('is 11.2 % of the 536.1 kg estimated in T-01', errors['high_rate_ack'][0])
+        self.assertEqual(round(share.capped_start_kg, 4), Decimal('536.0677'))
 
     def test_the_size_check_reads_the_threshold_estimate_too(self):
         # salmon may not be twice as heavy as the other salmon in a unit: 30 g fish beside the week's fish are 1.79×

@@ -128,10 +128,16 @@ class TwoViewersTests(ProtocolTestCase):
             self.assertNotContains(ola, text)
 
 
+OUTSIDE = 'Fed outside the table on 18 feeding days: counted as growth at the table’s nearest temperature, no more'
+CAPPED = 'Density at the ration-capped estimate: feed above the ration at a stand-in temperature not counted on 1 feeding day'
+
+
 class OutsideTheTableTests(ProtocolTestCase):
     """REVIEW-1 M2: fish fed while their water is outside the feeding table (10 °C against columns from 12 °C) are
     credited up to the ration of the table's nearest column (core-fixes-4, 8-G1), and the figure density reads says so,
-    never in silence: with the count of feeding days to a person who may read the feeding, without it to anyone else."""
+    never in silence: with the count of feeding days to a person who may read the feeding, without it to anyone else.
+    It is said wherever that estimate is read (REVIEW-1 of core-fixes-4, L3): the weighing dialog's estimate, the
+    weighing's correction, and the 10 % and size questions."""
 
     def setUp(self):
         super().setUp()
@@ -143,10 +149,8 @@ class OutsideTheTableTests(ProtocolTestCase):
         self.ola.groups.add(role('Stock alone', *STOCK_KEEPER))
 
     def test_the_estimate_says_it_was_fed_outside_the_table(self):
-        outside = ('Fed outside the table on 18 feeding days: counted as growth at the table’s nearest temperature, '
-                   'no more')
         page = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk, 'ui': 'classic'})
-        self.assertContains(page, f'{SAID.format(date=shown(self.day(20)))}; {outside}')
+        self.assertContains(page, f'{SAID.format(date=shown(self.day(20)))}; {OUTSIDE}')
         client = Client()
         client.force_login(self.ola)
         page = client.get(reverse('farm:production_units'), {'unit': self.t1.pk, 'ui': 'classic'})
@@ -154,20 +158,70 @@ class OutsideTheTableTests(ProtocolTestCase):
                                   f'nearest temperature')
         self.assertNotContains(page, '18 feeding days')
 
+    def test_the_weighing_dialog_and_the_weighings_correction_say_it(self):
+        dialog = self.client.get(reverse('farm:stock_weighing', args=[self.t1.pk]), {'batch': self.batch.pk},
+                                 headers={'X-Modal': '1'})
+        self.assertContains(dialog, OUTSIDE)
+        stock_services.record_weighing(self.user, unit=self.t1, batch=self.batch, day=self.today, avg_weight_g=D(55))
+        drawer = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk, 'ui': 'classic'})
+        self.assertContains(drawer, OUTSIDE)
+
+    def test_the_ten_percent_and_the_size_questions_say_it(self):
+        errors = self.refused(self.record, kilos='60', days_ago=0)        # 60 kg of about 590 kg
+        self.assertIn(OUTSIDE, errors['high_rate_ack'][0])
+        self.salmon.max_weight_ratio = D(3)
+        self.salmon.save()
+        errors = self.refused(self.stock, self.t1, count=100, weight='15', days_ago=0)
+        self.assertIn(OUTSIDE, errors['size_mix_ack'][0])
+
 
 class TwoEstimatesAtAStandInTests(ProtocolTestCase):
-    """REVIEW-1 L8: no temperature measured and no profile, so the ration is read at a stand-in (13 °C here: 1.20 %, 6 kg
-    on 500 kg); 10 kg fed yesterday. The batch's line in the drawer shows the pages' estimate, which credits all of it
-    (51.0 g, the owner's rule of 2026-12-01), while density and capacity read the one capped at the day's ration (506 kg):
-    the drawer says why the two differ."""
+    """REVIEW-1 L8, and REVIEW-1 of core-fixes-4 F2: no temperature measured and no profile, so the ration is read at a
+    stand-in. The pages' estimate credits all the feed recorded there (the owner's rule of 2026-12-01), the one density
+    and capacity read never more than the day's ration: the drawer says why the two differ, with the capped track's own
+    count of days (`ShareDay.capped_days`), which "Fed outside the table" (a measured or a profile's temperature only)
+    never counts."""
+
+    def setUp(self):
+        super().setUp()
+        from core.models import PlatformSettings
+        self.settings = PlatformSettings
 
     def test_the_drawer_says_why_density_reads_another_estimate(self):
-        from core.models import PlatformSettings
-        PlatformSettings.objects.update(ration_default_temperature_c=D('13'))
+        """13 °C: 1.20 %, 6 kg on 500 kg; 10 kg fed yesterday: 51.0 g on the batch's line, 506 kg beside density."""
+        self.settings.objects.update(ration_default_temperature_c=D('13'))
         self.assign(self.make_protocol(), unit=self.t1, days_ago=20)
         self.record(kilos='10', days_ago=1)
         page = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk, 'ui': 'classic'})
         self.assertContains(page, 'estimated 51.0 g (measured 50.0 g)')
         self.assertContains(page, '<dt>Biomass</dt><dd>506 kg</dd>')
-        self.assertContains(page, 'density and capacity count growth only up to the day’s ration; the batch’s estimated '
-                                  'weight counts all feed given at a stand-in temperature')
+        self.assertContains(page, CAPPED)
+
+    def test_a_stand_in_outside_the_table_is_said_by_the_capped_track(self):
+        """10 °C, the default, against columns from 12 °C: the stand-in is outside the table. The pages' estimate credits
+        all 10 kg; the capped one the nearest column's ration (1.10 %, 5.5 kg). "Fed outside the table" counts nothing
+        here (it is a measured or a profile's temperature's), so only the capped track's words say it."""
+        self.assign(self.make_protocol(), unit=self.t1, days_ago=20)
+        self.record(kilos='10', days_ago=1)
+        page = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk, 'ui': 'classic'})
+        self.assertContains(page, '<dt>Biomass</dt><dd>506 kg</dd>')       # 505.5 kg, shown to the kilo
+        self.assertContains(page, CAPPED)
+        self.assertNotContains(page, 'Fed outside the table on')
+
+
+class OneSizeBasisTests(ProtocolTestCase):
+    """REVIEW-1 of core-fixes-4, L11: "very different sizes" is read at the one estimate everywhere, the units list and the
+    cards as the meal board and the write's question: 18 × 5 kg within the ration grew T-01's fish to an estimated 59 g;
+    100 fish of 25 g stocked beside them are 2.0 times lighter than the book's 50 g, 2.36 times than the estimate, above
+    the limit of 2.2."""
+
+    def test_the_units_list_warns_of_the_mix_the_estimate_shows(self):
+        self.assign(self.make_protocol(), unit=self.t1, days_ago=20)
+        self.water('13', hours=24 * 21)
+        for days_ago in range(19, 1, -1):
+            self.record(kilos='5', days_ago=days_ago)
+        self.salmon.max_weight_ratio = D('2.2')
+        self.salmon.save()
+        self.stock(self.t1, count=100, weight='25', days_ago=0, size_mix_ack=True)
+        page = self.client.get(reverse('farm:production_units'), {'ui': 'classic'})
+        self.assertContains(page, 'Mixed sizes: 59.0 g est.')

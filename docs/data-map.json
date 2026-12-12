@@ -15715,6 +15715,7 @@
       },
       "tests": [
         "core/test_languages.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_health.py",
         "farm/tests/test_migration_withdrawals.py",
         "farm/tests/test_production_overview_next.py",

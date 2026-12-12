@@ -1089,10 +1089,12 @@ class ReviewFourTests(StoreTestCase):
         again = self.feed_fish('50', days_ago=2, replaces=fed)
         self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
                          ([(lot, D(950), D(950), D(0))], 950))
+        self.assertTrue(FeedingRecord.objects.get(pk=again.pk).legacy)          # the mark kept, with its time
         feeding.void_feeding(self.user, again, 'It was the evening meal')
-        self.feed_fish('50', days_ago=2, at=time(18, 0), replaces=again)
+        evening = self.feed_fish('50', days_ago=2, at=time(18, 0), replaces=again)
         self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
                          ([(lot, D(1000), D(950), D(-50))], 900))
+        self.assertFalse(FeedingRecord.objects.get(pk=evening.pk).legacy)
 
     def test_an_old_count_entered_again_in_its_place_stays_after_the_feeding_of_its_day(self):
         # entered again in its place, an old count keeps its mark with its time: a feeding said 07:00 stays before it,
@@ -1113,3 +1115,5 @@ class ReviewFourTests(StoreTestCase):
                          ([(lot, D(950), D(1000), D(50))], 1000))
         self.assertEqual([(str(each), quantity) for _form, each, quantity in page.context['pairs']],
                          [(str(lot), D(950))])
+        self.assertTrue(InventoryOperation.objects.get(pk=again.pk).legacy)     # the mark kept, with its time
+        self.assertEqual((integrity.placement_changes(), integrity.reading_changes()), ([], []))

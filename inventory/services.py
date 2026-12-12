@@ -385,7 +385,7 @@ def _log(user, action, operation, zone):
         if operation.reason:
             changes[str(_('Reason'))] = [None, audit.message(operation.reason_label())]
         changes[str(_('Lines'))] = [None, '; '.join(describe(line) for line in lines) or '-']
-        changes[str(_('Happened at'))] = [None, said_time(operation, zone) or 'time not given']
+        changes[str(_('Happened at'))] = [None, said_time(operation, zone) or audit.message(_('time not given'))]
         if operation.replaces_id:
             changes[str(_('Entered again in place of'))] = [None, label(operation.replaces)]
         audit.record(user, action, operation, changes, label=label(operation, lines))

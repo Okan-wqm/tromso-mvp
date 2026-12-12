@@ -241,7 +241,6 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                                               {entry.unit.pk for entry in entries})
         _already(token)
         _check_static(kind, day, entries, batches, units, new_batch, opening)
-        large = _check_count_corrections(day, entries, large_count_ack)
         if health_event is not None:
             _check_event(health_event, day, units.values())
         assessment = _handling(user, kind, day, entries, batches, units, handling_ack, plan_item)
@@ -274,6 +273,9 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                               else None)
                 for entry in entries])
             refuse_withheld(user, units.values(), [(StockMovement, [line.pk for line in written])])
+            # A recount's own checks read the book of its day: only once the guard of rows dated inside a cell has passed
+            # (REVIEW-2 H1), on the book without it
+            large = _check_count_corrections(day, entries, large_count_ack, operation.pk)
             if new_batch is not None:
                 # Logged once its lines exist: the entry is stamped with the works its lines lie in (core.audit.stamp; a
                 # batch is sealed with its lines), so a batch stocked into a sealed tank never moves an outsider's token.
@@ -395,18 +397,20 @@ def _check_adjustment(kind, entries, escape):
 LARGE_RECOUNT_PERCENT = 10
 
 
-def _check_count_corrections(day, entries, ack):
-    """A count correction's own checks, after the locks (and, once the guard of withheld units is in, after it: nothing
-    is read of a unit for a person before it): fish found are of a batch the unit holds on that day, never of one it
-    does not; fish found above a tenth of the book (`LARGE_RECOUNT_PERCENT`) are asked again (`ack`, the person's tick;
-    the log entry is then critical). Fish a recount finds were in the unit all along: its status and a Closed site do
-    not stop them (`_check_static`, the coordinator's call of 2026-12-12). Returns whether the larger recount was
-    ticked."""
+def _check_count_corrections(day, entries, ack, operation_id):
+    """A count correction's own checks, on the book of its day without the operation (`operation_id`, written), and only
+    after the guard of the rows just written (`refuse_withheld`): a recount dated inside a confidential cell the person
+    may not read, in a unit open today, is refused there with nothing of that day, never answered from the book first
+    with its fish (REVIEW-2 H1: "… more than 10 % of the 95 fish in the book", or "No fish of …", one request a day giving
+    the cell's daily stock). Fish found are of a batch the unit holds on that day, never of one it does not; fish found
+    above a tenth of the book (`LARGE_RECOUNT_PERCENT`) are asked again (`ack`, the person's tick; the log entry is then
+    critical). Fish a recount finds were in the unit all along: its status and a Closed site do not stop them
+    (`_check_static`, the coordinator's call of 2026-12-12). Returns whether the larger recount was ticked."""
     asked = []
     for entry in entries:
         if entry.reason != AdjustmentReason.COUNT_CORRECTION or entry.count_delta <= 0:
             continue
-        book = read.share_on(entry.unit.pk, entry.batch.pk, day).count
+        book = read.share_on(entry.unit.pk, entry.batch.pk, day, without=operation_id).count
         if not book:
             raise ValidationError({'count': _('No fish of %(batch)s are in %(unit)s on %(date)s: a recount corrects the '
                                               'fish that are there.') % {

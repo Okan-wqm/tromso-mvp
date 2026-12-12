@@ -96,9 +96,10 @@ def moved_grams(batch_ids):
     return moved
 
 
-def share_on(unit_id, batch_id, day):
-    """The batch in the unit at the end of `day` (after every operation dated that day or before)."""
-    lines = [line for line in ledger([batch_id]) if line.op.date <= day]
+def share_on(unit_id, batch_id, day, without=None):
+    """The batch in the unit at the end of `day` (after every operation dated that day or before); `without`: an
+    operation left out (one just written, whose own checks read the book before it)."""
+    lines = [line for line in ledger([batch_id]) if line.op.date <= day and line.op.id != without]
     return fold(lines).get((unit_id, batch_id)) or Share()
 
 

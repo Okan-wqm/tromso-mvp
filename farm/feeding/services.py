@@ -76,40 +76,18 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
         record = FeedingRecord(unit=unit, date=day, time=time, feed=feed, target=target, amount_kg=amount_kg,
                                meals=meals, feeder=feeder, notes=notes, created_by=user, updated_by=user)
         record.full_clean()
-        # Q-F5 asks about more than the limit a day: the day's feedings of the target in the unit, this one included (the
-        # unit is locked, so two feedings of one day take turns; audit F-081), against the biomass estimated at the start
-        # of the day (8-G2: the book does not grow between weighings), the estimate whose growth never goes above the
-        # ration (REVIEW-06-08 M5: read.threshold_of, as the system and of the fish at the start of the day).
-        day_kg = amount_kg + (FeedingRecord.objects.filter(unit=unit, date=day, target=target)
-                              .aggregate(total=read.given())['total'] or 0)
-        threshold = read.threshold_of(unit, day, book)
-        biomass_kg = threshold.biomass_kg
-        rate = 100 * day_kg / biomass_kg
-        if rate > settings.FEEDING_ACK_PERCENT:
-            if not ack:
-                # the estimate's own measured point, never "the last weighing" of fish never weighed (read.anchor_of)
-                asked = (_(
-                    '%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg estimated '
-                    'in %(unit)s at the start of that day (%(anchor)s and the growth since); more than %(limit)s %% a '
-                    'day is unusual. Tick the box below to record it anyway.') if threshold.anchor else _(
-                    '%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg in '
-                    '%(unit)s at the start of that day; more than %(limit)s %% a day is unusual. Tick the box below to '
-                    'record it anyway.')) % {
-                    'kilos': amount(day_kg), 'rate': number(rate, 1), 'anchor': threshold.anchor,
-                    'biomass': number(biomass_kg, 1), 'unit': unit.code, 'date': shown_date(day),
-                    'limit': settings.FEEDING_ACK_PERCENT}
-                # the estimate's days fed outside the table, as every page that shows it says them (REVIEW-1 of
-                # core-fixes-4, L3)
-                outside = threshold.outside_said
-                raise ValidationError({'high_rate_ack': f'{asked} {outside}.' if outside else asked})
-            record.high_rate_ack = True
 
         def write():
             saved = FeedingRecord(unit=unit, date=day, time=time, feed=feed, target=target, amount_kg=amount_kg,
-                                  meals=meals, feeder=feeder, notes=notes, created_by=user, updated_by=user,
-                                  high_rate_ack=record.high_rate_ack)
+                                  meals=meals, feeder=feeder, notes=notes, created_by=user, updated_by=user)
             saved.save()
             refuse_withheld(user, [unit], [(FeedingRecord, [saved.pk])])
+            # Q-F5 reads the estimate of the day: only once the guard of the record just written has passed (REVIEW-2
+            # H1: a feeding dated inside a confidential cell the person may not read, in a unit open today, is refused
+            # there, never asked first with the cell's biomass of that day)
+            if _high_rate(user, unit, day, target, book, ack):
+                saved.high_rate_ack = True
+                saved.save(update_fields=['high_rate_ack'])
             if token is not None:
                 EntryKey.note(token, saved)
             with audit.source_language():
@@ -119,6 +97,35 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
 
         # A medicated feeding no in-feed treatment covers holds the fish (withdrawal rule 6): through the guard.
         return withdrawal.guarded(user, batch_ids, local_today(unit), write, seen=withdrawal_ack)
+
+
+def _high_rate(user, unit, day, target, book, ack):
+    """Q-F5: whether the day's feedings of the target in the unit, the one just saved included (the unit is locked, so
+    two feedings of one day take turns; audit F-081), are above FEEDING_ACK_PERCENT of the biomass estimated at the start
+    of the day (8-G2: the book does not grow between weighings), the estimate whose growth never goes above the ration
+    (REVIEW-06-08 M5: read.threshold_of, as the system and of the fish at the start of the day); asked when they are and
+    the person has not ticked it (`ack`). `book`: the target's fish of the day (fold.Day). The question's count of
+    feeding days fed outside the table is the person's (REVIEW-2 M1 and M2: read.counts_shown)."""
+    day_kg = FeedingRecord.objects.filter(unit=unit, date=day, target=target).aggregate(total=read.given())['total']
+    threshold = read.threshold_of(unit, day, book)
+    biomass_kg = threshold.biomass_kg
+    rate = 100 * (day_kg or 0) / biomass_kg
+    if rate <= settings.FEEDING_ACK_PERCENT:
+        return False
+    if ack:
+        return True
+    # the estimate's own measured point, never "the last weighing" of fish never weighed (read.anchor_of)
+    asked = (_(
+        '%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg estimated in '
+        '%(unit)s at the start of that day (%(anchor)s and the growth since); more than %(limit)s %% a day is unusual. '
+        'Tick the box below to record it anyway.') if threshold.anchor else _(
+        '%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg in %(unit)s at the '
+        'start of that day; more than %(limit)s %% a day is unusual. Tick the box below to record it anyway.')) % {
+        'kilos': amount(day_kg), 'rate': number(rate, 1), 'anchor': threshold.anchor, 'biomass': number(biomass_kg, 1),
+        'unit': unit.code, 'date': shown_date(day), 'limit': settings.FEEDING_ACK_PERCENT}
+    # the estimate's days fed outside the table, as every page that shows it says them (REVIEW-1 of core-fixes-4, L3)
+    outside = threshold.outside_said
+    raise ValidationError({'high_rate_ack': f'{asked} {outside}.' if outside else asked})
 
 
 def void_feeding(user, record, reason, withdrawal_ack=None):

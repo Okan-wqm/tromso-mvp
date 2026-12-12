@@ -9145,7 +9145,11 @@ that walks `through(NN)` (chapters 0 and 1: `core/tests_e2e_ch00_01.py`; chapter
 `farm/tests/story_ch02_03.py`, a subclass of the Story in its own module, walked by `farm/tests/test_e2e_ch02_03.py`;
 chapters 4 and 5: `StoreStory` in `farm/tests/story_ch04_05.py`, on FarmStory, walked by `farm/tests/test_e2e_ch04_05.py`;
 chapters 6 to 8: `FeedingStory` in `farm/tests/story_ch06_08.py`, on StoreStory, walked by
-`farm/tests/test_e2e_ch06_08.py`; each with both looks and three languages). A gap a chapter walks as it is today (the store's same-day count, 5-G3) says
+`farm/tests/test_e2e_ch06_08.py`; chapters 9 and 10: `WaterHealthStory` in `farm/tests/story_ch09_10.py`, on
+FeedingStory, walked by `farm/tests/test_e2e_ch09_10.py`; each with both looks and three languages). Every save of
+the story is asserted by `_saved` (core/tests_e2e_story.py): its redirect, never one to the sign-in page (a session
+that ended loses what was sent: 7-G9); the one redirect it does not check is the sign-in's own, which checks instead
+that the browser is signed in. A gap a chapter walks as it is today (the store's same-day count, 5-G3) says
 so beside its assertion, so the fix turns it red first.
 
 ## CI and dependency updates

@@ -145,6 +145,17 @@ class _Forms(HTMLParser):
             self.textarea = None
 
 
+def _saved(test, response):
+    """Asserts a form was saved (the redirect after it); says the form's errors when it was not. A redirect to the
+    sign-in page is no save: the session had ended, and what was sent is lost (7-G9). Every save of the story goes
+    through it; the one 302 it does not check is the sign-in's own (`Story.sign_in`), which checks the browser is
+    signed in instead."""
+    form = response.context['form'] if response.context and 'form' in response.context else None
+    test.assertEqual(response.status_code, 302, form.errors if form is not None else response.content[:2000])
+    test.assertFalse(response['Location'].startswith(reverse('login')),
+                     'sent to the sign-in page: the session had ended (7-G9)')
+
+
 def form_on(response, field):
     """The data of the page's POST form that has `field`, read off the rendered HTML as a browser sends it untouched
     (hidden fields, ticked boxes, chosen options, text): the base a step changes a value or two of and posts."""
@@ -272,7 +283,7 @@ class Story:
         # 0.3 A role, in the matrix (Company > Administration > Roles): Create, Edit and Delete tick Read.
         response = admin.post(reverse('core:group_create'), {'name': '  Test team lead  ', 'permissions':
                                                              perm_ids(*LEAD_TICKED)})
-        t.assertEqual(response.status_code, 302)
+        _saved(t, response)
         role = Group.objects.get(name='Test team lead')                     # the name is stripped
         t.assertEqual(held(role), LEAD_HOLDS)
         t.assertEqual(len(held(role)), 11)                                  # 9 ticked + 2 Reads implied
@@ -400,7 +411,7 @@ class Story:
         t.assertEqual((data['username'], data['email'], data['is_active']), ('test.leaver', LEAVER_EMAIL, 'on'))
         del data['is_active']
         response = admin.post(edit_leaver, data)
-        t.assertEqual(response.status_code, 302)
+        _saved(t, response)
         leaver.refresh_from_db()
         t.assertFalse(leaver.is_active)
         t.assertRedirects(leaver_browser.get(reverse('home')), f'{reverse("login")}?next=/',
@@ -460,7 +471,7 @@ class Story:
         t.assertEqual((settings_row.correction_window_days, settings_row.version), (31, 1))     # the seeded default
         edit = reverse('core:platformsettings_edit', args=[settings_row.pk])
         deputy = f['deputy']
-        t.assertEqual(deputy.post(edit, platform_settings_data(correction_window_days=45)).status_code, 302)
+        _saved(t, deputy.post(edit, platform_settings_data(correction_window_days=45)))
         settings_row.refresh_from_db()
         t.assertEqual((settings_row.correction_window_days, settings_row.version), (45, 2))
         changed = self.entries('platform settings', AuditLog.Action.UPDATE).get()
@@ -479,7 +490,7 @@ class Story:
         # 1.2 Roles and rights: a role changed (the log says the permissions before and after), and one deleted.
         response = admin.post(reverse('core:group_edit', args=[role.pk]), {
             'name': 'Test team lead', 'permissions': perm_ids(*LEAD_TICKED, 'hr.add_attendancerecord')})
-        t.assertEqual(response.status_code, 302)
+        _saved(t, response)
         role.refresh_from_db()
         t.assertEqual(held(role), LEAD_HOLDS | {'hr.add_attendancerecord'})           # 11 + 1 = 12
         update = self.entries('role', AuditLog.Action.UPDATE).get()
@@ -488,14 +499,14 @@ class Story:
         spare = Group.objects.create(name='Test spare role')
         f['reader'].groups.add(spare)
         response = delete_confirmed(admin, reverse('core:group_delete', args=[spare.pk]))
-        t.assertEqual(response.status_code, 302)
+        _saved(t, response)
         t.assertFalse(Group.objects.filter(name='Test spare role').exists())       # deleted outright, off its people
         t.assertEqual(list(f['reader'].groups.all()), [])
         t.assertEqual(self.entries('role', AuditLog.Action.DELETE).count(), 1)
 
         # 1.3 A site for the departments' clock (chapter 2's page; here only so the HR pages have a clock).
-        t.assertEqual(admin.post(reverse('farm:site_create'), site_data(
-            name='Test Site North', code='TSN', timezone='Europe/Oslo', contact_email='north@example.com')).status_code, 302)
+        _saved(t, admin.post(reverse('farm:site_create'), site_data(
+            name='Test Site North', code='TSN', timezone='Europe/Oslo', contact_email='north@example.com')))
         north = Site.objects.get(code='TSN')
 
         # 1.4 Office departments: a tree, its manager, its codes, the nesting rule, a version conflict, delete, restore.
@@ -506,7 +517,7 @@ class Story:
         made = admin.post(reverse('hr:officedepartment_create'), {
             'name': 'Test Office', 'code': 'tof', 'parent': '', 'site': north.pk, 'manager': lead.pk,
             'status': 'active', 'description': ''})
-        t.assertEqual(made.status_code, 302)
+        _saved(t, made)
         office = OfficeDepartment.objects.get(code='TOF')                     # the code is stored upper case
         admin.post(reverse('hr:officedepartment_create'), {
             'name': 'Test Accounts', 'code': 'TAC', 'parent': office.pk, 'site': north.pk, 'manager': '',
@@ -533,7 +544,7 @@ class Story:
         t.assertEqual((owners_form['version'], owners_form['code'], owners_form['manager'], owners_form['site']),
                       ('1', 'TOF', str(lead.pk), str(north.pk)))
         saved = deputy.post(office_edit, {**deputys_form, 'description': 'The test office.'})
-        t.assertEqual(saved.status_code, 302)
+        _saved(t, saved)
         office.refresh_from_db()
         t.assertEqual((office.description, office.version), ('The test office.', 2))
         crossed = admin.post(office_edit, {**owners_form, 'name': 'Test Office renamed'}, follow=True)
@@ -601,7 +612,7 @@ class Story:
                 data.update(department=token(placement[0]), title=placement[1], from_day=placement[2])
             data.update(fields)
             return admin.post(reverse('hr:employee_create'), data)
-        t.assertEqual(person('E-1001', (office, 'Test office lead', '2026-01-01'), user=lead.pk).status_code, 302)
+        _saved(t, person('E-1001', (office, 'Test office lead', '2026-01-01'), user=lead.pk))
         person('E-1002', (office, 'Test assistant', '2026-03-01'), first_name='Test', last_name='Clerk',
                joined_on='2026-03-01')
         person('E-1003', (board, 'Test board member', '2026-01-01'), first_name='Test', last_name='Member')
@@ -620,7 +631,7 @@ class Story:
             'employee_number': 'E-1002', 'first_name': 'Test', 'last_name': 'Clerk', 'employment_type': 'staff',
             'joined_on': '2026-03-01', 'left_on': '', 'department': token(accounts), 'title': 'Test clerk',
             'from_day': '2026-11-01', 'version': 1})
-        t.assertEqual(moved.status_code, 302)
+        _saved(t, moved)
         t.assertEqual(list(Posting.objects.filter(employee=clerk).order_by('valid_from').values_list(
             'office_department__code', 'title', 'valid_from', 'valid_until')), [
             ('TOF', 'Test assistant', date(2026, 3, 1), date(2026, 10, 31)),
@@ -725,7 +736,7 @@ class Story:
         entered = admin.post(reverse('hr:attendancerecord_create'), {
             'employee': clerk.pk, 'clock_in': '2026-11-17 07:00', 'clock_out': '2026-11-17 15:30',
             'note': 'Test forgot the card.'})
-        t.assertEqual(entered.status_code, 302)
+        _saved(t, entered)
         day = AttendanceRecord.objects.get(employee=clerk)
         # typed on the site's clock (Oslo, UTC+1 on 17.11): 07:00 is 06:00 UTC, 15:30 is 14:30 UTC; 8 h 30 min = 510 min
         t.assertEqual((day.clock_in, day.clock_out), (datetime(2026, 11, 17, 6, 0, tzinfo=dt_timezone.utc),

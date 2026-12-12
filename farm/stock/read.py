@@ -378,10 +378,12 @@ class BatchShare:
     lots: list = field(default_factory=list)   # sizes.Lot: its fish by size (a grading's classes kept apart)
     as_stocked: bool = False  # its average last measured is the stocking's mean weight (7-G3)
     batch_life: object = None  # BatchLife: the batch since it was stocked, in every unit (7-G2); None: not read
-    # Whether the person looking may read every line of the stay (REVIEW-1 M5): its own figures (survival here, the
-    # losses) are made of every line as the system keeps them, and are not shown when some lie in a confidential cell
-    # they may not read (a death in a trial's tank before it left the cell), as the batch's are not (BatchLife.seen).
-    stay_seen: bool = True
+    # Whether the person looking may read every line of the stay (REVIEW-1 M5; `stay_seen`, asked of LinesSeen when a
+    # figure first needs it; None: every line): its own figures (survival here, the losses) are made of every line as the
+    # system keeps them, and are not shown when some lie in a confidential cell they may not read (a death in a trial's
+    # tank before it left the cell), as the batch's are not (BatchLife.seen).
+    reads: object = None
+    unit_id: object = None
 
     past = False             # in the unit now (PastShare: a batch that left it inside the correction window)
 
@@ -407,6 +409,10 @@ class BatchShare:
         return HUNDRED * self.count / self.unit_count
 
     @property
+    def stay_seen(self):
+        return self.reads is None or self.reads.stay(self.unit_id, self.batch.pk, self.since)
+
+    @property
     def survival(self):
         """The stay's survival, "Survival here": of the fish that came into the unit since the stay began; None when part
         of the stay is hidden from the person (`stay_seen`)."""
@@ -427,13 +433,19 @@ class BatchShare:
 class BatchLife:
     """A batch since it was stocked, in every unit it was in (7-G2): the fish stocked (an opening balance's, taken over),
     those that died (deaths only, owner decision Q2), its first stocking's day (an opening balance's takeover day: the
-    deaths before it are not known, `opening`), and whether the person looking may read every line of it (`seen`): a
-    batch figure is never made with lines hidden from them (a death in a confidential trial's tank), it is not shown."""
+    deaths before it are not known, `opening`), and whether the person looking may read every line of it (`seen`, asked
+    of LinesSeen when a figure first needs it; None: every line): a batch figure is never made with lines hidden from
+    them (a death in a confidential trial's tank), it is not shown."""
     stocked: int
     deaths: int
     since: object
     opening: bool = False
-    seen: bool = True
+    batch_id: object = None
+    reads: object = None
+
+    @property
+    def seen(self):
+        return self.reads is None or self.reads.batch(self.batch_id)
 
     @property
     def survival(self):
@@ -453,43 +465,52 @@ def seen_lines(batch_ids):
             .values_list('unit_id', 'batch_id', 'operation__date', 'lines')}
 
 
-def hidden_days(lines, read):
-    """{(unit id, batch id): the last day on which a line of `lines` (the ledger's) is hidden from the person looking}
-    (`read`: seen_lines; None: nothing hidden, so nothing)."""
-    if read is None:
-        return {}
-    last = {}
-    for (unit_id, batch_id, day), count in Counter((line.unit_id, line.batch_id, line.op.date) for line in lines).items():
-        if read.get((unit_id, batch_id, day), 0) != count:
-            last[(unit_id, batch_id)] = max(day, last.get((unit_id, batch_id), day))
-    return last
+class LinesSeen:
+    """Which of a stock read's lines (`lines`, the ledger's, every line as the system) the person looking may read,
+    asked once, when a batch's or a stay's figure first needs it (seen_lines: one grouped statement, none when no
+    confidential work is hidden from them): a page or a poll that shows no such figure asks nothing more."""
+
+    def __init__(self, lines, batch_ids):
+        self._lines, self._batch_ids, self._last = lines, list(batch_ids), None
+
+    def _hidden(self):
+        """{(unit id, batch id): the last day on which a line of theirs is hidden from the person}."""
+        if self._last is None:
+            read, self._last = seen_lines(self._batch_ids), {}
+            if read is not None:
+                every = Counter((line.unit_id, line.batch_id, line.op.date) for line in self._lines)
+                for (unit_id, batch_id, day), count in every.items():
+                    if read.get((unit_id, batch_id, day), 0) != count:
+                        self._last[(unit_id, batch_id)] = max(day, self._last.get((unit_id, batch_id), day))
+        return self._last
+
+    def batch(self, batch_id):
+        """Whether they may read every line of the batch, in every unit."""
+        return not any(batch == batch_id for _unit_id, batch in self._hidden())
+
+    def stay(self, unit_id, batch_id, since):
+        """Whether they may read every line of the batch's stay in the unit since `since` (its first day)."""
+        last = self._hidden().get((unit_id, batch_id))
+        return last is None or (since is not None and last < since)
 
 
-_UNREAD = object()
-
-
-def batch_lives(lines, batch_ids, read=_UNREAD):
+def batch_lives(lines, batch_ids, reads=None):
     """{batch id: BatchLife} of these batches from their ledger lines (`ledger`, every line, read as the system), each
-    told whether the person looking reads every one of them (`read`, seen_lines: read here when not given)."""
-    found = {batch_id: [0, 0, None, False, 0] for batch_id in batch_ids}
+    told whether the person looking reads every one of them (`reads`, LinesSeen: made here when not given)."""
+    reads = reads or LinesSeen(lines, batch_ids)
+    found = {batch_id: [0, 0, None, False] for batch_id in batch_ids}
     for line in lines:
         life = found.get(line.batch_id)
         if life is None:
             continue
-        life[4] += 1
         if line.kind == MovementKind.INPUT:
             life[0] += line.count_delta
             if life[2] is None or line.op.date < life[2]:
                 life[2], life[3] = line.op.date, line.op.stocked_on is not None
         elif line.kind == MovementKind.MORTALITY:
             life[1] -= line.count_delta
-    if read is _UNREAD:
-        read = seen_lines(found)
-    seen = Counter()
-    for (_unit_id, batch_id, _day), count in (read or {}).items():
-        seen[batch_id] += count
-    return {batch_id: BatchLife(stocked, deaths, since, opening, read is None or seen[batch_id] == every)
-            for batch_id, (stocked, deaths, since, opening, every) in found.items()}
+    return {batch_id: BatchLife(stocked, deaths, since, opening, batch_id, reads)
+            for batch_id, (stocked, deaths, since, opening) in found.items()}
 
 
 @dataclass(frozen=True)
@@ -738,9 +759,9 @@ def stock_of(units):
         return {}
     lots = Lots()
     lines = ledger(batch_ids)
-    read = seen_lines(batch_ids)
+    reads = LinesSeen(lines, batch_ids)
     return _unit_stocks(units, fold(lines, before=lots.before, on_line=lots.line), batch_ids, lots,
-                        batch_lives(lines, batch_ids, read), hidden_days(lines, read))
+                        batch_lives(lines, batch_ids, reads), reads)
 
 
 def stock_on(units, day):
@@ -753,12 +774,11 @@ def stock_on(units, day):
     return _unit_stocks(units, fold(lines, before=lots.before, on_line=lots.line), batch_ids, lots) if lines else {}
 
 
-def _unit_stocks(units, shares, batch_ids, lots=None, lives=None, hidden=None):
+def _unit_stocks(units, shares, batch_ids, lots=None, lives=None, reads=None):
     """{unit id: UnitStock} of `units` from the fold's shares: each unit's batches with fish, oldest stay first, with
     their batch's life (`lives`, batch_lives; the stock now reads it, a past day's stock does not) and whether the person
-    looking reads every line of the stay (`hidden`, hidden_days: a stay with a line hidden from them on or after its first
+    looking reads every line of the stay (`reads`, LinesSeen: a stay with a line hidden from them on or after its first
     day is not)."""
-    hidden = hidden or {}
     batches = batches_of(batch_ids)
     by_id = {unit.pk: unit for unit in units}
     stock = {}
@@ -767,9 +787,7 @@ def _unit_stocks(units, shares, batch_ids, lots=None, lives=None, hidden=None):
             stock.setdefault(unit_id, UnitStock(by_id[unit_id])).shares.append(BatchShare(
                 batches[batch_id], share.count, share.grams, share.since, share.last_weighed, share.fish_in,
                 share.deaths, share.culls, lots=lots.of.get((unit_id, batch_id), []) if lots else [],
-                as_stocked=share.as_stocked, batch_life=(lives or {}).get(batch_id),
-                stay_seen=(unit_id, batch_id) not in hidden
-                or share.since is not None and hidden[(unit_id, batch_id)] < share.since))
+                as_stocked=share.as_stocked, batch_life=(lives or {}).get(batch_id), reads=reads, unit_id=unit_id))
     for unit_stock in stock.values():
         kinds = {target: unit_stock.of(target) for target in FeedTarget.values}
         unit_stock.shares.sort(key=lambda share: (share.cleaner, share.since, share.batch.code))

@@ -10,6 +10,7 @@ from datetime import timedelta
 from django.test import Client, TestCase
 from django.urls import reverse
 
+from core import sealing
 from core.island_props import props_of
 from farm.stock import services as stock_services
 from farm.tests.test_production_plan import MANIFEST
@@ -101,7 +102,9 @@ class PastCellStayTests(TestCase):
         cls.tank = cls.sealed_tanks[2]
         stock_services.record_mortality(cls.boss, unit=cls.tank, batch=cls.open_batch,
                                         day=cls.today - timedelta(days=1), count=5, cause='disease')
-        ReplicateUnit.objects.filter(pk=cls.placements[2].pk).update(until_on=cls.today - timedelta(days=1))
+        with sealing.system('a test: the third tank of X leaves the cell yesterday'):
+            ended = ReplicateUnit.objects.filter(pk=cls.placements[2].pk).update(until_on=cls.today - timedelta(days=1))
+        assert ended == 1, ended
 
     def test_an_outsider_is_never_given_the_stays_figures_made_with_hidden_deaths(self):
         drawer = page(self, self.staff, 'farm:production_units', unit=self.tank.pk, ui='classic')

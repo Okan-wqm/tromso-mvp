@@ -2383,6 +2383,20 @@ msgstr ""
 "Bir partinin biyokütlesi, %(date)s tarihli son ölçülen ortalamadır: ay sonundan önceki %(days)d "
 "günde tartım yok ve tahminde yemleme tablosu olmayan yemleme günleri var."
 
+#, python-format
+msgid ""
+"A batch’s projected biomass counts %(days)s feeding day in water outside the feeding table at the"
+" table’s nearest temperature."
+msgid_plural ""
+"A batch’s projected biomass counts %(days)s feeding days in water outside the feeding table at "
+"the table’s nearest temperature."
+msgstr[0] ""
+"Bir partinin öngörülen biyokütlesi, yemleme tablosu dışındaki suda geçen %(days)s yemleme gününü "
+"tablonun en yakın sıcaklığında sayar."
+msgstr[1] ""
+"Bir partinin öngörülen biyokütlesi, yemleme tablosu dışındaki suda geçen %(days)s yemleme gününü "
+"tablonun en yakın sıcaklığında sayar."
+
 msgid "A bath, a dip or a freshwater bath only."
 msgstr "Yalnız banyo, daldırma veya tatlı su banyosu."
 
@@ -6795,6 +6809,23 @@ msgstr "Deltametrin"
 msgid "Demand feeder"
 msgstr "Talep yemleme makinesi"
 
+msgid "Density at the ration-capped estimate: feed above the ration at a stand-in temperature not counted"
+msgstr "Rasyonla sınırlı tahmine göre yoğunluk: yedek sıcaklıkta rasyonun üstündeki yem sayılmadı"
+
+#, python-format
+msgid ""
+"Density at the ration-capped estimate: feed above the ration at a stand-in temperature not "
+"counted on %(days)s feeding day"
+msgid_plural ""
+"Density at the ration-capped estimate: feed above the ration at a stand-in temperature not "
+"counted on %(days)s feeding days"
+msgstr[0] ""
+"Rasyonla sınırlı tahmine göre yoğunluk: yedek sıcaklıkta rasyonun üstündeki yem %(days)s yemleme "
+"gününde sayılmadı"
+msgstr[1] ""
+"Rasyonla sınırlı tahmine göre yoğunluk: yedek sıcaklıkta rasyonun üstündeki yem %(days)s yemleme "
+"gününde sayılmadı"
+
 msgid "Density management"
 msgstr "Yoğunluk yönetimi"
 
@@ -8125,6 +8156,9 @@ msgstr "Yemleme (kayıtlardan)"
 
 msgid "Feeding counted from"
 msgstr "Sayımın başladığı yemleme"
+
+msgid "Feeding days outside the feeding table"
+msgstr "Yemleme tablosu dışındaki yemleme günleri"
 
 msgid "Feeding drawn from it (estimated)"
 msgstr "Ondan düşülen yemleme (tahmini)"
@@ -21751,13 +21785,6 @@ msgstr "teslimat kaydı"
 
 msgid "delivery records"
 msgstr "teslimat kayıtları"
-
-msgid ""
-"density and capacity count growth only up to the day’s ration; the batch’s estimated weight "
-"counts all feed given at a stand-in temperature"
-msgstr ""
-"yoğunluk ve kapasite büyümeyi yalnızca günün rasyonuna kadar sayar; partinin tahmini ağırlığı "
-"yedek sıcaklıkta verilen tüm yemi sayar"
 
 msgid "device"
 msgstr "cihaz"

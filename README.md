@@ -660,7 +660,7 @@ stocking date and still finds any other stocking off its batch's date.
 **Density and capacity at the estimate** (REVIEW-06-08 M2; `farm.feeding.read.Estimate`, `UnitStock.held_kg`): the book
 does not grow between weighings, so a unit weighed at 80 % of its max biomass read 80 % a month later at about 125 %, in
 the unsafe direction. Density, capacity, the Over mark and the biomass printed beside them read the estimated biomass
-now: each batch's book biomass at the estimate a threshold reads (above; `ShareDay.held_factor`), where feed was
+now: each batch's book biomass at the estimate a threshold reads (above; `ShareDay.capped_factor`), where feed was
 credited since its measured point, the book otherwise. **One figure for everyone who may see the unit's stock** (H1 of
 REVIEW-1 of core-fixes-5; the coordinator's call of 2026-12-12): the estimate is computed as the system
 (`farm.feeding.read.estimated`, named among the seal's system readers), as the feed plan's totals are, so the units list
@@ -676,7 +676,9 @@ table on 18 feeding days: counted as growth at the table's nearest temperature, 
 with nothing credited the book is said with its age and why ("The weight measured 21.11.2026, 20 days ago, with no
 estimate since; Estimate incomplete: 3 feeding days without an expected FCR"), never in silence. At a stand-in
 temperature the batch's own line shows the pages' estimate, which credits all feed (the owner, 2026-12-01), above the
-one density reads: the sentence says why ("density and capacity count growth only up to the day's ration; …", L8). The
+one density reads: the sentence says why ("Density at the ration-capped estimate: feed above the ration at a stand-in
+temperature not counted on 1 feeding day", L8 and REVIEW-1 of core-fixes-4 F2: the capped track's own days). The size
+chips of the units list and the cards read the same estimate (L11). The
 average weight beside it is the measured one, said as such ("weighed …", "as stocked …"). The room a dialog's unit list
 gives ("4,410 kg free") is at the estimate, and so is the capacity question of fish arriving, with the change and
 without it ("T-01 would hold an estimated 5,040 kg on … (the last weighing and the growth since)"). The count line's
@@ -1896,9 +1898,23 @@ fed outside the table and what was not counted (`ShareDay.outside_said`), and th
 the same walk with no growth above the day's ration at any temperature, a stand-in's included (`Basis.threshold_sfr_pct`;
 no temperature at all: no growth): at a stand-in the pages' estimate credits every kilo (the owner, 2026-12-01), and a
 threshold read against it would rise with the feed it is meant to question (FP-01: 9.9 % a day compounds to 1.94× in a
-week). It is the pages' estimate wherever every feeding was within its ration. The 10 % acknowledgement, the size
-check (the meal board's chip, the stock's question), and density, capacity and the capacity question of fish arriving read
-it, each batch's book through one factor (`ShareDay.held_factor`). The estimate is marked "weigh soon" after `WEIGH_SOON_DAYS` (14) since its measured point
+week). It is the pages' estimate wherever every feeding was within its ration. **One basis for every threshold**
+(REVIEW-1 of core-fixes-4, M4, F1, L11; the coordinator's call of 2026-12-12): the 10 % acknowledgement
+(`ShareDay.capped_start_kg`), the size check (the write's question, the meal board's chip, the units list's and the
+cards' chips) and density, capacity, a unit's room and the capacity question of fish arriving read it (each batch's
+book through one factor, `ShareDay.capped_factor`), from one walk computed as the system (`farm.feeding.read.estimated`),
+so no person's reading differs from another's and no gap between them shows hidden feed. Where it credited less than the
+pages' estimate (feed above a stand-in's ration, or the nearest column at a stand-in outside the table) it says so in
+its own words beside density ("Density at the ration-capped estimate: feed above the ration at a stand-in temperature
+not counted on N feeding days", `ShareDay.capped_days`, `capped_said`): "Fed outside the table" counts a measured or a
+profile's temperature only, so it is no explanation of this estimate. "Fed outside the table" is said wherever the
+estimate is read: the pages above, the weighing dialog's estimate and the weighing's correction, the 10 %, size and
+capacity questions, and the monthly biomass report's warnings and filed basis. **Which end of the table is an upper
+bound** (REVIEW-1 of core-fixes-4, L5): below the first column the nearest column's ration is more than cold fish eat,
+so the credit there is an upper bound; above the last column it is one only when the table reaches the species'
+optimum temperature (appetite falls above it). A table whose last column is below the optimum (a winter table used in
+summer, a trout table ending at 12 °C in 15 °C water) credits less than the fish grow there, and a 0 % nearest cell
+credits nothing though fed fish eat some. The estimate is marked "weigh soon" after `WEIGH_SOON_DAYS` (14) since its measured point
 and "weigh now: the estimate is unreliable" after `WEIGH_NOW_DAYS` (28) (owner decision Q6).
 
 **The day's calculated ration** (Records) follows the same rule: each recorded meal counts R ÷ M at the estimate just
@@ -2007,8 +2023,11 @@ the server's reason on its field:
   fish) is refused while a recorded feeding would be left without fish, naming it;
 - a new record takes an active feed; a record keeps its feed whatever the feed's status becomes;
 - above `FEEDING_ACK_PERCENT` (10 %) of the biomass of the target's fish estimated at the start of the day (the owner's
-  8-G2, 2026-12-06: each batch's estimate after the day's stock operations, a weighing that day restarting it, and
-  before its feed, times its fish: the threshold's estimate above, `read.threshold_biomass_kg`; the book does not grow
+  8-G2, 2026-12-06: the fish the day's feed was given to, those of the start of the day, never those left after a
+  harvest or a move later that day nor those moved in later, which would hide a kilo typed for a gram (REVIEW-1 of
+  core-fixes-4, M1), each batch's at its estimated average after the day's measured points, a weighing that day
+  restarting it, and before its feed: the threshold's estimate above, `ShareDay.capped_start_kg`, `read.threshold_of`,
+  as the system; the question says the estimate's days fed outside the table; the book does not grow
   between weighings, so a month after one a normal ration of
   fast growers read above 10 % and the box was ticked by habit) in a day (the day's feedings of the target in
   the unit, this one included: two feedings of 6 % are 12 %, audit F-081), the person is asked to confirm,
@@ -4818,7 +4837,7 @@ fingerprint, by the scope it was filed under: a measured temperature's age for t
 rations, a species' optimum), are said as such: "None of the records this report read has changed since it was filed:
 the figures differ because a setting or a rule they are computed by changed" (REVIEW-1 of core-fixes-5, L4), so a
 correction is not filed to the authority for a setting; what was filed never changes (`reports 0002`). The monthly
-biomass report's projected biomass is the estimate every figure of the stock reads (`ShareDay.held_factor`, growth never
+biomass report's projected biomass is the estimate every figure of the stock reads (`ShareDay.capped_factor`, growth never
 above the day's ration at any temperature; L8 and the coordinator's call of 2026-12-12), so its month-end biomass and a
 unit's density agree.
 

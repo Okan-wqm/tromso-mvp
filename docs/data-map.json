@@ -24154,6 +24154,7 @@
         "farm/tests/test_drawer_water_history.py",
         "farm/tests/test_escape_delivery.py",
         "farm/tests/test_estimate_for_everyone.py",
+        "farm/tests/test_estimate_walk.py",
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_feeding.py",

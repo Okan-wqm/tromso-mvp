@@ -2370,6 +2370,20 @@ msgstr ""
 "Biomassen til en fiskegruppe er siste målte gjennomsnitt fra %(date)s: ingen veiing de %(days)d "
 "dagene før månedsslutt, og anslaget har fôringsdager uten fôringstabell."
 
+#, python-format
+msgid ""
+"A batch’s projected biomass counts %(days)s feeding day in water outside the feeding table at the"
+" table’s nearest temperature."
+msgid_plural ""
+"A batch’s projected biomass counts %(days)s feeding days in water outside the feeding table at "
+"the table’s nearest temperature."
+msgstr[0] ""
+"Et partis framskrevne biomasse regner %(days)s fôringsdag i vann utenfor fôringstabellen ved "
+"tabellens nærmeste temperatur."
+msgstr[1] ""
+"Et partis framskrevne biomasse regner %(days)s fôringsdager i vann utenfor fôringstabellen ved "
+"tabellens nærmeste temperatur."
+
 msgid "A bath, a dip or a freshwater bath only."
 msgstr "Bare bad, dypp eller ferskvannsbad."
 
@@ -6770,6 +6784,25 @@ msgstr "Deltametrin"
 msgid "Demand feeder"
 msgstr "Behovsfôrer"
 
+msgid "Density at the ration-capped estimate: feed above the ration at a stand-in temperature not counted"
+msgstr ""
+"Tetthet ved det rasjonsbegrensede estimatet: fôr over rasjonen ved en stedfortredende temperatur "
+"er ikke regnet med"
+
+#, python-format
+msgid ""
+"Density at the ration-capped estimate: feed above the ration at a stand-in temperature not "
+"counted on %(days)s feeding day"
+msgid_plural ""
+"Density at the ration-capped estimate: feed above the ration at a stand-in temperature not "
+"counted on %(days)s feeding days"
+msgstr[0] ""
+"Tetthet ved det rasjonsbegrensede estimatet: fôr over rasjonen ved en stedfortredende temperatur "
+"er ikke regnet med på %(days)s fôringsdag"
+msgstr[1] ""
+"Tetthet ved det rasjonsbegrensede estimatet: fôr over rasjonen ved en stedfortredende temperatur "
+"er ikke regnet med på %(days)s fôringsdager"
+
 msgid "Density management"
 msgstr "Tetthetsstyring"
 
@@ -8094,6 +8127,9 @@ msgstr "Fôring (fra registreringene)"
 
 msgid "Feeding counted from"
 msgstr "Fôring det er regnet fra"
+
+msgid "Feeding days outside the feeding table"
+msgstr "Fôringsdager utenfor fôringstabellen"
 
 msgid "Feeding drawn from it (estimated)"
 msgstr "Fôring trukket fra det (anslått)"
@@ -21686,13 +21722,6 @@ msgstr "leveringsregistrering"
 
 msgid "delivery records"
 msgstr "leveringsregistreringer"
-
-msgid ""
-"density and capacity count growth only up to the day’s ration; the batch’s estimated weight "
-"counts all feed given at a stand-in temperature"
-msgstr ""
-"tetthet og kapasitet regner vekst bare opp til dagens rasjon; partiets anslåtte vekt regner alt "
-"fôr gitt ved en stedfortredende temperatur"
 
 msgid "device"
 msgstr "apparat"

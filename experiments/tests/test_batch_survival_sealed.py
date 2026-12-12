@@ -5,8 +5,10 @@ learn the trial's mortality), so the batch's survival is not shown to them, with
 line of the batch, reads it: 1,000 stocked, 5 dead, 99.5 %. The stay's survival in the open tank is the open tank's own
 history and is the same for both."""
 import re
+import uuid
 from datetime import timedelta
 
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.test import Client, TestCase
 from django.urls import reverse
 
@@ -15,7 +17,9 @@ from core.island_props import props_of
 from farm.stock import services as stock_services
 from farm.tests.test_production_plan import MANIFEST
 
-from ..models import ReplicateUnit
+from farm.models import StockOperation
+
+from ..models import Member, ReplicateUnit
 from . import world
 from .test_confidential import in_look
 
@@ -67,6 +71,72 @@ class SealedBatchSurvivalTests(TestCase):
                       props_of(plan, 'list-page')['lines'])
 
 
+def build_past_cell(cls):
+    """PastCellStayTests' world: X's third tank was in X's cell until yesterday; 100 of the open batch's fish moved in two
+    days ago, inside the cell, and 5 of them died there yesterday. Today the tank is open, and 95 fish are there."""
+    world.build_open(cls)
+    world.build_sealed(cls)                         # 100 of the open batch's fish moved into X's third tank
+    cls.tank = cls.sealed_tanks[2]
+    stock_services.record_mortality(cls.boss, unit=cls.tank, batch=cls.open_batch,
+                                    day=cls.today - timedelta(days=1), count=5, cause='disease')
+    with sealing.system('a test: the third tank of X leaves the cell yesterday'):
+        ended = ReplicateUnit.objects.filter(pk=cls.placements[2].pk).update(until_on=cls.today - timedelta(days=1))
+    assert ended == 1, ended
+
+
+# The guard of every stock write (farm.stock.services.refuse_withheld): what a person outside a cell is told of a record
+# dated inside it, and nothing more.
+GUARD = ('A unit of this record is in confidential work whose fish data is not shared with you: you cannot record or '
+         'void its stock or its feeding.')
+
+
+class PastCellCountCorrectionTests(TestCase):
+    """REVIEW-2 H1: a count correction dated inside a past cell (PastCellStayTests' world). The tank is open today, so a
+    person with the stock right may record on it. A recount dated yesterday, inside the cell, was answered from the
+    system's book of that day before any guard: "… is more than 10 % of the 95 fish in the book" (the cell's deaths) or
+    "No fish of B are in T on D" (the days the batch was not there), one request a day giving the cell's daily stock.
+    Now the guard of rows dated inside a cell answers first, with nothing of the day; X's lead is asked, with the 95."""
+
+    @classmethod
+    def setUpTestData(cls):
+        build_past_cell(cls)
+        rights = world.area_perms(actions=('view', 'add'), exclude_apps=('reports',))
+        cls.writer = world.person('writer', *rights)                       # outside X
+        cls.member = world.person('member', *rights, *world.EXPERIMENT_RIGHTS)
+        Member.objects.create(experiment=cls.experiment, user=cls.member, role='lead')
+
+    def refused(self, user, days_ago, count=1_000_000):
+        with self.assertRaises(ValidationError) as caught:
+            stock_services.record_count_correction(user, unit=self.tank, batch=self.open_batch,
+                                                   day=self.today - timedelta(days=days_ago), count_delta=count,
+                                                   reason='Counted at the sea transfer')
+        return caught.exception.message_dict
+
+    def test_an_outsider_is_given_the_guards_refusal_and_nothing_of_the_day(self):
+        self.assertTrue(self.writer.has_perm(stock_services.RECORD))
+        # yesterday: 95 fish in the book, the cell's deaths among them
+        self.assertEqual(self.refused(self.writer, 1), {NON_FIELD_ERRORS: [GUARD]})
+        # three days ago: the batch was not in the tank yet (it came in two days ago, inside the cell)
+        self.assertEqual(self.refused(self.writer, 3), {NON_FIELD_ERRORS: [GUARD]})
+        self.assertFalse(StockOperation.objects.filter(kind='adjustment').exists())
+
+    def test_the_dialog_says_nothing_of_the_day_either(self):
+        client = Client()
+        client.force_login(self.writer)
+        sent = client.post(reverse('farm:stock_count', args=[self.tank.pk]), {
+            'token': str(uuid.uuid4()), 'batch': str(self.open_batch.pk),
+            'date': (self.today - timedelta(days=1)).isoformat(), 'direction': 'more', 'count': '1000000',
+            'reason': 'Counted at the sea transfer'}, headers={'X-Modal': '1'})
+        self.assertEqual(sent.status_code, 422)
+        self.assertNotContains(sent, 'fish in the book', status_code=422)
+        self.assertNotContains(sent, 'No fish of', status_code=422)
+
+    def test_xs_lead_is_asked_with_the_book_of_the_day(self):
+        [message] = self.refused(self.member, 1)['large_count_ack']
+        self.assertIn('is more than 10 % of the 95 fish in the book', message)
+        self.assertEqual(set(self.refused(self.member, 3)), {'count'})
+
+
 def page(test, user, route, look='', **query):
     client = in_look(Client(), look)
     client.force_login(user)
@@ -98,14 +168,7 @@ class PastCellStayTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        world.build_open(cls)
-        world.build_sealed(cls)                         # 100 of the open batch's fish moved into X's third tank
-        cls.tank = cls.sealed_tanks[2]
-        stock_services.record_mortality(cls.boss, unit=cls.tank, batch=cls.open_batch,
-                                        day=cls.today - timedelta(days=1), count=5, cause='disease')
-        with sealing.system('a test: the third tank of X leaves the cell yesterday'):
-            ended = ReplicateUnit.objects.filter(pk=cls.placements[2].pk).update(until_on=cls.today - timedelta(days=1))
-        assert ended == 1, ended
+        build_past_cell(cls)
 
     def test_an_outsider_is_never_given_the_stays_figures_made_with_hidden_deaths(self):
         drawer = page(self, self.staff, 'farm:production_units', unit=self.tank.pk, ui='classic')

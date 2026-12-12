@@ -40,7 +40,8 @@ class EstimatedDensityTests(ProtocolTestCase):
             self.record(kilos='5', days_ago=days_ago)
 
     def said(self):
-        return f'Estimated from the weight measured {shown(self.day(20))}, 20 days ago, and the feed since'
+        # T-01 was never weighed: the estimate runs from the stocking's mean weight, said as such (7-G3, core-fixes-4)
+        return f'Estimated from the weight as stocked {shown(self.day(20))}, 20 days ago, and the feed since'
 
     def test_the_units_figures_are_the_estimates(self):
         item = feeding_read.with_estimates(stock_read.stock_of([self.t1]))[self.t1.pk]
@@ -103,7 +104,7 @@ class WithoutAnEstimateTests(ProtocolTestCase):
             self.record(kilos='5', days_ago=days_ago)
         item = feeding_read.with_estimates(stock_read.stock_of([self.t1]))[self.t1.pk]
         self.assertEqual((item.estimate.estimated, item.estimate.blind_days, item.density), (False, 3, 5))
-        said = (f'The weight measured {shown(self.day(20))}, 20 days ago, with no estimate since; Estimate incomplete: '
+        said = (f'The weight as stocked {shown(self.day(20))}, 20 days ago, with no estimate since; Estimate incomplete: '
                 f'3 feeding days without an expected FCR')
         self.assertEqual(item.estimate.said, said)
         page = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk, 'ui': 'classic'})

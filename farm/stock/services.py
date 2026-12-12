@@ -194,18 +194,19 @@ def _locked_for(kind, day, batch_ids, unit_ids):
     return locked(Batch, batch_ids), units, sharing
 
 
-def refuse_withheld(user, units, written=()):
-    """THE guard of every stock and feeding write (`_commit`, `void`, farm.feeding.services; sealing-hotfix REVIEW-1
-    M-2): `user` writes nothing into a unit whose fish data they may not read today (read.withheld: a tank in a
-    confidential cell of which they hold the water or the systems, or nothing), and no row they could not read
-    (`written`: [(model, ids)] of the rows just written or about to be voided, one dated inside such a cell), whatever a
-    form offers; the unit is in work whose fish are its team's. Read as `user` (their Reach, one statement: nothing more
-    for a person from whom nothing is hidden)."""
+def refuse_withheld(user, units, written=(), message=None):
+    """THE guard of every stock, feeding and assignment write (`_commit`, `void`, farm.feeding.services,
+    farm.feeding.assignments; sealing-hotfix REVIEW-1 M-2, core-fixes-4 REVIEW-1 L10): `user` writes nothing into a unit
+    whose fish data they may not read today (read.withheld: a tank in a confidential cell of which they hold the water
+    or the systems, or nothing), and no row they could not read (`written`: [(model, ids)] of the rows just written or
+    about to be voided, one dated inside such a cell), whatever a form offers; the unit is in work whose fish are its
+    team's. Read as `user` (their Reach, one statement: nothing more for a person from whom nothing is hidden).
+    `message`: what the refusal says, the stock's and the feeding's unless given."""
     with sealing.as_viewer(user):
         if not any(sealing.reach().hidden.values()):
             return
         if read.withheld(list(units)) or any(sealing.hidden_among(model, ids) for model, ids in written):
-            raise ValidationError({NON_FIELD_ERRORS: [_(
+            raise ValidationError({NON_FIELD_ERRORS: [message or _(
                 'A unit of this record is in confidential work whose fish data is not shared with you: you cannot '
                 'record or void its stock or its feeding.')]})
 

@@ -585,8 +585,10 @@ def _held_estimates(states, units, batches):
     """{(unit id, day): {batch id: the estimate over the measured average}} on the days step 5 reads the estimate: a unit
     with a max biomass whose capacity is asked (REVIEW-06-08 M2), and a unit holding two lots of a species with a size
     limit (the size check). The estimate a threshold reads, whose growth never goes above the day's ration at any
-    temperature (projection.ShareDay.capped_end_g, REVIEW-06-08 M5), for a batch fed since its measured point; ONE walk
-    for both questions, of the ledger as it stands with the change (written, not yet committed), none when no unit asks."""
+    temperature (projection.ShareDay.held_factor, REVIEW-06-08 M5), for a batch fed since its measured point; ONE walk
+    for both questions, of the ledger as it stands with the change (written, not yet committed), none when no unit asks:
+    the estimate's own (farm.feeding.read.estimated, as the system and from the fish's measured points: the questions
+    are the same whoever writes, and a write holds its locks no longer on a farm a year into production)."""
     days = set()
     for unit_id, found in states.items():
         capacity = units[unit_id].max_biomass_kg is not None
@@ -603,12 +605,12 @@ def _held_estimates(states, units, batches):
                 days.add((unit_id, key[0]))
     if not days:
         return {}
-    projection = feeding_read.project(sorted({unit_id for unit_id, _day in days}, key=str), sorted(days, key=str))
+    projection = feeding_read.estimated(sorted({unit_id for unit_id, _day in days}, key=str), sorted(days, key=str))
     found = {}
     for (unit_id, day) in days:
         unit_day = projection.days.get((unit_id, day))
-        found[(unit_id, day)] = {share.batch_id: share.capped_end_g / share.measured_g for share in
-                                 (unit_day.shares if unit_day else []) if share.fed_since_kg > 0 and share.measured_g}
+        found[(unit_id, day)] = {share.batch_id: factor for share in (unit_day.shares if unit_day else [])
+                                 if (factor := share.held_factor()) is not None}
     return found
 
 

@@ -142,12 +142,10 @@ def production_units(request):
     kinds_present = {unit.kind for unit in units}
     biomass = sum((stock[unit.pk].biomass_kg for unit in shown if unit.pk in stock), start=0)
     drawer_unit = next((unit for unit in units if str(unit.pk) == params['unit']), None)
-    # today's ration of every unit too: its walk gives the estimate density and capacity are read at (REVIEW-06-08 M2),
-    # one walk for the list and the drawer; for a person who may read the feeding only (the estimate is made from its
-    # records), as the monitoring cards: anyone else sees the book
-    feeding = feeding_views.unit_figures(request.user, stock, details=[drawer_unit] if drawer_unit else (), ration=True)
-    if feeding:
-        feeding_read.with_estimates(stock, days={pk: found.ration for pk, found in feeding.items()})
+    feeding = feeding_views.unit_figures(request.user, stock, details=[drawer_unit] if drawer_unit else ())
+    # density and capacity at the estimate (REVIEW-06-08 M2), the one reader for the list and the drawer, computed as the
+    # system for everyone who may see the stock (H1 of REVIEW-1 of core-fixes-5)
+    feeding_read.with_estimates(stock, user=request.user)
     water = water_views.unit_water(request.user, shown)
     withdrawals = check.in_force_now([unit for unit in shown if unit.pk in stock])
     chips = placements.of(shown, request.user)
@@ -342,9 +340,28 @@ def _is_uuid(value):
 
 
 def _unit_choices(units):
-    """The units a row of a form can send fish to, each labelled with its room (form_kwargs of the rows)."""
-    stock = feeding_read.with_estimates(read.stock_of(list(units)))        # the room at the estimate (M2)
-    return {'units': units, 'labels': {unit.pk: _unit_choice(unit, stock.get(unit.pk)) for unit in units}}
+    """The units a row of a form can send fish to, each labelled with its room (form_kwargs of the rows); the room is
+    worked out when a label is first drawn (`_Rooms`), never for a save that is not drawn again."""
+    return {'units': units, 'labels': _Rooms(units)}
+
+
+class _Rooms:
+    """{unit id: its label} of `_unit_choice`, read the first time one is asked (REVIEW-1 of core-fixes-5, M1): the room
+    at the estimate (M2) is one walk of the stock's lineage, which a dialog pays for only when it draws its list."""
+
+    def __init__(self, units):
+        self.units = units
+        self.found = None
+
+    def __bool__(self):
+        return True
+
+    def get(self, pk, default=None):
+        if self.found is None:
+            units = list(self.units)
+            stock = feeding_read.with_estimates(read.stock_of(units))
+            self.found = {unit.pk: _unit_choice(unit, stock.get(unit.pk)) for unit in units}
+        return self.found.get(pk, default)
 
 
 def _unit_choice(unit, stock):
@@ -475,7 +492,9 @@ def record_operation(request, pk, kind):
         if request.method == 'POST':
             response.status_code = 422
         return response
-    row_kwargs = {'form_kwargs': _unit_choices(destinations(unit)), 'prefix': 'rows'}
+    # the units the rows can send fish to, for a form with rows only (a transfer, a grading): a mortality's dialog works
+    # out no room (REVIEW-1 of core-fixes-5, M1)
+    row_kwargs = {'form_kwargs': _unit_choices(destinations(unit)), 'prefix': 'rows'} if form_class.rows else {}
     form_kwargs = {'plan': plan} if issubclass(form_class, PlannedForm) else {}
     if request.method == 'POST' and DRAFT in request.POST and form_class.refresh_on:
         # A weighing's batch, date or weight changed: the dialog again with the estimate for them, nothing saved.

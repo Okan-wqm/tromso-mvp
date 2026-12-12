@@ -281,8 +281,8 @@ def meal_board(request):
                             if line['share'].end.measured_temperature), None)
         # The chip compares the estimate where feed was credited since the measured point: the threshold's, whose growth
         # never goes above the day's ration (REVIEW-06-08 M5), the lines' own unless feed above a stand-in's ration grew it.
-        factors = {line['share'].batch_id: line['share'].capped_end_g / line['share'].measured_g for line in lines
-                   if line['share'].fed_since_kg > 0 and line['share'].measured_g}
+        factors = {line['share'].batch_id: factor for line in lines
+                   if (factor := line['share'].held_factor()) is not None}
         rows.append({
             'unit': unit, 'stock': stock[unit.pk], 'day': unit_day, 'lines': lines, 'temperature': temperature,
             # a ration read at a stand-in temperature: said under the unit's name, seen on a phone too (REVIEW-5 P5-4)

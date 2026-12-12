@@ -200,6 +200,10 @@ SYSTEM_CALLS = {
     'farm/stock/read.py:ledger': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
                                  'shown of it is narrowed where it is shown',
     'farm/stock/read.py:spans': 'the stock fold’s spans, over every line of a batch',
+    'farm/feeding/read.py:estimated': 'the stock’s estimate (density, capacity, a unit’s room, the questions of fish '
+                                      'arriving, the 10 % acknowledgement): a figure of the stock, the same whoever '
+                                      'asks (the coordinator’s call of 2026-12-12); the feed behind it is printed as '
+                                      'the person reads it',
 }
 # Reading with SQL of its own (a cursor, raw(), RawSQL), which the managers' seal does not reach: each reads nothing
 # sealed or only what the seal already let through. Management commands read as the system and are not listed.

@@ -222,7 +222,7 @@ def units_props(request, context):
             'unit': unit_cell(row), 'batch': batch_cell(row),
             'fish': L.cell(fish(stock.count if stock else None)),
             'weight': L.cell(grams(stock.avg_weight_g if stock else None)),
-            'biomass': L.cell(kilos(stock.biomass_kg if stock else None)),
+            'biomass': L.cell(kilos(stock.held_kg if stock else None)),          # the estimate, as density's
             'density': density_cell(stock),
             'survival': survival_cell(stock),
         }

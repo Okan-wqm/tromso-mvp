@@ -112,7 +112,7 @@
             </td>
             <td class="num">{{ stock.count|fish }}</td>
             <td class="num">{{ stock.avg_weight_g|grams }}</td>
-            <td class="num">{{ stock.biomass_kg|kilos }}</td>
+            <td class="num">{{ stock.held_kg|kilos }}</td>
             <td>
               {% if stock %}
               <span class="ui-gauge"{% if stock.over_capacity %} data-status="critical"{% endif %}>

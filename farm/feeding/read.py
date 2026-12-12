@@ -423,6 +423,33 @@ def book_on(unit, day):
     return _walk([unit.pk], [], [(unit.pk, day)]).days[(unit.pk, day)]
 
 
+def threshold_biomass_kg(unit, day, book):
+    """The biomass (kg) a threshold on the day's feed reads (the 10 % acknowledgement, the owner's 8-G2 of 2026-12-06):
+    each batch of `book` (fold.Day, the batches fed) at the growth model's estimate of the day, after its stock
+    operations (a weighing that day is the estimate: it restarts there) and before its feed: the estimate whose growth
+    never goes above the day's ration at any temperature (projection.ShareDay.capped_start_g; REVIEW-06-08 M5: at a
+    stand-in temperature feed above the ration still grows the estimate the pages show, and a threshold read against it
+    would rise with the feed it questions), times its fish then. A batch the walk has no estimate of that day (its fish
+    all left the unit that day) is read at its book of the start of the day."""
+    found = project([unit.pk], [(unit.pk, day)]).days.get((unit.pk, day))
+    shares = {share.batch_id: share for share in (found.shares if found else [])}
+    total = ZERO
+    for batch_id, grams in book.weights.items():
+        share = shares.get(batch_id)
+        total += share.capped_start_g * share.fish if share is not None else grams
+    return total / 1000
+
+
+def fed_outside(records):
+    """The ids of those of `records` given while the water was outside the feeding table, credited as growth up to the
+    ration of its nearest column (8-G1: projection.Projector.outside): what the records list marks. One walk of their
+    units' lineage, as the board's."""
+    unit_ids = {record.unit_id for record in records}
+    if not unit_ids:
+        return set()
+    return project(unit_ids).projector.outside & {record.pk for record in records}
+
+
 def split_of(records):
     """{record id: {batch id: kg}}: the batches each record fed and their part of it."""
     unit_ids = {record.unit_id for record in records}

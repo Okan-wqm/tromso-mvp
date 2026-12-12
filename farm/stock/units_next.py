@@ -20,6 +20,8 @@ from farm.water.evaluate import Status
 
 FCR_SAID = ('Biological feed conversion ratio: the feed given per kg of growth, dead fish credited, from stocking to the '
             'last weighing')
+# what the classic header's abbreviation says of the survival column (7-G2: the stay's, the batch's under it)
+SURVIVAL_SAID = 'Of the fish that came into this unit, since they came: dead fish only'
 # a value that cannot be evaluated is never drawn as an OK one: its figure in the warning chip, as its point's status
 VALUE_CHIP = {'critical': 'critical', 'warning': 'warning', 'stale': 'stale', 'unevaluated': 'warning'}
 POINT_CHIP = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'ok': 'ok', 'stale': 'stale',
@@ -179,6 +181,17 @@ def fcr_cell(feeding):
     return L.cell(figure, sub=[why])
 
 
+def survival_cell(stock):
+    """The stay's survival, and under it the batch's since it was stocked for a unit of one batch (7-G2), as
+    templates/farm/production_units.html says them."""
+    if stock is None:
+        return L.cell(percent(None, 1))
+    only = stock.one_batch
+    batch = [_('batch %(percent)s') % {'percent': percent(only.batch_survival, 1)}] \
+        if only is not None and only.batch_survival is not None else []
+    return L.cell(percent(stock.survival, 1), sub=batch)
+
+
 def fed_cell(feeding):
     if not feeding:
         return L.cell('—')
@@ -195,7 +208,7 @@ def units_props(request, context):
                L.column('density', _('Density · capacity'))]
     if show_feeding:
         columns.append(L.column('fcr', _('bFCR'), numeric=True))
-    columns.append(L.column('survival', _('Survival'), numeric=True))
+    columns.append(L.column('survival', _('Survival here'), numeric=True))
     if show_water:
         columns += [L.column('temperature', _('Temp. (°C)'), numeric=True), L.column('oxygen', _('O₂ (mg/L)'), numeric=True)]
     if show_feeding:
@@ -211,7 +224,7 @@ def units_props(request, context):
             'weight': L.cell(grams(stock.avg_weight_g if stock else None)),
             'biomass': L.cell(kilos(stock.biomass_kg if stock else None)),
             'density': density_cell(stock),
-            'survival': L.cell(percent(stock.survival if stock else None, 1)),
+            'survival': survival_cell(stock),
         }
         if show_feeding:
             cells['fcr'] = fcr_cell(row['feeding'])
@@ -254,8 +267,9 @@ def units_props(request, context):
                     'keep': [{'name': 'unit', 'value': params['unit']}] if params['unit'] else [],
                     'filters': filters, 'submit': _('Filter'), 'add': None},
         'notices': [],
-        # the bFCR column's explanation (the classic header's abbreviation title), said above the table
-        'lines': [f"{_('bFCR')}: {_(FCR_SAID)}"] if show_feeding and context['rows'] else [],
+        # the bFCR and survival columns' explanations (the classic headers' abbreviation titles), said above the table
+        'lines': ([f"{_('bFCR')}: {_(FCR_SAID)}"] if show_feeding and context['rows'] else [])
+        + ([f"{_('Survival here')}: {_(SURVIVAL_SAID)}"] if context['rows'] else []),
         'table': {'label': _('Production units, scrolls sideways'), 'columns': columns, 'rows': rows,
                   'actionsLabel': _('Actions')},
         'empty': empty,

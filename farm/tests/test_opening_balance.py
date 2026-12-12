@@ -74,6 +74,7 @@ class LedgerTests(OpeningBalanceTestCase):
         self.open()
         share = read.stock_of([self.t1])[self.t1.pk].shares[0]
         self.assertEqual((share.since, share.last_weighed), (self.stocked_on, self.day(2)))
+        self.assertFalse(share.as_stocked)              # counted on the takeover day: the farm's own figure (7-G3)
         self.assertEqual(read.stock_of([self.t1])[self.t1.pk].days(self.today), 400)
 
     def test_the_feeding_projection_starts_from_the_takeover_weight(self):
@@ -184,7 +185,9 @@ class ExistingStockingTests(OpeningBalanceTestCase):
     def test_a_normal_stocking_keeps_its_rules(self):
         batch = self.stock(days_ago=5)
         share = read.stock_of([self.t1])[self.t1.pk].shares[0]
-        self.assertEqual((share.since, share.last_weighed), (self.day(5), None))
+        # 7-G3: the stocking's mean weight is the batch's first measured weight, said "as stocked" with its day
+        self.assertEqual((share.since, share.last_weighed), (self.day(5), self.day(5)))
+        self.assertTrue(share.as_stocked)
         self.assertEqual(str(StockOperation.objects.get(movements__batch=batch)), f'Stocking {self.day(5).isoformat()}')
         self.assertEqual(batch.input_date, self.day(5))
 

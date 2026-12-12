@@ -103,6 +103,8 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # A session ends after SESSION_IDLE_MINUTES without use and SESSION_MAX_DAYS after its sign-in (7-G9); use renews it.
+    'core.middleware.SessionTimeMiddleware',
     # Who is looking: every read of a confidential cell is narrowed for the signed-in person (core.sealing).
     'core.sealing.SealingMiddleware',
     # A signed-in person's saved language wins over the cookie.
@@ -403,6 +405,19 @@ LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'login'
 
+# How long a session lasts (behaviour catalogue 7-G9 and 0-G8; REVIEW-06-08 M4, the coordinator's call; README › Security
+# in the pages, How long a session lasts; the go-live checklist asks the owner to confirm both): it ends SESSION_IDLE_MINUTES after its last use (a
+# shift: a person who works all day stays signed in, a tablet left on the floor overnight does not), and in any case
+# SESSION_MAX_DAYS after its sign-in. Use is a page or a form sent: a poll (frontend/poll.ts, X-Poll) is not, but a
+# monitoring wall's polls are (the owner, 2026-11-04: a wall must not sign itself out before the maximum). The renewal is
+# written at most every SESSION_RENEW_SECONDS (core.middleware.SessionTimeMiddleware), not on every request.
+SESSION_IDLE_MINUTES = int(os.environ.get('SESSION_IDLE_MINUTES', str(8 * 60)))
+SESSION_MAX_DAYS = int(os.environ.get('SESSION_MAX_DAYS', '14'))
+SESSION_RENEW_SECONDS = 5 * 60
+SESSION_COOKIE_AGE = SESSION_IDLE_MINUTES * 60
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+SESSION_SAVE_EVERY_REQUEST = False
+
 # The rail menu (core.navigation).
 RAIL_MENU = 'config.navigation.WORKSPACES'
 # What the rail's foot says for a person (the company and their site), and the company's name: from the environment until
@@ -419,7 +434,8 @@ DATABASE_VIEWER = 'config.database.VIEWER'
 # Tests hash passwords quickly (config/test_runner.py).
 TEST_RUNNER = 'config.test_runner.FastPasswordRunner'
 
-# A feeding above this % of the unit's book biomass a day asks for an acknowledgement, stored on the record
+# A feeding above this % of the unit's biomass estimated at the start of the day (8-G2; the estimate a threshold reads,
+# capped by the ration: REVIEW-06-08 M5) a day asks for an acknowledgement, stored on the record
 # (farm/feeding/services.py; owner decision Q-F5): a kilo typed for a gram is caught, fry may be fed more.
 FEEDING_ACK_PERCENT = 10
 

@@ -27,7 +27,8 @@ code that changes a unit's status for stock reasons. In one transaction it:
    the units the operation brings fish into, as it leaves them, and of every later day: the timeline with the
    operation is folded against the timeline without it, and a unit over its capacity, or a mix, that appears on a
    day from the operation's date on because of it is asked about too (a backdated stocking before a later one). A
-   void asks the same of the fish it brings back, its answer kept in its log entry;
+   void asks exactly the same of the fish it brings back, at the voided operation's own moment (7-G10: `entering` is
+   the one source of the fish a change brings into a unit), its answer kept in its log entry;
 6. moves the unit statuses that follow the fish (a unit going from empty to stocked, or back), and
    writes the activity log.
 
@@ -460,13 +461,40 @@ def _validate(batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None, aske
         return [], []
     if removed_op_id is not None:
         baseline = read.ledger(batch_ids, include_op=removed_op_id)
+        change = entering([line for line in baseline if line.op.id == removed_op_id], voided=True)
     else:
         baseline = [line for line in lines if line.op.id != new_op_id]
-    return _questions(lines, baseline, set(unit_ids), day, cleaner, new_op_id, removed_op_id)
+        change = entering([line for line in lines if line.op.id == new_op_id])
+    return _questions(lines, baseline, set(unit_ids), day, cleaner, change)
 
 
 START = 0                    # a timeline's state at the start of the day checked from, before its first operation
 AFTER = 1                    # the state after an operation
+
+
+@dataclass(frozen=True)
+class Entering:
+    """The fish a change brings into units, and when (`entering`): what step 5's questions are asked of at the change's
+    own moment, the same for a new operation and for a void (7-G10)."""
+    moment: tuple = None                  # (date, AFTER, the operation's order) of the change
+    units: frozenset = frozenset()        # the units fish come into
+    production: frozenset = frozenset()   # ... those production fish come into (the capacity is theirs, D-2)
+
+
+def entering(lines, voided=False):
+    """THE fish a change brings into units (7-G10: one source for every way in, so none asks less than an arrival):
+    `lines`, an operation's lines; a new operation brings in the fish of its lines that add fish (a stocking, a transfer
+    or a grading into a unit), the void of an operation (`voided`) brings back the fish its lines took out (a mortality,
+    a cull, a harvest, a delivery, an escape, a transfer or a grading out of a unit), at that operation's own moment.
+    farm.tests.test_entering_questions records and voids every kind of operation against a unit over its capacity."""
+    lines = list(lines)
+    if not lines:
+        return Entering()
+    sign = -1 if voided else 1
+    coming = [line for line in lines if sign * line.count_delta > 0]
+    op = lines[0].op
+    return Entering((op.date, AFTER, op.seq), frozenset(line.unit_id for line in coming),
+                    frozenset(line.unit_id for line in coming if not line.cleaner))
 
 
 def _states(lines, unit_ids, day, cleaner):
@@ -507,31 +535,26 @@ def _state_at(states, key):
     return states[bisect_right(keys, key) - 1]
 
 
-def _questions(lines, baseline, unit_ids, day, cleaner, new_op_id=None, removed_op_id=None):
+def _questions(lines, baseline, unit_ids, day, cleaner, change):
     """Step 5: (capacity messages, size messages). The timeline with the change (`lines`) is folded against the one
-    without it (`baseline`), from `day` on, for the units of the change. At the new operation itself, a unit it brings
-    fish into is asked whenever it is left over its capacity (production fish arriving) or holding a mix; at every
-    other moment, from `day` to the last operation, a unit is asked about what is over or mixed with the change and was
-    not without it. The capacity is asked of the biomass estimated on that day (REVIEW-06-08 M2: each batch's book grams
-    at the estimate a threshold reads, `_held_estimates`), the same estimate with the change and without it; the sizes
-    are compared at the feeding walk's estimates where feed was credited (sizes.size_mixes), each message once per unit
-    (and species), at its first day."""
+    without it (`baseline`), from `day` on, for the units of the change. At the change's own moment, a unit it brings
+    fish into (`change`, an Entering: a new operation's arrivals, or the fish a void brings back) is asked whenever it is
+    left over its capacity (production fish coming in) or holding a mix, however it was before (7-G10); at every other
+    moment, from `day` to the last operation, a unit is asked about what is over or mixed with the change and was not
+    without it. The capacity is asked of the biomass estimated on that day and the sizes are compared at the estimate
+    (REVIEW-06-08 M2 and M5: each batch's book grams at the estimate a threshold reads, `_held_estimates`, one walk for
+    both), the same estimate with the change and without it; each message once per unit (and species), at its first
+    day."""
     with_states, base_states = _states(lines, unit_ids, day, cleaner), _states(baseline, unit_ids, day, cleaner)
-    new_op = next((line.op for line in lines if line.op.id == new_op_id), None)
-    own = (new_op.date, AFTER, new_op.seq) if new_op is not None else None
-    arriving = {line.unit_id for line in lines if line.op.id == new_op_id and line.count_delta > 0}
-    arriving_production = {line.unit_id for line in lines if line.op.id == new_op_id and line.count_delta > 0
-                           and not line.cleaner}
+    own, arriving, arriving_production = change.moment, change.units, change.production
     moments = {state[0] for states in with_states.values() for state in states}
-    removed = next((line.op for line in baseline if line.op.id == removed_op_id), None)
-    if removed is not None:
-        moments.add((removed.date, AFTER, removed.seq))
+    if own is not None:
+        moments.add(own)
     units = Tank.all_objects.in_bulk(unit_ids)
     batches = Batch.all_objects.select_related('species').in_bulk(
         {batch_id for states in (*with_states.values(), *base_states.values()) for state in states
          for batch_id in state[2]})
-    factors = _estimates(with_states, units, batches)
-    held = _held_estimates(with_states, units)
+    held = _held_estimates(with_states, units, batches)
     over, mixed = {}, {}
     for key in sorted(moments, key=lambda moment: (moment[0], moment[1], str(moment[2]))):
         for unit_id in sorted(unit_ids, key=lambda pk: units[pk].code):
@@ -545,9 +568,8 @@ def _questions(lines, baseline, unit_ids, day, cleaner, new_op_id=None, removed_
             if maximum is not None and unit_id not in over and grams_with / 1000 > maximum and (
                     (at_own and unit_id in arriving_production) or (not at_own and grams_base / 1000 <= maximum)):
                 over[unit_id] = (key[0], grams_with / 1000, grams_with != sum(production_with.values(), Decimal(0)))
-            day_factors = factors.get((unit_id, key[0]))
-            mixes = size_mixes(held_with, batches, day_factors)
-            before = {mix.species.pk for mix in size_mixes(held_base, batches, day_factors)}
+            mixes = size_mixes(held_with, batches, day_held)
+            before = {mix.species.pk for mix in size_mixes(held_base, batches, day_held)}
             for mix in mixes:
                 if (unit_id, mix.species.pk) in mixed:
                     continue
@@ -559,13 +581,19 @@ def _questions(lines, baseline, unit_ids, day, cleaner, new_op_id=None, removed_
              sorted(mixed.items(), key=lambda item: (units[item[0][0]].code, str(item[1][1].species)))])
 
 
-def _estimates(states, units, batches):
-    """{(unit id, day): {batch id: the estimate over the measured average}} where a unit holds two lots of a species
-    with a size limit: the feeding walk's estimate (farm/feeding/projection.py) on that day, for a batch fed since its
-    measured point; one walk for all of them, none when no unit can hold a mix."""
+def _held_estimates(states, units, batches):
+    """{(unit id, day): {batch id: the estimate over the measured average}} on the days step 5 reads the estimate: a unit
+    with a max biomass whose capacity is asked (REVIEW-06-08 M2), and a unit holding two lots of a species with a size
+    limit (the size check). The estimate a threshold reads, whose growth never goes above the day's ration at any
+    temperature (projection.ShareDay.capped_end_g, REVIEW-06-08 M5), for a batch fed since its measured point; ONE walk
+    for both questions, of the ledger as it stands with the change (written, not yet committed), none when no unit asks."""
     days = set()
     for unit_id, found in states.items():
-        for key, _grams, held in found:
+        capacity = units[unit_id].max_biomass_kg is not None
+        for key, production, held in found:
+            if capacity and production:
+                days.add((unit_id, key[0]))
+                continue
             kinds = {}
             for batch_id, lots in held.items():
                 species = batches[batch_id].species
@@ -573,24 +601,6 @@ def _estimates(states, units, batches):
                     kinds[species.pk] = kinds.get(species.pk, 0) + len(lots)
             if any(count > 1 for count in kinds.values()):
                 days.add((unit_id, key[0]))
-    if not days:
-        return {}
-    projection = feeding_read.project(sorted({unit_id for unit_id, _day in days}, key=str), sorted(days, key=str))
-    found = {}
-    for (unit_id, day) in days:
-        unit_day = projection.days.get((unit_id, day))
-        found[(unit_id, day)] = {share.batch_id: share.end_g / share.measured_g for share in
-                                 (unit_day.shares if unit_day else []) if share.fed_since_kg > 0 and share.measured_g}
-    return found
-
-
-def _held_estimates(states, units):
-    """{(unit id, day): {batch id: the estimate over the measured average}} of the units with a max biomass on the days
-    their capacity is asked (REVIEW-06-08 M2): the estimate a threshold reads, whose growth never goes above the day's
-    ration at any temperature (projection.ShareDay.capped_end_g, REVIEW-06-08 M5), for a batch fed since its measured
-    point; one walk for all of them, of the ledger as it stands with the change (written, not yet committed)."""
-    days = {(unit_id, key[0]) for unit_id, found in states.items() if units[unit_id].max_biomass_kg is not None
-            for key, production, _lots in found if production}
     if not days:
         return {}
     projection = feeding_read.project(sorted({unit_id for unit_id, _day in days}, key=str), sorted(days, key=str))

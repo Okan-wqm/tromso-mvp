@@ -1135,16 +1135,21 @@ msgstr "%(kilos)s kg"
 #, python-format
 msgid ""
 "%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg "
-"%(unit)s holds in the book; more than %(limit)s %% a day is unusual. Tick the box below to record"
-" it anyway."
+"estimated in %(unit)s at the start of that day (the last weighing and the growth since); more "
+"than %(limit)s %% a day is unusual. Tick the box below to record it anyway."
 msgstr ""
-"%(date)s tarihinde bu yemleme dahil verilen %(kilos)s kg, %(unit)s biriminin kayıttaki "
-"%(biomass)s kg biyokütlesinin %%%(rate)s kadarı; günde %%%(limit)s üzeri olağan dışıdır. Yine de "
-"kaydetmek için aşağıdaki kutuyu işaretleyin."
+"%(date)s tarihinde bu yemleme dahil verilen %(kilos)s kg, %(unit)s biriminde o günün başında "
+"tahmin edilen %(biomass)s kg biyokütlenin (son tartım ve o zamandan beri büyüme) %%%(rate)s "
+"kadarı; günde %%%(limit)s üzeri olağan dışıdır. Yine de kaydetmek için aşağıdaki kutuyu "
+"işaretleyin."
 
 #, python-format
 msgid "%(kilos)s left"
 msgstr "%(kilos)s kaldı"
+
+#, python-format
+msgid "%(kilos)s not counted"
+msgstr "%(kilos)s sayılmadı"
 
 #, python-format
 msgid ""
@@ -1937,6 +1942,14 @@ msgid ""
 msgstr ""
 "%(unit)s biriminde salmonidler vardı ve sayım %(date)s tarihine kadar yapılmalıydı: sayın, yoksa "
 "sahanın ortalaması her kafesi kapsamaz."
+
+#, python-format
+msgid "%(unit)s holds %(species)s on %(date)s; the profile is for %(protocol_species)s."
+msgstr "%(unit)s biriminde %(date)s tarihinde %(species)s var; profil %(protocol_species)s için."
+
+#, python-format
+msgid "%(unit)s holds %(species)s on %(date)s; the protocol is for %(protocol_species)s."
+msgstr "%(unit)s biriminde %(date)s tarihinde %(species)s var; protokol %(protocol_species)s için."
 
 #, python-format
 msgid ""
@@ -4921,6 +4934,20 @@ msgstr "Parti planı"
 #, python-format
 msgid "Batch plan · %(batch)s"
 msgstr "Parti planı · %(batch)s"
+
+msgid "Batch survival"
+msgstr "Partinin yaşama oranı"
+
+#, python-format
+msgid "Batch survival since its stocking on %(date)s: %(percent)s"
+msgstr "%(date)s tarihindeki stoklamasından beri partinin yaşama oranı: %(percent)s"
+
+#, python-format
+msgid "Batch survival since the takeover on %(date)s: %(percent)s"
+msgstr "%(date)s tarihindeki devirden beri partinin yaşama oranı: %(percent)s"
+
+msgid "Batch survival: not shown, part of the batch is in confidential work."
+msgstr "Partinin yaşama oranı: gösterilmiyor, partinin bir kısmı gizli bir çalışmada."
 
 msgid "Batches"
 msgstr "Partiler"
@@ -7921,6 +7948,31 @@ msgid ""
 msgstr ""
 "İşlemin yapıldığı gün yemlendi (%(at)s): %(day)s öncesinde açlık yok; %(kind)s kuralı %(asked)s "
 "istiyor."
+
+#, python-format
+msgid ""
+"Fed outside the table on %(days)s feeding day: counted as growth at the table’s nearest "
+"temperature, no more"
+msgid_plural ""
+"Fed outside the table on %(days)s feeding days: counted as growth at the table’s nearest "
+"temperature, no more"
+msgstr[0] ""
+"Tablonun dışında beslendi, %(days)s yemleme günü: büyüme tablonun en yakın sıcaklığında sayıldı, "
+"fazlası değil"
+msgstr[1] ""
+"Tablonun dışında beslendi, %(days)s yemleme günü: büyüme tablonun en yakın sıcaklığında sayıldı, "
+"fazlası değil"
+
+#, python-format
+msgid ""
+"Fed outside the table: %(kilos)s, counted as growth up to the ration at %(temperature)s, the "
+"table’s nearest temperature"
+msgstr ""
+"Tablonun dışında beslendi: %(kilos)s, tablonun en yakın sıcaklığı olan %(temperature)s "
+"sıcaklığındaki rasyona kadar büyüme sayıldı"
+
+msgid "Fed outside the table: counted as growth at the table’s nearest temperature, no more"
+msgstr "Tablonun dışında beslendi: büyüme tablonun en yakın sıcaklığında sayıldı, fazlası değil"
 
 msgid "Fed to"
 msgstr "Yemlenen"
@@ -12481,6 +12533,12 @@ msgstr "Gözlem"
 msgid "Observed on"
 msgstr "Gözlem tarihi"
 
+msgid "Of the fish of the batch since it was stocked, in every unit: dead fish only"
+msgstr "Partinin stoklandığından beri tüm birimlerdeki balıkları: yalnızca ölü balıklar"
+
+msgid "Of the fish that came into this unit, since they came: dead fish only"
+msgstr "Bu birime gelen balıkların, geldiklerinden beri: yalnızca ölü balıklar"
+
 msgid "Off"
 msgstr "İzinli"
 
@@ -12690,19 +12748,22 @@ msgstr "Platform her su tipi için bir satır oluşturur; satır değiştirilir,
 msgid ""
 "One row per weight band, from its lower weight up to, not including, its upper one; the bands "
 "meet without gaps and only the last may have no upper weight. Fish outside the bands, or in water"
-" outside the first and last temperature column, get no ration. In each cell the SFR, the %% of "
-"the body weight fed a day; 0 means no feeding at that temperature. An empty FCR, uneaten share or"
-" mortality is the protocol’s. How fish between two bands are read (smooth, or a step at the edge)"
-" is chosen on the General tab; the values it gives are shown under the saved table. The table is "
-"saved as a whole."
+" outside the first and last temperature column, get no ration; feed given in water outside the "
+"columns counts as growth only up to the ration of the table’s nearest column. In each cell the "
+"SFR, the %% of the body weight fed a day; 0 means no feeding at that temperature. An empty FCR, "
+"uneaten share or mortality is the protocol’s. How fish between two bands are read (smooth, or a "
+"step at the edge) is chosen on the General tab; the values it gives are shown under the saved "
+"table. The table is saved as a whole."
 msgstr ""
 "Her ağırlık bandı için bir satır: alt ağırlığından üst ağırlığına kadar (üst ağırlık dahil "
 "değil); bantlar boşluksuz birleşir ve yalnızca sonuncusu üst ağırlıksız olabilir. Bantların "
-"dışındaki ya da ilk ve son sıcaklık sütununun dışındaki sudaki balıklara rasyon verilmez. Her "
-"hücrede SFR, yani günde verilen yemin vücut ağırlığına oranı (%%) bulunur; 0, o sıcaklıkta "
-"yemleme yok demektir. Boş bırakılan FCR, yenmeyen pay ya da ölüm oranı protokolünkidir. İki bant "
-"arasındaki balığın nasıl okunacağı (yumuşak ya da sınırda basamak) Genel sekmesinde seçilir; "
-"verdiği değerler kaydedilen tablonun altında gösterilir. Tablo bütün olarak kaydedilir."
+"dışındaki ya da ilk ve son sıcaklık sütununun dışındaki sudaki balıklara rasyon verilmez; "
+"sütunların dışındaki suda verilen yem, yalnızca tablonun en yakın sütunundaki rasyona kadar "
+"büyüme sayılır. Her hücrede SFR, yani günde verilen yemin vücut ağırlığına oranı (%%) bulunur; 0,"
+" o sıcaklıkta yemleme yok demektir. Boş bırakılan FCR, yenmeyen pay ya da ölüm oranı "
+"protokolünkidir. İki bant arasındaki balığın nasıl okunacağı (yumuşak ya da sınırda basamak) "
+"Genel sekmesinde seçilir; verdiği değerler kaydedilen tablonun altında gösterilir. Tablo bütün "
+"olarak kaydedilir."
 
 msgid "One rule per severity is made by the platform; it is changed, never added or deleted."
 msgstr ""
@@ -16192,6 +16253,9 @@ msgstr "Yüzey alanı (m²)"
 msgid "Survival"
 msgstr "Yaşama"
 
+msgid "Survival here"
+msgstr "Buradaki yaşama oranı"
+
 msgid "Suspected"
 msgstr "Şüpheli"
 
@@ -17928,9 +17992,10 @@ msgid ""
 " rations (each said in the Protocol column, and a stand-in beside the next meal too). The "
 "estimated weight is the last measured one plus the feed given since, divided by the expected FCR;"
 " feed above a day’s ration is not counted as growth where the temperature is measured or a "
-"profile’s, and at the species’ optimum or the default it is, so the next ration follows it. After"
-" each meal the next one is worked out again. Over- and underfeeding are not flagged yet: compare "
-"the fed and remaining amounts."
+"profile’s, and at the species’ optimum or the default it is, so the next ration follows it. "
+"Outside the table, feed counts as growth up to the ration of the table’s nearest column, and the "
+"estimate says it was fed outside the table. After each meal the next one is worked out again. "
+"Over- and underfeeding are not flagged yet: compare the fed and remaining amounts."
 msgstr ""
 "Rasyon, tahmini biyokütlenin protokol bandının günün su sıcaklığındaki SFR’si ile çarpımıdır; "
 "tablonun sütunları arasında okunur: birimin ölçülen sıcaklığı; yoksa geçerli sıcaklık profili; "
@@ -17938,9 +18003,10 @@ msgstr ""
 "sütununda, yedek sıcaklık ayrıca sonraki öğünün yanında belirtilir). Tahmini ağırlık, son ölçülen"
 " ağırlık artı o zamandan beri verilen yemin beklenen FCR’ye bölümüdür; günlük rasyonun üzerindeki"
 " yem, sıcaklık ölçülmüş ya da bir profilin ise büyüme sayılmaz; türün optimumunda ya da "
-"varsayılanda sayılır, böylece sonraki rasyon onu izler. Her öğünden sonra bir sonraki yeniden "
-"hesaplanır. Fazla ve eksik yemleme henüz işaretlenmiyor: verilen ve kalan miktarları "
-"karşılaştırın."
+"varsayılanda sayılır, böylece sonraki rasyon onu izler. Tablonun dışında yem, tablonun en yakın "
+"sütunundaki rasyona kadar büyüme sayılır ve tahmin, tablonun dışında beslendiğini söyler. Her "
+"öğünden sonra bir sonraki yeniden hesaplanır. Fazla ve eksik yemleme henüz işaretlenmiyor: "
+"verilen ve kalan miktarları karşılaştırın."
 
 #, python-format
 msgid ""
@@ -21314,6 +21380,10 @@ msgstr "besi balığı gibi"
 msgid "as stocked"
 msgstr "stoklandığı gibi"
 
+#, python-format
+msgid "as stocked %(date)s"
+msgstr "stoklamada %(date)s"
+
 msgid "assistant"
 msgstr "asistan"
 
@@ -21393,6 +21463,10 @@ msgstr "yedek"
 msgid "batch"
 msgstr "parti"
 
+#, python-format
+msgid "batch %(percent)s"
+msgstr "parti %(percent)s"
+
 msgid "batches"
 msgstr "partiler"
 
@@ -21401,6 +21475,12 @@ msgstr "sayımdan önce"
 
 msgid "biomass as stocked"
 msgstr "stoklamadaki biyokütle"
+
+#, python-format
+msgid "biomass as stocked %(days)s day ago"
+msgid_plural "biomass as stocked %(days)s days ago"
+msgstr[0] "%(days)s gün önce stoklandığı gibi biyokütle"
+msgstr[1] "%(days)s gün önce stoklandığı gibi biyokütle"
 
 #, python-format
 msgid "biomass as weighed %(days)s day ago"
@@ -22840,6 +22920,9 @@ msgstr "pH, uyarı alt sınır (NBS ölçeği)"
 msgid "part of %(code)s"
 msgstr "%(code)s parçası"
 
+msgid "part of the batch is in confidential work"
+msgstr "partinin bir kısmı gizli bir çalışmada"
+
 msgid "participant"
 msgstr "katılımcı"
 
@@ -23084,6 +23167,10 @@ msgstr "vardiyalar"
 #, python-format
 msgid "since %(date)s"
 msgstr "%(date)s tarihinden beri"
+
+#, python-format
+msgid "since the takeover on %(date)s"
+msgstr "%(date)s devrinden beri"
 
 msgid "site"
 msgstr "saha"

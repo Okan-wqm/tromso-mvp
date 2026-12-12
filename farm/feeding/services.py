@@ -44,8 +44,9 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
                    target=FeedTarget.PRODUCTION, token=None, withdrawal_ack=None):
     """Feed given to `unit` on `day`, for its production fish or for the cleaner fish beside them (`target`, D-1).
     It needs fish of its target in the unit at the start or the end of that day (the stock ledger), a feed that is
-    active, and, above FEEDING_ACK_PERCENT of their book biomass, the person's acknowledgement (stored on the record;
-    owner decision Q-F5): a kilo typed for a gram is caught here, a hatchery's fry may well be fed more. On the first day
+    active, and, above FEEDING_ACK_PERCENT of their biomass estimated at the start of the day (8-G2; capped by the ration,
+    REVIEW-06-08 M5), the person's acknowledgement (stored on the record; owner decision Q-F5): a kilo typed for a gram is
+    caught here, a hatchery's fry may well be fed more. On the first day
     of a fast that starts inside it, a feeding needs its time, the last meal's, from which the fast is counted (the
     owner's decision of 2026-12-06; here, so every way in obeys it: the dialog shows the refusal on its field)."""
     access.require(user, RECORD)
@@ -75,18 +76,21 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
                                meals=meals, feeder=feeder, notes=notes, created_by=user, updated_by=user)
         record.full_clean()
         # Q-F5 asks about more than the limit a day: the day's feedings of the target in the unit, this one included (the
-        # unit is locked, so two feedings of one day take turns; audit F-081).
+        # unit is locked, so two feedings of one day take turns; audit F-081), against the biomass estimated at the start
+        # of the day (8-G2: the book does not grow between weighings), the estimate whose growth never goes above the
+        # ration (REVIEW-06-08 M5: read.threshold_biomass_kg).
         day_kg = amount_kg + (FeedingRecord.objects.filter(unit=unit, date=day, target=target)
                               .aggregate(total=read.given())['total'] or 0)
-        rate = 100 * day_kg / book.biomass_kg
+        biomass_kg = read.threshold_biomass_kg(unit, day, book)
+        rate = 100 * day_kg / biomass_kg
         if rate > settings.FEEDING_ACK_PERCENT:
             if not ack:
                 raise ValidationError({'high_rate_ack': _(
-                    '%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg %(unit)s '
-                    'holds in the book; more than %(limit)s %% a day is unusual. Tick the box below to record it '
-                    'anyway.') % {
+                    '%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg estimated '
+                    'in %(unit)s at the start of that day (the last weighing and the growth since); more than %(limit)s '
+                    '%% a day is unusual. Tick the box below to record it anyway.') % {
                     'kilos': amount(day_kg), 'rate': number(rate, 1),
-                    'biomass': number(book.biomass_kg, 1), 'unit': unit.code, 'date': shown_date(day),
+                    'biomass': number(biomass_kg, 1), 'unit': unit.code, 'date': shown_date(day),
                     'limit': settings.FEEDING_ACK_PERCENT}})
             record.high_rate_ack = True
 

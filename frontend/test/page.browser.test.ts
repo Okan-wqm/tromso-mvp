@@ -25,8 +25,9 @@ function gallery(): { file: string; css: string[] } {
   return { file: entry.file, css: entry.css ?? [] };
 }
 
-function serve(): Promise<{ server: Server; asked: string[] }> {
+function serve(): Promise<{ server: Server; asked: string[]; strip: (string | undefined)[] }> {
   const asked: string[] = [];
+  const strip: (string | undefined)[] = [];        // the X-Poll header of each request for the strip
   const built = gallery();
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
@@ -39,6 +40,7 @@ function serve(): Promise<{ server: Server; asked: string[] }> {
       return;
     }
     if (url.pathname === '/ui/strip/') {            // the server cannot answer (a 503): the strip says so
+      strip.push(request.headers['x-poll'] as string | undefined);
       response.writeHead(503, headers);
       response.end();
       return;
@@ -59,12 +61,12 @@ function serve(): Promise<{ server: Server; asked: string[] }> {
     response.writeHead(404, headers);
     response.end();
   });
-  return new Promise((done) => server.listen(0, '127.0.0.1', () => done({ server, asked })));
+  return new Promise((done) => server.listen(0, '127.0.0.1', () => done({ server, asked, strip })));
 }
 
 test('a whole page of the new look, with an island, under the server\'s policy', { skip: skipWithout(BROWSERS) }, async () => {
   assert.ok(existsSync(join('static', 'js', 'shell.js')), 'npm run build first (static/js)');
-  const { server, asked } = await serve();
+  const { server, asked, strip } = await serve();
   const address = server.address();
   const origin = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
   const browser = await launch();
@@ -82,6 +84,13 @@ test('a whole page of the new look, with an island, under the server\'s policy',
     await tab.waitForSelector('[data-island="gallery"][data-mounted] .ui-plate');
     await tab.waitForSelector('.ui-strip[data-poll-state="unread"]');            // asked for; no server behind it here
     assert.ok(asked.includes('/ui/strip/'), asked.join(' '));
+    // A timed request says it is a poll, which the server does not count as use of the session (7-G9: a page left open
+    // idles out); a person's own asking (`poll:now`) does not say it, and is use.
+    assert.equal(strip[0], '1');
+    await tab.evaluate(() => { document.querySelector('.ui-strip')?.dispatchEvent(new CustomEvent('poll:now')); });
+    for (let wait = 0; wait < 50 && strip.length < 2; wait += 1) await tab.waitForTimeout(100);
+    assert.equal(strip.length, 2, 'the poll:now was asked');
+    assert.equal(strip[1], undefined);
     const said = await tab.evaluate(() => getComputedStyle(document.querySelector('.ui-strip') as Element, '::before').content);
     assert.equal(said, '"Not updated: the alarms cannot be read"');
     assert.equal(await tab.locator('[data-strip="alarms"]').isVisible(), false);  // never "Reading…" for ever

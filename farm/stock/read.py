@@ -8,8 +8,11 @@ Definitions (stock-db §4), for a unit u today:
 - density = B / V, V the water volume, else the volume (m³); capacity = 100 × B / max biomass (%);
 - days stocked = today − the start of the current stay of its batches (the earliest);
 - survival = 100 × (1 − deaths / fish in), losses = deaths + culls, both over the current stay
-  (owner decision Q2: survival counts deaths only);
-- last weighing = the latest weighing of the current stay.
+  (owner decision Q2: survival counts deaths only): "Survival here"; and the batch's own since it was stocked, in every
+  unit, 100 × (1 − its deaths / its fish stocked) (7-G2: "Batch survival", BatchLife; since the takeover for an
+  opening balance), never made with lines the person may not see;
+- last weighing = the day the share's average was last measured: a weighing, or the stocking's mean weight (7-G3,
+  `as_stocked`), the day fish were graded in, the takeover day, or the day of the fish a plain transfer brought.
 FCR, the last feeding and the feed rate are read from the feeding records with the same ledger
 (farm/feeding/read.py)."""
 from bisect import bisect_right
@@ -20,7 +23,7 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import NamedTuple
 
-from django.db.models import F, IntegerField, Max, Min, Q, Sum, Value
+from django.db.models import Count, F, IntegerField, Max, Min, Q, Sum, Value
 
 from core import sealing
 from farm.models import Batch, Site, StockMovement, StockOperation, Tank
@@ -373,6 +376,8 @@ class BatchShare:
     unit_count: int = 0      # the unit's fish of its kind (production or cleaner fish), for the share by count
     siblings: int = 1        # the batches of its kind in the unit, itself included
     lots: list = field(default_factory=list)   # sizes.Lot: its fish by size (a grading's classes kept apart)
+    as_stocked: bool = False  # its average last measured is the stocking's mean weight (7-G3)
+    batch_life: object = None  # BatchLife: the batch since it was stocked, in every unit (7-G2); None: not read
 
     past = False             # in the unit now (PastShare: a batch that left it inside the correction window)
 
@@ -399,11 +404,61 @@ class BatchShare:
 
     @property
     def survival(self):
+        """The stay's survival, "Survival here": of the fish that came into the unit since the stay began."""
         return HUNDRED * (1 - Decimal(self.deaths) / self.fish_in) if self.fish_in else None
+
+    @property
+    def batch_survival(self):
+        """The batch's survival since it was stocked, in every unit (7-G2); None when it is not read, or not shown to the
+        person (BatchLife.seen)."""
+        return self.batch_life.survival if self.batch_life is not None else None
 
     @property
     def losses(self):
         return self.deaths + self.culls
+
+
+@dataclass(frozen=True)
+class BatchLife:
+    """A batch since it was stocked, in every unit it was in (7-G2): the fish stocked (an opening balance's, taken over),
+    those that died (deaths only, owner decision Q2), its first stocking's day (an opening balance's takeover day: the
+    deaths before it are not known, `opening`), and whether the person looking may read every line of it (`seen`): a
+    batch figure is never made with lines hidden from them (a death in a confidential trial's tank), it is not shown."""
+    stocked: int
+    deaths: int
+    since: object
+    opening: bool = False
+    seen: bool = True
+
+    @property
+    def survival(self):
+        return HUNDRED * (1 - Decimal(self.deaths) / self.stocked) if self.seen and self.stocked else None
+
+
+def batch_lives(lines, batch_ids):
+    """{batch id: BatchLife} of these batches from their ledger lines (`ledger`, every line, read as the system), each
+    told whether the person looking reads every one of them: their live lines through the lines' sealed manager, counted
+    in one grouped query, only when some confidential work is hidden from them (core.sealing.reach, read once a request
+    by the seal itself); without, no query."""
+    found = {batch_id: [0, 0, None, False, 0] for batch_id in batch_ids}
+    for line in lines:
+        life = found.get(line.batch_id)
+        if life is None:
+            continue
+        life[4] += 1
+        if line.kind == MovementKind.INPUT:
+            life[0] += line.count_delta
+            if life[2] is None or line.op.date < life[2]:
+                life[2], life[3] = line.op.date, line.op.stocked_on is not None
+        elif line.kind == MovementKind.MORTALITY:
+            life[1] -= line.count_delta
+    if not any(sealing.reach().hidden.values()):
+        read = None
+    else:
+        read = dict(live_lines().filter(batch_id__in=list(found)).order_by().values('batch_id')
+                    .annotate(lines=Count('id')).values_list('batch_id', 'lines'))
+    return {batch_id: BatchLife(stocked, deaths, since, opening, read is None or read.get(batch_id, 0) == every)
+            for batch_id, (stocked, deaths, since, opening, every) in found.items()}
 
 
 @dataclass(frozen=True)
@@ -567,6 +622,20 @@ class UnitStock:
         return max((share.last_weighed for share in self.counted if share.last_weighed), default=None)
 
     @property
+    def as_stocked(self):
+        """Whether the unit's last measured average is a stocking's mean weight (7-G3): every batch measured on that day
+        was measured at its stocking."""
+        day = self.last_weighed
+        return day is not None and all(share.as_stocked for share in self.counted if share.last_weighed == day)
+
+    @property
+    def one_batch(self):
+        """The unit's only batch of its kind (its BatchShare), whose batch figures a card can say beside the unit's; None
+        with several."""
+        counted = self.counted
+        return counted[0] if len(counted) == 1 else None
+
+    @property
     def batches(self):
         return [share.batch for share in self.counted]
 
@@ -613,7 +682,9 @@ def stock_of(units):
     if not batch_ids:
         return {}
     lots = Lots()
-    return _unit_stocks(units, fold(ledger(batch_ids), before=lots.before, on_line=lots.line), batch_ids, lots)
+    lines = ledger(batch_ids)
+    return _unit_stocks(units, fold(lines, before=lots.before, on_line=lots.line), batch_ids, lots,
+                        batch_lives(lines, batch_ids))
 
 
 def stock_on(units, day):
@@ -626,8 +697,9 @@ def stock_on(units, day):
     return _unit_stocks(units, fold(lines, before=lots.before, on_line=lots.line), batch_ids, lots) if lines else {}
 
 
-def _unit_stocks(units, shares, batch_ids, lots=None):
-    """{unit id: UnitStock} of `units` from the fold's shares: each unit's batches with fish, oldest stay first."""
+def _unit_stocks(units, shares, batch_ids, lots=None, lives=None):
+    """{unit id: UnitStock} of `units` from the fold's shares: each unit's batches with fish, oldest stay first, with
+    their batch's life (`lives`, batch_lives; the stock now reads it, a past day's stock does not)."""
     batches = batches_of(batch_ids)
     by_id = {unit.pk: unit for unit in units}
     stock = {}
@@ -635,7 +707,8 @@ def _unit_stocks(units, shares, batch_ids, lots=None):
         if share.count and unit_id in by_id:
             stock.setdefault(unit_id, UnitStock(by_id[unit_id])).shares.append(BatchShare(
                 batches[batch_id], share.count, share.grams, share.since, share.last_weighed, share.fish_in,
-                share.deaths, share.culls, lots=lots.of.get((unit_id, batch_id), []) if lots else []))
+                share.deaths, share.culls, lots=lots.of.get((unit_id, batch_id), []) if lots else [],
+                as_stocked=share.as_stocked, batch_life=(lives or {}).get(batch_id)))
     for unit_stock in stock.values():
         kinds = {target: unit_stock.of(target) for target in FeedTarget.values}
         unit_stock.shares.sort(key=lambda share: (share.cleaner, share.since, share.batch.code))

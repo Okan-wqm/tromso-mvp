@@ -14,7 +14,8 @@ MEALS_A_DAY = _('Meals a day')
 EXPECTED_FCR = _('Expected FCR')
 ONE_ROW_PER_WEIGHT_BAND_FROM = _('One row per weight band, from its lower weight up to, not including, its upper one; the bands '
       'meet without gaps and only the last may have no upper weight. Fish outside the bands, or in '
-      'water outside the first and last temperature column, get no ration. In each cell the SFR, the %% '
+      'water outside the first and last temperature column, get no ration; feed given in water outside the columns '
+      'counts as growth only up to the ration of the table’s nearest column. In each cell the SFR, the %% '
       'of the body weight fed a day; 0 means no feeding at that temperature. An empty FCR, uneaten share or '
       'mortality is the protocol’s. How fish between two bands are read (smooth, or a step at the edge) '
       'is chosen on the General tab; the values it gives are shown under the saved table. The table is '
@@ -74,7 +75,9 @@ THE_RATION_IS_THE_ESTIMATED_BIOMASS_TIMES = _('The ration is the estimated bioma
                                               'by the expected FCR; feed above a day’s ration is not counted as '
                                               'growth where the temperature is measured '
                                               'or a profile’s, and at the species’ optimum or the default it is, so '
-                                              'the next ration follows it. After each meal the next one is worked '
+                                              'the next ration follows it. Outside the table, feed counts as growth up '
+                                              'to the ration of the table’s nearest column, and the estimate says it '
+                                              'was fed outside the table. After each meal the next one is worked '
                                               'out again. Over- and underfeeding are not flagged yet: compare the '
                                               'fed and remaining amounts.')
 NO_DATA = _('no data')
@@ -130,6 +133,8 @@ STALE = _('stale')
 SYSTEM = _('System')
 CLEAR_FILTERS = _('Clear filters')
 ABOVE_THE_USUAL_FEED_RATE_ACCEPTED = _('Above the usual feed rate, accepted')
+# A feeding given while the water was outside the feeding table (8-G1): counted as growth up to the nearest column's ration.
+FED_OUTSIDE_THE_TABLE = _('Fed outside the table: counted as growth at the table’s nearest temperature, no more')
 FASTING = _('Fasting')
 RECORD_MEAL = _('Record meal')
 RECORD_WATER_SAMPLE = _('Record water sample')

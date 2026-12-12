@@ -211,6 +211,21 @@ class Story:
         self.test.assertEqual(signed_in(browser), str(get_user_model().objects.get(username=username).pk))
         return browser
 
+    def signs_in_again(self):
+        """The story's people come back after more than the session's idle time-out (settings.SESSION_IDLE_MINUTES, 8 hours:
+        7-G9, REVIEW-06-08 M4): each browser is sent to the sign-in page, and its person signs in again in it, as a
+        person at the farm does at the start of a shift. The people the story keeps signed in, those that exist by then:
+        the platform admin, the deputy, the team lead and the reader."""
+        people = (('admin', OWNER, OWNER_PASSWORD), ('deputy', DEPUTY, OWNER_PASSWORD),
+                  ('lead_browser', 'test.lead', LEAD_RESET), ('reader_browser', 'test.reader', LEAVER_PASSWORD))
+        for key, username, password in people:
+            browser = self.facts.get(key)
+            if browser is None:
+                continue
+            self.test.assertRedirects(browser.get(reverse('home')), f'{reverse("login")}?next=/',
+                                      fetch_redirect_response=False, msg_prefix=f'{username} is still signed in')
+            self.sign_in(username, password, browser)
+
     def refused_sign_in(self, username, password):
         browser = self.client()
         response = browser.post(reverse('login'), {'username': username, 'password': password})

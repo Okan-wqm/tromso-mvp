@@ -124,6 +124,7 @@ def feeding_records(request):
     page = Paginator(records, PAGE_SIZE).get_page(request.GET.get('page'))
     rows = list(page.object_list)
     split = read.split_of(rows)
+    outside = read.fed_outside(rows)                     # counted at the table's nearest column (8-G1)
     batches = Batch.all_objects.in_bulk({batch_id for parts in split.values() for batch_id in parts})
     can_void = request.user.has_perm(VOID)
     here = request.get_full_path()
@@ -132,6 +133,7 @@ def feeding_records(request):
         rows=[{
             'record': record,
             'batches': sorted((batches[batch_id] for batch_id in split.get(record.pk, {})), key=lambda b: b.code),
+            'outside': record.pk in outside,
             'void_url': f'{reverse("farm:feeding_void", args=[record.pk])}?{urlencode({"next": here})}'
             if can_void and not record.is_deleted and record.date >= earliest(record.unit) else '',
         } for record in rows],
@@ -277,8 +279,9 @@ def meal_board(request):
         # the Water column: a temperature measured (a profile's or a stand-in is said beside the ration, not as water)
         temperature = next((line['share'].end.measured_temperature for line in lines
                             if line['share'].end.measured_temperature), None)
-        # The chip compares the weights the lines show: the estimate where feed was credited since the measured point.
-        factors = {line['share'].batch_id: line['share'].end_g / line['share'].measured_g for line in lines
+        # The chip compares the estimate where feed was credited since the measured point: the threshold's, whose growth
+        # never goes above the day's ration (REVIEW-06-08 M5), the lines' own unless feed above a stand-in's ration grew it.
+        factors = {line['share'].batch_id: line['share'].capped_end_g / line['share'].measured_g for line in lines
                    if line['share'].fed_since_kg > 0 and line['share'].measured_g}
         rows.append({
             'unit': unit, 'stock': stock[unit.pk], 'day': unit_day, 'lines': lines, 'temperature': temperature,

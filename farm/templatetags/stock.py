@@ -115,3 +115,26 @@ def bar_width(value):
 def join_codes(batches):
     """B-2026-001 + B-2026-002: the codes of the batches of a unit's fish."""
     return ' + '.join(batch.code for batch in batches)
+
+
+@register.filter
+def weighed_said(share):
+    """When a share's (a unit's, a day's line's) average was measured, in words (7-G3): "weighed 23.11.2026"; "as
+    stocked 23.11.2026" for a stocking's mean weight, never said as a farm weighing; "as stocked" when no day is known.
+    Anything with `last_weighed` and `as_stocked` (stock.read BatchShare and UnitStock, feeding.projection ShareDay)."""
+    day = getattr(share, 'last_weighed', None)
+    if day is None:
+        return _('as stocked')
+    words = _('as stocked %(date)s') if getattr(share, 'as_stocked', False) else _('weighed %(date)s')
+    return words % {'date': formats.date_format(day, 'DATE_FORMAT')}
+
+
+@register.filter
+def measured_said(share):
+    """The share's measured average and when it was measured (`weighed_said`): "50.0 g as stocked 23.11.2026"."""
+    weight = grams(share.measured_g)
+    day = share.last_weighed
+    if day is None:
+        return _('%(weight)s as stocked') % {'weight': weight}
+    words = _('%(weight)s as stocked %(date)s') if share.as_stocked else _('%(weight)s weighed %(date)s')
+    return words % {'weight': weight, 'date': formats.date_format(day, 'DATE_FORMAT')}

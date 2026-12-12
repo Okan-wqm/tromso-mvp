@@ -9382,7 +9382,7 @@
     "blocks": [
      {
       "kind": "help",
-      "text": "Én rad per vektbånd, fra den nedre vekten opp til, men ikke med, den øvre; båndene møtes uten hull, og bare det siste kan være uten øvre vekt. Fisk utenfor båndene, eller i vann utenfor første og siste temperaturkolonne, får ingen rasjon. I hver celle står SFR, % av kroppsvekten som fôres per dag; 0 betyr ingen fôring ved den temperaturen. Tom FCR, uspist andel eller dødelighet er protokollens. Hvordan fisk mellom to bånd leses (jevnt, eller et trinn ved grensen) velges på fanen Generelt; verdiene det gir vises under den lagrede tabellen. Tabellen lagres som en helhet."
+      "text": "Én rad per vektbånd, fra den nedre vekten opp til, men ikke med, den øvre; båndene møtes uten hull, og bare det siste kan være uten øvre vekt. Fisk utenfor båndene, eller i vann utenfor første og siste temperaturkolonne, får ingen rasjon; fôr gitt i vann utenfor kolonnene regnes som vekst bare opp til rasjonen i tabellens nærmeste kolonne. I hver celle står SFR, % av kroppsvekten som fôres per dag; 0 betyr ingen fôring ved den temperaturen. Tom FCR, uspist andel eller dødelighet er protokollens. Hvordan fisk mellom to bånd leses (jevnt, eller et trinn ved grensen) velges på fanen Generelt; verdiene det gir vises under den lagrede tabellen. Tabellen lagres som en helhet."
      },
      {
       "kind": "form",

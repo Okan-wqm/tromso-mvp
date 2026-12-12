@@ -2,6 +2,7 @@
 board's mixed mode, flipped, for a person who may read everything and for two who may not, compared with the recording in
 golden_cards.json (monitoring/tests/golden.py says what is compared and how). Recorded before card templates; the
 built-in templates must keep it green, value for value."""
+import re
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from unittest import mock
 
@@ -35,6 +36,29 @@ RECORDED_GREY = frozenset({'T-01', 'G-03', 'G-04'})
 RETIRED = {('G-04', '<batch-6>: No temperature recorded here yet: record one.'):
            '<batch-6>: 10.0 °C, the default setting, is outside this table (12.0–14.0 °C): record a temperature, or set '
            'the species’ optimum temperature (Setup › Reference data › Species).'}
+# Labelled figures a decision changed since the recording, each cited (a figure is changed only by an owner's decision or a
+# catalogued bug, never by a template): the recorded pairs are read as the decisions say them before they are compared.
+# - 7-G2 (core-fixes-4): the survival a card showed is the stay's; it is named so ("Survival here"), and the batch's since
+#   its stocking ("Batch survival") is said beside it on a card of one batch. Every batch of this farm is in the unit it
+#   was stocked into, so the two figures are the same here.
+# - 7-G3 (core-fixes-4): a stocking's mean weight is the batch's first measured weight: "Last weighed" says the day of
+#   the stocking ("as stocked <day>") where it said "as stocked" with no day.
+AS_STOCKED = re.compile(r'as stocked <day-\d+>')
+
+
+def decided(recorded, now):
+    """The recorded pairs as the decisions above say them, sorted as a card's pairs are; `now`, what the card says now,
+    gives the stocking's day the recording did not have."""
+    found = []
+    for label, value in recorded:
+        if label == 'Survival':
+            found += [['Survival here', value], ['Batch survival', value]]
+        elif label == 'Last weighed' and value == 'as stocked':
+            found.append([label, next((said for each, said in now if each == label and AS_STOCKED.fullmatch(said)),
+                                      value)])
+        else:
+            found.append([label, value])
+    return sorted(found)
 
 
 class GoldenFarm(MonitoringCase):
@@ -166,7 +190,7 @@ class GoldenTests(GoldenFarm):
                 with self.subTest(card=where):
                     self.assertEqual(now['state'], was['state'], f'{where}: state word')
                     self.assertEqual(now['reasons'], was['reasons'], f'{where}: reasons')
-                    self.assertEqual(now['pairs'], was['pairs'], f'{where}: the labelled figures')
+                    self.assertEqual(now['pairs'], decided(was['pairs'], now['pairs']), f'{where}: the labelled figures')
                     self.assertEqual(now['links'], was['links'], f'{where}: the links')
                     gone = multiset_missing(was['texts'], now['texts'])
                     self.assertEqual([text for text in gone if (code, text) not in RETIRED], [],

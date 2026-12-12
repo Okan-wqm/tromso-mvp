@@ -3,7 +3,8 @@ simple or detailed; the fragment (`cards`) is the grid's children, which the bro
 and which the server answers without a body while nothing has changed. The page is drawn first without its cards (the
 shell: "Loading the cards…") and the grid's first poll brings them; `?full=1` draws them in the page, as without
 script. The cards are composed by monitoring/read.py from the other modules' own reads; nothing is stored or written
-here, a poll included, except that a wall (`?wall=1`) keeps its session alive once a day.
+here, a poll included. A wall's (`?wall=1`) polls are use of its session (core.middleware.polls_are_use), so a wall
+stays signed in until the session's maximum (7-G9); a desk page's polls are no use, and it idles out.
 
 Who may read it: the right to read stock operations (the page's gate, as Production units); each section of a card needs
 its own right (monitoring/read.py `sections_for`) and the card says so for one the person may not read. The fragment has
@@ -27,7 +28,8 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext, pgett
 from django.views.decorators.http import require_POST
 
 from core import audit, navigation, ui
-from core.dates import company_today, company_zone
+from core.dates import company_zone
+from core.middleware import polls_are_use
 from core.crud import ENTRY_KEY, render_page
 from core.models import EntryKey
 from farm.models import ProductionDepartment, Site, System, Tank
@@ -39,7 +41,6 @@ from .models import CardTemplate, CardWidth, MonitorBoard
 
 POLL = 'monitoring:cards'
 PANE = 'monitoring:pane'
-SESSION_DAY = 'monitoring_wall_day'
 
 
 def _context(**extra):
@@ -47,14 +48,10 @@ def _context(**extra):
     return {'title': place.entry.label, 'eyebrow': f'{place.section.label} · {place.entry.label}', **extra}
 
 
-def _keep_alive(request, params):
-    """A wall page and its polls extend their session once a day: the default session is two weeks, and a wall that
-    signs itself out freezes. The only write on this path, a session row, at most once a day (owner decision)."""
-    if not params.wall:
-        return
-    today = company_today().isoformat()
-    if request.session.get(SESSION_DAY) != today:
-        request.session[SESSION_DAY] = today      # modifying the session saves it with a new expiry
+def _wall(request):
+    """Whether the request is a wall's (`?wall=1`, its page and its polls): its polls are use of its session (the owner,
+    2026-11-04: a wall must not sign itself out; core.middleware.SessionTimeMiddleware)."""
+    return read.Params.from_query(request.GET).wall
 
 
 def _poll_url(query, token, name=POLL):
@@ -253,6 +250,7 @@ def _page(params, board, /, **extra):
         **extra})
 
 
+@polls_are_use(_wall)
 @permission_required(VIEW, raise_exception=True)
 def monitor(request):
     """The page. By default the SHELL (shell-first, live-arch stage 1): the toolbar, the grid's place and the windows'
@@ -264,7 +262,6 @@ def monitor(request):
     body filled the same way. `?full=1` is the page as it was before, the cards drawn by the server: the way in without
     script (the shell's <noscript> link)."""
     params = read.Params.from_query(request.GET)
-    _keep_alive(request, params)
     if request.GET.get('full') == '1':
         return _full(request, params)
     board = _board(params)
@@ -297,13 +294,13 @@ def _full(request, params):
         poll_url=_poll_url(params.canonical(), token)))
 
 
+@polls_are_use(_wall)
 @permission_required(VIEW, raise_exception=True)
 def cards(request):
     """The grid's children for the address: 204 with the same next address while nothing has changed since `after`,
     else 200 with the cards and the next address (X-Poll-Next) carrying the new token. No request goes to the
     template, so the shell's context (the menu, the unread count) is never worked out for a poll."""
     params = read.Params.from_query(request.GET)
-    _keep_alive(request, params)
     query = params.canonical()
     token = read.change_token(request.user, query, board=params.board, look=_look(request))
     headers = {'Cache-Control': 'no-store', 'X-Poll-Next': _poll_url(query, token)}
@@ -318,6 +315,7 @@ def cards(request):
     return HttpResponse(html, headers=headers)
 
 
+@polls_are_use(_wall)
 @permission_required(VIEW, raise_exception=True)
 def pane(request):
     """The pane's content for the address: the Big card of the unit gone into (`focus`), keyed like a card of the grid
@@ -325,7 +323,6 @@ def pane(request):
     grid's fragment; 404 when the address names no unit or one that is gone (the pane then closes: poll.ts `poll:gone`,
     frontend/windows.ts)."""
     params = read.Params.from_query(request.GET)
-    _keep_alive(request, params)
     if not params.focus:
         return HttpResponse(status=404, headers={'Cache-Control': 'no-store'})
     token = _pane_token(request, params)

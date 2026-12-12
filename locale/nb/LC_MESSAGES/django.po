@@ -1131,16 +1131,20 @@ msgstr "%(kilos)s kg"
 #, python-format
 msgid ""
 "%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg "
-"%(unit)s holds in the book; more than %(limit)s %% a day is unusual. Tick the box below to record"
-" it anyway."
+"estimated in %(unit)s at the start of that day (the last weighing and the growth since); more "
+"than %(limit)s %% a day is unusual. Tick the box below to record it anyway."
 msgstr ""
-"%(kilos)s kg fôret %(date)s, denne fôringen medregnet, er %(rate)s %% av de %(biomass)s kg "
-"%(unit)s har i beholdningen; mer enn %(limit)s %% per dag er uvanlig. Kryss av i boksen under for"
-" å registrere det likevel."
+"%(kilos)s kg fôret %(date)s, denne fôringen medregnet, er %(rate)s %% av de %(biomass)s kg som er"
+" estimert i %(unit)s ved starten av dagen (siste veiing og veksten siden); mer enn %(limit)s %% "
+"per dag er uvanlig. Kryss av i boksen under for å registrere det likevel."
 
 #, python-format
 msgid "%(kilos)s left"
 msgstr "%(kilos)s igjen"
+
+#, python-format
+msgid "%(kilos)s not counted"
+msgstr "%(kilos)s ikke medregnet"
 
 #, python-format
 msgid ""
@@ -1927,6 +1931,14 @@ msgid ""
 msgstr ""
 "%(unit)s hadde laksefisk og skulle vært telt innen %(date)s: tell den, ellers gjelder ikke "
 "lokalitetens gjennomsnitt alle merder."
+
+#, python-format
+msgid "%(unit)s holds %(species)s on %(date)s; the profile is for %(protocol_species)s."
+msgstr "%(unit)s har %(species)s %(date)s; profilen er for %(protocol_species)s."
+
+#, python-format
+msgid "%(unit)s holds %(species)s on %(date)s; the protocol is for %(protocol_species)s."
+msgstr "%(unit)s har %(species)s %(date)s; protokollen er for %(protocol_species)s."
 
 #, python-format
 msgid ""
@@ -4914,6 +4926,20 @@ msgstr "Gruppeplan"
 msgid "Batch plan · %(batch)s"
 msgstr "Gruppeplan · %(batch)s"
 
+msgid "Batch survival"
+msgstr "Overlevelse i fiskegruppen"
+
+#, python-format
+msgid "Batch survival since its stocking on %(date)s: %(percent)s"
+msgstr "Overlevelse i fiskegruppen siden utsettet %(date)s: %(percent)s"
+
+#, python-format
+msgid "Batch survival since the takeover on %(date)s: %(percent)s"
+msgstr "Overlevelse i fiskegruppen siden overtakelsen %(date)s: %(percent)s"
+
+msgid "Batch survival: not shown, part of the batch is in confidential work."
+msgstr "Overlevelse i fiskegruppen: ikke vist, en del av fiskegruppen er i konfidensielt arbeid."
+
 msgid "Batches"
 msgstr "Fiskegrupper"
 
@@ -7895,6 +7921,31 @@ msgid ""
 msgstr ""
 "Fôret samme dag som håndteringen (%(at)s): ingen sulting før %(day)s; regelen for %(kind)s krever"
 " %(asked)s."
+
+#, python-format
+msgid ""
+"Fed outside the table on %(days)s feeding day: counted as growth at the table’s nearest "
+"temperature, no more"
+msgid_plural ""
+"Fed outside the table on %(days)s feeding days: counted as growth at the table’s nearest "
+"temperature, no more"
+msgstr[0] ""
+"Fôret utenfor tabellen %(days)s fôringsdag: regnet som vekst ved tabellens nærmeste temperatur, "
+"ikke mer"
+msgstr[1] ""
+"Fôret utenfor tabellen %(days)s fôringsdager: regnet som vekst ved tabellens nærmeste temperatur,"
+" ikke mer"
+
+#, python-format
+msgid ""
+"Fed outside the table: %(kilos)s, counted as growth up to the ration at %(temperature)s, the "
+"table’s nearest temperature"
+msgstr ""
+"Fôret utenfor tabellen: %(kilos)s, regnet som vekst opp til rasjonen ved %(temperature)s, "
+"tabellens nærmeste temperatur"
+
+msgid "Fed outside the table: counted as growth at the table’s nearest temperature, no more"
+msgstr "Fôret utenfor tabellen: regnet som vekst ved tabellens nærmeste temperatur, ikke mer"
 
 msgid "Fed to"
 msgstr "Fôret til"
@@ -12449,6 +12500,12 @@ msgstr "Observasjon"
 msgid "Observed on"
 msgstr "Observert"
 
+msgid "Of the fish of the batch since it was stocked, in every unit: dead fish only"
+msgstr "Av fiskegruppens fisk siden utsett, i alle enheter: bare død fisk"
+
+msgid "Of the fish that came into this unit, since they came: dead fish only"
+msgstr "Av fisken som kom inn i denne enheten, siden de kom: bare død fisk"
+
 msgid "Off"
 msgstr "Fri"
 
@@ -12658,19 +12715,21 @@ msgstr "Plattformen lager én rad per vanntype; den endres, men legges aldri til
 msgid ""
 "One row per weight band, from its lower weight up to, not including, its upper one; the bands "
 "meet without gaps and only the last may have no upper weight. Fish outside the bands, or in water"
-" outside the first and last temperature column, get no ration. In each cell the SFR, the %% of "
-"the body weight fed a day; 0 means no feeding at that temperature. An empty FCR, uneaten share or"
-" mortality is the protocol’s. How fish between two bands are read (smooth, or a step at the edge)"
-" is chosen on the General tab; the values it gives are shown under the saved table. The table is "
-"saved as a whole."
+" outside the first and last temperature column, get no ration; feed given in water outside the "
+"columns counts as growth only up to the ration of the table’s nearest column. In each cell the "
+"SFR, the %% of the body weight fed a day; 0 means no feeding at that temperature. An empty FCR, "
+"uneaten share or mortality is the protocol’s. How fish between two bands are read (smooth, or a "
+"step at the edge) is chosen on the General tab; the values it gives are shown under the saved "
+"table. The table is saved as a whole."
 msgstr ""
 "Én rad per vektbånd, fra den nedre vekten opp til, men ikke med, den øvre; båndene møtes uten "
 "hull, og bare det siste kan være uten øvre vekt. Fisk utenfor båndene, eller i vann utenfor "
-"første og siste temperaturkolonne, får ingen rasjon. I hver celle står SFR, %% av kroppsvekten "
-"som fôres per dag; 0 betyr ingen fôring ved den temperaturen. Tom FCR, uspist andel eller "
-"dødelighet er protokollens. Hvordan fisk mellom to bånd leses (jevnt, eller et trinn ved grensen)"
-" velges på fanen Generelt; verdiene det gir vises under den lagrede tabellen. Tabellen lagres som"
-" en helhet."
+"første og siste temperaturkolonne, får ingen rasjon; fôr gitt i vann utenfor kolonnene regnes som"
+" vekst bare opp til rasjonen i tabellens nærmeste kolonne. I hver celle står SFR, %% av "
+"kroppsvekten som fôres per dag; 0 betyr ingen fôring ved den temperaturen. Tom FCR, uspist andel "
+"eller dødelighet er protokollens. Hvordan fisk mellom to bånd leses (jevnt, eller et trinn ved "
+"grensen) velges på fanen Generelt; verdiene det gir vises under den lagrede tabellen. Tabellen "
+"lagres som en helhet."
 
 msgid "One rule per severity is made by the platform; it is changed, never added or deleted."
 msgstr "Plattformen lager én regel per alvorlighetsgrad; den endres, legges aldri til eller slettes."
@@ -16151,6 +16210,9 @@ msgstr "Overflateareal (m²)"
 msgid "Survival"
 msgstr "Overlevelse"
 
+msgid "Survival here"
+msgstr "Overlevelse her"
+
 msgid "Suspected"
 msgstr "Mistenkt"
 
@@ -17878,9 +17940,10 @@ msgid ""
 " rations (each said in the Protocol column, and a stand-in beside the next meal too). The "
 "estimated weight is the last measured one plus the feed given since, divided by the expected FCR;"
 " feed above a day’s ration is not counted as growth where the temperature is measured or a "
-"profile’s, and at the species’ optimum or the default it is, so the next ration follows it. After"
-" each meal the next one is worked out again. Over- and underfeeding are not flagged yet: compare "
-"the fed and remaining amounts."
+"profile’s, and at the species’ optimum or the default it is, so the next ration follows it. "
+"Outside the table, feed counts as growth up to the ration of the table’s nearest column, and the "
+"estimate says it was fed outside the table. After each meal the next one is worked out again. "
+"Over- and underfeeding are not flagged yet: compare the fed and remaining amounts."
 msgstr ""
 "Rasjonen er den estimerte biomassen ganger SFR-en til protokollens vektklasse ved dagens "
 "vanntemperatur, lest mellom tabellens kolonner: enhetens målte; uten den, temperaturprofilen som "
@@ -17888,8 +17951,10 @@ msgstr ""
 " Protokoll-kolonnen, og en stedfortreder også ved neste måltid). Den estimerte vekten er den sist"
 " målte pluss fôret gitt siden, delt på forventet FCR; fôr over en dags rasjon telles ikke som "
 "vekst der temperaturen er målt eller en profils, og ved artens optimum eller standarden gjør den "
-"det, så neste rasjon følger med. Etter hvert måltid regnes det neste ut på nytt. Over- og "
-"underfôring flagges ikke ennå: sammenlign fôret og gjenstående mengder."
+"det, så neste rasjon følger med. Utenfor tabellen regnes fôr som vekst opp til rasjonen i "
+"tabellens nærmeste kolonne, og estimatet sier at det ble fôret utenfor tabellen. Etter hvert "
+"måltid regnes det neste ut på nytt. Over- og underfôring flagges ikke ennå: sammenlign fôret og "
+"gjenstående mengder."
 
 #, python-format
 msgid ""
@@ -21254,6 +21319,10 @@ msgstr "som for matfisk"
 msgid "as stocked"
 msgstr "som ved utsett"
 
+#, python-format
+msgid "as stocked %(date)s"
+msgstr "ved utsett %(date)s"
+
 msgid "assistant"
 msgstr "assistent"
 
@@ -21333,6 +21402,10 @@ msgstr "reserve"
 msgid "batch"
 msgstr "fiskegruppe"
 
+#, python-format
+msgid "batch %(percent)s"
+msgstr "fiskegruppen %(percent)s"
+
 msgid "batches"
 msgstr "fiskegrupper"
 
@@ -21341,6 +21414,12 @@ msgstr "før tellingen"
 
 msgid "biomass as stocked"
 msgstr "biomasse som ved utsett"
+
+#, python-format
+msgid "biomass as stocked %(days)s day ago"
+msgid_plural "biomass as stocked %(days)s days ago"
+msgstr[0] "biomasse som ved utsett for %(days)s dag siden"
+msgstr[1] "biomasse som ved utsett for %(days)s dager siden"
 
 #, python-format
 msgid "biomass as weighed %(days)s day ago"
@@ -22777,6 +22856,9 @@ msgstr "pH, advarsel under (NBS-skala)"
 msgid "part of %(code)s"
 msgstr "del av %(code)s"
 
+msgid "part of the batch is in confidential work"
+msgstr "en del av fiskegruppen er i konfidensielt arbeid"
+
 msgid "participant"
 msgstr "deltaker"
 
@@ -23021,6 +23103,10 @@ msgstr "skift"
 #, python-format
 msgid "since %(date)s"
 msgstr "siden %(date)s"
+
+#, python-format
+msgid "since the takeover on %(date)s"
+msgstr "siden overtakelsen %(date)s"
 
 msgid "site"
 msgstr "lokalitet"

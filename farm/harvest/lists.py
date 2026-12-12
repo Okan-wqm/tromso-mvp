@@ -16,7 +16,7 @@ from ..feeding.ration import SPECIES_OPTIMUM
 from ..models.harvest import PlanKind, PlanStatus
 from ..templatetags.feeding import fed_on
 from ..templatetags.health import harvest_from
-from ..templatetags.stock import fish, grams, kilos
+from ..templatetags.stock import fish, grams, kilos, weighed_said
 
 DASH = '—'
 STATUS_CHIP = {PlanStatus.PLANNED: 'accent', PlanStatus.OVERDUE: 'warning', PlanStatus.DONE: 'ok',
@@ -170,6 +170,9 @@ def forecast_said(forecast):
     if forecast.stand_in_note:                              # a plan read at a stand-in temperature (REVIEW-5 P5-2)
         said['lines'].append(str(forecast.stand_in_note))
         said['warn'] = True
+    if forecast.outside_said:                               # its estimate counted feed outside the table (8-G1)
+        said['lines'].append(forecast.outside_said)
+        said['warn'] = True
     return said
 
 
@@ -207,7 +210,7 @@ def production_plans(view, objects, context):
         if target is None:
             target = L.cell(str(words.SET_TARGET), href=f"{reverse('farm:productionplan_create')}?batch={batch.pk}") \
                 if can_add else L.cell(DASH)
-        weighed = _('weighed %(date)s') % {'date': _day(share.last_weighed)} if share.last_weighed else str(words.AS_STOCKED)
+        weighed = weighed_said(share)            # 7-G3: a stocking's mean weight is said with its day, "as stocked"
         actions = [L.link(row['growth_url'], str(words.GROWTH_PLAN), 'chart-line', labelled=True)]
         if row['plan_harvest_url']:
             actions.append(L.link(row['plan_harvest_url'], str(words.PLAN_HARVEST), 'calendar', labelled=True))

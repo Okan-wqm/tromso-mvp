@@ -568,13 +568,18 @@ search (unit, batch, species), **New batch**, one row of filters (site, kind, st
 the count line ("14 units · 3.2 t") and a table with the source's nine default columns: unit (code,
 production department · site), batch ("B-2026-001 + B-2026-004" and the species, or "Empty — ready to
 stock"), fish, average weight, biomass, density · capacity with its bar, biological FCR (bFCR), survival and last
-fed, both from the feeding records (see Feeding records; the source showed 0 and nothing). A row
+fed, both from the feeding records (see Feeding records; the source showed 0 and nothing). The survival column is
+**"Survival here"**, the stay's (the fish since they came into the unit), and under it, for a unit of one batch, the
+batch's own since it was stocked ("batch 98.0 %", 7-G2: after a split the tank the fish went into read 100 % while the
+batch had lost 2 % before the move). A row
 picked (accent tint and bar) and a row over its max biomass (amber, an "Over" mark, a rust bar) look
 different. A unit holding lots of one species further apart in weight than the species' size limit (stocked with the
 acknowledgement, or weighed apart since) has a warning chip by its code, on this page and on the Meal board, at the
 weights each page shows: here the measured ones with their day ("Mixed sizes: 4,217 g as stocked 10 Oct 2026 and 78.0 g
-weighed 3 Nov 2026 (limit 2×)", `UnitStock.size_mixes`), on the board its estimates ("4,602 g est."), so the chip and
-the line beside it never disagree; cleaner fish against their own species only. The filters and the open unit are in the address, so a view can be linked and the back
+weighed 3 Nov 2026 (limit 2×)", `UnitStock.size_mixes`), on the board its estimates ("4,602 g est."), the estimate a
+threshold reads (REVIEW-06-08 M5: no growth above a day's ration), so the chip and the line beside it agree wherever every
+feeding was within its ration, and after feed above a stand-in's ration the chip's weight is the lower one; cleaner fish
+against their own species only. The filters and the open unit are in the address, so a view can be linked and the back
 button works; a row is one link. Two empty states: no units at all (with a link to Setup) and no match
 (with "Clear filters"). The column chooser and sorting come next.
 For people who may read the water (see Water chemistry), the table also has **Temp. (°C)** and **O₂ (mg/L)**
@@ -584,9 +589,11 @@ shown are critical ("14 units · 3.2 t · 2 critical"); the production overview 
 critical water value", the Water chemistry page's own count (every point it lists, an outlet too), so the two never disagree.
 
 **The drawer** (`?unit=`), beside the table: the unit's code, name, place, status and since when; for a
-stocked unit its batches, "Stocked · N days", fish, average, biomass, bFCR and eFCR, survival, the density
-bar against its max with the volume (density and capacity at the estimated biomass now, below), a line per batch (fish, average and when it was weighed, biomass,
-survival, deaths and culls, the feed of its stay and its bFCR, its share of the unit), its feeding (see
+stocked unit its batches, "Stocked · N days", fish, average, biomass, bFCR and eFCR, "Survival here" and, for a unit of
+one batch, "Batch survival", the density bar against its max with the volume (density and capacity at the estimated
+biomass now, below), a line per batch (fish, average and when
+it was measured: "weighed 3 Nov 2026", or "as stocked 20 Oct 2026" for a stocking's mean weight, 7-G3; biomass, the
+stay's survival and the batch's, deaths and culls, the feed of its stay and its bFCR, its share of the unit), its feeding (see
 Feeding records) and the operations, **Record feeding** first; for an empty unit its volume, max density
 and max biomass and "Stock this unit" with the unit chosen, or why it cannot be stocked; for every unit,
 with the water read, its **Water**: the latest value of every parameter with its age, status and limits,
@@ -703,9 +710,13 @@ measured weights, said with their day; the ratio is rounded up to 0.01 so it nev
 weighed against their own species only, never the salmon they clean. **Every later day too** (F2): the timeline with
 the operation is folded against the one without it, and a unit over its capacity, or a mix, that appears on any day
 from the operation's date on because of it is asked about (a backdated stocking before a later one), at that day. **A
-void** (F3) asks the same of the fish it brings back, with the same boxes on its dialog, the answer kept in its log
-entry. A weighing, a mortality or any operation that brings no fish in is never asked (a weighing that shows a mix is
-warned about on the pages instead). The unit's status follows its fish:
+void** (F3) asks exactly the same of the fish it brings back, at the voided operation's own moment, with the same
+boxes on its dialog, the answer kept in its log entry: whenever they leave a unit over its capacity, however it was before
+(7-G10: before, a void asked only when it newly put a unit over, so a unit over already took any number of fish back by a
+void with nothing asked). One function says which fish a change brings into which units, for a new operation and for a
+void (`farm.stock.services.entering`); `farm/tests/test_entering_questions.py` records and voids every kind of operation
+against a unit over its capacity, so a new kind fails until it is classified. A weighing, a mortality or any operation
+that brings no fish in is never asked (a weighing that shows a mix is warned about on the pages instead). The unit's status follows its fish:
 the first fish make a preparing or fallow unit active, the last fish out make an active one fallow and
 a harvesting or quarantined one due for cleaning; a void that brings fish back makes the unit active.
 Every operation, every void and every status change is in the activity log ("Voided", with the reason).
@@ -771,6 +782,18 @@ Differences from the source (details in the bug document, STK-01 to STK-73):
   the person's language; the drawer's "Stock this unit" knows its unit.
 - Days stocked, survival and losses per unit over its current stay; survival counts deaths only, losses
   deaths and culls (owner decision Q2). Capacity and density computed on every read.
+- **Batch survival** (7-G2, `read.BatchLife`): the batch since it was stocked, in every unit it was in, 100 × (1 − its
+  deaths ÷ its fish stocked), deaths only; for fish taken over by an opening balance since the takeover (their earlier
+  deaths are not known, and the page says "since the takeover on …"); the drawer, the list, the monitoring card of a unit
+  of one batch and the Batch plan (Operations › Harvest › Production plans) say it. It is never made with lines the person may not
+  read: when part of the batch is in a confidential trial's tank hidden from them, it is not shown, with that reason
+  (`experiments/tests/test_batch_survival_sealed.py`); the lines they may read are counted only when some work is hidden
+  from them, so nobody else pays a query.
+- **Last weighed** (7-G3): the day the share's average was last measured, for every way fish come into a unit where their
+  batch had none: a stocking's mean weight is its first measured weight, said "as stocked" with its day (never as a farm
+  weighing); graded fish were weighed at the grading; an opening balance's average is the takeover day's; fish moved by a
+  plain transfer bring the day theirs was measured. Before, a plain stocking left it empty ("as stocked" with no day),
+  and fish moved after a weighing lost its day.
 - The medicine withdrawal of a unit's fish is on its row and in its drawer (see Operations › Health); the
   harvest dialog's warning and acknowledgement are the handling check's (farm/handling). A transfer or a grading
   moves live fish: it is not warned of a medicine withdrawal.
@@ -988,8 +1011,8 @@ and the one wording on the card and on the board in both looks: the meals the li
 `ShareDay.fed_meals`, never capped, never another batch's, "5 meals done, 4 planned", each clause kept whole on the
 card; the coordinator's decisions of 2026-12-07 and, for cleaner fish, of 2026-12-11, REVIEW-3 R3-H1; more than eight
 in words only); the fish's three figures stand over it and its further figures (bFCR,
-eFCR, survival, and the losses, batches and last weighing as the design's lines) under it, the treatments after the
-tasks: on a built-in template only (`render.flow_moves`, `resolve.Resolved.builtin`, `in-design-order`: a farm's own
+eFCR, "Survival here" and, for a unit of one batch, "Batch survival", and the losses, batches and last weighing as the
+design's lines, a stocking's mean weight "as stocked" with its day) under it, the treatments after the tasks: on a built-in template only (`render.flow_moves`, `resolve.Resolved.builtin`, `in-design-order`: a farm's own
 template and the designer's preview keep the farm's layout), where each part is on the card once and the person may
 read both. The Detailed card's "Feeding" list is the design's; an empty unit's card says the unit in four cells. A
 term and its figure of the classic card may be a line of the same words there, the term immediately followed by its
@@ -1237,7 +1260,8 @@ write its audit entry would leave a card up to a minute old: the token test enum
 without a request, so the shell's context (the menu, the unread count) is never worked out for a poll.
 
 **The wall.** `?wall=1` puts `data-wall` on `<html>` (no rail, no top bar, no width limit, larger figures), and the page and its
-polls keep the session alive once a day (the default session is two weeks and a wall must not sign itself out); the grid prints a
+polls are its use of the session, so it stays signed in until the session's 14 days (a desk page's polls are no use: it
+idles out after 8 hours; Security in the pages, How long a session lasts, 7-G9); the grid prints a
 large notice from `data-poll-state` when the server cannot be reached or cannot read the cards, or the person is signed out,
 and the announcer says it aloud (and says when the grid is updated again). A wall of cards that flow (Simple, Detailed, a
 template without a measure) is as it was: larger figures, and the page scrolls. The alarms' notices (whether they are
@@ -1356,7 +1380,8 @@ changes).
 **Who may do what.** Reading the page needs the right to read stock operations (Production units' area; the menu entry follows
 Production units, which keeps the page title and eyebrow); the fragment has the same gate; the chart needs the water right.
 
-Decisions of the owner (2026-11-04): a wall page extends its session once a day; Production units stops printing bFCR and last fed
+Decisions of the owner (2026-11-04): a wall page extends its session (since 7-G9: its polls are use, up to the session's 14
+days); Production units stops printing bFCR and last fed
 to roles without feeding rights; the chart's temperature is the unit's own point's (superseded by A9 on 2026-11-07: the loop's fresh value stands in
 when the unit has none of its own); the chart refused and
 says so; "No recent data" when the temperature or the oxygen is older than 24 hours or missing, whatever the unit's kind
@@ -1733,7 +1758,12 @@ ones the dialog writes), and says when a batch has not been in a chosen unit yet
 force per unit, per batch and per batch in a unit on any day (three exclusion constraints among live rows; the form
 checks them by the constraint itself and says which unit clashes). For a batch in a unit on a day the most specific
 row wins: batch in unit, then unit, then whole batch (owner decision Q8); a unit's row for another species is read
-past with its reason. Only active protocols are assigned, a batch only with its species; a first day may be at most
+past with its reason. Only active protocols are assigned, a batch only with its species, and a unit only with the species
+of the fish in it (6-G2): a unit's row is refused when, on a day it covers up to today (today's fish for a row that starts
+later), the unit held fish none of which are of the table's species, naming the unit, the species and the day ("T-01
+holds Atlantic salmon (SAL) on 11.12.2026; the protocol is for Rainbow trout (RBT)."); cleaner fish beside the production
+fish take a table of their own species, an empty unit takes any species' row, and a started row is ended whatever came
+into its unit since (one rule in `TargetedAssignment.clean`, for profiles too and an experiment's start); a first day may be at most
 the correction window back (Platform settings). **Its days are counted on the clock of the place it feeds** (6-G4): the
 window on the clock of each unit chosen, or of the units a whole batch is in now (`assignments.places`), never the
 company's; a row's today is its unit's site's, a whole batch's the latest of its sites' (it has started where the day
@@ -1809,15 +1839,20 @@ fail-open one, samples only, and the log says so); those moments are then asked 
 costs only the moments it hits. Nothing of it is kept after the request. The SFR is
 the band's cell at that temperature, **interpolated linearly between two columns and never extrapolated** (owner
 decision Q1): outside the first and last column, or a fish outside the bands, there is no ration and the page says
-why; never a default rate, and a stand-in temperature only as above, named. The day's ration R = estimated biomass × SFR / 100, a meal R ÷ the band's
+why; never a default rate, and a stand-in temperature only as above, named. Feed given anyway at a measured temperature
+(or a profile's) outside the table counts as growth up to the ration of the table's **nearest column**, and no more (the
+owner's 8-G1, 2026-12-06: 6 °C water against columns from 8 °C counts at the 8 °C column; `Table.nearest_sfr`,
+`Basis.credit_sfr_pct`), as a cell of 0 % caps it at 0; it is said "Fed outside the table" wherever the feeding and its
+growth are shown (below). The day's ration R = estimated biomass × SFR / 100, a meal R ÷ the band's
 meals a day, at full precision (rounded only for display).
 
 **The estimated weight** (`farm/feeding/projection.py`, kept by the feeding walk itself, `farm/feeding/fold.py`, never
 written back: bFCR and eFCR read the measured book only). A second estimate rides along whose growth never goes above
-the day's ration at any temperature, a stand-in's included (`Track.capped`, REVIEW-06-08 M5): the thresholds and limits
-read it, never the book, which does not grow between weighings, and never the pages' estimate, which at a stand-in
-credits all feed: the 10 % feeding acknowledgement, and density, capacity and the capacity question (M2, see Production
-units). It restarts at
+the day's ration at any temperature, a stand-in's included, and outside the table never above the ration of its nearest
+column (`Track.capped`, REVIEW-06-08 M5, 8-G1): the thresholds and limits read it, never the book, which does not grow
+between weighings, and never the pages' estimate, which at a stand-in credits all feed: the 10 % feeding
+acknowledgement, the size check, and density, capacity and the capacity question (M2, see Production units). It
+restarts at
 the measured value at every stocking, weighing (a grading's remainder too) and fish graded in. Fish that leave take
 the estimate's own average; fish moved by a plain transfer carry their estimated grams and the day of their last
 measured point; graded fish carry their measured weight. **After each feeding** (in the day's order: its time, then
@@ -1826,7 +1861,18 @@ the order of entry) the batch gains what its part of the feed (the record's spli
 but growth is credited only up to the day's calculated ration (Q4): feed above it is shown as "over the ration" and
 not counted. Feed of fish without an expected FCR (no protocol, outside the bands) adds nothing and the estimate says
 "incomplete: N feeding days without an expected FCR". A day without a temperature has no ration to cap with, so its
-feed is credited as given. The estimate is marked "weigh soon" after `WEIGH_SOON_DAYS` (14) since its measured point
+feed is credited as given. Feed given at a measured or a profile's temperature outside the table is credited up to the
+ration of the table's nearest column (8-G1); the estimate then says "Fed outside the table on N feeding days: counted as
+growth at the table's nearest temperature, no more" (`ShareDay.estimate_outside_said`) on the meal board, the drawer, the
+monitoring card, the growth plan, the batch plan and Production plans, each day of Records › By unit and day says what was
+fed outside the table and what was not counted (`ShareDay.outside_said`), and the records list marks each such record.
+**The estimate a threshold reads** (REVIEW-06-08 M5; `Track.capped`, `ShareDay.capped_start_g` and `capped_end_g`) is
+the same walk with no growth above the day's ration at any temperature, a stand-in's included (`Basis.threshold_sfr_pct`;
+no temperature at all: no growth): at a stand-in the pages' estimate credits every kilo (the owner, 2026-12-01), and a
+threshold read against it would rise with the feed it is meant to question (FP-01: 9.9 % a day compounds to 1.94× in a
+week). It is the pages' estimate wherever every feeding was within its ration. The 10 % acknowledgement, the size
+check (the meal board's chip, the stock's question), and density, capacity and the capacity question of fish arriving read
+it, each batch's book through one factor (`ShareDay.held_factor`). The estimate is marked "weigh soon" after `WEIGH_SOON_DAYS` (14) since its measured point
 and "weigh now: the estimate is unreliable" after `WEIGH_NOW_DAYS` (28) (owner decision Q6).
 
 **The day's calculated ration** (Records) follows the same rule: each recorded meal counts R ÷ M at the estimate just
@@ -1931,7 +1977,11 @@ the server's reason on its field:
   reason is on the target when the unit holds the other kind); and the other way round, a stock operation (a backdated harvest or transfer, the void of the stocking that brought the
   fish) is refused while a recorded feeding would be left without fish, naming it;
 - a new record takes an active feed; a record keeps its feed whatever the feed's status becomes;
-- above `FEEDING_ACK_PERCENT` (10 %) of the book biomass of the target's fish in a day (the day's feedings of the target in
+- above `FEEDING_ACK_PERCENT` (10 %) of the biomass of the target's fish estimated at the start of the day (the owner's
+  8-G2, 2026-12-06: each batch's estimate after the day's stock operations, a weighing that day restarting it, and
+  before its feed, times its fish: the threshold's estimate above, `read.threshold_biomass_kg`; the book does not grow
+  between weighings, so a month after one a normal ration of
+  fast growers read above 10 % and the box was ticked by habit) in a day (the day's feedings of the target in
   the unit, this one included: two feedings of 6 % are 12 %, audit F-081), the person is asked to confirm,
   and the confirmation is stored on the record (a kilo typed for a gram is caught; fry may be fed more);
 - a form sent twice records once; the unit is locked as a stock operation locks it, so a feeding and a
@@ -6419,6 +6469,23 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   the tiles a person's roles allow, and the person's own password; the clock-in/out route, whose argument is a word, not a record). A new page without a check fails it. A page that
   writes asks for its right before it reads the request (the shift plan answered such a person 400 for a malformed
   request before; now 403).
+- **How long a session lasts** (behaviour catalogue 7-G9 and 0-G8; REVIEW-06-08 M4, the coordinator's call of
+  2026-12-11; `core.middleware.SessionTimeMiddleware`): it ends **8 hours after its last use** (`SESSION_IDLE_MINUTES`,
+  480) and, whatever the use, **14 days after its sign-in** (`SESSION_MAX_DAYS`), then the sign-in page brings the
+  person back to the address they asked for. Both are set in the environment, and the go-live checklist asks the owner
+  to confirm them. Why: 8 hours is a shift, so a person who works all day is never sent to sign in in the middle of it
+  (Django's default had been two weeks from the session's last save, which only a sign-in or a change of panel made: a
+  person working every day in one panel was signed out every fortnight, and the walk lost a grading form to it), while a
+  tablet left signed in on the floor ends overnight instead of writing the next shift's records under its last person's
+  name (0-G8); 14 days bounds what one sign-in (or a stolen cookie) can do however busy it is kept. Use is a page or a
+  form sent, renewed at most every `SESSION_RENEW_SECONDS` (5 minutes: a page is not a session write;
+  `SESSION_SAVE_EVERY_REQUEST` stays off). A timed poll is no use (frontend/poll.ts sends `X-Poll: 1`; a person's own
+  `poll:now` is use), so a page left open idles out like any other, except a monitoring wall's (`?wall=1`), whose polls
+  are its use (`polls_are_use`): a wall stays signed in until the 14 days (the owner's 2026-11-04 decision that a wall
+  must not sign itself out, bounded by the maximum; before, it renewed itself once a day for ever), then says it is
+  signed out. A session from before these rules counts its 14 days from its next request. Open: a form sent after the
+  session ended is still lost (the sign-in page keeps the address, not the form); keeping it is an owner's choice
+  (REVIEW-06-08 M4).
 - **A Content-Security-Policy on every response** (`config/settings.py` SECURE_CSP, Django's own middleware): a page loads
   only from its own address; scripts are the project's files plus what carries the response's nonce (the import map,
   `core/templatetags/assets.py`); no inline script, no inline style (a monitoring widget's cell is a class,
@@ -7217,7 +7284,8 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   draws again as it is filled in (`data-live`: its `data-live-part`s are swapped, its fields' errors put
   under them, the address kept in step; the water calculator), a list that follows new rows
   (`data-scroll-end`) and a text box sent with Enter (`data-submit-on-enter`). It is THE one polling
-  implementation, and `watch(element)` is what other scripts import. Nothing is asked before every module script
+  implementation, and `watch(element)` is what other scripts import. A timed request carries `X-Poll: 1`, which the server
+  does not count as use of the session (7-G9; a `poll:now`, a person's asking, is use). Nothing is asked before every module script
   of the page has run (DOMContentLoaded): an element watched earlier waits, a `poll:now` sent to it meanwhile kept, so
   a script that listens (announce.ts) never misses the first answer whatever the scripts' order. Every request has a 20 s timeout, each
   wait a few per cent shorter or longer by chance (screens never line up), a failure doubles the wait up to

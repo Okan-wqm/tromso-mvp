@@ -1,15 +1,16 @@
 """The page and the fragment: what a person sees, the fragment protocol (204 while nothing changed, 200 with the next
 address), the mode round trip, the wall, the menu and the role matrix; and that a poll writes nothing."""
 import re
+from datetime import timedelta
 from unittest import mock
+from urllib.parse import urlencode
 
-from django.contrib.sessions.models import Session
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from core import access, navigation
-from core.dates import company_today
 from core.models import AuditLog, Profile
 from farm.models import FeedingRecord, StockOperation, WaterMeasurement
 
@@ -221,27 +222,49 @@ class FragmentTests(MonitoringCase):
 
 
 class WallTests(MonitoringCase):
-    def test_a_wall_page_marks_the_document_and_keeps_its_session_once_a_day(self):
+    """A wall (`?wall=1`) keeps itself signed in while it polls (the owner, 2026-11-04: a wall must never sign itself out):
+    its polls are its use, so the 8 hours without use never come, and it stays up until the 14 days from its sign-in that
+    end every session (REVIEW-06-08 M4, the coordinator's call). A desk page's polls are no use: a monitoring page left
+    open on a desk idles out (core/tests_session_time.py, 7-G9)."""
+
+    def setUp(self):
+        super().setUp()
+        self.start = timezone.now()
+        with self.at(0):
+            self.client.force_login(self.reader)
+
+    def at(self, minutes):
+        return mock.patch('django.utils.timezone.now', return_value=self.start + timedelta(minutes=minutes))
+
+    def test_a_wall_page_marks_the_document(self):
         html = self.client.get(PAGE, {'wall': '1'}).content.decode()
         self.assertRegex(html, r'<html lang="en" data-theme="[a-z]+" data-wall>')         # (core/theme.py)
         self.assertIn('data-fullscreen', html)                           # the wall keeps its Full screen button ...
         self.assertIn('Leave the wall', html)                            # ... and a way out
         self.assertIn('wall=1', re.search(r'class="monitor-grid"[^>]*data-poll="([^"]+)"', html).group(1))
-        self.assertEqual(self.client.session['monitoring_wall_day'], company_today().isoformat())   # the company's day
-        key = self.client.session.session_key
-        first = Session.objects.get(pk=key).expire_date
-        self.client.get(PAGE, {'wall': '1'})                        # the same day: no write
-        self.assertEqual(Session.objects.get(pk=key).expire_date, first)
-        session = self.client.session
-        session['monitoring_wall_day'] = '2026-01-01'               # a day ago: extended again
-        session.save()
-        self.client.get(f'{CARDS}?wall=1')
-        self.assertEqual(self.client.session['monitoring_wall_day'], company_today().isoformat())   # the company's day
 
-    def test_a_page_that_is_not_a_wall_does_not_touch_the_session(self):
-        self.client.get(PAGE)
-        self.client.get(CARDS)
-        self.assertNotIn('monitoring_wall_day', self.client.session)
+    def test_a_wall_stays_signed_in_while_it_polls_until_the_fourteen_days(self):
+        with self.at(0):
+            self.assertEqual(self.client.get(PAGE, {'wall': '1'}).status_code, 200)
+        poll = f'{CARDS}?wall=1'
+        for minutes in range(7 * 60, 14 * 24 * 60 + 1, 7 * 60):        # a poll every 7 hours for 14 days
+            with self.at(minutes):
+                response = self.client.get(poll, headers={'X-Poll': '1'})
+            self.assertIn(response.status_code, (200, 204), minutes)
+        with self.at(14 * 24 * 60 + 60):
+            response = self.client.get(poll, headers={'X-Poll': '1'})
+        self.assertRedirects(response, f'{reverse("login")}?{urlencode({"next": poll}, safe="/")}',
+                             fetch_redirect_response=False)
+
+    def test_a_desk_pages_polls_are_no_use(self):
+        with self.at(0):
+            self.assertEqual(self.client.get(PAGE).status_code, 200)
+        for minutes in range(60, 8 * 60, 60):
+            with self.at(minutes):
+                self.assertIn(self.client.get(CARDS, headers={'X-Poll': '1'}).status_code, (200, 204), minutes)
+        with self.at(8 * 60 + 1):
+            response = self.client.get(CARDS, headers={'X-Poll': '1'})
+        self.assertRedirects(response, f'{reverse("login")}?next={CARDS}', fetch_redirect_response=False)
 
 
 class MenuAndRolesTests(MonitoringCase):

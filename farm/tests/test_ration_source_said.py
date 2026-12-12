@@ -81,6 +81,11 @@ class WordsTests(SimpleTestCase):
         self.assertIn('the species’ optimum or the default temperature for rations',
                       str(words.A_PROTOCOL_GIVES_PER_WEIGHT_BAND))
 
+    def test_the_help_says_feed_outside_the_table_counts_at_the_nearest_column(self):
+        # 8-G1 (the owner, 2026-12-06): the board's "How rations are worked out" and the table's own help say the rule
+        for said in (words.THE_RATION_IS_THE_ESTIMATED_BIOMASS_TIMES, words.ONE_ROW_PER_WEIGHT_BAND_FROM):
+            self.assertIn('up to the ration of the table’s nearest column', str(said))
+
     def test_a_stand_in_says_itself_as_a_warning_and_a_profile_without_points_is_named(self):
         stand_in = basis(ration.StandIn(Decimal(10), ration.DEFAULT_SETTING))
         self.assertEqual((stand_in.temperature_said, stand_in.stand_in_note, stand_in.profile_said),

@@ -38,7 +38,9 @@
 //                              first answer is in place, the page goes to the element the address's #fragment names
 //                              when it is in that answer (a link to a card), as the browser does on a page drawn
 //                              whole.
-//   `poll:now` event           asks at once; detail.url (optional) is the address to ask from now on
+//   `poll:now` event           asks at once; detail.url (optional) is the address to ask from now on. A person's
+//                              asking, so it is use of the session; a timed request says it is a poll (X-Poll: 1),
+//                              no use: a page left open idles out (7-G9, core.middleware.SessionTimeMiddleware)
 //   `poll:merged` event        sent by a merged element after each merge: detail.replaced ({old, node}), inserted,
 //                              removed (what frontend/announce.ts reads a state's rise from)
 //   data-poll-url="<url>"      on a link inside a polled element: a click asks that element for <url> at once (the
@@ -64,6 +66,9 @@
 const NEAR_END = 48;
 // Answers after which asking again is pointless.
 const GONE = new Set([401, 403, 404]);
+// The header a timed poll is sent with: a poll is no use of the session (7-G9, core.middleware.SessionTimeMiddleware:
+// a page left open idles out after the session's idle time; a wall's polls are use, the server's choice).
+const POLL_HEADER = 'X-Poll';
 // How long (ms) a request may take, and the longest wait (ms) after failures.
 const TIMEOUT = 20000;
 const SLOWEST = 60000;
@@ -265,7 +270,9 @@ function start(element: HTMLElement): () => void {
     last = html;
   };
 
-  async function refresh(): Promise<void> {
+  /** Asks the element's address. `asked`: a person asked for it (`poll:now`: a click, a pane opened), which is use of
+   *  the session; a timed poll says it is one (X-Poll), so a page left open idles out (core.middleware, 7-G9). */
+  async function refresh(asked = false): Promise<void> {
     if (stopped) return;
     if (!element.isConnected) {
       stop();
@@ -280,7 +287,9 @@ function start(element: HTMLElement): () => void {
     running = request;
     const timeout = window.setTimeout(() => request.abort(), filled ? TIMEOUT : FIRST_TIMEOUT);
     try {
-      const response = await fetch(url, { credentials: 'same-origin', signal: request.signal });
+      const response = await fetch(url, {
+        credentials: 'same-origin', signal: request.signal, headers: asked ? {} : { [POLL_HEADER]: '1' },
+      });
       if (response.redirected || GONE.has(response.status)) {
         gone(response.status);
         return;
@@ -332,7 +341,7 @@ function start(element: HTMLElement): () => void {
       running.abort();
       running = null;
     }
-    void refresh();
+    void refresh(true);
   });
   watching.add(entry);
   stoppers.set(element, stop);

@@ -301,8 +301,9 @@ class RecordTests(FeedingTestCase):
         response = self.client.post(self.url(), self.data(amount_kg='60'), headers={'X-Modal': '1'})
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.context['form'].errors['high_rate_ack'], [
-            f'60 kg fed on {stock_services.shown_date(self.day(1))}, this feeding included, is 12.0 % of the 500.0 kg T-01 '
-            'holds in the book; more than 10 % a day is unusual. Tick the box below to record it anyway.'])
+            f'60 kg fed on {stock_services.shown_date(self.day(1))}, this feeding included, is 12.0 % of the 500.0 kg '
+            'estimated in T-01 at the start of that day (the last weighing and the growth since); more than 10 % a day '
+            'is unusual. Tick the box below to record it anyway.'])
         self.assertContains(response, 'name="high_rate_ack"', status_code=422)
         self.assertFalse(FeedingRecord.objects.exists())
         self.client.post(self.url(), self.data(amount_kg='60', high_rate_ack='on'), headers={'X-Modal': '1'})
@@ -315,7 +316,7 @@ class RecordTests(FeedingTestCase):
         self.record(kilos='30')
         errors = self.refused(self.record, kilos='30')
         self.assertIn('60 kg fed on', errors['high_rate_ack'][0])
-        self.assertIn('is 12.0 % of the 500.0 kg T-01 holds', errors['high_rate_ack'][0])
+        self.assertIn('is 12.0 % of the 500.0 kg estimated in T-01', errors['high_rate_ack'][0])
         self.assertTrue(self.record(kilos='30', ack=True).high_rate_ack)
         self.assertFalse(self.record(kilos='30', days_ago=2).high_rate_ack)          # another day
 

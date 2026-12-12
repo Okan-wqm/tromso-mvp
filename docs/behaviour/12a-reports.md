@@ -102,6 +102,10 @@ a harvest of 100 of TT-01's fish planned for 17.12 at Test Slaughter AS (M123) a
 A report is a record of its tab: created and changed with the shared log; its contact's address and number are private
 in the activity log (reports/resources.py:180-181).
 
+The filing is one change of the report, in English whoever records it: the status, when, by whom, the channel, the
+receipt, the content's hash, the deadline and whether it came late, and, for a notice phoned in while not ready, its
+problems as "Not ready when filed" (the walk asserts "Say when it was found." there) (reports/services.py:97-114).
+
 ## GAPS
 
 | # | Severity | Gap | Where |

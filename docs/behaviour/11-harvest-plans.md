@@ -93,14 +93,14 @@ logistics (config/navigation.py:212-215).
 
 The state chapters 0-10 leave (Tuesday 15.12): B-2026-001 in TT-01 (480 fish, book 55 g, held by the bath until about
 28.12 (harvest from about 29.12)), TT-02 (300 at 60 g, free) and TT-03 (200, held by the antibacterial until 20.12
-(harvest from 21.12)); TT-02's transport to TT-03,
-planned for 10.12 under the salmon's 36 h rule, never recorded.
+(harvest from 21.12)); TT-02's transport to TT-03, planned for 10.12 under the salmon's 36 h rule, never
+recorded.
 
 - **The overdue transport**: its row says overdue and offers "Record transfer"; its fast ran to the planned day and
   stopped there, so TT-02 has a ration again today. The dialog opened from it starts on the
   planned day, 10.12, with the leg to TT-03. Recorded today instead, all 300 fish: free fish into held ones, so the
-  withdrawal guard asks first (a combining, with nothing freed and no harvest inside); ticked, it goes. The plan is done, planned against actual: **300** fish, 300 × 60 g =
-  **18 kg** of the book; TT-03 holds 500.
+  withdrawal guard asks first (a combining, with nothing freed and no harvest inside); ticked, it goes. The plan is
+  done, planned against actual: **300** fish, 300 × 60 g = **18 kg** of the book; TT-03 holds 500.
 - **A slaughter facility**, Test Slaughter AS, taking salmon: approval number "m-12" refused ("1 to 6 letters or digits,
   as Mattilsynet gives it."), " m123 " taken as **M123**.
 - **A planned harvest**: TT-01 fed its morning meal from the board at 08:00; then 100 fish planned for 17.12 at Test

@@ -174,6 +174,29 @@ class OutsideTheTableTests(ProtocolTestCase):
         errors = self.refused(self.stock, self.t1, count=100, weight='15', days_ago=0)
         self.assertIn(OUTSIDE, errors['size_mix_ack'][0])
 
+    def test_a_writer_without_the_feeding_right_is_told_the_questions_and_the_weighing_without_the_count(self):
+        """REVIEW-2 M2: the count of feeding days is the feed behind the figure, the feeding right's (the coordinator's
+        call of 2026-12-12). Ola, who may record stock and not read the feeding, is asked the capacity and the size
+        questions with the uncounted wording, and the weighing dialog's estimate line says it the same way."""
+        Tank.objects.filter(pk=self.t1.pk).update(max_density_kg_m3=D('5.5'))
+        self.salmon.max_weight_ratio = D(3)
+        self.salmon.save()
+        with sealing.as_viewer(self.ola):
+            errors = self.refused(stock_services.record_input, self.ola, species=self.salmon, input_stage='smolt',
+                                  origin='purchased', day=self.today, lines=[(self.t1, 100, D(15))],
+                                  supplier=self.supplier)
+        for name in ('over_capacity_ack', 'size_mix_ack'):
+            with self.subTest(question=name):
+                [message] = errors[name]
+                self.assertIn('Estimate partly at the feeding table’s nearest temperature', message)
+                self.assertNotIn('18 feeding days', message)
+        client = Client()
+        client.force_login(self.ola)
+        dialog = client.get(reverse('farm:stock_weighing', args=[self.t1.pk]), {'batch': self.batch.pk},
+                            headers={'X-Modal': '1'})
+        self.assertContains(dialog, 'Estimate partly at the feeding table’s nearest temperature')
+        self.assertNotContains(dialog, '18 feeding days')
+
 
 class TwoEstimatesAtAStandInTests(ProtocolTestCase):
     """REVIEW-1 L8, and REVIEW-1 of core-fixes-4 F2: no temperature measured and no profile, so the ration is read at a

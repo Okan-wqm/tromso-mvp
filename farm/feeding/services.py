@@ -87,11 +87,15 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
         rate = 100 * day_kg / biomass_kg
         if rate > settings.FEEDING_ACK_PERCENT:
             if not ack:
-                asked = _(
+                # the estimate's own measured point, never "the last weighing" of fish never weighed (read.anchor_of)
+                asked = (_(
                     '%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg estimated '
-                    'in %(unit)s at the start of that day (the last weighing and the growth since); more than %(limit)s '
-                    '%% a day is unusual. Tick the box below to record it anyway.') % {
-                    'kilos': amount(day_kg), 'rate': number(rate, 1),
+                    'in %(unit)s at the start of that day (%(anchor)s and the growth since); more than %(limit)s %% a '
+                    'day is unusual. Tick the box below to record it anyway.') if threshold.anchor else _(
+                    '%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg in '
+                    '%(unit)s at the start of that day; more than %(limit)s %% a day is unusual. Tick the box below to '
+                    'record it anyway.')) % {
+                    'kilos': amount(day_kg), 'rate': number(rate, 1), 'anchor': threshold.anchor,
                     'biomass': number(biomass_kg, 1), 'unit': unit.code, 'date': shown_date(day),
                     'limit': settings.FEEDING_ACK_PERCENT}
                 # the estimate's days fed outside the table, as every page that shows it says them (REVIEW-1 of

@@ -574,19 +574,35 @@ def threshold_of(unit, day, book):
         else:
             total += share.capped_start_kg
             outside = max(outside, share.outside_days)
-    return Threshold(total, outside)
+    return Threshold(total, outside, anchor_of(shares[batch_id] for batch_id in book.weights if batch_id in shares))
 
 
 @dataclass(frozen=True)
 class Threshold:
-    """What the 10 % acknowledgement reads (`threshold_of`): the biomass (kg), and the most feeding days a batch of it
-    was fed outside the table since its measured point (8-G1), which its question says (REVIEW-1 of core-fixes-4, L3)."""
+    """What the 10 % acknowledgement reads (`threshold_of`): the biomass (kg), the most feeding days a batch of it was
+    fed outside the table since its measured point (8-G1), which its question says (REVIEW-1 of core-fixes-4, L3), and the
+    measured point the estimate runs from (`anchor_of`)."""
     biomass_kg: Decimal
     outside_days: int = 0
+    anchor: str = ''
 
     @property
     def outside_said(self):
         return outside_said(self.outside_days)
+
+
+def anchor_of(shares):
+    """The measured point an estimate of `shares` (projection.ShareDay) runs from, in words ('' with none): the oldest,
+    "as stocked on 22.11.2026" when it is a stocking's mean weight, "the weighing on 22.11.2026" otherwise (a weighing, a
+    grading's measured fish). What a question says its estimate is ("… (as stocked on 22.11.2026 and the growth since)"),
+    never "the last weighing" of fish that were never weighed (the coordinator's call of 2026-12-12)."""
+    points = [(share.measured_on, share.as_stocked and share.last_weighed == share.measured_on)
+              for share in shares if share.measured_on is not None]
+    if not points:
+        return ''
+    oldest = min(on for on, _stocked in points)
+    stocked = all(was for on, was in points if on == oldest)
+    return (_('as stocked on %(date)s') if stocked else _('the weighing on %(date)s')) % {'date': shown_date(oldest)}
 
 
 def threshold_biomass_kg(unit, day, book):

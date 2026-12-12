@@ -627,7 +627,7 @@ def _questions(lines, baseline, unit_ids, day, cleaner, change):
     batches = Batch.all_objects.select_related('species').in_bulk(
         {batch_id for states in (*with_states.values(), *base_states.values()) for state in states
          for batch_id in state[2]})
-    held, outside = _held_estimates(with_states, units, batches)
+    held, outside, anchors = _held_estimates(with_states, units, batches)
     over, mixed = {}, {}
     for key in sorted(moments, key=lambda moment: (moment[0], moment[1], str(moment[2]))):
         for unit_id in sorted(unit_ids, key=lambda pk: units[pk].code):
@@ -640,7 +640,8 @@ def _questions(lines, baseline, unit_ids, day, cleaner, change):
             grams_with, grams_base = _estimated(production_with, day_held), _estimated(production_base, day_held)
             if maximum is not None and unit_id not in over and grams_with / 1000 > maximum and (
                     (at_own and unit_id in arriving_production) or (not at_own and grams_base / 1000 <= maximum)):
-                over[unit_id] = (key[0], grams_with / 1000, grams_with != sum(production_with.values(), Decimal(0)),
+                estimated = grams_with != sum(production_with.values(), Decimal(0))
+                over[unit_id] = (key[0], grams_with / 1000, anchors.get((unit_id, key[0]), '') if estimated else '',
                                  outside.get((unit_id, key[0]), 0))
             mixes = size_mixes(held_with, batches, day_held)
             before = {mix.species.pk for mix in size_mixes(held_base, batches, day_held)}
@@ -651,8 +652,8 @@ def _questions(lines, baseline, unit_ids, day, cleaner, change):
                     mixed[(unit_id, mix.species.pk)] = (key[0], mix)
     # each question says the estimate's days fed outside the table, as every page that shows it (REVIEW-1 of
     # core-fixes-4, L3)
-    return ([_outside(_capacity_message(units[unit_id], when, kilos, estimated), days)
-             for unit_id, (when, kilos, estimated, days) in sorted(over.items(), key=lambda item: units[item[0]].code)],
+    return ([_outside(_capacity_message(units[unit_id], when, kilos, anchor), days)
+             for unit_id, (when, kilos, anchor, days) in sorted(over.items(), key=lambda item: units[item[0]].code)],
             [_outside(_size_message(units[unit_id], when, mix), outside.get((unit_id, when), 0))
              for (unit_id, _species), (when, mix) in
              sorted(mixed.items(), key=lambda item: (units[item[0][0]].code, str(item[1][1].species)))])
@@ -666,7 +667,8 @@ def _outside(message, days):
 
 def _held_estimates(states, units, batches):
     """({(unit id, day): {batch id: the estimate over the measured average}}, {(unit id, day): the most feeding days a
-    batch there was fed outside the table}) on the days step 5 reads the estimate: a unit
+    batch there was fed outside the table}, {(unit id, day): the measured point the estimate runs from, in words,
+    farm.feeding.read.anchor_of}) on the days step 5 reads the estimate: a unit
     with a max biomass whose capacity is asked (REVIEW-06-08 M2), and a unit holding two lots of a species with a size
     limit (the size check). The estimate a threshold reads, whose growth never goes above the day's ration at any
     temperature (projection.ShareDay.capped_factor, REVIEW-06-08 M5), for a batch fed since its measured point; ONE walk
@@ -688,14 +690,15 @@ def _held_estimates(states, units, batches):
             if any(count > 1 for count in kinds.values()):
                 days.add((unit_id, key[0]))
     if not days:
-        return {}, {}
+        return {}, {}, {}
     projection = feeding_read.estimated(sorted({unit_id for unit_id, _day in days}, key=str), sorted(days, key=str))
-    found, outside = {}, {}
+    found, outside, anchors = {}, {}, {}
     for (unit_id, day) in days:
         shares = projection.days[(unit_id, day)].shares if (unit_id, day) in projection.days else []
         found[(unit_id, day)] = {share.batch_id: factor for share in shares if (factor := share.capped_factor) is not None}
         outside[(unit_id, day)] = max((share.outside_days for share in shares), default=0)
-    return found, outside
+        anchors[(unit_id, day)] = feeding_read.anchor_of(share for share in shares if share.capped_factor is not None)
+    return found, outside, anchors
 
 
 def _estimated(production, factors):
@@ -712,15 +715,16 @@ def _size_message(unit, day, mix):
         'light': mix.lightest.text, 'ratio': number(mix.ratio_shown, 2), 'limit': times(mix.limit)}
 
 
-def _capacity_message(unit, day, kilos, estimated=False):
-    """The capacity question; `estimated`: the kilos are the estimate's, not the book's (REVIEW-06-08 M2)."""
-    text = (_('%(unit)s would hold an estimated %(kilos)s kg on %(date)s (the last weighing and the growth since), '
-              '%(percent)s %% of its max biomass (%(max)s kg at %(density)s kg/m³). Tick the box below to stock it '
-              'anyway.') if estimated else
+def _capacity_message(unit, day, kilos, anchor=''):
+    """The capacity question; `anchor`: the kilos are the estimate's, not the book's (REVIEW-06-08 M2), and that is the
+    measured point it runs from (farm.feeding.read.anchor_of: never "the last weighing" of fish never weighed)."""
+    text = (_('%(unit)s would hold an estimated %(kilos)s kg on %(date)s (%(anchor)s and the growth since), %(percent)s '
+              '%% of its max biomass (%(max)s kg at %(density)s kg/m³). Tick the box below to stock it anyway.')
+            if anchor else
             _('%(unit)s would hold %(kilos)s kg on %(date)s, %(percent)s %% of its max biomass (%(max)s kg at '
               '%(density)s kg/m³). Tick the box below to stock it anyway.'))
     return text % {
-        'unit': unit.code, 'date': shown_date(day), 'kilos': number(kilos),
+        'unit': unit.code, 'date': shown_date(day), 'kilos': number(kilos), 'anchor': anchor,
         'percent': number(100 * kilos / unit.max_biomass_kg), 'max': number(unit.max_biomass_kg),
         'density': number(unit.max_density_kg_m3, 2)}
 

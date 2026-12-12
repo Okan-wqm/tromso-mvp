@@ -655,7 +655,8 @@ msgid ""
 "%(book)s fish in the book. Tick the box below if the count is right."
 msgstr ""
 "%(date)s tarihinde %(unit)s içinde %(batch)s partisinden bulunan %(count)s fazla balık, kayıttaki"
-" %(book)s balığın %%%(limit)s’undan fazladır. Sayım doğruysa aşağıdaki kutuyu işaretleyin."
+" %(book)s balığın yüzde %(limit)s değerinden fazladır. Sayım doğruysa aşağıdaki kutuyu "
+"işaretleyin."
 
 #, python-format
 msgid "%(count)s more sampling point on Water chemistry"

@@ -134,3 +134,13 @@ class PastCellStayTests(TestCase):
                 card = monitoring_card(self, self.lead, self.tank, look)
                 self.assertIn('95.0 %', card)
                 self.assertNotIn(STAY_HIDDEN, card)
+
+    def test_the_stays_figure_is_its_readers_whenever_it_is_read(self):
+        """Which lines the person reads is asked when a figure first needs it, as who the stock was read for: read later
+        in another context (the system's), it is still withheld."""
+        from farm.stock import read as stock_read
+        with sealing.as_viewer(self.staff):
+            stock = stock_read.stock_of([self.open_tank, self.tank])
+        with sealing.system('a test: the figure read after the stock'):
+            self.assertIsNone(stock[self.tank.pk].survival)
+            self.assertFalse(stock[self.tank.pk].stay_seen)

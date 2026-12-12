@@ -10,8 +10,12 @@ The world: test_partial_shares's (X running, its third tank holding the BQZ batc
 from datetime import timedelta
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
+
+from core import sealing
+from farm.feeding import assignments
 
 from farm.models import FeedingProtocol, ProtocolAssignment
 from farm.tests.helpers import may_record, make_species
@@ -80,3 +84,20 @@ class WithheldAssignmentTests(PartialShareCase):
         # and is asked the species as anyone: the tank's salmon are named to the team
         response = self.assign(self.lead, self.trout_plan, self.sealed_tanks[1])
         self.assertIn('holds Atlantic salmon', ' '.join(response.context['form'].errors['units']))
+
+    def test_the_dialog_never_offers_them_a_batch_only_a_trial_tank_holds(self):
+        """The BQZ batch, stocked into X's third tank before the cell, is held there alone: its code and name never reach
+        a holder of X's water, here neither (test_partial_shares); the open batch is offered."""
+        self.client.force_login(self.assigner)
+        page = self.client.get(reverse('farm:protocolassignment_create'), headers={'X-Modal': '1'})
+        self.assertNotContains(page, 'BQZ')
+        self.assertContains(page, self.open_batch.code)
+
+    def test_nor_a_whole_batchs_row_of_a_batch_in_a_trial_tank(self):
+        """A whole batch's row reaches every unit holding the batch now: the BQZ batch's would set the rations in X's
+        third tank. Refused, whoever builds the row (the write itself asks)."""
+        row = ProtocolAssignment(protocol=self.salmon_plan, batch=self.early, valid_from=self.today)
+        with sealing.as_viewer(self.assigner), self.assertRaises(ValidationError) as caught:
+            assignments.save(self.assigner, [row])
+        self.assertEqual(caught.exception.messages, [REFUSED])
+        self.assertFalse(ProtocolAssignment.all_objects.filter(batch=self.early).exists())

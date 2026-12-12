@@ -29,12 +29,13 @@ class HarvestReportStoryTests(StartedClock, TestCase):
 
     def test_both_looks_and_three_languages(self):
         """After chapter 12a, in the classic look and the new one, in English, Norwegian and Turkish: Harvested, the
-        harvest plan, the slaughter facilities and the regulatory reports drawn with what the walk left on them, and the
-        menu's words for them."""
+        harvest plan, the slaughter facilities, the regulatory reports and the planned-slaughter notice drawn with what the
+        walk left on them, and the menu's words for them."""
         story = HarvestReportStory(self).through(12)
         admin = story.facts['admin']
         pages = [(reverse('farm:harvests'), 'TT-01'), (reverse('farm:handlingplanitem_list'), 'TT-02'),
-                 (reverse('farm:slaughterfacility_list'), 'M123'), (reverse('reports:report_list'), 'Test Slaughter AS')]
+                 (reverse('farm:slaughterfacility_list'), 'M123'), (reverse('reports:report_list'), 'Test Slaughter AS'),
+                 (reverse('reports:report_detail', args=[story.facts['slaughter_notice'].pk]), 'M123')]
         for language, words in (('en', ('Harvested', 'Harvest plan', 'Slaughter facilities', 'Regulatory reports')),
                                 ('nb', ('Høstet', 'Høsteplan', 'Slakterier', 'Lovpålagte rapporter')),
                                 ('tr', ('Hasat edilenler', 'Hasat planı', 'Kesimhaneler', 'Yasal raporlar'))):

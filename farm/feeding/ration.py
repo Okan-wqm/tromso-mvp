@@ -589,7 +589,8 @@ class Policy:
             if temperature is None:
                 planned = self.planned_temperature(unit_id, batch_id, day, weight_g)
                 temperature = planned if isinstance(planned, PlannedTemperature) else None
-            elif self.too_old is not None and temperature.age > YOUNGEST_TOO_OLD                     and temperature.age > timedelta(hours=self._too_old_hours()):
+            elif (self.too_old is not None and temperature.age > YOUNGEST_TOO_OLD
+                  and temperature.age > timedelta(hours=self._too_old_hours())):
                 # A measured temperature older than the platform owner's limit gives way to a profile in force (REVIEW-06-08
                 # L8): a probe dead since the summer no longer feeds the winter. Without one it stays, however old (A11:
                 # never a stand-in, which would let feed above the ration grow the fish); the pages say which.

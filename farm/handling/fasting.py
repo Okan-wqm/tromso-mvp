@@ -386,12 +386,20 @@ class Fast:
     @cached_property
     def untimed(self):
         """The feedings of the unit's production fish without a time on the fast's first day, when it starts inside it
-        (REVIEW-06-08 L7): each counts from the end of that day (farm.feeding.read.fed_moment), after the start."""
-        first = self.first_day
-        if not isinstance(self.item, HandlingPlanItem) or first is None or self.feeds_until(first) is None:
+        (REVIEW-06-08 L7): each counts from the end of that day (farm.feeding.read.fed_moment), after the start. A list of
+        fasts reads them together first (`read_untimed`)."""
+        key = self._untimed_key()
+        if key is None:
             return ()                   # a fast of no stored plan (a what-if) reads no feedings
         from farm.feeding import read as feeding_read          # the feeding's own read (it imports this module)
-        return feeding_read.untimed_on(self.item.unit_id, first)
+        return feeding_read.untimed_on(*key)
+
+    def _untimed_key(self):
+        """(unit id, the fast's first day) whose untimed feedings it says; None when it reads none."""
+        first = self.first_day
+        if not isinstance(self.item, HandlingPlanItem) or first is None or self.feeds_until(first) is None:
+            return None
+        return self.item.unit_id, first
 
     def untimed_said(self):
         """What the feedings without a time on the fast's first day do to it, and what to do ('' without one): The feeding
@@ -507,6 +515,16 @@ class Fast:
 def whole(hours):
     """Hours as a whole number where they are one (72, not 72.0), for `hours_text`."""
     return int(hours) if hours == hours.to_integral_value() else hours
+
+
+def read_untimed(fasts):
+    """Gives each of `fasts` its untimed feedings (Fast.untimed) from one read, not one per fast (a NIT of REVIEW-1 of
+    core-fixes-5: the plans list says every row's fast)."""
+    keys = [(fast, fast._untimed_key()) for fast in fasts]
+    from farm.feeding import read as feeding_read          # the feeding's own read (it imports this module)
+    found = feeding_read.untimed_of(key for _fast, key in keys if key is not None)
+    for fast, key in keys:
+        fast.__dict__['untimed'] = () if key is None else found.get(key, ())
 
 
 def feed_until_text(until, unit):

@@ -193,8 +193,9 @@ class HandlingChecked:
                 self._handling = check.Assessment(self.handling_kind, self.unit, None, batch, notes=[
                     _('Choose the date first: the fast and the medicine withdrawal are checked for that day.')])
             else:
-                # a plan of that day with a time: the fast is counted to it, as the service counts it (L9)
-                plan = data.get('plan_item') or getattr(self, 'plan', None)
+                # a plan of that day with a time: the fast is counted to it, as the service counts it (L9); a post
+                # that names no plan is counted as the service counts it, to 00:00, whatever the dialog was opened from
+                plan = data['plan_item'] if 'plan_item' in data else getattr(self, 'plan', None)
                 self._handling = check.assess(self.handling_kind, self.unit, day, batch, operation=self.operation,
                                               at=fasting.at_of(plan, day))
             self.fields['handling_ack'].widget.fingerprint = self._handling.fingerprint

@@ -177,8 +177,8 @@ class HarvestReportStory(WaterHealthStory):
                       ('M123', 6))
         t.assertTrue(any('has no company that files for it' in problem for problem in shown['problems']),
                      shown['problems'])
-        t.assertIn('Test Site North has no organisation number (Facility › Sites, its Reports tab).', shown['problems'])
-        t.assertIn('Test Site North has no lokalitetsnummer (Facility › Sites).', shown['problems'])
+        t.assertIn(f'{north} has no organisation number (Facility › Sites, its Reports tab).', shown['problems'])
+        t.assertIn(f'{north} has no lokalitetsnummer (Facility › Sites).', shown['problems'])
 
         # 12a.3b A second harvest, of 50 of TT-01's fish, planned today for Tuesday 22.12 (week 52), 4.5 kg. Its notice is
         # due by Thursday of the week before, 17.12: earlier than the first day of its fast (20.12, the 48 hours before
@@ -222,7 +222,7 @@ class HarvestReportStory(WaterHealthStory):
         detail = reverse('reports:report_detail', args=[notice.pk])
         shown = admin.get(detail).context
         t.assertIn('Say when it was found.', shown['problems'])
-        t.assertIn('Test Site North has no organisation number (Facility › Sites, its Reports tab).', shown['problems'])
+        t.assertIn(f'{north} has no organisation number (Facility › Sites, its Reports tab).', shown['problems'])
         filing = form_on(admin.get(detail), 'content_sha256')
         submit = reverse('reports:report_submit', args=[notice.pk])
         refused = admin.post(submit, {**filing, 'channel': 'altinn', 'reference': ''}, follow=True)
@@ -233,8 +233,10 @@ class HarvestReportStory(WaterHealthStory):
         t.assertEqual((notice.channel, notice.reference, notice.filed_late, notice.deadline_on),
                       ('telephone', '', False, None))
         t.assertEqual(notice.snapshot.content_sha256, filing['content_sha256'])
-        logged = self.entries('regulatory report', entity_id=str(notice.pk)).last()
-        t.assertIn('Say when it was found.', logged.changes['Not ready when filed'][1])
+        # the filing's one entry, found by what it says
+        (logged,) = [entry.changes['Not ready when filed'][1] for entry in self.entries('regulatory report',
+                     entity_id=str(notice.pk)) if 'Not ready when filed' in (entry.changes or {})]
+        t.assertIn('Say when it was found.', logged)
         listed = admin.get(reports).context
         t.assertFalse([row for row in listed['due'] if row.kind == 'disease'])
         t.assertNotContains(admin.get(reverse('farm:healthevent_list')), 'Notify Mattilsynet')

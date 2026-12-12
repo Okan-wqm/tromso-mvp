@@ -506,3 +506,58 @@ class LanguageTests(StoreTestCase):
                         self.assertNotIn('%(', response.content.decode())
         Profile.objects.update_or_create(user=self.user, defaults={'language': 'nb'})
         self.assertContains(self.client.get(storage), 'Lager')
+
+
+class FeedingEnteredAgainPageTests(StoreTestCase):
+    """R4-M1 of REVIEW-4: a voided feeding is entered again from the feeding list, both looks, passing `replaces`; the
+    dialog it opens is the voided record's feeding, and what it records keeps that record's place in the store's book."""
+
+    def test_the_list_offers_enter_again_and_the_dialog_keeps_the_place(self):
+        from datetime import datetime
+        from pathlib import Path
+        from unittest import mock
+
+        from django.conf import settings
+        from django.test import override_settings
+
+        from core.island_props import props_of
+        from core.testing import CLOCK
+        from farm.feeding import services as feeding
+        from farm.models import FeedingRecord, Tank
+        from farm.models.site import zone_of
+        from farm.tests.helpers import make_species, may_record, stock_fish
+        unit = Tank.objects.create(name='Tank 1', code='T-01', kind='tank', production_department=self.hall,
+                                   water_type='freshwater', status='preparing', shape='rectangular',
+                                   material='fiberglass', length=10, width=5, depth=2, max_density_kg_m3=50)
+        stock_fish(self.user, unit, count=8000, weight='500', days_ago=20, species=make_species())
+        may_record(self.user, 'view_feedingrecord', 'add_feedingrecord', 'delete_feedingrecord')
+        self.receive('1000', days_ago=5, location=self.silo)
+        lot = self.lot()
+        zone = zone_of(self.bergen)
+
+        def at(hour):
+            return mock.patch(CLOCK, return_value=datetime.combine(self.today, time(hour, 0), tzinfo=zone))
+        with at(8):
+            fed = feeding.record_feeding(self.user, unit=unit, day=self.today, feed=self.feed, amount_kg=D(50),
+                                         ack=True)
+        with at(9):
+            counted = services.count(self.user, location=self.silo, day=self.today, lines=[(lot, D(950))])
+        feeding.void_feeding(self.user, fed, 'The wrong feeder')
+        records, again = reverse('farm:feeding_records'), f'?replaces={fed.pk}'
+        self.assertContains(self.client.get(records, {'voided': '1', 'ui': 'classic'}), again)
+        manifest = str(Path(settings.BASE_DIR) / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
+        with override_settings(ISLANDS_MANIFEST=manifest):
+            listed = props_of(self.client.get(records, {'voided': '1', 'ui': 'next'}).content.decode(), 'list-page')
+        self.assertIn(again, str(listed))
+        url = f'{reverse("farm:feeding_record", args=[unit.pk])}{again}'
+        form = self.client.get(url, headers={'X-Modal': '1'}).context['form']
+        self.assertEqual((str(form.initial['replaces']), form.initial['date'], form.initial['amount_kg']),
+                         (str(fed.pk), self.today, fed.amount_kg))
+        data = {'token': str(uuid.uuid4()), 'date': self.today.isoformat(), 'feed': str(self.feed.pk),
+                'amount_kg': '50', 'meals': '', 'time': '', 'feeder': '', 'notes': '', 'target': '',
+                'replaces': str(fed.pk)}
+        self.assertEqual(self.client.post(url, data, headers={'X-Modal': '1'}).status_code, 204)
+        self.assertEqual(FeedingRecord.objects.get(replaces=fed).placed_by, fed.created_at)
+        self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
+                         ([(lot, D(950), D(950), D(0))], 950))
+        self.assertNotContains(self.client.get(records, {'voided': '1', 'ui': 'classic'}), again)     # once

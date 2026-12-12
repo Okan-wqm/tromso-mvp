@@ -426,6 +426,9 @@ SEALED_PAST_THE_SEAL = {
     'farm/health/withdrawal.py:blockers_while_live': 'the what-if of a record the caller holds, by its own id, rolled '
                                                      'back',
     'farm/health/withdrawal.py:weighed': 'the what-if of a record the caller holds, by its own id, rolled back',
+    'farm/feeding/services.py:record_feeding': 'the once check of a feeding entered again: whether any record, one the '
+                                                'person may not see too, already replaces the voided one (else the '
+                                                'one-to-one refused it with a server error)',
     'farm/withdrawal_gate.py:_changed_fields': 'the stored values of the row being saved, by its own id',
     'farm/withdrawal_gate.py:_updated_rows': 'the stored rows of a queryset update the caller made, by their ids',
     'farm/withdrawal_gate.py:_weigh': 'the stored row being saved, by its own id',

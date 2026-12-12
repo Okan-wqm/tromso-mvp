@@ -74,6 +74,25 @@ def given(only=None):
     return Sum('amount_kg', filter=live if only is None else live & only)
 
 
+def given_each(feed_ids, only=None):
+    """THE read of each feeding record the store draws, as `given` sums it (the data-layering audit, L-8): rows {'feed_id',
+    the site of its unit's department, 'date', 'time', 'created_at', 'placed_by', 'legacy', 'kg'} of the live records of
+    these feeds on a site, `only` a Q narrowing which (inventory.read._feeding: each drawn at its time, REVIEW-3 of
+    core-fixes-3)."""
+    site = 'unit__production_department__site_id'
+    rows = FeedingRecord.objects.filter(unit__production_department__site__isnull=False, feed_id__in=feed_ids)
+    if only is not None:
+        rows = rows.filter(only)
+    return list(rows.order_by().values('feed_id', site, 'date', 'time', 'created_at', 'placed_by', 'legacy')
+                .annotate(kg=given()))
+
+
+def voided():
+    """The voided feeding records: what Enter again may name (farm/forms/feeding.py); the service refuses one of a unit
+    whose data the person may not read (refuse_withheld)."""
+    return FeedingRecord.all_objects.filter(is_deleted=True)
+
+
 def feedings(unit_ids=None, since=None):
     """The live feedings (fold.Feeding) of these units (None: every unit) dated `since` or later, each with its
     meals and its place among the day's records (its time, a record without one last, then the order of entry)."""

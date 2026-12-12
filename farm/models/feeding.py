@@ -86,7 +86,8 @@ class FeedingRecord(AuditedModel):
                                     verbose_name=_('Entered again in place of'))
     placed_by = models.DateTimeField(_('Placed as recorded at'), null=True, blank=True, editable=False)
     # Written before the store's book drew a feeding at its time: set once, by farm 0063, on every record it found; the
-    # store draws such a record before its day's counts, as main did (inventory.read._feeding).
+    # store draws such a record before its day's counts, as main did (inventory.read._feeding). One entered again in its
+    # place, on its day in its unit and its time the same, keeps the mark: it is drawn where that one was (R4-M1).
     legacy = models.BooleanField(_('Written before feeding was drawn at its time'), default=False, editable=False)
 
     class Meta:

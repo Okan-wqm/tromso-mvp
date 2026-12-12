@@ -16,8 +16,9 @@ from .stock import Batch, OperationKind, StockOperation
 MAX_FASTING_HOURS = 720     # 30 days: a rule above it is a typing slip, not a fast
 MAX_FASTING_DEGREE_DAYS = 1000   # a purge of more degree-days is a typing slip, too
 HOURS_MESSAGE = _('At most 720 hours (30 days).')
-# A rule's longest fast is never shorter than the fast it asks for (REVIEW-1 of core-fixes-5, M3).
-MAX_BELOW_MIN_MESSAGE = _('The longest fast cannot be shorter than the fast the rule asks for.')
+# A rule's longest fast is longer than the fast it asks for (REVIEW-1 of core-fixes-5, M3; the coordinator's call of
+# 2026-12-12: a fast is a window, never a point).
+MAX_BELOW_MIN_MESSAGE = _('The longest fast must be longer than the fast the rule asks for.')
 FAST_MESSAGE = _('Give the fast in hours or days, in degree-days, or both.')
 HARVEST_ONLY_MESSAGE = _('Degree-days are for the harvest only: fish that are moved or graded are not purged.')
 
@@ -75,7 +76,7 @@ class HandlingRule(AuditedModel):
         validators=[MinValueValidator(0), MaxValueValidator(MAX_FASTING_DEGREE_DAYS)])
     # The longest fast the rule's sources allow (REVIEW-06-08 L9; the starting rules': 0017's maxima, farm 0061): a plan
     # whose fast runs longer says so, and so does the handling check of fish that fasted longer. None: no maximum is
-    # checked. Never below the rule's own minimum (REVIEW-1 of core-fixes-5, M3: clean, the form, a database check).
+    # checked. Always above the rule's own minimum (REVIEW-1 of core-fixes-5, M3: clean, the form, a database check).
     max_fasting_hours = models.PositiveSmallIntegerField(
         _('Longest fast before it (hours)'), null=True, blank=True,
         validators=[MinValueValidator(1), MaxValueValidator(MAX_FASTING_HOURS, message=HOURS_MESSAGE)])
@@ -99,7 +100,7 @@ class HandlingRule(AuditedModel):
                                    name='chk_handling_rules_max_hours', violation_error_message=HOURS_MESSAGE),
             models.CheckConstraint(
                 condition=Q(max_fasting_hours__isnull=True) | Q(min_fasting_hours__isnull=True)
-                | Q(max_fasting_hours__gte=models.F('min_fasting_hours')),
+                | Q(max_fasting_hours__gt=models.F('min_fasting_hours')),
                 name='chk_handling_rules_max_not_below_min', violation_error_message=MAX_BELOW_MIN_MESSAGE),
             models.CheckConstraint(
                 condition=Q(min_fasting_degree_days__gte=0, min_fasting_degree_days__lte=MAX_FASTING_DEGREE_DAYS),
@@ -125,7 +126,7 @@ class HandlingRule(AuditedModel):
         elif self.min_fasting_hours is None and self.min_fasting_degree_days is None:
             errors['min_fasting_hours'] = ValidationError(FAST_MESSAGE)
         if (self.max_fasting_hours is not None and self.min_fasting_hours is not None
-                and self.max_fasting_hours < self.min_fasting_hours):
+                and self.max_fasting_hours <= self.min_fasting_hours):
             errors['max_fasting_hours'] = ValidationError(MAX_BELOW_MIN_MESSAGE)
         if errors:
             raise ValidationError(errors)

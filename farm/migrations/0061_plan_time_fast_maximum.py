@@ -1,15 +1,15 @@
 """A planned harvest or transport's time, and a handling rule's longest fast (REVIEW-06-08 L9).
 
 - HandlingPlanItem.time: optional, on the site's clock; the plan's fast is counted to it (farm/handling/fasting.py).
-- HandlingRule.max_fasting_hours: optional, 1 to 720 hours and never below the rule's own minimum (database checks;
-  REVIEW-1 of core-fixes-5, M3). The starting rules of 0017 get the maxima their own sources give, only where the farm
-  has changed nothing of them: the note word for word as 0017 wrote it (`STARTING`, a copy: farm/tests/test_fast_maximum
-  compares it with 0017's), the minimum 0017 gave, written by no one (a rule the farm wrote, edited or raised is the
-  farm's, and a maximum below what its vet set would tell the farm to shorten that fast): harvest 72 h (BIM 2024, RSPCA
-  2015: no more than 72 h before harvest), transport 48 h (RSPCA 2015, T 2.9: never above 48 h unless a vet specifies
-  it), grading 48 h (RSPCA 2015, FW 6.2) and treatment 48 h (RSPCA 2024: at most 48 h before physical delousing; 72 h
-  before a freshwater bath, which the farm sets on its own rule). The rows' kept versions (core.versions) get both,
-  empty. Back, the columns go."""
+- HandlingRule.max_fasting_hours: optional, 1 to 720 hours and always above the rule's own minimum (database checks;
+  REVIEW-1 of core-fixes-5, M3; the coordinator's call of 2026-12-12: a fast is a window, never a point, else a last
+  meal timed before the fast's start makes every such handling "longer than the maximum"). The starting rules of 0017
+  get their minimum and 24 h, only where the farm has changed nothing of them: the note word for word as 0017 wrote it
+  (`STARTING`, a copy: farm/tests/test_fast_maximum compares it with 0017's), the minimum 0017 gave, written by no one
+  (a rule the farm wrote, edited or raised is the farm's): harvest 96 h, transport, grading and treatment 48 h, the
+  latter the most their sources allow (RSPCA 2015 T 2.9 and FW 6.2; RSPCA 2024 before physical delousing). The farm's
+  vet confirms each minimum and maximum before go-live (docs/ops/GO-LIVE-CHECKLIST.md). The rows' kept versions
+  (core.versions) get both, empty. Back, the columns go."""
 import django.core.validators
 from django.db import migrations, models
 
@@ -32,8 +32,7 @@ STARTING = {
                   'as short as possible, at most 48 h before physical delousing and 72 h before a freshwater '
                   'bath. The medicine’s product information wins.'),
 }
-MAXIMA = {'harvest': 72, 'transport': 48, 'grading': 48, 'treatment': 48}
-assert all(MAXIMA[kind] >= hours for kind, (hours, _note) in STARTING.items())     # never below the minimum
+MAXIMA = {kind: hours + 24 for kind, (hours, _note) in STARTING.items()}         # the minimum and a day
 
 
 def write(apps, schema_editor):
@@ -73,6 +72,6 @@ class Migration(migrations.Migration):
         migrations.RunPython(write, migrations.RunPython.noop),
         migrations.AddConstraint(
             model_name='handlingrule',
-            constraint=models.CheckConstraint(condition=models.Q(('max_fasting_hours__isnull', True), ('min_fasting_hours__isnull', True), ('max_fasting_hours__gte', models.F('min_fasting_hours')), _connector='OR'), name='chk_handling_rules_max_not_below_min', violation_error_message='The longest fast cannot be shorter than the fast the rule asks for.'),
+            constraint=models.CheckConstraint(condition=models.Q(('max_fasting_hours__isnull', True), ('min_fasting_hours__isnull', True), ('max_fasting_hours__gt', models.F('min_fasting_hours')), _connector='OR'), name='chk_handling_rules_max_not_below_min', violation_error_message='The longest fast must be longer than the fast the rule asks for.'),
         ),
     ]

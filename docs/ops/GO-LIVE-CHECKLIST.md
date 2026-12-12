@@ -125,6 +125,11 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
       result recorded.
 - [ ] Retention as decided (`BACKUP_KEEP_*`); the repository's storage alarms (quota) set at the provider.
 
+## The farm's rules
+
+- [ ] Each handling rule's minimum and maximum fast confirmed with the farm's vet (Setup › Reference data › Handling
+      rules). The starting rules' maxima are their minimum and 24 h (migration 0061) until the vet says otherwise.
+
 ## Records and people on call
 
 - [ ] The off-server secret inventory in the owner's safe, each entry opened once to check it

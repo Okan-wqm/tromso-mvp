@@ -12,13 +12,13 @@ the fish). The Water column keeps showing what was measured, stale.
 
 The fish (farm/tests/test_production_plan.py, PlanTestCase): 10,000 salmon in T-01 on a site that reads UTC, one band at
 10 and 12 °C, the water measured at 10 °C; the profile Hall A gives 12 °C at every weight."""
-from datetime import UTC
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from django.urls import reverse
 
 from core.models import PlatformSettings
-from core.testing import platform_settings_data
+from core.testing import FrozenClock, platform_settings_data
 
 from ..feeding import read as feeding_read
 from ..feeding.ration import PlannedTemperature
@@ -95,3 +95,27 @@ class StaleTemperatureTests(PlanTestCase):
         refused = self.client.post(reverse('core:platformsettings_edit', args=[PlatformSettings.get().pk]),
                                    platform_settings_data(ration_temperature_max_age_hours='0'))
         self.assertIn('ration_temperature_max_age_hours', refused.context['form'].errors)
+
+
+class PastDaysReadAgainTests(FrozenClock, PlanTestCase):
+    """A past day is read under the rule at its own end (REVIEW-1 of core-fixes-5, L6; the coordinator's call of
+    2026-12-12: past days are read again for derived figures only). 12:00 on 10.12.2026; T-01's one measurement, 10 °C,
+    was taken 72 h ago, at 12:00 on 07.12; the profile Hall A gives 12 °C. At the end of 08.12 that measurement was 36 h
+    old, so the ration of 08.12 is read at it; at the end of 09.12 it was 60 h old, so the ration of 09.12 is the
+    profile's."""
+    NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+
+    def setUp(self):
+        super().setUp()
+        self.profile = self.profile_through_its_pages('Hall A', [('0', '12'), ('1000', '12')])
+        self.assign_profile(self.profile, unit=self.t1)
+        StaleTemperatureTests.measured(self, 72)
+
+    def test_each_past_day_by_the_age_of_the_measurement_at_its_end(self):
+        days = [(self.t1.pk, date(2026, 12, 8)), (self.t1.pk, date(2026, 12, 9))]
+        walked = feeding_read.project([self.t1.pk], days)
+        on_8th, on_9th = (walked.days[key].production[0].end for key in days)
+        self.assertEqual((on_8th.temperature.value_c, on_8th.temperature_said), (D('10'), 'at 10.0 °C, measured'))
+        self.assertIsInstance(on_9th.temperature, PlannedTemperature)
+        self.assertEqual(on_9th.temperature.value_c, D('12'))
+        self.assertIn('the measured 10.0 °C of 07.12.2026 12:00 is older than 48 h', on_9th.temperature_said)

@@ -11,8 +11,11 @@ Where the inputs come from:
 - the meal board and the feedings are chapter 8's.
 
 **Where the story stands in.** The walk harvests 55 g salmon from a freshwater RAS tank on a land site, because those are
-the fish the story has; nothing asks about a harvest far under a harvest weight when none is set (11-G3). **Not walked
-yet:** the production plans' target weights, the growth plan and the forecast. Their numbers come from the feeding
+the fish the story has; nothing asks about a harvest far under a harvest weight when none is set (11-G3). The harvest
+also **stands in for a destruction**: it goes to a slaughterhouse inside the bath's withdrawal on one tick, which the
+coordinator has decided a harvest for food must not (11-G4, high, core-fixes-6). The withdrawal's end, 29.12, rests on
+the salmon's assumed water temperature of 30 °C left from chapter 10's 4-G7 walk (at 4 °C it would be 30.12). **Not
+walked yet:** the production plans' target weights, the growth plan and the forecast. Their numbers come from the feeding
 projection, which feed-plan and core-fixes-4/5 are changing; they are described below as main has them, to be walked
 and re-checked after those land.
 
@@ -88,8 +91,9 @@ logistics (config/navigation.py:212-215).
 
 ## 11.3 What the story walks (HarvestReportStory.chapter_11, numbers by hand)
 
-The state chapters 0-10 leave (Tuesday 15.12): B-2026-001 in TT-01 (480 fish, book 55 g, held by the bath to about
-28.12), TT-02 (300 at 60 g, free) and TT-03 (200, held by the antibacterial to 20.12); TT-02's transport to TT-03,
+The state chapters 0-10 leave (Tuesday 15.12): B-2026-001 in TT-01 (480 fish, book 55 g, held by the bath until about
+28.12 (harvest from about 29.12)), TT-02 (300 at 60 g, free) and TT-03 (200, held by the antibacterial until 20.12
+(harvest from 21.12)); TT-02's transport to TT-03,
 planned for 10.12 under the salmon's 36 h rule, never recorded.
 
 - **The overdue transport**: its row says overdue and offers "Record transfer"; its fast ran to the planned day and
@@ -101,7 +105,8 @@ planned for 10.12 under the salmon's 36 h rule, never recorded.
   as Mattilsynet gives it."), " m123 " taken as **M123**.
 - **A planned harvest**: TT-01 fed its morning meal from the board at 08:00; then 100 fish planned for 17.12 at Test
   Slaughter AS, 5.5 kg. Its row: planned, the bath's withdrawal in force (harvest from 29.12), earliest suitable day
-  **29.12**.
+  **29.12**, decided by the withdrawal (the purge of the salmon's 48 hours from this morning's meal, counted to the start
+  of a harvest's day, is complete for a harvest on 18.12).
 - **The harvest**, recorded from the plan today (the dialog's day, 15.12, the count 100 and the facility filled in from
   the plan), weighed at 5.8 kg: asked first in one box, the withdrawal ("Not suitable for harvest — medicine
   withdrawal of B-2026-001: harvest from about 29.12.2026.") and the fast ("Fed on the day of the handling itself …");
@@ -126,8 +131,9 @@ planned for 10.12 under the salmon's 36 h rule, never recorded.
 | # | Severity | Gap | Where |
 |---|---|---|---|
 | 11-G1 | low-medium | **An overdue plan stays as it is until someone acts**: nothing says, beyond its row's status, that a transport planned five days ago never happened, and its fast is over once its day passed (the walk: on 15.12 TT-02 has a ration again). The walk found TT-02's plan of 10.12 overdue on 15.12 by reading the list. | farm/models/harvest.py:323-328 |
-| 11-G2 | low | **Recorded from an overdue plan, the dialog starts on the planned day**, not today: a transfer done late is dated in the past unless the person changes it, and dated back it rewrites the days between (feedings split, withdrawals reached). | farm/forms/stock.py:619-622 |
+| 11-G2 | **low-medium** (review 11-12a, M3; decided: the dialog starts on today, core-fixes-6) | **Recorded from an overdue plan, the dialog starts on the planned day, and a late harvest kept on it passes the fast check on feedings it cannot see.** The check runs on the form's day and counts from the latest feeding on or before it: a harvest planned for Monday that slips, its fish fed on Tuesday and Wednesday (the plan's fast is over, 11-G1), recorded on Thursday with the day the dialog offers, is booked as harvested fasted on Monday, and the book, the biomass and the reports all see Monday. The walk typed today over the 10.12 the transfer's dialog offered. | farm/forms/stock.py:619-622; farm/handling/check.py:241-256; farm/feeding/read.py:603-605 |
 | 11-G3 | low (the story stands in) | **Nothing asks about a harvest far under a harvest weight**: with no target set, 55 g salmon are harvested with no word; with one set, the production plan's target is not read by the harvest dialog. | farm/forms/stock.py:696-762; farm/models/harvest.py:195-198 |
+| 11-G4 | **high** (decided by the coordinator, 2026-12-12: core-fixes-6; review 11-12a, Q1) | **A harvest for human consumption goes ahead inside a medicine withdrawal on one tick.** The handling check warns ("Not suitable for harvest …") and the person goes on past it, stored and logged critical; nothing marks the fish not for food. Decided: a harvest for food inside a withdrawal is refused; only a destination that is not food (destruction or ensilage) may go ahead, its acknowledgement logged critical. The walk does exactly this today (100 fish of TT-01 to Test Slaughter AS), standing in for a destruction until the fix lands. | farm/handling/check.py:1-48, 585-603; farm/forms/stock.py:696-753 |
 
 ## Bugs (sure of)
 

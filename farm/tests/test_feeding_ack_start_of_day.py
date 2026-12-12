@@ -51,3 +51,13 @@ class StartOfDayTests(ProtocolTestCase):
         self.assertEqual(self.threshold(self.t2), 50)
         errors = self.refused(self.record, kilos='40', days_ago=0, unit=self.t2)
         self.assertIn('is 80.0 % of the 50.0 kg estimated in T-02 at the start of that day', errors['high_rate_ack'][0])
+
+    def test_a_weighing_entered_after_the_days_first_feeding_is_the_days_estimate(self):
+        """REVIEW-1 of core-fixes-4, L6: 30 kg fed in the morning (6 % of the 500 kg book: not asked), then the fish are
+        weighed that day at 55 g and entered: the next 30 kg makes 60 kg that day, 10.9 % of the 10,000 fish at the
+        weighing's 55 g (a weighing that day restarts the estimate), asked."""
+        self.record(kilos='30', days_ago=0)
+        stock_services.record_weighing(self.user, unit=self.t1, batch=self.batch, day=self.today, avg_weight_g=D(55))
+        self.assertEqual(self.threshold(self.t1), 550)
+        errors = self.refused(self.record, kilos='30', days_ago=0)
+        self.assertIn('is 10.9 % of the 550.0 kg estimated in T-01 at the start of that day', errors['high_rate_ack'][0])

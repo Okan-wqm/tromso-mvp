@@ -38,7 +38,8 @@ RETIRED = {('G-04', '<batch-6>: No temperature recorded here yet: record one.'):
            'the species’ optimum temperature (Setup › Reference data › Species).',
            # 7-G12 (core-fixes-5, H1 of its REVIEW-1): the biomass and density a card prints are the estimate's (below)
            ('T-02', '1,020 kg · 10.2 kg/m³'): '1,170 kg · 11.7 kg/m³',
-           ('T-02', 'Laks · 12,000 fish · 1,020 kg · 10.2 kg/m³'): 'Laks · 12,000 fish · 1,170 kg · 11.7 kg/m³'}
+           ('T-02', 'Laks · 12,000 fish · 1,020 kg · 10.2 kg/m³'): 'Laks · 12,000 fish · 1,170 kg · 11.7 kg/m³',
+           ('T-02', '10.2 kg/m³ ·'): '11.7 kg/m³ ·', ('T-02', '20 %'): '23 %'}         # its density · capacity line
 # Labelled figures a decision changed since the recording, each cited (a figure is changed only by an owner's decision or a
 # catalogued bug, never by a template): the recorded pairs are read as the decisions say them before they are compared.
 # - 7-G2 (core-fixes-4): the survival a card showed is the stay's; it is named so ("Survival here"), and the batch's since

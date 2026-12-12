@@ -107,7 +107,9 @@ The buttons a person cannot use are not shown, and the views refuse them too (fa
   in; sensors and samples together (farm/feeding/temperature.py:1-14).
 - **The newest fresh value wins.** With nothing fresh, the newest of all, **however old** (owner amendment A11), and
   the board says so: "Based on the temperature from 09.12.2026 08:00 (2 days old)" (farm/feeding/temperature.py:15-17,
-  53-65, 90-107).
+  53-65, 90-107). Past the platform owner's limit (48 hours: Platform settings) a temperature profile in force for the
+  fish gives the ration instead, said with why: "at 10.2 °C, temperature profile Test salmon water; the measured 11.0 °C
+  of 09.12.2026 08:00 is older than 48 h" (8-G10, core-fixes-5); without a profile the old value stays.
 - **Nothing ever recorded**: the temperature profile in force, else a stand-in, named (farm/feeding/temperature.py:18-21).
 - The board says the temperature and its source: "at 11.0 °C, measured", "…, temperature profile …", "…, species
   optimum" (farm/feeding/ration.py:297-312). A ration read at a measured temperature or a profile's caps growth; one at

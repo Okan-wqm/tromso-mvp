@@ -146,12 +146,16 @@ class WaterHealthStory(FeedingStory):
         t.assertEqual(f['operator_browser'].get(water).status_code, 403)
 
         # 9.7 Friday 11.12, 07:00 UTC: nothing measured since. The temperature is fresh for 24 hours, so TT-01's 11.0 °C
-        # is two days old; however old, it still gives the ration (owner amendment A11), and the board says so. Nothing
-        # was fed at TT-01 since, so the estimate and the ration are those of 9.3.
+        # is two days old; past the platform's 48 hours it no longer gives the ration while a temperature profile is in
+        # force for the fish (8-G10, core-fixes-5: owner amendment A11 narrowed), so TT-01's ration is its profile's again,
+        # 10.2 °C at its estimate of 9.3 (nothing was fed since), and the board says why; the Water column still shows
+        # the 11.0 °C measured, two days old.
         self.travel(datetime(2026, 12, 11, 7, 0, tzinfo=UTC))
         self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         _response, row, share = self.board(tank)
-        t.assertEqual((share.ration_kg, share.end.temperature_said), (D('0.3973395'), 'at 11.0 °C, measured'))
+        t.assertEqual((round(share.ration_kg, 7), share.end.temperature_said), (D('0.3763452'), (
+            'at 10.2 °C, temperature profile Test salmon water; the measured 11.0 °C of 09.12.2026 08:00 is older than '
+            '48 h')))
         t.assertFalse(row['temperature'].fresh)
         t.assertEqual(row['temperature'].warning, 'Based on the temperature from 09.12.2026 08:00 (2 days old)')
         # The oxygen is two days old too, past its 12 hours (and the worked-out %'s 24): every unit with fish is critical
@@ -201,11 +205,12 @@ class WaterHealthStory(FeedingStory):
         observed.refresh_from_db()
         t.assertEqual((observed.recommendations, observed.outcome), ('Test: count them', ''))
 
-        # 10.2 TT-01 is fed its next meal from the board at 08:00: 0.3973395 ÷ 4 = 0.099334875, 0.099 kg to the gram.
+        # 10.2 TT-01 is fed its next meal from the board at 08:00: its ration at the profile's 10.2 °C (9.7),
+        # 0.3763452 ÷ 4 = 0.0940863, 0.094 kg to the gram.
         _response, row, _share = self.board(tank)
         page = f['operator_browser'].get(row['record_url'])
         _saved(t, f['operator_browser'].post(row['record_url'], _sent(page, 'amount_kg')))
-        t.assertEqual(FeedingRecord.objects.filter(unit=tank, date=date(2026, 12, 11)).get().amount_kg, D('0.099'))
+        t.assertEqual(FeedingRecord.objects.filter(unit=tank, date=date(2026, 12, 11)).get().amount_kg, D('0.094'))
 
         # 10.3 A bath with the salmon's lice medicine (chapter 4: prescription only, 150 degree-days + 12.5 % = 169 for
         # salmon) in TT-01 today, answering the event. Refused first: as medicated feed ("given as bath"). Then the fast

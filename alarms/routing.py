@@ -63,22 +63,22 @@ class Router:
 
     @staticmethod
     def _sealed(ids):
-        """Which of the alarms `ids` lie on a sealed cell: those someone outside every team may not see (one query)."""
+        """Which of the alarms `ids` lie on a sealed cell: those someone outside every team may not see (one query, of
+        these alarms only: core.sealing.hidden_among, never the history; sealing-hotfix REVIEW-1 M-3)."""
         from .models import Alarm
         if not ids:
             return set()
         with sealing.as_viewer(AnonymousUser()):
-            open_to_all = set(Alarm.objects.filter(pk__in=list(ids)).values_list('pk', flat=True))
-        return set(ids) - open_to_all
+            return sealing.hidden_among(Alarm, ids)
 
     def sees(self, person, alarm):
         """Whether `person` may see `alarm` (asked only for an alarm on a sealed cell): which of the router's sealed
-        alarms they may see is read once per person (one Reach, one statement; landing review 2, N6), never once per
-        person and alarm."""
+        alarms they may see is read once per person (one Reach, one statement of those alarms only; landing review 2,
+        N6), never once per person and alarm."""
         from .models import Alarm
         if person.pk not in self._sees:
             with sealing.as_viewer(person):
-                self._sees[person.pk] = set(Alarm.objects.filter(pk__in=list(self.sealed)).values_list('pk', flat=True))
+                self._sees[person.pk] = self.sealed - sealing.hidden_among(Alarm, self.sealed)
         return alarm.pk in self._sees[person.pk]
 
     def on_shift(self):

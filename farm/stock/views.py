@@ -86,13 +86,16 @@ def _site_key(unit):
     return str(site.pk) if site else NO_SITE
 
 
-def _matches(unit, stock, params):
+def _matches(unit, stock, params, sealed=False):
+    """Whether a unit passes the filters. A unit whose fish data the person may not read (`sealed`, read.withheld) is
+    never "empty": it is kept with the stocked ones (sealing-hotfix REVIEW-1 M-2)."""
     site, kind, occupancy, status, query = (params[key] for key in ('site', 'kind', 'occupancy', 'status', 'q'))
     if site and _site_key(unit) != site:
         return False
     if kind and unit.kind != kind:
         return False
-    if occupancy == STOCKED and stock is None or occupancy == EMPTY and stock is not None:
+    occupied = stock is not None or sealed
+    if occupancy == STOCKED and not occupied or occupancy == EMPTY and occupied:
         return False
     if status and unit.status != status:
         return False
@@ -129,8 +132,9 @@ def production_units(request):
     units.sort(key=lambda unit: (unit.production_department.site.name if unit.production_department.site else '',
                                  unit.production_department.name, unit.code))
     stock = read.stock_of(units)
+    sealed = read.withheld(units)
     params = _clean(_params(request), units)
-    shown = [unit for unit in units if _matches(unit, stock.get(unit.pk), params)]
+    shown = [unit for unit in units if _matches(unit, stock.get(unit.pk), params, unit.pk in sealed)]
 
     sites = {}
     for unit in units:
@@ -151,8 +155,8 @@ def production_units(request):
         units=units, stocked=len(stock),
         rows=[{'unit': unit, 'stock': stock.get(unit.pk), 'feeding': feeding.get(unit.pk),
                'water': water.get(unit.pk), 'withdrawal': withdrawals.get(unit.pk), 'placements': chips.get(unit.pk, ()),
-               'selected': unit is drawer_unit,
-               'href': page_url(params, unit=str(unit.pk)), 'takes_fish': takes_fish(unit)}
+               'selected': unit is drawer_unit, 'sealed': unit.pk in sealed,
+               'href': page_url(params, unit=str(unit.pk)), 'takes_fish': takes_fish(unit) and unit.pk not in sealed}
               for unit in shown],
         biomass=biomass,
         count_line=ngettext('%(count)d unit', '%(count)d units', len(shown)) % {'count': len(shown)},
@@ -174,7 +178,7 @@ def production_units(request):
     )
     if drawer_unit is not None:
         context.update(_drawer(request, drawer_unit, stock.get(drawer_unit.pk), feeding.get(drawer_unit.pk),
-                               params))
+                               params, sealed=drawer_unit.pk in sealed))
     if is_next(request):
         # the new look: the table on the shared list page, the drawer as the server draws it (farm/stock/units_next.py)
         from .units_next import units_props
@@ -191,11 +195,20 @@ def _with_query(query):
     return f'?{query}' if query else ''
 
 
-def _drawer(request, unit, stock, feeding, params):
+def _without_voids(part, sealed):
+    """The feeding part of a drawer, its records offered for no void when the unit's fish data is withheld from the
+    person (the feeding service refuses them its writes)."""
+    if sealed:
+        for item in part.get('feedings', ()):
+            item['void_url'] = ''
+    return part
+
+
+def _drawer(request, unit, stock, feeding, params, sealed=False):
     """The drawer of one unit: its fish, its feeding, the handling check of a harvest today, its health, the
     operations that make sense for it (feeding first, the daily one), its recent history."""
     query = _with_query(_query(params, unit=str(unit.pk)))
-    can_record, can_void = request.user.has_perm(RECORD), request.user.has_perm(VOID)
+    can_record, can_void = request.user.has_perm(RECORD), request.user.has_perm(VOID) and not sealed
     operations = list(StockOperation.all_objects.filter(movements__unit=unit).distinct()
                       .select_related('created_by', 'deleted_by', 'harvest_record__facility',
                                       'harvest_record__transport', 'escape_record', 'delivery_record', 'opening_balance')
@@ -220,11 +233,13 @@ def _drawer(request, unit, stock, feeding, params):
                             and not operation.is_deleted and (line.batch_id, operation.date) in corrections],
             'void_url': reverse('farm:stock_void', args=[operation.pk]) + query
             if can_void and not operation.is_deleted and operation.date >= earliest else ''})
-    open_to_fish = takes_fish(unit)
+    # A unit whose fish data the person may not read (`sealed`) offers no stock or feeding dialog and is never "ready
+    # to stock": the services refuse them its writes (sealing-hotfix REVIEW-1 M-2).
+    open_to_fish = takes_fish(unit) and not sealed
     actions = []
     # An empty unit whose fish left on a day that may still be dated offers the same dialogs, for a record of such a
     # day (S-04); the drawer says so.
-    left = read.left_within([unit], services.earliest).get(unit.pk, []) if stock is None else []
+    left = read.left_within([unit], services.earliest).get(unit.pk, []) if stock is None and not sealed else []
     if (stock is not None or left) and request.user.has_perm(feeding_views.RECORD):
         actions.append({'label': _('Record feeding'), 'url': reverse('farm:feeding_record', args=[unit.pk]) + query})
     if can_record and (stock is not None or left):
@@ -235,7 +250,7 @@ def _drawer(request, unit, stock, feeding, params):
     for index, action in enumerate(actions):
         action['primary'] = index == 0 and stock is not None
     return {
-        **feeding_views.drawer(request, unit, stock, feeding, query),
+        **_without_voids(feeding_views.drawer(request, unit, stock, feeding, query), sealed),
         **water_views.drawer(request, unit),
         **harvest_views.drawer(request, unit, stock),
         **health_views.drawer(request, unit, page_url(params, unit=str(unit.pk))),
@@ -248,7 +263,8 @@ def _drawer(request, unit, stock, feeding, params):
         if stock is not None else [],
         # Today's ration of each batch, at its estimated weight (farm/feeding/projection.py).
         'ration_rows': _ration_rows(stock, feeding),
-        'drawer': unit, 'drawer_stock': stock, 'history': history, 'actions': actions, 'left': left,
+        'drawer': unit, 'drawer_stock': stock, 'drawer_sealed': sealed, 'history': history, 'actions': actions,
+        'left': left,
         'window_days': correction_window_days(),
         'drawer_placements': placements.of([unit], request.user).get(unit.pk, ()),
         'drawer_days': stock.days(services.local_today(unit)) if stock else None,

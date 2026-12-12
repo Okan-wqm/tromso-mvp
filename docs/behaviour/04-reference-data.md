@@ -125,8 +125,8 @@ The menu: Reference data and Purchasing are groups of Production › Setup, fold
   ("Two rows have the same species and life stage."); the log's words. The bands of two stages of one species may
   overlap: nothing checks it.
 - **Status:** only active feeds are offered for a feeding, a feeding protocol and a delivery, and the feeding service
-  refuses another (farm/forms/feeding.py:76; farm/forms/feeding_protocol.py:163; inventory/forms.py:208;
-  farm/feeding/services.py:58).
+  refuses another (farm/forms/feeding.py:78; farm/forms/feeding_protocol.py:164; inventory/forms.py:208;
+  farm/feeding/services.py:62).
 - **An edit goes through the withdrawal guard** (a feed's type decides whether a medicated feeding holds the fish)
   (farm/resources/feed.py:66-71).
 - **Delete:** refused while a feeding record names it, while the store keeps an item of it (PROTECT:

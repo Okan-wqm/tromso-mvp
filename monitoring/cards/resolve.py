@@ -85,6 +85,16 @@ class Resolved:
         return measure if measure and not self.error and 0 < self.rows <= catalogue.FIT_ROWS else None
 
     @property
+    def builtin(self):
+        """A built-in template that flows (Simple, Detailed, Operator view): the new look draws it in the design's
+        reading order (render.flow_moves), where a farm's own template, and the designer's preview, keep the farm's
+        layout, which the farm designed (the coordinator's decision of 2026-12-06, REVIEW-1 M7). A template whose stored
+        layout the validator refuses is drawn as the built-in Detailed card whole, its order too: a template is used
+        whole or not at all, never half (`error`; the coordinator's decision of 2026-12-07, REVIEW-2 N4)."""
+        return self.error or self.template is None or getattr(self.template, 'pk', None) in (
+            builtin.SIMPLE, builtin.DETAILED, builtin.OPERATOR)
+
+    @property
     def fill(self):
         """A FULL-HEIGHT card: fitted, and higher than it is wide (the Big card). A wall gives it a whole row of the
         screen and turns pages rather than set more of them side by side (monitoring/cards/slots.py FILL)."""
@@ -163,6 +173,11 @@ def _resolved(template, why, templates, flipped=False, flip_to=None):
     layout, error = _layout(template)
     if not flipped:
         flip_to = templates.get(template.expanded_id)
+        if error:
+            # a template the validator refuses is used not at all: its card is the built-in Detailed, whose flip link is
+            # the built-in's own, never the refused template's (REVIEW-3 R3-L2; the coordinator's decision of 2026-12-07)
+            detailed = templates.get(builtin.DETAILED)
+            flip_to = templates.get(detailed.expanded_id) if detailed is not None else None
     return Resolved(template, layout, why, error, flipped, flip_to)
 
 

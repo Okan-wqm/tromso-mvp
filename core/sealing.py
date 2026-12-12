@@ -12,7 +12,8 @@ The rule is applied in one place, the managers: a model declared with a filterin
 which following a link to one record uses (`movement.unit`), is not narrowed: a visible row never points at a sealed
 record because a leaf is sealed by the same cell as its master (the tests prove it per link).
 
-Fail closed: a read of a sealed model with no viewer and no `system(...)` raises `NoViewer`. A request gets its viewer
+Fail closed: a read of a sealed model with no viewer and no `system(...)` raises `NoViewer`, and a person's Reach asked
+of a provider that reads none raises `NoReach`. A request gets its viewer
 from `SealingMiddleware`; management commands (but runserver) and the test runner read as the system (`enter_process_system`);
 a few named reads that must count everything (a legal figure, a fold, the delete plan, the booking check) run inside
 `system(reason)`, and a test names every such call site."""
@@ -44,6 +45,10 @@ KEYED = ('farm.Tank', 'farm.System', 'farm.Batch', 'farm.SamplingPoint', 'farm.E
 
 class NoViewer(RuntimeError):
     """A sealed model was read with nobody looking: no request's viewer, no `as_viewer`, no `system(...)`."""
+
+
+class NoReach(RuntimeError):
+    """A person's Reach (`reach`, `reach_key`) was asked of a provider that reads none: refused, never "nothing hidden"."""
 
 
 @dataclass(frozen=True)
@@ -334,8 +339,9 @@ SEES_ALL = Reach()
 
 
 def reach():
-    """The Reach of the person looking, once per request (`memo`); SEES_ALL for the system, which hides nothing. The
-    seal reads the same one (`_reach`), so the change token's read of it costs no statement of its own."""
+    """The Reach of the person looking, once per request (`memo`); SEES_ALL for the system, which hides nothing; for a
+    person, NoReach when the provider reads none (never "nothing hidden"). The seal reads the same one (`_reach`), so
+    the change token's read of it costs no statement of its own."""
     return _reach()
 
 
@@ -347,9 +353,35 @@ def _reach():
         current.who()
     elif who() is None:
         return SEES_ALL
-    if _provider is None or not hasattr(_provider, 'reach'):
+    if _provider is None:
         return SEES_ALL
+    if current.who().user_id is None:
+        return memo(('reach',), _reach_of_nobody)
+    if not hasattr(_provider, 'reach'):
+        # The seal's own reads compile their condition whole without one (`_reach_of_person`); a reader of the Reach
+        # (a cache key, the change token, the activity log's and the versions' rule) would take "nothing hidden" and
+        # show everything (REVIEW-6 F6-9).
+        raise NoReach('A person\'s Reach was asked of a provider that reads none.')
     return memo(('reach',), lambda: _provider.reach(current.user))
+
+
+def _reach_of_nobody():
+    """The Reach of a viewer with no id (an anonymous visitor; `as_viewer(AnonymousUser())`, as the alarm router reads
+    which alarms lie on a sealed cell): no grant and no Oversee, so per part the work hidden from them is the provider's
+    own statement of it (`hidden_work`) read with the id a bound NULL (`Viewing('user')`), which equals no grant. One
+    statement, as a person's Reach is; never the provider's Reach of a person, so the seal never takes an id-less
+    viewer's grants as matches whatever a provider would answer for one (REVIEW-6 F6-1: the provider's read every live
+    share as theirs)."""
+    seals = _registry.values()
+    parts = sorted(set(PARTS) | {seal.part for seal in seals} | {part for seal in seals for part in seal.log_parts})
+    flags = {f'_{index}': ExpressionWrapper(Q(pk__in=_provider.hidden_work(part)), output_field=models.BooleanField())
+             for index, part in enumerate(parts)}
+    hidden = {part: set() for part in parts}
+    for pk, *hides in unsealed(_provider.hidden_work(parts[0]).model).annotate(**flags).values_list('pk', *flags):
+        for part, hid in zip(parts, hides):
+            if hid:
+                hidden[part].add(str(pk))
+    return Reach(hidden={part: frozenset(ids) for part, ids in hidden.items() if ids})
 
 
 def reach_key():
@@ -961,24 +993,42 @@ class HiddenRows(models.Expression):
         return []
 
     def as_sql(self, compiler, connection):
-        if who() is None:
+        rows = _hidden_rows(self.seal, self.part)
+        if rows is None:
             return 'FALSE', []
-        seal = self.seal
-        fact = seal.cls == FACT and seal.work is None and _provider is not None
-        found = _reach_of_person()
-        if found is not None and (not any(found.hidden.values()) or (fact and found.oversee)):
-            return 'FALSE', []
-        token = _building.set(True)
-        try:
-            condition = hidden(seal, self.part)
-            if condition is None:
-                return 'FALSE', []
-            rows = unsealed(seal.model).filter(condition).order_by().values('pk')
-        finally:
-            _building.reset(token)
-        inner, inner_params = rows.query.get_compiler(connection=connection).as_sql()
+        inner, inner_params = rows.values('pk').query.get_compiler(connection=connection).as_sql()
         key, key_params = compiler.compile(self.key)
         return f'{key} IN ({inner})', [*key_params, *inner_params]
+
+
+def _hidden_rows(seal, part=None):
+    """The rows of `seal.model` hidden from whoever is looking (a queryset of the rows as stored, the seal's condition
+    built now), or None when the seal hides none of them from them: the system, a person from whom nothing is hidden, a
+    holder of Oversee for a farm fact. HiddenRows and `hidden_among` read it."""
+    if who() is None:
+        return None
+    fact = seal.cls == FACT and seal.work is None and _provider is not None
+    found = _reach_of_person()
+    if found is not None and (not any(found.hidden.values()) or (fact and found.oversee)):
+        return None
+    token = _building.set(True)
+    try:
+        condition = hidden(seal, part)
+        return None if condition is None else unsealed(seal.model).filter(condition).order_by()
+    finally:
+        _building.reset(token)
+
+
+def hidden_among(model, ids):
+    """The ids among `ids` of the rows of `model` hidden from whoever is looking, in one statement driven by those ids
+    (`pk IN ids AND the seal's condition`): what a question about given rows asks (the alarm router: which of a pass's
+    alarms lie on a sealed cell, which of those a person may see). A manager's read of them writes `NOT (pk IN (every
+    hidden row))`, whose subquery runs over the whole table: every alarm ever recorded, on every pass, wherever some work
+    was hidden (sealing-hotfix REVIEW-1 M-3)."""
+    ids = list(ids)
+    seal = seal_of(model)
+    rows = _hidden_rows(seal) if ids and seal is not None and seal.filters else None
+    return set() if rows is None else set(rows.filter(pk__in=ids).values_list('pk', flat=True))
 
 
 class SealedMixin:

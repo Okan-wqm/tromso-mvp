@@ -8,6 +8,7 @@ grid's --x, --y, --w, --h.
 `face(reading, now)` is THE one way a single water value is said on a card (the value and bar widgets): the figure at
 the parameter's precision, its status, where it came from and how old it is, in words, and "no data" rather than a dash.
 The age is said in bands (`age_text`), so the card's bytes change once per band, not at every poll."""
+from collections import Counter
 from dataclasses import dataclass, replace
 
 from django.utils import timezone
@@ -78,9 +79,11 @@ class WidgetView:
 
 
 # The widgets a card that flows draws with markup of its own in the new look (templates/monitoring/widgets/next/): the
-# feeding as the design's "Next meal" box. Every other widget keeps its classic markup there, restyled by
-# static/css/monitor-next.css. The ones it draws in the card's foot, as actions: the Deffeyes chart's button.
-NEXT_LOOK = frozenset({'feeding'})
+# feeding as the design's "Next meal" box, the water as the design's points (each its head with its state, a point with
+# no value saying so), the fish as the design's three figures and the density. Every other widget keeps its classic
+# markup there, restyled by static/css/monitor-next.css. The ones it draws in the card's foot, as actions: the Deffeyes
+# chart's button.
+NEXT_LOOK = frozenset({'feeding', 'water_table', 'fish'})
 FOOT = frozenset({'deffeyes'})
 
 
@@ -106,10 +109,18 @@ def _titled(spec, widget, rows, measure):
     return fitted_place(widget, rows, measure)[1] >= spec.fit_units[1] + TITLE_UNITS
 
 
+# What the card of a unit whose fish data is withheld from the person draws besides an empty unit's: its water's values,
+# never its fish, feeding, health or tasks, nor what is read against its fish's limits (the chart, the pH window, the
+# dosing) (farm.stock.read.withheld; sealing-hotfix REVIEW-1 M-2).
+SEALED_SOURCES = frozenset({'water', 'chips'})
+
+
 def build(card):
     """The card's widgets to draw, in reading order; on the card of a unit with no fish, only the ones that belong
-    there (the experiments' chips, the Deffeyes chart button)."""
-    return _views(card, lambda spec: card.stock is not None or spec.on_empty)
+    there (the experiments' chips, the Deffeyes chart button); on a unit whose fish data is withheld, its water too."""
+    sealed = getattr(card, 'sealed', False)
+    return _views(card, lambda spec: card.stock is not None or spec.on_empty
+                  or (sealed and set(spec.sources) <= SEALED_SOURCES))
 
 
 def _views(card, drawn):
@@ -147,7 +158,7 @@ def shown(card, next_look):
     with no fish, the widgets the catalogue draws there too (WidgetSpec.on_empty_next: the design's Big card of an empty
     unit, the chart's place saying there is no fish, what to dose, the other points and the stock), in reading order.
     The classic look's are `build`'s, unchanged."""
-    if not next_look or card.stock is not None or not card.template.fill:
+    if not next_look or card.stock is not None or getattr(card, 'sealed', False) or not card.template.fill:
         return card.widgets
     return _views(card, lambda spec: spec.on_empty or spec.on_empty_next)
 
@@ -167,6 +178,26 @@ class BigParts:
     values: tuple
     tables: tuple
     boxes: tuple
+
+
+def flow_moves(card):
+    """What a card that flows in the new look draws in the design's order rather than its template's (the design's
+    Simple and Detailed cards, "Suderra Console", Monitoring, the flowing cards; the owner's decision of 2026-12-04):
+    {'fish': its view} where the fish's further figures (the feed conversion, the survival, the losses, the batches,
+    the last weighing, the cleaner fish) stand under the "Next meal" box, as the design's, and {'health': its view}
+    where the treatments stand after the tasks, as the design's. Only on a built-in template (resolve.Resolved.builtin:
+    a farm's own keeps its layout, REVIEW-1 M7), and a part moves only where its widget and the one it moves to are
+    each on the card exactly once and the person may read both: else it stays in the template's place, and nothing is
+    said twice or lost (REVIEW-1 M6)."""
+    if not card.template.builtin:
+        return {}
+    counts = Counter(view.type for view in card.widgets)
+    views = {view.type: view for view in card.widgets if not view.hidden and not view.failed}
+    moves = {}
+    for part, under in (('fish', 'feeding'), ('health', 'tasks')):
+        if counts[part] == 1 and counts[under] == 1 and part in views and under in views:
+            moves[part] = views[part]
+    return moves
 
 
 def big_parts(card):
@@ -763,6 +794,9 @@ def chart(card):
     this water share, card.chart_extent). Drawn from the LATEST values received (owner decision 1): old inputs are
     said on the picture and under it, never silently. Phase 1: no dosing target is active."""
     made = card.chart
+    if card.stock is None and getattr(card, 'sealed', False):
+        # the chart is the water against the limits of the fish in it, whose data the person may not read (REVIEW-1 M-2)
+        return DrawnChart(refused=gettext('No chart: the fish data of this unit is not shared.'))
     if card.stock is None:
         # (the design's Big card of an empty unit, the new look's only: shown) the chart is the water against the limits
         # of the fish in it, and there are none: nothing is drawn, and the place says why, once

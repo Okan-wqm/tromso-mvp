@@ -118,6 +118,87 @@ def chart(card):
     return render.chart(card)
 
 
+@register.simple_tag
+def flow_moves(card):
+    """What a card that flows draws in the design's order (render.flow_moves)."""
+    return render.flow_moves(card)
+
+
+@register.simple_tag
+def meal_line(card):
+    """The one production batch line whose day's meals the "Next meal" box of a card that flows draws as the design's
+    pips (the new look): None where the unit has not exactly one production batch, or where that batch has no ration
+    (its line says why), fasts (a meal of nothing), or is cleaner fish: no pip is ringed for a meal that is not due."""
+    lines = [line for line in card.lines if not getattr(line['share'].end, 'cleaner_fish', False)]
+    if len(lines) != 1:
+        return None
+    line = lines[0]
+    if line['why'] or not line['share'].planned_meals or not line['share'].meal_kg:
+        return None
+    return line
+
+
+# What makes a sampling point's head worse than its water's own judgement of it, from the values the card shows: an old
+# value, one with no figure, one not measured (no recent data); a value of a parameter that takes a limit and has none
+# for these fish (no limit). A parameter that never takes a limit (NH₄-N, a worked-out figure shown for reading) never
+# counts (REVIEW-2 R2-M1).
+POINT_KEYS = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'stale': 'blind',
+              'not_measured': 'blind', 'no_limit': 'unjudged', 'ok': 'ok'}
+
+
+@register.simple_tag
+def meal_feeds(card):
+    """[the feed of the day's meals, as the meal board says it beside the next meal ("TF-3, 3 mm")] of a card's batch
+    lines that are fed by a table today (a ration: never a line that says why it has none), each once, in their order:
+    what the design's "Next meal" box names before the day's figures (REVIEW-3). It names the feed only: the meal's
+    figures, and a stand-in temperature's warning beside them, are the box's own."""
+    from farm.templatetags.feeding import feed_said
+    found = []
+    for line in card.lines:
+        basis = line['share'].end
+        band = getattr(basis, 'band', None)
+        if not line['why'] and getattr(basis, 'has_ration', False) and band is not None:
+            said = feed_said(band.feed)
+            if said not in found:
+                found.append(said)
+    return found
+
+
+@register.simple_tag
+def point_state(card, water, view):
+    """(key, word) of a sampling point's water, as the head of a point says it on the design's Detailed card (the new
+    look). ONE rule, the water's own (REVIEW-2 R2-H1): never better than the water's judgement of the point, the one
+    that makes the card's state, the point standing for a stocked unit judged as the card's water is
+    (read.water_rungs: its alerts, old ones too, the oxygen of a unit with fish with no fresh value, a value that
+    cannot be evaluated, a missing or old key value, a timestamp in the future, live sensors not read, a value with no
+    limit), any other point by its own status (farm.water.read.PointWater.status, `unevaluated` a warning). The values
+    the card shows of the point may only make it worse (POINT_KEYS). In the card's order: critical, warning, no recent
+    data, no limit, OK. None where the point has no value."""
+    from .. import read
+    from ..cards.catalogue import KEY_WATER
+    from farm.water.parameters import LIMITED
+    if not water.readings:
+        return None
+    if card.stock is not None and water is card.middle_water:
+        worst = read.water_rungs(water, card.now).key
+    else:
+        worst = POINT_KEYS.get(str(water.status), read.BLIND)
+        if water.unevaluated and read.RANK[read.WARNING] < read.RANK[worst]:
+            worst = read.WARNING
+    shown = list(water.readings.values()) if view.opts.get('parameters') == 'all' else [
+        water.readings.get(code) for code in KEY_WATER]
+    for reading in shown:
+        if reading is None or reading.value is None or not reading.fresh(card.now):
+            key = read.BLIND
+        elif reading.code in LIMITED and reading.uncovered:
+            key = read.UNJUDGED
+        else:
+            continue
+        if read.RANK[key] < read.RANK[worst]:
+            worst = key
+    return worst, dict(read.STATES)[worst]
+
+
 @register.filter
 def atom(value):
     """A figure's words kept on one line, its spaces no-break spaces ("1 d", "22.11 07:42", "0.5 kg/m³"): a line breaks

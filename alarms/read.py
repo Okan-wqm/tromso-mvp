@@ -297,12 +297,16 @@ def _snapshot(now):
     units = list(Tank.objects.select_related('production_department__site'))
     held = stock_read.stock_of(units) if units else {}
     stocked = [unit for unit in units if unit.pk in held]
-    water, failed = _unit_water(stocked, now) if stocked else ({}, [])
+    # A unit whose fish data the person may not read keeps its water's rung, as the monitoring wall keeps its card,
+    # without the fish's (sealing-hotfix REVIEW-1 M-2).
+    sealed = stock_read.withheld(units) if units else frozenset()
+    watched = [unit for unit in units if unit.pk in held or unit.pk in sealed]
+    water, failed = _unit_water(watched, now) if watched else ({}, [])
     feeding, unfed = _unit_feeding(stocked, held) if stocked else ({}, [])
     rungs = []
-    for unit in stocked:
+    for unit in watched:
         site = unit.production_department.site_id if unit.production_department_id else None
-        rungs.append((unit.pk, site, *_rung(unit, held[unit.pk], water, feeding, failed, unfed, now)))
+        rungs.append((unit.pk, site, *_rung(unit, held.get(unit.pk), water, feeding, failed, unfed, now)))
     return open_alarms(), rungs
 
 
@@ -322,7 +326,7 @@ def _rung(unit, own, water, feeding, failed, unfed, now):
         if unit.pk in unfed and not rungs.critical:
             return UNREADABLE, watered
         drift = monitoring_read.weigh(monitoring_read.lines_of(own, feeding.get(unit.pk), local_today(unit)))
-        state = monitoring_read.upper_state(rungs, own.over_capacity, drift)
+        state = monitoring_read.upper_state(rungs, own is not None and own.over_capacity, drift)
     except Exception:
         logger.exception('The state of unit %s could not be worked out.', unit)
         return UNREADABLE, False

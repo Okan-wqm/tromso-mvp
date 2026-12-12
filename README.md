@@ -6493,15 +6493,17 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   2026-11-04 decision that a wall must not sign itself out, bounded by the maximum; before, it renewed itself once a day
   for ever), then says it is signed out. **A wall keeps only the wall up** (REVIEW-1 M2): the session keeps two clocks,
   its last use (a wall's polls included: what keeps the wall signed in) and its last use that was not the wall's (a
-  page, a form sent), and any request that is not the wall's own is signed out when the second is 8 hours old. On a
-  shared PC the lead pressed Wall and walked away; whoever pressed Leave the wall hours later worked, recorded and voided
-  as the lead for up to 14 days; now Leave the wall after 8 hours with nobody's use asks for the sign-in, and a form
-  sent from that session is refused (`monitoring/tests/test_pages.py` WallTests). Sign a wall in with an account of its
+  page, a form sent), and any request that is not the wall's own (a read of a wall view: a form sent never is) is
+  signed out when the second is 8 hours old, except a timed poll of another part (a rail badge the wall's page hides,
+  polled while hidden; a desk page in another tab), which is answered as signed out and signs nobody out, so the wall
+  stays up. On a shared PC the lead pressed Wall and walked away; whoever pressed Leave the wall hours later worked,
+  recorded and voided as the lead for up to 14 days; now Leave the wall after 8 hours with nobody's use asks for the
+  sign-in, and a form sent from that session is refused (`monitoring/tests/test_pages.py` WallTests). Sign a wall in with an account of its
   own that may only read (the go-live checklist). **A session from before these rules is ended** (no sign-in time:
   everyone signs in once after the deploy; counting its 14 days from its next request let a session up to 14 days old
   live 28, REVIEW-1 L7). **A system check** (`core.E010`, `core/checks.py`) stops `runserver`, `migrate` and `check` on
   an idle time under 5 minutes or longer than the maximum, or a maximum past 90 days (an idle time of 0 ended every
-  session at once). **A form sent after its session ended is said not saved** (REVIEW-1 M6,
+  session at once). **A form sent after its session ended is said not saved** (Sign out excepted, which saves nothing entered; REVIEW-1 M6,
   `core.middleware.SignInRequiredMiddleware`, Django's `LoginRequiredMiddleware` with this added): nothing of it is
   saved, and the sign-in page and the page it leads back to (the same dialog, empty or prefilled, which looked like the
   one sent) say **"What you entered was NOT saved — enter it again."** (`unsaved=1` in both addresses): a meal not

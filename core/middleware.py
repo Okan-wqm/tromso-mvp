@@ -3,6 +3,7 @@ from urllib.parse import urlsplit, urlunsplit
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout
+from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.middleware import LoginRequiredMiddleware
 from django.core.exceptions import PermissionDenied
 from django.db import OperationalError
@@ -52,7 +53,7 @@ class SessionTimeMiddleware:
     a page left open idles out, except a view's whose polls are use (`polls_are_use`: a wall). A wall's requests keep the
     wall up and nothing else: any request that is not the wall's own is signed out when the session's last use that was
     not the wall's is SESSION_IDLE_MINUTES old (REVIEW-1 M2: the lead pressed Wall on a shared PC and walked away; whoever
-    pressed Leave the wall worked as the lead). The renewal is a session write at most every `renew_seconds()` (a changed
+    pressed Leave the wall worked as the lead), a timed poll of another part answered as signed out without ending it. The renewal is a session write at most every `renew_seconds()` (a changed
     session is saved with a new expiry), never one per request (SESSION_SAVE_EVERY_REQUEST stays off). A session from
     before these rules (no sign-in time) is ended: everyone signs in once after the deploy (REVIEW-1 L7; a fresh 14 days
     from its next request let one live 28). After AuthenticationMiddleware, before anything reads the person
@@ -75,6 +76,12 @@ class SessionTimeMiddleware:
             return
         wall = self.polls_are_use(request)
         if not wall and now - session.get(WORKED, started) > settings.SESSION_IDLE_MINUTES * 60:
+            if request.headers.get(POLL):
+                # A timed poll of another part (a rail badge the wall's page hides, polled while hidden; a desk page in
+                # another tab) is answered as signed out, the session kept: the wall beside it stays up, and the poll
+                # does nothing as the person. Any other request ends the session.
+                request.user = AnonymousUser()
+                return
             logout(request)
             return
         if request.headers.get(POLL) and not wall:
@@ -87,6 +94,10 @@ class SessionTimeMiddleware:
 
     @staticmethod
     def polls_are_use(request):
+        """Whether the request is a wall's own: a view marked `polls_are_use` whose predicate holds, read only (a form
+        sent never counts as the wall's)."""
+        if request.method not in ('GET', 'HEAD'):
+            return False
         try:
             view = resolve(request.path_info).func
         except Resolver404:
@@ -111,9 +122,12 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
     again" (UNSAVED in both addresses; templates/registration/login.html, app_base.html), as the page they come back to
     looks like the one they sent, empty or prefilled."""
 
+    # Forms that save nothing the person entered: Sign out.
+    SAVES_NOTHING = frozenset({'logout'})
+
     def handle_no_permission(self, request, view_func):
         response = super().handle_no_permission(request, view_func)
-        if request.method in ('GET', 'HEAD', 'OPTIONS'):
+        if request.method in ('GET', 'HEAD', 'OPTIONS') or self.saves_nothing(request):
             return response
         field = self.get_redirect_field_name(view_func)
         parts = urlsplit(response['Location'])
@@ -123,6 +137,12 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
         query[UNSAVED] = '1'
         response['Location'] = urlunsplit(parts._replace(query=query.urlencode(safe='/')))
         return response
+
+    def saves_nothing(self, request):
+        try:
+            return resolve(request.path_info).url_name in self.SAVES_NOTHING
+        except Resolver404:
+            return False
 
 
 class WorkspaceMiddleware:

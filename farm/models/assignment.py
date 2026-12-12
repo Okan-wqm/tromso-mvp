@@ -204,12 +204,13 @@ class TargetedAssignment(AuditedModel):
         return [first + timedelta(days=offset) for offset in range((last - first).days + 1)]
 
     def _asked_days(self, stored, changed):
-        """The days a unit row is asked the fish of: every day it covers when it is new or its table or unit changed;
-        else those its first or last day moved it onto (REVIEW-1 L10: a row that has not started may start earlier, and
-        an earlier first day can cover fish of another species); none when it covers no day it did not (ended sooner,
-        started later: a started row that outlived its fish can still be ended)."""
+        """The days a unit row is asked the fish of: every day it covers when it is new, or its table, unit or first day
+        changed (REVIEW-1 L10: a row that has not started may start earlier, over fish of another species; one that starts
+        later is compared with today's fish, which may have changed since it was made); else, its last day alone moved,
+        those days it moved it onto: none for a row ended sooner (a started row that outlived its fish can still be
+        ended)."""
         days = self._covered_days(self.valid_from, self.valid_until)
-        if changed or stored.unit_id != self.unit_id:
+        if changed or stored.unit_id != self.unit_id or stored.valid_from != self.valid_from:
             return days
         before = set(self._covered_days(stored.valid_from, stored.valid_until))
         return [day for day in days if day not in before]

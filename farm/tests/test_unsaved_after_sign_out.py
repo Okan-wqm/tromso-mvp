@@ -58,3 +58,10 @@ class UnsavedAfterSignOutTests(FeedingTestCase):
             self.assertEqual(urlsplit(asked['Location']).path, reverse('login'))
             self.assertNotIn('unsaved', asked['Location'])
             self.assertNotContains(self.client.get(asked['Location']), NOT_SAVED)
+
+    def test_signing_out_after_the_session_ended_says_nothing_of_the_kind(self):
+        """Sign out sends a form too: nothing of what the person entered is lost there."""
+        with self.later(8 * 60 + 1):
+            out = self.client.post(reverse('logout'))
+            self.assertNotIn('unsaved', out['Location'])
+            self.assertNotContains(self.client.get(out['Location']), NOT_SAVED)

@@ -106,6 +106,18 @@ class UnitRowSpeciesTests(ProtocolTestCase):
         row.valid_from = self.today + timedelta(days=4)               # later: nothing gained
         row.full_clean()
 
+    def test_a_row_that_has_not_started_is_asked_todays_fish_when_its_first_day_moves(self):
+        """A row that starts later is compared with the fish there today: made while T-01 held salmon, its first day
+        moved once trout had come is asked again, though it covers the same day, today's, as it did."""
+        row = ProtocolAssignment.objects.create(protocol=self.salmon_plan, unit=self.t1,
+                                                valid_from=self.today + timedelta(days=3))
+        self.trout_after_salmon()
+        row.valid_from = self.today + timedelta(days=1)
+        with self.assertRaises(ValidationError) as caught:
+            row.full_clean()
+        self.assertEqual(caught.exception.message_dict['unit'],
+                         [holds('T-01', 'Rainbow trout (RBT)', self.today, of='Atlantic salmon (SAL)')])
+
 
 class TemperatureProfileRowTests(ProtocolTestCase):
     def test_a_profile_row_is_compared_the_same_way(self):

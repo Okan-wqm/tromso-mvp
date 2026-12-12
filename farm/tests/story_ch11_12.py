@@ -123,3 +123,68 @@ class HarvestReportStory(WaterHealthStory):
             t.assertEqual(operator.get(reverse(name)).status_code, 403)
 
         f.update(slaughter=slaughter, harvest_plan=harvest_plan, harvest=operation)
+
+    # =====================================================================================================================
+    # Chapter 12a: the regulatory reports that read the book: what is due, a site set up, the planned-slaughter notice,
+    # a listed disease
+    # =====================================================================================================================
+    def chapter_12(self):
+        t, f = self.test, self.facts
+        admin, north, tank, slaughter = f['admin'], f['north'], f['tank'], f['slaughter']
+        from farm.models import HealthEvent
+        from farm.tests.test_health import event_data
+        from reports.models import Report
+
+        # Still Tuesday 15.12, after chapter 11.
+        reports = reverse('reports:report_list')
+
+        # 12a.1 Nothing is set up for reports yet: every site that holds fish is listed as "not set up for reports" (no
+        # reports-from date, no production form), never hidden. North holds salmon, the sea site its lumpfish.
+        listed = admin.get(reports).context
+        t.assertEqual({entry.site for entry in listed['not_set_up']}, {north, f['sea_site']})
+
+        # 12a.2 North set up: food fish (matfisk), reports from 1 November. On land, food fish owe the yearly stock (the
+        # year 2026 is not over yet, so nothing is due for it); a land site owes no sea-lice report, so chapter 10's lice
+        # week at North reaches no report. The planned harvest of chapter 11 now owes Test Slaughter AS's planned-
+        # slaughter notice for week 51 (14-20.12): due by the earlier of Thursday of the week before (10.12) and the day
+        # its fish start fasting (the 48 hours before 17.12: 15.12), but never before the day the plan was agreed (today,
+        # 15.12): 15.12, not overdue yet.
+        edit = reverse('farm:site_edit', args=[north.pk])
+        _saved(t, admin.post(edit, {**form_on(admin.get(edit), 'name'), 'production_form': 'matfisk',
+                                    'reports_from': '2026-11-01'}))
+        listed = admin.get(reports).context
+        t.assertNotIn(north, {entry.site for entry in listed['not_set_up']})
+        t.assertFalse([row for row in listed['due'] if row.kind == 'sea_lice'])
+        (owed,) = [row for row in listed['due'] if row.kind == 'slaughter_planned']
+        t.assertEqual((owed.place, owed.period.key, owed.deadline, owed.overdue),
+                      (slaughter, '2026-W51', date(2026, 12, 15), False))
+
+        # 12a.3 The notice started from its due row: a draft, computed from the harvest plan whenever it is shown. The
+        # harvest recorded from the plan stays the plan's: 5.5 kg planned for Thursday at North, salmon, reported as a
+        # whole number, 6 kg (half up). It cannot be filed yet: the facility has no company that files for it.
+        start = f"{reverse('reports:report_create')}?{'&'.join(f'{key}={value}' for key, value in owed.start_query.items())}"
+        _saved(t, admin.post(start, form_on(admin.get(start), 'contact_name')))
+        notice = Report.objects.get(kind='slaughter_planned')
+        shown = admin.get(reverse('reports:report_detail', args=[notice.pk])).context
+        locality = shown['content']['localities'][str(north.pk)]
+        t.assertEqual((shown['content']['facility']['approval_number'], locality['species']['SAL']['thursday']),
+                      ('M123', 6))
+        t.assertTrue(any('has no company that files for it' in problem for problem in shown['problems']),
+                     shown['problems'])
+
+        # 12a.4 A listed disease: pancreas disease suspected in TT-01 today. It is notified to Mattilsynet at once, on
+        # suspicion: a disease notice is due for it, and the health events list says "Notify Mattilsynet".
+        create = reverse('farm:healthevent_create')
+        _saved(t, admin.post(create, {**form_on(admin.get(create), 'date'), **event_data(
+            north, units=[str(tank.pk)], date='2026-12-15', kind='vet_visit', diagnosis='pd', confirmation='suspected',
+            findings='Test: pale gills')}))
+        suspected = HealthEvent.objects.get(diagnosis='pd')
+        listed = admin.get(reports).context
+        t.assertEqual([(row.kind, row.event) for row in listed['due'] if row.kind == 'disease'],
+                      [('disease', suspected)])
+        t.assertContains(admin.get(reverse('farm:healthevent_list')), 'Notify Mattilsynet')
+
+        # 12a.5 Rights: the operator's role does not reach the reports.
+        t.assertEqual(f['operator_browser'].get(reports).status_code, 403)
+
+        f.update(slaughter_notice=notice, suspected=suspected)

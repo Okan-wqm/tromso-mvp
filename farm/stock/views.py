@@ -31,6 +31,7 @@ from core.crud import DRAFT, done, render_page
 from core.platform import correction_window_days
 
 from ..feeding import read as feeding_read, views as feeding_views
+from ..feeding.projection import blind_said, outside_said
 from ..health import read as health_read, views as health_views
 from ..forms.stock import (
     BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
@@ -521,7 +522,7 @@ def record_operation(request, pk, kind):
         # A weighing's batch, date or weight changed: the dialog again with the estimate for them, nothing saved.
         form = form_class(initial=request.POST.dict(), unit=unit, present=present)
         return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': None,
-                                                                  'estimate': _estimate(unit, form)})
+                                                                  'estimate': _estimate(unit, form, request.user)})
     if request.method == 'POST':
         form = form_class(request.POST, unit=unit, present=present, events=_events(request, unit),
                           **form_kwargs)
@@ -539,7 +540,8 @@ def record_operation(request, pk, kind):
                 messages.success(request, _recorded(operation))
                 return done(request, _back(request, unit))
         return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
-                                                               'estimate': _estimate(unit, form)}, refused=True)
+                                                               'estimate': _estimate(unit, form, request.user)},
+                            refused=True)
     form = form_class(unit=unit, present=present, events=_events(request, unit), **form_kwargs)
     if request.GET.get('batch') in form.present:
         form.initial['batch'] = request.GET['batch']
@@ -547,7 +549,7 @@ def record_operation(request, pk, kind):
     initial = [{'unit': plan.destination_unit_id, 'count': plan.planned_count}] if planned_leg else []
     rows = form_class.rows(initial=initial, **row_kwargs) if form_class.rows else None
     return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
-                                                              'estimate': _estimate(unit, form)})
+                                                              'estimate': _estimate(unit, form, request.user)})
 
 
 def _value(form, name):
@@ -558,10 +560,12 @@ def _value(form, name):
         return None
 
 
-def _estimate(unit, form):
+def _estimate(unit, form, user):
     """The weighing dialog's line: the batch's estimated average on the day chosen, before the weighing (the walk's
-    projection, farm/feeding/projection.py), and how the weight entered compares with it. None for another
-    operation, or when the batch and day give none."""
+    projection, farm/feeding/projection.py), and how the weight entered compares with it; what is incomplete or partly
+    at the table's nearest temperature, its feeding days counted only for `user` with the feeding right (REVIEW-2 M2:
+    farm.feeding.read.counts_shown, the one rule of every estimate's sentence). None for another operation, or when the
+    batch and day give none."""
     if not form.refresh_on:
         return None
     day, batch_id = _value(form, 'date'), str(form['batch'].value() or '')
@@ -574,8 +578,12 @@ def _estimate(unit, form):
         return None
     average, count, kilos = (_value(form, name) for name in ('avg_weight_g', 'sample_count', 'sample_weight_kg'))
     entered = average if average is not None else kilos * 1000 / count if count and kilos else None
-    return {'day': day, 'estimated_g': share.start_g, 'since': share.measured_on, 'blind_days': share.blind_days,
-            'outside_said': share.estimate_outside_said,       # 8-G1, as every page that shows it (REVIEW-1 of cf-4, L3)
+    [counted] = (feeding_read.counts_shown(user, share.counted_feedings) if share.blind_days or share.outside_days
+                 else [True])
+    return {'day': day, 'estimated_g': share.start_g, 'since': share.measured_on,
+            'blind_said': blind_said(share.blind_days, counted),
+            # 8-G1, as every page that shows it (REVIEW-1 of core-fixes-4, L3)
+            'outside_said': outside_said(share.outside_days, counted),
             'days': (day - share.measured_on).days if share.measured_on else None, 'entered_g': entered,
             'difference_g': entered - share.start_g if entered is not None else None,
             'difference_pct': 100 * (entered - share.start_g) / share.start_g if entered is not None else None}

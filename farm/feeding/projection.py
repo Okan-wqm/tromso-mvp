@@ -72,7 +72,9 @@ class Track:
     the feed with an expected FCR and Σ feed ÷ FCR (their ratio is the interval's expected FCR), the feeding days
     without one and the feeding days fed outside the table (8-G1). `capped`: the same estimate with no growth above the
     day's ration at any temperature, a stand-in's included, which a threshold and the stock's figures read (REVIEW-06-08
-    M5 and M2; None at the start: the measured grams)."""
+    M5 and M2; None at the start: the measured grams). `feedings`: the ids of the feedings on the days it counts (blind,
+    outside the table, capped), whether the person reading its counts may read every one of them (REVIEW-2 M1:
+    farm.feeding.read.counts_shown)."""
     grams: Decimal = ZERO
     measured_on: date = None
     feed_kg: Decimal = ZERO
@@ -81,6 +83,7 @@ class Track:
     outside_days: set = field(default_factory=set)
     capped: Decimal = None
     capped_days: set = field(default_factory=set)     # the days `capped` credited less than the pages' estimate
+    feedings: set = field(default_factory=set)        # the feedings on the days counted
 
     def __post_init__(self):
         if self.capped is None:
@@ -93,7 +96,8 @@ class Track:
     def part(self, grams, share, capped=None):
         """The track of some of its fish, `share` of them, weighing `grams` (`capped` in the threshold's estimate)."""
         return Track(grams, self.measured_on, self.feed_kg * share, self.feed_per_fcr * share, set(self.blind_days),
-                     set(self.outside_days), grams if capped is None else capped, set(self.capped_days))
+                     set(self.outside_days), grams if capped is None else capped, set(self.capped_days),
+                     set(self.feedings))
 
     def merge(self, other):
         """Fish of another track join this one; the older measured point is the estimate's age."""
@@ -106,6 +110,7 @@ class Track:
         self.blind_days |= other.blind_days
         self.outside_days |= other.outside_days
         self.capped_days |= other.capped_days
+        self.feedings |= other.feedings
 
 
 @dataclass
@@ -240,6 +245,9 @@ class ShareDay:
     outside_at: Decimal = None    # ... that column's temperature
     outside_days: int = 0         # the feeding days fed outside the table since the measured point (8-G1)
     outside_feedings: list = field(default_factory=list)   # the ids of its feedings fed outside the table (8-G1)
+    # The ids of the feedings on the days its estimate counts since its measured point (`blind_days`, `outside_days`,
+    # `capped_days`), on a day asked only: whose counts a person may read (REVIEW-2 M1, farm.feeding.read.counts_shown).
+    counted_feedings: frozenset = frozenset()
 
     @property
     def biomass_kg(self):
@@ -380,6 +388,17 @@ def outside_said(days, counted=True):
                     'temperature, no more', days) % {'days': days}
 
 
+def blind_said(days, counted=True):
+    """Feeding days without an expected FCR since a measured point, in words ('' when none): the estimate is incomplete,
+    with their count, or without it for a person who may not read it (`counted` False)."""
+    if not days:
+        return ''
+    if not counted:
+        return _('Estimate incomplete: feeding days without an expected FCR')
+    return ngettext('Estimate incomplete: %(days)s feeding day without an expected FCR',
+                    'Estimate incomplete: %(days)s feeding days without an expected FCR', days) % {'days': days}
+
+
 def capped_said(days, counted=True):
     """The days the estimate density reads credited less than the pages' (at a stand-in temperature), in words ('' when
     none): with their count, or without it for a person who may not read the feed."""
@@ -490,6 +509,7 @@ def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None, 
         if grown.fcr is None:
             if not grown.cleaner_fish:      # cleaner fish without a table of their own are not modelled: no gap
                 track.blind_days.add(day)
+                track.feedings.add(feeding.id)
             continue
         given = feeding.meals or 1
         # Q4: never growth above the ration where it caps it (a measured or a profile's temperature), and outside the
@@ -500,6 +520,7 @@ def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None, 
             result.outside_at = grown.nearest.temperature_c
             result.outside_feedings.append(feeding.id)
             track.outside_days.add(day)
+            track.feedings.add(feeding.id)
         # the threshold's estimate, read at its own weight, never above the day's ration at any temperature
         held = grown if track.capped == track.grams else (grown_of or basis_of)(track.capped / fish)
         if held.fcr is not None:
@@ -507,6 +528,7 @@ def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None, 
             track.capped += growth.step(held_credit * 1000, held.fcr, held.uneaten_pct).growth
             if held_credit < credit and grown.at_stand_in:
                 track.capped_days.add(day)      # feed above the ration at a stand-in: the pages count it, density not
+                track.feedings.add(feeding.id)
         if basis.has_ration:              # the board's meals and portions: the day as asked, a fast's share included
             ration, meals = basis.ration_kg(track.grams / 1000), basis.meals
             taken = min(feeding.meals or 1, max(0, meals - result.meals))
@@ -628,6 +650,8 @@ class Projector:
             share_day.batch_id = batch_id
             share_day.as_stocked = share.as_stocked
             share_day.start_fish = (fed_fish or {}).get(batch_id, 0)
+            if asked:
+                share_day.counted_feedings = frozenset(self.tracks[(unit_id, batch_id)].feedings)
             self.outside.update(share_day.outside_feedings)
             found.append(share_day)
         if asked:

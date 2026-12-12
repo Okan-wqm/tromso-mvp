@@ -124,7 +124,7 @@ def _high_rate(user, unit, day, target, book, ack):
         'kilos': amount(day_kg), 'rate': number(rate, 1), 'anchor': threshold.anchor, 'biomass': number(biomass_kg, 1),
         'unit': unit.code, 'date': shown_date(day), 'limit': settings.FEEDING_ACK_PERCENT}
     # the estimate's days fed outside the table, as every page that shows it says them (REVIEW-1 of core-fixes-4, L3)
-    outside = threshold.outside_said
+    outside = threshold.outside_said_to(user)
     raise ValidationError({'high_rate_ack': f'{asked} {outside}.' if outside else asked})
 
 

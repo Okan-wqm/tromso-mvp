@@ -30,7 +30,8 @@ from .test_stock import STOCK_KEEPER, make_unit
 
 D = Decimal
 FIELDS = ('batch_id', 'fish', 'grams', 'end_g', 'capped_start_g', 'capped_end_g', 'measured_on', 'blind_days',
-          'outside_days', 'capped_days', 'start_fish', 'fed_since_kg', 'fed_kg', 'ration_kg', 'left_kg', 'next_meal_kg')
+          'outside_days', 'capped_days', 'start_fish', 'fed_since_kg', 'fed_kg', 'ration_kg', 'left_kg', 'next_meal_kg',
+          'counted_feedings')
 
 
 def figures_of(unit_day):

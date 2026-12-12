@@ -270,10 +270,10 @@ def meal_board(request):
     if stocked:
         projection = read.project([unit.pk for unit in stocked], [(unit.pk, today[unit.pk]) for unit in stocked])
         # the size chip at the one estimate every threshold reads, computed as the system (REVIEW-1 of core-fixes-4, M4
-        # and L11): the board's own walk when the person reads every row the system does
+        # and L11): the board's own walk when the person reads every row the system does (no part of the board prints
+        # the estimate's sentence, so no person is named for its counts)
         read.with_estimates({unit.pk: stock[unit.pk] for unit in stocked},
-                            {unit.pk: projection.days.get((unit.pk, today[unit.pk])) for unit in stocked},
-                            user=request.user)
+                            {unit.pk: projection.days.get((unit.pk, today[unit.pk])) for unit in stocked})
     can_record, can_sample, here = (request.user.has_perm(RECORD), request.user.has_perm('farm.add_watermeasurement'),
                                     request.get_full_path())
     rows = []

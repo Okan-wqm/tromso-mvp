@@ -281,7 +281,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 # batch is sealed with its lines), so a batch stocked into a sealed tank never moves an outsider's token.
                 with audit.source_language():
                     audit.record_create(user, batch, audit.snapshot(batch, BATCH_FIELDS))
-            over, mixed = _check_timeline(operation, batches, units, entries)
+            over, mixed = _check_timeline(user, operation, batches, units, entries)
             asked = {name: messages for name, messages, ticked in (('over_capacity_ack', over, ack),
                                                                    ('size_mix_ack', mixed, size_mix_ack))
                      if messages and not ticked}
@@ -484,22 +484,23 @@ def _check_event(event, day, units):
             'date': shown_date(event.date)}})
 
 
-def _check_timeline(operation, batches, units, entries):
+def _check_timeline(user, operation, batches, units, entries):
     """Folds every batch of the operation and every batch ever in its units (step 4); returns (the capacity
-    messages, the size messages) of step 5, each empty when none is asked. Only an operation that brings fish in is
-    asked, read from its own lines (a line that adds fish, `entering`'s rule; REVIEW-1 of core-fixes-4, L9), never from a
-    list of the kinds that may: the others leave less (a weighing that shows a mix is warned about on the pages)."""
+    messages, the size messages) of step 5 as said to `user`, each empty when none is asked. Only an operation that
+    brings fish in is asked, read from its own lines (a line that adds fish, `entering`'s rule; REVIEW-1 of core-fixes-4,
+    L9), never from a list of the kinds that may: the others leave less (a weighing that shows a mix is warned about on
+    the pages)."""
     if not any(entry.count_delta > 0 for entry in entries):
-        _validate(set(batches), set(units), operation.date, operation.pk)
+        _validate(user, set(batches), set(units), operation.date, operation.pk)
         return [], []
-    return _validate(set(batches), set(units), operation.date, operation.pk, asked=True)
+    return _validate(user, set(batches), set(units), operation.date, operation.pk, asked=True)
 
 
-def _validate(batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None, asked=False):
+def _validate(user, batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None, asked=False):
     """Folds the batches and every batch ever in the units, with the live feedings of the units dated
     `day` or later: only the counts of these units change, and only from that day. With `asked`, returns step 5's
-    (capacity messages, size messages) of the new operation (`new_op_id`) or of the void of `removed_op_id`; else
-    ([], [])."""
+    (capacity messages, size messages) of the new operation (`new_op_id`) or of the void of `removed_op_id`, as said to
+    `user`, the person writing (their counts of feeding days: farm.feeding.read.counts_shown); else ([], [])."""
     batch_ids = batch_ids | read.batches_ever_in(unit_ids)
     lines = read.ledger(batch_ids)
     species = dict(Batch.all_objects.filter(pk__in=batch_ids).values_list('pk', 'species_id'))
@@ -543,7 +544,7 @@ def _validate(batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None, aske
     else:
         baseline = [line for line in lines if line.op.id != new_op_id]
         change = entering([line for line in lines if line.op.id == new_op_id])
-    return _questions(lines, baseline, set(unit_ids), day, cleaner, change)
+    return _questions(user, lines, baseline, set(unit_ids), day, cleaner, change)
 
 
 START = 0                    # a timeline's state at the start of the day checked from, before its first operation
@@ -613,16 +614,18 @@ def _state_at(states, key):
     return states[bisect_right(keys, key) - 1]
 
 
-def _questions(lines, baseline, unit_ids, day, cleaner, change):
-    """Step 5: (capacity messages, size messages). The timeline with the change (`lines`) is folded against the one
-    without it (`baseline`), from `day` on, for the units of the change. At the change's own moment, a unit it brings
-    fish into (`change`, an Entering: a new operation's arrivals, or the fish a void brings back) is asked whenever it is
-    left over its capacity (production fish coming in) or holding a mix, however it was before (7-G10); at every other
-    moment, from `day` to the last operation, a unit is asked about what is over or mixed with the change and was not
-    without it. The capacity is asked of the biomass estimated on that day and the sizes are compared at the estimate
-    (REVIEW-06-08 M2 and M5: each batch's book grams at the estimate a threshold reads, `_held_estimates`, one walk for
-    both), the same estimate with the change and without it; each message once per unit (and species), at its first
-    day."""
+def _questions(user, lines, baseline, unit_ids, day, cleaner, change):
+    """Step 5: (capacity messages, size messages), as said to `user`. The timeline with the change (`lines`) is folded
+    against the one without it (`baseline`), from `day` on, for the units of the change. At the change's own moment, a
+    unit it brings fish into (`change`, an Entering: a new operation's arrivals, or the fish a void brings back) is
+    asked whenever it is left over its capacity (production fish coming in) or holding a mix, however it was before
+    (7-G10); at every other moment, from `day` to the last operation, a unit is asked about what is over or mixed with
+    the change and was not without it. The capacity is asked of the biomass estimated on that day and the sizes are
+    compared at the estimate (REVIEW-06-08 M2 and M5: each batch's book grams at the estimate a threshold reads,
+    `_held_estimates`, one walk for both), the same estimate with the change and without it; each message once per unit
+    (and species), at its first day, with the estimate's days fed outside the table counted only where `user` may read
+    the count (REVIEW-2 M1 and M2, farm.feeding.read.counts_shown: one question for every message, none when none counts
+    a day)."""
     with_states, base_states = _states(lines, unit_ids, day, cleaner), _states(baseline, unit_ids, day, cleaner)
     own, arriving, arriving_production = change.moment, change.units, change.production
     moments = {state[0] for states in with_states.values() for state in states}
@@ -632,7 +635,7 @@ def _questions(lines, baseline, unit_ids, day, cleaner, change):
     batches = Batch.all_objects.select_related('species').in_bulk(
         {batch_id for states in (*with_states.values(), *base_states.values()) for state in states
          for batch_id in state[2]})
-    held, outside, anchors = _held_estimates(with_states, units, batches)
+    held, outside, anchors, feedings = _held_estimates(with_states, units, batches)
     over, mixed = {}, {}
     for key in sorted(moments, key=lambda moment: (moment[0], moment[1], str(moment[2]))):
         for unit_id in sorted(unit_ids, key=lambda pk: units[pk].code):
@@ -656,24 +659,30 @@ def _questions(lines, baseline, unit_ids, day, cleaner, change):
                 if (at_own and unit_id in arriving) or (not at_own and mix.species.pk not in before):
                     mixed[(unit_id, mix.species.pk)] = (key[0], mix)
     # each question says the estimate's days fed outside the table, as every page that shows it (REVIEW-1 of
-    # core-fixes-4, L3)
-    return ([_outside(_capacity_message(units[unit_id], when, kilos, anchor), days)
-             for unit_id, (when, kilos, anchor, days) in sorted(over.items(), key=lambda item: units[item[0]].code)],
-            [_outside(_size_message(units[unit_id], when, mix), outside.get((unit_id, when), 0))
+    # core-fixes-4, L3), counted only where the person may read the count (REVIEW-2 M1 and M2)
+    capacity = [(_capacity_message(units[unit_id], when, kilos, anchor), days, (unit_id, when))
+                for unit_id, (when, kilos, anchor, days) in sorted(over.items(), key=lambda item: units[item[0]].code)]
+    sizes = [(_size_message(units[unit_id], when, mix), outside.get((unit_id, when), 0), (unit_id, when))
              for (unit_id, _species), (when, mix) in
-             sorted(mixed.items(), key=lambda item: (units[item[0][0]].code, str(item[1][1].species)))])
+             sorted(mixed.items(), key=lambda item: (units[item[0][0]].code, str(item[1][1].species)))]
+    counting = sorted({key for _message, days, key in (*capacity, *sizes) if days}, key=str)
+    counted = dict(zip(counting, feeding_read.counts_shown(user, *(feedings.get(key, ()) for key in counting))))
+    return ([_outside(message, days, counted.get(key, True)) for message, days, key in capacity],
+            [_outside(message, days, counted.get(key, True)) for message, days, key in sizes])
 
 
-def _outside(message, days):
-    """A question with the days its estimate was fed outside the table (projection.outside_said), when it was."""
-    said = outside_said(days)
+def _outside(message, days, counted):
+    """A question with the days its estimate was fed outside the table (projection.outside_said), when it was: with
+    their count where `counted` (farm.feeding.read.counts_shown)."""
+    said = outside_said(days, counted)
     return f'{message} {said}.' if said else message
 
 
 def _held_estimates(states, units, batches):
     """({(unit id, day): {batch id: the estimate over the measured average}}, {(unit id, day): the most feeding days a
     batch there was fed outside the table}, {(unit id, day): the measured point the estimate runs from, in words,
-    farm.feeding.read.anchor_of}) on the days step 5 reads the estimate: a unit
+    farm.feeding.read.anchor_of}, {(unit id, day): the ids of the feedings on the days its batches' estimates count,
+    projection.ShareDay.counted_feedings}) on the days step 5 reads the estimate: a unit
     with a max biomass whose capacity is asked (REVIEW-06-08 M2), and a unit holding two lots of a species with a size
     limit (the size check). The estimate a threshold reads, whose growth never goes above the day's ration at any
     temperature (projection.ShareDay.capped_factor, REVIEW-06-08 M5), for a batch fed since its measured point; ONE walk
@@ -695,15 +704,16 @@ def _held_estimates(states, units, batches):
             if any(count > 1 for count in kinds.values()):
                 days.add((unit_id, key[0]))
     if not days:
-        return {}, {}, {}
+        return {}, {}, {}, {}
     projection = feeding_read.estimated(sorted({unit_id for unit_id, _day in days}, key=str), sorted(days, key=str))
-    found, outside, anchors = {}, {}, {}
+    found, outside, anchors, feedings = {}, {}, {}, {}
     for (unit_id, day) in days:
         shares = projection.days[(unit_id, day)].shares if (unit_id, day) in projection.days else []
         found[(unit_id, day)] = {share.batch_id: factor for share in shares if (factor := share.capped_factor) is not None}
         outside[(unit_id, day)] = max((share.outside_days for share in shares), default=0)
         anchors[(unit_id, day)] = feeding_read.anchor_of(share for share in shares if share.capped_factor is not None)
-    return found, outside, anchors
+        feedings[(unit_id, day)] = frozenset().union(*(share.counted_feedings for share in shares))
+    return found, outside, anchors, feedings
 
 
 def _estimated(production, factors):
@@ -1225,7 +1235,7 @@ def void(user, operation, reason, withdrawal_ack=None, ack=False, size_mix_ack=F
             answered = {}
 
             def check():
-                over, mixed = _validate(set(batches), set(units), operation.date, removed_op_id=operation.pk,
+                over, mixed = _validate(user, set(batches), set(units), operation.date, removed_op_id=operation.pk,
                                         asked=True)
                 questions = {name: messages for name, messages, ticked in (('over_capacity_ack', over, ack),
                                                                             ('size_mix_ack', mixed, size_mix_ack))

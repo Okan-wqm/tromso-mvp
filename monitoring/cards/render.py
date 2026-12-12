@@ -8,6 +8,7 @@ grid's --x, --y, --w, --h.
 `face(reading, now)` is THE one way a single water value is said on a card (the value and bar widgets): the figure at
 the parameter's precision, its status, where it came from and how old it is, in words, and "no data" rather than a dash.
 The age is said in bands (`age_text`), so the card's bytes change once per band, not at every poll."""
+from collections import Counter
 from dataclasses import dataclass, replace
 
 from django.utils import timezone
@@ -78,9 +79,11 @@ class WidgetView:
 
 
 # The widgets a card that flows draws with markup of its own in the new look (templates/monitoring/widgets/next/): the
-# feeding as the design's "Next meal" box. Every other widget keeps its classic markup there, restyled by
-# static/css/monitor-next.css. The ones it draws in the card's foot, as actions: the Deffeyes chart's button.
-NEXT_LOOK = frozenset({'feeding'})
+# feeding as the design's "Next meal" box, the water as the design's points (each its head with its state, a point with
+# no value saying so), the fish as the design's three figures and the density. Every other widget keeps its classic
+# markup there, restyled by static/css/monitor-next.css. The ones it draws in the card's foot, as actions: the Deffeyes
+# chart's button.
+NEXT_LOOK = frozenset({'feeding', 'water_table', 'fish'})
 FOOT = frozenset({'deffeyes'})
 
 
@@ -167,6 +170,26 @@ class BigParts:
     values: tuple
     tables: tuple
     boxes: tuple
+
+
+def flow_moves(card):
+    """What a card that flows in the new look draws in the design's order rather than its template's (the design's
+    Simple and Detailed cards, "Suderra Console", Monitoring, the flowing cards; the owner's decision of 2026-12-04):
+    {'fish': its view} where the fish's further figures (the feed conversion, the survival, the losses, the batches,
+    the last weighing, the cleaner fish) stand under the "Next meal" box, as the design's, and {'health': its view}
+    where the treatments stand after the tasks, as the design's. Only on a built-in template (resolve.Resolved.builtin:
+    a farm's own keeps its layout, REVIEW-1 M7), and a part moves only where its widget and the one it moves to are
+    each on the card exactly once and the person may read both: else it stays in the template's place, and nothing is
+    said twice or lost (REVIEW-1 M6)."""
+    if not card.template.builtin:
+        return {}
+    counts = Counter(view.type for view in card.widgets)
+    views = {view.type: view for view in card.widgets if not view.hidden and not view.failed}
+    moves = {}
+    for part, under in (('fish', 'feeding'), ('health', 'tasks')):
+        if counts[part] == 1 and counts[under] == 1 and part in views and under in views:
+            moves[part] = views[part]
+    return moves
 
 
 def big_parts(card):

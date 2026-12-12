@@ -80,8 +80,8 @@ PIP_STATES = {'done', 'next', ''}
 
 def pips(states, label):
     """A day's meals as pips (frontend/islands/ui/Pips.tsx, the classic .ui-pips): one state per planned meal, 'done',
-    'next' or '' (to come), as farm.templatetags.feeding.meal_pips gives them, and `label` their words ("2 of 4 meals
-    done"): the pips are never the only cue."""
+    'next' or '' (to come), as farm.templatetags.feeding.meal_pips gives them, and `label` their words ("2 meals
+    done, 4 planned": DayMeals.words): the pips are never the only cue."""
     states = [str(state) for state in states]
     if not set(states) <= PIP_STATES:
         raise ValueError(f'no pip state in {states!r}')

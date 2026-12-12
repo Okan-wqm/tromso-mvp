@@ -16,12 +16,13 @@
   the cards again after a unit got worse (for the announcer), in English, Norwegian and Turkish."""
 import json
 import re
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, SimpleTestCase, TestCase
 from django.urls import reverse
 
 from config import test_shards
@@ -50,6 +51,19 @@ SCREENS = {'small': {'mode': 'small', 'occupancy': 'all'}, 'simple': {'occupancy
            'wall': {'mode': 'small', 'occupancy': 'all', 'wall': '1'},
            'wall-big': {'mode': 'big', 'occupancy': 'all', 'wall': '1'}}
 STATES = {'Critical', 'Warning', 'No recent data', 'No limit', 'Note', 'OK', 'Empty'}
+def NB(words):
+    """`words` as a card that keeps them whole draws them: their spaces no-break spaces (cards atom)."""
+    return words.replace(' ', chr(0xA0))
+
+
+# The word of each state a sampling point's head says on the design's Detailed card (in English).
+POINT_WORDS = {'critical': 'Critical', 'warning': 'Warning', 'blind': 'No recent data', 'unjudged': 'No limit',
+               'ok': 'OK'}
+# A water whose NH₃-N the chemistry core refuses to work out (the ionic strength its conductivity gives is past the
+# Davies equation's range: alarms/tests/test_refused_water.py), inside the salmon's NH₃-N limits on the limits' basis:
+# "cannot be evaluated", a warning, never OK. Its oxygen with it, fresh.
+REFUSED = {'temperature_c': '13', 'oxygen_mg_l': '9', 'ph': '7.2', 'alkalinity_mg_l': '85', 'salinity_ppt': '0.0',
+           'tan_mg_l': '0.5', 'conductivity_25_us_cm': '40000'}
 # The screens whose cards flow (their templates have no measure): the design's card in the new look.
 FLOWING = ('simple', 'detailed', 'operator')
 # The screens of Big cards: an empty unit's Big card says more in the new look (the design's), every other card is the
@@ -62,6 +76,43 @@ PANES = ('TW-08', 'TW-09', 'TW-12', 'TW-10', 'TW-11', 'TW-01', 'TW-14', 'TW-15',
 # is empty, what to dose, the other points, the stock (in English).
 EMPTY_BIG = ('Status', 'Volume', 'Max density', 'Max biomass', 'No chart: there is no fish in this unit.', 'Dosing advice',
              'No fish: nothing to dose.', 'Other sampling points', 'Stock', 'No fish')
+
+
+def _runs(node, norm):
+    """The runs of text of a node, in order, normalised, outside a screen reader's own words and pictures."""
+    for child in node.children:
+        if isinstance(child, str):
+            if norm(child):
+                yield norm(child)
+        elif 'sr-only' not in child.classes and child.tag not in ('svg', 'script', 'style'):
+            yield from _runs(child, norm)
+
+
+def _pairs_unsaid(was, now, article, norm):
+    """(the pairs of a classic card that the new look's does not say, the runs of text that said them). `was` and `now`
+    are golden.cards_say's, `article` the new card's tree. A classic pair is said as a pair of its own, or as a line of
+    the same words: in one line (a <p>) its term's run IMMEDIATELY followed by its figure's, in that order (the design's
+    "Ration 0.6 kg · Fed today 0 kg"). Each pair and each run says one classic pair once, and the runs that said one are
+    the new card's texts no more (the texts' check reads what is left): a figure swapped between two terms, or a term
+    left without its figure, is unsaid (REVIEW-1 M3)."""
+    from collections import Counter
+    pairs, unsaid, spent = Counter(tuple(pair) for pair in now['pairs']), [], []
+    lines = [list(_runs(node, norm)) for node in article.walk() if node.tag == 'p']
+    used = [set() for _line in lines]
+    for pair in map(tuple, was['pairs']):
+        if pairs[pair] > 0:
+            pairs[pair] -= 1
+            continue
+        term, figure = pair
+        found = next(((index, at) for index, runs in enumerate(lines) for at in range(len(runs) - 1)
+                      if runs[at] == term and runs[at + 1] == figure and not {at, at + 1} & used[index]), None)
+        if found is None:
+            unsaid.append(list(pair))
+            continue
+        index, at = found
+        used[index] |= {at, at + 1}
+        spent += [term, figure]
+    return unsaid, spent
 
 
 def _articles(html):
@@ -84,6 +135,8 @@ def _stocked(html):
     return re.sub(r'<article [^>]*data-state="empty".*?</article>\n?', '', html, flags=re.S)
 
 
+# A card that flows in the new look (monitoring/_card_next.html): the design's, on a built-in in the design's order
+NEXT_CARD = re.compile(r'<article class="monitor-card [^"]* is-next[^"]*"')
 # What the new look adds to a Big card's chart: its frame is a stop of the keyboard with an id of its own (on a phone the
 # picture scrolls sideways in it: templates/monitoring/widgets/_chart.html); the classic card's never scrolls.
 CHART_STOP = re.compile(r'(<figure class="monitor-chart [^"]*") id="[^"]*chart-[^"]*" tabindex="0"')
@@ -102,9 +155,10 @@ REGION = re.compile(r' (?:rl|cm)-\d+(?=[" ])')
 
 def _fitted(html):
     """The markup of fitted cards without what each look says its own way: CHART_STOP, the other points' box,
-    REASONS_MORE and the reasons a Big card folds, REGION (the classic markup passes through unchanged but for the
-    points' box)."""
+    REASONS_MORE and the reasons a Big card folds, REGION, and the screen's mode on the new look's band (the grid of
+    cards that flow takes its columns from it) (the classic markup passes through unchanged but for the points' box)."""
     html = REASONS_MORE.sub('', REGION.sub('', CHART_STOP.sub(r'\1', html))).replace(' data-more>', '>')
+    html = re.sub(r'( data-key="band") data-mode="[a-z]*"', r'\1', html)
     return POINTS_BOX.sub('<section points>', html)
 
 
@@ -176,6 +230,17 @@ class NextPagesTests(FrozenClock, TestCase):
     def fragment(self, query, look=ui.NEXT, language='en'):
         return self.ask(CARDS, query, look, language).content.decode()
 
+    def lines(self, code):
+        """The batch lines of `code`'s card as Simple reads them (read.cards: each line's share, batch and why)."""
+        from monitoring import read
+        from monitoring.cards import builtin
+        return read.cards([self.units[code]], self.admin, read.resolve.Choice(view=builtin.SIMPLE), read.ALL)[0].lines
+
+    def sample(self, code, **values):
+        """A sample of `values` at `code`'s middle point half an hour before MOMENT, through the service."""
+        return water.record(self.admin, point=point_of(self.units[code]), measured_at=MOMENT - timedelta(minutes=30),
+                            source='manual', values={key: Decimal(value) for key, value in values.items()})
+
     def test_the_world_has_a_card_in_every_state(self):
         said = cards_say(self.fragment(SCREENS['small']), self.norm)
         self.assertEqual({card['state'] for card in said.values()}, STATES)
@@ -202,20 +267,50 @@ class NextPagesTests(FrozenClock, TestCase):
         pairs and its links the same, no text and no title gone. On the desk the new look's Big card is the design's
         (monitoring/_card_big.html, the owner's decision of 2026-12-04): it shows every reason where the card flows,
         so it has no need of the words that count the reasons the fitted card folds ("3 more alerts") nor of the line
-        that says the card is too full to show them (UNFOLDED: they are left out of the classic card's words)."""
+        that says the card is too full to show them (UNFOLDED: they are left out of the classic card's words). A pair of
+        the classic card (a term and its figure) is said as a pair, or as a line of the same words, in one line the
+        term's words straight followed by its own figure's, each said once (_pairs_unsaid: the coordinator's decision of
+        2026-12-06 on the design's cards that flow, "a pair can become a sub-line with the same words", the design's
+        "Next meal" line and its "Losses 212 dead · 4 culled"); the new look may say more pairs."""
         for name, query in self.screens.items():
             for language in ('en', 'nb', 'tr'):
                 classic = self.fragment(query, look='', language=language)
                 classic = cards_say(UNFOLDED.sub('', classic) if name in ('big', 'mixed') else classic, self.norm)
-                new = cards_say(self.fragment(query, language=language), self.norm)
+                html = self.fragment(query, language=language)
+                new, trees = cards_say(html, self.norm), self.trees(html)
                 self.assertEqual(list(new), list(classic), f'{name} {language}: the cards and their order')
                 for code, was in classic.items():
-                    now = new[code]
                     with self.subTest(screen=name, language=language, card=code):
-                        for part in ('state', 'reasons', 'pairs', 'links'):
-                            self.assertEqual(now[part], was[part], f'{name} {language} {code}: {part}')
-                        self.assertEqual(multiset_missing(was['texts'], now['texts']), [], 'texts that are gone')
-                        self.assertEqual(multiset_missing(was['titles'], now['titles']), [], 'titles that are gone')
+                        self.assertSaysTheClassics(was, new[code], trees[code], f'{name} {language} {code}')
+
+    def trees(self, html):
+        """{unit code: its card's tree} of a fragment."""
+        return {self.norm(node.attrs['data-key'][len('card:'):]): node for node in Tree(html).root.walk()
+                if node.tag == 'article' and node.attrs.get('data-key', '').startswith('card:')}
+
+    def assertSaysTheClassics(self, was, now, tree, where):
+        """A new look's card says what its classic card says: its state, reasons and links the same, no text and no title
+        gone, and its pairs the same, but on a card that flows, the design's (is-next), where a pair may be a line of the
+        same words (_pairs_unsaid) and a reason says the classic one's sentence beside its figure and bound."""
+        for part in ('state', 'links'):
+            self.assertEqual(now[part], was[part], f'{where}: {part}')
+        if 'is-next' in tree.classes:
+            # (a reason of the design's card says its figure and its bound, the classic card's sentence kept whole
+            # for a screen reader: REVIEW-3 R3-M1)
+            self.assertEqual(len(now['reasons']), len(was['reasons']), f'{where}: reasons')
+            for said, saying in zip(was['reasons'], now['reasons']):
+                self.assertIn(said, saying, f'{where}: reasons')
+        else:
+            self.assertEqual(now['reasons'], was['reasons'], f'{where}: reasons')
+        if 'is-next' not in tree.classes:
+            self.assertEqual(now['pairs'], was['pairs'], f'{where}: pairs')
+        unsaid, spent = _pairs_unsaid(was, now, tree, self.norm)
+        self.assertEqual(unsaid, [], f'{where}: pairs that are gone')
+        texts = list(now['texts'])
+        for run in spent:
+            texts.remove(run)
+        self.assertEqual(multiset_missing(was['texts'], texts), [], f'{where}: texts that are gone')
+        self.assertEqual(multiset_missing(was['titles'], now['titles']), [], f'{where}: titles that are gone')
 
     def test_the_pane_says_in_the_new_look_what_it_says_in_the_classic_one(self):
         for code in ('TW-02', 'TW-04', 'TW-07'):
@@ -294,10 +389,10 @@ class NextPagesTests(FrozenClock, TestCase):
             new, classic = self.fragment(query), self.fragment(query, look='')
             cards = classic.count('<article class="monitor-card ')
             self.assertTrue(cards, name)
-            self.assertNotIn(' is-next"', classic, name)
+            self.assertNotIn(' is-next', classic, name)
             self.assertNotIn(' is-big"', classic, name)
             if name in FLOWING:
-                self.assertEqual(new.count(' is-next"'), cards, name)
+                self.assertEqual(len(NEXT_CARD.findall(new)), cards, name)
             elif name == 'mixed':
                 fitted = {key: article for key, article in _articles(classic).items()
                           if ' is-fit ' in article and ' data-fill' not in article}
@@ -404,9 +499,441 @@ class NextPagesTests(FrozenClock, TestCase):
                 self.assertEqual(' data-fill' in before[code], big)
                 self.assertEqual(' is-big"' in article, big)
                 self.assertEqual(' is-fit ' in article, code not in MIXED_FLOW and not big)
-                self.assertEqual(' is-next"' in article, code in MIXED_FLOW)
+                self.assertEqual(bool(NEXT_CARD.search(article)), code in MIXED_FLOW)
                 if code not in MIXED_FLOW and not big:
                     self.assertEqual(_fitted(article), _fitted(before[code]))
+
+    def flowing(self, screen, code, look=ui.NEXT, query=None):
+        """The markup of `code`'s card on a screen of cards that flow."""
+        articles = _articles(self.fragment(query or SCREENS[screen], look=look))
+        return next(article for key, article in articles.items() if self.norm(key[len('card:'):]) == code)
+
+    def point_head(self, card, name):
+        """(state, its word) the head of the point `name` says on a card that flows, with the state's glyph beside the
+        word (one state, never two); None where the head says no state."""
+        points = [node for node in Tree(card).root.walk() if 'monitor-point' in node.classes]
+        heads = [next(child for child in point.children if not isinstance(child, str)) for point in points]
+        head = next(head for head in heads if head.text().strip().startswith(name))
+        said = [node for node in head.walk() if 'monitor-point-state' in node.classes]
+        if not said:
+            return None
+        self.assertEqual(len(said), 1, name)
+        (state,) = [each[len('is-'):] for each in said[0].classes if each.startswith('is-')]
+        self.assertTrue([node for node in said[0].walk() if f'monitor-shape-{state}' in node.classes], name)
+        return state, ' '.join(said[0].text().split())
+
+    @staticmethod
+    def card_state(card):
+        """The state a card is drawn in (its article's class)."""
+        return re.search(r'<article class="monitor-card monitor-(\w+)', card).group(1)
+
+    def test_the_cards_that_flow_say_it_as_the_design_draws_it(self):
+        """The owner's decision of 2026-12-04 (the monitoring cards follow the design), the design's Simple and Detailed
+        cards ("Suderra Console", Monitoring, the flowing cards), in the new look only:
+        - an empty unit's card says the unit in four cells;
+        - the "Next meal" box: "No ration" beside the dash where there is none, why a batch has none, the day's line,
+          and where one batch plans the day's meals and has a ration, the meal board's pips of them with its words ("N
+          meals done, M planned", each clause kept whole), none where the line says why there is no ration (REVIEW-1
+          M2), and the feed of the next meal as the meal board names it, before the day's line (REVIEW-3);
+        - the fish's further figures under the box, the treatments after the tasks (render.flow_moves);
+        - the Detailed card's week of feeding under "Feeding", its water under "Water by sampling point", each point's
+          head saying its state in a glyph and a word, the water's own judgement of the point (TT-01's oxygen, decided
+          critical by a sample, makes its point critical: REVIEW-1 H1; TW-12's oxygen a day old, critical as its card),
+          never OK for a value with no limit or an old one (M1), a point with no value saying "no data" (the cases of
+          REVIEW-2 R2-H1 below);
+        - the screen's mode on its band, from which the grid takes the design's columns (M5): the mode the switch says
+          the screen is in, so a board's address asking for Detailed is the board's own, Simple's (REVIEW-2 R2-L4).
+        The classic cards say none of it; every card says what the classic one says (the parity test above)."""
+        for screen in ('simple', 'detailed'):
+            with self.subTest(screen=screen, part='empty'):
+                empty = self.flowing(screen, 'TW-07')
+                self.assertIn('class="monitor-cells', empty)
+                for word in ('Status', 'Volume', 'Max density', 'Max biomass'):
+                    self.assertIn(f'>{word}</span>', empty)
+            with self.subTest(screen=screen, part='no ration'):
+                for code in ('TT-01', 'TW-14'):
+                    card = self.flowing(screen, code)
+                    box = next(node for node in Tree(card).root.walk() if 'monitor-meal-box' in node.classes)
+                    self.assertIn('No ration', box.text(), code)
+                    self.assertNotIn('monitor-pip', card, code)
+                tt01 = next(node for node in Tree(self.flowing(screen, 'TT-01')).root.walk()
+                            if 'monitor-meal-box' in node.classes)
+                self.assertIn('No protocol is assigned to these fish.', tt01.text())
+            with self.subTest(screen=screen, part='pips'):
+                card = self.flowing(screen, 'TW-01')
+                pips = re.findall(r'<span class="monitor-pip(?: is-(\w+))?"></span>', card)
+                self.assertEqual(pips, ['coming', '', '', ''])
+                self.assertIn(f'<span class="monitor-meal-count">{NB("0 meals done")}, {NB("4 planned")}</span>', card)
+                line = re.search(r'<p class="monitor-meal-line">(.*?)</p>', card).group(1)
+                self.assertTrue(line.startswith('<span class="monitor-meal-feed">TF-3, 3 mm</span> · '), line)
+            with self.subTest(screen=screen, part='order'):
+                card = self.flowing(screen, 'TW-01')
+                order = [card.find(part) for part in ('class="metrics monitor-figures"', 'class="monitor-meal-box"',
+                                                      'class="monitor-meal-line"', 'class="monitor-fish-more"')]
+                self.assertNotIn(-1, order)
+                self.assertEqual(order, sorted(order))
+                self.assertIn(' in-design-order"', card)
+            with self.subTest(screen=screen, part='classic'):
+                for code in ('TT-01', 'TW-01', 'TW-07'):
+                    classic = self.flowing(screen, code, look='')
+                    for part in ('monitor-meal-box', 'monitor-pip', 'monitor-cells', 'monitor-part-name', 'in-design-order'):
+                        self.assertNotIn(part, classic, code)
+        with self.subTest(part='mode'):
+            for screen in ('simple', 'detailed'):
+                self.assertIn(f'data-key="band" data-mode="{screen}"', self.fragment(SCREENS[screen]))
+            flipped = {**SCREENS['simple'], 'flip': str(self.units['TT-01'].pk)}
+            self.assertIn('data-key="band" data-mode="simple"', self.fragment(flipped))
+            self.assertNotIn('data-mode=', self.fragment(SCREENS['simple'], look=''))
+            board = {**self.screens['operator'], 'mode': 'detailed'}
+            self.assertIn('data-key="band" data-mode="simple"', self.fragment(board))
+        detailed = self.flowing('detailed', 'TW-01')
+        with self.subTest(part='detailed'):
+            self.assertRegex(detailed, r'<h4 class="monitor-part-name">Feeding</h4>\s*<dl class="monitor-rows">')
+            self.assertIn('<h4 class="monitor-part-name">Water by sampling point</h4>', detailed)
+            self.assertRegex(detailed, r'<p class="row-sub monitor-fish-line"><span class="monitor-line-name">Losses</span> <span>0</span> · ')
+            self.assertLess(detailed.find('class="w w-tasks'), detailed.find('class="w w-health'))
+        # each point's head: the water's judgement of the point, its glyph and its word
+        expected = {('TT-01', 'Middle'): 'critical', ('TW-01', 'Middle'): 'ok', ('TW-02', 'Middle'): 'critical',
+                    ('TW-03', 'Middle'): 'warning', ('TW-04', 'Middle'): 'blind', ('TW-05', 'Middle'): 'unjudged',
+                    ('TW-08', 'Middle'): 'critical', ('TW-08', 'Bottom drain'): 'blind',
+                    ('TW-12', 'Middle'): 'critical', ('TW-17', 'Middle'): 'blind'}
+        for (code, name), state in expected.items():
+            with self.subTest(part='point', card=code, point=name):
+                self.assertEqual(self.point_head(self.flowing('detailed', code), name), (state, POINT_WORDS[state]))
+        with self.subTest(part='no data'):
+            points = [node for node in Tree(detailed).root.walk() if 'monitor-point' in node.classes]
+            empty = [point for point in points if not [node for node in point.walk() if node.tag == 'dt']]
+            self.assertTrue(empty, 'TW-01 has a point with no value')
+            for point in empty:
+                self.assertIn('no data', point.text())
+                self.assertFalse([node for node in point.walk() if node.tag == 'dl'], 'no empty list before "no data"')
+                self.assertFalse([node for node in point.walk() if 'monitor-point-state' in node.classes])
+
+    def test_a_fed_meal_is_said_against_its_own_words(self):
+        """A day with a meal fed, so the ration, what was fed and what remains differ (REVIEW-1 M3 d): the design's line
+        says each figure after its own term, the parity test binds each to it, and the meal board's pips count it."""
+        from datetime import time
+        from decimal import Decimal
+        from farm.feeding.services import record_feeding
+        from farm.stock.dates import local_today
+        from monitoring import read
+        from monitoring.cards import builtin
+        unit = self.units['TW-01']
+        line = read.cards([unit], self.admin, read.resolve.Choice(view=builtin.SIMPLE), read.ALL)[0].lines[0]
+        record_feeding(self.admin, unit=unit, day=local_today(unit), feed=line['share'].end.band.feed,
+                       amount_kg=Decimal('0.15'), time=time(7, 30), meals=1)
+        for screen in ('simple', 'detailed'):
+            with self.subTest(screen=screen):
+                classic, html = self.fragment(SCREENS[screen], look=''), self.fragment(SCREENS[screen])
+                was, now = cards_say(classic, self.norm)['TW-01'], cards_say(html, self.norm)['TW-01']
+                self.assertSaysTheClassics(was, now, self.trees(html)['TW-01'], screen)
+                card = self.flowing(screen, 'TW-01')
+                # (the ration grows with the fish's estimated weight once fed: each figure after its own term, all three
+                # different)
+                figures = dict(re.findall(r'<span class="monitor-line-name">([^<]+)</span> <b>([^<]+)</b>', card))
+                self.assertEqual(figures['Fed today'], '0.15 kg')
+                self.assertEqual(len({figures['Ration'], figures['Fed today'], figures['Remaining']}), 3, figures)
+                self.assertEqual(re.findall(r'<span class="monitor-pip(?: is-(\w+))?"></span>', card), ['fed', 'coming', '', ''])
+                self.assertIn(f'<span class="monitor-meal-count">{NB("1 meal done")}, {NB("4 planned")}</span>', card)
+
+    def test_the_card_counts_the_days_meals_once(self):
+        """REVIEW-2 R2-L2, the coordinator's decision of 2026-12-07: ONE count of the day's meals fed and ONE wording of
+        it, the day's (UnitDay.meals_done), never capped at the plan, on the card and on the meal board in both looks
+        alike, through the board's own helper (farm.templatetags.feeding day_meals): a fifth meal on a plan of four is
+        "5 meals done, 4 planned" (each clause kept whole on the card) beside the line's "5 meals", never "4 of 4
+        meals done", and draws the plan's four
+        pips, each fed."""
+        from datetime import time
+        from farm.feeding.services import record_feeding
+        from farm.stock.dates import local_today
+        unit = self.units['TW-01']
+        record_feeding(self.admin, unit=unit, day=local_today(unit), feed=self.lines('TW-01')[0]['share'].end.band.feed,
+                       amount_kg=Decimal('0.15'), time=time(7, 30), meals=5)
+        for screen in ('simple', 'detailed'):
+            with self.subTest(screen=screen):
+                card = self.flowing(screen, 'TW-01')
+                self.assertIn('<span class="monitor-line-pair">5 meals</span>', card)
+                self.assertIn(f'<span class="monitor-meal-count">{NB("5 meals done")}, {NB("4 planned")}</span>', card)
+                self.assertEqual(re.findall(r'<span class="monitor-pip(?: is-(\w+))?"></span>', card), ['fed'] * 4)
+        with self.subTest(board='classic'):
+            board = self.ask(reverse('farm:meal_board'), look='').content.decode()
+            said = re.findall(r'aria-label="(\d+ meals? done, \d+ planned)"', board)
+            self.assertEqual(said.count('5 meals done, 4 planned'), 1, said)
+            self.assertNotIn('of 4 meals done', board)
+        with self.subTest(board='next'):
+            from core.island_props import props_of
+            rows = props_of(self.ask(reverse('farm:meal_board')).content.decode(), 'list-page')['table']['rows']
+            today = next(row['cells']['today'] for row in rows if row['cells']['unit']['text'] == 'TW-01')
+            self.assertEqual(today['pips'], {'states': ['done'] * 4, 'label': '5 meals done, 4 planned'})
+
+    def test_no_pip_is_drawn_for_a_fast_nor_for_several_batches(self):
+        """REVIEW-2 R2-L3: the day's pips are drawn only for ONE production batch that plans the day's meals and has a
+        ration (cards meal_line). TW-01 fasting before a transport planned for tomorrow (the handling rules' fast, 24 h:
+        its line says why, and it has no ration), TW-03 holding a second batch of salmon (two lines, each with its
+        ration): neither card draws a pip or says "N meals done, M planned"; each says its day's line, TW-01 why it
+        fasts."""
+        from farm.stock.dates import local_today
+        from farm.tests.helpers import stock_fish
+        tw01, tw03 = self.units['TW-01'], self.units['TW-03']
+        tw01.plan_items.create(kind='transport', date=local_today(tw01) + timedelta(days=1),
+                               batch=self.lines('TW-01')[0]['batch'])
+        stock_fish(self.admin, tw03, 500, '50', 5, species=self.lines('TW-03')[0]['batch'].species)
+        self.assertEqual([bool(line['why']) for line in self.lines('TW-01')], [True])     # (the fast: no ration, why)
+        self.assertEqual([bool(line['why']) for line in self.lines('TW-03')], [False, False])
+        for screen in ('simple', 'detailed'):
+            for code in ('TW-01', 'TW-03'):
+                with self.subTest(screen=screen, card=code):
+                    card = self.flowing(screen, code)
+                    self.assertNotIn('monitor-pip', card)
+                    self.assertNotIn('monitor-meal-count', card)
+                    self.assertIn('class="monitor-meal-line"', card)
+            with self.subTest(screen=screen, part='why'):
+                box = next(node for node in Tree(self.flowing(screen, 'TW-01')).root.walk()
+                           if 'monitor-meal-box' in node.classes)
+                self.assertIn('Fasting before the transport', box.text())
+
+    def test_a_template_the_validator_refuses_is_drawn_as_the_built_in_detailed_whole(self):
+        """REVIEW-2 N4, the coordinator's decision of 2026-12-07: a template is used whole or not at all, never half. A
+        farm's own template whose stored layout the validator refuses is drawn as the built-in Detailed card whole, its
+        order too: TW-01's card on a board whose row names a copy of Detailed laid out in the reverse order, with an
+        option no widget has, draws the built-in Detailed card's parts in the built-in's order and in the design's
+        order (the fish's further figures under the "Next meal" box, the treatments after the tasks), and its flip link
+        is the built-in's, never the refused template's own (REVIEW-3 R3-L2: the copy flips to Big)."""
+        from monitoring import read
+        from monitoring.cards import builtin, validate
+        from monitoring.models import MonitorBoard
+        from monitoring.services import copy_template
+        detailed = read.cards([self.units['TW-01']], self.admin, read.resolve.Choice(view=builtin.DETAILED), read.ALL)
+        own = copy_template(self.admin, detailed[0].template.template)
+        bottom = max(widget['y'] + widget['h'] for widget in builtin.DETAILED_LAYOUT['widgets'])
+        layout = {**builtin.DETAILED_LAYOUT, 'widgets': [
+            {**widget, 'y': bottom - widget['y'] - widget['h'],
+             **({'opts': {**widget.get('opts', {}), 'nonsense': '1'}} if widget['id'] == 'w1' else {})}
+            for widget in builtin.DETAILED_LAYOUT['widgets']]}
+        self.assertTrue([problem for problem in validate.validate(layout) if problem.severity == validate.ERROR])
+        type(own).objects.filter(pk=own.pk).update(layout=layout, expanded_id=builtin.BIG)   # (as an older version)
+        board = MonitorBoard.objects.create(name='Test refused template', default_template_id=builtin.DETAILED)
+        board.rows.create(unit=self.units['TW-01'], template=own)
+        with self.assertLogs('monitoring.cards.resolve', 'ERROR'):
+            card = self.flowing('detailed', 'TW-01', query={'board': str(board.pk), 'occupancy': 'all'})
+        self.assertIn(f'data-template="{own.pk}"', card)
+        detailed = self.flowing('detailed', 'TW-01')
+
+        def parts(html):
+            return re.findall(r'class="w w-([a-z_]+)', html)
+        self.assertEqual(parts(card), parts(detailed))
+
+        def flip(html):
+            return re.search(r'class="monitor-flip"[^>]*>([^<]*)</a>', html).group(1)
+        self.assertEqual(flip(card), flip(detailed))
+        self.assertIn(' in-design-order"', card)
+        self.assertLess(card.find('class="w w-tasks'), card.find('class="w w-health'))
+        box = card.split('class="monitor-meal-box"')[1].split('<div class="w w-')[0]
+        self.assertIn('class="monitor-fish-more"', box)
+
+    def test_a_points_head_is_never_better_than_its_waters_own_judgement(self):
+        """REVIEW-2 R2-H1 (safety): the head of a stocked unit's middle point on the design's Detailed card says the
+        water's own judgement of the point, the one that makes the card's state (read.water_rungs), never a better one
+        from the values the card shows, in its word and its glyph, each as its card:
+        - TW-12, its oxygen a day old and a fresh pH beside it: critical (a unit with fish whose oxygen has no fresh
+          value), never "no recent data" from its old values;
+        - TW-06, its only sample voided and a fresh one with no oxygen (none in the window): critical, never a green OK
+          from the values it shows;
+        - TW-17, no temperature measured: no recent data;
+        - TW-01, a fresh sample whose NH₃-N the chemistry core refuses to work out (REFUSED): a warning, never OK."""
+        for sample in point_of(self.units['TW-06']).samples.all():
+            water.void(self.admin, sample, 'Test sample of another unit')
+        self.sample('TW-06', temperature_c='13', ph='7.2', alkalinity_mg_l='85')
+        self.sample('TW-12', ph='7.2')
+        self.sample('TW-01', **REFUSED)
+        for code, state in (('TW-12', 'critical'), ('TW-06', 'critical'), ('TW-17', 'blind'), ('TW-01', 'warning')):
+            with self.subTest(card=code):
+                card = self.flowing('detailed', code)
+                self.assertEqual(self.card_state(card), state)
+                self.assertEqual(self.point_head(card, 'Middle'), (state, POINT_WORDS[state]))
+
+    def test_a_missing_temperature_is_never_ok_where_every_value_shown_is(self):
+        """REVIEW-2 R2-H1, the rule itself (R2-L1: a direct call, not the markup): TW-17's middle point, its temperature
+        never measured, its other values fresh and inside their limits, the O₂ (%) its temperature would give taken
+        out of what is shown: its head says no recent data, as its card (read.water_rungs: a missing temperature), never
+        OK from the values shown, all of them OK."""
+        from types import SimpleNamespace
+        from monitoring import read
+        from monitoring.cards import builtin
+        from monitoring.templatetags.cards import point_state
+        card = read.cards([self.units['TW-17']], self.admin, read.resolve.Choice(view=builtin.DETAILED), read.ALL)[0]
+        middle = card.middle_water
+        del middle.readings['oxygen_saturation_pct']
+        self.assertNotIn('temperature_c', middle.readings)
+        self.assertEqual(point_state(card, middle, SimpleNamespace(opts={'points': 'all', 'parameters': 'all'})),
+                         ('blind', 'No recent data'))
+
+    def test_a_farms_template_of_the_key_values_heads_a_point_by_its_waters_judgement(self):
+        """REVIEW-2 R2-H1: a farm's own template whose water shows every point's key values only heads each point by
+        the water's own judgement of it, never by the values it shows: TW-01 with a fresh critical CO₂ (not a key
+        value) is critical, TW-06 with a fresh NH₃-N the chemistry core refuses to work out (REFUSED: not shown
+        either) a warning, each as its card."""
+        from monitoring.cards import builtin
+        from monitoring.cards.catalogue import KEY_WATER
+        layout = {**builtin.DETAILED_LAYOUT, 'widgets': [
+            {**widget, 'opts': {**widget['opts'], 'parameters': 'key'}} if widget['type'] == 'water_table' else widget
+            for widget in builtin.DETAILED_LAYOUT['widgets']]}
+        self.sample('TW-01', co2_mg_l='20')
+        self.sample('TW-06', **REFUSED)
+        for code, state in (('TW-01', 'critical'), ('TW-06', 'warning')):
+            with self.subTest(card=code):
+                card = self.preview(layout, code, flowing=True)
+                self.assertNotIn('in-design-order', card)                  # (a farm's own: its own layout)
+                middle = next(node for node in Tree(card).root.walk()
+                              if 'monitor-point' in node.classes and node.text().strip().startswith('Middle'))
+                self.assertEqual(len([node for node in middle.walk() if node.tag == 'dt']), len(KEY_WATER))
+                self.assertEqual(self.card_state(card), state)
+                self.assertEqual(self.point_head(card, 'Middle'), (state, POINT_WORDS[state]))
+
+    def test_a_value_no_limit_is_ever_set_for_never_makes_a_point_no_limit(self):
+        """REVIEW-2 R2-M1: a value no limit is ever set for (NH₄-N, worked out from the TAN for reading) never makes a
+        point's head "No limit"; a value that takes a limit and has none for these fish does (TW-05's nitrite, above).
+        TW-01 with its TAN measured beside its water's other values, the salmon given TAN limits here: its NH₄-N
+        shown, its point OK as its card."""
+        self.lines('TW-01')[0]['batch'].species.water_limits.create(
+            parameter='tan_mg_l', water_type='any', warning_high=Decimal('1'), critical_high=Decimal('2'))
+        self.sample('TW-01', temperature_c='13', oxygen_mg_l='9', ph='7.2', alkalinity_mg_l='85', tan_mg_l='0.4')
+        card = self.flowing('detailed', 'TW-01')
+        self.assertIn('NH₄-N (mg/L)', card)
+        self.assertEqual(self.card_state(card), 'ok')
+        self.assertEqual(self.point_head(card, 'Middle'), ('ok', 'OK'))
+
+    def test_a_reason_says_its_value_and_its_limit(self):
+        """REVIEW-3 R3-M1: a reason of the design's card says the value and the bound it is past, as the design's ("…
+        6.50 mg/L, warning below 7.00") and the band's chips do (read.Reason.brief), the classic card's sentence kept
+        whole for a screen reader: TW-02's oxygen past its critical limit, TW-03's past its warning one, in both
+        screens that flow."""
+        for screen in ('simple', 'detailed'):
+            for code, said, bound, sentence in (
+                    ('TW-02', 'O₂ (mg/L) 5.00', '· critical limit 6.00', 'Dissolved oxygen (mg/L O₂): Critical'),
+                    ('TW-03', 'O₂ (mg/L) 6.50', '· warning limit 7.00', 'Dissolved oxygen (mg/L O₂): Warning')):
+                with self.subTest(screen=screen, card=code):
+                    reasons = re.search(r'<ul class="monitor-reasons" role="list">(.*?)</ul>',
+                                        self.flowing(screen, code), re.S).group(1)
+                    self.assertIn(f'<span class="monitor-reason-figure">{said}</span>', reasons)
+                    self.assertIn(f'<span class="monitor-reason-bound">{bound}</span>', reasons)
+                    self.assertIn(f'<span class="sr-only"> ({sentence})</span>', reasons)
+
+    def test_the_density_bar_marks_80_percent_and_turns_amber_above_it(self):
+        """REVIEW-3, the design's density bar: a tick at 80 % of the capacity, the fill grey, amber above 80 % (the
+        new look's card only: the classic card's and the drawer's bar stay as they are). TW-01's maximum density
+        lowered so its 50 kg are 83 % of what it may hold."""
+        card = self.flowing('simple', 'TW-01')
+        self.assertIn('<line class="capacity-tick"', card)
+        self.assertNotIn('is-high', re.search(r'<svg class="capacity-bar[^"]*"', card).group(0))
+        self.assertNotIn('capacity-tick', self.flowing('simple', 'TW-01', look=''))
+        unit = self.units['TW-01']
+        type(unit).objects.filter(pk=unit.pk).update(max_density_kg_m3=Decimal('0.6'))       # 60 kg: 50 kg is 83 %
+        card = self.flowing('simple', 'TW-01')
+        self.assertIn('<svg class="capacity-bar capacity-bar-large is-high"', card)
+
+    def test_the_meals_words_in_each_language(self):
+        """REVIEW-3 R3-L7: the meal's words in Norwegian and Turkish on TW-01's card, each clause kept whole."""
+        for language, done, planned in (('nb', '0 måltider gitt', '4 planlagt'),
+                                        ('tr', '0 öğün verildi', '4 planlandı')):
+            with self.subTest(language=language):
+                articles = _articles(self.fragment(SCREENS['simple'], language=language))
+                card = next(article for key, article in articles.items()
+                            if self.norm(key[len('card:'):]) == 'TW-01')
+                self.assertIn(f'<span class="monitor-meal-count">{NB(done)}, {NB(planned)}</span>', card)
+
+    def test_two_batches_on_the_meal_board_each_say_the_units_meals(self):
+        """REVIEW-3 R3-L7: TW-03 holding a second batch of salmon, fed two meals: each batch's line on the meal board,
+        in both looks, says the meals ITS fish were fed (every feeding of the unit's production fish is split among its
+        batches), "2 meals done, 4 planned"."""
+        from datetime import time
+        from farm.feeding.services import record_feeding
+        from farm.stock.dates import local_today
+        from farm.tests.helpers import stock_fish
+        from core.island_props import props_of
+        tw03 = self.units['TW-03']
+        first = self.lines('TW-03')[0]
+        second = stock_fish(self.admin, tw03, 500, '50', 5, species=first['batch'].species)
+        record_feeding(self.admin, unit=tw03, day=local_today(tw03), feed=first['share'].end.band.feed,
+                       amount_kg=Decimal('0.3'), time=time(7, 30), meals=2)
+        codes = {first['batch'].code, second.code}
+        classic = self.ask(reverse('farm:meal_board'), look='').content.decode()
+        said = {}
+        for row in classic.split('<tr')[1:]:
+            code = re.search(r'<td><span class="ui-code">([^<]+)</span>', row)
+            words = re.search(r'class="ui-pips" role="img" aria-label="([^"]+)"', row)
+            if code and code.group(1) in codes:
+                said[code.group(1)] = words.group(1) if words else None
+        self.assertEqual(said, {code: '2 meals done, 4 planned' for code in codes})
+        rows = props_of(self.ask(reverse('farm:meal_board')).content.decode(), 'list-page')['table']['rows']
+        said = {row['cells']['batch']['text']: row['cells']['today']['pips']['label'] for row in rows
+                if row['cells']['batch']['text'] in codes}
+        self.assertEqual(said, {code: '2 meals done, 4 planned' for code in codes})
+
+    def test_a_fasts_first_day_before_its_start_keeps_the_meals_squares(self):
+        """REVIEW-3 R3-L7: on the first day of a fast that starts tonight (a transport tomorrow, the salmon's rule here
+        one hour: from 23:00), before it starts, TW-01's card keeps the day's ration and its squares beside it, and
+        says until when the fish may be fed, in the box."""
+        from datetime import timedelta
+        from farm.stock.dates import local_today
+        tw01 = self.units['TW-01']
+        line = self.lines('TW-01')[0]
+        line['batch'].species.handling_rules.create(kind='transport', min_fasting_hours=1)
+        tw01.plan_items.create(kind='transport', date=local_today(tw01) + timedelta(days=1), batch=line['batch'])
+        self.assertEqual([bool(each['why']) for each in self.lines('TW-01')], [False])
+        for screen in ('simple', 'detailed'):
+            with self.subTest(screen=screen):
+                card = self.flowing(screen, 'TW-01')
+                self.assertEqual(len(re.findall(r'<span class="monitor-pip(?: is-\w+)?"></span>', card)), 4)
+                box = next(node for node in Tree(card).root.walk() if 'monitor-meal-box' in node.classes)
+                self.assertIn('until 23:00', box.text())                # ("… until 23:00")
+
+    def test_a_point_other_than_the_middle_is_headed_by_its_own_status(self):
+        """REVIEW-3 R3-L7, REVIEW-2 R2-H1's other branch: a point that is not the stocked unit's middle one is headed by
+        its own status (farm.water.read.PointWater.status, a value that cannot be evaluated a warning): TW-01's side
+        outlet with an oxygen past its critical limit a day and a half ago says Critical (an old critical still counts),
+        its bottom drain with a fresh water whose NH₃-N the chemistry core refuses says Warning."""
+        from datetime import timedelta
+        tw01 = self.units['TW-01']
+        water.record(self.admin, point=point_of(tw01, 'side_outlet'), measured_at=MOMENT - timedelta(hours=36),
+                     source='manual', values={'oxygen_mg_l': Decimal('5')})
+        water.record(self.admin, point=point_of(tw01, 'bottom_drain'), measured_at=MOMENT - timedelta(minutes=30),
+                     source='manual', values={key: Decimal(value) for key, value in REFUSED.items()})
+        card = self.flowing('detailed', 'TW-01')
+        self.assertEqual(self.point_head(card, 'Side outlet'), ('critical', 'Critical'))
+        self.assertEqual(self.point_head(card, 'Bottom drain'), ('warning', 'Warning'))
+
+    def test_a_farms_own_template_keeps_its_layout(self):
+        """REVIEW-1 M7, the coordinator's decision of 2026-12-06: the design's reading order is the built-in templates'
+        only (Simple, Detailed, Operator view). A farm's own template that flows, and the designer's preview of it,
+        keep the farm's layout: no part moves (render.flow_moves) and the rows are the template's (no in-design-order),
+        the Detailed layout drawn as a farm's own keeping its treatments above its tasks."""
+        from monitoring.cards import builtin
+        card = self.preview(builtin.DETAILED_LAYOUT, 'TW-01', flowing=True)
+        self.assertRegex(card, r'<article class="monitor-card [^"]* is-next"')
+        self.assertNotIn('in-design-order', card)
+        self.assertNotIn('monitor-fish-more', card.split('class="monitor-meal-box"')[1].split('<div class="w w-')[0])
+        self.assertLess(card.find('class="w w-health'), card.find('class="w w-tasks'))
+
+    def test_a_reader_who_may_not_read_the_feeding_or_the_tasks_keeps_the_templates_order(self):
+        """REVIEW-1 L3: the design's order moves a part only where the person may read both parts. Without the feeding
+        the fish's further figures stay under the fish; without the tasks the treatments stay in their place; each card
+        says what the classic one says to the same person."""
+        from monitoring import read
+        rights = {source.name: source.permission.rpartition('.')[2] for source in read.SOURCES if source.permission}
+        for left_out in (read.FEEDING, read.TASKS):
+            with self.subTest(without=left_out):
+                self.reader(*(right for name, right in rights.items() if name != left_out))
+                classic, html = self.fragment(SCREENS['detailed'], look=''), self.fragment(SCREENS['detailed'])
+                was, now, trees = cards_say(classic, self.norm), cards_say(html, self.norm), self.trees(html)
+                for code in was:
+                    self.assertSaysTheClassics(was[code], now[code], trees[code], f'without {left_out} {code}')
+                card = self.flowing('detailed', 'TW-01')
+                if left_out == read.FEEDING:
+                    stock = next(node for node in Tree(card).root.walk() if 'monitor-stock' in node.classes)
+                    self.assertTrue([node for node in stock.walk() if 'monitor-fish-more' in node.classes])
+                else:
+                    self.assertIn('class="w w-health', card)
 
     def test_the_desk_big_card_is_the_designs(self):
         """The owner's decision of 2026-12-04 ("the monitoring cards follow the design console's design, Big included"): on
@@ -581,8 +1108,9 @@ class NextPagesTests(FrozenClock, TestCase):
         self.assertNotIn('monitor-big-window', card)
         self.assertNotIn('role="row"', card)
 
-    def preview(self, layout, code, look=ui.NEXT):
-        """The designer's preview of a full-height `layout` (the built-in Big card's measure) for `code`'s unit."""
+    def preview(self, layout, code, look=ui.NEXT, flowing=False):
+        """The designer's preview of a full-height `layout` (the built-in Big card's measure; `flowing`: none, a card that
+        flows) for `code`'s unit."""
         from monitoring.cards import builtin
         if look == ui.NEXT:
             self.client.cookies[ui.COOKIE] = ui.NEXT
@@ -590,7 +1118,8 @@ class NextPagesTests(FrozenClock, TestCase):
             self.client.cookies.pop(ui.COOKIE, None)
         response = self.client.post(reverse('monitoring:cardtemplate_preview'),
                                     json.dumps({'unit': str(self.units[code].pk), 'layout': layout,
-                                                'measure': list(builtin.BIG_MEASURE)}), content_type='application/json')
+                                                'measure': None if flowing else list(builtin.BIG_MEASURE)}),
+                                    content_type='application/json')
         self.assertEqual(response.status_code, 200)
         answer = response.json()
         self.assertTrue(answer['html'], answer['problems'])             # (a layout the validator refuses draws nothing)
@@ -1136,6 +1665,40 @@ class NextPagesTests(FrozenClock, TestCase):
         index['wall-board-en'] = {'page': self.keep('page-wall-board-en', page), 'lang': 'en',
                                   'cards': self.keep('cards-wall-board-en', self.ask(CARDS, wall)),
                                   'nonce': re.search(r'nonce="([^"]+)"', page.content.decode()).group(1)}
+        # the Simple screen with one card flipped to Detailed (monitor-design-2 REVIEW-1 M5: it keeps the screen's columns)
+        flipped = {**SCREENS['simple'], 'flip': str(self.units['TT-01'].pk)}
+        page = self.ask(PAGE, flipped)
+        index['simple-flip-en'] = {'page': self.keep('page-simple-flip-en', page), 'lang': 'en',
+                                   'cards': self.keep('cards-simple-flip-en', self.ask(CARDS, flipped)),
+                                   'nonce': re.search(r'nonce="([^"]+)"', page.content.decode()).group(1)}
+        # boards of a fixed card width, compact and comfortable, of Detailed cards, their address asking for Detailed by
+        # hand (an old link): the board's width wins over the screen's mode, and the band says the screen the switch
+        # says, the board's own (monitor-design-2 REVIEW-2 R2-L4, the coordinator's decision of 2026-12-07)
+        from monitoring.cards import builtin
+        from monitoring.models import CardWidth
+        hall = Tank.objects.filter(production_department=self.units['TW-01'].production_department).order_by('code')
+        # ... the compact one in Norwegian and Turkish too, and a board of Detailed cards at the AUTOMATIC width, which
+        # the screen's mode sizes as Simple's (REVIEW-3 R3-L3, R3-L6)
+        boards = {}
+        for name, width, language, mode in (('board-compact-en', CardWidth.COMPACT, 'en', 'detailed'),
+                                             ('board-comfortable-en', CardWidth.COMFORTABLE, 'en', 'detailed'),
+                                             ('board-compact-nb', CardWidth.COMPACT, 'nb', 'detailed'),
+                                             ('board-compact-tr', CardWidth.COMPACT, 'tr', 'detailed'),
+                                             ('board-auto-detailed-en', CardWidth.AUTO, 'en', '')):
+            key = (width, mode)
+            if key not in boards:
+                boards[key] = MonitorBoard.objects.create(name=f'Test {name}', default_template_id=builtin.DETAILED,
+                                                          card_width=width)
+                for unit in hall:
+                    boards[key].rows.create(unit=unit)
+            query = {'board': str(boards[key].pk), 'occupancy': 'all', **({'mode': mode} if mode else {})}
+            page, cards = self.ask(PAGE, query, language=language), self.ask(CARDS, query, language=language)
+            self.assertIn(f'data-card-width="{width}"', page.content.decode())
+            self.assertIn('data-key="band" data-mode="simple"', cards.content.decode())
+            self.assertIn(' in-design-order"', cards.content.decode())             # (Detailed, the board's own)
+            index[name] = {'page': self.keep(f'page-{name}', page), 'lang': language,
+                           'cards': self.keep(f'cards-{name}', cards),
+                           'nonce': re.search(r'nonce="([^"]+)"', page.content.decode()).group(1)}
         # the design's Big card in the states the world's Big screen has not (REVIEW-1 M5): a withdrawal in force on TW-02
         # with the Deffeyes chart's source that could not be read, and the screen of a person who may read the stock but
         # not the water
@@ -1177,3 +1740,75 @@ class NextPagesTests(FrozenClock, TestCase):
                              {'en': 'Critical', 'nb': 'Kritisk', 'tr': 'Kritik'}[language])
             index[f'small-{language}']['worse'] = self.keep(f'cards-small-{language}-worse', worse)
         (OUT / 'index.json').write_text(json.dumps(index, indent=1), encoding='utf-8')
+
+
+class FlowMovesTests(SimpleTestCase):
+    """render.flow_moves: the design's order on a built-in template only, a part moved only where it and the part it
+    moves under are each on the card exactly once and readable (REVIEW-1 M6, M7)."""
+
+    def card(self, types, template=None, hidden=()):
+        from types import SimpleNamespace
+        from monitoring.cards import builtin, resolve
+        from monitoring.cards.render import WidgetView
+        views = [WidgetView(f'w{index}', kind, 0, index, 12, 1, '', {}, {}, kind if kind in hidden else '', False,
+                            f'w-1-w{index}') for index, kind in enumerate(types)]
+        chosen = resolve.Resolved(SimpleNamespace(pk=builtin.DETAILED if template is None else template), {}, 'test')
+        return SimpleNamespace(template=chosen, widgets=views)
+
+    def test_a_built_in_moves_each_part_once(self):
+        from monitoring.cards.render import flow_moves
+        moves = flow_moves(self.card(['fish', 'feeding', 'water_table', 'health', 'tasks']))
+        self.assertEqual({part: view.type for part, view in moves.items()}, {'fish': 'fish', 'health': 'health'})
+
+    def test_a_repeated_widget_moves_nothing_of_its_pair(self):
+        from monitoring.cards.render import flow_moves
+        self.assertNotIn('fish', flow_moves(self.card(['fish', 'feeding', 'feeding', 'health', 'tasks'])))
+        self.assertNotIn('fish', flow_moves(self.card(['fish', 'fish', 'feeding'])))
+        self.assertNotIn('health', flow_moves(self.card(['fish', 'feeding', 'health', 'tasks', 'tasks'])))
+        self.assertIn('fish', flow_moves(self.card(['fish', 'feeding', 'health', 'tasks', 'tasks'])))
+
+    def test_a_part_the_person_may_not_read_moves_nothing(self):
+        from monitoring.cards.render import flow_moves
+        self.assertEqual(flow_moves(self.card(['fish', 'feeding', 'health', 'tasks'], hidden=('feeding', 'tasks'))), {})
+
+    def test_a_farms_own_template_moves_nothing(self):
+        from uuid import uuid4
+        from monitoring.cards.render import flow_moves
+        self.assertEqual(flow_moves(self.card(['fish', 'feeding', 'health', 'tasks'], template=uuid4())), {})
+        self.assertEqual(flow_moves(self.card(['fish', 'feeding', 'health', 'tasks'], template='')), {})
+
+
+class PairsUnsaidTests(SimpleTestCase):
+    """The parity rule's pairs (_pairs_unsaid, REVIEW-1 M3): a classic pair is said as a pair, or as its term immediately
+    followed by its own figure in one line; a figure swapped between two terms, or a term left without its figure
+    while another one's figure equals it, is unsaid."""
+
+    def unsaid(self, pairs, html):
+        from .golden import card_says
+        article = next(node for node in Tree(html).root.walk() if node.tag == 'article')
+
+        def norm(text):
+            return ' '.join(text.split())
+
+        return _pairs_unsaid({'pairs': [list(pair) for pair in pairs]}, card_says(article, norm), article, norm)[0]
+
+    def test_each_figure_after_its_own_term(self):
+        line = ('<article><p><span>Ration</span> <b>0.6 kg</b> · <span>Fed today</span> <b>0.15 kg</b> · '
+                '<span>Remaining</span> <b>0.45 kg</b></p></article>')
+        self.assertEqual(self.unsaid([('Ration', '0.6 kg'), ('Fed today', '0.15 kg'), ('Remaining', '0.45 kg')], line), [])
+
+    def test_a_swapped_figure_is_unsaid(self):
+        line = '<article><p><span>Ration</span> <b>0.45 kg</b> · <span>Remaining</span> <b>0.6 kg</b></p></article>'
+        self.assertEqual(self.unsaid([('Ration', '0.6 kg'), ('Remaining', '0.45 kg')], line),
+                         [['Ration', '0.6 kg'], ['Remaining', '0.45 kg']])
+
+    def test_a_lost_figure_equal_to_another_is_unsaid(self):
+        # (the ration said twice, in the line and in the list: the line's spare "0.6 kg" is the ration's, never the
+        # remaining one's)
+        line = ('<article><p><span>Ration</span> <b>0.6 kg</b> · <span>Remaining</span> <b>—</b></p>'
+                '<dl><div><dt>Ration</dt><dd>0.6 kg</dd></div></dl></article>')
+        self.assertEqual(self.unsaid([('Ration', '0.6 kg'), ('Remaining', '0.6 kg')], line), [['Remaining', '0.6 kg']])
+
+    def test_a_term_and_its_figure_in_two_lines_is_unsaid(self):
+        lines = '<article><p><span>Ration</span></p><p><b>0.6 kg</b></p></article>'
+        self.assertEqual(self.unsaid([('Ration', '0.6 kg')], lines), [['Ration', '0.6 kg']])

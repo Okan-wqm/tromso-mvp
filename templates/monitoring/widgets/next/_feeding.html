@@ -1,24 +1,37 @@
-{% load i18n stock feeding %}{% comment %} The feeding of a card that flows, in the new look: the design's "Next meal" box (the next meal large, today's
-   ration, what was fed and how many meals, what remains under it), why there is no ration, and with "The week too"
-   the design's list of the feeding (feed rate, last fed, feed in use). The same figures, labels and lines as the
-   classic widget (monitoring/widgets/_feeding.html), in the design's order: the next meal first. {% endcomment %}
+{% load i18n stock feeding cards %}{% comment %} The feeding of a card that flows, in the new look: the design's "Next meal" box (the next meal large, and under
+   it the design's line of the day: today's ration, what was fed and how many meals, what remains: the same words, a
+   line rather than a list), why there is no ration, then the fish's further figures where they move here
+   (render.flow_moves: monitoring/widgets/next/_fish_more.html), and with "The week too" the design's list of the
+   feeding (today's ration and what was fed, again, as the design's list says them, the feed rate, last fed, feed in
+   use). The same figures, labels and lines as the
+   classic widget (monitoring/widgets/_feeding.html), in the design's order: the next meal first ("No ration" beside
+   its dash where there is none, as the design's), the design's pips of the day's meals beside it where one batch
+   plans them and has a ration (cards meal_line), the meal board's own pips and words of them (farm feeding day_meals:
+   the batch's own meals of the day, never capped, "5 meals done, 4 planned", each clause kept whole; more than eight
+   are said in the words only), the next meal's feed as the meal board names it (cards meal_feeds, "TF-3, 3 mm")
+   before the day's line, as the design's box names it, each term of the day's line kept with its figure,
+   and why a batch has no ration in the box; the week's list under its name, "Feeding". {% endcomment %}
 <section class="monitor-section monitor-feeding">
   {% with day=card.day %}
+  <div class="monitor-meal-box">
   <dl class="monitor-meal">
-    <div class="monitor-meal-next"><dt>{% trans "Next meal" %}</dt><dd>{{ day.next_meal_kg|feed_kg }}</dd></div>
-    <div><dt>{% trans "Ration" %}</dt><dd>{{ day.ration_kg|feed_kg }}</dd></div>
-    <div><dt>{% trans "Fed today" %}</dt><dd>{{ day.fed_kg|feed_kg }}</dd>{% if day %}<dd class="row-sub">{% blocktrans trimmed count meals=day.meals_done %}{{ meals }} meal{% plural %}{{ meals }} meals{% endblocktrans %}</dd>{% endif %}</div>
-    <div><dt>{% trans "Remaining" %}</dt><dd>{{ day.left_kg|feed_kg }}</dd></div>
+    <div class="monitor-meal-next"><dt>{% trans "Next meal" %}</dt><dd>{{ day.next_meal_kg|feed_kg }}</dd>{% if day and day.ration_kg is None %}<dd class="monitor-no-ration">{% trans "No ration" %}</dd>{% endif %}</div>
   </dl>
-  {% endwith %}
-  {% for line in card.lines %}{% with basis=line.share.end %}{% if line.why %}<p class="row-sub warn-text">{{ line.batch.code }}: {{ line.why }}</p>{% elif basis.stand_in_note %}<p class="row-sub warn-text">{{ line.batch.code }}: {{ basis.stand_in_note }}</p>{% elif basis.profile_said %}<p class="row-sub">{{ line.batch.code }}: {{ basis.profile_said }}</p>{% endif %}{% if line.feed_until %}<p class="row-sub">{{ line.batch.code }}: {{ line.feed_until }}</p>{% endif %}{% endwith %}{% endfor %}
+  {% meal_line card as meal %}{% if meal %}{% day_meals meal.share as meals %}<p class="monitor-meal-pips">{% if meals.pips|length <= 8 %}<span class="monitor-pips" aria-hidden="true">{% for state in meals.pips %}<span class="monitor-pip{% if state == "done" %} is-fed{% elif state == "next" %} is-coming{% endif %}"></span>{% endfor %}</span>{% endif %}<span class="monitor-meal-count">{{ meals.kept }}</span></p>{% endif %}
+  {% meal_feeds card as feeds %}<p class="monitor-meal-line">{% if feeds %}<span class="monitor-meal-feed">{{ feeds|join:" · " }}</span> · {% endif %}<span class="monitor-line-pair"><span class="monitor-line-name">{% trans "Ration" %}</span> <b>{{ day.ration_kg|feed_kg }}</b></span> · <span class="monitor-line-pair"><span class="monitor-line-name">{% trans "Fed today" %}</span> <b>{{ day.fed_kg|feed_kg }}</b></span>{% if day %} · <span class="monitor-line-pair">{% blocktrans trimmed count meals=day.meals_done %}{{ meals }} meal{% plural %}{{ meals }} meals{% endblocktrans %}</span>{% endif %} · <span class="monitor-line-pair"><span class="monitor-line-name">{% trans "Remaining" %}</span> <b>{{ day.left_kg|feed_kg }}</b></span></p>
+  {% for line in card.lines %}{% with basis=line.share.end %}{% if line.why %}<p class="row-sub warn-text">{{ line.batch.code }}: {{ line.why }}</p>{% elif basis.stand_in_note %}<p class="row-sub warn-text">{{ line.batch.code }}: {{ basis.stand_in_note }}</p>{% elif basis.profile_said %}<p class="row-sub">{{ line.batch.code }}: {{ basis.profile_said }}</p>{% endif %}{% if line.feed_until %}<p class="row-sub">{{ line.batch.code }}: {{ line.feed_until }}</p>{% endif %}{% endwith %}{% endfor %}</div>
+  {% flow_moves card as moves %}{% if moves.fish %}{% include "monitoring/widgets/next/_fish_more.html" with view=moves.fish %}{% endif %}
   {% if view.opts.week and card.feeding %}
   {% with week=card.feeding.week %}
+  <h4 class="monitor-part-name">{% trans "Feeding" %}</h4>
   <dl class="monitor-rows">
+    <div><dt>{% trans "Ration" %}</dt><dd>{{ day.ration_kg|feed_kg }}</dd></div>
+    <div><dt>{% trans "Fed today" %}</dt><dd>{{ day.fed_kg|feed_kg }}{% if day %} · {% blocktrans trimmed count meals=day.meals_done %}{{ meals }} meal{% plural %}{{ meals }} meals{% endblocktrans %}{% endif %}</dd></div>
     <div><dt>{% trans "Feed rate" %}</dt><dd>{{ week.sfr|percent:2 }}</dd></div>
     <div><dt>{% trans "Last fed" %}</dt><dd>{{ card.feeding.last_fed|fed_on:card.feeding.today }}</dd></div>
     <div><dt>{% trans "Feed in use" %}</dt><dd>{{ week.feed|default:"—" }}</dd></div>
   </dl>
   {% endwith %}
   {% endif %}
+  {% endwith %}
 </section>

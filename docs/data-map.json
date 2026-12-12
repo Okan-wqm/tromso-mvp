@@ -13131,7 +13131,9 @@
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch09_10.py",
+        "farm/tests/story_ch11_12.py",
         "farm/tests/test_e2e_ch06_08.py",
+        "farm/tests/test_e2e_ch11_12.py",
         "farm/tests/test_equipment.py",
         "farm/tests/test_fast_first_day.py",
         "farm/tests/test_fast_of_the_unit.py",
@@ -17937,6 +17939,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch11_12.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_harvest_pages_next.py",
         "farm/tests/test_plan_charts.py",

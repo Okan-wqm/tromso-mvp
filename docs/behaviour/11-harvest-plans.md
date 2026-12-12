@@ -1,9 +1,10 @@
 # Chapter 11: harvest and production plans — planned harvests and transports, slaughter facilities, the harvest, what was harvested
 
-Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` 8b8c4fa0, on the branch
-`wip/behaviour-ch11-12`; every claim cites the file and line it was read from. The end-to-end walk of this chapter is
-`HarvestReportStory.chapter_11` in `farm/tests/story_ch11_12.py`, run by `farm/tests/test_e2e_ch11_12.py` after chapters
-0-10.
+Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main` 02025776 (feed-plan landed), on the
+branch `wip/behaviour-ch11-12`; every claim cites the file and line it was read from. The end-to-end walk of this
+chapter is `HarvestReportStory.chapter_11` in `farm/tests/story_ch11_12.py`, run by `farm/tests/test_e2e_ch11_12.py` after
+chapters 0-10; its plans ahead (11.7-11.12) are walked last, by `HarvestReportStory.production_plans`, on Wednesday
+16.12 after chapter 12a.
 
 Where the inputs come from:
 - the fish and the book are chapter 7's; the transfer and its handling check are chapter 7's too;
@@ -14,21 +15,22 @@ Where the inputs come from:
 the fish the story has; nothing asks about a harvest far under a harvest weight when none is set (11-G3). The harvest
 also **stands in for a destruction**: it goes to a slaughterhouse inside the bath's withdrawal on one tick, which the
 coordinator has decided a harvest for food must not (11-G4, high, core-fixes-6). The withdrawal's end, 29.12, rests on
-the salmon's assumed water temperature of 30 °C left from chapter 10's 4-G7 walk (at 4 °C it would be 30.12). **Not
-walked yet:** the production plans' target weights, the growth plan and the forecast. Their numbers come from the feeding
-projection, which feed-plan and core-fixes-4/5 are changing; they are described below as main has them, to be walked
-and re-checked after those land.
+the salmon's assumed water temperature of 30 °C left from chapter 10's 4-G7 walk (at 4 °C it would be 30.12). **The plans
+ahead are walked; their numbers are to be re-checked after core-fixes-4/5**, which change the feeding projection
+they read (the production plans, the growth plan, the batch plan and the feed plan, 11.3b).
 
 ## 11.1 Pages and actions
 
-All under Operations › Harvest (config/navigation.py:120-123), the slaughter facilities under Setup › Harvest and
-logistics (config/navigation.py:212-215).
+All under Operations › Harvest (config/navigation.py:123-126), the slaughter facilities under Setup › Harvest and
+logistics (config/navigation.py:215-218).
 
 | Page or dialog | What it does | Right | Where |
 |---|---|---|---|
 | Harvested (`/operations/harvests/`) | One row per harvest: the fish, the kilos weighed, the book's kilos and the difference, where they went, the plan it fulfilled, the warnings acknowledged; totals per batch and per site; filters, 50 a page, voided harvests on request. | Harvested: Read (only Read) | farm/harvest/views.py:1-8, 53-123; config/access.py:61 |
 | Harvest plan (`/operations/harvest-plan/`) | The planned harvests and transports: each with its derived status, the fast it asks of its unit, a medicine withdrawal on its day, the earliest suitable day of a harvest, planned against actual, and "Record harvest" / "Record transfer". | Harvest plan: all four | farm/resources/harvest_plan.py:1-10, 42-136; config/access.py:62-63 |
-| Production plans (`/operations/production-plans/`) | Every batch in stock in each unit, its target weight, its estimated weight now, the day it reaches the target, the feed to get there and its economic FCR; "Growth plan"; "Plan harvest". Not walked. | Production plans: all four | farm/resources/harvest_plan.py:141-170; config/access.py:64 |
+| Production plans (`/operations/production-plans/`) | Every batch in stock in each unit, its target weight, its estimated weight now, the day it reaches the target, the feed to get there and its FCRs; "Growth plan"; "Plan harvest"; a line to the feed plan for who may read the store. Walked (11.7, 11.8). | Production plans: all four | farm/resources/harvest_plan.py:141-170; farm/harvest/lists.py:187-239; config/access.py:64 |
+| Growth plan (`/operations/production-plans/growth/<unit>/<batch>/`) and Batch plan (`…/batch/?batch=`) | A batch in a unit, its plan ahead day by day (or from a measured point, `?from=`), the measured weights beside it, a file of every day; a batch over every unit it is in. Walked from today (11.9, 11.10); `?from=` and the file not walked. | Production plans: Read | farm/harvest/views.py:147-198 |
+| Feed plan (`/operations/feed-plan/`, and a feed at a site) | Per site and feed: on hand, the need day by day, the day it runs out, the order-by day, the status and why; the batches that eat it. Walked (11.11). | Storage: Read | inventory/views.py:443-476; inventory/feed_plan.py:1-38; config/navigation.py:115-117 |
 | Record harvest (a unit's drawer, or a plan's link) | The stock's harvest dialog: batch, date, fish, kilos weighed, "everything", slaughter facility, transport, vessel, notes; the handling check's box. | Production units: Create | farm/forms/stock.py:696-762 |
 | Slaughter facilities (Setup) | Name, Mattilsynet's approval number, operator, status; address and coordinates; the species it takes and its capacity. | Slaughter facilities | farm/forms/harvest.py:31-80; config/access.py:25 |
 
@@ -84,10 +86,24 @@ logistics (config/navigation.py:212-215).
 - The approval number is 1 to 6 letters or digits, stored in capitals (farm/models/harvest.py:26-29, 63-64;
   farm/forms/harvest.py:72-73).
 
-### Production plans (not walked)
+### Production plans, the plan ahead and the feed plan
 - One live target weight per batch; when it is reached is worked out on read from the feeding projection, never
-  stored; the farm's wished date is the batch's expected harvest (farm/models/harvest.py:195-209). To be walked after
-  feed-plan lands, its numbers re-checked after core-fixes-4/5.
+  stored; the farm's wished date is the batch's expected harvest (farm/models/harvest.py:195-209).
+- **The plan ahead** starts from today's estimate and plans today too, what is left of today's ration (the board's
+  calculated ration less the feed recorded today), read as the board reads it; each day after reads the temperature
+  profile in force at the weight reached (else the unit's latest measured, held; else a stand-in), the protocol band
+  there, its SFR, FCR and uneaten share. A fasting day of a planned harvest or transport (the days of its fast and the
+  handling's day itself) gives no feed and no growth; the expected mortality lowers the fish, never the weight. It ends
+  on the day the target is reached (farm/harvest/forecast.py:1-30, 139-209; farm/feeding/growth.py:214-278;
+  farm/handling/fasting.py:338-340).
+- **Plan harvest** opens a planned harvest of the fish in the unit at the target weight, on the day the target is
+  reached, else the batch's expected harvest (farm/resources/harvest_plan.py:219-248).
+- **The feed plan** counts each batch's feed to its target and a safety margin of days after it (10), a batch without
+  a target over 90 days; per site and feed, the stock on hand at the end of today less the need day by day; it runs out
+  on the first day below 0; the order-by day is that day less the feed's delivery time (its own, else its
+  manufacturer's) and an order margin (2); the status is critical, warning (order within 7 days, no delivery time, a
+  batch not counted to its horizon, expired lots or lots that expire before they are eaten) or OK (inventory/feed_plan.py:1-38,
+  281-410; core/platform.py:78-84).
 
 ## 11.3 What the story walks (HarvestReportStory.chapter_11, numbers by hand)
 
@@ -114,17 +130,56 @@ recorded.
 - **Harvested**: the 100 fish left the book at 55 g, **5.5 kg**; weighed **5.8**, **0.3 kg** more, 0.3 ÷ 5.5 =
   **5.45 %** of the book.
 - **Rights**: the operator's role reaches neither Harvested nor the harvest plan (403).
-- **Both looks and three languages**: Harvested, the harvest plan and the slaughter facilities drawn with what the walk
-  left on them, and their menu words, in English, Norwegian and Turkish.
+- **Both looks and three languages**: Harvested, the harvest plan, the slaughter facilities, the production plans,
+  TT-01's growth plan and the feed plan drawn with what the walk left on them, and their menu words, in English,
+  Norwegian and Turkish.
 - **Not walked**: a cancelled plan, a plan moved or edited, a harvest of "everything" and its unaccounted loss, a harvest
-  voided (its plan open again), a delivery and an escape, the plan's note for another week or facility, the production
-  plans, the growth plan and the forecast, a live delivery's withdrawal words, cleaner fish refused a harvest.
+  voided (its plan open again), a delivery and an escape, the plan's note for another week or facility, a live
+  delivery's withdrawal words, cleaner fish refused a harvest; the growth plan from a measured point (`?from=`) and its
+  file, the segments; a target changed or deleted; the feed plan's file, a feed that runs out and its order-by day, a
+  batch without a target.
+
+### 11.3b The plans ahead (HarvestReportStory.production_plans, Wednesday 16.12, 08:00 in Oslo, after chapter 12a)
+
+**To re-check after core-fixes-4/5**: every number below comes from the feeding projection. The walk runs before any
+meal of the day, so today's "what is left of its ration" is the whole ration; the harvest planned in 12a.3b for 22.12
+(50 fish, 4.5 kg) is open, so its fast is in the plan.
+
+- **TT-01's fish now**: the estimate since the grading's 26.4 kg (480 fish at 55 g) grows by each meal × 95 % eaten ÷ FCR
+  1.00 (the first band's, below its middle, 75 g): 0.094 (8.12), 0.099 (11.12) and 0.100 kg (15.12: the board's
+  26.58335 kg × 1.5 % ÷ 4 = 0.0996875 kg, to the gram), 0.293 × 0.95 = 0.27835 kg; 26.67835 kg ÷ 480 = **55.5799 g**.
+  The 100 fish harvested left at that average: **380 fish at 55.5799 g**. No target yet: nothing planned ahead.
+- **A target**: 0 g refused; **59 g** set for B-2026-001 (one live target per batch, for every unit it is in).
+- **The plan ahead to 59 g** (the production plans' row and TT-01's growth plan, the same days):
+  - today, 16.12, the board's ration at the 11.0 °C measured on 09.12, held: 380 × 55.5799 g = 21.12036 kg × 1.5 % =
+    0.3168054 kg, growing each fish by 0.3168054 × 0.95 ÷ 380 = 0.7920 g, to **56.3719 g**;
+  - from 17.12 the temperature profile at the weight reached, 10 + 4 × (w − 50) ÷ 100 °C, the SFR 1.2 + 0.4 × (T − 8) ÷ 4
+    % of it: 17.12 at **10.2549 °C**, **57.1353 g**; 18.12 **57.9107 g**; 19.12 **58.6983 g**;
+  - 20, 21 and 22.12: the fast of the harvest planned for 22.12 (48 hours before its day, and the day itself), no feed
+    and no growth, **58.6983 g**;
+  - 23.12: **59.4984 g**, the target reached on **23.12** (without the fast: 20.12). The row says "target on 23.12.2026,
+    on the temperature profile Test salmon water";
+  - feed to the target 0.3168 + 0.3054 + 0.3102 + 0.3150 + 0.3200 = **1.5674 kg**; FCR on feed given and economic FCR
+    1 ÷ 0.95 = **1.0526** (no deaths expected, so the two agree).
+- **Plan harvest** on TT-01's row starts on **23.12** with 380 fish × 59 g = **22.420 kg**: inside the bath's
+  withdrawal, which the same row shows (harvest from 29.12) (11-G5).
+- **TT-03**'s fish of the batch are past 59 g already (200 at 75 g and 300 at 60 g in the book): "Target reached".
+- **The batch plan** of B-2026-001: TT-01 and TT-03.
+- **The feed plan**, Test Grower 3 mm (TG-3) at North: on hand 2090 kg at the end of chapter 5, less the meals since
+  (0.094 + 0.036 + 0.099 + 0.100) = **2089.671 kg**. TT-01 eats it from 16.12 to its target and the 10 days' margin
+  after it, to **02.01**: **5.0650 kg** (the days above, then 0.3251 … 0.3758 kg a day, to 68.2424 g), counted for 380
+  fish after the 50 planned to leave on 22.12 (11-G6); TT-03 eats it too (its kilos read, not worked by hand). It does
+  not run out within the plan, so no order-by day; the delivery time is the mill's, **3** days. Status **warning**:
+  L-2599's **20 kg** expired, and L-2612 (expiring **20.12**) is mostly not eaten by then.
+- **Rights**: the operator's role reaches neither the production plans nor the feed plan (403).
 
 ## 11.4 What it logs
 
 - **A harvest**: the stock operation's entry, with its lines, the facility, the transport and the vessel; critical when
   handling warnings were acknowledged, which it lists (farm/stock/services.py:745-753).
 - **A plan**: created and changed on its tab, as every record (farm/resources/harvest_plan.py:42-59).
+- **A target** (production plan): created and changed on its tab, as every record. The plans ahead and the feed plan
+  are worked out on read and log nothing.
 
 ## GAPS
 
@@ -134,6 +189,8 @@ recorded.
 | 11-G2 | **low-medium** (review 11-12a, M3; decided: the dialog starts on today, core-fixes-6) | **Recorded from an overdue plan, the dialog starts on the planned day, and a late harvest kept on it passes the fast check on feedings it cannot see.** The check runs on the form's day and counts from the latest feeding on or before it: a harvest planned for Monday that slips, its fish fed on Tuesday and Wednesday (the plan's fast is over, 11-G1), recorded on Thursday with the day the dialog offers, is booked as harvested fasted on Monday, and the book, the biomass and the reports all see Monday. The walk typed today over the 10.12 the transfer's dialog offered. | farm/forms/stock.py:619-622; farm/handling/check.py:241-256; farm/feeding/read.py:603-605 |
 | 11-G3 | low (the story stands in) | **Nothing asks about a harvest far under a harvest weight**: with no target set, 55 g salmon are harvested with no word; with one set, the production plan's target is not read by the harvest dialog. | farm/forms/stock.py:696-762; farm/models/harvest.py:195-198 |
 | 11-G4 | **high** (decided by the coordinator, 2026-12-12: core-fixes-6; review 11-12a, Q1) | **A harvest for human consumption goes ahead inside a medicine withdrawal on one tick.** The handling check warns ("Not suitable for harvest …") and the person goes on past it, stored and logged critical; nothing marks the fish not for food. Decided: a harvest for food inside a withdrawal is refused; only a destination that is not food (destruction or ensilage) may go ahead, its acknowledgement logged critical. The walk does exactly this today (100 fish of TT-01 to Test Slaughter AS), standing in for a destruction until the fix lands. | farm/handling/check.py:1-48, 585-603; farm/forms/stock.py:696-753 |
+| 11-G5 | low (found by the plans walk, 11.3b) | **Plan harvest offers the day the target is reached even inside a medicine withdrawal**: TT-01's row offers 23.12 while the same row says the bath holds the fish to 28.12 (harvest from 29.12); the earliest suitable day is shown but not used for the offer. The plan's own row then shows the withdrawal on its day. | farm/resources/harvest_plan.py:242-248; farm/harvest/lists.py:176-184 |
+| 11-G6 | low (found by the plans walk, 11.3b; to re-check after core-fixes-4/5) | **The plan ahead keeps the fish a planned harvest takes away**: only the expected mortality lowers the count, so after 22.12 TT-01's plan and its feed-plan need are still counted for 380 fish though 50 are planned to leave; the feed plan's need is overstated by their share, and a harvest planned for most of a unit leaves the plan feeding fish that are gone. | farm/feeding/growth.py:214-251; inventory/feed_plan.py:1-38 |
 
 ## Bugs (sure of)
 

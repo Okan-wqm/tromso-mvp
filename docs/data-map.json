@@ -7470,6 +7470,7 @@
         "experiments/tests/__init__.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_amend.py",
+        "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_constraints.py",
@@ -8068,7 +8069,8 @@
         "experiments/tests/test_review.py",
         "experiments/tests/test_seal_budget.py",
         "experiments/tests/test_sealing_schema.py",
-        "experiments/tests/test_viewer_without_id.py"
+        "experiments/tests/test_viewer_without_id.py",
+        "experiments/tests/test_withheld_assignments.py"
       ]
     },
     {
@@ -9242,6 +9244,7 @@
         "reports/tests/test_lice.py",
         "reports/tests/test_probe_review.py",
         "tasks/tests/test_pages.py",
+        "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_deviations.py",
@@ -11924,7 +11927,8 @@
         "experiments/tests/test_copy.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_hidden_lineage.py",
-        "experiments/tests/test_start.py"
+        "experiments/tests/test_start.py",
+        "experiments/tests/test_withheld_assignments.py"
       ]
     },
     {
@@ -12344,6 +12348,7 @@
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_size_mix_review.py",
+        "farm/tests/test_unsaved_after_sign_out.py",
         "farm/tests/test_withdrawal_gate.py",
         "reports/tests/test_compute.py",
         "experiments/tests/test_access.py",
@@ -18208,7 +18213,8 @@
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_hidden_lineage.py",
-        "experiments/tests/test_start.py"
+        "experiments/tests/test_start.py",
+        "experiments/tests/test_withheld_assignments.py"
       ]
     },
     {

@@ -3431,6 +3431,13 @@ msgstr ""
 "yemleme kaydedemez veya iptal edemezsiniz."
 
 msgid ""
+"A unit of this row is in confidential work whose fish data is not shared with you: you cannot "
+"assign it a feeding protocol or a temperature profile."
+msgstr ""
+"Bu satırın bir birimi, balık verileri sizinle paylaşılmayan gizli bir çalışmada: ona bir yemleme "
+"protokolü ya da bir sıcaklık profili atayamazsınız."
+
+msgid ""
 "A unit takes the water values at its middle point; a system takes them as its own water. A "
 "process value goes to a system or a piece of equipment."
 msgstr ""
@@ -20395,6 +20402,9 @@ msgstr ""
 msgid "What you are about to record as filed"
 msgstr "Bildirildi olarak kaydetmek üzere olduğunuz içerik"
 
+msgid "What you entered was NOT saved — enter it again."
+msgstr "Girdikleriniz KAYDEDİLMEDİ — yeniden girin."
+
 msgid "When"
 msgstr "Ne zaman"
 
@@ -22793,6 +22803,9 @@ msgstr "%(code)s parçası"
 
 msgid "part of the batch is in confidential work"
 msgstr "partinin bir kısmı gizli bir çalışmada"
+
+msgid "part of this stay is in confidential work"
+msgstr "bu kalışın bir kısmı gizli bir çalışmada"
 
 msgid "participant"
 msgstr "katılımcı"

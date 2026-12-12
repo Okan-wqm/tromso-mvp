@@ -277,13 +277,14 @@ class HarvestReportStory(WaterHealthStory):
                         if row.get('unit') == unit and row['share'].batch == batch)
 
         # 11.7 TT-01's fish now. The estimate since the grading's 26.4 kg (480 fish at 55 g) grows by each meal × 95 %
-        # eaten ÷ FCR 1.00 (the first band's, below its middle, 75 g): the meals 0.094 (8.12), 0.099 (11.12) and 0.100 kg
-        # (15.12: the board's 26.58335 kg × 1.5 % ÷ 4 meals = 0.0996875 kg, to the gram) add 0.293 × 0.95 = 0.27835 kg:
-        # 26.67835 kg ÷ 480 = 55.5799 g. The 100 fish harvested left at that average, so 380 fish at 55.5799 g remain. No
-        # target yet: the row plans nothing ahead.
+        # eaten ÷ FCR 1.00 (the first band's, below its middle, 75 g): 0.094 (8.12) and 0.099 kg (11.12) make it
+        # (26 400 + 193.35) g ÷ 480 = 55.38198 g. On 15.12 the day's stock lines come before its meals: the 100 fish
+        # harvested left at 55.38198 g, and the morning's 0.100 kg (the board's 26.58335 kg × 1.5 % ÷ 4 meals = 0.0996875
+        # kg, to the gram) grew the 380 that stayed by 95 g: (380 × 55.38198 + 95) ÷ 380 = 55.6320 g (11-G7). No target
+        # yet: the row plans nothing ahead.
         row = row_of(tank)
         t.assertEqual((row['share'].count, round(row['forecast'].now_g, 4), row['plan'], row['forecast'].planned),
-                      (380, D('55.5799'), None, False))
+                      (380, D('55.6320'), None, False))
         # A target of 0 g is refused; 59 g is set for B-2026-001 (one per batch, for every unit it is in).
         create = f"{reverse('farm:productionplan_create')}?batch={batch.pk}"
         target = form_on(admin.get(create), 'target_weight_g')
@@ -292,18 +293,19 @@ class HarvestReportStory(WaterHealthStory):
         t.assertEqual(ProductionPlan.objects.get(batch=batch).target_weight_g, D(59))
 
         # 11.8 The plan ahead to 59 g. Today, 16.12, is planned too, what is left of its ration: nothing is fed yet, so the
-        # board's whole ration at the 11.0 °C measured on 09.12 (held): 380 × 55.5799 g = 21.12036 kg × 1.5 % = 0.3168054
-        # kg, growing the fish by 0.3168054 × 0.95 ÷ 380 = 0.7920 g. From tomorrow on the temperature profile rules, at
-        # the weight reached: 10 + 4 × (w − 50) ÷ 100 °C, the SFR 1.2 + 0.4 × (T − 8) ÷ 4 % of it, 95 % eaten, FCR 1.00.
-        # 17.12: 10.2549 °C, 57.1353 g; 18.12: 57.9107 g; 19.12: 58.6983 g. 20, 21 and 22.12 are the fast of the harvest
-        # planned for 22.12 (48 hours before its day, and the day itself): no feed, no growth. 23.12: 59.4984 g, the
-        # target reached. Feed to it 0.3168 + 0.3054 + 0.3102 + 0.3150 + 0.3200 = 1.5674 kg; FCR on feed given and
-        # economic FCR 1 ÷ 0.95 = 1.0526 (no deaths expected). Plan harvest starts on that day: 380 fish × 59 g = 22.420 kg.
+        # board's whole ration at the 11.0 °C measured on 09.12 (held): 380 × 55.6320 g = 21.14015 kg × 1.5 % = 0.3171023
+        # kg, growing the fish by 0.3171023 × 0.95 ÷ 380 = 0.7928 g, to 56.4247 g. From tomorrow on the temperature
+        # profile rules, at the weight reached: 10 + 4 × (w − 50) ÷ 100 °C, the SFR 1.2 + 0.4 × (T − 8) ÷ 4 % of it, 95 %
+        # eaten, FCR 1.00. 17.12: 10.2570 °C, 57.1890 g; 18.12: 57.9652 g; 19.12: 58.7537 g. 20, 21 and 22.12 are the fast
+        # of the harvest planned for 22.12 (48 hours before its day, and the day itself): no feed, no growth. 23.12:
+        # 59.5546 g, the target reached. Feed to it 0.3171 + 0.3057 + 0.3105 + 0.3154 + 0.3204 = 1.5691 kg; FCR on feed
+        # given and economic FCR 1 ÷ 0.95 = 1.0526 (no deaths expected). Plan harvest starts on that day: 380 fish × 59 g
+        # = 22.420 kg.
         row = row_of(tank)
         forecast = row['forecast']
         t.assertEqual((forecast.day, round(forecast.curve.feed_kg, 4), round(forecast.curve.economic_fcr, 4),
                        round(forecast.curve.fcr_on_feed_given, 4)),
-                      (date(2026, 12, 23), D('1.5674'), D('1.0526'), D('1.0526')))
+                      (date(2026, 12, 23), D('1.5691'), D('1.0526'), D('1.0526')))
         t.assertEqual(row['forecast_said']['lines'][0], 'target on 23.12.2026, on the temperature profile Test salmon water')
         t.assertEqual((row['prefill']['planned_count'], row['prefill']['planned_kg']), (380, D('22.420')))
         t.assertIn('date=2026-12-23', row['plan_harvest_url'])
@@ -315,9 +317,9 @@ class HarvestReportStory(WaterHealthStory):
         # 11.9 The growth plan of B-2026-001 in TT-01: the same days, each with its weight and whether it fasts.
         grown = admin.get(reverse('farm:production_plan', args=[tank.pk, batch.pk])).context['plan'].forecast.curve
         t.assertEqual([(point.day.day, round(point.weight_g, 4), point.fasting) for point in grown.points], [
-            (16, D('56.3719'), False), (17, D('57.1353'), False), (18, D('57.9107'), False), (19, D('58.6983'), False),
-            (20, D('58.6983'), True), (21, D('58.6983'), True), (22, D('58.6983'), True), (23, D('59.4984'), False)])
-        t.assertEqual((grown.points[0].temperature_c, round(grown.points[1].temperature_c, 4)), (D('11.0'), D('10.2549')))
+            (16, D('56.4247'), False), (17, D('57.1890'), False), (18, D('57.9652'), False), (19, D('58.7537'), False),
+            (20, D('58.7537'), True), (21, D('58.7537'), True), (22, D('58.7537'), True), (23, D('59.5546'), False)])
+        t.assertEqual((grown.points[0].temperature_c, round(grown.points[1].temperature_c, 4)), (D('11.0'), D('10.2570')))
 
         # 11.10 The batch plan: every unit B-2026-001 is in, TT-01 and TT-03.
         parts = admin.get(reverse('farm:batch_plan'), {'batch': batch.pk}).context['parts']
@@ -325,7 +327,7 @@ class HarvestReportStory(WaterHealthStory):
 
         # 11.11 The feed plan: Test Grower 3 mm at North. On hand 2090 kg at the end of chapter 5, less the feed since
         # (0.094 + 0.036 + 0.099 + 0.100) = 2089.671 kg. TT-01 eats it to its target and the 10 days' safety margin after
-        # it, 16.12 to 02.01: 5.0650 kg (the plan above, then 0.3251 … 0.3758 kg a day, to 68.2424 g); TT-03 eats it too
+        # it, 16.12 to 02.01: 5.0706 kg (the plan above, then 0.3255 … 0.3762 kg a day, to 68.3084 g); TT-03 eats it too
         # (its numbers read, not worked here). It does not run out within the plan, so there is no order-by day; the
         # delivery time is the mill's, 3 days. Warned: L-2599's 20 kg expired, and L-2612 (expiring 20.12) is mostly not
         # eaten before then.
@@ -335,7 +337,7 @@ class HarvestReportStory(WaterHealthStory):
                        line.expiring[1]),
                       (D('2089.671'), None, None, 3, 'warning', D(20), date(2026, 12, 20)))
         (eater,) = [each for each in line.eaters if each.stay.unit == tank]
-        t.assertEqual((round(eater.kg, 4), eater.first, eater.last), (D('5.0650'), date(2026, 12, 16), date(2027, 1, 2)))
+        t.assertEqual((round(eater.kg, 4), eater.first, eater.last), (D('5.0706'), date(2026, 12, 16), date(2027, 1, 2)))
         t.assertEqual({each.stay.unit for each in line.eaters}, {tank, tt03})
         drill = reverse('inventory:feed_plan_line', args=[north.pk, f['grower'].pk])
         t.assertEqual(admin.get(drill).context['line'].on_hand, D('2089.671'))

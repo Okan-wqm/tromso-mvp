@@ -95,7 +95,8 @@ Kept by the feeding walk and never written back. FCR, density, capacity and the 
 only, so feed can never raise the biomass it is rationed on (FP-01) (farm/feeding/projection.py:1-5).
 - **Restart points.** It restarts at every measured point: a stocking, a weighing, a grading's remainder, fish graded
   in (farm/feeding/projection.py:7-8).
-- **Fish leaving or moving.** Fish that leave take the estimate's own average. A plain transfer carries its estimated
+- **Fish leaving or moving.** Fish that leave take the estimate's own average (the one before the day's meals, which
+  are credited at the day's end: 11-G7). A plain transfer carries its estimated
   grams and its measured day (farm/feeding/projection.py:9-11).
 - **Growth.** After each feeding, in the day's order (the time, then the order of entry; an untimed record last:
   farm/feeding/read.py:85-87), the batch gains its part × (1 − uneaten) ÷ expected FCR, both read at its estimate then

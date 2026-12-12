@@ -2,7 +2,8 @@
 
 Part of the behaviour catalogue (owner, 2026-11-27; the plan's chapter 12 split by the coordinator on 2026-12-12: 12a the
 reports, 12b tasks, messages and knowledge, 12c experiments and confidentiality, each its own chapter later). Read from
-the code at `main` 8b8c4fa0, on the branch `wip/behaviour-ch11-12`; every claim cites the file and line it was read from.
+the code at `main` 02025776 (feed-plan landed), on the branch `wip/behaviour-ch11-12`; every claim cites the file and
+line it was read from.
 The end-to-end walk of this chapter is `HarvestReportStory.chapter_12` in `farm/tests/story_ch11_12.py`, run by
 `farm/tests/test_e2e_ch11_12.py` after chapters 0-11.
 
@@ -14,7 +15,7 @@ Where the inputs come from: the sites (chapter 2), the species' official codes (
 and the print are not. Not walked either: the questions for the authority, the yearly duties outside the system,
 closing a due row with a reason and reopening it, the "no longer matches" list, a filing recorded late, § 44a's "site
 taken into use" and "site emptied", and every report's figures but the planned slaughter's (the monthly biomass, which
-reads the feeding projection that feed-plan and core-fixes-4/5 are changing, the smolt, the cleaner fish, the sea lice,
+reads the feeding projection that core-fixes-4/5 are changing, the smolt, the cleaner fish, the sea lice,
 the yearly stock, an escape, a welfare event).
 
 ## 12a.1 Pages and actions

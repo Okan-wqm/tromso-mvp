@@ -146,7 +146,7 @@ meal of the day, so today's "what is left of its ration" is the whole ration; th
 (50 fish, 4.5 kg) is open, so its fast is in the plan.
 
 - **TT-01's fish now**: the estimate since the grading's 26.4 kg (480 fish at 55 g) grows by each meal × 95 % eaten ÷ FCR
-  1.00 (the first band's, below its middle, 75 g): 0.094 (8.12) and 0.099 kg (11.12) make it (26 400 + 193.35) ÷ 480 =
+  1.00 (the first band's, below its middle, 75 g): 0.094 (8.12) and 0.099 kg (11.12) make it (26 400 + 183.35) ÷ 480 =
   55.38198 g. On 15.12 the day's stock lines come before its meals: the 100 fish harvested left at 55.38198 g, and the
   morning's 0.100 kg (the board's 26.58335 kg × 1.5 % ÷ 4 = 0.0996875 kg, to the gram) grew the 380 that stayed by 95 g:
   (380 × 55.38198 + 95) ÷ 380 = **55.6320 g** (it would be 55.5799 g had the leavers eaten their share: 11-G7). **380
@@ -164,15 +164,19 @@ meal of the day, so today's "what is left of its ration" is the whole ration; th
   - feed to the target 0.3171 + 0.3057 + 0.3105 + 0.3154 + 0.3204 = **1.5691 kg**; FCR on feed given and economic FCR
     1 ÷ 0.95 = **1.0526** (no deaths expected, so the two agree).
 - **Plan harvest** on TT-01's row starts on **23.12** with 380 fish × 59 g = **22.420 kg**: inside the bath's
-  withdrawal, which the same row shows (harvest from 29.12) (11-G5).
+  withdrawal (harvest from 29.12, asserted on the harvest plan's row in 11.3; the production plans row's own
+  withdrawal column is read, not asserted) (11-G5).
 - **TT-03**'s fish of the batch are past 59 g already (200 at 75 g and 300 at 60 g in the book): "Target reached".
 - **The batch plan** of B-2026-001: TT-01 and TT-03.
 - **The feed plan**, Test Grower 3 mm (TG-3) at North: on hand 2090 kg at the end of chapter 5, less the meals since
   (0.094 + 0.036 + 0.099 + 0.100) = **2089.671 kg**. TT-01 eats it from 16.12 to its target and the 10 days' margin
   after it, to **02.01**: **5.0706 kg** (the days above, then 0.3255 … 0.3762 kg a day, to 68.3084 g), counted for 380
   fish after the 50 planned to leave on 22.12 (11-G6); TT-03 eats it too (its kilos read, not worked by hand). It does
-  not run out within the plan, so no order-by day; the delivery time is the mill's, **3** days. Status **warning**:
-  L-2599's **20 kg** expired, and L-2612 (expiring **20.12**) is mostly not eaten by then.
+  not run out within the plan, so no order-by day; the delivery time is the mill's, **3** days. Status **warning**, and
+  on the line L-2599's **20 kg** expired and kilos of L-2612 left uneaten at its expiry, **20.12**. These are the
+  warning's reasons unless a batch not counted to its horizon outranks them; the words of the warning are read, not
+  asserted.
+- **What 11.3b leaves**: a production plan of **59 g** for B-2026-001 (every unit it is in).
 - **Rights**: the operator's role does not reach the production plans (403). The same person, a store worker since
   chapter 5, reads the feed plan (200): it is read with the Storage page's right, and shows the batches, their units and
   their targets to someone without the production plans' right (inventory/views.py:442-443; config/navigation.py:117).
@@ -195,7 +199,7 @@ meal of the day, so today's "what is left of its ration" is the whole ration; th
 | 11-G4 | **high** (decided by the coordinator, 2026-12-12: core-fixes-6; review 11-12a, Q1) | **A harvest for human consumption goes ahead inside a medicine withdrawal on one tick.** The handling check warns ("Not suitable for harvest …") and the person goes on past it, stored and logged critical; nothing marks the fish not for food. Decided: a harvest for food inside a withdrawal is refused; only a destination that is not food (destruction or ensilage) may go ahead, its acknowledgement logged critical. The walk does exactly this today (100 fish of TT-01 to Test Slaughter AS), standing in for a destruction until the fix lands. | farm/handling/check.py:1-48, 585-603; farm/forms/stock.py:696-753 |
 | 11-G5 | low (found by the plans walk, 11.3b) | **Plan harvest offers the day the target is reached even inside a medicine withdrawal**: TT-01's row offers 23.12 while the same row says the bath holds the fish to 28.12 (harvest from 29.12); the earliest suitable day is shown but not used for the offer. The plan's own row then shows the withdrawal on its day. | farm/resources/harvest_plan.py:242-248; farm/harvest/lists.py:176-184 |
 | 11-G6 | low (found by the plans walk, 11.3b; to re-check after core-fixes-4/5) | **The plan ahead keeps the fish a planned harvest takes away**: only the expected mortality lowers the count, so after 22.12 TT-01's plan and its feed-plan need are still counted for 380 fish though 50 are planned to leave; the feed plan's need is overstated by their share, and a harvest planned for most of a unit leaves the plan feeding fish that are gone. | farm/feeding/growth.py:214-251; inventory/feed_plan.py:1-38 |
-| 11-G7 | low (found by the plans walk, 11.3b; to re-check after core-fixes-4/5) | **Within a day the stock's lines come before the day's meals in the estimate**: fish that leave after a meal leave at the estimate before it, and the meal's growth goes to the fish that stay. TT-01's 100 harvested fish ate the 08:00 meal of 15.12 and left later that day; the 380 left are put at 55.6320 g, not 55.5799 g (+0.052 g each, 95 g × 100 ÷ 480 credited to the wrong fish). Small per day; it grows with a large harvest or transfer after the meals of its day. | farm/feeding/fold.py:9-14; farm/feeding/projection.py:9-17 |
+| 11-G7 | low (found by the plans walk, 11.3b; to re-check after core-fixes-4/5) | **Within a day the stock's lines come before the day's meals in the estimate**: the projection credits a day's feedings at the end of the day, to the fish there then, after every stock line of the day; a stock operation has a date and no time, so it cannot know a harvest came after a meal. Fish that leave after a meal leave at the estimate before it, and the meal's growth goes to the fish that stay. TT-01's 100 harvested fish ate the 08:00 meal of 15.12 and left later that day; the 380 left are put at 55.6320 g, not 55.5799 g (+0.052 g each, 95 g × 100 ÷ 480 credited to the wrong fish). Small per day; it grows with a large harvest or transfer after the meals of its day. | farm/feeding/fold.py:206-223; farm/feeding/projection.py:9-17, 398-400 |
 | 11-G8 | info (found by the plans walk, 11.3b) | **The feed plan shows the batches, their units, estimates and targets to whoever may read the store**, also without the production plans' right: the walk's operator, a store worker, is refused the production plans and reads the feed plan with TT-01's and TT-03's lines. Read with the Storage page's right by design; said here so the owner sees it. | inventory/views.py:442-443; config/navigation.py:115-117 |
 
 ## Bugs (sure of)

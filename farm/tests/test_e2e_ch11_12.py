@@ -1,5 +1,6 @@
 """The end-to-end story of chapters 11 and 12a (docs/behaviour/11-harvest-plans.md, 12a-reports.md): the fish leaving
-the farm and the reports that read the book, walked through the real pages after chapters 0 to 10 on a fresh database
+the farm, the reports that read the book and the plans ahead, walked through the real pages after chapters 0 to 10 on a
+fresh database
 (farm.tests.story_ch11_12, on farm.tests.story_ch09_10). Two walks: the story, and its pages read in both looks and the
 three languages."""
 from pathlib import Path

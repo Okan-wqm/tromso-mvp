@@ -1,7 +1,8 @@
 """Chapters 11 and 12a of the behaviour catalogue's story (docs/behaviour/11-harvest-plans.md, 12a-reports.md), on top of
 chapters 0 to 10 (farm.tests.story_ch09_10.WaterHealthStory): the fish leave the farm (the overdue transport, a slaughter
 facility, a planned harvest, the harvest itself with the warnings it is asked about, what was harvested); then the
-reports that read the book. Every step goes through the real pages; every number is worked out by hand beside it."""
+reports that read the book; last, chapter 11's plans ahead (the production plans, the growth plan, the batch plan and
+the feed plan). Every step goes through the real pages; every number is worked out by hand beside it."""
 from datetime import date, datetime, timezone as dt_timezone
 from decimal import Decimal
 
@@ -278,7 +279,7 @@ class HarvestReportStory(WaterHealthStory):
 
         # 11.7 TT-01's fish now. The estimate since the grading's 26.4 kg (480 fish at 55 g) grows by each meal × 95 %
         # eaten ÷ FCR 1.00 (the first band's, below its middle, 75 g): 0.094 (8.12) and 0.099 kg (11.12) make it
-        # (26 400 + 193.35) g ÷ 480 = 55.38198 g. On 15.12 the day's stock lines come before its meals: the 100 fish
+        # (26 400 + 183.35) g ÷ 480 = 55.38198 g. On 15.12 the day's stock lines come before its meals: the 100 fish
         # harvested left at 55.38198 g, and the morning's 0.100 kg (the board's 26.58335 kg × 1.5 % ÷ 4 meals = 0.0996875
         # kg, to the gram) grew the 380 that stayed by 95 g: (380 × 55.38198 + 95) ÷ 380 = 55.6320 g (11-G7). No target
         # yet: the row plans nothing ahead.
@@ -308,7 +309,7 @@ class HarvestReportStory(WaterHealthStory):
                       (date(2026, 12, 23), D('1.5691'), D('1.0526'), D('1.0526')))
         t.assertEqual(row['forecast_said']['lines'][0], 'target on 23.12.2026, on the temperature profile Test salmon water')
         t.assertEqual((row['prefill']['planned_count'], row['prefill']['planned_kg']), (380, D('22.420')))
-        t.assertIn('date=2026-12-23', row['plan_harvest_url'])
+        t.assertIn('date=2026-12-23', row['plan_harvest_url'])       # inside the bath's withdrawal (11-G5)
         # TT-03's fish of the batch are past 59 g already (200 at 75 g and 300 at 60 g in the book): target reached.
         t.assertTrue(row_of(tt03)['forecast_said']['reached_already'])
         # the feed plan's line under the list, for who may read the store
@@ -336,6 +337,7 @@ class HarvestReportStory(WaterHealthStory):
         t.assertEqual((line.on_hand, line.runs_out, line.order_by, line.lead.days, line.status, line.expired_kg,
                        line.expiring[1]),
                       (D('2089.671'), None, None, 3, 'warning', D(20), date(2026, 12, 20)))
+        # counted for 380 fish after 22.12, though 50 are planned to leave that day (11-G6)
         (eater,) = [each for each in line.eaters if each.stay.unit == tank]
         t.assertEqual((round(eater.kg, 4), eater.first, eater.last), (D('5.0706'), date(2026, 12, 16), date(2027, 1, 2)))
         t.assertEqual({each.stay.unit for each in line.eaters}, {tank, tt03})
@@ -343,7 +345,7 @@ class HarvestReportStory(WaterHealthStory):
         t.assertEqual(admin.get(drill).context['line'].on_hand, D('2089.671'))
 
         # 11.12 Rights: the operator's role does not reach the production plans. The same person, a store worker since
-        # chapter 5, reads the feed plan: it is read with the Storage page's right, batches and targets included.
+        # chapter 5, reads the feed plan: it is read with the Storage page's right, batches and targets included (11-G8).
         operator = f['operator_browser']
         t.assertEqual((operator.get(listed).status_code, operator.get(reverse('inventory:feed_plan')).status_code),
                       (403, 200))

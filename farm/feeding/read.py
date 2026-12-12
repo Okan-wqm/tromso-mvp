@@ -471,13 +471,14 @@ def estimate_of(item, unit_day, feed_shown=True):
 
 
 def feed_shown(user=None):
-    """Whether `user`, the person looking, may read the feed behind an estimate (H1): one with the right to read the
-    feeding records from whom no confidential work is hidden (an estimate read as the system counts the feeding days of a
-    cell they may not read). Without `user`: the system may; a person the caller did not name may not."""
+    """Whether `user`, the person looking, may read the feed behind an estimate (H1; the coordinator's call of
+    2026-12-12: the feed detail stays the feeding right's): the right to read the feeding records alone, never whether
+    some work is hidden from them, so what an outsider reads is the same with a trial and without it (experiments'
+    non-interference test). Without `user`: the system may; a person the caller did not name may not."""
     if user is None:
         return sealing.who() is None
     from .services import VIEW                            # the feeding's own right (its services import this module)
-    return user.has_perm(VIEW) and not any(sealing.reach().hidden.values())
+    return user.has_perm(VIEW)
 
 
 def with_estimates(stock, days=None, now=None, user=None):

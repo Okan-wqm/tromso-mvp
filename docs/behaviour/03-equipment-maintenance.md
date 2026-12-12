@@ -11,7 +11,7 @@ Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main
 | Equipment (`/equipment/`, Production > Setup > Facility structure) | list in tree order (parts under their parent) with each piece's number of parts; search by name, code or serial number; filters by site, department, system (or "linked to no system"), category, type and status; create, edit, delete; a Feed calibration tab for feeders (`/equipment/<id>/calibrations/`) | Equipment (config/access.py:12) | farm/resources/equipment.py:18-208, farm/forms/equipment.py, farm/models/equipment.py:80-211 |
 | Equipment types | **no page of the console**: reference data that migrations write from the catalogue; a read-only list in Django's admin | staff (admin) | farm/equipment_types.py:1-20, farm/models/equipment.py:19-77, farm/admin.py:12-18 |
 | Maintenance | **no maintenance record of its own** (GAPS 3-G1). What exists: a (recurring) task in the Maintenance category placed on the piece of equipment itself (a task's place may be a site, a department, a system, a unit or equipment), and the statuses: Maintenance and Repair of equipment, Maintenance of units and systems | Tasks, Recurring tasks (chapter 12) | tasks/models.py:43-46, 92, 177, 345; farm/models/equipment.py:93-99; farm/models/tank.py:24-31; farm/models/system.py:55-59 |
-| Admin (`/admin/farm/equipment/`) | read-only list; Restore of a deleted piece (its parts come back with it) | staff | core/admin.py:26-70 |
+| Admin (`/admin/farm/equipment/`) | read-only list; Restore of a deleted piece (its parts come back with it) | staff | core/admin.py:26-72 |
 
 There is no export.
 
@@ -51,7 +51,7 @@ There is no export.
   - Walked: two calibrations saved (3 mm 25 g, 4.5 mm 40 g); the feeder refused as a pump.
 - **Delete:** a deleted production department takes its equipment with it, and a deleted piece takes its parts. A
   deleted system leaves the links in place (farm/models/equipment.py:101-110). Restoring a piece brings back the parts
-  its delete took (core/softdelete.py:285-305, 308-360). Walked.
+  its delete took (core/softdelete.py:303-323, 326-403). Walked.
 - **Sampling points of equipment.** None are made by default; the person adds an inlet, middle and outlets
   (farm/water/points.py:4-8, 34-40; chapter 2).
 - **Maintenance as it works today** (tasks/models.py:241-282; tasks/services.py:237-277):

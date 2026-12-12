@@ -29,22 +29,27 @@ class WaterHealthStoryTests(StartedClock, TestCase):
     def test_both_looks_and_three_languages(self):
         """After chapter 10, in the classic look and the new one, in English, Norwegian and Turkish: the meal board's
         ration read at TT-01's temperature of six days before, and the Treatments list's withdrawal of the bath, each
-        said in its language, with the menu's words for the water and the treatments."""
+        said in its language; Water chemistry, Health events and Sea-lice counts drawn with TT-01 on them; and the menu's
+        words for the four health and water pages."""
         story = WaterHealthStory(self).through(10)
         admin = story.facts['admin']
         board, treatments = reverse('farm:meal_board'), reverse('farm:treatments')
+        # the water, the health events and the lice counts: each page drawn in each look and language, with TT-01 on it
+        others = [reverse(name) for name in ('farm:water', 'farm:healthevent_list', 'farm:lice_counts')]
         for language, stale, held, words in (
                 ('en', 'Based on the temperature from 09.12.2026 08:00 (6 days old)',
-                 'until about 28.12.2026 (harvest from about 29.12.2026)', ('Water chemistry', 'Treatments')),
+                 'until about 28.12.2026 (harvest from about 29.12.2026)',
+                 ('Water chemistry', 'Treatments', 'Health events', 'Sea-lice counts')),
                 ('nb', 'Basert på temperaturen fra 09.12.2026 08:00 (6 dager gammel)',
-                 'til og med omtrent 28.12.2026 (høsting fra omtrent 29.12.2026)', ('Vannkjemi', 'Behandlinger')),
+                 'til og med omtrent 28.12.2026 (høsting fra omtrent 29.12.2026)',
+                 ('Vannkjemi', 'Behandlinger', 'Helsehendelser', 'Lusetellinger')),
                 ('tr', '09.12.2026 08:00 tarihli sıcaklığa göre (6 günlük)',
                  'yaklaşık 28.12.2026 tarihine kadar (hasat yaklaşık 29.12.2026 tarihinden itibaren)',
-                 ('Su kimyası', 'Tedaviler'))):
+                 ('Su kimyası', 'Tedaviler', 'Sağlık olayları', 'Deniz biti sayımları'))):
             with self.subTest(language=language):
                 admin.post(reverse('core:set_language'), {'language': language, 'next': board})
                 for look in ('classic', 'next'):
-                    for address, text in ((board, stale), (treatments, held)):
+                    for address, text in ((board, stale), (treatments, held), *((other, 'TT-01') for other in others)):
                         page = admin.get(address, {'ui': look})
                         # the new look's rows are the island's props (their words unescaped there), the menu is the
                         # page's

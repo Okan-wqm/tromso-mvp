@@ -33,6 +33,7 @@ class WaterHealthStory(FeedingStory):
         admin, tank, tt02, tt03 = f['admin'], f['tank'], f['tt02'], f['tt03']
         from core.models import AuditLog
         from farm.models import SamplingPoint, WaterMeasurement
+        from farm.water.views import history_url
 
         # Wednesday 09.12, 07:00 UTC (08:00 in Oslo). Nothing fed yet today; TT-02 fasts the whole day for its transport
         # on 10.12 (chapter 8).
@@ -101,7 +102,11 @@ class WaterHealthStory(FeedingStory):
         t.assertEqual((share.ration_kg, share.next_meal_kg, share.end.temperature_said),
                       (D('0.3973395'), D('0.099334875'), 'at 11.0 °C, measured'))
         t.assertTrue(row['temperature'].fresh)
-        t.assertContains(admin.get(reverse('farm:tank_water', args=[tank.pk]), follow=True), '6.50')
+        # Tank › Water is the new look's page; in the classic look its address leads to the unit's history on Water
+        # chemistry, which shows the 6.50
+        moved = admin.get(reverse('farm:tank_water', args=[tank.pk]))
+        t.assertEqual((moved.status_code, moved['Location']), (302, history_url(tank)))
+        t.assertContains(admin.get(moved['Location']), '6.50')
 
         # 9.4 The hall's morning round (temperature and oxygen, the middle point of each unit and the loop): TT-02 at
         # 10.5 °C and 7.20 mg/L, TT-03 at 10.8 °C and 4.80 mg/L; the other rows left empty are skipped. TT-03's 4.80 is
@@ -147,6 +152,13 @@ class WaterHealthStory(FeedingStory):
         t.assertEqual((share.ration_kg, share.end.temperature_said), (D('0.3973395'), 'at 11.0 °C, measured'))
         t.assertFalse(row['temperature'].fresh)
         t.assertEqual(row['temperature'].warning, 'Based on the temperature from 09.12.2026 08:00 (2 days old)')
+        # The oxygen is two days old too, past its 12 hours (and the worked-out %'s 24): every unit with fish is critical
+        # again, TT-01, TT-02 and TT-03 with the age of their last oxygen, TC-01 never measured.
+        page = admin.get(water)
+        t.assertEqual(page.context['critical_count'], 4)
+        row = next(row for row in page.context['rows'] if row['point'] == middle)
+        t.assertEqual([str(said).replace(' ', ' ') for said in row['water'].why_silent],
+                      ['Dissolved oxygen (mg/L O₂): no recent data, 2 days old'])
 
         f.update(middle=middle, first_sample=first)
 
@@ -213,7 +225,8 @@ class WaterHealthStory(FeedingStory):
         t.assertTrue(warning.startswith('Fed on the day of the handling itself'), warning)
         _saved(t, admin.post(record, {**bath, 'handling_ack': asked.context['form'].handling.fingerprint}))
         treatment = Treatment.objects.get()
-        t.assertEqual((treatment.medicine, treatment.prescribed_by, treatment.health_event), (salmosan, '', observed))
+        t.assertEqual((treatment.medicine, treatment.prescribed_by, treatment.prescription_ref, treatment.vet,
+                       treatment.health_event), (salmosan, '', '', None, observed))
         logged = self.entries('treatment', AuditLog.Action.CREATE, entity_id=str(treatment.pk)).get()
         t.assertEqual(logged.severity, 'critical')
         t.assertIn('Handling warnings acknowledged', logged.changes)
@@ -290,7 +303,9 @@ class WaterHealthStory(FeedingStory):
         t.assertEqual(held_until(part.withdrawal), 'until 20.12.2026 (harvest from 21.12.2026)')
 
         # 10.7 A sea-lice count in TT-01: 20 fish, 3 adult females, 5 mobile, 8 attached. A second count of the same unit
-        # and day is refused: a correction is a void and a new count.
+        # and day is refused: a correction is a void and a new count. TT-01 is a freshwater tank on a land site, where
+        # sea lice do not live: the count (and 10.3's bath) stand in until salmon are at sea, and nothing refuses them
+        # (10-G5).
         lice = f"{reverse('farm:lice_record')}?unit={tank.pk}"
         count = {'unit': str(tank.pk), 'date': '2026-12-12', 'fish_counted': '20', 'adult_females': '3', 'mobile': '5',
                  'attached': '8'}

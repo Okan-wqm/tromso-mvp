@@ -46,7 +46,8 @@ class HarvestReportStory(WaterHealthStory):
         # Its fast ran to the day planned and stops there: today TT-02 has a ration again (11-G1).
         _response, _row, share = self.board(tt02)
         t.assertIsNotNone(share.ration_kg)
-        # The dialog opened from the plan starts from it: the planned day (10.12, before today) and the leg to TT-03.
+        # The dialog opened from the plan starts from it: the planned day (10.12, before today; 11-G2, decided: today) and
+        # the leg to TT-03.
         page = admin.get(row['record_url'])
         sent = _sent(page, 'token')
         t.assertEqual((sent['date'], sent['rows-0-unit'], sent['plan_item']), ('10.12.2026', str(tt03.pk),
@@ -95,8 +96,9 @@ class HarvestReportStory(WaterHealthStory):
 
         # 11.4 The harvest, recorded from the plan today, two days early. The dialog asks about two things in one box: the
         # medicine withdrawal ("Not suitable for harvest …") and the fast (fed on the day itself; the salmon's rule asks
-        # for 48 hours). Ticked, the harvest goes: 100 fish weighed at 5.8 kg; the log entry is critical. Nothing asks
-        # about harvesting 55 g fish: the story stands in, and no harvest weight is set.
+        # for 48 hours). Ticked, the harvest goes: 100 fish weighed at 5.8 kg; the log entry is critical. A harvest for
+        # food inside a withdrawal is to be refused (11-G4, decided); until then this harvest stands in for a destruction.
+        # Nothing asks about harvesting 55 g fish: the story stands in, and no harvest weight is set (11-G3).
         record = plan_row(harvest_plan)['record_url']
         harvest = {**_sent(admin.get(record), 'token'), 'measured_weight_kg': '5.8'}
         t.assertEqual((harvest['date'], harvest['count'], harvest['facility']), ('15.12.2026', '100', str(slaughter.pk)))
@@ -165,8 +167,9 @@ class HarvestReportStory(WaterHealthStory):
 
         # 12a.3 The notice started from its due row: a draft, computed from the harvest plan whenever it is shown. The
         # harvest recorded from the plan stays the plan's: 5.5 kg planned for Thursday at North, salmon, reported as a
-        # whole number, 6 kg. It cannot be filed yet: the facility has no company that files for it, and North has
-        # neither its organisation number nor its lokalitetsnummer.
+        # whole number, 6 kg, though the fish left on Tuesday (12a-G3, decided: the harvest's day). It cannot be filed
+        # yet: the facility has no company that files for it, and North has neither its organisation number nor its
+        # lokalitetsnummer.
         start = f"{reverse('reports:report_create')}?{'&'.join(f'{key}={value}' for key, value in owed.start_query.items())}"
         _saved(t, admin.post(start, form_on(admin.get(start), 'contact_name')))
         notice = Report.objects.get(kind='slaughter_planned')
@@ -183,7 +186,7 @@ class HarvestReportStory(WaterHealthStory):
         # 12a.3b A second harvest, of 50 of TT-01's fish, planned today for Tuesday 22.12 (week 52), 4.5 kg. Its notice is
         # due by Thursday of the week before, 17.12: earlier than the first day of its fast (20.12, the 48 hours before
         # 22.12) and later than the day it was agreed (today). Its draft says Tuesday 5 kg: 4.5 rounded half up (half to
-        # even would say 4), the planned kilos, not weighed ones.
+        # even would say 4).
         plan_new = f"{reverse('farm:handlingplanitem_create')}?kind=harvest&unit={tank.pk}&batch={f['batch'].pk}"
         _saved(t, admin.post(plan_new, {**form_on(admin.get(plan_new), 'date'), 'date': '2026-12-22',
                                         'planned_count': '50', 'planned_kg': '4.5', 'facility': str(slaughter.pk)}))

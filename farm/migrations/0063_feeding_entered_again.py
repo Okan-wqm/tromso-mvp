@@ -13,7 +13,7 @@ def mark_existing(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0061_site_closed_on'),
+        ('farm', '0062_site_closed_on'),
     ]
 
     operations = [

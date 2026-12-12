@@ -56,7 +56,7 @@
       </tbody>
     </table>
   </div>
-  <div class="ui-table-foot">{% trans "Days of cover: what is on hand at the site divided by the kilos fed a day there over the last 7 days." %}</div>
+  <div class="ui-table-foot">{% trans "Days of cover: what is on hand at the site divided by the kilos fed a day there over the last 7 days." %} {% trans "Which feed every batch will eat, when it runs out and when to order it:" %} <a href="{% url 'inventory:feed_plan' %}">{% trans "Feed plan" %}</a></div>
 </section>
 {% if s.values %}
 <section class="ui-plate" data-span="4" aria-labelledby="value-title">

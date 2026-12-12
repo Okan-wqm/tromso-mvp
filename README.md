@@ -75,7 +75,7 @@ delete is a soft delete. Differences from the source:
   The first day it is closed is kept ("Closed from" on the site form, `Site.closed_on`, on its clock: the first day it
   takes no fish, open on the days before, so a site closed on the afternoon of a day fish came in is closed from the
   next day; left empty, today when the status becomes Closed; cleared when it is opened again; none for a site Closed
-  before farm 0061, or made Closed: closed on every day; the list says "Closed from" and the day; L7 of REVIEW-1 of
+  before farm 0062, or made Closed: closed on every day; the list says "Closed from" and the day; L7 of REVIEW-1 of
   core-fixes-3), and an arrival is
   judged on the site's status on its own day (`Site.is_closed_on`): fish that came before the close may still be
   recorded within the correction window. So the stocking and move dialogs offer the units of a site closed after the
@@ -3250,7 +3250,7 @@ found the true 950 read +50, and the afternoon's 50 kg stayed in the book):
 - the release never rewrites history (the coordinator's call on REVIEW-3): inventory 0003 places every existing
   operation so the fold reads the ledger exactly as main did (`order_existing`: on its day, the moves, then the
   counts, each in the order typed, a second apart from the start of its day, the order of entry the same; its time
-  not given; marked `legacy` once there), and a feeding written before farm 0062 (marked `legacy` there) is drawn
+  not given; marked `legacy` once there), and a feeding written before farm 0063 (marked `legacy` there) is drawn
   before its day's counts, as main drew it; nothing compares a time with a migration's moment. Held by
   `inventory.tests.test_fold.OldLedgerTests` on 3000 random ledgers with feeding, and by `check_inventory`, which
   names a row placed otherwise (`integrity.placement_changes`) and compares the readings: for old rows it lists
@@ -3351,6 +3351,115 @@ Differences from the source (details in the bug document, STR-01 to STR-28):
   consumables and healthcare without a master (STR-04), lot-mix relabelling (STR-19), temperature and humidity
   ranges, the `hazmat` kind, count approval, a feeding record's lot, silo-first draw through the feeder, spare
   parts (STR-28), barcode scanning.
+
+### Operations › Feeding › Feed plan (`/operations/feed-plan/`)
+
+The feed every batch in stock will eat, day by day, against the feed on hand at its site: which feeds, when each runs
+out and when it must be ordered (the owner's decisions of 30.11.2026, `F:\dev\balik-notes\plan\feed-plan\SPEC.md`;
+the defaults of the open points in `QUESTIONS.md` beside it). Read with the Storage page's right (Storage: Read); linked
+from the Storage overview and from Production plans. Computed on read, once per request; nothing derived is stored.
+
+- **The need** (`inventory/feed_plan.py`, `need()`: THE reader of "the need per site, feed and day", which the page, its
+  file and its charts read, and `plain()` hands on as plain values to a later purchasing agent, which interprets and
+  proposes but never orders): every batch in stock in every unit (the unit's production fish) is walked ahead by the
+  production plan's one projection (`farm/harvest/forecast.py` `forecasts`, the growth rule `farm/feeding/growth.py`),
+  each day's ration attributed to the feed its protocol band names at that day's projected weight (`growth.Point.feed`;
+  a fasting day before a planned harvest or transport gives none; the expected mortality lowers the fish and so the
+  feed). Today is the plan's first day, the production plan's one rule: what is left of today's ration
+  (`projection.ShareDay.left_kg`, the meal board's calculated ration less the feed recorded today, which is already out
+  of the store's book), counted once. A batch is counted until the day its target weight (Production plans) is reached
+  plus the margin, a batch without a target over the default days, today the first, and listed with a link to set one
+  (Platform settings › Feed plan); the production plans' horizon (today + H − 1) bounds both. A ration with no
+  measured temperature reads the profile, the species' optimum or the default temperature for rations, as everywhere;
+  the page names the batches planned at such a stand-in (or at a measured temperature that is not fresh) on a notice
+  and with a warning on their line (the owner's rule, 2026-12-01), but for confidential work (below).
+  A plan that stops before its target (no protocol, a weight outside the bands, a profile's temperature outside the
+  table from tomorrow) is counted to its stop and listed with the projection's reason; its rows are warned.
+- **The stock**: the store's fold summed over the site's storage locations at the end of the site's today
+  (`inventory/read.py` `site_stock`); the reorder level of a site is the levels of its locations together.
+- **Day by day** per site and feed: projected stock = on hand − the need to that day; *runs out on* the first day below
+  0 (else "beyond the horizon"), up to the last day the feed is eaten; *order by* = runs out on − the delivery time −
+  the order margin (a delivery arrives that many days before the stock is gone); the day it falls below the reorder
+  level.
+  Orders not delivered yet are not counted: there is no record of them until they are received (the page says so).
+- **Delivery time**: `Supplier.lead_time_days` (Terms and notes tab; 3 for a new supplier, and the migration gave every
+  existing supplier 3), inherited by the feeds it makes; `Feed.lead_time_days` (Price and notes tab) only where a feed
+  differs. `Feed.lead_time()` is the one rule; the page shows the days and where they come from (supplier / this feed),
+  the feed's form the days in force.
+- **Status** follows the order-by day (the feed plan's REVIEW-1): critical when it is today or past, or the feed runs
+  out today; warning when it is within the warning days, a feed that runs out has no delivery time, a batch the person
+  may see eating it (or, eating nothing, a batch of its site) is not counted to its horizon, or some of it is expired
+  or expires before it is eaten; otherwise OK. A feed first needed far ahead with nothing on hand is not red today
+  ("Never delivered to the store" / "None on hand here" is said beside its stock). The most urgent row first.
+- **Confidential work** (FP1-1, the owner 2026-12-03, the feed plan's REVIEW-5 and REVIEW-6): two readings of the one
+  reader, each part through the managers the page that owns it reads it by:
+  - the **totals** (every day's need, the projected stock, the run-out and order-by days, so the status and the rows'
+    order) are the need read as the system (`need()`, `sealing.reads_as_system`, a stock figure like the store's book),
+    so a tank booked to a sealed experiment counts for whoever looks: "as amounts in the site's need, stock run-out and
+    order dates", a correct order day over hiding the amount;
+  - the **batches named**, their gaps (a row's "Incomplete"), the notices and the stand-in warnings are the person's own
+    reading of the same reader (`need_as_read()`), through the sealed managers exactly as Production plans and every
+    other page read them: the tanks by `Tank.objects` (part systems); which batches are in them by the stock's live
+    lines (`farm.stock.read.stock_of`'s `present()`, part data), their count and weight by the stock's fold (read as
+    the system, as Production units reads it); their targets, protocols and rations by their own managers (data); their
+    temperatures by the water readers (water). A batch the seal hides from them is not in it, and a batch they see is
+    projected as they may see it: a trial's diet that begins on a later day, or that stops the fish, is never named, nor
+    a reason that names it; their plan stops there as on Production plans;
+  - the **store's stock** is the Storage page's (`inventory/read.py` `buckets`: the store's book read as the system,
+    every feeding drawing on it, a sealed tank's too, review F5), the same for everyone who may read the store, and a
+    test holds the feed plan's on hand to that page's totals for the same person;
+  - the **difference** on a feed at a site, "Difference from confidential work", is one signed line: the row's need less
+    the kilos of the batches the person's reading names. It is positive where confidential work eats more than their
+    reading shows, negative where their reading counts more than the system does (a fast before a transport into a
+    tank they may not see; a stand-in temperature where a share holder may not read the water), so the eaters and the
+    line always add up to the row's need; its words claim no tank. It has no row, reason, count or notice of its own. A
+    feed their reading eats keeps its row even where the system's need of it is none. When nothing confidential is
+    hidden from them, both readings are one and it is read once.
+
+  `plain()` (a later purchasing agent, whoever asks) is the same reader read as an anonymous viewer, a person with no
+  team place and no share (`sealing.as_viewer(AnonymousUser())`), through the same managers as above: no confidential
+  work is in it, by the seal itself, not a batch in a cell, nor a diet, temperature or reason of the work (the owner: no
+  sealed data to an AI). It says `complete: False` when the system's need holds a batch or a kilo it leaves out.
+
+  What "only kilos" cannot hide, by its nature (the owner allowed the kilos per site, feed and day):
+  - a batch named yesterday that vanishes from the named eaters today, its tank having become a cell, while the
+    difference grows by its kilos, is found by elimination;
+  - the day a booked tank's own plan stops is the day the difference begins;
+  - a feed eaten only by confidential work has a row of its own, named after the feed, with the difference alone (the
+    coordinator, 2026-12-07; the Storage page shows the feed's stock anyway);
+  - for a share holder of the data but not of the water, the difference on a row is what the measured temperature
+    makes of their stand-in projection, nothing the totals do not already show (the coordinator, 2026-12-07).
+
+  The two readings cost two walks for whoever has confidential work hidden from them. In CI (run 47751095770, the
+  ConfidentialTests farm) the page took 0.15 s and 50 queries for the work's lead (one reading) and 0.42 s and 75
+  queries for the planner outside it (two readings). `test_the_two_readings_stay_within_their_budget` prints both and
+  holds the second to at most twice the first's queries and six more. The readings of one answer (the system's, the
+  person's, the store's; and `plain()`'s two) run in one read-only REPEATABLE READ transaction (`feed_plan.snapshot`):
+  every statement sees the database as it stood at the first, so a feeding saved while the answer is read is in all of
+  them or in none and never shows as a difference, and nothing the answer reads may write (the database refuses it).
+  `SnapshotTests` (a TransactionTestCase, outside a test's own transaction as a request runs) commit a feeding from
+  another connection between the two readings and find it in neither.
+
+  The non-interference guard (`experiments/tests/test_confidential.py`) reads the page, a feed at a site and both files
+  with and without a sealed experiment, with a trial booked ahead on tanks of the compared farm, and as people holding
+  a share of the water or of the systems alone (its limit: fish stocked inside the cell; fish there before it are
+  shown to such a holder by the stock's own reading, as on Production units). It allows these kilos alone
+  (`KILOS_ONLY`: the need and stock figures, each one quantity by the amount rule, and one difference line of a fixed
+  shape).
+- **Expiry** (the owner): expired lots are counted in the stock and said ("5 kg expired"), and so are the lots that
+  expire before they would be eaten, eaten first expiring first as the store's book draws them ("7.9 kg expires before
+  it is eaten").
+- Cleaner fish kept beside production fish are not counted yet, and the page says so. The fish, weight and target of
+  the batches eating a feed are shown only to who may read the production plans.
+- **The page**: a row per site and feed (on hand and the reorder level, need today, need to the horizon, days left, runs
+  out on, delivery time and its source, order by, status), a site filter, a chart per row (the shared charts island,
+  `core/chartprops.py`, after the list in both looks: the projected stock on whole days against 0 and the reorder
+  level, the order-by day and the run-out day marked) and the file of every day (`?format=csv`). A feed at a site
+  (`/operations/feed-plan/<site>/<feed>/`) lists the batches in units that eat it (their kilos and days, their growth
+  plans linked), every day's need and projected stock, its chart and its file. The props are made once
+  (`inventory/feed_plan_page.py`) and drawn by the shared list page in the new look and by the server in the classic.
+- Not built yet (spec item 8): purchase orders and deliveries in transit, the purchasing agent, alarms for an order-by
+  day.
 
 ### Operations › Harvest (`/operations/harvests/`, `/operations/harvest-plan/`, `/operations/production-plans/`), Setup › Harvest and logistics › Slaughter facilities (`/slaughter-facilities/`) and Setup › Reference data › Handling rules (`/handling-rules/`)
 
@@ -6430,6 +6539,11 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **A production plan looks ahead (days)**, 7 to 3650, 730 until the owner sets another: how many days ahead a batch's
   growth is walked (Operations › Harvest › Production plans); a target not reached within them is said as not reached.
   `core.platform.plan_horizon_days()` is its one reader.
+- **Feed plan** (Operations › Feeding › Feed plan): the days a batch is fed on after its target weight is reached (0 to
+  365, 10), the days a batch without a target is counted over (1 to 3650, 90; today the first, never past the
+  production plans' horizon), how many days before an order-by day the plan warns (0 to 365, 7), and how many days before the stock runs
+  out a delivery should arrive (0 to 365, 2; the owner's answer to the feed plan's REVIEW-1).
+  `core.platform.feed_plan_rules()` is their one reader.
 - **Default temperature for rations (°C)**, 0 to 40, 10.0 until the owner sets another (the owner, 2026-12-01): what a
   ration is read at where no temperature is measured, no temperature profile is in force and the species has no optimum
   temperature of its own (Species › Stocking); feed recorded above such a ration still counts as growth.

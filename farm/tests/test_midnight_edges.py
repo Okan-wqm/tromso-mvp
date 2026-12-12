@@ -6,8 +6,10 @@ midnight and posted after it keeps the day it said, never silently another.
 
 The suite's own clock (core.testing.NoMidnightInside) keeps midnights out of a test; these put them in on purpose, at a
 second each side, on each of the two clocks: the probe-day closing, a withdrawal's end (the handling check and the
-registry), a meal recorded from its dialog, and the production plan's today and its curve."""
+registry), a meal recorded from its dialog, the production plan's today and its curve, and the feed plan's and the store's
+today."""
 from datetime import datetime, time, timedelta, timezone as dt_timezone
+from decimal import Decimal as D
 from unittest import mock
 from zoneinfo import ZoneInfo
 
@@ -176,3 +178,49 @@ PLAN_TODAY_INSTANTS = {
 for _name, _moment in PLAN_TODAY_INSTANTS.items():
     globals()[f'PlanTodayTestsAt{_name}'] = type(f'PlanTodayTestsAt{_name}', (PlanTodayTests,), {
         'NOW': _moment, '__doc__': f'PlanTodayTests with the clock held at {_moment.isoformat()}.'})
+
+
+class FeedPlanTodayTests(FrozenClock, OnAZone, PlanTestCase):
+    """The feed plan's today (inventory/feed_plan.py: each site's today, the need's first day) and the store's (the
+    Storage overview's on hand at the end of the site's today), a second before and after the site's midnight
+    (REVIEW-midnight-product-1, M1-2). Run at the plan test's fixed instants (PLAN_TODAY_INSTANTS), never the wall
+    clock's."""
+    NOW = PlanTodayTests.NOW
+
+    def test_the_feed_plans_today_and_the_stores_are_the_sites_day(self):
+        from django.urls import reverse
+
+        from inventory import feed_plan, services as store
+        from inventory.models import StorageLocation
+        from ..models import Supplier
+        from .helpers import may_record
+
+        may_record(self.user, 'add_inventoryoperation', 'view_inventoryoperation')
+        mill = Supplier.objects.create(name='Feed mill AS', code='FM', supplies=['feed'])
+        location = StorageLocation.objects.create(site=self.bergen, name='Feed store', code='WH-1', kind='warehouse')
+
+        def in_zone(today):
+            store.receive(self.user, supplier=mill, day=today, lines=[(self.feed, '', None, location, D(100), None, '')])
+            tomorrow = today + timedelta(days=1)
+            held = {}
+            for seconds, day in ((-1, today), (1, tomorrow)):
+                with self.at(seconds):
+                    [line] = [each for each in feed_plan.plan().lines if each.site.pk == self.bergen.pk]
+                    stay = next(each for each in feed_plan.need().stays if each.unit.pk == self.t1.pk)
+                    overview = self.client.get(reverse('inventory:storage'), {'ui': 'classic'}).context['summary']
+                # the day the line starts on and the plan's first day are the site's day at that moment (the curve's
+                # own first day, whatever is left of that day's ration: REVIEW-2 L3); the stock at the end of the day
+                # that ends (the delivery of that day, less a feeding of it: the fixture's feedings are dated in the
+                # set-up, on Bergen's UTC, which may be that day on this site's) is what is on hand on both sides of the
+                # midnight, on the page as in the plan
+                self.assertEqual((line.today, line.days[0].day, stay.curve.points[0].day), (day, day, day), seconds)
+                self.assertEqual([record.on_hand for record in overview.site_items], [line.on_hand], seconds)
+                held[seconds] = line.on_hand
+            self.assertEqual(held[-1], held[1])
+            self.assertGreater(held[1], 0)
+        self.on_each_zone(in_zone)
+
+
+for _name, _moment in PLAN_TODAY_INSTANTS.items():
+    globals()[f'FeedPlanTodayTestsAt{_name}'] = type(f'FeedPlanTodayTestsAt{_name}', (FeedPlanTodayTests,), {
+        'NOW': _moment, '__doc__': f'FeedPlanTodayTests with the clock held at {_moment.isoformat()}.'})

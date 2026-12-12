@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0060_species_optimum_temperature'),
+        ('farm', '0061_lead_times'),
     ]
 
     operations = [

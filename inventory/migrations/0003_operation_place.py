@@ -8,7 +8,7 @@ placed so the fold reads the ledger exactly as main did, and marked so (`legacy`
 inventory.tests.test_fold.OldLedgerTests on random ledgers): on its day, the moves before the counts, each in the order
 typed (created_at, then id), a second apart from the start of the day on its site's clock (its counted location's, or
 its first line's: the source of a transfer), the order of entry numbered the same way; never a time said. A feeding
-written before farm 0062 is marked so there and drawn before its day's counts, as main drew it
+written before farm 0063 is marked so there and drawn before its day's counts, as main drew it
 (inventory.read._feeding). Nothing compares a time with this migration's moment (a held or skewed clock would). An entry
 made since on a day with such a count is asked on which side of it it happened. Back, the columns and the sequence
 go."""

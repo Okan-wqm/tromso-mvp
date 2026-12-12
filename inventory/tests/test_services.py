@@ -525,7 +525,7 @@ class OldReadingTests(StoreTestCase):
         from farm import withdrawal_gate
         from farm.models import FeedingRecord
         InventoryOperation.all_objects.update(legacy=True)
-        with withdrawal_gate.opened('test: the mark farm 0062 sets on the records it finds'):
+        with withdrawal_gate.opened('test: the mark farm 0063 sets on the records it finds'):
             FeedingRecord.all_objects.update(legacy=True)
 
     def test_check_inventory_compares_the_whole_book_feeding_and_variances_included(self):

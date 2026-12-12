@@ -92,7 +92,7 @@ class Site(CodedMixin, AuditedModel):
     type = models.CharField(_('Site type'), max_length=20, choices=Type.choices, default=Type.LAND_BASED)
     status = models.CharField(_('Status'), max_length=20, choices=Status.choices, default=Status.ACTIVE)
     # The day its status was set to Closed, on its clock (`save`): an arrival is judged on the site's status on its own
-    # day (`is_closed_on`). None while it is not Closed, and for a site closed before the day was kept (farm 0061):
+    # day (`is_closed_on`). None while it is not Closed, and for a site closed before the day was kept (farm 0062):
     # closed on every day.
     closed_on = models.DateField(
         _('Closed from'), null=True, blank=True,

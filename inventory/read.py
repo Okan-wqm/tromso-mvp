@@ -12,7 +12,7 @@ pages show, all computed on read from the live lines and the feeding records; no
 """
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db.models import Q
@@ -24,7 +24,9 @@ from farm.models.site import zone_of
 from farm.stock.dates import site_earliest, site_today
 
 from .fold import ZERO, Folded, Line, Lot, Op, Place, occurred
-from .models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, StorageLocation
+from .models import (
+    InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, ReorderLevel, StorageLocation,
+)
 
 WEEK = 7
 EXPIRING_DAYS = 30
@@ -37,7 +39,7 @@ def _op(operation):
               operation.location_id, operation.created_at)
 
 
-LEGACY = 'legacy'     # `written`: the rows the migrations marked written before (inventory 0003, farm 0062)
+LEGACY = 'legacy'     # `written`: the rows the migrations marked written before (inventory 0003, farm 0063)
 
 
 def _written(rows, written, prefix=''):
@@ -104,7 +106,7 @@ def _feeding(feed_ids, written=None):
     unit's department, each at the time it happened on its site's clock (fold.occurred: its time, else the minute it was
     recorded on its own day, else the start of its day; R3-H2 of REVIEW-3 of core-fixes-3, the coordinator's call: the
     truth is the time it happened, for feeding too), a record of several meals at its last meal's (its time is "the time
-    of the feeding, or of its last meal"); one farm 0062 marked written before it (`legacy`), before its day's counts as
+    of the feeding, or of its last meal"); one farm 0063 marked written before it (`legacy`), before its day's counts as
     main drew it (no time: None). `written`: see `_written`."""
     rows = _written(FeedingRecord.objects.filter(unit__production_department__site__isnull=False,
                                                  feed_id__in=feed_ids), written)
@@ -115,7 +117,7 @@ def _feeding(feed_ids, written=None):
         if row['kg']:
             recorded = row['placed_by'] or row['created_at']       # entered again: the voided record's place
             if row['legacy']:
-                at = None              # written before farm 0062: before its day's counts, as main drew it
+                at = None              # written before farm 0063: before its day's counts, as main drew it
             else:
                 at = (occurred(row['date'], row['time'], recorded, zones[row[SITE]])[0], recorded)
             found[row['feed_id']].append((row[SITE], row['date'], at, row['kg']))
@@ -223,6 +225,44 @@ def buckets(folded=None, *, empty=False, day=None):
     rows.sort(key=lambda row: (row.site.name, row.location.code, str(row.item),
                                row.lot.expiry_date or row.lot.created_at.date(), row.lot.number))
     return rows
+
+
+def site_stock(rows=None):
+    """{(site id, feed id): quantity} on hand at the end of each site's today: the buckets of the site's locations
+    together (`rows`: `buckets()`, read once by the caller), expired lots included, the one reader the feed plan reads
+    the store by (inventory/feed_plan.py; the owner's decision 2 of 30.11.2026)."""
+    found = defaultdict(lambda: ZERO)
+    for row in buckets() if rows is None else rows:
+        if row.item.feed_id is not None:
+            found[(row.site.pk, row.item.feed_id)] += row.quantity
+    return dict(found)
+
+
+def site_lots(rows=None):
+    """{(site id, feed id): [(expiry date or None, quantity)]}: what `site_stock` sums, per lot (a lot in two locations
+    of a site counted once, its quantities together), for the feed plan's word on expired and expiring lots."""
+    found = defaultdict(lambda: defaultdict(lambda: ZERO))
+    for row in buckets() if rows is None else rows:
+        if row.item.feed_id is not None:
+            found[(row.site.pk, row.item.feed_id)][(row.lot.pk, row.lot.expiry_date)] += row.quantity
+    return {key: [(expiry, quantity) for (_lot, expiry), quantity in sorted(
+        held.items(), key=lambda entry: (entry[0][1] is None, entry[0][1] or date.max, str(entry[0][0])))]
+        for key, held in found.items()}
+
+
+def site_reorder_levels():
+    """{(site id, feed id): level}: the reorder levels of a feed's item in the site's live locations, together (the feed
+    plan's level for a site; a site where none is set has none)."""
+    found = defaultdict(lambda: ZERO)
+    for site_id, feed_id, level in (ReorderLevel.objects.filter(location__is_deleted=False, item__feed__isnull=False)
+                                    .values_list('location__site_id', 'item__feed_id', 'level')):
+        found[(site_id, feed_id)] += level
+    return dict(found)
+
+
+def stocked_feeds():
+    """The ids of the feeds the store keeps an item of (one is made at a feed's first delivery or reorder level)."""
+    return set(InventoryItem.all_objects.filter(feed__isnull=False).values_list('feed_id', flat=True))
 
 
 def holds_stock(location):

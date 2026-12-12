@@ -301,6 +301,8 @@ def _wall(language, pane='', cards_only=False):
                 over_capacity=False, shares=[N(batch=N(species=species, code=f'B-2026-{index:03d}'))],
                 count=1000 + 137 * index, biomass_kg=Decimal(66 + 31 * index), density=Decimal('23.6') + index,
                 avg_weight_g=Decimal('92.4'))
+            if stock is not None:
+                stock.held_kg = stock.biomass_kg          # the cards print the biomass density is read at (UnitStock)
             withdrawal = (N(batch=N(code='B-2026-004'), until=date(2026, 11, 25)),) if extra == 'withdrawal' else ()
             cards.append(read.Card(unit=unit, template=chosen, today=NOW.date(), stock=stock, water=(water,),
                                    withdrawal=withdrawal, sections=frozenset(read.SECTIONS), now=NOW, chart=chart,

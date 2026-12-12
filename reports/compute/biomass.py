@@ -174,9 +174,11 @@ def _biomass(units, closing, period, warnings):
     if not shares:
         return {}
     # The projection carries each share's last measured point, wherever the fish were measured (fish moved keep
-    # the day of their last weighing or stocking), and counts its feeding days without an expected FCR.
+    # the day of their last weighing or stocking), and counts its feeding days without an expected FCR. The figure is
+    # the estimate every figure of the stock reads (REVIEW-1 of core-fixes-5, L8: projection.ShareDay.held_factor, whose
+    # growth never goes above the day's ration at any temperature), so the report's biomass and a unit's density agree.
     unit_ids = {unit_id for unit_id, _share in shares}
-    projection = feeding_read.project(unit_ids, days=[(unit_id, period.end) for unit_id in unit_ids])
+    projection = feeding_read.estimated(unit_ids, [(unit_id, period.end) for unit_id in unit_ids])
     found = {}
     for unit_id, share in shares:
         day = projection.days.get((unit_id, period.end))
@@ -185,9 +187,10 @@ def _biomass(units, closing, period, warnings):
             share.last_weighed or share.since)
         if (period.end - measured).days <= recent:
             figure = {'grams': share.grams, 'basis': {'method': BOOK, 'measured_on': measured.isoformat()}}
-        elif estimate is not None and not estimate.blind_days and estimate.fed_since_kg > 0:
-            figure = {'grams': estimate.grams, 'basis': {'method': PROJECTED, 'measured_on': measured.isoformat(),
-                                                         'measured_avg_g': text(estimate.measured_g, 2)}}
+        elif estimate is not None and not estimate.blind_days and estimate.held_factor() is not None:
+            figure = {'grams': share.grams * estimate.held_factor(),
+                      'basis': {'method': PROJECTED, 'measured_on': measured.isoformat(),
+                                'measured_avg_g': text(estimate.measured_g, 2)}}
         else:
             figure = {'grams': share.grams, 'basis': {'method': STALE, 'measured_on': measured.isoformat()}}
             if estimate is not None and not estimate.blind_days:

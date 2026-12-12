@@ -223,11 +223,12 @@ def start_correction(user, report):
 def differences(report):
     """What the records give now against what was filed: [(path, filed, now)] of the figures, of the identity (a
     unit's number, a species' code, the site's numbers renamed since) and of the sources read, whether the format
-    changed, and `labels`, each path as the page names it (reports/labels.py). Read on the report's page; nothing is
-    stored."""
+    changed, whether the figures moved with no record read changed (`rule_changed`: a rule or a setting did), and
+    `labels`, each path as the page names it (reports/labels.py). Read on the report's page; nothing is stored."""
     snapshot = report.snapshot
     if snapshot.format_version == LEGACY_FORMAT:
-        return {'figures': [], 'identity': [], 'sources': [], 'format_changed': False, 'legacy': True}
+        return {'figures': [], 'identity': [], 'sources': [], 'rule_changed': False, 'format_changed': False,
+                'legacy': True}
     now = compute.compute(report).content
     before, after = compute.flatten(snapshot.content), compute.flatten(now)
     figures, identity, sources = [], [], []
@@ -241,6 +242,12 @@ def differences(report):
             identity.append(item)
         else:
             figures.append(item)
-    return {'figures': figures, 'identity': identity, 'sources': sources,
+    # Figures that differ while every row the report read is as it was filed (its sources' fingerprint, by the scope it
+    # was filed under): a rule or a setting they are computed by changed since (a measured temperature's age, the
+    # default temperature for rations, a species' optimum), never a record (REVIEW-1 of core-fixes-5, L4). The page says
+    # so, so a correction is not filed to the authority for a setting.
+    rule_changed = bool(figures) and not sources and compute.fingerprint(
+        compute.scope(report, version=snapshot.scope_version)) == snapshot.sources_fingerprint
+    return {'figures': figures, 'identity': identity, 'sources': sources, 'rule_changed': rule_changed,
             'format_changed': snapshot.format_version != compute.FORMAT_VERSION,
             'labels': {path: labels.describe(path, snapshot.content, now) for path, _filed, _now in figures + identity}}

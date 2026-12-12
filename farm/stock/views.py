@@ -376,12 +376,17 @@ class _Rooms:
         if self.found is None:
             units = list(self.units)
             stock = feeding_read.with_estimates(read.stock_of(units))
-            self.found = {unit.pk: _unit_choice(unit, stock.get(unit.pk)) for unit in units}
+            sealed = read.withheld(units)
+            self.found = {unit.pk: _unit_choice(unit, stock.get(unit.pk), unit.pk in sealed) for unit in units}
         return self.found.get(pk, default)
 
 
-def _unit_choice(unit, stock):
-    """A unit in the stocking form's list: its code, name and room: T-01 · Start tank — 820 kg free."""
+def _unit_choice(unit, stock, sealed=False):
+    """A unit in the stocking form's list: its code, name and room: T-01 · Start tank — 820 kg free. A unit whose fish data
+    the person may not read (`sealed`, read.withheld) says so, with no room: never "empty" (REVIEW-1 of core-fixes-5, H1;
+    sealing-hotfix REVIEW-1 M-2)."""
+    if sealed:
+        return f'{unit.code} · {unit.name} — {_("In confidential work — fish data not shared")}'
     if stock is None:
         room = _('empty, %(max)s kg max') % {'max': number(unit.max_biomass_kg or 0)}
     else:

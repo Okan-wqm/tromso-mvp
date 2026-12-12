@@ -82,7 +82,7 @@ a harvest of 100 of TT-01's fish planned for 17.12 at Test Slaughter AS (M123) a
   has neither its organisation number nor its lokalitetsnummer.
 - **A second plan**, 50 fish for Tuesday 22.12 (week 52), 4.5 kg: its notice is due **17.12**, the Thursday of the week
   before, earlier than its fast (20.12) and later than the day it was entered (15.12). Its draft says Tuesday **5**: 4.5
-  rounded half up (half to even would say 4), the planned kilos, not weighed ones.
+  rounded half up (half to even would say 4).
 - **A listed disease**: bacterial kidney disease (a disease of salmon in fresh water too) suspected in TT-01 today (a vet
   visit). A disease notice is owed for it at once, and the health events list says "Notify Mattilsynet".
 - **The notice filed**: started from its row, not ready (it does not say when the disease was found; North lacks its two
@@ -94,8 +94,13 @@ a harvest of 100 of TT-01's fish planned for 17.12 at Test Slaughter AS (M123) a
   week 52's, due 17.12, is not.
 - **Rights**: the operator's role does not reach the reports (403).
 - **Both looks and three languages**: the reports page drawn with Test Slaughter AS on it and the notice's own page with
-  M123, and its menu word, in
-  English, Norwegian and Turkish (the looks test of farm/tests/test_e2e_ch11_12.py).
+  M123, and its menu word, in English, Norwegian and Turkish (the looks test of farm/tests/test_e2e_ch11_12.py).
+
+**What 12a leaves** (Wednesday 16.12, 07:00 UTC): North set up for reports (food fish, from 1.11); the week-51
+planned-slaughter notice a draft, overdue; an open harvest plan on TT-01 for Tuesday 22.12 (50 fish, 4.5 kg, its 48 h
+fast on 20-21.12) with its week-52 notice a draft, due 17.12; the BKD suspicion in TT-01 and its notice filed by
+telephone. A later chapter that travels past 17.12 or 22.12 sees that notice and that plan overdue, and the plans'
+forecast reads that fast.
 
 ## 12a.4 What it logs
 
@@ -113,7 +118,7 @@ problems as "Not ready when filed" (the walk asserts "Say when it was found." th
 | 12a-G1 | **low-medium** (review 11-12a, M2; decided: the person can change the day per row, core-fixes-6) | **The notice reads the plan's day as the slaughter day, and the person has no way to give another.** The days are the days the fish leave their units; with a wellboat or the slaughterhouse's pens the fish are slaughtered a day or two later, and every such notice says the leaving day. The page says "check", the plan has no slaughter day and the report form no day field, and moving the plan's date would move its fast too. Systematic for any farm not beside its slaughterhouse. | reports/compute/slaughter.py:5-7, 135, 145; farm/models/harvest.py:263-286; reports/forms.py:93-106 |
 | 12a-G2 | info | **Whether Mattilsynet's planned kilos are round or gutted is unverified**; the notice reports the plan's round kilos (the repo's open question Q5, decision D-3). | reports/compute/slaughter.py:5; docs/regulatory-reports.md:198, 331 |
 | 12a-G3 | **low-medium; medium if the farm files** (review 11-12a, M1; the walk acts it out; decided: the notice's day is the harvest record's day, core-fixes-6) | **A harvest recorded from its plan on another day of the same week stays on the plan's day in the notice, and the page's one warning is false then.** The walk's 100 fish left on Tuesday 15.12, inside the bath's withdrawal; the notice says Thursday with the planned kilos. The harvest dialog's note and the report's own warning fire only for another week or facility; the one sentence shown, "The days are the days the fish leave their units", is false here. Residue control samples at slaughter: this harvest is the one most worth sampling. Filed before the harvest, the notice is listed as no longer matching, but its differences show nothing. | reports/compute/slaughter.py:48-56, 59-66, 145; farm/forms/stock.py:747-748; reports/services.py:223-246 |
-| 12a-G4 | low-medium (review 11-12a, M4; a tested design decision, C07, now a gap; decided: overdue 24 h after the time found, core-fixes-6) | **A notice owed at once has no deadline**: never marked overdue, its filing recorded as not late. A BKD suspicion of 1 March phoned in on 22 March looks the same in the due list for three weeks and is filed "late: no"; § 7 says *umiddelbart*. The health events banner stays critical meanwhile. | reports/kinds.py:37, 75-85; reports/compute/__init__.py:81-83; reports/due.py:192; reports/services.py:90-91 |
+| 12a-G4 | low-medium (review 11-12a, M4; a tested design decision, C07, reports/tests/test_gaps789.py:50-55, now a gap; decided: overdue 24 h after the time found, core-fixes-6) | **A notice owed at once has no deadline**: never marked overdue, its filing recorded as not late. A BKD suspicion of 1 March phoned in on 22 March looks the same in the due list for three weeks and is filed "late: no"; § 7 says *umiddelbart*. The health events banner stays critical meanwhile. | reports/kinds.py:37, 75-85; reports/compute/__init__.py:81-83; reports/due.py:192; reports/services.py:90-91 |
 | 12a-G5 | low (review 11-12a, M5; the walk acts it out) | **A notice phoned in is recorded even when not ready**: the one way to file an incomplete notice, its problems kept in the log ("Not ready when filed"). The walk's notice lacked the time found and North's organisation number and lokalitetsnummer, which also block the planned-slaughter notice. The right design, said here. Owner question: does Mattilsynet direct a written notice after the call? | reports/services.py:68-76, 110; reports/compute/notices.py:38-42; reports/compute/common.py:76-84 |
 | 12a-G6 | low (review 11-12a, L2) | **A listed disease is owed only from its site's reports-from date**: a suspicion at a site not set up is not in the due list (the health events banner still says so). The walk set North up first. | reports/due.py:365-374 |
 | 12a-G7 | low (review 11-12a, L2; decided: nothing allows it, core-fixes-6) | **A report of a kind the site does not owe can be started and filed by hand**: the report form checks no site type, so a sea-lice report for North, a land site in fresh water, can be filed with chapter 10's counts. The reporting end of 10-G5. | reports/forms.py:69-146; reports/compute/lice.py:1-10 |

@@ -22,7 +22,7 @@ All in Operations › Feeding (config/navigation.py:110-114). Right: **Feeding r
 
 | Page (address) | Actions | Code |
 |---|---|---|
-| Meal board (`/operations/feeding/board/`) | Today, on each site's clock, per unit with fish: the fish, their measured and estimated weight, the water temperature, the protocol and why (or why none), the band, SFR, ration, meals, feed and pellet, fed today, remaining, the next meal, and **Record meal** (the next meal filled in). Filters: site, department, system. | farm/feeding/views.py:244-294; farm/feeding/pages.py:169-228 |
+| Meal board (`/operations/feeding/board/`) | Today, on each site's clock, per unit with fish: the fish, their measured and estimated weight, the water temperature, the protocol and why (or why none), the band, SFR, ration, meals, feed and pellet, fed today, remaining, the next meal, and **Record meal** (the next meal filled in). Filters: site, department, system. | farm/feeding/views.py:244-294; farm/feeding/pages.py:168-227 |
 | Records (`/operations/feeding/`) | **List**: every feeding, with filters for site, unit, batch, feed, from/to and voided. **By unit and day**: the calculated ration against the feed given, the deviation, and the weighings' corrections; 7 days by default, at most 31 a page. | farm/feeding/views.py:116-235; pages.py:244-388 |
 | Record feeding (`/operations/feeding/new/`, then `/operations/units/<unit>/feeding/`) | Choose a unit: those with fish, plus those whose fish left on a day that may still be dated. Then the dialog: date, feed, kilos, meals, time, feeder, notes, "fed to" (production or cleaner fish), and the high-rate box. | farm/feeding/views.py:319-412; farm/forms/feeding.py |
 | Void (`/operations/feeding/void/<pk>/`) | Void with a reason. | farm/feeding/views.py:415-435; farm/feeding/services.py:109-124 |
@@ -56,7 +56,7 @@ All in Operations › Feeding (config/navigation.py:110-114). Right: **Feeding r
   gives a warning after saving (farm/feeding/services.py:105-106; farm/feeding/views.py:392-395).
 - **A fasting day** (chapter 6) shows on the dialog. A day the fast covers whole never blocks a feeding: it is
   recorded, and the fish grow as on that day without the fast (farm/feeding/ration.py:527-528;
-  farm/feeding/projection.py:267-273, 281). On the first day of a fast that starts inside it, a feeding of the
+  farm/feeding/projection.py:281-287, 295). On the first day of a fast that starts inside it, a feeding of the
   production fish needs its time, as the fast is counted from the last meal: "Record the time of the last meal:
   feeding must stop at [the start]." (farm/feeding/services.py:71-73; farm/handling/fasting.py:416-426, 529-533). Before
   the start the dialog says until when (farm/feeding/views.py:349-355). A feeding of the production fish after the fast
@@ -97,21 +97,21 @@ only, so feed can never raise the biomass it is rationed on (FP-01) (farm/feedin
   grams and its measured day (farm/feeding/projection.py:9-11).
 - **Growth.** After each feeding, in the day's order (the time, then the order of entry; an untimed record last:
   farm/feeding/read.py:84-86), the batch gains its part × (1 − uneaten) ÷ expected FCR, both read at its estimate then
-  (farm/feeding/projection.py:12-15, 267-315). A fast never changes what the fish grew from what they ate: the feed is credited by the day without its fast
-  (farm/feeding/projection.py:267-273, 281).
+  (farm/feeding/projection.py:12-15, 281-330). A fast never changes what the fish grew from what they ate: the feed is credited by the day without its fast
+  (farm/feeding/projection.py:281-287, 295).
 - **The cap (owner decision Q4).** **Only up to the day's calculated ration.** Feed above it is "over the ration", not
   growth. The cap holds only when the ration is read at a measured temperature or a profile's: at a stand-in, all feed
-  counts (farm/feeding/projection.py:15-18, 287-295; farm/feeding/ration.py:285-290).
+  counts (farm/feeding/projection.py:15-18, 302-310; farm/feeding/ration.py:285-290).
 - **The calculated ration of a day:**
   - each recorded meal counts R ÷ M at the estimate before it (a record's meals, or 1 when it says none, counted up to
     M);
-  - the meals still to come count R ÷ M at the current estimate (farm/feeding/projection.py:23-27, 172-183);
+  - the meals still to come count R ÷ M at the current estimate (farm/feeding/projection.py:23-27, 176-187);
   - the next meal is R ÷ M at the current estimate;
-  - left = max(0, calculated − fed) (farm/feeding/projection.py:186-195);
-  - over = fed − credited (farm/feeding/projection.py:198-200);
-  - deviation = fed − calculated, and in % of calculated (farm/feeding/projection.py:257-264).
+  - left = max(0, calculated − fed) (farm/feeding/projection.py:190-199);
+  - over = fed − credited (farm/feeding/projection.py:202-204);
+  - deviation = fed − calculated, and in % of calculated (farm/feeding/projection.py:271-278).
 - **Not modelled.** A feeding of fish with no expected FCR (no protocol, outside the bands) adds nothing and is counted
-  as a "blind" day; the pages say the estimate is incomplete. There is never a default FCR (farm/feeding/projection.py:20-21, 283-285).
+  as a "blind" day; the pages say the estimate is incomplete. There is never a default FCR (farm/feeding/projection.py:20-21, 298-300).
 - **A day without a feeding** adds nothing. Only the plan ahead counts a ration as given (farm/feeding/projection.py:18-19).
 - **A weighing is a correction point.** The walk keeps:
   - the estimate and the measured value;
@@ -119,7 +119,7 @@ only, so feed can never raise the biomass it is rationed on (FP-01) (farm/feedin
   - the realised bFCR since the previous point;
   - the expected FCR of the feed given meanwhile (Σ feed ÷ Σ expected growth)
 
-  (farm/feeding/projection.py:30-33). These are shown on Records by day (farm/feeding/pages.py:303-306).
+  (farm/feeding/projection.py:30-33). These are shown on Records by day (farm/feeding/pages.py:302-305).
 
 ### FCR, feed rate and last fed
 Computed on read (farm/feeding/read.py:1-26).
@@ -213,13 +213,13 @@ The end-to-end walk: farm/tests/test_e2e_ch06_08.py (FeedingStory.chapter_08).
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 8-G1 | medium (**DECIDED**, to be built: the owner, 2026-12-06: feed outside the temperature table counts as growth at the nearest row of the table, shown as "fed outside the table") | **Feed given on a day with no ration is all credited as growth.** On a fasting day this is settled: the feed grows the fish as on that day without the fast, capped by that day's ration (farm/feeding/ration.py:527-528; farm/feeding/projection.py:267-273, 281). The open question is the temperature outside the table (too cold or too hot), measured. The cap of Q4 needs a ration to cap at (`has_ration`, farm/feeding/projection.py:288), so in water too cold for the table every kilo recorded counts at the band's FCR. Yet a cell of SFR 0 % ("do not feed at this temperature") caps growth at 0. A cold week thus inflates the estimate, and with it the next days' rations, until the next weighing. Decided (feed outside the table counts at the nearest row, shown as "fed outside the table"), being built in core-fixes-4; the walk does not pin today's behaviour. | farm/feeding/projection.py:281-295; farm/feeding/ration.py:281-290, 536-538 |
+| 8-G1 | medium (**DECIDED**, to be built: the owner, 2026-12-06: feed outside the temperature table counts as growth at the nearest row of the table, shown as "fed outside the table") | **Feed given on a day with no ration is all credited as growth.** On a fasting day this is settled: the feed grows the fish as on that day without the fast, capped by that day's ration (farm/feeding/ration.py:527-528; farm/feeding/projection.py:281-287, 295). The open question is the temperature outside the table (too cold or too hot), measured. The cap of Q4 needs a ration to cap at (`has_ration`, farm/feeding/projection.py:303), so in water too cold for the table every kilo recorded counts at the band's FCR. Yet a cell of SFR 0 % ("do not feed at this temperature") caps growth at 0. A cold week thus inflates the estimate, and with it the next days' rations, until the next weighing. Decided (feed outside the table counts at the nearest row, shown as "fed outside the table"), being built in core-fixes-4; the walk does not pin today's behaviour. | farm/feeding/projection.py:295-310; farm/feeding/ration.py:281-290, 536-538 |
 | 8-G2 | medium (**DECIDED**, to be built: the owner, 2026-12-06: the 10 % acknowledgement reads the estimated current biomass) | **The 10 % acknowledgement is measured against the book biomass**, which does not grow between weighings. A month after a weighing a normal ration can read above 10 % for fry or fast growers, so the box gets ticked by habit and stops meaning anything. Decided (the estimated current biomass), being built in core-fixes-4. **A caution for the build** (review 06-08, M5): at a stand-in temperature the estimate credits feed above the ration, so an acknowledgement read on it lets feed and threshold rise together (1.095⁷ = 1.89× in a week at just under 10 % a day, against 1.665× on the book); the estimate it reads should credit no growth above the day's ration at any temperature, or keep the book where the ration was read at a stand-in. | farm/feeding/services.py:77-91; farm/feeding/ration.py:285-290 |
 | 8-G3 | low-medium | **A medicated feeding with no treatment covering it only warns after saving.** The fish's withdrawal is "unknown" until someone records the treatment. A withdrawal warns at the harvest and stores the acknowledgement; it never blocks a handling action. Chapter 10 walks it. | farm/feeding/views.py:392-395 |
-| 8-G4 | **medium** (review 06-08, M1) | **The board tells the next shift to feed again, or to stop early.** A record that does not say its meals counts as one meal, and the board's "N kg left" and its next meal (what Record meal fills in) are the meals left × a meal, never the kilos fed against the ration; the owner's own "left" (the calculated ration less the feed recorded, 2026-11-30) is read only by the production plan. So the board and the plan disagree on the same day. Over-feeding: TT-01's whole day of 0.370 kg recorded without meals leaves the board offering three more meals and "0.285 kg left" (the owner's rule: 0.009 kg); fed, the day is 175 % of the ration, which the 10 % box does not catch. Under-feeding: four meal-less rounds of 0.02 kg read "meals done" with 0.295 kg of 0.375 still due. One rule at farm/feeding/projection.py: the board's left is `left_kg`, its next meal at most that. | farm/feeding/projection.py:166-195, 288-300; farm/feeding/pages.py:55-75; templates/farm/_meal_board_table.html:31-33; farm/harvest/forecast.py:150, 205 |
+| 8-G4 | **medium** (review 06-08, M1) | **The board tells the next shift to feed again, or to stop early.** A record that does not say its meals counts as one meal, and the board's "N kg left" and its next meal (what Record meal fills in) are the meals left × a meal, never the kilos fed against the ration; the owner's own "left" (the calculated ration less the feed recorded, 2026-11-30) is read only by the production plan. So the board and the plan disagree on the same day. Over-feeding: TT-01's whole day of 0.370 kg recorded without meals leaves the board offering three more meals and "0.285 kg left" (the owner's rule: 0.009 kg); fed, the day is 175 % of the ration, which the 10 % box does not catch. Under-feeding: four meal-less rounds of 0.02 kg read "meals done" with 0.295 kg of 0.375 still due. One rule at farm/feeding/projection.py: the board's left is `left_kg`, its next meal at most that. | farm/feeding/projection.py:170-199, 303-315; farm/feeding/pages.py:55-75; templates/farm/_meal_board_table.html:31-33; farm/harvest/forecast.py:150, 205 |
 | 8-G5 | low | **A feeding today may carry a time later than now** (no check in the form or the service). Its moment then counts as the last feeding, so the fast before a harvest is understated, which is safe. But the board's order of meals and "fed today" include a meal not given yet. | farm/forms/feeding.py:59-66; farm/feeding/services.py:43-75 |
 | 8-G6 | low | **The estimate is never shown as a number with its age on the Records list**, only on the board and by day. A unit's drawer shows the ration but not how old the measured point is. | farm/feeding/views.py:439-464 |
-| 8-G7 | low | **"Blind" feeding days** (no protocol or outside the bands) are counted, "Estimate incomplete: N feeding days without an expected FCR" (farm/feeding/pages.py:123-127), but not dated on the pages. A farmer cannot see which days made the estimate incomplete. | farm/feeding/projection.py:283-285 |
+| 8-G7 | low | **"Blind" feeding days** (no protocol or outside the bands) are counted, "Estimate incomplete: N feeding days without an expected FCR" (farm/feeding/pages.py:122-126), but not dated on the pages. A farmer cannot see which days made the estimate incomplete. | farm/feeding/projection.py:298-300 |
 | 8-G8 | info | The feed rate (SFR) shown reads high as the last weighing ages (said on the page). The walk should hold that it is the book's, not the estimate's. | farm/feeding/read.py:17-20 |
 | 8-G9 | low (review 06-08, L7) | **An untimed feeding entered before a plan exists keeps the fast short, and nothing asks for its time.** The first-day rule runs at entry only: a feeding recorded untimed at 07:30 on 08.12 counts until 24:00, so a 36 h transport for 10.12 entered at 09:00 starts its fast at 12:00 and on 10.12 the transfer is told the fish fasted 24 h against 36, and the person acknowledges a short fast that never happened (a critical log entry). The plan dialog could name the untimed feedings on or after the fast's first day. | farm/feeding/services.py:71-73; farm/feeding/read.py:386-394 |
 | 8-G10 | low (review 06-08, L8; owner question) | **A stale measured temperature always beats a temperature profile.** However old, the newest temperature gives the ration (A11); the profile is read only when none was ever recorded. A probe dead since the summer feeds the winter ration at the summer temperature, said only as "(N days old)", while an assigned profile sits unused. Past the freshness, which wins? | farm/feeding/temperature.py:15-21; farm/feeding/ration.py:518-526 |

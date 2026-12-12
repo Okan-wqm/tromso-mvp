@@ -575,7 +575,11 @@ batch had lost 2 % before the move). Neither is shown to a person who may not re
 with "part of the batch is in confidential work", the stay's (and its losses, the dead and culled) with "part of this
 stay is in confidential work" when a line of the stay lies in a confidential cell they may not read, a past one too (a
 trial tank's fish that stayed after the trial: REVIEW-1 M5; the count of fish there now is the tank's stock, shown as for
-any tank out of a cell; `farm.stock.read.seen_lines`, one grouped statement, only for a person from whom work is hidden). A row
+any tank out of a cell; `farm.stock.read.LinesSeen`: one grouped statement, only for a person from whom work is hidden,
+and only when such a figure is shown, read as the person the stock was read for). Not closed: `stock_of` finds a unit's
+batches through the lines the person may read, so a tank all of whose lines are hidden from them reads as empty when it
+is asked alone (a monitoring page of that tank only) and stocked beside a unit that holds a line of the same batch they
+may read (Production units, the hall's page). A row
 picked (accent tint and bar) and a row over its max biomass (amber, an "Over" mark, a rust bar) look
 different. A unit holding lots of one species further apart in weight than the species' size limit (stocked with the
 acknowledgement, or weighed apart since) has a warning chip by its code, on this page and on the Meal board, at the
@@ -1750,8 +1754,9 @@ into its unit since (one rule in `TargetedAssignment.clean`, for profiles too an
 first day moves earlier, or last day later, is asked the fish of the days it gains (REVIEW-1 L10). No row is written,
 changed or deleted in a unit whose fish data the person may not read today (a trial's tank they hold the water or the
 systems of: the guard of every stock and feeding write, `farm.feeding.assignments._refuse_withheld`), and such a unit's
-fish are never named to them by the species check; a whole batch's row names no unit, and a trial's own rows, more
-specific, win in its tanks. A first day may be at most
+fish are never named to them by the species check; a whole batch's row is refused when a unit holding the batch now
+(the stock fold, every line) is such a unit, and the dialog offers no batch the person reads only in such units (its
+code and name never reach them). A first day may be at most
 the correction window back (Platform settings). Before its first day a row may change or be deleted; from then on only its last day
 (yesterday at the earliest) and notes change, and it is ended, not deleted: the days it fed keep their protocol.
 The list groups the rows of one dialog, filters by site, unit, batch, protocol and in force / starting later /
@@ -6506,7 +6511,9 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   session at once). **A form sent after its session ended is said not saved** (Sign out excepted, which saves nothing entered; REVIEW-1 M6,
   `core.middleware.SignInRequiredMiddleware`, Django's `LoginRequiredMiddleware` with this added): nothing of it is
   saved, and the sign-in page and the page it leads back to (the same dialog, empty or prefilled, which looked like the
-  one sent) say **"What you entered was NOT saved — enter it again."** (`unsaved=1` in both addresses): a meal not
+  one sent) say **"What you entered was NOT saved — enter it again."** (`unsaved=1` in both addresses, taken off the
+  page's own address once read, so its forms and links never carry it on and a meal saved from it is never followed
+  by the notice): a meal not
   entered again shows as not given on the board, and the next shift feeds it again
   (`farm/tests/test_unsaved_after_sign_out.py`). Open: the form itself is not kept across the sign-in (a short-lived copy
   for the same person, redrawn filled and never saved by itself, is REVIEW-1 M6's before-go-live step) nor is a warning

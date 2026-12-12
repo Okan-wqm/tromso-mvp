@@ -471,12 +471,15 @@ class LinesSeen:
     confidential work is hidden from them): a page or a poll that shows no such figure asks nothing more."""
 
     def __init__(self, lines, batch_ids):
-        self._lines, self._batch_ids, self._last = lines, list(batch_ids), None
+        # who is looking now (core.sealing.capture): asked later, it is still who the stock was read for
+        self._lines, self._batch_ids, self._last, self._looking = lines, list(batch_ids), None, sealing.capture()
 
     def _hidden(self):
         """{(unit id, batch id): the last day on which a line of theirs is hidden from the person}."""
         if self._last is None:
-            read, self._last = seen_lines(self._batch_ids), {}
+            with sealing.restore(self._looking):
+                read = seen_lines(self._batch_ids)
+            self._last = {}
             if read is not None:
                 every = Counter((line.unit_id, line.batch_id, line.op.date) for line in self._lines)
                 for (unit_id, batch_id, day), count in every.items():

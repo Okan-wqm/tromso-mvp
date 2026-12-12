@@ -56,8 +56,8 @@ All in Operations › Feeding (config/navigation.py:110-114). Right: **Feeding r
   never goes above the day's ration, REVIEW-06-08 M5, computed as the system: farm/feeding/read.py `threshold_of`,
   `ShareDay.capped_start_kg`), the box must be ticked. It is asked only after the guard of the record just written
   (REVIEW-2 H1): a feeding dated inside a confidential cell the person may not read, in a unit open today, is refused
-  with nothing of that day's biomass; its count of days fed outside the table is the person's (REVIEW-2 M1 and M2,
-  `counts_shown`). The record keeps `high_rate_ack` and the log shows it (farm/feeding/services.py `_high_rate`;
+  with nothing of that day's biomass. Its count of days fed outside the table takes in the feeding asked about, as its
+  kilos do, and is the person's (REVIEW-2 M1 and M2, `counts_shown`). The record keeps `high_rate_ack` and the log shows it (farm/feeding/services.py `_high_rate`;
   config/settings.py:424; farm/models/feeding.py:77-78). The unit is locked, so two feedings of one day take turns
   (farm/feeding/services.py:54, 130-135).
 - **Medicated feed** goes through the withdrawal guard (chapter 10). Without an in-feed treatment covering the day, it

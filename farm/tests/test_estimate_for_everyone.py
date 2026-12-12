@@ -168,7 +168,9 @@ class OutsideTheTableTests(ProtocolTestCase):
 
     def test_the_ten_percent_and_the_size_questions_say_it(self):
         errors = self.refused(self.record, kilos='60', days_ago=0)        # 60 kg of about 590 kg
-        self.assertIn(OUTSIDE, errors['high_rate_ack'][0])
+        # Asked once the feeding is saved and its guard has passed (REVIEW-2 H1), so its days are counted with the
+        # feeding asked about, as its kilos are ("this feeding included"): today is the 19th day fed outside the table.
+        self.assertIn(OUTSIDE.replace('18 feeding days', '19 feeding days'), errors['high_rate_ack'][0])
         self.salmon.max_weight_ratio = D(3)
         self.salmon.save()
         errors = self.refused(self.stock, self.t1, count=100, weight='15', days_ago=0)

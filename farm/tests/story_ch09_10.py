@@ -145,12 +145,13 @@ class WaterHealthStory(FeedingStory):
         # 9.6 Rights: the operator's role (chapter 7: Production units and Feeding records) does not reach the water.
         t.assertEqual(f['operator_browser'].get(water).status_code, 403)
 
-        # 9.7 Friday 11.12, 07:00 UTC: nothing measured since. The temperature is fresh for 24 hours, so TT-01's 11.0 °C
-        # is two days old; past the platform's 48 hours it no longer gives the ration while a temperature profile is in
-        # force for the fish (8-G10, core-fixes-5: owner amendment A11 narrowed), so TT-01's ration is its profile's again,
-        # 10.2 °C at its estimate of 9.3 (nothing was fed since), and the board says why; the Water column still shows
-        # the 11.0 °C measured, two days old.
-        self.travel(datetime(2026, 12, 11, 7, 0, tzinfo=UTC))
+        # 9.7 Friday 11.12, 07:01 UTC: nothing measured since. The temperature is fresh for 24 hours, so TT-01's 11.0 °C
+        # is two days and a minute old (REVIEW-2 NIT 1: past the limit whatever the clock does, never on it; the limit
+        # itself is pinned in test_stale_temperature); past the platform's 48 hours it no longer gives the ration while a
+        # temperature profile is in force for the fish (8-G10, core-fixes-5: owner amendment A11 narrowed), so TT-01's
+        # ration is its profile's again, 10.2 °C at its estimate of 9.3 (nothing was fed since), and the board says why;
+        # the Water column still shows the 11.0 °C measured, two days old.
+        self.travel(datetime(2026, 12, 11, 7, 1, tzinfo=UTC))
         self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         _response, row, share = self.board(tank)
         t.assertEqual((round(share.ration_kg, 7), share.end.temperature_said), (D('0.3763452'), (
@@ -182,7 +183,7 @@ class WaterHealthStory(FeedingStory):
         from farm.tests.test_feeds import feed_data
         from farm.tests.test_health import event_data, medicine_data
 
-        # Still Friday 11.12, 07:00 UTC (08:00 in Oslo), after chapter 9.
+        # Still Friday 11.12, 07:01 UTC (08:01 in Oslo), after chapter 9.
         # 10.1 A health event: lice seen on TT-01's fish. Dated tomorrow it is refused; today it is taken. Two people on
         # its form: the deputy adds a recommendation; the owner's save from the form opened before is refused, nothing
         # overwritten.

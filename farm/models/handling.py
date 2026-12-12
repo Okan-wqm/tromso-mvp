@@ -55,8 +55,8 @@ class HandlingRule(AuditedModel):
 
     A rule may also say the longest fast its sources allow (`max_fasting_hours`, REVIEW-06-08 L9): a planned harvest or
     transport whose fast runs longer (by the rule's degree-days, or its hours past its own maximum) says so wherever its
-    fast is said; it is never a block. The starting rules have their sources' maxima (farm 0061: harvest 72 h, transport,
-    grading and treatment 48 h).
+    fast is said; it is never a block. The starting rules have their minimum and a day (farm 0061: harvest 96 h,
+    transport, grading and treatment 48 h).
 
     These are the farm's own rules: the starting values the migration writes (0017) are to be checked with
     the farm's veterinarian, and each says where it comes from. Too short a fast is a warning; going on

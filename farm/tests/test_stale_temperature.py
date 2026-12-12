@@ -119,3 +119,25 @@ class PastDaysReadAgainTests(FrozenClock, PlanTestCase):
         self.assertIsInstance(on_9th.temperature, PlannedTemperature)
         self.assertEqual(on_9th.temperature.value_c, D('12'))
         self.assertIn('the measured 10.0 °C of 07.12.2026 12:00 is older than 48 h', on_9th.temperature_said)
+
+
+class TheLimitItselfTests(FrozenClock, PlanTestCase):
+    """REVIEW-2 NIT 1: the limit is "older than" (ration.Policy.basis: `age > limit`). At 12:00 on 10.12.2026, frozen: a
+    measurement exactly 48 hours old still gives today's ration; one a minute older gives way to the profile."""
+    NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+
+    def setUp(self):
+        super().setUp()
+        self.profile = self.profile_through_its_pages('Hall A', [('0', '12'), ('1000', '12')])
+        self.assign_profile(self.profile, unit=self.t1)
+
+    def test_exactly_48_hours_old_still_gives_the_ration(self):
+        StaleTemperatureTests.measured(self, 48)
+        basis = StaleTemperatureTests.basis(self)
+        self.assertEqual((basis.temperature.value_c, basis.temperature_said), (D('10'), 'at 10.0 °C, measured'))
+
+    def test_a_minute_older_gives_way_to_the_profile(self):
+        StaleTemperatureTests.measured(self, 48 + 1 / 60)
+        basis = StaleTemperatureTests.basis(self)
+        self.assertIsInstance(basis.temperature, PlannedTemperature)
+        self.assertEqual(basis.temperature.value_c, D('12'))

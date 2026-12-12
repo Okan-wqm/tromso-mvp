@@ -297,6 +297,12 @@ class Basis:
         return self.sfr is not None
 
     @property
+    def at_stand_in(self):
+        """Whether the ration is read at a stand-in temperature (the species' optimum, the default setting): the pages'
+        estimate then credits every kilo, the capped one no more than the ration (`threshold_sfr_pct`)."""
+        return isinstance(self.temperature, StandIn)
+
+    @property
     def caps_growth(self):
         """Whether feed above this ration is never growth (Q4): a ration read at a measured temperature or a temperature
         profile's; one read at a stand-in (the species' optimum, the default setting) caps nothing (the owner,
@@ -321,7 +327,7 @@ class Basis:
         column's outside the table, at ANY temperature, a stand-in's included; 0 with neither (no temperature at all). A
         threshold read against feed credited above the ration would rise with the feed it is meant to question (FP-01):
         the 10 % acknowledgement, the size check, and the stock's density, capacity and capacity question (M2) read that
-        estimate (projection.ShareDay.held_factor)."""
+        estimate (projection.ShareDay.capped_factor)."""
         if self.has_ration:
             return self.day_sfr_pct
         return self.nearest.value if self.nearest is not None else ZERO

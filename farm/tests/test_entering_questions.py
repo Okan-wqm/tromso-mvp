@@ -178,7 +178,8 @@ class EnteringQuestionsTests(StockTestCase):
         each line's count), never by a list of the kinds that may: a kind left off such a list would bring fish in
         unasked. With the list emptied, a recount that finds fish is still asked, and a stocking."""
         from unittest import mock
-        with mock.patch.object(services, 'ARRIVING_OPERATIONS', ()):
+        from farm.models import stock as stock_models
+        with mock.patch.object(stock_models, 'ARRIVING_OPERATIONS', ()), mock.patch.object(services, 'ARRIVING_OPERATIONS', (), create=True):
             for record in (corrected_up, stocked):
                 with self.subTest(record=record.__name__), transaction.atomic():
                     with self.assertRaises(ValidationError) as caught:

@@ -269,6 +269,11 @@ def meal_board(request):
     projection = None
     if stocked:
         projection = read.project([unit.pk for unit in stocked], [(unit.pk, today[unit.pk]) for unit in stocked])
+        # the size chip at the one estimate every threshold reads, computed as the system (REVIEW-1 of core-fixes-4, M4
+        # and L11): the board's own walk when the person reads every row the system does
+        read.with_estimates({unit.pk: stock[unit.pk] for unit in stocked},
+                            {unit.pk: projection.days.get((unit.pk, today[unit.pk])) for unit in stocked},
+                            user=request.user)
     can_record, can_sample, here = (request.user.has_perm(RECORD), request.user.has_perm('farm.add_watermeasurement'),
                                     request.get_full_path())
     rows = []
@@ -279,15 +284,12 @@ def meal_board(request):
         # the Water column: a temperature measured (a profile's or a stand-in is said beside the ration, not as water)
         temperature = next((line['share'].end.measured_temperature for line in lines
                             if line['share'].end.measured_temperature), None)
-        # The chip compares the estimate where feed was credited since the measured point: the threshold's, whose growth
-        # never goes above the day's ration (REVIEW-06-08 M5), the lines' own unless feed above a stand-in's ration grew it.
-        factors = {line['share'].batch_id: factor for line in lines
-                   if (factor := line['share'].held_factor()) is not None}
         rows.append({
             'unit': unit, 'stock': stock[unit.pk], 'day': unit_day, 'lines': lines, 'temperature': temperature,
             # a ration read at a stand-in temperature: said under the unit's name, seen on a phone too (REVIEW-5 P5-4)
             'stand_in': any(line['share'].end.stand_in_note and not line['why'] for line in lines),
-            'mixes': stock[unit.pk].size_mixes_at(factors),
+            # the estimate where feed was credited since the measured point, the threshold's (REVIEW-06-08 M5)
+            'mixes': stock[unit.pk].size_mixes,
             'placements': chips.get(unit.pk, ()),
             'record_url': f'{reverse("farm:feeding_record", args=[unit.pk])}?'
                           f'{urlencode({"meal": "next", "next": here})}' if can_record else '',

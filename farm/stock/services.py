@@ -72,6 +72,7 @@ from core.codes import next_code
 from core.models import AuditLog, EntryKey
 from farm.feeding import read as feeding_read
 from farm.feeding.fold import walk
+from farm.feeding.projection import outside_said
 from farm.handling import check, fasting
 from farm.health import read as health_read, withdrawal
 from farm.models import (
@@ -81,7 +82,7 @@ from farm.models import (
 from farm.models.handling import KIND_OF_OPERATION
 from farm.models.harvest import FULFILLED_BY
 from farm.models.stock import (
-    ARRIVAL_STATUSES, ARRIVING_OPERATIONS, CLEANER_CULL_REASONS, PRODUCTION_CULL_REASONS, PROVENANCE_OF_ORIGIN, REASONS, AdjustmentReason,
+    ARRIVAL_STATUSES, CLEANER_CULL_REASONS, PRODUCTION_CULL_REASONS, PROVENANCE_OF_ORIGIN, REASONS, AdjustmentReason,
     CullReason, MovementKind, OperationKind, TransferReason, WeightSource, on_a_closed_site,
 )
 from farm.models.tank import NEEDS_NO_FISH, on_a_site
@@ -259,7 +260,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 # batch is sealed with its lines), so a batch stocked into a sealed tank never moves an outsider's token.
                 with audit.source_language():
                     audit.record_create(user, batch, audit.snapshot(batch, BATCH_FIELDS))
-            over, mixed = _check_timeline(operation, batches, units, kind)
+            over, mixed = _check_timeline(operation, batches, units, entries)
             asked = {name: messages for name, messages, ticked in (('over_capacity_ack', over, ack),
                                                                    ('size_mix_ack', mixed, size_mix_ack))
                      if messages and not ticked}
@@ -460,11 +461,12 @@ def _check_event(event, day, units):
             'date': shown_date(event.date)}})
 
 
-def _check_timeline(operation, batches, units, kind):
+def _check_timeline(operation, batches, units, entries):
     """Folds every batch of the operation and every batch ever in its units (step 4); returns (the capacity
     messages, the size messages) of step 5, each empty when none is asked. Only an operation that brings fish in is
-    asked: the others leave less (a weighing that shows a mix is warned about on the pages)."""
-    if kind not in ARRIVING_OPERATIONS:
+    asked, read from its own lines (a line that adds fish, `entering`'s rule; REVIEW-1 of core-fixes-4, L9), never from a
+    list of the kinds that may: the others leave less (a weighing that shows a mix is warned about on the pages)."""
+    if not any(entry.count_delta > 0 for entry in entries):
         _validate(set(batches), set(units), operation.date, operation.pk)
         return [], []
     return _validate(set(batches), set(units), operation.date, operation.pk, asked=True)
@@ -607,7 +609,7 @@ def _questions(lines, baseline, unit_ids, day, cleaner, change):
     batches = Batch.all_objects.select_related('species').in_bulk(
         {batch_id for states in (*with_states.values(), *base_states.values()) for state in states
          for batch_id in state[2]})
-    held = _held_estimates(with_states, units, batches)
+    held, outside = _held_estimates(with_states, units, batches)
     over, mixed = {}, {}
     for key in sorted(moments, key=lambda moment: (moment[0], moment[1], str(moment[2]))):
         for unit_id in sorted(unit_ids, key=lambda pk: units[pk].code):
@@ -620,7 +622,8 @@ def _questions(lines, baseline, unit_ids, day, cleaner, change):
             grams_with, grams_base = _estimated(production_with, day_held), _estimated(production_base, day_held)
             if maximum is not None and unit_id not in over and grams_with / 1000 > maximum and (
                     (at_own and unit_id in arriving_production) or (not at_own and grams_base / 1000 <= maximum)):
-                over[unit_id] = (key[0], grams_with / 1000, grams_with != sum(production_with.values(), Decimal(0)))
+                over[unit_id] = (key[0], grams_with / 1000, grams_with != sum(production_with.values(), Decimal(0)),
+                                 outside.get((unit_id, key[0]), 0))
             mixes = size_mixes(held_with, batches, day_held)
             before = {mix.species.pk for mix in size_mixes(held_base, batches, day_held)}
             for mix in mixes:
@@ -628,17 +631,27 @@ def _questions(lines, baseline, unit_ids, day, cleaner, change):
                     continue
                 if (at_own and unit_id in arriving) or (not at_own and mix.species.pk not in before):
                     mixed[(unit_id, mix.species.pk)] = (key[0], mix)
-    return ([_capacity_message(units[unit_id], when, kilos, estimated) for unit_id, (when, kilos, estimated) in
-             sorted(over.items(), key=lambda item: units[item[0]].code)],
-            [_size_message(units[unit_id], when, mix) for (unit_id, _species), (when, mix) in
+    # each question says the estimate's days fed outside the table, as every page that shows it (REVIEW-1 of
+    # core-fixes-4, L3)
+    return ([_outside(_capacity_message(units[unit_id], when, kilos, estimated), days)
+             for unit_id, (when, kilos, estimated, days) in sorted(over.items(), key=lambda item: units[item[0]].code)],
+            [_outside(_size_message(units[unit_id], when, mix), outside.get((unit_id, when), 0))
+             for (unit_id, _species), (when, mix) in
              sorted(mixed.items(), key=lambda item: (units[item[0][0]].code, str(item[1][1].species)))])
 
 
+def _outside(message, days):
+    """A question with the days its estimate was fed outside the table (projection.outside_said), when it was."""
+    said = outside_said(days)
+    return f'{message} {said}.' if said else message
+
+
 def _held_estimates(states, units, batches):
-    """{(unit id, day): {batch id: the estimate over the measured average}} on the days step 5 reads the estimate: a unit
+    """({(unit id, day): {batch id: the estimate over the measured average}}, {(unit id, day): the most feeding days a
+    batch there was fed outside the table}) on the days step 5 reads the estimate: a unit
     with a max biomass whose capacity is asked (REVIEW-06-08 M2), and a unit holding two lots of a species with a size
     limit (the size check). The estimate a threshold reads, whose growth never goes above the day's ration at any
-    temperature (projection.ShareDay.held_factor, REVIEW-06-08 M5), for a batch fed since its measured point; ONE walk
+    temperature (projection.ShareDay.capped_factor, REVIEW-06-08 M5), for a batch fed since its measured point; ONE walk
     for both questions, of the ledger as it stands with the change (written, not yet committed), none when no unit asks:
     the estimate's own (farm.feeding.read.estimated, as the system and from the fish's measured points: the questions
     are the same whoever writes, and a write holds its locks no longer on a farm a year into production)."""
@@ -657,14 +670,14 @@ def _held_estimates(states, units, batches):
             if any(count > 1 for count in kinds.values()):
                 days.add((unit_id, key[0]))
     if not days:
-        return {}
+        return {}, {}
     projection = feeding_read.estimated(sorted({unit_id for unit_id, _day in days}, key=str), sorted(days, key=str))
-    found = {}
+    found, outside = {}, {}
     for (unit_id, day) in days:
-        unit_day = projection.days.get((unit_id, day))
-        found[(unit_id, day)] = {share.batch_id: factor for share in (unit_day.shares if unit_day else [])
-                                 if (factor := share.held_factor()) is not None}
-    return found
+        shares = projection.days[(unit_id, day)].shares if (unit_id, day) in projection.days else []
+        found[(unit_id, day)] = {share.batch_id: factor for share in shares if (factor := share.capped_factor) is not None}
+        outside[(unit_id, day)] = max((share.outside_days for share in shares), default=0)
+    return found, outside
 
 
 def _estimated(production, factors):

@@ -546,13 +546,15 @@ def _estimate(unit, form):
     day, batch_id = _value(form, 'date'), str(form['batch'].value() or '')
     if day is None or batch_id not in form.present or day > services.local_today(unit):
         return None
-    unit_day = feeding_read.project([unit.pk], [(unit.pk, day)]).days.get((unit.pk, day))
+    # from the batch's measured point on (REVIEW-1 of core-fixes-5, M1): its estimate is the same as every feeding's
+    unit_day = feeding_read.project([unit.pk], [(unit.pk, day)], measured_from=True).days.get((unit.pk, day))
     share = next((share for share in (unit_day.shares if unit_day else []) if str(share.batch_id) == batch_id), None)
     if share is None:
         return None
     average, count, kilos = (_value(form, name) for name in ('avg_weight_g', 'sample_count', 'sample_weight_kg'))
     entered = average if average is not None else kilos * 1000 / count if count and kilos else None
     return {'day': day, 'estimated_g': share.start_g, 'since': share.measured_on, 'blind_days': share.blind_days,
+            'outside_said': share.estimate_outside_said,       # 8-G1, as every page that shows it (REVIEW-1 of cf-4, L3)
             'days': (day - share.measured_on).days if share.measured_on else None, 'entered_g': entered,
             'difference_g': entered - share.start_g if entered is not None else None,
             'difference_pct': 100 * (entered - share.start_g) / share.start_g if entered is not None else None}

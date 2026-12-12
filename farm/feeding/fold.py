@@ -128,16 +128,20 @@ def of_target(grams, cleaner, target):
 
 @dataclass(frozen=True)
 class Day:
-    """A unit on a day: the grams of each batch with fish at the start of the day and at its end; `cleaner`, the
-    batches of a cleaner-fish species among them. Its figures are of every batch; `of(target)` is the day of the
-    production fish or of the cleaner fish alone (a feeding's, the feed rate's, a sea-lice count's)."""
+    """A unit on a day: the grams of each batch with fish at the start of the day and at its end, and their fish
+    (`start_fish`, `end_fish`); `cleaner`, the batches of a cleaner-fish species among them. Its figures are of every
+    batch; `of(target)` is the day of the production fish or of the cleaner fish alone (a feeding's, the feed rate's, a
+    sea-lice count's)."""
     start: dict
     end: dict
     cleaner: frozenset = frozenset()
+    start_fish: dict = field(default_factory=dict)
+    end_fish: dict = field(default_factory=dict)
 
     def of(self, target):
         return Day(of_target(self.start, self.cleaner, target), of_target(self.end, self.cleaner, target),
-                   self.cleaner)
+                   self.cleaner, of_target(self.start_fish, self.cleaner, target),
+                   of_target(self.end_fish, self.cleaner, target))
 
     @property
     def production(self):
@@ -147,6 +151,11 @@ class Day:
     def weights(self):
         """What the day's feed is split by: the start, or the end when the unit was empty at the start."""
         return self.start or self.end
+
+    @property
+    def fish(self):
+        """{batch id: its fish} on the side the day's feed is split by (`weights`): the fish a feeding was given to."""
+        return self.start_fish if self.start else self.end_fish
 
     @property
     def has_fish(self):
@@ -186,6 +195,7 @@ class _Walker:
         self.order = sorted(wanted)
         self.started = self.ended = 0    # the days whose start, and whose end, are read
         self.start = {}
+        self.start_fish = {}             # (unit, day) -> {batch id: fish} at the start of the day
         self.pending = {}                # points of the operation being folded: (unit, batch) -> (kind, line id)
 
     # ---- the days asked for: their start and their end ------------------------------------------
@@ -200,6 +210,7 @@ class _Walker:
             grouped = _by_unit(shares) if grouped is None else grouped
             for unit_id in self.wanted[day]:
                 self.start[(unit_id, day)] = present = _present(grouped.get(unit_id, {}), unit_id)
+                self.start_fish[(unit_id, day)] = _fish(grouped.get(unit_id, {}), unit_id)
                 for feeding in self.feedings.get((unit_id, day), ()):
                     self._allocate(feeding, day, of_target(present, self.cleaner, feeding.target))
             self.started += 1
@@ -209,8 +220,10 @@ class _Walker:
             for unit_id in self.wanted[day]:
                 own = grouped.get(unit_id, {})
                 start = self.start.pop((unit_id, day))
+                start_fish = self.start_fish.pop((unit_id, day))
                 end = _present(own, unit_id)
-                self.result.days[(unit_id, day)] = Day(start, end, self.cleaner)
+                end_fish = _fish(own, unit_id)
+                self.result.days[(unit_id, day)] = Day(start, end, self.cleaner, start_fish, end_fish)
                 for feeding in self.feedings.get((unit_id, day), ()):
                     if feeding.id in self.result.split:
                         continue
@@ -220,7 +233,9 @@ class _Walker:
                     else:
                         self.result.orphans.append(feeding)
                 if self.projector is not None and end:
-                    self.projector.day(unit_id, day, own, self.feedings.get((unit_id, day), ()), self.result.split)
+                    # the fish the day's feed was given to: those of the start, else of the end (`Day.fish`)
+                    self.projector.day(unit_id, day, own, self.feedings.get((unit_id, day), ()), self.result.split,
+                                       start_fish if start else end_fish)
             self.ended += 1
 
     def _allocate(self, feeding, day, grams):
@@ -282,6 +297,11 @@ class _Walker:
 def _present(shares, unit_id):
     """{batch id: grams} of the batches with fish in the unit now."""
     return {batch_id: share.grams for (unit, batch_id), share in shares.items() if unit == unit_id and share.count}
+
+
+def _fish(shares, unit_id):
+    """{batch id: fish} of the batches with fish in the unit now."""
+    return {batch_id: share.count for (unit, batch_id), share in shares.items() if unit == unit_id and share.count}
 
 
 def _by_unit(shares):

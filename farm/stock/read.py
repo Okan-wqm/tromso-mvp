@@ -641,9 +641,11 @@ class UnitStock:
 
     @property
     def size_mixes(self):
-        """[sizes.SizeMix] of every lot in the unit (production and cleaner fish, each against its own species) at its
-        measured weight, with its day: what Production units, which shows the measured averages, warns about."""
-        return self.size_mixes_at()
+        """[sizes.SizeMix] of every lot in the unit (production and cleaner fish, each against its own species) at the
+        estimate the page gave the unit (`estimate`: farm.feeding.read.with_estimates, its capped factors), else at its
+        measured weight with its day: one basis with the write's size question and the meal board's chip (REVIEW-1 of
+        core-fixes-4, L11; the estimate density reads, computed as the system)."""
+        return self.size_mixes_at(self.estimate.factors if self.estimate is not None else None)
 
     def size_mixes_at(self, factors=None):
         """The same at the feeding walk's estimates where feed was credited (`factors`: batch id -> the estimate over

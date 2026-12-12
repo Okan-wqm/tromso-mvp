@@ -78,20 +78,25 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
         # Q-F5 asks about more than the limit a day: the day's feedings of the target in the unit, this one included (the
         # unit is locked, so two feedings of one day take turns; audit F-081), against the biomass estimated at the start
         # of the day (8-G2: the book does not grow between weighings), the estimate whose growth never goes above the
-        # ration (REVIEW-06-08 M5: read.threshold_biomass_kg).
+        # ration (REVIEW-06-08 M5: read.threshold_of, as the system and of the fish at the start of the day).
         day_kg = amount_kg + (FeedingRecord.objects.filter(unit=unit, date=day, target=target)
                               .aggregate(total=read.given())['total'] or 0)
-        biomass_kg = read.threshold_biomass_kg(unit, day, book)
+        threshold = read.threshold_of(unit, day, book)
+        biomass_kg = threshold.biomass_kg
         rate = 100 * day_kg / biomass_kg
         if rate > settings.FEEDING_ACK_PERCENT:
             if not ack:
-                raise ValidationError({'high_rate_ack': _(
+                asked = _(
                     '%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg estimated '
                     'in %(unit)s at the start of that day (the last weighing and the growth since); more than %(limit)s '
                     '%% a day is unusual. Tick the box below to record it anyway.') % {
                     'kilos': amount(day_kg), 'rate': number(rate, 1),
                     'biomass': number(biomass_kg, 1), 'unit': unit.code, 'date': shown_date(day),
-                    'limit': settings.FEEDING_ACK_PERCENT}})
+                    'limit': settings.FEEDING_ACK_PERCENT}
+                # the estimate's days fed outside the table, as every page that shows it says them (REVIEW-1 of
+                # core-fixes-4, L3)
+                outside = threshold.outside_said
+                raise ValidationError({'high_rate_ack': f'{asked} {outside}.' if outside else asked})
             record.high_rate_ack = True
 
         def write():

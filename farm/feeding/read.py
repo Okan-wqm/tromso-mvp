@@ -51,7 +51,7 @@ from farm.stock.fold import operations
 from farm.stock.read import Measured as stock_measured, batches_ever_in, how_measured, ledger
 
 from .fold import ZERO, Feeding, PointKind, Window, ratio, walk
-from .projection import Projector
+from .projection import Projector, capped_said, outside_said
 from .ration import DEFAULT_SETTING, SPECIES_OPTIMUM, Band, Cell, Policy, Profile, StandIn, Table
 from .temperature import TemperatureBook
 
@@ -305,7 +305,7 @@ class _MeasuredPoints(Projector):
         super().__init__(None, asked)
         self.points = []
 
-    def day(self, unit_id, day, shares, feedings, split):
+    def day(self, unit_id, day, shares, feedings, split, fed_fish=None):
         for (unit, batch_id), share in shares.items():
             if unit == unit_id and share.count:
                 track = self.tracks.get((unit_id, batch_id))
@@ -341,12 +341,14 @@ class Estimate:
     """A unit's fish now at the growth model's estimate (REVIEW-06-08 M2): what its density, capacity and the room it
     has left are read from (farm.stock.read.UnitStock.held_kg), the same for everyone who may see the unit's stock (H1 of
     REVIEW-1 of core-fixes-5: computed as the system, `with_estimates`). Each batch's book biomass at the estimate a
-    threshold reads (projection.ShareDay.held_factor: growth never above the day's ration at any temperature, REVIEW-06-08
+    threshold reads (projection.ShareDay.capped_factor: growth never above the day's ration at any temperature, REVIEW-06-08
     M5), where feed was credited since its measured point; at the book otherwise. `measured_on`: the oldest measured
     point among them, the estimate's age, `as_stocked` when that point is a stocking's mean weight (7-G3); `blind_days`:
     the most feeding days without an expected FCR a batch has since (the estimate is then incomplete); `outside_days`: the
-    most feeding days fed outside the table, credited at its nearest column (8-G1); `beyond`: the pages' estimate, which at
-    a stand-in credits all feed, is above this one (L8); `feed_shown`: the person may read the feed behind it."""
+    most feeding days fed outside the table, credited at its nearest column (8-G1); `capped_days`: the most feeding days
+    this estimate credited less than the pages', which at a stand-in credit all feed (L8; REVIEW-1 of core-fixes-4, F2);
+    `factors`: {batch id: projection.ShareDay.capped_factor} of the batches credited (the size chip reads them, L11);
+    `feed_shown`: the person may read the feed behind it."""
     biomass_kg: Decimal
     book_kg: Decimal
     measured_on: date
@@ -354,8 +356,9 @@ class Estimate:
     blind_days: int = 0
     outside_days: int = 0
     as_stocked: bool = False
-    beyond: bool = False
+    capped_days: int = 0
     feed_shown: bool = True
+    factors: dict = field(default_factory=dict)
 
     @property
     def estimated(self):
@@ -374,7 +377,7 @@ class Estimate:
         table's nearest temperature, counted for a person who may read the feed and without the count for anyone else
         (H1: the feed behind the figure stays theirs); and why the batch's line shows another estimate at a stand-in
         (L8). '' when nothing was fed since the measured weight (the book is the figure)."""
-        if self.measured_on is None or not (self.estimated or self.blind_days or self.outside_days):
+        if self.measured_on is None or not (self.estimated or self.blind_days or self.outside_days or self.capped_days):
             return ''
         params = {'date': shown_date(self.measured_on), 'days': self.days}
         if self.estimated and self.as_stocked:
@@ -398,14 +401,9 @@ class Estimate:
                                   self.blind_days) % {'days': self.blind_days} if self.feed_shown else
                          str(_('Estimate incomplete: feeding days without an expected FCR')))
         if self.outside_days:
-            parts.append(ngettext('Fed outside the table on %(days)s feeding day: counted as growth at the table’s '
-                                  'nearest temperature, no more',
-                                  'Fed outside the table on %(days)s feeding days: counted as growth at the table’s '
-                                  'nearest temperature, no more', self.outside_days) % {'days': self.outside_days}
-                         if self.feed_shown else str(_('Estimate partly at the feeding table’s nearest temperature')))
-        if self.beyond:
-            parts.append(str(_('density and capacity count growth only up to the day’s ration; the batch’s estimated '
-                               'weight counts all feed given at a stand-in temperature')))
+            parts.append(str(outside_said(self.outside_days, self.feed_shown)))
+        if self.capped_days:
+            parts.append(str(capped_said(self.capped_days, self.feed_shown)))
         return '; '.join(parts)
 
 
@@ -415,24 +413,29 @@ def estimate_of(item, unit_day, feed_shown=True):
     if unit_day is None:
         return None
     shares = {share.batch_id: share for share in unit_day.shares}
-    book = biomass = pages = ZERO
-    measured, blind, outside = [], 0, 0
+    book = biomass = ZERO
+    measured, blind, outside, capped, factors = [], 0, 0, 0, {}
     for share in item.counted:
         found = shares.get(share.batch.pk)
-        factor = found.held_factor() if found is not None else None
+        factor = found.capped_factor if found is not None else None
         book += share.grams
         biomass += share.grams * factor if factor is not None else share.grams
-        pages += share.grams * found.end_g / found.measured_g if factor is not None else share.grams
+        if factor is not None:
+            factors[share.batch.pk] = factor
         if found is not None and found.measured_on:
             measured.append((found.measured_on, found.as_stocked and found.last_weighed == found.measured_on))
         elif share.last_weighed or share.since:
             measured.append((share.last_weighed or share.since, getattr(share, 'as_stocked', False)))
         if found is not None:
             blind, outside = max(blind, found.blind_days), max(outside, found.outside_days)
+            capped = max(capped, found.capped_days)
+    for share in unit_day.shares:            # the cleaner fish beside them: their size against their own species
+        if share.batch_id not in factors and share.capped_factor is not None:
+            factors[share.batch_id] = share.capped_factor
     oldest = min((on for on, _stocked in measured), default=None)
     stocked = bool(measured) and all(was for on, was in measured if on == oldest)
-    return Estimate(biomass / 1000, book / 1000, oldest, unit_day.day, blind, outside, stocked, pages > biomass,
-                    feed_shown)
+    return Estimate(biomass / 1000, book / 1000, oldest, unit_day.day, blind, outside, stocked, capped, feed_shown,
+                    factors)
 
 
 def feed_shown(user=None):
@@ -518,35 +521,59 @@ def book_on(unit, day):
     return _walk([unit.pk], [], [(unit.pk, day)]).days[(unit.pk, day)]
 
 
-def threshold_biomass_kg(unit, day, book):
+def threshold_of(unit, day, book):
     """The biomass (kg) a threshold on the day's feed reads (the 10 % acknowledgement, the owner's 8-G2 of 2026-12-06):
-    each batch of `book` (fold.Day, the batches fed) at the growth model's estimate of the day, after its stock
-    operations (a weighing that day is the estimate: it restarts there) and before its feed: the estimate whose growth
-    never goes above the day's ration at any temperature (projection.ShareDay.held_factor at the start of the day's
+    each batch of `book` (fold.Day, the batches fed) at the growth model's estimate of the day, its fish those the day's
+    feed was given to, at the start of the day (REVIEW-1 of core-fixes-4, M1: never those left after a harvest or a move
+    later that day), at the average after the day's measured points (a weighing that day is the estimate: it restarts
+    there) and before its feed (projection.ShareDay.capped_start_kg): the estimate whose growth
+    never goes above the day's ration at any temperature (projection.ShareDay.capped_factor at the start of the day's
     feeding; REVIEW-06-08 M5: at a stand-in temperature feed above the ration still grows the estimate the pages show,
     and a threshold read against it would rise with the feed it questions), times its fish then; the one walk of that
     estimate (`estimated`: as the system, from the fish's measured point). A batch the walk has no estimate of that day
     (its fish all left the unit that day) is read at its book of the start of the day."""
     found = estimated([unit.pk], [(unit.pk, day)]).days.get((unit.pk, day))
     shares = {share.batch_id: share for share in (found.shares if found else [])}
-    total = ZERO
+    total, outside = ZERO, 0
     for batch_id, grams in book.weights.items():
         share = shares.get(batch_id)
         if share is None:
-            total += grams
+            total += grams / 1000
         else:
-            total += share.measured_g * share.fish * (share.held_factor(start=True) or 1)
-    return total / 1000
+            total += share.capped_start_kg
+            outside = max(outside, share.outside_days)
+    return Threshold(total, outside)
+
+
+@dataclass(frozen=True)
+class Threshold:
+    """What the 10 % acknowledgement reads (`threshold_of`): the biomass (kg), and the most feeding days a batch of it
+    was fed outside the table since its measured point (8-G1), which its question says (REVIEW-1 of core-fixes-4, L3)."""
+    biomass_kg: Decimal
+    outside_days: int = 0
+
+    @property
+    def outside_said(self):
+        return outside_said(self.outside_days)
+
+
+def threshold_biomass_kg(unit, day, book):
+    """The biomass (kg) the 10 % acknowledgement reads (`threshold_of`)."""
+    return threshold_of(unit, day, book).biomass_kg
 
 
 def fed_outside(records):
     """The ids of those of `records` given while the water was outside the feeding table, credited as growth up to the
     ration of its nearest column (8-G1: projection.Projector.outside): what the records list marks. One walk of their
     units' lineage, as the board's."""
-    unit_ids = {record.unit_id for record in records}
-    if not unit_ids:
+    records = list(records)
+    days = sorted({(record.unit_id, record.date) for record in records}, key=str)
+    if not days:
         return set()
-    return project(unit_ids).projector.outside & {record.pk for record in records}
+    # the walk of the listed records' days, from the measured points their fish run from (REVIEW-1 of core-fixes-4, M3):
+    # a day's feedings are credited whatever came before that point, so the marks are the whole walk's
+    walked = estimated({unit_id for unit_id, _day in days}, days)
+    return walked.projector.outside & {record.pk for record in records}
 
 
 def split_of(records):

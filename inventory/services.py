@@ -167,7 +167,10 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
             seen.add(key)
         clock = locations[(location or entries[0].location).pk]     # the site whose clock `at` is read on
         ordered_at, replaces, entered, given = _placed(kind, day, places, clock, at, side, replaces)
-        kept = {'entered': entered} if entered is not None else {}       # entered again: its order of entry (R3-H1)
+        # entered again in its place: its order of entry (R3-H1), the moment it was recorded (R4-H1) and the mark of a
+        # row written before inventory 0003 (an old count stands after every feeding of its day: R4-M2)
+        kept = ({'entered': entered, 'placed_by': replaces.placed_by or replaces.created_at, 'legacy': replaces.legacy}
+                if entered is not None else {})
         operation = InventoryOperation.objects.create(
             kind=kind, date=day, location=locations[location.pk] if location is not None else None,
             supplier=supplier, reference=reference.strip(), reason=reason, notes=notes.strip(),
@@ -272,7 +275,9 @@ def _count_at(counted, zone):
 
 def said_time(operation, zone):
     """The time an operation happened as the log and the ledger say it: HH:MM on `zone`'s clock, or '' when it is not
-    in its own day (an operation entered before inventory 0003, placed when it was typed)."""
+    in its own day; '' too for a time not given, which is said as such where it is shown (REVIEW-4 NIT)."""
+    if not operation.time_given:
+        return ''
     local = timezone.localtime(operation.ordered_at, zone)
     return local.strftime('%H:%M') if local.date() == operation.date else ''
 
@@ -380,7 +385,7 @@ def _log(user, action, operation, zone):
         if operation.reason:
             changes[str(_('Reason'))] = [None, audit.message(operation.reason_label())]
         changes[str(_('Lines'))] = [None, '; '.join(describe(line) for line in lines) or '-']
-        changes[str(_('Happened at'))] = [None, said_time(operation, zone) or '-']
+        changes[str(_('Happened at'))] = [None, said_time(operation, zone) or 'time not given']
         if operation.replaces_id:
             changes[str(_('Entered again in place of'))] = [None, label(operation.replaces)]
         audit.record(user, action, operation, changes, label=label(operation, lines))

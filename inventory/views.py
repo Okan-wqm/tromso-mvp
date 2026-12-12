@@ -21,14 +21,13 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.dateparse import parse_time
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import already, navigation, sealing
 from core import dialogs
 from core.crud import DRAFT, done, render_page
-from core.dates import read_day
+from core.dates import read_day, read_time
 from core.ui import is_next
 from farm.forms.stock import VoidForm
 from farm.models import Feed, Site, Supplier
@@ -187,7 +186,6 @@ def _movements(request, context):
     counted = _counted_days(page.object_list)
     return {**common, 'page': page, 'operations': [
         {'operation': operation, 'lines': list(operation.lines.all()), 'time': _row_time(operation, counted),
-         'untimed': not operation.time_given,
          'void_url': f'{reverse("inventory:void", args=[operation.pk])}?{urlencode({"next": here})}'
          if context['can_void'] and _voidable(operation) else '',
          'again_url': _again_url(operation, here)
@@ -208,7 +206,7 @@ def _row_time(operation, counted):
     places = {line.location_id for line in operation.lines.all()} | {operation.location_id}
     if operation.kind != OperationKind.COUNT and not {(operation.date, place) for place in places} & counted:
         return ''
-    return said_time(operation, _zone(operation))
+    return said_time(operation, _zone(operation)) or _('time not given')
 
 
 # The dialog a voided operation of each kind is entered again with (H1 of REVIEW-1 of core-fixes-3).
@@ -498,40 +496,38 @@ def _voided_count(value):
 
 
 def _count_moment(location, day, typed, replaced):
-    """(moment, order of entry, when recorded) a count of `location` on `day` takes its place at, as far as the dialog
-    knows it (inventory.services `_placed`): the time typed; the voided count's own, its order of entry too, when it is
-    entered again on its day at its location (R3-H1 of REVIEW-3); now on today; else (None, None, None), until a time is
-    given (the book shown is then the end of the day)."""
-    nothing = (None, None, None)
+    """(moment, order of entry, when recorded, whether old) a count of `location` on `day` takes its place at, as far
+    as the dialog knows it (inventory.services `_placed`): the time typed; the voided count's own, its order of entry,
+    the moment it was recorded and its mark (written before inventory 0003) too, when it is entered again on its day at
+    its location without a time (R3-H1 of REVIEW-3; R4-H1 and R4-M2 of REVIEW-4); now on today; else nothing, until a
+    time is given (the book shown is then the end of the day)."""
+    nothing = (None, None, None, False)
     if location is None or day is None:
         return nothing
     zone = zone_of(location.site)
-    try:
-        at = parse_time((typed or '').strip())
-    except ValueError:
-        at = None
+    at = read_time(typed or '')
     same = replaced is not None and replaced.date == day and replaced.location_id == location.pk
     if at is not None:
         moment, _said = occurred(day, at, timezone.now(), zone)
         if same and moment == replaced.ordered_at:
-            return replaced.ordered_at, replaced.entered, replaced.created_at
-        return moment, None, None
+            return replaced.ordered_at, replaced.entered, replaced.placed_by or replaced.created_at, False
+        return moment, None, None, False
     if same:
-        return replaced.ordered_at, replaced.entered, replaced.created_at
+        return replaced.ordered_at, replaced.entered, replaced.placed_by or replaced.created_at, replaced.legacy
     if day == site_today(location.site):
-        return occurred(day, None, timezone.now(), zone)[0], None, None
+        return occurred(day, None, timezone.now(), zone)[0], None, None, False
     return nothing
 
 
 def _later(location, day, moment):
-    """[{'time', 'untimed', 'operation', 'lines'}]: the day's entries at the location after the count, said in the dialog
+    """[{'time', 'operation', 'lines'}]: the day's entries at the location after the count, said in the dialog
     so the counter sees what lands after it (the coordinator on REVIEW-2 of core-fixes-3), a time the rule placed said
     as not given (R3-M1)."""
-    at, entered, _recorded = moment
+    at, entered, _recorded, _old = moment
     if location is None or day is None or at is None:
         return []
     zone = zone_of(location.site)
-    return [{'time': timezone.localtime(operation.ordered_at, zone).strftime('%H:%M'), 'untimed': not operation.time_given,
+    return [{'time': said_time(operation, zone) or _('time not given'),
              'operation': operation, 'lines': [line for line in operation.lines.all() if line.location_id == location.pk]}
             for operation in read.placed_after(location, day, at, entered)]
 

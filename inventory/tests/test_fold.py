@@ -225,7 +225,7 @@ class OldLedgerTests(SimpleTestCase):
                 kind = rng.choice(['receipt', 'receipt', 'issue', 'transfer', 'count'])
                 typed += timedelta(minutes=rng.randint(0, 3000))
                 ops.append((f'L{ledger}-{number}', day, kind, typed))
-            placed = placing([(pk, day, kind == 'count', created, zone) for pk, day, kind, created in ops])
+            placed = placing([(pk, day, kind == 'count', created) for pk, day, kind, created in ops], zone)
             lines, counts, line_id = [], [], 0
             for pk, day, kind, created in ops:
                 at, entered = placed[pk]
@@ -264,3 +264,35 @@ class OldLedgerTests(SimpleTestCase):
                 self.assertEqual(sorted(new.uncovered, key=str), sorted(old.uncovered, key=str))
                 self.assertEqual(getattr(new.shortfall, 'line', None) and new.shortfall.line.id,
                                  getattr(old.shortfall, 'line', None) and old.shortfall.line.id)
+
+
+class OldLedgerTwoZonesTests(SimpleTestCase):
+    """R4-L1 of REVIEW-4: a farm of two zones. inventory 0003 stamps every old row of a day on one clock, the company's,
+    so a transfer between the two sites stays before its destination's count, in main's order (it stamped each row on
+    its own zone's midnight: FAR's count of the day fell before a transfer in, 430 for 50)."""
+
+    def test_a_transfer_into_another_zone_stays_before_its_destinations_old_count(self):
+        from datetime import datetime
+        from importlib import import_module
+        from zoneinfo import ZoneInfo
+        placing = import_module('inventory.migrations.0003_operation_place').order_existing
+        utc, oslo = ZoneInfo('UTC'), ZoneInfo('Europe/Oslo')
+        places = {'WH': Place('WH', 'S1', 'WH-1'), 'FAR': Place('FAR', 'S2', 'FA-1')}
+        lots = {'C': Lot('C', 'C-1', None)}
+        day = nov(14)
+        typed = [('delivery', datetime(2026, 11, 13, 9, tzinfo=utc)), ('transfer', datetime(2026, 11, 14, 9, tzinfo=utc)),
+                 ('count', datetime(2026, 11, 14, 10, tzinfo=oslo))]
+        rows = [(name, nov(13) if name == 'delivery' else day, name == 'count', created) for name, created in typed]
+        placed = placing(rows, oslo)
+
+        def op(name, location=None):
+            at, entered = placed[name]
+            return Op(name, name, nov(13) if name == 'delivery' else day, (at, entered), location, None)
+        delivery, transfer, count = op('delivery'), op('transfer'), op('count', 'FAR')
+        lines = [Line(1, delivery, 'C', 'WH', 'in', D(500)), Line(2, transfer, 'C', 'WH', 'transfer_out', D(-380)),
+                 Line(3, transfer, 'C', 'FAR', 'transfer_in', D(380)), Line(4, count, 'C', 'FAR', 'count', D(50))]
+        new = Folded(lines, [count], [], lots, places)
+        old = Folded(lines, [count], [], lots, places, legacy=True)
+        self.assertEqual((new.balance(('FAR', 'C'), day), [v.difference for v in new.variances]),
+                         (old.balance(('FAR', 'C'), day), [v.difference for v in old.variances]))
+        self.assertEqual(old.balance(('FAR', 'C'), day), 50)

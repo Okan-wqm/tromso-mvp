@@ -95,9 +95,9 @@ def placement_changes(as_of=None):
     read before it.']: every operation written before the change (the migration's mark, or entered before `as_of`)
     whose side of a count of its
     day at one of its locations is not the side main read it on (main: a day's moves, then its counts, each in the order
-    entered), and every two counts of one location and day read in the other order (R3-M1 of REVIEW-3 of core-fixes-3:
-    inventory 0003 places a row typed on a later day than its own at the start of that day, a row typed on its day at
-    the minute it was typed, neither a time said)."""
+    entered), and every two counts of one location and day read in the other order. inventory 0003 places the rows it
+    found in main's order, so for them it lists nothing; a row named here is a fault to report (REVIEW-3 and REVIEW-4 of
+    core-fixes-3)."""
     from django.utils import timezone
 
     from .services import label

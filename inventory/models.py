@@ -315,14 +315,19 @@ class InventoryOperation(AuditedModel):
     # else the one rule for a time not given (inventory.fold.occurred: the minute it was recorded on its own day, the
     # start of its day on another); a voided operation's own when it is entered again in its place on its day at its
     # locations. The fold orders a day by it, then by `entered` (the truth is the time it happened: REVIEW-2 of
-    # core-fixes-3). An operation entered before inventory 0003 was placed by the same rule from its created_at.
+    # core-fixes-3). An operation entered before inventory 0003 is placed in main's order there.
     ordered_at = models.DateTimeField(_('Happened at'), default=now, editable=False)
     # Whether a person said that time (R3-M1 of REVIEW-3): the time question, the count dialog and the ledger say "time
     # not given" for a time the rule placed.
     time_given = models.BooleanField(_('Time given'), default=False, editable=False)
     # Written before the store read a day in the order things happened: set once, by inventory 0003, on every operation
-    # it found (its place is main's); check_inventory compares these with main's reading.
+    # it found (its place is main's), and kept by one entered again in its place; check_inventory compares these with
+    # main's reading.
     legacy = models.BooleanField(_('Written before the store read a day in order'), default=False, editable=False)
+    # Entered again in its place (`replaces`, keeping its time): the moment the replaced row was recorded, which the fold
+    # orders a feeding and a count of one minute by (R4-H1 of REVIEW-4: a new recording moment put a feeding of the
+    # count's minute on its other side), as FeedingRecord.placed_by does for a feeding.
+    placed_by = models.DateTimeField(_('Placed as recorded at'), null=True, blank=True, editable=False)
     # The order of entry: a database sequence, so two operations of one minute are read in the order they were entered
     # whatever the code's clock says (a held test clock gives them one created_at, and an id is random).
     entered = models.BigIntegerField(_('Order of entry'), db_default=ENTERED, editable=False)

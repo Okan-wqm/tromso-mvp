@@ -34,9 +34,11 @@ EXPIRING_DAYS = 30
 
 def _op(operation):
     """The operation as the fold reads it: its place in its day's order is the time it happened (`ordered_at`), then
-    the order it was entered in (`entered`: two of one minute)."""
+    the order it was entered in (`entered`: two of one minute). A count written before inventory 0003 (`legacy`; one
+    entered again in its place keeps the mark) is old: it stands after every feeding of its day, as main read it
+    (R4-M2 of REVIEW-4)."""
     return Op(operation.pk, operation.kind, operation.date, (operation.ordered_at, operation.entered),
-              operation.location_id, operation.created_at)
+              operation.location_id, operation.placed_by or operation.created_at, operation.legacy)
 
 
 LEGACY = 'legacy'     # `written`: the rows the migrations marked written before (inventory 0003, farm 0063)
@@ -108,12 +110,15 @@ def _feeding(feed_ids, written=None):
     truth is the time it happened, for feeding too), a record of several meals at its last meal's (its time is "the time
     of the feeding, or of its last meal"); one farm 0063 marked written before it (`legacy`), before its day's counts as
     main drew it (no time: None). `written`: see `_written`."""
-    rows = _written(FeedingRecord.objects.filter(unit__production_department__site__isnull=False,
-                                                 feed_id__in=feed_ids), written)
+    if written is None:
+        only = None
+    elif written == LEGACY:
+        only = Q(legacy=True)
+    else:
+        only = Q(created_at__lt=written)
     zones = {site.pk: zone_of(site) for site in Site.all_objects.all()}
     found = defaultdict(list)
-    for row in (rows.order_by().values('feed_id', SITE, 'date', 'time', 'created_at', 'placed_by', 'legacy')
-                .annotate(kg=feeding_read.given())):
+    for row in feeding_read.given_each(feed_ids, only):
         if row['kg']:
             recorded = row['placed_by'] or row['created_at']       # entered again: the voided record's place
             if row['legacy']:
@@ -273,17 +278,18 @@ def holds_stock(location):
                if bucket[0] == location.pk)
 
 
-def book_at(location, day, at=None, entered=None, recorded=None):
+def book_at(location, day, at=None, entered=None, recorded=None, old=False):
     """[(lot, quantity)] the book has in `location` just before a count of `day` at the moment `at` (the count dialog's
     prefill: the book a count then reads, what happened before it that day included and what happened after it not, the
     coordinator on REVIEW-2 of core-fixes-3), worked out by folding a count not written there; without a moment, at the
-    end of the day. `entered` and `recorded`: a voided count's own, when it is entered again in its place (R3-H1 of
-    REVIEW-3 of core-fixes-3: it keeps its order of entry, not only its time)."""
+    end of the day. `entered`, `recorded` and `old`: a voided count's own, when it is entered again in its place
+    (R3-H1 of REVIEW-3 of core-fixes-3: it keeps its order of entry, not only its time; R4-H1 and R4-M2 of REVIEW-4:
+    the moment it was recorded, and whether it was written before inventory 0003)."""
     items = InventoryItem.all_objects.filter(lots__lines__location=location).distinct()
     held = []
     if at is not None:
         asked = Op('the count asked for', OperationKind.COUNT, day, (at, float('inf') if entered is None else entered),
-                   location.pk, recorded)
+                   location.pk, recorded, old)
         for fold in folds(items, also_counts=[asked]).values():
             held += [(variance.bucket[1], variance.book) for variance in fold.variances
                      if variance.op is asked and variance.book]

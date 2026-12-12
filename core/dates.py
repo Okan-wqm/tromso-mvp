@@ -4,7 +4,7 @@ address carries it, inside one window of dates (01.01.1900 to 31.12.2100). The o
 another shape (11/06/2026, 06-11-2026, a two-digit year) is never reinterpreted, a date outside the window is refused
 (never a server error further on), and a moment needs its time (never a silent 00:00)."""
 import re
-from datetime import date, datetime, timezone as dt_timezone
+from datetime import date, datetime, time, timezone as dt_timezone
 from zoneinfo import ZoneInfo
 
 from django import forms
@@ -80,6 +80,23 @@ def read_moment(text):
     if day is None or hour > 23 or minute > 59:
         return None
     return datetime(day.year, day.month, day.day, hour, minute)
+
+
+TIME_SHAPE = re.compile(r'^([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?$')                  # ASCII digits only
+
+
+def read_time(text):
+    """The one time-of-day parser of what a person typed (HH:MM, or HH:MM:SS as a time field also takes), as a dialog's
+    preview reads the time the form will (inventory's count dialog); None for anything else."""
+    if not isinstance(text, str):
+        return None
+    found = TIME_SHAPE.match(text.strip())
+    if found is None:
+        return None
+    hour, minute, second = int(found[1]), int(found[2]), int(found[3] or 0)
+    if hour > 23 or minute > 59 or second > 59:
+        return None
+    return time(hour, minute, second)
 
 
 STORED_MOMENT = re.compile(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{1,6})?)?[+-][0-9]{2}:[0-9]{2}$')

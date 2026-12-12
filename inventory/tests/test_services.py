@@ -12,6 +12,7 @@ from django.apps import apps as django_apps
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 from django.test import TransactionTestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog
@@ -954,3 +955,161 @@ class CheckInventoryBoundsTests(StoreTestCase):
         later = (timezone.now() + timedelta(days=2)).isoformat()
         with self.assertRaisesMessage(CommandError, 'is after today'):
             call_command('check_inventory', as_of=later, stdout=io.StringIO())
+
+
+class ReviewFourTests(StoreTestCase):
+    """REVIEW-4 of core-fixes-3. R4-H1: entered again in its place, a count keeps the replaced one's recording moment as
+    well as its time and order of entry, so a feeding of its minute stays on its side and the dialog's preview is the
+    written book. R4-M2: a count with no time given (written before inventory 0003) stands after every feeding of its
+    day, as main read it, whatever time the feeding says. R4-M1: a feeding written before farm 0063 and entered again on
+    its day in its unit keeps that place."""
+
+    def setUp(self):
+        super().setUp()
+        self.unit = Tank.objects.create(name='Tank 1', code='T-01', kind='tank', production_department=self.hall,
+                                        water_type='freshwater', status='preparing', shape='rectangular',
+                                        material='fiberglass', length=10, width=5, depth=2, max_density_kg_m3=50)
+        stock_fish(self.user, self.unit, count=8000, weight='500', days_ago=20, species=make_species())
+        may_record(self.user, 'add_feedingrecord', 'delete_feedingrecord')
+
+    def at(self, days_ago, hour, minute=0):
+        from unittest import mock
+
+        from core.testing import CLOCK
+        return mock.patch(CLOCK, return_value=datetime.combine(self.day(days_ago), time(hour, minute),
+                                                                tzinfo=zone_of(self.bergen)))
+
+    def feed_fish(self, kilos, days_ago, at=None, **fields):
+        return feeding_services.record_feeding(self.user, unit=self.unit, day=self.day(days_ago), feed=self.feed,
+                                               amount_kg=D(kilos), time=at, ack=True, **fields)
+
+    def old(self, *operations_typed):
+        """The operations as rows written before inventory 0003, typed at (day, time), placed by its own step."""
+        from types import SimpleNamespace
+
+        from django.db import connection
+        for operation, days_ago, hour in operations_typed:
+            InventoryOperation.all_objects.filter(pk=operation.pk).update(
+                created_at=datetime.combine(self.day(days_ago), time(hour, 0), tzinfo=zone_of(self.bergen)))
+        MIGRATION.place_existing(django_apps, SimpleNamespace(connection=connection))
+
+    # ---- R4-H1 ------------------------------------------------------------------------------------------------
+    def test_a_count_entered_again_keeps_its_recording_moment_against_a_feeding_of_its_minute(self):
+        self.receive('1000', days_ago=5, location=self.silo)
+        lot = self.lot()
+        with self.at(2, 16, 30):
+            counted = services.count(self.user, location=self.silo, day=self.day(2), lines=[(lot, D(1000))],
+                                     at=time(16, 0))
+        with self.at(2, 17):
+            self.feed_fish('50', days_ago=2, at=time(16, 0))               # said 16:00, recorded after the count
+        self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
+                         ([(lot, D(1000), D(1000), D(0))], 950))
+        services.void(self.user, counted, 'Counted the wrong pallet')                # the next days
+        page = self.client.get(f'{reverse("inventory:count")}?location={self.silo.pk}&replaces={counted.pk}',
+                               headers={'X-Modal': '1'})
+        again = services.count(self.user, location=self.silo, day=self.day(2), lines=[(lot, D(1000))],
+                               replaces=counted)
+        written = read.count_variances(again)
+        self.assertEqual((written, self.on_hand(self.silo)), ([(lot, D(1000), D(1000), D(0))], 950))
+        self.assertEqual([(str(each), quantity) for _form, each, quantity in page.context['pairs']],
+                         [(str(lot), written[0][1])])                    # the preview is the written book
+
+    # ---- R4-M2 ------------------------------------------------------------------------------------------------
+    def test_an_old_count_alone_on_its_day_stands_after_a_back_dated_feeding(self):
+        self.receive('1000', days_ago=5, location=self.silo)
+        lot = self.lot()
+        counted = services.count(self.user, location=self.silo, day=self.day(2), lines=[(lot, D(1000))],
+                                 at=time(18, 0))
+        self.old((counted, 1, 8))                                       # typed the next morning, before the release
+        self.feed_fish('50', days_ago=2)                                # back-dated, no time
+        self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
+                         ([(lot, D(950), D(1000), D(50))], 1000))
+
+    def test_an_old_count_after_an_old_delivery_stands_after_a_back_dated_feeding(self):
+        self.receive('900', days_ago=5, location=self.silo)
+        lot = self.lot()
+        delivered = self.receive('100', days_ago=2, location=self.silo, at=time(7, 0))
+        counted = services.count(self.user, location=self.silo, day=self.day(2), lines=[(lot, D(1000))],
+                                 at=time(18, 0))
+        self.old((delivered, 2, 7), (counted, 1, 8))
+        self.feed_fish('50', days_ago=2)
+        self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
+                         ([(lot, D(950), D(1000), D(50))], 1000))
+
+    def test_a_feeding_said_before_noon_on_the_release_day_is_before_that_mornings_old_count(self):
+        self.receive('1000', days_ago=5, location=self.silo)
+        lot = self.lot()
+        counted = services.count(self.user, location=self.silo, day=self.day(1), lines=[(lot, D(950))],
+                                 at=time(9, 0))
+        self.old((counted, 1, 9))                                       # typed that morning, before the release
+        self.feed_fish('50', days_ago=1, at=time(7, 0))                 # said 07:00, entered after the release
+        self.feed_fish('30', days_ago=1, at=time(15, 0))                # said after the count: before it all the same
+        self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
+                         ([(lot, D(920), D(950), D(30))], 950))
+
+    # ---- R4-M1: an old feeding entered again ------------------------------------------------------------------
+    def test_an_old_feeding_entered_again_on_its_day_keeps_its_place_before_the_old_count(self):
+        from farm import withdrawal_gate
+        from farm.feeding import services as feeding
+        from farm.models import FeedingRecord
+        self.receive('1000', days_ago=5, location=self.silo)
+        lot = self.lot()
+        with self.at(2, 15):
+            fed = self.feed_fish('50', days_ago=2)                       # typed 15:00 that day
+        counted = services.count(self.user, location=self.silo, day=self.day(2), lines=[(lot, D(950))],
+                                 at=time(16, 0))
+        self.old((counted, 2, 16))
+        with withdrawal_gate.opened('test: the mark farm 0063 sets on the records it finds'):
+            FeedingRecord.all_objects.filter(pk=fed.pk).update(legacy=True)
+        self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),     # main's reading
+                         ([(lot, D(950), D(950), D(0))], 950))
+        feeding.void_feeding(self.user, fed, 'The wrong feeder')
+        self.feed_fish('50', days_ago=2, replaces=fed)
+        self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
+                         ([(lot, D(950), D(950), D(0))], 950))
+
+    def test_an_old_feeding_entered_again_on_its_day_stays_before_a_count_said_earlier(self):
+        # the release day: a feeding typed at 15:00 with no time before the release (drawn before its day's counts, as
+        # main drew it), then a count said 10:00; entered again in its place, its time the same, it stays before the
+        # count (it keeps the mark); with another time said it is placed at that time
+        from farm import withdrawal_gate
+        from farm.feeding import services as feeding
+        from farm.models import FeedingRecord
+        self.receive('1000', days_ago=5, location=self.silo)
+        lot = self.lot()
+        with self.at(2, 15):
+            fed = self.feed_fish('50', days_ago=2)
+        with withdrawal_gate.opened('test: the mark farm 0063 sets on the records it finds'):
+            FeedingRecord.all_objects.filter(pk=fed.pk).update(legacy=True)
+        counted = services.count(self.user, location=self.silo, day=self.day(2), lines=[(lot, D(950))],
+                                 at=time(10, 0))
+        self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),     # main's reading
+                         ([(lot, D(950), D(950), D(0))], 950))
+        feeding.void_feeding(self.user, fed, 'The wrong feeder')
+        again = self.feed_fish('50', days_ago=2, replaces=fed)
+        self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
+                         ([(lot, D(950), D(950), D(0))], 950))
+        feeding.void_feeding(self.user, again, 'It was the evening meal')
+        self.feed_fish('50', days_ago=2, at=time(18, 0), replaces=again)
+        self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
+                         ([(lot, D(1000), D(950), D(-50))], 900))
+
+    def test_an_old_count_entered_again_in_its_place_stays_after_the_feeding_of_its_day(self):
+        # entered again in its place, an old count keeps its mark with its time: a feeding said 07:00 stays before it,
+        # in the written book and in the dialog's preview
+        self.receive('1000', days_ago=5, location=self.silo)
+        lot = self.lot()
+        counted = services.count(self.user, location=self.silo, day=self.day(2), lines=[(lot, D(1000))],
+                                 at=time(18, 0))
+        self.old((counted, 1, 8))
+        self.feed_fish('50', days_ago=2, at=time(7, 0))
+        self.assertEqual(read.count_variances(counted), [(lot, D(950), D(1000), D(50))])
+        services.void(self.user, counted, 'Counted the wrong silo')
+        page = self.client.get(f'{reverse("inventory:count")}?location={self.silo.pk}&replaces={counted.pk}',
+                               headers={'X-Modal': '1'})
+        again = services.count(self.user, location=self.silo, day=self.day(2), lines=[(lot, D(1000))],
+                               replaces=counted)
+        self.assertEqual((read.count_variances(again), self.on_hand(self.silo)),
+                         ([(lot, D(950), D(1000), D(50))], 1000))
+        self.assertEqual([(str(each), quantity) for _form, each, quantity in page.context['pairs']],
+                         [(str(lot), D(950))])

@@ -1,8 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 
-from core.dates import company_today, company_zone
+from core.dates import company_today, company_zone, read_moment, stored_moment
 from inventory import integrity
 
 
@@ -23,7 +22,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         as_of = None
         if options['as_of']:
-            as_of = parse_datetime(options['as_of'])
+            as_of = stored_moment(options['as_of']) or read_moment(options['as_of'])
             if as_of is None:
                 raise CommandError(f'--as-of {options["as_of"]!r} is not a moment (e.g. 2026-12-11T09:00).')
             if timezone.is_naive(as_of):
@@ -33,8 +32,8 @@ class Command(BaseCommand):
                                    f'by then.')
         placed = integrity.placement_changes(as_of=as_of)
         if placed:
-            self.stdout.write('Placed otherwise than before 5-G3 (a row typed on a later day than its own is at the start '
-                              'of its day, its time not given):')
+            self.stdout.write('Placed otherwise than before 5-G3 (inventory 0003 placed every row it found in main\'s '
+                              'order: a fault to report):')
             for line in placed:
                 self.stdout.write(f'  {line}')
         changed = integrity.reading_changes(as_of=as_of)

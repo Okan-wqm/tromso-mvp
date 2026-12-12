@@ -279,7 +279,7 @@ class DialogTests(StoreTestCase):
         page = self.client.post(reverse('inventory:count'), {
             '_draft': 'at', 'location': str(self.store.pk), 'date': self.today.isoformat(), 'at': '00:00',
             **rows_data('found', [])}, headers=MODAL)
-        self.assertContains(page, '(time not given)')
+        self.assertContains(page, 'time not given')
 
     def test_a_count_day_it_cannot_read_is_said_and_never_replaced_by_today(self):
         """A typo in the count's day on a reload (a draft) is said back and kept in the box; the book shown is no day's,

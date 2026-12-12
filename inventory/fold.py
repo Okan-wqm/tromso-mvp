@@ -6,8 +6,11 @@ Each day, in this order:
 
 1. arrivals: delivered and moved-in lines add to their bucket;
 2. departures: issued, written-off, returned and moved-out lines take from theirs, in the order entered;
-3. feeding (feed only): the kilos each feeding record gave the site's units are drawn, at the feeding's
-   time, from the site's buckets, first expired first out: lots not expired that day by expiry (none last),
+3. feeding (feed only): the kilos each feeding record gave the site's units are drawn from the site's
+   buckets, placed by its time against the counts of the day (after those that came before it) but, within
+   a stage between two counts, from the stage's balance at its end, as main drew it against a day's moves (an
+   arrival later in the stage covers an earlier feeding: R4-L2 of REVIEW-4, for core-fixes-6), first expired
+   first out: lots not expired that day by expiry (none last),
    then by the day the lot first arrived, its number, the location's code; then expired lots, which is
    reported ("the book says feed of an expired lot was used"); what is left is **uncovered** feeding,
    reported per site and day and never refused (owner decision Q-S1: no later delivery fills it; it is
@@ -64,6 +67,7 @@ class Op:
     seq: object            # its place in its day (ordered_at, entered): orders the operations of a day
     location: object = None   # a count's location
     created: object = None    # when it was recorded: a feeding of a count's minute is before it or after by this
+    old: bool = False         # a count written before inventory 0003: it stands after every feeding of its day
 
 
 @dataclass(frozen=True)
@@ -221,8 +225,9 @@ def _physical(lines, counts, legacy=False):
                     segment = segments[bucket][-1]
                     resets.append((op, bucket, len(segments[bucket]) - 1, balance[bucket], found.get(bucket, ZERO)))
                     balance[bucket] = found.get(bucket, ZERO)
+                    # an old count (no time given, main's close of its day) opens no segment a feeding may follow
                     fresh = _Segment(after=day, opened=(op.seq[0], op.created or LAST)
-                                     if isinstance(op.seq, tuple) and not legacy else None)
+                                     if isinstance(op.seq, tuple) and not legacy and not op.old else None)
                     fresh.point(day, balance[bucket])
                     segments[bucket].append(fresh)
                     if not segment.days:
@@ -291,18 +296,32 @@ class Folded:
     # ---- the feeding draw ------------------------------------------------------------------------
     def _segment(self, bucket, day, counted=False, at=None):
         """(index, segment) in force on `day`: before its counts, after them (`counted`, the end of the day), or at
-        the moment `at` ((its time, when it was recorded): after the counts that came before it)."""
+        the moment `at` ((its time, when it was recorded): after the counts of its day that came before it, up to the
+        first old one, which every feeding of its day comes before, as main read it: R4-M2 of REVIEW-4)."""
         chain = self.segments.get(bucket)
         if not chain:
             return None, None
+        if counted or at is None:
+            for index in range(len(chain) - 1, -1, -1):
+                after = chain[index].after
+                if after is None or after < day or counted and after == day:
+                    return index, chain[index]
+            return None, None
+        before = None                     # the segment in force before the day's counts
         for index in range(len(chain) - 1, -1, -1):
+            after = chain[index].after
+            if after is None or after < day:
+                before = index
+                break
+        if before is None:
+            return None, None
+        chosen = before
+        for index in range(before + 1, len(chain)):
             segment = chain[index]
-            after = segment.after
-            if after is None or after < day or counted and after == day:
-                return index, segment
-            if after == day and at is not None and segment.opened is not None and segment.opened < at:
-                return index, segment
-        return None, None
+            if segment.after != day or segment.opened is None or not segment.opened < at:
+                break
+            chosen = index
+        return chosen, chain[chosen]
 
     def _drawn_in(self, bucket, index, until):
         return sum((kg for day, kg in self.drawn[bucket][index] if day <= until), ZERO)

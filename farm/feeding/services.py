@@ -19,7 +19,7 @@ from farm.health import withdrawal
 from farm.models import Feed, FeedingRecord
 from farm.models.feeding import FeedTarget
 from farm.stock.dates import check_date, local_today, shown_date, sites_of
-from farm.stock.services import AlreadyRecorded, lock_fish, voided
+from farm.stock.services import AlreadyRecorded, lock_fish, refuse_withheld, voided
 from farm.templatetags.feeding import amount
 from farm.templatetags.stock import number
 
@@ -51,6 +51,7 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
     owner's decision of 2026-12-06; here, so every way in obeys it: the dialog shows the refusal on its field)."""
     access.require(user, RECORD)
     with transaction.atomic():
+        refuse_withheld(user, [unit])
         unit, batch_ids = _lock_fish(unit, day)
         if token is not None:
             done = EntryKey.record_of(token, FeedingRecord)
@@ -104,6 +105,7 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
                                   meals=meals, feeder=feeder, notes=notes, created_by=user, updated_by=user,
                                   high_rate_ack=record.high_rate_ack)
             saved.save()
+            refuse_withheld(user, [unit], [(FeedingRecord, [saved.pk])])
             if token is not None:
                 EntryKey.note(token, saved)
             with audit.source_language():
@@ -122,6 +124,7 @@ def void_feeding(user, record, reason, withdrawal_ack=None):
     access.require(user, VOID)
     with transaction.atomic():
         found = FeedingRecord.all_objects.select_related('unit').get(pk=record.pk)
+        refuse_withheld(user, [found.unit], [(FeedingRecord, [found.pk])])
         _unit, batch_ids = _lock_fish(found.unit, found.date)
 
         def write():

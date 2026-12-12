@@ -4750,6 +4750,72 @@ and the Users list failed for a reader from whom an experiment is hidden ("missi
 run 47282840959). `core/tests_sealed_subqueries.py` reads every sealed model as a subquery, one and two levels deep,
 inside an unsealed and a sealed query, for such a reader.
 
+**A viewer with no id** (an anonymous visitor, `as_viewer(AnonymousUser())`: the alarm router reads as one to know which
+alarms lie on a sealed cell) holds no team place and no share: every experiment of a barred audience is hidden from
+them, for every part. The provider compares a missing id as a bound NULL, which equals no row
+(`experiments.sealing._person`), never as Django's `= None`, which compiles to `IS NULL` and matched every live share to
+a role and, through the roles' join, every share to a person; and the seal never asks the provider for such a viewer's
+Reach as for a person's: it reads the provider's own statement of the hidden work, per part, with the id a bound NULL, in
+one statement (`core.sealing._reach_of_nobody`). On a farm without confidential work that Reach hides nothing and the
+seal adds nothing to their reads (compiling the seal whole for them instead read the whole alarm history on every alarm
+pass: `alarms.tests.test_open_alarms`). Before the fix
+(REVIEW-6 F6-1) an anonymous viewer read every shared part of every experiment, and an alarm on the cell of an
+experiment with a live water share was routed as open to all (`experiments/tests/test_viewer_without_id.py`, which also
+fails on any lookup on a person in `experiments/sealing.py` that does not go through `_person` or `Viewing`, and on one
+given None or a raw id in any module that looks a person up, the seal, the experiments, the alarms, the tasks and the
+messages, unless listed with why; `experiments.services.share` refuses neither a person nor a role, or both, before it
+touches a row: with neither it revoked every live role share of the part, REVIEW-1 L-1). A person's
+Reach asked of a provider that reads none (the framework allows one: the seal then compiles its condition whole) is
+refused, `core.sealing.NoReach`, as a read with nobody looking is: it was "nothing hidden", so a reader of it (the
+change token, a cache key such as `reach_key`'s, the activity log's and the versions' rule) would have shown everything
+the seal hid (REVIEW-6 F6-9). The alarm router asks which of a pass's alarms lie on a sealed cell (as a viewer with no
+id), and which of those a rule's person may see, of those alarms only: `core.sealing.hidden_among` writes `id IN (the
+pass's alarms) AND the seal's condition`. Read through the manager, the seal wrote `NOT (id IN (every hidden alarm))`,
+whose subquery ran over every alarm ever recorded, on every pass of a farm with confidential work (sealing-hotfix
+REVIEW-1 M-3; `alarms.tests.test_open_alarms.SealedHistoryTests` measures the notify step beside 50,000 and 100,000 alarms
+of history with a sealed trial running).
+
+**A share of a part never shows more of the data than an outsider sees.** A holder of an experiment's water or systems
+sees its tanks while they are in its cells, never their fish: the stock is the data part. The stock fold counts every
+line of a batch as the system (a fold over part of a batch's lines is a wrong figure), so `farm.stock.read.stock_of`
+keeps only the units whose data the person may read today, by the tank's own seal read for the part `data`
+(`withheld`, one statement a request; none for a person from whom nothing is hidden). Before it (REVIEW-6 §4) fish
+stocked into such a tank before its cell were shown to the holder with the count the system keeps, the cell's own
+deaths and harvests folded in, while an outsider reads nothing of them. The pages that read `stock_of` (Production
+units and its drawer, the meal board, the monitoring wall, the overviews, the attention ladder, Production plans, the
+growth and batch plans, the harvest form, the health page) show such a tank no fish whenever they came. It is never
+"Empty — ready to stock" (sealing-hotfix REVIEW-1 M-2, the coordinator's decision): it says **In confidential work —
+fish data not shared**, with no count, which tells the holder nothing they do not know (their share names the work);
+Production units keeps it with the stocked units, not under Empty, and its drawer offers no stock or feeding dialog
+and no void; the monitoring wall keeps its card on the Stocked view with its water's values (never its fish, feeding,
+health or tasks, nor the chart, the pH window or the dosing read against its fish's limits), its state from its water
+alone; the attention ladder keeps its water's rung. The stock and feeding services refuse any write into such a unit,
+and any row the writer could not read (a line dated inside a cell), in one guard of the service layer
+(`farm.stock.services.refuse_withheld`, read as the writer), whatever a form offers. A grantee of the data or the
+results, the team, a holder of Oversee and the platform admin (but on a private experiment) read the fish as the
+system keeps them (`experiments/tests/test_partial_shares.py`). **Not through `stock_of`:** the regulatory reports
+count every unit by design, for whoever may read reports; and the reads of the person's own lines (`present()`,
+`unit_counts`, `Presence`: the Assignments tab's fish, the assignment and harvest forms' batch choices,
+`offered_day`) count a stocking dated before a cell for everyone, outsider and holder alike, as main did.
+
+The feeding walk with the projected weight (`farm.feeding.read.project`) follows a batch into every unit it was ever
+in, and every page that reads an estimate or a ration reads it as the person: the meal board's ration and Record meal's
+prefill (`next_meal`), Records by unit and day, Production units' feeding column and drawer, the monitoring cards'
+ration and drift and the attention ladder's "weigh now" (`figures`), Production plans and the batch plan (`forecasts`),
+the growth plan and its CSV (`plan`), a weighing dialog's estimate and the size-mix check of a stock write. Read as a
+person it credits every feeding they may read in every unit of the lineage, a tank in a cell of work hidden from them
+today included: its feedings dated before the cell are open to everyone, so fish grown there and moved out carry that
+growth for everyone, as the system reads it. Such a tank's row is read as the system for the clock and the site its
+ration's days are read on (`_lineage_units`, a named system read), and its days are never kept, so it is named nowhere;
+the last feeding of fish moved out of it (`last_fed_of`: Production units, the drawer, Production plans, the handling
+check) is read on its clock the same way and names it "a restricted unit".
+Before the hotfix the walk asked that tank's ration with the tank missing among the units the person sees, and
+Production plans failed (a 500) for everyone outside the work (REVIEW-6 F6-3); leaving the tank out instead gave those
+fish a stale estimate with no growth, said nowhere (sealing-hotfix REVIEW-1 H-1). `experiments/tests/test_hidden_lineage.py`
+holds the person's estimate, the meal board's ration and Production plans' estimate to the system's. **Not yet said:**
+the tank's feedings inside its cell stay hidden from such a person, so fish moved out of a cell during it carry no growth
+of its days for them, and the page does not yet mark that estimate incomplete.
+
 **Raw data** (owner 2026-11-24): the platform keeps the fish's welfare, collects clean data and keeps it confidential;
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
 experiment's data (its team, a grantee of the data or the results) every value recorded on its tanks on their days:
@@ -9162,7 +9228,11 @@ that walks `through(NN)` (chapters 0 and 1: `core/tests_e2e_ch00_01.py`; chapter
 `farm/tests/story_ch02_03.py`, a subclass of the Story in its own module, walked by `farm/tests/test_e2e_ch02_03.py`;
 chapters 4 and 5: `StoreStory` in `farm/tests/story_ch04_05.py`, on FarmStory, walked by `farm/tests/test_e2e_ch04_05.py`;
 chapters 6 to 8: `FeedingStory` in `farm/tests/story_ch06_08.py`, on StoreStory, walked by
-`farm/tests/test_e2e_ch06_08.py`; each with both looks and three languages). A gap a chapter walks as it is today (the store's same-day count, 5-G3) says
+`farm/tests/test_e2e_ch06_08.py`; chapters 9 and 10: `WaterHealthStory` in `farm/tests/story_ch09_10.py`, on
+FeedingStory, walked by `farm/tests/test_e2e_ch09_10.py`; each with both looks and three languages). Every save of
+the story is asserted by `_saved` (core/tests_e2e_story.py): its redirect, never one to the sign-in page (a session
+that ended loses what was sent: 7-G9); the one redirect it does not check is the sign-in's own, which checks instead
+that the browser is signed in. A gap a chapter walks as it is today (the store's same-day count, 5-G3) says
 so beside its assertion, so the fix turns it red first.
 
 ## CI and dependency updates

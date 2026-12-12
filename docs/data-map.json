@@ -1770,6 +1770,7 @@
         "core/tests_newlook_lists.py",
         "core/tests_workspaces.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_viewer_without_id.py",
         "alarms/tests/__init__.py",
         "alarms/tests/test_alarms.py",
         "alarms/tests/test_outbox.py",
@@ -3871,6 +3872,7 @@
         "farm/tests/story_ch02_03.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_assignments.py",
         "farm/tests/test_batch_details.py",
         "farm/tests/test_cleaner_fish.py",
@@ -6272,7 +6274,8 @@
         "experiments/tests/test_pages.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_triggers.py",
-        "experiments/tests/world.py"
+        "experiments/tests/world.py",
+        "alarms/tests/test_open_alarms.py"
       ]
     },
     {
@@ -7515,7 +7518,8 @@
         "experiments/tests/test_start.py",
         "experiments/tests/test_triggers.py",
         "experiments/tests/test_university.py",
-        "experiments/tests/world.py"
+        "experiments/tests/world.py",
+        "alarms/tests/test_open_alarms.py"
       ]
     },
     {
@@ -7780,7 +7784,8 @@
         "experiments/tests/test_review.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_triggers.py",
-        "experiments/tests/world.py"
+        "experiments/tests/world.py",
+        "alarms/tests/test_open_alarms.py"
       ]
     },
     {
@@ -8091,11 +8096,13 @@
         "experiments/tests/test_collaborator.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_dialogs_next.py",
+        "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_preflight.py",
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_seal_budget.py",
-        "experiments/tests/test_sealing_schema.py"
+        "experiments/tests/test_sealing_schema.py",
+        "experiments/tests/test_viewer_without_id.py"
       ]
     },
     {
@@ -8694,7 +8701,9 @@
         "experiments/tests/test_start.py",
         "experiments/tests/test_triggers.py",
         "experiments/tests/test_university.py",
-        "experiments/tests/world.py"
+        "experiments/tests/test_viewer_without_id.py",
+        "experiments/tests/world.py",
+        "alarms/tests/test_open_alarms.py"
       ]
     },
     {
@@ -11337,6 +11346,7 @@
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_estimate_past_cell.py",
+        "experiments/tests/test_hidden_lineage.py",
         "experiments/tests/test_start.py"
       ]
     },
@@ -11522,6 +11532,7 @@
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_estimate_past_cell.py",
+        "experiments/tests/test_hidden_lineage.py",
         "experiments/tests/test_start.py"
       ]
     },
@@ -11961,6 +11972,7 @@
         "experiments/tests/test_copy.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_estimate_past_cell.py",
+        "experiments/tests/test_hidden_lineage.py",
         "experiments/tests/test_start.py"
       ]
     },
@@ -12372,6 +12384,7 @@
         "core/tests_entry_key.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch06_08.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_estimate_walk.py",
         "farm/tests/test_farm_dialogs_next.py",
@@ -12388,7 +12401,9 @@
         "experiments/tests/test_access.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_estimate_past_cell.py",
+        "experiments/tests/test_hidden_lineage.py",
         "experiments/tests/test_oversee.py",
+        "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_university.py",
@@ -13053,6 +13068,7 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_e2e_ch06_08.py",
         "farm/tests/test_equipment.py",
         "farm/tests/test_estimate_walk.py",
@@ -15171,6 +15187,7 @@
         "core/tests_entry_key.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_health.py",
         "farm/tests/test_overview_truth.py",
@@ -15538,6 +15555,7 @@
         "core/tests_data_access.py",
         "core/tests_entry_key.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_health.py",
         "experiments/tests/test_confidential.py",
@@ -15813,6 +15831,7 @@
       },
       "tests": [
         "core/test_languages.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_health.py",
         "farm/tests/test_migration_withdrawals.py",
         "farm/tests/test_production_overview_next.py",
@@ -16289,6 +16308,7 @@
         "core/test_world.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
         "farm/tests/test_health_pages_next.py",
@@ -18300,6 +18320,7 @@
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_estimate_past_cell.py",
+        "experiments/tests/test_hidden_lineage.py",
         "experiments/tests/test_start.py"
       ]
     },
@@ -21141,6 +21162,7 @@
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_overview.py",
+        "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_university.py"
       ]
     },
@@ -21726,6 +21748,7 @@
         "reports/tests/test_notices.py",
         "reports/tests/test_tabs.py",
         "experiments/tests/test_confidential.py",
+        "experiments/tests/test_partial_shares.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_pages.py",
         "sensors/tests/test_fresh_rule.py",
@@ -24142,6 +24165,7 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/story_ch06_08.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_calculator_loaded_ph.py",
         "farm/tests/test_charts_of.py",
@@ -24210,6 +24234,7 @@
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_oversee.py",
+        "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_places.py",
         "experiments/tests/test_preflight.py",
         "experiments/tests/test_review.py",
@@ -25843,6 +25868,7 @@
         "core/tests_entry_key.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_emptied_unit.py",
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
@@ -27346,6 +27372,7 @@
         "core/tests_entry_key.py",
         "core/tests_rev.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_charts_of.py",
         "farm/tests/test_deffeyes.py",
@@ -27843,6 +27870,7 @@
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
         "farm/tests/story_ch02_03.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_charts_of.py",
         "farm/tests/test_derived_fresh.py",

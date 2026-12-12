@@ -275,6 +275,9 @@ class Card:
     ph_scale: tuple = ()                # (low, high): the pH window's scale for its water type, () when none is set
     now: object = None
     clock: tuple = ()                   # data-quality notes: a device of its water whose clock is off (clock_notes)
+    # a unit whose fish data the person may not read today (farm.stock.read.withheld): on the wall with its water, never
+    # "empty", without fish figures (sealing-hotfix REVIEW-1 M-2)
+    sealed: bool = False
 
     @cached_property
     def widgets(self):
@@ -404,7 +407,10 @@ def cards(units, user, choice, occupancy=STOCKED, now=None):
     sections = sections_for(user)
     units = list(units)
     stock = _required(STOCK, stock_read.stock_of, units) if STOCK in sections else {}
-    kept = [unit for unit in units if occupancy == ALL or (unit.pk in stock) == (occupancy == STOCKED)]
+    # A unit whose fish data the person may not read is kept with the stocked ones, without its fish (REVIEW-1 M-2).
+    sealed = stock_read.withheld(units) if STOCK in sections else frozenset()
+    kept = [unit for unit in units
+            if occupancy == ALL or (unit.pk in stock or unit.pk in sealed) == (occupancy == STOCKED)]
     stocked = [unit for unit in kept if unit.pk in stock]
     resolved = _required('templates', resolve.templates_for, kept,
                          {unit.pk: _species(stock[unit.pk]) for unit in stocked}, choice)
@@ -422,7 +428,8 @@ def cards(units, user, choice, occupancy=STOCKED, now=None):
         kept, now, middle_only=[unit.pk for unit in kept if unit.pk not in need[POINTS]]))
         if WATER in sections and kept else {})
     withdrawals = _required('withdrawal', check.in_force_now, stocked) if STOCK in sections and stocked else {}
-    clocks = _clocks({unit.pk: water.get(unit.pk, ()) for unit in stocked}, now) if water and stocked else {}
+    watched = [unit for unit in kept if unit.pk in stock or unit.pk in sealed]
+    clocks = _clocks({unit.pk: water.get(unit.pk, ()) for unit in watched}, now) if water and watched else {}
     events = _required(EVENTS, health_read.open_events, kept) if EVENTS in sections and kept else {}
     failed = set()
 
@@ -467,7 +474,7 @@ def cards(units, user, choice, occupancy=STOCKED, now=None):
             chart_view=(deffeyes.FULL if (choice.chart == CHART_FULL) != (str(unit.pk) in choice.zoom)
                         else deffeyes.CLOSE),
             chart_extent=extents.get(unit.water_type, ()), ph_scale=scales.get(unit.water_type, ()),
-            hidden=hidden, sections=sections, now=now, clock=tuple(clocks.get(unit.pk, ()))))
+            hidden=hidden, sections=sections, now=now, clock=tuple(clocks.get(unit.pk, ())), sealed=unit.pk in sealed))
     return found
 
 
@@ -847,6 +854,11 @@ def _ladder(card):
     basis = tuple(name for name, shown in (
         (STOCK, STOCK in card.sections), (FEEDING, FEEDING in card.sections), (WATER, WATER in card.sections),
         (HEALTH, EVENTS in card.sections)) if shown)
+    if card.stock is None and card.sealed:
+        # Its fish data is not shared with the person: its water's rungs, as a stocked unit's, without the fish's
+        # (capacity, weigh now); never "empty" (sealing-hotfix REVIEW-1 M-2).
+        upper = upper_state(water_rungs(_middle(card), card.now), False, '', water=WATER in card.sections, basis=basis)
+        return upper if upper is not None else State(OK, (), basis)
     if card.stock is None:
         return State(EMPTY_STATE, (), basis)
     note = []

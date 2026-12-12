@@ -10,82 +10,84 @@ The end-to-end walk of this chapter is `FeedingStory.chapter_07` in `farm/tests/
 Out of scope here:
 - harvest, delivery and escape are only touched where the book needs them (chapter 11 holds the harvest);
 - the feeding a batch gets is chapter 8;
-- the handling check's withdrawal half is chapter 10.
+- the handling check's withdrawal half is the harvest's, chapter 11 (the withdrawal itself is chapter 10).
 
 ## 7.1 Pages and actions
 
 | Page (address) | Actions | Right | Code |
 |---|---|---|---|
-| Production units (`/operations/units/`) | List of units, with filters for site, kind, status and fish/empty, and each unit's fish, biomass, average, density, capacity, survival and days stocked. A unit's **drawer** shows its batches, the latest operations with Void, its feeding and ration, and Record buttons. Buttons on the page: New batch, then per unit Record mortality, Sampling weigh-in, Transfer / split, Grading, Record cull, Harvest, Deliver fish, Record escape. | Production units: Read = view, Create = record, Delete = void (config/access.py:39-41) | farm/stock/views.py:126-182, 194-274, 383-392; farm/urls.py:21-26 |
-| New batch (`/operations/units/new-batch/`) | Stock a new batch into one or several units (a row each). | Production units: Create | farm/stock/views.py:295-328; farm/stock/services.py:770-802 |
-| An operation's dialog (`/operations/units/<unit>/<kind>/`) | Record one of the eight kinds above, with a draft refresh for the weighing estimate. | Production units: Create | farm/stock/views.py:442-500 |
-| Batch details (`/operations/units/batch/<pk>/`) | Give a batch its year class and provenance. | Production units: Create | farm/stock/views.py:532-552; farm/stock/services.py:826-855 |
-| Void (`/operations/units/void/<pk>/`) | Void an operation, with a reason. | Production units: Delete | farm/stock/views.py:555-578; farm/stock/services.py:1035-1078 |
-| Opening balances (`/administration/opening-balances/`) | List; new: fish the farm had before it started using the platform. | Read: Opening balances (config/access.py:180-182). New: the platform owner only (Platform settings: Edit) | farm/stock/opening.py; farm/stock/services.py:802-823; config/navigation.py:64 |
+| Production units (`/operations/units/`) | List of units, with filters for site, kind, status and fish/empty, and each unit's fish, biomass, average, density, capacity, survival and days stocked. A unit's **drawer** shows its batches, the latest operations with Void, its feeding and ration, and Record buttons. Buttons on the page: New batch, then per unit Record mortality, Sampling weigh-in, Transfer / split, Grading, Record cull, Harvest, Deliver fish, Record escape. | Production units: Read = view, Create = record, Delete = void (config/access.py:39-41) | farm/stock/views.py:129-186, 207-290, 399-408; farm/urls.py:21-26 |
+| New batch (`/operations/units/new-batch/`) | Stock a new batch into one or several units (a row each). | Production units: Create | farm/stock/views.py:311-344; farm/stock/services.py:788-820 |
+| An operation's dialog (`/operations/units/<unit>/<kind>/`) | Record one of the eight kinds above, with a draft refresh for the weighing estimate. | Production units: Create | farm/stock/views.py:458-516 |
+| Batch details (`/operations/units/batch/<pk>/`) | Give a batch its year class and provenance. | Production units: Create | farm/stock/views.py:548-568; farm/stock/services.py:844-873 |
+| Void (`/operations/units/void/<pk>/`) | Void an operation, with a reason. | Production units: Delete | farm/stock/views.py:571-594; farm/stock/services.py:1053-1097 |
+| Opening balances (`/administration/opening-balances/`) | List; new: fish the farm had before it started using the platform. | Read: Opening balances (config/access.py:180-182). New: the platform owner only (Platform settings: Edit) | farm/stock/opening.py; farm/stock/services.py:820-841; config/navigation.py:64 |
 
-The farm overview's stock tiles read the same book (farm/stock/views.py:581-613). Nothing is edited: a correction is a
+The farm overview's stock tiles read the same book (farm/stock/views.py:597-629). Nothing is edited: a correction is a
 void and a new entry (farm/models/stock.py:9-10).
 
 ## 7.2 Rules
 
 ### One write path
-Every operation goes through `_commit` (farm/stock/services.py:1-46, 203), in one transaction:
+Every operation goes through `_commit` (farm/stock/services.py:1-46, 219), in one transaction:
 1. It locks batches, then units, in key order, so writers never deadlock. A harvest locks every batch in its unit.
 2. It refuses a form sent twice (its token).
-3. It checks what needs no folding (`_check_static`, farm/stock/services.py:346-387), then writes.
+3. It checks what needs no folding (`_check_static`, farm/stock/services.py:364-405), then writes.
 4. It folds every batch it touches and every batch ever in its units, over the **whole timeline**: no share ever below
    0 fish, a weighing only where fish are, one species per unit, and every later feeding, treatment and sea-lice count
-   still finding fish (farm/stock/services.py:413-463).
+   still finding fish (farm/stock/services.py:431-481).
 5. It asks two questions, the capacity and the size mix.
 6. It moves the unit statuses and writes the log.
 
-The right is asked by each writer itself (farm/stock/services.py:798-800; e.g. farm/stock/services.py:772).
+The right is asked by each writer itself (farm/stock/services.py:816-818; e.g. farm/stock/services.py:790). Every stock write and void also refuses a person who may not read the fish data of a unit it touches (a tank
+in confidential work: "A unit of this record is in confidential work whose fish data is not shared with you: …";
+sealing-hotfix; chapter 12) (farm/stock/services.py:196-209, 231, 268, 1063).
 
 ### Dates
 - **Today is the site's own day**, never the server's or the browser's (farm/stock/dates.py:1-7, 20-22).
 - A record is dated **not in the future** and **at most the correction window back**: 31 days by default, the platform
   owner's setting (45 in the story, chapter 1) (farm/stock/dates.py:92-103).
-- A stocking older than the window is told the way out: an opening balance (farm/stock/dates.py:85-89; farm/stock/services.py:352-353).
-- No operation on a batch is dated before its stocking day (farm/stock/services.py:355-360).
+- A stocking older than the window is told the way out: an opening balance (farm/stock/dates.py:85-89; farm/stock/services.py:370-371).
+- No operation on a batch is dated before its stocking day (farm/stock/services.py:373-378).
 
 ### Stocking (a new batch)
 - One or several units, each once, with fish and an average weight. The average is quantised to 0.0001 g
-  (farm/stock/services.py:97, 766-767, 783-788).
-- The batch code is generated, `B-<year of stocking>-<three digits>` (walked: B-2026-001), and never reused, even after a void (farm/stock/services.py:228;
+  (farm/stock/services.py:97, 784-785, 801-806).
+- The batch code is generated, `B-<year of stocking>-<three digits>` (walked: B-2026-001), and never reused, even after a void (farm/stock/services.py:245;
   farm/models/stock.py:199-211).
 - The batch has no count of its own: its input lines are the count. Its status is derived: in stock while its lines add
   up to more than 0 (farm/models/stock.py:203-208).
 - **A unit takes fish only when it is active, preparing or fallow and on a live site** (farm/models/stock.py:155-179;
-  farm/stock/services.py:365-380). A Closed site takes no fish from a stocking or from another site, but its own fish may
+  farm/stock/services.py:383-398). A Closed site takes no fish from a stocking or from another site, but its own fish may
   move and be graded between its units while it winds down (2-G11, fixed on main by core-fixes-1:
-  farm/models/stock.py:160-180; farm/stock/services.py:361-374). Not walked.
-- **The species must be active or experimental** (farm/stock/services.py:99, 380-384).
+  farm/models/stock.py:160-180; farm/stock/services.py:379-392). Not walked.
+- **The species must be active or experimental** (farm/stock/services.py:99, 398-402).
 - **A cleaner fish needs its provenance**: farmed or wild-caught. The origin says it for the own hatchery and the wild
-  catch (farm/stock/services.py:385-387, 791-792).
-- **One species per unit**. On a sea site, cleaner fish may join the production species (D-1) (farm/stock/services.py:424-430;
+  catch (farm/stock/services.py:403-405, 809-810).
+- **One species per unit**. On a sea site, cleaner fish may join the production species (D-1) (farm/stock/services.py:442-448;
   farm/stock/read.py:102-108).
 
 ### Opening balance
-The platform owner only (`core.change_platformsettings`, farm/stock/services.py:802).
+The platform owner only (`core.change_platformsettings`, farm/stock/services.py:820).
 - The operation is dated inside the window (the takeover day).
 - The batch's stocking date is the real one, possibly earlier.
 - The year class and the source document are required.
-- The stocking date must be on or before the takeover day (farm/stock/services.py:805-823).
+- The stocking date must be on or before the takeover day (farm/stock/services.py:823-841).
 - Its average counts as measured on the takeover day (farm/stock/fold.py:18-19, 174-175).
-- It is logged as critical (farm/stock/services.py:727-731).
+- It is logged as critical (farm/stock/services.py:745-749).
 
 ### Mortality and cull
 - At least 1 fish (the forms, farm/forms/stock.py:271, 293).
 - The fish leave **at the share's own average**, so the average does not move (farm/stock/fold.py:10, 117-118).
 - A mortality may carry the **weighed weight of the dead fish**, kept beside the book and never in it
-  (farm/stock/services.py:863-870; farm/stock/fold.py:51-53).
-- The cause or reason "other" needs notes (farm/stock/services.py:858-860).
-- A cull's reasons depend on the fish: Mattilsynet's six for a cleaner fish, the others for production fish (farm/stock/services.py:873-888).
-- Either may name a health event: live, of the unit's site, covering the unit, and not dated after it (farm/stock/services.py:390-400).
+  (farm/stock/services.py:881-888; farm/stock/fold.py:51-53).
+- The cause or reason "other" needs notes (farm/stock/services.py:876-878).
+- A cull's reasons depend on the fish: Mattilsynet's six for a cleaner fish, the others for production fish (farm/stock/services.py:891-906).
+- Either may name a health event: live, of the unit's site, covering the unit, and not dated after it (farm/stock/services.py:408-418).
 
 ### Weighing
 - The average is given directly, **or** as fish weighed plus their weight together (avg = kg × 1000 / fish, quantised
-  to 0.0001 g). Not both, and never neither (farm/stock/services.py:891-907; farm/forms/stock.py:326-369).
+  to 0.0001 g). Not both, and never neither (farm/stock/services.py:909-925; farm/forms/stock.py:326-369).
 - From that day the share's biomass is **count × the measured average** (farm/stock/fold.py:14, 166-170).
 - A weighing where the batch has no fish is refused (farm/stock/fold.py:167-168).
 - The weight source (Setup › Weight sources) is asked only when the farm has more than the manual one
@@ -93,18 +95,18 @@ The platform owner only (`core.change_platformsettings`, farm/stock/services.py:
 
 ### Transfer and split
 - Out of one unit into one or several (a split is a transfer into several). Each destination appears once, and the
-  source is never one of them (farm/stock/services.py:910-934).
+  source is never one of them (farm/stock/services.py:928-952).
 - **The fish leave at the source's average and arrive with exactly the grams that left**, so biomass is conserved
   (farm/stock/fold.py:15, 128-133).
 - The batch stays the same (owner decision Q7).
 - A transfer runs the **handling check**: the fast before a transport, and a withdrawal for a harvest only. A fast that
   is too short is a warning; going on stores an acknowledgement and makes the log entry critical
-  (farm/stock/services.py:37-41, 709-735).
+  (farm/stock/services.py:37-41, 727-753).
 
 ### Grading
 - The outputs carry **their measured weight** (farm/stock/fold.py:16-17, 113-114).
 - When fish stay in the source, their average must be given: "N fish stay in TT-01: weigh them too."
-  (farm/stock/services.py:946-954). It is written as a weighing line of the same operation.
+  (farm/stock/services.py:964-972). It is written as a weighing line of the same operation.
 - Within an operation, removals come first, then weighings, then arrivals (farm/stock/fold.py:4-6, 96-105).
 - The size class is on the line, and the batch stays the same (owner decision Q6).
 - A grading's outputs are never held to the book: they leave with their measured weight, and the remainder's
@@ -114,12 +116,12 @@ The platform owner only (`core.change_platformsettings`, farm/stock/services.py:
 - The check is the grading's own fast rule and the transport rule, whichever is longer (chapter 6).
 
 ### The questions
-Both are asked only of the operations that bring fish in (farm/models/stock.py:184-185; farm/stock/services.py:403-410):
+Both are asked only of the operations that bring fish in (farm/models/stock.py:184-185; farm/stock/services.py:421-428):
 - **Capacity**: production fish above the unit's max biomass need the box "over_capacity_ack". Cleaner fish are not
   counted (D-2).
 - **Size mix**: lots of one species further apart than the species' `max_weight_ratio` (1–1000; empty: no check) need
   the box "size_mix_ack" (farm/stock/sizes.py:1-19; farm/models/species.py:24, 142-144;
-  farm/stock/services.py:576-590).
+  farm/stock/services.py:594-608).
   - Mixing exactly at the limit is allowed. Over the limit counts.
   - The weights compared are the lots' measured averages, or the feeding estimate where feed was credited since.
 
@@ -132,18 +134,18 @@ farm/tests/test_entering_questions.py records and voids every operation kind aga
 ### Unit statuses follow the fish
 - An arrival into an empty unit that is preparing or fallow makes it **active**. A cleaning or inactive unit takes no
   arrival; only a void that brings fish back into one makes it active (farm/models/stock.py:155;
-  farm/stock/services.py:375-378, 640-654).
+  farm/stock/services.py:393-396, 658-672).
 - Losing the last fish makes active → **fallow**, and harvesting or quarantine → **cleaning**. Maintenance stays.
-- A deleted unit that would hold fish again is refused: "… restore it first." (farm/stock/services.py:101, 640-664;
+- A deleted unit that would hold fish again is refused: "… restore it first." (farm/stock/services.py:101, 658-682;
   farm/models/tank.py:200).
 
 ### Void
 - A reason is required. Voiding twice is refused. An operation older than the window is refused: "Operations older
-  than 31 days cannot be voided." at the default window, 45 in the story (farm/stock/services.py:738-762).
+  than 31 days cannot be voided." at the default window, 45 in the story (farm/stock/services.py:756-780).
 - The timeline is checked without the operation, so a void is **refused when later records need its fish**. The
-  message names them: "The feeding of … in … would have no fish: void it first." (farm/stock/services.py:441-452).
-- **Voiding a stocking voids its batch** (farm/stock/services.py:1068-1072).
-- The withdrawal guard is asked as for a move (farm/stock/services.py:1075-1078).
+  message names them: "The feeding of … in … would have no fish: void it first." (farm/stock/services.py:459-470).
+- **Voiding a stocking voids its batch** (farm/stock/services.py:1087-1091).
+- The withdrawal guard is asked as for a move (farm/stock/services.py:1094-1097).
 
 ### The book
 Computed on read, never stored (farm/stock/read.py:1-14; farm/stock/fold.py:1-20):
@@ -212,13 +214,13 @@ weight sources (chapter 4), the protocol and profile on TT-01 (chapter 6), the s
 
 - **Every operation**, in English: kind, date, notes, the two acknowledgements when ticked, the health event, and its
   lines. One line looks like "TT-01 · B-2026-001: -20 fish, Disease"; a weighing like "weighed, average 60 g (50 fish,
-  3 kg)" (farm/stock/services.py:667-686, 709-735).
-- Its label names the units, the batches and the date, so a search for a code finds it (farm/stock/services.py:689-706).
-- **Critical entries**: handling warnings gone past, and every opening balance (farm/stock/services.py:731-735).
-- **Voids**: "Voided" with the reason and the questions answered (farm/stock/services.py:760-762).
-- **Unit statuses moved by stock**: logged as an update of the unit (farm/stock/services.py:658-664).
-- **Batch details**: logged as an update of the batch (farm/stock/services.py:845-854).
-- **A stocking's void**: also deletes its batch, logged (farm/stock/services.py:1068-1072).
+  3 kg)" (farm/stock/services.py:685-704, 727-753).
+- Its label names the units, the batches and the date, so a search for a code finds it (farm/stock/services.py:707-724).
+- **Critical entries**: handling warnings gone past, and every opening balance (farm/stock/services.py:749-753).
+- **Voids**: "Voided" with the reason and the questions answered (farm/stock/services.py:778-780).
+- **Unit statuses moved by stock**: logged as an update of the unit (farm/stock/services.py:676-682).
+- **Batch details**: logged as an update of the batch (farm/stock/services.py:863-872).
+- **A stocking's void**: also deletes its batch, logged (farm/stock/services.py:1087-1091).
 
 ## 7.5 Both looks, three languages, empty states
 
@@ -228,13 +230,13 @@ farm/tests/test_e2e_ch06_08.py.
 
 - **New look**:
   - Production units draws on the shared list page with the drawer drawn by the server
-    (farm/stock/views.py:178-181; farm/stock/units_next.py);
+    (farm/stock/views.py:182-185; farm/stock/units_next.py);
   - every stock dialog is the record-form island (core/dialogs.py; farm/dialogs.py), including the transfer and the
     grading rows. Since newlook-store-messages those rows show their caption ("To units", "Size classes"); they are
     2 and 4 columns, so not cards;
   - the walk should record each kind through `?ui=next` too, and check the 422 path with its reasons on the fields.
 - **Words to check in nb and tr**:
-  - the capacity and size questions (farm/stock/services.py:576-590);
+  - the capacity and size questions (farm/stock/services.py:594-608);
   - the window refusal with its way out (farm/stock/dates.py:77-89);
   - "N fish stay in … weigh them too";
   - the void-blocked sentences.
@@ -257,8 +259,8 @@ The end-to-end walk: farm/tests/test_e2e_ch06_08.py (FeedingStory.chapter_07).
 | 7-G3 | closed (core-fixes-4; red in run 48843527281): the measured day kept for every way in, "as stocked <day>" for a stocking | Before core-fixes-4: **"Last weighed" is cleared on every arrival into an empty share** except an opening balance: a stocking, fish moved in by a plain transfer and fish graded in. The drawer and the meal board then say "as stocked" (TT-02 "60 g as stocked": weighed on 03.12 in TT-01, never stocked at 60 g; TT-03 "75 g as stocked", measured at the grading). The estimate does carry the measured day (chapter 8), and the regulatory biomass report reads it there. Carry the measured day through transfers, or print the estimate's. | farm/stock/fold.py:174-175; templates/farm/_unit_drawer.html:46; templates/farm/_meal_board_table.html:42 |
 | 7-G4 | low-medium | **A weighing's spread is not kept.** A sample is reduced to its average, and lots keep a weighing's spread only as a share (sizes.py). Coefficient of variation, the usual grading trigger, cannot be shown. | farm/stock/services.py:891-907; farm/stock/sizes.py:9-11 |
 | 7-G5 | low | **The weighed weight of dead fish never enters the book**, by design, and is used only by FCR (chapter 8). A large mortality of fish visibly lighter than the average leaves the book's biomass low until the next weighing, and the page does not say so. | farm/stock/fold.py:51-53 |
-| 7-G6 | low (**FIXED on main**) | **A Closed site took fish** (2-G11): core-fixes-1 refuses a line that brings fish onto a Closed site's unit unless every fish of the operation comes from that site (a site winding down moves its own fish). | farm/models/stock.py:160-180; farm/stock/services.py:361-374 |
-| 7-G7 | **medium** (review 06-08, M3) | **A fish count cannot be corrected at all.** The database knows the reason "Count correction", and the regulatory biomass statistics have a column for counting errors that reads it, but no page writes it: a unit offers mortality, weighing, transfer, grading, cull, harvest, delivery and escape, and an adjustment is written only by the escape dialog and by a harvest of "everything". A count that finds fewer fish can only be entered as a mortality (inflating the mortality the reports count) or an escape (an escape record, read by the escape notice); a count that finds more fish cannot be entered at all. Routine in salmon farming (a vaccination count, a counter at a transfer). A "Count correction" dialog (± fish, notes required, logged, reported apart). | farm/models/stock.py:146-150; farm/stock/views.py:383-392; farm/stock/services.py:988-990, 1003-1016; reports/compute/biomass.py:28-37 |
+| 7-G6 | low (**FIXED on main**) | **A Closed site took fish** (2-G11): core-fixes-1 refuses a line that brings fish onto a Closed site's unit unless every fish of the operation comes from that site (a site winding down moves its own fish). | farm/models/stock.py:160-180; farm/stock/services.py:379-392 |
+| 7-G7 | **medium** (review 06-08, M3) | **A fish count cannot be corrected at all.** The database knows the reason "Count correction", and the regulatory biomass statistics have a column for counting errors that reads it, but no page writes it: a unit offers mortality, weighing, transfer, grading, cull, harvest, delivery and escape, and an adjustment is written only by the escape dialog and by a harvest of "everything". A count that finds fewer fish can only be entered as a mortality (inflating the mortality the reports count) or an escape (an escape record, read by the escape notice); a count that finds more fish cannot be entered at all. Routine in salmon farming (a vaccination count, a counter at a transfer). A "Count correction" dialog (± fish, notes required, logged, reported apart). | farm/models/stock.py:146-150; farm/stock/views.py:399-408; farm/stock/services.py:1006-1008, 1021-1034; reports/compute/biomass.py:28-37 |
 | 7-G11 | low | **The correction window is one number for every record kind** (31 days by default): a record found wrong after it can no longer be voided. | core/models.py:437-439 |
 | 7-G8 | low | **Unit status moves are logged as the person's**: the unit's log says the operator changed the status, not that the stock did. The label could say "by the stock operation …". | farm/stock/services.py:658-664 |
 | 7-G9 | closed (core-fixes-4; red in run 48843527281): 8 hours without use, 14 days from sign-in (REVIEW-06-08 M4; README, Security in the pages, How long a session lasts); a form sent after the end is still lost | **Before core-fixes-4 a session ended two weeks after it was last saved, even while used every day, and a form sent after that was lost.** Django's default applied, counted from the session's last save, which only a sign-in (or a password change) or a change of panel made; only the monitoring wall renewed its session, once a day. In the walk the admin's session, last saved on 23.11 08:00, sent the grading of 07.12 08:00 to the sign-in page (302). Renewing the session on use alone would have made 0-G8 worse: 7-G9 and 0-G8 were one item. Now (REVIEW-06-08 M4, the coordinator's call): a session ends 8 hours after its last use and 14 days after its sign-in; a timed poll is no use, a monitoring wall's is; the story signs its people in again after every night (`Story.signs_in_again`, which asserts that each was sent to the sign-in page first). A form sent after a session ended is still lost (keeping it is the owner's choice). | config/settings.py `SESSION_IDLE_MINUTES`, `SESSION_MAX_DAYS`; core/middleware.py `SessionTimeMiddleware`; frontend/poll.ts; core/tests_session_time.py; farm/tests/story_ch06_08.py |

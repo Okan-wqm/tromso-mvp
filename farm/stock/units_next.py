@@ -149,6 +149,8 @@ def _times(value):
 def batch_cell(row):
     stock = row['stock']
     if stock is None:
+        if row.get('sealed'):
+            return L.cell(_('In confidential work — fish data not shared'), href=row['href'])
         if row['takes_fish']:
             return L.cell(_('Empty — ready to stock'), href=row['href'])
         return L.cell(_('Empty · %(status)s') % {'status': row['unit'].get_status_display()}, href=row['href'])

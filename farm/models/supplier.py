@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
@@ -17,6 +17,11 @@ ORGANISATION_NUMBER = r'^[A-Z0-9-]+$'
 ORGANISATION_NUMBER_MESSAGE = _('Use letters, digits and hyphens only, e.g. 923456789 or NO923456789MVA.')
 SUPPLIES_MESSAGE = _('Tick at least one thing it supplies.')
 RATINGS = [(stars, str(stars)) for stars in range(1, 6)]
+# How many days an order takes to arrive (the feed plan's order-by day, inventory/feed_plan.py): a supplier's, which its
+# feeds inherit, and a feed's own when it differs. 0 (the same day) to a year.
+LEAD_TIME_DAYS = (0, 365)
+LEAD_TIME = [MinValueValidator(LEAD_TIME_DAYS[0]), MaxValueValidator(LEAD_TIME_DAYS[1])]
+LEAD_TIME_DEFAULT = 3
 
 
 def normalise_organisation_number(text):
@@ -152,6 +157,10 @@ class Supplier(CodedMixin, AuditedModel):
     sites = models.ManyToManyField(Site, blank=True, related_name='suppliers', db_table='supplier_sites',
                                    verbose_name=_('Sites served'))
     payment_terms = models.CharField(_('Payment terms'), max_length=100, blank=True)
+    # Its delivery days, inherited by the feeds it makes unless a feed has its own (Feed.lead_time): new suppliers 3
+    # days, and so the suppliers that existed when it came (migration farm 0061).
+    lead_time_days = models.PositiveSmallIntegerField(_('Delivery time (days)'), default=LEAD_TIME_DEFAULT,
+                                                      validators=LEAD_TIME)
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
 
     class Meta:
@@ -190,6 +199,10 @@ class Supplier(CodedMixin, AuditedModel):
             models.CheckConstraint(condition=Q(status__in=SupplierStatus.values), name='chk_suppliers_status'),
             models.CheckConstraint(
                 condition=Q(rating__isnull=True) | Q(rating__gte=1, rating__lte=5), name='chk_suppliers_rating',
+            ),
+            models.CheckConstraint(
+                condition=Q(lead_time_days__gte=LEAD_TIME_DAYS[0], lead_time_days__lte=LEAD_TIME_DAYS[1]),
+                name='chk_suppliers_lead_time',
             ),
         ]
         indexes = [models.Index(fields=['status'])]

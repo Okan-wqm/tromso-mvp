@@ -5005,6 +5005,58 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "feed_plan_margin_days",
+          "field": "feed_plan_margin_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Feed plan"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "feed_plan_default_days",
+          "field": "feed_plan_default_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Feed plan"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "feed_plan_warning_days",
+          "field": "feed_plan_warning_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Feed plan"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "feed_plan_order_margin_days",
+          "field": "feed_plan_order_margin_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Feed plan"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -5083,6 +5135,30 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_feed_plan_margin_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_feed_plan_default_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_feed_plan_warning_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_feed_plan_order_margin_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_kept",
           "kind": "check",
           "fields": [],
@@ -5150,6 +5226,10 @@
             "assumption_cap_days": "Degree-days",
             "probe_sample_tolerance_c": "Degree-days",
             "plan_batch_cells": "Shift schedule",
+            "feed_plan_margin_days": "Feed plan",
+            "feed_plan_default_days": "Feed plan",
+            "feed_plan_warning_days": "Feed plan",
+            "feed_plan_order_margin_days": "Feed plan",
             "version": ""
           }
         }
@@ -5177,6 +5257,7 @@
         "farm/tests/helpers.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
+        "farm/tests/test_migration_lead_times.py",
         "farm/tests/test_plan_charts.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
@@ -5186,8 +5267,10 @@
         "farm/tests/test_withdrawal_delivery_after.py",
         "farm/tests/test_withdrawal_delivery_paths.py",
         "farm/tests/test_withdrawal_gate.py",
+        "inventory/tests/test_feed_plan.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_review_two.py",
+        "experiments/tests/world.py",
         "alarms/tests/test_freshness.py",
         "alarms/tests/test_reference.py"
       ]
@@ -6237,6 +6320,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_design.py",
@@ -6827,6 +6911,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_e2e_story.py",
+        "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_change_token.py",
@@ -7467,6 +7552,7 @@
         "left_out": false
       },
       "tests": [
+        "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_amend.py",
@@ -7741,6 +7827,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_change_token.py",
@@ -8057,6 +8144,7 @@
         "left_out": false
       },
       "tests": [
+        "inventory/tests/test_feed_plan.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_collaborator.py",
@@ -8644,6 +8732,7 @@
         "core/tests_newlook_reads.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
+        "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_amend.py",
@@ -11300,11 +11389,13 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
+        "inventory/tests/test_feed_plan.py",
         "reports/tests/test_compute.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_hidden_lineage.py",
-        "experiments/tests/test_start.py"
+        "experiments/tests/test_start.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -11483,10 +11574,12 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
+        "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_hidden_lineage.py",
-        "experiments/tests/test_start.py"
+        "experiments/tests/test_start.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -11917,13 +12010,15 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
+        "inventory/tests/test_feed_plan.py",
         "reports/tests/test_compute.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_copy.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_hidden_lineage.py",
-        "experiments/tests/test_start.py"
+        "experiments/tests/test_start.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -12758,6 +12853,19 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "lead_time_days",
+          "field": "lead_time_days",
+          "type": "smallint",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "FeedForm › Price and notes"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -12896,6 +13004,12 @@
           "kind": "check",
           "fields": [],
           "conditional": false
+        },
+        {
+          "name": "chk_feeds_lead_time",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
         }
       ],
       "screens": {
@@ -12989,6 +13103,7 @@
             "digestible_energy_mj_kg": "Analysis",
             "price_per_kg": "Price and notes",
             "currency": "Price and notes",
+            "lead_time_days": "Price and notes",
             "notes": "Price and notes",
             "version": ""
           }
@@ -13025,7 +13140,9 @@
         "farm/tests/test_feeds.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_midnight_edges.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
+        "farm/tests/test_migration_lead_times.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_plan_charts.py",
         "farm/tests/test_private_contacts.py",
@@ -13049,6 +13166,7 @@
         "messaging/tests/test_services.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_dialogs_next.py",
+        "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "inventory/tests/test_undelivered_feed.py",
@@ -13912,6 +14030,7 @@
         "farm/tests/test_protocols.py",
         "farm/tests/test_site_structure.py",
         "farm/tests/test_withdrawal_wording.py",
+        "inventory/tests/test_feed_plan.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_cross_review.py",
         "reports/tests/test_deadline.py",
@@ -17503,6 +17622,7 @@
         "farm/tests/test_withdrawal_clocks.py",
         "farm/tests/test_withdrawal_locks.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py",
         "reports/tests/helpers.py",
         "tasks/tests/__init__.py",
@@ -17820,7 +17940,8 @@
         "farm/tests/test_harvest.py",
         "farm/tests/test_harvest_pages_next.py",
         "farm/tests/test_plan_charts.py",
-        "farm/tests/test_production_plans_reads.py"
+        "farm/tests/test_production_plans_reads.py",
+        "inventory/tests/test_feed_plan.py"
       ]
     },
     {
@@ -18209,12 +18330,14 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
+        "inventory/tests/test_feed_plan.py",
         "reports/tests/test_compute.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_hidden_lineage.py",
-        "experiments/tests/test_start.py"
+        "experiments/tests/test_start.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -19261,6 +19384,7 @@
         "farm/tests/test_withdrawal_clocks.py",
         "farm/tests/test_withdrawal_locks.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_feed_plan.py",
         "reports/tests/helpers.py",
         "reports/tests/test_due.py",
         "reports/tests/test_duties.py",
@@ -22284,6 +22408,19 @@
           "why": ""
         },
         {
+          "name": "lead_time_days",
+          "field": "lead_time_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "SupplierForm › Terms and notes"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "notes",
           "field": "notes",
           "type": "varchar(2000)",
@@ -22354,6 +22491,12 @@
         },
         {
           "name": "chk_suppliers_rating",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_suppliers_lead_time",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -22446,6 +22589,7 @@
             "country": "Address",
             "sites": "Sites",
             "payment_terms": "Terms and notes",
+            "lead_time_days": "Terms and notes",
             "notes": "Terms and notes",
             "version": ""
           }
@@ -22470,15 +22614,19 @@
         "farm/tests/test_feeds.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_midnight_edges.py",
+        "farm/tests/test_migration_lead_times.py",
         "farm/tests/test_private_contacts.py",
         "farm/tests/test_stock.py",
         "farm/tests/test_suppliers.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py",
         "reports/tests/test_cleaner.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_deadline.py",
-        "reports/tests/test_pages.py"
+        "reports/tests/test_pages.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -24494,7 +24642,8 @@
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_plan_charts.py",
         "farm/tests/test_production_plan.py",
-        "farm/tests/test_production_plans_reads.py"
+        "farm/tests/test_production_plans_reads.py",
+        "inventory/tests/test_feed_plan.py"
       ]
     },
     {
@@ -24708,7 +24857,8 @@
         "core/tests_versions.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_production_plan.py",
-        "farm/tests/test_production_plans_reads.py"
+        "farm/tests/test_production_plans_reads.py",
+        "inventory/tests/test_feed_plan.py"
       ]
     },
     {
@@ -25026,7 +25176,8 @@
         "farm/tests/story_ch06_08.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_production_plan.py",
-        "farm/tests/test_production_plans_reads.py"
+        "farm/tests/test_production_plans_reads.py",
+        "inventory/tests/test_feed_plan.py"
       ]
     },
     {
@@ -32495,6 +32646,7 @@
         "core/test_world.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_dialogs_next.py",
+        "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
       ]
@@ -33877,6 +34029,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py"
       ]
     },
@@ -34285,10 +34438,13 @@
         "core/test_world.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
+        "farm/tests/test_midnight_edges.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_dialogs_next.py",
+        "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_pages.py",
-        "inventory/tests/test_services.py"
+        "inventory/tests/test_services.py",
+        "experiments/tests/world.py"
       ]
     },
     {

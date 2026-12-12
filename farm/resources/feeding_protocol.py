@@ -3,7 +3,8 @@ its own inner tab, saved as a whole (ProtocolTableView, farm/feeding/protocols.p
 into a draft. The assignment tab is farm/resources/assignment_tab.py's, shared with the temperature profiles."""
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, IntegerField, OuterRef, Prefetch, Q, Subquery, Value
+from django.db.models.functions import Coalesce
 from django.urls import path, reverse
 from django.utils.translation import gettext as _, gettext_lazy
 
@@ -51,9 +52,13 @@ class FeedingProtocolResource(Resource):
     @classmethod
     def filter_list(cls, request, objects):
         today = local_today()
-        objects = objects.annotate(in_force=Count('assignments', filter=Q(
-            assignments__is_deleted=False, assignments__valid_from__lte=today)
-            & (Q(assignments__valid_until__isnull=True) | Q(assignments__valid_until__gte=today))))
+        # counted through the assignments' own manager, as the person may read them: a join would count the rows of a
+        # tank booked to confidential work too (experiments/tests/test_confidential.py NonInterferenceTests)
+        rows = ProtocolAssignment.objects.filter(protocol=OuterRef('pk'), valid_from__lte=today).filter(
+            Q(valid_until__isnull=True) | Q(valid_until__gte=today))
+        objects = objects.annotate(in_force=Coalesce(Subquery(
+            rows.order_by().values('protocol').annotate(n=Count('pk')).values('n')[:1], output_field=IntegerField()),
+            Value(0)))
         species = Species.objects.filter(feeding_protocols__is_deleted=False).distinct().order_by('common_name')
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species_id')
         objects, chosen_status = filter_by(request, objects, 'status', ProtocolStatus.choices, 'status')

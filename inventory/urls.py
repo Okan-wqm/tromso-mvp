@@ -18,4 +18,7 @@ urlpatterns += [
     path('operations/storage/void/<uuid:pk>/', views.void, name='void'),
     path('operations/storage/items/<uuid:pk>/', views.item_page, name='item'),
     path('operations/storage/lots/<uuid:pk>/', views.lot_page, name='lot'),
+    # Operations › Feeding › Feed plan (inventory/views.py): the page, and a feed at a site
+    path('operations/feed-plan/', views.feed_plan, name='feed_plan'),
+    path('operations/feed-plan/<uuid:site_pk>/<uuid:feed_pk>/', views.feed_plan_line, name='feed_plan_line'),
 ]

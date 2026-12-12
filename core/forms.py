@@ -155,6 +155,8 @@ PLATFORM_TABS = [
     ('degree_days', _('Degree-days'), ['sensor_day_hours', 'sensor_hold_seconds', 'assumption_cap_days',
                                          'probe_sample_tolerance_c']),
     ('schedule', _('Shift schedule'), ['plan_batch_cells']),
+    ('feed_plan', _('Feed plan'), ['feed_plan_margin_days', 'feed_plan_default_days', 'feed_plan_warning_days',
+                                   'feed_plan_order_margin_days']),
 ]
 
 
@@ -218,4 +220,16 @@ class PlatformSettingsForm(TabbedForm):
             'probe_sample_tolerance_c': _('When a probe’s daily mean and the same day’s water samples differ by more '
                                           'than this, the withdrawal says so; the lower always counts. 0 to 10 °C; 1.0 '
                                           'until you set another.'),
+            'feed_plan_margin_days': _('The feed plan counts a batch’s feed until the day its target weight is reached '
+                                       'and this many days more, a safety margin for a harvest later than planned. 0 '
+                                       'to 365; 10 until you set another.'),
+            'feed_plan_default_days': _('The feed plan counts the feed of a batch without a target weight over this '
+                                        'many days, today the first, and says that it has no target; never past the '
+                                        'production plans’ horizon. 1 to 3650; 90 until you set another.'),
+            'feed_plan_warning_days': _('The feed plan warns when a feed’s order-by day is within this many days. 0 to '
+                                        '365; 7 until you set another.'),
+            'feed_plan_order_margin_days': _('A safety margin for the order: the feed plan’s order-by day is the day the '
+                                             'stock runs out, less the feed’s delivery time, less this many days, so '
+                                             'the delivery arrives before the last feed is used. 0 to 365; 2 until you '
+                                             'set another.'),
         }

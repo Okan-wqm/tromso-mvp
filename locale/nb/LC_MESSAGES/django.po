@@ -649,6 +649,14 @@ msgstr[0] "%(count)s varsel til"
 msgstr[1] "%(count)s varsler til"
 
 #, python-format
+msgid ""
+"%(count)s more fish of %(batch)s found in %(unit)s on %(date)s is more than %(limit)s %% of the "
+"%(book)s fish in the book. Tick the box below if the count is right."
+msgstr ""
+"%(count)s fisk mer av %(batch)s funnet i %(unit)s %(date)s er mer enn %(limit)s %% av de %(book)s"
+" fiskene i beholdningen. Kryss av i boksen under hvis tellingen stemmer."
+
+#, python-format
 msgid "%(count)s more sampling point on Water chemistry"
 msgid_plural "%(count)s more sampling points on Water chemistry"
 msgstr[0] "%(count)s prøvepunkt til under Vannkjemi"
@@ -6270,6 +6278,9 @@ msgstr "Antallet korrigert: %(count)s flere fisk av %(batch)s i %(unit)s."
 msgid "Count correction"
 msgstr "Tellingskorrigering"
 
+msgid "Count correction above a tenth of the book acknowledged"
+msgstr "Tellingskorrigering over en tidel av beholdningen bekreftet"
+
 msgid "Count difference"
 msgstr "Tellingsavvik"
 
@@ -7444,12 +7455,24 @@ msgid_plural "Estimate incomplete: %(days)s feeding days without an expected FCR
 msgstr[0] "Ufullstendig estimat: %(days)s fôringsdag uten forventet FCR"
 msgstr[1] "Ufullstendig estimat: %(days)s fôringsdager uten forventet FCR"
 
+msgid "Estimate incomplete: feeding days without an expected FCR"
+msgstr "Ufullstendig estimat: fôringsdager uten forventet FCR"
+
+msgid "Estimate partly at the feeding table’s nearest temperature"
+msgstr "Estimatet er delvis ved fôringstabellens nærmeste temperatur"
+
 #, python-format
 msgid "Estimated %(weight)s on %(date)s"
 msgstr "Estimert %(weight)s %(date)s"
 
 msgid "Estimated before it"
 msgstr "Estimert før den"
+
+#, python-format
+msgid "Estimated from the weight as stocked %(date)s, %(days)s day ago, and the feed since"
+msgid_plural "Estimated from the weight as stocked %(date)s, %(days)s days ago, and the feed since"
+msgstr[0] "Anslått fra vekten ved utsett %(date)s, for %(days)s dag siden, og fôret siden"
+msgstr[1] "Anslått fra vekten ved utsett %(date)s, for %(days)s dager siden, og fôret siden"
 
 #, python-format
 msgid "Estimated from the weight measured %(date)s, %(days)s day ago, and the feed since"
@@ -11040,6 +11063,13 @@ msgstr "Mer enn %(count)d elementer: et så fullt kort er vanskelig å lese på 
 msgid "More than %(rows)d points: choose a production department or a system."
 msgstr "Mer enn %(rows)d punkter: velg en produksjonsavdeling eller et system."
 
+msgid ""
+"More than a tenth of the book was found: tick it once the count is checked (the activity log "
+"marks it critical)."
+msgstr ""
+"Mer enn en tidel av beholdningen ble funnet: kryss av når tellingen er kontrollert "
+"(aktivitetsloggen merker det som kritisk)."
+
 msgid "More than the standard week"
 msgstr "Mer enn standarduken"
 
@@ -12062,6 +12092,15 @@ msgstr "Ingen"
 
 msgid "None (bare soil)"
 msgstr "Ingen (bar jord)"
+
+msgid ""
+"None of the records this report read has changed since it was filed: the figures differ because a"
+" setting or a rule they are computed by changed. Check the figures below before filing a "
+"correction."
+msgstr ""
+"Ingen av registreringene denne rapporten leste er endret siden den ble levert: tallene er "
+"annerledes fordi en innstilling eller en regel de beregnes etter er endret. Kontroller tallene "
+"under før du leverer en korrigering."
 
 msgid "None overdue"
 msgstr "Ingen forfalt"
@@ -16880,6 +16919,9 @@ msgstr "Korreksjonsvinduet er plattformeierens innstilling: det endres i %(where
 msgid "The count found"
 msgstr "Tellingen fant"
 
+msgid "The count is right"
+msgstr "Tellingen stemmer"
+
 msgid "The credential was created."
 msgstr "Legitimasjonen ble opprettet."
 
@@ -17246,6 +17288,10 @@ msgstr "Fisken kan ikke flyttes til enheten den forlater."
 msgid "The fish go to another unit."
 msgstr "Fisken går til en annen enhet."
 
+#, python-format
+msgid "The fish have fasted %(fasted)s, longer than the %(kind)s rule’s maximum of %(maximum)s."
+msgstr "Fisken har sultet %(fasted)s, lengre enn maksimum på %(maximum)s i regelen for %(kind)s."
+
 msgid ""
 "The fish must have had no feed for at least this long before the handling, counted to the start "
 "of its day: hours or days (5 days is stored as 120 hours). 0 to 720 hours (30 days). For a "
@@ -17518,6 +17564,9 @@ msgstr ""
 
 msgid "The longest distance across the ellipse."
 msgstr "Den lengste avstanden over ellipsen."
+
+msgid "The longest fast cannot be shorter than the fast the rule asks for."
+msgstr "Den lengste sultingen kan ikke være kortere enn sultingen regelen krever."
 
 msgid "The loss is acknowledged: the heartbeat and the overview are quiet until the ingest loses more."
 msgstr "Tapet er bekreftet: hjerteslaget og oversikten er stille til innhentingstjenesten taper flere."
@@ -18755,6 +18804,12 @@ msgstr "Uken også (fôringsgrad, sist fôret, fôr i bruk)"
 #, python-format
 msgid "The weighing of %(date)s in %(unit)s would find no fish of %(batch)s. Void that weighing first."
 msgstr "Veiingen %(date)s i %(unit)s ville ikke funnet fisk av %(batch)s. Annuller den veiingen først."
+
+#, python-format
+msgid "The weight as stocked %(date)s, %(days)s day ago, with no estimate since"
+msgid_plural "The weight as stocked %(date)s, %(days)s days ago, with no estimate since"
+msgstr[0] "Vekten ved utsett %(date)s, for %(days)s dag siden, uten estimat siden"
+msgstr[1] "Vekten ved utsett %(date)s, for %(days)s dager siden, uten estimat siden"
 
 #, python-format
 msgid "The weight measured %(date)s, %(days)s day ago, with no estimate since"
@@ -21632,6 +21687,13 @@ msgstr "leveringsregistrering"
 msgid "delivery records"
 msgstr "leveringsregistreringer"
 
+msgid ""
+"density and capacity count growth only up to the day’s ration; the batch’s estimated weight "
+"counts all feed given at a stand-in temperature"
+msgstr ""
+"tetthet og kapasitet regner vekst bare opp til dagens rasjon; partiets anslåtte vekt regner alt "
+"fôr gitt ved en stedfortredende temperatur"
+
 msgid "device"
 msgstr "apparat"
 
@@ -22394,9 +22456,6 @@ msgstr "manuell"
 msgid "masked"
 msgstr "maskert"
 
-msgid "meals done"
-msgstr "måltidene er gitt"
-
 msgid "measure the salinity"
 msgstr "mål saliniteten"
 
@@ -22950,6 +23009,9 @@ msgstr "kvalitetsflagg"
 
 msgid "quality flags"
 msgstr "kvalitetsflagg"
+
+msgid "ration given"
+msgstr "rasjon gitt"
 
 msgid "read it"
 msgstr "les den"

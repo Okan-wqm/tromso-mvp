@@ -623,8 +623,12 @@ required; a count adjustment of the reason count_correction, `services.record_co
 correction". It is neither a death nor an escape: the fish leave or join the book at the batch's average, survival and
 mortality do not move, no escape notice starts, and the monthly biomass report counts it as its "counting error", fish
 found missing as so many fish and kilos, fish found above the book as minus so many. Fish found were there all along, so
-the unit's status does not stop them, but they are asked about as an arrival is, above the max biomass or a size mix; a
-recount finds fish of a batch the unit holds that day. `check_stock` takes a count correction without an escape record). A harvest shows the handling check (the medicine withdrawal and the fast) and a transfer, a grading and a
+the unit's status and a Closed site do not stop them (the coordinator's call of 2026-12-12), but they are asked about as
+an arrival is, above the max biomass or a size mix; a recount finds fish of a batch the unit holds that day, checked
+inside the write after its locks; one that finds more than a tenth of the book is asked again ("The count is right",
+REVIEW-1 of core-fixes-5, L2, as a day's feeding above 10 % is) and its log entry is critical. The write path takes a
+count adjustment only as an escape with its record or a count correction without one, refusing any other (`_check_adjustment`);
+`check_stock` takes a count correction without an escape record). A harvest shows the handling check (the medicine withdrawal and the fast) and a transfer, a grading and a
 delivery the fast alone (a medicine withdrawal is a meat withdrawal: it means nothing for live fish), and each asks for an
 acknowledgement when it warns. A unit holding two batches asks which one.
 Dates default to the farm's today (the site's time zone), never in the future, at most the platform owner's correction window (31 days until they set another; Platform settings) back
@@ -655,17 +659,39 @@ stocking date and still finds any other stocking off its batch's date.
 
 **Density and capacity at the estimate** (REVIEW-06-08 M2; `farm.feeding.read.Estimate`, `UnitStock.held_kg`): the book
 does not grow between weighings, so a unit weighed at 80 % of its max biomass read 80 % a month later at about 125 %, in
-the unsafe direction. Density, capacity and the Over mark read the estimated biomass now: each batch's book biomass at
-the estimate a threshold reads (above) over its measured average, where feed was credited since its measured point, the
-book otherwise. Where it differs from the book it is said with the age of the measured weight it runs from ("Estimated
-from the weight measured 21.11.2026, 20 days ago, and the feed since", and the estimate's incomplete days); where feed
-was given without an expected FCR the estimate cannot grow, and the book is said with its age and the days not counted
-("The weight measured 21.11.2026, 20 days ago, with no estimate since; Estimate incomplete: 3 feeding days without an
-expected FCR"), never in silence: the units
-list in both looks, the drawer, the monitoring cards (their biomass and density, and their Over state, from the cards'
-own walk) and the alarms' snapshot. The room a dialog's unit list gives ("4,410 kg free") is at the estimate, and so is
-the capacity question of fish arriving, with the change and without it ("T-01 would hold an estimated 5,040 kg on …
-(the last weighing and the growth since)"). The count line's tonnes stay the book's.
+the unsafe direction. Density, capacity, the Over mark and the biomass printed beside them read the estimated biomass
+now: each batch's book biomass at the estimate a threshold reads (above; `ShareDay.held_factor`), where feed was
+credited since its measured point, the book otherwise. **One figure for everyone who may see the unit's stock** (H1 of
+REVIEW-1 of core-fixes-5; the coordinator's call of 2026-12-12): the estimate is computed as the system
+(`farm.feeding.read.estimated`, named among the seal's system readers), as the feed plan's totals are, so the units list
+in both looks, the drawer, the monitoring cards (their biomass and density, and their Over state), the attention strip,
+a dialog's room and the capacity question never disagree, whoever looks and whatever a trial's cell hid of the feed. The
+feed behind it stays the feeding right's: a person without it, or one from whom a trial's work is hidden, is told the
+estimate's age and that it is incomplete or partly at the table's nearest temperature, never how many feeding days, and
+never the kilos or the FCR. A tank whose fish data is withheld from the person is not in their stock at all, so it gets
+no estimate and no room. Where the figure differs from the book it is said with the age of the measured weight it runs
+from ("Estimated from the weight measured 21.11.2026, 20 days ago, and the feed since"; "as stocked 21.11.2026" for a
+stocking's mean weight, 7-G3), with the estimate's incomplete days and its days fed outside the table ("Fed outside the
+table on 18 feeding days: counted as growth at the table's nearest temperature, no more", 8-G1); where feed was given
+with nothing credited the book is said with its age and why ("The weight measured 21.11.2026, 20 days ago, with no
+estimate since; Estimate incomplete: 3 feeding days without an expected FCR"), never in silence. At a stand-in
+temperature the batch's own line shows the pages' estimate, which credits all feed (the owner, 2026-12-01), above the
+one density reads: the sentence says why ("density and capacity count growth only up to the day's ration; …", L8). The
+average weight beside it is the measured one, said as such ("weighed …", "as stocked …"). The room a dialog's unit list
+gives ("4,410 kg free") is at the estimate, and so is the capacity question of fish arriving, with the change and
+without it ("T-01 would hold an estimated 5,040 kg on … (the last weighing and the growth since)"). The count line's
+tonnes, the drawer's table of batches and the reports' book figures stay the book's, said as weighed.
+
+**What the estimate costs** (REVIEW-1 of core-fixes-5, M1): feed given before a fish's last measured point (a weighing, a
+stocking, fish graded in, the older of two lots that met, carried by fish moved) changes nothing its estimate holds, so
+the estimate's walk reads the feedings from the oldest measured point of the fish asked about, never a lineage's whole
+history, with the very figures the whole walk gives (`farm.feeding.read.estimated`, `_measured_from`; pinned against the
+whole walk on a farm with transfers, a grading, two lots meeting and a recount). A page works it out once per request
+for the same units; a dialog works out a unit's room only when it draws its list of units (a mortality's dialog has
+none); a stock write's capacity and size questions read one walk inside its locks, and a feeding's 10 % question one
+walk of its unit. `farm/tests/test_estimate_walk.py` pins the statements against the number of units (6 against 24) and
+prints the cost of Production units, a transfer's and a mortality's dialog and a feeding write on a farm of 40 units
+with 400 days of feedings.
 
 **The ledger.** A batch holds its identity and origin, no count. An operation (`StockOperation`) is what
 a person did, with its date; its lines (`StockMovement`) say how many fish of which batch came into (+)
@@ -1884,8 +1910,11 @@ R ÷ M at the current estimate, never more than what is left, and none when noth
 meal, Record meal, the drawer's "to go", the monitoring cards' "Remaining" and next meal and today's part of a plan from
 today all read it, so a day's total recorded as one record without its meals leaves what its kilos leave (never three
 more meals: the next shift fed about 175 % of the ration that way), and four small rounds recorded without meals leave
-the rest of the ration (never "Meals done"). The pips count the meals the records say and ring a next meal only when
-there is one. It is computed on read (owner decision Q2): a change of the stock, a record or a water sample computes it
+the rest of the ration (never "Meals done"). Less than a gram left, what can be recorded, is nothing left, and less than a
+gram over the ration is nothing over (`RESOLUTION_KG`, REVIEW-1 of core-fixes-5, L1: meals filled in to the gram leave no
+"0 kg" meal due). With nothing left the board's next meal says "ration given", which the pips' "1 meal done, 4
+planned" after a day's total recorded at once does not contradict. The pips count the meals the records say and ring a
+next meal only when there is one. It is computed on read (owner decision Q2): a change of the stock, a record or a water sample computes it
 again; the table itself does not change once assigned.
 
 **A weighing is a correction point**: just before it restarts the estimate, the walk keeps the estimated and the
@@ -3544,11 +3573,14 @@ without feed, in clean water, so that any off-flavour clears; only for fish that
 database check); with both, each must be reached and the later decides. One live rule per kind and species, and one for
 every species (the database's `NULLS NOT DISTINCT`, checked on the form too). A rule may also say its **longest fast**
 (`max_fasting_hours`, 1 to 720 hours, optional; REVIEW-06-08 L9): a planned harvest or transport whose fast runs longer,
-by its degree-days in cold water or by the rule's own hours, says so wherever its fast is said ("The planned fast is
-82 h, longer than the rule’s maximum of 72 h."); nothing is blocked. Migration `0061` gives the four starting rules their
-sources' maxima where the farm has not changed their note (harvest 72 h, BIM 2024 and RSPCA 2015; transport 48 h, RSPCA
-2015 T 2.9; grading 48 h, RSPCA 2015 FW 6.2; treatment 48 h, RSPCA 2024 before physical delousing, 72 h before a
-freshwater bath being the farm's to set). The list shows it ("at most 72 h"). **These are the farm's own rules; the starting values are to be
+by its degree-days in cold water, says so wherever its fast is said ("The planned fast is 96 h, longer than the rule’s
+maximum of 72 h."), and the handling check of fish that fasted longer says so beside the fast ("The fish have fasted
+76.0 h, longer than the harvest rule’s maximum of 72 h.": feeding stopped early, or a plan handled late in its day;
+REVIEW-1 of core-fixes-5, M3); nothing is blocked. The longest fast is never below the rule's own minimum (the form, the
+model and a database check). Migration `0061` gives the four starting rules their sources' maxima only where the farm has
+changed nothing of them: 0017's note word for word, 0017's minimum, written by no one (harvest 72 h, BIM 2024 and RSPCA
+2015; transport 48 h, RSPCA 2015 T 2.9; grading 48 h, RSPCA 2015 FW 6.2; treatment 48 h, RSPCA 2024 before physical
+delousing, 72 h before a freshwater bath being the farm's to set). The list shows it ("at most 72 h"). **These are the farm's own rules; the starting values are to be
 checked with your veterinarian.** Migration `0017` writes four general rules, each with its source:
 
 | Handling | Hours | Why |
@@ -3721,14 +3753,18 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
   expected FCR, Q4's cap at the day's ration); the production plan's forecast skips the same days and feeds a fast's
   first day its share. **A plan's time is the check's too**: the harvest or transfer recorded from a plan on its day
   counts the fish's fast to the plan's time (`fasting.at_of`), in the dialog and in the service alike (one fingerprint);
-  without a plan, or a plan without a time, to the start of the day as before (the operation has a date only).
+  without a plan, or a plan without a time, to the start of the day as before (the operation has a date only), and a
+  dialog opened from a plan whose post names none counts as the service will, to 00:00. A plan's time on a night the
+  clocks change is its earlier instant (`core.dates.on_clock_or_sooner`: a skipped 02:30 is 01:30 before the change, a
+  repeated one its first pass), and its fast, "Feed until" and sentence follow it (tested on both of 2026's nights). An
+  edit of the day or the time of a plan of today is logged critical: it moves the fast today's check counts.
   **A feeding without a time on the fast's first day** (REVIEW-06-08 L7) counts from the end of its day, as every
   untimed feeding does (`fed_moment`), so it is after the fast's start whichever was entered first: entered after the
   plan, the feeding service asks its time; entered before it, the plan says what it does to the fast and what to do
   (`Fast.untimed_said`: "The feeding of 02.12.2026 has no time: it counts from the end of its day, so the fish fast
   24.0 h before 04.12.2026, and the rule asks for 36 h. Void it and enter it again with the time of its last meal."),
-  on the meal board beside "Feed until", in the plans list and wherever the fast is said, and the check counts the same
-  hours. Cancelling
+  on the meal board beside "Feed until", in the plans list (its rows' untimed feedings read together,
+  `fasting.read_untimed`) and wherever the fast is said, and the check counts the same hours. Cancelling
   the plan gives the ration back. The feeding dialog says so on such a day ("A feeding can still be recorded").
 - *The earliest suitable harvest date* (`check.earliest`, on a harvest's dialog and the drawer's Harvest and handling
   section, and on each harvest plan item and production plan row): the **later of the end of the batch's medicine
@@ -4777,6 +4813,14 @@ frozen: its content, with a hash that is also in the activity log, and the hash 
 records change afterwards (a void, a backdated record, a unit moved to another site) its page says "the records no longer give
 what was filed: a correction is needed", figure by figure, each named as the page names it, the unit by its number ("Unit K-02 ·
 Fish at the month’s end: 500 → 1000", `reports/labels.py`), never a key of the content; a correction is a new report of the same key that replaces it.
+Figures read again under a rule or a setting changed since, with not one record the report read changed (its sources'
+fingerprint, by the scope it was filed under: a measured temperature's age for the ration, the default temperature for
+rations, a species' optimum), are said as such: "None of the records this report read has changed since it was filed:
+the figures differ because a setting or a rule they are computed by changed" (REVIEW-1 of core-fixes-5, L4), so a
+correction is not filed to the authority for a setting; what was filed never changes (`reports 0002`). The monthly
+biomass report's projected biomass is the estimate every figure of the stock reads (`ShareDay.held_factor`, growth never
+above the day's ration at any temperature; L8 and the coordinator's call of 2026-12-12), so its month-end biomass and a
+unit's density agree.
 
 A report's page shows its figures in the kind's own table (smolt, biomass, the slaughter plan, land stock, a site taken
 into use or emptied), an event notice's narrative for a notice (`reports.kinds.EVENTS`), and any other kind (sea lice,

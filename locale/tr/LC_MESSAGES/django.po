@@ -650,6 +650,14 @@ msgstr[0] "%(count)s alarm daha"
 msgstr[1] "%(count)s alarm daha"
 
 #, python-format
+msgid ""
+"%(count)s more fish of %(batch)s found in %(unit)s on %(date)s is more than %(limit)s %% of the "
+"%(book)s fish in the book. Tick the box below if the count is right."
+msgstr ""
+"%(date)s tarihinde %(unit)s içinde %(batch)s partisinden bulunan %(count)s fazla balık, kayıttaki"
+" %(book)s balığın %%%(limit)s’undan fazladır. Sayım doğruysa aşağıdaki kutuyu işaretleyin."
+
+#, python-format
 msgid "%(count)s more sampling point on Water chemistry"
 msgid_plural "%(count)s more sampling points on Water chemistry"
 msgstr[0] "Su kimyasında %(count)s numune noktası daha"
@@ -6292,6 +6300,9 @@ msgstr "Sayım düzeltildi: %(unit)s içinde %(batch)s partisinden %(count)s bal
 msgid "Count correction"
 msgstr "Sayım düzeltmesi"
 
+msgid "Count correction above a tenth of the book acknowledged"
+msgstr "Kayıttakinin onda birinden büyük sayım düzeltmesi onaylandı"
+
 msgid "Count difference"
 msgstr "Sayım farkı"
 
@@ -7466,12 +7477,28 @@ msgid_plural "Estimate incomplete: %(days)s feeding days without an expected FCR
 msgstr[0] "Tahmin eksik: beklenen FCR’si olmayan %(days)s yemleme günü"
 msgstr[1] "Tahmin eksik: beklenen FCR’si olmayan %(days)s yemleme günü"
 
+msgid "Estimate incomplete: feeding days without an expected FCR"
+msgstr "Tahmin eksik: beklenen FCR’si olmayan yemleme günleri"
+
+msgid "Estimate partly at the feeding table’s nearest temperature"
+msgstr "Tahmin kısmen yemleme tablosunun en yakın sıcaklığında"
+
 #, python-format
 msgid "Estimated %(weight)s on %(date)s"
 msgstr "%(date)s tarihinde tahmini %(weight)s"
 
 msgid "Estimated before it"
 msgstr "Ondan önceki tahmin"
+
+#, python-format
+msgid "Estimated from the weight as stocked %(date)s, %(days)s day ago, and the feed since"
+msgid_plural "Estimated from the weight as stocked %(date)s, %(days)s days ago, and the feed since"
+msgstr[0] ""
+"%(date)s tarihinde stoklandığındaki ağırlıktan (%(days)s gün önce) ve o zamandan beri verilen "
+"yemden tahmin edildi"
+msgstr[1] ""
+"%(date)s tarihinde stoklandığındaki ağırlıktan (%(days)s gün önce) ve o zamandan beri verilen "
+"yemden tahmin edildi"
 
 #, python-format
 msgid "Estimated from the weight measured %(date)s, %(days)s day ago, and the feed since"
@@ -11084,6 +11111,13 @@ msgstr "%(count)d bileşenden fazla: bu kadar dolu bir kart uzaktan zor okunur."
 msgid "More than %(rows)d points: choose a production department or a system."
 msgstr "%(rows)d noktadan fazla: bir üretim bölümü veya sistem seçin."
 
+msgid ""
+"More than a tenth of the book was found: tick it once the count is checked (the activity log "
+"marks it critical)."
+msgstr ""
+"Kayıttakinin onda birinden fazlası bulundu: sayım kontrol edildikten sonra işaretleyin (etkinlik "
+"günlüğü bunu kritik olarak işaretler)."
+
 msgid "More than the standard week"
 msgstr "Standart haftadan fazla"
 
@@ -12099,6 +12133,15 @@ msgstr "Yok"
 
 msgid "None (bare soil)"
 msgstr "Yok (çıplak toprak)"
+
+msgid ""
+"None of the records this report read has changed since it was filed: the figures differ because a"
+" setting or a rule they are computed by changed. Check the figures below before filing a "
+"correction."
+msgstr ""
+"Bu raporun okuduğu kayıtların hiçbiri gönderildiğinden beri değişmedi: rakamlar, hesaplandıkları "
+"bir ayar ya da kural değiştiği için farklı. Bir düzeltme göndermeden önce aşağıdaki rakamları "
+"kontrol edin."
 
 msgid "None overdue"
 msgstr "Geciken yok"
@@ -16928,6 +16971,9 @@ msgstr "Düzeltme penceresi platform sahibinin ayarıdır: %(where)s altında de
 msgid "The count found"
 msgstr "Sayımda bulunan"
 
+msgid "The count is right"
+msgstr "Sayım doğru"
+
 msgid "The credential was created."
 msgstr "Kimlik bilgisi oluşturuldu."
 
@@ -17293,6 +17339,10 @@ msgstr "Balıklar çıktıkları birime taşınamaz."
 msgid "The fish go to another unit."
 msgstr "Balıklar başka bir birime gider."
 
+#, python-format
+msgid "The fish have fasted %(fasted)s, longer than the %(kind)s rule’s maximum of %(maximum)s."
+msgstr "Balıklar %(fasted)s aç kaldı; %(kind)s kuralının en fazla %(maximum)s sınırından uzun."
+
 msgid ""
 "The fish must have had no feed for at least this long before the handling, counted to the start "
 "of its day: hours or days (5 days is stored as 120 hours). 0 to 720 hours (30 days). For a "
@@ -17562,6 +17612,9 @@ msgstr ""
 
 msgid "The longest distance across the ellipse."
 msgstr "Elipsin en uzun çapı."
+
+msgid "The longest fast cannot be shorter than the fast the rule asks for."
+msgstr "En uzun aç bırakma, kuralın istediği aç bırakmadan kısa olamaz."
 
 msgid "The loss is acknowledged: the heartbeat and the overview are quiet until the ingest loses more."
 msgstr ""
@@ -18810,6 +18863,12 @@ msgstr "Haftası da (yemleme oranı, son yemleme, kullanılan yem)"
 #, python-format
 msgid "The weighing of %(date)s in %(unit)s would find no fish of %(batch)s. Void that weighing first."
 msgstr "%(unit)s içindeki %(date)s tarihli tartım %(batch)s balığı bulamazdı. Önce o tartımı iptal edin."
+
+#, python-format
+msgid "The weight as stocked %(date)s, %(days)s day ago, with no estimate since"
+msgid_plural "The weight as stocked %(date)s, %(days)s days ago, with no estimate since"
+msgstr[0] "%(date)s tarihinde stoklandığındaki ağırlık (%(days)s gün önce), o zamandan beri tahmin yok"
+msgstr[1] "%(date)s tarihinde stoklandığındaki ağırlık (%(days)s gün önce), o zamandan beri tahmin yok"
 
 #, python-format
 msgid "The weight measured %(date)s, %(days)s day ago, with no estimate since"
@@ -21693,6 +21752,13 @@ msgstr "teslimat kaydı"
 msgid "delivery records"
 msgstr "teslimat kayıtları"
 
+msgid ""
+"density and capacity count growth only up to the day’s ration; the batch’s estimated weight "
+"counts all feed given at a stand-in temperature"
+msgstr ""
+"yoğunluk ve kapasite büyümeyi yalnızca günün rasyonuna kadar sayar; partinin tahmini ağırlığı "
+"yedek sıcaklıkta verilen tüm yemi sayar"
+
 msgid "device"
 msgstr "cihaz"
 
@@ -22457,9 +22523,6 @@ msgstr "manuel"
 msgid "masked"
 msgstr "gizli"
 
-msgid "meals done"
-msgstr "öğünler tamamlandı"
-
 msgid "measure the salinity"
 msgstr "tuzluluğu ölçün"
 
@@ -23014,6 +23077,9 @@ msgstr "kalite bayrağı"
 
 msgid "quality flags"
 msgstr "kalite bayrakları"
+
+msgid "ration given"
+msgstr "rasyon verildi"
 
 msgid "read it"
 msgstr "oku"

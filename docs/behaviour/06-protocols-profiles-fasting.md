@@ -12,13 +12,13 @@ are chapter 8. The stock the tables are applied to is chapter 7.
 
 ## 6.1 Pages and actions
 
-All pages but Handling rules are in Operations › Feeding (config/navigation.py:110-118). Handling rules are in Setup,
-in the stock area (config/navigation.py:198).
+All pages but Handling rules are in Operations › Feeding (config/navigation.py:110-121). Handling rules are in Setup,
+in the stock area (config/navigation.py:201).
 
 | Page (address) | Actions | Right (role matrix area) | Code |
 |---|---|---|---|
-| Protocols (`/operations/feeding/protocols/`) | list (search: name, species, notes; filters: species, status; the count of rows in force today); create (always a draft); edit; delete; **Feeding table** tab (a grid of weight bands × temperature columns, saved as a whole, a draft refresh when the columns are typed); **Duplicate** (a draft copy with its table) | Feeding protocols (config/access.py:47) | farm/resources/feeding_protocol.py:29-147, 217-264; farm/forms/feeding_protocol.py; farm/feeding/protocols.py |
-| Assignments (`/operations/feeding/assignments/`) | list (search: protocol, unit, batch, notes); new (one or several units, a whole batch, or a batch in chosen units: a row each, one group); edit one row; delete before its first day | Protocol assignments (config/access.py:48) | farm/resources/feeding_protocol.py:268-286; farm/resources/assignment_tab.py:56-; farm/forms/assignment.py; farm/feeding/assignments.py |
+| Protocols (`/operations/feeding/protocols/`) | list (search: name, species, notes; filters: species, status; the count of rows in force today); create (always a draft); edit; delete; **Feeding table** tab (a grid of weight bands × temperature columns, saved as a whole, a draft refresh when the columns are typed); **Duplicate** (a draft copy with its table) | Feeding protocols (config/access.py:47) | farm/resources/feeding_protocol.py:30-152, 222-269; farm/forms/feeding_protocol.py; farm/feeding/protocols.py |
+| Assignments (`/operations/feeding/assignments/`) | list (search: protocol, unit, batch, notes); new (one or several units, a whole batch, or a batch in chosen units: a row each, one group); edit one row; delete before its first day | Protocol assignments (config/access.py:48) | farm/resources/feeding_protocol.py:273-291; farm/resources/assignment_tab.py:56-; farm/forms/assignment.py; farm/feeding/assignments.py |
 | Temperature profiles (`/operations/feeding/temperature-profiles/`) | list; create (draft); edit; delete; **Points** tab (a row list, editable until assigned); Duplicate | Temperature profiles (config/access.py:51) | farm/resources/temperature_profile.py:26-188; farm/feeding/profiles.py |
 | Profile assignments | as protocol assignments | Profile assignments (config/access.py:52) | farm/resources/temperature_profile.py:191-; the same farm/forms/assignment.py |
 | Handling rules (`/handling-rules/`) | list (search: species, note); create; edit; delete; the fast typed as hours or days | Handling rules (config/access.py:26) | farm/resources/handling_rule.py; farm/forms/handling.py; farm/models/handling.py:41-100 |
@@ -63,7 +63,7 @@ the experiment's right (farm/feeding/assignments.py:1-5, 76-81). That is chapter
     refused when the protocol is assigned or was changed meanwhile, and an active protocol cannot lose its table
     (farm/feeding/protocols.py:61-86).
 - **Duplicate** writes a draft named "… (copy)", "… (copy 2)" …, with the general fields and the whole table
-  (farm/feeding/protocols.py:89-119). It needs the add right (farm/feeding/protocols.py:103; farm/resources/feeding_protocol.py:69-71).
+  (farm/feeding/protocols.py:89-119). It needs the add right (farm/feeding/protocols.py:103; farm/resources/feeding_protocol.py:74-76).
 - **Delete** follows core.crud. A protocol that rows name is protected (`ProtocolAssignment.protocol` PROTECT,
   farm/models/feeding_protocol.py:269-270).
 
@@ -194,14 +194,14 @@ Walked: the protocol, profile, rule and assignment pages in the classic look onl
 languages (the looks test of farm/tests/test_e2e_ch06_08.py). The rest below is read, not walked.
 
 - **New look**:
-  - the protocol and assignment lists draw from `list_rows` (farm/resources/feeding_protocol.py:43-44, 281-282);
+  - the protocol and assignment lists draw from `list_rows` (farm/resources/feeding_protocol.py:44-45, 286-287);
   - the protocol form's Feeding table is a panel of the record-form island, with a draft refresh on the columns
-    (farm/resources/feeding_protocol.py:76-80);
+    (farm/resources/feeding_protocol.py:81-85);
   - the profile list and its Points panel likewise (farm/resources/temperature_profile.py:122-160).
   - Since newlook-store-messages, the bands grid (7 + one column per temperature) is drawn as cards under 640 px
     (RowGrid, `table[data-cards]`). The walk should open it at 390 px in both looks.
 - **Classic**: the protocol list `templates/farm/feeding_protocol_list.html`, the form `templates/farm/feeding_protocol_form.html`
-  (farm/resources/feeding_protocol.py:35-36), the assignment list `templates/farm/assignment_list.html`
+  (farm/resources/feeding_protocol.py:36-37), the assignment list `templates/farm/assignment_list.html`
   (farm/resources/assignment_tab.py:67).
 - **Words to check in nb and tr**:
   - the table refusals (farm/forms/feeding_protocol.py:107-121, 202-209);
@@ -209,7 +209,7 @@ languages (the looks test of farm/tests/test_e2e_ch06_08.py). The rest below is 
   - the no-ration reasons (farm/feeding/ration.py:357-390);
   - the fasting sentence "Fasting before the harvest of …: from … (72 h)." (farm/handling/fasting.py:342-).
 - **Empty state**: "The feeding tables the farm feeds by: per weight band and water temperature, the feed and the share
-  of the body weight given a day." (farm/resources/feeding_protocol.py:41-42).
+  of the body weight given a day." (farm/resources/feeding_protocol.py:42-43).
 
 ## 6.6 Tests that hold the chapter today
 
@@ -229,7 +229,7 @@ The end-to-end walk: farm/tests/test_e2e_ch06_08.py (FeedingStory.chapter_06, an
 | 6-G3 | low | **A retired protocol's or profile's started rows cannot be told apart from live ones on the list** except by reading the status column. Retiring needs every row ended first, so this is cosmetic. | farm/models/assignment.py:77-80 |
 | 6-G4 | low (a **defect**, review 06-08 L10) | **A new assignment's first day is checked against the company's correction window, an edit's against the unit's site.** One function, called with no unit on create and with the unit on edit, though the farm's rule is that today is the site's day (chapter 7). On a site whose clock is ahead of the company's, a new row can start one day before that site's window. Fix: on create, check each chosen unit's site. | farm/forms/assignment.py:106-107 vs 185-186; farm/stock/dates.py:44-53 |
 | 6-G5 | low | **"Assigned for today or later" (retire) uses the company's today**, not each row's site clock. A row ending "yesterday" on a site ahead of the company still blocks retiring for a few hours. | farm/models/assignment.py:77-80 |
-| 6-G6 | low | **The temperature profile is said to be read for the days ahead only**: the model's docstring, the menu's comment, and the text a person sees, the Temperature profiles list's empty state ("… read by the production plans for the days ahead.", in the three languages). Yet today's ration and a past day without a measured temperature read it, and it caps growth (the owner's 2026-12-01 rule; the walk's TT-01 at 10.2 °C). A farmer told otherwise assigns one without expecting it to change today's ration. | farm/models/temperature_profile.py:7-9; farm/resources/temperature_profile.py:96-97; templates/farm/temperature_profile_list.html:23; config/navigation.py:115-116; farm/feeding/ration.py:518-526 |
+| 6-G6 | low | **The temperature profile is said to be read for the days ahead only**: the model's docstring, the menu's comment, and the text a person sees, the Temperature profiles list's empty state ("… read by the production plans for the days ahead.", in the three languages). Yet today's ration and a past day without a measured temperature read it, and it caps growth (the owner's 2026-12-01 rule; the walk's TT-01 at 10.2 °C). A farmer told otherwise assigns one without expecting it to change today's ration. | farm/models/temperature_profile.py:7-9; farm/resources/temperature_profile.py:96-97; templates/farm/temperature_profile_list.html:23; config/navigation.py:118-119; farm/feeding/ration.py:518-526 |
 | 6-G7 | low (**FIXED on this branch**) | **The band-gap refusal printed its weights unlocalised** (`.normalize():f`: "62.5" in nb and tr). Now formatted in the person's language, as the pages' band ranges write a weight (62,50 g in Turkish). Red first: CI 47744951057 (ref `ci/behaviour-ch06-08-red-g7b`, head 4f76dd3f: the Turkish assertion without the fix). Narrow (review 06-08, L1): the pages write a band weight with digit grouping (`band_range`: 1,500 g) and the refusal does not, and the same grid's screen-reader labels still write "SFR at 12.5 °C" in nb and tr (farm/forms/feeding_protocol.py:126-127, 169; farm/feeding/ration.py:394-399). | farm/forms/feeding_protocol.py:206-211; farm/feeding/ration.py:394-399; farm/tests/story_ch06_08.py |
 | 6-G8 | low (**DECIDED and done on main**) | **A fasting day was a whole day.** The owner decided on 2026-12-06 that a fast starting inside a day leaves that day fed until its start, its ration pro rata; core-fixes-2 does it (`Fast.feeds_until`, `fed_share`). Walked in chapter 8. | farm/handling/fasting.py:30-34, 342-363 |
 | 6-G9 | low | **Handling rules' starting values (migration 0017) are flagged "to be checked with the farm's veterinarian"**: an owner task before go-live, not code. | farm/models/handling.py:53-55 |

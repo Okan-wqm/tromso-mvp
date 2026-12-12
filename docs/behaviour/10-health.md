@@ -17,7 +17,7 @@ nothing of it is built (5-G1). Section 10.4 says what is planned.
 
 ## 10.1 Pages and actions
 
-All under Operations › Health (config/navigation.py:125-129).
+All under Operations › Health (config/navigation.py:128-132).
 
 | Page or dialog | What it does | Right | Where |
 |---|---|---|---|

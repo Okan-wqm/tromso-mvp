@@ -9,12 +9,12 @@ team lead's role and account that chapter 0 made).
 ## 1.1 Pages and actions
 
 Company panel (config/navigation.py:28-90). "HR" is a section of it (config/navigation.py:69-88); the production people
-are the same pages again under Production > Team (config/navigation.py:163-175, hr/urls.py:11, 36-37: one set of
+are the same pages again under Production > Team (config/navigation.py:166-178, hr/urls.py:11, 36-37: one set of
 views served under two mounts, the rows split by where a person is placed, hr/scope.py:11-14).
 
 | Page (address) | Actions | Right (role matrix area, config/access.py) | Code |
 |---|---|---|---|
-| Platform settings (`/administration/platform-settings/`) | read, edit (one row, never added or deleted) | Platform settings: Read, Edit (config/access.py:176-179) | core/resources.py:220-239, core/forms.py:151-221, core/models.py:405-479 |
+| Platform settings (`/administration/platform-settings/`) | read, edit (one row, never added or deleted) | Platform settings: Read, Edit (config/access.py:176-179) | core/resources.py:220-239, core/forms.py:151-235, core/models.py:412-502 |
 | Roles, Users | chapter 0 | platform admin only | core/resources.py:19-217 |
 | Activity log (`/activity/`) | read, filter by text, person, record type, action, severity, dates; 50 a page | Activity log: Read (config/access.py:183) | core/views.py:67-108 |
 | Departments (`/hr/departments/`) | list (tree order, head count today), search, status filter, create, edit, delete; restore in the admin | Departments: Read, Create, Edit, Delete (config/access.py:99) | hr/resources/department.py:13-72, hr/forms/office_department.py, hr/models/office_department.py |
@@ -26,7 +26,7 @@ views served under two mounts, the rows split by where a person is placed, hr/sc
 | Leave types (`/hr/settings/leave-types/`, no menu line) | list, create, edit, delete; restore in the admin | Leave types (config/access.py:114) | hr/resources/leave.py:22-45, hr/models/leave.py:15-45 |
 | Leave requests (`/hr/leave/`) | tabs Pending / Approved / Rejected / All (200 shown), search, file, change a pending one, approve, reject (with a note), cancel, shorten; **no delete** | Leave requests: Read, Create, Edit (= also approve, reject, cancel) (config/access.py:110-113) | hr/resources/leave.py:47-213, hr/views.py:104-197, hr/services.py:552-802 |
 | Shift schedule (`/hr/schedule/`) | the week grid, plan a cell (dialog), plan a batch (`/hr/schedule/plan/`, POST), change, clear | Shift schedule: Read, Create, Edit, Delete, Crew (config/access.py:103-106) | hr/resources/roster.py, hr/views.py:58-102, hr/services.py:380-550 |
-| Team overview (`/hr/overview/`) | read a week in numbers | Shift schedule: Read; under Production > Team only for someone who leads production people (`LEADERS`, config/navigation.py:169); under Company > HR anyone with that Read whose HR is not all in Production (`OFFICE`, config/navigation.py:80), who sees their own row at least. The view asks only for the Read (hr/views.py:285-288) | hr/views.py:285-301, hr/read.py:598-623 |
+| Team overview (`/hr/overview/`) | read a week in numbers | Shift schedule: Read; under Production > Team only for someone who leads production people (`LEADERS`, config/navigation.py:172); under Company > HR anyone with that Read whose HR is not all in Production (`OFFICE`, config/navigation.py:80), who sees their own row at least. The view asks only for the Read (hr/views.py:285-288) | hr/views.py:285-301, hr/read.py:598-623 |
 | Today & attendance (`/hr/`) | the board (polled every 30 s), the muster count, the person's own Clock in / Clock out | Attendance: Read (config/access.py:107-109) | hr/views.py:200-281, hr/read.py:482-561, hr/services.py:853-895 |
 | Attendance (`/hr/time/attendance/`) | the team's stretches of the last fortnight, Mark present (create, with a reason), correct, void | Attendance: Read, Create, Edit, Delete | hr/resources/attendance.py, hr/services.py:897-994 |
 | Admin (`/admin/hr/...`) | read-only lists of every HR record, deleted ones too; Restore for departments, shifts, holidays, leave types only | staff | hr/admin.py:1-6, core/admin.py:26-72 |
@@ -39,11 +39,13 @@ platform admin only: `core.browse_database` is in no area, config/navigation.py:
 - **The company's name and time zone are not on any page**: `COMPANY_NAME` and `COMPANY_TIME_ZONE` come from the
   server's environment (config/settings.py:234-236, 408-411) "until the platform owner's settings hold it"
   (GAPS 1-G1). The rail's foot and the mails say the name.
-- **Platform settings** (one row, a database check keeps it one, core/models.py:405-479): correction window (days,
+- **Platform settings** (one row, a database check keeps it one, core/models.py:412-502): correction window (days,
   1-3650, 31), a second person approves a withdrawal acknowledgement (fails closed: the approval is not built,
-  core/forms.py:179-182), an unknown withdrawal end holds for (days, 1-3650, 180), clock tolerance (s, 0-3600, 300),
-  plan horizon (days, 7-3650, 730), the default temperature a ration is read at (0-40 °C, 10.0; core/forms.py:200-204), days planned in one go on the shift schedule (1-5000, 500), and four degree-day
-  rules. Read once per request through `core.platform` (core/middleware.py:23-35, core/platform.py:26-108). A change goes
+  core/forms.py:181-184), an unknown withdrawal end holds for (days, 1-3650, 180), clock tolerance (s, 0-3600, 300),
+  plan horizon (days, 7-3650, 730), the default temperature a ration is read at (0-40 °C, 10.0; core/forms.py:202-206), days planned in one go on the shift schedule (1-5000, 500), four degree-day
+  rules, and the feed plan's four (chapter 11): days fed on past a target (0-365, 10), days counted for a batch without
+  a target (1-3650, 90), warn this many days before an order-by day (0-365, 7), a delivery arrives this many days before
+  the stock runs out (0-365, 2). Read once per request through `core.platform` (core/middleware.py:23-35, core/platform.py:28-119). A change goes
   through the withdrawal guard, which asks before it frees fish held today (core/resources.py:232-239).
   Walked: 31 → 45 (logged `[31, 45]`), then a stale form refused (step 1.1).
 - In HR, the correction window also bounds how long after its last day an approved leave may still be shortened or

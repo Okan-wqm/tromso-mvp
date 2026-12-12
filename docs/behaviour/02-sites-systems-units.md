@@ -6,7 +6,7 @@ Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main
 
 ## 2.1 Pages and actions
 
-Sites are in the Company panel; the rest are in Production > Setup > Facility structure (config/navigation.py:176-186).
+Sites are in the Company panel; the rest are in Production > Setup > Facility structure (config/navigation.py:179-189).
 
 | Page (address) | Actions | Right (role matrix area) | Code |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Sites are in the Company panel; the rest are in Production > Setup > Facility st
 | Systems (`/systems/`) | list in tree order with each system's count of units, site and department filters, create, edit, delete | Systems (config/access.py:11) | farm/resources/system.py:29-131, farm/forms/system.py, farm/models/system.py |
 | Tanks, ponds & cages (`/tanks/`) | list, search by name, code or regulatory unit ID, filters by site, department, system, kind, status and water type, create, edit, delete | Tanks, ponds & cages (config/access.py:13) | farm/resources/tank.py, farm/forms/tank.py, farm/models/tank.py |
 | Sampling points (`/sampling-points/`) | list (with a notice for each owner whose outlet shares are not 100 %), filters, create, edit, make inactive, delete | Sampling points (config/access.py:18) | farm/resources/water_point.py, farm/forms/water_point.py, farm/models/water_point.py |
-| Production > Team (`/production/team/...`) | the HR pages of chapter 1 for the people placed in a production department: Team list, organisation chart, Today, schedule (with Crew), leave, attendance, overview | as in chapter 1, plus All production (Employees) and Crew (Shift schedule) | hr/urls.py:11, 36-37; config/navigation.py:162-175 |
+| Production > Team (`/production/team/...`) | the HR pages of chapter 1 for the people placed in a production department: Team list, organisation chart, Today, schedule (with Crew), leave, attendance, overview | as in chapter 1, plus All production (Employees) and Crew (Shift schedule) | hr/urls.py:11, 36-37; config/navigation.py:165-178 |
 | Admin (`/admin/farm/...`) | read-only lists; Restore for sites, departments, systems, units, points and equipment | staff | farm/admin.py:9; core/admin.py:26-72 |
 
 There is no export. A unit's water page, chart and drawer are chapter 9's; its stock is chapter 7's.
@@ -161,7 +161,7 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
 - **Crew:** under one's own week, the name, shift code and times of the colleagues in one's own production department,
   nothing more (hr/read.py:313-370; hr/resources/roster.py:71-81; config/access.py:103-106). Walked.
 - **Team overview** is shown under Production > Team only to someone who leads production people, and refused at its
-  address to anyone else (hr/scope.py:274-279; config/navigation.py:169; core/middleware.py:38-52). Walked.
+  address to anyone else (hr/scope.py:274-279; config/navigation.py:172; core/middleware.py:38-52). Walked.
 
 ## 2.3 Numbers worked out by hand (walked)
 

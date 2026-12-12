@@ -19,7 +19,7 @@ the yearly stock, an escape, a welfare event).
 
 ## 12a.1 Pages and actions
 
-Under Production › Reports (config/navigation.py:140-145). Right: **Regulatory reports**, whose Read also shows and
+Under Production › Reports (config/navigation.py:143-148). Right: **Regulatory reports**, whose Read also shows and
 exports the farm figures a report is computed from (config/access.py:76-80).
 
 | Page or dialog | What it does | Where |

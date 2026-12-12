@@ -74,9 +74,9 @@ class HarvestTestCase(FeedingTestCase):
         return check.assess(kind, unit or self.t1, self.day(days_ago), batch)
 
     def rule(self, kind, hours, species=None):
-        # as a farm raising a rule's minimum past its longest fast clears that too: a maximum below the minimum is
-        # refused (REVIEW-1 of core-fixes-5, M3)
-        HandlingRule.objects.filter(kind=kind, species=species, max_fasting_hours__lt=hours).update(max_fasting_hours=None)
+        # as a farm raising a rule's minimum to its longest fast or past it clears that too: a maximum is above the
+        # minimum (REVIEW-1 of core-fixes-5, M3; the coordinator's call of 2026-12-12)
+        HandlingRule.objects.filter(kind=kind, species=species, max_fasting_hours__lte=hours).update(max_fasting_hours=None)
         HandlingRule.objects.filter(kind=kind, species=species).update(min_fasting_hours=hours)
         return HandlingRule.objects.update_or_create(kind=kind, species=species, is_deleted=False,
                                                      defaults={'min_fasting_hours': hours})[0]

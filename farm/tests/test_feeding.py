@@ -302,8 +302,8 @@ class RecordTests(FeedingTestCase):
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.context['form'].errors['high_rate_ack'], [
             f'60 kg fed on {stock_services.shown_date(self.day(1))}, this feeding included, is 12.0 % of the 500.0 kg '
-            'estimated in T-01 at the start of that day (the last weighing and the growth since); more than 10 % a day '
-            'is unusual. Tick the box below to record it anyway.'])
+            f'estimated in T-01 at the start of that day (as stocked on {stock_services.shown_date(self.day(20))} and the '
+            'growth since); more than 10 % a day is unusual. Tick the box below to record it anyway.'])
         self.assertContains(response, 'name="high_rate_ack"', status_code=422)
         self.assertFalse(FeedingRecord.objects.exists())
         self.client.post(self.url(), self.data(amount_kg='60', high_rate_ack='on'), headers={'X-Modal': '1'})

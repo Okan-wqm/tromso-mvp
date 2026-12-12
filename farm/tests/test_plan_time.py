@@ -45,7 +45,7 @@ class PlanTimeTests(FrozenClock, PlanTimeCase):
 
     def test_the_starting_rules_have_their_sources_maxima(self):
         self.assertEqual(sorted(HandlingRule.objects.filter(species__isnull=True).values_list('kind', 'max_fasting_hours')),
-                         [('grading', 48), ('harvest', 72), ('transport', 48), ('treatment', 48)])
+                         [('grading', 48), ('harvest', 96), ('transport', 48), ('treatment', 48)])
 
     def test_a_plans_fast_is_counted_to_its_time(self):
         item = self.plan(at='10:00')                             # a harvest on 05.12.2026 at 10:00, 72 h

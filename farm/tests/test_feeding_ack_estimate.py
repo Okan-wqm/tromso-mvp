@@ -32,8 +32,8 @@ class EstimatedBiomassTests(ProtocolTestCase):
         errors = self.refused(self.record, kilos='60')
         self.assertEqual(errors['high_rate_ack'], [
             f'60 kg fed on {stock_services.shown_date(self.day(1))}, this feeding included, is 10.2 % of the 590.0 kg '
-            'estimated in T-01 at the start of that day (the last weighing and the growth since); more than 10 % a day '
-            'is unusual. Tick the box below to record it anyway.'])
+            f'estimated in T-01 at the start of that day (as stocked on {stock_services.shown_date(self.day(20))} and the '
+            'growth since); more than 10 % a day is unusual. Tick the box below to record it anyway.'])
         # 55 kg is 11.0 % of the book, 9.3 % of the estimate: not asked
         try:
             record = self.record(kilos='55')
@@ -56,6 +56,9 @@ class EstimatedBiomassTests(ProtocolTestCase):
             self.fail(f'64 kg of the 650 kg weighed that day was asked about: {error}')
         errors = self.refused(self.record, kilos='2.1', days_ago=1)            # 66.1 kg that day
         self.assertIn('is 10.2 % of the 650.0 kg estimated in T-01', errors['high_rate_ack'][0])
+        # the estimate's own anchor, never "the last weighing" of a stocking (the coordinator's call of 2026-12-12)
+        self.assertIn(f'(the weighing on {stock_services.shown_date(self.day(1))} and the growth since)',
+                      errors['high_rate_ack'][0])
 
     def test_the_days_total_counts_against_the_estimate_and_the_dialog_asks_with_it(self):
         self.record(kilos='30')                                     # 30 kg of 590 kg

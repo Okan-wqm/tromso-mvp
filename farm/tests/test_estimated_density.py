@@ -72,7 +72,7 @@ class EstimatedDensityTests(ProtocolTestCase):
         errors = self.refused(self.stock, self.t1, count=44500, weight='100', days_ago=0)
         [message] = errors['over_capacity_ack']
         self.assertIn('T-01 would hold an estimated 5,040 kg on', message)
-        self.assertIn('the last weighing and the growth since', message)
+        self.assertIn(f'(as stocked on {shown(self.day(20))} and the growth since)', message)
         self.stock(self.t1, count=44500, weight='100', days_ago=0, ack=True)
 
 

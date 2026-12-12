@@ -55,6 +55,17 @@ class NoMaximumBelowTheMinimumTests(PlanTimeCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             HandlingRule.objects.filter(pk=starting('harvest').pk).update(max_fasting_hours=60)
 
+    def test_nor_a_maximum_equal_to_the_minimum(self):
+        """The coordinator's call of 2026-12-12: a fast is a window, never a point (a timed last meal before the fast's
+        start would make every such handling "longer than the maximum")."""
+        rule = starting('harvest')                       # at least 72 h
+        rule.max_fasting_hours = 72
+        with self.assertRaises(ValidationError) as caught:
+            rule.full_clean()
+        self.assertIn('max_fasting_hours', caught.exception.message_dict)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            HandlingRule.objects.filter(pk=rule.pk).update(max_fasting_hours=72)
+
 
 class StartingMaximaTests(TestCase):
     """0061's seeding, run again on the rules as a farm may have them (the maxima cleared first, as before 0061)."""
@@ -69,8 +80,9 @@ class StartingMaximaTests(TestCase):
     def test_its_notes_are_0017s_word_for_word(self):
         self.assertEqual(SEEDING.STARTING, {kind: (hours, note) for kind, hours, note in STARTING.RULES})
 
-    def test_the_starting_rules_get_their_sources_maxima(self):
-        self.assertEqual(self.seed(), {'harvest': 72, 'transport': 48, 'grading': 48, 'treatment': 48})
+    def test_the_starting_rules_get_their_minimum_and_a_day(self):
+        """The coordinator's call of 2026-12-12: each starting rule's maximum is its minimum and 24 h."""
+        self.assertEqual(self.seed(), {'harvest': 96, 'transport': 48, 'grading': 48, 'treatment': 48})
 
     def test_a_rule_whose_note_the_farm_changed_gets_none(self):
         rule = starting('transport')
@@ -88,40 +100,48 @@ class StartingMaximaTests(TestCase):
 
 
 class ActualFastAboveTheMaximumTests(FrozenClock, PlanTimeCase):
-    """12:00 on 05.12.2026, the day of a harvest planned at 10:00 (72 h at least, 72 h at most); the fish were last fed at
-    06:00 on 02.12.2026, four hours before the fast began: 76 h before the plan's time."""
+    """12:00 on 05.12.2026, the day of a harvest planned at 10:00 (72 h at least, 96 h at most)."""
     NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 
+    def handling(self, item):
+        return self.client.get(reverse('farm:stock_harvest', args=[self.t1.pk]), {'plan': item.pk},
+                               headers={'X-Modal': '1'}).context['form'].handling
+
     def test_a_fast_longer_than_the_rule_allows_is_said_never_blocked(self):
-        self.fed(3, at=time(6, 0))
+        """Last fed at 06:00 on 01.12.2026: 100 h before the plan's time."""
+        self.fed(4, at=time(6, 0))
         item = self.plan(days_ahead=0, at='10:00')
-        dialog = self.client.get(reverse('farm:stock_harvest', args=[self.t1.pk]), {'plan': item.pk},
-                                 headers={'X-Modal': '1'})
-        handling = dialog.context['form'].handling
+        handling = self.handling(item)
         self.assertEqual(handling.warnings, [])
-        self.assertIn('The fish have fasted 76.0 h, longer than the harvest rule’s maximum of 72 h.',
+        self.assertIn('The fish have fasted 100.0 h, longer than the harvest rule’s maximum of 96 h.',
                       [str(note) for note in handling.notes])
         self.assertFalse(self.harvest(plan_item=item).acknowledgements.exists())
 
-    def test_a_fast_within_the_maximum_says_nothing_of_it(self):
+    def test_a_routine_fast_says_nothing_of_it(self):
+        """Last fed at 09:30 on 02.12.2026, half an hour before the fast began: 72.5 h, inside the rule's window (the
+        coordinator's call: a rule's maximum is never its minimum)."""
+        self.fed(3, at=time(9, 30))
+        handling = self.handling(self.plan(days_ahead=0, at='10:00'))
+        self.assertEqual(handling.warnings, [])
+        self.assertFalse([note for note in handling.notes if 'maximum' in str(note)])
+
+    def test_a_fast_too_short_says_nothing_of_the_maximum(self):
         self.fed(3, at=time(12, 0))                      # 70 h before 10:00: too short, the minimum's warning
-        item = self.plan(days_ahead=0, at='10:00')
-        handling = self.client.get(reverse('farm:stock_harvest', args=[self.t1.pk]), {'plan': item.pk},
-                                   headers={'X-Modal': '1'}).context['form'].handling
+        handling = self.handling(self.plan(days_ahead=0, at='10:00'))
         self.assertFalse([note for note in handling.notes if 'maximum' in str(note)])
 
 
 class PlannedFastAboveTheMaximumTests(FrozenClock, PlanTestCase):
-    """A harvest purge of 40 degree-days alone at 10 °C a day is a planned fast of 96 h, longer than the harvest rule's
-    72 h: the plan says so (its minimum and its maximum in hours can no longer contradict each other)."""
+    """A harvest purge of 50 degree-days alone at 10 °C a day is a planned fast of 120 h, longer than the harvest rule's
+    96 h: the plan says so (its minimum and its maximum in hours can no longer contradict each other)."""
     NOW = datetime(2026, 12, 2, 9, 0, tzinfo=UTC)
 
     def test_a_planned_fast_longer_than_the_maximum_is_said(self):
-        HandlingRule.objects.filter(kind='harvest').update(min_fasting_hours=None, min_fasting_degree_days=D(40))
+        HandlingRule.objects.filter(kind='harvest').update(min_fasting_hours=None, min_fasting_degree_days=D(50))
         from ..models import HandlingPlanItem
         item = HandlingPlanItem.objects.create(kind='harvest', date=self.day(-5), unit=self.t1, batch=self.batch,
                                                facility=self.facility)
         fast = fasting.fast_of(item)
-        self.assertEqual(fast.planned_hours, 96)
-        self.assertIn('The planned fast is 96 h, longer than the rule’s maximum of 72 h.', fast.why())
+        self.assertEqual(fast.planned_hours, 120)
+        self.assertIn('The planned fast is 120 h, longer than the rule’s maximum of 96 h.', fast.why())
         self.assertIn(shown(self.day(-5)), fast.why())

@@ -146,8 +146,9 @@ class RatioTextTests(SizeMixTestCase):
 
 
 class EstimatedWeightsTests(SizeMixTestCase):
-    """F5: the chip on the meal board reads the board's own estimate; Production units, which shows the measured
-    average, reads that with its day."""
+    """F5, and REVIEW-1 of core-fixes-4 L11: the chip reads the one estimate every threshold reads, on the meal board and
+    on Production units alike (before, Production units read the measured averages with their day, and one unit could
+    show a mix on one page and none on the other)."""
 
     def setUp(self):
         super().setUp()
@@ -163,16 +164,16 @@ class EstimatedWeightsTests(SizeMixTestCase):
         self.record = FeedingTestCase.record.__get__(self)
         self.record(kilos='20', days_ago=1)
 
-    def test_the_board_chip_shows_the_estimates_and_production_units_the_measured_weights(self):
+    def test_the_board_chip_and_production_units_show_the_one_estimate(self):
         board = self.client.get(reverse('farm:meal_board'))
         row = next(row for row in board.context['rows'] if row['unit'] == self.t1)
         estimate = {line['batch']: line['share'].end_g for line in row['lines']}
         self.assertNotEqual(estimate[self.big], D(4217))                           # fed: the estimate moved
         self.assertContains(board, f'<span>Mixed sizes: {grams(estimate[self.big])} est. and '
                                    f'{grams(estimate[self.little])} est. (limit 2×)</span>', count=1)
-        units = self.client.get(reverse('farm:production_units'))
-        self.assertContains(units, f'<span>Mixed sizes: {stocked("4,217 g", self.day(10))} and '
-                                   f'{stocked("78.0 g", self.day(5))} (limit 2×)</span>', count=1)
+        units = self.client.get(reverse('farm:production_units'), {'ui': 'classic'})
+        self.assertContains(units, f'<span>Mixed sizes: {grams(estimate[self.big])} est. and '
+                                   f'{grams(estimate[self.little])} est. (limit 2×)</span>', count=1)
 
 
 class LumpfishOfTheirOwnTests(CleanerFishTestCase):

@@ -46,12 +46,12 @@ def batches_in_stock():
     from core import sealing
 
     from ..stock import read
-    found = Batch.objects.filter(pk__in=read.present('batch_id').values('batch_id'))
+    ids = read.present('batch_id').values('batch_id')
     if any(sealing.reach().hidden.values()):
         rows = list(read.present('unit_id', 'batch_id').values_list('unit_id', 'batch_id'))
         hidden = read.withheld([SimpleNamespace(pk=unit_id) for unit_id in {unit_id for unit_id, _batch_id in rows}])
-        found = Batch.objects.filter(pk__in={batch_id for unit_id, batch_id in rows if unit_id not in hidden})
-    return found.select_related('species').order_by('-input_date', '-code')
+        ids = {batch_id for unit_id, batch_id in rows if unit_id not in hidden}
+    return Batch.objects.filter(pk__in=ids).select_related('species').order_by('-input_date', '-code')
 
 
 def within_window(day, stored=None, unit=None):

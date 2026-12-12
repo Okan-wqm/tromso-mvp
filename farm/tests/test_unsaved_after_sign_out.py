@@ -6,8 +6,6 @@ board (the next shift feeds it again), and for a medicated feed no withdrawal st
 so does the form they come back to: "What you entered was NOT saved — enter it again."
 
 The farm: the feeding tests' 10,000 salmon in T-01; the feeder signed in through the page."""
-import html
-import re
 from datetime import timedelta
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
@@ -50,10 +48,9 @@ class UnsavedAfterSignOutTests(FeedingTestCase):
             self.assertContains(back, 'name="amount_kg"')
             # the page is the dialog without the notice: its form, and every link built from its address, never carry it
             self.assertNotIn('unsaved=1', back.content.decode())
-            action = re.search(r'<form[^>]*method="post"[^>]*action="([^"]*)"', back.content.decode())
-            # sent again from there, it is saved, and the page it leads to never says it was not saved
-            saved = self.client.post(html.unescape(action.group(1)) if action and action.group(1) else self.url(),
-                                     self.data(amount_kg='40'), headers={'X-Modal': '1'})
+            # sent again from there (the browser's address still the one the sign-in led to), it is saved, and the page
+            # it leads to never says it was not saved
+            saved = self.client.post(signed['Location'], self.data(amount_kg='40'), headers={'X-Modal': '1'})
             self.assertEqual(saved.status_code, 204, saved.content[:300])
             self.assertNotContains(self.client.get(saved['X-Modal-Redirect']), NOT_SAVED)
         self.assertEqual(list(FeedingRecord.objects.values_list('amount_kg', flat=True)), [40])

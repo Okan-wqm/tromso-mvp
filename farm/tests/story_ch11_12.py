@@ -53,7 +53,7 @@ class HarvestReportStory(WaterHealthStory):
         sent = _sent(page, 'token')
         t.assertEqual((sent['date'], sent['rows-0-unit'], sent['plan_item']), ('10.12.2026', str(tt03.pk),
                                                                                str(transport.pk)))
-        # It happens today: all 300 fish. TT-03's fish are held by the antibacterial to 21.12 (chapter 10); TT-02's are
+        # It happens today: all 300 fish. TT-03's fish are held by the antibacterial until 20.12 (harvest from 21.12; chapter 10); TT-02's are
         # not: the move puts held and free fish together, so the withdrawal guard asks first. Ticked, it goes; the
         # plan is done, planned against actual: 300 fish, 300 × 60 g = 18 kg of the book.
         moved = {**sent, 'date': '2026-12-15', 'rows-0-count': '300'}
@@ -345,7 +345,8 @@ class HarvestReportStory(WaterHealthStory):
         t.assertEqual(admin.get(drill).context['line'].on_hand, D('2089.671'))
 
         # 11.12 Rights: the operator's role does not reach the production plans. The same person, a store worker since
-        # chapter 5, reads the feed plan: it is read with the Storage page's right, batches and targets included (11-G8).
+        # chapter 5, reads the feed plan, read with the Storage page's right; without the production plans' right it
+        # names a batch only by "unit · batch" with its kilos and days, never its fish, weight or target (11-G8).
         operator = f['operator_browser']
         t.assertEqual((operator.get(listed).status_code, operator.get(reverse('inventory:feed_plan')).status_code),
                       (403, 200))

@@ -15,7 +15,7 @@ from ..handling import check
 from ..models import HarvestRecord, StockOperation
 from ..stock import services as stock_services
 from ..stock.dates import shown_date
-from .helpers import make_facility
+from .helpers import make_facility, may_record
 from .test_health import HealthTestCase
 
 
@@ -88,5 +88,6 @@ class FoodHarvestRefusedTests(HealthTestCase):
         self.assertIn(saved.status_code, (204, 302))
         record = HarvestRecord.objects.get()
         self.assertEqual(record.purpose, 'ensilage')
+        may_record(self.user, 'view_harvestrecord')
         listed = self.client.get(reverse('farm:harvests'), {'ui': 'classic'})
         self.assertContains(listed, 'Ensilage, not for food')

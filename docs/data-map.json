@@ -12489,6 +12489,7 @@
         "farm/tests/test_protocols.py",
         "farm/tests/test_size_mix_review.py",
         "farm/tests/test_withdrawal_gate.py",
+        "inventory/tests/test_migration_place.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "reports/tests/test_compute.py",
@@ -17673,6 +17674,7 @@
         "farm/tests/test_withdrawal_locks.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_migration_place.py",
         "inventory/tests/test_pages.py",
         "reports/tests/helpers.py",
         "tasks/tests/__init__.py",
@@ -19451,6 +19453,7 @@
         "farm/tests/test_withdrawal_locks.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_migration_place.py",
         "reports/tests/helpers.py",
         "reports/tests/test_due.py",
         "reports/tests/test_duties.py",
@@ -24288,6 +24291,7 @@
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_lots.py",
+        "inventory/tests/test_migration_place.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "experiments/tests/test_access.py",
@@ -33995,6 +33999,7 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
         "inventory/tests/test_dialogs_next.py",
+        "inventory/tests/test_migration_place.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
       ]
@@ -34616,6 +34621,7 @@
         "inventory/tests/helpers.py",
         "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_migration_place.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "experiments/tests/world.py"

@@ -32,7 +32,7 @@ class Command(BaseCommand):
                                    f'by then.')
         placed = integrity.placement_changes(as_of=as_of)
         if placed:
-            self.stdout.write('Placed otherwise than before 5-G3 (inventory 0003 placed every row it found in main\'s '
+            self.stdout.write('Placed otherwise than before 5-G3 (inventory 0004 placed every row it found in main\'s '
                               'order: a fault to report):')
             for line in placed:
                 self.stdout.write(f'  {line}')

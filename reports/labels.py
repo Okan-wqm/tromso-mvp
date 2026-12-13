@@ -96,6 +96,7 @@ FIELDS = {
     'other': _('Other'),
     'other_cause': _('Other cause'),
     'other_substance': _('Other substance'),
+    'outside_days': _('Feeding days outside the feeding table'),
     'period': _('Period'),
     'phone': _('Phone'),
     'reason': _('Reason'),

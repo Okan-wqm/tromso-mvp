@@ -31,16 +31,17 @@ from core.crud import DRAFT, done, render_page
 from core.platform import correction_window_days
 
 from ..feeding import read as feeding_read, views as feeding_views
+from ..feeding.projection import blind_said, outside_said
 from ..health import read as health_read, views as health_views
 from ..forms.stock import (
-    BatchDetailsForm, BatchInputForm, CullForm, DeliveryForm, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
+    BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
 )
 from ..harvest import read as harvest_read, views as harvest_views
 from .. import placements
 from ..handling import check
 from ..models import Batch, HandlingPlanItem, StockMovement, StockOperation, Tank
-from ..models.stock import takes_fish
+from ..models.stock import AdjustmentReason, takes_fish
 from ..templatetags.stock import fish, number, tonnes
 from ..water import views as water_views
 from . import read, services
@@ -147,6 +148,9 @@ def production_units(request):
     biomass = sum((stock[unit.pk].biomass_kg for unit in shown if unit.pk in stock), start=0)
     drawer_unit = next((unit for unit in units if str(unit.pk) == params['unit']), None)
     feeding = feeding_views.unit_figures(request.user, stock, details=[drawer_unit] if drawer_unit else ())
+    # density and capacity at the estimate (REVIEW-06-08 M2), the one reader for the list and the drawer, computed as the
+    # system for everyone who may see the stock (H1 of REVIEW-1 of core-fixes-5)
+    feeding_read.with_estimates(stock, user=request.user)
     water = water_views.unit_water(request.user, shown)
     withdrawals = check.in_force_now([unit for unit in shown if unit.pk in stock])
     chips = placements.of(shown, request.user)
@@ -355,17 +359,41 @@ def _is_uuid(value):
 
 
 def _unit_choices(units):
-    """The units a row of a form can send fish to, each labelled with its room (form_kwargs of the rows)."""
-    stock = read.stock_of(list(units))
-    return {'units': units, 'labels': {unit.pk: _unit_choice(unit, stock.get(unit.pk)) for unit in units}}
+    """The units a row of a form can send fish to, each labelled with its room (form_kwargs of the rows); the room is
+    worked out when a label is first drawn (`_Rooms`), never for a save that is not drawn again."""
+    return {'units': units, 'labels': _Rooms(units)}
 
 
-def _unit_choice(unit, stock):
-    """A unit in the stocking form's list: its code, name and room: T-01 · Start tank — 820 kg free."""
+class _Rooms:
+    """{unit id: its label} of `_unit_choice`, read the first time one is asked (REVIEW-1 of core-fixes-5, M1): the room
+    at the estimate (M2) is one walk of the stock's lineage, which a dialog pays for only when it draws its list."""
+
+    def __init__(self, units):
+        self.units = units
+        self.found = None
+
+    def __bool__(self):
+        return True
+
+    def get(self, pk, default=None):
+        if self.found is None:
+            units = list(self.units)
+            stock = feeding_read.with_estimates(read.stock_of(units))
+            sealed = read.withheld(units)
+            self.found = {unit.pk: _unit_choice(unit, stock.get(unit.pk), unit.pk in sealed) for unit in units}
+        return self.found.get(pk, default)
+
+
+def _unit_choice(unit, stock, sealed=False):
+    """A unit in the stocking form's list: its code, name and room: T-01 · Start tank — 820 kg free. A unit whose fish data
+    the person may not read (`sealed`, read.withheld) says so, with no room: never "empty" (REVIEW-1 of core-fixes-5, H1;
+    sealing-hotfix REVIEW-1 M-2)."""
+    if sealed:
+        return f'{unit.code} · {unit.name} — {_("In confidential work — fish data not shared")}'
     if stock is None:
         room = _('empty, %(max)s kg max') % {'max': number(unit.max_biomass_kg or 0)}
     else:
-        free = (unit.max_biomass_kg or 0) - stock.biomass_kg
+        free = (unit.max_biomass_kg or 0) - stock.held_kg
         room = _('%(free)s kg free') % {'free': number(max(free, 0))}
     return f'{unit.code} · {unit.name} — {room}'
 
@@ -407,6 +435,7 @@ OPERATIONS = {
     'harvest': (HarvestForm, gettext_lazy('Harvest')),
     'delivery': (DeliveryForm, gettext_lazy('Deliver fish')),
     'escape': (EscapeForm, gettext_lazy('Record escape')),
+    'count': (CountCorrectionForm, gettext_lazy('Count correction')),
 }
 
 
@@ -429,6 +458,10 @@ def _recorded(operation):
     if operation.kind == 'delivery':
         return _('Delivery recorded: %(count)s fish of %(batch)s from %(unit)s to %(destination)s.') % {
             **params, 'destination': operation.delivery_record.destination}
+    if operation.kind == 'adjustment' and line.reason == AdjustmentReason.COUNT_CORRECTION:
+        text = (_('Count corrected: %(count)s more fish of %(batch)s in %(unit)s.') if line.count_delta > 0 else
+                _('Count corrected: %(count)s fewer fish of %(batch)s in %(unit)s.'))
+        return text % params
     if operation.kind == 'adjustment':
         return _('Escape recorded: %(count)s fish of %(batch)s from %(unit)s.') % params
     if operation.kind == 'harvest':
@@ -483,13 +516,15 @@ def record_operation(request, pk, kind):
         if request.method == 'POST':
             response.status_code = 422
         return response
-    row_kwargs = {'form_kwargs': _unit_choices(destinations(unit)), 'prefix': 'rows'}
+    # the units the rows can send fish to, for a form with rows only (a transfer, a grading): a mortality's dialog works
+    # out no room (REVIEW-1 of core-fixes-5, M1)
+    row_kwargs = {'form_kwargs': _unit_choices(destinations(unit)), 'prefix': 'rows'} if form_class.rows else {}
     form_kwargs = {'plan': plan} if issubclass(form_class, PlannedForm) else {}
     if request.method == 'POST' and DRAFT in request.POST and form_class.refresh_on:
         # A weighing's batch, date or weight changed: the dialog again with the estimate for them, nothing saved.
         form = form_class(initial=request.POST.dict(), unit=unit, present=present)
         return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': None,
-                                                                  'estimate': _estimate(unit, form)})
+                                                                  'estimate': _estimate(unit, form, request.user)})
     if request.method == 'POST':
         form = form_class(request.POST, unit=unit, present=present, events=_events(request, unit),
                           **form_kwargs)
@@ -507,7 +542,8 @@ def record_operation(request, pk, kind):
                 messages.success(request, _recorded(operation))
                 return done(request, _back(request, unit))
         return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
-                                                               'estimate': _estimate(unit, form)}, refused=True)
+                                                               'estimate': _estimate(unit, form, request.user)},
+                            refused=True)
     form = form_class(unit=unit, present=present, events=_events(request, unit), **form_kwargs)
     if request.GET.get('batch') in form.present:
         form.initial['batch'] = request.GET['batch']
@@ -515,7 +551,7 @@ def record_operation(request, pk, kind):
     initial = [{'unit': plan.destination_unit_id, 'count': plan.planned_count}] if planned_leg else []
     rows = form_class.rows(initial=initial, **row_kwargs) if form_class.rows else None
     return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
-                                                              'estimate': _estimate(unit, form)})
+                                                              'estimate': _estimate(unit, form, request.user)})
 
 
 def _value(form, name):
@@ -526,22 +562,30 @@ def _value(form, name):
         return None
 
 
-def _estimate(unit, form):
+def _estimate(unit, form, user):
     """The weighing dialog's line: the batch's estimated average on the day chosen, before the weighing (the walk's
-    projection, farm/feeding/projection.py), and how the weight entered compares with it. None for another
-    operation, or when the batch and day give none."""
+    projection, farm/feeding/projection.py), and how the weight entered compares with it; what is incomplete or partly
+    at the table's nearest temperature, its feeding days counted only for `user` with the feeding right (REVIEW-2 M2:
+    farm.feeding.read.counts_shown, the one rule of every estimate's sentence). None for another operation, or when the
+    batch and day give none."""
     if not form.refresh_on:
         return None
     day, batch_id = _value(form, 'date'), str(form['batch'].value() or '')
     if day is None or batch_id not in form.present or day > services.local_today(unit):
         return None
-    unit_day = feeding_read.project([unit.pk], [(unit.pk, day)]).days.get((unit.pk, day))
+    # from the batch's measured point on (REVIEW-1 of core-fixes-5, M1): its estimate is the same as every feeding's
+    unit_day = feeding_read.project([unit.pk], [(unit.pk, day)], measured_from=True).days.get((unit.pk, day))
     share = next((share for share in (unit_day.shares if unit_day else []) if str(share.batch_id) == batch_id), None)
     if share is None:
         return None
     average, count, kilos = (_value(form, name) for name in ('avg_weight_g', 'sample_count', 'sample_weight_kg'))
     entered = average if average is not None else kilos * 1000 / count if count and kilos else None
-    return {'day': day, 'estimated_g': share.start_g, 'since': share.measured_on, 'blind_days': share.blind_days,
+    [counted] = (feeding_read.counts_shown(user, share.counted_feedings) if share.blind_days or share.outside_days
+                 else [True])
+    return {'day': day, 'estimated_g': share.start_g, 'since': share.measured_on,
+            'blind_said': blind_said(share.blind_days, counted),
+            # 8-G1, as every page that shows it (REVIEW-1 of core-fixes-4, L3)
+            'outside_said': outside_said(share.outside_days, counted),
             'days': (day - share.measured_on).days if share.measured_on else None, 'entered_g': entered,
             'difference_g': entered - share.start_g if entered is not None else None,
             'difference_pct': 100 * (entered - share.start_g) / share.start_g if entered is not None else None}

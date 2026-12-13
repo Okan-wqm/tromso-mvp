@@ -28,7 +28,7 @@ from ..models import ProductionPlan, Tank
 from ..models.site import zone_of
 from ..stock import read as stock_read
 from ..templatetags.feeding import celsius, feed_kg
-from ..templatetags.stock import fish, grams, weight_decimals
+from ..templatetags.stock import fish, grams, percent, weight_decimals
 from . import forecast as forecasts, plan_charts
 
 DASH = '—'
@@ -268,10 +268,12 @@ def _uses_cell(part):
     if forecast.held is not None:
         sources.append(f'{celsius(forecast.temperature_c)}, {words.MEASURED_HELD}')
     note = forecast.stand_in_note or str(forecast.stale)
+    # the estimate the unit's plan starts from counted feed given outside the table (8-G1)
+    outside = [forecast.outside_said] if forecast.outside_said else []
     return L.cell(feed_kg(sum((use.kg for use in uses), 0)) if uses else DASH, sub=[part.covers(), *(
         _('%(feed)s: %(kilos)s, %(first)s–%(last)s') % {'feed': use.feed.name, 'kilos': feed_kg(use.kg),
                                                        'first': _day(use.first), 'last': _day(use.last)}
-        for use in uses), *sources], alert=L.chip('warning', note) if note else None)
+        for use in uses), *sources, *outside], alert=L.chip('warning', note) if note else None)
 
 
 def _at_stand_in(made):
@@ -294,6 +296,18 @@ def _covers(made, plan):
     short = [part for part in made if not (part.forecast.reached and part.points)
              and (plan is not None or not part.points or part.forecast.curve.why)]
     return '; '.join([str(said), *(f'{part.unit.code}: {part.covers()}' for part in short)])
+
+
+def survival_said(life):
+    """The batch's survival since it was stocked, in every unit (7-G2: stock.read.BatchLife), in words: since the takeover
+    for an opening balance; not shown, with why, when part of the batch is hidden from the person; '' when not read."""
+    if life is None:
+        return ''
+    if not life.seen:
+        return _('Batch survival: not shown, part of the batch is in confidential work.')
+    said = (_('Batch survival since the takeover on %(date)s: %(percent)s') if life.opening else
+            _('Batch survival since its stocking on %(date)s: %(percent)s'))
+    return said % {'date': _day(life.since), 'percent': percent(life.survival, 1)}
 
 
 def props(request, context):
@@ -323,6 +337,7 @@ def props(request, context):
         lines.append(ngettext('%(batch)s is in %(units)d unit with %(fish)s fish.',
                               '%(batch)s is in %(units)d units with %(fish)s fish.', len(made)) % {
             'batch': batch.code, 'units': len(made), 'fish': fish(count)})
+        lines.append(survival_said(made[0].share.batch_life))
         if plan is None:
             lines.append(str(words.NO_TARGET_THE_PLANS_RUN_THEIR_HORIZON))
         else:

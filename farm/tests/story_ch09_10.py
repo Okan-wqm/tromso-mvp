@@ -38,6 +38,7 @@ class WaterHealthStory(FeedingStory):
         # Wednesday 09.12, 07:00 UTC (08:00 in Oslo). Nothing fed yet today; TT-02 fasts the whole day for its transport
         # on 10.12 (chapter 8).
         self.travel(datetime(2026, 12, 9, 7, 0, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         middle = SamplingPoint.objects.get(unit=tank, kind='middle')
         water = reverse('farm:water')
 
@@ -144,12 +145,18 @@ class WaterHealthStory(FeedingStory):
         # 9.6 Rights: the operator's role (chapter 7: Production units and Feeding records) does not reach the water.
         t.assertEqual(f['operator_browser'].get(water).status_code, 403)
 
-        # 9.7 Friday 11.12, 07:00 UTC: nothing measured since. The temperature is fresh for 24 hours, so TT-01's 11.0 °C
-        # is two days old; however old, it still gives the ration (owner amendment A11), and the board says so. Nothing
-        # was fed at TT-01 since, so the estimate and the ration are those of 9.3.
-        self.travel(datetime(2026, 12, 11, 7, 0, tzinfo=UTC))
+        # 9.7 Friday 11.12, 07:01 UTC: nothing measured since. The temperature is fresh for 24 hours, so TT-01's 11.0 °C
+        # is two days and a minute old (REVIEW-2 NIT 1: past the limit whatever the clock does, never on it; the limit
+        # itself is pinned in test_stale_temperature); past the platform's 48 hours it no longer gives the ration while a
+        # temperature profile is in force for the fish (8-G10, core-fixes-5: owner amendment A11 narrowed), so TT-01's
+        # ration is its profile's again, 10.2 °C at its estimate of 9.3 (nothing was fed since), and the board says why;
+        # the Water column still shows the 11.0 °C measured, two days old.
+        self.travel(datetime(2026, 12, 11, 7, 1, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         _response, row, share = self.board(tank)
-        t.assertEqual((share.ration_kg, share.end.temperature_said), (D('0.3973395'), 'at 11.0 °C, measured'))
+        t.assertEqual((round(share.ration_kg, 7), share.end.temperature_said), (D('0.3763452'), (
+            'at 10.2 °C, temperature profile Test salmon water; the measured 11.0 °C of 09.12.2026 08:00 is older than '
+            '48 h')))
         t.assertFalse(row['temperature'].fresh)
         t.assertEqual(row['temperature'].warning, 'Based on the temperature from 09.12.2026 08:00 (2 days old)')
         # The oxygen is two days old too, past its 12 hours (and the worked-out %'s 24): every unit with fish is critical
@@ -169,14 +176,14 @@ class WaterHealthStory(FeedingStory):
         t, f = self.test, self.facts
         admin, deputy, tank, tt03, salmosan = f['admin'], f['deputy'], f['tank'], f['tt03'], f['salmosan']
         from core.models import AuditLog
-        from core.tests_e2e_story import DEPUTY, OWNER_PASSWORD, flashed, form_on
+        from core.tests_e2e_story import flashed, form_on
         from farm.models import Feed, FeedingRecord, HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Treatment
         from farm.templatetags.health import held_until
         from farm.tests.helpers import rows_data
         from farm.tests.test_feeds import feed_data
         from farm.tests.test_health import event_data, medicine_data
 
-        # Still Friday 11.12, 07:00 UTC (08:00 in Oslo), after chapter 9.
+        # Still Friday 11.12, 07:01 UTC (08:01 in Oslo), after chapter 9.
         # 10.1 A health event: lice seen on TT-01's fish. Dated tomorrow it is refused; today it is taken. Two people on
         # its form: the deputy adds a recommendation; the owner's save from the form opened before is refused, nothing
         # overwritten.
@@ -190,8 +197,6 @@ class WaterHealthStory(FeedingStory):
         t.assertEqual((list(observed.units.all()), observed.signs), ([tank], ['reduced_appetite']))
         edit = reverse('farm:healthevent_edit', args=[observed.pk])
         opened = form_on(admin.get(edit), 'findings')
-        # the deputy's session ended two weeks after its last save (7-G9): he signs in again first
-        self.sign_in(DEPUTY, OWNER_PASSWORD, browser=deputy)
         _saved(t, deputy.post(edit, {**form_on(deputy.get(edit), 'findings'), 'recommendations': 'Test: count them'}))
         observed.refresh_from_db()
         t.assertEqual((observed.recommendations, observed.version), ('Test: count them', 2))
@@ -201,11 +206,12 @@ class WaterHealthStory(FeedingStory):
         observed.refresh_from_db()
         t.assertEqual((observed.recommendations, observed.outcome), ('Test: count them', ''))
 
-        # 10.2 TT-01 is fed its next meal from the board at 08:00: 0.3973395 ÷ 4 = 0.099334875, 0.099 kg to the gram.
+        # 10.2 TT-01 is fed its next meal from the board at 08:00: its ration at the profile's 10.2 °C (9.7),
+        # 0.3763452 ÷ 4 = 0.0940863, 0.094 kg to the gram.
         _response, row, _share = self.board(tank)
         page = f['operator_browser'].get(row['record_url'])
         _saved(t, f['operator_browser'].post(row['record_url'], _sent(page, 'amount_kg')))
-        t.assertEqual(FeedingRecord.objects.filter(unit=tank, date=date(2026, 12, 11)).get().amount_kg, D('0.099'))
+        t.assertEqual(FeedingRecord.objects.filter(unit=tank, date=date(2026, 12, 11)).get().amount_kg, D('0.094'))
 
         # 10.3 A bath with the salmon's lice medicine (chapter 4: prescription only, 150 degree-days + 12.5 % = 169 for
         # salmon) in TT-01 today, answering the event. Refused first: as medicated feed ("given as bath"). Then the fast
@@ -246,6 +252,7 @@ class WaterHealthStory(FeedingStory):
         # medicated feed. Saturday 12.12: TT-03 is fed 0.050 kg of it with no in-feed treatment recorded: taken, with a
         # warning, and TT-03's fish are held with an end unknown.
         self.travel(datetime(2026, 12, 12, 7, 0, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
         _saved(t, admin.post(reverse('farm:medicine_create'), medicine_data(
             name='Test Florfenicol', kind='antibacterial', administration='in_feed', active_substance='florfenicol',
             lice_report_code='')))
@@ -328,6 +335,7 @@ class WaterHealthStory(FeedingStory):
         # stays): 12. The 157 left are projected at 10.5 °C from today: 14 days give 147, the 15th 157.5, reached on
         # 29.12, so the end slips a day: harvest from about 30.12.2026.
         self.travel(datetime(2026, 12, 15, 7, 0, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (7-G9)
 
         def bath_end():
             listed = admin.get(reverse('farm:treatments'))

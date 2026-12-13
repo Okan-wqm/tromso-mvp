@@ -66,6 +66,9 @@ class Forecast:
     stand_in: object = None
     # the temperature profiles in force without points its days read past (REVIEW-4 P4-6), in the order first met
     gaps: tuple = ()
+    # the estimate a plan from today starts from counted feed given outside the table at its nearest column (8-G1): the
+    # words every page that shows the plan says ('' when none was)
+    outside_said: str = ''
 
     @property
     def stale(self):
@@ -242,7 +245,7 @@ def forecasts(shares, targets, beyond_days=0, untargeted_days=None):
                              untargeted_days, today[unit.pk], estimate=estimate)
         else:
             planned = Forecast(estimate.end_g, Decimal(share.count), today[unit.pk])
-        found[(unit.pk, share.batch.pk)] = planned
+        found[(unit.pk, share.batch.pk)] = replace(planned, outside_said=estimate.estimate_outside_said)
     return found
 
 
@@ -313,8 +316,8 @@ def plan(unit, share, target_g, start_day=None, horizon_days=None, segments=Fals
     start = chosen.day if chosen is not None else today
     policy = projection.projector.policy
     if chosen is None:
-        forecast = _ahead(policy, unit, batch, today, estimate.end_g, share.count, target_g, horizon_days, today,
-                          estimate=estimate)
+        forecast = replace(_ahead(policy, unit, batch, today, estimate.end_g, share.count, target_g, horizon_days, today,
+                                  estimate=estimate), outside_said=estimate.estimate_outside_said)
     else:
         recorded, history_from = _as_recorded(policy, unit, batch, chosen.day, horizon_days)
         forecast = replace(_ahead(recorded, unit, batch, chosen.day, chosen.avg_weight_g, chosen.fish, target_g,

@@ -124,6 +124,7 @@ def feeding_records(request):
     page = Paginator(records, PAGE_SIZE).get_page(request.GET.get('page'))
     rows = list(page.object_list)
     split = read.split_of(rows)
+    outside = read.fed_outside(rows)                     # counted at the table's nearest column (8-G1)
     # the voided ones entered again, through the live records the person sees (a column, no join into them)
     replaced = set(FeedingRecord.objects.filter(replaces__in=[row.pk for row in rows if row.is_deleted])
                    .values_list('replaces', flat=True))
@@ -135,6 +136,7 @@ def feeding_records(request):
         rows=[{
             'record': record,
             'batches': sorted((batches[batch_id] for batch_id in split.get(record.pk, {})), key=lambda b: b.code),
+            'outside': record.pk in outside,
             'void_url': f'{reverse("farm:feeding_void", args=[record.pk])}?{urlencode({"next": here})}'
             if can_void and not record.is_deleted and record.date >= earliest(record.unit) else '',
             'again_url': _again_url(record, here, replaced) if can_record else '',
@@ -271,6 +273,11 @@ def meal_board(request):
     projection = None
     if stocked:
         projection = read.project([unit.pk for unit in stocked], [(unit.pk, today[unit.pk]) for unit in stocked])
+        # the size chip at the one estimate every threshold reads, computed as the system (REVIEW-1 of core-fixes-4, M4
+        # and L11): the board's own walk when the person reads every row the system does (no part of the board prints
+        # the estimate's sentence, so no person is named for its counts)
+        read.with_estimates({unit.pk: stock[unit.pk] for unit in stocked},
+                            {unit.pk: projection.days.get((unit.pk, today[unit.pk])) for unit in stocked})
     can_record, can_sample, here = (request.user.has_perm(RECORD), request.user.has_perm('farm.add_watermeasurement'),
                                     request.get_full_path())
     rows = []
@@ -281,14 +288,12 @@ def meal_board(request):
         # the Water column: a temperature measured (a profile's or a stand-in is said beside the ration, not as water)
         temperature = next((line['share'].end.measured_temperature for line in lines
                             if line['share'].end.measured_temperature), None)
-        # The chip compares the weights the lines show: the estimate where feed was credited since the measured point.
-        factors = {line['share'].batch_id: line['share'].end_g / line['share'].measured_g for line in lines
-                   if line['share'].fed_since_kg > 0 and line['share'].measured_g}
         rows.append({
             'unit': unit, 'stock': stock[unit.pk], 'day': unit_day, 'lines': lines, 'temperature': temperature,
             # a ration read at a stand-in temperature: said under the unit's name, seen on a phone too (REVIEW-5 P5-4)
             'stand_in': any(line['share'].end.stand_in_note and not line['why'] for line in lines),
-            'mixes': stock[unit.pk].size_mixes_at(factors),
+            # the estimate where feed was credited since the measured point, the threshold's (REVIEW-06-08 M5)
+            'mixes': stock[unit.pk].size_mixes,
             'placements': chips.get(unit.pk, ()),
             'record_url': f'{reverse("farm:feeding_record", args=[unit.pk])}?'
                           f'{urlencode({"meal": "next", "next": here})}' if can_record else '',

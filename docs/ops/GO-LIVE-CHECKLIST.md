@@ -62,6 +62,17 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 - [ ] Roles made; every user invited with their own account; no shared account.
 - [ ] Access: the Cloudflare Access policy (staff, guests) or the VPN peers set, each person tested.
 - [ ] Sign-in rate limit seen working (429 after repeated tries).
+- [ ] The session times confirmed with the owner and set in `farm.env` (README, Security in the pages,
+      How long a session lasts): `SESSION_IDLE_MINUTES` (default 480: a session ends 8 hours after its last use, a
+      shift) and `SESSION_MAX_DAYS` (default 14: and in any case 14 days after its sign-in; a monitoring wall stays up
+      until then and is signed in again). A server refuses to start on an idle time under 5 minutes or longer than the
+      maximum, or a maximum past 90 days (`core.E010`). Seen working: a page left open over its idle time goes to the
+      sign-in page.
+- [ ] Every monitoring wall signed in with an account of its own that may only read (a wall's polls keep the wall up,
+      never the person: leaving the wall after 8 hours without use asks for the sign-in, REVIEW-1 M2), and a person named
+      who signs the walls in again every `SESSION_MAX_DAYS`.
+- [ ] Told to everyone before the release: each person signs in once after it (a session from before the session
+      rules is ended, REVIEW-1 L7).
 
 ## Sensors
 
@@ -130,6 +141,11 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
       worker and with no dead man (its `farm.env` has `COMPOSE_FILE=compose.yml:restore-test.yml`); date and
       result recorded.
 - [ ] Retention as decided (`BACKUP_KEEP_*`); the repository's storage alarms (quota) set at the provider.
+
+## The farm's rules
+
+- [ ] Each handling rule's minimum and maximum fast confirmed with the farm's vet (Setup › Reference data › Handling
+      rules). The starting rules' maxima are their minimum and 24 h (migration farm 0064) until the vet says otherwise.
 
 ## Records and people on call
 

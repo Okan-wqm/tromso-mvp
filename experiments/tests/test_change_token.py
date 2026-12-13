@@ -18,6 +18,7 @@ from core import audit, sealing
 from core.codes import next_code
 from core.models import AuditLog
 from core.testing import database_now
+from farm.feeding import read as feeding_read
 from farm.models import Batch, StockMovement, Tank
 from farm.tests.helpers import point_of, stock_fish
 from farm.tests.test_stock import make_unit
@@ -91,8 +92,13 @@ class CostTests(TokenCase):
         # Against the token as it was before confidentiality (it reads nothing of the person): at most one query more,
         # what the person reads (one statement). The fill's seal reads the same statement (core.sealing._reach), so
         # there the token costs nothing of its own when the page reads a sealed record; the unchanged poll reads it
-        # for the token alone.
-        with mock.patch.object(sealing, 'reach', return_value=sealing.SEES_ALL):
+        # for the token alone. The stock's estimate is set aside here: for a person from whom work is hidden it is a
+        # walk of its own, computed as the system (H1 of REVIEW-1 of core-fixes-5), the same whatever the experiments
+        # (above), the stock's figure and not the token's.
+        own_walk = mock.patch.object(feeding_read, 'with_estimates', side_effect=lambda stock, *args, **kwargs: stock)
+        with own_walk:
+            after = {name: [len(each) for each in self.poll(user)] for name, user in people.items()}
+        with own_walk, mock.patch.object(sealing, 'reach', return_value=sealing.SEES_ALL):
             plain = {name: [len(each) for each in self.poll(user)] for name, user in people.items()}
         for name, (fill, unchanged) in plain.items():
             with self.subTest(person=name):

@@ -184,6 +184,32 @@ class ShardTests(SimpleTestCase):
         shards, _load = test_shards.plan([*self.times, 'farm.tests.test_brand_new'], self.times, 8)
         self.assertEqual(sum(shard.count('farm.tests.test_brand_new') for shard in shards), 1)
 
+    def test_a_run_with_labels_takes_the_shards_its_modules_need(self):
+        """REVIEW-1 L8: a run with labels was one shard under the 45-minute limit, and the label `farm` (half the suite)
+        was cancelled at it twice (CI runs 48847520312, 48847642443). Its modules are now planned as the whole suite's
+        are, in as few shards as keep the longest within LABELS_SECONDS by the timing file, never more than SHARDS nor
+        than its modules."""
+        cost = test_shards.Cost
+        costs = {'farm.tests.test_a': cost(2400.0, 0.0, 600.0, 0.0), 'farm.tests.test_b': cost(2400.0, 0.0, 600.0, 0.0),
+                 'farm.tests.test_c': cost(40.0, 0.0, 40.0, 0.0), 'core.tests_x': cost(100.0, 0.0, 100.0, 0.0),
+                 'alarms.tests.test_slow': cost(10.0, 950.0, 10.0, 950.0)}
+        named = test_shards.named
+        self.assertEqual(named(['farm'], costs), {'farm.tests.test_a', 'farm.tests.test_b', 'farm.tests.test_c'})
+        self.assertEqual(named(['farm.tests.test_a.Case.test_one', 'core.tests_x', 'farm.tests'], costs),
+                         {'farm.tests.test_a', 'farm.tests.test_b', 'farm.tests.test_c', 'core.tests_x'})
+        self.assertEqual(named(['fa', 'farm.tests.test_brand_new'], costs), {'fa', 'farm.tests.test_brand_new'})
+        shards = test_shards.labelled_shards
+        self.assertEqual(shards(['core.tests_x'], costs, 7), 1)
+        self.assertEqual(shards(['farm'], costs, 7), 2)                          # 1,210 s in one, 610 s in two
+        self.assertEqual(shards(['farm'], costs, 1), 1)
+        # one module longer than LABELS_SECONDS is never split: a shard of its own is as short as the run can be
+        self.assertEqual(shards(['alarms.tests.test_slow'], costs, 7), 1)
+        self.assertEqual(shards(['farm', 'core', 'alarms'], costs, 7), 3)       # the slow one alone, 952.5 s
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(test_shards.main(['shards', '7', 'config.tests']), 0)
+        self.assertEqual(out.getvalue().splitlines(), ['1'])
+
     def test_the_plan_depends_on_the_modules_not_their_order(self):
         modules = list(self.times)
         first = test_shards.plan(modules, self.times, 8)

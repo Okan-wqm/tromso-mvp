@@ -108,7 +108,7 @@ class EscapeTests(StockTestCase):
         EscapeRecord.all_objects.create(operation=mortality, cause='x')
         found = integrity.problems()
         self.assertIn(f'Count adjustment {bare.pk} of {bare.date} has no escape record (a count adjustment on its own '
-                      'is an escape).', found)
+                      'is an escape, or a count correction).', found)
         self.assertIn(f'Mortality {mortality.pk} has an escape record.', found)
 
     @withdrawal_gate.opened('test fixture: withdrawal inputs written straight in the database')

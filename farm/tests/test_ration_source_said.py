@@ -27,7 +27,8 @@ READS_ITS_FIGURE = re.compile(r'(basis|end)\.temperature\.value_c')
 COMPUTE = {'farm/feeding/ration.py', 'farm/feeding/projection.py', 'farm/harvest/forecast.py'}
 # not pages: the layout guard's fixed lines carry the attributes the template reads (core/layout_pages.py); the feeding
 # views put the next meal's kilos in the record dialog's amount, and the board's template says its source
-NOT_A_PAGE = {'core/layout_pages.py', 'farm/feeding/views.py'}
+# farm/templatetags/feeding.py: the meal board's pips ask whether there is a next meal (8-G4), never show it
+NOT_A_PAGE = {'core/layout_pages.py', 'farm/feeding/views.py', 'farm/templatetags/feeding.py'}
 
 
 def sources():
@@ -79,6 +80,11 @@ class WordsTests(SimpleTestCase):
             self.assertIn(part, said)
         self.assertIn('the species’ optimum or the default temperature for rations',
                       str(words.A_PROTOCOL_GIVES_PER_WEIGHT_BAND))
+
+    def test_the_help_says_feed_outside_the_table_counts_at_the_nearest_column(self):
+        # 8-G1 (the owner, 2026-12-06): the board's "How rations are worked out" and the table's own help say the rule
+        for said in (words.THE_RATION_IS_THE_ESTIMATED_BIOMASS_TIMES, words.ONE_ROW_PER_WEIGHT_BAND_FROM):
+            self.assertIn('up to the ration of the table’s nearest column', str(said))
 
     def test_a_stand_in_says_itself_as_a_warning_and_a_profile_without_points_is_named(self):
         stand_in = basis(ration.StandIn(Decimal(10), ration.DEFAULT_SETTING))

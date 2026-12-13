@@ -161,6 +161,27 @@ def mail_is_configured(app_configs, **kwargs):
     return found
 
 
+# The session times a server may be given (REVIEW-1 L7): an idle time of at least this many minutes and a maximum of
+# no more than this many days.
+SESSION_IDLE_LEAST, SESSION_MAX_MOST = 5, 90
+
+
+@register(Tags.security)
+def session_times(app_configs, **kwargs):
+    """How long a session lasts (7-G9: SESSION_IDLE_MINUTES, SESSION_MAX_DAYS, from the environment): an idle time of 0
+    ended every session at once, one below the renewal before its renewal, a maximum of 0 on the first request; an idle
+    time longer than the maximum, or a maximum past 90 days, keeps a shared screen signed in as its last person (0-G8).
+    An error, so `runserver`, `migrate` and `check` stop on it (README, How long a session lasts)."""
+    idle, most = settings.SESSION_IDLE_MINUTES, settings.SESSION_MAX_DAYS
+    if SESSION_IDLE_LEAST <= idle <= most * 24 * 60 and most <= SESSION_MAX_MOST:
+        return []
+    return [Error(
+        f'The session times cannot be used: SESSION_IDLE_MINUTES is {idle} and SESSION_MAX_DAYS {most}.',
+        hint=f'Give SESSION_IDLE_MINUTES at least {SESSION_IDLE_LEAST} minutes and no more than the maximum, and '
+             f'SESSION_MAX_DAYS no more than {SESSION_MAX_MOST} days (deploy/farm.env.example; README, How long a '
+             'session lasts).', id='core.E010')]
+
+
 @register(Tags.security, deploy=True)
 def production_settings(app_configs, **kwargs):
     """What Django's own deploy checks do not hold a production server (DEBUG off) to (config/settings.py, the

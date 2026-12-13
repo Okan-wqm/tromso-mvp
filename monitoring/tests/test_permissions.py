@@ -1,6 +1,7 @@
 """Who sees what on a card: one right for each section, a section the person may not read is not read at all (no
 query on its tables, no value in its place), and the state says what it was worked out from."""
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest import mock
 
 from django.db import connection
@@ -37,13 +38,20 @@ class SectionsTests(MonitoringCase):
 
 
 class HiddenSectionsTests(MonitoringCase):
-    """A person without a right gets no read of the section and no value of it."""
+    """A person without a right gets no read of the section and no value of it. The one exception is the stock's own
+    figure: density and capacity at the estimate are computed as the system for everyone who may see the stock (H1 of
+    REVIEW-1 of core-fixes-5, farm.feeding.read.estimated, which reads the feedings and the temperatures), and nothing of
+    the feed behind them is shown (farm/tests/test_estimate_for_everyone.py); its walk is set aside here."""
 
     def run_cards(self, user, mode):
         units = read.units_for(read.Params())
+        nothing = SimpleNamespace(days={})
         with mock.patch.object(read.check, 'in_force_now', return_value={}), \
+                mock.patch.object(feeding_read, 'estimated', return_value=nothing) as estimated, \
                 CaptureQueriesContext(connection) as log:         # (the withdrawal registry reads its own tables)
             found = read.cards(units, user, chosen({unit.pk: mode for unit in units}))
+        if user.has_perm('farm.view_stockoperation') and not user.has_perm('farm.view_feedingrecord'):
+            estimated.assert_called_once()                # the stock's figure, for a person without the feeding too
         return found, ' '.join(query['sql'] for query in log)
 
     def test_per_missing_right_no_statement_on_its_tables_and_no_value(self):

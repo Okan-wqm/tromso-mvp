@@ -84,6 +84,14 @@ def temperature_note(stay):
     return str(planned.stand_in_note or planned.stale) if planned is not None else ''
 
 
+def outside_note(stay):
+    """The plan's estimate counted feed given in water outside the feeding table, at the table's nearest column, in words
+    ('' when it did not): said wherever that estimate is read (8-G1; REVIEW-1 of core-fixes-4, L3), as Production plans
+    and the batch plan say it (Forecast.outside_said)."""
+    planned = stay.planned
+    return planned.outside_said if planned is not None else ''
+
+
 def temperature_sources(stay):
     """What the plan's temperatures were read from, as the batch plan says them: its profiles, a measured one held."""
     planned = stay.planned
@@ -206,6 +214,15 @@ def notices(request, plan, site_id=None):
             '%(count)d batches in units are planned at a temperature not measured now:', len(standing))
             % {'count': len(standing)},
             items=[f'{stay.unit.code} · {stay.batch.code}: {temperature_note(stay)}' for stay in standing]))
+    # an estimate that counted feed given outside the feeding table at its nearest column is said wherever it is read
+    # (8-G1; REVIEW-1 of core-fixes-4, L3), as Production plans say it: of the person's own reading, as above
+    outside = [stay for stay in stays if outside_note(stay)]
+    if outside:
+        said.append(L.notice('outside-table', 'warning', ngettext(
+            '%(count)d batch in a unit is planned from an estimate that counted feed given outside the feeding table:',
+            '%(count)d batches in units are planned from an estimate that counted feed given outside the feeding '
+            'table:', len(outside)) % {'count': len(outside)},
+            items=[f'{stay.unit.code} · {stay.batch.code}: {outside_note(stay)}' for stay in outside]))
     margin = [stay for stay in stays if stay.margin_why]
     if margin:
         said.append(L.notice('margin', 'info', ngettext(

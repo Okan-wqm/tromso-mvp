@@ -16,6 +16,7 @@ table or column an earlier one makes), so running the step alone on today's sche
 holds it instead: a test that every `corrects` name is a CHECK its own migration adds after a step that can change
 rows (sensors/tests/test_contract.py), and each such migration's own test that the step corrects every row the CHECK
 refuses (0020: every late limit the old CHECK allowed)."""
+from django.core.exceptions import FieldError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DEFAULT_DB_ALIAS, DatabaseError, connections, models, transaction
 from django.db.migrations.executor import MigrationExecutor
@@ -32,6 +33,24 @@ def added_checks(operations):
             yield operation
 
 
+def checks_in_order(migration, state):
+    """[(AddConstraint, the project state just before it)] of every CHECK `migration` adds, in its order, from `state`
+    (the project as it stands before the migration): each CHECK read on the model as the migration's own earlier steps
+    leave it, so a column the same migration adds before its CHECK is the model's then (farm 0065's purpose and its
+    check, found by the populated upgrade rehearsal: read on the model before the migration the condition named a field
+    it did not have, and the release's pre-flight stopped with a FieldError, migrating nothing)."""
+    found, state = [], state.clone()
+
+    def checks(operations):
+        return [operation for operation in operations
+                if isinstance(operation, AddConstraint) and isinstance(operation.constraint, models.CheckConstraint)]
+    for operation in migration.operations:
+        inner = operation.database_operations if isinstance(operation, SeparateDatabaseAndState) else [operation]
+        found.extend((check, state.clone()) for check in checks(inner))
+        operation.state_forwards(migration.app_label, state)
+    return found
+
+
 def corrected(migration, name):
     """Whether the migration puts the rows that break the CHECK `name` right itself, before it adds it (`corrects`)."""
     return name in getattr(migration, 'corrects', ())
@@ -41,7 +60,9 @@ def pending_checks(connection, plan=None):
     """[(migration, constraint name, rows breaking it)] for every CheckConstraint an unapplied migration adds (or the
     migrations of `plan`, [(migration, backwards)]), each tried on the model as it stands just before that migration.
     The count is None when the rows cannot be tried yet: the table, or a column the condition reads, is made by a
-    migration before it in the same release (a new table holds no rows; a new column is tried by the migration)."""
+    migration before it in the same release or by the migration itself before its CHECK (a new table holds no rows; a
+    new column is tried by the migration). Each CHECK is read on the model as the migration's earlier steps leave it
+    (`checks_in_order`)."""
     executor = MigrationExecutor(connection)
     if plan is None:
         plan = executor.migration_plan(executor.loader.graph.leaf_nodes())
@@ -50,14 +71,18 @@ def pending_checks(connection, plan=None):
     if 'django_migrations' not in tables:
         return found                                    # a new database: every table is made by this release, empty
     for migration, backwards in plan:
-        added = list(added_checks(migration.operations))
-        if backwards or not added:
+        if backwards or not list(added_checks(migration.operations)):
             continue
-        state = executor.loader.project_state((migration.app_label, migration.name), at_end=False)
-        for operation in added:
+        before = executor.loader.project_state((migration.app_label, migration.name), at_end=False)
+        for operation, state in checks_in_order(migration, before):
             model = state.apps.get_model(migration.app_label, operation.model_name)
-            with connection.schema_editor(collect_sql=True, atomic=False) as editor:
-                check = operation.constraint._get_check_sql(model, editor)
+            try:
+                with connection.schema_editor(collect_sql=True, atomic=False) as editor:
+                    check = operation.constraint._get_check_sql(model, editor)
+            except FieldError:
+                # a field no state of this release names yet: the migration that makes it tries the rows
+                found.append((migration, operation.constraint.name, None))
+                continue
             if model._meta.db_table not in tables:
                 found.append((migration, operation.constraint.name, None))
                 continue

@@ -273,17 +273,14 @@ def again_treatment(stored, draw=None):
     once it is voided, the newest live treatment of the same medicine from the store whose course covers the taking's
     day and that _taken_again_for takes (the one recorded in its place); None while there is none, or for an operation
     that is no taking."""
-    from farm.models import Treatment
-    from farm.models.health import MedicineSource
+    from farm.health import read as health_read
     if draw is None:
         draw = TreatmentDraw.objects.filter(operation=stored).select_related('treatment').first()
     if draw is None:
         return None
     if not draw.treatment.is_deleted:
         return draw.treatment
-    candidates = Treatment.objects.filter(medicine=draw.treatment.medicine_id, medicine_source=MedicineSource.STORE,
-                                          start_date__lte=stored.date, end_date__gte=stored.date)
-    for treatment in candidates.order_by('-created_at'):
+    for treatment in health_read.store_treatments_covering(draw.treatment.medicine_id, stored.date):
         try:
             _taken_again_for(stored, treatment)
         except ValidationError:

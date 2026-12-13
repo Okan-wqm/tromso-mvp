@@ -61,6 +61,8 @@ NOT_A_WRITER = {
     'farm.feeding.assignments.end': "an experiment's release step, inside its checked call",
     'inventory.services.item_for': "a feed's store item made the first time it is needed, inside a checked receipt, "
                                    'count or reorder-level save',
+    'inventory.services.may_take': 'a question (may this person take from the store for a treatment), no write',
+    'inventory.services.may_void': 'a question (may this person void an operation of the store, a taking), no write',
     'core.language.account_language': "a question (the person's own language), no write",
     'core.language.save_account_language': "a person's own language on their own profile: everyone may set theirs",
     'farm.water.rederive.apply': "the operator's one-off repair (manage.py rederive_ph), logged as the person named or "

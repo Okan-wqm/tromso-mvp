@@ -308,6 +308,14 @@ def treatment_units(pks):
     return dict(found)
 
 
+def store_treatments_covering(medicine_id, day):
+    """The live treatments of `medicine_id` whose medicine comes from the store and whose course covers `day`, as the
+    person looking may see them, the newest first: what a voided taking whose treatment was voided may be entered again
+    for (the one recorded in its place; the store's Enter again, SPEC 4.4, M2)."""
+    return list(Treatment.objects.filter(medicine=medicine_id, medicine_source=MedicineSource.STORE,
+                                         start_date__lte=day, end_date__gte=day).order_by('-created_at'))
+
+
 def waiting_for_store(today):
     """The live store treatments that have taken nothing from the store yet and whose course has begun by `today`
     (the store's Overview: they wait for their medicine; SPEC 4.3, 8.3), as the person looking may see them, oldest

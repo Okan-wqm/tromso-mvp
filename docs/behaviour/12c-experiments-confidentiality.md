@@ -255,12 +255,15 @@ feeding, chapter 10's 0.050 kg of Test Medicated 3 mm on 12.12 at 08:00, covered
   on them and the menu's Research and Experiments (Forskning, Forsøk; Araştırma, Deneyler); Production units, the feeding
   records, the tasks and the feed plan's line for the lead and the outsider, TT-03 (and the task to weigh its fish) on the
   lead's and not on hers, and no word of the trial on hers (the looks test of farm/tests/test_e2e_ch12c.py).
-- **The seal's check seen red**: with a person's Reach hiding no work (experiments/sealing.py:152 broken on the red-proof
-  ref; run 49115281332) both tests of the chapter fail on their first look at the cell, the overseer's Production units
-  (story_ch12c.py:317: "'E-2026-001' unexpectedly found"), after chapters 0-12b and the trial's start walked green. A
-  first red proof broke the seal's subquery only (run 49113837520): it is read for a viewer with no id, never for a signed-in
-  person (core/sealing.py:313-321), so the walk stayed green and only the feed plan's own tests caught it; the walk covers
-  signed-in people, not the anonymous viewer the alarm router reads as.
+- **The seal's check seen red**: with a farm fact of a cell hidden from nobody (core/sealing.py:291 and 1072, `fact and
+  found.oversee` made `fact`, on the red-proof ref; run 49118014170) both tests of the chapter fail on their first check of
+  the cell, the outsider's Production units beside the lead's ("'TT-03' unexpectedly found … Production units, the
+  outsider", `sealed_from`, story_ch12c.py:329 at that ref's head), after chapters 0-12b and the trial's start walked
+  green. Two earlier red proofs were mis-aimed and are kept as evidence of it: 49113837520 broke the seal's subquery,
+  which is read only for a viewer with no id (core/sealing.py:313-321), so the walk, which signs people in, stayed green;
+  49115281332 made a person's Reach hide nothing and failed on the overseer's page (story_ch12c.py:317 there), and showed
+  that the outsider's own check, then a search for the trial's words, could not fail for a reader without Experiments:
+  Read or Oversee: every outsider check now stands beside the team's same page.
 
 **What 12c leaves**: E-2026-001 running, sealed, TT-03 in it to 09.01 and TT-02 released after 15.12; TP-01 with 50 fish
 held to 20.12; the night watch with Oversee (the lead without it again); the oxygen round paused; the weighing task at TT-03

@@ -51,14 +51,16 @@ def provider(*blocks):
 
 
 class HarvestTestCase(FeedingTestCase):
-    """10,000 salmon of 50 g in T-01 (500 kg), stocked 20 days ago; the starting rules of migration 0017."""
+    """10,000 salmon of 50 g in T-01 (500 kg), stocked 20 days ago; the starting rules of migration 0017. A health provider
+    that holds nothing (`provider()`): with none registered a harvest for food is refused, the withdrawal not checked
+    (core-fixes-6a-2 B5); the tests of that case say `no_provider()` themselves."""
 
     def setUp(self):
         super().setUp()
         self.user.groups.add(role('Harvest keeper', *HARVEST_KEEPER))
         self.facility = make_facility()
         self.boat = Supplier.objects.create(name='Brønnbåt AS', code='BB', supplies=['transport'])
-        patcher = no_provider()
+        patcher = provider()
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -164,8 +166,9 @@ class FastingTests(HarvestTestCase):
 
 class WithdrawalTests(HarvestTestCase):
     def test_with_no_provider_it_is_not_checked_and_said(self):
-        result = self.assess()
-        self.assertIsNone(withdrawal.blocks(self.t1, self.today))
+        with no_provider():
+            result = self.assess()
+            self.assertIsNone(withdrawal.blocks(self.t1, self.today))
         self.assertIn('Medicine withdrawal not checked: the health records are not in yet.', result.notes)
         self.assertEqual(result.warnings, [])
 
@@ -370,7 +373,7 @@ class HarvestRecordTests(HarvestTestCase):
         form = self.client.get(url)
         self.assertContains(form, 'Round weight (kg)')
         self.assertEqual(list(form.context['form'].fields['facility'].queryset), [self.facility])
-        self.assertContains(form, 'Medicine withdrawal not checked: the health records are not in yet.')
+        self.assertContains(form, 'No medicine withdrawal in force.')
         data = {'token': str(uuid.uuid4()), 'batch': str(self.batch.pk), 'date': self.today.isoformat(),
                 'count': '10000', 'measured_weight_kg': '520', 'facility': str(self.facility.pk),
                 'transport': str(self.boat.pk), 'vessel': 'MS Ronja', 'notes': ''}

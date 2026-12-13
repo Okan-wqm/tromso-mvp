@@ -3,8 +3,10 @@ the system's in what is computed and filed (core-fixes-5's fix round and the bf4
 follows counts_shown; the filed basis stays the system's figure as filed"). M-01 on the sea site, as ColdWaterTests:
 1,000 salmon of 500 g stocked on 1 September, the water measured at 2 °C on 20 October against a table from 4 °C, 10 kg
 fed a day from 21 to 25 October: five feeding days outside the table. A person with the reports' right but not the
-feeding right reads the draft's warning without the number; a person with both reads 5. The content computed, and the
-print page the values are typed from into the authority's form, are the system's for both."""
+feeding right reads the draft's warning without the number; a person with both reads 5. The content computed is the
+system's for both. A DRAFT's print page and exports follow the person too (core-fixes-6a-2 B7, REVIEW-1 of core-fixes-6a
+L6: they gave the reader without the feeding right the system's 5): the count is said as "Yes" to them, and the content
+hash a draft's page and file carry is of what they show; only a FILED report keeps the system's basis, for everyone."""
 from datetime import datetime, timezone as utc
 from decimal import Decimal
 
@@ -16,9 +18,9 @@ from farm.models import Batch, Feed, FeedingProtocol, ProtocolAssignment, Protoc
 from farm.tests.helpers import may_record, point_of, role
 from farm.water import services as water_services
 
-from .. import compute
+from .. import compute, services
 from ..models import Report
-from .helpers import OCTOBER, REPORTER, ReportTestCase, day
+from .helpers import OCTOBER, REPORTER, ReportTestCase, day, previewed
 
 D = Decimal
 COUNTED = ('A batch’s projected biomass counts 5 feeding days in water outside the feeding table at the table’s nearest '
@@ -64,10 +66,32 @@ class OutsideOnScreenTests(ReportTestCase):
         self.assertContains(with_right, COUNTED)
         self.assertNotContains(with_right, NOT_COUNTED)
 
-    def test_what_is_computed_and_typed_from_stays_the_systems(self):
-        self.client.force_login(self.reader)
-        printed = self.client.get(reverse('reports:report_print', args=[self.report_.pk]))
-        self.assertRegex(printed.content.decode(), r'Feeding days outside the feeding table</th><td>5</td>')
+    def printed(self, user):
+        self.client.force_login(user)
+        return self.client.get(reverse('reports:report_print', args=[self.report_.pk])).content.decode()
+
+    def exported(self, user):
+        self.client.force_login(user)
+        return self.client.get(reverse('reports:report_export', args=[self.report_.pk, 'csv']))
+
+    def test_a_drafts_print_page_and_export_follow_the_feeding_right(self):
+        self.assertNotRegex(self.printed(self.reader), r'Feeding days outside the feeding table</th><td>5</td>')
+        self.assertRegex(self.printed(self.reader), r'Feeding days outside the feeding table</th><td>Yes</td>')
+        self.assertRegex(self.printed(self.feeder), r'Feeding days outside the feeding table</th><td>5</td>')
+        reader, feeder = self.exported(self.reader), self.exported(self.feeder)
+        self.assertIn('.basis.outside_days,True', reader.content.decode())
+        self.assertIn('.basis.outside_days,5', feeder.content.decode())
+        # each file's hash is of what it holds: a reader cannot recover the count from the hash of the system's content
+        self.assertNotEqual(reader['X-Content-SHA256'], feeder['X-Content-SHA256'])
+
+    def test_a_filed_report_keeps_the_systems_basis_for_everyone(self):
+        services.submit(self.user, self.report_, submitted_at=datetime(2026, 11, 2, 9, tzinfo=utc.utc),
+                        channel='altinn', reference='BIO-1', version=self.report_.version,
+                        content_sha256=previewed(self.report_))
+        self.assertRegex(self.printed(self.reader), r'Feeding days outside the feeding table</th><td>5</td>')
+        self.assertEqual(self.exported(self.reader)['X-Content-SHA256'], self.exported(self.feeder)['X-Content-SHA256'])
+
+    def test_what_is_computed_stays_the_systems(self):
         result = compute.compute(self.report_)
         row, = result.content['units'].values()
         item, = row['stock']

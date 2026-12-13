@@ -4,15 +4,17 @@ destroyed or sent to ensilage goes ahead, asked, ticked, stored and logged as cr
 withdrawal was before. T-01 holds 2,000 fish of 125 g (HealthTestCase); a bath five days ago with a medicine of a 7-day
 withdrawal holds them until 3 days ahead."""
 import uuid
+from datetime import timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from core.models import AuditLog
 
-from ..handling import check
-from ..models import HarvestRecord, StockOperation
+from ..handling import check, withdrawal as registry
+from ..models import HandlingAcknowledgement, HarvestRecord, StockOperation
 from ..stock import services as stock_services
 from ..stock.dates import shown_date
 from .helpers import logged, make_facility, may_record
@@ -91,3 +93,74 @@ class FoodHarvestRefusedTests(HealthTestCase):
         may_record(self.user, 'view_harvestrecord')
         listed = self.client.get(reverse('farm:harvests'), {'ui': 'classic'})
         self.assertContains(listed, 'Ensilage, not for food')
+
+
+class NoProviderTests(HealthTestCase):
+    """core-fixes-6a-2 B5 (REVIEW-1 of core-fixes-6a, L7): with no withdrawal provider registered (the health records not
+    in), the harvest dialog said "Medicine withdrawal not checked" and a harvest for food went ahead: it failed open on
+    the configuration. Now food is refused when the withdrawal was not checked; a harvest not for food goes ahead."""
+
+    def test_food_is_refused_when_the_withdrawal_was_not_checked(self):
+        facility = make_facility()
+        with mock.patch.object(registry, '_providers', []):
+            assessment = check.assess('harvest', self.t1, self.today, self.batch, operation='harvest')
+            self.assertIn('Medicine withdrawal not checked: the health records are not in yet.', assessment.notes)
+            with self.assertRaises(ValidationError) as caught:
+                stock_services.record_harvest(self.user, unit=self.t1, batch=self.batch, day=self.today, count=10,
+                                              measured_weight_kg=Decimal(12), facility=facility,
+                                              handling_ack=assessment.fingerprint)
+            [said] = caught.exception.message_dict['purpose']
+            self.assertIn('the medicine withdrawal was not checked', said)
+            self.assertFalse(StockOperation.objects.filter(kind='harvest').exists())
+            operation = stock_services.record_harvest(self.user, unit=self.t1, batch=self.batch, day=self.today,
+                                                      count=10, measured_weight_kg=Decimal(12), facility=facility,
+                                                      handling_ack=assessment.fingerprint, purpose='destruction')
+        self.assertEqual(HarvestRecord.objects.get(operation=operation).purpose, 'destruction')
+
+
+class BackdatedFoodHarvestTests(HealthTestCase):
+    """core-fixes-6a-2 B6 (REVIEW-1 of core-fixes-6a, L7): T-02's fish are bathed today with a medicine of a 7-day
+    withdrawal, so a harvest of them for food today is refused. Entered again dated yesterday, before the course, no
+    block held them that day, so it was saved with no question and a normal log line. Now a harvest dated before today
+    of fish held today is asked ("Held today …"), and going on is stored and logged as critical; a harvest of fish not
+    held today is not asked."""
+
+    def setUp(self):
+        super().setUp()
+        self.facility = make_facility()
+        self.fish = self.stock(unit=self.t2)
+        self.treat(self.medicine(days=7), 0, 0, units=[self.t2])
+        self.yesterday = self.today - timedelta(days=1)
+
+    def harvest(self, day, **fields):
+        return stock_services.record_harvest(self.user, unit=self.t2, batch=self.fish, day=day, count=10,
+                                             measured_weight_kg=Decimal(12), facility=self.facility, **fields)
+
+    def test_refused_for_food_today_and_asked_dated_before_it(self):
+        seen = check.assess('harvest', self.t2, self.today, self.fish, operation='harvest').fingerprint
+        with self.assertRaises(ValidationError) as caught:
+            self.harvest(self.today, handling_ack=seen)
+        self.assertIn('purpose', caught.exception.message_dict)
+        with self.assertRaises(ValidationError) as caught:
+            self.harvest(self.yesterday)                                   # no tick: asked
+        self.assertIn('handling_ack', caught.exception.message_dict)
+        assessment = check.assess('harvest', self.t2, self.yesterday, self.fish, operation='harvest')
+        said = ' '.join(assessment.messages())
+        self.assertIn(f'Held today by a medicine withdrawal of {self.fish.code}', said)
+        operation = self.harvest(self.yesterday, handling_ack=assessment.fingerprint)
+        self.assertEqual(HarvestRecord.objects.get(operation=operation).purpose, 'food')       # asked, not refused
+        log = AuditLog.objects.get(entity_id=str(operation.pk), action=AuditLog.Action.CREATE)
+        self.assertEqual(log.severity, AuditLog.Severity.CRITICAL)
+        self.assertIn('Held today by a medicine withdrawal', logged(log, 'Handling warnings acknowledged'))
+        self.assertTrue(HandlingAcknowledgement.objects.filter(operation=operation, warning='withdrawal').exists())
+
+    def test_fish_not_held_today_are_not_asked(self):
+        from .test_stock import make_unit
+        unit = make_unit('T-03', self.hall)
+        free = self.stock(unit=unit)
+        operation = stock_services.record_harvest(self.user, unit=unit, batch=free, day=self.yesterday, count=10,
+                                                  measured_weight_kg=Decimal(12), facility=self.facility,
+                                                  handling_ack=check.assess('harvest', unit, self.yesterday,
+                                                                            free).fingerprint)
+        log = AuditLog.objects.get(entity_id=str(operation.pk), action=AuditLog.Action.CREATE)
+        self.assertNotIn('Held today', str(log.changes))

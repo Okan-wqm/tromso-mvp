@@ -15,7 +15,7 @@ Where the inputs come from: the sites (chapter 2), the species' official codes (
 and the print are not. Not walked either: the questions for the authority, the yearly duties outside the system,
 closing a due row with a reason and reopening it, the "no longer matches" list, a filing recorded late, § 44a's "site
 taken into use" and "site emptied", and every report's figures but the planned slaughter's (the monthly biomass, which
-reads the feeding projection that core-fixes-4/5 are changing, the smolt, the cleaner fish, the sea lice,
+reads the feeding projection, at the ration-capped estimate since core-fixes-5 (L8), the smolt, the cleaner fish, the sea lice,
 the yearly stock, an escape, a welfare event).
 
 ## 12a.1 Pages and actions

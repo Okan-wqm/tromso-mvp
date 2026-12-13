@@ -16,8 +16,10 @@ the fish the story has; nothing asks about a harvest far under a harvest weight 
 also **stands in for a destruction**: it goes to a slaughterhouse inside the bath's withdrawal on one tick, which the
 coordinator has decided a harvest for food must not (11-G4, high, core-fixes-6). The withdrawal's end, 29.12, rests on
 the salmon's assumed water temperature of 30 °C left from chapter 10's 4-G7 walk (at 4 °C it would be 30.12). **The plans
-ahead are walked; their numbers are to be re-checked after core-fixes-4/5**, which change the feeding projection
-they read (the production plans, the growth plan, the batch plan and the feed plan, 11.3b).
+ahead are walked**, their numbers re-checked at core-fixes-5's landing: the feeding projection they read (the
+production plans, the growth plan, the batch plan and the feed plan, 11.3b) gives way to the temperature profile once a
+measured temperature is past 48 hours (8-G10), so TT-01's meals of 11.12 and 15.12 and every day ahead are the
+profile's.
 
 ## 11.1 Pages and actions
 
@@ -141,36 +143,41 @@ recorded.
 
 ### 11.3b The plans ahead (HarvestReportStory.production_plans, Wednesday 16.12, 08:00 in Oslo, after chapter 12a)
 
-**To re-check after core-fixes-4/5**: every number below comes from the feeding projection. The walk runs before any
-meal of the day, so today's "what is left of its ration" is the whole ration; the second harvest of chapter 12a, planned for
+**Re-checked at core-fixes-5's landing**: every number below comes from the feeding projection, at core-fixes-5's 48 hours
+(8-G10: the 11.0 °C measured on 09.12 no longer gives a ration after 11.12; the temperature profile does). The walk runs
+before any meal of the day, so today's "what is left of its ration" is the whole ration; the second harvest of chapter 12a, planned for
 22.12 (50 fish, 4.5 kg; the story's step 12a.3b), is open, so its fast is in the plan.
 
 - **TT-01's fish now**: the estimate since the grading's 26.4 kg (480 fish at 55 g) grows by each meal × 95 % eaten ÷ FCR
-  1.00 (the first band's, below its middle, 75 g): 0.094 (8.12) and 0.099 kg (11.12) make it (26 400 + 183.35) ÷ 480 =
-  55.38198 g. On 15.12 the day's stock lines come before its meals: the 100 fish harvested left at 55.38198 g, and the
-  morning's 0.100 kg (the board's 26.58335 kg × 1.5 % ÷ 4 = 0.0996875 kg, to the gram) grew the 380 that stayed by 95 g:
-  (380 × 55.38198 + 95) ÷ 380 = **55.6320 g** (it would be 55.5799 g had the leavers eaten their share: 11-G7). **380
-  fish at 55.6320 g**. No target yet: nothing planned ahead.
+  1.00 (the first band's, below its middle, 75 g): 0.094 (8.12) and 0.094 kg (11.12, at the profile's 10.2 °C: 10.2)
+  make it (26 400 + 178.6) ÷ 480 = 55.37208 g. On 15.12 the day's stock lines come before its meals: the 100 fish
+  harvested left at 55.37208 g, and the morning's 0.094 kg (the board's 26.57860 kg × 1.42149 %, the profile's
+  10.21488 °C at that weight, ÷ 4 = 0.0944529 kg, to the gram) grew the 380 that stayed by 89.3 g: (380 × 55.37208 +
+  89.3) ÷ 380 = **55.6071 g** (the leavers' share uneaten: 11-G7). **380 fish at 55.6071 g**. No target yet: nothing
+  planned ahead. (Before core-fixes-5: 0.099 and 0.100 kg at the 11.0 °C held, 55.6320 g.)
 - **A target**: 0 g refused; **59 g** set for B-2026-001 (one live target per batch, for every unit it is in).
 - **The plan ahead to 59 g** (the production plans' row and TT-01's growth plan, the same days):
-  - today, 16.12, the board's ration at the 11.0 °C measured on 09.12, held: 380 × 55.6320 g = 21.14015 kg × 1.5 % =
-    0.3171023 kg, growing each fish by 0.3171023 × 0.95 ÷ 380 = 0.7928 g, to **56.4247 g**;
-  - from 17.12 the temperature profile at the weight reached, 10 + 4 × (w − 50) ÷ 100 °C, the SFR 1.2 + 0.4 × (T − 8) ÷ 4
-    % of it: 17.12 at **10.2570 °C**, **57.1890 g**; 18.12 **57.9652 g**; 19.12 **58.7537 g**;
+  - every day the temperature profile at the weight reached, 10 + 4 × (w − 50) ÷ 100 °C, the SFR 1.2 + 0.4 × (T − 8) ÷ 4
+    % of it, today included (the 11.0 °C of 09.12 is past the 48 hours: core-fixes-5, 8-G10): today, 16.12, the board's
+    ration at **10.2243 °C**, 380 × 55.6071 g = 21.13069 kg × 1.42243 % = 0.3005689 kg, growing each fish by 0.3005689
+    × 0.95 ÷ 380 = 0.7514 g, to **56.3585 g**; 17.12 at **10.2543 °C**, **57.1217 g**; 18.12 **57.8969 g**; 19.12
+    **58.6843 g**;
   - 20, 21 and 22.12: the fast of the harvest planned for 22.12 (48 hours before its day, and the day itself), no feed
-    and no growth, **58.7537 g**;
-  - 23.12: **59.5546 g**, the target reached on **23.12** (without the fast: 20.12). The row says "target on 23.12.2026,
+    and no growth, **58.6843 g**;
+  - 23.12: **59.4841 g**, the target reached on **23.12** (without the fast: 20.12). The row says "target on 23.12.2026,
     on the temperature profile Test salmon water";
-  - feed to the target 0.3171 + 0.3057 + 0.3105 + 0.3154 + 0.3204 = **1.5691 kg**; FCR on feed given and economic FCR
-    1 ÷ 0.95 = **1.0526** (no deaths expected, so the two agree).
+  - feed to the target 0.3006 + 0.3053 + 0.3101 + 0.3150 + 0.3199 = **1.5508 kg**; FCR on feed given and economic FCR
+    1 ÷ 0.95 = **1.0526** (no deaths expected, so the two agree). (Before core-fixes-5: 16.12 at the 11.0 °C held,
+    56.4247 g, the target on 23.12 at 59.5546 g, 1.5691 kg.)
 - **Plan harvest** on TT-01's row starts on **23.12** with 380 fish × 59 g = **22.420 kg**: inside the bath's
   withdrawal (harvest from 29.12, asserted on the harvest plan's row in 11.3; the production plans row's own
   withdrawal column is read, not asserted) (11-G5).
 - **TT-03**'s fish of the batch are past 59 g already (200 at 75 g and 300 at 60 g in the book): "Target reached".
 - **The batch plan** of B-2026-001: TT-01 and TT-03.
 - **The feed plan**, Test Grower 3 mm (TG-3) at North: on hand 2090 kg at the end of chapter 5, less the meals since
-  (0.094 + 0.036 + 0.099 + 0.100) = **2089.671 kg**. TT-01 eats it from 16.12 to its target and the 10 days' margin
-  after it, to **02.01**: **5.0706 kg** (the days above, then 0.3255 … 0.3762 kg a day, to 68.3084 g), counted for 380
+  (0.094 + 0.036 + 0.094 + 0.094) = **2089.682 kg**. TT-01 eats it from 16.12 to its target and the 10 days' margin
+  after it, to **02.01**: **5.0474 kg** (the days above, then 0.3250 … 0.3756 kg a day, to 68.2256 g; before
+  core-fixes-5 2089.671 kg and 5.0706 kg), counted for 380
   fish after the 50 planned to leave on 22.12 (11-G6); TT-03 eats it too (its kilos read, not worked by hand). It does
   not run out within the plan, so no order-by day; the delivery time is the mill's, **3** days. Status **warning**, and
   on the line L-2599's **20 kg** expired and kilos of L-2612 left uneaten at its expiry, **20.12**. These are the
@@ -202,7 +209,7 @@ meal of the day, so today's "what is left of its ration" is the whole ration; th
 | 11-G4 | **high** (decided by the coordinator, 2026-12-12: core-fixes-6; review 11-12a, Q1) | **A harvest for human consumption goes ahead inside a medicine withdrawal on one tick.** The handling check warns ("Not suitable for harvest …") and the person goes on past it, stored and logged critical; nothing marks the fish not for food. Decided: a harvest for food inside a withdrawal is refused; only a destination that is not food (destruction or ensilage) may go ahead, its acknowledgement logged critical. The walk does exactly this today (100 fish of TT-01 to Test Slaughter AS), standing in for a destruction until the fix lands. | farm/handling/check.py:1-48, 592-610; farm/forms/stock.py:702-759 |
 | 11-G5 | **low-medium** (found by the plans walk, 11.3b; review 11-12a addendum, F2; decided: core-fixes-6, with 11-G4) | **Plan harvest offers the day the target is reached even inside a medicine withdrawal**: TT-01's row offers 23.12 while the bath holds the fish to 28.12 (harvest from 29.12); the row computes and shows the earliest suitable day but does not use it, nor does the expected-harvest fallback, and the plan form checks no withdrawal. TT-03's fish are at their target already, so its row offers today, 16.12: inside the florfenicol hold (harvest from 21.12) and with no fast (read, not asserted). A plan saved on the offered day starts a fast for a harvest that 11-G4 will refuse as food, and puts held fish into the planned-slaughter notice (12a); the row's withdrawal chip keeps it from being silent. Decided: offer the later of the target day and the earliest suitable day; with an unknown end offer no day and say why; say when the withdrawal is not checked; the plan form says when its day is inside a withdrawal. | farm/resources/harvest_plan.py:215-219, 246-247, 253-259; farm/harvest/lists.py:179-187; farm/models/harvest.py:337-361; farm/feeding/growth.py:274-277 |
 | 11-G6 | low; **low-medium for a planned transport** (found by the plans walk, 11.3b; review 11-12a addendum, F3; decided: core-fixes-6) | **The plan ahead keeps the fish a planned departure takes away**: only the expected mortality lowers the count, and a plan is read only as its fasting days. A planned harvest overstates the need: after 22.12 TT-01 is counted for 380 fish though 50 are planned to leave, 50/380 of its 3.8219 kg after that day, 0.5029 kg of the 5.0706 (the safe direction: feed ordered early). A planned transport never reaches its destination in the plan: the fish stay in their source unit, possibly on another feed's line, and a destination on another site (smolt to sea) has no need counted until the transfer is recorded: a late order (read, not run). Decided: the plan ahead and the feed plan stop counting fish planned to leave, and count them where they go. | farm/feeding/growth.py:214-251; farm/harvest/forecast.py:215-249; inventory/feed_plan.py:1-38; farm/forms/harvest.py:208-213 |
-| 11-G7 | low (found by the plans walk, 11.3b; review 11-12a addendum, F4: not fixed by core-fixes-5; decided: core-fixes-6) | **Within a day the stock's lines come before the day's meals in the estimate**: the projection credits a day's feedings at the end of the day, to the fish there then, after every stock line of the day; a stock operation has a date and no time, so it cannot know a harvest came after a meal. Fish that leave after a meal leave at the estimate before it, and the meal's growth goes to the fish that stay. TT-01's 100 harvested fish ate the 08:00 meal of 15.12 and left later that day; the 380 left are put at 55.6320 g, not 55.5799 g. Where the ration caps growth (a measured or a profile temperature) the fish left gain at most their own day's ration, and the board then shows the rest "over the ration" and leaves nothing for their day; at a stand-in temperature nothing caps it: 1000 fish at 100 g fed 1.5 kg and then 900 harvested leave the 100 at 114.25 g against 101.425 g, **12.6 % high**, read by the next days' rations until a weighing (the review's transcription, not run here). core-fixes-5 does not change it, so the split and its threshold count the fish at the start of the day and the estimate those at its end. No date-only rule is right both ways. Decided for core-fixes-6: give stock operations a time and credit in time order ("the truth is the time it happened"), or one stated default order; either way one rule for whom a day's feed went to. | farm/feeding/fold.py:217-236; farm/feeding/projection.py:14-24, 626-628 |
+| 11-G7 | low (found by the plans walk, 11.3b; review 11-12a addendum, F4: not fixed by core-fixes-5; decided: core-fixes-6) | **Within a day the stock's lines come before the day's meals in the estimate**: the projection credits a day's feedings at the end of the day, to the fish there then, after every stock line of the day; a stock operation has a date and no time, so it cannot know a harvest came after a meal. Fish that leave after a meal leave at the estimate before it, and the meal's growth goes to the fish that stay. TT-01's 100 harvested fish ate the 08:00 meal of 15.12 and left later that day; the 380 left are put at 55.6071 g, not 55.5581 g (core-fixes-5's numbers: 55.6320 against 55.5799 g before). Where the ration caps growth (a measured or a profile temperature) the fish left gain at most their own day's ration, and the board then shows the rest "over the ration" and leaves nothing for their day; at a stand-in temperature nothing caps it: 1000 fish at 100 g fed 1.5 kg and then 900 harvested leave the 100 at 114.25 g against 101.425 g, **12.6 % high**, read by the next days' rations until a weighing (the review's transcription, not run here). core-fixes-5 does not change it, so the split and its threshold count the fish at the start of the day and the estimate those at its end. No date-only rule is right both ways. Decided for core-fixes-6: give stock operations a time and credit in time order ("the truth is the time it happened"), or one stated default order; either way one rule for whom a day's feed went to. | farm/feeding/fold.py:217-236; farm/feeding/projection.py:14-24, 626-628 |
 | 11-G8 | info (found by the plans walk, 11.3b; review 11-12a addendum, F1: restated) | **The feed plan is read with the Storage page's right, so a store worker without the production plans' right reads it**: the walk's operator is refused the production plans (403) and opens the feed plan (200). He is shown each batch eating a feed only as "unit · batch" with its kilos, its days and the day it is counted to (on the page of a feed at a site), and the notices that name it; never its fish, its weight or its target (FP1-7). The main rows are per site and feed, and the file has no batch column. Confidential work is sealed: a person's view is their own reading through the sealed managers, and the rest is one signed "Difference from confidential work" line. Said for the owner to see; no code. | inventory/views.py:590-591; inventory/feed_plan_page.py:37, 302-325; inventory/feed_plan.py:219-228; inventory/tests/test_feed_plan.py:542-556 |
 
 ## Bugs (sure of)

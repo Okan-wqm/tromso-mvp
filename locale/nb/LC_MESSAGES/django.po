@@ -20988,6 +20988,9 @@ msgstr ""
 msgid "What happened"
 msgstr "Hva som skjedde"
 
+msgid "What holds them is in confidential work that is not shared with you."
+msgstr "Det som holder dem tilbake, er i konfidensielt arbeid som ikke er delt med deg."
+
 msgid "What it had counted"
 msgstr "Det den hadde talt"
 

@@ -3864,9 +3864,14 @@ for food: Not suitable for harvest — medicine withdrawal of B-2026-001: harves
 ahead past the box, stored and logged as critical, as every harvest inside a withdrawal did before; the Harvested list
 says it beside the facility in both looks. The blocks are the check's, worked out as the system (the registry's
 provider reads every unit), and the refusal names the held batches and their ends as every page does, never the
-treatment, the medicine or confidential work; a block whose course is hidden from the person (a bath inside a trial's
-past cell) is said without its reason on the dialog, the drawer, the stored acknowledgement and the log line
-(`check.said_to_viewer`), while its end holds for everyone; and the drawer's and the monitoring card's "Treatments,
+treatment, the medicine or confidential work. A withdrawal's words are `farm.health.withdrawal.describe`'s alone
+(every registry block is the provider's, and the guard's warnings and the Treatments page call it), and they say what
+holds the fish only to whoever may read its source (`withheld`, 12c-G2): of a course or a medicated feeding hidden
+from the person (a bath inside a trial's cell, fish moved out of it), the batch held and its end are said, and in
+place of the medicine and the days "What holds them is in confidential work that is not shared with you.", on every
+page, dialog, guard question, stored acknowledgement and log line; the guard's "combined" sentence names a unit or
+batch the person may not see as "a restricted unit" / "a restricted batch", as the hold's own sentence does
+(experiments/tests/test_withdrawal_words_sealed.py, with a guard that holds the words to `describe`); and the drawer's and the monitoring card's "Treatments,
 last 90 days" list only the treatments the person may read (`farm.health.read.recent_treatments`: it read the
 many-to-many rows past the seal and listed such a course). A live delivery keeps the owner's decision 12 below (warned, ticked,
 never refused), and a later write that puts a recorded harvest inside a withdrawal stays a warning (the harvest

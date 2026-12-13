@@ -6964,6 +6964,7 @@
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_withdrawal_words_sealed.py",
         "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py"
       ]
@@ -13314,6 +13315,7 @@
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_triggers.py",
+        "experiments/tests/test_withdrawal_words_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_pages.py",
         "monitoring/tests/test_render.py"

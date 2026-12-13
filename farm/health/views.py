@@ -150,6 +150,8 @@ def treatments(request):
     page = Paginator(found, PAGE_SIZE).get_page(request.GET.get('page'))
     rows = list(page.object_list)
     batches = withdrawal.of_treatments(rows)
+    # what of them the person may read, asked once for the page (each row's words are `describe`'s: 12c-G2)
+    withdrawal.withheld([part.withdrawal for parts in batches.values() for part in parts if part.withdrawal])
     here = request.get_full_path()
     can_void, can_change = request.user.has_perm(TREATMENTS['delete']), request.user.has_perm(TREATMENTS['change'])
     kept = {key: value for key, value in params.items() if value}

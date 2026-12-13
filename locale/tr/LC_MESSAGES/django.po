@@ -21052,6 +21052,9 @@ msgstr ""
 msgid "What happened"
 msgstr "Ne oldu"
 
+msgid "What holds them is in confidential work that is not shared with you."
+msgstr "Onları tutan şey, sizinle paylaşılmayan gizli bir çalışmadadır."
+
 msgid "What it had counted"
 msgstr "O zamana kadar saydıkları"
 

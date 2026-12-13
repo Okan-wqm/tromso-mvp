@@ -15,7 +15,7 @@ from django.utils.translation import gettext_lazy as _, ngettext, pgettext_lazy
 from core.crud import DRAFT, BoundedModelForm
 from core.widgets import DayInput
 
-from ..handling import check
+from ..handling import check, fasting
 from ..models import Batch, HandlingPlanItem, HealthEvent, SlaughterFacility, Species, Supplier, Tank
 from ..models.handling import HandlingKind
 from ..models.harvest import offered_facilities
@@ -193,7 +193,11 @@ class HandlingChecked:
                 self._handling = check.Assessment(self.handling_kind, self.unit, None, batch, notes=[
                     _('Choose the date first: the fast and the medicine withdrawal are checked for that day.')])
             else:
-                self._handling = check.assess(self.handling_kind, self.unit, day, batch, operation=self.operation)
+                # a plan of that day with a time: the fast is counted to it, as the service counts it (L9); a post
+                # that names no plan is counted as the service counts it, to 00:00, whatever the dialog was opened from
+                plan = data['plan_item'] if 'plan_item' in data else getattr(self, 'plan', None)
+                self._handling = check.assess(self.handling_kind, self.unit, day, batch, operation=self.operation,
+                                              at=fasting.at_of(plan, day))
             self.fields['handling_ack'].widget.fingerprint = self._handling.fingerprint
         return self._handling
 
@@ -791,6 +795,40 @@ class EscapeForm(OperationForm):
             suspected=data['suspected'], found_time=data['found_time'], health_status=data['health_status'],
             recaptured=data['recaptured'], notes=data['notes'], token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
+
+
+class CountCorrectionForm(Acknowledged, OperationForm):
+    """A recount that found fewer or more fish of a batch than the book (a vaccination count, a counter at a transfer:
+    REVIEW-06-08 M3): the difference, either way, and why the counts differ (required). Never a mortality nor an
+    escape: the monthly biomass report counts it as its counting error. Fish found are asked about as an arrival is."""
+
+    FEWER, MORE = 'fewer', 'more'
+    direction = forms.ChoiceField(label=_('The count found'), widget=forms.RadioSelect, initial=FEWER,
+                                  choices=[(FEWER, _('Fewer fish than the book')), (MORE, _('More fish than the book'))])
+    count = forms.IntegerField(label=_('Fish'), min_value=1,
+                               help_text=_('How many fewer or more than the book: the difference, not the count.'))
+    reason = forms.CharField(label=_('Why the count differs'), max_length=2000, widget=NOTES,
+                             help_text=_('How and when the fish were counted, e.g. counted at vaccination. It is not a '
+                                         'mortality nor an escape: record those with their own dialogs.'))
+    notes = None
+    over_capacity_ack = acknowledgement()
+    size_mix_ack = size_mix_acknowledgement()
+    large_count_ack = forms.BooleanField(
+        label=_('The count is right'), required=False,
+        help_text=_('More than a tenth of the book was found: tick it once the count is checked (the activity log marks '
+                    'it critical).'))
+
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'large_count_ack')
+    field_order = ['batch', 'date', 'direction', 'count', 'reason', 'over_capacity_ack', 'size_mix_ack',
+                   'large_count_ack']
+
+    def save(self, user, rows=None):
+        data = self.cleaned_data
+        delta = data['count'] if data['direction'] == self.MORE else -data['count']
+        return services.record_count_correction(
+            user, unit=self.unit, batch=data['batch'], day=data['date'], count_delta=delta, reason=data['reason'],
+            ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], large_count_ack=data['large_count_ack'],
+            token=data['token'], withdrawal_ack=data['withdrawal_ack'])
 
 
 class DeliveryForm(HandlingChecked, OperationForm):

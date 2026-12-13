@@ -1,5 +1,6 @@
 # Continuous integration (README, CI and dependency updates). Every job runs what a developer runs locally:
-#   plan      the inputs checked once, and how many shards the suite runs in (SHARDS; one in a run with labels)
+#   plan      the inputs checked once, and how many shards the suite runs in (SHARDS; a run with labels as many as its
+#             modules need, config/test_shards.py shards)
 #   checks    the browser build (static/js, which `check` asks for), then CHECKS=1 SUITE=0 scripts/test.sh: the project
 #             checks (the linter first: ruff, errors only, ruff.toml; check, check --deploy, makemigrations --check,
 #             data_map --check, update_catalogs), in the test runner's image (scripts/testrunner/image.sh, whose layer
@@ -90,8 +91,10 @@ env:
   SHARDS: "7"
 
 jobs:
-  # The inputs checked once (the jobs after it take them as they are), and the shards: SHARDS in a whole-suite run, one
-  # in a run with labels (the labels as given, plus the pages' producers below).
+  # The inputs checked once (the jobs after it take them as they are), and the shards: SHARDS in a whole-suite run; in a
+  # run with labels (the labels as given, plus the pages' producers below) the fewest whose longest stays within the
+  # Django job's limit by the timing file, at most SHARDS (config/test_shards.py shards; REVIEW-1 L8: one shard took the
+  # label `farm` past the 45 minutes twice, CI runs 48847520312 and 48847642443).
   plan:
     name: Plan (the inputs, the shards)
     runs-on: ubuntu-24.04
@@ -100,6 +103,9 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
       of: ${{ steps.plan.outputs.of }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: The inputs, and the shards
         id: plan
         env:
@@ -116,7 +122,11 @@ jobs:
             exit 1
           fi
           of=$SHARDS
-          [[ -z "$LABELS" ]] || of=1
+          if [[ -n "$LABELS" ]]; then
+            producers=$(python3 -I config/test_shards.py producers)
+            # shellcheck disable=SC2086 # the labels are words, split on purpose
+            of=$(python3 -I config/test_shards.py shards "$SHARDS" $LABELS $producers)
+          fi
           echo "of=$of" >> "$GITHUB_OUTPUT"
           echo "shards=[$(seq -s, 1 "$of")]" >> "$GITHUB_OUTPUT"
           echo "The suite runs in $of shard(s)."

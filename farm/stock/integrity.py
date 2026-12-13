@@ -165,18 +165,22 @@ def problems():
 
 
 def _record_problems(operations, lines_of):
-    """What an escape and a delivery add to their operation: every count adjustment on its own is an escape with its
-    record (the line's reason says so), every delivery has where the fish went, and no other kind of operation has one."""
+    """What an escape and a delivery add to their operation: a count adjustment on its own is an escape with its record
+    (its lines' reason escape, fish out) or a count correction without one (its lines' reason count_correction, either
+    way: REVIEW-06-08 M3), every delivery has where the fish went, and no other kind of operation has one."""
     found = []
     escapes = EscapeRecord.all_objects.select_related('operation').in_bulk()
     deliveries = DeliveryRecord.all_objects.select_related('operation').in_bulk()
     for operation in operations.values():
         name = f'{operation.get_kind_display()} {operation.pk} of {operation.date}'
         if operation.kind == OperationKind.ADJUSTMENT:
-            if operation.pk not in escapes:
-                found.append(f'{name} has no escape record (a count adjustment on its own is an escape).')
-            elif any(line.reason != 'escape' or line.count_delta >= 0 for line in lines_of.get(operation.pk, [])):
-                found.append(f'{name} has an escape record and a line that is not fish leaving by escape.')
+            reasons = {line.reason for line in lines_of.get(operation.pk, [])}
+            if operation.pk in escapes:
+                if any(line.reason != 'escape' or line.count_delta >= 0 for line in lines_of.get(operation.pk, [])):
+                    found.append(f'{name} has an escape record and a line that is not fish leaving by escape.')
+            elif reasons != {'count_correction'}:
+                found.append(f'{name} has no escape record (a count adjustment on its own is an escape, or a count '
+                             f'correction).')
         if operation.kind == OperationKind.DELIVERY and operation.pk not in deliveries:
             found.append(f'{name} has no delivery record (who received the fish).')
     for records, kind, what in ((escapes, OperationKind.ADJUSTMENT, 'an escape record'),

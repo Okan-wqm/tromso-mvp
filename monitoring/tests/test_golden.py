@@ -2,6 +2,7 @@
 board's mixed mode, flipped, for a person who may read everything and for two who may not, compared with the recording in
 golden_cards.json (monitoring/tests/golden.py says what is compared and how). Recorded before card templates; the
 built-in templates must keep it green, value for value."""
+import re
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from unittest import mock
 
@@ -34,7 +35,47 @@ RECORDED_GREY = frozenset({'T-01', 'G-03', 'G-04'})
 # retired only by an owner's decision, cited here.
 RETIRED = {('G-04', '<batch-6>: No temperature recorded here yet: record one.'):
            '<batch-6>: 10.0 °C, the default setting, is outside this table (12.0–14.0 °C): record a temperature, or set '
-           'the species’ optimum temperature (Setup › Reference data › Species).'}
+           'the species’ optimum temperature (Setup › Reference data › Species).',
+           # 7-G12 (core-fixes-5, H1 of its REVIEW-1): the biomass and density a card prints are the estimate's (below)
+           ('T-02', '1,020 kg · 10.2 kg/m³'): '1,170 kg · 11.7 kg/m³',
+           ('T-02', 'Laks · 12,000 fish · 1,020 kg · 10.2 kg/m³'): 'Laks · 12,000 fish · 1,170 kg · 11.7 kg/m³',
+           ('T-02', '10.2 kg/m³ ·'): '11.7 kg/m³ ·', ('T-02', '20 %'): '23 %'}         # its density · capacity line
+# Labelled figures a decision changed since the recording, each cited (a figure is changed only by an owner's decision or a
+# catalogued bug, never by a template): the recorded pairs are read as the decisions say them before they are compared.
+# - 7-G2 (core-fixes-4): the survival a card showed is the stay's; it is named so ("Survival here"), and the batch's since
+#   its stocking ("Batch survival") is said beside it on a card of one batch. Every batch of this farm is in the unit it
+#   was stocked into, so the two figures are the same here.
+# - 7-G3 (core-fixes-4): a stocking's mean weight is the batch's first measured weight: "Last weighed" says the day of
+#   the stocking ("as stocked <day>") where it said "as stocked" with no day.
+# - 7-G12 (core-fixes-5, H1 of its REVIEW-1; the coordinator's call of 2026-12-12): density, capacity and the biomass
+#   printed beside them are the estimate's where feed was credited since the measured point, and the average weight
+#   beside it says it is the measured one ("85.0 g weighed <day>"). T-02, the worked example (12,000 fish weighed at
+#   85.0 g 15 days ago, 10 kg a day since, within the ration), is the farm's one such unit: 1,170 kg, 11.7 kg/m³.
+AS_STOCKED = re.compile(r'as stocked <day-\d+>')
+MEASURED = re.compile(r'(weighed|as stocked) <day-\d+>')
+ESTIMATED_BIOMASS = {'1,020 kg': '1,170 kg'}
+
+
+def decided(recorded, now):
+    """The recorded pairs as the decisions above say them, sorted as a card's pairs are; `now`, what the card says now,
+    gives the stocking's day the recording did not have."""
+    found = []
+    recorded_biomass = next((value for label, value in recorded if label == 'Biomass'), None)
+    estimated = [['Biomass', ESTIMATED_BIOMASS.get(recorded_biomass)]] == [pair for pair in now if pair[0] == 'Biomass']
+    for label, value in recorded:
+        if estimated and label == 'Biomass':
+            found.append([label, ESTIMATED_BIOMASS[value]])
+        elif estimated and label == 'Avg. weight':
+            found.append([label, next((said for each, said in now if each == label and said.startswith(f'{value} ')
+                                       and MEASURED.fullmatch(said[len(value) + 1:])), value)])
+        elif label == 'Survival':
+            found += [['Survival here', value], ['Batch survival', value]]
+        elif label == 'Last weighed' and value == 'as stocked':
+            found.append([label, next((said for each, said in now if each == label and AS_STOCKED.fullmatch(said)),
+                                      value)])
+        else:
+            found.append([label, value])
+    return sorted(found)
 
 
 class GoldenFarm(MonitoringCase):
@@ -166,7 +207,7 @@ class GoldenTests(GoldenFarm):
                 with self.subTest(card=where):
                     self.assertEqual(now['state'], was['state'], f'{where}: state word')
                     self.assertEqual(now['reasons'], was['reasons'], f'{where}: reasons')
-                    self.assertEqual(now['pairs'], was['pairs'], f'{where}: the labelled figures')
+                    self.assertEqual(now['pairs'], decided(was['pairs'], now['pairs']), f'{where}: the labelled figures')
                     self.assertEqual(now['links'], was['links'], f'{where}: the links')
                     gone = multiset_missing(was['texts'], now['texts'])
                     self.assertEqual([text for text in gone if (code, text) not in RETIRED], [],

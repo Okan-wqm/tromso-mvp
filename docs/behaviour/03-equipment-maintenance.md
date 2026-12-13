@@ -56,7 +56,7 @@ There is no export.
   (farm/water/points.py:4-8, 34-40; chapter 2).
 - **Maintenance as it works today** (tasks/models.py:241-282; tasks/services.py:237-277):
   - a recurring task placed on the equipment, in the Maintenance category;
-  - its tasks are made from its first day to 14 days (`TASK_HORIZON_DAYS`) after the site's today (config/settings.py:448).
+  - its tasks are made from its first day to 14 days (`TASK_HORIZON_DAYS`) after the site's today (config/settings.py:468).
   - Walked, worked by hand: every 7 days from Wednesday 18.11.2026 gives 18.11, 25.11 and 02.12. The next, 09.12, is past
     18.11 + 14 = 02.12.
 

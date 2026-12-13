@@ -418,6 +418,12 @@ def cards(units, user, choice, occupancy=STOCKED, now=None):
     feeding = (_required(FEEDING, lambda: feeding_read.figures(
         {unit.pk: stock[unit.pk] for unit in stocked}, details=[unit for unit in stocked if unit.pk in need[WEEK]],
         ration=True)) if FEEDING in sections and stocked else {})
+    if stocked:
+        # density and capacity, and the Over state, at the estimate now (REVIEW-06-08 M2), for everyone who may see the
+        # stock (H1 of REVIEW-1 of core-fixes-5): the one reader, computed as the system, from the feeding's own walk
+        # when the person reads every row the system does; nothing of the feed behind it is shown without its right
+        _required(STOCK, feeding_read.with_estimates, {unit.pk: stock[unit.pk] for unit in stocked},
+                  {pk: found.ration for pk, found in feeding.items()} if feeding else None, None, user)
     water = (_required(WATER, lambda: water_read.points_water(
         kept, now, middle_only=[unit.pk for unit in kept if unit.pk not in need[POINTS]]))
         if WATER in sections and kept else {})

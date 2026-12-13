@@ -20,6 +20,8 @@ from farm.water.evaluate import Status
 
 FCR_SAID = ('Biological feed conversion ratio: the feed given per kg of growth, dead fish credited, from stocking to the '
             'last weighing')
+# what the classic header's abbreviation says of the survival column (7-G2: the stay's, the batch's under it)
+SURVIVAL_SAID = 'Of the fish that came into this unit, since they came: dead fish only'
 # a value that cannot be evaluated is never drawn as an OK one: its figure in the warning chip, as its point's status
 VALUE_CHIP = {'critical': 'critical', 'warning': 'warning', 'stale': 'stale', 'unevaluated': 'warning'}
 POINT_CHIP = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'ok': 'ok', 'stale': 'stale',
@@ -168,8 +170,10 @@ def density_cell(stock):
     # the design's: the density, and under it the share of the unit's capacity as a gauge (the classic page's .ui-gauge:
     # the bar and the share in words, so the bar is never the only cue; over capacity also said by its chip)
     share = _('%(percent)s of capacity') % {'percent': percent(stock.capacity)}
+    # at the estimate now where one was given, said with its age (REVIEW-06-08 M2)
+    said = [stock.estimate.said] if stock.estimate is not None and stock.estimate.said else []
     return L.cell(density(stock.density), gauge=L.gauge(stock.capacity, share, 'critical' if stock.over_capacity else None),
-                  chips=[L.chip('critical', _('Over'))] if stock.over_capacity else ())
+                  chips=[L.chip('critical', _('Over'))] if stock.over_capacity else (), sub=said)
 
 
 def fcr_cell(feeding):
@@ -177,6 +181,18 @@ def fcr_cell(feeding):
     figure = fcr(conversion.biological if conversion else None)
     why = conversion.why_no_biological if feeding and not conversion.biological else ''
     return L.cell(figure, sub=[why])
+
+
+def survival_cell(stock):
+    """The stay's survival, and under it the batch's since it was stocked for a unit of one batch (7-G2), as
+    templates/farm/production_units.html says them; in place of the stay's, why it is not shown (REVIEW-1 M5)."""
+    if stock is None:
+        return L.cell(percent(None, 1))
+    only = stock.one_batch
+    hidden = [] if stock.stay_seen else [_('part of this stay is in confidential work')]
+    batch = [_('batch %(percent)s') % {'percent': percent(only.batch_survival, 1)}] \
+        if only is not None and only.batch_survival is not None else []
+    return L.cell(percent(stock.survival, 1), sub=[*hidden, *batch])
 
 
 def fed_cell(feeding):
@@ -195,7 +211,7 @@ def units_props(request, context):
                L.column('density', _('Density · capacity'))]
     if show_feeding:
         columns.append(L.column('fcr', _('bFCR'), numeric=True))
-    columns.append(L.column('survival', _('Survival'), numeric=True))
+    columns.append(L.column('survival', _('Survival here'), numeric=True))
     if show_water:
         columns += [L.column('temperature', _('Temp. (°C)'), numeric=True), L.column('oxygen', _('O₂ (mg/L)'), numeric=True)]
     if show_feeding:
@@ -209,9 +225,9 @@ def units_props(request, context):
             'unit': unit_cell(row), 'batch': batch_cell(row),
             'fish': L.cell(fish(stock.count if stock else None)),
             'weight': L.cell(grams(stock.avg_weight_g if stock else None)),
-            'biomass': L.cell(kilos(stock.biomass_kg if stock else None)),
+            'biomass': L.cell(kilos(stock.held_kg if stock else None)),          # the estimate, as density's
             'density': density_cell(stock),
-            'survival': L.cell(percent(stock.survival if stock else None, 1)),
+            'survival': survival_cell(stock),
         }
         if show_feeding:
             cells['fcr'] = fcr_cell(row['feeding'])
@@ -254,8 +270,9 @@ def units_props(request, context):
                     'keep': [{'name': 'unit', 'value': params['unit']}] if params['unit'] else [],
                     'filters': filters, 'submit': _('Filter'), 'add': None},
         'notices': [],
-        # the bFCR column's explanation (the classic header's abbreviation title), said above the table
-        'lines': [f"{_('bFCR')}: {_(FCR_SAID)}"] if show_feeding and context['rows'] else [],
+        # the bFCR and survival columns' explanations (the classic headers' abbreviation titles), said above the table
+        'lines': ([f"{_('bFCR')}: {_(FCR_SAID)}"] if show_feeding and context['rows'] else [])
+        + ([f"{_('Survival here')}: {_(SURVIVAL_SAID)}"] if context['rows'] else []),
         'table': {'label': _('Production units, scrolls sideways'), 'columns': columns, 'rows': rows,
                   'actionsLabel': _('Actions')},
         'empty': empty,

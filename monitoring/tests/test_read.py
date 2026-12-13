@@ -338,7 +338,7 @@ class CardsTests(MonitoringCase):
         self.assertEqual(card.feeding.week, page.context['feeding'].week)
         # the ration, what was fed, what remains, the next meal: the meal board's line for the unit
         _response, board, line = self.board_line()
-        for name in ('fed_kg', 'meals_done', 'ration_kg', 'remaining_kg', 'next_meal_kg', 'calculated_kg'):
+        for name in ('fed_kg', 'meals_done', 'ration_kg', 'left_kg', 'next_meal_kg', 'calculated_kg'):
             self.assertEqual(getattr(card.day, name), getattr(board['day'], name), name)
         self.assertEqual([(each['why'], each['drift'], each['estimate_days']) for each in card.lines],
                          [(each['why'], each['drift'], each['estimate_days']) for each in board['lines']])

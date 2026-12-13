@@ -24,7 +24,8 @@ PROTOCOL_TABLE = 'farm:feedingprotocol_table'
 # The dialogs of the stock: each is a form of its own, and the stock service writes the operation and its lines.
 STOCK_DIALOGS = (stock_forms.MortalityForm, stock_forms.CullForm, stock_forms.WeighingForm, stock_forms.TransferForm,
                  stock_forms.LegForm, stock_forms.GradingForm, stock_forms.OutputForm, stock_forms.HarvestForm,
-                 stock_forms.DeliveryForm, stock_forms.EscapeForm, stock_forms.InputLineForm)
+                 stock_forms.DeliveryForm, stock_forms.EscapeForm, stock_forms.CountCorrectionForm,
+                 stock_forms.InputLineForm)
 STOCK_WRITE = (stock.stock_input, stock.record_operation)
 
 SCREENS = {
@@ -89,7 +90,7 @@ SCREENS = {
         forms=STOCK_DIALOGS + (stock_forms.StockVoidForm,),
         fills={'StockVoidForm.reason': 'void_reason'},
         columns={'kind': computed('which dialog was used: stocking, mortality, cull, weighing, transfer, grading, '
-                                  'harvest, delivery or escape')},
+                                  'harvest, delivery, escape or count correction')},
     ),
     'StockMovement': Screen(
         part_of='farm.StockOperation',

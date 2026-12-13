@@ -38,16 +38,27 @@ class SubjectChoice(forms.ModelChoiceField):
 
 
 def batches_in_stock():
-    """The live batches with fish now (farm.stock.read.present), the ones a table can be assigned to."""
+    """The live batches with fish now (farm.stock.read.present), the ones a table can be assigned to, but those the
+    person looking reads only in units whose fish data they may not (a trial's tank they hold the water of: its batch's
+    code and name never reach them, and no row is written for it, REVIEW-1 L10)."""
+    from types import SimpleNamespace
+
+    from core import sealing
+
     from ..stock import read
-    return (Batch.objects.filter(pk__in=read.present('batch_id').values('batch_id')).select_related('species')
-            .order_by('-input_date', '-code'))
+    ids = read.present('batch_id').values('batch_id')
+    if any(sealing.reach().hidden.values()):
+        rows = list(read.present('unit_id', 'batch_id').values_list('unit_id', 'batch_id'))
+        hidden = read.withheld([SimpleNamespace(pk=unit_id) for unit_id in {unit_id for unit_id, _batch_id in rows}])
+        ids = {batch_id for unit_id, batch_id in rows if unit_id not in hidden}
+    return Batch.objects.filter(pk__in=ids).select_related('species').order_by('-input_date', '-code')
 
 
-def within_window(day, stored=None, unit=None):
+def within_window(day, stored=None, units=()):
     """A first day changed or new is at most the correction window back, as every daily record (farm/stock/dates.py):
-    the days before are history."""
-    if day != stored and day < earliest(unit):
+    the days before are history. Counted on the clock of each of `units`' sites (6-G4: the units chosen, a batch's
+    units, `assignments.places`), the company's without any."""
+    if day != stored and day < max((earliest(unit) for unit in units), default=earliest()):
         raise ValidationError(too_old(_('An assignment can start at most %(days)d days back.')))
     return day
 
@@ -103,9 +114,6 @@ class NewAssignmentBase(TabbedForm):
         self.rows = []
         self.unvisited = []
 
-    def clean_valid_from(self):
-        return within_window(self.cleaned_data['valid_from'])
-
     def _check_conditional_constraints(self, cleaned):
         """The form's own record is not one of the rows it writes (a row per unit chosen): each row is checked
         against the constraints in clean()."""
@@ -118,11 +126,21 @@ class NewAssignmentBase(TabbedForm):
         if not units and batch is None:
             self.add_error('units', _('Choose units, a batch, or a batch and units.'))
             return cleaned
+        try:
+            # on the clocks of the units chosen, or of the batch's (6-G4): known only once both are cleaned
+            within_window(cleaned['valid_from'], units=units or assignments.places(None, batch))
+        except ValidationError as error:
+            self.add_error('valid_from', error)
+            return cleaned
         self.rows, errors = assignments.rows(cleaned[self._meta.model.SUBJECT], units, batch, cleaned['valid_from'],
                                              cleaned.get('valid_until'), cleaned.get('notes', ''))
         for error in errors:
-            # What concerns a field the form shows is said once by the form's own check of the record; what
+            # What concerns a field the form shows is said once by the form's own check of the record; what concerns a
+            # unit (the fish in it are of another species, 6-G2: the message names the unit) is said on the units; what
             # concerns the row as a whole (another table on those days) is said per unit.
+            if error.field == 'unit' and error.unit is not None:
+                self.add_error('units', error.message)
+                continue
             if error.field != NON_FIELD_ERRORS:
                 continue
             if error.unit is not None:
@@ -183,4 +201,5 @@ class AssignmentBase(TabbedForm):
         return until
 
     def clean_valid_from(self):
-        return within_window(self.cleaned_data['valid_from'], self.instance.valid_from, self.instance.unit)
+        return within_window(self.cleaned_data['valid_from'], self.instance.valid_from,
+                             assignments.places(self.instance.unit, self.instance.batch))

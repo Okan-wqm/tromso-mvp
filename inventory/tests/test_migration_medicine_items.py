@@ -1,7 +1,7 @@
-"""inventory 0005 and core 0030 (medicine stock, slice 1) on a database that already holds a ledger: feed items, lots,
+"""inventory 0005 and core 0031 (medicine stock, slice 1) on a database that already holds a ledger: feed items, lots,
 deliveries with a cost, a transfer between two sites of two zones, an issue and counts. 0005 adds the medicine link,
 remakes the item's checks and removes and adds again the generated `category` (Django refuses to alter its expression);
-core 0030 adds the expiry warning days. Schema only, with no data step (the rule of the 2026-12-13 migration incident):
+core 0031 adds the expiry warning days. Schema only, with no data step (the rule of the 2026-12-13 migration incident):
 every existing row meets the new checks, every item reads 'feed' again, the book reads as it did, and both go back."""
 from datetime import time
 
@@ -13,7 +13,7 @@ from .. import integrity, read, services
 from ..models import InventoryItem, StorageLocation
 from .helpers import D, StoreFixtures
 
-BEFORE = [('inventory', '0004_place_existing'), ('core', '0029_feed_plan_settings')]
+BEFORE = [('inventory', '0004_place_existing'), ('core', '0030_platform_ration_temperature_age')]
 
 
 def rows(sql, params=None):

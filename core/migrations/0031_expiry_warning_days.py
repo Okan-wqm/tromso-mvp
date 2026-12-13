@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0029_feed_plan_settings'),
+        ('core', '0030_platform_ration_temperature_age'),
     ]
 
     operations = [

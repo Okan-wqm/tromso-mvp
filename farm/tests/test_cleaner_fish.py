@@ -301,7 +301,7 @@ class FeedingTargetTests(CleanerFishTestCase):
     def test_the_feed_rate_is_against_the_fish_fed(self):
         # 30 kg is 12 % of the salmon's 250 kg (the limit is 10 %) and 4 % of the cage's 750 kg.
         errors = self.refused(self.feed_cage, '30')
-        self.assertIn('is 12.0 % of the 250.0 kg C-01 holds', errors['high_rate_ack'][0])
+        self.assertIn('is 12.0 % of the 250.0 kg estimated in C-01', errors['high_rate_ack'][0])
         self.assertTrue(self.feed_cage('30', ack=True).high_rate_ack)
         self.assertFalse(self.feed_cage('30', FeedTarget.CLEANER_FISH, self.block).high_rate_ack)   # 6 % of 500 kg
 

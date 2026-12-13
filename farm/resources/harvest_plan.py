@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import Resource
+from core.models import AuditLog
 from core.dates import read_day
 
 from ..feeding import read as feeding_read
@@ -65,6 +66,15 @@ class HandlingPlanItemResource(FromAddress, Resource):
             'operation')
 
     @classmethod
+    def change_severity(cls, before, obj):
+        """Critical when the day or the time of a plan of today moves (a NIT of REVIEW-1 of core-fixes-5): the fast the
+        handling check of today's harvest or transport counts moves with it."""
+        today = local_today(obj.unit)
+        if (before.date, before.time) != (obj.date, obj.time) and today in (before.date, obj.date):
+            return AuditLog.Severity.CRITICAL
+        return super().change_severity(before, obj)
+
+    @classmethod
     def filter_list(cls, request, objects):
         """The items the filters choose, each with what the list shows of it (computed, nothing stored)."""
         items = HandlingPlanItem.objects.all()                            # those the person may see (core.sealing)
@@ -86,6 +96,7 @@ class HandlingPlanItemResource(FromAddress, Resource):
             if day:
                 objects = objects.filter(**{lookup: day})
         rows = [plan_row(request, item) for item in objects]
+        fasting.read_untimed([row['fast'] for row in rows if row['fast'] is not None])     # one read for every row
         if chosen['status'] in PlanStatus.values:
             rows = [row for row in rows if row['status'] == chosen['status']]
         else:

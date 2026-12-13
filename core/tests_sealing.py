@@ -231,6 +231,10 @@ SYSTEM_CALLS = {
     'farm/feeding/read.py:_lineage_units': 'the feeding walk: the clock and site of a unit of a batch’s lineage hidden '
                                            'today, for its ration’s days; the unit is never shown (sealing-hotfix '
                                            'REVIEW-1 H-1)',
+    'farm/feeding/read.py:estimated': 'the stock’s estimate (density, capacity, a unit’s room, the questions of fish '
+                                      'arriving, the 10 % acknowledgement): a figure of the stock, the same whoever '
+                                      'asks (the coordinator’s call of 2026-12-12); the feed behind it is printed as '
+                                      'the person reads it',
 }
 # Reading with SQL of its own (a cursor, raw(), RawSQL), which the managers' seal does not reach: each reads nothing
 # sealed or only what the seal already let through. Management commands read as the system and are not listed.

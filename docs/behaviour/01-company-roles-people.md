@@ -14,7 +14,7 @@ views served under two mounts, the rows split by where a person is placed, hr/sc
 
 | Page (address) | Actions | Right (role matrix area, config/access.py) | Code |
 |---|---|---|---|
-| Platform settings (`/administration/platform-settings/`) | read, edit (one row, never added or deleted) | Platform settings: Read, Edit (config/access.py:176-179) | core/resources.py:220-239, core/forms.py:151-235, core/models.py:412-502 |
+| Platform settings (`/administration/platform-settings/`) | read, edit (one row, never added or deleted) | Platform settings: Read, Edit (config/access.py:176-179) | core/resources.py:220-239, core/forms.py:151-240, core/models.py:413-510 |
 | Roles, Users | chapter 0 | platform admin only | core/resources.py:19-217 |
 | Activity log (`/activity/`) | read, filter by text, person, record type, action, severity, dates; 50 a page | Activity log: Read (config/access.py:183) | core/views.py:67-108 |
 | Departments (`/hr/departments/`) | list (tree order, head count today), search, status filter, create, edit, delete; restore in the admin | Departments: Read, Create, Edit, Delete (config/access.py:99) | hr/resources/department.py:13-72, hr/forms/office_department.py, hr/models/office_department.py |
@@ -37,15 +37,15 @@ platform admin only: `core.browse_database` is in no area, config/navigation.py:
 ## 1.2 The company
 
 - **The company's name and time zone are not on any page**: `COMPANY_NAME` and `COMPANY_TIME_ZONE` come from the
-  server's environment (config/settings.py:234-236, 408-411) "until the platform owner's settings hold it"
+  server's environment (config/settings.py:237-239, 427-430) "until the platform owner's settings hold it"
   (GAPS 1-G1). The rail's foot and the mails say the name.
-- **Platform settings** (one row, a database check keeps it one, core/models.py:412-502): correction window (days,
+- **Platform settings** (one row, a database check keeps it one, core/models.py:413-510): correction window (days,
   1-3650, 31), a second person approves a withdrawal acknowledgement (fails closed: the approval is not built,
   core/forms.py:181-184), an unknown withdrawal end holds for (days, 1-3650, 180), clock tolerance (s, 0-3600, 300),
   plan horizon (days, 7-3650, 730), the default temperature a ration is read at (0-40 °C, 10.0; core/forms.py:202-206), days planned in one go on the shift schedule (1-5000, 500), four degree-day
   rules, and the feed plan's four (chapter 11): days fed on past a target (0-365, 10), days counted for a batch without
   a target (1-3650, 90), warn this many days before an order-by day (0-365, 7), a delivery arrives this many days before
-  the stock runs out (0-365, 2). Read once per request through `core.platform` (core/middleware.py:23-35, core/platform.py:28-119). A change goes
+  the stock runs out (0-365, 2). Read once per request through `core.platform` (core/middleware.py:222-234, core/platform.py:29-126). A change goes
   through the withdrawal guard, which asks before it frees fish held today (core/resources.py:232-239).
   Walked: 31 → 45 (logged `[31, 45]`), then a stale form refused (step 1.1).
 - In HR, the correction window also bounds how long after its last day an approved leave may still be shortened or
@@ -66,7 +66,7 @@ The matrix itself is chapter 0 (0.3). What chapter 1 adds:
   too). Walked: the lead's own plan refused, her own leave's approval 403.
 - **A hidden menu line is no access**: Today, Team list, Organization chart, Shift schedule, Team overview, Attendance
   and Leave requests under Company > HR are hidden for a person whose HR is all in Production, and refused at their
-  address too (config/navigation.py:4-10, core/middleware.py:38-52).
+  address too (config/navigation.py:4-10, core/middleware.py:237-251).
 - **The log of people is for Everyone**: what the activity log says about employees, placements, plans, leave
   requests and attendance is shown only to holders of Everyone (hr/apps.py:11-14, core/audit.py:31-34).
 
@@ -215,7 +215,7 @@ settings), core/tests_versions.py and core/tests_rev.py (versions), core/tests_p
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 1-G1 | medium | **The company's name and time zone are not editable on a page**: environment variables, changed only by a redeploy. The comments say "until the platform owner's settings hold it". | config/settings.py:234-236, 408-411 |
+| 1-G1 | medium | **The company's name and time zone are not editable on a page**: environment variables, changed only by a redeploy. The comments say "until the platform owner's settings hold it". | config/settings.py:237-239, 427-430 |
 | 1-G2 | medium | **The leave balance is shown nowhere**: `hr.leave.balance` (days left of the yearly allowance) is called by no page; a person or a lead learns it only from a refusal. | hr/leave.py:70-74 (no caller outside the tests) |
 | 1-G3 | low (FIXED on this branch) | **The refusal over the allowance printed raw decimals**: a `Decimal` through `%`, so "2.50" in Norwegian and Turkish where the page says "2,50", and "2.00" where the Leave types list says "2". Now `floatformat(-2)`, as the list. Red first: CI run 47117956752 (ref `ci/behaviour-ch00-01-red`, head 229b7a51: the story without the fix), the story's step 1.8 in Norwegian. | hr/services.py:591-597 |
 | 1-G4 | medium | **Worked time is not summed anywhere**: no page totals a person's worked minutes of a day or week from the stretches (README: "Nothing in the code sums worked time yet"); payroll is postponed by the owner. | hr/read.py (no sum), README "Totals" |

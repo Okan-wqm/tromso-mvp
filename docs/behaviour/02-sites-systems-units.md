@@ -50,7 +50,7 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
     booked.", experiments/services.py `closed_site_refusal`). The first day it is closed is kept
     ("Closed from" on the site form, `Site.closed_on`, on its clock: open on the days before, so a site closed on the
     afternoon of a day fish came in is closed from the next day; left empty, today; none for a site Closed before farm
-    0061: closed on every day) and an arrival is judged on the site's
+    0062_site_closed_on: closed on every day) and an arrival is judged on the site's
     status on its own day (`Site.is_closed_on`): fish stocked three days before the close are still taken, today's
     are refused. The write path locks the units' production departments and sites after the units
     (`_places_locked`, FOR NO KEY UPDATE), so a close waits for an arrival being recorded (`ClosedSiteRaceTests`, two
@@ -170,7 +170,7 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
 - **Crew:** under one's own week, the name, shift code and times of the colleagues in one's own production department,
   nothing more (hr/read.py:313-370; hr/resources/roster.py:71-81; config/access.py:103-106). Walked.
 - **Team overview** is shown under Production > Team only to someone who leads production people, and refused at its
-  address to anyone else (hr/scope.py:274-279; config/navigation.py:172; core/middleware.py:38-52). Walked.
+  address to anyone else (hr/scope.py:274-279; config/navigation.py:172; core/middleware.py:237-251). Walked.
 
 ## 2.3 Numbers worked out by hand (walked)
 

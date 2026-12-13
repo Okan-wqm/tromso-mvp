@@ -7,6 +7,12 @@ from ..forms.handling import HandlingRuleForm
 from ..models import HandlingRule, Species
 
 
+def longest(rule):
+    """A rule's longest fast, in words: at most 72 h (REVIEW-06-08 L9)."""
+    from django.utils.translation import gettext
+    return gettext('at most %(hours)s h') % {'hours': rule.max_fasting_hours}
+
+
 class HandlingRuleResource(Resource):
     """Setup › Reference data › Handling rules: the fast before each kind of handling, per species or for all."""
 
@@ -26,7 +32,8 @@ class HandlingRuleResource(Resource):
     def snapshot(cls, obj):
         """What the log compares: the model's columns. The form types the fast as an amount and a unit; what is stored,
         and logged, is the hours (and a harvest's degree-days)."""
-        return audit.snapshot(obj, ['kind', 'species', 'min_fasting_hours', 'min_fasting_degree_days', 'note'], {})
+        return audit.snapshot(obj, ['kind', 'species', 'min_fasting_hours', 'min_fasting_degree_days', 'max_fasting_hours',
+                                    'note'], {})
 
     @classmethod
     def filter_list(cls, request, objects):
@@ -70,7 +77,7 @@ class HandlingRuleResource(Resource):
             'rows': [L.row(rule.pk, {
                 'kind': L.title(view, context, rule, rule.get_kind_display()),
                 'species': L.cell(rule.species.common_name if rule.species else _('Every species')),
-                'asks': L.cell(str(rule_asks(rule))),
+                'asks': L.cell(str(rule_asks(rule)), sub=[longest(rule)] if rule.max_fasting_hours else ()),
                 'note': L.cell(rule.note or '—'),
             }, L.edit_delete(view, context, rule, str(rule))) for rule in objects],
         }

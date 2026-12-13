@@ -104,15 +104,23 @@ def difference(value, decimals=1):
     return shown if not value else ('+' if value > 0 else '−') + shown
 
 
+def _pips(done, planned, coming):
+    """The pips of `done` meals of `planned`: 'done' each, 'next' for the first to come when a next meal is offered
+    (`coming`), '' for the others; none when none is planned."""
+    done = min(done, planned)
+    coming = coming and done < planned
+    return ['done'] * done + (['next'] if coming else []) + [''] * (planned - done - (1 if coming else 0))
+
+
 @register.filter
 def meal_pips(share):
     """The day's meals of a batch line as the meal board draws them (docs/design/system, MealBoard): one state per
-    planned meal, 'done' for each meal recorded, 'next' for the first one still to come, '' for the later ones; none
-    when no meals are planned. The counts are the line's own (ShareDay.planned_meals, .meals): nothing is worked out
-    here."""
-    planned = share.planned_meals or 0
-    done = min(share.meals, planned)
-    return ['done'] * done + (['next'] if done < planned else []) + [''] * max(planned - done - 1, 0)
+    planned meal, 'done' for each meal recorded, 'next' for the first one still to come when there is a next meal, ''
+    for the others; none when no meals are planned. The counts are the line's own (ShareDay.planned_meals, .meals: the
+    meals the records say, a record without them one) and the next meal is the one rule's (ShareDay.next_meal_kg, by the
+    kilos left: 8-G4): a day's ration given in fewer records leaves no meal "next", four rounds without meals leave
+    all four done while kilos are still due. Nothing is worked out here."""
+    return _pips(share.meals, share.planned_meals or 0, share.next_meal_kg is not None)
 
 
 @dataclass(frozen=True)
@@ -127,11 +135,13 @@ class DayMeals:
     "4 planned": REVIEW-3 R3-L1), joined as the language joins them."""
     meals: int
     planned_meals: int
+    coming: bool = True       # a next meal is offered (ShareDay.next_meal_kg, the one rule of 8-G4): its pip is rung
 
     @property
     def pips(self):
-        """The board's pips of them (`meal_pips`): the meals fed past the plan fill it; none when none is planned."""
-        return meal_pips(self)
+        """The board's pips of them (`meal_pips`): the meals fed past the plan fill it, 'next' only when a next meal is
+        offered; none when none is planned."""
+        return _pips(self.meals, self.planned_meals, self.coming)
 
     @property
     def done_said(self):
@@ -163,7 +173,7 @@ class DayMeals:
 @register.simple_tag
 def day_meals(share):
     """The DayMeals of a batch line (`share`, a ShareDay): its own fish's meals of the day against its table's."""
-    return DayMeals(share.fed_meals, share.planned_meals or 0)
+    return DayMeals(share.fed_meals, share.planned_meals or 0, share.next_meal_kg is not None)
 
 
 @register.filter

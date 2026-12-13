@@ -214,7 +214,8 @@ class ProjectionTests(SimpleTestCase):
         self.assertEqual(share.end_g, D('97.8'))                      # + 3.6 kg ÷ 1.00 over 12,000 fish
         self.assertEqual(share.ration_kg, D('14.31792'))
         self.assertEqual(share.next_meal_kg, D('3.57948'))
-        self.assertEqual(share.remaining_kg, D('10.73844'))           # 3 meals left
+        self.assertEqual(share.to_come_kg, D('10.73844'))             # 3 meals to come
+        self.assertEqual(share.left_kg, D('3.5685') + D('10.73844') - D('3.6'))   # the day less the feed (8-G4)
         # The day's calculated ration: the first meal's portion at 97.5 g, the three to come at 97.8 g.
         self.assertEqual(share.calculated_kg, D('3.5685') + D('10.73844'))
         day = projector.days[('T1', nov(4))]
@@ -917,9 +918,9 @@ class BulkFiguresTests(WorkedExampleTestCase):
             today = self.today_of(unit)
             own = read.project([unit.pk], [(unit.pk, today)]).days[(unit.pk, today)]
             ours = found[unit.pk].ration
-            self.assertEqual([getattr(ours, name) for name in ('fed_kg', 'meals_done', 'ration_kg', 'remaining_kg',
+            self.assertEqual([getattr(ours, name) for name in ('fed_kg', 'meals_done', 'ration_kg', 'left_kg',
                                                               'next_meal_kg', 'calculated_kg')],
-                             [getattr(own, name) for name in ('fed_kg', 'meals_done', 'ration_kg', 'remaining_kg',
+                             [getattr(own, name) for name in ('fed_kg', 'meals_done', 'ration_kg', 'left_kg',
                                                              'next_meal_kg', 'calculated_kg')])
         self.assertIsNotNone(found[self.t2.pk].ration.ration_kg)        # the fixture does compute a ration
         self.assertEqual(found[self.t1.pk].ration.fed_kg, 3)

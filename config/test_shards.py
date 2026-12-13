@@ -13,7 +13,8 @@ its longest class, nor than its TestCase classes over the workers and then its l
 those come after every TestCase (Django's order) and so start late: plain balancing by seconds put a 946 s migration
 test behind a full shard's TestCases (CI run 47520067726, 28 minutes against 15). A module the file does not know
 costs the median of those it does, as TestCase seconds. The plan depends only on the modules found and the file, so
-every shard of a run computes the same one.
+every shard of a run computes the same one. A run with labels is shared out the same way, each shard building the
+labelled tests: in as many shards as its modules need (`labelled_shards`, CI's plan job).
 
 Inside a shard the workers take a class at a time (config.test_runner.TestByTestParallelSuite): a TransactionTestCase's
 tests one by one, and a class the timing file lists under `parts` (one that took longer than PART_SECONDS) in that many
@@ -30,6 +31,7 @@ Run by CI on the runner, outside the test runner's image (the standard library o
     python3 -I config/test_shards.py verify DIR OF               the records of OF shards, one folder each under DIR
     python3 -I config/test_shards.py merge-pages DIR OF [--whole] their kept pages into .build/ for npm run test:pages
     python3 -I config/test_shards.py producers                   the modules of frontend/test/page-producers.json
+    python3 -I config/test_shards.py shards OF LABEL...          the shards of a run with labels (at most OF)
     python3 -I config/test_shards.py times MEASURED RUN... > config/test_times.json   the timing file, runs' mean
 
 Its own tests are config.tests.ShardTests."""
@@ -116,6 +118,37 @@ def plan(modules, costs, of):
         shards[soonest].append(module)
         held[soonest] = together(held[soonest], cost[module])
     return [sorted(shard) for shard in shards], [shard_seconds(cost) for cost in held]
+
+
+# A run with labels (a red proof, a module's tests) is planned as the whole suite is, in as few shards as keep the
+# longest within this many seconds by the timing file (REVIEW-1 L8): one shard took `farm` (half the suite) past the
+# Django job's 45-minute limit twice (CI runs 48847520312, 48847642443). As long as a whole-suite shard (about 730 s by
+# the file, whose jobs take up to 30 minutes with the browser build, the image and the database): within the limit.
+LABELS_SECONDS = 750
+
+
+def named(labels, known):
+    """The test modules `labels` (Django test labels: an app, a package, a module, a class, a test) name among `known`
+    (the timing file's), each label that names none of them as a module of its own (a module new to the suite)."""
+    found = set()
+    for label in labels:
+        hits = {module for module in known
+                if module == label or module.startswith(f'{label}.') or label.startswith(f'{module}.')}
+        found |= hits or {label}
+    return found
+
+
+def labelled_shards(labels, costs, of):
+    """How many shards a run with `labels` takes: the fewest, from 1 to `of` and never more than its modules, whose
+    longest shard reads within LABELS_SECONDS, or within its heaviest module's own time where that is longer (a module is
+    never split: a shard of its own is as short as the run can be)."""
+    modules = named(labels, costs)
+    most = min(of, len(modules))
+    alone = max(shard_seconds(costs.get(module, NOTHING)) for module in modules)
+    for count in range(1, most + 1):
+        if max(plan(modules, costs, count)[1]) <= max(LABELS_SECONDS, alone):
+            return count
+    return most
 
 
 def select(tests, index, of, costs):
@@ -338,6 +371,7 @@ def times(runs, measured):
 USAGE = '''usage: python3 -I config/test_shards.py verify DIR OF
        python3 -I config/test_shards.py merge-pages DIR OF [--whole]
        python3 -I config/test_shards.py producers
+       python3 -I config/test_shards.py shards OF LABEL...      (how many shards a run with these labels takes)
        python3 -I config/test_shards.py times MEASURED RUN...   (a folder per run; MEASURED: which, as "CI runs 47...")'''
 
 
@@ -352,6 +386,9 @@ def main(argv):
         return 1 if problems else 0
     if command == 'producers' and not args:
         print(' '.join(sorted(load_producers())))
+        return 0
+    if command == 'shards' and len(args) >= 2 and args[0].isdigit() and int(args[0]) >= 1:
+        print(labelled_shards(args[1:], load_times(), int(args[0])))
         return 0
     if command == 'times' and len(args) >= 2:
         sys.stdout.write(times([Path(folder) for folder in args[1:]], args[0]))

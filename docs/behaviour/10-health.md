@@ -49,7 +49,7 @@ All under Operations › Health (config/navigation.py:128-132).
   unit on the first day, except medicated feed, which is the feeding itself. Too short a fast is a warning; the person
   goes on by ticking the box, which carries the warnings' fingerprint, so warnings that changed are asked again; going
   on is stored on the treatment and makes its log entry critical. Never a block (farm/health/services.py:19-23,
-  195-205, 261-262, 275-282; farm/handling/check.py:585-603).
+  195-205, 261-262, 275-282; farm/handling/check.py:592-610).
 - **A sea-lice medicine given for another reason** is a warning too: the weekly sea-lice report will not list it
   (farm/health/services.py:177-192).
 - **A prescription-only medicine** asks for no prescription (4-G2): the walk records one without.
@@ -87,7 +87,7 @@ All under Operations › Health (config/navigation.py:128-132).
   combines held fish with fish that are not. The box carries what was shown; going on is stored and logged as critical
   (farm/health/withdrawal.py:1482-1497).
 - **A second person**: where the platform owner asks for a second approval of a withdrawal warning, the approval flow
-  does not exist yet, so going on is refused (fails closed) (farm/handling/check.py:606-638).
+  does not exist yet, so going on is refused (fails closed) (farm/handling/check.py:613-645).
 
 ### Health events
 - A site chosen once (it renders the form again with its units), some of its units or none (the whole site); the date
@@ -118,7 +118,8 @@ species; the salmon's assumed water temperature 4 °C; on 09.12 TT-01 at 11.0 °
   refused ("The date cannot be in the future."); today, taken. The deputy adds a recommendation; the owner's save from
   the form opened before is refused ("Someone else changed this health event while you were editing it. …"), nothing
   overwritten.
-- **TT-01 fed** its next meal from the board at 08:00: 0.3973395 ÷ 4 = 0.099334875, **0.099 kg**.
+- **TT-01 fed** its next meal from the board at 08:00: its ration at the profile's 10.2 °C, 0.3763452 ÷ 4 = 0.0940863,
+  **0.094 kg**.
 - **A bath with Test Salmosan** in TT-01 today, answering the event: refused as medicated feed ("Test Salmosan is given
   as bath."); then asked about the fast ("Fed on the day of the handling itself …"); taken once the box carries what
   was shown, with no prescriber, no prescription number and no vet (4-G2); its log entry critical, with the warnings
@@ -184,7 +185,7 @@ checked at the treatment.
 |---|---|---|---|
 | 10-G1 | high (owner-decided, to be built) | **No medicine stock** (5-G1): a treatment's amount is drawn from nothing, a lot's expiry is never checked at a treatment, and a medicine given cannot be traced to its lot. | inventory/models.py:149-191; farm/forms/health.py:252 |
 | 10-G2 | low-medium (chapter 4's 4-G2, walked) | **A prescription-only medicine is recorded without a prescription**: the walk's bath with Test Salmosan (prescription only) is taken with no "Prescribed by" and no prescription number, though the form's help says the number is for such a medicine. | farm/forms/health.py:254; farm/health/services.py:228-285 |
-| 10-G3 | **medium** (chapter 8's 8-G3, walked; beside 4-G6, review 09-10, M2) | **A medicated feeding with no in-feed treatment only warns after it is saved, and its hold lapses silently.** The fish are held with an end unknown, which warns at a harvest and holds them for 180 days (the platform setting); from the next day they are not held, with no warning, and the course is listed as unresolved: the same lapse as 4-G6's rule 8. At 3-4 °C, 180 days are 540-720 degree-days, and whether that covers the medicine is unknown, since **a medicated feed names no medicine**: any live in-feed treatment of the unit covering the day gives the hold its end, whatever its medicine (the guard asks once, as the walk's 10.6 shows; nothing compares the treatment's medicine with the feed). Owner questions: ask for the treatment in the feeding's own dialog; a medicated feed names its medicine, and only a treatment with that medicine covers it; one decision with 4-G6 on the lapse. | farm/feeding/views.py:396-399; farm/health/withdrawal.py:62-76, 717-720; farm/models/feed.py |
+| 10-G3 | **medium** (chapter 8's 8-G3, walked; beside 4-G6, review 09-10, M2) | **A medicated feeding with no in-feed treatment only warns after it is saved, and its hold lapses silently.** The fish are held with an end unknown, which warns at a harvest and holds them for 180 days (the platform setting); from the next day they are not held, with no warning, and the course is listed as unresolved: the same lapse as 4-G6's rule 8. At 3-4 °C, 180 days are 540-720 degree-days, and whether that covers the medicine is unknown, since **a medicated feed names no medicine**: any live in-feed treatment of the unit covering the day gives the hold its end, whatever its medicine (the guard asks once, as the walk's 10.6 shows; nothing compares the treatment's medicine with the feed). Owner questions: ask for the treatment in the feeding's own dialog; a medicated feed names its medicine, and only a treatment with that medicine covers it; one decision with 4-G6 on the lapse. | farm/feeding/views.py:401-404; farm/health/withdrawal.py:62-76, 717-720; farm/models/feed.py |
 | 10-G4 | info (a vet's question, named in the code) | **The degree-days of a withdrawal are the exposed batch's, at its coldest unit, a unit never treated included.** The walk's bath in TT-01 counts at TT-02's 10.5 °C. The safe side, kept until a vet says whether they follow the held fish alone. | farm/health/withdrawal.py:37-40 |
 | 10-G5 | low-medium (review 09-10, M3; acted out by the walk) | **A sea-lice count and a sea-lice bath are taken on salmon in fresh water, and the statutory lice week is worked out for a land site.** The count checks the unit, the date, the production fish and one count a day; the treatment checks method, medicine and reason; neither reads the unit's water type or the site's type, and the site's week works out the § 8 averages and limit for any site. The walk records lice, an azamethiphos bath and a count on TT-01, a freshwater RAS tank on the land site North: *Lepeophtheirus salmonis* is a marine parasite, and fresh water is itself a delousing method. These steps stand in until a later chapter puts salmon in a sea cage (chapter 11 keeps them on land). Refuse, or ask, a lice count and a sea-lice treatment in fresh water (brackish: the vet's call), and work the statutory week out for sea sites only. Chapter 12a: the due list owes no sea-lice report for a land site, so North's week reaches no report there; a report started by hand for it is not refused (12a-G7, read, not walked). | farm/health/services.py:102-121, 195-205, 360-383; farm/health/read.py:67-118 |
 

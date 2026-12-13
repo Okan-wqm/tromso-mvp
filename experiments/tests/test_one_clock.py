@@ -58,8 +58,9 @@ class OneClockTests(TestCase):
         share = ExperimentShare.objects.create(experiment=self.experiment, user=self.researcher, part='data',
                                                reason='Analysis', valid_until=database_now() + timedelta(hours=1))
         client = Client()
-        client.force_login(self.lead)
         with mock.patch(CLOCK, return_value=database_now() + timedelta(days=1)):
+            # signed in on the held clock: a day after a sign-in on the real one is past a session's 8 hours (7-G9)
+            client.force_login(self.lead)
             page = client.get(reverse('experiments:experiment_sharing', args=[self.experiment.pk]), {'ui': 'classic'})
         self.assertContains(page, 'Live')
         self.assertNotContains(page, 'Ended')

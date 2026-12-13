@@ -17,7 +17,9 @@ walk (farm/feeding/fold.py) asks it at every feeding, so the projected growth an
   profile's caps growth (feed above it is never growth, Q4); one read at a stand-in does not (`Basis.caps_growth`).
 - The SFR at a temperature: the band's cell there; between two columns c1 < T < c2 it is interpolated,
   SFR(c1) + (SFR(c2) − SFR(c1)) × (T − c1) / (c2 − c1); outside the first and last column there is none (no
-  extrapolation, owner decision Q1): a cold or a hot unit is not fed at the edge's rate.
+  extrapolation, owner decision Q1): a cold or a hot unit is not fed at the edge's rate. Feed given there anyway, at a
+  measured or a profile's temperature, is credited as growth up to the ration of the table's nearest column, and no
+  more (the owner's 8-G1, 2026-12-06: `Basis.nearest`, `credit_sfr_pct`); it is never a ration.
 - The day's ration R = projected biomass × SFR / 100 (kg a day), a meal R / meals a day, at full precision. On the
   first day of a fast that starts inside it (the owner, 2026-12-06), R × the share of the day before the start, in real
   hours (`Basis.day_sfr_pct`, farm.handling.fasting.Fast.fed_share): no meal times are kept, so the meals stay the band's
@@ -33,6 +35,7 @@ The feed (its pellet) and the meals a day are the band's own: they change in ste
 temperature columns because a step makes the ration jump by 15–20 % when a reading crosses a column by 0.1 °C, and
 between two bands (when the rule is smooth) for the same reason at a band's edge."""
 from dataclasses import dataclass, field, replace
+from datetime import timedelta
 from decimal import Decimal
 from functools import cached_property
 
@@ -142,6 +145,16 @@ class Table:
         """The temperature columns of the table (every band has them all)."""
         return tuple(cell.temperature_c for cell in self.bands[0].cells) if self.bands else ()
 
+    def nearest_sfr(self, weight_g, temperature_c):
+        """The Sfr of fish of `weight_g` at the table's column nearest to a temperature outside it: its first column
+        below the table, its last above it (the owner's 8-G1, 2026-12-06: "6 °C water → the 8 °C row"). None inside the
+        table, outside the bands, or for a table without columns. What feed given outside the table is credited up to,
+        never a ration (Q1)."""
+        columns = self.columns()
+        if not columns or columns[0] <= temperature_c <= columns[-1]:
+            return None
+        return self.sfr_at(weight_g, columns[0] if temperature_c < columns[0] else columns[-1])
+
     def used(self):
         """The values the table actually gives over the fish's weight, for a person to see (the protocol's page) and a
         test to hold against the plan: a Used at every band's lower weight and at every band's anchor weight (where
@@ -245,6 +258,7 @@ class Basis:
     fast: object = None           # the fast a planned harvest or transport asks for (farm.handling.fasting.Fast)
     until: object = None          # the moment feeding stops on the day, when that fast starts inside it
     share: Decimal = None         # ... and the share of the day before it (Fast.fed_share); None: the whole day
+    nearest: Sfr = None           # a temperature outside the table (OUTSIDE_TABLE): the SFR at its nearest column (8-G1)
 
     @property
     def protocol(self):
@@ -283,6 +297,12 @@ class Basis:
         return self.sfr is not None
 
     @property
+    def at_stand_in(self):
+        """Whether the ration is read at a stand-in temperature (the species' optimum, the default setting): the pages'
+        estimate then credits every kilo, the capped one no more than the ration (`threshold_sfr_pct`)."""
+        return isinstance(self.temperature, StandIn)
+
+    @property
     def caps_growth(self):
         """Whether feed above this ration is never growth (Q4): a ration read at a measured temperature or a temperature
         profile's; one read at a stand-in (the species' optimum, the default setting) caps nothing (the owner,
@@ -290,9 +310,41 @@ class Basis:
         return self.has_ration and not isinstance(self.temperature, StandIn)
 
     @property
+    def credit_sfr_pct(self):
+        """The % of the body weight a day the feed of the day is credited as growth up to, in the estimate the pages show;
+        None: all of it. THE rule of the estimate's cap (projection.feed): where the ration caps growth (Q4: a measured or
+        a profile's temperature) the day's ration; where such a temperature is outside the table, the ration of the
+        table's nearest column (the owner's 8-G1, 2026-12-06: 6 °C water against columns from 8 °C counts at the 8 °C
+        column, and no more, as a cell of 0 % caps it at 0); at a stand-in, or with no temperature, nothing caps it (the
+        owner, 2026-12-01)."""
+        if isinstance(self.temperature, StandIn) or not (self.has_ration or self.nearest is not None):
+            return None
+        return self.threshold_sfr_pct
+
+    @property
+    def threshold_sfr_pct(self):
+        """The % a day the estimate a threshold reads is credited up to (REVIEW-06-08 M5): the day's ration, or the nearest
+        column's outside the table, at ANY temperature, a stand-in's included; 0 with neither (no temperature at all). A
+        threshold read against feed credited above the ration would rise with the feed it is meant to question (FP-01):
+        the 10 % acknowledgement, the size check, and the stock's density, capacity and capacity question (M2) read that
+        estimate (projection.ShareDay.capped_factor)."""
+        if self.has_ration:
+            return self.day_sfr_pct
+        return self.nearest.value if self.nearest is not None else ZERO
+
+    @property
+    def fed_outside_table(self):
+        """Whether feed given on this basis is credited up to the table's nearest column (8-G1): a measured or a
+        profile's temperature outside the table. A stand-in outside it caps nothing, and its `why` says so."""
+        return self.missing == OUTSIDE_TABLE and self.nearest is not None and not isinstance(self.temperature, StandIn)
+
+    @property
     def measured_temperature(self):
-        """The temperature when it was measured (the Water column's); None for a profile's or a stand-in."""
-        return None if isinstance(self.temperature, (StandIn, PlannedTemperature)) else self.temperature
+        """The temperature when it was measured (the Water column's); None for a stand-in, and for a profile's unless
+        the profile gives the ration because the measured one is too old (that one, stale: REVIEW-06-08 L8)."""
+        if isinstance(self.temperature, PlannedTemperature):
+            return self.temperature.measured
+        return None if isinstance(self.temperature, StandIn) else self.temperature
 
     @property
     def temperature_said(self):
@@ -309,6 +361,12 @@ class Basis:
         else:
             source = _('measured')
         said = _('at %(temperature)s °C, %(source)s') % {'temperature': number(found.value_c, 1), 'source': source}
+        measured = getattr(found, 'measured', None)
+        if measured is not None:
+            # the profile gives the ration because the measured temperature is too old (REVIEW-06-08 L8): said with it
+            old = _('the measured %(temperature)s °C of %(when)s is older than %(hours)s h') % {
+                'temperature': number(measured.value_c, 1), 'when': measured.when, 'hours': found.after_hours}
+            said = f'{said}; {old}'
         return f'{said}; {self._gap_said()}' if self._gap_said() else said
 
     def _gap_said(self):
@@ -400,6 +458,9 @@ def band_range(lower, upper):
 
 
 READ = object()     # Policy.basis: the day's temperature by the one rule (measured, a profile's, a stand-in)
+# The least the platform owner's limit on a measured temperature's age may be (core.models.RATION_TEMPERATURE_AGE): a
+# value younger is never asked about, so a fresh sensor reading costs no read of the setting.
+YOUNGEST_TOO_OLD = timedelta(hours=1)
 
 
 @dataclass(frozen=True)
@@ -418,9 +479,14 @@ class Profile:
 
 @dataclass(frozen=True)
 class PlannedTemperature:
-    """A temperature a day ahead is planned at, not measured: a temperature profile's at the fish's weight that day."""
+    """A temperature a day ahead is planned at, not measured: a temperature profile's at the fish's weight that day. On
+    a day of the past or today, a profile's that gives the ration because the measured temperature is too old
+    (`measured`: that Temperature, still the Water column's; `after_hours`: the limit it is past, the platform owner's;
+    REVIEW-06-08 L8)."""
     value_c: Decimal
     profile: object = None
+    measured: object = None
+    after_hours: int = None
 
 
 @dataclass(frozen=True)
@@ -451,6 +517,9 @@ class Policy:
     profiles: dict = field(default_factory=dict)
     load_profiles: object = None
     stand_in: object = None
+    # hours, or () -> hours read the first time a measured temperature is old enough to ask (the platform owner's setting,
+    # read once and only then): a measured temperature older gives way to a profile in force (L8); None: never
+    too_old: object = None
 
     def __post_init__(self):
         self._protocols = Resolver(self.assignments, 'protocol',
@@ -472,6 +541,12 @@ class Policy:
         policy's."""
         return replace(self, assignments=assignments, tables=tables, profile_rows=profile_rows, profiles=profiles,
                        fasting=fasting, load_profiles=None)
+
+    def _too_old_hours(self):
+        """The hours after which a measured temperature gives way to a profile (`too_old`), read once."""
+        if callable(self.too_old):
+            self.too_old = self.too_old()
+        return self.too_old
 
     def resolve(self, unit_id, batch_id, day):
         """(the protocol's assignment row in force, a unit's row of another species read past)."""
@@ -520,6 +595,14 @@ class Policy:
             if temperature is None:
                 planned = self.planned_temperature(unit_id, batch_id, day, weight_g)
                 temperature = planned if isinstance(planned, PlannedTemperature) else None
+            elif (self.too_old is not None and temperature.age > YOUNGEST_TOO_OLD
+                  and temperature.age > timedelta(hours=self._too_old_hours())):
+                # A measured temperature older than the platform owner's limit gives way to a profile in force (REVIEW-06-08
+                # L8): a probe dead since the summer no longer feeds the winter. Without one it stays, however old (A11:
+                # never a stand-in, which would let feed above the ration grow the fish); the pages say which.
+                planned = self.planned_temperature(unit_id, batch_id, day, weight_g)
+                if isinstance(planned, PlannedTemperature):
+                    temperature = replace(planned, measured=temperature, after_hours=self._too_old_hours())
         if temperature is None and self.stand_in is not None:
             # a profile in force without points is no profile (REVIEW-4 P4-6): the stand-in, the profile named
             planned = self.planned_temperature(unit_id, batch_id, day, weight_g)
@@ -535,5 +618,8 @@ class Policy:
             return Basis(weight_g, table, assignment, band, missing=NO_TEMPERATURE, **fasted)
         sfr = table.sfr_at(weight_g, temperature.value_c)
         if sfr is None:
-            return Basis(weight_g, table, assignment, band, temperature, missing=OUTSIDE_TABLE, **fasted)
+            # no ration outside the table (Q1: never extrapolated); the feed given is credited up to the nearest column's
+            # (8-G1: Basis.credit_sfr_pct)
+            return Basis(weight_g, table, assignment, band, temperature, missing=OUTSIDE_TABLE,
+                         nearest=table.nearest_sfr(weight_g, temperature.value_c), **fasted)
         return Basis(weight_g, table, assignment, band, temperature, sfr, **fasted)

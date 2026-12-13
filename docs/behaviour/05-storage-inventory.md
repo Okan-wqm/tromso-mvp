@@ -77,7 +77,7 @@ lot in a location below 0 on its day or later; then it writes the activity log.
   without its currency refused; two lots delivered, the flash and the log's lines word for word.
 - **Issue** (for a use other than feeding: treatment, samples, maintenance, other) and **write-off** (expired, damaged,
   contaminated, spilled, other): one lot out of one location; "other" needs its words (inventory/models.py:246-259;
-  inventory/services.py:428-441; farm/stock/services.py:900-902). Walked: an issue with "other" and no notes refused; a
+  inventory/services.py:428-441; farm/stock/services.py:1044-1046). Walked: an issue with "other" and no notes refused; a
   write-off of 700 kg from 600 refused ("Only 600 kg of Test Grower 3 mm (TG-3), lot L-2612, are in TSI-1 on
   20.11.2026.").
 - **Return to supplier** takes stock out (inventory/services.py:444-449). Its dialog proposes the supplier of the lot's

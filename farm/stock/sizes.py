@@ -122,7 +122,9 @@ class Lots:
                 same.grams += lot.grams
         if sum(lot.fish for lot in merged) != share.count or not merged:
             when = share.last_weighed or share.since or op.date
-            return [Lot(share.count, share.grams, when, WEIGHED if share.last_weighed else STOCKED)]
+            # a stocking's mean weight is a stocked lot, never a weighed one (7-G3: Share.as_stocked)
+            return [Lot(share.count, share.grams, when, WEIGHED if share.last_weighed and not share.as_stocked
+                        else STOCKED)]
         return _scaled(merged, share.grams)
 
 

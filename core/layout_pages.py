@@ -132,10 +132,14 @@ def _meal():
         return N(protocol=N(name=protocol), scope='batch', band=band, fcr=Decimal('1.00'), sfr=sfr, missing=missing,
                  temperature_said=said, stand_in_note=note)
 
-    def share(next_kg, fish=15830, blind=0, end=None):
+    def share(next_kg, fish=15830, blind=0, end=None, outside=0):
+        # `outside`: feeding days fed outside the table (8-G1), whose chip is the board's longest
+        said = (f'Fed outside the table on {outside} feeding days: counted as growth at the table’s nearest '
+                'temperature, no more') if outside else ''
         return N(fish=fish, biomass_kg=Decimal('1048.3'), end_g=Decimal('66.2'), measured_g=Decimal('66.0'),
-                 last_weighed=date(2026, 11, 3), blind_days=blind, next_meal_kg=next_kg,
-                 remaining_kg=None if next_kg is None else next_kg * 4, over_kg=Decimal('0'),
+                 last_weighed=date(2026, 11, 3), as_stocked=False, outside_days=outside, estimate_outside_said=said,
+                 blind_days=blind, next_meal_kg=next_kg,
+                 left_kg=None if next_kg is None else next_kg * 4, over_kg=Decimal('0'),
                  ration_kg=None if next_kg is None else next_kg * 4, planned_meals=4, meal_kg=next_kg, meals=0, fed_meals=0,
                  end=end or basis())
 
@@ -150,7 +154,7 @@ def _meal():
     rows = [
         {'unit': N(code='HA-K02', production_department=department), 'day': day, 'temperature': temperature,
          'placements': [], 'record_url': '#', 'water_url': '#',
-         'lines': [line('B-2026-001', share(Decimal('0.761'), fish=3000, blind=1), drift='soon')]},
+         'lines': [line('B-2026-001', share(Decimal('0.761'), fish=3000, blind=1, outside=12), drift='soon')]},
         {'unit': N(code='HA-K03', production_department=department), 'day': day, 'temperature': temperature,
          'placements': [], 'record_url': '#', 'water_url': '#',
          'lines': [line('B-2026-001', share(None, fish=1000, end=basis(missing='outside_table')),
@@ -301,6 +305,8 @@ def _wall(language, pane='', cards_only=False):
                 over_capacity=False, shares=[N(batch=N(species=species, code=f'B-2026-{index:03d}'))],
                 count=1000 + 137 * index, biomass_kg=Decimal(66 + 31 * index), density=Decimal('23.6') + index,
                 avg_weight_g=Decimal('92.4'))
+            if stock is not None:
+                stock.held_kg = stock.biomass_kg          # the cards print the biomass density is read at (UnitStock)
             withdrawal = (N(batch=N(code='B-2026-004'), until=date(2026, 11, 25)),) if extra == 'withdrawal' else ()
             cards.append(read.Card(unit=unit, template=chosen, today=NOW.date(), stock=stock, water=(water,),
                                    withdrawal=withdrawal, sections=frozenset(read.SECTIONS), now=NOW, chart=chart,

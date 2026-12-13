@@ -16,6 +16,9 @@ from .stock import Batch, OperationKind, StockOperation
 MAX_FASTING_HOURS = 720     # 30 days: a rule above it is a typing slip, not a fast
 MAX_FASTING_DEGREE_DAYS = 1000   # a purge of more degree-days is a typing slip, too
 HOURS_MESSAGE = _('At most 720 hours (30 days).')
+# A rule's longest fast is longer than the fast it asks for (REVIEW-1 of core-fixes-5, M3; the coordinator's call of
+# 2026-12-12: a fast is a window, never a point).
+MAX_BELOW_MIN_MESSAGE = _('The longest fast must be longer than the fast the rule asks for.')
 FAST_MESSAGE = _('Give the fast in hours or days, in degree-days, or both.')
 HARVEST_ONLY_MESSAGE = _('Degree-days are for the harvest only: fish that are moved or graded are not purged.')
 
@@ -50,6 +53,11 @@ class HandlingRule(AuditedModel):
     or the other or both (a database check) and, with both, each must be reached. Hours stay required for every
     other kind.
 
+    A rule may also say the longest fast its sources allow (`max_fasting_hours`, REVIEW-06-08 L9): a planned harvest or
+    transport whose fast runs longer (by the rule's degree-days, or its hours past its own maximum) says so wherever its
+    fast is said; it is never a block. The starting rules have their minimum and a day (farm 0064: harvest 96 h,
+    transport, grading and treatment 48 h).
+
     These are the farm's own rules: the starting values the migration writes (0017) are to be checked with
     the farm's veterinarian, and each says where it comes from. Too short a fast is a warning; going on
     stores an acknowledgement and logs it as critical (farm/handling)."""
@@ -66,6 +74,12 @@ class HandlingRule(AuditedModel):
     min_fasting_degree_days = models.DecimalField(
         _('Purging before it (degree-days)'), max_digits=6, decimal_places=1, null=True, blank=True,
         validators=[MinValueValidator(0), MaxValueValidator(MAX_FASTING_DEGREE_DAYS)])
+    # The longest fast the rule's sources allow (REVIEW-06-08 L9; the starting rules': 0017's maxima, farm 0064): a plan
+    # whose fast runs longer says so, and so does the handling check of fish that fasted longer. None: no maximum is
+    # checked. Always above the rule's own minimum (REVIEW-1 of core-fixes-5, M3: clean, the form, a database check).
+    max_fasting_hours = models.PositiveSmallIntegerField(
+        _('Longest fast before it (hours)'), null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_FASTING_HOURS, message=HOURS_MESSAGE)])
     note = models.CharField(_('Source of the value'), max_length=500, blank=True)
 
     class Meta:
@@ -82,6 +96,12 @@ class HandlingRule(AuditedModel):
             models.CheckConstraint(condition=Q(kind__in=HandlingKind.values), name='chk_handling_rules_kind'),
             models.CheckConstraint(condition=Q(min_fasting_hours__lte=MAX_FASTING_HOURS),
                                    name='chk_handling_rules_hours', violation_error_message=HOURS_MESSAGE),
+            models.CheckConstraint(condition=Q(max_fasting_hours__gte=1, max_fasting_hours__lte=MAX_FASTING_HOURS),
+                                   name='chk_handling_rules_max_hours', violation_error_message=HOURS_MESSAGE),
+            models.CheckConstraint(
+                condition=Q(max_fasting_hours__isnull=True) | Q(min_fasting_hours__isnull=True)
+                | Q(max_fasting_hours__gt=models.F('min_fasting_hours')),
+                name='chk_handling_rules_max_not_below_min', violation_error_message=MAX_BELOW_MIN_MESSAGE),
             models.CheckConstraint(
                 condition=Q(min_fasting_degree_days__gte=0, min_fasting_degree_days__lte=MAX_FASTING_DEGREE_DAYS),
                 name='chk_handling_rules_degree_days'),
@@ -105,6 +125,9 @@ class HandlingRule(AuditedModel):
             errors['min_fasting_degree_days'] = ValidationError(HARVEST_ONLY_MESSAGE)
         elif self.min_fasting_hours is None and self.min_fasting_degree_days is None:
             errors['min_fasting_hours'] = ValidationError(FAST_MESSAGE)
+        if (self.max_fasting_hours is not None and self.min_fasting_hours is not None
+                and self.max_fasting_hours <= self.min_fasting_hours):
+            errors['max_fasting_hours'] = ValidationError(MAX_BELOW_MIN_MESSAGE)
         if errors:
             raise ValidationError(errors)
 

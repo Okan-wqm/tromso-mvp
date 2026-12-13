@@ -16,7 +16,11 @@ The rules (the source got each of these wrong somewhere, STK-14, STK-24, STK-29)
 - a grading is a weighing of the whole lot: the graded fish carry their measured weight and the
   fish that stay get their own measured average (a weighing line of the same operation);
 - an opening balance (fish the farm already had when it started using the platform) starts their stay on the real
-  stocking date, and its average counts as measured on its own day, the takeover day.
+  stocking date, and its average counts as measured on its own day, the takeover day;
+- the day the share's average was last measured (`last_weighed`) is kept for every way fish come into a unit where the
+  batch had none (7-G3): a stocking's mean weight is its first measured weight (`as_stocked`: the pages say "as stocked"
+  with its day, never a farm weighing), graded fish and an opening balance were measured on their day, and fish moved by
+  a plain transfer bring the day theirs was measured. A weighing measures the whole share on its day.
 Grams are Decimals at full precision, never rounded here; the page rounds for display."""
 from dataclasses import dataclass
 from datetime import date
@@ -80,6 +84,7 @@ class Share:
     grams: Decimal = ZERO
     since: date = None
     last_weighed: date = None
+    as_stocked: bool = False      # the average last measured is the stocking's mean weight (7-G3)
     fish_in: int = 0
     deaths: int = 0
     culls: int = 0
@@ -138,6 +143,17 @@ def _arriving(share, line, moved):
     return share.grams * line.count_delta / share.count
 
 
+def _measured(line, op, measured):
+    """(the day the average of fish arriving where their batch had none was measured, whether it was their stocking's
+    mean weight): a stocking's own day (an opening balance's takeover day is the farm's count, not a stocking's weight),
+    a transfer's fish bring theirs (a grading's were weighed on its day), anything else has none."""
+    if line.kind == MovementKind.INPUT:
+        return op.date, op.stocked_on is None
+    if line.kind == MovementKind.TRANSFER_IN:
+        return measured.get(line.pair, (None, False))
+    return None, False
+
+
 def fold(lines, observe=None, *, before=None, on_line=None):
     """{(unit id, batch id): Share} after every line. `observe(op, shares)` is called after each
     operation, with the shares as they are then (the stock service checks capacity and species there),
@@ -149,6 +165,7 @@ def fold(lines, observe=None, *, before=None, on_line=None):
         if before is not None:
             before(op, shares)
         moved = {}
+        measured = {}           # pair -> (the day the moved fish's average was measured, whether at their stocking)
         touched = []
         for line in op_lines:
             share = shares.setdefault((line.unit_id, line.batch_id), Share())
@@ -163,16 +180,18 @@ def fold(lines, observe=None, *, before=None, on_line=None):
                     share.culls -= k
                 elif line.kind == MovementKind.TRANSFER_OUT:
                     moved[line.pair] = out
+                    measured[line.pair] = ((op.date, False) if op.kind == OperationKind.GRADING
+                                           else (share.last_weighed, share.as_stocked))
             elif line.kind == MovementKind.WEIGHING:
                 if not share.count:
                     raise StockError(StockError.NOTHING_TO_WEIGH, line)
                 share.grams = share.count * line.avg_weight_g
-                share.last_weighed = op.date
+                share.last_weighed, share.as_stocked = op.date, False
             else:
                 grams = _arriving(share, line, moved)
                 if not share.count:
                     share.since, share.fish_in, share.deaths, share.culls = op.stocked_on or op.date, 0, 0, 0
-                    share.last_weighed = op.date if op.stocked_on else None
+                    share.last_weighed, share.as_stocked = _measured(line, op, measured)
                 share.count += k
                 share.grams += grams
                 share.fish_in += k

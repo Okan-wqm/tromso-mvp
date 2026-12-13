@@ -10,7 +10,7 @@ from ..models import HandlingRule, Species
 
 HOURS, DAYS = 'hours', 'days'
 HANDLING_RULE_TABS = [('rule', _('Rule'), ['kind', 'species', 'fasting_amount', 'fasting_unit',
-                                           'min_fasting_degree_days', 'note'])]
+                                           'min_fasting_degree_days', 'max_fasting_hours', 'note'])]
 
 
 def amount_and_unit(hours):
@@ -34,7 +34,7 @@ class HandlingRuleForm(TabbedForm):
     class Meta:
         model = HandlingRule
         # The hours are the model's column, worked out from the amount and the unit; they are not on a tab.
-        fields = ['kind', 'species', 'min_fasting_hours', 'min_fasting_degree_days', 'note']
+        fields = ['kind', 'species', 'min_fasting_hours', 'min_fasting_degree_days', 'max_fasting_hours', 'note']
         localized_fields = ['min_fasting_degree_days']
         help_texts = {
             'kind': _('A transfer is a transport. A grading is checked against its own rule and the transport rule; '
@@ -45,6 +45,9 @@ class HandlingRuleForm(TabbedForm):
                                          'temperatures added up over the full days since the last feeding). Only for '
                                          'fish that are harvested and sent to the factory. Given with hours or days, '
                                          'both must be reached.'),
+            'max_fasting_hours': _('Optional: the longest fast the sources allow, in hours (e.g. no more than 72 h '
+                                   'before a harvest). A planned harvest or transport whose fast is longer says so; '
+                                   'nothing is blocked. 1 to 720.'),
             'note': _('Where the value comes from, e.g. “the vet, November 2026”.'),
         }
         widgets = {'min_fasting_degree_days': forms.TextInput(attrs={'inputmode': 'decimal',

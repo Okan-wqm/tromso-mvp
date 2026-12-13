@@ -5,11 +5,15 @@ it through `provider()`:
 - `draws_of(treatment ids)`: {treatment id: [Taking]}, each live taking's day, quantity, unit, lot number and location;
 - `taken(treatment ids)`: {treatment id: (quantity, unit)}, the sum of its live takings, only for those with one;
 - `live_draw_days(treatment id)`: the days of its live takings, read as the system (a taking the person may not see
-  still stops a void or an earlier last day).
+  still stops a void or an earlier last day);
+- `may_take(user)`: whether `user` may take from the store for a treatment, the store's one rule (Storage: Create and
+  Treatments: Read): the Treatments list offers Take from the store, and a store treatment's save goes on to it, only
+  then.
 
 The provider reads through the sealed managers, so it follows the caller's reading: the person's on a page, every row
 inside a system block (the lice report). With no provider registered, nothing is never "nothing taken": NoStore raises
-StoreUnavailable, and a write that needs the answer (a void, a last day) is refused."""
+StoreUnavailable, and a write that needs the answer (a void, a last day) is refused; nobody may take from a store that
+is not there."""
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -45,6 +49,9 @@ class NoStore:
 
     def live_draw_days(self, treatment_id):
         raise StoreUnavailable()
+
+    def may_take(self, user):
+        return False                    # no store to take from: Take from the store is offered to nobody
 
 
 _provider = NoStore()

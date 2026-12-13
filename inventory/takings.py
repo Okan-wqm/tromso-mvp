@@ -22,6 +22,11 @@ def _lines(treatment_ids):
 
 
 class TakingsProvider:
+    def may_take(self, user):
+        """Whether `user` may take from the store for a treatment: the store's one rule (services.may_take)."""
+        from .services import may_take
+        return may_take(user)
+
     def draws_of(self, treatment_ids):
         found = defaultdict(list)
         for line in _lines(treatment_ids):

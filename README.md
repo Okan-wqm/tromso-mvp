@@ -3379,10 +3379,12 @@ the write path refuses one ("A medicine leaves the store only for a treatment, a
 …"); `check_inventory` names a row that got past it. "Returned to the pharmacy" is refused for feed.
 
 **Take from the store** (plan/medicine-stock/SPEC.md 2.4, 4.2; slice 2). A treatment whose medicine comes from the
-farm's store takes it as a recorded issue of a named lot: the dialog (Operations › Storage, `…/treatments/<id>/take/`,
-opened straight after such a treatment is saved, for a person with Storage: Create; it needs Treatments: Read too)
+farm's store takes it as a recorded issue of a named lot: the dialog (Operations › Storage, `…/treatments/<id>/take/`)
 offers the medicine's lots with stock and lists the expired ones, and takes one lot out of one location on a day of the
-course. The operation is an issue for the treatment with no notes; its **draw** (`TreatmentDraw`) links it to the
+course. It needs Storage: Create and Treatments: Read (a taking names its treatment), one rule
+(`inventory.services.may_take`, asked by the farm's pages through the store hook): only then does a store treatment's
+save go straight on to it, and do the Treatments list and the Overview's waiting list offer it; nobody is sent on to a
+dialog that refuses them, and with no store registered nobody is offered it. The operation is an issue for the treatment with no notes; its **draw** (`TreatmentDraw`) links it to the
 treatment, written inside the write path after the lines and before the log entry (M1: the entry is stamped with the
 treatment's work), and logged about itself with the treatment's label. It is refused for a voided treatment, one whose
 medicine was not from the store, another medicine's lot, a day outside the course or not come yet where the fish are, a
@@ -3392,8 +3394,16 @@ only: an Issue never gives it (M6: a feed issued for a treatment and fed would l
 treatment**: a taking for confidential work is hidden, with its operation and lines, from whoever may not see the
 treatment; the book reads as the system (`inventory.read._lines`, `_counts`, `costs`), so every stock figure counts it
 for everyone. Someone who may not see it cannot void it ("This operation is not shown to you."; the void page is not
-found) nor enter it again; whether an operation was already entered again, and whether a lot keeps a live line, are read
-as the system. The farm reads what a treatment took through the store hook (`farm.health.store`, which the store
+found), take for its treatment (the dialog is not found) nor enter it again; whether an operation was already entered
+again, and whether a lot keeps a live line, are read as the system. A write of theirs that would leave such a taking
+short is refused with the book's figure in their words, never its kind or work nor a void they cannot do: "A taking for
+confidential work of 11.12.2026 from TMC-1 would be left without its stock: only 0.2 kg of Test Salmosan, lot S-2611,
+would be there. Correct this one." **Enter again** of a voided taking (Movements, Show voided) opens Take from the store
+with its lot in its location, its day and quantity filled in: for its treatment, or, once that is voided, for the one
+recorded in its place (the newest live store treatment of the same medicine whose course covers the taking's day, in
+the same confidential work: SPEC 4.4's correction, void the taking, void the treatment, record it again, enter the
+taking again); none is offered until it is recorded. Once entered again it is offered no more ("It was already entered
+again."). The farm reads what a treatment took through the store hook (`farm.health.store`, which the store
 registers when it starts; the farm never imports the store): with no store registered it says the store's records are
 not available, never "nothing taken". `check_inventory` names a taking that is not an issue for a treatment, has notes,
 is of another medicine, lies outside its course, or belongs to a voided treatment or one not from the store, and an
@@ -4202,12 +4212,13 @@ the rule of what is missing is one function, `farm.health.read.missing_details`.
 is what its live takings took (`farm.health.read.amount_used`, summed in kg or L, the lice report's units; read through
 the store hook, so the lice report's system block counts a confidential taking too), never typed: the list says "0.4 L
 from the store: lot S-2611 (TMC-1, 11.12.2026)" or, amber, "Not taken from the store yet", with **Take from the store**
-as a row action for a person with Storage: Create. While a live taking exists the treatment is not voided ("This
+as a row action for a person who may take (Storage: Create and Treatments: Read, the store's one rule). While a live
+taking exists the treatment is not voided ("This
 treatment took 0.4 kg of Test Salmosan from the store (…): void that issue first (Operations › Storage › Movements),
 then the treatment."), nor its last day moved before one; the takings are read as the system under the treatment's
 lock, and with no store registered neither write is done. A taking is entered again only as a taking of the same
-treatment or of the one recorded in its place (same medicine, live, the same confidential work), a plain issue only as
-a plain one, once (M2). **The fast before it** is the shared handling check's (kind treatment; Setup › Reference data ›
+treatment or of the one recorded in its place (same medicine, live, its course covering the taking's day, the same
+confidential work), a plain issue only as a plain one, once (M2). **The fast before it** is the shared handling check's (kind treatment; Setup › Reference data ›
 Handling rules, 24 h to start with): the dialog shows when the fish of each unit were last fed against the rule, and too short a
 fast is a warning; going on stores a handling acknowledgement on the treatment (`HandlingAcknowledgement`, which
 belongs to a stock operation or a treatment, exactly one, a database check) and makes its log entry critical. A

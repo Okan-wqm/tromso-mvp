@@ -3522,6 +3522,14 @@ msgstr ""
 "Bir tedavi için yapılan alım, aynı tedavi ya da onun yerine kaydedilen tedavi için bir alım "
 "olarak yeniden girilir."
 
+#, python-format
+msgid ""
+"A taking for confidential work of %(date)s from %(location)s would be left without its stock: "
+"only %(available)s %(unit)s of %(item)s, lot %(lot)s, would be there. Correct this one."
+msgstr ""
+"%(location)s yerinden %(date)s tarihli gizli bir çalışma için alım stoksuz kalırdı: orada "
+"yalnızca %(available)s %(unit)s %(item)s (lot %(lot)s) olurdu. Bunu düzeltin."
+
 msgid "A tank or a system was booked by another experiment meanwhile: look at the places and try again."
 msgstr "Bu arada başka bir deney bir tank ya da sistem ayırdı: yerlere bakıp yeniden deneyin."
 

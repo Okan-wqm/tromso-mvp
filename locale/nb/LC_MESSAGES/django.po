@@ -3504,6 +3504,14 @@ msgstr ""
 "Et uttak til en behandling registreres på nytt som et uttak til den samme behandlingen, eller til"
 " den som er registrert i stedet."
 
+#, python-format
+msgid ""
+"A taking for confidential work of %(date)s from %(location)s would be left without its stock: "
+"only %(available)s %(unit)s of %(item)s, lot %(lot)s, would be there. Correct this one."
+msgstr ""
+"Et uttak til konfidensielt arbeid fra %(location)s %(date)s ville stått uten beholdning: bare "
+"%(available)s %(unit)s %(item)s, parti %(lot)s, ville vært der. Rett denne."
+
 msgid "A tank or a system was booked by another experiment meanwhile: look at the places and try again."
 msgstr ""
 "Et kar eller et system ble booket av et annet forsøk i mellomtiden: se på plasseringene og prøv "

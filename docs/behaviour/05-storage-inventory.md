@@ -179,7 +179,11 @@ row) and reads the Storage page's menu word in English, Norwegian and Turkish (S
   taking is sealed with its treatment (inventory/sealing.py); the book reads as the system and counts it for everyone.
   Outside the work a taking is one anonymous row per day, location and lot on Movements and the lot page
   ("Taken for confidential work", inventory/read.py `hidden_takings`); the lot page names a taking's treatment only
-  with Treatments: Read; the Overview lists the store treatments waiting for their medicine.
+  with Treatments: Read; the Overview lists the store treatments waiting for their medicine. Take from the store needs
+  Storage: Create and Treatments: Read, one rule (inventory/services.py `may_take`) that every page offering it asks.
+  A write leaving a hidden taking short is refused as "A taking for confidential work of … from …", never naming its
+  kind or work (`_explain`). Enter again of a voided taking opens Take from the store for its treatment, or for the one
+  recorded in its place once that is voided (`again_treatment`), within its confidential work, once.
 - **Its lots need their number and expiry** (Q-S5; inventory/services.py `_check_lot`), on a delivery and on a count's
   found row. A label with a month only is entered as the month's last day, as the expiry field says (L5).
 - **It never leaves by an issue nor a return to the supplier** (SPEC D12): the dialogs do not offer its lots, the Stock

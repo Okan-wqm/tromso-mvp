@@ -245,9 +245,10 @@ TAKING_AGAIN = gettext_lazy('A taking for a treatment is entered again as a taki
 
 
 def _taken_again_for(stored, taking):
-    """Refuses entering `stored` (a voided operation) again across the seal (M2): a taking only as a taking (`taking`:
-    the new one's treatment), of the same treatment or of the one recorded in its place (a live treatment of the same
-    medicine, in the same confidential work: `works_of`, read as the system); a plain operation only as a plain one."""
+    """Refuses entering `stored` (a voided operation) again across the seal (M2; SPEC 3, 5.16): a taking only as a
+    taking (`taking`: the new one's treatment), of the same treatment or of the one recorded in its place (a live
+    treatment of the same medicine whose course covers the voided taking's day, in the same confidential work:
+    `works_of`, read as the system); a plain operation only as a plain one."""
     from farm.health import read as health_read
     with sealing.system('the store'):
         draw = TreatmentDraw.objects.filter(operation=stored).select_related('treatment').first()
@@ -261,8 +262,32 @@ def _taken_again_for(stored, taking):
         raise ValidationError({'replaces': _('Only an issue that is not a taking is entered again here.')})
     old = draw.treatment
     if taking.pk != old.pk and (taking.is_deleted or taking.medicine_id != old.medicine_id
+                                or not taking.start_date <= stored.date <= taking.end_date
                                 or works.get(str(taking.pk)) != works.get(str(old.pk))):
         raise ValidationError({'replaces': TAKING_AGAIN})
+
+
+def again_treatment(stored):
+    """The treatment a voided taking (`stored`, an operation the person looking sees) is entered again for, from
+    Movements (M2; SPEC 4.4), as that person may see it: its own while it is live; once it is voided, the newest live
+    treatment of the same medicine from the store whose course covers the taking's day and that _taken_again_for takes
+    (the one recorded in its place); None while there is none, or for an operation that is no taking."""
+    from farm.models import Treatment
+    from farm.models.health import MedicineSource
+    draw = TreatmentDraw.objects.filter(operation=stored).select_related('treatment').first()
+    if draw is None:
+        return None
+    if not draw.treatment.is_deleted:
+        return draw.treatment
+    candidates = Treatment.objects.filter(medicine=draw.treatment.medicine_id, medicine_source=MedicineSource.STORE,
+                                          start_date__lte=stored.date, end_date__gte=stored.date)
+    for treatment in candidates.order_by('-created_at'):
+        try:
+            _taken_again_for(stored, treatment)
+        except ValidationError:
+            continue
+        return treatment
+    return None
 
 
 def _placed(kind, day, places, clock, at, side, replaces, taking=None):
@@ -432,6 +457,12 @@ def _explain(shortfall, new_op_id):
     if line.op.id == new_op_id:
         return ValidationError({'quantity': _(
             'Only %(available)s %(unit)s of %(item)s, lot %(lot)s, are in %(location)s on %(date)s.') % params})
+    if not InventoryOperation.all_objects.filter(pk=line.op.id).exists():
+        # an operation hidden from the person, the one kind there is: a taking for confidential work (SPEC 2.8a, 7.2).
+        # The book's figure, in their words: its day and location, never its kind or its work, nor a void they cannot do
+        return ValidationError({NON_FIELD_ERRORS: _(
+            'A taking for confidential work of %(date)s from %(location)s would be left without its stock: only '
+            '%(available)s %(unit)s of %(item)s, lot %(lot)s, would be there. Correct this one.') % params})
     return ValidationError({NON_FIELD_ERRORS: _(
         'The %(operation)s of %(date)s from %(location)s would be left without its stock: only %(available)s '
         '%(unit)s of %(item)s, lot %(lot)s, would be there. Void that operation first, or correct this one.')
@@ -536,6 +567,15 @@ def issue(user, *, location, lot, day, quantity, reason, notes='', token=None, a
 
 # Reading a treatment: a taking names one, so it needs the right to see treatments (SPEC 8.1).
 TREATMENT_READ = 'farm.view_treatment'
+# Take from the store: Storage: Create and Treatments: Read (SPEC 8.1). THE rule: draw_for_treatment asks it, and every
+# page that offers Take from the store or sends someone on to it asks `may_take` (the farm's through the store hook,
+# farm.health.store), so nobody is offered a dialog that refuses them.
+TAKE = (RECORD, TREATMENT_READ)
+
+
+def may_take(user):
+    """Whether `user` may take from the store for a treatment (TAKE)."""
+    return user is not None and user.is_active and user.has_perms(TAKE)
 
 
 def draw_for_treatment(user, *, treatment, location, lot, day, quantity, at=None, side=None, replaces=None,
@@ -551,7 +591,7 @@ def draw_for_treatment(user, *, treatment, location, lot, day, quantity, at=None
     from farm.health import read as health_read
     from farm.health.services import treatment_label
     from farm.stock.services import refuse_withheld
-    access.require(user, RECORD, TREATMENT_READ)
+    access.require(user, *TAKE)
     with transaction.atomic():
         found = health_read.treatment_of(treatment.pk, lock=True)
         if found is None:

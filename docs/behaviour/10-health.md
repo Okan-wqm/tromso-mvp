@@ -63,7 +63,8 @@ All under Operations › Health (config/navigation.py:128-132).
 - **A store treatment's amount** is what its live takings took (farm/health/read.py `amount_used`; the lice report
   reads it and says when nothing was taken yet). It is not voided, nor its last day moved before a taking, while a
   live taking exists (farm/health/services.py `_takings_hold`, read as the system under the treatment's lock); with no
-  store registered neither is done.
+  store registered neither is done. Take from the store is offered (the list's action, the save going on to it) only to
+  whoever may take (Storage: Create and Treatments: Read; the store's one rule, asked through the store hook).
 
 ### The medicine withdrawal (worked out on read, nothing stored)
 - **Per species**: the medicine's row for the batch's species, else its row for every species, else none, and then the

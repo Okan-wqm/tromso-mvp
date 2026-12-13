@@ -35,8 +35,6 @@ from ..stock.services import AlreadyRecorded
 from . import notices, pages, read, services, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
-# Take from the store (the store's right to record; the farm never imports the store, it names its dialog's address).
-TAKE = 'inventory.add_inventoryoperation'
 PAGE_SIZE = 50
 LICE_WEEKS = 12        # the weeks of site averages the lice page shows
 UNDER_WITHDRAWAL, VACCINATIONS = 'withdrawal', 'vaccinations'
@@ -189,7 +187,7 @@ def treatments(request):
                                            if treatment.medicine_source == MedicineSource.STORE])
     except store.StoreUnavailable:
         taken = None
-    can_take = request.user.has_perm(TAKE)
+    can_take = store.provider().may_take(request.user)          # the store's one rule (SPEC 8.1)
 
     def take_url(treatment):
         """Take from the store, on a live treatment whose medicine comes from the store, for a person who records in the
@@ -252,8 +250,9 @@ def record_treatment(request):
                     'what': treatment.medicine or treatment.get_method_display(),
                     'units': ', '.join(each.code for each in treatment.units.order_by('code')),
                     'start': shown_date(treatment.start_date), 'end': shown_date(treatment.end_date)})
-                if treatment.medicine_source == MedicineSource.STORE and request.user.has_perm(TAKE):
-                    # its medicine is taken from the store next (SPEC 4.1): the store's dialog, by its address
+                if treatment.medicine_source == MedicineSource.STORE and store.provider().may_take(request.user):
+                    # its medicine is taken from the store next (SPEC 4.1), by whoever may (the store's one rule, SPEC
+                    # 8.1): the store's dialog, by its address (the farm never imports the store)
                     take = f"{reverse('inventory:take', args=[treatment.pk])}?{urlencode({'next': back})}"
                     return done(request, take, stay=True)
                 return done(request, back)

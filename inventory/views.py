@@ -43,7 +43,8 @@ from .forms import (
     TransferForm, WriteOffForm, kept_rows, units_of,
 )
 from .models import (
-    InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, StorageLocation, TreatmentDraw,
+    InventoryItem, InventoryLine, InventoryLot, InventoryOperation, IssueReason, OperationKind, StorageLocation,
+    TreatmentDraw,
 )
 from .fold import occurred
 from .services import said_time
@@ -107,7 +108,7 @@ def _waiting(request):
     if not request.user.has_perm(services.TREATMENT_READ):
         return []
     here = request.get_full_path()
-    can_take = request.user.has_perm(RECORD)
+    can_take = services.may_take(request.user)
     return [{'treatment': treatment, 'units': ', '.join(unit.code for unit in treatment.units.all()),
              'take_url': f'{reverse("inventory:take", args=[treatment.pk])}?{urlencode({"next": here})}'
              if can_take else ''}
@@ -204,12 +205,13 @@ def _movements(request, context):
                                                                           page.object_list])
                        .values_list('replaces', flat=True))
     counted = _counted_days(page.object_list)
+    can_take = services.may_take(request.user)
     rows = [
         {'operation': operation, 'date': operation.date, 'lines': list(operation.lines.all()),
          'time': _row_time(operation, counted),
          'void_url': f'{reverse("inventory:void", args=[operation.pk])}?{urlencode({"next": here})}'
          if context['can_void'] and _voidable(operation) else '',
-         'again_url': _again_url(operation, here)
+         'again_url': _again_url(operation, here, can_take)
          if context['can_record'] and operation.is_deleted and operation.pk not in replaced else ''}
         for operation in page.object_list]
     # each anonymous row after its day's visible rows (L2): a stable sort keeps the visible rows' order
@@ -259,10 +261,11 @@ AGAIN = {OperationKind.RECEIPT: 'receive', OperationKind.ISSUE: 'issue', Operati
          OperationKind.RETURN: 'return', OperationKind.TRANSFER: 'transfer', OperationKind.COUNT: 'count'}
 
 
-def _again_url(operation, here):
+def _again_url(operation, here, can_take=False):
     """The dialog that enters a voided operation again in its place (it keeps its place in its day's order), with what
     picks the same lot in the same location (a departure's source, a count's location), or '' when its day is past the
-    correction window."""
+    correction window. A taking is entered again in Take from the store (M2; SPEC 3, 4.4): for its treatment, or the
+    one recorded in its place (services.again_treatment), by whoever may take (`can_take`); '' while there is none."""
     lines = list(operation.lines.all())
     sites = {line.location.site for line in lines} | ({operation.location.site} if operation.location_id else set())
     if not all(operation.date >= site_earliest(site) for site in sites):
@@ -273,6 +276,11 @@ def _again_url(operation, here):
         query.update(location=str(source.location_id), lot=str(source.lot_id))
     elif operation.kind == OperationKind.COUNT:
         query['location'] = str(operation.location_id)
+    if operation.kind == OperationKind.ISSUE and operation.reason == IssueReason.TREATMENT:
+        treatment = services.again_treatment(operation) if can_take else None
+        if treatment is None:
+            return ''
+        return reverse('inventory:take', args=[treatment.pk]) + '?' + urlencode(query)
     return reverse(f"inventory:{AGAIN[operation.kind]}") + "?" + urlencode(query)
 
 
@@ -505,9 +513,11 @@ def departure(request, kind):
 def take(request, pk):
     """Take from the store (plan/medicine-stock/SPEC.md v2, 4.2), opened from a treatment whose medicine comes from the
     store: the lots of its medicine with stock (an expired one is listed and refused on the day it is expired), a day
-    of its course, the quantity. Needs Treatments: Read too; a treatment the person may not see is not found."""
+    of its course, the quantity. Needs Treatments: Read too (services.may_take, the one rule); a treatment the person
+    may not see is not found. `?replaces=`: Movements' Enter again of a voided taking, its lot in its location
+    (`?location=&lot=`), day and quantity filled in."""
     from farm.health import read as health_read
-    if not request.user.has_perm(services.TREATMENT_READ):
+    if not services.may_take(request.user):
         raise PermissionDenied
     treatment = health_read.treatment_of(pk)
     if treatment is None:
@@ -540,8 +550,18 @@ def take(request, pk):
             else:
                 messages.success(request, _recorded(operation))
                 return done(request, back)
-        return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form}, refused=True)
+        return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form, 'again': _again(form)},
+                            refused=True)
     form = TakeForm(buckets=buckets, treatment=treatment, site=units[0].production_department.site if units else None)
+    replaced = _replaced(request, OperationKind.ISSUE)
+    if replaced is not None and TreatmentDraw.objects.filter(operation=replaced).exists():
+        line = replaced.lines.filter(quantity__lt=0).first()
+        form.initial.update(replaces=replaced.pk, date=replaced.date,
+                            quantity=-line.quantity if line is not None else None)
+        context['again'] = _again(form)
+    chosen = f'{request.GET.get("location", "")}:{request.GET.get("lot", "")}'
+    if chosen in form.fields['source'].buckets:
+        form.initial['source'] = chosen
     if not buckets:
         context['empty'] = _('%(medicine)s is not in stock: receive a delivery first.') % {
             'medicine': treatment.medicine}

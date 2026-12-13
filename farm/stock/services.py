@@ -65,7 +65,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
-from django.db import transaction
+from django.db import models, transaction
 from django.utils.translation import gettext as _, gettext_lazy
 
 from core import access, atomic, audit, sealing
@@ -231,11 +231,21 @@ def refuse_withheld(user, units, written=(), message=None, dated=None):
     up to each unit's today, and a day after it is not asked at all: a cell booked ahead is no write's to tell (the day
     itself is refused as in the future by the write's own date check; a span's rows are hidden by the seal once they lie
     in it). Read as `user` (their Reach, one statement: nothing more for a person from whom nothing is hidden). `message`:
-    what the refusal says, the stock's and the feeding's unless given."""
-    units = list(units)
+    what the refusal says, the stock's and the feeding's unless given.
+
+    `units`: the ids of the units the write names (a unit row is taken by its id), read HERE as stored: a list or a query
+    made through a sealed manager as the person writing leaves out the very units in confidential work the guard is
+    for, and the guard then passed (REVIEW-1 of core-fixes-6a, M1: a void of a course given before a trial on a unit in
+    it today, a whole batch's assignment). A query is refused outright; the callers pass ids read as stored."""
+    if isinstance(units, models.QuerySet):
+        raise TypeError('refuse_withheld takes unit ids: a query is read as the person and leaves out a hidden unit')
+    ids = {getattr(unit, 'pk', unit) for unit in units}
     with sealing.as_viewer(user):
         if not any(sealing.reach().hidden.values()):
             return
+    with sealing.system('the write guard: the units a write names, as stored'):
+        units = list(Tank.all_objects.select_related('production_department__site').filter(pk__in=ids))
+    with sealing.as_viewer(user):
         if read.withheld(units) or _hidden_day(units, dated) or any(sealing.hidden_among(model, ids)
                                                                      for model, ids in written):
             raise ValidationError({NON_FIELD_ERRORS: [message or GUARD]})
@@ -1378,8 +1388,12 @@ def void(user, operation, reason, withdrawal_ack=None, ack=False, size_mix_ack=F
     access.require(user, VOID)
     with transaction.atomic():
         operation = StockOperation.all_objects.select_for_update().get(pk=operation.pk)
-        lines = list(operation.movements.select_related('unit', 'batch'))
-        refuse_withheld(user, {line.unit for line in lines}, [(StockMovement, [line.pk for line in lines])])
+        # Every line as stored: read through the sealed manager as the person, a line in confidential work (the leg of
+        # a move into a trial's tank) escaped the guard, and its unit the locks and the stock check, which then never
+        # read that tank's feedings and treatments (REVIEW-1 of core-fixes-6a, M4)
+        with sealing.system('the stock void: every line of the operation, as stored'):
+            lines = list(operation.movements.select_related('unit', 'batch'))
+        refuse_withheld(user, {line.unit_id for line in lines}, [(StockMovement, [line.pk for line in lines])])
         batches, units, sharing = _locked_for(operation.kind, operation.date, {line.batch_id for line in lines},
                                               {line.unit_id for line in lines})
         _places_locked(units.values())                  # before a unit's status is saved (L2)

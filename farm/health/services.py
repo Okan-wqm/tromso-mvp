@@ -225,9 +225,8 @@ WITHHELD = gettext_lazy('A unit of this record is in confidential work whose fis
 
 
 def _units_of(treatment_id):
-    """The units of a stored treatment, as stored."""
-    return list(Tank.all_objects.filter(pk__in=Treatment.units.through.objects.filter(treatment_id=treatment_id)
-                                        .values('tank_id')))
+    """The ids of the units of a stored treatment, as stored (the guard reads them as stored: refuse_withheld)."""
+    return list(Treatment.units.through.objects.filter(treatment_id=treatment_id).values_list('tank_id', flat=True))
 
 
 # The rights of the health records (farm/health/views.py asks the same); each writer below asks its own here too (the
@@ -407,7 +406,7 @@ def record_lice_count(user, *, unit, day, fish_counted, adult_females, mobile, a
 def void_lice_count(user, count, reason):
     access.require(user, COUNTS['delete'])
     with transaction.atomic():
-        refuse_withheld(user, Tank.all_objects.filter(pk=count.unit_id), [(LiceCount, [count.pk])], message=WITHHELD)
+        refuse_withheld(user, [count.unit_id], [(LiceCount, [count.pk])], message=WITHHELD)
         count = (LiceCount.all_objects.select_for_update(of=('self',))
                  .select_related('unit__production_department__site').get(pk=count.pk))
         voided(user, count, reason, sites_of([count.unit]), count_label(count))
@@ -420,8 +419,8 @@ def void_event(user, event, reason):
     stock operation names it (void or re-record those first), and outside the site's backdating window."""
     access.require(user, EVENTS['delete'])
     with transaction.atomic():
-        refuse_withheld(user, Tank.all_objects.filter(pk__in=HealthEvent.units.through.objects.filter(
-            healthevent_id=event.pk).values('tank_id')), [(HealthEvent, [event.pk])], message=WITHHELD)
+        refuse_withheld(user, list(HealthEvent.units.through.objects.filter(healthevent_id=event.pk)
+                                   .values_list('tank_id', flat=True)), [(HealthEvent, [event.pk])], message=WITHHELD)
         event = HealthEvent.all_objects.select_for_update(of=('self',)).select_related('site').get(pk=event.pk)
         operations = StockOperation.objects.filter(health_event=event).count()
         treatments = Treatment.objects.filter(health_event=event).count()

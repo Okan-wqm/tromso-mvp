@@ -224,6 +224,12 @@ SYSTEM_CALLS = {
     'farm/stock/read.py:ledger': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
                                  'shown of it is narrowed where it is shown',
     'farm/stock/read.py:spans': 'the stock fold’s spans, over every line of a batch',
+    'farm/stock/services.py:refuse_withheld': 'the write guard reads the units a write names as stored, by their ids: '
+                                               'read as the person, a unit in confidential work dropped out of the very '
+                                               'list it guards (REVIEW-1 of core-fixes-6a, M1)',
+    'farm/stock/services.py:void': 'a void reads every line of its operation as stored: read as the person, the leg of a '
+                                   'move into a trial’s tank escaped the guard and the stock check (REVIEW-1 of '
+                                   'core-fixes-6a, M4)',
     'farm/stock/services.py:_validate': 'the stock check of a write: every feeding and health record that needs the '
                                         'fish protects them whoever writes; one the writer may not read is named '
                                         'without its unit or day (core-fixes-6 A1)',

@@ -9,6 +9,7 @@
 {% block content %}
 <p><a href="{{ back_url }}">{% trans "Back to the stock" %}</a> · <a href="{{ item_url }}">{% trans "The item's day-by-day book" %}</a></p>
 <p>{% if lot.expiry_date %}{% blocktrans trimmed with date=lot.expiry_date|date:"DATE_FORMAT" %}Expires on {{ date }}.{% endblocktrans %}{% else %}{% trans "No expiry date recorded." %}{% endif %}{% if lot.is_deleted %} <span class="badge badge-voided">{% trans "Voided" %}</span>{% endif %}</p>
+{% if medicine %}<p>{% trans "Treatments in confidential work you are not part of are shown as amounts only." %}</p>{% endif %}
 {% trans "Movements" as movements %}{% trans "Feeding drawn from it (estimated)" as drawn %}
 {% if UI_NEXT %}<div class="ui-plates">
 {% plate movements span=12 %}{% include "inventory/_lot_lines.html" %}{% endplate %}

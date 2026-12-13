@@ -3068,7 +3068,7 @@ What the store keeps, one row per product: exactly one link, to a feed or to a m
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Storage › inventory_items
 - **forms**: `ReceiptLineForm`, `FoundLotForm`
 - **constraints**: chk_inventory_items_one_link (check); uq_inventory_items_feed_live (unique: feed); uq_inventory_items_medicine_live (unique: medicine); chk_inventory_items_unit (check); chk_inventory_items_feed_kg (check); chk_inventory_items_medicine_unit (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `inventory/tests/helpers.py` and 8 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `inventory/tests/helpers.py` and 9 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

@@ -292,3 +292,22 @@ def amount_used(treatments):
         else:
             found[treatment.pk] = AmountUsed(None, '', 'not_taken')
     return found
+
+
+def treatment_units(pks):
+    """{treatment id: [its units' codes]} of these treatments, as the person looking may see them (the store's lot page
+    names a taking's treatment by its medicine and units: SPEC 6.1)."""
+    found = defaultdict(list)
+    for treatment_id, code in (Treatment.units.through.objects.filter(treatment_id__in=list(pks))
+                               .order_by('tank__code').values_list('treatment_id', 'tank__code')):
+        found[treatment_id].append(code)
+    return dict(found)
+
+
+def waiting_for_store(today):
+    """The live store treatments that have taken nothing from the store yet and whose course has begun by `today`
+    (the store's Overview: they wait for their medicine; SPEC 4.3, 8.3), as the person looking may see them, oldest
+    first. The store's takings are followed by name (`draws`, the store's link to a treatment), never imported."""
+    return list(Treatment.objects.filter(medicine_source=MedicineSource.STORE, start_date__lte=today)
+                .exclude(draws__operation__is_deleted=False).select_related('medicine')
+                .prefetch_related('units').order_by('start_date', 'created_at'))

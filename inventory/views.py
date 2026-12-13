@@ -42,7 +42,9 @@ from .forms import (
     CountForm, CountLineFormSet, FoundLotFormSet, IssueForm, ReceiptForm, ReceiptLineFormSet, ReturnForm, TakeForm,
     TransferForm, WriteOffForm, kept_rows, units_of,
 )
-from .models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, StorageLocation
+from .models import (
+    InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, StorageLocation, TreatmentDraw,
+)
 from .fold import occurred
 from .services import said_time
 
@@ -95,7 +97,21 @@ def storage(request):
 
 def _overview(request, context):
     found = read.overview()
-    return {'summary': found, 'feeding_url': reverse('farm:feeding_records')}
+    return {'summary': found, 'feeding_url': reverse('farm:feeding_records'), 'waiting': _waiting(request)}
+
+
+def _waiting(request):
+    """The store treatments waiting for their medicine (SPEC 4.3; M7): only for a person with Treatments: Read, only the
+    treatments they may see; each with Take from the store for a person who records in the store."""
+    from farm.health import read as health_read
+    if not request.user.has_perm(services.TREATMENT_READ):
+        return []
+    here = request.get_full_path()
+    can_take = request.user.has_perm(RECORD)
+    return [{'treatment': treatment, 'units': ', '.join(unit.code for unit in treatment.units.all()),
+             'take_url': f'{reverse("inventory:take", args=[treatment.pk])}?{urlencode({"next": here})}'
+             if can_take else ''}
+            for treatment in health_read.waiting_for_store(site_today(None))]
 
 
 def _stock(request, context):
@@ -182,18 +198,44 @@ def _movements(request, context):
     operations = operations.distinct().order_by('-date', '-ordered_at', '-entered')
     page = Paginator(operations, PAGE_SIZE).get_page(request.GET.get('page'))
     here = request.get_full_path()
+    anonymous = _anonymous_of_page(params, page, operations)
     with sealing.system('the store'):      # entered again by anyone, someone the person may not see too (M2)
         replaced = set(InventoryOperation.all_objects.filter(replaces__in=[operation.pk for operation in
                                                                           page.object_list])
                        .values_list('replaces', flat=True))
     counted = _counted_days(page.object_list)
-    return {**common, 'page': page, 'operations': [
-        {'operation': operation, 'lines': list(operation.lines.all()), 'time': _row_time(operation, counted),
+    rows = [
+        {'operation': operation, 'date': operation.date, 'lines': list(operation.lines.all()),
+         'time': _row_time(operation, counted),
          'void_url': f'{reverse("inventory:void", args=[operation.pk])}?{urlencode({"next": here})}'
          if context['can_void'] and _voidable(operation) else '',
          'again_url': _again_url(operation, here)
          if context['can_record'] and operation.is_deleted and operation.pk not in replaced else ''}
-        for operation in page.object_list]}
+        for operation in page.object_list]
+    # each anonymous row after its day's visible rows (L2): a stable sort keeps the visible rows' order
+    rows = sorted(rows + anonymous, key=lambda row: (-row['date'].toordinal(), bool(row.get('anonymous'))))
+    return {**common, 'page': page, 'operations': rows}
+
+
+def _anonymous_of_page(params, page, operations):
+    """The anonymous rows of the takings for confidential work this page holds (SPEC 7.2; L2): they follow the site,
+    location, item and date filters, show under Issue or no kind, never under a supplier, and never voided. Each belongs
+    to one page: the days after the next page's first and up to this page's first (the first page: every later day; the
+    last page: every earlier day), so a day of hidden takings alone is on a page too."""
+    if params['kind'] not in ('', OperationKind.ISSUE) or params['supplier']:
+        return []
+    where = {}
+    for key, lookup in (('site', 'location__site'), ('location', 'location'), ('item', 'lot__item'),
+                        ('from', 'operation__date__gte'), ('to', 'operation__date__lte')):
+        if params[key]:
+            where[lookup] = params[key]
+    hidden = read.hidden_takings(**where)
+    if not hidden:
+        return []
+    top = page.object_list[0].date if page.has_previous() and page.object_list else None
+    below = operations[page.end_index()].date if page.has_next() else None
+    return [row for row in read.anonymous_rows(hidden)
+            if (top is None or row['date'] <= top) and (below is None or row['date'] > below)]
 
 
 def _counted_days(operations):
@@ -291,9 +333,27 @@ def lot_page(request, pk):
     and the feeding estimated to have drawn it."""
     lot = get_object_or_404(InventoryLot.all_objects.select_related('item__feed', 'item__medicine'), pk=pk)
     lines, fed = read.lot_trace(lot)
+    _treatments_of(request, lines)
     return render_page(request, 'inventory/lot.html', _context(
         lot=lot, lines=lines, fed=fed, item_url=reverse('inventory:item', args=[lot.item_id]),
+        anonymous=read.anonymous_rows(read.hidden_takings(lot=lot)) if lot.item.medicine_id else [],
+        medicine=lot.item.medicine_id is not None,
         back_url=f'{reverse("inventory:storage")}?tab=stock'))
+
+
+def _treatments_of(request, lines):
+    """Each taking's treatment on `line.treatment`, for a person with Treatments: Read; None otherwise, and for every
+    other line (SPEC 6.1; M7: without that right a taking is "a treatment" and its quantity)."""
+    from farm.health import read as health_read
+    allowed = request.user.has_perm(services.TREATMENT_READ)
+    draws = ({draw.operation_id: draw.treatment for draw in TreatmentDraw.objects.filter(
+        operation__in=[line.operation_id for line in lines]).select_related('treatment__medicine')}
+        if allowed else {})
+    units = health_read.treatment_units([treatment.pk for treatment in draws.values()]) if draws else {}
+    for line in lines:
+        line.taking = line.operation.reason == 'treatment' and line.operation.kind == OperationKind.ISSUE
+        line.treatment = draws.get(line.operation_id)
+        line.treatment_units = ', '.join(units.get(line.treatment.pk, ())) if line.treatment else ''
 
 
 # ---- the dialogs ---------------------------------------------------------------------------------

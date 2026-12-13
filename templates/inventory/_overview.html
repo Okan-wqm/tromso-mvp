@@ -74,3 +74,9 @@
 {% endif %}
 {% endif %}
 {% endwith %}
+{% if waiting %}
+<section class="overview-block">
+  <h2>{% trans "Waiting for their medicine from the store" %}</h2>
+  <ul role="list">{% for row in waiting %}<li>{% blocktrans trimmed with medicine=row.treatment.medicine units=row.units first=row.treatment.start_date|date:"DATE_FORMAT" last=row.treatment.end_date|date:"DATE_FORMAT" %}{{ medicine }} for {{ units }}, {{ first }} to {{ last }}{% endblocktrans %}{% if row.take_url %} · <a href="{{ row.take_url }}" data-modal>{% trans "Take from the store" %}</a>{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}

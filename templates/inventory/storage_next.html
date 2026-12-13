@@ -86,6 +86,14 @@
 </div>
 {% endif %}
 {% endwith %}
+{% if waiting %}
+<div class="ui-plates">
+<section class="ui-plate" data-span="12">
+  <h2 class="ui-plate-title">{% trans "Waiting for their medicine from the store" %}</h2>
+  <ul role="list">{% for row in waiting %}<li>{% blocktrans trimmed with medicine=row.treatment.medicine units=row.units first=row.treatment.start_date|date:"DATE_FORMAT" last=row.treatment.end_date|date:"DATE_FORMAT" %}{{ medicine }} for {{ units }}, {{ first }} to {{ last }}{% endblocktrans %}{% if row.take_url %} · <a class="ui-btn" data-variant="link" href="{{ row.take_url }}">{% trans "Take from the store" %}</a>{% endif %}</li>{% endfor %}</ul>
+</section>
+</div>
+{% endif %}
 
 {% elif tab == "stock" %}
 <div class="ui-toolbar">
@@ -202,7 +210,14 @@
     <table class="ui-table">
       <thead><tr><th scope="col">{% trans "Date" %}</th><th scope="col">{% trans "Operation" %}</th><th scope="col">{% trans "Lines" %}</th><th scope="col">{% trans "Supplier" %}</th><th scope="col">{% trans "Recorded by" %}</th><th scope="col">{% trans "Notes" %}</th><th scope="col" class="ui-actions"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
       <tbody>
-        {% for row in operations %}{% with operation=row.operation %}
+        {% for row in operations %}{% with operation=row.operation %}{% if row.anonymous %}
+        <tr data-anonymous>
+          <th scope="row" class="nowrap">{{ row.date|date:"DATE_FORMAT" }}</th>
+          <td>{% trans "Taken for confidential work" %}</td>
+          <td><span class="ui-cell-sub">{{ row.location.code }} · {{ row.lot.item }} · {% blocktrans trimmed with lot=row.lot %}lot {{ lot }}{% endblocktrans %}: {{ row.quantity|quantity:row.unit }}</span></td>
+          <td>—</td><td>—</td><td>—</td><td class="ui-actions"></td>
+        </tr>
+        {% else %}
         <tr{% if operation.is_deleted %} data-voided=""{% endif %}>
           <th scope="row" class="nowrap">{{ operation.date|date:"DATE_FORMAT" }}{% if row.time %}<span class="ui-cell-sub">{{ row.time }}</span>{% endif %}</th>
           <td>{{ operation.get_kind_display }}{% if operation.reason %}<span class="ui-cell-sub">{{ operation.reason_label }}</span>{% endif %}{% if operation.location %}<span class="ui-cell-sub">{{ operation.location.code }}</span>{% endif %}</td>
@@ -212,7 +227,7 @@
           <td>{{ operation.notes }}{% if operation.is_deleted %}<span class="ui-cell-sub">{% blocktrans trimmed with reason=operation.void_reason name=operation.deleted_by.get_username|default:"system" %}voided by {{ name }}: {{ reason }}{% endblocktrans %}</span>{% endif %}</td>
           <td class="ui-actions">{% if row.void_url %}<a class="ui-btn" data-variant="link" href="{{ row.void_url }}">{% trans "Void" %}</a>{% elif operation.is_deleted %}{% trans "Voided" as voided %}{% include "ui/_chip.html" with kind="neutral" text=voided %}{% if row.again_url %} <a class="ui-btn" data-variant="link" href="{{ row.again_url }}">{% trans "Enter again" %}</a>{% endif %}{% endif %}</td>
         </tr>
-        {% endwith %}{% endfor %}
+        {% endif %}{% endwith %}{% endfor %}
       </tbody>
     </table>
   </div>

@@ -1439,6 +1439,14 @@ msgid "%(medicine)s (medicine)"
 msgstr "%(medicine)s (ilaç)"
 
 #, python-format
+msgid "%(medicine)s for %(units)s"
+msgstr "%(units)s için %(medicine)s"
+
+#, python-format
+msgid "%(medicine)s for %(units)s, %(first)s to %(last)s"
+msgstr "%(units)s için %(medicine)s, %(first)s - %(last)s"
+
+#, python-format
 msgid "%(medicine)s for %(units)s, %(first)s to %(last)s."
 msgstr "%(units)s için %(medicine)s, %(first)s - %(last)s."
 
@@ -17005,6 +17013,9 @@ msgstr "Tablo bölümleri"
 msgid "Take from the store"
 msgstr "Depodan al"
 
+msgid "Taken for confidential work"
+msgstr "Gizli çalışma için alındı"
+
 msgid "Taken out"
 msgstr "Çıkarıldı"
 
@@ -20503,6 +20514,9 @@ msgstr "Tedavi: %(method)s"
 msgid "Treatments"
 msgstr "Tedaviler"
 
+msgid "Treatments in confidential work you are not part of are shown as amounts only."
+msgstr "Parçası olmadığınız gizli çalışmalardaki tedaviler yalnızca miktar olarak gösterilir."
+
 msgid "Treatments, last 90 days"
 msgstr "Tedaviler, son 90 gün"
 
@@ -20964,6 +20978,9 @@ msgstr "Hacim (m³)"
 
 msgid "Volunteer"
 msgstr "Gönüllü"
+
+msgid "Waiting for their medicine from the store"
+msgstr "Depodan ilaçlarını bekleyenler"
 
 msgid "Wall"
 msgstr "Duvar ekranı"
@@ -22085,6 +22102,9 @@ msgstr "salmonid bulunan bir deniz lokasyonu (yükümlülük balığı izler, ü
 
 msgid "a site with cleaner-fish broodstock"
 msgstr "temizleyici balık damızlığı olan bir lokasyon"
+
+msgid "a treatment"
+msgstr "bir tedavi"
 
 msgid "a unit or a loop"
 msgstr "bir birim veya döngü"

@@ -218,6 +218,8 @@ SYSTEM_CALLS = {
     'inventory/read.py:_counts': 'the store’s book: every count (a count is never hidden)',
     'inventory/read.py:_lines': 'the store’s book: every line, a taking for confidential work too (its quantity is a '
                                 'stock figure, the same whoever looks)',
+    'inventory/read.py:_all_takings_at': 'the takings of every work per day, location and lot: less the person’s, '
+                                         'the one anonymous amount they are shown (SPEC 7.2)',
     'inventory/read.py:costs': 'the store’s stock value: every delivered line (a delivery is never hidden)',
     'inventory/integrity.py:problems': 'the store’s check, every row',
     'inventory/services.py:item_for': 'whether a medicine’s item has a live line before it is retired: a taking the '
@@ -647,6 +649,11 @@ SEALED_JOINS = {
                                                'lines__lot__item'), f'an operation’s own lines: {SAME_SEAL}'),
     **_joins('inventory/views.py:_movements', ('inventory_operations__isnull',),
              'the suppliers of the store’s operations: a taking, the one hidden operation, has no supplier'),
+    **_joins('inventory/read.py:_takings_at', ('operation__draw__isnull',),
+             f'a taking’s lines, read as the person and as the system (hidden_takings: the difference is the one '
+             f'anonymous amount, SPEC 7.2): {SAME_SEAL}'),
+    **_joins('farm/health/read.py:waiting_for_store', ('draws__operation__is_deleted',),
+             f'a treatment’s own takings, sealed with it: {SAME_SEAL}'),
     **_joins('inventory/takings.py:_lines', ('operation__draw', 'operation__draw__treatment__in'),
              f'a taking’s lines and its draw: {SAME_SEAL}'),
     **_joins('inventory/takings.py:TakingsProvider.taken', ('operation__draw__treatment',

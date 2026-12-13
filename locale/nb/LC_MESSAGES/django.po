@@ -1428,6 +1428,14 @@ msgid "%(medicine)s (medicine)"
 msgstr "%(medicine)s (legemiddel)"
 
 #, python-format
+msgid "%(medicine)s for %(units)s"
+msgstr "%(medicine)s til %(units)s"
+
+#, python-format
+msgid "%(medicine)s for %(units)s, %(first)s to %(last)s"
+msgstr "%(medicine)s til %(units)s, %(first)s til %(last)s"
+
+#, python-format
 msgid "%(medicine)s for %(units)s, %(first)s to %(last)s."
 msgstr "%(medicine)s til %(units)s, %(first)s til %(last)s."
 
@@ -16958,6 +16966,9 @@ msgstr "Tabellseksjoner"
 msgid "Take from the store"
 msgstr "Ta ut fra lageret"
 
+msgid "Taken for confidential work"
+msgstr "Tatt ut til konfidensielt arbeid"
+
 msgid "Taken out"
 msgstr "Tatt ut"
 
@@ -20442,6 +20453,9 @@ msgstr "Behandling: %(method)s"
 msgid "Treatments"
 msgstr "Behandlinger"
 
+msgid "Treatments in confidential work you are not part of are shown as amounts only."
+msgstr "Behandlinger i konfidensielt arbeid du ikke er med i, vises bare som mengder."
+
 msgid "Treatments, last 90 days"
 msgstr "Behandlinger, siste 90 dager"
 
@@ -20902,6 +20916,9 @@ msgstr "Volum (m³)"
 
 msgid "Volunteer"
 msgstr "Frivillig"
+
+msgid "Waiting for their medicine from the store"
+msgstr "Venter på legemiddelet sitt fra lageret"
 
 msgid "Wall"
 msgstr "Veggskjerm"
@@ -22021,6 +22038,9 @@ msgstr "en sjølokalitet med laksefisk (plikten følger fisken, ikke produksjons
 
 msgid "a site with cleaner-fish broodstock"
 msgstr "en lokalitet med rensefiskstamfisk"
+
+msgid "a treatment"
+msgstr "en behandling"
 
 msgid "a unit or a loop"
 msgstr "en enhet eller en sløyfe"

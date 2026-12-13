@@ -33094,6 +33094,7 @@
         "core/tests_data_access.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_dialogs_next.py",
+        "inventory/tests/test_draw_pages.py",
         "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",

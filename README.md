@@ -3399,6 +3399,18 @@ not available, never "nothing taken". `check_inventory` names a taking that is n
 is of another medicine, lies outside its course, or belongs to a voided treatment or one not from the store, and an
 issue "for a treatment" with no taking.
 
+**What the pages show of a taking** (SPEC 6.1, 7.2; L2, M4, M7). Someone outside a confidential work sees its takings
+on Movements and on the lot page as one anonymous row per day, location and lot, "Taken for confidential work", with
+the system's live hidden quantity (the system's live takings less the person's, `inventory.read.hidden_takings`, the
+one place a hidden quantity reaches a person) and no time, person, treatment, units, batches or actions; on Movements it
+stands after its day's visible rows, follows the site, location, item and date filters, shows under Issue or no kind
+and never under a supplier, and a voided hidden taking makes no row. Every stock figure (Overview, Stock, the item's
+book, the locations' On hand now) counts it. The medicine's name and lot are visible, as for feed (the owner is asked,
+MQ2). A medicine lot's page says "Treatments in confidential work you are not part of are shown as amounts only.", and
+names a visible taking's treatment (its medicine and units) only to a person with Treatments: Read ("a treatment"
+otherwise). The Overview lists the store treatments **waiting for their medicine from the store** (begun, nothing
+taken yet), to a person with Treatments: Read and only those they may see, with Take from the store.
+
 **Feeding never waits for the store.** The feed given is read from the feeding records of the units of a
 site (the unit's production department's site), each record at its time, and drawn on read from the site's
 lots, first expired first out (lots not expired that day by expiry, a lot without one last, then the day it first

@@ -224,6 +224,8 @@ SYSTEM_CALLS = {
                                       'person may not see holds the unit too',
     'inventory/services.py:_placed': 'whether a voided operation was already entered again, by anyone (M2): never a '
                                      'second entry in its place',
+    'inventory/services.py:_taken_again_for': 'the voided taking’s draw and the works of its treatment and of the new '
+                                              'one (M2): Enter again never crosses the seal',
     'inventory/services.py:void': 'whether a lot keeps a live line, a hidden taking too, before it is retired with its '
                                   'last voided one',
     'inventory/views.py:_movements': 'which voided operations were already entered again, by anyone (M2): no Enter '

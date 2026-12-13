@@ -31,6 +31,10 @@ msgid "%(alarms)s; and %(more)d more, see the alarm list"
 msgstr "%(alarms)s; og %(more)d til, se alarmlisten"
 
 #, python-format
+msgid "%(amount)s %(unit)s from the store: %(takings)s"
+msgstr "%(amount)s %(unit)s fra lageret: %(takings)s"
+
+#, python-format
 msgid "%(batch)s has no fish at %(place)s now."
 msgstr "%(batch)s har ingen fisk i %(place)s nå."
 
@@ -3484,6 +3488,13 @@ msgstr "Et system blir værende på lokaliteten det ble opprettet på."
 #, python-format
 msgid "A table has at most %(count)d temperature columns."
 msgstr "En tabell har høyst %(count)d temperaturkolonner."
+
+msgid ""
+"A taking for a treatment is entered again as a taking for the same treatment, or for the one "
+"recorded in its place."
+msgstr ""
+"Et uttak til en behandling registreres på nytt som et uttak til den samme behandlingen, eller til"
+" den som er registrert i stedet."
 
 msgid "A tank or a system was booked by another experiment meanwhile: look at the places and try again."
 msgstr ""
@@ -10382,6 +10393,9 @@ msgstr ""
 "Den slutter å telle: de siste verdiene og statusene regnes ut igjen uten den. For å rette en "
 "prøve, annuller den og legg den inn på nytt."
 
+msgid "It was already entered again."
+msgstr "Den er allerede registrert på nytt."
+
 msgid "It was answered on or after the day it was asked."
 msgstr "Det ble besvart samme dag som det ble stilt eller senere."
 
@@ -11298,6 +11312,14 @@ msgstr "Legemiddel"
 
 msgid "Medicine cabinet"
 msgstr "Medisinskap"
+
+#, python-format
+msgid ""
+"Medicine was taken from the store for this treatment on %(date)s, after the new last day: void "
+"that issue first (Operations › Storage › Movements)."
+msgstr ""
+"Legemiddel ble tatt ut fra lageret til denne behandlingen %(date)s, etter den nye siste dagen: "
+"annuller det uttaket først (Drift › Lager › Bevegelser)."
 
 msgid "Medicine withdrawal"
 msgstr "Tilbakeholdelsestid"
@@ -12781,6 +12803,9 @@ msgstr ""
 msgid "Not suitable for harvest — medicine withdrawal of %(batch)s: %(end)s."
 msgstr "Ikke egnet for høsting — tilbakeholdelsestid for %(batch)s: %(end)s."
 
+msgid "Not taken from the store yet"
+msgstr "Ikke tatt ut fra lageret ennå"
+
 msgid "Not updated: the alarms cannot be read"
 msgstr "Ikke oppdatert: alarmene kan ikke leses"
 
@@ -13313,6 +13338,9 @@ msgstr "Bare en aktiv temperaturprofil kan tildeles; denne er %(status)s."
 
 msgid "Only an in-feed treatment is given in medicated feed."
 msgstr "Bare en behandling i fôr gis i medisinfôr."
+
+msgid "Only an issue that is not a taking is entered again here."
+msgstr "Her registreres bare et uttak som ikke er til en behandling på nytt."
 
 msgid "Only an open task can be started."
 msgstr "Bare en åpen oppgave kan startes."
@@ -19260,6 +19288,14 @@ msgid "The treatment of %(date)s has no amount used (Operations › Health): the
 msgstr "Behandlingen %(date)s har ingen brukt mengde (Drift › Helse): rapporten spør om det."
 
 #, python-format
+msgid ""
+"The treatment of %(date)s has taken nothing from the store yet (Operations › Health): the report "
+"asks for the amount used."
+msgstr ""
+"Behandlingen %(date)s har ikke tatt ut noe fra lageret ennå (Drift › Helse): rapporten ber om "
+"mengden som er brukt."
+
+#, python-format
 msgid "The treatment of %(date)s in %(unit)s would have no fish: void it first."
 msgstr "Behandlingen %(date)s i %(unit)s ville stått uten fisk: annuller den først."
 
@@ -20073,6 +20109,21 @@ msgstr "Denne behandlingen vises ikke for deg."
 
 msgid "This treatment is voided."
 msgstr "Denne behandlingen er annullert."
+
+#, python-format
+msgid ""
+"This treatment took %(amount)s %(unit)s of %(medicine)s from the store (%(takings)s): void that "
+"issue first (Operations › Storage › Movements), then the treatment."
+msgstr ""
+"Denne behandlingen tok %(amount)s %(unit)s %(medicine)s fra lageret (%(takings)s): annuller det "
+"uttaket først (Drift › Lager › Bevegelser), deretter behandlingen."
+
+msgid ""
+"This treatment took medicine from the store: void that issue first (Operations › Storage › "
+"Movements), then the treatment."
+msgstr ""
+"Denne behandlingen tok legemiddel fra lageret: annuller det uttaket først (Drift › Lager › "
+"Bevegelser), deretter behandlingen."
 
 msgid "This type has no technical specifications."
 msgstr "Denne typen har ingen tekniske spesifikasjoner."
@@ -23206,6 +23257,14 @@ msgstr "parti"
 #, python-format
 msgid "lot %(lot)s"
 msgstr "parti %(lot)s"
+
+#, python-format
+msgid "lot %(lot)s (%(location)s, %(date)s)"
+msgstr "parti %(lot)s (%(location)s, %(date)s)"
+
+#, python-format
+msgid "lot %(lot)s on %(date)s in %(location)s"
+msgstr "parti %(lot)s %(date)s i %(location)s"
 
 msgid "lots"
 msgstr "partier"

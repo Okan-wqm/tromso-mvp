@@ -60,6 +60,10 @@ All under Operations › Health (config/navigation.py:128-132).
   fish, is logged critical and is marked "Paperwork missing" until Complete the paperwork (Treatments: Edit) fills
   what is missing, empty fields only, the source only from blank, never a recorded value changed. A store treatment
   has no typed amount; the outside details belong to a brought medicine only; four database checks hold the same.
+- **A store treatment's amount** is what its live takings took (farm/health/read.py `amount_used`; the lice report
+  reads it and says when nothing was taken yet). It is not voided, nor its last day moved before a taking, while a
+  live taking exists (farm/health/services.py `_takings_hold`, read as the system under the treatment's lock); with no
+  store registered neither is done.
 
 ### The medicine withdrawal (worked out on read, nothing stored)
 - **Per species**: the medicine's row for the batch's species, else its row for every species, else none, and then the

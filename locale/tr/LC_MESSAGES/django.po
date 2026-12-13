@@ -33,6 +33,10 @@ msgid "%(alarms)s; and %(more)d more, see the alarm list"
 msgstr "%(alarms)s; ve %(more)d tane daha, alarm listesine bakın"
 
 #, python-format
+msgid "%(amount)s %(unit)s from the store: %(takings)s"
+msgstr "depodan %(amount)s %(unit)s: %(takings)s"
+
+#, python-format
 msgid "%(batch)s has no fish at %(place)s now."
 msgstr "%(batch)s partisinin şu anda %(place)s yerinde balığı yok."
 
@@ -3502,6 +3506,13 @@ msgstr "Sistem, oluşturulduğu sahada kalır."
 #, python-format
 msgid "A table has at most %(count)d temperature columns."
 msgstr "Bir tabloda en fazla %(count)d sıcaklık sütunu olabilir."
+
+msgid ""
+"A taking for a treatment is entered again as a taking for the same treatment, or for the one "
+"recorded in its place."
+msgstr ""
+"Bir tedavi için yapılan alım, aynı tedavi ya da onun yerine kaydedilen tedavi için bir alım "
+"olarak yeniden girilir."
 
 msgid "A tank or a system was booked by another experiment meanwhile: look at the places and try again."
 msgstr "Bu arada başka bir deney bir tank ya da sistem ayırdı: yerlere bakıp yeniden deneyin."
@@ -10428,6 +10439,9 @@ msgstr ""
 "Artık sayılmaz: son değerler ve durumlar onsuz yeniden hesaplanır. Bir numuneyi düzeltmek için "
 "iptal edip yeniden girin."
 
+msgid "It was already entered again."
+msgstr "Zaten yeniden girildi."
+
 msgid "It was answered on or after the day it was asked."
 msgstr "Sorulduğu gün veya sonrasında yanıtlandı."
 
@@ -11346,6 +11360,14 @@ msgstr "İlaç"
 
 msgid "Medicine cabinet"
 msgstr "İlaç dolabı"
+
+#, python-format
+msgid ""
+"Medicine was taken from the store for this treatment on %(date)s, after the new last day: void "
+"that issue first (Operations › Storage › Movements)."
+msgstr ""
+"Bu tedavi için depodan %(date)s tarihinde, yeni son günden sonra ilaç alındı: önce o çıkışı iptal"
+" edin (Operasyonlar › Depo › Hareketler)."
 
 msgid "Medicine withdrawal"
 msgstr "İlaç bekleme süresi"
@@ -12820,6 +12842,9 @@ msgstr ""
 msgid "Not suitable for harvest — medicine withdrawal of %(batch)s: %(end)s."
 msgstr "Hasada uygun değil — %(batch)s için ilaç bekleme süresi: %(end)s."
 
+msgid "Not taken from the store yet"
+msgstr "Henüz depodan alınmadı"
+
 msgid "Not updated: the alarms cannot be read"
 msgstr "Güncellenmedi: alarmlar okunamıyor"
 
@@ -13355,6 +13380,9 @@ msgstr "Yalnızca etkin bir sıcaklık profili atanabilir; bu profil %(status)s.
 
 msgid "Only an in-feed treatment is given in medicated feed."
 msgstr "İlaçlı yemde yalnızca yemle verilen bir tedavi verilir."
+
+msgid "Only an issue that is not a taking is entered again here."
+msgstr "Burada yalnızca bir tedavi alımı olmayan çıkış yeniden girilir."
 
 msgid "Only an open task can be started."
 msgstr "Yalnızca açık bir görev başlatılabilir."
@@ -19315,6 +19343,14 @@ msgid "The treatment of %(date)s has no amount used (Operations › Health): the
 msgstr "%(date)s tarihli tedavide kullanılan miktar yok (Operasyonlar › Sağlık): rapor bunu ister."
 
 #, python-format
+msgid ""
+"The treatment of %(date)s has taken nothing from the store yet (Operations › Health): the report "
+"asks for the amount used."
+msgstr ""
+"%(date)s tarihli tedavi henüz depodan bir şey almadı (Operasyonlar › Sağlık): rapor kullanılan "
+"miktarı ister."
+
+#, python-format
 msgid "The treatment of %(date)s in %(unit)s would have no fish: void it first."
 msgstr "%(unit)s birimindeki %(date)s tarihli tedavinin balığı kalmaz: önce onu iptal edin."
 
@@ -20135,6 +20171,21 @@ msgstr "Bu tedavi size gösterilmiyor."
 
 msgid "This treatment is voided."
 msgstr "Bu tedavi iptal edildi."
+
+#, python-format
+msgid ""
+"This treatment took %(amount)s %(unit)s of %(medicine)s from the store (%(takings)s): void that "
+"issue first (Operations › Storage › Movements), then the treatment."
+msgstr ""
+"Bu tedavi depodan %(amount)s %(unit)s %(medicine)s aldı (%(takings)s): önce o çıkışı iptal edin "
+"(Operasyonlar › Depo › Hareketler), sonra tedaviyi."
+
+msgid ""
+"This treatment took medicine from the store: void that issue first (Operations › Storage › "
+"Movements), then the treatment."
+msgstr ""
+"Bu tedavi depodan ilaç aldı: önce o çıkışı iptal edin (Operasyonlar › Depo › Hareketler), sonra "
+"tedaviyi."
 
 msgid "This type has no technical specifications."
 msgstr "Bu türün teknik özelliği yok."
@@ -23272,6 +23323,14 @@ msgstr "lot"
 #, python-format
 msgid "lot %(lot)s"
 msgstr "lot %(lot)s"
+
+#, python-format
+msgid "lot %(lot)s (%(location)s, %(date)s)"
+msgstr "lot %(lot)s (%(location)s, %(date)s)"
+
+#, python-format
+msgid "lot %(lot)s on %(date)s in %(location)s"
+msgstr "lot %(lot)s, %(date)s, %(location)s"
 
 msgid "lots"
 msgstr "lotlar"

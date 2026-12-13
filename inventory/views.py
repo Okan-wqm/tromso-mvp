@@ -446,10 +446,12 @@ def take(request, pk):
     """Take from the store (plan/medicine-stock/SPEC.md v2, 4.2), opened from a treatment whose medicine comes from the
     store: the lots of its medicine with stock (an expired one is listed and refused on the day it is expired), a day
     of its course, the quantity. Needs Treatments: Read too; a treatment the person may not see is not found."""
-    from farm.models import Treatment
+    from farm.health import read as health_read
     if not request.user.has_perm(services.TREATMENT_READ):
         raise PermissionDenied
-    treatment = get_object_or_404(Treatment.objects.select_related('medicine'), pk=pk)
+    treatment = health_read.treatment_of(pk)
+    if treatment is None:
+        raise Http404
     units = list(treatment.units.select_related('production_department__site'))
     back = _back(request)
     buckets = [row for row in read.buckets() if row.quantity > 0 and treatment.medicine_id is not None

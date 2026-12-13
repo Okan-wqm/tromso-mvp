@@ -190,6 +190,7 @@ A_HARVEST_IS_RECORDED_FROM_ITS_UNIT = _('A harvest is recorded from its unit’s
 HANDLING_WARNING_ACKNOWLEDGED = _('Handling warning acknowledged')
 PAPERWORK_MISSING = _('Paperwork missing')
 COMPLETE_THE_PAPERWORK = _('Complete the paperwork')
+TAKE_FROM_THE_STORE = _('Take from the store')
 WHERE_THE_MEDICINE_CAME_FROM = _('Where the medicine came from')
 UNACCOUNTED_LOSS = _('Unaccounted loss')
 TRANSPORT = _('Transport')

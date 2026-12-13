@@ -12,6 +12,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 
 from core.models import AuditLog
+from farm import withdrawal_gate
 from farm.health import services as health_services
 from farm.models import Medicine, Treatment
 from farm.stock import services as stock_services
@@ -195,7 +196,8 @@ class StoreCheckTests(DrawFixtures):
         TreatmentDraw.objects.create(operation=issue('treatment'), treatment=brought)
         voided = self.course()
         TreatmentDraw.objects.create(operation=issue('treatment'), treatment=voided)
-        Treatment.all_objects.filter(pk=voided.pk).update(is_deleted=True)
+        with withdrawal_gate.opened('test: a treatment voided behind the write path'):
+            Treatment.all_objects.filter(pk=voided.pk).update(is_deleted=True)
         outside = TreatmentDraw.objects.create(operation=issue('treatment'), treatment=self.treatment)
         InventoryOperation.objects.filter(pk=outside.operation_id).update(date=self.day(5))
         self.receive('100')

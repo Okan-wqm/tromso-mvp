@@ -15,7 +15,7 @@ from django.db.models import OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
 
 from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment
-from farm.models.health import MedicineSource
+from farm.models.health import AmountUnit, MedicineSource
 from farm.models.stock import MovementKind
 from farm.stock.dates import local_today
 
@@ -226,6 +226,23 @@ def event_sites():
 
 
 # ---- where a treatment's medicine came from (plan/medicine-stock/SPEC.md 4.1, 4.5, 4.7) -----------------------------
+def treatment_of(pk, lock=False):
+    """A treatment by its id as the person looking may see it, voided ones too; None when it is hidden from them or
+    gone. `lock`: its row locked (through all_objects, L8): where a taking meets its treatment's void and last day
+    (plan/medicine-stock/SPEC.md 4.6)."""
+    rows = Treatment.all_objects.filter(pk=pk).select_related('medicine')
+    if lock:
+        rows = rows.select_for_update(of=('self',))
+    return rows.first()
+
+
+def treatment_works(pks):
+    """{str(treatment id): the confidential works its records lie in} (core.sealing.works_of), as the caller reads (the
+    store's Enter again asks it as the system: a taking is entered again within its work only, M2)."""
+    from core import sealing
+    return sealing.works_of(Treatment, list(pks))
+
+
 def missing_details(medicine, source, supplier):
     """The details of where a treatment's medicine came from that are not said, by field name: the source, or who
     supplied a medicine brought for it; none without a medicine. THE rule of the paperwork warning (H1: gone past, never
@@ -242,3 +259,36 @@ def missing_details(medicine, source, supplier):
 def missing_paperwork(treatment):
     """missing_details of a stored treatment: what its marker says is missing."""
     return missing_details(treatment.medicine_id, treatment.medicine_source, treatment.outside_supplier_id)
+
+
+@dataclass(frozen=True)
+class AmountUsed:
+    """A treatment's amount used (plan/medicine-stock/SPEC.md 4.3): `how` says where it comes from: 'taken' (a store
+    treatment's live takings, summed), 'not_taken' (a store treatment that took nothing yet: no value) or 'recorded'
+    (typed on a treatment whose medicine was brought, came in medicated feed, or whose source is not recorded)."""
+    value: Decimal = None
+    unit: str = ''                  # an AmountUnit value, the lice report's
+    how: str = 'recorded'
+
+
+# The store counts a medicine in kg or L (inventory.models.Unit); the lice report's units of the same.
+STORE_UNITS = {'kg': AmountUnit.KILO, 'l': AmountUnit.LITRE}
+
+
+def amount_used(treatments):
+    """{treatment id: AmountUsed}: a store treatment's amount is what its live takings took (the store hook, read as
+    the caller reads: the lice report's system block counts a confidential taking too, L6), never typed; every other
+    treatment's is as typed. Raises store.StoreUnavailable when a store treatment is asked and no store is registered."""
+    from . import store
+    stored = [treatment.pk for treatment in treatments if treatment.medicine_source == MedicineSource.STORE]
+    taken = store.provider().taken(stored) if stored else {}
+    found = {}
+    for treatment in treatments:
+        if treatment.medicine_source != MedicineSource.STORE:
+            found[treatment.pk] = AmountUsed(treatment.amount_value, treatment.amount_unit, 'recorded')
+        elif treatment.pk in taken:
+            value, unit = taken[treatment.pk]
+            found[treatment.pk] = AmountUsed(value, STORE_UNITS[unit], 'taken')
+        else:
+            found[treatment.pk] = AmountUsed(None, '', 'not_taken')
+    return found

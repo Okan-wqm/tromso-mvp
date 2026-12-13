@@ -4186,7 +4186,16 @@ details are not changed; void it and record it again."), and the completed recor
 It writes through the withdrawal guard (the gate counts every treatment write) and asks nothing: these fields change
 no withdrawal. What contradicts itself is refused, by the write path and by four database checks (a source only with a
 medicine, medicated feed only in feed, the outside details only for a brought medicine, no typed amount from the store);
-the rule of what is missing is one function, `farm.health.read.missing_details`. **The fast before it** is the shared handling check's (kind treatment; Setup › Reference data ›
+the rule of what is missing is one function, `farm.health.read.missing_details`. **A store treatment's amount used**
+is what its live takings took (`farm.health.read.amount_used`, summed in kg or L, the lice report's units; read through
+the store hook, so the lice report's system block counts a confidential taking too), never typed: the list says "0.4 L
+from the store: lot S-2611 (TMC-1, 11.12.2026)" or, amber, "Not taken from the store yet", with **Take from the store**
+as a row action for a person with Storage: Create. While a live taking exists the treatment is not voided ("This
+treatment took 0.4 kg of Test Salmosan from the store (…): void that issue first (Operations › Storage › Movements),
+then the treatment."), nor its last day moved before one; the takings are read as the system under the treatment's
+lock, and with no store registered neither write is done. A taking is entered again only as a taking of the same
+treatment or of the one recorded in its place (same medicine, live, the same confidential work), a plain issue only as
+a plain one, once (M2). **The fast before it** is the shared handling check's (kind treatment; Setup › Reference data ›
 Handling rules, 24 h to start with): the dialog shows when the fish of each unit were last fed against the rule, and too short a
 fast is a warning; going on stores a handling acknowledgement on the treatment (`HandlingAcknowledgement`, which
 belongs to a stock operation or a treatment, exactly one, a database check) and makes its log entry critical. A

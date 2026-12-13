@@ -32,7 +32,7 @@ from ..models.health import MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, shown_date
 from ..stock.services import AlreadyRecorded
-from . import notices, pages, read, services, withdrawal
+from . import notices, pages, read, services, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 # Take from the store (the store's right to record; the farm never imports the store, it names its dialog's address).
@@ -143,10 +143,11 @@ def _filtered_treatments(params, request):
     return treatments, choices
 
 
-def source_said(treatment):
-    """Where a treatment's medicine came from, as the Treatments list says it (plan/medicine-stock/SPEC.md 4.5): who
-    supplied a medicine brought for it, with its lots and document; in medicated feed; not recorded; '' for a treatment
-    without a medicine."""
+def source_said(treatment, takings=None):
+    """Where a treatment's medicine came from, as the Treatments list says it (plan/medicine-stock/SPEC.md 4.5): what a
+    store treatment took (`takings`: its farm.health.store.Taking list, None when the store's records are not
+    available) or that it took nothing yet; who supplied a medicine brought for it, with its lots and document; in
+    medicated feed; not recorded; '' for a treatment without a medicine."""
     if treatment.medicine_id is None:
         return ''
     source = treatment.medicine_source
@@ -161,7 +162,12 @@ def source_said(treatment):
     if source == MedicineSource.MEDICATED_FEED:
         return _('In medicated feed')
     if source == MedicineSource.STORE:
-        return str(MedicineSource.STORE.label)
+        if takings is None:
+            return _('The store’s records are not available.')
+        if not takings:
+            return _('Not taken from the store yet')
+        shown, unit, said = services.taken_said(takings, _('lot %(lot)s (%(location)s, %(date)s)'))
+        return _('%(amount)s %(unit)s from the store: %(takings)s') % {'amount': shown, 'unit': unit, 'takings': said}
     return _('Where the medicine came from was not recorded')
 
 
@@ -178,6 +184,20 @@ def treatments(request):
     can_void, can_change = request.user.has_perm(TREATMENTS['delete']), request.user.has_perm(TREATMENTS['change'])
     kept = {key: value for key, value in params.items() if value}
 
+    try:
+        taken = store.provider().draws_of([treatment.pk for treatment in rows
+                                           if treatment.medicine_source == MedicineSource.STORE])
+    except store.StoreUnavailable:
+        taken = None
+    can_take = request.user.has_perm(TAKE)
+
+    def take_url(treatment):
+        """Take from the store, on a live treatment whose medicine comes from the store, for a person who records in the
+        store (SPEC 4.1)."""
+        if not can_take or treatment.is_deleted or treatment.medicine_source != MedicineSource.STORE:
+            return ''
+        return dialog_url('inventory:take', here, args=[treatment.pk])
+
     def paperwork_url(treatment):
         """Complete the paperwork, on a live treatment with details missing, for a person with Treatments: Edit."""
         if not can_change or treatment.is_deleted or not read.missing_paperwork(treatment):
@@ -189,8 +209,11 @@ def treatments(request):
                'void_url': dialog_url('farm:treatment_void', here, args=[treatment.pk]) if can_void else '',
                'last_day_url': dialog_url('farm:treatment_last_day', here, args=[treatment.pk])
                if can_change and not treatment.is_deleted else '',
-               'source': source_said(treatment), 'paperwork_missing': bool(read.missing_paperwork(treatment)),
-               'paperwork_url': paperwork_url(treatment)}
+               'source': source_said(treatment, None if taken is None else taken.get(treatment.pk, [])),
+               'not_taken': (treatment.medicine_source == MedicineSource.STORE and taken is not None
+                             and not taken.get(treatment.pk)),
+               'paperwork_missing': bool(read.missing_paperwork(treatment)),
+               'paperwork_url': paperwork_url(treatment), 'take_url': take_url(treatment)}
               for treatment in rows],
         page=page, pager_query=urlencode(kept), params=params, choices=choices,
         count_line=ngettext('%(count)d treatment', '%(count)d treatments', page.paginator.count) % {

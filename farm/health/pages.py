@@ -68,9 +68,13 @@ def _dose(row):
             if treatment.dose_value is not None else DASH)
     amount = (f'{floatformat(treatment.amount_value, "-3")} {treatment.get_amount_unit_display()}'
               if treatment.amount_value is not None else '')
-    chips = ([L.chip('warning', str(words.PAPERWORK_MISSING))]
-             if row['paperwork_missing'] and not treatment.is_deleted else ())
-    return L.cell(dose, sub=[amount, row['source']], chips=chips)
+    missing = row['paperwork_missing'] and not treatment.is_deleted
+    chips = [L.chip('warning', str(words.PAPERWORK_MISSING))] if missing else []
+    said = row['source']
+    if row['not_taken'] and not treatment.is_deleted:
+        chips.append(L.chip('warning', said))           # a store treatment that took nothing yet: amber (SPEC 4.5)
+        said = ''
+    return L.cell(dose, sub=[amount, said], chips=chips)
 
 
 def _batches(parts):
@@ -117,6 +121,8 @@ def treatments_props(request, context):
         treatment = row['treatment']
         actions = []
         if not treatment.is_deleted:
+            if row['take_url']:
+                actions.append(L.link(row['take_url'], str(words.TAKE_FROM_THE_STORE), 'plus', labelled=True))
             if row['paperwork_url']:
                 actions.append(L.link(row['paperwork_url'], str(words.COMPLETE_THE_PAPERWORK), 'pencil',
                                       labelled=True))

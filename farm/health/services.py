@@ -42,12 +42,13 @@ from core import access, audit
 from core.models import AuditLog, EntryKey
 from farm.feeding import read as feeding_read
 from farm.handling import check
-from farm.health import lice, read as health_read, withdrawal
+from farm.health import lice, read as health_read, store, withdrawal
 from farm import withdrawal_gate as gate
 from farm.models import HealthEvent, LiceCount, Medicine, StockOperation, Tank, Treatment, WithdrawalFloor
 from farm.models.handling import HandlingKind
 from farm.models.health import (
-    MEDICINAL, OUTSIDE_FIELDS, PAPERWORK_FIELDS, PLANNED_DAYS, TreatmentMethod, TreatmentReason,
+    MEDICINAL, OUTSIDE_FIELDS, PAPERWORK_FIELDS, PLANNED_DAYS, AmountUnit, MedicineSource, TreatmentMethod,
+    TreatmentReason,
     source_errors,
 )
 from farm.stock.dates import check_date, earliest, earliest_today, shown_date, sites_of
@@ -348,6 +349,47 @@ def _acknowledged(values, checked):
     return bool(handling_warnings or checked.paperwork)
 
 
+def taken_said(takings, each):
+    """What a treatment took from the store, in the person's words (SPEC 4.4, 4.5): (its total, its unit, each taking
+    said by `each`, a text with %(lot)s, %(date)s and %(location)s, joined); `takings`: farm.health.store.Taking."""
+    from farm.templatetags.feeding import amount
+    total = sum((taking.quantity for taking in takings), Decimal(0))
+    unit = str(AmountUnit(health_read.STORE_UNITS[takings[0].unit]).label)
+    said = '; '.join(each % {'lot': taking.lot or '-', 'date': shown_date(taking.day), 'location': taking.location}
+                     for taking in takings)
+    return amount(total), unit, said
+
+
+def _takings_hold(treatment, end_date=None):
+    """A store treatment's live takings hold it (SPEC 4.4, 5.8): it is not voided while one exists, nor its last day
+    (`end_date`) moved before one; void the issue first. Read under the treatment's lock, as the system (a taking the
+    person may not see holds it too). With no store registered the answer is unknown: refused, never "nothing taken"."""
+    if treatment.medicine_source != MedicineSource.STORE:
+        return
+    try:
+        days = store.provider().live_draw_days(treatment.pk)
+    except store.StoreUnavailable as error:
+        raise ValidationError({NON_FIELD_ERRORS: str(error)}) from None
+    if end_date is not None:
+        later = [day for day in days if day > end_date]
+        if later:
+            raise ValidationError({'end_date': _(
+                'Medicine was taken from the store for this treatment on %(date)s, after the new last day: void that '
+                'issue first (Operations › Storage › Movements).') % {'date': shown_date(max(later))}})
+        return
+    if days:
+        takings = store.provider().draws_of([treatment.pk]).get(treatment.pk, [])
+        if not takings:
+            raise ValidationError({NON_FIELD_ERRORS: _(
+                'This treatment took medicine from the store: void that issue first (Operations › Storage › '
+                'Movements), then the treatment.')})
+        shown, unit, said = taken_said(takings, _('lot %(lot)s on %(date)s in %(location)s'))
+        raise ValidationError({NON_FIELD_ERRORS: _(
+            'This treatment took %(amount)s %(unit)s of %(medicine)s from the store (%(takings)s): void that issue '
+            'first (Operations › Storage › Movements), then the treatment.') % {
+            'amount': shown, 'unit': unit, 'medicine': treatment.medicine, 'takings': said}})
+
+
 def _treatment_fish(treatment_id, first):
     """Locks the fish of a stored treatment's units (_lock_fish) before the treatment itself."""
     unit_ids = list(Treatment.units.through.objects.filter(treatment_id=treatment_id).values_list('tank_id', flat=True))
@@ -368,6 +410,7 @@ def change_last_day(user, treatment, end_date, withdrawal_ack=None):
         units = list(treatment.units.select_related('production_department__site'))
         if treatment.is_deleted:
             raise ValidationError({NON_FIELD_ERRORS: _('This treatment is voided.')})
+        _takings_hold(treatment, end_date)
         _check_last_day(treatment.start_date, end_date, units)
         first = max(earliest(unit) for unit in units)
         if min(end_date, treatment.end_date) < first:
@@ -400,6 +443,8 @@ def void_treatment(user, treatment, reason, withdrawal_ack=None):
         treatment = (Treatment.all_objects.select_for_update(of=('self',)).select_related('medicine')
                      .get(pk=treatment.pk))
         units = list(treatment.units.select_related('production_department__site'))
+        if not treatment.is_deleted:
+            _takings_hold(treatment)
 
         def write():
             voided(user, treatment, reason, sites_of(units), treatment_label(treatment, units))

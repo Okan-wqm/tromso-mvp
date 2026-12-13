@@ -39,9 +39,9 @@ DATABASE = 'upgrade_rehearsal'
 ADMIN = 'test.admin'
 MAX_PAGES = 900
 # The project's tables the filled world must hold rows in, at the least (count(*), Django's and TimescaleDB's own left
-# out): 2bc4116c's fill gave the count printed by `fill`; a world that silently built less fails here (REVIEW-1 of
-# core-fixes-6a, CI M3 and L1).
-MIN_TABLES = 60
+# out): main 2bc4116c's fill gave 105 of 154 (CI run 49121689939); a world that silently built less fails here (REVIEW-1
+# of core-fixes-6a, CI M3 and L1). Raise it with the world.
+MIN_TABLES = 100
 # Tables a pending migration may change while the test world leaves them empty, each with why (none yet). The parts the
 # world does not build yet (sensors, monitoring, stale water, the water page; compressed chunks) are core-fixes-6b.
 EMPTY_ALLOWED = {}

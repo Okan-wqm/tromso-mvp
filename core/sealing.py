@@ -1091,6 +1091,57 @@ def hidden_among(model, ids):
     return set() if rows is None else set(rows.filter(pk__in=ids).values_list('pk', flat=True))
 
 
+def hidden_places(model, places, part=None):
+    """THE seal's rule asked of rows not written yet (core-fixes-6 A1, the write paths' primitive): the places among
+    `places` on which a row of `model` would be hidden from whoever is looking. A place is (unit id, day) for a model
+    dated by a day (a stock line, a feeding, a sea-lice count), or (unit id, (first, last)) for one that spans days (a
+    treatment, an assignment; `last` None: it runs on). It is `hidden_among` of the row the place would hold, before the
+    row exists: a write asks it of its own day before it reads anything of that day (the book, the fast, the
+    withdrawal box), and a message about another record asks it of that record's unit and day before it names them
+    (farm.stock.services.refuse_withheld, `_explain`, step 5's questions). One statement over the provider's cells whose
+    work is hidden from the person for the seal's part (HiddenWork, as the seal's own condition reads it), with the
+    seal's rule for a farm fact (a holder of Oversee sees it) and its days' rule (`_day_filter`: a day inside a cell's
+    days, a span that meets them); empty for the system, for a person from whom nothing is hidden and for a holder of
+    Oversee, with no statement. Only a model sealed by its unit and its day (a date, or two) is asked: any other seal
+    raises, never answers "shown" (fail closed)."""
+    places = list(dict.fromkeys(places))
+    seal = seal_of(model)
+    if seal is None or not seal.filters:
+        return set()
+    spans = isinstance(seal.day, tuple)
+    days = seal.day if spans else (seal.day,)
+    if (not _paths(seal.unit) or seal.system or seal.work is not None or seal.via or seal.any_of or seal.hidden_with
+            or seal.day is None or any(not isinstance(_field_path(model, path)[-1], models.DateField)
+                                       or isinstance(_field_path(model, path)[-1], models.DateTimeField)
+                                       for path in days)):
+        raise ValueError(f'{model._meta.label}: hidden_places asks of rows sealed by their unit and their day only.')
+    for _unit, day in places:
+        if isinstance(day, tuple) != spans:
+            raise ValueError(f'{model._meta.label}: a place is (unit, {"(first, last)" if spans else "day"}).')
+    if not places or _provider is None or who() is None:
+        return set()
+    fact = seal.cls == FACT
+    found = _reach_of_person()
+    if found is not None and (not any(found.hidden.values()) or (fact and found.oversee)):
+        return set()
+    part = part or seal.part
+    cells = _provider.cells().filter(work__in=HiddenWork(part, _provider.hidden_work(part)))
+    if fact and not hasattr(_provider, 'reach'):
+        cells = cells.filter(~Exists(_provider.oversees()))
+    wanted = Q()
+    for unit, day in places:
+        first, last = day if spans else (day, day)
+        wanted |= Q(unit=unit, until_on__gte=first or date.min, from_on__lte=last or date.max)
+    met = list(cells.filter(wanted).values_list('unit', 'from_on', 'until_on'))
+    hidden = set()
+    for unit, day in places:
+        first, last = day if spans else (day, day)
+        first, last = first or date.min, last or date.max
+        if any(str(cell_unit) == str(unit) and until >= first and begins <= last for cell_unit, begins, until in met):
+            hidden.add((unit, day))
+    return hidden
+
+
 class SealedMixin:
     """A manager whose rows are narrowed for the viewer of the moment (the model's seal says how)."""
 

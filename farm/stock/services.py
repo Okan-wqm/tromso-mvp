@@ -66,7 +66,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, gettext_lazy as _lazy
 
 from core import access, atomic, audit, sealing
 from core.already import AlreadyRecorded
@@ -217,21 +217,51 @@ def _places_locked(units):
                   no_key=True)
 
 
-def refuse_withheld(user, units, written=(), message=None):
-    """THE guard of every stock, feeding and assignment write (`_commit`, `void`, farm.feeding.services,
-    farm.feeding.assignments; sealing-hotfix REVIEW-1 M-2, core-fixes-4 REVIEW-1 L10): `user` writes nothing into a unit
-    whose fish data they may not read today (read.withheld: a tank in a confidential cell of which they hold the water
-    or the systems, or nothing), and no row they could not read (`written`: [(model, ids)] of the rows just written or
-    about to be voided, one dated inside such a cell), whatever a form offers; the unit is in work whose fish are its
-    team's. Read as `user` (their Reach, one statement: nothing more for a person from whom nothing is hidden).
-    `message`: what the refusal says, the stock's and the feeding's unless given."""
+def refuse_withheld(user, units, written=(), message=None, dated=None):
+    """THE guard of every stock, feeding, health and assignment write (`_commit`, `void`, farm.feeding.services,
+    farm.feeding.assignments, farm.health.services; sealing-hotfix REVIEW-1 M-2, core-fixes-4 REVIEW-1 L10, core-fixes-6
+    A1): `user` writes nothing into a unit whose fish data they may not read today (read.withheld: a tank in a
+    confidential cell of which they hold the water or the systems, or nothing), no row dated where they could not read
+    it (`dated`: (model, day) of the rows the write is about to make on `units`, a day or (first, last) for a model that
+    spans days; sealing.hidden_places), and no row they could not read (`written`: [(model, ids)] of the rows just written
+    or about to be voided), whatever a form offers; the unit is in work whose fish are its team's. Asked FIRST, before
+    anything of the write's day is read: a write dated inside a past cell, on a unit open today, was answered from the
+    system's book of that day ("Only 95 fish of …", "… holds no fish on …", the fast and the withdrawal of that day)
+    before any guard (core-fixes-5's fix round, HIGH); now it is refused here, with nothing of that day. A span is asked
+    up to each unit's today: a cell booked ahead is no write's to tell (its rows are hidden by the seal once they lie in
+    it). Read as `user` (their Reach, one statement: nothing more for a person from whom nothing is hidden). `message`:
+    what the refusal says, the stock's and the feeding's unless given."""
+    units = list(units)
     with sealing.as_viewer(user):
         if not any(sealing.reach().hidden.values()):
             return
-        if read.withheld(list(units)) or any(sealing.hidden_among(model, ids) for model, ids in written):
-            raise ValidationError({NON_FIELD_ERRORS: [message or _(
-                'A unit of this record is in confidential work whose fish data is not shared with you: you cannot '
-                'record or void its stock or its feeding.')]})
+        if read.withheld(units) or _hidden_day(units, dated) or any(sealing.hidden_among(model, ids)
+                                                                     for model, ids in written):
+            raise ValidationError({NON_FIELD_ERRORS: [message or GUARD]})
+
+
+# What the guard says (refuse_withheld): nothing of the record's day, its fish or its work.
+GUARD = _lazy('A unit of this record is in confidential work whose fish data is not shared with you: you cannot record '
+              'or void its stock or its feeding.')
+
+
+def _hidden_day(units, dated):
+    """Whether a row of `dated` (model, day or (first, last)) on any of `units` would be hidden from the person looking
+    (sealing.hidden_places), a span cut at each unit's today."""
+    if dated is None:
+        return False
+    model, day = dated
+    places = []
+    for unit in units:
+        if isinstance(day, tuple):
+            first, last = day
+            today = local_today(unit)
+            if first is not None and first > today:
+                continue                                # wholly ahead: nothing of it is a fact yet
+            places.append((unit.pk, (first, today if last is None or last > today else last)))
+        else:
+            places.append((unit.pk, day))
+    return bool(places) and bool(sealing.hidden_places(model, places))
 
 
 def _already(token):

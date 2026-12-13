@@ -45,9 +45,12 @@ HIDDEN_CAPACITY = ('A unit would be over its max biomass on a day in confidentia
                    'the box below to go on anyway.')
 
 
-def refused(write):
+def refused(user, write):
+    """The refusal of `write`, made as `user` makes it in a request: inside their reading context (world.as_person),
+    never as the system the test runner reads as."""
     try:
-        write()
+        with world.as_person(user):
+            write()
     except ValidationError as error:
         return error.message_dict
     raise AssertionError('not refused')
@@ -79,7 +82,7 @@ class PastCellWorld(TestCase):
 
 class PastCellWritesTests(PastCellWorld):
     def harvested_by(self, user, count, **fields):
-        return refused(lambda: stock_services.record_harvest(
+        return refused(user, lambda: stock_services.record_harvest(
             user, unit=self.tank, batch=self.open_batch, day=self.yesterday, count=count, measured_weight_kg=D('1'),
             facility=self.facility, **fields))
 
@@ -96,37 +99,37 @@ class PastCellWritesTests(PastCellWorld):
         self.assertEqual(set(self.harvested_by(self.member, 1)), {'handling_ack'})
 
     def test_a_grading_is_refused_before_it_counts_the_fish_that_stay(self):
-        found = refused(lambda: stock_services.record_grading(
+        found = refused(self.writer, lambda: stock_services.record_grading(
             self.writer, source=self.tank, batch=self.open_batch, day=self.yesterday,
             outputs=[(self.open_tank, 10, D('60'), 'large')]))
         self.assertEqual(found, {NON_FIELD_ERRORS: [GUARD]})
 
     def test_a_feeding_of_a_day_before_the_fish_came_is_refused_without_holds_no_fish(self):
-        found = refused(lambda: feeding_services.record_feeding(self.writer, unit=self.tank, day=self.before,
+        found = refused(self.writer, lambda: feeding_services.record_feeding(self.writer, unit=self.tank, day=self.before,
                                                                feed=self.feed, amount_kg=D('1')))
         self.assertEqual(found, {NON_FIELD_ERRORS: [GUARD]})
 
     def test_a_feeding_of_the_fasts_first_day_is_refused_without_its_time(self):
         """fasting.time_needed: the moment the fast starts on a day inside the cell is the cell's."""
         def fed(user):
-            return refused(lambda: feeding_services.record_feeding(user, unit=self.tank, day=self.yesterday,
+            return refused(user, lambda: feeding_services.record_feeding(user, unit=self.tank, day=self.yesterday,
                                                                   feed=self.feed, amount_kg=D('1')))
         self.assertEqual(fed(self.writer), {NON_FIELD_ERRORS: [GUARD]})
         self.assertEqual(fed(self.member), {'time': ['Record the time of the last meal: feeding must stop at 12:00.']})
 
     def test_a_sea_lice_count_and_a_treatment_are_refused_without_holds_no_fish(self):
         before = self.unchanged()
-        counted = refused(lambda: health_services.record_lice_count(
+        counted = refused(self.writer, lambda: health_services.record_lice_count(
             self.writer, unit=self.tank, day=self.before, fish_counted=20, adult_females=1, mobile=0, attached=0))
         self.assertEqual(counted, {NON_FIELD_ERRORS: [HEALTH]})
-        treated = refused(lambda: health_services.record_treatment(
+        treated = refused(self.writer, lambda: health_services.record_treatment(
             self.writer, units=[self.tank], method='bath', reason='sea_lice', medicine=self.medicine,
             start_date=self.before, end_date=self.before))
         self.assertEqual(treated, {NON_FIELD_ERRORS: [HEALTH]})
         self.assertEqual(self.unchanged(), before)
 
     def test_xs_team_is_told_of_the_day(self):
-        counted = refused(lambda: health_services.record_lice_count(
+        counted = refused(self.member, lambda: health_services.record_lice_count(
             self.member, unit=self.tank, day=self.before, fish_counted=20, adult_females=1, mobile=0, attached=0))
         self.assertIn('holds no fish on', counted['date'][0])
 
@@ -136,7 +139,7 @@ class PastCellWritesTests(PastCellWorld):
         tomorrow = self.today + timedelta(days=1)
         ReplicateUnit.objects.create(replicate=self.replicates[1], unit=self.open_tank, from_on=tomorrow,
                                      until_on=tomorrow + timedelta(days=7))
-        found = refused(lambda: feeding_services.record_feeding(self.writer, unit=self.open_tank, day=tomorrow,
+        found = refused(self.writer, lambda: feeding_services.record_feeding(self.writer, unit=self.open_tank, day=tomorrow,
                                                                feed=self.feed, amount_kg=D('1')))
         self.assertEqual(found, {'date': ['The date cannot be in the future.']})
         with sealing.as_viewer(self.writer):
@@ -320,7 +323,7 @@ class LaterOperationInsideACellTests(TestCase):
                                         day=cls.today - timedelta(days=3), count=50, cause='disease')
 
     def died(self, user):
-        return refused(lambda: stock_services.record_mortality(
+        return refused(user, lambda: stock_services.record_mortality(
             user, unit=self.held, batch=self.held_batch, day=self.today - timedelta(days=7), count=780,
             cause='disease'))
 
@@ -347,8 +350,8 @@ class LaterCapacityInsideACellTests(TestCase):
                                               reason='density', **fields)
 
     def test_the_outsider_is_asked_with_nothing_of_the_day(self):
-        self.assertEqual(refused(lambda: self.moved(self.writer)), {'over_capacity_ack': [HIDDEN_CAPACITY]})
-        [said] = refused(lambda: self.moved(self.member))['over_capacity_ack']
+        self.assertEqual(refused(self.writer, lambda: self.moved(self.writer)), {'over_capacity_ack': [HIDDEN_CAPACITY]})
+        [said] = refused(self.member, lambda: self.moved(self.member))['over_capacity_ack']
         self.assertIn('XQZ-4 would hold', said)
         self.assertTrue(self.moved(self.writer, ack=True).over_capacity_ack)
 

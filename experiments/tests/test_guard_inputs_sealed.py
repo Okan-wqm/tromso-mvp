@@ -1,0 +1,130 @@
+"""REVIEW-1 of core-fixes-6a, M1 and M4: the write guard's inputs were read through sealed managers as the person
+writing, so a unit, or a line, in a RUNNING confidential cell never reached the guard, and it passed. Its tests had called
+the services as the system (the test runner reads as the system), which reads every unit. Each case here goes through the
+test client, signed in as a person outside X with every right, and as X's member (who may), in the world of
+build_sealed (X's cell running; its first tank's fish came after the cell began; 100 of the open batch moved into its
+third tank two days ago):
+
+- a course, a sea-lice count and a health event of X's first tank from two days before X's cell began (read by everyone:
+  their days are before the cell), voided; the course's last day changed (every unit of it hidden today: the outsider
+  got a 500 from `max()` of no units);
+- a feeding protocol for the whole open batch, whose fish are in T-01 and in X's third tank;
+- the void of the move of the open batch's fish from T-01 into X's third tank (its out line is T-01's, read by
+  everyone), with X's feeding of yesterday in that tank, which needs those fish.
+
+The outsider is refused with the guard's words and nothing is written; X's member voids, changes and assigns, and is
+told the feeding the void would leave without fish. Now the guard takes the units' ids and reads them as stored
+(farm.stock.services.refuse_withheld), and the void reads every line of its operation as stored."""
+from datetime import timedelta
+from decimal import Decimal
+
+from django.test import Client, TestCase
+from django.urls import reverse
+
+from farm import withdrawal_gate as gate
+from farm.models import (FeedingProtocol, FeedingRecord, HealthEvent, LiceCount, ProtocolAssignment, StockOperation,
+                         Treatment)
+from farm.tests.helpers import may_record
+
+from ..models import Member
+from . import world
+
+HEALTH = ('A unit of this record is in confidential work whose fish data is not shared with you: you cannot record or '
+          'void its health records.')
+STOCK = ('A unit of this record is in confidential work whose fish data is not shared with you: you cannot record or '
+         'void its stock or its feeding.')
+ASSIGN = ('A unit of this row is in confidential work whose fish data is not shared with you: you cannot assign it a '
+          'feeding protocol or a temperature profile.')
+ASSIGNER = ('view_feedingprotocol', 'view_protocolassignment', 'add_protocolassignment', 'change_protocolassignment',
+            'delete_protocolassignment')
+
+
+class GuardInputsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        world.build_open(cls)
+        world.build_sealed(cls)
+        cls.cell_tank, cls.mixed_tank = cls.sealed_tanks[0], cls.sealed_tanks[2]
+        rights = world.area_perms(actions=('view', 'add', 'change', 'delete'), exclude_apps=('reports',))
+        cls.outsider = may_record(world.person('outsider', *rights), *ASSIGNER)
+        cls.member = may_record(world.person('member', *rights, *world.EXPERIMENT_RIGHTS), *ASSIGNER)
+        Member.objects.create(experiment=cls.experiment, user=cls.member)
+        cls.before = cls.today - timedelta(days=world.BEGAN + 2)          # two days before X's cell began
+        with gate.opened('test fixture: a course of X\'s first tank from before its cell, straight in the database'):
+            cls.course = Treatment.objects.create(method='bath', medicine=cls.medicine, reason='sea_lice',
+                                                  start_date=cls.before, end_date=cls.before + timedelta(days=1),
+                                                  notes='before the cell')
+            cls.course.units.set([cls.cell_tank])
+        cls.count = LiceCount.objects.create(unit=cls.cell_tank, date=cls.before, fish_counted=20, adult_females=1,
+                                             mobile=0, attached=0, notes='before the cell')
+        cls.event = HealthEvent.objects.create(site=cls.site, date=cls.before, kind='observation',
+                                               findings='before the cell')
+        cls.event.units.set([cls.cell_tank])
+        cls.plan = FeedingProtocol.objects.create(name='Salmon plan', species=cls.salmon, expected_fcr=Decimal('1.1'),
+                                                  status='active')
+        cls.in_cell_feeding = FeedingRecord.objects.create(unit=cls.mixed_tank, date=cls.today - timedelta(days=1),
+                                                           feed=cls.feed, amount_kg=Decimal('0.5'))
+
+    def post(self, user, route, pk, data):
+        client = Client(raise_request_exception=False)          # a 500 is an answer to assert on, not an error
+        client.force_login(user)
+        return client.post(reverse(route, args=[pk]), data, headers={'X-Modal': '1'})
+
+    def refused_with(self, response, words):
+        self.assertNotEqual(response.status_code, 500)
+        self.assertContains(response, words, status_code=response.status_code)
+
+    def test_a_course_from_before_the_cell_is_not_voided_by_an_outsider(self):
+        self.refused_with(self.post(self.outsider, 'farm:treatment_void', self.course.pk,
+                                    {'reason': 'Recorded by mistake', 'withdrawal_ack': ''}), HEALTH)
+        self.assertFalse(Treatment.all_objects.get(pk=self.course.pk).is_deleted)
+        self.post(self.member, 'farm:treatment_void', self.course.pk,
+                  {'reason': 'Recorded by mistake', 'withdrawal_ack': ''})
+        self.assertTrue(Treatment.all_objects.get(pk=self.course.pk).is_deleted)
+
+    def test_its_last_day_is_not_changed_by_an_outsider_and_every_unit_hidden_is_no_500(self):
+        day = self.before.isoformat()
+        self.refused_with(self.post(self.outsider, 'farm:treatment_last_day', self.course.pk,
+                                    {'end_date': day, 'withdrawal_ack': ''}), HEALTH)
+        self.assertEqual(Treatment.all_objects.get(pk=self.course.pk).end_date, self.before + timedelta(days=1))
+        self.post(self.member, 'farm:treatment_last_day', self.course.pk, {'end_date': day, 'withdrawal_ack': ''})
+        self.assertEqual(Treatment.all_objects.get(pk=self.course.pk).end_date, self.before)
+
+    def test_a_sea_lice_count_from_before_the_cell_is_not_voided_by_an_outsider(self):
+        self.refused_with(self.post(self.outsider, 'farm:lice_void', self.count.pk, {'reason': 'Recorded by mistake'}),
+                          HEALTH)
+        self.assertFalse(LiceCount.all_objects.get(pk=self.count.pk).is_deleted)
+        self.post(self.member, 'farm:lice_void', self.count.pk, {'reason': 'Recorded by mistake'})
+        self.assertTrue(LiceCount.all_objects.get(pk=self.count.pk).is_deleted)
+
+    def test_a_health_event_from_before_the_cell_is_not_voided_by_an_outsider(self):
+        self.refused_with(self.post(self.outsider, 'farm:healthevent_void', self.event.pk,
+                                    {'reason': 'Recorded by mistake'}), HEALTH)
+        self.assertFalse(HealthEvent.all_objects.get(pk=self.event.pk).is_deleted)
+        self.post(self.member, 'farm:healthevent_void', self.event.pk, {'reason': 'Recorded by mistake'})
+        self.assertTrue(HealthEvent.all_objects.get(pk=self.event.pk).is_deleted)
+
+    def assigned(self, user):
+        client = Client(raise_request_exception=False)
+        client.force_login(user)
+        return client.post(reverse('farm:protocolassignment_create'), {
+            'protocol': str(self.plan.pk), 'units': [], 'batch': str(self.open_batch.pk),
+            'valid_from': self.today.isoformat(), 'valid_until': '', 'notes': ''}, headers={'X-Modal': '1'})
+
+    def test_a_whole_batchs_protocol_reaching_a_trial_tank_is_refused_to_an_outsider(self):
+        self.refused_with(self.assigned(self.outsider), ASSIGN)
+        self.assertFalse(ProtocolAssignment.all_objects.filter(batch=self.open_batch).exists())
+        response = self.assigned(self.member)
+        self.assertNotEqual(response.status_code, 500)
+        self.assertTrue(ProtocolAssignment.all_objects.filter(batch=self.open_batch).exists())
+
+    def test_the_void_of_a_move_into_a_trial_tank_orphans_nothing(self):
+        moved = self.mixed_transfer
+        sent = {'reason': 'Recorded by mistake', 'withdrawal_ack': '', 'over_capacity_ack': '', 'size_mix_ack': ''}
+        self.refused_with(self.post(self.outsider, 'farm:stock_void', moved.pk, sent), STOCK)
+        self.assertFalse(StockOperation.all_objects.get(pk=moved.pk).is_deleted)
+        # X's member is told what the void would leave without fish: the stock check read X's third tank
+        told = self.post(self.member, 'farm:stock_void', moved.pk, sent)
+        self.assertContains(told, f'in {self.mixed_tank.code} would have no fish', status_code=told.status_code)
+        self.assertFalse(StockOperation.all_objects.get(pk=moved.pk).is_deleted)
+        self.assertTrue(FeedingRecord.all_objects.filter(pk=self.in_cell_feeding.pk, is_deleted=False).exists())

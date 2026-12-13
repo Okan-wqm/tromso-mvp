@@ -13,6 +13,7 @@ log.
 two calls. The rows are made straight in the database (the pages and services have their own tests), except the stock,
 which the stock service books."""
 import re
+from contextlib import contextmanager
 from datetime import timedelta
 from decimal import Decimal
 
@@ -20,6 +21,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.utils import timezone
 
+from core import sealing
 from core.access import areas
 from core.codes import next_code
 from farm import withdrawal_gate
@@ -70,6 +72,17 @@ def area_perms(actions=('view',), exclude_apps=()):
                 if perm.split('.')[0] not in exclude_apps:
                     found.append(perm)
     return found
+
+
+@contextmanager
+def as_person(user):
+    """Reads as `user` reads in a request of theirs (core.sealing.as_viewer): THE way a sealing test calls a service, so
+    it runs in its person's reading context, never as the system the test runner reads as (config/test_runner.py). A
+    guard whose inputs were read through a sealed manager as the person passed every test that called the service as
+    the system, and failed open in a request (REVIEW-1 of core-fixes-6a, M1 and M4). A sealing test calls a service
+    inside this, or goes through the test client."""
+    with sealing.as_viewer(user):
+        yield
 
 
 def person(username, *perms, **fields):

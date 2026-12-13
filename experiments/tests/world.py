@@ -26,7 +26,7 @@ from farm import withdrawal_gate
 from farm.handling import check
 from farm.stock import services as stock_services
 from farm.models import (
-    Feed, FeedingRecord, HealthEvent, LiceCount, Medicine, ProductionDepartment, Site, Species, System, Tank,
+    Feed, FeedingRecord, HealthEvent, LiceCount, Medicine, ProductionDepartment, Site, Species, Supplier, System, Tank,
     Treatment, WaterMeasurement,
 )
 from farm.stock.dates import site_today
@@ -383,3 +383,25 @@ def page_text(response):
     """A page's text without its random tokens: a sealed name looked for in it is never "found" in a token that happens
     to spell it (runs 45787013960 and 45794140443: a nonce and a CSRF token held "XQZ")."""
     return without_tokens(response.content).decode()
+
+
+def build_sealed_medicine(cls):
+    """X's treatment takes its medicine from the farm's store (plan/medicine-stock/SPEC.md v2, 7): Salmosan in the
+    medicine cabinet on Bergen, 2 kg of lot S-2611 delivered by a pharmacy; X's course is from the store, its
+    prescription carrying the canary, and 0.4 kg of the lot is taken for it on its first day (cls.taking). The cabinet,
+    the medicine and the lot are the farm's: an outsider sees the lot's book with the taking counted, never the taking."""
+    from inventory import services as store
+    from inventory.models import InventoryLot, StorageLocation
+    cls.pharmacy = Supplier.objects.create(name='Test Apotek', code='TAP', supplies=['medicines'])
+    cls.cabinet = StorageLocation.objects.create(site=cls.site, name='Medicine cabinet', code='MC-1',
+                                                 kind='medicine_cabinet')
+    store.receive(cls.boss, supplier=cls.pharmacy, day=cls.today - timedelta(days=BEGAN),
+                  lines=[(cls.medicine, 'S-2611', cls.today + timedelta(days=200), cls.cabinet, Decimal('2'), None, '')],
+                  units={cls.medicine: 'kg'})
+    with withdrawal_gate.opened('test fixture: X\'s course is from the store, its prescription the canary\'s'):
+        Treatment.objects.filter(pk=cls.treatment.pk).update(medicine_source='store', prescribed_by='XQZ prescriber',
+                                                             prescription_ref='XQZ-RX')
+    cls.treatment.refresh_from_db()
+    cls.medicine_lot = InventoryLot.objects.get(number='S-2611')
+    cls.taking = store.draw_for_treatment(cls.boss, treatment=cls.treatment, location=cls.cabinet,
+                                          lot=cls.medicine_lot, day=cls.treatment.start_date, quantity=Decimal('0.4'))

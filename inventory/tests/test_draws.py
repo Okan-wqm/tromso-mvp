@@ -1,0 +1,213 @@
+"""Take from the store (plan/medicine-stock/SPEC.md v2, 2.4, 4.2, 5.1, 5.7, 5.17; M1, M6): a treatment whose medicine
+comes from the farm's store takes it as a recorded issue of a named lot, one lot in one location per taking, through
+the store's one write path. The taking's operation is an issue for the treatment with no notes, its draw links it to the
+treatment and is written before the log entry; it is refused for a voided treatment, one whose medicine was not from
+the store, another medicine's lot, a day outside the course or not come yet, an expired lot and a shortfall. The reason
+"treatment" belongs to takings: a plain issue never gives it. The store check names what got past the write path."""
+from decimal import Decimal
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.urls import reverse
+
+from core.models import AuditLog
+from farm.health import services as health_services
+from farm.models import Medicine, Treatment
+from farm.stock import services as stock_services
+from farm.stock.dates import shown_date
+from farm.tests.helpers import going_on, make_species, role
+from farm.tests.test_stock import make_unit
+
+from .. import integrity, services
+from ..models import InventoryLine, InventoryOperation, InventoryLot
+from .test_medicine_stock import MODAL, MedicineFixtures
+
+D = Decimal
+HEALTH = ('view_treatment', 'add_treatment', 'change_treatment', 'delete_treatment', 'view_tank', 'view_medicine')
+
+
+class DrawFixtures(MedicineFixtures):
+    """The medicine cabinet's Test Florfenicol (2.5 L of lot S1) and a course of it from the store in T-01, whose fish
+    were stocked ten days ago: three days back to one day back."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.groups.add(role('Health keeper', *HEALTH))
+        self.boss = get_user_model().objects.create_superuser('boss', 'boss@example.com', 'x')
+        self.t1 = make_unit('T-01', self.hall)
+        stock_services.record_input(self.boss, species=make_species(), input_stage='fry', origin='own_hatchery',
+                                    day=self.day(10), lines=[(self.t1, 1000, D('80'))])
+        self.stock()
+        self.treatment = self.course()
+
+    def course(self, first=3, last=1, **fields):
+        values = {'units': [self.t1], 'method': 'bath', 'reason': 'bacterial', 'start_date': self.day(first),
+                  'end_date': self.day(last), 'medicine': self.medicine, 'medicine_source': 'store', **fields}
+        return going_on(health_services.record_treatment, self.boss, **values)
+
+    def take(self, user=None, **fields):
+        from ..services import draw_for_treatment
+        values = {'treatment': self.treatment, 'location': self.cabinet, 'lot': self.medicine_lot(), 'day': self.day(2),
+                  'quantity': D('0.4'), **fields}
+        return draw_for_treatment(user or self.user, **values)
+
+    def refused(self, call, *args, **kwargs):
+        with self.assertRaises(ValidationError) as caught:
+            call(*args, **kwargs)
+        return caught.exception.message_dict
+
+
+class DrawTests(DrawFixtures):
+    def test_a_taking_is_an_issue_for_the_treatment_with_its_draw_and_two_log_entries(self):
+        from ..models import TreatmentDraw
+        operation = self.take()
+        self.assertEqual((operation.kind, operation.reason, operation.notes, operation.date),
+                         ('issue', 'treatment', '', self.day(2)))
+        [line] = InventoryLine.objects.filter(operation=operation)
+        self.assertEqual((line.lot, line.location, line.kind, line.quantity),
+                         (self.medicine_lot(), self.cabinet, 'out', D('-0.400')))
+        draw = TreatmentDraw.objects.get()
+        self.assertEqual((draw.operation, draw.treatment), (operation, self.treatment))
+        self.assertEqual(self.held(), D('2.1'))
+        logged = AuditLog.objects.filter(entity_type='inventory operation', entity_id=str(operation.pk)).get()
+        self.assertEqual(logged.action, AuditLog.Action.CREATE)
+        about = AuditLog.objects.get(entity_type='taking for a treatment', entity_id=str(draw.pk))
+        self.assertEqual(about.entity_label, health_services.treatment_label(self.treatment))
+        self.assertStoreAddsUp()
+
+    def test_the_draw_is_written_before_the_log_entry(self):
+        # M1: the log entry is stamped with the work of what it is about; the draw makes the taking the treatment's
+        from ..models import TreatmentDraw
+        seen, log = [], services._log
+
+        def watched(user, action, operation, zone):
+            seen.append(TreatmentDraw.objects.filter(operation=operation).exists())
+            return log(user, action, operation, zone)
+
+        with mock.patch.object(services, '_log', watched):
+            self.take()
+        self.assertEqual(seen, [True])
+
+    def test_the_rules_of_a_taking(self):
+        other = Medicine.objects.create(name='Test Oxytet', kind='antibacterial', administration='bath',
+                                        active_substance='oxytetracycline')
+        self.post_delivery([self.row(product=f'medicine:{other.pk}', lot_number='S2')])
+        other_lot = InventoryLot.objects.get(number='S2')
+        self.post_delivery([self.row(lot_number='S3', expiry_date=self.day(3).isoformat())])
+        expired = InventoryLot.objects.get(number='S3')
+        brought = self.course(medicine_source='outside', outside_supplier=self.vet)
+        ahead = self.course(first=1, last=-2)
+        voided = self.course()
+        going_on(health_services.void_treatment, self.boss, voided, 'Wrong unit')
+        course = f'{shown_date(self.day(3))} to {shown_date(self.day(1))}'
+        cases = [
+            ({'treatment': Treatment.all_objects.get(pk=voided.pk)}, {'__all__': ['This treatment is voided.']}),
+            ({'treatment': brought}, {'__all__': ['The medicine of this treatment was not from the store.']}),
+            ({'lot': other_lot}, {'lot': ['Lot S2 is of Test Oxytet, not of Test Florfenicol.']}),
+            ({'day': self.day(4)}, {'date': [f'The medicine is taken on a day of the course: {course}.']}),
+            ({'treatment': ahead, 'day': self.day(-1)}, {'date': ['The date cannot be in the future.']}),
+            ({'lot': expired}, {'lot': [f'Lot S3 of Test Florfenicol expired on {shown_date(self.day(3))}: an expired '
+                                        'medicine is never given. Write it off.']}),
+            ({'quantity': D('3')}, {'quantity': [f'Only 2.5 L of Test Florfenicol, lot S1, are in MC-1 on '
+                                                 f'{shown_date(self.day(2))}.']}),
+        ]
+        for fields, said in cases:
+            with self.subTest(fields=sorted(fields)):
+                self.assertEqual(self.refused(self.take, **fields), said)
+        self.assertFalse(InventoryOperation.objects.filter(kind='issue').exists())
+
+    def test_a_lot_is_given_through_its_expiry_day_and_never_after(self):
+        self.post_delivery([self.row(lot_number='S4', expiry_date=self.day(2).isoformat())])
+        lot = InventoryLot.objects.get(number='S4')
+        self.take(lot=lot, day=self.day(2))
+        self.assertEqual(list(self.refused(self.take, lot=lot, day=self.day(1))), ['lot'])
+
+    def test_a_taking_needs_storage_create_and_treatments_read(self):
+        for perms in (('add_inventoryoperation',), ('view_treatment',)):
+            with self.subTest(perms=perms):
+                person = get_user_model().objects.create_user(f'p{len(perms[0])}', password='x')
+                person.groups.add(role(f'Only {perms[0]}', *perms))
+                with self.assertRaises(PermissionDenied):
+                    self.take(user=person)
+
+
+class ReasonTests(MedicineFixtures):
+    def test_treatment_is_the_reason_of_takings_only(self):
+        # M6 (SPEC 5.17): a feed issued "for treatment" and fed would leave the store twice
+        self.receive('100')
+        refused = self.refused(services.issue, self.user, location=self.store, lot=self.lot(), day=self.day(1),
+                               quantity=D('5'), reason='treatment')
+        self.assertEqual(refused, {'reason': ['Taking for a treatment is done from the treatment (Operations › Health '
+                                              '› Treatments, Take from the store).']})
+        form = self.client.get(reverse('inventory:issue'), headers=MODAL).context['form']
+        self.assertNotIn('treatment', [value for value, _label in form.fields['reason'].choices])
+
+    def refused(self, call, *args, **kwargs):
+        with self.assertRaises(ValidationError) as caught:
+            call(*args, **kwargs)
+        return caught.exception.message_dict
+
+
+class TakeDialogTests(DrawFixtures):
+    def test_the_dialog_offers_the_medicines_lots_with_stock_and_takes_one(self):
+        self.post_delivery([self.row(lot_number='S3', expiry_date=self.day(3).isoformat())])
+        url = reverse('inventory:take', args=[self.treatment.pk])
+        form = self.client.get(url, headers=MODAL).context['form']
+        offered = {bucket.lot.number for bucket in form.fields['source'].buckets.values()}
+        self.assertEqual(offered, {'S1', 'S3'})               # S3 expired before today's taking: listed, refused
+        data = {'token': str(form.fields['token'].initial), 'source': f'{self.cabinet.pk}:{self.medicine_lot().pk}',
+                'date': self.day(2).isoformat(), 'quantity': '0,4', 'at': '', 'side': ''}
+        response = self.client.post(url, data, headers={**MODAL, 'Accept-Language': 'nb'})
+        self.assertEqual(response.status_code, 204, response.content.decode()[:2000])
+        self.assertEqual(self.held(), D('2.1'))
+
+    def test_a_store_treatment_recorded_goes_on_to_take_from_the_store(self):
+        from farm.tests.test_health import treatment_data
+        back = reverse('farm:treatments')
+        data = treatment_data([self.t1], method='bath', medicine=str(self.medicine.pk), reason='bacterial',
+                              start_date=self.day(1).isoformat(), end_date=self.day(1).isoformat(),
+                              medicine_source='store')
+        response = self.client.post(f"{reverse('farm:treatment_record')}?next={back}", data)
+        recorded = Treatment.objects.latest('created_at')
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response['Location'].startswith(reverse('inventory:take', args=[recorded.pk])),
+                        response['Location'])
+
+
+class StoreCheckTests(DrawFixtures):
+    def test_the_store_check_names_a_taking_written_behind_the_write_path(self):
+        from ..models import TreatmentDraw
+        lot = self.medicine_lot()
+
+        def issue(reason, notes='', kind='issue'):
+            operation = InventoryOperation.objects.create(kind=kind, date=self.day(2), reason=reason, notes=notes)
+            InventoryLine.objects.create(operation=operation, lot=lot, location=self.cabinet, kind='out',
+                                         quantity=D('-0.1'))
+            return operation
+
+        bare = issue('treatment')                                  # a medicine issued with no draw
+        written_off = issue('damaged', kind='write_off')
+        TreatmentDraw.objects.create(operation=written_off, treatment=self.treatment)
+        noted = issue('treatment', notes='by hand')
+        TreatmentDraw.objects.create(operation=noted, treatment=self.treatment)
+        brought = self.course(medicine_source='outside', outside_supplier=self.vet)
+        TreatmentDraw.objects.create(operation=issue('treatment'), treatment=brought)
+        voided = self.course()
+        TreatmentDraw.objects.create(operation=issue('treatment'), treatment=voided)
+        Treatment.all_objects.filter(pk=voided.pk).update(is_deleted=True)
+        outside = TreatmentDraw.objects.create(operation=issue('treatment'), treatment=self.treatment)
+        InventoryOperation.objects.filter(pk=outside.operation_id).update(date=self.day(5))
+        self.receive('100')
+        feed = InventoryOperation.objects.create(kind='issue', date=self.day(1), reason='treatment')
+        InventoryLine.objects.create(operation=feed, lot=self.lot(), location=self.store, kind='out', quantity=D('-1'))
+        found = '\n'.join(integrity.problems())
+        for said in (f'Issue {bare.pk} of {bare.date} takes out a medicine',
+                     f'Write-off {written_off.pk} of {written_off.date} is drawn for a treatment',
+                     f'Issue {noted.pk} of {noted.date} is drawn for a treatment with notes',
+                     'whose medicine was not from the store',
+                     'is drawn for a voided treatment',
+                     'outside the days of its treatment',
+                     f'Issue {feed.pk} of {feed.date} is for a treatment with no taking'):
+            with self.subTest(said=said):
+                self.assertIn(said, found)

@@ -19621,6 +19621,7 @@
         "farm/tests/test_withdrawal_locks.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_draw_locks.py",
+        "inventory/tests/test_draws.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_midnight.py",
         "inventory/tests/test_migration_medicine_items.py",

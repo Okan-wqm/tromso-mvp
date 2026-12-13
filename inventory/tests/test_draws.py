@@ -197,7 +197,7 @@ class StoreCheckTests(DrawFixtures):
         voided = self.course()
         TreatmentDraw.objects.create(operation=issue('treatment'), treatment=voided)
         with withdrawal_gate.opened('test: a treatment voided behind the write path'):
-            Treatment.all_objects.filter(pk=voided.pk).update(is_deleted=True)
+            Treatment.all_objects.filter(pk=voided.pk).update(is_deleted=True, void_reason='Written behind')
         outside = TreatmentDraw.objects.create(operation=issue('treatment'), treatment=self.treatment)
         InventoryOperation.objects.filter(pk=outside.operation_id).update(date=self.day(5))
         self.receive('100')

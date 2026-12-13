@@ -33091,6 +33091,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_data_access.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_draw_sealing.py",

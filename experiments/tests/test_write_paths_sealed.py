@@ -218,7 +218,7 @@ class HiddenCourseHarvestTests(PastCellWorld):
                                               notes='XQZ course inside the cell')
             course.units.set([cls.tank])
 
-    def harvest(self, user, **fields):
+    def harvested_as(self, user, **fields):
         client = Client()
         client.force_login(user)
         url = reverse('farm:stock_harvest', args=[self.tank.pk])
@@ -229,14 +229,14 @@ class HiddenCourseHarvestTests(PastCellWorld):
         return client.post(url, data, headers={'X-Modal': '1'})
 
     def test_the_outsider_is_refused_food_and_told_nothing_of_the_course(self):
-        refused = self.harvest(self.writer)
+        refused = self.harvested_as(self.writer)
         self.assertEqual(refused.status_code, 422)
         errors = refused.context['form'].errors
         self.assertIn('purpose', errors, 'a harvest for food inside a withdrawal is refused')
         self.assertIn(f'medicine withdrawal of {self.open_batch.code}', errors['purpose'][0])
         for hidden in (self.medicine.name, 'XQZ course'):
             self.assertNotContains(refused, hidden, status_code=422)
-        asked = self.harvest(self.writer, purpose='destruction', handling_ack='')
+        asked = self.harvested_as(self.writer, purpose='destruction', handling_ack='')
         self.assertEqual(asked.status_code, 422)
         self.assertIn('handling_ack', asked.context['form'].errors)
         drawer = page(self, self.writer, 'farm:production_units', unit=self.tank.pk, ui='classic')

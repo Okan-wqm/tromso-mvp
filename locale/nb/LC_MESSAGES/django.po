@@ -9688,6 +9688,22 @@ msgstr ""
 
 #, python-format
 msgid ""
+"Held today by a medicine withdrawal of %(batch)s (%(end)s): this harvest is dated %(day)s, before"
+" it, and is asked about and logged as critical."
+msgstr ""
+"Holdt tilbake i dag av en tilbakeholdelsestid for %(batch)s (%(end)s): denne slaktingen er datert"
+" %(day)s, før den, og blir spurt om og logget som kritisk."
+
+#, python-format
+msgid ""
+"Held today by a medicine withdrawal of %(batch)s (%(end)s): this live delivery is dated %(day)s, "
+"before it, and is asked about and logged as critical."
+msgstr ""
+"Holdt tilbake i dag av en tilbakeholdelsestid for %(batch)s (%(end)s): denne levende leveringen "
+"er datert %(day)s, før den, og blir spurt om og logget som kritisk."
+
+#, python-format
+msgid ""
 "Held without an end by a floor (%(why)s, %(when)s), although the days counted give %(worked)s: "
 "the end it had was unknown and is kept. The floor is lifted by the platform’s administrator, who "
 "answers the withdrawal question first."
@@ -19709,6 +19725,15 @@ msgid ""
 msgstr ""
 "Disse fiskene kan ikke høstes til mat: %(withdrawals)s Velg «Destruert» eller «Ensilasje» som "
 "hvor fisken går, eller høst dem til mat når tilbakeholdelsestiden er over."
+
+msgid ""
+"These fish cannot be harvested for food: the medicine withdrawal was not checked (the health "
+"records are not in yet). Choose \"Destroyed\" or \"Ensilage\" as where the fish go, or harvest "
+"them for food once it can be checked."
+msgstr ""
+"Disse fiskene kan ikke høstes til mat: tilbakeholdelsestiden ble ikke kontrollert "
+"(helseregistreringene er ikke på plass ennå). Velg «Destruert» eller «Ensilasje» som hvor fisken "
+"går, eller høst dem til mat når den kan kontrolleres."
 
 #, python-format
 msgid ""

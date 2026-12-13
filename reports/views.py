@@ -30,11 +30,13 @@ def _report(pk):
     return get_object_or_404(ReportResource.queryset(), pk=pk)
 
 
-def _content(report):
-    """The content a page or a file shows: the frozen one once the report is filed, else the records' now."""
+def _content(report, user):
+    """The content a page or a file shows: the frozen one once the report is filed (the system's, for everyone), else
+    the records' now as `user` may read them (compute.said_to: a draft's count of feeding days outside the feeding table
+    follows the feeding right, core-fixes-6a-2 B7); its hash is of what it shows."""
     if report.submitted_at is not None:
         return report.snapshot.content, True
-    return compute.compute(report).content, False
+    return compute.said_to(compute.compute(report), user), False
 
 
 UPCOMING = 6
@@ -213,7 +215,7 @@ def correct(request, pk):
 def export(request, pk, fmt):
     """The report as CSV, or as JSON in the shape of Mattilsynet's reporting API for the kinds it takes."""
     report = _report(pk)
-    content, filed = _content(report)
+    content, filed = _content(report, request.user)
     name = f'{report.kind}-{report.site.code if report.site else report.facility.approval_number}-' \
            f'{report.period.key if report.period else report.occurred_on}{"" if filed else "-not-filed"}'
     if fmt == 'csv':
@@ -240,7 +242,7 @@ def export(request, pk, fmt):
 def print_page(request, pk):
     """The report on one page to print or to type from, its figures named as the report's page names them."""
     report = _report(pk)
-    content, filed = _content(report)
+    content, filed = _content(report, request.user)
     zone = zone_of(report.site) if report.site_id else company_zone()      # an instant on the site's clock
     place = navigation.place(ReportResource.perm('view'))
     return render_page(request, 'reports/report_print.html', {

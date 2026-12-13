@@ -28,7 +28,7 @@ exports the farm figures a report is computed from (config/access.py:76-80).
 | Regulatory reports (`/reports/`) | What is due (each row with its deadline and an overdue mark, the draft already started), the sites not set up for reports, the reports and notices kept, a tab per kind (the urgent notices first, then the scheduled reports), filters by kind, site and status. | reports/resources.py:163-166, 224-253; reports/kinds.py:88-93 |
 | New report (`/reports/new/`) | Started from a due row (its kind, its site or facility, its period, or the health event or escape it is about), the person as its contact. | reports/resources.py:193-221; reports/due.py:55-68 |
 | A report (`/reports/<pk>/view/`) | What it says (as filed, once it is; else as the records give it now), what keeps it from being ready, its deadline, the filing form. | reports/resources.py:256-291 |
-| Record the filing, Correct, Export, Print | A notice's filing is walked (12a.3); a correction, the exports and the print are not. | reports/views.py:1-2; reports/urls.py:12-22 |
+| Record the filing, Correct, Export, Print | A notice's filing is walked (12a.3); a correction, the exports and the print are not. A draft's print page and exports say a count of feeding days outside the feeding table only to whoever has the feeding right and may read every feeding it counts ("Yes" to the others), and carry the hash of what they show; a filed report's are its snapshot, the same for everyone (core-fixes-6a-2 B7). | reports/views.py:1-2, `_content`; reports/compute/common.py `said_to`; reports/urls.py:12-22 |
 
 ## 12a.2 Rules and computed numbers
 

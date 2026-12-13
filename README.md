@@ -704,8 +704,10 @@ sentence: the units list and the drawer, the cards, the 10 % question, the capac
 the weighing dialog's estimate line, the feed plan's notice, Production plans, the growth plan, the batch plan
 (`farm.harvest.forecast.outside_words`: a Forecast carries the count and the feedings it counted, never the words) and
 the monthly biomass report's on-screen warning (`reports.compute.common.OutsideWarning.said_to`; its detail page draws
-no count beside the biomass, and its computed content, fingerprint, exports, the print page the values are typed from
-and what is filed stay the system's figure, the bf41752f call: what goes to the authority does not vary by viewer); one
+no count beside the biomass); a DRAFT's print page and exports follow the person too (`reports.compute.said_to`: the
+count said as "Yes", the content hash of what they show; core-fixes-6a-2 B7), while its computed content, its
+fingerprint and what is filed stay the system's figure, and a FILED report's print page and exports are its snapshot,
+the same for everyone (the bf41752f call: what goes to the authority does not vary by viewer); one
 question of the seal per page): where a feeding on a day the estimate counts is hidden from the person (a day
 of a trial's cell they may not read), the sentence is said without its number, as a person without the right reads it;
 the figures stay the system's. A tank with no feeding hidden from the person keeps its counts, so what they read of it
@@ -3882,7 +3884,9 @@ checked with your veterinarian.** Migration `0017` writes four general rules, ea
 withdrawal in force, and before they are harvested, transported (a transfer), graded or treated (the health tab's
 dialog), have they fasted long enough? Nothing is blocked (owner decision): both are warnings, **but one: a harvest for
 food inside a medicine withdrawal is refused** (11-G4, food safety, the coordinator's call of 2026-12-12; `farm.stock.
-services.refuse_food`). The harvest dialog asks where the fish go (`HarvestRecord.purpose`, farm 0065: For food, the
+services.refuse_food`), and when no withdrawal provider is registered (the withdrawal not checked) too (core-fixes-6a-2
+B5: it failed open). A harvest or a live delivery dated before today, of fish a withdrawal holds today though none held
+them on its day, is asked ("Held today by a medicine withdrawal of …") and logged as critical (B6). The harvest dialog asks where the fish go (`HarvestRecord.purpose`, farm 0065: For food, the
 default; Destroyed, not for food; Ensilage, not for food). While a withdrawal block holds the fish (a known end or an
 unknown one) a harvest for food is refused before the box is asked, whatever is ticked: "These fish cannot be harvested
 for food: Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from 25.11.2026. Choose "Destroyed" or
@@ -4514,7 +4518,8 @@ Where it shows: the health records give it to the shared handling check through 
 may be harvested; the provider is registered in `farm/apps.py`). From there Production units marks the unit's
 row **Withdrawal** and the drawer's Harvest and handling section says **"Not suitable for harvest — medicine
 withdrawal of B-2026-001: harvest from 14.12.2026."** ("harvest from about …" when projected, "end unknown") with why, to everyone
-who sees the page; the harvest dialog warns, never blocks (owner decision), and keeps the acknowledgement (the
+who sees the page (what holds them, to whoever may read its source); the harvest dialog warns, and refuses only a
+harvest for food (11-G4), and keeps the acknowledgement (the
 transfer and grading dialogs are not asked for a withdrawal: live fish are not eaten). The Treatments list shows each batch's end with both days, the second in the same words: "until 13.12.2026 (harvest from 14.12.2026)".
 
 **Health events** (a tab: created and edited on their form, every change logged, voided with a reason instead of

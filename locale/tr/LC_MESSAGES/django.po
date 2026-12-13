@@ -9731,6 +9731,22 @@ msgstr ""
 
 #, python-format
 msgid ""
+"Held today by a medicine withdrawal of %(batch)s (%(end)s): this harvest is dated %(day)s, before"
+" it, and is asked about and logged as critical."
+msgstr ""
+"Bugün %(batch)s için bir ilaç bekleme süresiyle tutuluyor (%(end)s): bu hasat ondan önceki "
+"%(day)s tarihli; sorulur ve kritik olarak kaydedilir."
+
+#, python-format
+msgid ""
+"Held today by a medicine withdrawal of %(batch)s (%(end)s): this live delivery is dated %(day)s, "
+"before it, and is asked about and logged as critical."
+msgstr ""
+"Bugün %(batch)s için bir ilaç bekleme süresiyle tutuluyor (%(end)s): bu canlı teslimat ondan "
+"önceki %(day)s tarihli; sorulur ve kritik olarak kaydedilir."
+
+#, python-format
+msgid ""
 "Held without an end by a floor (%(why)s, %(when)s), although the days counted give %(worked)s: "
 "the end it had was unknown and is kept. The floor is lifted by the platform’s administrator, who "
 "answers the withdrawal question first."
@@ -19776,6 +19792,15 @@ msgid ""
 msgstr ""
 "Bu balıklar gıda için hasat edilemez: %(withdrawals)s Balıkların gideceği yer olarak \"İmha "
 "edildi\" ya da \"Silaj\" seçin veya bekleme süresi bittiğinde onları gıda için hasat edin."
+
+msgid ""
+"These fish cannot be harvested for food: the medicine withdrawal was not checked (the health "
+"records are not in yet). Choose \"Destroyed\" or \"Ensilage\" as where the fish go, or harvest "
+"them for food once it can be checked."
+msgstr ""
+"Bu balıklar gıda için hasat edilemez: ilaç bekleme süresi denetlenmedi (sağlık kayıtları henüz "
+"yok). Balıkların gideceği yer olarak \"İmha edildi\" ya da \"Silaj\" seçin veya "
+"denetlenebildiğinde onları gıda için hasat edin."
 
 #, python-format
 msgid ""

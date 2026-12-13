@@ -435,15 +435,24 @@ def refuse_food(assessment, purpose):
     as critical. The blocks are the handling check's, worked out as the system (the withdrawal registry's provider reads
     every unit), and the refusal says each held batch and its end in the words every page shows
     (check.withdrawal_text), never the treatment, the medicine or confidential work. Cleaner fish beside the production
-    fish are a note, not a block (check.held_apart), and refuse nothing."""
+    fish are a note, not a block (check.held_apart), and refuse nothing. With no withdrawal provider registered the
+    withdrawal was not checked, and food is refused all the same (core-fixes-6a-2 B5: it failed open on the
+    configuration). A withdrawal that holds the fish only today, of a harvest dated before it, is asked, not refused
+    (check's `held_today`, B6)."""
     if purpose in NOT_FOR_FOOD:
         return
-    held = [warning.block for warning in assessment.warnings if warning.warning == AcknowledgedWarning.WITHDRAWAL]
+    if not assessment.withdrawal_checked:
+        raise ValidationError({'purpose': FOOD_NOT_CHECKED})
+    held = [warning.block for warning in assessment.warnings
+            if warning.warning == AcknowledgedWarning.WITHDRAWAL and not warning.held_today]
     if held:
         raise ValidationError({'purpose': FOOD_REFUSED % {
             'withdrawals': ' '.join(check.withdrawal_text(block) for block in held)}})
 
 
+FOOD_NOT_CHECKED = gettext_lazy('These fish cannot be harvested for food: the medicine withdrawal was not checked (the health '
+                                'records are not in yet). Choose "Destroyed" or "Ensilage" as where the fish go, or '
+                                'harvest them for food once it can be checked.')
 FOOD_REFUSED = gettext_lazy('These fish cannot be harvested for food: %(withdrawals)s Choose "Destroyed" or "Ensilage" as '
                             'where the fish go, or harvest them for food once the withdrawal has ended.')
 

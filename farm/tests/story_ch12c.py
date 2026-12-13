@@ -311,6 +311,11 @@ class ExperimentsStory(TasksMessagesStory):
         # trial's: the team sees them with the chip of their replicate; the outsider does not see them at all; the night
         # watch (Oversee, outside the team) sees their fish as farm facts and a card, never the trial's number or name.
         self.travel(datetime(2026, 12, 16, 11, 0, tzinfo=UTC))
+        # Neither the outsider's Production units nor the overseer's carry the trial's number or name (the overseer's
+        # carries its care instructions: whoever works its tanks reads them).
+        canaries(t, reader_browser.get(units), 'the outsider’s Production units')
+        canaries(t, night_browser.get(units), 'the overseer’s Production units', absent=(CODE, NAME, HYPOTHESIS))
+        t.assertContains(night_browser.get(units), CARE)
         team, outside, kept = unit_rows(lead_browser), unit_rows(reader_browser), unit_rows(night_browser)
         t.assertTrue({tt02, tt03} <= set(team))
         t.assertFalse({tt02, tt03} & set(outside))
@@ -322,9 +327,6 @@ class ExperimentsStory(TasksMessagesStory):
         t.assertEqual((str(card.label), card.title, card.notice, card.url),
                       ('Research trial', 'Lead: Test Lead · Approval Test FOTS 30881 valid until 30.06.2027 · on call '
                                          '+47 400 00 000 · 12.12.2026 to 09.01.2027', CARE, ''))
-        canaries(t, reader_browser.get(units), 'the outsider’s Production units')
-        canaries(t, night_browser.get(units), 'the overseer’s Production units', absent=(CODE, NAME, HYPOTHESIS))
-        t.assertContains(night_browser.get(units), CARE)
         # The experiment: the team's (200); for the night watch, who reads experiments, it does not exist (404, and none
         # on his list); the platform admin reads it for support (200, logged).
         t.assertEqual(lead_browser.get(detail).status_code, 200)
@@ -356,11 +358,11 @@ class ExperimentsStory(TasksMessagesStory):
         t.assertContains(night_browser.get(log, {'type': 'protocol assignment'}), f'{CODE} · Control')
         canaries(t, reader_browser.get(log, {'type': 'protocol assignment'}), 'the outsider’s log of the assignments')
 
-        # 12c.9 The night watch at work, 11:15 in Oslo: 50 of TT-03's fish moved to the empty pond TP-01 (open, not in the
+        # 12c.9 The night watch at work, 12:15 in Oslo: 50 of TT-03's fish moved to the empty pond TP-01 (open, not in the
         # trial), for density: they leave at the share's book average, (15 000 + 18 000) g ÷ 500 = 66 g, 50 × 66 = 3.300
         # kg; TT-03 keeps 450 fish, 33.000 − 3.300 = 29.700 kg. No fast is asked: TT-03 was last fed on 12.12. An overseer
         # writes into the cell, as he may read it.
-        self.travel(datetime(2026, 12, 16, 10, 15, tzinfo=UTC))
+        self.travel(datetime(2026, 12, 16, 11, 15, tzinfo=UTC))
         move = reverse('farm:stock_transfer', args=[tt03.pk])
         data = {key: value for key, value in _sent(night_browser.get(move), 'token').items() if not key.startswith('rows-')}
         _saved(t, night_browser.post(move, {**data, 'rows-TOTAL_FORMS': '1', 'rows-INITIAL_FORMS': '0',
@@ -370,15 +372,15 @@ class ExperimentsStory(TasksMessagesStory):
         book = stock_read.stock_of([tt03, pond])
         t.assertEqual({unit.code: (book[unit.pk].count, book[unit.pk].biomass_kg) for unit in (tt03, pond)},
                       {'TT-03': (450, D('29.7')), 'TP-01': (50, D('3.3'))})
-        # At 11:25 he feeds TT-03 0.120 kg of Test Grower 3 mm.
-        self.travel(datetime(2026, 12, 16, 10, 25, tzinfo=UTC))
+        # At 12:25 he feeds TT-03 0.120 kg of Test Grower 3 mm.
+        self.travel(datetime(2026, 12, 16, 11, 25, tzinfo=UTC))
         meal = reverse('farm:feeding_record', args=[tt03.pk])
         _saved(t, night_browser.post(meal, {**_sent(night_browser.get(meal), 'amount_kg'), 'feed': str(grower.pk),
-                                            'amount_kg': '0.120', 'meals': '1', 'time': '11:25'}))
+                                            'amount_kg': '0.120', 'meals': '1', 'time': '12:25'}))
         night_fed = FeedingRecord.objects.get(unit=tt03, date=date(2026, 12, 16))
 
-        # 12c.10 What the outsider sees of it, at 12:30 in Oslo.
-        self.travel(datetime(2026, 12, 16, 11, 30, tzinfo=UTC))
+        # 12c.10 What the outsider sees of it, at 12:40 in Oslo.
+        self.travel(datetime(2026, 12, 16, 11, 40, tzinfo=UTC))
         team, outside = unit_rows(lead_browser), unit_rows(reader_browser)
         t.assertEqual(outside[pond]['stock'].count, 50)
         # The pond's fish were in TT-03 when chapter 10's florfenicol was given there, so they are held until 20.12
@@ -418,7 +420,8 @@ class ExperimentsStory(TasksMessagesStory):
         t.assertGreater(outside_line.hidden_kg, 0)
         t.assertEqual(outside_line.need_kg, team_line.need_kg)
         t.assertGreater(team_line.need_kg, 0)
-        t.assertContains(reader_browser.get(line, {'ui': 'next'}), 'Difference from confidential work')
+        drawn_line = reader_browser.get(line, {'ui': 'next'})
+        t.assertIn('Difference from confidential work', page_text(drawn_line) + str(drawn_line.context['props']))
         # None of the outsider's pages that touch the trial's tanks names the trial.
         for where, address, query in (
                 ('Production units', units, {}), ('the pond’s drawer', units, {'unit': pond.pk}),
@@ -460,7 +463,7 @@ class ExperimentsStory(TasksMessagesStory):
         t.assertEqual((raw.status_code, raw['Content-Type']), (200, 'text/csv; charset=utf-8'))
         text = raw.content.decode('utf-8-sig')
         t.assertIn('12.12.2026,08:00,Control,R1,TT-03,feeding,TM-3,amount_kg,0.050', text)
-        t.assertIn('16.12.2026,11:25,Control,R1,TT-03,feeding,TG-3,amount_kg,0.120', text)
+        t.assertIn('16.12.2026,12:25,Control,R1,TT-03,feeding,TG-3,amount_kg,0.120', text)
         t.assertTrue(AccessEvent.objects.filter(entity_id=str(trial.pk), kind='export', user_name='test.lead').exists())
         nobody_else(t, lead_browser.get(detail, {'tab': 'team'}), lead)
 

@@ -5,17 +5,21 @@ treatment and is written before the log entry; it is refused for a voided treatm
 the store, another medicine's lot, a day outside the course or not come yet, an expired lot and a shortfall. The reason
 "treatment" belongs to takings: a plain issue never gives it. The store check names what got past the write path."""
 import uuid
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.urls import reverse
 
 from core.models import AuditLog
+from core.testing import CLOCK
 from farm import withdrawal_gate
 from farm.health import services as health_services
-from farm.models import Medicine, Treatment
+from farm.models import Medicine, Site, Treatment
 from farm.stock import services as stock_services
 from farm.stock.dates import shown_date
 from farm.tests.helpers import going_on, make_species, role
@@ -132,6 +136,31 @@ class DrawTests(DrawFixtures):
                 person.groups.add(role(f'Only {perms[0]}', *perms))
                 with self.assertRaises(PermissionDenied):
                     self.take(user=person)
+
+
+class TakingClockTests(DrawFixtures):
+    """A taking's day is judged on the clock of the site where the fish are and the store's location is (SPEC 4.2,
+    step 6; farm.stock.dates), never on UTC's, which the server keeps: west of UTC (Los Angeles at 17:00, already
+    tomorrow in UTC) and east of it (Tokyo at 07:00, still yesterday in UTC). The dialog dates a taking on the site's
+    today too."""
+
+    def test_a_taking_is_dated_on_the_sites_clock_never_on_utcs(self):
+        course = self.course(first=3, last=-1)                     # its days run to tomorrow
+        today = self.today
+        for zone, hour, utc_day in (('America/Los_Angeles', 17, today + timedelta(days=1)),
+                                    ('Asia/Tokyo', 7, today - timedelta(days=1))):
+            moment = datetime.combine(today, time(hour), tzinfo=ZoneInfo(zone))
+            with self.subTest(zone=zone), transaction.atomic(), mock.patch(CLOCK, return_value=moment.astimezone(UTC)):
+                Site.objects.filter(pk=self.bergen.pk).update(timezone=zone)
+                self.assertEqual(moment.astimezone(UTC).date(), utc_day)
+                form = self.client.get(reverse('inventory:take', args=[course.pk]), headers=MODAL).context['form']
+                self.assertEqual(form.fields['date'].initial, today)
+                taken = self.take(treatment=course, day=today, quantity=D('0.1'))
+                self.assertEqual(taken.date, today)
+                if utc_day > today:                                # UTC's today is the site's tomorrow
+                    self.assertEqual(self.refused(self.take, treatment=course, day=utc_day, quantity=D('0.1')),
+                                     {'date': ['The date cannot be in the future.']})
+                transaction.set_rollback(True)
 
 
 class ReasonTests(MedicineFixtures):

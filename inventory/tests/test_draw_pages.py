@@ -5,7 +5,9 @@ kind than Issue; every stock figure counts them. A visible taking shows its trea
 Treatments: Read. The Overview lists the store treatments still waiting for their medicine, to whoever may read them."""
 from decimal import Decimal
 
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from core import sealing
@@ -73,6 +75,43 @@ class AnonymousRowTests(TestCase):
         self.assertEqual(held['bucket'].quantity, D('1.6'))
         self.assertEqual(read.folds([item])[item.pk].balance((self.cabinet.pk, self.medicine_lot.pk), self.today),
                          D('1.6'))
+
+
+class QueryCountTests(TestCase):
+    """SPEC 7.3: the query counts are read with a reader who has hidden work (the store keeper outside X: the seal's
+    condition is built for them), and with X's lead, from whom nothing is hidden. The pages that show takings read them
+    in a fixed number of statements, however many takings X has: never one per taking, anonymous or not."""
+
+    @classmethod
+    def setUpTestData(cls):
+        world.build_open(cls)
+        world.build_sealed(cls)
+        world.build_sealed_medicine(cls)
+        cls.keeper = person('keeper', *KEEPER)
+
+    def counted(self):
+        """{(reader, page): statements} of every page that shows takings, as each reader reads it."""
+        pages = {'movements': (reverse('inventory:storage'), {'tab': 'movements'}),
+                 'overview': (reverse('inventory:storage'), {}),
+                 'lot': (reverse('inventory:lot', args=[self.medicine_lot.pk]), {}),
+                 'treatments': (reverse('farm:treatments'), {})}
+        found = {}
+        for user in (self.keeper, self.lead):
+            self.client.force_login(user)
+            for name, (url, query) in pages.items():
+                self.assertEqual(self.client.get(url, query).status_code, 200)     # its first read, with its caches
+                with CaptureQueriesContext(connection) as queries:
+                    self.assertEqual(self.client.get(url, query).status_code, 200)
+                found[(user.username, name)] = len(queries)
+        return found
+
+    def test_the_pages_with_takings_do_not_read_one_statement_per_taking(self):
+        from inventory import services as store
+        one = self.counted()
+        for _more in range(4):                                     # four more takings of X, on its taking's day
+            store.draw_for_treatment(self.boss, treatment=self.treatment, location=self.cabinet, lot=self.medicine_lot,
+                                     day=self.taking.date, quantity=D('0.1'))
+        self.assertEqual(self.counted(), one)
 
 
 class LotPageTests(DrawFixtures):

@@ -198,12 +198,15 @@ def _movements(request, context):
     # newest first.
     operations = operations.distinct().order_by('-date', '-ordered_at', '-entered')
     page = Paginator(operations, PAGE_SIZE).get_page(request.GET.get('page'))
+    # The page's operations read now, as the person: a queryset's seal is compiled when its statement runs, so the lazy
+    # page first read inside the system's block below was the system's, a taking for confidential work among its rows
+    # with its time and who recorded it (found by PastCellStayTests, CI run 49160667947).
+    page.object_list = list(page.object_list)
     here = request.get_full_path()
     anonymous = _anonymous_of_page(params, page, operations)
+    shown = [operation.pk for operation in page.object_list]
     with sealing.system('the store'):      # entered again by anyone, someone the person may not see too (M2)
-        replaced = set(InventoryOperation.all_objects.filter(replaces__in=[operation.pk for operation in
-                                                                          page.object_list])
-                       .values_list('replaces', flat=True))
+        replaced = set(InventoryOperation.all_objects.filter(replaces__in=shown).values_list('replaces', flat=True))
     counted = _counted_days(page.object_list)
     can_take = services.may_take(request.user)
     rows = [

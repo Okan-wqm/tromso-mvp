@@ -2507,6 +2507,13 @@ msgstr[1] ""
 "Bir partinin öngörülen biyokütlesi, yemleme tablosu dışındaki suda geçen %(days)s yemleme gününü "
 "tablonun en yakın sıcaklığında sayar."
 
+msgid ""
+"A batch’s projected biomass counts feed given in water outside the feeding table at the table’s "
+"nearest temperature."
+msgstr ""
+"Bir partinin öngörülen biyokütlesi, yemleme tablosunun dışındaki suda verilen yemi tablonun en "
+"yakın sıcaklığında sayar."
+
 msgid "A bath, a dip or a freshwater bath only."
 msgstr "Yalnız banyo, daldırma veya tatlı su banyosu."
 
@@ -2901,6 +2908,13 @@ msgstr "5 ile 600 saniye arasında bir keep-alive."
 msgid "A last day older than %(date)s cannot be changed."
 msgstr "%(date)s tarihinden eski bir son gün değiştirilemez."
 
+msgid ""
+"A later operation in confidential work that is not shared with you needs these fish: this cannot "
+"be recorded as it is."
+msgstr ""
+"Sizinle paylaşılmayan gizli bir çalışmadaki daha sonraki bir işlem bu balıklara ihtiyaç duyuyor: "
+"bu, olduğu gibi kaydedilemez."
+
 msgid "A layout is a set of named values with a list of widgets, and nothing else."
 msgstr "Bir yerleşim, bileşen listesi içeren adlandırılmış değerler kümesidir; başka bir şey değildir."
 
@@ -3249,6 +3263,13 @@ msgid_plural "A record dated on a day the fish were here can still be entered, u
 msgstr[0] "Balıkların burada olduğu bir güne tarihlenen kayıt hâlâ girilebilir; en çok %(days)s gün geriye."
 msgstr[1] "Balıkların burada olduğu bir güne tarihlenen kayıt hâlâ girilebilir; en çok %(days)s gün geriye."
 
+msgid ""
+"A record in confidential work that is not shared with you needs fish this would take away: this "
+"cannot be recorded as it is."
+msgstr ""
+"Sizinle paylaşılmayan gizli bir çalışmadaki bir kayıt, bunun eksilteceği balıklara ihtiyaç "
+"duyuyor: bu, olduğu gibi kaydedilemez."
+
 #, python-format
 msgid ""
 "A recurring task plans its tasks up to two weeks ahead; they are on the <a "
@@ -3579,6 +3600,13 @@ msgstr "Birim maliyetin para birimi, para biriminin de birim maliyeti olmalı."
 
 msgid ""
 "A unit of this record is in confidential work whose fish data is not shared with you: you cannot "
+"record or void its health records."
+msgstr ""
+"Bu kaydın bir birimi, balık verileri sizinle paylaşılmayan gizli bir çalışmada: orada sağlık "
+"kayıtlarını kaydedemez veya iptal edemezsiniz."
+
+msgid ""
+"A unit of this record is in confidential work whose fish data is not shared with you: you cannot "
 "record or void its stock or its feeding."
 msgstr ""
 "Bu kaydın bir birimi, balık verileri sizinle paylaşılmayan gizli bir çalışmada: orada stok ya da "
@@ -3600,6 +3628,34 @@ msgstr ""
 
 msgid "A unit with fish in it cannot be made inactive: move or harvest them first."
 msgstr "İçinde balık olan bir birim pasif yapılamaz: önce balıkları taşıyın veya hasat edin."
+
+msgid ""
+"A unit would be over its max biomass on a day in confidential work that is not shared with you. "
+"Tick the box below to go on anyway."
+msgstr ""
+"Bir birim, sizinle paylaşılmayan gizli bir çalışmadaki bir günde azami biyokütlesinin üzerinde "
+"olacak. Yine de devam etmek için aşağıdaki kutuyu işaretleyin."
+
+msgid ""
+"A unit would hold fish of very different sizes on a day in confidential work that is not shared "
+"with you. Tick the box below to put them together anyway."
+msgstr ""
+"Bir birim, sizinle paylaşılmayan gizli bir çalışmadaki bir günde çok farklı boyda balık tutacak. "
+"Onları yine de bir araya koymak için aşağıdaki kutuyu işaretleyin."
+
+msgid ""
+"A unit would hold two species at once on a day in confidential work that is not shared with you: "
+"this cannot be recorded as it is."
+msgstr ""
+"Bir birim, sizinle paylaşılmayan gizli bir çalışmadaki bir günde aynı anda iki tür tutacak: bu, "
+"olduğu gibi kaydedilemez."
+
+msgid ""
+"A username cannot be an e-mail address: it is shown on every record the person saves and kept in "
+"the activity log for good. Use a name such as kari.nordmann, without @."
+msgstr ""
+"Bir kullanıcı adı e-posta adresi olamaz: kişinin kaydettiği her kayıtta gösterilir ve etkinlik "
+"günlüğünde kalıcı olarak tutulur. @ olmadan kari.nordmann gibi bir ad kullanın."
 
 msgid "A vaccination is given with a vaccine."
 msgstr "Aşılama bir aşıyla yapılır."
@@ -7044,6 +7100,9 @@ msgstr "Tasarım"
 msgid "Design of “%(experiment)s” saved."
 msgstr "“%(experiment)s” deneyinin tasarımı kaydedildi."
 
+msgid "Destroyed, not for food"
+msgstr "İmha edildi, gıda için değil"
+
 msgid "Detail"
 msgstr "Ayrıntı"
 
@@ -7605,6 +7664,9 @@ msgstr "Enerji"
 
 msgid "English"
 msgstr "İngilizce"
+
+msgid "Ensilage, not for food"
+msgstr "Silaj, gıda için değil"
 
 msgid "Enter again"
 msgstr "Yeniden gir"
@@ -8841,6 +8903,9 @@ msgstr ""
 "arada okunur, bant sınırında sıçrama olmaz. Basamak: balığın kendi bandının değeri, sınırda "
 "değişir. Yemleme tablosu sekmesi bunun verdiği değerleri gösterir. Aynı seçim yenmeyen yem ve SFR"
 " için de yapılır."
+
+msgid "For food"
+msgstr "Gıda için"
 
 msgid "For the calcite and aragonite saturation, in water of 5 to 44 ‰."
 msgstr "Kalsit ve aragonit doygunluğu için, 5 ile 44 ‰ arasındaki suda."
@@ -10143,6 +10208,13 @@ msgstr "Yaralı"
 
 msgid "Inlet"
 msgstr "Giriş"
+
+msgid ""
+"Inside a medicine withdrawal the fish cannot be harvested for food: only destroyed or sent to "
+"ensilage, which is logged as critical."
+msgstr ""
+"İlaç bekleme süresi içinde balık gıda için hasat edilemez: yalnızca imha edilir ya da silaja "
+"gönderilir ve bu kritik olarak günlüğe yazılır."
 
 msgid ""
 "Inside the warning bounds a value is ok; outside them, a warning; outside the critical bounds, "
@@ -19568,6 +19640,14 @@ msgstr ""
 
 #, python-format
 msgid ""
+"These fish cannot be harvested for food: %(withdrawals)s Choose \"Destroyed\" or \"Ensilage\" as "
+"where the fish go, or harvest them for food once the withdrawal has ended."
+msgstr ""
+"Bu balıklar gıda için hasat edilemez: %(withdrawals)s Balıkların gideceği yer olarak \"İmha "
+"edildi\" ya da \"Silaj\" seçin veya bekleme süresi bittiğinde onları gıda için hasat edin."
+
+#, python-format
+msgid ""
 "These fish of %(batch)s weigh as much as the book holds for %(unit)s on %(date)s, or more: weigh "
 "the unit first."
 msgstr ""
@@ -20542,8 +20622,12 @@ msgstr "Çiftlik konsolunu açmak için kullanıcı adınızı ve parolanızı k
 msgid "Used for production of reduced capacity"
 msgstr "Azaltılmış kapasiteli üretim için kullanıldı"
 
-msgid "Used to sign in. Letters, digits and @ . + - _ only."
-msgstr "Giriş için kullanılır. Yalnızca harfler, rakamlar ve @ . + - _ karakterleri."
+msgid ""
+"Used to sign in. Letters, digits and . + - _ only, never an e-mail address: it is shown on every "
+"record the person saves."
+msgstr ""
+"Giriş için kullanılır. Yalnızca harfler, rakamlar ve . + - _ karakterleri; asla bir e-posta "
+"adresi değil: kişinin kaydettiği her kayıtta gösterilir."
 
 msgid "User name"
 msgstr "Kullanıcı adı"
@@ -21202,6 +21286,9 @@ msgstr "Sayıların nereden geldiği: eski sistemin dışa aktarımı, bir sayı
 
 msgid "Where the device is placed now: a move to another site changes it (Move device)."
 msgstr "Cihazın şu an yerleştirildiği yer: başka bir sahaya taşıma bunu değiştirir (Cihazı taşı)."
+
+msgid "Where the fish go"
+msgstr "Balıkların gideceği yer"
 
 msgid ""
 "Where the fish go: an active facility that takes this species (Harvest and logistics › Slaughter "
@@ -22244,6 +22331,9 @@ msgstr "kontrol edilemedi"
 #, python-format
 msgid "counted %(quantity)s"
 msgstr "sayılan %(quantity)s"
+
+msgid "counted, the number not shown"
+msgstr "sayıldı, sayı gösterilmiyor"
 
 msgid "critical above"
 msgstr "kritik üst"

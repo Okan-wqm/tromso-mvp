@@ -3891,6 +3891,7 @@
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeds.py",
         "farm/tests/test_fix_seed_size_mix.py",
+        "farm/tests/test_food_harvest_refused.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
         "farm/tests/test_health.py",
@@ -4626,6 +4627,7 @@
       },
       "tests": [
         "core/tests_versions.py",
+        "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_row_versions.py"
       ]
     },
@@ -6962,6 +6964,7 @@
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py"
       ]
     },
@@ -7610,6 +7613,7 @@
         "experiments/tests/test_start.py",
         "experiments/tests/test_triggers.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
         "alarms/tests/test_open_alarms.py"
       ]
@@ -8198,7 +8202,8 @@
         "experiments/tests/test_seal_budget.py",
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_viewer_without_id.py",
-        "experiments/tests/test_withheld_assignments.py"
+        "experiments/tests/test_withheld_assignments.py",
+        "experiments/tests/test_write_paths_sealed.py"
       ]
     },
     {
@@ -9357,6 +9362,7 @@
         "farm/tests/test_emptied_unit.py",
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_opening_balance.py",
         "farm/tests/test_plan_charts.py",
@@ -9376,6 +9382,7 @@
         "reports/tests/test_count_correction.py",
         "reports/tests/test_cross_review.py",
         "reports/tests/test_lice.py",
+        "reports/tests/test_outside_to_the_reader.py",
         "reports/tests/test_probe_review.py",
         "tasks/tests/test_pages.py",
         "experiments/tests/test_batch_survival_sealed.py",
@@ -11449,6 +11456,7 @@
         "inventory/tests/test_feed_plan.py",
         "reports/tests/test_capped_estimate.py",
         "reports/tests/test_compute.py",
+        "reports/tests/test_outside_to_the_reader.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_estimate_past_cell.py",
@@ -11637,6 +11645,7 @@
         "inventory/tests/test_feed_plan.py",
         "reports/tests/test_capped_estimate.py",
         "reports/tests/test_compute.py",
+        "reports/tests/test_outside_to_the_reader.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_estimate_past_cell.py",
@@ -12077,6 +12086,7 @@
         "inventory/tests/test_feed_plan.py",
         "reports/tests/test_capped_estimate.py",
         "reports/tests/test_compute.py",
+        "reports/tests/test_outside_to_the_reader.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_copy.py",
@@ -12563,6 +12573,7 @@
         "experiments/tests/test_rawdata.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_pages.py"
       ]
@@ -13294,6 +13305,7 @@
         "reports/tests/test_cleaner.py",
         "reports/tests/test_compute.py",
         "reports/tests/test_due.py",
+        "reports/tests/test_outside_to_the_reader.py",
         "tasks/tests/test_pages_only_read.py",
         "tasks/tests/test_series.py",
         "experiments/tests/__init__.py",
@@ -14158,6 +14170,7 @@
         "farm/tests/test_fast_maximum.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_harvest.py",
+        "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_plan_charts.py",
         "farm/tests/test_plan_form_notice.py",
         "farm/tests/test_plan_moved.py",
@@ -14180,6 +14193,7 @@
         "reports/tests/test_probe_review.py",
         "reports/tests/test_slaughter_duty.py",
         "reports/tests/test_tabs.py",
+        "experiments/tests/test_write_paths_sealed.py",
         "monitoring/tests/test_read.py"
       ]
     },
@@ -14545,12 +14559,14 @@
         "farm/tests/test_fast_maximum.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_purging.py",
         "farm/tests/test_plan_time.py",
         "farm/tests/test_production_plans_reads.py",
         "reports/tests/test_compute.py",
-        "reports/tests/test_deadline.py"
+        "reports/tests/test_deadline.py",
+        "experiments/tests/test_write_paths_sealed.py"
       ]
     },
     {
@@ -14620,9 +14636,33 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "purpose",
+          "field": "purpose",
+          "type": "varchar(12)",
+          "null": false,
+          "choices": [
+            "food",
+            "destruction",
+            "ensilage"
+          ],
+          "link": null,
+          "on_form": [
+            "HarvestForm"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
-      "constraints": [],
+      "constraints": [
+        {
+          "name": "chk_harvest_records_purpose",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
       "screens": {
         "create": {
           "status": "paths",
@@ -14703,7 +14743,8 @@
             "everything": "",
             "facility": "",
             "transport": "",
-            "vessel": ""
+            "vessel": "",
+            "purpose": ""
           }
         }
       ],
@@ -14721,6 +14762,7 @@
       "tests": [
         "core/tests_data_access.py",
         "core/tests_workspaces.py",
+        "farm/tests/test_food_harvest_refused.py",
         "farm/tests/test_harvest.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_review.py"
@@ -15745,6 +15787,7 @@
         "farm/tests/test_health.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_oversee.py",
+        "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_golden.py"
       ]
@@ -17772,6 +17815,7 @@
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_health.py",
         "farm/tests/test_lock_order.py",
+        "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_points.py",
         "farm/tests/test_migration_production_plan.py",
@@ -18507,6 +18551,7 @@
         "inventory/tests/test_feed_plan.py",
         "reports/tests/test_capped_estimate.py",
         "reports/tests/test_compute.py",
+        "reports/tests/test_outside_to_the_reader.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
@@ -18515,6 +18560,7 @@
         "experiments/tests/test_sealed_joins.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_withheld_assignments.py",
+        "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py"
       ]
     },
@@ -19554,6 +19600,7 @@
         "farm/tests/test_lock_order.py",
         "farm/tests/test_midnight_edges.py",
         "farm/tests/test_migration_altitude.py",
+        "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_points.py",
         "farm/tests/test_migration_production_plan.py",
@@ -20744,6 +20791,7 @@
         "farm/tests/test_feeds.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_migration_withdrawals.py",
@@ -21286,7 +21334,8 @@
             "everything": "",
             "facility": "",
             "transport": "",
-            "vessel": ""
+            "vessel": "",
+            "purpose": ""
           }
         },
         {
@@ -21378,7 +21427,8 @@
         "experiments/tests/test_overview.py",
         "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_sealed_joins.py",
-        "experiments/tests/test_university.py"
+        "experiments/tests/test_university.py",
+        "experiments/tests/test_write_paths_sealed.py"
       ]
     },
     {
@@ -21847,7 +21897,8 @@
             "everything": "",
             "facility": "",
             "transport": "",
-            "vessel": ""
+            "vessel": "",
+            "purpose": ""
           }
         },
         {
@@ -21940,6 +21991,7 @@
         "farm/tests/test_escape_delivery.py",
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_fix_seed_size_mix.py",
+        "farm/tests/test_food_harvest_refused.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
@@ -24432,6 +24484,7 @@
         "farm/tests/test_island_pages.py",
         "farm/tests/test_lock_order.py",
         "farm/tests/test_midnight_edges.py",
+        "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_points.py",
         "farm/tests/test_migration_production_plan.py",
@@ -26134,6 +26187,7 @@
         "reports/tests/test_lice.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_golden.py"
       ]
@@ -27658,6 +27712,7 @@
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_pages.py",
         "alarms/tests/test_derived_fresh.py"
@@ -41903,6 +41958,7 @@
         "reports/tests/test_links.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_opening_balance.py",
+        "reports/tests/test_outside_to_the_reader.py",
         "reports/tests/test_pages.py",
         "reports/tests/test_preview.py",
         "reports/tests/test_scope_version.py",

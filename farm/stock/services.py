@@ -66,7 +66,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
-from django.utils.translation import gettext as _, gettext_lazy as _lazy
+from django.utils.translation import gettext as _, gettext_lazy
 
 from core import access, atomic, audit, sealing
 from core.already import AlreadyRecorded
@@ -241,8 +241,8 @@ def refuse_withheld(user, units, written=(), message=None, dated=None):
 
 
 # What the guard says (refuse_withheld): nothing of the record's day, its fish or its work.
-GUARD = _lazy('A unit of this record is in confidential work whose fish data is not shared with you: you cannot record '
-              'or void its stock or its feeding.')
+GUARD = gettext_lazy('A unit of this record is in confidential work whose fish data is not shared with you: you cannot record '
+                     'or void its stock or its feeding.')
 
 
 def _hidden_day(units, dated):
@@ -417,8 +417,8 @@ def refuse_food(assessment, purpose):
             'withdrawals': ' '.join(check.withdrawal_text(block) for block in held)}})
 
 
-FOOD_REFUSED = _lazy('These fish cannot be harvested for food: %(withdrawals)s Choose "Destroyed" or "Ensilage" as '
-                     'where the fish go, or harvest them for food once the withdrawal has ended.')
+FOOD_REFUSED = gettext_lazy('These fish cannot be harvested for food: %(withdrawals)s Choose "Destroyed" or "Ensilage" as '
+                            'where the fish go, or harvest them for food once the withdrawal has ended.')
 
 
 def _fulfil(user, item, operation, entries):
@@ -882,16 +882,16 @@ def _hidden_from(user, model, unit_id, day):
 
 # What a write is told of another record that lies where the writer may not read (core-fixes-6 A1; the 12-07 call on
 # the delete plan: what is hidden still protects, said with no unit, day or number): the refusal or the question stands.
-HIDDEN_OPERATION = _lazy('A later operation in confidential work that is not shared with you needs these fish: this '
-                         'cannot be recorded as it is.')
-HIDDEN_RECORD = _lazy('A record in confidential work that is not shared with you needs fish this would take away: this '
-                      'cannot be recorded as it is.')
-HIDDEN_MIX = _lazy('A unit would hold two species at once on a day in confidential work that is not shared with you: '
-                   'this cannot be recorded as it is.')
-HIDDEN_CAPACITY = _lazy('A unit would be over its max biomass on a day in confidential work that is not shared with you. '
-                        'Tick the box below to go on anyway.')
-HIDDEN_SIZES = _lazy('A unit would hold fish of very different sizes on a day in confidential work that is not shared '
-                     'with you. Tick the box below to put them together anyway.')
+HIDDEN_OPERATION = gettext_lazy('A later operation in confidential work that is not shared with you needs these fish: this '
+                                'cannot be recorded as it is.')
+HIDDEN_RECORD = gettext_lazy('A record in confidential work that is not shared with you needs fish this would take away: this '
+                             'cannot be recorded as it is.')
+HIDDEN_MIX = gettext_lazy('A unit would hold two species at once on a day in confidential work that is not shared with you: '
+                          'this cannot be recorded as it is.')
+HIDDEN_CAPACITY = gettext_lazy('A unit would be over its max biomass on a day in confidential work that is not shared with you. '
+                               'Tick the box below to go on anyway.')
+HIDDEN_SIZES = gettext_lazy('A unit would hold fish of very different sizes on a day in confidential work that is not shared '
+                            'with you. Tick the box below to put them together anyway.')
 # The health records a stock write must leave with fish (health.read.dated_records' kinds), by the model they are of.
 HEALTH_MODELS = {'treatment': Treatment, 'lice_count': LiceCount}
 

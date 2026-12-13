@@ -214,11 +214,14 @@ class ProductionPlanResource(FromAddress, Resource):
         withdrawals = check.holding_of(list({unit.pk: unit for unit, _share in shown}.values()))
         earliest = check.earliest_of([(unit, share.batch) for unit, share in shown], holding=withdrawals)
         rows = []
-        for unit, share in shown:
+        # the days fed outside the table as said to the reader (REVIEW-2 of core-fixes-4+5, pre-landing M1): one
+        # question for the page
+        said = forecast.outside_words(request.user, [estimates.get((unit.pk, share.batch.pk)) for unit, share in shown])
+        for (unit, share), outside in zip(shown, said):
             row = share_row(request, unit, share, plans.get(share.batch.pk), last_fed.get(unit.pk),
                             None if withdrawals is None else withdrawals[unit.pk], earliest[(unit.pk, share.batch.pk)])
             row['forecast'] = estimates.get((unit.pk, share.batch.pk))
-            row['forecast_said'] = lists.forecast_said(row['forecast']) if row['forecast'] is not None else None
+            row['forecast_said'] = lists.forecast_said(row['forecast'], outside) if row['forecast'] is not None else None
             rows.append(_plan_date(row))
         if not chosen_site and not query and not chosen_unit and not chosen_batch:
             in_stock = stock_read.batches_in_stock()

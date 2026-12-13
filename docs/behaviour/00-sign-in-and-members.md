@@ -98,7 +98,10 @@ No page registers a new account, and no page deletes one (people are deactivated
 - Deleting a role deletes it outright (a `Group` is no audited model) and takes it off its people (README "Roles").
 
 ### Users
-- Username (letters, digits, @ . + - _), first and last name, address, language, active, roles (core/forms.py:76-108).
+- Username (letters, digits, . + - _; **never an e-mail address**: "@" is refused on the form and by a `pre_save` of
+  every account, `createsuperuser` included, and `check --database default` counts the old ones, core.W007; 12b-G1,
+  core-fixes-6), first and last name, address, language, active, roles (core/forms.py `UserForm`; core/people.py
+  `username_problem`, `refuse_address_username`).
 - **An address belongs to one person**, compared case-insensitively; it may be left out (core/forms.py:123-128).
 - **Nobody deactivates their own account** (core/forms.py:130-134).
 - A new person is invited at the save: the invitation is written as waiting in the save's transaction and sent after

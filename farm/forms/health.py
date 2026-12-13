@@ -17,7 +17,7 @@ from ..models import HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Site,
 from ..models.health import OUTSIDE_FIELDS, PAPERWORK_FIELDS, SAME_SPECIES_MESSAGE, MedicineSource
 from ..models.handling import HandlingKind
 from ..stock.dates import site_earliest, site_today, too_old
-from ..stock.read import offered_day
+from ..stock.read import day_shown, offered_day
 from .stock import DATE, DECIMAL, NOTES, EventChoice, ServiceErrors, handling_ack_field
 
 
@@ -307,7 +307,8 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             if units is None:
                 chosen = {str(pk) for pk in (self['units'].value() or [])}
                 units = [unit for unit in self.fields['units'].queryset if str(unit.pk) in chosen]
-            day = data.get('start_date') or self.current('start_date')
+            # nothing of a day a treatment of these units would be hidden on (core-fixes-6 A1: the service's guard)
+            day = day_shown(units, data.get('start_date') or self.current('start_date'), Treatment)
             method = data.get('method') or self['method'].value()
             medicine = data.get('medicine') if 'medicine' in data else self.current('medicine')
             reason = data.get('reason') or self['reason'].value()

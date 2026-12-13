@@ -601,7 +601,7 @@ def draw_for_treatment(user, *, treatment, location, lot, day, quantity, at=None
     medicine, a day outside the course or one that has not come where the fish are, a lot expired on the day (usable
     through its expiry date: 5.1), and by the store's own rules (the time question, the shortfall)."""
     from farm.health import read as health_read
-    from farm.health.services import treatment_label
+    from farm.health.services import _units_of, treatment_label
     from farm.stock.services import refuse_withheld
     access.require(user, *TAKE)
     with transaction.atomic():
@@ -609,8 +609,10 @@ def draw_for_treatment(user, *, treatment, location, lot, day, quantity, at=None
         if found is None:
             raise ValidationError({NON_FIELD_ERRORS: _('This treatment is not shown to you.')})
         treatment = found
+        # the guard of every write on fish, first, with the treatment's units read as stored (core-fixes-6a M1: read
+        # through the sealed manager as the person, a unit in confidential work would be left out)
+        refuse_withheld(user, _units_of(treatment.pk))
         units = list(treatment.units.select_related('production_department__site'))
-        refuse_withheld(user, units)
         if treatment.is_deleted:
             raise ValidationError({NON_FIELD_ERRORS: _('This treatment is voided.')})
         if treatment.medicine_id is None or treatment.medicine_source != 'store':

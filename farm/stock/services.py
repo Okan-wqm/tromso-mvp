@@ -65,8 +65,8 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
-from django.db import transaction
-from django.utils.translation import gettext as _
+from django.db import models, transaction
+from django.utils.translation import gettext as _, gettext_lazy
 
 from core import access, atomic, audit, sealing
 from core.already import AlreadyRecorded
@@ -78,11 +78,11 @@ from farm.feeding.projection import outside_said
 from farm.handling import check, fasting
 from farm.health import read as health_read, withdrawal
 from farm.models import (
-    Batch, DeliveryRecord, EscapeRecord, HandlingPlanItem, HarvestRecord, HealthEvent, OpeningBalance,
-    ProductionDepartment, Site, Species, StockMovement, StockOperation, Tank,
+    Batch, DeliveryRecord, EscapeRecord, FeedingRecord, HandlingPlanItem, HarvestRecord, HealthEvent, LiceCount,
+    OpeningBalance, ProductionDepartment, Site, Species, StockMovement, StockOperation, Tank, Treatment,
 )
-from farm.models.handling import KIND_OF_OPERATION
-from farm.models.harvest import FULFILLED_BY
+from farm.models.handling import KIND_OF_OPERATION, AcknowledgedWarning
+from farm.models.harvest import FULFILLED_BY, NOT_FOR_FOOD, HarvestPurpose
 from farm.models.stock import (
     ARRIVAL_STATUSES, CLEANER_CULL_REASONS, PRODUCTION_CULL_REASONS, PROVENANCE_OF_ORIGIN, REASONS, AdjustmentReason,
     CullReason, MovementKind, OperationKind, TransferReason, WeightSource,
@@ -217,21 +217,62 @@ def _places_locked(units):
                   no_key=True)
 
 
-def refuse_withheld(user, units, written=(), message=None):
-    """THE guard of every stock, feeding and assignment write (`_commit`, `void`, farm.feeding.services,
-    farm.feeding.assignments; sealing-hotfix REVIEW-1 M-2, core-fixes-4 REVIEW-1 L10): `user` writes nothing into a unit
-    whose fish data they may not read today (read.withheld: a tank in a confidential cell of which they hold the water
-    or the systems, or nothing), and no row they could not read (`written`: [(model, ids)] of the rows just written or
-    about to be voided, one dated inside such a cell), whatever a form offers; the unit is in work whose fish are its
-    team's. Read as `user` (their Reach, one statement: nothing more for a person from whom nothing is hidden).
-    `message`: what the refusal says, the stock's and the feeding's unless given."""
+def refuse_withheld(user, units, written=(), message=None, dated=None):
+    """THE guard of every stock, feeding, health and assignment write (`_commit`, `void`, farm.feeding.services,
+    farm.feeding.assignments, farm.health.services; sealing-hotfix REVIEW-1 M-2, core-fixes-4 REVIEW-1 L10, core-fixes-6
+    A1): `user` writes nothing into a unit whose fish data they may not read today (read.withheld: a tank in a
+    confidential cell of which they hold the water or the systems, or nothing), no row dated where they could not read
+    it (`dated`: (model, day) of the rows the write is about to make on `units`, a day or (first, last) for a model that
+    spans days; sealing.hidden_places), and no row they could not read (`written`: [(model, ids)] of the rows just written
+    or about to be voided), whatever a form offers; the unit is in work whose fish are its team's. Asked FIRST, before
+    anything of the write's day is read: a write dated inside a past cell, on a unit open today, was answered from the
+    system's book of that day ("Only 95 fish of …", "… holds no fish on …", the fast and the withdrawal of that day)
+    before any guard (core-fixes-5's fix round, HIGH); now it is refused here, with nothing of that day. A span is asked
+    up to each unit's today, and a day after it is not asked at all: a cell booked ahead is no write's to tell (the day
+    itself is refused as in the future by the write's own date check; a span's rows are hidden by the seal once they lie
+    in it). Read as `user` (their Reach, one statement: nothing more for a person from whom nothing is hidden). `message`:
+    what the refusal says, the stock's and the feeding's unless given.
+
+    `units`: the ids of the units the write names (a unit row is taken by its id), read HERE as stored: a list or a query
+    made through a sealed manager as the person writing leaves out the very units in confidential work the guard is
+    for, and the guard then passed (REVIEW-1 of core-fixes-6a, M1: a void of a course given before a trial on a unit in
+    it today, a whole batch's assignment). A query is refused outright; the callers pass ids read as stored."""
+    if isinstance(units, models.QuerySet):
+        raise TypeError('refuse_withheld takes unit ids: a query is read as the person and leaves out a hidden unit')
+    ids = {getattr(unit, 'pk', unit) for unit in units}
     with sealing.as_viewer(user):
         if not any(sealing.reach().hidden.values()):
             return
-        if read.withheld(list(units)) or any(sealing.hidden_among(model, ids) for model, ids in written):
-            raise ValidationError({NON_FIELD_ERRORS: [message or _(
-                'A unit of this record is in confidential work whose fish data is not shared with you: you cannot '
-                'record or void its stock or its feeding.')]})
+    with sealing.system('the write guard: the units a write names, as stored'):
+        units = list(Tank.all_objects.select_related('production_department__site').filter(pk__in=ids))
+    with sealing.as_viewer(user):
+        if read.withheld(units) or _hidden_day(units, dated) or any(sealing.hidden_among(model, ids)
+                                                                     for model, ids in written):
+            raise ValidationError({NON_FIELD_ERRORS: [message or GUARD]})
+
+
+# What the guard says (refuse_withheld): nothing of the record's day, its fish or its work.
+GUARD = gettext_lazy('A unit of this record is in confidential work whose fish data is not shared with you: you cannot record '
+                     'or void its stock or its feeding.')
+
+
+def _hidden_day(units, dated):
+    """Whether a row of `dated` (model, day or (first, last)) on any of `units` would be hidden from the person looking
+    (sealing.hidden_places), a span cut at each unit's today."""
+    if dated is None:
+        return False
+    model, day = dated
+    places = []
+    for unit in units:
+        if isinstance(day, tuple):
+            first, last = day
+            today = local_today(unit)
+            if first is not None and first > today:
+                continue                                # wholly ahead: nothing of it is a fact yet
+            places.append((unit.pk, (first, today if last is None or last > today else last)))
+        elif day <= local_today(unit):
+            places.append((unit.pk, day))                 # a day ahead: refused as in the future, never told a booking
+    return bool(places) and bool(sealing.hidden_places(model, places))
 
 
 def _already(token):
@@ -256,7 +297,8 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
     one, never anything else (`_check_adjustment`)."""
     _check_adjustment(kind, entries, escape)
     with transaction.atomic():
-        refuse_withheld(user, {entry.unit for entry in entries})
+        # first, before anything of the day is read (core-fixes-6 A1)
+        refuse_withheld(user, {entry.unit for entry in entries}, dated=(StockMovement, day))
         batches, units, sharing = _locked_for(kind, day,
                                               {entry.batch.pk for entry in entries if entry.batch is not None},
                                               {entry.unit.pk for entry in entries})
@@ -265,7 +307,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
         _check_static(kind, day, entries, batches, units, new_batch, opening, sites)
         if health_event is not None:
             _check_event(health_event, day, units.values())
-        assessment = _handling(user, kind, day, entries, batches, units, handling_ack, plan_item)
+        assessment = _handling(user, kind, day, entries, batches, units, handling_ack, plan_item, harvest)
 
         def write(batches):
             before = read.unit_counts(list(units))
@@ -348,22 +390,46 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                                   exclude_operation=lambda operation: operation.pk, combining=True)
 
 
-def _handling(user, kind, day, entries, batches, units, seen, plan_item=None):
+def _handling(user, kind, day, entries, batches, units, seen, plan_item=None, harvest=None):
     """The handling check of a harvest, transfer or grading (farm/handling/check.py), on the source unit and
     batch, after the locks: with warnings, the person must have seen exactly these (`seen`, their
     fingerprint) and gone on; otherwise they are asked (again). None for other operations. A medicine withdrawal is
     asked of the unit, of every batch in it, not of the source batch (the check's rule; `_locked_for` locks them), for
     the operations whose fish leave the farm and may be eaten: a harvest and a live delivery
     (check.WITHDRAWAL_OPERATIONS, the owner's decision 12). Recorded from a plan of that day with a time, the fast is
-    counted to it (`plan_item`; farm.handling.fasting.at_of, REVIEW-06-08 L9), as the dialog counts it."""
+    counted to it (`plan_item`; farm.handling.fasting.at_of, REVIEW-06-08 L9), as the dialog counts it. A harvest
+    for food (`harvest['purpose']`) inside a medicine withdrawal is refused, whatever is ticked (11-G4: `refuse_food`)."""
     handling = KIND_OF_OPERATION.get(kind)
     if handling is None:
         return None
     source = next(entry for entry in entries if entry.count_delta < 0)
     assessment = check.assess(handling, units[source.unit.pk], day, batches[source.batch.pk], with_earliest=False,
                               operation=kind, at=fasting.at_of(plan_item, day))
+    if kind == OperationKind.HARVEST:
+        refuse_food(assessment, (harvest or {}).get('purpose', HarvestPurpose.FOOD))
     check.require_acknowledged(assessment, seen, user=user)
     return assessment
+
+
+def refuse_food(assessment, purpose):
+    """THE rule of a harvest inside a medicine withdrawal (11-G4, HIGH, food safety; the coordinator's call of
+    2026-12-12, the one exception to "never block a handling action on withdrawal or fasting"): a harvest whose fish go
+    to food (`purpose`) is refused while a withdrawal block holds them, a known end or an unknown one, and no tick passes
+    it; only a harvest not for food (destruction, ensilage: NOT_FOR_FOOD) goes ahead, asked, ticked, stored and logged
+    as critical. The blocks are the handling check's, worked out as the system (the withdrawal registry's provider reads
+    every unit), and the refusal says each held batch and its end in the words every page shows
+    (check.withdrawal_text), never the treatment, the medicine or confidential work. Cleaner fish beside the production
+    fish are a note, not a block (check.held_apart), and refuse nothing."""
+    if purpose in NOT_FOR_FOOD:
+        return
+    held = [warning.block for warning in assessment.warnings if warning.warning == AcknowledgedWarning.WITHDRAWAL]
+    if held:
+        raise ValidationError({'purpose': FOOD_REFUSED % {
+            'withdrawals': ' '.join(check.withdrawal_text(block) for block in held)}})
+
+
+FOOD_REFUSED = gettext_lazy('These fish cannot be harvested for food: %(withdrawals)s Choose "Destroyed" or "Ensilage" as '
+                            'where the fish go, or harvest them for food once the withdrawal has ended.')
 
 
 def _fulfil(user, item, operation, entries):
@@ -537,25 +603,36 @@ def _validate(user, batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None
             present = {batch_id for (unit, batch_id), share in shares.items() if unit == unit_id and share.count}
             kinds = {species[batch_id] for batch_id in present}
             if read.mixed(kinds, cleaner_species, unit_id in sea):
+                if _rows_hidden_from(user, StockMovement, [line.id for line in lines_of.get(op.id, ())
+                                                          if line.unit_id == unit_id]):
+                    raise ValidationError({'species': HIDDEN_MIX})
                 raise _mixed(op, unit_id, kinds, unit_id in sea)
 
     lines_of = {}
     for line in lines:
         lines_of.setdefault(line.op.id, []).append(line)
-    health = health_read.dated_records(unit_ids, since=day)
+    # Every record that needs fish, as the system: one the writer may not read still protects its fish (the 12-07 call
+    # on the delete plan), and is named without its unit or day (`_rows_hidden_from`)
+    with sealing.system('the stock check: every feeding and health record that needs fish'):
+        health = health_read.dated_records(unit_ids, since=day)
+        fed = feeding_read.feedings(unit_ids, since=day)
     try:
-        walked = walk(lines, feeding_read.feedings(unit_ids, since=day),
-                      days=[(unit_id, record_day) for _kind, _record, unit_id, record_day in health], observe=observe)
+        walked = walk(lines, fed, days=[(unit_id, record_day) for _kind, _record, unit_id, record_day in health],
+                      observe=observe)
     except StockError as error:
-        raise _explain(error, new_op_id) from None
+        raise _explain(error, new_op_id, user) from None
     if walked.orphans:
         feeding = walked.orphans[0]
+        if _rows_hidden_from(user, FeedingRecord, [feeding.id]):
+            raise ValidationError({NON_FIELD_ERRORS: HIDDEN_RECORD})
         unit, _batch, _species = _names(feeding.unit_id)
         raise ValidationError({NON_FIELD_ERRORS: _(
             'The feeding of %(date)s in %(unit)s would have no fish: void it first.') % {
             'date': shown_date(feeding.date), 'unit': unit}})
-    for kind, _record, unit_id, record_day in sorted(health, key=lambda item: item[3]):
+    for kind, record, unit_id, record_day in sorted(health, key=lambda item: item[3]):
         if not health_read.has_fish_for(kind, walked.days[(unit_id, record_day)]):
+            if _rows_hidden_from(user, HEALTH_MODELS[kind], [record.pk]):
+                raise ValidationError({NON_FIELD_ERRORS: HIDDEN_RECORD})
             unit, _batch, _species = _names(unit_id)
             text = (_('The treatment of %(date)s in %(unit)s would have no fish: void it first.') if kind == 'treatment'
                     else _('The sea-lice count of %(date)s in %(unit)s would have no fish: void it first.'))
@@ -682,6 +759,14 @@ def _questions(user, lines, baseline, unit_ids, day, cleaner, change):
                     continue
                 if (at_own and unit_id in arriving) or (not at_own and mix.species.pk not in before):
                     mixed[(unit_id, mix.species.pk)] = (key[0], mix)
+    # A question about a day the writer may not read (a later day inside a cell) is asked without its unit, day or
+    # figures: the fish are protected whoever writes, and nothing of the cell is said (core-fixes-6 A1)
+    hidden = _hidden_places_from(user, StockMovement, {(unit_id, found[0]) for unit_id, found in over.items()}
+                                 | {(key[0], found[0]) for key, found in mixed.items()})
+    hidden_capacity = any((unit_id, found[0]) in hidden for unit_id, found in over.items())
+    hidden_sizes = any((key[0], found[0]) in hidden for key, found in mixed.items())
+    over = {unit_id: found for unit_id, found in over.items() if (unit_id, found[0]) not in hidden}
+    mixed = {key: found for key, found in mixed.items() if (key[0], found[0]) not in hidden}
     # each question says the estimate's days fed outside the table, as every page that shows it (REVIEW-1 of
     # core-fixes-4, L3), counted only where the person may read the count (REVIEW-2 M1 and M2)
     capacity = [(_capacity_message(units[unit_id], when, kilos, anchor), days, (unit_id, when))
@@ -691,8 +776,10 @@ def _questions(user, lines, baseline, unit_ids, day, cleaner, change):
              sorted(mixed.items(), key=lambda item: (units[item[0][0]].code, str(item[1][1].species)))]
     counting = sorted({key for _message, days, key in (*capacity, *sizes) if days}, key=str)
     counted = dict(zip(counting, feeding_read.counts_shown(user, *(feedings.get(key, ()) for key in counting))))
-    return ([_outside(message, days, counted.get(key, True)) for message, days, key in capacity],
-            [_outside(message, days, counted.get(key, True)) for message, days, key in sizes])
+    return ([_outside(message, days, counted.get(key, True)) for message, days, key in capacity]
+            + ([str(HIDDEN_CAPACITY)] if hidden_capacity else []),
+            [_outside(message, days, counted.get(key, True)) for message, days, key in sizes]
+            + ([str(HIDDEN_SIZES)] if hidden_sizes else []))
 
 
 def _outside(message, days, counted):
@@ -786,9 +873,53 @@ def _mixed(op, unit_id, species_ids, sea=False):
                                          'site).') % params})
 
 
-def _explain(error, new_op_id):
-    """The StockError as a message a person can act on, on the field it concerns."""
+def _hidden_places_from(user, model, places):
+    """sealing.hidden_places of `places` as `user` (the person writing): nothing for no place or no person."""
+    places = list(places)
+    if not places or user is None:
+        return set()
+    with sealing.as_viewer(user):
+        if not any(sealing.reach().hidden.values()):
+            return set()
+        span = isinstance(sealing.seal_of(model).day, tuple)
+        found = sealing.hidden_places(model, [(unit, (day, day) if span else day) for unit, day in places])
+    return {(unit, day[0] if span else day) for unit, day in found}
+
+
+def _rows_hidden_from(user, model, ids):
+    """Whether any of these rows of `model` is hidden from `user` (sealing.hidden_among, as them): a message about
+    another record that exists (a later operation's line, a feeding, a treatment, a sea-lice count) asks it of the rows
+    themselves before it names their unit, day or fish, so a treatment that starts on an open day and runs into a cell is
+    judged as the seal judges it."""
+    ids = [pk for pk in ids if pk is not None]
+    if not ids or user is None:
+        return False
+    with sealing.as_viewer(user):
+        return any(sealing.reach().hidden.values()) and bool(sealing.hidden_among(model, ids))
+
+
+# What a write is told of another record that lies where the writer may not read (core-fixes-6 A1; the 12-07 call on
+# the delete plan: what is hidden still protects, said with no unit, day or number): the refusal or the question stands.
+HIDDEN_OPERATION = gettext_lazy('A later operation in confidential work that is not shared with you needs these fish: this '
+                                'cannot be recorded as it is.')
+HIDDEN_RECORD = gettext_lazy('A record in confidential work that is not shared with you needs fish this would take away: this '
+                             'cannot be recorded as it is.')
+HIDDEN_MIX = gettext_lazy('A unit would hold two species at once on a day in confidential work that is not shared with you: '
+                          'this cannot be recorded as it is.')
+HIDDEN_CAPACITY = gettext_lazy('A unit would be over its max biomass on a day in confidential work that is not shared with you. '
+                               'Tick the box below to go on anyway.')
+HIDDEN_SIZES = gettext_lazy('A unit would hold fish of very different sizes on a day in confidential work that is not shared '
+                            'with you. Tick the box below to put them together anyway.')
+# The health records a stock write must leave with fish (health.read.dated_records' kinds), by the model they are of.
+HEALTH_MODELS = {'treatment': Treatment, 'lice_count': LiceCount}
+
+
+def _explain(error, new_op_id, user=None):
+    """The StockError as a message a person can act on, on the field it concerns; of a line `user` may not read, said
+    without its unit, day or fish (HIDDEN_OPERATION)."""
     line = error.line
+    if line.op.id != new_op_id and _rows_hidden_from(user, StockMovement, [line.id]):
+        return ValidationError({NON_FIELD_ERRORS: HIDDEN_OPERATION})
     unit, batch, _species = _names(line.unit_id, line.batch_id)
     params = {'unit': unit, 'batch': batch, 'date': shown_date(line.op.date), 'available': number(error.available),
               'operation': str(OperationKind(line.op.kind).label).lower()}
@@ -902,7 +1033,7 @@ def _log(user, action, operation, assessment=None, large_count=False):
         changes = {label_: [None, value] for label_, value in audit.snapshot(operation, names).items()
                    if value is not None}
         changes[str(_('Stock lines'))] = [None, '; '.join(_describe(line) for line in lines)]
-        for model, names in ((HarvestRecord, ['facility', 'transport', 'vessel']),
+        for model, names in ((HarvestRecord, ['facility', 'transport', 'vessel', 'purpose']),
                              (EscapeRecord, ['found_time', 'suspected', 'cause', 'health_status', 'recaptured']),
                              (DeliveryRecord, ['destination', 'destination_site_number']),
                              (OpeningBalance, ['document'])):
@@ -1130,6 +1261,8 @@ def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=
     access.require(user, RECORD)
     _destinations(source, [unit for unit, _count, _weight, _size in outputs])
     with transaction.atomic():
+        # the guard of the day before its book is read: "N fish stay" of a day inside a cell is the cell's (A1)
+        refuse_withheld(user, [source, *(unit for unit, *_rest in outputs)], dated=(StockMovement, day))
         # The locks `_commit` takes, taken here first (the count that stays is read under them), in the order of every
         # write: the batches it can reach in one statement, then the units (verification of 27e554e, W-3: its own batch
         # and units first, then the reach, could cross another write's order into a deadlock).
@@ -1151,20 +1284,25 @@ def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=
 
 
 def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facility, transport=None, vessel='',
-                   everything=False, notes='', handling_ack=None, plan_item=None, token=None, withdrawal_ack=None):
+                   everything=False, notes='', handling_ack=None, plan_item=None, token=None, withdrawal_ack=None,
+                   purpose=HarvestPurpose.FOOD):
     """Fish harvested: their count and their round (live) kilos as weighed, a fact of their own beside the
     book. The book loses the fish at the batch's average in the unit, and the last fish take whatever it
     holds, so a harvest is never refused for weighing more than the book says (the source's STK-29); the
     difference is the book's error. `everything`: the harvest empties the unit of this batch, and fish
     the book holds beyond the count are an unaccounted loss (a count adjustment of the same operation,
     taken before the harvest so the harvest takes the rest of the book). Where the fish went is its
-    HarvestRecord: the slaughter facility (required), the transport supplier and the wellboat or vehicle. Cleaner
-    fish are not harvested: they are culled at the end of their use, which their report asks the cause of."""
+    HarvestRecord: the slaughter facility (required), the transport supplier and the wellboat or vehicle, and whether the
+    fish go to food (`purpose`: food, unless destroyed or sent to ensilage; a harvest for food inside a medicine
+    withdrawal is refused, `refuse_food`). Cleaner fish are not harvested: they are culled at the end of their use, which
+    their report asks the cause of."""
     access.require(user, RECORD)
     if batch.species.is_cleaner_fish:
         raise ValidationError({'batch': _('Cleaner fish are not harvested: record their cull, with the reason “%(reason)s” '
                                           'at the end of their use.') % {'reason': CullReason.NOT_USED.label}})
     with transaction.atomic():
+        # the guard of the day before its book is read: "Only N fish" of a day inside a cell is the cell's (A1)
+        refuse_withheld(user, [unit], dated=(StockMovement, day))
         _locked_for(OperationKind.HARVEST, day, {batch.pk}, {unit.pk})
         book = read.share_on(unit.pk, batch.pk, day).count
         if count > book:
@@ -1177,7 +1315,8 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
         entries.append(Entry(unit, batch, MovementKind.HARVEST, -count, measured_weight_kg=measured_weight_kg))
         return _commit(user, OperationKind.HARVEST, day, entries, withdrawal_ack=withdrawal_ack, notes=notes, token=token,
                        handling_ack=handling_ack, plan_item=plan_item,
-                       harvest={'facility': facility, 'transport': transport, 'vessel': vessel.strip()})
+                       harvest={'facility': facility, 'transport': transport, 'vessel': vessel.strip(),
+                                'purpose': purpose})
 
 
 def _positive(count):
@@ -1249,8 +1388,12 @@ def void(user, operation, reason, withdrawal_ack=None, ack=False, size_mix_ack=F
     access.require(user, VOID)
     with transaction.atomic():
         operation = StockOperation.all_objects.select_for_update().get(pk=operation.pk)
-        lines = list(operation.movements.select_related('unit', 'batch'))
-        refuse_withheld(user, {line.unit for line in lines}, [(StockMovement, [line.pk for line in lines])])
+        # Every line as stored: read through the sealed manager as the person, a line in confidential work (the leg of
+        # a move into a trial's tank) escaped the guard, and its unit the locks and the stock check, which then never
+        # read that tank's feedings and treatments (REVIEW-1 of core-fixes-6a, M4)
+        with sealing.system('the stock void: every line of the operation, as stored'):
+            lines = list(operation.movements.select_related('unit', 'batch'))
+        refuse_withheld(user, {line.unit_id for line in lines}, [(StockMovement, [line.pk for line in lines])])
         batches, units, sharing = _locked_for(operation.kind, operation.date, {line.batch_id for line in lines},
                                               {line.unit_id for line in lines})
         _places_locked(units.values())                  # before a unit's status is saved (L2)

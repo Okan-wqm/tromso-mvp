@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0065_treatment_medicine_source'),
+        ('farm', '0066_treatment_medicine_source'),
         ('inventory', '0005_medicine_items'),
     ]
 

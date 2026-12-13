@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db.models import Q
-from django.utils.translation import gettext as _, ngettext
+from django.utils.translation import gettext as _
 
 from farm.feeding import read as feeding_read
 from farm.models import (
@@ -23,7 +23,7 @@ from farm.stock import read
 
 from ..models import HarvestCondition
 from . import stock
-from .common import Result, identity, species_code, taken_over, text, unit_number, year_class
+from .common import OutsideWarning, Result, identity, species_code, taken_over, text, unit_number, year_class
 
 ZERO = Decimal(0)
 
@@ -194,11 +194,7 @@ def _biomass(units, closing, period, warnings):
                 # feed given in water outside the feeding table counts up to its nearest column (8-G1): said in what is
                 # filed and in the warnings, not only in the docs (REVIEW-1 of core-fixes-4, L4)
                 basis['outside_days'] = estimate.outside_days
-                warnings.append(ngettext(
-                    'A batch’s projected biomass counts %(days)s feeding day in water outside the feeding table at the '
-                    'table’s nearest temperature.',
-                    'A batch’s projected biomass counts %(days)s feeding days in water outside the feeding table at the '
-                    'table’s nearest temperature.', estimate.outside_days) % {'days': estimate.outside_days})
+                warnings.append(OutsideWarning(estimate.outside_days, estimate.counted_feedings))
             figure = {'grams': share.grams * estimate.capped_factor, 'basis': basis}
         else:
             figure = {'grams': share.grams, 'basis': {'method': STALE, 'measured_on': measured.isoformat()}}

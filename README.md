@@ -700,8 +700,13 @@ a dialog's room and the capacity question never disagree, whoever looks and what
 feed behind it stays the feeding right's: a person without it is told the estimate's age and that it is incomplete or
 partly at the table's nearest temperature, never how many feeding days, and never the kilos or the FCR. The days are
 counted as the person, not as the system (REVIEW-2 M1 and M2; `farm.feeding.read.counts_shown`, the one rule of every
-sentence: the units list and the drawer, the cards, the 10 % question, the capacity and size questions of a stock write
-and the weighing dialog's estimate line): where a feeding on a day the estimate counts is hidden from the person (a day
+sentence: the units list and the drawer, the cards, the 10 % question, the capacity and size questions of a stock write,
+the weighing dialog's estimate line, the feed plan's notice, Production plans, the growth plan, the batch plan
+(`farm.harvest.forecast.outside_words`: a Forecast carries the count and the feedings it counted, never the words) and
+the monthly biomass report's on-screen warning (`reports.compute.common.OutsideWarning.said_to`; its detail page draws
+no count beside the biomass, and its computed content, fingerprint, exports, the print page the values are typed from
+and what is filed stay the system's figure, the bf41752f call: what goes to the authority does not vary by viewer); one
+question of the seal per page): where a feeding on a day the estimate counts is hidden from the person (a day
 of a trial's cell they may not read), the sentence is said without its number, as a person without the right reads it;
 the figures stay the system's. A tank with no feeding hidden from the person keeps its counts, so what they read of it
 is the same with a trial and without it. A tank whose fish data is withheld from the person is not in their stock at
@@ -721,10 +726,10 @@ without it ("T-01 would hold an estimated 5,040 kg on … (as stocked on 21.11.2
 estimate's own measured point, "the weighing on …" for a weighing, never "the last weighing" of fish never weighed).
 A tank whose fish data the person may not read gets no estimate and no room: a dialog's list says it is in confidential
 work, never "empty, N kg max". A write dated inside a trial's cell the person may not read, in a tank open today, is
-refused by the guard of the rows just written (`refuse_withheld`) before anything of that day is said: the count
-correction's questions ("No fish of B are in T on D", "… more than 10 % of the 95 fish in the book") and a feeding's
-10 % question (the biomass estimated at the start of its day) are asked only after it (REVIEW-2 H1), so their answers
-tell nothing of the cell. The count line's
+refused by the guard of its own day before anything of that day is read (core-fixes-6 A1: `refuse_withheld(...,
+dated=...)`, below): the count correction's questions, a feeding's 10 % question, a harvest's "Only N fish", a
+grading's "N fish stay", the fast and the withdrawal box, "… holds no fish on …" and the fast's "Record the time of the
+last meal" tell nothing of the cell. The count line's
 tonnes, the drawer's table of batches and the reports' book figures stay the book's, said as weighed.
 
 **What the estimate costs** (REVIEW-1 of core-fixes-5, M1): feed given before a fish's last measured point (a weighing, a
@@ -3924,7 +3929,28 @@ checked with your veterinarian.** Migration `0017` writes four general rules, ea
 
 **The handling check** (`farm/handling/`, one for every dialog): before fish are harvested, is a medicine
 withdrawal in force, and before they are harvested, transported (a transfer), graded or treated (the health tab's
-dialog), have they fasted long enough? Nothing is blocked (owner decision): both are warnings.
+dialog), have they fasted long enough? Nothing is blocked (owner decision): both are warnings, **but one: a harvest for
+food inside a medicine withdrawal is refused** (11-G4, food safety, the coordinator's call of 2026-12-12; `farm.stock.
+services.refuse_food`). The harvest dialog asks where the fish go (`HarvestRecord.purpose`, farm 0065: For food, the
+default; Destroyed, not for food; Ensilage, not for food). While a withdrawal block holds the fish (a known end or an
+unknown one) a harvest for food is refused before the box is asked, whatever is ticked: "These fish cannot be harvested
+for food: Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from 25.11.2026. Choose "Destroyed" or
+"Ensilage" as where the fish go, or harvest them for food once the withdrawal has ended." A harvest not for food goes
+ahead past the box, stored and logged as critical, as every harvest inside a withdrawal did before; the Harvested list
+says it beside the facility in both looks. The blocks are the check's, worked out as the system (the registry's
+provider reads every unit), and the refusal names the held batches and their ends as every page does, never the
+treatment, the medicine or confidential work. A withdrawal's words are `farm.health.withdrawal.describe`'s alone
+(every registry block is the provider's, and the guard's warnings and the Treatments page call it), and they say what
+holds the fish only to whoever may read its source (`withheld`, 12c-G2): of a course or a medicated feeding hidden
+from the person (a bath inside a trial's cell, fish moved out of it), the batch held and its end are said, and in
+place of the medicine and the days "What holds them is in confidential work that is not shared with you.", on every
+page, dialog, guard question, stored acknowledgement and log line; the guard's "combined" sentence names a unit or
+batch the person may not see as "a restricted unit" / "a restricted batch", as the hold's own sentence does
+(experiments/tests/test_withdrawal_words_sealed.py, with a guard that holds the words to `describe`); and the drawer's and the monitoring card's "Treatments,
+last 90 days" list only the treatments the person may read (`farm.health.read.recent_treatments`: it read the
+many-to-many rows past the seal and listed such a course). A live delivery keeps the owner's decision 12 below (warned, ticked,
+never refused), and a later write that puts a recorded harvest inside a withdrawal stays a warning (the harvest
+happened).
 
 - *Fasting*: the hours from the fish's **last feeding** to the **start of the handling's day** on the site's
   clock (an operation has a date and no time), and, **for a harvest whose rule asks for purging, the degree-days**: the
@@ -5145,9 +5171,37 @@ fish data not shared**, with no count, which tells the holder nothing they do no
 Production units keeps it with the stocked units, not under Empty, and its drawer offers no stock or feeding dialog
 and no void; the monitoring wall keeps its card on the Stocked view with its water's values (never its fish, feeding,
 health or tasks, nor the chart, the pH window or the dosing read against its fish's limits), its state from its water
-alone; the attention ladder keeps its water's rung. The stock and feeding services refuse any write into such a unit,
-and any row the writer could not read (a line dated inside a cell), in one guard of the service layer
-(`farm.stock.services.refuse_withheld`, read as the writer), whatever a form offers. A grantee of the data or the
+alone; the attention ladder keeps its water's rung. The stock, feeding and health services refuse any write into such
+a unit, and any row the writer could not read, in one guard of the service layer (`farm.stock.services.refuse_withheld`,
+read as the writer), whatever a form offers. **The guard takes the units' ids and reads what they name as stored**
+(REVIEW-1 of core-fixes-6a, M1 and M4): its callers once read the units through the sealed Tank manager as the person,
+so a unit in a running cell dropped out of the very list it guards, and an outsider voided a course given there before
+the cell, changed its last day (a 500 when every unit was hidden) or put a whole batch's feeding protocol on a trial's
+tank; a query is refused outright (TypeError). A stock void reads every line of its operation as stored, so the leg of a
+move into a trial's tank reaches the guard and the stock check reads that tank's feedings and treatments
+(experiments/tests/test_guard_inputs_sealed.py, through the test client, each with X's member). A sealing test calls a
+service inside its person's reading context (`experiments.tests.world.as_person`) or through the client, never as the
+system the test runner reads as. **The guard asks the write's own day first** (core-fixes-6 A1;
+core-fixes-5's fix round, HIGH): `core.sealing.hidden_places(model, places)` answers "would a row of this model, on this
+unit, dated D (or spanning D1 to D2), be hidden from whoever is looking?" for a row not written yet, by the seal's own
+rule (the cells whose work is hidden from the person for the seal's part, Oversee for a farm fact; one statement,
+nothing for the system or a person from whom nothing is hidden; any seal not keyed by a unit and a date raises). Every
+write passes its day (`dated=(model, day)`; a span is asked up to each unit's today, so a booking ahead is never told)
+before it reads the book of that day: `_commit` and so every stock operation, `record_harvest` and `record_grading`
+(which read the book before `_commit`), `record_feeding`, and every health write (a treatment, its last day, its void,
+a sea-lice count and its void, a health event's void, which had no guard at all). The dialogs refuse such a date the
+same way and draw nothing of it (the handling panel, the weighing's estimate, the treatment's fast, the feeding's split
+and fast: `farm.stock.read.day_shown`). A message about ANOTHER record that lies where the writer may not read it (a
+later operation left without its fish, two species on a later day, step 5's capacity and size questions on a later day,
+a feeding or health record left without fish) is said without its unit, day or figures ("A later operation in
+confidential work that is not shared with you needs these fish: this cannot be recorded as it is."); the refusal stands
+and the question is still asked (the fish are protected whoever writes: the 12-07 delete-plan call, an inherent LOW tell
+that something hidden depends on the write), and the stock check reads every feeding and health record that needs the
+fish as the system, so a hidden one still protects them. `farm/tests/test_write_guard.py` enumerates every function of
+the farm's write modules that asks a write right and holds each to asking the guard before its first read of the book,
+or names it with why (the water samples wait for the primitive's moment form: core-fixes-6 plan W1);
+`experiments/tests/test_write_paths_sealed.py` walks each in PastCellStayTests' world and pins `hidden_places` to
+`hidden_among` on every stored row for eight kinds of person. A grantee of the data or the
 results, the team, a holder of Oversee and the platform admin (but on a private experiment) read the fish as the
 system keeps them (`experiments/tests/test_partial_shares.py`). **Not through `stock_of`:** the regulatory reports
 count every unit by design, for whoever may read reports; and the reads of the person's own lines (`present()`,
@@ -6927,7 +6981,14 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   activity log shows permission changes as "Sites: read, create; Activity log: read". Deleting a
   role removes it from its people.
 - **Users** (`/users/`): username, name, email, roles, active, invitation, last sign-in, and a Platform admin
-  badge. A new user has no password and cannot sign in until they set one: creating them queues the
+  badge. **A username is never an e-mail address** (REVIEW-12b M1, 12b-G1; a go-live gate: before the first real
+  account): every row of the activity log keeps the username of who wrote it for good (`user_name`,
+  [docs/erasure.md](docs/erasure.md)), and every History tab, the activity log and the knowledge pages print it, so an
+  address there could never be erased. The form refuses "@" on its field and says why (`core.people.username_problem`);
+  every other way an account is made or renamed is held to it by a `pre_save` of the user model
+  (`core.people.refuse_address_username`: `createsuperuser` stops with the same sentence); an account named so before
+  the rule still signs in and is saved until a person renames it, and `manage.py check --database default` counts such
+  accounts (core.W007, naming none). A new user has no password and cannot sign in until they set one: creating them queues the
   **invitation**, a mail with a one-time link that sets their first password, which is sent right after the save
   (see Email: a mail leaves after the request). The Invitation column says where each person stands: "The
   invitation to kari@example.com is being sent", "Invitation sent 10.11.2026 14:05 to kari@example.com. Password
@@ -9242,7 +9303,7 @@ under the wrong kind, fails.
 | `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | The server's jobs, every minute; an operator after the sensors configuration changed (the broker reloads the files) |
 | `sensors_ingest_role` | sensors | product | Lets the ingest's database role sign in with the password in a file, or stops it | An operator, at set-up |
 | `hr_roles` | hr | product | Creates the Production manager and Production worker roles when missing | An operator, at set-up |
-| `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add (inside a `SeparateDatabaseAndState` too; a migration that puts the rows right itself first names the CHECK in its `corrects`); names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
+| `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add (inside a `SeparateDatabaseAndState` too; a migration that puts the rows right itself first names the CHECK in its `corrects`); each CHECK is read on the model as its migration's earlier steps leave it, so a CHECK on a column the same migration adds is left to the migration (`checks_in_order`: the populated upgrade rehearsal found the pre-flight stopping with a FieldError on farm 0065, and 0064 has the same shape; `core/tests_pending_checks.py`); names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
 | `private_log_values` | core | product | The conversion of migration `core/0011` again: plain values under private labels in the activity log made private (`--dry-run`) | The database administrator (docs/erasure.md) |
 | `erase_stranger_address` | core | product | Erases, on the data-protection officer's instruction, an address an invitation was mis-sent to: in `account_mails` and in the activity log's rows of the account (a dry run unless `--apply`; it checks only that no account has the address now) | The database administrator (docs/erasure.md, step 8) |
 | `core_rev_drop_hypertable_triggers` | core | product | Drops the revision triggers of every tracked hypertable before a TimescaleDB update (which cannot rename a chunk's constraint trigger); drops nothing and names it when another constraint trigger sits on a hypertable | `deploy/scripts/timescaledb-move.sh`, before `ALTER EXTENSION timescaledb UPDATE`; `core_rev_repair` after it (Revisions) |
@@ -9670,7 +9731,8 @@ a pull request, so run `scripts/test.sh` on the branch before asking for a merge
 | `checks` | the browser build first (`npm ci`, `npm run build`: `check` fails on core.W001 without `static/js`), then `CHECKS=1 SUITE=0 scripts/test.sh` in the test runner's image (`scripts/testrunner/image.sh`, built with its layers cached; this job alone writes the cache, the others read it): `ruff check` (the linter, below); `compile_catalogs` (a fresh checkout has no `.mo`, and core.W002 would fail the check); `manage.py check --fail-level WARNING`; `check --deploy` with production-like settings (DEBUG off, a random key, a host, an SMTP server, a sender and an https public address: Email), and a random digest key, where any issue fails (`DEPLOY_OPEN` in `scripts/testrunner/in-container.sh` is empty since the production settings exist: Starting a production server); `makemigrations --check`; `data_map --check`; `update_catalogs`, then `git diff --exit-code -- locale` (the catalogs were up to date) | `CHECKS=1 SUITE=0 scripts/test.sh`, then `git diff -- locale` |
 | `suite` | except on a pull request, one job per shard ("Django suite (shard n of 7)"): the browser build, then `TEST_SHARD=<n>/7 TEST_RECORD=.build/test-record scripts/test.sh` with 4 workers on a TimescaleDB server of its own, warnings as errors; with `labels` one shard runs the labels and the test modules that keep the pages below (`frontend/test/page-producers.json`, the one list of them: `config/test_shards.py producers`). Its record and kept pages go up as `shard-<n>` | `TEST_SHARD=3/7 scripts/test.sh` |
 | `pages` | after every shard passed: the pages the shards' tests kept merged into `.build/` (`config/test_shards.py merge-pages`: a shard missing, or a page kept by two shards, fails; so does a test module that kept pages and is not in `frontend/test/page-producers.json`, and in a whole-suite run one listed there that kept none: each kept page names its test's module, `config.test_shards.record_producer`, so the list a labels run takes cannot drift; `prodrest.pages.ts` refuses an `EXPECTED` module the list lacks), then `npm run test:pages`, the Production, Sensors and Monitoring islands and pages in the runner's Chrome; in a whole-suite run the report must say that page tests ran and none was skipped (`# tests N`, `# skipped 0`: `look-switch.pages.ts` skips when its pages are missing, and a report without the summary fails too) | `scripts/test.sh`, then `npm run test:pages` |
-| `python` | the landing check, "Django checks and the whole suite" ("Django checks" on a pull request): green only when `plan`, `checks`, every shard and `pages` passed (on a pull request: `plan` and `checks`, the rest skipped), and the shards' records add up to the whole suite, each test exactly once (`config/test_shards.py verify`). It runs whatever happened before it, so a red or cancelled part makes it red, never skipped | `config/test_shards.py verify` on a run's downloaded `shard-*` |
+| `upgrade` | on every event, "Populated upgrade rehearsal" (the 2026-12-13 migration incident: inventory 0003 stopped on the development database's rows, which no test database holds): when a file under `*/migrations/` differs from main's (the merge base; on a push to `main`, the commit before it), `scripts/upgrade_rehearsal.sh` runs main's code in main's test runner image against a throwaway TimescaleDB of its own (the suite's image, no host port, data in memory): `migrate`, then THE test world (`core/test_world.py`, built by main's own code through `scripts/upgrade_rehearsal.py fill` and committed: never the development database), `check_stock` and `check_inventory` (the fill fails when fewer than `MIN_TABLES` of the project's tables hold rows, count(*)); then this head's code first asks that every table its unapplied migrations change (each operation's model, resolved on the state of its point in the plan) holds rows (`upgrade_rehearsal.py touched`, count(*): one the world leaves empty fails unless `EMPTY_ALLOWED` names it with why; a data step is said, its executor test holding its rows), then runs the release's database steps as `deploy/web/release.sh` does on a farm (`check_pending_constraints`, `migrate`), then `check --database default --tag database --fail-level WARNING`, `check_stock`, `check_inventory`, and a crawl of every page from the home page as the world's platform admin (`upgrade_rehearsal.py crawl`: no server error, at least 100 pages). Any failure fails the job; with no migration changed it says so and passes. Its first run on a real migration found the release's pre-flight stopping on a CHECK of a column its own migration adds (fixed: `check_pending_constraints`, above). The deploy check and the static files of the release are the go-live stack's. Every new migration with a RunPython also names its executor test (`core/tests_migration_executors.py`) | none: it starts a database, so on CI only |
+| `python` | the landing check, "Django checks and the whole suite" ("Django checks" on a pull request): green only when `plan`, `checks`, every shard, `pages` and `upgrade` passed (on a pull request: `plan`, `checks` and `upgrade`, the rest skipped), and the shards' records add up to the whole suite, each test exactly once (`config/test_shards.py verify`). It runs whatever happened before it, so a red or cancelled part makes it red, never skipped | `config/test_shards.py verify` on a run's downloaded `shard-*` |
 | `midnight`, `midnight-result` | nightly, and by hand with `midnight`: the suite (or the labels) with a midnight inside every test (Tests, Nor the hour it runs at), each midnight in the same shards ("Midnight suite (utc, shard n of 7)"), at most 4 of the 14 jobs at once, 60 minutes each at most; one result per midnight, "The whole suite with a midnight inside every test (utc)" and "(company)", green only when every midnight shard passed (both midnights: one red shard turns both results red, its own job names its midnight) and that midnight's records add up to the whole suite | `TEST_MIDNIGHT=utc TEST_SHARD=3/7 scripts/test.sh` |
 | `frontend` | `npm ci`, `npm run check:css` (the committed `static/css/tw.css` is what `frontend/tailwind.css` and the templates build now), `npm run check:tokens` (the tokens' CSS is what `tokens.json` builds), `npm run check:ds` (the design-system gate and its ratchet), `npm run build` (tsc, `tsconfig.json`, then the Tailwind build), `npm test` (the TypeScript tests, the designer's and the layout's browser tests on the runner's Chrome) | the same four |
 | `rust` | in `sensors-ingest/`, on the toolchain of `rust-toolchain.toml` (1.88.0, the release image's and the crate's `rust-version`): `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked --all-targets` against a TimescaleDB service migrated by Django (`manage.py migrate` in the test runner's image, the server's own packages) and a Mosquitto broker (`REQUIRE_DB=1`: the database and broker tests run, never skip), `cargo deny --locked check --deny index-failure` (licences, bans, sources, RustSec advisories, and yanked crates against a crates.io index fetched anew in the step: the cached copy removed, then `cargo fetch --locked`; a crate without an index entry fails instead of skipping its yank check), `THIRD_PARTY` equal to what `Cargo.lock` says | `sensors-ingest/tests/run.sh` (its yank check reads the index kept in its `si-cargo` volume) |
@@ -9722,9 +9784,13 @@ takes a shard's whole time on its own, and the rest fills the other six to about
   run without labels does, then keeps the tests whose class is defined in one of its modules. `plan` shares the test
   modules out by their cost in `config/test_times.json` (the seconds of their TestCase classes and of their
   TransactionTestCase tests, and the longest of each), the heaviest first, each to the shard it would finish soonest on,
-  a shard read as its 4 workers would take it: never less than its seconds over the workers, its longest class, or its
+  a shard read as its workers would take it: never less than its seconds over the workers, its longest class, or its
   TestCases over the workers and then its longest TransactionTestCase test (those run after every TestCase, so a long
-  one starts late: balanced by seconds alone, a shard took 28 minutes against the others' 15). A module the file does not
+  one starts late: balanced by seconds alone, a shard took 28 minutes against the others' 15). Its workers are 4, or as
+  many as the runs it hands out where fewer (`config.test_shards.workers`, the file's fifth figure per module): the
+  runner counts its processes on the runs the split hands out, a class, a part of one or a TransactionTestCase test
+  (`config.test_runner.processes_for`), not on Django's count of classes, which ran the walks' module (three classes
+  cut in twelve runs) on 3 workers of 4 while the plan read 4 (REVIEW-1 of core-fixes-6a, CI M5). A module the file does not
   know costs the median, so a new module lands in a shard with nobody listing it. A test's class lives in one module and
   each module in one shard: no test runs twice or in no shard. Every shard computes the same plan from the same checkout.
 - **The proof, in every run**: each shard writes down the tests it ran (`ids.txt`) and the whole suite's count and digest

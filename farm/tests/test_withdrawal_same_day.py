@@ -37,7 +37,7 @@ class PassingThroughTests(SharedUnitTestCase):
         seen = check.assess('harvest', self.t2, self.today, self.a).fingerprint
         stock_services.record_harvest(self.user, unit=self.t2, batch=self.a, day=self.today, count=500,
                                       measured_weight_kg=Decimal('65'), facility=self.facility, everything=True,
-                                      handling_ack=seen)
+                                      handling_ack=seen, purpose='destruction')     # not for food (11-G4)
         self.assertEqual(stock_read.fish_of_batch(self.a.pk).get(self.t2.pk), None)       # A is out of T-02 again
         result, warnings = self.withdrawals()
         self.assertEqual([(each.block.batch, each.block.until) for each in warnings], [(self.a, self.until)])

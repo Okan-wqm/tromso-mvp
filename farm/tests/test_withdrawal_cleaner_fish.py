@@ -154,7 +154,8 @@ class ProductionFishBesideTests(CleanerWithdrawalTestCase):
         seen = result.fingerprint
         operation = stock_services.record_harvest(
             self.user, unit=self.cage, batch=self.salmon_batch, day=self.today, count=100,
-            measured_weight_kg=Decimal('13'), facility=self.facility, handling_ack=seen)
+            measured_weight_kg=Decimal('13'), facility=self.facility, handling_ack=seen,
+            purpose='destruction')                                      # not for food (11-G4)
         self.assertEqual([(row.warning, row.batch) for row in HandlingAcknowledgement.objects.filter(operation=operation)],
                          [('withdrawal', self.bathed_salmon)])
         out = io.StringIO()

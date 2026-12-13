@@ -19,7 +19,7 @@ MEDICINAL = ('bath', 'in_feed', 'injection', 'dip')
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0064_plan_time_fast_maximum'),
+        ('farm', '0065_harvest_purpose'),
     ]
 
     operations = [

@@ -117,7 +117,8 @@ class HarvestBroughtInsideTests(GuardTestCase):
         self.treat(self.medicine(days=7), 3, 3)
         seen = check.assess('harvest', self.t1, self.day(1), self.batch).fingerprint
         stock_services.record_harvest(self.user, unit=self.t1, batch=self.batch, day=self.day(1), count=10,
-                                      measured_weight_kg=Decimal('12'), facility=self.facility, handling_ack=seen)
+                                      measured_weight_kg=Decimal('12'), facility=self.facility, handling_ack=seen,
+                                      purpose='destruction')                 # not for food (11-G4)
         self.assertFalse(WithdrawalAcknowledgement.objects.exists())
 
 
@@ -208,7 +209,8 @@ class CheckWithdrawalLabelTests(GuardTestCase):
         self.treat(bath, 6, 6)                               # held until 1 day ago
         seen = check.assess('harvest', self.t1, self.day(3), self.batch).fingerprint
         stock_services.record_harvest(self.user, unit=self.t1, batch=self.batch, day=self.day(3), count=500,
-                                      measured_weight_kg=Decimal('600'), facility=self.facility, handling_ack=seen)
+                                      measured_weight_kg=Decimal('600'), facility=self.facility, handling_ack=seen,
+                                      purpose='destruction')                 # not for food (11-G4)
         feed = self.medicated()
         change = self.asked(self.feed, 5, feed)
         self.acknowledged(change, self.feed, 5, feed)
@@ -226,7 +228,7 @@ class CheckWithdrawalLabelTests(GuardTestCase):
         seen = check.assess('harvest', self.t1, self.day(3), self.batch).fingerprint
         harvest = stock_services.record_harvest(self.user, unit=self.t1, batch=self.batch, day=self.day(3), count=500,
                                                 measured_weight_kg=Decimal('600'), facility=self.facility,
-                                                handling_ack=seen)
+                                                handling_ack=seen, purpose='destruction')     # not for food (11-G4)
         feed = self.medicated()
         with mock.patch.object(withdrawal, 'guarded', side_effect=lambda user, batch_ids, today, write, **kw: unguarded(write)):
             self.feed(5, feed)                               # a write that skipped the guard (as before it existed)

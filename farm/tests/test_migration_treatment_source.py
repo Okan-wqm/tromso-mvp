@@ -1,4 +1,4 @@
-"""farm 0065 (medicine stock, slice 2; plan/medicine-stock/SPEC.md v2, 2.5, 2.7, 9.2) on a database that already holds
+"""farm 0066 (medicine stock, slice 2; plan/medicine-stock/SPEC.md v2, 2.5, 2.7, 9.2) on a database that already holds
 treatments: a bath with its typed amount and a thermal delousing. It adds where a treatment's medicine came from, who
 supplied a medicine brought for it, its lots and its document, with four checks of consistency (never of presence).
 Schema only, with no data step: every existing treatment reads "not recorded", meets the checks, and the migration goes
@@ -15,7 +15,7 @@ from .. import withdrawal_gate
 from ..models import Medicine, ProductionDepartment, Site, Treatment
 from .test_stock import make_unit
 
-BEFORE = [('farm', '0064_plan_time_fast_maximum')]
+BEFORE = [('farm', '0065_harvest_purpose')]
 CHECKS = {'chk_treatments_source', 'chk_treatments_medicated_feed_source', 'chk_treatments_outside_fields',
           'chk_treatments_store_amount'}
 NEW = {'medicine_source', 'outside_supplier_id', 'outside_lots', 'outside_reference'}

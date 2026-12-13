@@ -52,7 +52,7 @@ from farm.models.health import (
     source_errors,
 )
 from farm.stock.dates import check_date, earliest, earliest_today, shown_date, sites_of
-from farm.stock.services import AlreadyRecorded, lock_fish, locked, voided
+from farm.stock.services import AlreadyRecorded, lock_fish, locked, refuse_withheld, voided
 from farm.water.degree_days import MISSING
 
 # The fields the activity log shows for a new treatment and a new lice count.
@@ -258,6 +258,18 @@ def _today(units):
     return earliest_today(units)
 
 
+# What a health write is told of a unit whose fish data the person may not read today, or of a record dated where they
+# may not read it (farm.stock.services.refuse_withheld, the guard of every fish write: core-fixes-6 A1); nothing of the
+# record's day, its fish or its work.
+WITHHELD = gettext_lazy('A unit of this record is in confidential work whose fish data is not shared with you: you '
+                        'cannot record or void its health records.')
+
+
+def _units_of(treatment_id):
+    """The ids of the units of a stored treatment, as stored (the guard reads them as stored: refuse_withheld)."""
+    return list(Treatment.units.through.objects.filter(treatment_id=treatment_id).values_list('tank_id', flat=True))
+
+
 # The rights of the health records (farm/health/views.py asks the same); each writer below asks its own here too (the
 # data-layering audit, L-6).
 TREATMENTS = {'view': 'farm.view_treatment', 'add': 'farm.add_treatment', 'change': 'farm.change_treatment',
@@ -282,6 +294,9 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
     if len({unit.pk for unit in units}) != len(units):
         raise ValidationError({'units': _('Each unit can be listed once.')})
     with transaction.atomic():
+        # first, before anything of its days is read: "… holds no fish on …" and the fast of a day inside a cell the
+        # person may not read are the cell's (core-fixes-6 A1)
+        refuse_withheld(user, units, dated=(Treatment, (start_date, end_date)), message=WITHHELD)
         locked_units, batch_ids = _lock_fish([unit.pk for unit in units], start_date)
         _already(Treatment, token)
         for unit in locked_units:
@@ -405,6 +420,8 @@ def change_last_day(user, treatment, end_date, withdrawal_ack=None):
     access.require(user, TREATMENTS['change'])
     with transaction.atomic():
         start = Treatment.all_objects.filter(pk=treatment.pk).values_list('start_date', flat=True).first()
+        refuse_withheld(user, _units_of(treatment.pk), [(Treatment, [treatment.pk])], message=WITHHELD,
+                        dated=(Treatment, (start or end_date, end_date)))
         _units, batch_ids = _treatment_fish(treatment.pk, start or end_date)
         treatment = Treatment.all_objects.select_for_update(of=('self',)).get(pk=treatment.pk)
         units = list(treatment.units.select_related('production_department__site'))
@@ -439,6 +456,7 @@ def void_treatment(user, treatment, reason, withdrawal_ack=None):
     access.require(user, TREATMENTS['delete'])
     with transaction.atomic():
         start = Treatment.all_objects.filter(pk=treatment.pk).values_list('start_date', flat=True).first()
+        refuse_withheld(user, _units_of(treatment.pk), [(Treatment, [treatment.pk])], message=WITHHELD)
         _units, batch_ids = _treatment_fish(treatment.pk, start)
         treatment = (Treatment.all_objects.select_for_update(of=('self',)).select_related('medicine')
                      .get(pk=treatment.pk))
@@ -467,6 +485,7 @@ def complete_paperwork(user, treatment, *, medicine_source='', outside_supplier=
              'outside_lots': (outside_lots or '').strip(), 'outside_reference': (outside_reference or '').strip()}
     with transaction.atomic():
         start = Treatment.all_objects.filter(pk=treatment.pk).values_list('start_date', flat=True).first()
+        refuse_withheld(user, _units_of(treatment.pk), [(Treatment, [treatment.pk])], message=WITHHELD)
         _units, batch_ids = _treatment_fish(treatment.pk, start)
         treatment = Treatment.all_objects.select_for_update(of=('self',)).get(pk=treatment.pk)
         units = list(treatment.units.select_related('production_department__site'))
@@ -513,6 +532,8 @@ def record_lice_count(user, *, unit, day, fish_counted, adult_females, mobile, a
     day; one live count per unit and day (a correction is a void and a new count)."""
     access.require(user, COUNTS['add'])
     with transaction.atomic():
+        # first, before anything of the day is read (core-fixes-6 A1)
+        refuse_withheld(user, [unit], dated=(LiceCount, day), message=WITHHELD)
         unit = locked(Tank, {unit.pk})[unit.pk]
         _already(LiceCount, token)
         if unit.is_deleted:
@@ -537,6 +558,7 @@ def record_lice_count(user, *, unit, day, fish_counted, adult_females, mobile, a
 def void_lice_count(user, count, reason):
     access.require(user, COUNTS['delete'])
     with transaction.atomic():
+        refuse_withheld(user, [count.unit_id], [(LiceCount, [count.pk])], message=WITHHELD)
         count = (LiceCount.all_objects.select_for_update(of=('self',))
                  .select_related('unit__production_department__site').get(pk=count.pk))
         voided(user, count, reason, sites_of([count.unit]), count_label(count))
@@ -549,6 +571,8 @@ def void_event(user, event, reason):
     stock operation names it (void or re-record those first), and outside the site's backdating window."""
     access.require(user, EVENTS['delete'])
     with transaction.atomic():
+        refuse_withheld(user, list(HealthEvent.units.through.objects.filter(healthevent_id=event.pk)
+                                   .values_list('tank_id', flat=True)), [(HealthEvent, [event.pk])], message=WITHHELD)
         event = HealthEvent.all_objects.select_for_update(of=('self',)).select_related('site').get(pk=event.pk)
         operations = StockOperation.objects.filter(health_event=event).count()
         treatments = Treatment.objects.filter(health_event=event).count()

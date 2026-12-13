@@ -9,6 +9,7 @@ from . import access, accountmail, navigation
 from .crud import TabbedForm, tab_fields
 from .language import account_language, save_account_language
 from .models import PlatformSettings
+from .people import username_problem
 
 User = get_user_model()
 
@@ -95,7 +96,8 @@ class UserForm(TabbedForm):
         labels = {'username': _('Username'), 'first_name': _('First name'), 'last_name': _('Last name'),
                   'email': _('Email'), 'is_active': _('Active'), 'groups': _('Roles')}
         help_texts = {
-            'username': _('Used to sign in. Letters, digits and @ . + - _ only.'),
+            'username': _('Used to sign in. Letters, digits and . + - _ only, never an e-mail address: it is shown '
+                          'on every record the person saves.'),
             'email': _('The invitation to set a password is sent here. Without an address the person cannot be '
                        'invited, and cannot sign in until one is added.'),
             'is_active': _('Inactive people cannot sign in.'),
@@ -126,6 +128,14 @@ class UserForm(TabbedForm):
         if email and User.objects.exclude(pk=self.instance.pk).filter(email__iexact=email).exists():
             raise ValidationError(_('Another user already uses this email.'))
         return email
+
+    def clean_username(self):
+        """A handle, never an e-mail address (core.people.username_problem: REVIEW-12b M1, 12b-G1)."""
+        username = self.cleaned_data['username']
+        problem = username_problem(username)
+        if problem:
+            raise ValidationError(problem)
+        return username
 
     def clean_is_active(self):
         active = self.cleaned_data['is_active']

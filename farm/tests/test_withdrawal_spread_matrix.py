@@ -49,7 +49,7 @@ class MatrixTestCase(CombinedTestCase):
         self.assertEqual({each.block.until for each in held}, {self.until})
         harvests = StockOperation.all_objects.filter(kind='harvest').count()
         harvest = {'unit': unit, 'batch': batch, 'day': self.today, 'count': 10, 'measured_weight_kg': Decimal(2),
-                   'facility': self.facility}
+                   'facility': self.facility, 'purpose': 'destruction'}          # not for food (11-G4)
         with self.assertRaises(ValidationError) as refused:
             stock_services.record_harvest(self.user, **harvest)
         self.assertEqual(refused.exception.message_dict, {'handling_ack': [ASKED['withdrawal_ack'][0]]})

@@ -85,11 +85,12 @@ def _refuse_withheld(user, made):
     reaches its unit; a whole batch's row every unit holding the batch now (the stock fold, every line: the batch's
     fish in a trial's tank are fed by it wherever the trial wrote no row of its own)."""
     from farm.stock import fold, read, services
-    units = {row.unit for row in made if row.unit_id}
+    units = {row.unit_id for row in made if row.unit_id}
     batches = {row.batch_id for row in made if row.batch_id and not row.unit_id}
     if batches:
-        held = {unit_id for (unit_id, _batch_id), share in fold.fold(read.ledger(batches)).items() if share.count}
-        units |= set(Tank.all_objects.filter(pk__in=held))
+        # by id: the guard reads them as stored (a sealed read as the person left out a trial's tank: REVIEW-1 of
+        # core-fixes-6a, M1)
+        units |= {unit_id for (unit_id, _batch_id), share in fold.fold(read.ledger(batches)).items() if share.count}
     services.refuse_withheld(user, units, message=WITHHELD)
 
 

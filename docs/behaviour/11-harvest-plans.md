@@ -13,8 +13,8 @@ Where the inputs come from:
 
 **Where the story stands in.** The walk harvests 55 g salmon from a freshwater RAS tank on a land site, because those are
 the fish the story has; nothing asks about a harvest far under a harvest weight when none is set (11-G3). The harvest
-also **stands in for a destruction**: it goes to a slaughterhouse inside the bath's withdrawal on one tick, which the
-coordinator has decided a harvest for food must not (11-G4, high, core-fixes-6). The withdrawal's end, 29.12, rests on
+inside the bath's withdrawal is **refused for food** and recorded as **destroyed** (11-G4, fixed in core-fixes-6): the
+facility it names stands in for the place the fish are destroyed. The withdrawal's end, 29.12, rests on
 the salmon's assumed water temperature of 30 °C left from chapter 10's 4-G7 walk (at 4 °C it would be 30.12). **The plans
 ahead are walked**, their numbers re-checked at core-fixes-5's landing: the feeding projection they read (the
 production plans, the growth plan, the batch plan and the feed plan, 11.3b) gives way to the temperature profile once a
@@ -66,11 +66,16 @@ logistics (config/navigation.py:215-218).
   turns the book's remainder into an unaccounted loss of the same operation (farm/stock/services.py:1153-1180).
 - Cleaner fish are not harvested: their cull says so (farm/stock/services.py:1164-1166).
 - **Where they went**: the facility is required (active, taking the species); the transport supplier and the wellboat
-  are optional (farm/models/harvest.py:141-148; farm/forms/stock.py:730-736).
+  are optional; and whether the fish go to food: For food (the default), Destroyed or Ensilage, not for food
+  (HarvestRecord.purpose, farm 0065; farm/forms/stock.py HarvestForm).
 - **The handling check** (chapter 7's shared check, kind harvest): the medicine withdrawal of every batch in the unit
   ("Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from about 29.12.2026."), and the fast of the
   harvest rule from the fish's last feeding; one box for every warning, carrying their fingerprint; going on is stored
-  and the log entry is critical. Never a block (farm/handling/check.py:1-48, 101-110, 592-610).
+  and the log entry is critical. Never a block, but one: **a harvest for food inside a medicine withdrawal is refused**,
+  whatever is ticked ("These fish cannot be harvested for food: Not suitable for harvest — medicine withdrawal of
+  B-2026-001: harvest from about 29.12.2026. Choose "Destroyed" or "Ensilage" as where the fish go, or harvest them for
+  food once the withdrawal has ended."); a harvest not for food is asked and goes ahead past the box (11-G4;
+  farm/stock/services.py `refuse_food`; farm/handling/check.py:1-48).
 - **The earliest suitable day**: the later of the withdrawal's end and the first day the purge can be complete, and
   which of the two decides (farm/handling/check.py:40-44, 421-437).
 - **The withdrawal guard** leaves the harvest it records to its own handling check (farm/health/withdrawal.py:1492).
@@ -126,9 +131,10 @@ recorded.
   **29.12**, decided by the withdrawal (the purge of the salmon's 48 hours from this morning's meal, counted to the start
   of a harvest's day, is complete for a harvest on 18.12).
 - **The harvest**, recorded from the plan today (the dialog's day, 15.12, the count 100 and the facility filled in from
-  the plan), weighed at 5.8 kg: asked first in one box, the withdrawal ("Not suitable for harvest — medicine
-  withdrawal of B-2026-001: harvest from about 29.12.2026.") and the fast ("Fed on the day of the handling itself …");
-  ticked, it goes, its log entry critical. The plan is done (**100** fish, **5.8 kg**); TT-01 holds **380**.
+  the plan; where the fish go: For food), weighed at 5.8 kg: **refused for food** inside the bath's withdrawal ("These
+  fish cannot be harvested for food: Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from about
+  29.12.2026. …", 11-G4). Recorded as **Destroyed, not for food**: asked first in one box, the withdrawal and the fast
+  ("Fed on the day of the handling itself …"); ticked, it goes, its log entry critical. The plan is done (**100** fish, **5.8 kg**); TT-01 holds **380**.
 - **Harvested**: the 100 fish left the book at 55 g, **5.5 kg**; weighed **5.8**, **0.3 kg** more, 0.3 ÷ 5.5 =
   **5.45 %** of the book.
 - **Rights**: the operator's role reaches neither Harvested nor the harvest plan (403).
@@ -193,7 +199,8 @@ before any meal of the day, so today's "what is left of its ration" is the whole
 
 ## 11.4 What it logs
 
-- **A harvest**: the stock operation's entry, with its lines, the facility, the transport and the vessel; critical when
+- **A harvest**: the stock operation's entry, with its lines, the facility, the transport, the vessel and where the fish
+  go; critical when
   handling warnings were acknowledged, which it lists (farm/stock/services.py:911-921).
 - **A plan**: created and changed on its tab, as every record (farm/resources/harvest_plan.py:43-60).
 - **A target** (production plan): created and changed on its tab, as every record. The plans ahead and the feed plan
@@ -206,7 +213,7 @@ before any meal of the day, so today's "what is left of its ration" is the whole
 | 11-G1 | low-medium | **An overdue plan stays as it is until someone acts**: nothing says, beyond its row's status, that a transport planned five days ago never happened, and its fast is over once its day passed (the walk: on 15.12 TT-02 has a ration again). The walk found TT-02's plan of 10.12 overdue on 15.12 by reading the list. | farm/models/harvest.py:325-330 |
 | 11-G2 | **low-medium** (review 11-12a, M3; decided: the dialog starts on today, core-fixes-6) | **Recorded from an overdue plan, the dialog starts on the planned day, and a late harvest kept on it passes the fast check on feedings it cannot see.** The check runs on the form's day and counts from the latest feeding on or before it: a harvest planned for Monday that slips, its fish fed on Tuesday and Wednesday (the plan's fast is over, 11-G1), recorded on Thursday with the day the dialog offers, is booked as harvested fasted on Monday, and the book, the biomass and the reports all see Monday. The walk typed today over the 10.12 the transfer's dialog offered. | farm/forms/stock.py:625-628; farm/handling/check.py:241-257; farm/feeding/read.py:926-928 |
 | 11-G3 | low (the story stands in) | **Nothing asks about a harvest far under a harvest weight**: with no target set, 55 g salmon are harvested with no word; with one set, the production plan's target is not read by the harvest dialog. | farm/forms/stock.py:702-768; farm/models/harvest.py:194-197 |
-| 11-G4 | **high** (decided by the coordinator, 2026-12-12: core-fixes-6; review 11-12a, Q1) | **A harvest for human consumption goes ahead inside a medicine withdrawal on one tick.** The handling check warns ("Not suitable for harvest …") and the person goes on past it, stored and logged critical; nothing marks the fish not for food. Decided: a harvest for food inside a withdrawal is refused; only a destination that is not food (destruction or ensilage) may go ahead, its acknowledgement logged critical. The walk does exactly this today (100 fish of TT-01 to Test Slaughter AS), standing in for a destruction until the fix lands. | farm/handling/check.py:1-48, 592-610; farm/forms/stock.py:702-759 |
+| 11-G4 | **high**, **fixed in core-fixes-6** (decided by the coordinator, 2026-12-12; review 11-12a, Q1) | **A harvest for human consumption went ahead inside a medicine withdrawal on one tick.** Now the harvest says where the fish go (HarvestRecord.purpose, farm 0065: For food, Destroyed or Ensilage, not for food), a harvest for food inside a withdrawal (a known end or an unknown one) is refused whatever is ticked, naming the held batches and their ends, never the treatment, medicine or confidential work, and only a harvest not for food goes ahead, asked, ticked and logged critical. The walk is refused for food and records the 100 fish of TT-01 as destroyed (11.4). A live delivery keeps the owner's decision 12 (warned, ticked); a later write that puts a recorded harvest inside a withdrawal stays a warning. | farm/stock/services.py `refuse_food`; farm/forms/stock.py HarvestForm; farm/tests/test_food_harvest_refused.py |
 | 11-G5 | **low-medium** (found by the plans walk, 11.3b; review 11-12a addendum, F2; decided: core-fixes-6, with 11-G4) | **Plan harvest offers the day the target is reached even inside a medicine withdrawal**: TT-01's row offers 23.12 while the bath holds the fish to 28.12 (harvest from 29.12); the row computes and shows the earliest suitable day but does not use it, nor does the expected-harvest fallback, and the plan form checks no withdrawal. TT-03's fish are at their target already, so its row offers today, 16.12: inside the florfenicol hold (harvest from 21.12) and with no fast (read, not asserted). A plan saved on the offered day starts a fast for a harvest that 11-G4 will refuse as food, and puts held fish into the planned-slaughter notice (12a); the row's withdrawal chip keeps it from being silent. Decided: offer the later of the target day and the earliest suitable day; with an unknown end offer no day and say why; say when the withdrawal is not checked; the plan form says when its day is inside a withdrawal. | farm/resources/harvest_plan.py:215-219, 246-247, 253-259; farm/harvest/lists.py:179-187; farm/models/harvest.py:337-361; farm/feeding/growth.py:274-277 |
 | 11-G6 | low; **low-medium for a planned transport** (found by the plans walk, 11.3b; review 11-12a addendum, F3; decided: core-fixes-6) | **The plan ahead keeps the fish a planned departure takes away**: only the expected mortality lowers the count, and a plan is read only as its fasting days. A planned harvest overstates the need: after 22.12 TT-01 is counted for 380 fish though 50 are planned to leave, 50/380 of its 3.8219 kg after that day, 0.5029 kg of the 5.0706 (the safe direction: feed ordered early). A planned transport never reaches its destination in the plan: the fish stay in their source unit, possibly on another feed's line, and a destination on another site (smolt to sea) has no need counted until the transfer is recorded: a late order (read, not run). Decided: the plan ahead and the feed plan stop counting fish planned to leave, and count them where they go. | farm/feeding/growth.py:214-251; farm/harvest/forecast.py:215-249; inventory/feed_plan.py:1-38; farm/forms/harvest.py:208-213 |
 | 11-G7 | low (found by the plans walk, 11.3b; review 11-12a addendum, F4: not fixed by core-fixes-5; decided: core-fixes-6) | **Within a day the stock's lines come before the day's meals in the estimate**: the projection credits a day's feedings at the end of the day, to the fish there then, after every stock line of the day; a stock operation has a date and no time, so it cannot know a harvest came after a meal. Fish that leave after a meal leave at the estimate before it, and the meal's growth goes to the fish that stay. TT-01's 100 harvested fish ate the 08:00 meal of 15.12 and left later that day; the 380 left are put at 55.6071 g, not 55.5581 g (core-fixes-5's numbers: 55.6320 against 55.5799 g before). Where the ration caps growth (a measured or a profile temperature) the fish left gain at most their own day's ration, and the board then shows the rest "over the ration" and leaves nothing for their day; at a stand-in temperature nothing caps it: 1000 fish at 100 g fed 1.5 kg and then 900 harvested leave the 100 at 114.25 g against 101.425 g, **12.6 % high**, read by the next days' rations until a weighing (the review's transcription, not run here). core-fixes-5 does not change it, so the split and its threshold count the fish at the start of the day and the estimate those at its end. No date-only rule is right both ways. Decided for core-fixes-6: give stock operations a time and credit in time order ("the truth is the time it happened"), or one stated default order; either way one rule for whom a day's feed went to. | farm/feeding/fold.py:217-236; farm/feeding/projection.py:14-24, 626-628 |

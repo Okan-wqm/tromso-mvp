@@ -41,7 +41,11 @@ Every operation goes through `_commit` (farm/stock/services.py:1-49, 244), in on
 
 The right is asked by each writer itself (farm/stock/services.py:984-986; e.g. farm/stock/services.py:958). Every stock write and void also refuses a person who may not read the fish data of a unit it touches (a tank
 in confidential work: "A unit of this record is in confidential work whose fish data is not shared with you: …";
-sealing-hotfix; chapter 12c) (farm/stock/services.py:220-234, 259, 297, 1253).
+sealing-hotfix; chapter 12c) (farm/stock/services.py `refuse_withheld`). The guard asks the write's own day first
+(core-fixes-6 A1: `dated=`, core.sealing.hidden_places): a write dated inside a past cell the person may not read is
+refused there, before its book is read, so neither its refusals ("Only N fish", "N fish stay", "No fish of …") nor its
+questions tell anything of that day; a message about another record inside a cell is said without its unit, day or
+figures.
 
 ### Dates
 - **Today is the site's own day**, never the server's or the browser's (farm/stock/dates.py:1-7, 20-22).

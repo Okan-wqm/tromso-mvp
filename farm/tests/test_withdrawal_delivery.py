@@ -203,14 +203,20 @@ class DeliveryWordingTests(LeavingTestCase):
 
 
 class HarvestTests(LeavingTestCase):
-    def test_a_harvest_of_held_fish_is_not_blocked_and_the_log_says_it_was_acknowledged(self):
+    def test_a_harvest_of_held_fish_not_for_food_is_not_blocked_and_the_log_says_it_was_acknowledged(self):
+        # for food it is refused (11-G4, test_food_harvest_refused); not for food it is asked, then goes
         with self.assertRaises(ValidationError) as refused:
             self.harvest(0, count=100)
-        self.assertEqual(refused.exception.message_dict, {'handling_ack': [ASKED['withdrawal_ack'][0]]})
+        self.assertEqual(set(refused.exception.message_dict), {'purpose'})
         seen = check.assess(HandlingKind.HARVEST, self.t1, self.today, self.a)
+        with self.assertRaises(ValidationError) as refused:
+            stock_services.record_harvest(self.user, unit=self.t1, batch=self.a, day=self.today, count=100,
+                                          measured_weight_kg=Decimal(13), facility=self.facility,
+                                          purpose='destruction')
+        self.assertEqual(refused.exception.message_dict, {'handling_ack': [ASKED['withdrawal_ack'][0]]})
         operation = stock_services.record_harvest(self.user, unit=self.t1, batch=self.a, day=self.today, count=100,
                                                   measured_weight_kg=Decimal(13), facility=self.facility,
-                                                  handling_ack=seen.fingerprint)
+                                                  handling_ack=seen.fingerprint, purpose='destruction')
         row = HandlingAcknowledgement.objects.get(operation=operation, warning='withdrawal')
         self.assertEqual((row.batch, row.withdrawal_until), (self.a, self.until))
         said = self.logged(operation)

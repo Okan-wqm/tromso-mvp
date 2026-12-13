@@ -92,6 +92,7 @@ class LotsTestCase(HarvestInsideTestCase):
                     pk=treatment.pk)])[treatment.pk]]
 
     def harvest_of(self, unit, batch, days_ago=0, count=100, **fields):
+        fields.setdefault('purpose', 'destruction')           # held fish go only not for food (11-G4)
         seen = check.assess('harvest', unit, self.day(days_ago), batch).fingerprint
         return stock_services.record_harvest(self.user, unit=unit, batch=batch, day=self.day(days_ago), count=count,
                                              measured_weight_kg=Decimal(count) / 8, facility=self.facility,

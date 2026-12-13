@@ -234,10 +234,11 @@ class AcknowledgementTests(HarvestTestCase):
         until = self.day(-14)
         block = WithdrawalBlock(self.batch, until, True, 'Slice, last day 20 Oct.', None)
         with provider(block):
-            self.assertEqual(self.refused(self.harvest), {'handling_ack': [
+            # not for food: a harvest for food inside a withdrawal is refused (11-G4, test_food_harvest_refused)
+            self.assertEqual(self.refused(self.harvest, purpose='destruction'), {'handling_ack': [
                 'Tick the box to go on despite these warnings.']})
             seen = self.assess().fingerprint
-            operation = self.harvest(handling_ack=seen)
+            operation = self.harvest(handling_ack=seen, purpose='destruction')
         rows = list(HandlingAcknowledgement.objects.filter(operation=operation).order_by('warning'))
         self.assertEqual([(row.warning, row.withdrawal_until, row.withdrawal_approximate, row.withdrawal_reason,
                            row.fasted_hours, row.required_hours, row.rule) for row in rows], [
@@ -948,7 +949,7 @@ class EarliestTests(PurgingBase):
             self.assertContains(drawer, 'Earliest suitable harvest date:')
             self.assertIsNotNone(form.context['form'].handling.earliest)
             fingerprint = self.assess().fingerprint
-            operation = self.harvest(handling_ack=fingerprint)
+            operation = self.harvest(handling_ack=fingerprint, purpose='destruction')     # not for food (11-G4)
         self.assertEqual(AuditLog.objects.get(entity_type='stock operation', entity_id=str(operation.pk),
                                               action='create').severity, 'critical')
 

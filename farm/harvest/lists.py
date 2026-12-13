@@ -139,10 +139,11 @@ def _forecast(row):
                   alert=L.chip('warning', note) if note else None)
 
 
-def forecast_said(forecast):
+def forecast_said(forecast, outside=''):
     """What a row says under its estimate now, once for both looks (the classic template draws the same lines): the day
     the target is reached and at what temperature (a temperature profile's, or the measured one held), then the feed to it and the economic
-    FCR of those days; why it is not reached (`warn`); or that the fish are there already (`reached_already`)."""
+    FCR of those days; why it is not reached (`warn`); or that the fish are there already (`reached_already`).
+    `outside`: its days fed outside the table as said to the reader (forecast.outside_words, the page's one question)."""
     from ..templatetags.feeding import fcr, feed_kg
     said = {'lines': [], 'reached_already': False, 'warn': False}
     if forecast.reached and (not forecast.planned or forecast.at_target_already):
@@ -170,8 +171,8 @@ def forecast_said(forecast):
     if forecast.stand_in_note:                              # a plan read at a stand-in temperature (REVIEW-5 P5-2)
         said['lines'].append(str(forecast.stand_in_note))
         said['warn'] = True
-    if forecast.outside_said:                               # its estimate counted feed outside the table (8-G1)
-        said['lines'].append(forecast.outside_said)
+    if outside:                                             # its estimate counted feed outside the table (8-G1)
+        said['lines'].append(outside)
         said['warn'] = True
     return said
 

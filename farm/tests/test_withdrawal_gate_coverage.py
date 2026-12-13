@@ -260,7 +260,8 @@ class RegistryCoverageTests(LoopTestCase):
                  amount_kg=Decimal('2'))
         seen = check.assess('harvest', self.t1, self.day(1), self.batch).fingerprint      # under a withdrawal
         stock_services.record_harvest(self.user, unit=self.t1, batch=self.batch, day=self.day(1), count=10,
-                                      measured_weight_kg=Decimal('12'), facility=self.facility, handling_ack=seen)
+                                      measured_weight_kg=Decimal('12'), facility=self.facility, handling_ack=seen,
+                                      purpose='destruction')                 # not for food (11-G4)
         # A live delivery is read as a harvest is (the owner's decision 13): its line and its record are read too.
         seen = check.assess('transport', self.t1, self.day(1), self.batch, operation='delivery').fingerprint
         stock_services.record_delivery(self.user, unit=self.t1, batch=self.batch, day=self.day(1), count=10,

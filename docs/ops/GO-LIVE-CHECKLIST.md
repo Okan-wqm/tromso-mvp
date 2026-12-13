@@ -40,6 +40,10 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 ## Running
 
 - [ ] `dc ps`: every service healthy; `release` exited 0 with "release: done".
+- [ ] The farm knows the harvest rule of this release (11-G4): a harvest for food inside a medicine withdrawal is refused;
+      only a harvest whose fish are destroyed or sent to ensilage goes ahead, logged as critical. The facility a
+      destruction or an ensilage goes to is entered under Slaughter facilities. A live delivery of held fish is still
+      warned and ticked (the owner's decision 12): confirm that with the owner and the vet.
 - [ ] `sh scripts/check-roles.sh`: "every role holds".
 - [ ] The records add up on this release, after any data was brought in: `dc exec jobs python manage.py check_stock`
       and `dc exec jobs python manage.py check_inventory` ("The store adds up."). The release never rewrites history:
@@ -58,6 +62,10 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 ## People
 
 - [ ] The platform admin made for a named person (at most two) ([first-admin.md](first-admin.md)).
+- [ ] Before the first real account: no username is an e-mail address (REVIEW-12b M1, 12b-G1). `dc exec jobs python
+      manage.py check --database default` names no core.W007; each account it counts is renamed in Company ›
+      Administration › Users first (every record a person saves keeps their username in the activity log for good:
+      [docs/erasure.md](../erasure.md)). The Users form and `createsuperuser` refuse "@" from this release on.
 - [ ] An invitation and a password reset tested end to end; both mails arrived, not in spam (SPF/DKIM).
 - [ ] Roles made; every user invited with their own account; no shared account.
 - [ ] Access: the Cloudflare Access policy (staff, guests) or the VPN peers set, each person tested.

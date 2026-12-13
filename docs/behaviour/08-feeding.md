@@ -115,7 +115,7 @@ can never raise the biomass it is rationed or questioned on (FP-01) (farm/feedin
   the cap is the ration of the table's nearest column (8-G1, the owner's decision of 2026-12-06, built in core-fixes-4:
   `Table.nearest_sfr`), and every page that shows the feeding and its growth says "Fed outside the table" (the meal
   board, the drawer, Records and its days, the growth plan, the batch plan, Production plans, the monitoring card, and
-  the feed plan's page of a feed at a site, under each batch that eats it).
+  the feed plan and its page of a feed at a site, in a notice naming each batch planned from such an estimate).
 - **The calculated ration of a day:**
   - each recorded meal counts R ÷ M at the estimate before it (a record's meals, or 1 when it says none, counted up to
     M);

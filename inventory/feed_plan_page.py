@@ -214,6 +214,15 @@ def notices(request, plan, site_id=None):
             '%(count)d batches in units are planned at a temperature not measured now:', len(standing))
             % {'count': len(standing)},
             items=[f'{stay.unit.code} · {stay.batch.code}: {temperature_note(stay)}' for stay in standing]))
+    # an estimate that counted feed given outside the feeding table at its nearest column is said wherever it is read
+    # (8-G1; REVIEW-1 of core-fixes-4, L3), as Production plans say it: of the person's own reading, as above
+    outside = [stay for stay in stays if outside_note(stay)]
+    if outside:
+        said.append(L.notice('outside-table', 'warning', ngettext(
+            '%(count)d batch in a unit is planned from an estimate that counted feed given outside the feeding table:',
+            '%(count)d batches in units are planned from an estimate that counted feed given outside the feeding '
+            'table:', len(outside)) % {'count': len(outside)},
+            items=[f'{stay.unit.code} · {stay.batch.code}: {outside_note(stay)}' for stay in outside]))
     margin = [stay for stay in stays if stay.margin_why]
     if margin:
         said.append(L.notice('margin', 'info', ngettext(
@@ -301,8 +310,7 @@ def eaters_section(request, line):
         stay = eater.stay
         cells = {
             'unit': L.cell(f'{stay.unit.code} · {stay.batch.code}', href=growth_url(stay) if figures else None,
-                           strong=True, sub=[stay.why or stay.margin_why, *temperature_sources(stay),
-                                             outside_note(stay)]),
+                           strong=True, sub=[stay.why or stay.margin_why, *temperature_sources(stay)]),
             'until': L.cell(_day(stay.end)), 'eats': L.cell(f'{_day(eater.first)} – {_day(eater.last)}'),
             'kg': L.cell(quantity(eater.kg), strong=True)}
         note = temperature_note(stay)

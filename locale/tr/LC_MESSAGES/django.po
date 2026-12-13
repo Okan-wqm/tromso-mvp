@@ -248,6 +248,20 @@ msgstr[0] "Bir birimdeki %(count)d parti şu an ölçülmemiş bir sıcaklıkla 
 msgstr[1] "Birimlerdeki %(count)d parti şu an ölçülmemiş bir sıcaklıkla planlandı:"
 
 #, python-format
+msgid ""
+"%(count)d batch in a unit is planned from an estimate that counted feed given outside the feeding"
+" table:"
+msgid_plural ""
+"%(count)d batches in units are planned from an estimate that counted feed given outside the "
+"feeding table:"
+msgstr[0] ""
+"Bir birimdeki %(count)d parti, yemleme tablosunun dışında verilen yemi sayan bir tahminden "
+"planlandı:"
+msgstr[1] ""
+"Birimlerdeki %(count)d parti, yemleme tablosunun dışında verilen yemi sayan bir tahminden "
+"planlandı:"
+
+#, python-format
 msgid "%(count)d batch of fish was bought from it: keep “%(category)s” ticked."
 msgid_plural "%(count)d batches of fish were bought from it: keep “%(category)s” ticked."
 msgstr[0] "Ondan %(count)d balık partisi satın alındı: “%(category)s” işaretli kalsın."

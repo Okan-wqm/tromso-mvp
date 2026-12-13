@@ -1958,8 +1958,8 @@ pages' estimate (feed above a stand-in's ration, or the nearest column at a stan
 its own words beside density ("Density at the ration-capped estimate: feed above the ration at a stand-in temperature
 not counted on N feeding days", `ShareDay.capped_days`, `capped_said`): "Fed outside the table" counts a measured or a
 profile's temperature only, so it is no explanation of this estimate. "Fed outside the table" is said wherever the
-estimate is read: the pages above, the feed plan's page of a feed at a site (each batch that eats it), the weighing
-dialog's estimate and the weighing's correction, the 10 %, size and capacity questions, and the monthly biomass report's
+estimate is read: the pages above, the feed plan and its page of a feed at a site (a notice naming each batch planned
+from such an estimate), the weighing dialog's estimate and the weighing's correction, the 10 %, size and capacity questions, and the monthly biomass report's
 warnings and filed basis. **Which end of the table is an upper
 bound** (REVIEW-1 of core-fixes-4, L5): below the first column the nearest column's ration is more than cold fish eat,
 so the credit there is an upper bound; above the last column it is one only when the table reaches the species'

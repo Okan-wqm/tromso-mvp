@@ -84,6 +84,14 @@ def temperature_note(stay):
     return str(planned.stand_in_note or planned.stale) if planned is not None else ''
 
 
+def outside_note(stay):
+    """The plan's estimate counted feed given in water outside the feeding table, at the table's nearest column, in words
+    ('' when it did not): said wherever that estimate is read (8-G1; REVIEW-1 of core-fixes-4, L3), as Production plans
+    and the batch plan say it (Forecast.outside_said)."""
+    planned = stay.planned
+    return planned.outside_said if planned is not None else ''
+
+
 def temperature_sources(stay):
     """What the plan's temperatures were read from, as the batch plan says them: its profiles, a measured one held."""
     planned = stay.planned
@@ -293,7 +301,8 @@ def eaters_section(request, line):
         stay = eater.stay
         cells = {
             'unit': L.cell(f'{stay.unit.code} · {stay.batch.code}', href=growth_url(stay) if figures else None,
-                           strong=True, sub=[stay.why or stay.margin_why, *temperature_sources(stay)]),
+                           strong=True, sub=[stay.why or stay.margin_why, *temperature_sources(stay),
+                                             outside_note(stay)]),
             'until': L.cell(_day(stay.end)), 'eats': L.cell(f'{_day(eater.first)} – {_day(eater.last)}'),
             'kg': L.cell(quantity(eater.kg), strong=True)}
         note = temperature_note(stay)

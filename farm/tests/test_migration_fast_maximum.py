@@ -9,14 +9,14 @@ from datetime import date
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+
+from core.testing import MigrationTestCase
 
 BEFORE = [('farm', '0063_feeding_entered_again')]
 AFTER = [('farm', '0064_plan_time_fast_maximum')]
 
 
-class FastMaximumMigrationTests(TransactionTestCase):
-    serialized_rollback = True
+class FastMaximumMigrationTests(MigrationTestCase):
 
     def migrate(self, targets):
         executor = MigrationExecutor(connection)

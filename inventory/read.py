@@ -5,7 +5,8 @@ pages show, all computed on read from the live lines and the feeding records; no
 - days of cover = feed on hand at a site ÷ the kilos fed a day there over the last WEEK days;
 - low stock: on hand of an item in a location below its reorder level (owner decision Q-S4);
 - over capacity: on hand of the items counted in a location's capacity unit above its capacity (Q-S2);
-- expiring: lots with stock whose expiry is within EXPIRING_DAYS; expired: lots with stock past it;
+- expiring: lots with stock whose expiry is within the platform setting's days (core.platform.expiry_warning_days, 30
+  until the farm sets another); expired: lots with stock past it;
 - uncovered feeding: kilos fed beyond the book at a site, within the backdating window, where recording
   the missing delivery fixes it (Q-S1); older days stay on the item's page;
 - value: on hand × what the lot cost when it was delivered, per currency, never added across currencies.
@@ -18,6 +19,7 @@ from decimal import Decimal
 from django.db.models import Q
 
 from core import sealing
+from core.platform import expiry_warning_days
 from farm.feeding import read as feeding_read
 from farm.models import Feed, FeedingRecord, Site
 from farm.models.site import zone_of
@@ -29,7 +31,6 @@ from .models import (
 )
 
 WEEK = 7
-EXPIRING_DAYS = 30
 
 
 def _op(operation):
@@ -153,7 +154,7 @@ def undelivered():
     an item is made at a feed's first delivery or reorder level (services.item_for), so a feed never delivered had no
     fold and its feeding was compared with nothing: invisible in the store (flow fault M-03). Each is folded as an item
     without a line, by the same fold that finds a stocked item's shortfall, so all its feeding is `uncovered`."""
-    stocked = set(InventoryItem.all_objects.values_list('feed_id', flat=True))
+    stocked = set(InventoryItem.all_objects.filter(feed__isnull=False).values_list('feed_id', flat=True))
     feed_ids = set(FeedingRecord.objects.filter(unit__production_department__site__isnull=False)
                    .exclude(feed_id__in=stocked).order_by().values_list('feed_id', flat=True).distinct())
     if not feed_ids:
@@ -212,7 +213,7 @@ def buckets(folded=None, *, empty=False, day=None):
     """Every bucket with stock at the end of its site's today (or `day`), as Bucket rows; `empty` adds the
     buckets that held something once and hold nothing now."""
     folded = folds() if folded is None else folded
-    items = InventoryItem.all_objects.select_related('feed').in_bulk(list(folded))
+    items = InventoryItem.all_objects.select_related('feed', 'medicine').in_bulk(list(folded))
     locations = StorageLocation.all_objects.select_related('site').in_bulk()
     lot_ids = {bucket[1] for fold in folded.values() for bucket in fold.segments}
     lots = InventoryLot.all_objects.in_bulk(lot_ids)
@@ -300,7 +301,7 @@ def book_at(location, day, at=None, entered=None, recorded=None, old=False):
                     quantity = fold.balance(bucket, day)
                     if quantity:
                         held.append((bucket[1], quantity))
-    lots = InventoryLot.all_objects.select_related('item__feed').in_bulk([lot_id for lot_id, _q in held])
+    lots = InventoryLot.all_objects.select_related('item__feed', 'item__medicine').in_bulk([lot_id for lot_id, _q in held])
     rows = [(lots[lot_id], quantity) for lot_id, quantity in held]
     rows.sort(key=lambda row: (str(row[0].item), row[0].expiry_date or row[0].created_at.date(), row[0].number))
     return rows
@@ -352,6 +353,7 @@ class Overview:
     low: list = field(default_factory=list)            # (location, item, on hand, level)
     over: list = field(default_factory=list)           # (location, on hand, capacity)
     expiring: list = field(default_factory=list)       # Bucket rows
+    expiring_days: int = 0                             # the setting the expiring list was read with
     expired: list = field(default_factory=list)        # Bucket rows
     values: dict = field(default_factory=dict)         # site -> {currency: value}
 
@@ -361,8 +363,8 @@ def overview():
     folded = folds()
     rows = buckets(folded)
     site_rows = sites()
-    items = InventoryItem.all_objects.select_related('feed').in_bulk(list(folded))
-    found = Overview()
+    items = InventoryItem.all_objects.select_related('feed', 'medicine').in_bulk(list(folded))
+    found = Overview(expiring_days=expiry_warning_days())
     per = {}
 
     def entry(site, item):
@@ -374,7 +376,7 @@ def overview():
         expiry = row.lot.expiry_date
         if expiry is not None and expiry < today:
             found.expired.append(row)
-        elif expiry is not None and expiry <= today + timedelta(days=EXPIRING_DAYS):
+        elif expiry is not None and expiry <= today + timedelta(days=found.expiring_days):
             found.expiring.append(row)
         if row.value is not None:
             money = found.values.setdefault(row.site, defaultdict(lambda: ZERO))
@@ -515,7 +517,8 @@ def count_variances(operation):
         for variance in fold.variances:
             if variance.op.id == operation.pk and (variance.book or variance.counted):
                 found.append(variance)
-    lots = InventoryLot.all_objects.select_related('item__feed').in_bulk([variance.bucket[1] for variance in found])
+    lots = InventoryLot.all_objects.select_related('item__feed', 'item__medicine').in_bulk(
+        [variance.bucket[1] for variance in found])
     rows = [(lots[variance.bucket[1]], variance.book, variance.counted, variance.difference) for variance in found]
     rows.sort(key=lambda row: (str(row[0].item), row[0].number))
     return rows

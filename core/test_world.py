@@ -358,9 +358,9 @@ def forms_world(admin, client):
                                     'note': ''}])
     # a list is saved as a whole: the store's levels already set (storage_world's) are sent again with this one
     store = StorageLocation.objects.get(code='TS-01')
-    rows(store, 'reorder', [*({'feed': str(level.item.feed_id), 'level': str(level.level)} for level in
+    rows(store, 'reorder', [*({'product': f'feed:{level.item.feed_id}', 'level': str(level.level)} for level in
                              ReorderLevel.objects.filter(location=store).select_related('item')),
-                           {'feed': str(feed.pk), 'level': '600'}])
+                           {'product': f'feed:{feed.pk}', 'level': '600'}])
     board = MonitorBoard.objects.create(name='Test Board')
     rows(board, 'units', [{'unit': str(tank.pk), 'template': ''}])
     task = Task(title='Test task', due_date=MOMENT.date())

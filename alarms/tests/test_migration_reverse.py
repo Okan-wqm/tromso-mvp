@@ -5,7 +5,7 @@ from datetime import datetime, timezone as utc
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from core.testing import MigrationTestCase
 
 from farm.models import Site
 from sensors.models import AlarmRule
@@ -20,7 +20,7 @@ def rows(sql, params=None):
         return cursor.fetchall() if cursor.description else None
 
 
-class MigrationTests(TransactionTestCase):
+class MigrationTests(MigrationTestCase):
     serialized_rollback = True
 
     def migrate(self, targets):

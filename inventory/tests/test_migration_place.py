@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from core.testing import MigrationTestCase
 
 from farm.models import ProductionDepartment, Site, Tank
 from farm.tests.helpers import make_species, may_record, stock_fish
@@ -31,7 +31,7 @@ def rows(sql, params=None):
         return cursor.fetchall() if cursor.description else None
 
 
-class PlaceMigrationTests(StoreFixtures, TransactionTestCase):
+class PlaceMigrationTests(StoreFixtures, MigrationTestCase):
     serialized_rollback = True
 
     def migrate(self, targets):

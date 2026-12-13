@@ -79,7 +79,7 @@
 {% endif %}
 {% if s.expiring %}
 <section class="ui-plate" data-span="12" aria-labelledby="expiring-title">
-  <div class="ui-plate-head"><h2 class="ui-plate-title" id="expiring-title">{% trans "Expiring within 30 days" %}</h2></div>
+  <div class="ui-plate-head"><h2 class="ui-plate-title" id="expiring-title">{% blocktrans trimmed count days=summary.expiring_days %}Expiring within {{ days }} day{% plural %}Expiring within {{ days }} days{% endblocktrans %}</h2></div>
   <ul class="ui-list" role="list">{% for row in s.expiring %}<li class="ui-list-item" data-status="warning"><span class="ui-list-main"><span><a href="{% url 'inventory:lot' row.lot.pk %}">{{ row.item }} · {{ row.lot }}</a> {% blocktrans trimmed with location=row.location.code date=row.lot.expiry_date|date:"DATE_FORMAT" held=row.quantity|quantity:row.item.get_unit_display %}in {{ location }}: {{ held }}, expires on {{ date }}.{% endblocktrans %}</span></span></li>{% endfor %}</ul>
 </section>
 {% endif %}

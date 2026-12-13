@@ -471,7 +471,7 @@ Who did what to which record, with old and new values.
 - **how it works**: A record's own rows are also shown on the History tab of its edit page.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › audit_log (never shown: changes)
 - **constraints**: chk_audit_log_severity (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 150 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 152 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -629,8 +629,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **how it works**: The platform owner's rules, read by core.platform only.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Administration › platform_settings
 - **forms**: `PlatformSettingsForm`
-- **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_ration_temperature (check); chk_platform_settings_ration_temperature_age (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_feed_plan_margin_days (check); chk_platform_settings_feed_plan_default_days (check); chk_platform_settings_feed_plan_warning_days (check); chk_platform_settings_feed_plan_order_margin_days (check); chk_platform_settings_kept (check)
-- **tests that mention it**: `core/testing.py`, `core/tests_e2e_story.py`, `core/tests_kept_rows.py` and 28 more
+- **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_ration_temperature (check); chk_platform_settings_ration_temperature_age (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_feed_plan_margin_days (check); chk_platform_settings_feed_plan_default_days (check); chk_platform_settings_feed_plan_warning_days (check); chk_platform_settings_feed_plan_order_margin_days (check); chk_platform_settings_expiry_warning_days (check); chk_platform_settings_kept (check)
+- **tests that mention it**: `core/testing.py`, `core/tests_e2e_story.py`, `core/tests_kept_rows.py` and 29 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -660,6 +660,7 @@ The rules the platform owner (the customer the platform is given to) sets for th
 | feed_plan_default_days | smallint |  |  | PlatformSettingsForm › Feed plan |
 | feed_plan_warning_days | smallint |  |  | PlatformSettingsForm › Feed plan |
 | feed_plan_order_margin_days | smallint |  |  | PlatformSettingsForm › Feed plan |
+| expiry_warning_days | smallint |  |  | PlatformSettingsForm › Store |
 
 <a id="coreprofile"></a>
 ### core.Profile (`profiles`)
@@ -1356,7 +1357,7 @@ A feed the farm uses: its maker, what it is made for, its pellet and its analysi
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › feeds
 - **forms**: `FeedForm`
 - **constraints**: uq_feeds_code_live (unique: code); uq_feeds_name_live (unique: name); chk_feeds_code (check); chk_feeds_feed_type (check); chk_feeds_feed_form (check); chk_feeds_buoyancy (check); chk_feeds_status (check); chk_feeds_pellet_size (check); chk_feeds_protein_pct (check); chk_feeds_fat_pct (check); chk_feeds_nfe_pct (check); chk_feeds_fibre_pct (check); chk_feeds_ash_pct (check); chk_feeds_moisture_pct (check); chk_feeds_phosphorus_pct (check); chk_feeds_gross_energy_mj_kg (check); chk_feeds_digestible_energy_mj_kg (check); chk_feeds_fractions (check); chk_feeds_phosphorus_in_ash (check); chk_feeds_digestible_energy (check); chk_feeds_price (check); chk_feeds_price_currency (check); chk_feeds_lead_time (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_erasure.py` and 69 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_erasure.py` and 70 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1650,7 +1651,7 @@ A medicine or vaccine the farm uses.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › medicines
 - **forms**: `MedicineForm`
 - **constraints**: uq_medicines_name_live (unique: name); chk_medicines_kind (check); chk_medicines_administration (check); chk_medicines_status (check); chk_medicines_lice_report_code (check); chk_medicines_strength (check); chk_medicines_strength_positive (check); chk_medicines_strength_unit (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_workspaces.py` and 21 more
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_workspaces.py` and 24 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1935,7 +1936,7 @@ A physical facility (locality).
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › sites
 - **forms**: `SiteForm`
 - **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
-- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 119 more
+- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 121 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2198,7 +2199,7 @@ A company the farm buys from: what it supplies (goods, live fish, services), how
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › suppliers
 - **forms**: `SupplierForm`
 - **constraints**: uq_suppliers_code_live (unique: code); uq_suppliers_name_live (unique: name); uq_suppliers_organisation_number_live (unique: organisation_number); chk_suppliers_code (check); chk_suppliers_organisation_number (check); chk_suppliers_supplies (check); chk_suppliers_supplies_not_empty (check); chk_suppliers_status (check); chk_suppliers_rating (check); chk_suppliers_lead_time (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/story_ch04_05.py` and 18 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/story_ch04_05.py` and 19 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3055,17 +3056,17 @@ The shift patterns of the roster: a start and an end on the wall clock of the si
 <a id="inventoryinventoryitem"></a>
 ### inventory.InventoryItem (`inventory_items`)
 
-What the store keeps, one row per product: exactly one link, to a feed now (to a medicine once the health module's Medicine is in; chemicals and consumables when their records are ported).
+What the store keeps, one row per product: exactly one link, to a feed or to a medicine (Setup › Reference data › Medicines; chemicals and consumables when their records are ported).
 
-- **create**: inventory.views.receive (`/operations/storage/receive/`); inventory:storagelocation_reorder (`/storage-locations/<uuid:pk>/reorder/`)
-- **edit**: none, by design: an item is its link to a feed and its unit: made the first time the feed is stored, never edited
+- **create**: inventory.views.receive (`/operations/storage/receive/`); inventory.views.count (`/operations/storage/count/`); inventory:storagelocation_reorder (`/storage-locations/<uuid:pk>/reorder/`)
+- **edit**: none, by design: an item is its link to a feed or a medicine and its unit: made the first time the product is stored, never edited (a medicine stocked in the wrong unit, every line voided, is retired by the next delivery in its right unit)
 - **delete**: none, by design: an item stays: its lots, lines and reorder levels point at it
 - **read**: inventory.views.storage (`/operations/storage/`); inventory.views.item_page (`/operations/storage/items/<uuid:pk>/`)
-- **how it works**: The person never picks an item, they pick a feed: a delivery or a reorder level makes the feed's item when it has none.
+- **how it works**: The person never picks an item, they pick a feed or a medicine: a delivery, a count's found row or a reorder level makes its item when it has none; a medicine's unit (kg or L) is asked then, a feed's is kg.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Storage › inventory_items
 - **forms**: `ReceiptLineForm`, `FoundLotForm`
-- **constraints**: chk_inventory_items_one_link (check); uq_inventory_items_feed_live (unique: feed); chk_inventory_items_unit (check); chk_inventory_items_feed_kg (check)
-- **tests that mention it**: `core/test_world.py`, `inventory/tests/helpers.py`, `inventory/tests/test_dialogs_next.py` and 3 more
+- **constraints**: chk_inventory_items_one_link (check); uq_inventory_items_feed_live (unique: feed); uq_inventory_items_medicine_live (unique: medicine); chk_inventory_items_unit (check); chk_inventory_items_feed_kg (check); chk_inventory_items_medicine_unit (check)
+- **tests that mention it**: `core/test_world.py`, `inventory/tests/helpers.py`, `inventory/tests/test_dialogs_next.py` and 5 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3078,8 +3079,9 @@ What the store keeps, one row per product: exactly one link, to a feed now (to a
 | is_deleted | boolean |  |  | system: author, time, version or delete mark |
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |
-| feed_id | uuid | yes | feeds (PROTECT) | ReceiptLineForm, FoundLotForm |
-| unit | varchar(10) |  |  | computed: kilograms: the store keeps feed by the kilo |
+| feed_id | uuid | yes | feeds (PROTECT) | ReceiptLineForm.product, FoundLotForm.product |
+| medicine_id | uuid | yes | medicines (PROTECT) | ReceiptLineForm.product, FoundLotForm.product |
+| unit | varchar(10) |  |  | ReceiptLineForm, FoundLotForm |
 | category | varchar(20) |  |  | system: not editable: set by the code |
 
 <a id="inventoryinventoryline"></a>
@@ -3094,7 +3096,7 @@ A line of the store's ledger: a quantity of one lot into (+) or out of (−) one
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Storage › inventory_lines
 - **forms**: `ReceiptLineForm`, `IssueForm`, `WriteOffForm`, `ReturnForm`, `TransferForm`, `CountLineForm`, `FoundLotForm`
 - **constraints**: chk_inventory_lines_kind (check); chk_inventory_lines_sign (check); chk_inventory_lines_pair (check); chk_inventory_lines_cost (check); uq_inventory_lines_line (unique: operation, lot, location, kind, pair)
-- **tests that mention it**: `inventory/tests/test_services.py`
+- **tests that mention it**: `inventory/tests/test_medicine_stock.py`, `inventory/tests/test_services.py`
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3121,7 +3123,7 @@ A lot of an item: its number and expiry as printed on the bag or box.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Storage › inventory_lots
 - **forms**: `ReceiptLineForm`, `FoundLotForm`
 - **constraints**: uq_inventory_lots_number_live (unique: item, number); uq_inventory_lots_unnumbered_live (unique: item, expiry_date)
-- **tests that mention it**: `farm/tests/story_ch04_05.py`, `farm/tests/story_ch06_08.py`, `inventory/tests/test_dialogs_next.py` and 2 more
+- **tests that mention it**: `farm/tests/story_ch04_05.py`, `farm/tests/story_ch06_08.py`, `inventory/tests/test_dialogs_next.py` and 3 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3134,7 +3136,7 @@ A lot of an item: its number and expiry as printed on the bag or box.
 | is_deleted | boolean |  |  | system: author, time, version or delete mark |
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |
-| item_id | uuid |  | inventory_items (PROTECT) | ReceiptLineForm.feed, FoundLotForm.feed |
+| item_id | uuid |  | inventory_items (PROTECT) | ReceiptLineForm.product, FoundLotForm.product |
 | number | varchar(100) |  |  | ReceiptLineForm.lot_number, FoundLotForm.lot_number |
 | expiry_date | date | yes |  | ReceiptLineForm, FoundLotForm |
 
@@ -3150,7 +3152,7 @@ One thing a person did in the store, the unit of void and of the activity log: a
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Storage › inventory_operations
 - **forms**: `ReceiptForm`, `IssueForm`, `WriteOffForm`, `ReturnForm`, `TransferForm`, `CountForm`, `VoidForm`
 - **constraints**: chk_inventory_operations_kind (check); chk_inventory_operations_void_reason (check); chk_inventory_operations_supplier (check); chk_inventory_operations_reason (check); chk_inventory_operations_count_location (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_entry_key.py`, `core/tests_newlook_coverage.py` and 6 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_entry_key.py`, `core/tests_newlook_coverage.py` and 7 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3190,13 +3192,13 @@ Below this quantity of an item in a location the overview says "low stock" (owne
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Storage › inventory_reorder_levels
 - **forms**: `ReorderLevelForm`, `ReorderLevelForm`
 - **constraints**: uq_inventory_reorder_levels_item (unique: location, item); chk_inventory_reorder_levels_level (check)
-- **tests that mention it**: `core/test_world.py`, `inventory/tests/test_feed_plan.py`, `inventory/tests/test_pages.py`
+- **tests that mention it**: `core/test_world.py`, `inventory/tests/test_feed_plan.py`, `inventory/tests/test_medicine_stock.py` and 1 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
 | id | bigint |  |  | system: primary key |
 | location_id | uuid |  | storage_locations (CASCADE) | system: the storage location the row belongs to |
-| item_id | uuid |  | inventory_items (PROTECT) | ReorderLevelForm.feed |
+| item_id | uuid |  | inventory_items (PROTECT) | ReorderLevelForm.product |
 | level | numeric(14, 3) |  |  | ReorderLevelForm |
 | created_at | timestamp with time zone |  |  | system: author, time, version or delete mark |
 | created_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |
@@ -3213,7 +3215,7 @@ A place on a site where the farm keeps stock: a feed warehouse, a silo, a cold r
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Storage › storage_locations
 - **forms**: `StorageLocationForm`
 - **constraints**: uq_storage_locations_code_live (unique: code); uq_storage_locations_name_live (unique: site, name); chk_storage_locations_code (check); chk_storage_locations_kind (check); chk_storage_locations_status (check); chk_storage_locations_feeder (check); chk_storage_locations_capacity (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/story_ch04_05.py` and 8 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/story_ch04_05.py` and 11 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3291,7 +3293,7 @@ An article, report, book, guideline or regulation in the library: its reference 
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Knowledge › documents
 - **forms**: `DocumentForm`
 - **constraints**: uq_documents_doi_live (unique: doi); chk_documents_title (check); chk_documents_authors (check); chk_documents_year (check); chk_documents_doi (check); chk_documents_url (check); chk_documents_language (check); chk_documents_topics (check); chk_documents_text_status (check); chk_documents_file (check); chk_documents_text_error (check); chk_documents_page_count (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_escaping.py`, `core/tests_newlook_reads.py` and 6 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_escaping.py`, `core/tests_newlook_reads.py` and 7 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3336,7 +3338,7 @@ A piece of knowledge in a person's own words, with its source: "In Atlantic salm
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Knowledge › knowledge_entries
 - **forms**: `KnowledgeEntryForm`
 - **constraints**: chk_knowledge_entries_statement (check); chk_knowledge_entries_topics (check); chk_knowledge_entries_topics_not_empty (check); chk_knowledge_entries_source_kind (check); chk_knowledge_entries_document_source (check); chk_knowledge_entries_external_source (check); chk_knowledge_entries_expert_source (check); chk_knowledge_entries_quote (check); chk_knowledge_entries_url (check); chk_knowledge_entries_review (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_reads.py`, `core/tests_workspaces.py` and 5 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_reads.py`, `core/tests_workspaces.py` and 6 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3456,7 +3458,7 @@ A conversation: direct between two parties, or a channel with a name and members
 - **delete kind**: soft delete through the delete plan; not restored: nothing deletes a conversation yet; **database viewer**: Messages › conversations
 - **forms**: `DirectForm`, `ChannelForm`
 - **constraints**: conversation_kind_shape (check); channel_name_unique (unique: name)
-- **tests that mention it**: `core/test_world.py`, `core/tests_panel_next.py`, `core/tests_workspaces.py` and 4 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_panel_next.py`, `core/tests_workspaces.py` and 5 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3486,7 +3488,7 @@ A message: its author (a participant of the same conversation, a database rule),
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Messages › messages (never shown: body)
 - **forms**: `MessageForm`
 - **constraints**: message_has_text (check); message_deleted_when (check); message_in_conversation (unique: id, conversation)
-- **tests that mention it**: `core/test_world.py`, `messaging/tests/test_dialogs_next.py`, `messaging/tests/test_models.py` and 2 more
+- **tests that mention it**: `core/test_world.py`, `farm/tests/story_ch12b.py`, `messaging/tests/test_dialogs_next.py` and 3 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -4060,7 +4062,7 @@ One value a device sends: what it measures (a quantity of sensors/quantities.py)
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_channel
 - **forms**: `ChannelForm`
 - **constraints**: uq_sensors_channel_code_live (unique: device, code); chk_sensors_channel_code (check); chk_sensors_channel_name (check); chk_sensors_channel_quantity (check); chk_sensors_channel_unit_factor (check); chk_sensors_channel_unit_offset (check); chk_sensors_channel_fresh_heartbeats (check); chk_sensors_channel_source (check); chk_sensors_channel_value_path (check); chk_sensors_channel_protocol (check); chk_sensors_channel_address (check); chk_sensors_channel_reduction (check); chk_sensors_channel_deadband (check); chk_sensors_channel_heartbeat (check); chk_sensors_channel_range (check); chk_sensors_channel_state (check); chk_sensors_channel_ph_scale (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_rev.py`, `core/tests_sealing.py` and 17 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_rev.py`, `core/tests_sealing.py` and 18 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -4493,7 +4495,7 @@ A note on a task by a person who can read it: part of the task's record, never e
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Tasks › task_notes
 - **forms**: `NoteForm`
 - **constraints**: chk_task_notes_body (check); chk_task_notes_kind (check)
-- **tests that mention it**: `tasks/tests/test_models.py`, `tasks/tests/test_pages.py`, `tasks/tests/test_reopen_keeps.py` and 3 more
+- **tests that mention it**: `farm/tests/story_ch12b.py`, `tasks/tests/test_models.py`, `tasks/tests/test_pages.py` and 4 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -4516,7 +4518,7 @@ A recurring task: the rule that plans a task at one place for its people, every 
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Tasks › task_series
 - **forms**: `TaskSeriesForm`
 - **constraints**: chk_task_series_one_place (check); chk_task_series_title (check); chk_task_series_category (check); chk_task_series_priority (check); chk_task_series_frequency (check); chk_task_series_interval (check); chk_task_series_weekdays (check); chk_task_series_weekly (check); chk_task_series_monthly (check); chk_task_series_ends_after_start (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_logged_fields.py`, `core/tests_panel_next.py` and 9 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_logged_fields.py`, `core/tests_panel_next.py` and 10 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -4599,7 +4601,7 @@ A job at one place for one or more people, due on a day on the clock of the plac
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Tasks › tasks
 - **forms**: `TaskForm`
 - **constraints**: chk_tasks_one_place (check); chk_tasks_title (check); chk_tasks_category (check); chk_tasks_priority (check); chk_tasks_status (check); chk_tasks_started (check); chk_tasks_in_progress_started (check); chk_tasks_open_not_started (check); chk_tasks_done (check); chk_tasks_cancelled (check); chk_tasks_occurrence (check); uq_tasks_series_occurrence (unique: series, occurrence_date)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_formpanels.py` and 21 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_formpanels.py` and 22 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

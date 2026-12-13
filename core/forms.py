@@ -3,7 +3,7 @@ from django.conf import settings
 from django.contrib.auth import forms as auth_forms, get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from . import access, accountmail, navigation
 from .crud import TabbedForm, tab_fields
@@ -167,6 +167,7 @@ PLATFORM_TABS = [
     ('schedule', _('Shift schedule'), ['plan_batch_cells']),
     ('feed_plan', _('Feed plan'), ['feed_plan_margin_days', 'feed_plan_default_days', 'feed_plan_warning_days',
                                    'feed_plan_order_margin_days']),
+    ('store', pgettext_lazy('the stock store', 'Store'), ['expiry_warning_days']),
 ]
 
 
@@ -247,4 +248,6 @@ class PlatformSettingsForm(TabbedForm):
                                              'stock runs out, less the feed’s delivery time, less this many days, so '
                                              'the delivery arrives before the last feed is used. 0 to 365; 2 until you '
                                              'set another.'),
+            'expiry_warning_days': _('The Storage overview lists a lot, a medicine’s or a feed’s, as expiring from this '
+                                     'many days before its expiry date. 1 to 366; 30 until you set another.'),
         }

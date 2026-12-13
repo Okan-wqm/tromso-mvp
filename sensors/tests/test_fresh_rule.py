@@ -19,7 +19,7 @@ from django.contrib.auth import get_user_model
 from django.core.checks import run_checks
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase, override_settings
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -35,7 +35,7 @@ from sensors import alarms, bindings, quantities
 from sensors.models import AlarmEvent, AlarmRule, Channel, ChannelState
 
 from . import SensorsCase, make_channel
-from core.testing import delete_confirmed, one_moment
+from core.testing import delete_confirmed, one_moment, MigrationTestCase
 
 KEEPER = ('view_alarmrule', 'change_alarmrule', 'view_channel')
 MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
@@ -477,7 +477,7 @@ class PageTests(FreshRuleCase):
         self.assertFalse(AlarmRule.objects.filter(pk=rule.pk).exists())
 
 
-class MigrationTests(TransactionTestCase):
+class MigrationTests(MigrationTestCase):
     """sensors 0015 forward, back and forward again: going back removes the rules it made, so a migration further back
     that narrows the quantities a rule may name finds none (alarms/tests/test_migration_reverse.py goes back to sensors
     0007), keeps one with events or changed by a person (logged), and going forward again marks a kept one the default."""

@@ -78,7 +78,8 @@ SHOWN_OTHERWISE = {
 # {(row list, field): (the columns of the row it is written into, why)}: a field a row list's form draws that is not a
 # column of the row (RowList.values writes it).
 ROW_FORM_ONLY = {
-    ('ReorderLevels', 'feed'): (('item',), 'the feed chosen, stored as its item of the store (ReorderLevels.values)'),
+    ('ReorderLevels', 'product'): (('item',), 'the product chosen (a feed or a medicine), stored as its item of the store '
+                                              '(ReorderLevels.values)'),
 }
 
 

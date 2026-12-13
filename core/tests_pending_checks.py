@@ -6,16 +6,15 @@ farm 0064 adds a column and its check the same way. Now such a CHECK is "tried b
 not exist yet), and a CHECK on a column that exists is still tried against the rows."""
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
 
 from core.management.commands import check_pending_constraints
 from core.management.commands.check_pending_constraints import pending_checks
+from core.testing import MigrationTestCase
 
 BEFORE = [('farm', '0064_plan_time_fast_maximum')]
 
 
-class SameMigrationColumnTests(TransactionTestCase):
-    serialized_rollback = True
+class SameMigrationColumnTests(MigrationTestCase):
 
     def migrate(self, targets):
         executor = MigrationExecutor(connection)

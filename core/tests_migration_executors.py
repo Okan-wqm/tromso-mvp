@@ -9,12 +9,15 @@ migration landed before go-live never runs on a farm's rows; each was applied on
 landing's checked migrate, and CI's populated upgrade rehearsal (scripts/upgrade_rehearsal.sh, the `upgrade` job) runs
 every migration from now on on the test world's rows. A new migration with a RunPython is refused here until it names
 its executor test."""
+import importlib
 from pathlib import Path
 
 from django.conf import settings
 from django.db import migrations
 from django.db.migrations.loader import MigrationLoader
 from django.test import SimpleTestCase
+
+from core.testing import MigrationTestCase
 
 # (app, migration): the test module that runs it through the migration executor on a database holding rows.
 EXECUTED = {
@@ -99,7 +102,7 @@ class MigrationExecutorTests(SimpleTestCase):
         self.assertGreaterEqual(len(found), 50)
         unnamed = sorted(found - EXECUTED.keys() - BEFORE_THE_RULE.keys())
         self.assertEqual(unnamed, [], 'a migration with a RunPython names its executor test in EXECUTED (a '
-                                      'TransactionTestCase that migrates a database holding rows through it)')
+                                      'MigrationTestCase that migrates a database holding rows through it)')
         self.assertEqual(sorted((EXECUTED.keys() | BEFORE_THE_RULE.keys()) - found), [], 'a name here is no data step')
         self.assertFalse(EXECUTED.keys() & BEFORE_THE_RULE.keys())
 
@@ -109,5 +112,10 @@ class MigrationExecutorTests(SimpleTestCase):
             with self.subTest(migration=f'{app} {name}'):
                 text = (root / path).read_text(encoding='utf-8')
                 self.assertIn('MigrationExecutor', text)
-                self.assertIn('TransactionTestCase', text)
                 self.assertIn(f"'{app}'", text)
+                # a class that migrates a database holding rows, on the base every such test stands on (the class, not a
+                # word in the file: main's move onto MigrationTestCase left no 'TransactionTestCase' to find; REVIEW-1
+                # of core-fixes-6a, CI M1)
+                module = importlib.import_module(path.removesuffix('.py').replace('/', '.'))
+                self.assertTrue([member for member in vars(module).values() if isinstance(member, type)
+                                 and issubclass(member, MigrationTestCase) and member is not MigrationTestCase], path)

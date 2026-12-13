@@ -11,7 +11,8 @@ from pathlib import Path
 from django.db import connection
 from django.db.migrations.exceptions import IrreversibleError
 from django.db.migrations.executor import MigrationExecutor
-from django.test import SimpleTestCase, TransactionTestCase
+from django.test import SimpleTestCase
+from core.testing import MigrationTestCase
 
 from farm import withdrawal_gate
 from farm.water import points
@@ -25,7 +26,7 @@ def moment(day):
     return datetime(2026, 10, day, 9, 30, tzinfo=timezone.utc)
 
 
-class WaterPointsMigrationTests(TransactionTestCase):
+class WaterPointsMigrationTests(MigrationTestCase):
     # The rows migrations write (the equipment types) come back for the tests that follow.
     serialized_rollback = True
 

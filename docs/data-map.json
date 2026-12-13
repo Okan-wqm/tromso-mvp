@@ -3875,6 +3875,7 @@
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch09_10.py",
         "farm/tests/story_ch11_12.py",
+        "farm/tests/story_ch12b.py",
         "farm/tests/test_assignments.py",
         "farm/tests/test_batch_details.py",
         "farm/tests/test_cleaner_fish.py",
@@ -3936,6 +3937,7 @@
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
         "messaging/tests/test_services.py",
+        "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "reports/tests/test_ack.py",
@@ -5076,6 +5078,19 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "expiry_warning_days",
+          "field": "expiry_warning_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Store"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -5184,6 +5199,12 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_expiry_warning_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_kept",
           "kind": "check",
           "fields": [],
@@ -5256,6 +5277,7 @@
             "feed_plan_default_days": "Feed plan",
             "feed_plan_warning_days": "Feed plan",
             "feed_plan_order_margin_days": "Feed plan",
+            "expiry_warning_days": "Store",
             "version": ""
           }
         }
@@ -5297,6 +5319,7 @@
         "farm/tests/test_withdrawal_delivery_paths.py",
         "farm/tests/test_withdrawal_gate.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_medicine_stock.py",
         "reports/tests/test_capped_estimate.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_review_two.py",
@@ -13299,6 +13322,7 @@
         "inventory/tests/helpers.py",
         "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "inventory/tests/test_undelivered_feed.py",
@@ -16554,6 +16578,9 @@
         "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_wording.py",
+        "inventory/tests/test_medicine_midnight.py",
+        "inventory/tests/test_medicine_stock.py",
+        "inventory/tests/test_services.py",
         "reports/tests/test_lice.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_read.py",
@@ -19631,6 +19658,8 @@
         "farm/tests/test_withdrawal_locks.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_medicine_midnight.py",
+        "inventory/tests/test_migration_medicine_items.py",
         "inventory/tests/test_migration_place.py",
         "reports/tests/helpers.py",
         "reports/tests/test_due.py",
@@ -22923,6 +22952,7 @@
         "farm/tests/test_suppliers.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py",
         "reports/tests/test_cleaner.py",
         "reports/tests/test_compute.py",
@@ -32676,7 +32706,7 @@
       "app": "inventory",
       "model": "InventoryItem",
       "table": "inventory_items",
-      "description": "What the store keeps, one row per product: exactly one link, to a feed now (to a medicine once the health module's Medicine is in; chemicals and consumables when their records are ported).",
+      "description": "What the store keeps, one row per product: exactly one link, to a feed or to a medicine (Setup › Reference data › Medicines; chemicals and consumables when their records are ported).",
       "columns": [
         {
           "name": "id",
@@ -32801,8 +32831,26 @@
             "on_delete": "PROTECT"
           },
           "on_form": [
-            "ReceiptLineForm",
-            "FoundLotForm"
+            "ReceiptLineForm.product",
+            "FoundLotForm.product"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "medicine_id",
+          "field": "medicine",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "medicines",
+            "model": "farm.Medicine",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [
+            "ReceiptLineForm.product",
+            "FoundLotForm.product"
           ],
           "how": "form",
           "why": ""
@@ -32814,12 +32862,16 @@
           "null": false,
           "choices": [
             "kg",
-            "units"
+            "units",
+            "l"
           ],
           "link": null,
-          "on_form": [],
-          "how": "computed",
-          "why": "kilograms: the store keeps feed by the kilo"
+          "on_form": [
+            "ReceiptLineForm",
+            "FoundLotForm"
+          ],
+          "how": "form",
+          "why": ""
         },
         {
           "name": "category",
@@ -32849,6 +32901,14 @@
           "conditional": true
         },
         {
+          "name": "uq_inventory_items_medicine_live",
+          "kind": "unique",
+          "fields": [
+            "medicine"
+          ],
+          "conditional": true
+        },
+        {
           "name": "chk_inventory_items_unit",
           "kind": "check",
           "fields": [],
@@ -32856,6 +32916,12 @@
         },
         {
           "name": "chk_inventory_items_feed_kg",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_inventory_items_medicine_unit",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -32877,6 +32943,16 @@
             },
             {
               "how": "view",
+              "label": "inventory.views.count",
+              "url_names": [
+                "inventory:count"
+              ],
+              "routes": [
+                "/operations/storage/count/"
+              ]
+            },
+            {
+              "how": "view",
               "label": "inventory:storagelocation_reorder",
               "url_names": [
                 "inventory:storagelocation_reorder"
@@ -32891,7 +32967,7 @@
         "edit": {
           "status": "none",
           "paths": [],
-          "why": "an item is its link to a feed and its unit: made the first time the feed is stored, never edited"
+          "why": "an item is its link to a feed or a medicine and its unit: made the first time the product is stored, never edited (a medicine stocked in the wrong unit, every line voided, is retired by the next delivery in its right unit)"
         },
         "delete": {
           "status": "none",
@@ -32925,17 +33001,18 @@
           "why": ""
         }
       },
-      "note": "The person never picks an item, they pick a feed: a delivery or a reorder level makes the feed's item when it has none.",
+      "note": "The person never picks an item, they pick a feed or a medicine: a delivery, a count's found row or a reorder level makes its item when it has none; a medicine's unit (kg or L) is asked then, a feed's is kg.",
       "forms": [
         {
           "form": "ReceiptLineForm",
           "module": "inventory.forms",
           "fields": {
-            "feed": "",
+            "product": "",
             "lot_number": "",
             "expiry_date": "",
             "location": "",
             "quantity": "",
+            "unit": "",
             "unit_cost": "",
             "currency": ""
           }
@@ -32944,9 +33021,10 @@
           "form": "FoundLotForm",
           "module": "inventory.forms",
           "fields": {
-            "feed": "",
+            "product": "",
             "lot_number": "",
             "expiry_date": "",
+            "unit": "",
             "quantity": ""
           }
         }
@@ -32967,6 +33045,8 @@
         "inventory/tests/helpers.py",
         "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_medicine_stock.py",
+        "inventory/tests/test_migration_medicine_items.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
       ]
@@ -33265,11 +33345,12 @@
           "form": "ReceiptLineForm",
           "module": "inventory.forms",
           "fields": {
-            "feed": "",
+            "product": "",
             "lot_number": "",
             "expiry_date": "",
             "location": "",
             "quantity": "",
+            "unit": "",
             "unit_cost": "",
             "currency": ""
           }
@@ -33347,9 +33428,10 @@
           "form": "FoundLotForm",
           "module": "inventory.forms",
           "fields": {
-            "feed": "",
+            "product": "",
             "lot_number": "",
             "expiry_date": "",
+            "unit": "",
             "quantity": ""
           }
         }
@@ -33366,6 +33448,7 @@
         "left_out": false
       },
       "tests": [
+        "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_services.py"
       ]
     },
@@ -33498,8 +33581,8 @@
             "on_delete": "PROTECT"
           },
           "on_form": [
-            "ReceiptLineForm.feed",
-            "FoundLotForm.feed"
+            "ReceiptLineForm.product",
+            "FoundLotForm.product"
           ],
           "how": "form",
           "why": ""
@@ -33634,11 +33717,12 @@
           "form": "ReceiptLineForm",
           "module": "inventory.forms",
           "fields": {
-            "feed": "",
+            "product": "",
             "lot_number": "",
             "expiry_date": "",
             "location": "",
             "quantity": "",
+            "unit": "",
             "unit_cost": "",
             "currency": ""
           }
@@ -33647,9 +33731,10 @@
           "form": "FoundLotForm",
           "module": "inventory.forms",
           "fields": {
-            "feed": "",
+            "product": "",
             "lot_number": "",
             "expiry_date": "",
+            "unit": "",
             "quantity": ""
           }
         }
@@ -33669,6 +33754,7 @@
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
         "inventory/tests/test_dialogs_next.py",
+        "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
       ]
@@ -34241,6 +34327,7 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
         "inventory/tests/test_dialogs_next.py",
+        "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
@@ -34290,7 +34377,7 @@
             "on_delete": "PROTECT"
           },
           "on_form": [
-            "ReorderLevelForm.feed"
+            "ReorderLevelForm.product"
           ],
           "how": "form",
           "why": ""
@@ -34424,7 +34511,7 @@
           "form": "ReorderLevelForm",
           "module": "django.forms.widgets",
           "fields": {
-            "feed": "",
+            "product": "",
             "level": ""
           }
         },
@@ -34432,7 +34519,7 @@
           "form": "ReorderLevelForm",
           "module": "inventory.forms",
           "fields": {
-            "feed": "",
+            "product": "",
             "level": ""
           }
         }
@@ -34451,6 +34538,7 @@
       "tests": [
         "core/test_world.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py"
       ]
     },
@@ -34671,7 +34759,8 @@
           "null": false,
           "choices": [
             "kg",
-            "units"
+            "units",
+            "l"
           ],
           "link": null,
           "on_form": [
@@ -34863,6 +34952,9 @@
         "inventory/tests/helpers.py",
         "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_feed_plan.py",
+        "inventory/tests/test_medicine_midnight.py",
+        "inventory/tests/test_medicine_stock.py",
+        "inventory/tests/test_migration_medicine_items.py",
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
@@ -35721,6 +35813,7 @@
         "core/tests_escaping.py",
         "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch12b.py",
         "knowledge/tests/test_documents.py",
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
@@ -36225,6 +36318,7 @@
         "core/test_world.py",
         "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch12b.py",
         "knowledge/tests/test_documents.py",
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
@@ -37235,6 +37329,7 @@
         "core/test_world.py",
         "core/tests_panel_next.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch12b.py",
         "messaging/tests/test_dialogs_next.py",
         "messaging/tests/test_models.py",
         "messaging/tests/test_pages.py",
@@ -37473,6 +37568,7 @@
       },
       "tests": [
         "core/test_world.py",
+        "farm/tests/story_ch12b.py",
         "messaging/tests/test_dialogs_next.py",
         "messaging/tests/test_models.py",
         "messaging/tests/test_pages.py",
@@ -43981,6 +44077,7 @@
         "core/tests_rev.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch12b.py",
         "farm/tests/test_sensor_ph_scale.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_review.py",
@@ -47522,6 +47619,7 @@
         "left_out": false
       },
       "tests": [
+        "farm/tests/story_ch12b.py",
         "tasks/tests/test_models.py",
         "tasks/tests/test_pages.py",
         "tasks/tests/test_reopen_keeps.py",
@@ -48090,6 +48188,7 @@
         "core/tests_private_log.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch02_03.py",
+        "farm/tests/story_ch12b.py",
         "tasks/tests/test_models.py",
         "tasks/tests/test_pages.py",
         "tasks/tests/test_pages_only_read.py",
@@ -49088,6 +49187,7 @@
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch02_03.py",
+        "farm/tests/story_ch12b.py",
         "tasks/tests/__init__.py",
         "tasks/tests/test_dialogs_next.py",
         "tasks/tests/test_models.py",

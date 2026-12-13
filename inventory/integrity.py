@@ -11,8 +11,8 @@ from farm.templatetags.feeding import amount
 from . import read
 from .fold import ZERO, physical
 from .models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, LineKind, OperationKind
-from .models import StorageLocation
-from .services import LOT_REQUIRED
+from .models import StorageLocation, WriteOffReason
+from .services import NOT_FOR_MEDICINES, lot_required
 
 ONE_OUT = (OperationKind.ISSUE, OperationKind.WRITE_OFF, OperationKind.RETURN)
 
@@ -52,6 +52,11 @@ def _operation_problems(operation, lines):
             problems.append(f'{name} counts lines outside its location.')
     if any(line.unit_cost is not None for line in lines) and operation.kind != OperationKind.RECEIPT:
         problems.append(f'{name} has a unit cost but is not a delivery.')
+    if operation.kind in NOT_FOR_MEDICINES and any(line.lot.item.medicine_id for line in lines):
+        problems.append(f'{name} takes out a medicine: a medicine leaves only for a treatment, as a write-off, a '
+                        f'transfer or a count.')
+    if operation.reason == WriteOffReason.RETURNED_TO_PHARMACY and any(not line.lot.item.medicine_id for line in lines):
+        problems.append(f'{name} returns something other than a medicine to the pharmacy.')
     return problems
 
 
@@ -64,10 +69,10 @@ def problems():
     for operation in InventoryOperation.objects.select_related('supplier'):
         found += _operation_problems(operation, lines_of.get(operation.pk, []))
     for item in InventoryItem.all_objects.all():
-        if item.feed_id is None:
-            found.append(f'Item {item.pk} links to nothing.')
+        if (item.feed_id is None) == (item.medicine_id is None):
+            found.append(f'Item {item.pk} links to {"nothing" if item.feed_id is None else "a feed and a medicine"}.')
     for lot in InventoryLot.objects.select_related('item'):
-        if lot.item.category in LOT_REQUIRED and (not lot.number or lot.expiry_date is None):
+        if lot_required(lot.item) and (not lot.number or lot.expiry_date is None):
             found.append(f'Lot {lot.pk} of {lot.item.category} has no number or no expiry.')
         if lot.number != lot.number.strip():
             found.append(f'Lot {lot.pk} has spaces around its number.')

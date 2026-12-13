@@ -4,13 +4,14 @@ environment names another; never UTC unless the company's is), a site with one k
 empty one. Going back leaves the zones as they are."""
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase, override_settings
+from django.test import override_settings
+from core.testing import MigrationTestCase
 
 BEFORE = [('farm', '0027_withdrawal_acknowledgements')]
 AFTER = [('farm', '0028_site_timezone_required')]
 
 
-class SiteZoneMigrationTests(TransactionTestCase):
+class SiteZoneMigrationTests(MigrationTestCase):
     serialized_rollback = True
 
     def migrate(self, targets):

@@ -10,7 +10,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from core.testing import MigrationTestCase
 from django.urls import reverse
 from django.utils import timezone as tz
 
@@ -287,7 +287,7 @@ class EscapeNoticeTests(NoticeTestCase):
         self.assertTrue(page.context['differences']['figures'])
 
 
-class TimesMovedIntoNoticesTests(TransactionTestCase):
+class TimesMovedIntoNoticesTests(MigrationTestCase):
     """Reports migration 0005 and its reverse (farm migration 0024 drops the column after it)."""
     serialized_rollback = True      # the rows migrations write come back for the test classes after this one
 

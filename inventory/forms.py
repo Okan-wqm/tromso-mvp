@@ -416,7 +416,8 @@ class TakeForm(DepartureForm):
         super().__init__(*args, **kwargs)
         self.treatment = treatment
         del self.fields['notes']
-        today = self.fields['date'].initial
+        from django.utils import timezone
+        today = timezone.now().date()      # RED-PROOF MUTATION: UTC's today, not the site's
         self.fields['date'].initial = min(max(today, treatment.start_date), treatment.end_date)
 
     def save(self, user):

@@ -208,6 +208,7 @@ def _movements(request, context):
     can_take = services.may_take(request.user)
     rows = [
         {'operation': operation, 'date': operation.date, 'lines': list(operation.lines.all()),
+         'mutation': TreatmentDraw.objects.filter(operation=operation).exists(),   # RED-PROOF MUTATION: one per row
          'time': _row_time(operation, counted),
          'void_url': f'{reverse("inventory:void", args=[operation.pk])}?{urlencode({"next": here})}'
          if context['can_void'] and _voidable(operation) else '',

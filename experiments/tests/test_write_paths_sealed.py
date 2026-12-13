@@ -21,6 +21,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.test import Client, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from core import sealing
 from farm.feeding import services as feeding_services
@@ -77,22 +78,22 @@ class PastCellWorld(TestCase):
 
 
 class PastCellWritesTests(PastCellWorld):
-    def harvest(self, user, count, **fields):
+    def harvested_by(self, user, count, **fields):
         return refused(lambda: stock_services.record_harvest(
             user, unit=self.tank, batch=self.open_batch, day=self.yesterday, count=count, measured_weight_kg=D('1'),
             facility=self.facility, **fields))
 
     def test_a_harvest_is_refused_before_its_book(self):
         before = self.unchanged()
-        self.assertEqual(self.harvest(self.writer, 1_000_000), {NON_FIELD_ERRORS: [GUARD]})
+        self.assertEqual(self.harvested_by(self.writer, 1_000_000), {NON_FIELD_ERRORS: [GUARD]})
         self.assertEqual(self.unchanged(), before)
-        [said] = self.harvest(self.member, 1_000_000)['count']
+        [said] = self.harvested_by(self.member, 1_000_000)['count']
         self.assertIn('Only 95 fish of', said)
 
     def test_a_harvest_is_refused_before_its_handling_check(self):
         """`_handling`: the fast of a day inside the cell (fed on the day of the handling) is the cell's."""
-        self.assertEqual(self.harvest(self.writer, 1), {NON_FIELD_ERRORS: [GUARD]})
-        self.assertEqual(set(self.harvest(self.member, 1)), {'handling_ack'})
+        self.assertEqual(self.harvested_by(self.writer, 1), {NON_FIELD_ERRORS: [GUARD]})
+        self.assertEqual(set(self.harvested_by(self.member, 1)), {'handling_ack'})
 
     def test_a_grading_is_refused_before_it_counts_the_fish_that_stay(self):
         found = refused(lambda: stock_services.record_grading(
@@ -197,7 +198,7 @@ class HiddenPlacesTests(PastCellWorld):
         overseer = world.person('overseer', 'experiments.oversee_experiment', *world.area_perms())
         water = world.person('water-share', *world.area_perms(), *world.EXPERIMENT_RIGHTS)
         ExperimentShare.objects.create(experiment=self.experiment, user=water, part='water', reason='Audit',
-                                       valid_until=self.today + timedelta(days=5))
+                                       valid_until=timezone.now() + timedelta(days=5))
         with sealing.system('a test: every row and its place'):
             rows = {
                 StockMovement: [(row.pk, [(row.unit_id, row.operation.date)])

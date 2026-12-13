@@ -55,7 +55,7 @@ class FastMaximumMigrationTests(TransactionTestCase):
                                           water_type='freshwater', shape='circular', material='fiberglass',
                                           diameter=2, depth=1.5, max_density_kg_m3=60)
         batch = get('Batch').objects.create(code='B-2026-001', species=species, input_stage='fry',
-                                            origin='own_hatchery', input_date=date(2026, 11, 1))
+                                            origin='own_hatchery', provenance='farmed', input_date=date(2026, 11, 1))
         plan = get('HandlingPlanItem').objects.create(kind='harvest', date=date(2026, 12, 20), unit=unit, batch=batch,
                                                       planned_count=100)
         self.assertNotIn('max_fasting_hours', self.columns('handling_rules'))

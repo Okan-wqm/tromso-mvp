@@ -7,7 +7,7 @@ plans, the growth plan and the batch plan say "Estimate partly at the feeding ta
 count; a person with the feeding right reads "Fed outside the table on 1 feeding day". The feed plan's notice names
 only what the person reads of the plan: a sealed batch fed outside the table is never named to someone outside the
 work, and is to its team."""
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -16,6 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.island_props import props_of
+from core.testing import at_bad_hours
 from farm.feeding import services as feeding_services
 from farm.tests.helpers import may_record, point_of, role
 from farm.tests.test_stock import STOCK_KEEPER
@@ -115,3 +116,14 @@ class SealedOutsideTests(ConfidentialWorld, TestCase):
         said = page(self.client, reverse('inventory:feed_plan'), 'next')
         self.assertIn(NOTICE, said)
         self.assertIn(f'T-04 · {self.c.code}:', said)
+
+
+# The midnights, pinned without the midnight check (its legs held these classes just after UTC's midnight, where the
+# world's "today's water, two hours ago" was yesterday's: run 49122383435): the clock held a minute either side of the
+# midnight of UTC and of the company (Europe/Oslo, UTC+1 in December).
+at_bad_hours(globals(), OutsideToTheReaderTests, SealedOutsideTests, moments={
+    'JustBeforeUtcMidnight': datetime(2026, 12, 10, 23, 59, tzinfo=dt_timezone.utc),
+    'JustAfterUtcMidnight': datetime(2026, 12, 11, 0, 1, tzinfo=dt_timezone.utc),
+    'JustBeforeOslosMidnight': datetime(2026, 12, 10, 22, 59, tzinfo=dt_timezone.utc),
+    'JustAfterOslosMidnight': datetime(2026, 12, 10, 23, 1, tzinfo=dt_timezone.utc),
+})

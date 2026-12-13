@@ -33,7 +33,8 @@ class ProbeTests(HarvestInsideTestCase):
         self.treat(bath, 6, 6)                                   # held until 1 day ago
         seen = check.assess('harvest', self.t1, self.day(3), self.batch).fingerprint
         stock_services.record_harvest(self.user, unit=self.t1, batch=self.batch, day=self.day(3), count=500,
-                                      measured_weight_kg=Decimal('600'), facility=self.facility, handling_ack=seen)
+                                      measured_weight_kg=Decimal('600'), facility=self.facility, handling_ack=seen,
+                                      purpose='destruction')                 # not for food (11-G4)
         feed = Feed.objects.create(name='Medisinfor', code='MED-1', feed_type='medicated')
         may_record(self.user, 'add_feedingrecord')  # the feeding service asks (L-6)
         going_on(feeding_services.record_feeding, self.user, unit=self.t1, day=self.day(5), feed=feed,

@@ -17,6 +17,7 @@ from core import listprops as L
 from core.templatetags.dates import company_clock
 
 from .. import words
+from ..models.harvest import HarvestPurpose
 from ..templatetags.harvest import signed_kilos, signed_percent
 from ..templatetags.stock import fish, grams, kilos, signed, tonnes
 
@@ -69,7 +70,10 @@ def _harvest_row(row):
         if book else L.cell(DASH),
         'loss': L.cell(_('%(fish)s fish') % {'fish': signed(harvest.loss.count_delta)},
                        sub=[kilos(harvest.loss_book.kg)]) if harvest.loss else L.cell(DASH),
-        'facility': L.cell(record.facility.name, sub=[record.facility.approval_number]) if record else L.cell(DASH),
+        # a harvest not for food (destroyed, ensilage: 11-G4) says so beside its facility
+        'facility': L.cell(record.facility.name, sub=[record.facility.approval_number, *(
+            [str(record.get_purpose_display())] if record.purpose != HarvestPurpose.FOOD else [])])
+        if record else L.cell(DASH),
         'transport': L.cell(transport, sub=[record.vessel if record and record.vessel else '']),
         'by': L.cell(operation.created_by.get_username() if operation.created_by else 'system',
                      sub=[formats.date_format(company_clock(operation.created_at), 'DATETIME_FORMAT')]),

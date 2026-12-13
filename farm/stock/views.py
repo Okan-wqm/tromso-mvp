@@ -570,7 +570,8 @@ def _estimate(unit, form, user):
     batch and day give none."""
     if not form.refresh_on:
         return None
-    day, batch_id = _value(form, 'date'), str(form['batch'].value() or '')
+    # nothing of a day a record of the unit would be hidden on (core-fixes-6 A1: the service's guard, read.day_shown)
+    day, batch_id = read.day_shown([unit], _value(form, 'date')), str(form['batch'].value() or '')
     if day is None or batch_id not in form.present or day > services.local_today(unit):
         return None
     # from the batch's measured point on (REVIEW-1 of core-fixes-5, M1): its estimate is the same as every feeding's

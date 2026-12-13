@@ -85,6 +85,11 @@ def feed_plan_rules():
             row.feed_plan_order_margin_days)
 
 
+def expiry_warning_days():
+    """How many days before a lot's expiry the Storage overview lists it as expiring (inventory/read.py)."""
+    return current().expiry_warning_days
+
+
 def ration_default_temperature_c():
     """The temperature (°C) a ration is read at without a measured one, a temperature profile or the species' optimum
     (farm/feeding/ration.py StandIn; the owner, 2026-12-01)."""

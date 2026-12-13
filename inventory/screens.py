@@ -11,16 +11,19 @@ DIALOGS = (views.receive, views.departure, views.count)
 READ = (views.storage, views.item_page, views.lot_page)
 
 SCREENS = {
-    'ReorderLevel': Screen(fills={'feed': 'item'}),
+    'ReorderLevel': Screen(fills={'product': 'item'}),
     'InventoryItem': Screen(
-        create=(views.receive, 'inventory:storagelocation_reorder'),
-        edit=no('an item is its link to a feed and its unit: made the first time the feed is stored, never edited'),
+        create=(views.receive, views.count, 'inventory:storagelocation_reorder'),
+        edit=no('an item is its link to a feed or a medicine and its unit: made the first time the product is stored, '
+                'never edited (a medicine stocked in the wrong unit, every line voided, is retired by the next delivery '
+                'in its right unit)'),
         delete=no('an item stays: its lots, lines and reorder levels point at it'),
         read=(views.storage, views.item_page),
-        note='The person never picks an item, they pick a feed: a delivery or a reorder level makes the feed\'s item '
-             'when it has none.',
+        note='The person never picks an item, they pick a feed or a medicine: a delivery, a count\'s found row or a '
+             'reorder level makes its item when it has none; a medicine\'s unit (kg or L) is asked then, a feed\'s is '
+             'kg.',
         forms=(forms.ReceiptLineForm, forms.FoundLotForm),
-        columns={'unit': computed('kilograms: the store keeps feed by the kilo')},
+        fills={'product': ('feed', 'medicine')},
     ),
     'InventoryLot': Screen(
         create=(views.receive, views.count),
@@ -30,7 +33,7 @@ SCREENS = {
         note='A lot is made by the delivery (or the count) that first names it; one left without live lines is voided '
              'with them.',
         forms=(forms.ReceiptLineForm, forms.FoundLotForm),
-        fills={'feed': 'item', 'lot_number': 'number'},
+        fills={'product': 'item', 'lot_number': 'number'},
     ),
     'InventoryOperation': Screen(
         create=DIALOGS,

@@ -7,7 +7,7 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from core.testing import MigrationTestCase
 from django.urls import reverse
 
 from core.models import AuditLog, Profile
@@ -91,7 +91,7 @@ class SizeLimitSetupTests(SpeciesTestCase):
                     self.assertContains(response, word)
 
 
-class SizeLimitMigrationTests(TransactionTestCase):
+class SizeLimitMigrationTests(MigrationTestCase):
     """Migration farm/0034: every species already there gets the default 2 (deleted ones too, so a restored species
     keeps the rule); a species made afterwards has none unless it is given one."""
     serialized_rollback = True

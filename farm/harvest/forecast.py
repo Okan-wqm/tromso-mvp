@@ -38,6 +38,7 @@ from django.utils.translation import gettext as _
 from core import platform, versions
 from farm.feeding import growth, ration, read as feeding_read
 from farm.feeding.fold import PointKind
+from farm.feeding.projection import outside_said as outside_words_of
 from farm.stock.dates import day_of, end_of, local_today
 from farm.templatetags.stock import number
 
@@ -66,9 +67,18 @@ class Forecast:
     stand_in: object = None
     # the temperature profiles in force without points its days read past (REVIEW-4 P4-6), in the order first met
     gaps: tuple = ()
-    # the estimate a plan from today starts from counted feed given outside the table at its nearest column (8-G1): the
-    # words every page that shows the plan says ('' when none was)
-    outside_said: str = ''
+    # the estimate a plan from today starts from counted feed given outside the table at its nearest column (8-G1): how
+    # many feeding days, and the ids of the feedings on the days it counts (projection.ShareDay.counted_feedings), from
+    # which a page says them to its reader (`outside_words`: the count only with the feeding right and none of those
+    # feedings hidden from them; REVIEW-2 of core-fixes-4+5, pre-landing M1). Never the words: they are the reader's.
+    outside_days: int = 0
+    outside_feedings: frozenset = frozenset()
+
+    @property
+    def outside_said(self):
+        """Its days fed outside the table, with their count ('' when none): the system's words, which no page prints
+        (`outside_words`)."""
+        return outside_words_of(self.outside_days)
 
     @property
     def stale(self):
@@ -212,6 +222,18 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
                     tuple(protocols), past, stand_in=stand_ins[0] if stand_ins else None, gaps=tuple(gaps))
 
 
+def outside_words(user, forecasts):
+    """[the words of each of `forecasts`' days fed outside the table, as said to `user`] ('' for none, or for one with
+    none): with their count only where `user` holds the feeding right and may read every feeding it counted
+    (farm.feeding.read.counts_shown, one question for the page), else the sentence without its number (REVIEW-2 of
+    core-fixes-4+5, pre-landing M1: the feed plan's notice, Production plans, the growth plan and the batch plan)."""
+    forecasts = list(forecasts)
+    counting = [each for each in forecasts if each is not None and each.outside_days]
+    counted = dict(zip(map(id, counting), feeding_read.counts_shown(user, *(each.outside_feedings for each in counting))))
+    return [outside_words_of(each.outside_days, counted[id(each)]) if each is not None and each.outside_days else ''
+            for each in forecasts]
+
+
 def forecasts(shares, targets, beyond_days=0, untargeted_days=None):
     """{(unit id, batch id): Forecast} of the shares ((unit, stock.read BatchShare) pairs): the estimate now, and, for a
     batch with a target (`targets`: batch id -> grams), the plan ahead to it and `beyond_days` days past it (the feed
@@ -245,7 +267,8 @@ def forecasts(shares, targets, beyond_days=0, untargeted_days=None):
                              untargeted_days, today[unit.pk], estimate=estimate)
         else:
             planned = Forecast(estimate.end_g, Decimal(share.count), today[unit.pk])
-        found[(unit.pk, share.batch.pk)] = replace(planned, outside_said=estimate.estimate_outside_said)
+        found[(unit.pk, share.batch.pk)] = replace(planned, outside_days=estimate.outside_days,
+                                                   outside_feedings=frozenset(estimate.counted_feedings))
     return found
 
 
@@ -317,7 +340,8 @@ def plan(unit, share, target_g, start_day=None, horizon_days=None, segments=Fals
     policy = projection.projector.policy
     if chosen is None:
         forecast = replace(_ahead(policy, unit, batch, today, estimate.end_g, share.count, target_g, horizon_days, today,
-                                  estimate=estimate), outside_said=estimate.estimate_outside_said)
+                                  estimate=estimate), outside_days=estimate.outside_days,
+                           outside_feedings=frozenset(estimate.counted_feedings))
     else:
         recorded, history_from = _as_recorded(policy, unit, batch, chosen.day, horizon_days)
         forecast = replace(_ahead(recorded, unit, batch, chosen.day, chosen.avg_weight_g, chosen.fish, target_g,

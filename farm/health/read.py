@@ -145,13 +145,17 @@ def latest_counts(unit_ids):
 
 def recent_treatments(units, days=RECENT_DAYS):
     """{unit id: [Treatment]} of every unit given: its live treatments that ended no longer than `days` before the
-    unit's own today (a course still running too), newest first, with the medicine. Two queries for all the units."""
+    unit's own today (a course still running too), newest first, with the medicine, of those the person looking may
+    read (the treatments' own sealed manager: a course inside a confidential cell is never listed to someone outside it,
+    its medicine and days included; found by core-fixes-6's 11-G4 test: the many-to-many rows were read past the seal).
+    Two queries for all the units."""
     since = {unit.pk: local_today(unit) - timedelta(days=days) for unit in units}
     found = {unit_id: [] for unit_id in since}
     if not since:
         return found
     rows = (Treatment.units.through.objects
-            .filter(tank_id__in=since, treatment__is_deleted=False, treatment__end_date__gte=min(since.values()))
+            .filter(tank_id__in=since, treatment__is_deleted=False, treatment__end_date__gte=min(since.values()),
+                    treatment_id__in=Treatment.objects.values('pk'))
             .select_related('treatment__medicine'))
     for row in rows:
         if row.treatment.end_date >= since[row.tank_id]:

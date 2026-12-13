@@ -37,6 +37,7 @@ class SharedUnitTestCase(HarvestInsideTestCase):
                         day=self.day(days_ago), legs=[(self.t2, count)], reason='density')
 
     def harvest_b(self, days_ago, count=100, kilos='13', **fields):
+        fields.setdefault('purpose', 'destruction')           # held fish go only not for food (11-G4)
         return stock_services.record_harvest(self.user, unit=self.t2, batch=self.b, day=self.day(days_ago),
                                              count=count, measured_weight_kg=Decimal(kilos), facility=self.facility,
                                              **fields)
@@ -79,7 +80,8 @@ class HeldUnitTests(SharedUnitTestCase):
         self.assertContains(shown, 'name="handling_ack"')
         self.assertNotContains(shown, 'No medicine withdrawal in force.')
         data = {'token': str(uuid.uuid4()), 'batch': str(self.b.pk), 'date': self.today.isoformat(), 'count': '100',
-                'measured_weight_kg': '13', 'facility': str(self.facility.pk), 'notes': ''}
+                'measured_weight_kg': '13', 'facility': str(self.facility.pk), 'notes': '',
+                'purpose': 'destruction'}                    # not for food (11-G4)
         refused = self.client.post(url, data)
         self.assertEqual(refused.status_code, 422)
         self.assertContains(refused, 'Tick the box to go on despite these warnings.', status_code=422)

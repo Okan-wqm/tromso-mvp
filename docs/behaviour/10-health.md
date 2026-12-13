@@ -28,7 +28,7 @@ All under Operations › Health (config/navigation.py:128-132).
 | Health events (`/operations/health/events/`) | Observations, vet or fish-health visits, lab results, rises in mortality: a site, some of its units or the whole site, the signs, the diagnosis and its confirmation, the examination, the closing. Edited on their form; voided with a reason. A listed disease suspected or confirmed and not yet notified raises "Notify Mattilsynet". | Health events: all four | farm/resources/health_event.py:16-45; farm/forms/health.py:156-214; farm/health/lists.py:1-8 |
 | Sea-lice counts (`/operations/health/lice/`) | The site's weekly averages per stage against the statutory limit (12 weeks), then every count; Record count; Void. | Sea-lice counts: Read, Create, Delete | farm/health/views.py:296-364; config/access.py:70-71 |
 | A unit's drawer, Health section | Its open health events, its treatments of the last days and its latest sea-lice count, each shown to whoever may read those records (Treatments, Health events, Sea-lice counts: Read), with the dialogs they may use. | each part its own right | farm/health/views.py:389-415 |
-| A unit's drawer, Harvest and handling section | The withdrawal line of its fish, shown to everyone who sees the units: it is food safety. | Production units: Read | farm/health/views.py:1-8, 391-392 |
+| A unit's drawer, Harvest and handling section | The withdrawal line of its fish, shown to everyone who sees the units: it is food safety. What holds them (the medicine, the method, the course's days, a medicated feed) is said only to whoever may read the course: of fish held by a course in confidential work not shared with the person (fish moved out of a trial's cell), the batch and its end are said and, in place of the course, "What holds them is in confidential work that is not shared with you."; the same on every page, dialog and question that says a withdrawal (12c-G2, core-fixes-6). | Production units: Read | farm/health/views.py:1-8, 391-392; farm/health/withdrawal.py `withheld`, `describe` |
 
 ## 10.2 Rules and computed numbers
 
@@ -157,11 +157,14 @@ species; the salmon's assumed water temperature 4 °C; on 09.12 TT-01 at 11.0 °
   listed disease and its notice, a vaccination, a second person's approval, the harvest's withdrawal warning (chapter
   11), the lice limit's spring weeks and the minimum sample, a health event's void, a lice count's void.
 
-## 10.4 Medicine stock: planned, not built
+## 10.4 Medicine stock: the store half built (slice 1), the treatment's taking planned (slice 2)
 
-The owner decided on 2026-12-06 that medicine stock and lots are in the MVP (5-G1). Today the store keeps feed only: an
-item links to a feed and nothing else, and the rule that a medicine's lot needs its number and expiry is written but
-cannot be reached (docs/behaviour/05-storage-inventory.md, 5-G1; inventory/services.py:55-57; inventory/models.py:194-197). A treatment's "amount
+The owner decided on 2026-12-06 that medicine stock and lots are in the MVP (5-G1). Slice 1 of plan/medicine-stock/SPEC.md
+(wip/medicine-stock-1) keeps medicines in the store: received with their lot number and expiry, counted in kg or L,
+written off, moved and counted, never issued nor returned to the supplier (docs/behaviour/05-storage-inventory.md, 5.6).
+A treatment does not take from the store yet: that is slice 2. Before slice 1 the store kept feed only: an
+item linked to a feed and nothing else, and the rule that a medicine's lot needs its number and expiry was written but
+could not be reached (docs/behaviour/05-storage-inventory.md, 5-G1; inventory/services.py:55-57; inventory/models.py:194-197). A treatment's "amount
 used" is a number on the treatment, drawn from no stock (farm/forms/health.py:252). When it is built, chapter 5's
 store and this chapter's treatment meet: a treatment would draw its amount from a lot, and a lot's expiry would be
 checked at the treatment.

@@ -153,6 +153,7 @@ class DegreeDaysTests(CeilingTestCase):
             self.temperature(self.tank, days_ago, '2')
 
     def harvest(self, **fields):
+        fields.setdefault('purpose', 'destruction')           # held fish go only not for food (11-G4)
         return stock_services.record_harvest(self.user, unit=self.tank, batch=self.p, day=self.today, count=50,
                                              measured_weight_kg=Decimal('6'), facility=self.facility, **fields)
 

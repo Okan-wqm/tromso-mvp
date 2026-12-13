@@ -67,7 +67,7 @@ from farm.models import (
     ProtocolRate, Site, Supplier,
 )
 from farm.stock import services as stock_services
-from farm.stock.dates import local_today
+from farm.stock.dates import local_today, start_of
 from farm.tests.helpers import make_species, may_record, point_of, role
 from farm.tests.test_stock import STOCK_KEEPER, make_unit
 from farm.water import services as water_services
@@ -159,9 +159,13 @@ class FeedPlanWorld(NoMidnightInside):
         return protocol
 
     def water(self, unit):
+        """Today's water of `unit` at 10 °C: two hours ago, or the first moment of the unit's today when that is later.
+        Just after a midnight, "two hours ago" was the day before, and a test's own reading of that day lost to it as the
+        newer (inventory/tests/test_outside_to_the_reader.py, the midnight check's legs of run 49122383435)."""
         may_record(self.user, 'add_watermeasurement')
-        water_services.record(self.user, point=point_of(unit), measured_at=timezone.now() - timedelta(hours=2),
-                              source='manual', values={'temperature_c': D(10)})
+        measured_at = max(timezone.now() - timedelta(hours=2), start_of(local_today(unit), unit))
+        water_services.record(self.user, point=point_of(unit), measured_at=measured_at, source='manual',
+                              values={'temperature_c': D(10)})
 
     def stock(self, lines, species):
         operation = stock_services.record_input(self.user, species=species, input_stage='smolt', origin='own_hatchery',

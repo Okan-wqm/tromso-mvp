@@ -11,6 +11,7 @@ from django.core.management import CommandError, call_command
 from django.db import DatabaseError, connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
+from core.testing import MigrationTestCase
 from django.utils import timezone
 
 from sensors import checks, quality, storage
@@ -209,7 +210,7 @@ class ReadOnlyTests(TransactionTestCase):
         self.assertEqual(one('SELECT count(*) FROM sensors_reading WHERE channel_no = 424243'), 0)
 
 
-class StorageMigrationTests(TransactionTestCase):
+class StorageMigrationTests(MigrationTestCase):
     """What sensors 0017 and 0018 do to an installation made before them (the go-live stack proves a new one)."""
     serialized_rollback = True
     OLD = datetime(2015, 6, 1, tzinfo=tz.utc)          # far before anything else a test writes or refreshes

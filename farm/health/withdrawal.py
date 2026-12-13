@@ -88,7 +88,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import formats
-from django.utils.translation import gettext as _, ngettext
+from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import audit, sealing
 from core.dates import company_zone
@@ -1223,11 +1223,16 @@ class Combined:
         """Who the fish wait with: the held fish they are combined with and where; or, when the operation made them
         exposed themselves (fish moved or stocked into the treated unit dated on a course day, and where those fish
         went since: there is no other batch to name), the fish treated there. Never a sentence with an empty name
-        (verification V-3)."""
+        (verification V-3). A unit or a batch the person may not see is not named (`_shown`, as `_held_how`), and the
+        withdrawal's words are `describe`'s (a course they may not read is not said: 12c-G2)."""
         hold = self.withdrawal
-        params = {'batch': self.batch.code, 'unit': self.unit.code, 'with': hold.via_batch,
-                  'where': hold.via_unit, 'end': harvest_from(self.until, self.approximate),
-                  'withdrawal': describe(hold.withdrawal), 'units': ', '.join(hold.treated_in)}
+        units_shown = _shown(Tank, [*hold.treated_in, hold.via_unit])
+        batches_shown = _shown(Batch, [hold.via_batch])
+        params = {'batch': self.batch.code, 'unit': self.unit.code,
+                  'with': batches_shown.get(hold.via_batch, hold.via_batch),
+                  'where': units_shown.get(hold.via_unit, hold.via_unit),
+                  'end': harvest_from(self.until, self.approximate), 'withdrawal': describe(hold.withdrawal),
+                  'units': ', '.join(dict.fromkeys(units_shown[code] for code in hold.treated_in if code))}
         if not hold.shared:
             if hold.feeding is not None:
                 return _('%(batch)s in %(unit)s will wait for the harvest with the fish given medicated feed in '
@@ -1567,12 +1572,52 @@ def rules_text(medicine):
     return '; '.join(f'{who}: {rule.text()}' for who, rule in rule_lines(medicine))
 
 
-def describe(withdrawal):
-    """Why a withdrawal holds the fish and until when, in the active language. Of a Hold (the fish of a batch in a
-    unit), first how these fish came to be held when they were not exposed themselves ("These fish shared T-03 with
-    B-2026-001 (treated in T-01)."), or where they were treated when that is not the unit they are in now."""
+# What a person is told in place of the words of a course or a medicated feeding they may not read (`withheld`).
+WITHHELD = gettext_lazy('What holds them is in confidential work that is not shared with you.')
+
+
+def withheld(withdrawals):
+    """THE rule of a withdrawal's words for whoever is looking (12c-G2; 11-G4): {(model, id)} of the sources of
+    `withdrawals` (Withdrawals or Holds: a treatment, a medicated feeding) the person may not read, one statement a
+    model (core.sealing.hidden_among). A withdrawal is worked out as the system and holds the fish for everyone, its
+    batch and its end said to everyone; what holds them (the medicine, the method, the course's days, the feed) is said
+    only to whoever may read its source. Empty for the system and for a person from whom nothing is hidden, with no
+    statement. What is asked is kept for the request (`sealing.memo`): a page that warms it with all its withdrawals
+    (the provider, the Treatments page) pays one statement however many it then says one by one."""
+    if sealing.who() is None or not any(sealing.reach().hidden.values()):
+        return frozenset()
+    asked = defaultdict(set)
+    for each in withdrawals:
+        source = each.source
+        if source is not None and source.pk is not None and sealing.seal_of(type(source)) is not None:
+            asked[type(source)].add(source.pk)
+    hidden = set()
+    for model, ids in asked.items():
+        known = sealing.memo(('withdrawal sources hidden', model._meta.label), dict)     # {id: hidden}, this request
+        missing = ids - known.keys()
+        if missing:
+            found = sealing.hidden_among(model, missing)
+            known.update({pk: pk in found for pk in missing})
+        hidden |= {(model, pk) for pk in ids if known[pk]}
+    return frozenset(hidden)
+
+
+def describe(withdrawal, hidden=None):
+    """Why a withdrawal holds the fish and until when, in the active language: THE words of a withdrawal, on every page,
+    dialog, warning and stored acknowledgement that says them (the registry's blocks are the provider's, the guard's
+    warnings and the Treatments page call it; experiments/tests/test_withdrawal_words_sealed.py holds them to it). Of a
+    Hold (the fish of a batch in a unit), first how these fish came to be held when they were not exposed themselves
+    ("These fish shared T-03 with B-2026-001 (treated in T-01)."), or where they were treated when that is not the unit
+    they are in now, a unit or batch the person may not see unnamed (`_shown`). Of a source the person may not read
+    (`withheld`), `WITHHELD` in place of its words. `hidden`: `withheld` of a page's withdrawals, asked once for all (the
+    provider); None: asked of this one."""
+    if hidden is None:
+        hidden = withheld([withdrawal])
     if isinstance(withdrawal, Hold):
-        return ' '.join(part for part in (_held_how(withdrawal), describe(withdrawal.withdrawal)) if part)
+        return ' '.join(part for part in (_held_how(withdrawal), describe(withdrawal.withdrawal, hidden)) if part)
+    source = withdrawal.source
+    if source is not None and (type(source), source.pk) in hidden:
+        return str(WITHHELD)
     if withdrawal.feeding is not None:
         record = withdrawal.feeding
         return _('Medicated feed %(feed)s was fed in %(unit)s on %(date)s and no in-feed treatment covers that '
@@ -1674,8 +1719,9 @@ def provider(units, day):
     withdrawals = of_units(units, day)
     batches = Batch.all_objects.select_related('species').in_bulk(
         {withdrawal.batch_id for held in withdrawals.values() for withdrawal in held})
+    hidden = withheld([withdrawal for held in withdrawals.values() for withdrawal in held])     # once for the page
     return {unit_id: [WithdrawalBlock(batches[withdrawal.batch_id], withdrawal.until, withdrawal.estimated,
-                                      describe(withdrawal), withdrawal.source) for withdrawal in held]
+                                      describe(withdrawal, hidden), withdrawal.source) for withdrawal in held]
             for unit_id, held in withdrawals.items()}
 
 

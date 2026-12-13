@@ -94,14 +94,23 @@ class HarvestReportStory(WaterHealthStory):
         t.assertEqual([str(block.until) for block in row['withdrawal'] or []], ['2026-12-29'])
         t.assertEqual((row['earliest'].day, row['earliest'].decides), (date(2026, 12, 29), 'withdrawal'))
 
-        # 11.4 The harvest, recorded from the plan today, two days early. The dialog asks about two things in one box: the
-        # medicine withdrawal ("Not suitable for harvest …") and the fast (fed on the day itself; the salmon's rule asks
-        # for 48 hours). Ticked, the harvest goes: 100 fish weighed at 5.8 kg; the log entry is critical. A harvest for
-        # food inside a withdrawal is to be refused (11-G4, decided); until then this harvest stands in for a destruction.
-        # Nothing asks about harvesting 55 g fish: the story stands in, and no harvest weight is set (11-G3).
+        # 11.4 The harvest, recorded from the plan today, two days early. For food it is refused inside the bath's
+        # withdrawal, whatever is ticked (11-G4, core-fixes-6): only fish destroyed or sent to ensilage may go. Recorded
+        # as destroyed, the dialog asks about two things in one box: the medicine withdrawal ("Not suitable for harvest
+        # …") and the fast (fed on the day itself; the salmon's rule asks for 48 hours). Ticked, the harvest goes: 100
+        # fish weighed at 5.8 kg; the log entry is critical. Nothing asks about harvesting 55 g fish: the story stands in,
+        # and no harvest weight is set (11-G3).
         record = plan_row(harvest_plan)['record_url']
         harvest = {**_sent(admin.get(record), 'token'), 'measured_weight_kg': '5.8'}
-        t.assertEqual((harvest['date'], harvest['count'], harvest['facility']), ('15.12.2026', '100', str(slaughter.pk)))
+        t.assertEqual((harvest['date'], harvest['count'], harvest['facility'], harvest['purpose']),
+                      ('15.12.2026', '100', str(slaughter.pk), 'food'))
+        refused = admin.post(record, harvest)
+        t.assertEqual(refused.status_code, 422)
+        t.assertIn('purpose', refused.context['form'].errors, 'a harvest for food inside a withdrawal is refused')
+        [said] = refused.context['form'].errors['purpose']
+        t.assertTrue(said.startswith('These fish cannot be harvested for food: Not suitable for harvest — medicine '
+                                     'withdrawal of B-2026-001: harvest from about 29.12.2026.'), said)
+        harvest['purpose'] = 'destruction'
         asked = admin.post(record, harvest)
         t.assertEqual(asked.status_code, 422)
         t.assertEqual(asked.context['form'].errors['handling_ack'], ['Tick the box to go on despite these warnings.'])

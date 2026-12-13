@@ -3,7 +3,7 @@ that they go back and forward again, and that they depend on the farm's migratio
 tables they read, so the order in which other branches add farm migrations cannot matter."""
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from core.testing import MigrationTestCase
 
 TABLES = ('experiments', 'experiment_factors', 'experiment_levels', 'experiment_groups', 'experiment_group_levels',
           'experiment_replicates', 'experiment_replicate_units', 'experiment_members')
@@ -36,7 +36,7 @@ def functions():
     return {name for (name,) in rows("SELECT proname FROM pg_proc WHERE proname = ANY(%s)", [sorted(FUNCTIONS)])}
 
 
-class ExperimentMigrationTests(TransactionTestCase):
+class ExperimentMigrationTests(MigrationTestCase):
     # The rows migrations write (the equipment types) come back for the tests that follow.
     serialized_rollback = True
 

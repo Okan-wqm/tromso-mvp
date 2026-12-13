@@ -1,4 +1,4 @@
-"""The store: where the farm keeps feed (later medicines, chemicals and consumables), the lots it holds and
+"""The store: where the farm keeps feed and medicines (later chemicals and consumables), the lots it holds and
 what came in and went out (Operations › Storage; Company › Facility › Storage locations).
 
 One fact, one place, as in the fish stock (farm/models/stock.py). What arrived, left, moved or was counted
@@ -51,10 +51,17 @@ class LocationStatus(models.TextChoices):
 
 
 class Unit(models.TextChoices):
-    """What an item is counted in, and what a location's capacity is given in (owner decision Q-S2): mass,
-    or things counted (packs, bottles, doses). Feed is in kg."""
+    """What an item is counted in, and what a location's capacity is given in (owner decision Q-S2): mass, things
+    counted, or volume. Feed is in kg. A medicine is counted as the product, in kg or L, never as its active substance
+    nor in packs: a count finds opened packs, and the weekly lice report asks for the amount used in g, kg, t or L
+    (farm.models.health.AmountUnit; plan/medicine-stock/SPEC.md D2)."""
     KG = 'kg', _('kg')
     UNITS = 'units', _('units')
+    LITRE = 'l', _('L')
+
+
+# What a medicine is counted in (a database check on the item).
+MEDICINE_UNITS = [Unit.KG, Unit.LITRE]
 
 
 class StorageLocation(CodedMixin, AuditedModel):
@@ -147,39 +154,49 @@ class StorageLocation(CodedMixin, AuditedModel):
 
 
 class InventoryItem(AuditedModel):
-    """What the store keeps, one row per product: exactly one link, to a feed now (to a medicine once the
-    health module's Medicine is in; chemicals and consumables when their records are ported). One ledger,
-    one fold and one write path serve every kind; the rule "exactly one link" lives here, once, and lots,
-    lines and the reorder levels link to the item.
+    """What the store keeps, one row per product: exactly one link, to a feed or to a medicine (Setup › Reference
+    data › Medicines; chemicals and consumables when their records are ported). One ledger, one fold and one write
+    path serve every kind; the rule "exactly one link" lives here, once, and lots, lines and the reorder levels link to
+    the item.
 
-    The person never picks an item: they pick a feed, and the write path finds or makes its item. The item
-    holds no quantity and no status: the feed's status is the product's (STR-15), the quantity the fold's.
+    The person never picks an item: they pick a feed or a medicine, and the write path finds or makes its item. The item
+    holds no quantity and no status: the product's status is its own (STR-15), the quantity the fold's.
     `category` is the supply category of what it links (feed → feed, a medicine → medicines), worked out
-    by the database, so a delivery's supplier can be checked against it and keeps that category."""
+    by the database, so a delivery's supplier can be checked against it and keeps that category.
+
+    A feed is weighed (kg). A medicine is counted in kg or L, said once, at its first stocking: the unit is the
+    store's fact, kept on the item (plan/medicine-stock/SPEC.md D3; inventory.services.item_for)."""
 
     feed = models.ForeignKey(Feed, null=True, blank=True, on_delete=models.PROTECT, related_name='inventory_items',
                              verbose_name=_('Feed'))
-    # medicine = models.ForeignKey('farm.Medicine', ...): the second link, added with the health module
-    # (see README, Storage): the exactly-one check and `category` then name it too.
+    # PROTECT, as a feed's: a medicine the store keeps cannot be deleted (set it inactive).
+    medicine = models.ForeignKey('farm.Medicine', null=True, blank=True, on_delete=models.PROTECT,
+                                 related_name='inventory_items', verbose_name=_('Medicine'))
     unit = models.CharField(_('Unit'), max_length=10, choices=Unit.choices)
     category = models.GeneratedField(
-        expression=Case(When(feed__isnull=False, then=Value(SupplyCategory.FEED.value)), default=Value('')),
+        expression=Case(When(feed__isnull=False, then=Value(SupplyCategory.FEED.value)),
+                        When(medicine__isnull=False, then=Value(SupplyCategory.MEDICINES.value)), default=Value('')),
         output_field=models.CharField(max_length=20), db_persist=True, verbose_name=_('Category'),
     )
 
     class Meta:
         db_table = 'inventory_items'
-        ordering = ['feed__name']
+        ordering = ['feed__name', 'medicine__name']        # the feeds, then the medicines
         verbose_name = _('inventory item')
         verbose_name_plural = _('inventory items')
         constraints = [
-            # Exactly one link (one today; with the medicine: feed xor medicine).
-            models.CheckConstraint(condition=Q(feed__isnull=False), name='chk_inventory_items_one_link'),
+            # Exactly one link: a feed or a medicine.
+            models.CheckConstraint(condition=Q(feed__isnull=False, medicine__isnull=True)
+                                   | Q(feed__isnull=True, medicine__isnull=False), name='chk_inventory_items_one_link'),
             models.UniqueConstraint(fields=['feed'], condition=Q(is_deleted=False, feed__isnull=False),
                                     name='uq_inventory_items_feed_live'),
+            models.UniqueConstraint(fields=['medicine'], condition=Q(is_deleted=False, medicine__isnull=False),
+                                    name='uq_inventory_items_medicine_live'),
             models.CheckConstraint(condition=Q(unit__in=Unit.values), name='chk_inventory_items_unit'),
-            # Feed is weighed.
+            # Feed is weighed; a medicine is weighed or measured, never counted in packs.
             models.CheckConstraint(condition=Q(feed__isnull=True) | Q(unit=Unit.KG), name='chk_inventory_items_feed_kg'),
+            models.CheckConstraint(condition=Q(medicine__isnull=True) | Q(unit__in=MEDICINE_UNITS),
+                                   name='chk_inventory_items_medicine_unit'),
         ]
 
     def __str__(self):
@@ -187,8 +204,19 @@ class InventoryItem(AuditedModel):
 
     @property
     def product(self):
-        """The feed (later the medicine) this item is."""
-        return self.feed
+        """The feed or the medicine this item is."""
+        return self.feed if self.feed_id else self.medicine
+
+    @property
+    def tag(self):
+        """How the activity log names the product beside a lot: a feed's code, a medicine's name (it has no code)."""
+        return self.feed.code if self.feed_id else self.medicine.name
+
+    @property
+    def needs_lot(self):
+        """Whether its lots need their number and expiry (owner decision Q-S5): a medicine's do, feed's may have
+        neither."""
+        return self.medicine_id is not None
 
 
 class InventoryLot(AuditedModel):
@@ -244,11 +272,20 @@ class CountSide(models.TextChoices):
 
 
 class WriteOffReason(models.TextChoices):
+    """Why stock left the store without going to its use. A medicine handed back to the pharmacy or to a waste
+    receiver is written off with who received it in the notes (plan/medicine-stock/SPEC.md, H2 and N3): a medicine
+    never leaves by an issue or a return to the supplier."""
     EXPIRED = 'expired', _('Expired')
     DAMAGED = 'damaged', _('Damaged')
     CONTAMINATED = 'contaminated', _('Contaminated')
     SPILLED = 'spilled', _('Spilled')
+    RETURNED_TO_PHARMACY = 'returned_to_pharmacy', _('Returned to the pharmacy')
+    DESTROYED = 'destroyed', _('Handed in for destruction')
     OTHER = 'other', _('Other')
+
+
+# The write-off reasons whose notes say who received it, with their document number, as "other" says what it was.
+NOTED_WRITE_OFFS = (WriteOffReason.RETURNED_TO_PHARMACY, WriteOffReason.DESTROYED)
 
 
 class IssueReason(models.TextChoices):
@@ -444,7 +481,7 @@ class ReorderLevel(models.Model):
 
     class Meta:
         db_table = 'inventory_reorder_levels'
-        ordering = ['item__feed__name']
+        ordering = ['item__feed__name', 'item__medicine__name']
         verbose_name = _('reorder level')
         verbose_name_plural = _('reorder levels')
         constraints = [

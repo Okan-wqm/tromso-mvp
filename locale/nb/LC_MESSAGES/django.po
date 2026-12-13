@@ -1406,6 +1406,10 @@ msgid "%(measured)s, stored as %(nbs)s NBS"
 msgstr "%(measured)s, lagret som %(nbs)s NBS"
 
 #, python-format
+msgid "%(medicine)s (medicine)"
+msgstr "%(medicine)s (legemiddel)"
+
+#, python-format
 msgid "%(medicine)s has no strength (Reference data › Medicines)."
 msgstr "%(medicine)s har ingen styrke (Referansedata › Legemidler)."
 
@@ -1426,8 +1430,16 @@ msgstr ""
 "Mattilsynet viser bare behandlinger mot lakselus, så denne kommer ikke med i den."
 
 #, python-format
+msgid "%(medicine)s is counted in %(unit)s in the store."
+msgstr "%(medicine)s telles i %(unit)s på lageret."
+
+#, python-format
 msgid "%(medicine)s is given as %(administration)s."
 msgstr "%(medicine)s gis som %(administration)s."
+
+#, python-format
+msgid "%(medicine)s is given two units: say one."
+msgstr "%(medicine)s har fått to enheter: oppgi én."
 
 #, python-format
 msgid "%(medicine)s is inactive: a new treatment takes an active medicine."
@@ -2487,6 +2499,13 @@ msgstr[1] ""
 "Et partis framskrevne biomasse regner %(days)s fôringsdager i vann utenfor fôringstabellen ved "
 "tabellens nærmeste temperatur."
 
+msgid ""
+"A batch’s projected biomass counts feed given in water outside the feeding table at the table’s "
+"nearest temperature."
+msgstr ""
+"En gruppes beregnede biomasse regner med fôr gitt i vann utenfor fôringstabellen ved tabellens "
+"nærmeste temperatur."
+
 msgid "A bath, a dip or a freshwater bath only."
 msgstr "Bare bad, dypp eller ferskvannsbad."
 
@@ -2881,6 +2900,13 @@ msgstr "En keep-alive fra 5 til 600 sekunder."
 msgid "A last day older than %(date)s cannot be changed."
 msgstr "En siste dag eldre enn %(date)s kan ikke endres."
 
+msgid ""
+"A later operation in confidential work that is not shared with you needs these fish: this cannot "
+"be recorded as it is."
+msgstr ""
+"En senere operasjon i konfidensielt arbeid som ikke er delt med deg, trenger disse fiskene: dette"
+" kan ikke registreres slik det er."
+
 msgid "A layout is a set of named values with a list of widgets, and nothing else."
 msgstr "Et oppsett er et sett navngitte verdier med en liste over elementer, og ikke noe annet."
 
@@ -2942,6 +2968,13 @@ msgid "A medicine has at most %(num)d row."
 msgid_plural "A medicine has at most %(num)d rows."
 msgstr[0] "Et legemiddel har høyst %(num)d rad."
 msgstr[1] "Et legemiddel har høyst %(num)d rader."
+
+msgid ""
+"A medicine leaves the store only for a treatment, as a write-off, a transfer or a count: one "
+"handed back to the pharmacy is written off as “Returned to the pharmacy”."
+msgstr ""
+"Et legemiddel går ut av lageret bare til en behandling, ved kassering, flytting eller telling: et"
+" som leveres tilbake til apoteket, kasseres som «Levert tilbake til apoteket»."
 
 #, python-format
 msgid "A medicine withdrawal holds batch %(batches)s, and this moves it: wait until it ends."
@@ -3230,6 +3263,13 @@ msgstr[0] ""
 msgstr[1] ""
 "En registrering datert til en dag fisken sto her, kan fortsatt legges inn, inntil %(days)s dager "
 "tilbake."
+
+msgid ""
+"A record in confidential work that is not shared with you needs fish this would take away: this "
+"cannot be recorded as it is."
+msgstr ""
+"En registrering i konfidensielt arbeid som ikke er delt med deg, trenger fisk som dette ville ta "
+"bort: dette kan ikke registreres slik det er."
 
 #, python-format
 msgid ""
@@ -3561,6 +3601,13 @@ msgstr "En enhetskostnad trenger sin valuta, og en valuta en enhetskostnad."
 
 msgid ""
 "A unit of this record is in confidential work whose fish data is not shared with you: you cannot "
+"record or void its health records."
+msgstr ""
+"En enhet i denne registreringen er i konfidensielt arbeid der fiskedataene ikke er delt med deg: "
+"du kan ikke registrere eller annullere helseregistreringene der."
+
+msgid ""
+"A unit of this record is in confidential work whose fish data is not shared with you: you cannot "
 "record or void its stock or its feeding."
 msgstr ""
 "En enhet i denne registreringen er i konfidensielt arbeid der fiskedataene ikke er delt med deg: "
@@ -3582,6 +3629,34 @@ msgstr ""
 
 msgid "A unit with fish in it cannot be made inactive: move or harvest them first."
 msgstr "En enhet med fisk i kan ikke gjøres inaktiv: flytt eller høst fisken først."
+
+msgid ""
+"A unit would be over its max biomass on a day in confidential work that is not shared with you. "
+"Tick the box below to go on anyway."
+msgstr ""
+"En enhet ville vært over maks. biomasse på en dag i konfidensielt arbeid som ikke er delt med "
+"deg. Kryss av i boksen under for å fortsette likevel."
+
+msgid ""
+"A unit would hold fish of very different sizes on a day in confidential work that is not shared "
+"with you. Tick the box below to put them together anyway."
+msgstr ""
+"En enhet ville holdt fisk av svært ulik størrelse på en dag i konfidensielt arbeid som ikke er "
+"delt med deg. Kryss av i boksen under for å sette dem sammen likevel."
+
+msgid ""
+"A unit would hold two species at once on a day in confidential work that is not shared with you: "
+"this cannot be recorded as it is."
+msgstr ""
+"En enhet ville hatt to arter samtidig på en dag i konfidensielt arbeid som ikke er delt med deg: "
+"dette kan ikke registreres slik det er."
+
+msgid ""
+"A username cannot be an e-mail address: it is shown on every record the person saves and kept in "
+"the activity log for good. Use a name such as kari.nordmann, without @."
+msgstr ""
+"Et brukernavn kan ikke være en e-postadresse: det vises på hver registrering personen lagrer og "
+"blir stående i aktivitetsloggen for alltid. Bruk et navn som kari.nordmann, uten @."
 
 msgid "A vaccination is given with a vaccine."
 msgstr "En vaksinasjon gis med en vaksine."
@@ -3819,9 +3894,6 @@ msgstr "Legg til kontaktperson"
 msgid "Add factor"
 msgstr "Legg til faktor"
 
-msgid "Add feed"
-msgstr "Legg til fôr"
-
 msgid "Add group"
 msgstr "Legg til gruppe"
 
@@ -3842,6 +3914,9 @@ msgstr "Legg til person"
 
 msgid "Add point"
 msgstr "Legg til punkt"
+
+msgid "Add product"
+msgstr "Legg til produkt"
 
 msgid "Add species"
 msgstr "Legg til art"
@@ -5157,11 +5232,12 @@ msgid "Below the limit it belongs to."
 msgstr "Under grensen den hører til."
 
 msgid ""
-"Below the reorder level of a feed in this location, the Storage overview says the stock is low. "
-"One row per feed. They are saved separately from the location details."
+"Below the reorder level of a product in this location, the Storage overview says the stock is "
+"low. One row per product. They are saved separately from the location details."
 msgstr ""
-"Under bestillingspunktet for et fôr på denne lagerplassen sier lageroversikten at beholdningen er"
-" lav. Én rad per fôr. De lagres for seg, atskilt fra lagerplassens opplysninger."
+"Under bestillingspunktet for et produkt på denne lagerplassen sier lageroversikten at "
+"beholdningen er lav. Én rad per produkt. De lagres for seg, atskilt fra lagerplassens "
+"opplysninger."
 
 #, python-format
 msgid "Below the reorder level on %(date)s"
@@ -6418,8 +6494,8 @@ msgstr "Korreksjonsvindu (dager)"
 msgid "Corrects"
 msgstr "Korrigerer"
 
-msgid "Cost per kg"
-msgstr "Kostnad per kg"
+msgid "Cost per unit"
+msgstr "Kostnad per enhet"
 
 msgid "Could not be read"
 msgstr "Kunne ikke leses"
@@ -6479,6 +6555,9 @@ msgstr "Telt"
 #, python-format
 msgid "Counted by %(name)s, recorded %(when)s"
 msgstr "Telt av %(name)s, registrert %(when)s"
+
+msgid "Counted in"
+msgstr "Telles i"
 
 msgid "Counted location"
 msgstr "Telt lagerplass"
@@ -7013,6 +7092,9 @@ msgstr "Design"
 #, python-format
 msgid "Design of “%(experiment)s” saved."
 msgstr "Designet til «%(experiment)s» er lagret."
+
+msgid "Destroyed, not for food"
+msgstr "Destruert, ikke til mat"
 
 msgid "Detail"
 msgstr "Detalj"
@@ -7581,6 +7663,9 @@ msgstr "Energi"
 msgid "English"
 msgstr "Engelsk"
 
+msgid "Ensilage, not for food"
+msgstr "Ensilasje, ikke til mat"
+
 msgid "Enter again"
 msgstr "Registrer på nytt"
 
@@ -8002,8 +8087,11 @@ msgstr "Utløpte partier med beholdning"
 msgid "Expires on %(date)s."
 msgstr "Utløper %(date)s."
 
-msgid "Expiring within 30 days"
-msgstr "Utløper innen 30 dager"
+#, python-format
+msgid "Expiring within %(days)s day"
+msgid_plural "Expiring within %(days)s days"
+msgstr[0] "Utløper innen %(days)s dag"
+msgstr[1] "Utløper innen %(days)s dager"
 
 msgid "Expiry date"
 msgstr "Utløpsdato"
@@ -8756,6 +8844,9 @@ msgstr ""
 "egne enheter kortet er bredt (12 til 64; det lille kortet er 31). Tomt sammen med høyden: kortet "
 "flyter nedover siden."
 
+msgid "For a medicine the store has not held before: kg or L. Feed is in kg."
+msgstr "For et legemiddel lageret ikke har hatt før: kg eller L. Fôr er i kg."
+
 msgid ""
 "For a sea site with salmonids: the lower sea-lice limit of spring runs in weeks 16–21 from Nord-"
 "Trøndelag southwards and in weeks 21–26 in Nordland, Troms and Finnmark (lakselusforskriften § "
@@ -8801,6 +8892,9 @@ msgstr ""
 "For fisk mellom to vektbånd. Jevnt: verdien for hvert bånd ligger midt i båndet og leses imellom,"
 " uten hopp ved en båndgrense. Trinn: verdien til fiskens eget bånd, som skifter ved grensen. "
 "Fanen Fôringstabell viser verdiene dette gir. Samme valg for uspist fôr og for SFR."
+
+msgid "For food"
+msgstr "Til mat"
 
 msgid "For the calcite and aragonite saturation, in water of 5 to 44 ‰."
 msgstr "For kalsitt- og aragonittmetningen, i vann på 5 til 44 ‰."
@@ -9378,6 +9472,9 @@ msgstr "HS⁻"
 
 msgid "Haemorrhage"
 msgstr "Blødninger"
+
+msgid "Handed in for destruction"
+msgstr "Levert til destruksjon"
 
 msgid "Handling"
 msgstr "Håndtering"
@@ -10026,6 +10123,9 @@ msgstr "I biblioteket"
 msgid "In the parameter’s unit. 0: no deadband."
 msgstr "I parameterens enhet. 0: ikke noe dødbånd."
 
+msgid "In the product’s unit: kg for feed; kg or L for a medicine, as the store counts it."
+msgstr "I produktets enhet: kg for fôr; kg eller L for et legemiddel, slik lageret teller det."
+
 msgid ""
 "In the quantity’s unit; for a rate, the change over the time below. A water value, a pH among "
 "them, takes no above or below here: the water limits judge its level (a pH on the NBS scale). A "
@@ -10097,6 +10197,13 @@ msgstr "Skadet"
 
 msgid "Inlet"
 msgstr "Innløp"
+
+msgid ""
+"Inside a medicine withdrawal the fish cannot be harvested for food: only destroyed or sent to "
+"ensilage, which is logged as critical."
+msgstr ""
+"Innenfor en tilbakeholdelsestid kan fisken ikke høstes til mat: bare destrueres eller sendes til "
+"ensilasje, og det logges som kritisk."
 
 msgid ""
 "Inside the warning bounds a value is ok; outside them, a warning; outside the critical bounds, "
@@ -12154,8 +12261,8 @@ msgstr "Ingen ferske data"
 msgid "No removed limit row found: the fish have no limit row for it."
 msgstr "Ingen fjernet grenserad funnet: fisken har ingen grenserad for den."
 
-msgid "No reorder levels yet. Use “Add feed” to add a row."
-msgstr "Ingen bestillingspunkter ennå. Bruk «Legg til fôr» for å legge til en rad."
+msgid "No reorder levels yet. Use “Add product” to add a row."
+msgstr "Ingen bestillingspunkter ennå. Bruk «Legg til produkt» for å legge til en rad."
 
 msgid "No replicate yet: design the groups on the Design tab first."
 msgstr "Ingen replikater ennå: design gruppene under fanen Design først."
@@ -13086,11 +13193,11 @@ msgstr[1] "%(shifts)s planlagte skift for personen i disse dagene må dekkes av 
 msgid "One probe that measures several water parameters."
 msgstr "Én sonde som måler flere vannparametere."
 
-msgid "One reorder level per feed."
-msgstr "Ett bestillingspunkt per fôr."
-
 msgid "One reorder level per item."
 msgstr "Ett bestillingspunkt per vare."
+
+msgid "One reorder level per product."
+msgstr "Ett bestillingspunkt per produkt."
 
 msgid ""
 "One row per fish weight (g) with the water temperature (°C) expected then. Between two points the"
@@ -13165,6 +13272,9 @@ msgstr "Bare en innsendt rapport korrigeres: endre selve utkastet."
 
 msgid "Only a filed report is late or on time."
 msgstr "Bare en innsendt rapport er sen eller i tide."
+
+msgid "Only a medicine is returned to the pharmacy."
+msgstr "Bare et legemiddel leveres tilbake til apoteket."
 
 msgid "Only a pH channel has a pH scale other than NBS."
 msgstr "Bare en pH-kanal har en annen pH-skala enn NBS."
@@ -14267,6 +14377,9 @@ msgstr "Bearbeiding"
 msgid "Procurement and logistics"
 msgstr "Innkjøp og logistikk"
 
+msgid "Product"
+msgstr "Produkt"
+
 msgid "Production"
 msgstr "Produksjon"
 
@@ -14435,9 +14548,6 @@ msgstr "Kvaliteten på siste verdi"
 
 msgid "Quantity"
 msgstr "Mengde"
-
-msgid "Quantity (kg)"
-msgstr "Mengde (kg)"
 
 msgid "Quantity and unit"
 msgstr "Parameter og enhet"
@@ -14868,9 +14978,6 @@ msgstr "Bestillingspunkt"
 msgid "Reorder level %(level)s"
 msgstr "Bestillingspunkt %(level)s"
 
-msgid "Reorder level (kg)"
-msgstr "Bestillingspunkt (kg)"
-
 msgid "Reorder levels"
 msgstr "Bestillingspunkter"
 
@@ -15040,6 +15147,9 @@ msgstr "Retur"
 
 msgid "Return to supplier"
 msgstr "Retur til leverandør"
+
+msgid "Returned to the pharmacy"
+msgstr "Levert tilbake til apoteket"
 
 msgid "Revert"
 msgstr "Tilbakestill"
@@ -15347,6 +15457,10 @@ msgstr "Si fra hvilken dag endringen gjelder."
 msgid "Say from which day the person is placed."
 msgstr "Si fra hvilken dag personen er plassert."
 
+#, python-format
+msgid "Say what %(medicine)s is counted in: kg or L."
+msgstr "Oppgi hva %(medicine)s telles i: kg eller L."
+
 msgid "Say what caused it, or what is thought to have."
 msgstr "Si hva som forårsaket det, eller hva som antas å ha gjort det."
 
@@ -15375,6 +15489,9 @@ msgstr "Si hvilket dokument tallene kommer fra."
 
 msgid "Say which substance when it is another one, and only then."
 msgstr "Si hvilket virkestoff når det er et annet, og bare da."
+
+msgid "Say who received it, with their document number."
+msgstr "Oppgi hvem som tok imot det, med deres dokumentnummer."
 
 msgid "Say who received the fish."
 msgstr "Si hvem som mottok fisken."
@@ -15699,6 +15816,9 @@ msgstr "Velg en avdeling."
 
 msgid "Select a feed"
 msgstr "Velg et fôr"
+
+msgid "Select a feed or a medicine"
+msgstr "Velg et fôr eller et legemiddel"
 
 msgid "Select a feed type"
 msgstr "Velg en fôrtype"
@@ -16567,11 +16687,18 @@ msgstr "Lager"
 msgid "Storage locations"
 msgstr "Lagerplasser"
 
+msgctxt "the stock store"
+msgid "Store"
+msgstr "Lager"
+
 msgid "Store a value when it moves past the deadband"
 msgstr "Lagre en verdi når den endrer seg mer enn dødbåndet"
 
 msgid "Store every value"
 msgstr "Lagre hver verdi"
+
+msgid "Store: a lot is expiring this many days before its expiry date"
+msgstr "Lager: et parti regnes som utløpende så mange dager før utløpsdatoen"
 
 msgid "Stored because the heartbeat ran out, not because the value moved."
 msgstr "Lagret fordi hjerteslaget løp ut, ikke fordi verdien endret seg."
@@ -17011,6 +17138,13 @@ msgstr "MQTT-klient-ID-en innhentingstjenesten kobler til med; unik blant tilkob
 
 msgid "The MT number, when the medicine has one."
 msgstr "MT-nummeret, når legemiddelet har et."
+
+msgid ""
+"The Storage overview lists a lot, a medicine’s or a feed’s, as expiring from this many days "
+"before its expiry date. 1 to 366; 30 until you set another."
+msgstr ""
+"Lageroversikten viser et parti, av et legemiddel eller et fôr, som utløpende fra så mange dager "
+"før utløpsdatoen. 1 til 366; 30 til du setter en annen."
 
 msgid "The abstract or summary, as the document gives it."
 msgstr "Sammendraget slik dokumentet gir det."
@@ -19502,6 +19636,14 @@ msgstr ""
 
 #, python-format
 msgid ""
+"These fish cannot be harvested for food: %(withdrawals)s Choose \"Destroyed\" or \"Ensilage\" as "
+"where the fish go, or harvest them for food once the withdrawal has ended."
+msgstr ""
+"Disse fiskene kan ikke høstes til mat: %(withdrawals)s Velg «Destruert» eller «Ensilasje» som "
+"hvor fisken går, eller høst dem til mat når tilbakeholdelsestiden er over."
+
+#, python-format
+msgid ""
 "These fish of %(batch)s weigh as much as the book holds for %(unit)s on %(date)s, or more: weigh "
 "the unit first."
 msgstr ""
@@ -20478,8 +20620,12 @@ msgstr "Bruk brukernavn og passord for å åpne driftskonsollen."
 msgid "Used for production of reduced capacity"
 msgstr "Brukt til produksjon med redusert kapasitet"
 
-msgid "Used to sign in. Letters, digits and @ . + - _ only."
-msgstr "Brukes til innlogging. Kun bokstaver, sifre og @ . + - _."
+msgid ""
+"Used to sign in. Letters, digits and . + - _ only, never an e-mail address: it is shown on every "
+"record the person saves."
+msgstr ""
+"Brukes til innlogging. Kun bokstaver, sifre og . + - _, aldri en e-postadresse: det vises på hver"
+" registrering personen lagrer."
 
 msgid "User name"
 msgstr "Brukernavn"
@@ -20904,6 +21050,9 @@ msgstr ""
 msgid "What happened"
 msgstr "Hva som skjedde"
 
+msgid "What holds them is in confidential work that is not shared with you."
+msgstr "Det som holder dem tilbake, er i konfidensielt arbeid som ikke er delt med deg."
+
 msgid "What it had counted"
 msgstr "Det den hadde talt"
 
@@ -21137,6 +21286,9 @@ msgstr "Hvor tallene kommer fra: eksporten fra det gamle systemet, et telleskjem
 
 msgid "Where the device is placed now: a move to another site changes it (Move device)."
 msgstr "Der apparatet er plassert nå: en flytting til en annen lokalitet endrer den (Flytt apparat)."
+
+msgid "Where the fish go"
+msgstr "Hvor fisken går"
 
 msgid ""
 "Where the fish go: an active facility that takes this species (Harvest and logistics › Slaughter "

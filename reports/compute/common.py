@@ -10,7 +10,7 @@ import json
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import sealing
 
@@ -30,6 +30,33 @@ class Result:
     @property
     def ready(self):
         return not self.problems
+
+
+class OutsideWarning(str):
+    """A warning that a batch's projected biomass counted feeding days outside the feeding table (8-G1): as a text,
+    the system's words with the count (what the computation says, a legal figure read as the system); to a reader, its
+    words through farm.feeding.read.counts_shown (`said_to`: the count only with the feeding right and none of
+    `feedings` hidden from them; REVIEW-2 of core-fixes-4+5, the bf41752f check: the screen follows the person, the
+    filed basis stays the system's)."""
+
+    def __new__(cls, days, feedings):
+        text = ngettext(
+            'A batch’s projected biomass counts %(days)s feeding day in water outside the feeding table at the '
+            'table’s nearest temperature.',
+            'A batch’s projected biomass counts %(days)s feeding days in water outside the feeding table at the '
+            'table’s nearest temperature.', days) % {'days': days}
+        made = super().__new__(cls, text)
+        made.days, made.feedings = days, frozenset(feedings)
+        return made
+
+    def said_to(self, user):
+        from farm.feeding.read import counts_shown
+        [counted] = counts_shown(user, self.feedings)
+        return str(self) if counted else NOT_COUNTED_WARNING
+
+
+NOT_COUNTED_WARNING = gettext_lazy('A batch’s projected biomass counts feed given in water outside the feeding '
+                                   'table at the table’s nearest temperature.')
 
 
 def note(problems, message):

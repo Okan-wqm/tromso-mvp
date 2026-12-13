@@ -11,7 +11,7 @@ from unittest import mock
 from django.core.management import CommandError, call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from core.testing import MigrationTestCase
 from django.urls import reverse
 
 from core.models import AuditLog
@@ -258,7 +258,7 @@ class LockOrderTests(SeedCagesTestCase):
         self.assertEqual(self.held(cage), {self.smolt.code: 993})
 
 
-class UnmigratedDryRunTests(TransactionTestCase):
+class UnmigratedDryRunTests(MigrationTestCase):
     """F10: the dry run on a database at farm 0033 (before the size columns): it reads, and says the run would refuse."""
     serialized_rollback = True
 

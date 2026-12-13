@@ -14,6 +14,7 @@ from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site
 from farm.models.site import zone_of
 
 from . import compute, due, exports, labels, periods, services
+from .compute.common import OutsideWarning
 from .forms import (
     OpenQuestionForm, ReportForm, ResistanceSuspicionFormSet, SensitivityTestFormSet, SubmitForm, TreatmentAnswerFormSet,
     UnitAnswerFormSet,
@@ -262,7 +263,8 @@ class ReportResource(Resource):
         extras = {
             'content': filed.content if filed else result.content,
             'problems': [] if filed else result.problems,
-            'warnings': [] if filed else result.warnings,
+            'warnings': [] if filed else [warning.said_to(request.user) if isinstance(warning, OutsideWarning)
+                                          else warning for warning in result.warnings],
             'filed': filed,
             'deadline': deadline,
             'overdue': deadline is not None and report.submitted_at is None and periods.oslo_today() > deadline,

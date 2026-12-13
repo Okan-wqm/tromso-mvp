@@ -1,9 +1,9 @@
 """The store's forms: the storage location tab (core.crud) with its reorder levels, and the dialogs of
 Operations › Storage, each one call of the write path (inventory/services.py). They are the stock's
 dialogs (farm/forms/stock.py): a token so a form sent twice records once, the farm's today, the service's
-reasons on the field they concern. Every reference is a choice from a list: a site, a location, a feed, a
-supplier, a lot in a location; the only typed texts are a new lot's number as printed on the bag and the
-supplier's document number."""
+reasons on the field they concern. Every reference is a choice from a list: a site, a location, a product (a feed or
+a medicine), a supplier, a lot in a location; the only typed texts are a new lot's number as printed on the bag or box
+and the supplier's document number."""
 import uuid
 from decimal import Decimal
 
@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm, tab_fields
 from core.widgets import DependentSelect
 from farm.forms.stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
-from farm.models import Equipment, EquipmentType, Feed, Site, Supplier
+from farm.models import Equipment, EquipmentType, Feed, Medicine, Site, Supplier
 from farm.models.feed import currency_code
 from farm.models.supplier import SupplyCategory
 from farm.stock.dates import shown_date, site_today
@@ -22,12 +22,69 @@ from farm.stock.dates import shown_date, site_today
 from . import services
 from .templatetags.inventory import shown_quantity
 from .models import (
-    QUANTITY, CountSide, InventoryLot, InventoryOperation, IssueReason, ReorderLevel, StorageLocation, WriteOffReason,
+    MEDICINE_UNITS, QUANTITY, CountSide, InventoryLot, InventoryOperation, IssueReason, ReorderLevel, StorageLocation,
+    WriteOffReason,
 )
 
 QUANTITY_FIELD = {**QUANTITY, 'min_value': Decimal('0.001'), 'localize': True, 'widget': forms.TextInput(attrs=DECIMAL)}
-# The categories the store keeps today, whose suppliers a delivery offers (feed; medicines with the health module).
-STOCKED = [SupplyCategory.FEED]
+# The categories the store keeps, whose suppliers a delivery offers.
+STOCKED = [SupplyCategory.FEED, SupplyCategory.MEDICINES]
+
+
+# ---- a product: a feed or a medicine ----------------------------------------------------------------
+def product_label(product):
+    """Grower 4 (GR-4) for a feed; "Salmosan (medicine)" for a medicine."""
+    if isinstance(product, Medicine):
+        return _('%(medicine)s (medicine)') % {'medicine': product}
+    return str(product)
+
+
+def product_key(product):
+    """A product as one value of a choice: "feed:<id>" or "medicine:<id>"."""
+    return f'{"medicine" if isinstance(product, Medicine) else "feed"}:{product.pk}'
+
+
+class ProductChoice(forms.ChoiceField):
+    """A feed or a medicine, as one choice (ProductRows gives the lists, read once per list of rows); it cleans to the
+    Feed or the Medicine."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.set_products(())
+
+    def set_products(self, products):
+        self.products = {product_key(product): product for product in products}
+        self.choices = [('', _('Select a feed or a medicine'))] + [
+            (key, product_label(product)) for key, product in self.products.items()]
+
+    def clean(self, value):
+        value = super().clean(value)
+        return self.products.get(value) if value else None
+
+
+def unit_choice():
+    """What a medicine the store never held is counted in (inventory.services.item_for): asked, no default."""
+    return forms.ChoiceField(
+        label=_('Counted in'), required=False, choices=[('', '—'), *((unit.value, unit.label) for unit in MEDICINE_UNITS)],
+        help_text=_('For a medicine the store has not held before: kg or L. Feed is in kg.'))
+
+
+class ProductRows(forms.BaseFormSet):
+    """Rows that choose a product: the feeds and medicines are read once for the whole list (`products()`), not per
+    row."""
+
+    def products(self):
+        raise NotImplementedError
+
+    def get_form_kwargs(self, index):
+        if not hasattr(self, '_products'):
+            self._products = list(self.products())
+        return {**super().get_form_kwargs(index), 'products': self._products}
+
+
+def stocked_medicines():
+    """The medicines the store holds an item of (their unit is known): what a reorder level may name."""
+    return Medicine.objects.filter(inventory_items__is_deleted=False).distinct().order_by('name')
 
 
 # ---- Company › Facility › Storage locations ------------------------------------------------------
@@ -84,23 +141,25 @@ class StorageLocationForm(CodedFormMixin, TabbedForm):
 
 
 class ReorderLevelForm(BoundedModelForm):
-    """A row of a location's reorder levels: a feed and the quantity below which it is low there. The row
-    stores the feed's item of the store (RowList.values)."""
+    """A row of a location's reorder levels: a product (a feed, or a medicine the store holds, whose unit is known) and
+    the quantity below which it is low there, in the product's unit. The row stores the product's item of the store
+    (RowList.values)."""
 
-    feed = forms.ModelChoiceField(label=_('Feed'), queryset=Feed.objects.all())
+    product = ProductChoice(label=_('Product'))
 
     class Meta:
         model = ReorderLevel
-        fields = ['feed', 'level']
+        fields = ['product', 'level']
         localized_fields = ['level']
         widgets = {'level': forms.TextInput(attrs={**DECIMAL, 'placeholder': _('e.g. 2000')})}
-        labels = {'level': _('Reorder level (kg)')}
+        labels = {'level': _('Reorder level')}
+        help_texts = {'level': _('In the product’s unit: kg for feed; kg or L for a medicine, as the store counts it.')}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, products=(), **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['feed'].empty_label = _('Select a feed')
+        self.fields['product'].set_products(products)
         if self.instance.pk:
-            self.initial['feed'] = self.instance.item.feed_id
+            self.initial['product'] = product_key(self.instance.item.product)
 
     def validate_constraints(self):
         # One row per item spans the whole list, saved as a full replace: the formset checks it.
@@ -113,11 +172,16 @@ class BaseReorderLevelFormSet(RowFormSet):
                                         'A location has at most %(num)d reorder levels.', 'num'),
     }
 
+    def get_form_kwargs(self, index):
+        if not hasattr(self, '_products'):
+            self._products = [*Feed.objects.order_by('name'), *stocked_medicines()]
+        return {**super().get_form_kwargs(index), 'products': self._products}
+
     def clean(self):
         super().clean()
-        feeds = [row['feed'] for row in self.kept_rows() if row.get('feed')]
-        if len(feeds) != len(set(feeds)):
-            raise ValidationError(_('One reorder level per feed.'))
+        products = [product_key(row['product']) for row in self.kept_rows() if row.get('product')]
+        if len(products) != len(set(products)):
+            raise ValidationError(_('One reorder level per product.'))
 
 
 ReorderLevelFormSet = forms.inlineformset_factory(
@@ -186,8 +250,9 @@ def active_locations():
 
 
 class ReceiptForm(Dialog):
-    """A delivery: the supplier (a live supplier of feed, Purchasing › Suppliers), the day, the supplier's
-    document number; its lines below (ReceiptLineFormSet)."""
+    """A delivery: the supplier (a live supplier of feed or of medicines, Purchasing › Suppliers; each line's product
+    is checked against what it supplies), the day, the supplier's document number; its lines below
+    (ReceiptLineFormSet)."""
 
     supplier = SupplierChoice(label=_('Supplier'), queryset=Supplier.objects.none())
     reference = forms.CharField(label=_('Supplier’s document number'), max_length=100, required=False,
@@ -204,29 +269,43 @@ class ReceiptForm(Dialog):
         data = self.cleaned_data
         return services.receive(
             user, supplier=data['supplier'], day=data['date'], reference=data['reference'], notes=data['notes'],
-            lines=[(row['feed'], row['lot_number'], row['expiry_date'], row['location'], row['quantity'],
+            lines=[(row['product'], row['lot_number'], row['expiry_date'], row['location'], row['quantity'],
                     row['unit_cost'], row['currency']) for row in lines],
-            token=data['token'], **self.placed())
+            token=data['token'], units=units_of(lines), **self.placed())
+
+
+def units_of(rows):
+    """{medicine: unit} of the rows that say what a medicine is counted in (item_for asks it of a medicine the store
+    never held); two units said for one medicine are refused."""
+    units = {}
+    for row in rows:
+        product, unit = row.get('product'), row.get('unit')
+        if unit and isinstance(product, Medicine):
+            if units.setdefault(product, unit) != unit:
+                raise ValidationError({'lines': _('%(medicine)s is given two units: say one.') % {'medicine': product}})
+    return units
 
 
 class ReceiptLineForm(forms.Form):
-    """A line of a delivery: the feed, its lot (the number and expiry printed on the bag; both optional for
-    feed), the location it goes into, the kilos, and what a kilo cost."""
+    """A line of a delivery: the product (a feed or a medicine), its lot (the number and expiry printed on the bag or
+    box; both optional for feed, required for a medicine), the location it goes into, the quantity in the product's
+    unit (kg for feed; kg or L for a medicine, said once, "Counted in"), and what one unit cost."""
 
-    feed = forms.ModelChoiceField(label=_('Feed'), queryset=Feed.objects.none())
+    product = ProductChoice(label=_('Product'))
     lot_number = forms.CharField(label=_('Lot number'), max_length=100, required=False)
     expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE)
     location = LocationChoice(label=_('Location'), queryset=StorageLocation.objects.none())
-    quantity = forms.DecimalField(label=_('Quantity (kg)'), **QUANTITY_FIELD)
-    unit_cost = forms.DecimalField(label=_('Cost per kg'), max_digits=14, decimal_places=4, min_value=0,
+    quantity = forms.DecimalField(label=_('Quantity'), **QUANTITY_FIELD)
+    unit = unit_choice()
+    unit_cost = forms.DecimalField(label=_('Cost per unit'), max_digits=14, decimal_places=4, min_value=0,
                                    required=False, localize=True, widget=forms.TextInput(attrs=DECIMAL))
     currency = forms.CharField(label=_('Currency'), max_length=3, required=False,
                                widget=forms.TextInput(attrs={'placeholder': 'NOK', 'data-uppercase': '',
                                                              'maxlength': 3}))
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, products=(), **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['feed'].queryset = Feed.objects.filter(status=Feed.Status.ACTIVE).order_by('name')
+        self.fields['product'].set_products(products)
         self.fields['location'].queryset = active_locations()
 
     def clean(self):
@@ -245,14 +324,20 @@ class ReceiptLineForm(forms.Form):
         return cleaned
 
 
-ReceiptLineFormSet = forms.formset_factory(ReceiptLineForm, extra=0, min_num=1, validate_min=True, max_num=30,
-                                           validate_max=True)
+class ReceiptRows(ProductRows):
+    def products(self):
+        return [*Feed.objects.filter(status=Feed.Status.ACTIVE).order_by('name'),
+                *Medicine.objects.filter(status=Medicine.Status.ACTIVE).order_by('name')]
+
+
+ReceiptLineFormSet = forms.formset_factory(ReceiptLineForm, formset=ReceiptRows, extra=0, min_num=1, validate_min=True,
+                                           max_num=30, validate_max=True)
 
 
 def kept_rows(formset):
     """The cleaned rows that name what they are about (a row added and left blank is dropped)."""
     return [row.cleaned_data for row in formset.forms if row.cleaned_data and any(
-        row.cleaned_data.get(name) for name in ('feed', 'lot'))]
+        row.cleaned_data.get(name) for name in ('product', 'lot'))]
 
 
 class BucketChoice(forms.ChoiceField):
@@ -385,17 +470,24 @@ CountLineFormSet = forms.formset_factory(CountLineForm, extra=0, max_num=500)
 
 
 class FoundLotForm(forms.Form):
-    """A lot found in the location that the book did not have there: its feed, number and expiry (a known
-    lot is reused), and the quantity found."""
+    """A lot found in the location that the book did not have there: its product (any feed or medicine), number and
+    expiry (a known lot is reused; a medicine's needs both), what a medicine never held is counted in, and the quantity
+    found."""
 
-    feed = forms.ModelChoiceField(label=_('Feed'), queryset=Feed.objects.none())
+    product = ProductChoice(label=_('Product'))
     lot_number = forms.CharField(label=_('Lot number'), max_length=100, required=False)
     expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE)
+    unit = unit_choice()
     quantity = forms.DecimalField(label=_('Counted'), **QUANTITY_FIELD)
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, products=(), **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['feed'].queryset = Feed.objects.order_by('name')
+        self.fields['product'].set_products(products)
 
 
-FoundLotFormSet = forms.formset_factory(FoundLotForm, extra=0, max_num=30, validate_max=True)
+class FoundRows(ProductRows):
+    def products(self):
+        return [*Feed.objects.order_by('name'), *Medicine.objects.order_by('name')]
+
+
+FoundLotFormSet = forms.formset_factory(FoundLotForm, formset=FoundRows, extra=0, max_num=30, validate_max=True)

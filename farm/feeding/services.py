@@ -54,7 +54,9 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
     was, before its day's counts (its mark, `legacy`: R4-M1 of REVIEW-4)."""
     access.require(user, RECORD)
     with transaction.atomic():
-        refuse_withheld(user, [unit])
+        # first, before anything of the day is read: "… holds no fish on …" and the fast's time of a day inside a cell
+        # the person may not read are the cell's (core-fixes-6 A1)
+        refuse_withheld(user, [unit], dated=(FeedingRecord, day))
         unit, batch_ids = _lock_fish(unit, day)
         if token is not None:
             done = EntryKey.record_of(token, FeedingRecord)

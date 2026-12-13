@@ -14,7 +14,8 @@ register = template.Library()
 
 @register.filter
 def quantity(value, unit='kg'):
-    """251.8 kg, 0.035 kg (a mass: the amount rule), 4.125 units (things counted: as recorded), with the item's unit."""
+    """251.8 kg, 0.035 kg, 2.5 L (a mass or a volume: the amount rule), 4.125 units (things counted: as recorded), with
+    the item's unit."""
     if value in (None, ''):
         return DASH
     # Translators: a quantity and its unit, e.g. 1,250.5 kg.
@@ -22,8 +23,9 @@ def quantity(value, unit='kg'):
 
 
 def shown_quantity(value, unit):
-    """A mass (kg) by the amount rule, anything counted as recorded."""
-    return amount(value) if str(unit) in (Unit.KG.value, str(Unit.KG.label)) else exact(value)
+    """A mass (kg) or a volume (L) by the amount rule, anything counted as recorded."""
+    measured = {Unit.KG.value, str(Unit.KG.label), Unit.LITRE.value, str(Unit.LITRE.label)}
+    return amount(value) if str(unit) in measured else exact(value)
 
 
 @register.filter

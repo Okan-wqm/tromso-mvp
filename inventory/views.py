@@ -40,7 +40,7 @@ from farm.templatetags.feeding import amount
 from . import feed_plan as feed_plan_read, feed_plan_page, read, services
 from .forms import (
     CountForm, CountLineFormSet, FoundLotFormSet, IssueForm, ReceiptForm, ReceiptLineFormSet, ReturnForm,
-    TransferForm, WriteOffForm, kept_rows,
+    TransferForm, WriteOffForm, kept_rows, units_of,
 )
 from .models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, StorageLocation
 from .fold import occurred
@@ -124,7 +124,7 @@ def _stock(request, context):
         'rows': [{'bucket': row, 'expired': row.lot.expiry_date is not None and row.lot.expiry_date < site_today(row.site),
                   'actions': [(act(name, row), label) for name, label in (
                       ('transfer', _('Transfer')), ('issue', OperationKind.ISSUE.label), ('write_off', _('Write off')),
-                      ('return', _('Return'))) if can_record and row.quantity > 0],
+                      ('return', _('Return'))) if can_record and row.quantity > 0 and offered(name, row)],
                   'item_url': f'{reverse("inventory:item", args=[row.item.pk])}?site={row.site.pk}',
                   'lot_url': reverse('inventory:lot', args=[row.lot.pk])} for row in shown],
         'totals': [{'site': site, 'item': item, 'quantity': quantity}
@@ -139,7 +139,7 @@ def _movements(request, context):
     choices = {
         'site': Site.objects.filter(storage_locations__isnull=False).distinct().order_by('name'),
         'location': StorageLocation.all_objects.filter(lines__isnull=False).distinct().order_by('code'),
-        'item': InventoryItem.all_objects.select_related('feed').order_by('feed__name'),
+        'item': InventoryItem.all_objects.select_related('feed', 'medicine').order_by('feed__name', 'medicine__name'),
         'supplier': Supplier.all_objects.filter(inventory_operations__isnull=False).distinct().order_by('name'),
     }
     for key in choices:
@@ -159,7 +159,8 @@ def _movements(request, context):
     if params['kind'] == FEEDING:
         return {**common, **_feeding_days(params)}
     operations = InventoryOperation.all_objects.select_related(
-        'supplier', 'location__site', 'created_by', 'deleted_by').prefetch_related('lines__location__site', 'lines__lot__item__feed')
+        'supplier', 'location__site', 'created_by', 'deleted_by').prefetch_related(
+        'lines__location__site', 'lines__lot__item__feed', 'lines__lot__item__medicine')
     if not params['voided']:
         operations = operations.filter(is_deleted=False)
     if params['site']:
@@ -273,7 +274,7 @@ def _counts(request, context):
 @permission_required(VIEW, raise_exception=True)
 def item_page(request, pk):
     """An item's day-by-day book at one of its sites: what arrived, left, was fed, beyond the book, counted."""
-    item = get_object_or_404(InventoryItem.all_objects.select_related('feed'), pk=pk)
+    item = get_object_or_404(InventoryItem.all_objects.select_related('feed', 'medicine'), pk=pk)
     sites = read.item_sites(item)
     chosen = request.GET.get('site', '')
     site = next((site for site in sites if str(site.pk) == chosen), sites[0] if sites else None)
@@ -286,7 +287,7 @@ def item_page(request, pk):
 def lot_page(request, pk):
     """A lot's trace: the deliveries that brought it and from whom, where it moved, what left, its counts,
     and the feeding estimated to have drawn it."""
-    lot = get_object_or_404(InventoryLot.all_objects.select_related('item__feed'), pk=pk)
+    lot = get_object_or_404(InventoryLot.all_objects.select_related('item__feed', 'item__medicine'), pk=pk)
     lines, fed = read.lot_trace(lot)
     return render_page(request, 'inventory/lot.html', _context(
         lot=lot, lines=lines, fed=fed, item_url=reverse('inventory:item', args=[lot.item_id]),
@@ -296,7 +297,7 @@ def lot_page(request, pk):
 # ---- the dialogs ---------------------------------------------------------------------------------
 def _recorded(operation):
     """What the flash message says after an operation."""
-    lines = list(operation.lines.select_related('location', 'lot__item__feed'))
+    lines = list(operation.lines.select_related('location', 'lot__item__feed', 'lot__item__medicine'))
     if operation.kind == OperationKind.RECEIPT:
         return ngettext('Delivery from %(supplier)s recorded: %(count)d line.',
                         'Delivery from %(supplier)s recorded: %(count)d lines.', len(lines)) % {
@@ -380,6 +381,14 @@ DEPARTURES = {
     'return': (ReturnForm, gettext_lazy('Return to supplier')),
     'transfer': (TransferForm, gettext_lazy('Transfer')),
 }
+# The departures a medicine lot never leaves by (inventory.services.NOT_FOR_MEDICINES): their dialogs do not offer it.
+NO_MEDICINES = ('issue', 'return')
+
+
+def offered(kind, row):
+    """Whether the dialog of `kind` offers the lot of a stock row (Bucket): a medicine's only by a write-off or a
+    transfer (and a count)."""
+    return kind not in NO_MEDICINES or row.item.medicine_id is None
 
 
 @permission_required(RECORD, raise_exception=True)
@@ -390,7 +399,7 @@ def departure(request, kind):
         raise Http404
     form_class, heading = DEPARTURES[kind]
     back = _back(request)
-    buckets = [row for row in read.buckets() if row.quantity > 0]
+    buckets = [row for row in read.buckets() if row.quantity > 0 and offered(kind, row)]
     chosen = f'{request.GET.get("location", "")}:{request.GET.get("lot", "")}'
     preset = next((row for row in buckets if f'{row.location.pk}:{row.lot.pk}' == chosen), None)
     context = _context(heading=heading, back_url=back)
@@ -448,8 +457,8 @@ def count(request):
                     operation = services.count(
                         request.user, location=form.cleaned_data['location'], day=form.cleaned_data['date'],
                         lines=[(line.cleaned_data['lot'], line.cleaned_data['quantity']) for line in lines.forms],
-                        found=[(row['feed'], row['lot_number'], row['expiry_date'], row['quantity'])
-                               for row in kept_rows(rows)],
+                        found=[(row['product'], row['lot_number'], row['expiry_date'], row['quantity'])
+                               for row in kept_rows(rows)], units=units_of(kept_rows(rows)),
                         notes=form.cleaned_data['notes'], token=form.cleaned_data['token'],
                         **form.placed())
             except AlreadyRecorded as recorded:
@@ -552,7 +561,7 @@ def _pairs(lines, book):
     """[(line form, lot, book quantity)]: each listed lot with what the book has of it there."""
     held = {str(lot.pk): (lot, quantity) for lot, quantity in book}
     ids = [str(line['lot'].value()) for line in lines.forms]
-    lots = {str(pk): lot for pk, lot in InventoryLot.all_objects.select_related('item__feed').in_bulk(
+    lots = {str(pk): lot for pk, lot in InventoryLot.all_objects.select_related('item__feed', 'item__medicine').in_bulk(
         [pk for pk in ids if _is_uuid(pk)]).items()}
     return [(line, lots.get(pk), held.get(pk, (None, 0))[1]) for line, pk in zip(lines.forms, ids) if pk in lots]
 
@@ -561,7 +570,7 @@ def _pairs(lines, book):
 def void(request, pk):
     """Voids an operation, with the reason."""
     operation = get_object_or_404(InventoryOperation.objects.select_related('location', 'supplier'), pk=pk)
-    lines = list(operation.lines.select_related('location', 'lot__item__feed'))
+    lines = list(operation.lines.select_related('location', 'lot__item__feed', 'lot__item__medicine'))
     back = _back(request)
     context = _context(operation=operation, lines=lines, heading=_('Void operation'), back_url=back)
     if request.method == 'POST':

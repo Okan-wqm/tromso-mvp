@@ -3,12 +3,13 @@ from django.conf import settings
 from django.contrib.auth import forms as auth_forms, get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from . import access, accountmail, navigation
 from .crud import TabbedForm, tab_fields
 from .language import account_language, save_account_language
 from .models import PlatformSettings
+from .people import username_problem
 
 User = get_user_model()
 
@@ -95,7 +96,8 @@ class UserForm(TabbedForm):
         labels = {'username': _('Username'), 'first_name': _('First name'), 'last_name': _('Last name'),
                   'email': _('Email'), 'is_active': _('Active'), 'groups': _('Roles')}
         help_texts = {
-            'username': _('Used to sign in. Letters, digits and @ . + - _ only.'),
+            'username': _('Used to sign in. Letters, digits and . + - _ only, never an e-mail address: it is shown '
+                          'on every record the person saves.'),
             'email': _('The invitation to set a password is sent here. Without an address the person cannot be '
                        'invited, and cannot sign in until one is added.'),
             'is_active': _('Inactive people cannot sign in.'),
@@ -127,6 +129,14 @@ class UserForm(TabbedForm):
             raise ValidationError(_('Another user already uses this email.'))
         return email
 
+    def clean_username(self):
+        """A handle, never an e-mail address (core.people.username_problem: REVIEW-12b M1, 12b-G1)."""
+        username = self.cleaned_data['username']
+        problem = username_problem(username)
+        if problem:
+            raise ValidationError(problem)
+        return username
+
     def clean_is_active(self):
         active = self.cleaned_data['is_active']
         if not active and self.instance.pk == self.editor.pk:
@@ -157,6 +167,7 @@ PLATFORM_TABS = [
     ('schedule', _('Shift schedule'), ['plan_batch_cells']),
     ('feed_plan', _('Feed plan'), ['feed_plan_margin_days', 'feed_plan_default_days', 'feed_plan_warning_days',
                                    'feed_plan_order_margin_days']),
+    ('store', pgettext_lazy('the stock store', 'Store'), ['expiry_warning_days']),
 ]
 
 
@@ -237,4 +248,6 @@ class PlatformSettingsForm(TabbedForm):
                                              'stock runs out, less the feed’s delivery time, less this many days, so '
                                              'the delivery arrives before the last feed is used. 0 to 365; 2 until you '
                                              'set another.'),
+            'expiry_warning_days': _('The Storage overview lists a lot, a medicine’s or a feed’s, as expiring from this '
+                                     'many days before its expiry date. 1 to 366; 30 until you set another.'),
         }

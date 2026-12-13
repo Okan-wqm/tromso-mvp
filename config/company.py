@@ -132,7 +132,9 @@ def _feed(user):
         return None
     from inventory import read as inventory
     found = inventory.overview()
-    return {'rows': [row for row in found.site_items if row.item.feed_id], 'low': found.low}
+    # The feed block: feed only, its low stock too (a medicine below its reorder level is the Storage overview's).
+    return {'rows': [row for row in found.site_items if row.item.feed_id],
+            'low': [entry for entry in found.low if entry[1].feed_id]}
 
 
 def _activity(user):

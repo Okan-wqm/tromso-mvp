@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from core.testing import MigrationTestCase
 from django.utils import timezone
 
 BEFORE = [('farm', '0031_entry_keys')]
@@ -15,7 +15,7 @@ AFTER = [('farm', '0032_site_altitude_range')]
 D = Decimal
 
 
-class AltitudeMigrationTests(TransactionTestCase):
+class AltitudeMigrationTests(MigrationTestCase):
     serialized_rollback = True
 
     def migrate(self, targets):

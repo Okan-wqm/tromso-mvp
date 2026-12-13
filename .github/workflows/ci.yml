@@ -15,8 +15,8 @@
 #   pages     after the shards: the pages they kept merged (none missing, none kept twice), then the Production,
 #             Sensors and Monitoring pages in a browser (npm run test:pages); the screenshots are kept 7 days
 #   python    the landing check, "Django checks and the whole suite" ("Django checks" on a pull request): green only
-#             when the plan, the checks, every shard and the pages are, and the shards' records add up to the whole
-#             suite, each test exactly once (config/test_shards.py verify)
+#             when the plan, the checks, every shard, the pages and the upgrade rehearsal are, and the shards' records
+#             add up to the whole suite, each test exactly once (config/test_shards.py verify)
 #   frontend  npm ci, the Tailwind build checked against the committed static/css/tw.css, the tokens against tokens.json,
 #             the design-system gate (npm run check:ds), the npm licence gate (npm run check:licences), the browser
 #             build (tokens, icons, tsc, the islands with Vite, Tailwind) and the TypeScript tests (npm test: unit and
@@ -25,6 +25,9 @@
 #             read from a freshly fetched crates.io index), THIRD_PARTY
 #   chemcore  chemcore/scripts/test.sh in the chemcore-tools stage of docker/testrunner.Dockerfile
 #   security  pip-audit, the Python licence gate, npm audit
+#   upgrade   on every event, when a migration differs from main's: main's code migrates a throwaway database and fills it
+#             with the test world, then this head's release steps migrate it; database, stock and store checks and a crawl
+#             of every page (scripts/upgrade_rehearsal.sh). Part of the landing check
 #   go-live-stack  by hand only, with the input `stack`: the production stack of deploy/compose.yml
 #             (.github/workflows/go-live-stack.yml, which is also dispatched on its own once it is on main)
 #   midnight  nightly, and by hand with the input `midnight`: the suite (or the labels) with a midnight inside every
@@ -358,24 +361,119 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # The populated upgrade rehearsal (MVP-READY 2026-12-13, the migration incident: inventory 0003 failed on the
+  # development database's rows, which no CI database had), on every event: when a migration differs from main's (the
+  # merge base; on a push to main, the commit before it), main's code migrates a throwaway database and fills it with the
+  # test world (core/test_world.py, never the development database), then this head's release steps migrate it as a
+  # farm's server does, and its database checks, the stock's and the store's checks and a crawl of every page must pass
+  # (scripts/upgrade_rehearsal.sh). With no migration changed it says so and passes. Part of the landing check.
+  upgrade:
+    name: Populated upgrade rehearsal (main's migrations, the test world, then this head's)
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0          # the merge base with main, and the base's tree
+      - name: The base, and whether a migration changed
+        id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          case "$EVENT" in
+            push) base=$BEFORE ;;
+            pull_request) base=$(git merge-base HEAD "origin/$BASE_REF") ;;
+            *) base=$(git merge-base HEAD origin/main) ;;
+          esac
+          if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "::error::no base commit to rehearse the upgrade from (event $EVENT, base '$base')"
+            exit 1
+          fi
+          changed=$(git diff --name-only "$base" HEAD -- '*/migrations/*.py')
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          if [[ -z "$changed" ]]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No migration differs from $base: nothing to rehearse."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "Migrations that differ from $base:"
+            echo "$changed"
+          fi
+      - name: The base's tree
+        if: steps.base.outputs.run == 'true'
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+        run: git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.base.outputs.run == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Browser builds of both trees (npm ci, npm run build)
+        if: steps.base.outputs.run == 'true'
+        run: |
+          npm ci && npm run build
+          (cd "$RUNNER_TEMP/base" && npm ci && npm run build)
+      # Each tree's test runner image (scripts/testrunner/image.sh), from the checks job's layer cache (read only): one
+      # build when the two trees ask for the same tag.
+      - name: The images' tags
+        if: steps.base.outputs.run == 'true'
+        id: image
+        run: |
+          sh scripts/testrunner/image.sh >> "$GITHUB_OUTPUT"
+          echo "base_tag=$(cd "$RUNNER_TEMP/base" && sh scripts/testrunner/image.sh | sed -n 's/^tag=//p')" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.base.outputs.run == 'true'
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        if: steps.base.outputs.run == 'true'
+        with:
+          context: ${{ steps.image.outputs.context }}
+          file: ${{ steps.image.outputs.file }}
+          target: ${{ steps.image.outputs.target }}
+          tags: ${{ steps.image.outputs.tag }}
+          load: true
+          push: false
+          cache-from: type=gha,scope=testrunner
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        if: steps.base.outputs.run == 'true' && steps.image.outputs.base_tag != steps.image.outputs.tag
+        with:
+          context: ${{ runner.temp }}/base
+          file: ${{ runner.temp }}/base/${{ steps.image.outputs.file }}
+          target: ${{ steps.image.outputs.target }}
+          tags: ${{ steps.image.outputs.base_tag }}
+          load: true
+          push: false
+          cache-from: type=gha,scope=testrunner
+      - name: The rehearsal (scripts/upgrade_rehearsal.sh)
+        if: steps.base.outputs.run == 'true'
+        env:
+          HEAD_IMAGE: ${{ steps.image.outputs.tag }}
+          BASE_IMAGE: ${{ steps.image.outputs.base_tag }}
+          TEST_PG_IMAGE: ${{ inputs.pg_image }}
+        run: bash scripts/upgrade_rehearsal.sh "$RUNNER_TEMP/base"
+
   # The landing check: one job with a stable name, green only when everything above is, read by name (README, CI and
   # dependency updates). On a pull request: the plan and the checks (no suite). Otherwise every shard and the pages too,
   # and the shards' records add up to the whole suite, each test once. It runs whatever happened before it, so a red
   # or cancelled part makes it red, never skipped.
   python:
     name: ${{ github.event_name == 'pull_request' && 'Django checks' || 'Django checks and the whole suite' }}
-    needs: [plan, checks, suite, pages]
+    needs: [plan, checks, suite, pages, upgrade]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Every part passed
         env:
-          GOT: plan=${{ needs.plan.result }} checks=${{ needs.checks.result }} suite=${{ needs.suite.result }} pages=${{ needs.pages.result }}
+          GOT: plan=${{ needs.plan.result }} checks=${{ needs.checks.result }} suite=${{ needs.suite.result }} pages=${{ needs.pages.result }} upgrade=${{ needs.upgrade.result }}
           PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
         run: |
-          want="plan=success checks=success suite=success pages=success"
-          [[ "$PULL_REQUEST" != true ]] || want="plan=success checks=success suite=skipped pages=skipped"
+          want="plan=success checks=success suite=success pages=success upgrade=success"
+          [[ "$PULL_REQUEST" != true ]] || want="plan=success checks=success suite=skipped pages=skipped upgrade=success"
           echo "$GOT"
           if [[ "$GOT" != "$want" ]]; then
             echo "::error::not every part passed: $GOT (wanted $want)"

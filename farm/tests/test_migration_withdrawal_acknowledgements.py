@@ -2,10 +2,10 @@
 forward again (the cross-review's migration probe, adopted)."""
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from core.testing import MigrationTestCase
 
 
-class WithdrawalAcknowledgementMigrationTests(TransactionTestCase):
+class WithdrawalAcknowledgementMigrationTests(MigrationTestCase):
     serialized_rollback = True        # the rows the migrations seed come back for the tests after it
 
     def found(self, sql):

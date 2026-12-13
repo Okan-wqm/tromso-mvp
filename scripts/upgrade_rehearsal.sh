@@ -66,7 +66,8 @@ echo "== 2. the test world, by the base's code"
 run_in "$BASE_TREE" "$BASE_IMAGE" python /rehearsal.py fill
 echo "== 3. the base's stock and store checks, before"
 run_in "$BASE_TREE" "$BASE_IMAGE" sh -c 'python manage.py check_stock && python manage.py check_inventory'
-echo "== 4. this head's release steps (deploy/web/release.sh): the pending constraints, then migrate"
+echo "== 4. the tables this head's migrations change hold rows; its release steps (deploy/web/release.sh): the pending constraints, then migrate"
+run_in "$HEAD_TREE" "$HEAD_IMAGE" python /rehearsal.py touched
 run_in "$HEAD_TREE" "$HEAD_IMAGE" sh -c 'python manage.py check_pending_constraints && python manage.py migrate --no-input'
 echo "== 5. the head's database checks, stock and store checks"
 run_in "$HEAD_TREE" "$HEAD_IMAGE" sh -c 'python manage.py check --database default --tag database --fail-level WARNING \

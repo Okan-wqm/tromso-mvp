@@ -12,7 +12,7 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from core.testing import delete_confirmed
-from core.tests_e2e_story import DEPUTY, OWNER_PASSWORD, _saved, flashed, form_on, perm_ids
+from core.tests_e2e_story import _saved, flashed, form_on, perm_ids
 
 from .helpers import rows_data
 from .story_ch11_12 import HarvestReportStory
@@ -29,7 +29,7 @@ def nobody_else(test, said, viewer):
     account menu."""
     found = ADDRESSES.findall(said if isinstance(said, str) else said.content.decode())
     test.assertEqual([each for each in found if each != viewer.email], [])
-    test.assertLessEqual(found.count(viewer.email), 1)
+    test.assertEqual(found.count(viewer.email), 1 if viewer.email else 0)
 
 
 class TasksMessagesStory(HarvestReportStory):
@@ -45,15 +45,14 @@ class TasksMessagesStory(HarvestReportStory):
         from messaging.models import Conversation, Message
         from tasks.models import Task, TaskNote, TaskSeries
 
-        # Still Wednesday 16.12, 07:00 UTC (08:00 in Oslo), after chapter 12a. The deputy signs in again (his session of
-        # chapter 0 has ended: 7-G9).
-        f['deputy'] = self.sign_in(DEPUTY, OWNER_PASSWORD)
+        # Still Wednesday 16.12, after chapter 12a (everyone signed in again there, past the 8 hours of 7-G9).
         # The reader is given her address on the Users page (chapter 0 made her without one), so a page that named her
         # by it would show it.
         edit_reader = reverse('core:user_edit', args=[reader.pk])
         _saved(t, admin.post(edit_reader, {**form_on(admin.get(edit_reader), 'username'),
                                            'email': 'test.reader@example.com'}))
         reader.refresh_from_db()
+        t.assertEqual(reader.email, 'test.reader@example.com')
         tasks = reverse('tasks:task_list')
         service = f['service']
 
@@ -94,12 +93,16 @@ class TasksMessagesStory(HarvestReportStory):
         t.assertIn('assignees', admin.post(create, task_data).context['form'].errors)
         t.assertEqual((browser.get(tasks).status_code, browser.get(reverse('messaging:inbox')).status_code), (403, 403))
         # A role, Test task worker (Tasks: Read; Messages: Read), on the Roles page, given to the reader on the Users page.
-        admin.post(reverse('core:group_create'), {'name': 'Test task worker', 'permissions': perm_ids(
-            'tasks.view_task', 'messaging.view_conversation')})
+        _saved(t, admin.post(reverse('core:group_create'), {'name': 'Test task worker', 'permissions': perm_ids(
+            'tasks.view_task', 'messaging.view_conversation')}))
         data = form_on(admin.get(edit_reader), 'username')
         held = data.get('groups', [])
         held = held if isinstance(held, list) else [held]
         _saved(t, admin.post(edit_reader, {**data, 'groups': [*held, Group.objects.get(name='Test task worker').pk]}))
+        # Now she is offered, by name (the deputy beside her, by username: he has no name).
+        page = admin.get(create)
+        t.assertIn(reader, page.context['form'].fields['assignees'].queryset)
+        nobody_else(t, page, f['owner'])
         # A batch goes with a place it has fish at now: TT-02, emptied in chapter 11, is refused for B-2026-001.
         tt02 = f['tt02']
         refused = admin.post(create, {**task_data, 'location': f'unit:{tt02.pk}'})
@@ -131,7 +134,8 @@ class TasksMessagesStory(HarvestReportStory):
         first.refresh_from_db()
         t.assertEqual((task.status, task.started_by, task.completed_by, task.completion_note, first.done_by,
                        second.done_at), ('done', reader, reader, note, reader, None))
-        t.assertEqual(browser.get(reverse('tasks:task_cancel', args=[task.pk])).status_code, 403)
+        t.assertEqual(browser.post(reverse('tasks:task_cancel', args=[task.pk]), {'reason': 'Test: not mine'}).status_code,
+                      403)
         # Done today: it leaves Today's count and Open (Today 5, Open 7).
         t.assertEqual(counts(), (5, 7, 4, 0))
 
@@ -235,8 +239,12 @@ class TasksMessagesStory(HarvestReportStory):
         leave = reverse('messaging:leave', args=[hall.pk])
         t.assertContains(admin.post(leave), 'A channel needs an owner: make another member an owner first.',
                          status_code=422)
+        t.assertEqual(list(hall.participants.filter(user=f['owner']).values_list('role', flat=True)), ['owner'])
         t.assertIn('You left Test hall.', flashed(browser.post(leave, follow=True)))
         t.assertEqual(browser.get(reverse('messaging:conversation', args=[hall.pk])).status_code, 404)
+        # Her own inbox and the direct conversation name nobody by an address either.
+        nobody_else(t, browser.get(reverse('messaging:inbox')), reader)
+        nobody_else(t, browser.get(here), reader)
 
         # 12b.10 Knowledge. The reader has no right to the library (403). The owner adds a document without a file: the
         # DOI is kept without its address, the authors one per line, trimmed; a year after next year is refused.
@@ -274,8 +282,8 @@ class TasksMessagesStory(HarvestReportStory):
         # The reader, given Knowledge entries: Edit (a role, Test librarian), reviews it. The list names her as its
         # reviewer by her username, test.reader, where Tasks and Messages say Test Reader (12b-G2); it is found by a word of
         # it in another form ("kidneys" stems to "kidney"); the document cannot be deleted while the entry cites it.
-        admin.post(reverse('core:group_create'), {'name': 'Test librarian', 'permissions': perm_ids(
-            'knowledge.view_knowledgeentry', 'knowledge.change_knowledgeentry')})
+        _saved(t, admin.post(reverse('core:group_create'), {'name': 'Test librarian', 'permissions': perm_ids(
+            'knowledge.view_knowledgeentry', 'knowledge.change_knowledgeentry')}))
         data = form_on(admin.get(edit_reader), 'username')
         held = data.get('groups', [])
         held = held if isinstance(held, list) else [held]
@@ -290,9 +298,25 @@ class TasksMessagesStory(HarvestReportStory):
         t.assertContains(found, 'test.reader')             # the reviewer by username (12b-G2) ...
         t.assertNotContains(found, 'Test Reader')          # ... not by her name
         nobody_else(t, found, f['owner'])
+        # The entry's and the document's read pages: the reviewer by username there too (12b-G2), and no address.
+        shown = admin.get(reverse('knowledge:knowledgeentry_detail', args=[entry.pk]))
+        t.assertContains(shown, 'test.reader')
+        nobody_else(t, shown, f['owner'])
+        nobody_else(t, admin.get(reverse('knowledge:document_detail', args=[paper.pk])), f['owner'])
         paper_delete = reverse('knowledge:document_delete', args=[paper.pk])
         t.assertContains(admin.get(paper_delete), '1 knowledge entry still belongs to it.')
         delete_confirmed(admin, paper_delete)
         t.assertFalse(Document.all_objects.get(pk=paper.pk).is_deleted)
+
+        # 12b.11 Where the log's name of a person shows (12b-G1): the oxygen check's History tab (on its edit page) and the
+        # activity log of the tasks and of the channels print the user's username, here test.reader and test.owner,
+        # never an address.
+        history = admin.get(reverse('tasks:task_edit', args=[task.pk]))
+        t.assertContains(history, 'test.reader')
+        nobody_else(t, history, f['owner'])
+        for kind in ('task', 'channel'):
+            logged = admin.get(reverse('core:activity_log'), {'type': kind})
+            t.assertContains(logged, 'test.owner')
+            nobody_else(t, logged, f['owner'])
 
         f.update(oxygen_check=task, direct=direct, hall_channel=hall, paper=paper, entry=entry)

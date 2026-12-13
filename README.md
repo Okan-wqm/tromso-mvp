@@ -9506,8 +9506,9 @@ reads migration files that name `django.utils.timezone.now` as a value, under th
 
 `docs/behaviour/NN-<chapter>.md` is the behaviour catalogue (owner, 27.11.2026), one file per chapter in the farm's own
 order (0 sign-in and members, 1 the company, roles and people, 2 sites and units, ... 11 the harvest, 12a the reports,
-12b tasks, messages and knowledge; 12c experiments to come): every page and action, every rule and computed number, who may do it, what it logs, both looks and the three languages, each
-claim with the file and line it was read from, and a GAPS list with a severity per gap. Its executable half is the story
+12b tasks, messages and knowledge; 12c experiments to come): every page and action, every rule and computed number,
+who may do it, what it logs, both looks and the three languages, each claim with the file and line it was read from,
+and a GAPS list with a severity per gap. Its executable half is the story
 (`core/tests_e2e_story.py`): one farm's life walked through the real pages (the test client's real POSTs; at least one form a
 chapter read off the rendered page with its hidden fields, `form_on`; the few rows made directly, for a refusal to look at
 or a number no page shows, named where they are) on a fresh database, chapter by chapter, every number worked out by

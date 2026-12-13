@@ -1,7 +1,7 @@
 # Chapter 12b: tasks, messages and knowledge — the farm's jobs, its conversations and what it knows
 
 Part of the behaviour catalogue (owner, 2026-11-27; the plan's chapter 12 split by the coordinator on 2026-12-12: 12a the
-reports, 12b tasks, messages and knowledge, 12c experiments and confidentiality). Read from the code at `main` 800a3e6c,
+reports, 12b tasks, messages and knowledge, 12c experiments and confidentiality). Read from the code at `main` 0b4e4811,
 on the branch `wip/behaviour-ch12b`; every claim cites the file and line it was read from. The end-to-end walk of this
 chapter is `TasksMessagesStory.chapter_12b` in `farm/tests/story_ch12b.py`, run by `farm/tests/test_e2e_ch12b.py` after
 chapters 0-12a.
@@ -19,7 +19,8 @@ restored); the Today, Open and Completed filters (site, location, assignee, prio
 tiles and a unit card's task counts; the polled fragments of Messages (the list, the badge, a conversation's new messages)
 beyond the badge; a channel's owner adding, removing or promoting members; a PDF in the library (its upload, the text read
 from it page by page, the search inside it, its download); an entry from another published source or from an expert; a
-document's DOI taken twice. Their rules are described below as the code has them.
+document's DOI taken twice; a note added to a task (the walk posts none; only the notes a reopening keeps); the 7-day
+backfill cap deciding (the walk's rule has no day it drops; tasks/tests/test_series.py:209-223 hold it). Their rules are described below as the code has them.
 
 ## 12b.1 Pages and actions
 
@@ -57,13 +58,15 @@ Production workspace; Library and Knowledge entries under Knowledge in the Compa
 - **Overdue is read, never stored**: open or in progress and past its due day, or due today with its due time passed, on its
   site's clock; Today lists the overdue first, then today's by time and priority, then the ones done today; its count is the
   overdue plus the due today (tasks/read.py:1-5, 29-43, 66-93).
-- **The checklist** (at most 30 lines) is saved as a whole until its first line is ticked; then a tick (absolute, with who
-  and when, refused on a closed task) is its only change ("The checklist has been started …") (tasks/forms.py:223-233;
+- **The checklist** (at most 30 lines) is saved as a whole while no line is ticked; while one is, a tick (absolute, with who
+  and when, refused on a closed task) is its only change ("The checklist has been started …"); unticking every line lets
+  the list be replaced again (tasks/forms.py:223-233;
   tasks/services.py:189-208; tasks/resources.py:30-46).
 - **Notes are kept for good**; reopening keeps the completion note and the reason for cancelling as notes of their writers,
   marked as what they were (tasks/models.py:489-518; tasks/services.py:163-185, 211-226).
-- **The log keeps no free text**: the description, the completion note, the reason and a note are logged as given, replaced
-  or cleared, by a keyed digest, never their words (tasks/services.py:38-49; docs/erasure.md).
+- **The log keeps the free text of a person's own words as a digest**: the description, the completion note, the reason and
+  a note are logged as given, replaced or cleared, never their words; the title and the checklist lines (and their ticks)
+  are logged as written (tasks/services.py:38-49, 76-78, 207; docs/erasure.md:288).
 - **Deleting its place keeps the task** (DO_NOTHING): it shows the place as deleted, and again once restored
   (tasks/models.py:325-332, 341-351).
 - **Sealed with its unit or system and day**, its assignees, checklist and notes with it (tasks/sealing.py:1-14). Not walked
@@ -76,8 +79,10 @@ Production workspace; Library and Knowledge entries under Knowledge in the Compa
 - **Its tasks are real rows**, one per day (a unique key), made by the task job from the day after the last one made up to
   14 days after its site's today, never more than 7 days back: missed days after a gap are made and are overdue. Each gets
   its title, place, people who can still read tasks, due time and checklist, made by nobody and logged as by the system. A
-  day with a task already, live or deleted, is skipped (tasks/services.py:237-286; config/settings.py:448-449).
-- **Pages never plan**: they say how many recurring tasks are not planned up to today ("1 recurring task is not planned up
+  day with a task already, live or deleted by a person, is skipped; a task a replan removed is deleted outright, so its day
+  can be planned again (tasks/services.py:237-286, 297; config/settings.py:448-449).
+- **A page's read never plans** (saving a recurring task, or its checklist, plans it at once: `replan`): the pages say how
+  many recurring tasks are not planned up to today ("1 recurring task is not planned up
   to today: its tasks for today are missing here until the task job … runs") (tasks/read.py:121-141;
   tasks/resources.py:189, 313-324; tasks/views.py:138-153).
 - **Changing, pausing or deleting it** replaces or removes its planned tasks from today on that nobody has touched (open,
@@ -129,9 +134,11 @@ Production workspace; Library and Knowledge entries under Knowledge in the Compa
   (knowledge/models/entry.py:142-155; knowledge/citation.py:57-62, 76-80).
 
 ### How people are named
-- Pages name a person by their full name, else their username (core/people.py:8-10); the knowledge pages print the
-  username itself (12b-G2); a person's own address is in their own account menu (templates/app_base.html:92-101). No page of
-  the walk names anyone else by an e-mail address (asserted).
+- Most pages name a person by their full name, else their username (core/people.py:8-10). The History tab of every record
+  and the activity log print the username the log row was written with (`user_name`), name or no name, and the knowledge
+  pages print the username too (12b-G1, 12b-G2) (core/audit.py:334; core/formprops.py:101;
+  templates/core/_audit_entries.html:11, 33). A person's own address is in their own account menu
+  (templates/app_base.html:92-101). No page of the walk names anyone else by an e-mail address (asserted).
 
 ## 12b.3 What the story walks (TasksMessagesStory.chapter_12b, numbers by hand)
 
@@ -142,8 +149,8 @@ test.reader@example.com on the Users page first, so a page that named her by it 
 
 - **The task job behind**: the pump's tasks of 18.11, 25.11 and 02.12, never done, are overdue: Today **3**, Open **3**,
   Overdue **3**; the Tasks page says **1 recurring task is not planned up to today**.
-- **The task job runs** (`generate_tasks`, the server's): from 03.12, but at most 7 days back, 09.12, to 14 days after
-  today, 30.12: **09.12, 16.12, 23.12, 30.12**, each made by nobody (the log's user empty). Today **5** (4 overdue, 16.12 due
+- **The task job runs** (`generate_tasks`, the server's): from 03.12, but at most 7 days back (09.12; the cap does not
+  decide here, the rule has no day from 03.12 to 08.12), to 14 days after today, 30.12: **09.12, 16.12, 23.12, 30.12**, each made by nobody (the log's user empty). Today **5** (4 overdue, 16.12 due
   today), Open **7**, nothing behind.
 - **Who a task can be for**: before a role gives it, the reader is not offered and a task for her is refused; she reaches
   neither Tasks nor Messages (403). A role "Test task worker" (Tasks: Read, Messages: Read) is given to her on the Users page.
@@ -151,7 +158,7 @@ test.reader@example.com on the Users page first, so a page that named her by it 
   10:00, for the reader. The same at TT-02 is refused: "B-2026-001 has no fish at TT-02 …". Today **6**, Open **8**. Its
   checklist, two lines.
 - **The reader's drawer**: start, complete (not cancel, reopen, edit, delete). She starts it, ticks the first line, completes
-  it with a note ("Test: 9.1 mg/L at 08:15, probe rinsed"); cancelling is refused her (403). Done today: Today **5**, Open
+  it with a note ("Test: 9.1 mg/L at 08:15, probe rinsed"); her cancel is refused (403, a POST). Done today: Today **5**, Open
   **7**.
 - **Reopened by the owner**: open, the start and completion cleared; her note kept as her note, kind "completion note". A new
   checklist is refused once a line is ticked.
@@ -165,8 +172,8 @@ test.reader@example.com on the Users page first, so a page that named her by it 
   its words.
 - **A channel**: "  Test   hall " kept as **Test hall**; "test HALL" refused ("A channel with this name already exists.");
   the log's creation: name Test hall, members "Test Reader, test.owner", owners "test.owner". No word of any message is in
-  the log; no conversation or message row at all. The owner cannot leave while she remains; she leaves ("You left Test
-  hall.") and can no longer open it (404).
+  the log; no conversation or message row at all. The owner cannot leave while she remains, and is still its owner after; she leaves ("You left
+  Test hall.") and can no longer open it (404).
 - **The library**: the reader 403. A document "Test notifiable diseases of salmonids": the year 2028 refused ("The year
   cannot be later than next year (in press)."), 2027 taken; its DOI stored as **10.1000/TEST.BKD**, its authors as "Test,
   A." and "Test, B."; no file.
@@ -175,8 +182,11 @@ test.reader@example.com on the Users page first, so a page that named her by it 
   (a role, Test librarian), reviews it: the list names its reviewer **test.reader**, her username, not Test Reader as
   Tasks and Messages do (12b-G2). Found by "kidneys"; listed "Added by test.owner"; the document's delete refused ("1
   knowledge entry still belongs to it.").
-- **No address**: the task form, the reader's drawer, New message, New channel, the channel's members and the knowledge
-  entries name nobody by an e-mail address but the viewer, once, in her own account menu. The task's log carries its
+- **No address**: the task form (before and after the reader is offered), the reader's drawer, inbox and direct conversation,
+  New message, New channel, the channel's members, the knowledge entries and the entry's and document's read pages, the
+  oxygen check's History tab and the activity log of the tasks and the channels name nobody by an e-mail address but the
+  viewer, exactly once, in her own account menu (the reader's address asserted saved first). The History tab and the log
+  name the people by username (test.reader, test.owner). The task's log carries its
   completion note and reason as "Private text", never their words; the deleted message's words stay in its row (12b-G3);
   at 10:30 the task's version and log are as they were (overdue is read).
 - **Both looks and three languages**: Tasks (Today and Completed), Recurring tasks, the channel, the library and the knowledge
@@ -203,13 +213,18 @@ hall (the owner alone); the document and its entry, reviewed by the reader.
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 12b-G1 | low-medium (privacy) | **A person without a name is named by their username, and a username may be an e-mail address.** The user form allows "@" in a username and does not require a name, and every page names a person by `person_name`, which falls back to the username: a task's people, the Tasks drawer, the people offered in Messages, a channel's members and the log's channel roster would then show the address. The walk's owner and deputy (made by `createsuperuser`, no name) are "test.owner" and "test.deputy" everywhere. Acted out on a red-proof ref (run 49069691362, not landed): the reader, renamed test.reader@example.com with no name, was listed by that address on New message, where the walk's check of addresses failed. The red proof set the row directly; that the Users page accepts such a username with no name is read from its form ("Letters, digits and @ . + - _ only"), not walked. | core/people.py:8-10; core/forms.py:76-108; messaging/services.py:114-118 |
-| 12b-G2 | low (the walk acts it out) | **The knowledge pages name a person by username, not by name.** "Added by", the reviewer on the list and the read page print `str(user)`, the username, where every other page prints the full name: the walk's reader, who reviews an entry, is "test.reader" on the knowledge entries and "Test Reader" on Tasks and Messages. | templates/knowledge/entry_list.html:44, 49; templates/knowledge/entry_detail.html:12; knowledge/resources/entry.py:111-113, 133; knowledge/words.py:21-28 |
-| 12b-G3 | low-medium (privacy) | **A deleted message keeps its words in the database, and no erasure covers message text.** Deleting hides it for good on the pages; the row keeps the body. docs/erasure.md covers contacts and the free text on tasks, not messages, and not a knowledge entry's "Person" (an expert's name, logged in plain text with the entry). Read, not run. | messaging/services.py:276-284; messaging/models.py:126-142; docs/erasure.md:1-7; knowledge/models/entry.py:76 |
-| 12b-G4 | info (chapter 12c to check) | **Messages and the library are not sealed**: free text may name a sealed experiment's tank (a message, a statement), and the library is read by its own right. Tasks are sealed with their place and day. | tasks/sealing.py:1-14; messaging/services.py:1-21; knowledge/models/entry.py:46-58 |
-| 12b-G5 | info | **The task job must run.** Pages never plan recurring tasks; when the job stops, today's planned tasks are missing from every count, and the pages say how many recurring tasks are behind. The walk acts it out. The server schedules it hourly. | tasks/read.py:121-141; deploy/web/jobs.sh:7, 167-170 |
+| 12b-G1 | **medium (privacy); a go-live blocker** (review 12b, M1; decided: core-fixes-6 refuses an address-shaped username, "@" at least, on the Users form and in `createsuperuser`, with a check that counts existing ones; it must land before the first real account) | **A username may be an e-mail address, and it is printed to colleagues for good.** The Users form invites it ("Letters, digits and @ . + - _ only") and asks no name. Every activity-log row keeps `user_name`, the username, and the History tab of every record and the activity log print it, name or no name; the knowledge pages print it too (12b-G2); a person without a name is named by it everywhere else (`person_name`). The log is append-only and no erasure covers `user_name` (docs/erasure.md:253-256): an address written there stays. The walk's owner and deputy (`createsuperuser`, no name) are "test.owner" and "test.deputy" everywhere; its History tab and log pages show usernames. Acted out on red-proof refs: 49069691362 (the earlier check: the reader renamed test.reader@example.com with no name, listed so on New message), 49076417607 (`person_name` returning the address: the channel's log roster failed first) and the current check's red proof (this round). That the Users page accepts such a username is read from its form, not walked. | core/forms.py:76-108 (:98); core/people.py:8-10; core/audit.py:334; core/formprops.py:101; templates/core/_audit_entries.html:11, 33; messaging/services.py:114-118; docs/erasure.md:253-256 |
+| 12b-G2 | low (the walk acts it out; a symptom of 12b-G1's class) | **The knowledge pages name a person by username, not by name.** "Added by", the reviewer on the list, the entry's and the document's read pages and the review panel print `str(user)`, the username, where most pages print the full name: the walk's reader, who reviews an entry, is "test.reader" on the knowledge entries and "Test Reader" on Tasks and Messages. | templates/knowledge/entry_list.html:44, 49; templates/knowledge/entry_detail.html:12; templates/knowledge/document_detail.html:25; templates/knowledge/_review.html:7; knowledge/resources/entry.py:111-113, 133; knowledge/words.py:21-28 |
+| 12b-G3 | low-medium (privacy; medium if the data-protection officer reads an author's delete as an erasure) (review 12b, L5) | **No retention or erasure covers a message, deleted or not.** Deleting one hides it for good on the pages ("not what it said"), and the row keeps its words: the walk asserts the deleted message's body still in its row. A person's messages stay when they are deactivated, and in backups; docs/erasure.md covers contacts and the free text on tasks only. A knowledge entry's statement, quote and "Person" (an expert's name) are logged in plain text, as the owner's 2026-11-10 decision covers only task text. The database viewer masks a message's body. | messaging/services.py:276-284; messaging/models.py:126-142, 151; messaging/views.py:276; docs/erasure.md:1-7; knowledge/models/entry.py:62, 73, 76 |
+| 12b-G4 | info (chapter 12c to check) | **Messages and the library are not sealed**: free text may name a sealed experiment's tank (a message, a statement), and the library is read by its own right. Tasks are sealed with their place, day and batch. Whether the planned AI assistants, which will listen to `message_posted` and read the library, honour the seals is to be decided before they land. | tasks/sealing.py:1-14; messaging/services.py:1-21; messaging/events.py:1-14; knowledge/models/entry.py:46-58 |
+| 12b-G5 | info (low for operations) | **The task job must run, and days it lost leave no trace.** A page's read never plans; when the job stops, today's planned tasks are missing from every count, and the pages say how many recurring tasks are behind (the walk acts it out). Days lost to the 7-day cap are never made and nothing says so: once the job has been down 23 days, its oldest days are gone, and the notice goes away when it runs again; for a maintenance task a missed service looks like none due. The server schedules it hourly. | tasks/read.py:121-141; tasks/services.py:250-253; deploy/web/jobs.sh:7, 167-170 |
 | 12b-G6 | info | **Nothing listens to a posted message yet**: Messages are polled (5, 15 and 30 s); the push and the AI assistants are planned, and an assistant can take part in a conversation in the data only. | messaging/events.py:1-14; messaging/models.py:25-40 |
-| 12b-G7 | info (chapter 12c to check; read, not run) | **A task's people are chosen by their role alone**: at a sealed unit, the person who may see the cell can give a task to someone the cell's owner has not granted, for whom the task does not exist (it is sealed with its place and day); the recurring task's job hands its tasks to its people the same way. | tasks/read.py:144-148; tasks/forms.py:87-94; tasks/services.py:259; tasks/sealing.py:1-14 |
+| 12b-G7 | **low-medium (safety)** (review 12b, L1; read, not run; chapter 12c, then core-fixes-6: refuse or warn when an assignee cannot see the place on the day, the job says so, the list flags such a series) | **A task's people are chosen by their role alone.** No seal is asked when the people are offered or when the job hands out tasks: a person who sees a sealed unit can give a task there, due inside the cell, to someone not granted, for whom it does not exist, and nothing tells the giver. **The recurring variant**: an open-ended routine at a unit later booked to a confidential experiment overlaps the cell for good; from the booking it vanishes for everyone not granted, whoever runs it among them, who can neither see, pause nor edit it, while the job keeps planning it. Not a leak: a job silently undelivered. | tasks/read.py:144-148; tasks/forms.py:87-94; tasks/services.py:259; tasks/sealing.py:1-14; tasks/models.py:153 |
+| 12b-G8 | low (review 12b, L4a; read, not run; core-fixes-6) | **A channel whose only owner is deactivated, or loses Messages, cannot be managed**: nobody can add, remove or promote members (the platform admin gets 404), and the person stays listed; a direct conversation with a deactivated person still takes posts. | messaging/services.py:44, 64-86, 260-262; messaging/models.py:93-94 |
+| 12b-G9 | low (review 12b, L4b; read, not run; core-fixes-6) | **A recurring task whose people all left plans tasks for nobody**, while its list still names them ("Nobody" only for a series with no people at all): chapter 3's pump service, for a person who left, would keep coming with no assignee and no warning. | tasks/services.py:259; tasks/resources.py:290, 307 |
+| 12b-G10 | low (review 12b, L4d; read, not run; before the AI agents) | **A reviewed entry stays reviewed when its document changes**: replacing the PDF its page and quote point at, or the document's reference, takes no citing entry back to draft; agents will act on reviewed entries only. | knowledge/forms/entry.py:87-92; knowledge/models/entry.py:52-54 |
+| 12b-G11 | low (review 12b, L4e; read, not run; chapter 12c) | **A replan reads through the editor's seal**: in the request, `withdraw` and `materialise` see the tasks as the person editing the series does, so a series task moved into a cell they cannot see is neither withdrawn nor counted as taken, and the unique key refuses the new row (a server error). | tasks/services.py:257, 294 |
+| 12b-G12 | low (review 12b, L4f; read, not run; chapter 12c to confirm) | **A withdrawn task's creation row can outlive its seal**: a replan deletes a planned task outright; its CREATE row, written before a cell was booked and stamped with no work, then hides by no row that still exists, and stays readable to log readers not granted (title, place, day inside the cell, people). What it shows was public when written: a gap in the seal's rule, not a new disclosure. | tasks/services.py:297; core/audit.py:103-122, 141-154 |
 
 Chapter 3's 3-G1 (no maintenance log of equipment) stands: a recurring task on the equipment plans the work, and its
 completion note is the only record of it.

@@ -287,11 +287,15 @@ it touches the trial's tanks.
   on them and the menu's Research and Experiments (Forskning, Forsøk; Araştırma, Deneyler); Production units, the feeding
   records, the tasks and the feed plan's line for the lead and the outsider, TT-03 (and the task to weigh its fish) on the
   lead's and not on hers, and no word of the trial on hers (the looks test of farm/tests/test_e2e_ch12c.py).
-- **The seal's check seen red**: with a farm fact of a cell hidden from nobody (core/sealing.py:291 and 1072, `fact and
-  found.oversee` made `fact`, on the red-proof ref; run 49118014170) both tests of the chapter fail on their first check of
-  the cell, the outsider's Production units beside the lead's ("'TT-03' unexpectedly found … Production units, the
-  outsider", `sealed_from`, story_ch12c.py:329 at that ref's head), after chapters 0-12b and the trial's start walked
-  green. Two earlier red proofs were mis-aimed and are kept as evidence of it: 49113837520 broke the seal's subquery,
+- **The seal's check seen red**, on the merged main: with Oversee's rule broken so that a farm fact of a cell is hidden from
+  nobody (core/sealing.py:291, 1072 and 1125, `fact and found.oversee` made `fact`; ref ci/behaviour-ch12c-red-merge, head
+  902e3b89 = bbeb3e11 and that change; run 49178866734, 343 tests, 14 failures, all at assertions) both tests of the
+  chapter fail on their first check of the cell, the outsider's Production units beside the lead's: story_ch12c.py:349,
+  `sealed_from`'s outsider line (58), "'TT-03' unexpectedly found … : Production units, the outsider", the lead's same page
+  having passed its line (57); chapters 0-12b and the trial's start walked green before it. The other 12 are the feed
+  plan's ConfidentialTests (inventory.tests.test_feed_plan, the page producer a labels run adds). Before the merge the same
+  break (at 291 and 1072) failed at the same check (run 49118014170, story_ch12c.py:329 then). Two earlier red proofs
+  were mis-aimed and are kept as evidence of it: 49113837520 broke the seal's subquery,
   which is read only for a viewer with no id (core/sealing.py:313-321, 364-365, 374-390), so the walk, which signs people in, stayed green;
   49115281332 made a person's Reach hide nothing and failed on the overseer's page (story_ch12c.py:317 there), and showed
   that the outsider's own check, then a search for the trial's words, could not fail for a reader without Experiments:

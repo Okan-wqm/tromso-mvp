@@ -703,9 +703,10 @@ counted as the person, not as the system (REVIEW-2 M1 and M2; `farm.feeding.read
 sentence: the units list and the drawer, the cards, the 10 % question, the capacity and size questions of a stock write,
 the weighing dialog's estimate line, the feed plan's notice, Production plans, the growth plan, the batch plan
 (`farm.harvest.forecast.outside_words`: a Forecast carries the count and the feedings it counted, never the words) and
-the monthly biomass report's draft on screen, its warning and its figure (`reports.resources.said_to`; its computed
-content, fingerprint, exports, print page and what is filed stay the system's figure, the bf41752f call: what goes to
-the authority does not vary by viewer); one question of the seal per page): where a feeding on a day the estimate counts is hidden from the person (a day
+the monthly biomass report's on-screen warning (`reports.compute.common.OutsideWarning.said_to`; its detail page draws
+no count beside the biomass, and its computed content, fingerprint, exports, the print page the values are typed from
+and what is filed stay the system's figure, the bf41752f call: what goes to the authority does not vary by viewer); one
+question of the seal per page): where a feeding on a day the estimate counts is hidden from the person (a day
 of a trial's cell they may not read), the sentence is said without its number, as a person without the right reads it;
 the figures stay the system's. A tank with no feeding hidden from the person keeps its counts, so what they read of it
 is the same with a trial and without it. A tank whose fish data is withheld from the person is not in their stock at
@@ -3863,7 +3864,9 @@ for food: Not suitable for harvest — medicine withdrawal of B-2026-001: harves
 ahead past the box, stored and logged as critical, as every harvest inside a withdrawal did before; the Harvested list
 says it beside the facility in both looks. The blocks are the check's, worked out as the system (the registry's
 provider reads every unit), and the refusal names the held batches and their ends as every page does, never the
-treatment, the medicine or confidential work. A live delivery keeps the owner's decision 12 below (warned, ticked,
+treatment, the medicine or confidential work; a block whose course is hidden from the person (a bath inside a trial's
+past cell) is said without its reason on the dialog, the drawer, the stored acknowledgement and the log line
+(`check.said_to_viewer`), while its end holds for everyone. A live delivery keeps the owner's decision 12 below (warned, ticked,
 never refused), and a later write that puts a recorded harvest inside a withdrawal stays a warning (the harvest
 happened).
 

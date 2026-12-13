@@ -775,7 +775,8 @@ def day_shown(units, day, model=StockMovement):
         return None
     units = list(units)
     span = isinstance(sealing.seal_of(model).day, tuple)
-    places = [(unit.pk, (day, day) if span else day) for unit in units]
+    # a day ahead of a unit's today is not asked: the form refuses it as in the future, never tells a booking
+    places = [(unit.pk, (day, day) if span else day) for unit in units if day <= local_today(unit)]
     return None if places and sealing.hidden_places(model, places) else day
 
 

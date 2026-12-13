@@ -88,7 +88,9 @@ class CheckTests(TestCase):
         for name in ('a', 'b'):
             user = users.create_user(name, f'{name}@farm.no', 'x')
             users.filter(pk=user.pk).update(username=f'{name}@farm.no')
-        [warning] = address_usernames()
+        found = address_usernames()
+        self.assertEqual(len(found), 1, 'core.W007 counts them')
+        warning = found[0]
         self.assertEqual(warning.id, 'core.W007')
         self.assertIn('2 account(s)', warning.msg)
         self.assertNotIn('farm.no', warning.msg + warning.hint)

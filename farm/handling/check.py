@@ -46,7 +46,7 @@ another date) is asked again. Going on writes one HandlingAcknowledgement per wa
 operation's activity-log entry is critical."""
 import hashlib
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
@@ -343,7 +343,7 @@ def _withdrawal(result):
     if found is None:
         result.notes.append(_('Medicine withdrawal not checked: the health records are not in yet.'))
         return
-    blocks, beside = found
+    blocks, beside = said_to_viewer(found[0]), found[1]
     present = Presence.of_units([unit.pk]).batches_during(unit.pk, day) if blocks else set()
     for block in blocks:
         result.warnings.append(HandlingWarning(AcknowledgedWarning.WITHDRAWAL, result.kind, unit, day, block=block,
@@ -358,6 +358,29 @@ def _withdrawal(result):
     result.notes.extend(cleaner_text(unit, block, result.kind) for block in latest.values())
     if not blocks and not beside:
         result.notes.append(_('No medicine withdrawal in force.'))
+
+
+def said_to_viewer(blocks):
+    """`blocks` as the person looking may read them (11-G4: the withdrawal is worked out as the system and names nothing
+    hidden): the batch held and its end hold for everyone, but the reason of a block whose source (a treatment, a
+    medicated feeding) is hidden from them, the medicine and the course's days, is left out, so the harvest dialog, the
+    drawer, the stored acknowledgement and the log line never name a confidential cell's course. As they are for the
+    system and for a person from whom nothing is hidden, with no statement."""
+    from core import sealing
+    try:
+        looking = sealing.who()
+    except sealing.NoViewer:
+        looking = None
+    if looking is None or not blocks or not any(sealing.reach().hidden.values()):
+        return blocks
+    asked = defaultdict(set)
+    for block in blocks:
+        source = block.source
+        if getattr(source, 'pk', None) is not None and sealing.seal_of(type(source)) is not None:
+            asked[type(source)].add(source.pk)
+    hidden = {(model, pk) for model, ids in asked.items() for pk in sealing.hidden_among(model, ids)}
+    return [replace(block, reason='') if (type(block.source), getattr(block.source, 'pk', None)) in hidden else block
+            for block in blocks]
 
 
 def _fasting(result, batches, at=None):

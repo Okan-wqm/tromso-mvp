@@ -106,6 +106,7 @@ class HarvestReportStory(WaterHealthStory):
                       ('15.12.2026', '100', str(slaughter.pk), 'food'))
         refused = admin.post(record, harvest)
         t.assertEqual(refused.status_code, 422)
+        t.assertIn('purpose', refused.context['form'].errors, 'a harvest for food inside a withdrawal is refused')
         [said] = refused.context['form'].errors['purpose']
         t.assertTrue(said.startswith('These fish cannot be harvested for food: Not suitable for harvest — medicine '
                                      'withdrawal of B-2026-001: harvest from about 29.12.2026.'), said)

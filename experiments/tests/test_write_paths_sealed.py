@@ -27,13 +27,13 @@ from core import sealing
 from farm.feeding import services as feeding_services
 from farm.health import services as health_services
 from farm.models import FeedingRecord, HandlingPlanItem, HandlingRule, LiceCount, StockMovement, Treatment
-from farm.stock import services as stock_services
+from farm.stock import read as stock_read, services as stock_services
 from farm.tests.test_stock import make_unit
 from farm.tests.helpers import stock_fish
 
 from ..models import ExperimentShare, Member, ReplicateUnit
 from . import world
-from .test_batch_survival_sealed import GUARD, build_past_cell
+from .test_batch_survival_sealed import GUARD, build_past_cell, page
 from .test_confidential import in_look
 
 D = Decimal
@@ -130,6 +130,18 @@ class PastCellWritesTests(PastCellWorld):
             self.member, unit=self.tank, day=self.before, fish_counted=20, adult_females=1, mobile=0, attached=0))
         self.assertIn('holds no fish on', counted['date'][0])
 
+    def test_a_day_ahead_is_refused_as_in_the_future_never_as_a_booking(self):
+        """A booking of the open tank from tomorrow: a feeding dated tomorrow is refused because the day is in the
+        future, as for any tank, never with the guard's sentence, which would tell the booking; its dialog the same."""
+        tomorrow = self.today + timedelta(days=1)
+        ReplicateUnit.objects.create(replicate=self.replicates[1], unit=self.open_tank, from_on=tomorrow,
+                                     until_on=tomorrow + timedelta(days=7))
+        found = refused(lambda: feeding_services.record_feeding(self.writer, unit=self.open_tank, day=tomorrow,
+                                                               feed=self.feed, amount_kg=D('1')))
+        self.assertEqual(found, {'date': ['The date cannot be in the future.']})
+        with sealing.as_viewer(self.writer):
+            self.assertEqual(stock_read.day_shown([self.open_tank], tomorrow, FeedingRecord), tomorrow)
+
     def test_a_span_is_asked_up_to_today_so_a_booking_ahead_is_not_told(self):
         """A treatment from today over five days, on a unit booked to X from the day after tomorrow: the guard asks the
         days up to today, so the person is not refused for (and told of) a booking ahead. The seal hides the record
@@ -187,6 +199,53 @@ class PastCellDialogsTests(PastCellWorld):
         sent = self.post(self.writer, f"{reverse('farm:treatment_record')}?unit={self.tank.pk}", data)
         self.assertContains(sent, HEALTH, status_code=422)
         self.assertNotContains(sent, 'Fed on the day of the handling itself', status_code=422)
+
+
+class HiddenCourseHarvestTests(PastCellWorld):
+    """11-G4 with a course the person may not read: X bathed the third tank's fish yesterday, inside its cell, with a
+    medicine that has no withdrawal row for salmon (held until the end can be worked out). Today the tank is open. The
+    withdrawal holds the fish for everyone (worked out as the system), so a person outside X is refused a harvest for
+    food with the batch held and its end, and asked the box for a destruction; nothing names the course: not its
+    medicine, not its notes, on the dialog's panel, its refusal or the drawer. X's lead reads the course's reason."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        from farm import withdrawal_gate as gate
+        with gate.opened('test fixture: a course inside the cell, straight in the database'):
+            course = Treatment.objects.create(method='bath', medicine=cls.medicine, reason='sea_lice',
+                                              start_date=cls.yesterday, end_date=cls.yesterday,
+                                              notes='XQZ course inside the cell')
+            course.units.set([cls.tank])
+
+    def harvest(self, user, **fields):
+        client = Client()
+        client.force_login(user)
+        url = reverse('farm:stock_harvest', args=[self.tank.pk])
+        seen = client.get(url).context['form'].handling.fingerprint
+        data = {'token': str(uuid.uuid4()), 'batch': str(self.open_batch.pk), 'date': self.today.isoformat(),
+                'count': '1', 'measured_weight_kg': '1', 'facility': str(self.facility.pk), 'transport': '',
+                'vessel': '', 'notes': '', 'handling_ack': seen, 'purpose': 'food', **fields}
+        return client.post(url, data, headers={'X-Modal': '1'})
+
+    def test_the_outsider_is_refused_food_and_told_nothing_of_the_course(self):
+        refused = self.harvest(self.writer)
+        self.assertEqual(refused.status_code, 422)
+        errors = refused.context['form'].errors
+        self.assertIn('purpose', errors, 'a harvest for food inside a withdrawal is refused')
+        self.assertIn(f'medicine withdrawal of {self.open_batch.code}', errors['purpose'][0])
+        for hidden in (self.medicine.name, 'XQZ course'):
+            self.assertNotContains(refused, hidden, status_code=422)
+        asked = self.harvest(self.writer, purpose='destruction', handling_ack='')
+        self.assertEqual(asked.status_code, 422)
+        self.assertIn('handling_ack', asked.context['form'].errors)
+        drawer = page(self, self.writer, 'farm:production_units', unit=self.tank.pk, ui='classic')
+        self.assertIn(f'medicine withdrawal of {self.open_batch.code}', drawer)
+        self.assertNotIn(self.medicine.name, drawer)
+
+    def test_xs_lead_reads_the_courses_reason(self):
+        drawer = page(self, self.lead, 'farm:production_units', unit=self.tank.pk, ui='classic')
+        self.assertIn(self.medicine.name, drawer)
 
 
 class HiddenPlacesTests(PastCellWorld):

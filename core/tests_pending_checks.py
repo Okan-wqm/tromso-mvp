@@ -8,7 +8,8 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
-from core.management.commands.check_pending_constraints import checks_in_order, pending_checks
+from core.management.commands import check_pending_constraints
+from core.management.commands.check_pending_constraints import pending_checks
 
 BEFORE = [('farm', '0064_plan_time_fast_maximum')]
 
@@ -34,6 +35,8 @@ class SameMigrationColumnTests(TransactionTestCase):
         self.assertEqual([(name, count) for _migration, name, count in found], [('chk_harvest_records_purpose', None)])
 
     def test_each_check_is_read_on_the_model_its_migrations_earlier_steps_leave(self):
+        checks_in_order = getattr(check_pending_constraints, 'checks_in_order', None)
+        self.assertIsNotNone(checks_in_order, 'the pre-flight reads each CHECK on the model of its point in the migration')
         executor = MigrationExecutor(connection)
         migration = executor.loader.graph.nodes[('farm', '0064_plan_time_fast_maximum')]
         before = executor.loader.project_state(('farm', '0064_plan_time_fast_maximum'), at_end=False)

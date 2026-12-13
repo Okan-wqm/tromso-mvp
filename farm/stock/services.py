@@ -228,8 +228,9 @@ def refuse_withheld(user, units, written=(), message=None, dated=None):
     anything of the write's day is read: a write dated inside a past cell, on a unit open today, was answered from the
     system's book of that day ("Only 95 fish of …", "… holds no fish on …", the fast and the withdrawal of that day)
     before any guard (core-fixes-5's fix round, HIGH); now it is refused here, with nothing of that day. A span is asked
-    up to each unit's today: a cell booked ahead is no write's to tell (its rows are hidden by the seal once they lie in
-    it). Read as `user` (their Reach, one statement: nothing more for a person from whom nothing is hidden). `message`:
+    up to each unit's today, and a day after it is not asked at all: a cell booked ahead is no write's to tell (the day
+    itself is refused as in the future by the write's own date check; a span's rows are hidden by the seal once they lie
+    in it). Read as `user` (their Reach, one statement: nothing more for a person from whom nothing is hidden). `message`:
     what the refusal says, the stock's and the feeding's unless given."""
     units = list(units)
     with sealing.as_viewer(user):
@@ -259,8 +260,8 @@ def _hidden_day(units, dated):
             if first is not None and first > today:
                 continue                                # wholly ahead: nothing of it is a fact yet
             places.append((unit.pk, (first, today if last is None or last > today else last)))
-        else:
-            places.append((unit.pk, day))
+        elif day <= local_today(unit):
+            places.append((unit.pk, day))                 # a day ahead: refused as in the future, never told a booking
     return bool(places) and bool(sealing.hidden_places(model, places))
 
 
@@ -592,7 +593,8 @@ def _validate(user, batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None
             present = {batch_id for (unit, batch_id), share in shares.items() if unit == unit_id and share.count}
             kinds = {species[batch_id] for batch_id in present}
             if read.mixed(kinds, cleaner_species, unit_id in sea):
-                if _hidden_from(user, StockMovement, unit_id, op.date):
+                if _rows_hidden_from(user, StockMovement, [line.id for line in lines_of.get(op.id, ())
+                                                          if line.unit_id == unit_id]):
                     raise ValidationError({'species': HIDDEN_MIX})
                 raise _mixed(op, unit_id, kinds, unit_id in sea)
 
@@ -600,7 +602,7 @@ def _validate(user, batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None
     for line in lines:
         lines_of.setdefault(line.op.id, []).append(line)
     # Every record that needs fish, as the system: one the writer may not read still protects its fish (the 12-07 call
-    # on the delete plan), and is named without its unit or day (`_hidden_from`)
+    # on the delete plan), and is named without its unit or day (`_rows_hidden_from`)
     with sealing.system('the stock check: every feeding and health record that needs fish'):
         health = health_read.dated_records(unit_ids, since=day)
         fed = feeding_read.feedings(unit_ids, since=day)
@@ -611,15 +613,15 @@ def _validate(user, batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None
         raise _explain(error, new_op_id, user) from None
     if walked.orphans:
         feeding = walked.orphans[0]
-        if _hidden_from(user, FeedingRecord, feeding.unit_id, feeding.date):
+        if _rows_hidden_from(user, FeedingRecord, [feeding.id]):
             raise ValidationError({NON_FIELD_ERRORS: HIDDEN_RECORD})
         unit, _batch, _species = _names(feeding.unit_id)
         raise ValidationError({NON_FIELD_ERRORS: _(
             'The feeding of %(date)s in %(unit)s would have no fish: void it first.') % {
             'date': shown_date(feeding.date), 'unit': unit}})
-    for kind, _record, unit_id, record_day in sorted(health, key=lambda item: item[3]):
+    for kind, record, unit_id, record_day in sorted(health, key=lambda item: item[3]):
         if not health_read.has_fish_for(kind, walked.days[(unit_id, record_day)]):
-            if _hidden_from(user, HEALTH_MODELS[kind], unit_id, record_day):
+            if _rows_hidden_from(user, HEALTH_MODELS[kind], [record.pk]):
                 raise ValidationError({NON_FIELD_ERRORS: HIDDEN_RECORD})
             unit, _batch, _species = _names(unit_id)
             text = (_('The treatment of %(date)s in %(unit)s would have no fish: void it first.') if kind == 'treatment'
@@ -874,10 +876,16 @@ def _hidden_places_from(user, model, places):
     return {(unit, day[0] if span else day) for unit, day in found}
 
 
-def _hidden_from(user, model, unit_id, day):
-    """Whether a row of `model` on that unit and day is hidden from `user`: a message about another record (a later
-    operation, a feeding, a treatment, a sea-lice count) asks it before it names that record's unit, day or fish."""
-    return bool(_hidden_places_from(user, model, [(unit_id, day)]))
+def _rows_hidden_from(user, model, ids):
+    """Whether any of these rows of `model` is hidden from `user` (sealing.hidden_among, as them): a message about
+    another record that exists (a later operation's line, a feeding, a treatment, a sea-lice count) asks it of the rows
+    themselves before it names their unit, day or fish, so a treatment that starts on an open day and runs into a cell is
+    judged as the seal judges it."""
+    ids = [pk for pk in ids if pk is not None]
+    if not ids or user is None:
+        return False
+    with sealing.as_viewer(user):
+        return any(sealing.reach().hidden.values()) and bool(sealing.hidden_among(model, ids))
 
 
 # What a write is told of another record that lies where the writer may not read (core-fixes-6 A1; the 12-07 call on
@@ -900,7 +908,7 @@ def _explain(error, new_op_id, user=None):
     """The StockError as a message a person can act on, on the field it concerns; of a line `user` may not read, said
     without its unit, day or fish (HIDDEN_OPERATION)."""
     line = error.line
-    if line.op.id != new_op_id and _hidden_from(user, StockMovement, line.unit_id, line.op.date):
+    if line.op.id != new_op_id and _rows_hidden_from(user, StockMovement, [line.id]):
         return ValidationError({NON_FIELD_ERRORS: HIDDEN_OPERATION})
     unit, batch, _species = _names(line.unit_id, line.batch_id)
     params = {'unit': unit, 'batch': batch, 'date': shown_date(line.op.date), 'available': number(error.available),

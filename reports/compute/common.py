@@ -26,9 +26,6 @@ class Result:
     warnings: list = field(default_factory=list)
     scope: list = field(default_factory=list)
     questions: list = field(default_factory=list)     # the numbers of the open questions (reports.OpenQuestion) it rests on
-    # {(unit key, index of its stock item): the ids of the feedings on the days that item's projected biomass counted fed
-    # outside the feeding table}: what a page asks to say that count to its reader (OutsideWarning; never filed)
-    outside: dict = field(default_factory=dict)
 
     @property
     def ready(self):
@@ -58,9 +55,6 @@ class OutsideWarning(str):
         return str(self) if counted else NOT_COUNTED_WARNING
 
 
-# A biomass item's count of feeding days outside the table, on a page whose reader may not read it (`said_to` of
-# reports.resources).
-NOT_COUNTED_DAYS = gettext_lazy('counted, the number not shown')
 NOT_COUNTED_WARNING = gettext_lazy('A batch’s projected biomass counts feed given in water outside the feeding '
                                    'table at the table’s nearest temperature.')
 

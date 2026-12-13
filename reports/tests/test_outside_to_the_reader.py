@@ -3,8 +3,8 @@ the system's in what is computed and filed (core-fixes-5's fix round and the bf4
 follows counts_shown; the filed basis stays the system's figure as filed"). M-01 on the sea site, as ColdWaterTests:
 1,000 salmon of 500 g stocked on 1 September, the water measured at 2 °C on 20 October against a table from 4 °C, 10 kg
 fed a day from 21 to 25 October: five feeding days outside the table. A person with the reports' right but not the
-feeding right reads the draft's warning and its figure without the number; a person with both reads 5; the content
-computed is the system's for both."""
+feeding right reads the draft's warning without the number; a person with both reads 5. The content computed, and the
+print page the values are typed from into the authority's form, are the system's for both."""
 from datetime import datetime, timezone as utc
 from decimal import Decimal
 
@@ -60,14 +60,14 @@ class OutsideOnScreenTests(ReportTestCase):
         without = self.page(self.reader)
         self.assertContains(without, NOT_COUNTED)
         self.assertNotContains(without, COUNTED)
-        self.assertContains(without, 'counted, the number not shown')
         with_right = self.page(self.feeder)
         self.assertContains(with_right, COUNTED)
         self.assertNotContains(with_right, NOT_COUNTED)
-        self.assertNotContains(with_right, 'counted, the number not shown')
 
-    def test_what_is_computed_and_filed_stays_the_systems(self):
-        self.page(self.reader)
+    def test_what_is_computed_and_typed_from_stays_the_systems(self):
+        self.client.force_login(self.reader)
+        printed = self.client.get(reverse('reports:report_print', args=[self.report_.pk]))
+        self.assertRegex(printed.content.decode(), r'Feeding days outside the feeding table</th><td>5</td>')
         result = compute.compute(self.report_)
         row, = result.content['units'].values()
         item, = row['stock']

@@ -29,6 +29,19 @@ APPROVAL_NUMBER = r'^[A-Z0-9]{1,6}$'
 APPROVAL_NUMBER_MESSAGE = _('1 to 6 letters or digits, as Mattilsynet gives it.')
 
 
+class HarvestPurpose(models.TextChoices):
+    """Where harvested fish go (11-G4, the coordinator's call of 2026-12-12): to food, the default, or not to food: destroyed
+    or sent to ensilage. A harvest for food is refused while a medicine withdrawal holds the fish (farm.stock.services:
+    the withdrawal exists so that medicated fish never reach food); a harvest not for food goes ahead, ticked and logged as
+    critical."""
+    FOOD = 'food', _('For food')
+    DESTRUCTION = 'destruction', _('Destroyed, not for food')
+    ENSILAGE = 'ensilage', _('Ensilage, not for food')
+
+
+NOT_FOR_FOOD = (HarvestPurpose.DESTRUCTION, HarvestPurpose.ENSILAGE)
+
+
 class FacilityStatus(models.TextChoices):
     ACTIVE = 'active', _('Active')
     INACTIVE = 'inactive', _('Inactive')
@@ -160,6 +173,9 @@ class HarvestRecord(models.Model):
                            'It carried %(count)d harvests: keep “%(category)s” ticked.', 'count'),
     )
     vessel = models.CharField(_('Wellboat or vehicle'), max_length=100, blank=True)
+    # Where the fish go: food unless the person said destroyed or ensilage (11-G4; farm 0065).
+    purpose = models.CharField(_('Where the fish go'), max_length=12, choices=HarvestPurpose.choices,
+                               default=HarvestPurpose.FOOD)
 
     objects = LiveHarvests()
     all_objects = SealedManager()
@@ -167,6 +183,8 @@ class HarvestRecord(models.Model):
     class Meta:
         db_table = 'harvest_records'
         base_manager_name = 'all_objects'
+        constraints = [models.CheckConstraint(condition=Q(purpose__in=HarvestPurpose.values),
+                                              name='chk_harvest_records_purpose')]
         verbose_name = _('harvest record')
         verbose_name_plural = _('harvest records')
 

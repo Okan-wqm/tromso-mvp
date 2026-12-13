@@ -82,7 +82,7 @@ from farm.models import (
     OpeningBalance, ProductionDepartment, Site, Species, StockMovement, StockOperation, Tank, Treatment,
 )
 from farm.models.handling import KIND_OF_OPERATION
-from farm.models.harvest import FULFILLED_BY
+from farm.models.harvest import FULFILLED_BY, HarvestPurpose
 from farm.models.stock import (
     ARRIVAL_STATUSES, CLEANER_CULL_REASONS, PRODUCTION_CULL_REASONS, PROVENANCE_OF_ORIGIN, REASONS, AdjustmentReason,
     CullReason, MovementKind, OperationKind, TransferReason, WeightSource,
@@ -296,7 +296,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
         _check_static(kind, day, entries, batches, units, new_batch, opening, sites)
         if health_event is not None:
             _check_event(health_event, day, units.values())
-        assessment = _handling(user, kind, day, entries, batches, units, handling_ack, plan_item)
+        assessment = _handling(user, kind, day, entries, batches, units, handling_ack, plan_item, harvest)
 
         def write(batches):
             before = read.unit_counts(list(units))
@@ -379,7 +379,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                                   exclude_operation=lambda operation: operation.pk, combining=True)
 
 
-def _handling(user, kind, day, entries, batches, units, seen, plan_item=None):
+def _handling(user, kind, day, entries, batches, units, seen, plan_item=None, harvest=None):
     """The handling check of a harvest, transfer or grading (farm/handling/check.py), on the source unit and
     batch, after the locks: with warnings, the person must have seen exactly these (`seen`, their
     fingerprint) and gone on; otherwise they are asked (again). None for other operations. A medicine withdrawal is
@@ -991,7 +991,7 @@ def _log(user, action, operation, assessment=None, large_count=False):
         changes = {label_: [None, value] for label_, value in audit.snapshot(operation, names).items()
                    if value is not None}
         changes[str(_('Stock lines'))] = [None, '; '.join(_describe(line) for line in lines)]
-        for model, names in ((HarvestRecord, ['facility', 'transport', 'vessel']),
+        for model, names in ((HarvestRecord, ['facility', 'transport', 'vessel', 'purpose']),
                              (EscapeRecord, ['found_time', 'suspected', 'cause', 'health_status', 'recaptured']),
                              (DeliveryRecord, ['destination', 'destination_site_number']),
                              (OpeningBalance, ['document'])):
@@ -1242,15 +1242,18 @@ def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=
 
 
 def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facility, transport=None, vessel='',
-                   everything=False, notes='', handling_ack=None, plan_item=None, token=None, withdrawal_ack=None):
+                   everything=False, notes='', handling_ack=None, plan_item=None, token=None, withdrawal_ack=None,
+                   purpose=HarvestPurpose.FOOD):
     """Fish harvested: their count and their round (live) kilos as weighed, a fact of their own beside the
     book. The book loses the fish at the batch's average in the unit, and the last fish take whatever it
     holds, so a harvest is never refused for weighing more than the book says (the source's STK-29); the
     difference is the book's error. `everything`: the harvest empties the unit of this batch, and fish
     the book holds beyond the count are an unaccounted loss (a count adjustment of the same operation,
     taken before the harvest so the harvest takes the rest of the book). Where the fish went is its
-    HarvestRecord: the slaughter facility (required), the transport supplier and the wellboat or vehicle. Cleaner
-    fish are not harvested: they are culled at the end of their use, which their report asks the cause of."""
+    HarvestRecord: the slaughter facility (required), the transport supplier and the wellboat or vehicle, and whether the
+    fish go to food (`purpose`: food, unless destroyed or sent to ensilage; a harvest for food inside a medicine
+    withdrawal is refused). Cleaner fish are not harvested: they are culled at the end of their use, which
+    their report asks the cause of."""
     access.require(user, RECORD)
     if batch.species.is_cleaner_fish:
         raise ValidationError({'batch': _('Cleaner fish are not harvested: record their cull, with the reason “%(reason)s” '
@@ -1270,7 +1273,8 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
         entries.append(Entry(unit, batch, MovementKind.HARVEST, -count, measured_weight_kg=measured_weight_kg))
         return _commit(user, OperationKind.HARVEST, day, entries, withdrawal_ack=withdrawal_ack, notes=notes, token=token,
                        handling_ack=handling_ack, plan_item=plan_item,
-                       harvest={'facility': facility, 'transport': transport, 'vessel': vessel.strip()})
+                       harvest={'facility': facility, 'transport': transport, 'vessel': vessel.strip(),
+                                'purpose': purpose})
 
 
 def _positive(count):

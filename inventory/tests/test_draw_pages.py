@@ -8,6 +8,7 @@ from decimal import Decimal
 from django.test import TestCase
 from django.urls import reverse
 
+from core import sealing
 from experiments.tests import world
 from experiments.tests.world import person
 
@@ -53,7 +54,8 @@ class AnonymousRowTests(TestCase):
         rows = self.movements(self.lead).context['operations']
         self.assertFalse(any(row.get('anonymous') for row in rows))
         self.assertIn(self.taking, [row['operation'] for row in rows])
-        services.void(self.boss, self.taking, 'Typed twice')
+        with sealing.as_viewer(self.boss):           # in its writer's reading, never the system's
+            services.void(self.boss, self.taking, 'Typed twice')
         rows = self.movements(self.keeper, voided='1').context['operations']
         self.assertFalse(any(row.get('anonymous') for row in rows))
 

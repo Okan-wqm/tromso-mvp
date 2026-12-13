@@ -33808,6 +33808,7 @@
       "tests": [
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
+        "farm/tests/story_ch09_10.py",
         "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_draw_locks.py",
         "inventory/tests/test_draws.py",
@@ -35166,6 +35167,7 @@
         "core/test_world.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_midnight_edges.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_dialogs_next.py",

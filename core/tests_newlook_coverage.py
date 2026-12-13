@@ -79,6 +79,8 @@ UNREACHED = {
     'core:recorded': 'the link of the flash a create form sent twice is answered with (core.already): the walk sends no form twice',
     'core:set_language': POST_BACK,
     'core:set_theme': POST,
+    'inventory:take': ('Take from the store, linked from a treatment whose medicine comes from the store: the test '
+                       'world has none (its bath’s source is not recorded)'),
     'core:ui_strip': FRAGMENT,
     'experiments:experiment_release': RUNNING,
     'experiments:experiment_replace': RUNNING,

@@ -36,7 +36,7 @@ from ..models.site import zone_of
 from ..stock import read as stock_read, services as stock_services
 from ..stock.dates import local_today
 from ..water.degree_days import BatchWater
-from .helpers import going_on, may_record, point_of, recorded_at, role
+from .helpers import brought, going_on, may_record, point_of, recorded_at, role
 from .test_feeding import FeedingTestCase
 from .test_harvest import HARVEST_KEEPER
 from .test_stock import make_unit
@@ -144,7 +144,7 @@ class Fixtures:
     def treat(self, medicine, units, days_ago):
         may_record(self.user, 'add_treatment')  # the treatment service asks (L-6)
         return going_on(health_services.record_treatment, self.user, units=units, method='bath', reason='sea_lice',
-                        start_date=self.day(days_ago), end_date=self.day(days_ago), medicine=medicine)
+                        start_date=self.day(days_ago), end_date=self.day(days_ago), medicine=medicine, **brought())
 
     @withdrawal_gate.opened('test fixture: withdrawal inputs written straight in the database')
     def warm(self, unit, *days_ago, value='10'):

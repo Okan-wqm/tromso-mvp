@@ -60,8 +60,9 @@ class DrawSealingTests(TestCase):
             outside = audit.revision()
         with sealing.as_viewer(self.lead):
             inside = audit.revision()
-        services.draw_for_treatment(self.boss, treatment=self.treatment, location=self.cabinet, lot=self.medicine_lot,
-                                    day=self.treatment.end_date, quantity=D('0.1'))
+        with sealing.as_viewer(self.boss):          # the work's own write, in its writer's reading (never the system's)
+            services.draw_for_treatment(self.boss, treatment=self.treatment, location=self.cabinet,
+                                        lot=self.medicine_lot, day=self.treatment.end_date, quantity=D('0.1'))
         with sealing.as_viewer(self.staff):
             self.assertEqual(audit.revision(), outside)
         with sealing.as_viewer(self.lead):
@@ -75,7 +76,8 @@ class DrawSealingTests(TestCase):
         self.assertEqual(used, health_read.AmountUsed(D('0.400'), 'KILO', 'taken'))
 
     def test_a_hidden_taking_is_not_entered_again_by_someone_who_may_not_see_it(self):
-        services.void(self.boss, self.taking, 'Typed twice')
+        with sealing.as_viewer(self.boss):
+            services.void(self.boss, self.taking, 'Typed twice')
         with sealing.as_viewer(self.keeper), self.assertRaises(ValidationError) as caught:
             services.write_off(self.keeper, location=self.cabinet, lot=self.medicine_lot, day=self.today,
                                quantity=D('0.1'), reason='damaged', replaces=self.taking)

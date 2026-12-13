@@ -284,6 +284,23 @@ class ShardTests(SimpleTestCase):
         self.assertIs(handed[3], subsuites[1], 'a class not listed stays whole')
         self.assertEqual(test_shards.parts_of(list(range(5)), 9), [[0], [1], [2], [3], [4]])
 
+    def test_the_workers_are_counted_on_the_runs_handed_out_not_on_the_classes(self):
+        """REVIEW-1 of core-fixes-6a, CI M5: the walks' module, 3 classes handed out in 12 runs, ran on 3 workers of 4
+        (Django counts its classes) and was planned on 4. Both now count the runs."""
+        classes = [type(name, (unittest.TestCase,), {'__module__': 'w.tests', **{
+            f'test_{index}': lambda self: None for index in range(4)}}) for name in ('One', 'Two', 'Three')]
+        subsuites = [unittest.TestSuite(cls(f'test_{index}') for index in range(4)) for cls in classes]
+        parts = {f'w.tests.{name}': 4 for name in ('One', 'Two', 'Three')}
+        with mock.patch.object(test_shards, 'load_parts', return_value=parts):
+            self.assertEqual(len(test_runner.TestByTestParallelSuite.split(subsuites)), 12)
+            self.assertEqual(test_runner.processes_for(4, subsuites), 4, 'not min(4, 3 classes)')
+        self.assertEqual(test_runner.processes_for(4, subsuites[:1]), 1, 'a class not in parts is one run')
+        cost = test_shards.Cost
+        self.assertEqual(test_shards.workers(cost(1200.0, 0.0, 400.0, 0.0, 12.0)), 4)
+        self.assertEqual(test_shards.workers(cost(1200.0, 0.0, 400.0, 0.0, 3.0)), 3)
+        self.assertEqual(test_shards.shard_seconds(cost(1200.0, 0.0, 100.0, 0.0, 3.0)), 400.0, 'on 3 workers')
+        self.assertEqual(test_shards.shard_seconds(cost(1200.0, 0.0, 100.0, 0.0)), 300.0, 'four figures: 4 workers')
+
     def test_the_timing_file_lists_the_parts_of_classes_slower_than_a_part(self):
         record = self.tmp / 'record'
         record.mkdir()
@@ -297,17 +314,17 @@ class ShardTests(SimpleTestCase):
         made = json.loads(test_shards.times([record], 'a test'))
         self.assertEqual(made['parts'], {'d.tests.Slow': 3})
         part = test_shards.PART_SECONDS
-        self.assertEqual(made['modules']['d.tests'], [part * 5.5 + 10.0, part * 2.0, part * 3.0, part * 1.0])
+        self.assertEqual(made['modules']['d.tests'], [part * 5.5 + 10.0, part * 2.0, part * 3.0, part * 1.0, 5.0])
         (self.tmp / 'made.json').write_text(test_shards.times([record], 'a test'), encoding='utf-8')
         self.assertEqual(test_shards.load_times(self.tmp / 'made.json'),
-                         {'d.tests': test_shards.Cost(part * 5.5 + 10.0, part * 2.0, part * 3.0, part * 1.0)})
+                         {'d.tests': test_shards.Cost(part * 5.5 + 10.0, part * 2.0, part * 3.0, part * 1.0, 5.0)})
 
     def test_the_timing_file_is_the_mean_of_the_runs_given(self):
         for run, seconds in (('slow', 300.0), ('fast', 100.0)):
             (self.tmp / run).mkdir()
             (self.tmp / run / 'times-1.tsv').write_text(f'e.tests\tWalks\t2\t{seconds}\tcase\n', encoding='utf-8')
         made = json.loads(test_shards.times([self.tmp / 'slow', self.tmp / 'fast'], 'two runs'))
-        self.assertEqual((made['modules'], made['parts']), ({'e.tests': [200.0, 0.0, 200.0, 0.0]}, {}))
+        self.assertEqual((made['modules'], made['parts']), ({'e.tests': [200.0, 0.0, 200.0, 0.0, 1.0]}, {}))
 
     def write_record(self, name, shard, ids, whole, outcome='success'):
         record = self.tmp / name / 'test-record'

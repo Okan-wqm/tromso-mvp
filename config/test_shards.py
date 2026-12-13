@@ -60,9 +60,12 @@ PRODUCERS = Path(__file__).resolve().parent.parent / 'frontend' / 'test' / 'page
 # The workers of each CI shard (WORKERS in .github/workflows/ci.yml): the plan reads a shard's time on as many.
 WORKERS = 4
 # A module's cost, in worker seconds: its TestCase classes (and SimpleTestCase ones, kind `case`), its
-# TransactionTestCase tests (kind `transaction`), the longest class (or part) and the longest TransactionTestCase test.
-Cost = namedtuple('Cost', 'case transaction longest_case longest_transaction')
-NOTHING = Cost(0.0, 0.0, 0.0, 0.0)
+# TransactionTestCase tests (kind `transaction`), the longest class (or part) and the longest TransactionTestCase test;
+# and `runs`, how many runs the workers are handed (config.test_runner.TestByTestParallelSuite.split: a class, a part of
+# one, a TransactionTestCase test), which caps the workers a shard of it gets (`workers`). A line of four figures (a
+# timing file from before it was counted) reads as enough runs for every worker, as it was planned before.
+Cost = namedtuple('Cost', 'case transaction longest_case longest_transaction runs', defaults=(float(WORKERS),))
+NOTHING = Cost(0.0, 0.0, 0.0, 0.0, 0.0)
 
 
 def module_of(test):
@@ -96,12 +99,20 @@ def load_times(path=TIMES):
 def together(a, b):
     """The cost of two sets of modules in one shard."""
     return Cost(a.case + b.case, a.transaction + b.transaction, max(a.longest_case, b.longest_case),
-                max(a.longest_transaction, b.longest_transaction))
+                max(a.longest_transaction, b.longest_transaction), a.runs + b.runs)
+
+
+def workers(cost):
+    """The workers a shard of this cost runs on: WORKERS, or fewer when it hands out fewer runs, as the runner counts
+    them (config.test_runner.FastPasswordRunner.build_suite; REVIEW-1 of core-fixes-6a, CI M5: a shard of one module of
+    three classes, the walks, ran on 3 workers and was planned on 4)."""
+    return max(1, min(WORKERS, round(cost.runs)))
 
 
 def shard_seconds(cost):
-    """The seconds a shard of this cost takes on WORKERS workers, at the least (the module's docstring)."""
-    return max((cost.case + cost.transaction) / WORKERS, cost.case / WORKERS + cost.longest_transaction,
+    """The seconds a shard of this cost takes on its workers (`workers`), at the least (the module's docstring)."""
+    count = workers(cost)
+    return max((cost.case + cost.transaction) / count, cost.case / count + cost.longest_transaction,
                cost.longest_case)
 
 
@@ -110,7 +121,7 @@ def plan(modules, costs, of):
     one."""
     modules = sorted(set(modules))
     known = [costs[module].case + costs[module].transaction for module in modules if module in costs]
-    unknown = Cost(statistics.median(known) if known else 1.0, 0.0, 0.0, 0.0)
+    unknown = Cost(statistics.median(known) if known else 1.0, 0.0, 0.0, 0.0, float(WORKERS))
     cost = {module: costs.get(module, unknown) for module in modules}
     shards, held = [[] for _ in range(of)], [NOTHING] * of
     for module in sorted(modules, key=lambda module: (-(cost[module].case + cost[module].transaction), module)):
@@ -157,8 +168,11 @@ def select(tests, index, of, costs):
     shards, seconds = plan(modules, costs, of)
     mine = set(shards[index - 1])
     kept = [test for test in tests if module_of(test) in mine]
+    held = NOTHING
+    for module in mine:
+        held = together(held, costs.get(module, Cost(0.0, 0.0, 0.0, 0.0, float(WORKERS))))
     return kept, (f'Shard {index} of {of}: {len(kept)} of {len(tests)} tests, {len(mine)} of {len(modules)} modules, '
-                  f'about {seconds[index - 1]:.0f} s on {WORKERS} workers by config/test_times.json (the longest '
+                  f'about {seconds[index - 1]:.0f} s on {workers(held)} workers by config/test_times.json (the longest '
                   f'shard {max(seconds):.0f} s).')
 
 
@@ -340,12 +354,12 @@ def times(runs, measured):
     figure the mean over the runs that hold it, as runners differ (one class took 1.7 times as long on one as on
     another): each module's Cost, and the parts of every class that may be handed out in parts (kind `case`, more than
     one test) and took longer than PART_SECONDS, set-ups included. One line per module: [case, transaction, longest
-    case, longest transaction] seconds."""
+    case, longest transaction] seconds, and the runs its tests were handed out in."""
     costs, classes = {}, {}
     for run in runs:
         held, timed = {}, {}
         for module, name, tests, spent, kind in time_lines(run):
-            line = Cost(spent, 0.0, spent, 0.0) if kind == 'case' else Cost(0.0, spent, 0.0, spent)
+            line = Cost(spent, 0.0, spent, 0.0, 1.0) if kind == 'case' else Cost(0.0, spent, 0.0, spent, 1.0)
             held[module] = together(held.get(module, NOTHING), line)
             if kind == 'case':
                 found = timed.setdefault(f'{module}.{name}', [0.0, 0])

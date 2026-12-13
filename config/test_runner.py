@@ -8,7 +8,8 @@ from unittest import mock
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connections
 from django.test import TestCase, TransactionTestCase
-from django.test.runner import DiscoverRunner, ParallelTestSuite, RemoteTestResult, RemoteTestRunner
+from django.test.runner import (DiscoverRunner, ParallelTestSuite, RemoteTestResult, RemoteTestRunner,
+                                partition_suite_by_case)
 from django.test.utils import override_settings
 from django.utils import timezone
 
@@ -148,10 +149,34 @@ class TestByTestParallelSuite(ParallelTestSuite):
         return handed_out
 
 
+def processes_for(parallel, subsuites):
+    """The workers a parallel run of these subsuites (a class each) gets: no more than the runs the split hands out
+    (TestByTestParallelSuite.split), never Django's count of the classes (FastPasswordRunner.build_suite)."""
+    return min(parallel, len(TestByTestParallelSuite.split(subsuites)))
+
+
 class FastPasswordRunner(DiscoverRunner):
     """Password hashing is made deliberately slow; tests create many users and do not need that. A test reads as the
     system (core.sealing), and its requests as their person: a test that reads as someone says so (`sealing.as_viewer`)."""
     parallel_test_suite = TestByTestParallelSuite
+
+    def build_suite(self, *args, **kwargs):
+        """Django's suite, with its workers counted on the runs the split hands out (TestByTestParallelSuite.split),
+        not on the classes: Django takes `min(parallel, classes)` before the split cuts a class in parts, so a shard of
+        one module of three classes cut in twelve runs ran on 3 workers of 4, as the timing file was planned on 4
+        (REVIEW-1 of core-fixes-6a, CI M5; config.test_shards.workers counts the same). As many test databases are made
+        (`parallel`)."""
+        parallel, self.parallel = self.parallel, 1          # Django's own count is on classes: made here instead
+        try:
+            suite = super().build_suite(*args, **kwargs)
+        finally:
+            self.parallel = parallel
+        if self.parallel > 1:
+            subsuites = partition_suite_by_case(suite)
+            self.parallel = processes = processes_for(self.parallel, subsuites)
+            if processes > 1:
+                suite = self.parallel_test_suite(subsuites, processes, self.failfast, self.debug_mode, self.buffer)
+        return suite
 
     def test_suite(self, tests):
         """The suite of the tests build_suite found (deduplicated, in Django's order), before it shares them among the

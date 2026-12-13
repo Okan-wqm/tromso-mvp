@@ -30,9 +30,8 @@ class HarvestReportStory(WaterHealthStory):
         from farm.models import HandlingPlanItem, SlaughterFacility, StockOperation
         from farm.stock import read
 
-        # Still Tuesday 15.12, 07:00 UTC (08:00 in Oslo), after chapter 10. Everyone signs in again first: the clock has
-        # run a week since the owner's last sign-in, and a save sent on an ended session is lost (7-G9).
-        self.sign_in_again()
+        # Still Tuesday 15.12, 07:00 UTC (08:00 in Oslo), after chapter 10, whose 10.9 signed everyone in again this
+        # morning (core-fixes-4's 7-G9: a session waits 8 hours, and a save sent on an ended session is lost).
         plans = reverse('farm:handlingplanitem_list')
 
         def plan_row(item):
@@ -251,6 +250,7 @@ class HarvestReportStory(WaterHealthStory):
         # 12a.7 Wednesday 16.12: the planned-slaughter notice of week 51, due 15.12 and still a draft, is overdue; week
         # 52's, due 17.12, is not.
         self.travel(datetime(2026, 12, 16, 7, 0, tzinfo=UTC))
+        self.signs_in_again()                  # more than 8 hours since the last page (core-fixes-4's 7-G9)
         owed = {row.period.key: (row.deadline, row.overdue) for row in admin.get(reports).context['due']
                 if row.kind == 'slaughter_planned'}
         t.assertEqual(owed, {'2026-W51': (date(2026, 12, 15), True), '2026-W52': (date(2026, 12, 17), False)})

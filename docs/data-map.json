@@ -20093,7 +20093,8 @@
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
         "farm/tests/story_ch11_12.py",
-        "farm/tests/test_harvest.py"
+        "farm/tests/test_harvest.py",
+        "farm/tests/test_migration_fast_maximum.py"
       ]
     },
     {

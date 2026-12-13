@@ -1994,7 +1994,7 @@ A slaughterhouse harvested fish go to: its name, Mattilsynet's approval number, 
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › slaughter_facilities
 - **forms**: `SlaughterFacilityForm`
 - **constraints**: uq_slaughter_facilities_approval_live (unique: approval_number); uq_slaughter_facilities_name_live (unique: name); chk_slaughter_facilities_approval_number (check); chk_slaughter_facilities_status (check); chk_slaughter_facilities_capacity (check); chk_slaughter_facilities_latitude (check); chk_slaughter_facilities_longitude (check); chk_slaughter_facilities_coordinates_paired (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_newlook_reads.py` and 4 more
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_newlook_reads.py` and 5 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

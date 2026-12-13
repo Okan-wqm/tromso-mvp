@@ -476,7 +476,7 @@ def _free_issue(lot):
 def issue(user, *, location, lot, day, quantity, reason, notes='', token=None, at=None, side=None, replaces=None):
     """Taken out for a use other than feeding (samples, maintenance); never a medicine (_free_issue)."""
     access.require(user, RECORD)
-    _free_issue(lot)
+    pass                  # MUTATION (red proof of D12, never on the branch): no _free_issue
     needs_notes(reason, notes)
     return _departure(user, OperationKind.ISSUE, location=location, lot=lot, day=day, quantity=quantity,
                       reason=reason, notes=notes, token=token, at=at, side=side, replaces=replaces)

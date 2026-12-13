@@ -388,7 +388,7 @@ NO_MEDICINES = ('issue', 'return')
 def offered(kind, row):
     """Whether the dialog of `kind` offers the lot of a stock row (Bucket): a medicine's only by a write-off or a
     transfer (and a count)."""
-    return kind not in NO_MEDICINES or row.item.medicine_id is None
+    return kind == 'return' or kind not in NO_MEDICINES or row.item.medicine_id is None   # MUTATION: return offers medicine
 
 
 @permission_required(RECORD, raise_exception=True)

@@ -87,6 +87,7 @@ class TakeTurnsTests(TransactionTestCase):
                                               legs=[(self.t2, 500)], reason='density', **fields)
 
     def harvest(self, **fields):
+        fields.setdefault('purpose', 'destruction')           # held fish go only not for food (11-G4)
         return stock_services.record_harvest(self.user, unit=self.t3, batch=self.b, day=self.today, count=100,
                                              measured_weight_kg=Decimal('13'), facility=self.facility, **fields)
 
@@ -248,6 +249,7 @@ class TwoHopsTests(TakeTurnsTests):
                                        legs=[(self.t5, 300)], reason='density')
 
     def harvest(self, **fields):
+        fields.setdefault('purpose', 'destruction')           # held fish go only not for food (11-G4)
         return stock_services.record_harvest(self.user, unit=self.t5, batch=self.c, day=self.today, count=100,
                                              measured_weight_kg=Decimal('13'), facility=self.facility, **fields)
 

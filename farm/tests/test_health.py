@@ -479,7 +479,7 @@ class WithdrawalTests(HealthTestCase):
         self.assertFalse(HandlingAcknowledgement.objects.exists())
         self.assertEqual(self.refused(stock_services.record_harvest, self.user, unit=self.t1, batch=self.batch,
                                       day=self.today, count=100, measured_weight_kg=Decimal(12),
-                                      facility=make_facility()),
+                                      facility=make_facility(), purpose='destruction'),     # not for food (11-G4)
                          {'handling_ack': ['Tick the box to go on despite these warnings.']})
 
     def test_a_unit_without_its_own_sample_takes_its_loops(self):

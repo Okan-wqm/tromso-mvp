@@ -205,7 +205,8 @@ class CourseOverADeliveryTests(Delivered, GuardTestCase):
         self.assertIn('No harvest lies inside a medicine withdrawal.', out)
         seen = check.assess(HandlingKind.HARVEST, self.t1, self.day(2), self.batch).fingerprint
         stock_services.record_harvest(self.user, unit=self.t1, batch=self.batch, day=self.day(2), count=100,
-                                      measured_weight_kg=Decimal('12'), facility=self.facility, handling_ack=seen)
+                                      measured_weight_kg=Decimal('12'), facility=self.facility, handling_ack=seen,
+                                      purpose='destruction')                 # not for food (11-G4)
         self.assertIn('1 harvest lies inside a medicine withdrawal.', self.command())
         listing = [line.split('\t') for line in self.command('--listing').splitlines() if line.startswith('inside')]
         self.assertEqual([line[:6] for line in listing], [

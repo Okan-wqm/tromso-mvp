@@ -193,7 +193,7 @@ class SecondPersonBeforeTheFactTests(DeliveryTestCase):
         with self.assertRaises(ValidationError) as harvest:
             stock_services.record_harvest(self.user, unit=self.t1, batch=self.batch, day=self.today, count=100,
                                           measured_weight_kg=Decimal(13), facility=self.facility,
-                                          handling_ack=harvest_seen.fingerprint)
+                                          handling_ack=harvest_seen.fingerprint, purpose='destruction')
         self.assertEqual(delivery.exception.message_dict, {'handling_ack': [SECOND]})
         self.assertEqual(harvest.exception.message_dict, delivery.exception.message_dict)
         self.assertFalse(StockOperation.objects.filter(kind__in=['delivery', 'harvest']).exists())

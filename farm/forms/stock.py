@@ -729,8 +729,9 @@ class HarvestForm(PlannedForm, HandlingChecked, OperationForm):
                                 help_text=_('Optional: the wellboat or haulage company that carries them.'))
     vessel = forms.CharField(label=_('Wellboat or vehicle'), max_length=100, required=False,
                              widget=forms.TextInput(attrs={'placeholder': _('e.g. MS Ronja Harvest')}))
-    purpose = forms.ChoiceField(
-        label=_('Where the fish go'), choices=HarvestPurpose.choices, initial=HarvestPurpose.FOOD,
+    purpose = forms.TypedChoiceField(
+        label=_('Where the fish go'), choices=HarvestPurpose.choices, initial=HarvestPurpose.FOOD, required=False,
+        empty_value=HarvestPurpose.FOOD,
         help_text=_('Inside a medicine withdrawal the fish cannot be harvested for food: only destroyed or sent to '
                     'ensilage, which is logged as critical.'))
 

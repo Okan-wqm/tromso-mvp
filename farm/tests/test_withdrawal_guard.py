@@ -117,7 +117,8 @@ class HarvestBroughtInsideTests(GuardTestCase):
         self.treat(self.medicine(days=7), 3, 3)
         seen = check.assess('harvest', self.t1, self.day(1), self.batch).fingerprint
         stock_services.record_harvest(self.user, unit=self.t1, batch=self.batch, day=self.day(1), count=10,
-                                      measured_weight_kg=Decimal('12'), facility=self.facility, handling_ack=seen)
+                                      measured_weight_kg=Decimal('12'), facility=self.facility, handling_ack=seen,
+                                      purpose='destruction')                 # not for food (11-G4)
         self.assertFalse(WithdrawalAcknowledgement.objects.exists())
 
 

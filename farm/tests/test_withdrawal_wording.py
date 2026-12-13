@@ -109,7 +109,8 @@ class EveryPageTests(HarvestInsideTestCase):
         url = reverse('farm:stock_harvest', args=[self.t1.pk])
         fingerprint = self.client.get(url).context['form'].handling.fingerprint
         data = {'token': str(uuid.uuid4()), 'batch': str(self.batch.pk), 'date': self.today.isoformat(), 'count': '100',
-                'measured_weight_kg': '13', 'facility': str(self.facility.pk), 'notes': '', 'handling_ack': fingerprint}
+                'measured_weight_kg': '13', 'facility': str(self.facility.pk), 'notes': '', 'handling_ack': fingerprint,
+                'purpose': 'destruction'}                    # not for food (11-G4)
         self.assertEqual(self.client.post(url, data).status_code, 302)
         row = HandlingAcknowledgement.objects.get()
         self.assertEqual((row.warning, row.withdrawal_until), ('withdrawal', self.first_free))   # the first free day
@@ -127,7 +128,8 @@ class EveryPageTests(HarvestInsideTestCase):
     def test_the_guards_question_says_it(self):
         seen = check.assess('harvest', self.t1, self.day(1), self.batch).fingerprint
         stock_services.record_harvest(self.user, unit=self.t1, batch=self.batch, day=self.day(1), count=100,
-                                      measured_weight_kg=Decimal('13'), facility=self.facility, handling_ack=seen)
+                                      measured_weight_kg=Decimal('13'), facility=self.facility, handling_ack=seen,
+                                      purpose='destruction')                 # not for food (11-G4)
         change = self.change_of(services.change_last_day, self.user, self.treatment, self.day(2))   # a day longer
         [message] = change.messages()
         self.assertIn(f'lies inside this withdrawal (harvest from {shown_date(self.day(-6))}): medicated fish may '

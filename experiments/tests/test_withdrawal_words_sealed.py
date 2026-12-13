@@ -157,6 +157,57 @@ class MovedOutOfACellTests(TestCase):
             self.assertIn(medicated.name, withdrawal.describe(held))
 
 
+class ClosedCellCourseTests(TestCase):
+    """core-fixes-6a-2 B8 (REVIEW-1 of core-fixes-6a, L5): fish moved out of a CLOSED cell were told where their hidden
+    course was given. PastCellWorld: X's third tank was in X's cell until yesterday; X bathed its fish yesterday, inside
+    the cell. Today the tank is open (everyone sees its code) and 10 of its fish are moved into T-01, where they hold the
+    open batch. The hold on T-01 said "These fish were treated in XQZ-3." beside the withheld words: where a course nobody
+    outside X may read was given. When the source is withheld, neither the unit it was given in nor the unit the fish
+    shared with it is said; X's member reads both."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from farm import withdrawal_gate as gate
+        from farm.models import Treatment
+        from .test_batch_survival_sealed import build_past_cell
+        build_past_cell(cls)
+        rights = world.area_perms(actions=('view', 'add', 'change', 'delete'), exclude_apps=('reports',))
+        cls.outsider = world.person('outsider', *rights)
+        cls.member = world.person('member', *rights, *world.EXPERIMENT_RIGHTS)
+        Member.objects.create(experiment=cls.experiment, user=cls.member)
+        with gate.opened('test fixture: a course inside the cell, straight in the database'):
+            course = Treatment.objects.create(method='bath', medicine=cls.medicine, reason='sea_lice',
+                                              start_date=cls.today - timedelta(days=1),
+                                              end_date=cls.today - timedelta(days=1), notes='XQZ course inside the cell')
+            course.units.set([cls.tank])
+        going_on(stock_services.record_transfer, cls.boss, source=cls.tank, batch=cls.open_batch, day=cls.today,
+                 legs=[(cls.open_tank, 10)], reason='density',
+                 handling_ack=check.assess('transport', cls.tank, cls.today, cls.open_batch).fingerprint)
+
+    def reasons(self, user):
+        with sealing.as_viewer(user):
+            return ' '.join(block.reason for block in registry.blocks_of([self.open_tank])[self.open_tank.pk])
+
+    def test_the_unit_of_a_withheld_course_is_not_said(self):
+        outside = self.reasons(self.outsider)
+        self.assertIn(WITHHELD, outside)
+        self.assertNotIn(self.tank.code, outside)
+        self.assertIn(f'treated in {self.tank.code}', self.reasons(self.member))
+
+    def test_nor_on_a_combined_lot(self):
+        with sealing.system('a test: the lots as the system works them out'):
+            hold = next(each for each in withdrawal.of_units([self.open_tank])[self.open_tank.pk]
+                        if each.batch_id == self.open_batch.pk)
+        self.assertEqual(hold.treated_in, (self.tank.code,))
+        combined = withdrawal.Combined(batch=self.open_batch, unit=self.open_tank, withdrawal=hold)
+        with sealing.as_viewer(self.outsider):
+            said = combined.message()
+        self.assertIn(WITHHELD, said)
+        self.assertNotIn(self.tank.code, said)
+        with sealing.as_viewer(self.member):
+            self.assertIn(self.tank.code, combined.message())
+
+
 class WithdrawalWordsGuardTests(SimpleTestCase):
     """The words of a withdrawal are `describe`'s alone (12c-G2): every registry block is built by the health
     provider with `describe`'s words, a course's medicine and method are put into words only by `describe` in the

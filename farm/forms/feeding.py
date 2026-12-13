@@ -4,7 +4,7 @@ fields, the acknowledgement offered once asked for)."""
 import uuid
 
 from django import forms
-from django.core.exceptions import NON_FIELD_ERRORS
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import BoundedModelForm
@@ -13,7 +13,9 @@ from ..feeding import read as feeding_read
 from ..feeding import services
 from ..models import Equipment, Feed, FeedingRecord
 from ..models.feeding import FeedTarget, feeders_for
+from ..stock import read as stock_read
 from ..stock.dates import local_today
+from ..stock.services import GUARD
 from ..templatetags.feeding import amount
 from .stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
 
@@ -112,6 +114,15 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
                   (_('Other active feeds'), [feed for feed in feeds if feed.pk not in self.suiting])]
         return choices + [(group, [(feed.pk, feed_label(feed)) for feed in members]) for group, members in groups
                           if members]
+
+    def clean_date(self):
+        """The day, refused when a feeding of this unit dated then would be hidden from the person looking (the guard of
+        every feeding write, asked by the dialog: core-fixes-6 A1), so the dialog reads nothing of that day (its split
+        between the batches, its fast)."""
+        day = self.cleaned_data['date']
+        if stock_read.day_shown([self.unit], day, FeedingRecord) is None:
+            raise ValidationError(GUARD)
+        return day
 
     def clean(self):
         cleaned = super().clean()

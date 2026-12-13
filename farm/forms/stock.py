@@ -8,7 +8,7 @@ import uuid
 from decimal import Decimal
 
 from django import forms
-from django.core.exceptions import NON_FIELD_ERRORS
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.utils import formats
 from django.utils.translation import gettext_lazy as _, ngettext, pgettext_lazy
 
@@ -24,7 +24,7 @@ from ..models.stock import (
     arrivals_from, arriving,
 )
 from ..models.supplier import SupplyCategory
-from ..stock import services
+from ..stock import read as stock_read, services
 from ..templatetags.stock import number
 
 DATE = DayInput()
@@ -243,6 +243,15 @@ class OperationForm(ServiceErrors, forms.Form):
         self.fields['token'].initial = uuid.uuid4()
         for name in self.refresh_on:
             self.fields[name].widget.attrs['data-refresh'] = DRAFT
+
+    def clean_date(self):
+        """The day, refused when a record of this unit dated then would be hidden from the person looking (the guard
+        of every stock write, farm.stock.services.refuse_withheld, asked by the dialog: core-fixes-6 A1): so its panel
+        reads nothing of that day (the fast and the withdrawal, `HandlingChecked.handling`; the weighing's estimate)."""
+        day = self.cleaned_data['date']
+        if stock_read.day_shown([self.unit], day) is None:
+            raise ValidationError(services.GUARD)
+        return day
 
     @property
     def only_batch(self):

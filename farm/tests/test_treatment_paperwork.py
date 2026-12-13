@@ -37,7 +37,7 @@ class PaperworkTests(SourceTestCase):
         self.assertEqual(entry.severity, AuditLog.Severity.NORMAL)
         self.assertEqual((entry.changes['Where the medicine came from'], entry.changes['Supplied by'],
                           entry.changes['Lot numbers'], entry.changes['Document number']),
-                         ([None, 'Brought for this treatment'], [None, 'Pharmaq AS'], [None, 'S-77'], [None, '4411']))
+                         ([None, {'msgid': 'Brought for this treatment'}], [None, 'Pharmaq AS'], [None, 'S-77'], [None, '4411']))
 
     def test_a_brought_medicines_supplier_is_added_later(self):
         from ..health.read import missing_paperwork

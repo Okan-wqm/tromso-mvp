@@ -262,7 +262,6 @@
 }
 .badge-plan-cancelled { text-decoration: line-through; }
 :is(.ui-chip[data-status="warning"], .badge-maintenance, .badge-repair, .badge-cleaning, .badge-suspended, .badge-voided, .badge-retired, .badge-plan-overdue,
-    .badge-paperwork,
     .badge-state-forgotten) {
   background: var(--warn-tint); color: var(--warn-text);
 }

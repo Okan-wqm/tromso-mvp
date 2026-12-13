@@ -87,7 +87,7 @@ class HealthTestCase(StockTestCase):
         """A course from `start_ago` to `end_ago` days back (negative: ahead), through the service."""
         method = fields.pop('method', medicine.administration if medicine else 'thermal')
         if medicine is not None and 'medicine_source' not in fields:
-            fields.update(brought(self.pharma))
+            fields.update(brought())                  # a pharmacy of its own: the maker's links stay the test's
         return services.record_treatment(self.user, units=units or [self.t1], method=method, reason=reason,
                                          start_date=self.day(start_ago), end_date=self.day(end_ago), medicine=medicine,
                                          **fields)
@@ -762,7 +762,7 @@ class TreatmentServiceTests(HealthTestCase):
     def refused_treatment(self, medicine=None, **fields):
         values = {'units': [self.t1], 'method': medicine.administration if medicine else 'thermal',
                   'reason': 'sea_lice', 'start_date': self.day(1), 'end_date': self.day(1), 'medicine': medicine,
-                  **fields}
+                  **(brought() if medicine is not None else {}), **fields}
         return self.refused(services.record_treatment, self.user, **values)
 
     def test_a_treatment_is_stored_with_every_field_and_logged(self):

@@ -5,13 +5,18 @@ X's team and hold no share of it: HR, an unrelated researcher, a student, staff 
 that takes a record is tried with the id of every record of X and on its cells (world.sealed_ids) and with an id no
 record has: the two answers are the same, and neither carries the canary. Each list is read plain and with every filter
 set to a sealed record and a search for the canary. A POST to a sealed record changes nothing and writes no log row.
+X's course takes its medicine from the farm's store (world.build_sealed_medicine): the taking's operation is X's, tried
+as any of its records; the store's item and lot it is drawn from are the farm's, read by everyone, and looked into for
+the canary (OPEN_RECORDS).
 
 The non-interference test reads every list as an outsider before X exists (world B) and after (world A): the pages are
 the same, so nothing on them (a count, a total, a choice, a tile) tells that X is there. Its world has a feed plan with
 rows (world.build_feed), whose file and feed-at-a-site pages and files it reads too: X eating nothing changes no byte of
 them; X eating changes the feed plan's kilos and its one anonymous line, as the owner decided (KILOS_ONLY), and nothing
-else."""
+else. Its world has the farm's medicine cabinet too (world.build_medicine_store): X's course taking from it changes what
+the locations list says a location holds now (HELD_ONLY), and nothing else."""
 import csv
+import html
 import io
 import json
 import re
@@ -53,13 +58,16 @@ ROUTE_RECORDS = {
     'farm:treatment_last_day': 'farm.Treatment', 'farm:treatment_void': 'farm.Treatment',
     'farm:treatment_paperwork': 'farm.Treatment', 'inventory:take': 'farm.Treatment',
     'farm:healthevent_void': 'farm.HealthEvent', 'farm:lice_void': 'farm.LiceCount',
+    # a taking for X's course (world.build_sealed_medicine): X's own operation in the store, voided only by its team
+    'inventory:void': 'inventory.InventoryOperation',
     **{f'tasks:task_{verb}': 'tasks.Task' for verb in ('start', 'complete', 'cancel', 'reopen', 'tick', 'note')},
-    # Records X has none of: a document, a conversation, the store, a report, a person's leave and punch, a credential,
-    # an alarm event, a dead letter, a table of the database viewer (the platform admin's only).
+    # Records X has none of: a document, a conversation, the store's items and lots (the farm's: those X's taking is
+    # drawn from are walked for the canary, OPEN_RECORDS), a report, a person's leave and punch, a credential, an alarm
+    # event, a dead letter, a table of the database viewer (the platform admin's only).
     **{name: None for name in (
         'password_reset_confirm', 'knowledge:document_file', 'knowledge:document_text', 'knowledge:entry_review',
         'messaging:conversation', 'messaging:post', 'messaging:poll', 'messaging:members', 'messaging:add_members',
-        'messaging:remove_member', 'messaging:set_role', 'messaging:leave', 'messaging:delete_message', 'inventory:void',
+        'messaging:remove_member', 'messaging:set_role', 'messaging:leave', 'messaging:delete_message',
         'inventory:item', 'inventory:lot', 'reports:report_submit', 'reports:report_correct', 'reports:report_export',
         'reports:report_print', 'reports:duty_undo', 'reports:due_reopen', 'hr:punch', 'hr:leaverequest_approve',
         'hr:leaverequest_reject', 'hr:leaverequest_cancel', 'hr:production_punch',
@@ -67,6 +75,10 @@ ROUTE_RECORDS = {
         'sensors:credential_rotate', 'sensors:alarm_event_acknowledge', 'sensors:dead_letter_resolve',
         'core:database_table', 'core:database_export', 'core:recorded')},
 }
+# The farm's records X's records lie on, which everyone reads (world.touched_ids): the store's item and lot X's taking
+# is drawn from. Their pages show the taking as one anonymous amount (plan/medicine-stock/SPEC.md v2, 7.2): each is opened
+# as the walk's person and looked into for the canary, never compared with an unknown id (it is there for everyone).
+OPEN_RECORDS = {'inventory:item': 'inventory.InventoryItem', 'inventory:lot': 'inventory.InventoryLot'}
 # The search typed into every list: the canary in lower case, so the box echoing it is not a finding while a record
 # found by it (searches ignore case) is.
 SEARCH = world.CANARY.lower()
@@ -147,7 +159,9 @@ class WalkCase(TestCase):
     def setUpTestData(cls):
         world.build_open(cls)
         world.build_sealed(cls)
+        world.build_sealed_medicine(cls)
         cls.sealed = world.sealed_ids(cls)
+        cls.touched = world.touched_ids(cls)
 
     def candidates(self, route, argument, converter):
         """The sealed ids a route's argument is tried with: the records of the kind it names (the route's own tab's for
@@ -182,9 +196,10 @@ class WalkCase(TestCase):
     # not looked into for the canary (the regulatory reports name every unit by law, owner amendment C1).
     canary, compare, skip = world.CANARY, True, ()
 
-    def walk(self, user, language='', look=''):
-        """Every route as `user`, in `language` (their saved one) when given, in the new look (`look` 'next': the
-        islands' props, core/listprops.py and the pages' own) when asked: [finding]."""
+    def walk(self, user, language='', look='', only=''):
+        """Every route as `user` (those whose names start with `only`, when given), in `language` (their saved one)
+        when given, in the new look (`look` 'next': the islands' props, core/listprops.py and the pages' own) when
+        asked: [finding]."""
         if language:
             from core.models import Profile
             Profile.objects.update_or_create(user=user, defaults={'language': language})
@@ -193,6 +208,12 @@ class WalkCase(TestCase):
         findings = []
         logged = AuditLog.objects.count()
         for route in routes():
+            if not route.name.startswith(only):
+                continue
+            if route.name in OPEN_RECORDS:
+                for pk in self.touched.get(OPEN_RECORDS[route.name], []):
+                    response = self.answer(client, 'get', route.path([pk]))
+                    findings += self.check(route, 'GET (the farm\'s)', response)
             if not route.converters:
                 queries = ['', '?q=' + SEARCH + '&' + '&'.join(
                     f'{key}={self.sealed[label][0]}' for key, label in FILTERS.items() if label in self.sealed)]
@@ -232,8 +253,8 @@ class WalkCase(TestCase):
                              f'{unknown.status_code} (or another page)')
         return found
 
-    def assertWalkClean(self, user, language='', look=''):
-        findings = self.walk(user, language, look)
+    def assertWalkClean(self, user, language='', look='', only=''):
+        findings = self.walk(user, language, look, only)
         self.assertFalse(findings, f'{len(findings)} findings as {user}:\n' + '\n'.join(findings[:150]))
 
 
@@ -273,6 +294,22 @@ class RouteWalkTests(WalkCase):
         keeper = world.person('keeper', *world.area_perms(exclude_apps=('reports',)), 'experiments.oversee_experiment')
         self.canary, self.compare = world.SCIENCE, False
         self.assertWalkClean(keeper)
+
+    def test_a_store_keeper_on_the_stores_routes(self):
+        # Every right of the store and Treatments: Read, outside X: the void of X's taking and Take from the store for
+        # X's course answer as an unknown id does, and a POST voids or takes nothing (plan/medicine-stock/SPEC.md v2,
+        # 5.15, 5.16, 7.2; M3). The walk's other people may not void, so their answer is refused before any record.
+        rights = [perm for perm in world.area_perms(actions=('view', 'add', 'change', 'delete'))
+                  if perm.startswith('inventory.')]
+        keeper = world.person('storekeeper', *rights, 'farm.view_treatment')
+        self.assertWalkClean(keeper, only='inventory:')
+
+    def test_the_walk_tries_the_store_with_xs_taking(self):
+        # the guard is not empty: the void is tried with X's taking, and the cabinet's lot and item are looked into
+        void = next(route for route in routes() if route.name == 'inventory:void')
+        self.assertEqual(self.candidates(void, *void.converters[0]), [self.taking.pk])
+        self.assertEqual(self.touched, {'inventory.InventoryItem': [self.medicine_item.pk],
+                                        'inventory.InventoryLot': [self.medicine_lot.pk]})
 
     def test_a_grantee_of_the_water_never_meets_the_design(self):
         from datetime import timedelta
@@ -359,6 +396,46 @@ ANONYMOUS_SUB = ('The need here less the batches named above: what confidential 
                  'away.')
 # A figure the chart draws is kilos: under 10,000 tonnes (an epoch, a date written as a number, is far beyond).
 KILO_BOUND = 10_000_000
+
+# THE LOCATIONS LIST'S ONE ALLOWANCE (plan/medicine-stock/SPEC.md v2, 7.2, 7.5; M3): what a location holds now, the cell
+# named `held` ("On hand now") in both looks, is a stock figure: the store's book read as the system, which counts a
+# taking for confidential work for everyone, as the Storage page's figures do (STOCK_FIGURES). On that list, and on no
+# other answer, X's takings may change that cell's text, which must still read as quantities (HELD_TEXT), never a word,
+# date or count; the lots it says under it, and every other byte of the list, read the same.
+HELD_ONLY = ('inventory:storagelocation_list',)
+# The cell in the classic look (inventory/location_list.html) and in the new look's props (inventory/resources.py),
+# each with what reads its text as words.
+HELD = ((re.compile(rb'(<td class="num" data-cell="held">)([^<]*)(<)'), lambda text: html.unescape(text.decode())),
+        (re.compile(rb'("held": \{"text": ")([^"]*)(")'), lambda text: json.loads(b'"' + text + b'"')))
+# What a location holds, as resources.held_text writes it in English: one quantity per unit by the amount rule (kg,
+# L, things counted), joined by " · ", or a dash.
+QUANTITY = r'(?:0|[1-9]\d{0,2}(?:,\d{3})*)(?:\.\d{1,3})? (?:kg|L|units)'
+HELD_TEXT = re.compile(rf'\u2014|{QUANTITY}(?: \u00b7 {QUANTITY})*')
+
+
+def held_masked(data):
+    """`data` (an answer of the locations list) with the text of its `held` cells taken out, and those texts as words:
+    (bytes, [text])."""
+    said = []
+    for pattern, words in HELD:
+        def out(match, words=words):
+            said.append(words(match.group(2)))
+            return match.group(1) + b'-' + match.group(3)
+        data = pattern.sub(out, data)
+    return data, said
+
+
+def held_apart(before, after):
+    """Where two answers of the locations list differ beyond its allowance (HELD): ['before / after']."""
+    if before[0] != after[0]:
+        return [f'status {before[0]} / {after[0]}']
+    (one, said_before), (two, said_after) = held_masked(before[1]), held_masked(after[1])
+    found = [] if said_after else ['no "On hand now" cell found: the allowance names a cell the list does not have']
+    found += [f'"On hand now" reads {text!r}, not quantities' for text in said_before + said_after
+              if not HELD_TEXT.fullmatch(text)]
+    if one != two:
+        found.append(where((before[0], one), (after[0], two)))
+    return found
 
 
 @dataclass(frozen=True)
@@ -509,7 +586,9 @@ class NonInterferenceTests(TestCase):
             if name.partition(':')[2] in STOCK_FIGURES:
                 continue
             before, after = without[name], with_x.get(name)
-            if isinstance(before, Drawn) and isinstance(after, Drawn):
+            if name.partition(':')[2] in HELD_ONLY and isinstance(before, tuple) and isinstance(after, tuple):
+                found += [f'{name}: {place}' for place in held_apart(before, after)]
+            elif isinstance(before, Drawn) and isinstance(after, Drawn):
                 places = kilos_apart(before, after) if kilos else (
                     [] if before.bytes() == after.bytes() else [where(before.bytes(), after.bytes())])
                 found += [f'{name}: {place}' for place in places]
@@ -524,16 +603,25 @@ class NonInterferenceTests(TestCase):
         self.addCleanup(still.stop)
         world.build_open(self)
         world.build_feed(self)
+        world.build_medicine_store(self)            # the farm's medicine cabinet, its delivery read before X
         without = self.read()
         rows = without[':inventory:feed_plan'].drawn['props']['table']['rows']
         self.assertEqual(len(rows), 2, 'the feed plan has its two rows')
         # X, its batches without a protocol: their plans stop today and eat nothing, so no kilo of X is anywhere and
-        # every answer reads the same byte for byte, the feed plan's too.
+        # every answer reads the same byte for byte, the feed plan's too. X's course takes 0.4 kg from the farm's
+        # cabinet: what the locations list says the cabinet holds now is the one thing that moves (HELD_ONLY).
         world.build_sealed(self, mixed=False)       # (a mixed batch's open line is the open tank's history: shown)
+        world.build_sealed_medicine(self)
         stopped = self.read()
         with self.subTest('X eating nothing'):
             found = self.differences(without, stopped)
             self.assertFalse(found, f'{len(found)} differences with X eating nothing:\n' + '\n'.join(found))
+        for look in ('', 'next'):                   # the allowance is used: the taking is counted for everyone
+            held = [held_masked(answer[1])[1] for answer in (without[f'{look}:{HELD_ONLY[0]}'],
+                                                              stopped[f'{look}:{HELD_ONLY[0]}'])]
+            with self.subTest('the taking counted in On hand now', look=look):
+                self.assertEqual((sorted(held[0]), sorted(held[1])),
+                                 (['2 kg', '5,800 kg'], ['1.6 kg', '5,800 kg']))
         # X's first tank eats the plan feed, its second's plan still stops: only the feed plan's kilos differ (KILOS).
         world.build_sealed_feed(self)
         eating = self.read()

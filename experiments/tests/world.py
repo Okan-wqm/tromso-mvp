@@ -355,9 +355,11 @@ def sealed_ids(cls):
             cls.treatment, cls.task, cls.system_task, cls.sealed_channel, cls.binding, cls.task_note, cls.checklist,
             cls.alarm, cls.notification, cls.second_batch, cls.escape.escape_record, cls.harvest.harvest_record,
             *cls.sealed_batch.movements.values_list('operation', flat=True).distinct(),
-            *cls.second_batch.movements.values_list('operation', flat=True).distinct()]
+            *cls.second_batch.movements.values_list('operation', flat=True).distinct(),
+            *([cls.taking] if getattr(cls, 'taking', None) is not None else [])]
     # (The mixed batch's line into X's tank is not tried as a route's argument: a stock line's id is a short number,
-    # which the walk cannot take out of a page; no route names a stock line. Its log entry is in the walk's lists.)
+    # which the walk cannot take out of a page; no route names a stock line. Its log entry is in the walk's lists. The
+    # same for the taking's line and its draw (build_sealed_medicine): its operation is tried, the store's void's.)
     found = {}
     from farm.models import StockOperation
     for row in rows:
@@ -365,6 +367,15 @@ def sealed_ids(cls):
             row = StockOperation.all_objects.get(pk=row)
         found.setdefault(row._meta.label, []).append(row.pk)
     return found
+
+
+def touched_ids(cls):
+    """{model label: [pk]} of the farm's records X's records lie on, which everyone reads: the store's item and lot X's
+    taking is drawn from (build_sealed_medicine). Their pages show the taking as one anonymous amount: the walk looks
+    into them for the canary (test_confidential.OPEN_RECORDS)."""
+    if getattr(cls, 'taking', None) is None:
+        return {}
+    return {'inventory.InventoryItem': [cls.medicine_item.pk], 'inventory.InventoryLot': [cls.medicine_lot.pk]}
 
 
 # The random tokens of an answer, new on every one: the CSRF token (form field, cookie, the page's JSON) and the
@@ -385,23 +396,40 @@ def page_text(response):
     return without_tokens(response.content).decode()
 
 
-def build_sealed_medicine(cls):
-    """X's treatment takes its medicine from the farm's store (plan/medicine-stock/SPEC.md v2, 7): Salmosan in the
-    medicine cabinet on Bergen, 2 kg of lot S-2611 delivered by a pharmacy; X's course is from the store, its
-    prescription carrying the canary, and 0.4 kg of the lot is taken for it on its first day (cls.taking). The cabinet,
-    the medicine and the lot are the farm's: an outsider sees the lot's book with the taking counted, never the taking."""
+def build_medicine_store(cls):
+    """The farm's medicine cabinet (plan/medicine-stock/SPEC.md v2, 7): Salmosan in the medicine cabinet on Bergen,
+    2 kg of lot S-2611 delivered by a pharmacy five days back. The farm's own, in world B: whoever reads the store sees
+    the cabinet, the delivery and the lot, with or without X (test_confidential.NonInterferenceTests reads them before
+    X)."""
     from inventory import services as store
-    from inventory.models import InventoryLot, StorageLocation
+    from inventory.models import InventoryItem, InventoryLot, StorageLocation
     cls.pharmacy = Supplier.objects.create(name='Test Apotek', code='TAP', supplies=['medicines'])
     cls.cabinet = StorageLocation.objects.create(site=cls.site, name='Medicine cabinet', code='MC-1',
                                                  kind='medicine_cabinet')
     store.receive(cls.boss, supplier=cls.pharmacy, day=cls.today - timedelta(days=BEGAN),
                   lines=[(cls.medicine, 'S-2611', cls.today + timedelta(days=200), cls.cabinet, Decimal('2'), None, '')],
                   units={cls.medicine: 'kg'})
-    with withdrawal_gate.opened('test fixture: X\'s course is from the store, its prescription the canary\'s'):
-        Treatment.objects.filter(pk=cls.treatment.pk).update(medicine_source='store', prescribed_by='XQZ prescriber',
-                                                             prescription_ref='XQZ-RX')
-    cls.treatment.refresh_from_db()
     cls.medicine_lot = InventoryLot.objects.get(number='S-2611')
-    cls.taking = store.draw_for_treatment(cls.boss, treatment=cls.treatment, location=cls.cabinet,
-                                          lot=cls.medicine_lot, day=cls.treatment.start_date, quantity=Decimal('0.4'))
+    cls.medicine_item = InventoryItem.objects.get(medicine=cls.medicine)
+
+
+def take_for(cls, treatment, day, quantity=Decimal('0.4')):
+    """`treatment` (a course of the world's Salmosan) made a store treatment, its prescription carrying the canary, and
+    `quantity` of lot S-2611 taken from the cabinet for it on `day` (build_medicine_store): the taking's operation."""
+    from inventory import services as store
+    with withdrawal_gate.opened("test fixture: a course from the store, its prescription the canary's"):
+        Treatment.objects.filter(pk=treatment.pk).update(medicine_source='store', prescribed_by='XQZ prescriber',
+                                                         prescription_ref='XQZ-RX')
+    treatment.refresh_from_db()
+    return store.draw_for_treatment(cls.boss, treatment=treatment, location=cls.cabinet, lot=cls.medicine_lot, day=day,
+                                    quantity=quantity)
+
+
+def build_sealed_medicine(cls):
+    """X's treatment takes its medicine from the farm's store (plan/medicine-stock/SPEC.md v2, 7): the cabinet of
+    build_medicine_store (made here unless it is there already); X's course is from the store, its prescription
+    carrying the canary, and 0.4 kg of the lot is taken for it on its first day (cls.taking). The cabinet, the medicine
+    and the lot are the farm's: an outsider sees the lot's book with the taking counted, never the taking."""
+    if not hasattr(cls, 'cabinet'):
+        build_medicine_store(cls)
+    cls.taking = take_for(cls, cls.treatment, cls.treatment.start_date)

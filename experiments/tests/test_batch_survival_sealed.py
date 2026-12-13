@@ -15,7 +15,8 @@ from django.urls import reverse
 
 from core import sealing
 from core.island_props import props_of
-from farm.models import FeedingRecord, StockMovement, StockOperation
+from farm import withdrawal_gate
+from farm.models import FeedingRecord, StockMovement, StockOperation, Treatment
 from farm.models.stock import AdjustmentReason
 from farm.stock import services as stock_services
 from farm.tests.test_production_plan import MANIFEST
@@ -179,6 +180,20 @@ def monitoring_card(test, user, unit, look='', beside=()):
     return found.group(0)
 
 
+def build_past_cell_taking(cls):
+    """A course of Salmosan in the third tank on the two days before today, wholly inside X's cell that ended yesterday
+    (build_past_cell), its medicine from the farm's store (world.build_medicine_store): 0.3 kg of the cabinet's lot
+    taken for it on its first day (cls.past_taking)."""
+    world.build_medicine_store(cls)
+    with withdrawal_gate.opened('test fixture: a course in the third tank inside the cell, written straight in the '
+                                'database'):
+        cls.past_course = Treatment.objects.create(method='bath', medicine=cls.medicine, reason='sea_lice',
+                                                   start_date=cls.today - timedelta(days=2),
+                                                   end_date=cls.today - timedelta(days=1), notes='XQZ past course')
+        cls.past_course.units.set([cls.tank])
+    cls.past_taking = world.take_for(cls, cls.past_course, cls.past_course.start_date, Decimal('0.3'))
+
+
 class PastCellStayTests(TestCase):
     """REVIEW-1 M5: X's third tank was in X's cell until yesterday, and its fish stayed after it. Today the tank is out
     of the cell, so everyone reads its stock: 100 fish came in (moved there two days ago, inside the cell), 95 are
@@ -186,11 +201,13 @@ class PastCellStayTests(TestCase):
     system keeps them: the death inside the cell, which a person outside X may not read, gave the trial's mortality
     away beside a "Batch survival" carefully withheld. Now the stay's figures are withheld the same way, with the
     reason, from whoever may not read every line of the stay; the count of fish there now is the tank's stock, as for
-    any tank out of a cell. X's lead reads them: 95.0 %, 5 dead."""
+    any tank out of a cell. X's lead reads them: 95.0 %, 5 dead. A course of the third tank inside the cell took its
+    medicine from the farm's store (build_past_cell_taking): the taking stays X's after the cell ends."""
 
     @classmethod
     def setUpTestData(cls):
         build_past_cell(cls)
+        build_past_cell_taking(cls)
 
     def test_an_outsider_is_never_given_the_stays_figures_made_with_hidden_deaths(self):
         drawer = page(self, self.staff, 'farm:production_units', unit=self.tank.pk, ui='classic')
@@ -219,6 +236,30 @@ class PastCellStayTests(TestCase):
                 card = monitoring_card(self, self.lead, self.tank, look)
                 self.assertIn('95.0 %', card)
                 self.assertNotIn(STAY_HIDDEN, card)
+
+    def test_a_taking_for_a_course_inside_the_past_cell_stays_hidden(self):
+        """plan/medicine-stock/SPEC.md v2, 2.4, 7.2: a taking is sealed with its treatment, and a treatment with the
+        days of its course. The cell has ended and the tank is open today, but the course and its taking lie inside
+        the cell: someone outside X reads the taking as one anonymous amount in Movements and on the lot's page, and
+        the course nowhere; X's lead reads both."""
+        for user, shown in ((self.staff, False), (self.lead, True)):
+            with self.subTest(user=user.username):
+                client = Client()
+                client.force_login(user)
+                movements = client.get(reverse('inventory:storage'), {'tab': 'movements'})
+                rows = movements.context['operations']
+                listed = [row['operation'].pk for row in rows if not row.get('anonymous')]
+                self.assertEqual(self.past_taking.pk in listed, shown)
+                self.assertEqual([(row['date'], row['quantity']) for row in rows if row.get('anonymous')],
+                                 [] if shown else [(self.past_taking.date, Decimal('0.300'))])
+                lot = client.get(reverse('inventory:lot', args=[self.medicine_lot.pk]))
+                self.assertEqual([row['quantity'] for row in lot.context['anonymous']],
+                                 [] if shown else [Decimal('0.300')])
+                treatments = client.get(reverse('farm:treatments')).context['rows']
+                self.assertEqual(self.past_course in [row['treatment'] for row in treatments], shown)
+                if not shown:
+                    for response in (movements, lot):
+                        self.assertNotIn(world.CANARY, world.page_text(response))
 
     def test_the_stays_figure_is_its_readers_whenever_it_is_read(self):
         """Which lines the person reads is asked when a figure first needs it, as who the stock was read for: read later

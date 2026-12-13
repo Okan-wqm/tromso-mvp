@@ -286,6 +286,11 @@ def units_of(rows):
     return units
 
 
+# A lot's expiry is a day (SPEC 2.3): a label with a month only is that month's last day, never its first, which would
+# read the lot expired a month early (REVIEW-slice1 L5).
+MONTH_ONLY = _('A label with a month only (EXP 03/2027): its last day, 31.03.2027.')
+
+
 class ReceiptLineForm(forms.Form):
     """A line of a delivery: the product (a feed or a medicine), its lot (the number and expiry printed on the bag or
     box; both optional for feed, required for a medicine), the location it goes into, the quantity in the product's
@@ -293,7 +298,7 @@ class ReceiptLineForm(forms.Form):
 
     product = ProductChoice(label=_('Product'))
     lot_number = forms.CharField(label=_('Lot number'), max_length=100, required=False)
-    expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE)
+    expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE, help_text=MONTH_ONLY)
     location = LocationChoice(label=_('Location'), queryset=StorageLocation.objects.none())
     quantity = forms.DecimalField(label=_('Quantity'), **QUANTITY_FIELD)
     unit = unit_choice()
@@ -476,7 +481,7 @@ class FoundLotForm(forms.Form):
 
     product = ProductChoice(label=_('Product'))
     lot_number = forms.CharField(label=_('Lot number'), max_length=100, required=False)
-    expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE)
+    expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE, help_text=MONTH_ONLY)
     unit = unit_choice()
     quantity = forms.DecimalField(label=_('Counted'), **QUANTITY_FIELD)
 

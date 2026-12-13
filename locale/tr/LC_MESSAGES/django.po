@@ -1637,6 +1637,10 @@ msgstr ""
 "sondayla)."
 
 #, python-format
+msgid "%(product)s (retired, %(unit)s)"
+msgstr "%(product)s (kullanımdan kaldırıldı, %(unit)s)"
+
+#, python-format
 msgid "%(protocol)s, assigned to %(unit)s, is for %(protocol_species)s; these fish are %(species)s."
 msgstr "%(unit)s birimine atanan %(protocol)s, %(protocol_species)s için; bu balıklar %(species)s."
 
@@ -2908,6 +2912,9 @@ msgstr "Tekrar eden bir iş: her gün, seçilen hafta günlerinde veya ayın bir
 
 msgid "A keep-alive from 5 to 600 seconds."
 msgstr "5 ile 600 saniye arasında bir keep-alive."
+
+msgid "A label with a month only (EXP 03/2027): its last day, 31.03.2027."
+msgstr "Yalnızca ay yazan bir etiket (EXP 03/2027): o ayın son günü, 31.03.2027."
 
 #, python-format
 msgid "A last day older than %(date)s cannot be changed."
@@ -19027,6 +19034,10 @@ msgid ""
 msgstr ""
 "Depo kaydı, tarihinden itibaren o olmadan yeniden hesaplanır. Yalnızca bu işlemin getirdiği lot "
 "onunla gider. Bir işlemi düzeltmek için iptal edip yeniden girin."
+
+#, python-format
+msgid "The store’s record of %(product)s changed meanwhile: send it again."
+msgstr "Depodaki %(product)s kaydı bu arada değişti: yeniden gönderin."
 
 #, python-format
 msgid "The system belongs to another production department: %(department)s."

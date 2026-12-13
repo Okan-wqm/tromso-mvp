@@ -71,6 +71,10 @@ def problems():
     for item in InventoryItem.all_objects.all():
         if (item.feed_id is None) == (item.medicine_id is None):
             found.append(f'Item {item.pk} links to {"nothing" if item.feed_id is None else "a feed and a medicine"}.')
+    # nothing is written on a retired item (services._commit; REVIEW-slice1 L2)
+    retired = {line.lot.item for lines in lines_of.values() for line in lines if line.lot.item.is_deleted}
+    for item in sorted(retired, key=lambda each: each.pk):
+        found.append(f'Item {item.pk} ({item.product}, {item.unit}) is retired but has live lines.')
     for lot in InventoryLot.objects.select_related('item'):
         if lot_required(lot.item) and (not lot.number or lot.expiry_date is None):
             found.append(f'Lot {lot.pk} of {lot.item.category} has no number or no expiry.')

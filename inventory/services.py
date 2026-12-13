@@ -98,7 +98,10 @@ def item_for(product, user=None, unit=None):
     A feed is weighed (kg). A medicine is counted in kg or L (`unit`), said when it has no item yet. Said otherwise
     later, it is refused while its item has a live line or a reorder level; while it has neither (a first delivery in
     the wrong unit, voided) the item is retired, its voided lines keeping the words they were written in, and a new one
-    is made in the unit given (the fix round of SPEC v2, L4)."""
+    is made in the unit given (the fix round of SPEC v2, L4). The item's row is locked before its live lines are read,
+    as `_commit` locks it before it writes one: a line being written on it is committed first, and a writer that found
+    the item before it was retired is refused by `_commit` (REVIEW-slice1 L2). Called inside the caller's transaction
+    (receive, count), a refused write takes the retire and the new item back with it (L3)."""
     from farm.models import Feed
     with transaction.atomic():
         with connection.cursor() as cursor:
@@ -110,7 +113,7 @@ def item_for(product, user=None, unit=None):
                 with audit.source_language():
                     audit.record_create(user, item, audit.snapshot(item, ['feed', 'unit']))
             return item
-        item = InventoryItem.objects.filter(medicine=product).first()
+        item = InventoryItem.objects.select_for_update(of=('self',)).filter(medicine=product).first()
         if item is not None and unit and unit != item.unit:
             if (InventoryLine.objects.filter(lot__item=item, operation__is_deleted=False).exists()
                     or ReorderLevel.objects.filter(item=item).exists()):
@@ -118,7 +121,7 @@ def item_for(product, user=None, unit=None):
                     'medicine': product, 'unit': item.get_unit_display()}})
             item.soft_delete(user)
             with audit.source_language():
-                audit.record_delete(user, item, label=f'{item} ({item.unit})')
+                audit.record_delete(user, item, label=str(item))           # "… (retired, kg)"
             item = None
         if item is None:
             if unit not in MEDICINE_UNITS:
@@ -187,6 +190,11 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
     with transaction.atomic():
         items = locked(InventoryItem, {entry.lot.item.pk for entry in entries}
                        | set(_items_at(location) if location is not None else ()))
+        for entry in entries:
+            if items[entry.lot.item.pk].is_deleted:
+                # retired (item_for) after this writer found it: nothing is written on it (REVIEW-slice1 L2)
+                raise ValidationError({NON_FIELD_ERRORS: _('The store’s record of %(product)s changed meanwhile: send '
+                                                           'it again.') % {'product': items[entry.lot.item.pk].product}})
         places = {entry.location.pk for entry in entries} | ({location.pk} if location is not None else set())
         locations = locked(StorageLocation, places)
         _already(token)
@@ -455,11 +463,12 @@ def receive(user, *, supplier, day, lines, reference='', notes='', token=None, a
                 raise ValidationError({'lines': error.messages}) from None
         if (unit_cost is None) != (not currency):
             raise ValidationError({'lines': _('A unit cost needs its currency, and a currency a unit cost.')})
-    entries = [Entry(NewLot(item_for(product, user, (units or {}).get(product)), number, expiry), location,
-                     LineKind.IN, quantity, unit_cost=unit_cost, currency=currency)
-               for product, number, expiry, location, quantity, unit_cost, currency in given]
-    return _commit(user, OperationKind.RECEIPT, day, entries, supplier=supplier, reference=reference, notes=notes,
-                   token=token, at=at, side=side, replaces=replaces)
+    with transaction.atomic():          # the items found or made go with a refused delivery (REVIEW-slice1 L3)
+        entries = [Entry(NewLot(item_for(product, user, (units or {}).get(product)), number, expiry), location,
+                         LineKind.IN, quantity, unit_cost=unit_cost, currency=currency)
+                   for product, number, expiry, location, quantity, unit_cost, currency in given]
+        return _commit(user, OperationKind.RECEIPT, day, entries, supplier=supplier, reference=reference,
+                       notes=notes, token=token, at=at, side=side, replaces=replaces)
 
 
 def _departure(user, kind, *, location, lot, day, quantity, notes='', token=None, **fields):
@@ -526,11 +535,12 @@ def count(user, *, location, day, lines, found=(), notes='', token=None, at=None
     it, no approval (owner decision Q-S7); the variance is read, never stored."""
     access.require(user, RECORD)
     entries = [Entry(lot, location, LineKind.COUNT, quantity) for lot, quantity in lines]
-    entries += [Entry(NewLot(item_for(product, user, (units or {}).get(product)), number, expiry), location,
-                      LineKind.COUNT, quantity)
-                for product, number, expiry, quantity in found]
-    return _commit(user, OperationKind.COUNT, day, entries, location=location, notes=notes, token=token, at=at,
-                   side=side, replaces=replaces)
+    with transaction.atomic():          # the items of found rows go with a refused count (REVIEW-slice1 L3)
+        entries += [Entry(NewLot(item_for(product, user, (units or {}).get(product)), number, expiry), location,
+                          LineKind.COUNT, quantity)
+                    for product, number, expiry, quantity in found]
+        return _commit(user, OperationKind.COUNT, day, entries, location=location, notes=notes, token=token, at=at,
+                       side=side, replaces=replaces)
 
 
 def void(user, operation, reason):

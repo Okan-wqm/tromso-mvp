@@ -1623,6 +1623,10 @@ msgstr ""
 "sonde)."
 
 #, python-format
+msgid "%(product)s (retired, %(unit)s)"
+msgstr "%(product)s (utgått, %(unit)s)"
+
+#, python-format
 msgid "%(protocol)s, assigned to %(unit)s, is for %(protocol_species)s; these fish are %(species)s."
 msgstr "%(protocol)s, tildelt %(unit)s, er for %(protocol_species)s; denne fisken er %(species)s."
 
@@ -2888,6 +2892,9 @@ msgstr "En jobb som kommer igjen: hver dag, på valgte ukedager eller på en dag
 
 msgid "A keep-alive from 5 to 600 seconds."
 msgstr "En keep-alive fra 5 til 600 sekunder."
+
+msgid "A label with a month only (EXP 03/2027): its last day, 31.03.2027."
+msgstr "En etikett med bare måned (EXP 03/2027): den siste dagen i måneden, 31.03.2027."
 
 #, python-format
 msgid "A last day older than %(date)s cannot be changed."
@@ -18974,6 +18981,10 @@ msgstr ""
 "Lagerregisteret regnes ut på nytt uten den, fra datoen og fremover. Et parti som bare denne "
 "operasjonen brakte inn, forsvinner med den. For å rette en operasjon, annuller den og registrer "
 "den på nytt."
+
+#, python-format
+msgid "The store’s record of %(product)s changed meanwhile: send it again."
+msgstr "Lagerets oppføring av %(product)s ble endret i mellomtiden: send det på nytt."
 
 #, python-format
 msgid "The system belongs to another production department: %(department)s."

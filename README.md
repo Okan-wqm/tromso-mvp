@@ -3350,10 +3350,15 @@ substance nor in packs (a count finds opened packs; the weekly lice report asks 
 once, with no default, by the delivery or count that first stocks it ("Counted in"; a database check allows only kg or
 L). While its item has no live line and no reorder level, a delivery in another unit retires the item (a first delivery
 in the wrong unit, voided: the voided lines keep their words) and makes a new one; otherwise another unit is refused
-("Test Salmosan is counted in kg in the store."). A lot (`InventoryLot`) is its number and expiry as printed on the bag
+("Test Salmosan is counted in kg in the store."). The retire and the new item belong to that delivery or count: refused,
+it takes them back. A retired item is named "Test Salmosan (retired, kg)", only its service writes it (the admin does
+not restore it), and nothing is written on it: a writer that found it before it was retired is refused once it holds
+the item's lock ("The store's record of Test Salmosan changed meanwhile: send it again."), and `check_inventory` names
+a live line on one. A lot (`InventoryLot`) is its number and expiry as printed on the bag
 or box, optional for feed and required for medicines (owner decision Q-S5): a delivery that names a known lot reuses it
 (any case), a different expiry for it is refused, feed without a printed number is one lot per expiry. A lot is usable
-through its expiry date, on the clock of its location's site. An operation (`InventoryOperation`) is what a person did,
+through its expiry date, on the clock of its location's site; a label with a month only (EXP 03/2027) is entered as
+that month's last day (31.03.2027), as the expiry field says. An operation (`InventoryOperation`) is what a person did,
 with its date on the clock of the sites of its locations: a **delivery** from a supplier (lines of lots into
 locations, a cost per kg with its currency, the supplier's own document number, the one free text: a number,
 not a link; the currency is a three-letter code in capitals, the database check's own rule
@@ -9297,6 +9302,11 @@ no `DB_TEST_NAME`. There is no serial-only group: every test runs in the paralle
   nothing, and the migration tests take minutes each (each migrates the schema back and forth), so a class of them no
   longer keeps one worker busy long after the rest. They still come after every TestCase, as Django orders them, so no
   TestCase meets a database one of them has emptied.
+- **A test that migrates stands on `core.testing.MigrationTestCase`**: whatever it does, every app is migrated back to
+  its leaf before the tables are flushed, and that is asserted (`restore_schema`, `schema_behind_leaves`). One that
+  restored its own app only left inventory 0005 unapplied for the tests after it in its shard (stack run 49090560393);
+  `core/tests_migration_tests.py` finds a TransactionTestCase that runs the executor without the base, and reproduces
+  that incident to show the base heals it.
 - **A slow class is handed out in parts**: a class `config/test_times.json` lists under `parts` (one that took longer
   than 240 s, its set-up included, in CI's records) goes to the workers in that many runs of its tests, each with the
   class's set-up (a TestCase's tests share nothing but that data, which each test gets afresh anyway): the walks of

@@ -165,7 +165,10 @@ class InventoryItem(AuditedModel):
     by the database, so a delivery's supplier can be checked against it and keeps that category.
 
     A feed is weighed (kg). A medicine is counted in kg or L, said once, at its first stocking: the unit is the
-    store's fact, kept on the item (plan/medicine-stock/SPEC.md D3; inventory.services.item_for)."""
+    store's fact, kept on the item (plan/medicine-stock/SPEC.md D3; inventory.services.item_for). That service is the
+    item's one writer (`service_written`): the admin never restores a retired item beside its successor."""
+
+    service_written = True
 
     feed = models.ForeignKey(Feed, null=True, blank=True, on_delete=models.PROTECT, related_name='inventory_items',
                              verbose_name=_('Feed'))
@@ -181,7 +184,8 @@ class InventoryItem(AuditedModel):
 
     class Meta:
         db_table = 'inventory_items'
-        ordering = ['feed__name', 'medicine__name']        # the feeds, then the medicines
+        # the feeds, then the medicines: a medicine's item has no feed name, and PostgreSQL puts NULLs last ascending
+        ordering = ['feed__name', 'medicine__name']
         verbose_name = _('inventory item')
         verbose_name_plural = _('inventory items')
         constraints = [
@@ -200,6 +204,10 @@ class InventoryItem(AuditedModel):
         ]
 
     def __str__(self):
+        """The product's name; a retired item (a medicine's first item in the wrong unit, SPEC v2 L4) says so and its
+        unit, so a list of every item never names one medicine twice alike (REVIEW-slice1 N3)."""
+        if self.is_deleted:
+            return gettext('%(product)s (retired, %(unit)s)') % {'product': self.product, 'unit': self.get_unit_display()}
         return str(self.product)
 
     @property
@@ -481,7 +489,7 @@ class ReorderLevel(models.Model):
 
     class Meta:
         db_table = 'inventory_reorder_levels'
-        ordering = ['item__feed__name', 'item__medicine__name']
+        ordering = ['item__feed__name', 'item__medicine__name']     # the feeds, then the medicines (NULLs last)
         verbose_name = _('reorder level')
         verbose_name_plural = _('reorder levels')
         constraints = [

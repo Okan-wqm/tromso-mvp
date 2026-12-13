@@ -7,7 +7,9 @@ migration). `category` is a stored generated column whose expression changes: Dj
 GeneratedFields is not supported"), so it is removed and added again by hand, after the medicine column it reads. No
 index or constraint depends on it; the rewrite of `inventory_items` queues no trigger events. Every existing item is a
 feed's, so every row meets the new checks and reads 'feed' again (inventory/tests/test_migration_medicine_items.py, on a
-populated ledger). Reversed, the medicine column goes; an item of a medicine stops it."""
+populated ledger). Reversed, the medicine column goes; an item of a medicine stops it, and so do the checks put back
+as they were: a write-off returned to the pharmacy or handed in for destruction, a location's capacity in L (REVIEW-slice1
+N1)."""
 import django.db.models.deletion
 from django.db import migrations, models
 

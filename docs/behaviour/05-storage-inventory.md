@@ -168,8 +168,12 @@ row) and reads the Storage page's menu word in English, Norwegian and Turkish (S
   `medicine`, the exactly-one check, `category` → `medicines`). It is counted as the product in **kg or L**, said once
   ("Counted in", no default) by the delivery or count that first stocks it (inventory/services.py `item_for`); while
   its item has no live line and no reorder level, another unit retires it and a new item is made, else it is refused.
+  The retire belongs to the delivery or count: refused, it takes the retire back (REVIEW-slice1 L3). Nothing is
+  written on a retired item ("Test Florfenicol (retired, kg)"): `_commit` refuses an entry on one once it holds the
+  item's lock, `item_for` locks the item before it reads its live lines, and `check_inventory` names a live line on a
+  retired item (L2).
 - **Its lots need their number and expiry** (Q-S5; inventory/services.py `_check_lot`), on a delivery and on a count's
-  found row.
+  found row. A label with a month only is entered as the month's last day, as the expiry field says (L5).
 - **It never leaves by an issue nor a return to the supplier** (SPEC D12): the dialogs do not offer its lots, the Stock
   tab gives its row Transfer and Write off only, and the write path refuses one (inventory/services.py `_free_issue`).
   It is written off, the reasons gaining **Returned to the pharmacy** (a medicine's only) and **Handed in for

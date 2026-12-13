@@ -5,7 +5,8 @@ treatment; one handed back to the pharmacy is written off, who received it said)
 by the platform setting's days. The feed-only readers (the feed plan, days of cover) never see it.
 
 The medicine is received through the delivery dialog where a rule is the page's, so that without the code the tests fail
-on what they assert (the dialog refuses an unknown product), not on a missing argument."""
+on what they assert (the dialog refuses an unknown product), not on a missing argument. (test_medicine_midnight.py calls
+the service itself: without the code it errors on the keyword; REVIEW-slice1 N2.)"""
 import uuid
 from datetime import timedelta
 from decimal import Decimal

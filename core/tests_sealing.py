@@ -227,6 +227,16 @@ SYSTEM_CALLS = {
     'farm/stock/read.py:ledger': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
                                  'shown of it is narrowed where it is shown',
     'farm/stock/read.py:spans': 'the stock fold’s spans, over every line of a batch',
+    'farm/stock/services.py:lock_fish': 'the fish a write reaches, locked and asked of the withdrawal guard as stored '
+                                        '(read as the person, a trial\'s fish were neither locked nor asked)',
+    'farm/resources/withdrawal_input.py:WithdrawalInput.edited': 'the fish a reference-data edit reaches, as stored: '
+                                                                 'the withdrawal guard\'s inputs (core-fixes-6a-2)',
+    'farm/resources/medicine.py:MedicineWithdrawalList.save': 'the courses given with a medicine, as stored: the '
+                                                              'withdrawal guard\'s inputs (an outsider\'s change moved a '
+                                                              'trial\'s withdrawal unasked)',
+    'farm/water/services.py:_fish_of': 'a water sample\'s system\'s units, as stored: the withdrawal guard\'s inputs',
+    'farm/water/services.py:correct_probe_day': 'a probe day\'s system\'s units, as stored: the withdrawal guard\'s '
+                                                'inputs',
     'farm/stock/services.py:locked': 'the locks a write takes: the rows in turn, as stored (a batch hidden from the '
                                      'writer, not locked, let their write and the team\'s cross: 6a fix-round check)',
     'farm/health/services.py:void_event': 'whether a record names the event, as stored (one hidden from the person still '

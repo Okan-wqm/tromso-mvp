@@ -67,9 +67,17 @@ EXEMPT = {
 # Crud tabs of records sealed by their unit and their day that write through a service of their own, with why.
 ASSIGNMENTS = ('written through farm/feeding/assignments.py `save` (EXEMPT above): today’s withheld units refused '
                'first; the days of a past cell, core-fixes-6 plan S11 (6b)')
+# A task or a series lies on a unit or a system (core.sealing.hidden_places answers a unit alone) and is planned work, its
+# day ahead as often as not; given to someone who may not see its place is plan W2.
+TASKS = ('a task or a series on a unit or a system, dated by its due day or its days: core-fixes-6 plan W2 (6b), with the '
+         'primitive’s system form of plan W1')
 CRUD_EXEMPT = {
     'farm.resources.feeding_protocol.ProtocolAssignmentResource': ASSIGNMENTS,
     'farm.resources.temperature_profile.ProfileAssignmentResource': ASSIGNMENTS,
+    'tasks.resources.TaskResource': TASKS,
+    'tasks.resources.TaskSeriesResource': TASKS,
+    'sensors.resources.BindingResource': 'a channel bound to a point of a unit or a system from a moment: part water, '
+                                         'core-fixes-6 plan W1 (the primitive’s moment and system form)',
 }
 
 

@@ -5123,7 +5123,10 @@ so a unit in a running cell dropped out of the very list it guards, and an outsi
 the cell, changed its last day (a 500 when every unit was hidden) or put a whole batch's feeding protocol on a trial's
 tank; a query, or a list of unit rows, is refused outright (TypeError: a list made through a sealed manager would pass
 silently), so every caller passes ids. The locks a write takes (`farm.stock.services.locked`) are taken as stored too,
-so a batch hidden from the writer is locked all the same and their write and the trial team's take turns; a health
+so a batch hidden from the writer is locked all the same and their write and the trial team's take turns; so are the
+fish a write reaches, which the withdrawal guard is asked of (`lock_fish`, and the units a reference-data edit, a
+medicine's withdrawal rows or a water sample of a loop reaches: an outsider giving a medicine a shorter withdrawal moved
+a trial's held fish's end unasked and unlogged, core-fixes-6a-2); a health
 event's void counts the records naming it as stored and says the count the person may read, or no number when they may
 read none (the delete plan's rule). **The crud tabs** of records sealed by their unit and day (a health event, a planned
 harvest or transport) ask the guard of their day in their form's `clean`, handed the person writing by the tab

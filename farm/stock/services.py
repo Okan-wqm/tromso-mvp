@@ -163,9 +163,13 @@ def lock_fish(unit_ids, first=None, also=()):
     between is locked too (cross-review 2, 7). That late lock is the one taken
     after a unit's: the operation that brought the batch has committed (it is read), so only an operation begun since,
     holding the batch and waiting for one of these units, can cross it; the database sees that deadlock and fails one of
-    the two whole, nothing written, and the person sends it again (cross-review 3, 5)."""
+    the two whole, nothing written, and the person sends it again (cross-review 3, 5).
+
+    Which fish those are is read as stored, whoever writes: read as the person, the fish of a trial's tank or a batch
+    hidden from them were neither locked nor asked of the withdrawal guard (the 6a fix-round check; core-fixes-6a-2)."""
     def present():
-        presence = read.Presence.of_units(unit_ids)
+        with sealing.system('the fish a write reaches: locked and asked of the withdrawal guard as stored'):
+            presence = read.Presence.of_units(unit_ids)
         return {batch_id for unit_id in unit_ids for batch_id in presence.batches.get(unit_id, ())
                 if first is None or presence.during_between(unit_id, batch_id, first, date.max)}
 

@@ -136,7 +136,7 @@ class MovedOutOfACellTests(TestCase):
         combined = withdrawal.Combined(batch=self.sealed_batch, unit=self.open_tank, withdrawal=hold)
         with sealing.as_viewer(self.outsider):
             said = combined.message()
-        self.assertIn('a restricted unit', said)
+        self.assertIn(WITHHELD, said)          # a withheld course's units are not said at all (core-fixes-6a-2 B8)
         self.assertNotIn(self.cell_tank.code, said)
         self.assertNotIn(self.medicine.name, said)
         with sealing.as_viewer(self.member):

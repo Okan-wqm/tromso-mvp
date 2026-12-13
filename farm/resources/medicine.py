@@ -1,6 +1,6 @@
 from django.utils.translation import gettext as _now, gettext_lazy as _, ngettext_lazy
 
-from core import formpanels, listprops as L
+from core import formpanels, listprops as L, sealing
 from core.crud import Resource, RowList, filter_by
 from core.models import AuditLog
 
@@ -47,8 +47,12 @@ class MedicineWithdrawalList(RowList):
         from them, so a change moves every course already given with the medicine, and a harvest it brings inside a
         withdrawal or fish held today that it frees are asked about first. The batches those courses reached are locked,
         as a stock operation locks them."""
-        treatments = Treatment.objects.filter(medicine=medicine).prefetch_related('units')
-        unit_ids = {unit.pk for treatment in treatments for unit in treatment.units.all()}
+        # every course given with the medicine, as stored: read as the person, a trial's course was left out, and a
+        # change by a person outside the trial moved (or ended) the withdrawal of the fish it holds unasked, not logged
+        # as critical (core-fixes-6a-2: the guard's inputs, REVIEW-1 of core-fixes-6a M1's class)
+        with sealing.system('a medicine’s withdrawal rows: the courses given with it, as stored'):
+            treatments = list(Treatment.objects.filter(medicine=medicine).prefetch_related('units'))
+            unit_ids = {unit.pk for treatment in treatments for unit in treatment.units.all()}
         first = min((treatment.start_date for treatment in treatments), default=None)
         units, batch_ids = lock_fish(unit_ids, first) if first else ({}, set())
         today = earliest_today(units.values())

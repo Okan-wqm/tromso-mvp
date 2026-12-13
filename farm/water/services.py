@@ -33,7 +33,7 @@ from django.db.models import Max
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
-from core import access, audit, platform
+from core import access, audit, platform, sealing
 from core.models import AuditLog, EntryKey
 from farm.health import withdrawal
 from farm.models import (ClosingBaseline, ClosingCatchUp, Equipment, ProbeDay, ProbeDayClosing, SamplingPoint, System,
@@ -419,7 +419,9 @@ def _fish_of(points, measured_at):
         if point.unit_id:
             unit_ids.add(point.unit_id)
         elif point.system_id:
-            unit_ids.update(Tank.all_objects.filter(system_id=point.system_id).values_list('pk', flat=True))
+            # the system's units as stored: read as the person, a trial's tank on the loop was left out of the guard
+            with sealing.system('a water sample: the units of its system, as stored'):
+                unit_ids.update(Tank.all_objects.filter(system_id=point.system_id).values_list('pk', flat=True))
     units, batch_ids = lock_fish(unit_ids, local_time(measured_at, points[0]).date())
     return batch_ids, dates.earliest_today(units.values())
 
@@ -766,7 +768,9 @@ def correct_probe_day(user, row, reason, withdrawal_ack=None):
             unit_ids = [row.point.unit_id]
         else:
             system_id = row.system_id or row.point.system_id
-            unit_ids = list(Tank.all_objects.filter(system_id=system_id).values_list('pk', flat=True))
+            # the system's units as stored, as a sample's (`_fish_of`): the guard's fish are every unit's on the loop
+            with sealing.system('a probe day corrected: the units of its system, as stored'):
+                unit_ids = list(Tank.all_objects.filter(system_id=system_id).values_list('pk', flat=True))
         target = (sources.POINT, row.point_id) if row.point_id else (sources.SYSTEM, row.system_id)
         clock = zone_key(site_of(row.point) if row.point_id else row.system.site)
         hours, hold, _cap, _tolerance = platform.degree_day_rules()

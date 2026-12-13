@@ -211,3 +211,48 @@ class StoreCheckTests(DrawFixtures):
                      f'Issue {feed.pk} of {feed.date} is for a treatment with no taking'):
             with self.subTest(said=said):
                 self.assertIn(said, found)
+
+
+class EnterAgainTests(DrawFixtures):
+    """M2 (SPEC 3, 5.16): Enter again never crosses the seal. A taking is entered again only as a taking, of the same
+    treatment or of the one recorded in its place (a live treatment of the same medicine whose course covers the day,
+    in the same confidential work); a plain issue only as a plain issue; once."""
+
+    def voided_taking(self):
+        taking = self.take()
+        services.void(self.user, taking, 'Wrong quantity')
+        return taking
+
+    def test_a_taking_is_entered_again_as_a_taking_of_its_treatment_or_the_one_recorded_in_its_place(self):
+        again = self.take(quantity=D('0.5'), replaces=self.voided_taking())
+        self.assertEqual(InventoryLine.objects.get(operation=again).quantity, D('-0.500'))
+        in_its_place = self.course()
+        self.take(treatment=in_its_place, replaces=self.voided_taking())
+        self.assertStoreAddsUp()
+
+    def test_a_taking_is_not_entered_again_for_another_medicine_nor_as_a_plain_issue(self):
+        other = Medicine.objects.create(name='Test Oxytet', kind='antibacterial', administration='bath',
+                                        active_substance='oxytetracycline')
+        self.post_delivery([self.row(product=f'medicine:{other.pk}', lot_number='S2')])
+        foreign = self.course(medicine=other)
+        taking = self.voided_taking()
+        said = ('A taking for a treatment is entered again as a taking for the same treatment, or for the one recorded '
+                'in its place.')
+        self.assertEqual(self.refused(self.take, treatment=foreign, lot=InventoryLot.objects.get(number='S2'),
+                                      replaces=taking), {'replaces': [said]})
+        self.receive('100')
+        self.assertEqual(self.refused(services.issue, self.user, location=self.store, lot=self.lot(), day=self.day(2),
+                                      quantity=D('1'), reason='samples', replaces=taking),
+                         {'replaces': ['Only an issue that is not a taking is entered again here.']})
+
+    def test_a_plain_issue_is_not_entered_again_as_a_taking_and_nothing_twice(self):
+        self.receive('100')
+        plain = services.issue(self.user, location=self.store, lot=self.lot(), day=self.day(2), quantity=D('1'),
+                               reason='samples')
+        services.void(self.user, plain, 'Wrong lot')
+        said = ('A taking for a treatment is entered again as a taking for the same treatment, or for the one recorded '
+                'in its place.')
+        self.assertEqual(self.refused(self.take, replaces=plain), {'replaces': [said]})
+        taking = self.voided_taking()
+        self.take(replaces=taking)
+        self.assertEqual(self.refused(self.take, replaces=taking), {'replaces': ['It was already entered again.']})

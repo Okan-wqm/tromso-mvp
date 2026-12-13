@@ -66,3 +66,17 @@ class DrawSealingTests(TestCase):
             self.assertEqual(audit.revision(), outside)
         with sealing.as_viewer(self.lead):
             self.assertNotEqual(audit.revision(), inside)
+
+    def test_the_amount_counts_every_taking_inside_a_system_block(self):
+        # L6: the lice report reads inside a system block; the hook follows it, whoever is looking
+        from farm.health import read as health_read
+        with sealing.as_viewer(self.staff), sealing.system('test: the lice report'):
+            used = health_read.amount_used([self.treatment])[self.treatment.pk]
+        self.assertEqual(used, health_read.AmountUsed(D('0.400'), 'KILO', 'taken'))
+
+    def test_a_hidden_taking_is_not_entered_again_by_someone_who_may_not_see_it(self):
+        services.void(self.boss, self.taking, 'Typed twice')
+        with sealing.as_viewer(self.keeper), self.assertRaises(ValidationError) as caught:
+            services.write_off(self.keeper, location=self.cabinet, lot=self.medicine_lot, day=self.today,
+                               quantity=D('0.1'), reason='damaged', replaces=self.taking)
+        self.assertEqual(caught.exception.message_dict, {'replaces': ['This operation is not shown to you.']})

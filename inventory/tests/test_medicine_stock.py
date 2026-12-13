@@ -132,8 +132,65 @@ class ItemTests(MedicineFixtures):
         item = services.item_for(self.feed, self.user)
         self.assertEqual((item.feed, item.medicine, item.unit, item.category), (self.feed, None, 'kg', 'feed'))
 
+    def retired(self):
+        """The medicine stocked in kg by mistake, voided, then delivered in L: the kg item retired (L4); its lot."""
+        wrong = self.stock(unit='kg')
+        first, lot = self.item(), self.medicine_lot()
+        services.void(self.user, wrong, 'Typed in kg, it is a liquid')
+        self.stock()
+        first.refresh_from_db()
+        self.assertTrue(first.is_deleted)
+        return first, lot
+
+    def test_nothing_is_written_on_a_retired_item(self):
+        # REVIEW-slice1 L2: a writer that found the item before it was retired (a race) is refused once it holds the
+        # item's lock, with plain text, before anything of the lot is read
+        _first, lot = self.retired()
+        with self.assertRaises(ValidationError) as caught:
+            services.write_off(self.user, location=self.cabinet, lot=lot, day=self.day(1), quantity=D('0.1'),
+                               reason='damaged')
+        self.assertEqual(caught.exception.message_dict, {'__all__': [
+            'The store’s record of Test Florfenicol changed meanwhile: send it again.']})
+
+    def test_a_refused_delivery_leaves_the_item_as_it_was(self):
+        # REVIEW-slice1 L3: the retire and the new item belong to the delivery, and go with its refusal
+        delivered = self.stock()
+        services.void(self.user, delivered, 'Wrong supplier')
+        item = self.item()
+        response = self.post_delivery([self.row(unit='kg')], supplier=self.mill)       # the mill supplies no medicine
+        self.assertContains(response, 'Feed mill AS (FM) is not a supplier of medicines and vaccines', status_code=422)
+        item.refresh_from_db()
+        self.assertEqual((item.is_deleted, item.unit, self.item().pk), (False, 'l', item.pk))
+        self.assertEqual(InventoryItem.all_objects.filter(medicine=self.medicine).count(), 1)
+        self.assertFalse(AuditLog.objects.filter(entity_type='inventory item', action=AuditLog.Action.DELETE).exists())
+
+    def test_a_retired_item_says_so_and_only_its_service_writes_it(self):
+        # REVIEW-slice1 N3 and N4: the Movements filter lists both items of the medicine, the retired one said so; the
+        # admin's restore would bring back an item whose lines are all voided, beside the live one
+        from core import softdelete
+        first, _lot = self.retired()
+        self.assertEqual((str(first), str(self.item())), ('Test Florfenicol (retired, kg)', 'Test Florfenicol'))
+        with self.assertRaises(ValidationError):
+            softdelete.restore(first, self.user)
+        first.refresh_from_db()
+        self.assertTrue(first.is_deleted)
+
+    def test_a_stocked_medicine_is_not_deleted(self):
+        # REVIEW-slice1 L8: the item's link to its medicine holds it (PROTECT), said by the delete plan
+        from core.softdelete import plan_delete
+        self.stock()
+        self.assertEqual(plan_delete(self.medicine).blockers, ['1 inventory item still belongs to it.'])
+
 
 class LotTests(MedicineFixtures):
+    def test_a_month_only_expiry_label_means_its_last_day(self):
+        # REVIEW-slice1 L5 (SPEC 2.3): "EXP 03/2027" is typed as 31.03.2027, never 01.03.2027 (a month early)
+        from ..forms import FoundLotForm, ReceiptLineForm
+        said = 'A label with a month only (EXP 03/2027): its last day, 31.03.2027.'
+        for form in (ReceiptLineForm, FoundLotForm):
+            with self.subTest(form=form.__name__):
+                self.assertEqual(str(form.base_fields['expiry_date'].help_text), said)
+
     def test_a_medicine_lot_needs_its_number_and_its_expiry(self):
         for fields in ({'expiry_date': ''}, {'lot_number': ''}):
             with self.subTest(fields=fields):
@@ -239,6 +296,16 @@ class SupplierTests(MedicineFixtures):
         self.assertEqual(self.post_delivery([self.row(), feed_row], supplier=both).status_code, 204)
         self.assertEqual(sorted(InventoryItem.objects.values_list('category', flat=True)), ['feed', 'medicines'])
 
+    def test_a_pharmacy_with_a_live_delivery_keeps_medicines(self):
+        # REVIEW-slice1 L8: the supplier keeps the category its live deliveries name, read through the item's generated
+        # category (SupplierLink.needed: lines__lot__item__category)
+        self.stock()
+        self.vet.supplies = ['laboratory']
+        with self.assertRaises(ValidationError) as caught:
+            self.vet.full_clean()
+        self.assertIn('1 delivery or return of the store names it for “Medicines and vaccines”: keep it ticked.',
+                      caught.exception.message_dict['supplies'])
+
 
 class FeedOnlyReaderTests(MedicineFixtures):
     def test_the_feed_plan_and_the_feed_readers_never_see_a_medicine(self):
@@ -342,3 +409,14 @@ class IntegrityTests(MedicineFixtures):
         self.assertTrue(any('of medicines has no number or no expiry' in problem for problem in found), found)
         self.assertTrue(any('returns something other than a medicine to the pharmacy' in problem for problem in found),
                         found)
+
+    def test_the_store_check_names_a_live_line_on_a_retired_item(self):
+        # REVIEW-slice1 L2: what the write path refuses (a line on a retired item), written behind it
+        wrong = self.stock(unit='kg')
+        first, lot = self.item(), self.medicine_lot()
+        services.void(self.user, wrong, 'Typed in kg, it is a liquid')
+        self.stock()
+        operation = InventoryOperation.objects.create(kind='write_off', date=self.day(1), reason='damaged')
+        InventoryLine.objects.create(operation=operation, lot=lot, location=self.cabinet, kind='out', quantity=D('-0.1'))
+        found = integrity.problems()
+        self.assertIn(f'Item {first.pk} (Test Florfenicol, kg) is retired but has live lines.', found)

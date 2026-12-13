@@ -158,7 +158,7 @@ class PastCellWritesTests(PastCellWorld):
         ReplicateUnit.objects.create(replicate=self.replicates[1], unit=self.open_tank, from_on=ahead,
                                      until_on=ahead + timedelta(days=7))
         span = (today, today + timedelta(days=5))
-        stock_services.refuse_withheld(self.writer, [self.open_tank], dated=(Treatment, span))       # not refused
+        stock_services.refuse_withheld(self.writer, [self.open_tank.pk], dated=(Treatment, span))       # not refused
         with sealing.as_viewer(self.writer):
             self.assertEqual(sealing.hidden_places(Treatment, [(self.open_tank.pk, span)]), {(self.open_tank.pk, span)})
 

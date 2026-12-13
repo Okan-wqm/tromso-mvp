@@ -534,7 +534,8 @@ def lot_trace(lot):
     """The lot's lines, oldest first, with their operation, and the feeding drawn from it per site and day
     (an estimate: a feeding record names no lot)."""
     lines = list(InventoryLine.objects.filter(lot=lot).select_related(
-        'operation__supplier', 'operation__created_by', 'operation__deleted_by', 'location__site')
+        'operation__supplier', 'operation__created_by', 'operation__deleted_by', 'location__site', 'lot__item__feed',
+        'lot__item__medicine')       # each line names its lot and item: read with it, never a statement per line
         .order_by('operation__date', 'operation__created_at', 'id'))
     fold = folds([lot.item])[lot.item_id]
     draws = defaultdict(lambda: ZERO)

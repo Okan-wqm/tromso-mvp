@@ -83,6 +83,34 @@ msgstr ""
 
 #, python-format
 msgid ""
+"%(batch)s in %(unit)s will wait for the harvest with %(with)s, the held fish it is combined with,"
+" and the end of that withdrawal is not known. %(withdrawal)s"
+msgstr ""
+"%(batch)s i %(unit)s venter på slakt sammen med %(with)s, den tilbakeholdte fisken den er slått "
+"sammen med, og slutten på den tilbakeholdelsestiden er ikke kjent. %(withdrawal)s"
+
+#, python-format
+msgid ""
+"%(batch)s in %(unit)s will wait for the harvest with %(with)s, the held fish it is combined with:"
+" %(end)s. %(withdrawal)s"
+msgstr ""
+"%(batch)s i %(unit)s venter på slakt sammen med %(with)s, den tilbakeholdte fisken den er slått "
+"sammen med: %(end)s. %(withdrawal)s"
+
+#, python-format
+msgid ""
+"%(batch)s in %(unit)s will wait for the harvest with held fish, and the end of that withdrawal is"
+" not known. %(withdrawal)s"
+msgstr ""
+"%(batch)s i %(unit)s venter på slakt sammen med tilbakeholdt fisk, og slutten på den "
+"tilbakeholdelsestiden er ikke kjent. %(withdrawal)s"
+
+#, python-format
+msgid "%(batch)s in %(unit)s will wait for the harvest with held fish: %(end)s. %(withdrawal)s"
+msgstr "%(batch)s i %(unit)s venter på slakt sammen med tilbakeholdt fisk: %(end)s. %(withdrawal)s"
+
+#, python-format
+msgid ""
 "%(batch)s in %(unit)s will wait for the harvest with the fish given medicated feed in %(units)s, "
 "and the end of that withdrawal is not known. %(withdrawal)s"
 msgstr ""
@@ -2876,6 +2904,14 @@ msgstr ""
 msgid "A harvest goes to a slaughter facility, a transport to a unit."
 msgstr "En høsting går til et slakteri, en transport til en enhet."
 
+#, python-format
+msgid ""
+"A harvest in confidential work that is not shared with you lies inside this withdrawal (%(end)s):"
+" medicated fish may have gone to food."
+msgstr ""
+"En slakting i konfidensielt arbeid som ikke er delt med deg, ligger innenfor denne "
+"tilbakeholdelsestiden (%(end)s): medisinert fisk kan ha gått til mat."
+
 msgid "A harvest is recorded from its unit’s drawer on Production units, or from its plan."
 msgstr "En høsting registreres fra enhetens panel under Produksjonsenheter, eller fra planen."
 
@@ -2946,6 +2982,14 @@ msgid ""
 msgstr ""
 "En listeført sykdom er mistenkt eller bekreftet, og Mattilsynet er ikke varslet: varsle straks "
 "(dyrehelseforskriften § 7), og registrer deretter innsendingen av varselet."
+
+#, python-format
+msgid ""
+"A live delivery in confidential work that is not shared with you lies inside this withdrawal "
+"(%(end)s): medicated fish sold alive may have been eaten."
+msgstr ""
+"En levende levering i konfidensielt arbeid som ikke er delt med deg, ligger innenfor denne "
+"tilbakeholdelsestiden (%(end)s): medisinert fisk som ble solgt levende, kan ha blitt spist."
 
 #, python-format
 msgid "A location has at most %(num)d reorder level."
@@ -17911,6 +17955,14 @@ msgstr ""
 msgid "The fish of %(tank)s are not weighed on day 0: the baseline of their feed conversion is missing."
 msgstr "Fisken i %(tank)s er ikke veid på dag 0: grunnlaget for fôrutnyttelsen deres mangler."
 
+#, python-format
+msgid ""
+"The fish were last fed inside confidential work that is not shared with you: the %(kind)s rule "
+"asks for %(asked)s."
+msgstr ""
+"Fisken ble sist fôret i konfidensielt arbeid som ikke er delt med deg: regelen for %(kind)s "
+"krever %(asked)s."
+
 msgid "The fish were stocked on or before the takeover day."
 msgstr "Fisken ble satt ut på eller før overtakelsesdagen."
 
@@ -19499,6 +19551,22 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The withdrawal is of %(held)s, whose held fish shared a unit with the fish delivered: the fish of"
+" one unit cannot be told apart."
+msgstr ""
+"Tilbakeholdelsestiden gjelder %(held)s, hvis tilbakeholdte fisk delte en enhet med fisken som ble"
+" levert: fisk i samme enhet kan ikke skilles fra hverandre."
+
+#, python-format
+msgid ""
+"The withdrawal is of %(held)s, whose held fish shared a unit with the fish harvested: the fish of"
+" one unit cannot be told apart."
+msgstr ""
+"Tilbakeholdelsestiden gjelder %(held)s, hvis tilbakeholdte fisk delte en enhet med fisken som ble"
+" høstet: fisk i samme enhet kan ikke skilles fra hverandre."
+
+#, python-format
+msgid ""
 "The withdrawal is of %(held)s: the fish delivered shared %(unit)s with %(with)s before, and the "
 "fish of one unit cannot be told apart."
 msgstr ""
@@ -19659,12 +19727,23 @@ msgid "These fish shared %(unit)s with %(batch)s, which waits with %(source)s (%
 msgstr "Denne fisken delte %(unit)s med %(batch)s, som venter sammen med %(source)s (%(how)s)."
 
 #, python-format
+msgid "These fish shared a unit with %(batch)s, which waits with %(source)s."
+msgstr "Denne fisken delte en enhet med %(batch)s, som venter sammen med %(source)s."
+
+#, python-format
+msgid "These fish shared a unit with %(batch)s."
+msgstr "Denne fisken delte en enhet med %(batch)s."
+
+#, python-format
 msgid "These fish were given the medicated feed in %(units)s."
 msgstr "Denne fisken fikk medisinfôret i %(units)s."
 
 #, python-format
 msgid "These fish were treated in %(units)s."
 msgstr "Denne fisken ble behandlet i %(units)s."
+
+msgid "These warnings name confidential work that is not shared with you."
+msgstr "Disse advarslene nevner konfidensielt arbeid som ikke er delt med deg."
 
 msgid ""
 "They keep the link, but it does not count while this is deleted; restoring it brings the link "

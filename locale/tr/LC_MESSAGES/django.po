@@ -84,6 +84,36 @@ msgstr ""
 
 #, python-format
 msgid ""
+"%(batch)s in %(unit)s will wait for the harvest with %(with)s, the held fish it is combined with,"
+" and the end of that withdrawal is not known. %(withdrawal)s"
+msgstr ""
+"%(unit)s içindeki %(batch)s, birleştirildiği tutulan %(with)s partisiyle birlikte hasat için "
+"bekleyecek ve bu arınma süresinin sonu bilinmiyor. %(withdrawal)s"
+
+#, python-format
+msgid ""
+"%(batch)s in %(unit)s will wait for the harvest with %(with)s, the held fish it is combined with:"
+" %(end)s. %(withdrawal)s"
+msgstr ""
+"%(unit)s içindeki %(batch)s, birleştirildiği tutulan %(with)s partisiyle birlikte hasat için "
+"bekleyecek: %(end)s. %(withdrawal)s"
+
+#, python-format
+msgid ""
+"%(batch)s in %(unit)s will wait for the harvest with held fish, and the end of that withdrawal is"
+" not known. %(withdrawal)s"
+msgstr ""
+"%(unit)s içindeki %(batch)s, tutulan balıklarla birlikte hasat için bekleyecek ve bu arınma "
+"süresinin sonu bilinmiyor. %(withdrawal)s"
+
+#, python-format
+msgid "%(batch)s in %(unit)s will wait for the harvest with held fish: %(end)s. %(withdrawal)s"
+msgstr ""
+"%(unit)s içindeki %(batch)s, tutulan balıklarla birlikte hasat için bekleyecek: %(end)s. "
+"%(withdrawal)s"
+
+#, python-format
+msgid ""
 "%(batch)s in %(unit)s will wait for the harvest with the fish given medicated feed in %(units)s, "
 "and the end of that withdrawal is not known. %(withdrawal)s"
 msgstr ""
@@ -2898,6 +2928,14 @@ msgstr "Bir grubun ikiden az tekrarı var: grup içi değişim, gruplar arası f
 msgid "A harvest goes to a slaughter facility, a transport to a unit."
 msgstr "Hasat bir kesimhaneye, taşıma bir birime gider."
 
+#, python-format
+msgid ""
+"A harvest in confidential work that is not shared with you lies inside this withdrawal (%(end)s):"
+" medicated fish may have gone to food."
+msgstr ""
+"Sizinle paylaşılmayan gizli bir çalışmadaki bir hasat bu ilaç bekleme süresinin içinde kalıyor "
+"(%(end)s): ilaçlı balık gıdaya gitmiş olabilir."
+
 msgid "A harvest is recorded from its unit’s drawer on Production units, or from its plan."
 msgstr "Hasat, Üretim birimleri’nde biriminin panelinden veya planından kaydedilir."
 
@@ -2964,6 +3002,14 @@ msgid ""
 msgstr ""
 "Listelenmiş bir hastalık şüpheli veya doğrulanmış ve Mattilsynet’e bildirilmemiş: derhal bildirin"
 " (dyrehelseforskriften § 7), ardından bildirimin sunulduğunu kaydedin."
+
+#, python-format
+msgid ""
+"A live delivery in confidential work that is not shared with you lies inside this withdrawal "
+"(%(end)s): medicated fish sold alive may have been eaten."
+msgstr ""
+"Sizinle paylaşılmayan gizli bir çalışmadaki bir canlı teslimat bu ilaç bekleme süresinin içinde "
+"kalıyor (%(end)s): canlı satılan ilaçlı balık yenmiş olabilir."
 
 #, python-format
 msgid "A location has at most %(num)d reorder level."
@@ -17964,6 +18010,14 @@ msgstr ""
 msgid "The fish of %(tank)s are not weighed on day 0: the baseline of their feed conversion is missing."
 msgstr "%(tank)s balıkları 0. günde tartılmamış: yem dönüşümlerinin başlangıç değeri eksik."
 
+#, python-format
+msgid ""
+"The fish were last fed inside confidential work that is not shared with you: the %(kind)s rule "
+"asks for %(asked)s."
+msgstr ""
+"Balıklar en son sizinle paylaşılmayan gizli bir çalışmada yemlendi: %(kind)s kuralı %(asked)s "
+"istiyor."
+
 msgid "The fish were stocked on or before the takeover day."
 msgstr "Balıklar devir gününde ya da öncesinde stoklanmıştır."
 
@@ -19561,6 +19615,22 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The withdrawal is of %(held)s, whose held fish shared a unit with the fish delivered: the fish of"
+" one unit cannot be told apart."
+msgstr ""
+"Bekleme süresi, tutulan balıkları teslim edilen balıklarla aynı birimi paylaşmış olan %(held)s "
+"partisine aittir: aynı birimdeki balıklar birbirinden ayrılamaz."
+
+#, python-format
+msgid ""
+"The withdrawal is of %(held)s, whose held fish shared a unit with the fish harvested: the fish of"
+" one unit cannot be told apart."
+msgstr ""
+"Bekleme süresi, tutulan balıkları hasat edilen balıklarla aynı birimi paylaşmış olan %(held)s "
+"partisine aittir: aynı birimdeki balıklar birbirinden ayrılamaz."
+
+#, python-format
+msgid ""
 "The withdrawal is of %(held)s: the fish delivered shared %(unit)s with %(with)s before, and the "
 "fish of one unit cannot be told apart."
 msgstr ""
@@ -19726,12 +19796,23 @@ msgstr ""
 "birlikte bekliyor."
 
 #, python-format
+msgid "These fish shared a unit with %(batch)s, which waits with %(source)s."
+msgstr "Bu balıklar bir birimi %(batch)s ile paylaştı; o parti de %(source)s ile birlikte bekliyor."
+
+#, python-format
+msgid "These fish shared a unit with %(batch)s."
+msgstr "Bu balıklar bir birimi %(batch)s ile paylaştı."
+
+#, python-format
 msgid "These fish were given the medicated feed in %(units)s."
 msgstr "Bu balıklara ilaçlı yem %(units)s içinde verildi."
 
 #, python-format
 msgid "These fish were treated in %(units)s."
 msgstr "Bu balıklar %(units)s içinde tedavi edildi."
+
+msgid "These warnings name confidential work that is not shared with you."
+msgstr "Bu uyarılar sizinle paylaşılmayan gizli bir çalışmayı anıyor."
 
 msgid ""
 "They keep the link, but it does not count while this is deleted; restoring it brings the link "

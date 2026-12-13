@@ -138,6 +138,13 @@ def leave_without_site(department):
     return department
 
 
+def logged(entry, label):
+    """What an activity-log entry says under `label` as its pages say it (AuditLog.shown_changes) to whoever is looking
+    (a test reads as the system: every word). A withdrawal's or a fast's warnings gone past are stored with the records
+    they name and said to each reader when read (core.audit.sealed), so a test reads them as a page does."""
+    return {label_: new for label_, _old, new in entry.shown_changes()}[label]
+
+
 def going_on(call, *args, **kwargs):
     """A write the withdrawal guard asks about (a harvest brought inside a withdrawal, fish released earlier), gone on
     with as the person does: the box's value, the change's fingerprint, sent with the same write

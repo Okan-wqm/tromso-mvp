@@ -12,11 +12,12 @@ moved out of the running cell into T-01 today): X's member destroyed one of them
 and a species' entry with no acknowledgement at all. Read through the pages as the person outside X and as X's
 member."""
 
+import importlib
 from decimal import Decimal
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import Client
+from django.test import Client, SimpleTestCase
 from django.urls import reverse
 
 from core import audit, sealing
@@ -124,3 +125,11 @@ class WithdrawalWordsMigrationTests(MigrationTestCase):
         self.assertEqual(list(AuditLog._base_manager.order_by('pk').values_list('pk', 'changes')), before)
 
 
+class SealedWordsTests(SimpleTestCase):
+    def test_the_migration_says_the_words_the_catalogs_hold(self):
+        """The migration keeps its words as a literal (a migration never changes with the code); the code marks the same
+        words for the catalogs, so a reader in Norwegian or Turkish reads them in their language."""
+        from farm.health import withdrawal
+        module = importlib.import_module('farm.migrations.0066_withdrawal_words_sealed')
+        self.assertEqual(getattr(module, 'SEALED_WORDS', None), withdrawal.SEALED_WARNINGS)
+        self.assertEqual(SEALED, withdrawal.SEALED_WARNINGS)

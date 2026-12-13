@@ -28,7 +28,7 @@ from ..models.handling import HandlingKind
 from ..models.stock import OperationKind
 from ..stock import integrity, services as stock_services
 from ..stock.dates import shown_date
-from .helpers import rows_data
+from .helpers import logged, rows_data
 from .test_harvest_inside_withdrawal import ASKED
 from .test_health import treatment_data
 from .test_stock import make_unit
@@ -75,7 +75,7 @@ class Delivered:
         [entry] = [each for each in AuditLog.objects.filter(entity_type=entity_type, entity_id=str(entity_id),
                                                             severity=AuditLog.Severity.CRITICAL)
                    if LOGGED in each.changes]
-        return entry.changes[LOGGED][1]
+        return logged(entry, LOGGED)
 
     def command(self, *args):
         out = io.StringIO()

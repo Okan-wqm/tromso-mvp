@@ -32,7 +32,7 @@ from ..models.feeding import FeedTarget
 from ..stock import read as stock_read, services
 from ..stock.fold import Line, Op
 from ..stock.dates import local_today, shown_date
-from .helpers import going_on
+from .helpers import going_on, logged
 from .test_harvest import HarvestTestCase
 from .test_stock import make_unit
 
@@ -177,7 +177,7 @@ class WhatCountsTests(FastTestCase):
         entry = AuditLog.objects.get(entity_type='stock operation', action='create', entity_id=str(row.operation_id))
         self.assertEqual(entry.severity, 'critical')
         self.assertIn(f'Last fed {shown_date(self.day(4))} 09:00 in T-01, 87.0 h before {shown_date(self.today)}: the '
-                      'harvest rule asks for 120 h.', entry.changes['Handling warnings acknowledged'][1])
+                      'harvest rule asks for 120 h.', logged(entry, 'Handling warnings acknowledged'))
 
     def test_the_units_list_and_the_drawer_read_the_same_feeding(self):
         self.fed(4, at=clock(9, 0))

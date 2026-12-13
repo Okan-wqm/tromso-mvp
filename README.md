@@ -3895,9 +3895,24 @@ treatment, the medicine or confidential work. A withdrawal's words are `farm.hea
 holds the fish only to whoever may read its source (`withheld`, 12c-G2): of a course or a medicated feeding hidden
 from the person (a bath inside a trial's cell, fish moved out of it), the batch held and its end are said, and in
 place of the medicine and the days "What holds them is in confidential work that is not shared with you.", on every
-page, dialog, guard question, stored acknowledgement and log line; the guard's "combined" sentence names a unit or
-batch the person may not see as "a restricted unit" / "a restricted batch", as the hold's own sentence does
-(experiments/tests/test_withdrawal_words_sealed.py, with a guard that holds the words to `describe`); and the drawer's and the monitoring card's "Treatments,
+page, dialog and guard question; of such a course neither the unit it was given in nor the unit the fish shared with
+its held fish is said either (fish moved out of a closed cell were told its tank). Every sentence of the withdrawal
+guard (a harvest brought inside a withdrawal and how another batch's withdrawal holds its fish, fish released, combined
+or held again) names a unit or batch the person may not see as "a restricted unit" / "a restricted batch", and a
+harvest or live delivery they may not read as "A harvest in confidential work that is not shared with you lies inside
+this withdrawal (…)", with no day, unit, batch or fish; the lots it asks about are read as stored (a lot in a tank
+hidden today was a 500). **Words stored for later readers** (core-fixes-6a-2 B1): the warnings a person went on past are
+kept in the critical log entry ("Handling warnings acknowledged", "Withdrawal warnings acknowledged") as
+`core.audit.sealed` keeps them: their writer's words, the words anybody may read (as nobody: `core.sealing.as_nobody`)
+and the records the words named (the course or medicated feeding, a fast's feeding, the units, batches and harvest lines
+said through the seal: `core.sealing.naming`); the activity log and every History tab say the writer's words to a
+reader who may read every one of those records and the other words to anyone else (`AuditLog.shown_changes` →
+`core.audit.said`). Entries written before are sealed the same way by farm 0066 with the records their acknowledgements
+name ("These warnings name confidential work that is not shared with you." for the others). An acknowledgement row keeps
+the words anybody may read and its withdrawal's source by its key; the database viewer masks both rows' words (old rows
+kept their writer's). Tests: experiments/tests/test_withdrawal_words_sealed.py (with a guard that holds the words to
+`describe`), test_withdrawal_words_stored.py, test_withdrawal_guard_sealed.py, farm/tests/test_migration_withdrawal_words.py;
+and the drawer's and the monitoring card's "Treatments,
 last 90 days" list only the treatments the person may read (`farm.health.read.recent_treatments`: it read the
 many-to-many rows past the seal and listed such a course). A live delivery keeps the owner's decision 12 below (warned, ticked,
 never refused), and a later write that puts a recorded harvest inside a withdrawal stays a warning (the harvest

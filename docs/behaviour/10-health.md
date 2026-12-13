@@ -177,7 +177,14 @@ checked at the treatment.
 - **A last day changed**: the old and the new day (farm/health/services.py:327-335).
 - **A void**: "Voided" with its reason (farm/health/services.py:352-353).
 - **The withdrawal guard's acknowledgement**: one per warning, and a critical entry on the record
-  (farm/health/withdrawal.py:1489-1491).
+  (farm/health/withdrawal.py `_acknowledge`).
+- **What those entries say** (core-fixes-6a-2 B1, 12c-G2's stored half): the warnings gone past ("Handling warnings
+  acknowledged", "Withdrawal warnings acknowledged") are stored with the records they name (the course or medicated
+  feeding, a fast's feeding, the units, batches and harvests named) and said when read: their writer's words to a reader
+  who may read every one of those records, else the words anybody may read (a course of confidential work withheld, a
+  hidden unit "a restricted unit"), on the activity log and every History tab (core.audit.sealed / said). Entries from
+  before are sealed by farm 0066 ("These warnings name confidential work that is not shared with you."). The
+  acknowledgement rows keep the words anybody may read; the database viewer masks them.
 
 ## GAPS
 

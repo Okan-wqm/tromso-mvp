@@ -55,10 +55,10 @@ from django.utils import formats
 from django.utils.translation import gettext as _
 
 from farm.feeding.read import handled, handled_of, last_fed_at, last_fed_of
-from farm.models import Batch, HandlingAcknowledgement, Treatment
+from farm.models import Batch, FeedingRecord, HandlingAcknowledgement, Treatment
 from farm.models.handling import AcknowledgedWarning, HandlingKind, HandlingRule, WithdrawalWarning
 from farm.models.stock import MovementKind, OperationKind
-from core import elapsed
+from core import audit, elapsed, sealing
 from farm.stock.dates import local_today, start_of
 from farm.stock.read import Presence
 from farm.water.degree_days import BatchWater, accrual_text, degree_days_text
@@ -139,6 +139,18 @@ def fed_at(fed, unit):
     return at
 
 
+def _fed_hidden(record):
+    """Whether the feeding a fast counts from is hidden from whoever is looking (core.sealing.hidden_among, once a
+    request): its words name it (core.sealing.naming), whoever is looking, so words stored with it are judged by it."""
+    sealing.name(FeedingRecord, [record.pk])
+    if sealing.who() is None or not any(sealing.reach().hidden.values()):
+        return False
+    known = sealing.memo(('fast feedings hidden',), dict)
+    if record.pk not in known:
+        known[record.pk] = bool(sealing.hidden_among(FeedingRecord, [record.pk]))
+    return known[record.pk]
+
+
 @dataclass(frozen=True)
 class HandlingWarning:
     """One warning of the check (the contract's Warning; named so as not to hide Python's own Warning)."""
@@ -182,9 +194,15 @@ class HandlingWarning:
             elif self.shared:
                 text += ' ' + _('It holds every fish in %(unit)s: the fish of different batches in one unit cannot be '
                                 'told apart at a harvest.') % {'unit': self.unit.code}
-            return f'{text} {self.block.reason}' if self.block.reason else text
+            reason = self.block.said()             # for whoever is looking now: its words are stored too (B1)
+            return f'{text} {reason}' if reason else text
         params = {'day': _date(self.day), 'kind': str(HandlingKind(self.kind).label).lower(),
                   'asked': asks_text(self.required_hours, self.required_degree_days)}
+        if self.fed is not None and _fed_hidden(self.fed.record):
+            # A feeding the person may not read (in a cell): when and where it was given is the cell's. The words of a
+            # fast are stored with the operation (core.audit.sealed) and read later by people who may not read it.
+            return _('The fish were last fed inside confidential work that is not shared with you: the %(kind)s rule '
+                     'asks for %(asked)s.') % params
         if self.fed is not None and self.fed.record.date >= self.day:
             # Fed on the handling's own day: the handling has no time, so no fast is counted, and the sentence does not
             # say "0.0 h before" a day the feeding is on, nor name a moment after it (M-05).
@@ -647,7 +665,9 @@ def second_person_must_approve(user, kinds, record):
 
 def acknowledge(record, assessment):
     """Stores the warnings a person went on past, one row each, with what they were shown, on the stock
-    operation or the treatment (`record`) they were given for."""
+    operation or the treatment (`record`) they were given for. A withdrawal's row keeps its source by its key and what
+    holds the fish in the words anybody may read (core.audit.said_by_nobody): the words the person was shown are the
+    record's log entry's, sealed with what they name (core.audit.sealed; REVIEW-1 of core-fixes-6a, M2)."""
     link = {'treatment': record} if isinstance(record, Treatment) else {'operation': record}
     rows = []
     for warning in assessment.warnings:
@@ -655,7 +675,8 @@ def acknowledge(record, assessment):
             block = warning.block
             rows.append(HandlingAcknowledgement(
                 **link, warning=warning.warning, withdrawal_until=block.until,
-                withdrawal_approximate=block.approximate, withdrawal_reason=block.reason[:500], batch=block.batch,
+                withdrawal_approximate=block.approximate,
+                withdrawal_reason=audit.said_by_nobody(block.said)[:500], batch=block.batch,
                 withdrawal_source=withdrawal.source_key(block.source)))
         else:
             rows.append(HandlingAcknowledgement(

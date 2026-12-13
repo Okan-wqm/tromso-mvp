@@ -39,7 +39,7 @@ from ..stock import integrity, services as stock_services
 from ..stock.dates import local_today
 from ..feeding import services as feeding_services
 from .. import withdrawal_gate as gate
-from .helpers import going_on, make_facility, make_species, may_record, point_of, role, rows_data
+from .helpers import going_on, logged, make_facility, make_species, may_record, point_of, role, rows_data
 from .test_stock import StockTestCase, make_unit
 from farm import withdrawal_gate
 
@@ -1642,7 +1642,7 @@ class TreatmentHandlingTests(HealthTestCase):
                          (treatment, None, 'fasting', Decimal('6.0'), 24, 'treatment'))
         log = AuditLog.objects.get(entity_type='treatment', action='create')
         self.assertEqual(log.severity, AuditLog.Severity.CRITICAL)
-        self.assertIn('Last fed', log.changes['Handling warnings acknowledged'][1])
+        self.assertIn('Last fed', logged(log, 'Handling warnings acknowledged'))
 
     def test_a_fast_long_enough_or_medicated_feed_asks_nothing(self):
         self.fed(3, 6)                       # 42 h before

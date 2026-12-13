@@ -22,7 +22,7 @@ from ..health import services
 from ..health.withdrawal import WithdrawalChanged
 from ..models import Treatment, WithdrawalAcknowledgement
 from ..stock import read as stock_read, services as stock_services
-from .helpers import make_facility
+from .helpers import logged, make_facility
 from .test_health import HealthTestCase, treatment_data
 
 ASKED = {'withdrawal_ack': ['Tick the box to go on despite these warnings.']}
@@ -62,7 +62,7 @@ class BackdatedTreatmentTests(HarvestInsideTestCase):
         self.assertEqual((row.record_type, row.record_id, row.harvest, row.batch, row.warning, row.until),
                          ('treatment', str(treatment.pk), harvest, self.batch, 'harvested', self.day(-3)))
         log = AuditLog.objects.get(entity_type='treatment', severity=AuditLog.Severity.CRITICAL)
-        self.assertIn('lies inside this withdrawal', log.changes['Withdrawal warnings acknowledged'][1])
+        self.assertIn('lies inside this withdrawal', logged(log, 'Withdrawal warnings acknowledged'))
 
     def test_a_harvest_before_the_first_day_or_after_the_withdrawal_asks_nothing(self):
         self.harvest(8)                                      # before the course
@@ -117,7 +117,7 @@ class LongerCourseTests(HarvestInsideTestCase):
         self.assertEqual((row.record_id, row.harvest, row.warning, row.until),
                          (str(treatment.pk), harvest, 'harvested', self.day(3)))
         log = AuditLog.objects.get(entity_type='treatment', severity=AuditLog.Severity.CRITICAL)
-        self.assertIn('lies inside this withdrawal', log.changes['Withdrawal warnings acknowledged'][1])
+        self.assertIn('lies inside this withdrawal', logged(log, 'Withdrawal warnings acknowledged'))
 
     def test_the_last_day_dialog_shows_the_harvest_and_takes_its_box(self):
         treatment = self.treat(self.medicine(days=2), 8, 8)

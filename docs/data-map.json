@@ -3870,6 +3870,7 @@
         "core/tests_sealing.py",
         "core/tests_service_tab.py",
         "core/tests_workspaces.py",
+        "farm/tests/helpers.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
@@ -3898,6 +3899,7 @@
         "farm/tests/test_health.py",
         "farm/tests/test_lice_reason.py",
         "farm/tests/test_migration_altitude.py",
+        "farm/tests/test_migration_withdrawal_words.py",
         "farm/tests/test_opening_balance.py",
         "farm/tests/test_ph_scale.py",
         "farm/tests/test_phosphate_unit.py",
@@ -6970,6 +6972,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_e2e_story.py",
+        "farm/tests/test_migration_withdrawal_words.py",
         "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_access.py",
@@ -6989,6 +6992,7 @@
         "experiments/tests/test_start.py",
         "experiments/tests/test_university.py",
         "experiments/tests/test_withdrawal_words_sealed.py",
+        "experiments/tests/test_withdrawal_words_stored.py",
         "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py"
       ]
@@ -13698,7 +13702,9 @@
       },
       "viewer": {
         "section": "Facility",
-        "masked": [],
+        "masked": [
+          "withdrawal_reason"
+        ],
         "left_out": false
       },
       "tests": [
@@ -13721,7 +13727,8 @@
         "farm/tests/test_withdrawal_same_day.py",
         "farm/tests/test_withdrawal_shared_unit.py",
         "farm/tests/test_withdrawal_spread_matrix.py",
-        "farm/tests/test_withdrawal_wording.py"
+        "farm/tests/test_withdrawal_wording.py",
+        "experiments/tests/test_withdrawal_words_stored.py"
       ]
     },
     {
@@ -14794,8 +14801,10 @@
         "core/tests_workspaces.py",
         "farm/tests/test_food_harvest_refused.py",
         "farm/tests/test_harvest.py",
+        "farm/tests/test_migration_withdrawal_words.py",
         "experiments/tests/test_change_token.py",
-        "experiments/tests/test_review.py"
+        "experiments/tests/test_review.py",
+        "experiments/tests/test_withdrawal_words_stored.py"
       ]
     },
     {
@@ -20833,6 +20842,7 @@
         "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_row_versions.py",
+        "farm/tests/test_migration_withdrawal_words.py",
         "farm/tests/test_migration_withdrawals.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_protocols.py",
@@ -21467,6 +21477,7 @@
         "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_sealed_joins.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_withdrawal_guard_sealed.py",
         "experiments/tests/test_write_paths_sealed.py"
       ]
     },
@@ -22036,6 +22047,7 @@
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_purging.py",
+        "farm/tests/test_migration_withdrawal_words.py",
         "farm/tests/test_opening_balance.py",
         "farm/tests/test_overview_truth.py",
         "farm/tests/test_production_plan.py",
@@ -26229,6 +26241,7 @@
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_withdrawal_words_sealed.py",
         "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_golden.py"
@@ -28862,7 +28875,9 @@
       },
       "viewer": {
         "section": "Facility",
-        "masked": [],
+        "masked": [
+          "reason"
+        ],
         "left_out": false
       },
       "tests": [
@@ -28870,6 +28885,7 @@
         "core/tests_formpanels.py",
         "farm/tests/test_emptied_unit.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
+        "farm/tests/test_migration_withdrawal_words.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_combined.py",
         "farm/tests/test_withdrawal_delivery_after.py",
@@ -28877,7 +28893,8 @@
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_guard.py",
         "farm/tests/test_withdrawal_lots.py",
-        "farm/tests/test_withdrawal_shared_unit.py"
+        "farm/tests/test_withdrawal_shared_unit.py",
+        "experiments/tests/test_withdrawal_words_stored.py"
       ]
     },
     {

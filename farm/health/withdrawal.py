@@ -83,12 +83,13 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import ROUND_CEILING, Decimal
+from functools import partial
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import formats
-from django.utils.translation import gettext as _, gettext_lazy, ngettext
+from django.utils.translation import gettext as _, gettext_lazy, gettext_noop, ngettext
 
 from core import audit, sealing
 from core.dates import company_zone
@@ -1021,9 +1022,21 @@ class HarvestInside:
                 source_key(self.withdrawal.source))
 
     def message(self):
-        """The warning in the person's language (the activity log builds it in English)."""
-        params = {'date': shown_date(self.line.operation.date), 'unit': self.line.unit.code,
-                  'batch': self.line.batch.code, 'fish': formats.number_format(self.fish, force_grouping=True),
+        """The warning in the person's language (the activity log builds it in English). A harvest (a live delivery) the
+        person may not read is said without its day, unit, batch, fish or where they went, nor how another batch's
+        withdrawal holds them (core-fixes-6a A1's rule for a message about another record, REVIEW-1 M3): the withdrawal's
+        end and the question stand; a unit or a batch they may not see today is not named (`_shown`)."""
+        if _hidden_rows(StockMovement, [self.line.pk]):
+            if self.delivery:
+                return _('A live delivery in confidential work that is not shared with you lies inside this withdrawal '
+                         '(%(end)s): medicated fish sold alive may have been eaten.') % {
+                    'end': leave_from(self.until, self.approximate)}
+            return _('A harvest in confidential work that is not shared with you lies inside this withdrawal (%(end)s): '
+                     'medicated fish may have gone to food.') % {'end': harvest_from(self.until, self.approximate)}
+        sealing.name(StockMovement, [self.line.pk])
+        unit, batch = self.line.unit.code, self.line.batch.code
+        params = {'date': shown_date(self.line.operation.date), 'unit': _code(Tank, unit),
+                  'batch': _code(Batch, batch), 'fish': formats.number_format(self.fish, force_grouping=True),
                   'facility': self.taken_to}
         if self.delivery:                   # a live delivery's end in its own words (F-1): not "harvest from"
             text = _('Live delivery of %(date)s from %(unit)s (%(batch)s, %(fish)s fish to %(facility)s) lies inside '
@@ -1050,8 +1063,17 @@ class HarvestInside:
         return self.hold is None or (not self.chained and self.hold.via_unit in ('', self.line.unit.code))
 
     def through(self):
-        """How a withdrawal of another batch came to hold the fish harvested (delivered alive: `delivery`)."""
+        """How a withdrawal of another batch came to hold the fish harvested (delivered alive: `delivery`): a unit or a
+        batch the person may not see is not named (`_shown`), and of a course they may not read, not the unit the fish
+        shared with its held fish (`_held_how`'s rule)."""
         delivered = self.delivery
+        held = _code(Batch, self.batch.code)
+        if _is_withheld(self.hold if self.hold is not None else self.withdrawal):
+            text = (_('The withdrawal is of %(held)s, whose held fish shared a unit with the fish delivered: the fish of '
+                      'one unit cannot be told apart.') if delivered else
+                    _('The withdrawal is of %(held)s, whose held fish shared a unit with the fish harvested: the fish '
+                      'of one unit cannot be told apart.'))
+            return text % {'held': held}
         if self.chained:
             text = (_('The withdrawal is of %(held)s: the fish delivered shared %(unit)s with %(with)s, which waits '
                       'with %(held)s, and the fish of one unit cannot be told apart.') if delivered else
@@ -1062,13 +1084,14 @@ class HarvestInside:
                       'one unit cannot be told apart.') if delivered else
                     _('The withdrawal is of %(held)s, which was in %(unit)s with the fish harvested: the fish of '
                       'one unit cannot be told apart.'))
-            return text % {'held': self.batch.code, 'unit': self.line.unit.code}
+            return text % {'held': held, 'unit': _code(Tank, self.line.unit.code)}
         else:
             text = (_('The withdrawal is of %(held)s: the fish delivered shared %(unit)s with %(with)s before, and '
                       'the fish of one unit cannot be told apart.') if delivered else
                     _('The withdrawal is of %(held)s: the fish harvested shared %(unit)s with %(with)s before, and '
                       'the fish of one unit cannot be told apart.'))
-        return text % {'held': self.batch.code, 'unit': self.hold.via_unit, 'with': self.hold.via_batch}
+        return text % {'held': held, 'unit': _code(Tank, self.hold.via_unit),
+                       'with': _code(Batch, self.hold.via_batch)}
 
     def same_harvest(self):
         """Which harvest of which batch it is, whatever the withdrawal's end."""
@@ -1176,7 +1199,9 @@ class Released:
         return f'released:{self.batch.pk}:{self.unit.pk}:{self.until}:{after}:{self.approximate}:{self.reason}'
 
     def message(self):
-        params = {'batch': self.batch.code, 'unit': self.unit.code, 'withdrawal': self.reason,
+        """A unit or a batch the person may not see today is not named (`_shown`); the withdrawal's words are
+        `describe`'s."""
+        params = {'batch': _code(Batch, self.batch.code), 'unit': _code(Tank, self.unit.code), 'withdrawal': self.reason,
                   'until': shown_date(self.until) if self.until else _('an unknown end'),
                   'after': shown_date(self.until_after) if self.until_after else _('an unknown end')}
         if self.freed:
@@ -1224,15 +1249,26 @@ class Combined:
         exposed themselves (fish moved or stocked into the treated unit dated on a course day, and where those fish
         went since: there is no other batch to name), the fish treated there. Never a sentence with an empty name
         (verification V-3). A unit or a batch the person may not see is not named (`_shown`, as `_held_how`), and the
-        withdrawal's words are `describe`'s (a course they may not read is not said: 12c-G2)."""
+        withdrawal's words are `describe`'s (a course they may not read is not said: 12c-G2); of such a course, neither
+        the units it was given in nor where the held fish are combined with these (`_held_how`'s rule, REVIEW-1 L5)."""
         hold = self.withdrawal
+        params = {'batch': _code(Batch, self.batch.code), 'unit': _code(Tank, self.unit.code),
+                  'with': _code(Batch, hold.via_batch), 'end': harvest_from(self.until, self.approximate),
+                  'withdrawal': describe(hold.withdrawal)}
+        if _is_withheld(hold):
+            if hold.shared:
+                if self.until is None:
+                    return _('%(batch)s in %(unit)s will wait for the harvest with %(with)s, the held fish it is '
+                             'combined with, and the end of that withdrawal is not known. %(withdrawal)s') % params
+                return _('%(batch)s in %(unit)s will wait for the harvest with %(with)s, the held fish it is combined '
+                         'with: %(end)s. %(withdrawal)s') % params
+            if self.until is None:
+                return _('%(batch)s in %(unit)s will wait for the harvest with held fish, and the end of that '
+                         'withdrawal is not known. %(withdrawal)s') % params
+            return _('%(batch)s in %(unit)s will wait for the harvest with held fish: %(end)s. %(withdrawal)s') % params
         units_shown = _shown(Tank, [*hold.treated_in, hold.via_unit])
-        batches_shown = _shown(Batch, [hold.via_batch])
-        params = {'batch': self.batch.code, 'unit': self.unit.code,
-                  'with': batches_shown.get(hold.via_batch, hold.via_batch),
-                  'where': units_shown.get(hold.via_unit, hold.via_unit),
-                  'end': harvest_from(self.until, self.approximate), 'withdrawal': describe(hold.withdrawal),
-                  'units': ', '.join(dict.fromkeys(units_shown[code] for code in hold.treated_in if code))}
+        params.update({'where': units_shown.get(hold.via_unit, hold.via_unit),
+                       'units': ', '.join(dict.fromkeys(units_shown[code] for code in hold.treated_in if code))})
         if not hold.shared:
             if hold.feeding is not None:
                 return _('%(batch)s in %(unit)s will wait for the harvest with the fish given medicated feed in '
@@ -1280,9 +1316,10 @@ class HeldAgain:
                 f'{source_key(self.withdrawal.source)}:{self.reason}')
 
     def message(self):
+        """A unit or a batch the person may not see today is not named (`_shown`)."""
         return _('%(batch)s in %(unit)s is not held today and would be held again by a medicine withdrawal after '
                  'this change, and the end of that withdrawal is not known. %(withdrawal)s') % {
-            'batch': self.batch.code, 'unit': self.unit.code, 'withdrawal': self.reason}
+            'batch': _code(Batch, self.batch.code), 'unit': _code(Tank, self.unit.code), 'withdrawal': self.reason}
 
 
 @dataclass(frozen=True)
@@ -1396,8 +1433,7 @@ def change(before, after, exclude_operation=None, combining=False, holding=False
             found.append((lot, _longest(prior), None, True))
         elif _later(_end(prior), _end(after.held[lot])):
             found.append((lot, _longest(prior), _end(after.held[lot]), False))
-    batches = Batch.all_objects.in_bulk({batch_id for (_unit, batch_id), *_rest in found})
-    units = Tank.all_objects.in_bulk({unit_id for (unit_id, _batch), *_rest in found})
+    batches, units = _lots({lot for lot, *_rest in found})
     released = [Released(batches[batch_id], old, until_after, freed, units[unit_id])
                 for (unit_id, batch_id), old, until_after, freed in found]
     return Change(harvested, released, _combined(before, after, came_from) if combining else [],
@@ -1409,8 +1445,7 @@ def _held_again(before, after):
     One per lot, with the withdrawal that holds it longest."""
     found = [(lot, max(after.held[lot], key=_rank)) for lot in sorted(after.held, key=str)
              if lot in after.stocked and lot not in before.held]
-    batches = Batch.all_objects.in_bulk({batch_id for (_unit, batch_id), _hold in found})
-    units = Tank.all_objects.in_bulk({unit_id for (unit_id, _batch), _hold in found})
+    batches, units = _lots({lot for lot, _hold in found})
     return [HeldAgain(batches[batch_id], units[unit_id], hold) for (unit_id, batch_id), hold in found]
 
 
@@ -1456,8 +1491,7 @@ def _combined(before, after, came_from):
             waiting.append(longest)
         if waiting:
             found.append((lot, max(waiting, key=_rank)))
-    batches = Batch.all_objects.in_bulk({batch_id for (_unit, batch_id), _hold in found})
-    units = Tank.all_objects.in_bulk({unit_id for (unit_id, _batch), _hold in found})
+    batches, units = _lots({lot for lot, _hold in found})
     return [Combined(batches[batch_id], units[unit_id], hold) for (unit_id, batch_id), hold in found]
 
 
@@ -1523,25 +1557,31 @@ def guarded(user, batch_ids, today, write, *, seen=None, record_of=None, exclude
 
 def _acknowledge(user, record, found):
     """One WithdrawalAcknowledgement per warning gone past, naming the record, the batch, the withdrawal and the
-    harvest, with what was shown; and a critical log entry on the record with the warnings, in English."""
+    harvest, with what was shown; and a critical log entry on the record with the warnings, in English. The entry's
+    words are stored with the records they name and said to each reader at read time (core.audit.sealed: X's member's
+    words named X's course and tank to everyone the entry was shown to, REVIEW-1 of core-fixes-6a M2); a row keeps the
+    words anybody may read (core.audit.said_by_nobody), its withdrawal's source by its key."""
     with audit.source_language():
         record_type = audit.english(audit.entity_type_of(type(record)))
         label = audit.bounded(audit.english(record))
-        messages = ' '.join(found.messages())
+    messages = audit.sealed(lambda: ' '.join(found.messages()))
+    acknowledged = [*found.harvested, *found.released, *found.held_again]
+    reasons = audit.said_by_nobody(lambda: [warning.reason[:500] for warning in [*acknowledged, *found.combined]])
     WithdrawalAcknowledgement.objects.bulk_create([
         WithdrawalAcknowledgement(
             created_by=user, record_type=record_type, record_id=str(record.pk), record_label=label,
             warning=warning.warning, batch=warning.batch,
             harvest_id=warning.harvest,                 # the harvest or live delivery inside; None for the others
-            source=source_key(warning.withdrawal.source), until=warning.until, approximate=warning.approximate, reason=warning.reason[:500])
-        for warning in [*found.harvested, *found.released, *found.held_again]])
+            source=source_key(warning.withdrawal.source), until=warning.until, approximate=warning.approximate,
+            reason=reason)
+        for warning, reason in zip(acknowledged, reasons)])
     # Fish a stock operation combined with held fish: the operation's own handling acknowledgement, one per lot.
     HandlingAcknowledgement.objects.bulk_create([
         HandlingAcknowledgement(
             operation=record, warning=AcknowledgedWarning.WITHDRAWAL, batch=warning.batch,
             withdrawal_until=warning.until, withdrawal_approximate=warning.approximate,
-            withdrawal_reason=warning.reason[:500], withdrawal_source=source_key(warning.withdrawal.source))
-        for warning in found.combined])
+            withdrawal_reason=reason, withdrawal_source=source_key(warning.withdrawal.source))
+        for warning, reason in zip(found.combined, reasons[len(acknowledged):])])
     audit.record(user, AuditLog.Action.UPDATE, record, {'Withdrawal warnings acknowledged': [None, messages]},
                  label=label, severity=AuditLog.Severity.CRITICAL)
 
@@ -1574,6 +1614,9 @@ def rules_text(medicine):
 
 # What a person is told in place of the words of a course or a medicated feeding they may not read (`withheld`).
 WITHHELD = gettext_lazy('What holds them is in confidential work that is not shared with you.')
+# What an activity-log entry written before core-fixes-6a-2 says, to a reader who may not read every record its warnings
+# named, in place of them (farm 0066 seals such entries; marked here for the catalogs, the migration keeps the literal).
+SEALED_WARNINGS = gettext_noop('These warnings name confidential work that is not shared with you.')
 
 
 def withheld(withdrawals):
@@ -1610,13 +1653,16 @@ def describe(withdrawal, hidden=None):
     ("These fish shared T-03 with B-2026-001 (treated in T-01)."), or where they were treated when that is not the unit
     they are in now, a unit or batch the person may not see unnamed (`_shown`). Of a source the person may not read
     (`withheld`), `WITHHELD` in place of its words. `hidden`: `withheld` of a page's withdrawals, asked once for all (the
-    provider); None: asked of this one."""
+    provider); None: asked of this one. Words being stored (core.audit.sealed) name the source, whoever is looking."""
+    source = withdrawal.source
+    if source is not None and source.pk is not None:
+        sealing.name(type(source), [source.pk])
     if hidden is None:
         hidden = withheld([withdrawal])
     if isinstance(withdrawal, Hold):
-        return ' '.join(part for part in (_held_how(withdrawal), describe(withdrawal.withdrawal, hidden)) if part)
-    source = withdrawal.source
-    if source is not None and (type(source), source.pk) in hidden:
+        return ' '.join(part for part in (_held_how(withdrawal, hidden), describe(withdrawal.withdrawal, hidden))
+                        if part)
+    if _is_withheld(withdrawal, hidden):
         return str(WITHHELD)
     if withdrawal.feeding is not None:
         record = withdrawal.feeding
@@ -1678,6 +1724,7 @@ def _shown(model, codes):
     """{code: what to print}: a unit's or a batch's code when whoever is looking may see it, else "a restricted unit"
     or "a restricted batch" (core.sealing: a hold caused through a sealed tank names neither the tank nor its fish)."""
     codes = [code for code in codes if code]
+    sealing.name(model, codes, field='code')                    # words being stored name what they say
     if sealing.who() is None:                                   # the system: every code is said
         return {code: code for code in codes}
     seen = sealing.memo(('codes seen', model._meta.label),          # once a request, however many holds are said
@@ -1686,9 +1733,60 @@ def _shown(model, codes):
     return {code: code if code in seen else other for code in codes}
 
 
-def _held_how(hold):
+def _code(model, code):
+    """One unit's or batch's code as `_shown` says it to whoever is looking ('' stays '')."""
+    return _shown(model, [code]).get(code, code)
+
+
+def _hidden_rows(model, ids):
+    """The ids among `ids` of the rows of `model` hidden from whoever is looking (core.sealing.hidden_among), asked once
+    a request per row: a message about another record asks it before it names the record's day, unit or fish (core-fixes-6
+    A1's rule). Empty for the system and for a person from whom nothing is hidden, with no statement."""
+    ids = {pk for pk in ids if pk is not None}
+    if not ids or sealing.who() is None or not any(sealing.reach().hidden.values()):
+        return set()
+    known = sealing.memo(('withdrawal rows hidden', model._meta.label), dict)          # {id: hidden}, this request
+    missing = ids - known.keys()
+    if missing:
+        found = sealing.hidden_among(model, missing)
+        known.update({pk: pk in found for pk in missing})
+    return {pk for pk in ids if known[pk]}
+
+
+@sealing.reads_as_system('the withdrawal guard: the lots its warnings are about, as stored')
+def _lots(lots):
+    """({batch id: Batch}, {unit id: Tank}) of the lots ((unit id, batch id)) a guard's warnings are about, read as stored:
+    a lot is worked out as the system, so it may lie in a tank hidden today from the person writing, and a lookup through
+    the sealed managers as them raised KeyError, a 500 (REVIEW-1 of core-fixes-6a, M3). What is said of them is `_shown`'s."""
+    return (Batch.all_objects.in_bulk({batch_id for _unit, batch_id in lots}),
+            Tank.all_objects.in_bulk({unit_id for unit_id, _batch in lots}))
+
+
+def _is_withheld(withdrawal, hidden=None):
+    """Whether the source of `withdrawal` (a Withdrawal or a Hold) is one the person may not read (`withheld`; `hidden`:
+    its answer for a page's withdrawals, when the caller has it)."""
+    source = withdrawal.source
+    if source is None:
+        return False
+    return (type(source), source.pk) in (withheld([withdrawal]) if hidden is None else hidden)
+
+
+def _held_how(hold, hidden=None):
     """How the fish of a Hold came to be held, when it is not said by the withdrawal itself: '' for the exposed fish
-    in a unit they were exposed in. A unit or a batch the person may not see is not named (`_shown`)."""
+    in a unit they were exposed in. A unit or a batch the person may not see is not named (`_shown`). Of a source the
+    person may not read (`withheld`), neither the units it was given in nor the unit the fish shared with held fish:
+    where a course nobody outside its work may read was given is the course's (REVIEW-1 of core-fixes-6a, L5: fish moved
+    out of a closed cell were told the cell's tank beside the withheld words); the batch they shared it with is said as
+    any batch is."""
+    if _is_withheld(hold, hidden):
+        if not hold.shared:
+            return ''
+        batches_shown = _shown(Batch, [hold.via_batch, hold.of_batch])
+        params = {'batch': batches_shown.get(hold.via_batch, hold.via_batch),
+                  'source': batches_shown.get(hold.of_batch, hold.of_batch)}
+        if hold.chain and hold.via_batch != hold.of_batch:
+            return _('These fish shared a unit with %(batch)s, which waits with %(source)s.') % params
+        return _('These fish shared a unit with %(batch)s.') % params
     units_shown = _shown(Tank, [*hold.treated_in, hold.via_unit])
     batches_shown = _shown(Batch, [hold.via_batch, hold.of_batch])
     units = ', '.join(dict.fromkeys(units_shown[code] for code in hold.treated_in))
@@ -1720,8 +1818,10 @@ def provider(units, day):
     batches = Batch.all_objects.select_related('species').in_bulk(
         {withdrawal.batch_id for held in withdrawals.values() for withdrawal in held})
     hidden = withheld([withdrawal for held in withdrawals.values() for withdrawal in held])     # once for the page
+    # `say`: the same words for whoever is looking when they are said again (a warning stored: core.audit.sealed)
     return {unit_id: [WithdrawalBlock(batches[withdrawal.batch_id], withdrawal.until, withdrawal.estimated,
-                                      describe(withdrawal, hidden), withdrawal.source) for withdrawal in held]
+                                      describe(withdrawal, hidden), withdrawal.source,
+                                      say=partial(describe, withdrawal)) for withdrawal in held]
             for unit_id, held in withdrawals.items()}
 
 

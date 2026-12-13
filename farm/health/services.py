@@ -303,9 +303,11 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
 def _acknowledged(values, checked):
     """Adds the warnings gone past to the log entry's values, in English; whether there were handling warnings among
     them (the entry is then critical)."""
-    handling_warnings = [warning.message() for warning in checked.handling_warnings]
+    handling_warnings = checked.handling_warnings
     if handling_warnings:
-        values[str(gettext_lazy('Handling warnings acknowledged'))] = ' '.join(handling_warnings)
+        # stored with the records the words name (a fast's feeding), said to each reader when read (core.audit.sealed)
+        values[str(gettext_lazy('Handling warnings acknowledged'))] = audit.sealed(
+            lambda: ' '.join(warning.message() for warning in checked.handling_warnings))
     if checked.reported:
         values[str(gettext_lazy('Warnings acknowledged'))] = ' '.join(warning.message() for warning in checked.reported)
     return bool(handling_warnings)

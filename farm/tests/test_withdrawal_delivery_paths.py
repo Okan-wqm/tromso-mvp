@@ -24,7 +24,7 @@ from ..models.site import zone_of
 from ..models.stock import OperationKind
 from ..stock import services as stock_services
 from ..water import services as water_services
-from .helpers import point_of, role
+from .helpers import logged, point_of, role
 from .test_withdrawal_gate import edit_data
 from .test_withdrawal_guard import GuardTestCase
 
@@ -59,7 +59,7 @@ class DeliveryTestCase(GuardTestCase):
         self.assertEqual((row.harvest_id, row.created_by), (delivery.pk, self.user))
         entries = [each for each in AuditLog.objects.filter(entity_type=row.record_type, entity_id=row.record_id,
                                                             severity=AuditLog.Severity.CRITICAL)
-                   if LOGGED in each.changes and 'Live delivery of' in each.changes[LOGGED][1]]
+                   if LOGGED in each.changes and 'Live delivery of' in logged(each, LOGGED)]
         self.assertEqual(len(entries), 1)
         return row
 

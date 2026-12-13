@@ -1047,7 +1047,8 @@ def _log(user, action, operation, assessment=None, large_count=False):
             changes[str(_('Count correction above a tenth of the book acknowledged'))] = [None, str(_('Yes'))]
         critical = (assessment is not None and bool(assessment.warnings)) or operation.opening is not None or large_count
         if assessment is not None and assessment.warnings:
-            changes[str(_('Handling warnings acknowledged'))] = [None, ' '.join(assessment.messages())]
+            # stored with the records the words name, said to each reader when read (core.audit.sealed, B1)
+            changes[str(_('Handling warnings acknowledged'))] = [None, audit.sealed(lambda: ' '.join(assessment.messages()))]
         audit.record(user, action, operation, changes, label=label(operation, lines),
                      severity=AuditLog.Severity.CRITICAL if critical else AuditLog.Severity.NORMAL)
 

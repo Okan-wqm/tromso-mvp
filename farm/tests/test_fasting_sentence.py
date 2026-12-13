@@ -17,6 +17,7 @@ from core.models import AuditLog
 from ..models import HandlingAcknowledgement
 from ..stock.dates import shown_date, start_of
 from .test_harvest import HarvestTestCase
+from .helpers import logged
 
 
 class OneLineTests(HarvestTestCase):
@@ -74,8 +75,8 @@ class OneLineTests(HarvestTestCase):
         self.fed(1)
         operation = self.harvest(count=100, kilos='5.5', handling_ack=self.assess().fingerprint)
         entry = AuditLog.objects.get(entity_type='stock operation', action='create', entity_id=str(operation.pk))
-        logged = entry.changes['Handling warnings acknowledged'][1]
-        self.assertEqual(logged, f'Last fed {shown_date(self.day(1))} (no time recorded: counted from the end of the '
+        kept = logged(entry, 'Handling warnings acknowledged')
+        self.assertEqual(kept, f'Last fed {shown_date(self.day(1))} (no time recorded: counted from the end of the '
                                  f'day) in T-01, 0.0 h before {shown_date(self.today)}: the harvest rule asks for 72 h.')
         row = HandlingAcknowledgement.objects.get()
         self.assertEqual((row.warning, row.last_fed_at, row.fasted_hours, row.required_hours),

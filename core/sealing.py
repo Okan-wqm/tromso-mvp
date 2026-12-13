@@ -202,6 +202,44 @@ def as_viewer(user):
         _current.reset(token)
 
 
+@contextmanager
+def as_nobody():
+    """Reads inside this block as a viewer nobody has granted anything (an anonymous visitor, `_reach_of_nobody`): every
+    piece of confidential work hidden, Oversee too. What anybody may read: the words a stored text keeps for a reader
+    who may not read what its writer read (core.audit.sealed)."""
+    from django.contrib.auth.models import AnonymousUser
+    with as_viewer(AnonymousUser()):
+        yield
+
+
+# ---- the records words name (core.audit.sealed: words stored now, read later by whoever opens the log) ------------
+_naming = contextvars.ContextVar('sealing_naming', default=None)
+
+
+@contextmanager
+def naming():
+    """Collects the records of sealed models that the words built inside the block name (`name`): {(model label, field):
+    set of values}. Words stored to be read later by others (the activity log's warnings gone past, core.audit.sealed)
+    are judged when they are read by the records they named, so whatever builds such words through the seal (a unit's
+    code said through its sealed manager, a course's words through `hidden_among` of the course) names the records here
+    as it goes, whoever is looking (the system too: its words name everything)."""
+    found = {}
+    token = _naming.set(found)
+    try:
+        yield found
+    finally:
+        _naming.reset(token)
+
+
+def name(model, values, field='pk'):
+    """Notes that the words being built name the rows of `model` whose `field` holds one of `values` (a code said, a
+    record's words); nothing when no `naming` block is open."""
+    found = _naming.get()
+    if found is not None:
+        found.setdefault((model._meta.label, field), set()).update(str(value) for value in values
+                                                                   if value not in (None, ''))
+
+
 def capture():
     """The current reading context, to carry into a generator that runs after the request (a streamed export)."""
     return _current.get()

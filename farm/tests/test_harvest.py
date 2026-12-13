@@ -26,7 +26,7 @@ from ..models import (
 )
 from ..models.site import zone_of
 from ..stock import integrity, services
-from .helpers import WINDOW_WAY_OUT, correction_window, make_facility, point_of, role
+from .helpers import WINDOW_WAY_OUT, correction_window, logged, make_facility, point_of, role
 from .test_feeding import FeedingTestCase
 from .test_protocols import ProtocolTestCase
 from farm import withdrawal_gate
@@ -248,8 +248,8 @@ class AcknowledgementTests(HarvestTestCase):
         self.assertEqual((rows[0].kind, rows[0].operation.created_by), ('harvest', self.user))
         entry = AuditLog.objects.get(entity_type='stock operation', action='create', entity_id=str(operation.pk))
         self.assertEqual(entry.severity, 'critical')
-        self.assertIn('Not suitable for harvest — medicine withdrawal of', entry.changes['Handling warnings acknowledged'][1])
-        self.assertIn('the harvest rule asks for 72 h.', entry.changes['Handling warnings acknowledged'][1])
+        self.assertIn('Not suitable for harvest — medicine withdrawal of', logged(entry, 'Handling warnings acknowledged'))
+        self.assertIn('the harvest rule asks for 72 h.', logged(entry, 'Handling warnings acknowledged'))
         stocked = AuditLog.objects.get(entity_type='stock operation', action='create', changes__Operation=[
             None, {'msgid': 'Stocking'}])
         self.assertEqual(stocked.severity, 'normal')
@@ -747,8 +747,8 @@ class PurgingTests(PurgingBase):
                          ('fasting', Decimal('78.0'), None, Decimal('33.0'), Decimal('60.0'), 'harvest'))
         entry = AuditLog.objects.get(entity_type='stock operation', action='create', entity_id=str(operation.pk))
         self.assertEqual(entry.severity, 'critical')
-        self.assertIn('33 degree-days before', entry.changes['Handling warnings acknowledged'][1])
-        self.assertIn('the harvest rule asks for 60 degree-days.', entry.changes['Handling warnings acknowledged'][1])
+        self.assertIn('33 degree-days before', logged(entry, 'Handling warnings acknowledged'))
+        self.assertIn('the harvest rule asks for 60 degree-days.', logged(entry, 'Handling warnings acknowledged'))
 
     def test_the_shape_of_a_fasting_row_with_degree_days_is_a_database_check(self):
         operation = self.harvest()

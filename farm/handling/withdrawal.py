@@ -14,7 +14,7 @@ days still accruing). A block whose `until` is on or before the day is clear.
 `blocks_of(units, day=None)` asks every provider; `blocks(unit, day)` is its case of one unit. With none registered
 they return None, not an empty list: the check then says "Medicine withdrawal not checked" instead of reading it
 as clear."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from django.utils import formats
@@ -71,6 +71,13 @@ class WithdrawalBlock:
     approximate: bool            # projected ("about <date>")
     reason: str                  # what holds it, in the person's words (the treatment and medicine, or why unknown)
     source: object               # what the provider found it in (a treatment), for its own pages
+    # `reason` said again for whoever is looking at that moment (the provider's words of the same withdrawal): words
+    # stored to be read later are said as their writer and as nobody (core.audit.sealed); None: `reason` is all there is.
+    say: object = field(default=None, compare=False)
+
+    def said(self):
+        """What holds the fish, in the words of whoever is looking now (`say`), else as the block was made."""
+        return self.say() if self.say is not None else self.reason
 
 
 def register(provider):

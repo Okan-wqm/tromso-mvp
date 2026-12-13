@@ -31,7 +31,7 @@ from ..models import (
     WaterMeasurement, WithdrawalAcknowledgement,
 )
 from ..stock import read as stock_read, services as stock_services
-from .helpers import going_on, may_record, point_of
+from .helpers import going_on, logged, may_record, point_of
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 from .test_stock import make_unit
 
@@ -105,7 +105,7 @@ class OneRunTests(HarvestInsideTestCase):
         self.assertEqual((row.warning, row.batch, row.until), ('released', self.batch, self.day(-6)))
         log = AuditLog.objects.get(entity_type='treatment', entity_id=str(treatment.pk),
                                    severity=AuditLog.Severity.CRITICAL)
-        self.assertEqual(log.changes['Withdrawal warnings acknowledged'][1], ' '.join(shown.messages()))
+        self.assertEqual(logged(log, 'Withdrawal warnings acknowledged'), ' '.join(shown.messages()))
 
 
 class ExplicitAcknowledgementTests(HarvestInsideTestCase):

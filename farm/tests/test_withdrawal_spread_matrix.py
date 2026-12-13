@@ -21,6 +21,7 @@ from core.models import AuditLog
 from ..handling import check
 from ..models import Batch, HandlingAcknowledgement, StockOperation
 from ..stock import services as stock_services
+from .helpers import logged
 from .test_harvest_inside_withdrawal import ASKED
 from .test_stock import make_unit
 from .test_withdrawal_combined import CombinedTestCase
@@ -89,11 +90,11 @@ class MatrixTestCase(CombinedTestCase):
                          sorted((code, 'withdrawal', self.until) for code, _unit in expected))
         for row in rows:
             self.assertEqual(row.withdrawal_reason, messages[row.batch.code])
-        logged = ' '.join(entry.changes['Withdrawal warnings acknowledged'][1] for entry in AuditLog.objects.filter(
+        kept = ' '.join(logged(entry, 'Withdrawal warnings acknowledged') for entry in AuditLog.objects.filter(
             entity_type='stock operation', entity_id=str(operation.pk), severity='critical')
             if 'Withdrawal warnings acknowledged' in entry.changes)
         for message in messages.values():
-            self.assertIn(message, logged)
+            self.assertIn(message, kept)
         for code, unit in expected:             # and the harvest of those fish waits for that end, as it was said
             batch = Batch.all_objects.get(code=code)
             unit = next(each for each in (self.t1, self.t2, self.t3, self.t4, self.t5) if each.code == unit)
@@ -161,7 +162,7 @@ class StockingTests(MatrixTestCase):
         [entry] = [entry for entry in AuditLog.objects.filter(entity_type='stock operation', severity='critical',
                                                                entity_id=str(row.operation.pk))
                    if 'Withdrawal warnings acknowledged' in entry.changes]
-        self.assertIn(row.withdrawal_reason, entry.changes['Withdrawal warnings acknowledged'][1])
+        self.assertIn(row.withdrawal_reason, logged(entry, 'Withdrawal warnings acknowledged'))
         self.assertEqual(check.earliest(self.t1, new).day, self.until)
 
 

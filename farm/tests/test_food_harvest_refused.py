@@ -15,7 +15,7 @@ from ..handling import check
 from ..models import HarvestRecord, StockOperation
 from ..stock import services as stock_services
 from ..stock.dates import shown_date
-from .helpers import make_facility, may_record
+from .helpers import logged, make_facility, may_record
 from .test_health import HealthTestCase
 
 
@@ -49,7 +49,7 @@ class FoodHarvestRefusedTests(HealthTestCase):
                 self.assertEqual(HarvestRecord.objects.get(operation=operation).purpose, purpose)
                 log = AuditLog.objects.get(entity_id=str(operation.pk), action=AuditLog.Action.CREATE)
                 self.assertEqual(log.severity, AuditLog.Severity.CRITICAL)
-                self.assertIn('Not suitable for harvest', log.changes['Handling warnings acknowledged'][1])
+                self.assertIn('Not suitable for harvest', logged(log, 'Handling warnings acknowledged'))
 
     def test_not_for_food_is_still_asked_first(self):
         with self.assertRaises(ValidationError) as caught:

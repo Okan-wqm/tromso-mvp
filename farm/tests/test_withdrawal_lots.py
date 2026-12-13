@@ -31,7 +31,7 @@ from ..models import (Batch, Feed, HandlingAcknowledgement, Medicine, MedicineWi
                       WithdrawalAcknowledgement)
 from ..stock import services as stock_services
 from ..stock.dates import shown_date
-from .helpers import going_on, may_record, point_of
+from .helpers import going_on, logged, may_record, point_of
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 from .test_stock import make_unit
 from .test_withdrawal_cleaner_fish import CleanerWithdrawalTestCase
@@ -214,7 +214,7 @@ class Case3And4SharedUnitTests(LotsTestCase):
         self.assertIn(said, row.withdrawal_reason)
         entry = AuditLog.objects.get(entity_type='stock operation', action='create', entity_id=str(operation.pk))
         self.assertEqual(entry.severity, 'critical')
-        self.assertIn(said, entry.changes['Handling warnings acknowledged'][1])
+        self.assertIn(said, logged(entry, 'Handling warnings acknowledged'))
         out = self.command()
         self.assertIn(f'T-03 · {self.b.code}: harvest from {self.until.isoformat()}. {said}', out)
         self.assertIn(f'lies inside a withdrawal of {self.a.code}, through T-01 shared with {self.a.code}', out)

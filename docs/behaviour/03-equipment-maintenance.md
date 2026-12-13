@@ -8,7 +8,7 @@ Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main
 
 | Page (address) | Actions | Right | Code |
 |---|---|---|---|
-| Equipment (`/equipment/`, Production > Setup > Facility structure) | list in tree order (parts under their parent) with each piece's number of parts; search by name, code or serial number; filters by site, department, system (or "linked to no system"), category, type and status; create, edit, delete; a Feed calibration tab for feeders (`/equipment/<id>/calibrations/`) | Equipment (config/access.py:12) | farm/resources/equipment.py:18-208, farm/forms/equipment.py, farm/models/equipment.py:80-211 |
+| Equipment (`/equipment/`, Production > Setup > Facility structure) | list in tree order (parts under their parent) with each piece's number of parts; search by name, code or serial number; filters by site, department, system (or "linked to no system"), category, type and status; create, edit, delete; a Feed calibration tab for feeders (`/equipment/<id>/calibrations/`) | Equipment (config/access.py:12) | farm/resources/equipment.py:18-211, farm/forms/equipment.py, farm/models/equipment.py:80-211 |
 | Equipment types | **no page of the console**: reference data that migrations write from the catalogue; a read-only list in Django's admin | staff (admin) | farm/equipment_types.py:1-20, farm/models/equipment.py:19-77, farm/admin.py:12-18 |
 | Maintenance | **no maintenance record of its own** (GAPS 3-G1). What exists: a (recurring) task in the Maintenance category placed on the piece of equipment itself (a task's place may be a site, a department, a system, a unit or equipment), and the statuses: Maintenance and Repair of equipment, Maintenance of units and systems | Tasks, Recurring tasks (chapter 12b) | tasks/models.py:43-46, 92, 177, 345; farm/models/equipment.py:93-99; farm/models/tank.py:24-31; farm/models/system.py:55-59 |
 | Admin (`/admin/farm/equipment/`) | read-only list; Restore of a deleted piece (its parts come back with it) | staff | core/admin.py:26-72 |
@@ -51,7 +51,7 @@ There is no export.
   - Walked: two calibrations saved (3 mm 25 g, 4.5 mm 40 g); the feeder refused as a pump.
 - **Delete:** a deleted production department takes its equipment with it, and a deleted piece takes its parts. A
   deleted system leaves the links in place (farm/models/equipment.py:101-110). Restoring a piece brings back the parts
-  its delete took (core/softdelete.py:303-323, 326-403). Walked.
+  its delete took (core/softdelete.py:332-352, 355-432). Walked.
 - **Sampling points of equipment.** None are made by default; the person adds an inlet, middle and outlets
   (farm/water/points.py:4-8, 34-40; chapter 2).
 - **Maintenance as it works today** (tasks/models.py:241-282; tasks/services.py:237-277):
@@ -74,17 +74,17 @@ There is no export.
 
 ## 3.4 Numbers
 
-- **Tree order** and the count of parts per piece (farm/resources/equipment.py:115-121). Walked: the motor listed as
+- **Tree order** and the count of parts per piece (farm/resources/equipment.py:118-124). Walked: the motor listed as
   "part of TMP-1".
 - **The calibrations' grams per shot** are read by feeding in chapter 8, which is where their numbers are checked.
 - **The service's due days** (3.2).
 
 ## 3.5 Both looks, languages, empty state
 
-- **New look:** the list draws its rows from `list_rows` (farm/resources/equipment.py:155). The form's calibration
+- **New look:** the list draws its rows from `list_rows` (farm/resources/equipment.py:158). The form's calibration
   panel shows only for a feeder (farm/resources/equipment.py:62-69). Walked: the three pieces on the new look's list.
 - **Empty list:** "Pumps, filters, feeders, sensors and generators of a production department, linked to the systems
-  they serve." (farm/resources/equipment.py:134-135).
+  they serve." (farm/resources/equipment.py:137-138).
 - **Languages:** the catalogue's texts are msgids, translated when shown (farm/equipment_types.py:17-18).
 
 ## 3.6 Tests that hold the chapter

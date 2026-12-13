@@ -82,7 +82,7 @@ The matrix itself is chapter 0 (0.3). What chapter 1 adds:
 - **A department with a department under it is not deleted** (`parent` is PROTECT, hr/models/office_department.py:24-27),
   and one with people placed in it is made inactive, not deleted (`Posting` links are PROTECT, hr/models/posting.py:30-41).
 - Deleted: hidden, kept, logged; restored by the platform admin in the admin, checked like a new one
-  (core/admin.py:26-55, core/softdelete.py:326-403); what its delete took that does not come back is said
+  (core/admin.py:26-55, core/softdelete.py:355-432); what its delete took that does not come back is said
   (core/admin.py:51-52). Walked: delete Test Accounts, restore it (version: created 1, deleted 2, restored 3).
 - The list: tree order, the head count the viewer may see today (hr/read.py:78-86), "No manager" / "No site" chips in the
   new look (hr/resources/department.py:55-72). The production departments are the farm's (chapter 2).
@@ -181,7 +181,7 @@ form opened at an older version is refused ("Someone else changed this … while
 their version; make your changes again.", core/confirmed.py:27-37, core/crud.py:1079-1094), and so is a delete of a
 record changed since its confirmation (core/crud.py:1199-1268). Walked: the platform settings and Test Office.
 The HR services' records (people, placements, plans, leave, attendance) are restored nowhere: entered again on their page
-(hr/screens.py:8-9, core/softdelete.py:357-363; core/admin.py:58-67: no Restore action for them).
+(hr/screens.py:8-9, core/softdelete.py:386-392; core/admin.py:58-67: no Restore action for them).
 
 ## 1.10 Both looks and three languages
 

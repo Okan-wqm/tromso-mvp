@@ -27,6 +27,7 @@ from django.utils.translation import gettext as _, ngettext
 from core import chartprops as C, listprops as L, navigation
 from farm.models.site import zone_of
 from farm import words
+from farm.harvest import forecast as forecast_module
 from farm.templatetags.feeding import celsius
 from farm.templatetags.stock import DASH, fish, grams, number
 
@@ -84,12 +85,13 @@ def temperature_note(stay):
     return str(planned.stand_in_note or planned.stale) if planned is not None else ''
 
 
-def outside_note(stay):
-    """The plan's estimate counted feed given in water outside the feeding table, at the table's nearest column, in words
-    ('' when it did not): said wherever that estimate is read (8-G1; REVIEW-1 of core-fixes-4, L3), as Production plans
-    and the batch plan say it (Forecast.outside_said)."""
-    planned = stay.planned
-    return planned.outside_said if planned is not None else ''
+def outside_notes(user, stays):
+    """[each stay's plan's estimate counted feed given in water outside the feeding table, at the table's nearest column,
+    in words] ('' when it did not): said wherever that estimate is read (8-G1; REVIEW-1 of core-fixes-4, L3), as
+    Production plans and the batch plan say it, to `user` (farm.harvest.forecast.outside_words: the count of feeding days
+    only with the feeding right and none of those feedings hidden from them, one question for the page; REVIEW-2 of
+    core-fixes-4+5, pre-landing M1: the page is read with the Storage right)."""
+    return forecast_module.outside_words(user, [stay.planned for stay in stays])
 
 
 def temperature_sources(stay):
@@ -216,13 +218,13 @@ def notices(request, plan, site_id=None):
             items=[f'{stay.unit.code} · {stay.batch.code}: {temperature_note(stay)}' for stay in standing]))
     # an estimate that counted feed given outside the feeding table at its nearest column is said wherever it is read
     # (8-G1; REVIEW-1 of core-fixes-4, L3), as Production plans say it: of the person's own reading, as above
-    outside = [stay for stay in stays if outside_note(stay)]
+    outside = [(stay, note) for stay, note in zip(stays, outside_notes(request.user, stays)) if note]
     if outside:
         said.append(L.notice('outside-table', 'warning', ngettext(
             '%(count)d batch in a unit is planned from an estimate that counted feed given outside the feeding table:',
             '%(count)d batches in units are planned from an estimate that counted feed given outside the feeding '
             'table:', len(outside)) % {'count': len(outside)},
-            items=[f'{stay.unit.code} · {stay.batch.code}: {outside_note(stay)}' for stay in outside]))
+            items=[f'{stay.unit.code} · {stay.batch.code}: {note}' for stay, note in outside]))
     margin = [stay for stay in stays if stay.margin_why]
     if margin:
         said.append(L.notice('margin', 'info', ngettext(

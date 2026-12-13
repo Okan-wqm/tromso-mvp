@@ -14,6 +14,7 @@ from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site
 from farm.models.site import zone_of
 
 from . import compute, due, exports, labels, periods, services
+from .compute.common import NOT_COUNTED_DAYS, OutsideWarning
 from .forms import (
     OpenQuestionForm, ReportForm, ResistanceSuspicionFormSet, SensitivityTestFormSet, SubmitForm, TreatmentAnswerFormSet,
     UnitAnswerFormSet,
@@ -160,6 +161,27 @@ class OpenQuestionResource(Resource):
             }, L.edit_delete(view, context, question, question.code)) for question in objects]}
 
 
+def said_to(user, result):
+    """A report's content as its page shows it to `user` before it is filed: a projected biomass's count of feeding days
+    outside the feeding table only where `user` may read it (farm.feeding.read.counts_shown, one question for the page;
+    REVIEW-2 of core-fixes-4+5, the bf41752f check: the screen follows the person). The content computed, its
+    fingerprint, its exports and what is filed stay the system's."""
+    if not result.outside:
+        return result.content
+    from copy import deepcopy
+
+    from farm.feeding.read import counts_shown
+    keys = list(result.outside)
+    hidden = [key for key, counted in zip(keys, counts_shown(user, *(result.outside[key] for key in keys)))
+              if not counted]
+    if not hidden:
+        return result.content
+    content = deepcopy(result.content)
+    for unit_key, index in hidden:
+        content['units'][unit_key]['stock'][index]['basis']['outside_days'] = str(NOT_COUNTED_DAYS)
+    return content
+
+
 class ReportResource(Resource):
     """Production › Reports › Regulatory reports: the reports and notices the farm files with the authorities. A
     report is computed from the records whenever it is shown; a person fills in what no record holds, files it
@@ -260,9 +282,10 @@ class ReportResource(Resource):
         result = None if filed else compute.compute(report)
         deadline = compute.deadline(report)
         extras = {
-            'content': filed.content if filed else result.content,
+            'content': filed.content if filed else said_to(request.user, result),
             'problems': [] if filed else result.problems,
-            'warnings': [] if filed else result.warnings,
+            'warnings': [] if filed else [warning.said_to(request.user) if isinstance(warning, OutsideWarning)
+                                          else warning for warning in result.warnings],
             'filed': filed,
             'deadline': deadline,
             'overdue': deadline is not None and report.submitted_at is None and periods.oslo_today() > deadline,

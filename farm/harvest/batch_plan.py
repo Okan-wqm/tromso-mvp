@@ -257,9 +257,10 @@ def _days(use):
     return _day(use.first) if use.first == use.last else f'{_day(use.first)}–{_day(use.last)}'
 
 
-def _uses_cell(part):
+def _uses_cell(part, outside=''):
     """A unit's feed planned: what it covers, each feed, the temperature profiles its days read, and a plan read at a
-    stand-in temperature as a warning (REVIEW-5 P5-2)."""
+    stand-in temperature as a warning (REVIEW-5 P5-2). `outside`: the days its estimate fed outside the table, as said
+    to the reader (forecast.outside_words)."""
     forecast = part.forecast
     uses = feed_uses(part.points)
     # its temperatures' sources (REVIEW-6 L-2): the profiles, a measured temperature held, and a warning for a stand-in or
@@ -269,7 +270,7 @@ def _uses_cell(part):
         sources.append(f'{celsius(forecast.temperature_c)}, {words.MEASURED_HELD}')
     note = forecast.stand_in_note or str(forecast.stale)
     # the estimate the unit's plan starts from counted feed given outside the table (8-G1)
-    outside = [forecast.outside_said] if forecast.outside_said else []
+    outside = [outside] if outside else []
     return L.cell(feed_kg(sum((use.kg for use in uses), 0)) if uses else DASH, sub=[part.covers(), *(
         _('%(feed)s: %(kilos)s, %(first)s–%(last)s') % {'feed': use.feed.name, 'kilos': feed_kg(use.kg),
                                                        'first': _day(use.first), 'last': _day(use.last)}
@@ -323,7 +324,9 @@ def props(request, context):
                L.column('reached', str(words.TARGET_REACHED_ON)), L.column('expected', str(words.EXPECTED_HARVEST)),
                L.column('feed', str(words.FEED_PLANNED), numeric=True)]
     rows, lines, sections = [], [], []
-    for part in made:
+    # the days fed outside the table as said to the reader (REVIEW-2 of core-fixes-4+5, pre-landing M1): one question
+    said = forecasts.outside_words(request.user, [part.forecast for part in made])
+    for part, outside in zip(made, said):
         actions = [L.link(part.row['growth_url'], str(words.GROWTH_PLAN), 'chart-line', labelled=True)]
         if part.row['plan_harvest_url']:
             actions.append(L.link(part.row['plan_harvest_url'], str(words.PLAN_HARVEST), 'calendar', labelled=True))
@@ -331,7 +334,7 @@ def props(request, context):
             'unit': L.cell(part.unit.code, strong=True, sub=[str(part.unit.production_department)]),
             'fish': L.cell(fish(part.share.count)), 'now': L.cell(grams(part.forecast.now_g)),
             'reached': L.cell(_reached(part)), 'expected': L.cell(_day(part.row['expected'])),
-            'feed': _uses_cell(part)}, actions))
+            'feed': _uses_cell(part, outside)}, actions))
     if batch is not None and made:
         count = sum(part.share.count for part in made)
         lines.append(ngettext('%(batch)s is in %(units)d unit with %(fish)s fish.',

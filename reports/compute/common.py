@@ -58,6 +58,9 @@ class OutsideWarning(str):
         return str(self) if counted else NOT_COUNTED_WARNING
 
 
+# A biomass item's count of feeding days outside the table, on a page whose reader may not read it (`said_to` of
+# reports.resources).
+NOT_COUNTED_DAYS = gettext_lazy('counted, the number not shown')
 NOT_COUNTED_WARNING = gettext_lazy('A batch’s projected biomass counts feed given in water outside the feeding '
                                    'table at the table’s nearest temperature.')
 

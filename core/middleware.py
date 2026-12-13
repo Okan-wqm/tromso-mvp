@@ -29,7 +29,7 @@ SIGNED_IN_AS = 'signed_in_as'
 
 def signed_in_as(user):
     """The browser's mark of `user` (SIGNED_IN_AS): a keyed hash of their id."""
-    return salted_hmac('core.middleware.signed_in_as', str(user.pk)).hexdigest()
+    return salted_hmac('core.middleware.signed_in_as', str(user.pk), algorithm='sha256').hexdigest()
 
 
 def renew_seconds():

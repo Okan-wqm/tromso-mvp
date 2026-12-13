@@ -9,12 +9,12 @@ team lead's role and account that chapter 0 made).
 ## 1.1 Pages and actions
 
 Company panel (config/navigation.py:28-90). "HR" is a section of it (config/navigation.py:69-88); the production people
-are the same pages again under Production > Team (config/navigation.py:163-175, hr/urls.py:11, 36-37: one set of
+are the same pages again under Production > Team (config/navigation.py:166-178, hr/urls.py:11, 36-37: one set of
 views served under two mounts, the rows split by where a person is placed, hr/scope.py:11-14).
 
 | Page (address) | Actions | Right (role matrix area, config/access.py) | Code |
 |---|---|---|---|
-| Platform settings (`/administration/platform-settings/`) | read, edit (one row, never added or deleted) | Platform settings: Read, Edit (config/access.py:176-179) | core/resources.py:220-239, core/forms.py:151-221, core/models.py:405-479 |
+| Platform settings (`/administration/platform-settings/`) | read, edit (one row, never added or deleted) | Platform settings: Read, Edit (config/access.py:176-179) | core/resources.py:220-239, core/forms.py:151-240, core/models.py:413-510 |
 | Roles, Users | chapter 0 | platform admin only | core/resources.py:19-217 |
 | Activity log (`/activity/`) | read, filter by text, person, record type, action, severity, dates; 50 a page | Activity log: Read (config/access.py:183) | core/views.py:67-108 |
 | Departments (`/hr/departments/`) | list (tree order, head count today), search, status filter, create, edit, delete; restore in the admin | Departments: Read, Create, Edit, Delete (config/access.py:99) | hr/resources/department.py:13-72, hr/forms/office_department.py, hr/models/office_department.py |
@@ -26,7 +26,7 @@ views served under two mounts, the rows split by where a person is placed, hr/sc
 | Leave types (`/hr/settings/leave-types/`, no menu line) | list, create, edit, delete; restore in the admin | Leave types (config/access.py:114) | hr/resources/leave.py:22-45, hr/models/leave.py:15-45 |
 | Leave requests (`/hr/leave/`) | tabs Pending / Approved / Rejected / All (200 shown), search, file, change a pending one, approve, reject (with a note), cancel, shorten; **no delete** | Leave requests: Read, Create, Edit (= also approve, reject, cancel) (config/access.py:110-113) | hr/resources/leave.py:47-213, hr/views.py:104-197, hr/services.py:552-802 |
 | Shift schedule (`/hr/schedule/`) | the week grid, plan a cell (dialog), plan a batch (`/hr/schedule/plan/`, POST), change, clear | Shift schedule: Read, Create, Edit, Delete, Crew (config/access.py:103-106) | hr/resources/roster.py, hr/views.py:58-102, hr/services.py:380-550 |
-| Team overview (`/hr/overview/`) | read a week in numbers | Shift schedule: Read; under Production > Team only for someone who leads production people (`LEADERS`, config/navigation.py:169); under Company > HR anyone with that Read whose HR is not all in Production (`OFFICE`, config/navigation.py:80), who sees their own row at least. The view asks only for the Read (hr/views.py:285-288) | hr/views.py:285-301, hr/read.py:598-623 |
+| Team overview (`/hr/overview/`) | read a week in numbers | Shift schedule: Read; under Production > Team only for someone who leads production people (`LEADERS`, config/navigation.py:172); under Company > HR anyone with that Read whose HR is not all in Production (`OFFICE`, config/navigation.py:80), who sees their own row at least. The view asks only for the Read (hr/views.py:285-288) | hr/views.py:285-301, hr/read.py:598-623 |
 | Today & attendance (`/hr/`) | the board (polled every 30 s), the muster count, the person's own Clock in / Clock out | Attendance: Read (config/access.py:107-109) | hr/views.py:200-281, hr/read.py:482-561, hr/services.py:853-895 |
 | Attendance (`/hr/time/attendance/`) | the team's stretches of the last fortnight, Mark present (create, with a reason), correct, void | Attendance: Read, Create, Edit, Delete | hr/resources/attendance.py, hr/services.py:897-994 |
 | Admin (`/admin/hr/...`) | read-only lists of every HR record, deleted ones too; Restore for departments, shifts, holidays, leave types only | staff | hr/admin.py:1-6, core/admin.py:26-72 |
@@ -37,13 +37,15 @@ platform admin only: `core.browse_database` is in no area, config/navigation.py:
 ## 1.2 The company
 
 - **The company's name and time zone are not on any page**: `COMPANY_NAME` and `COMPANY_TIME_ZONE` come from the
-  server's environment (config/settings.py:234-236, 408-411) "until the platform owner's settings hold it"
+  server's environment (config/settings.py:237-239, 427-430) "until the platform owner's settings hold it"
   (GAPS 1-G1). The rail's foot and the mails say the name.
-- **Platform settings** (one row, a database check keeps it one, core/models.py:405-479): correction window (days,
+- **Platform settings** (one row, a database check keeps it one, core/models.py:413-510): correction window (days,
   1-3650, 31), a second person approves a withdrawal acknowledgement (fails closed: the approval is not built,
-  core/forms.py:179-182), an unknown withdrawal end holds for (days, 1-3650, 180), clock tolerance (s, 0-3600, 300),
-  plan horizon (days, 7-3650, 730), the default temperature a ration is read at (0-40 °C, 10.0; core/forms.py:200-204), days planned in one go on the shift schedule (1-5000, 500), and four degree-day
-  rules. Read once per request through `core.platform` (core/middleware.py:23-35, core/platform.py:26-108). A change goes
+  core/forms.py:181-184), an unknown withdrawal end holds for (days, 1-3650, 180), clock tolerance (s, 0-3600, 300),
+  plan horizon (days, 7-3650, 730), the default temperature a ration is read at (0-40 °C, 10.0; core/forms.py:202-206), days planned in one go on the shift schedule (1-5000, 500), four degree-day
+  rules, and the feed plan's four (chapter 11): days fed on past a target (0-365, 10), days counted for a batch without
+  a target (1-3650, 90), warn this many days before an order-by day (0-365, 7), a delivery arrives this many days before
+  the stock runs out (0-365, 2). Read once per request through `core.platform` (core/middleware.py:222-234, core/platform.py:29-126). A change goes
   through the withdrawal guard, which asks before it frees fish held today (core/resources.py:232-239).
   Walked: 31 → 45 (logged `[31, 45]`), then a stale form refused (step 1.1).
 - In HR, the correction window also bounds how long after its last day an approved leave may still be shortened or
@@ -64,7 +66,7 @@ The matrix itself is chapter 0 (0.3). What chapter 1 adds:
   too). Walked: the lead's own plan refused, her own leave's approval 403.
 - **A hidden menu line is no access**: Today, Team list, Organization chart, Shift schedule, Team overview, Attendance
   and Leave requests under Company > HR are hidden for a person whose HR is all in Production, and refused at their
-  address too (config/navigation.py:4-10, core/middleware.py:38-52).
+  address too (config/navigation.py:4-10, core/middleware.py:237-251).
 - **The log of people is for Everyone**: what the activity log says about employees, placements, plans, leave
   requests and attendance is shown only to holders of Everyone (hr/apps.py:11-14, core/audit.py:31-34).
 
@@ -80,7 +82,7 @@ The matrix itself is chapter 0 (0.3). What chapter 1 adds:
 - **A department with a department under it is not deleted** (`parent` is PROTECT, hr/models/office_department.py:24-27),
   and one with people placed in it is made inactive, not deleted (`Posting` links are PROTECT, hr/models/posting.py:30-41).
 - Deleted: hidden, kept, logged; restored by the platform admin in the admin, checked like a new one
-  (core/admin.py:26-55, core/softdelete.py:326-403); what its delete took that does not come back is said
+  (core/admin.py:26-55, core/softdelete.py:355-432); what its delete took that does not come back is said
   (core/admin.py:51-52). Walked: delete Test Accounts, restore it (version: created 1, deleted 2, restored 3).
 - The list: tree order, the head count the viewer may see today (hr/read.py:78-86), "No manager" / "No site" chips in the
   new look (hr/resources/department.py:55-72). The production departments are the farm's (chapter 2).
@@ -179,7 +181,7 @@ form opened at an older version is refused ("Someone else changed this … while
 their version; make your changes again.", core/confirmed.py:27-37, core/crud.py:1079-1094), and so is a delete of a
 record changed since its confirmation (core/crud.py:1199-1268). Walked: the platform settings and Test Office.
 The HR services' records (people, placements, plans, leave, attendance) are restored nowhere: entered again on their page
-(hr/screens.py:8-9, core/softdelete.py:357-363; core/admin.py:58-67: no Restore action for them).
+(hr/screens.py:8-9, core/softdelete.py:386-392; core/admin.py:58-67: no Restore action for them).
 
 ## 1.10 Both looks and three languages
 
@@ -213,7 +215,7 @@ settings), core/tests_versions.py and core/tests_rev.py (versions), core/tests_p
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 1-G1 | medium | **The company's name and time zone are not editable on a page**: environment variables, changed only by a redeploy. The comments say "until the platform owner's settings hold it". | config/settings.py:234-236, 408-411 |
+| 1-G1 | medium | **The company's name and time zone are not editable on a page**: environment variables, changed only by a redeploy. The comments say "until the platform owner's settings hold it". | config/settings.py:237-239, 427-430 |
 | 1-G2 | medium | **The leave balance is shown nowhere**: `hr.leave.balance` (days left of the yearly allowance) is called by no page; a person or a lead learns it only from a refusal. | hr/leave.py:70-74 (no caller outside the tests) |
 | 1-G3 | low (FIXED on this branch) | **The refusal over the allowance printed raw decimals**: a `Decimal` through `%`, so "2.50" in Norwegian and Turkish where the page says "2,50", and "2.00" where the Leave types list says "2". Now `floatformat(-2)`, as the list. Red first: CI run 47117956752 (ref `ci/behaviour-ch00-01-red`, head 229b7a51: the story without the fix), the story's step 1.8 in Norwegian. | hr/services.py:591-597 |
 | 1-G4 | medium | **Worked time is not summed anywhere**: no page totals a person's worked minutes of a day or week from the stretches (README: "Nothing in the code sums worked time yet"); payroll is postponed by the owner. | hr/read.py (no sum), README "Totals" |

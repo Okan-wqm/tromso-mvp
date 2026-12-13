@@ -18,8 +18,8 @@ may do it, what it logs, both looks and three languages, and the gaps. Read from
 
 | Page (address) | Action | Who | Code |
 |---|---|---|---|
-| Sign in (`/accounts/login/`) | GET the form; POST username + password; a `next` field keeps where the person was going | everyone (signed out) | Django's `LoginView` via config/urls.py:34; template templates/registration/login.html:1-14 |
-| Sign out | POST only (the menu's form) | signed in | templates/app_base.html:114-116; `LOGOUT_REDIRECT_URL = 'login'` config/settings.py:404 |
+| Sign in (`/accounts/login/`) | GET the form; POST username + password; a `next` field keeps where the person was going | everyone (signed out) | Django's `LoginView` via config/urls.py:34; template templates/registration/login.html:1-16 |
+| Sign out | POST only (the menu's form) | signed in | templates/app_base.html:114-116; `LOGOUT_REDIRECT_URL = 'login'` config/settings.py:407 |
 | Change password (`/accounts/password_change/`) | old password + new twice; stays signed in | every signed-in person, no right needed (the routes sweep's named exception, README "Every page asks for a right") | Django's `PasswordChangeView` via config/urls.py:34; templates/registration/password_change_form.html; menu link templates/app_base.html:113 |
 | Forgot your password? (`/accounts/password_reset/`) | an address; the same answer for every address | everyone | config/urls.py:30-31, core/forms.py:137-148, core/accountmail.py:518-533 |
 | Set password (`/accounts/reset/<uid>/<token>/`) | the link of an invitation or a reset mail; new password twice | the holder of the link | core/views.py:19-45 (`SetPasswordView`), config/urls.py:33 |
@@ -46,7 +46,7 @@ No page registers a new account, and no page deletes one (people are deactivated
 - A signed-in person with no role is refused (403) everywhere but a short named list (core/tests_routes.py:123).
 - The sign-in form asks for a username and a password only: **no second factor, no lockout** (docs/ops/first-admin.md:14-18).
   What slows a guesser is the proxy (`PROXY_SIGNIN_PER_MINUTE`, 10 submitted forms a minute per client address:
-  deploy/compose.yml:284, deploy/proxy/templates/farm.conf.template:9) and the network in front of it.
+  deploy/compose.yml:286, deploy/proxy/templates/farm.conf.template:9) and the network in front of it.
 - An inactive account cannot sign in, and its open session ends at its next page (Django's `ModelBackend` refuses an
   inactive user both at sign-in and when the session's user is read). Walked in `Story.chapter_00` step 0.9.
 - An account created on the Users page has no usable password (core/forms.py:115-117), so it cannot sign in until
@@ -61,24 +61,24 @@ No page registers a new account, and no page deletes one (people are deactivated
   `WallTests`).
   Secure cookies in production (config/settings.py, `SESSION_COOKIE_SECURE`). The story signs its people in again after
   every night (`Story.signs_in_again`).
-- A page whose menu line is hidden for the person is refused at its address too (core/middleware.py:38-52).
+- A page whose menu line is hidden for the person is refused at its address too (core/middleware.py:237-251).
 
 ### Passwords
 - Django's four validators: similarity to the account, minimum length (8), common passwords, all digits
-  (config/settings.py:205-218). They run on the change page and the set-password page; no page sets another person's
+  (config/settings.py:208-221). They run on the change page and the set-password page; no page sets another person's
   password. **`manage.py createsuperuser` may skip them**: asked interactively it offers "Bypass password validation?",
   and run without questions (`--noinput` with `DJANGO_SUPERUSER_PASSWORD`, as the story does) it does not run them at
   all, so the strongest account is the one whose password may be weakest (GAPS 0-G7).
 - A link (invitation or reset) works once, until the password is set, the address changes, the account is deactivated,
   the account signs in (Django's token holds `last_login`, core/accountmail.py:362-364) or `ACCOUNT_LINK_HOURS` (24 h)
-  pass, whichever comes first. Several invitations sent within the 24 hours are each valid until one is used (core/accountmail.py:1-6, 361-373; config/settings.py:333-337).
+  pass, whichever comes first. Several invitations sent within the 24 hours are each valid until one is used (core/accountmail.py:1-6, 361-373; config/settings.py:336-340).
   Setting a password through any link kills every other link of the account (the token holds the password hash).
 - The link starts with `PUBLIC_BASE_URL`, never with the request's Host header (core/accountmail.py:5-6;
   core/tests_account_mail.py:97).
 - "Forgot your password?" answers every address the same way and does no work for it in the request
   (core/forms.py:142-148, core/accountmail.py:518-523); the worker sends one reset mail to each active account with that
   address, case-insensitively (core/accountmail.py:535-540), at most `PASSWORD_RESET_MAILS_PER_HOUR` (3) an hour to one
-  account, a failed one counting for five minutes (core/accountmail.py:543-569; config/settings.py:339-341). Worked
+  account, a failed one counting for five minutes (core/accountmail.py:543-569; config/settings.py:342-344). Worked
   number: four requests in an hour send three mails (`Story.chapter_00` step 0.7).
 - A mail leaves after the request, never in it: the outbox row (`AccountMail`) is written as waiting in the save's
   transaction and handed to a background worker after the commit (core/accountmail.py:9-17, 452-466).
@@ -118,7 +118,7 @@ No page registers a new account, and no page deletes one (people are deactivated
 |---|---|---|---|
 | Permissions a role holds | ticked + Read of every area with a ticked Create/Edit/Delete | core/access.py:82-89 | step 0.3: 9 ticked, 11 held |
 | Reset mails sent in an hour | at most 3 per account (setting) | core/accountmail.py:558-569 | step 0.7: 4 asked, 3 sent |
-| A link's lifetime | `ACCOUNT_LINK_HOURS` × 3600 s (24 h) | config/settings.py:337 | core/tests_account_mail.py:91-92 |
+| A link's lifetime | `ACCOUNT_LINK_HOURS` × 3600 s (24 h) | config/settings.py:340 | core/tests_account_mail.py:91-92 |
 
 ## 0.5 What it logs (core.models.AuditLog)
 
@@ -178,8 +178,8 @@ Severity: **high** = a real farm can be hurt by it before go-live; **medium** = 
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 0-G1 | **high** unless a VPN (WireGuard) or Cloudflare Access with its own second factor is a required go-live step | **No second factor (2FA)** for any account, the platform admin included. Only a password; the proxy's rate limit and a VPN or Cloudflare Access in front are the protection, and nothing enforces that front (no deploy check refuses a public bind). The platform admin can, for example, switch off the default "No fresh value" alarm rules. | docs/ops/first-admin.md:14-18; templates/registration/login.html:7-12 (asserted in step 0.2: the form has `username` and `password` only) |
-| 0-G2 | medium | **No lockout** after failed sign-ins in the application itself (no django-axes or equivalent); only the proxy's per-address rate limit. Django's admin at `/admin/` has the same form. | config/settings.py:117-118 (no such middleware); deploy/proxy/templates/farm.conf.template:9 |
+| 0-G1 | **high** unless a VPN (WireGuard) or Cloudflare Access with its own second factor is a required go-live step | **No second factor (2FA)** for any account, the platform admin included. Only a password; the proxy's rate limit and a VPN or Cloudflare Access in front are the protection, and nothing enforces that front (no deploy check refuses a public bind). The platform admin can, for example, switch off the default "No fresh value" alarm rules. | docs/ops/first-admin.md:14-18; templates/registration/login.html:9-14 (asserted in step 0.2: the form has `username` and `password` only) |
+| 0-G2 | medium | **No lockout** after failed sign-ins in the application itself (no django-axes or equivalent); only the proxy's per-address rate limit. Django's admin at `/admin/` has the same form. | config/settings.py:119-120 (no such middleware); deploy/proxy/templates/farm.conf.template:9 |
 | 0-G3 | medium | **A password changed on the change page is not in the activity log** (a password set through a link is). Also the Users row keeps saying "Password set <date of the link>" after a later change. | config/urls.py:34 (Django's view, no audit); core/views.py:30-36 (only the link path logs); core/accountmail.py:629-655 |
 | 0-G4 | medium | **Sign-in, sign-out and failed sign-ins are not logged** anywhere the platform admin can read (no `user_logged_in` / `user_login_failed` receiver). "Last sign-in" on the Users list is the only trace. | no receiver in the project (grep `user_logged_in`) |
 | 0-G5 | low | **Roles and users have no version**: two admins saving one role (or one user) at once, the second overwrites the first silently. Every other tab refuses a stale save. At most two platform admins, and both saves are logged with old and new values. | core/crud.py:1104-1116 (`versioned` only when the model has `version`); core/resources.py:19-21, 79-81 |

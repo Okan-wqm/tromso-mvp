@@ -110,10 +110,10 @@ The buttons a person cannot use are not shown, and the views refuse them too (fa
   53-65, 90-107). Past the platform owner's limit (48 hours: Platform settings) a temperature profile in force for the
   fish gives the ration instead, said with why: "at 10.2 °C, temperature profile Test salmon water; the measured 11.0 °C
   of 09.12.2026 08:00 is older than 48 h" (8-G10, core-fixes-5); without a profile the old value stays.
-- **Nothing ever recorded**: the temperature profile in force, else a stand-in, named (farm/feeding/temperature.py:18-21).
+- **Nothing ever recorded**: the temperature profile in force, else a stand-in, named (farm/feeding/temperature.py:22-25).
 - The board says the temperature and its source: "at 11.0 °C, measured", "…, temperature profile …", "…, species
-  optimum" (farm/feeding/ration.py:297-312). A ration read at a measured temperature or a profile's caps growth; one at
-  a stand-in does not (chapter 8) (farm/feeding/ration.py:285-290).
+  optimum" (farm/feeding/ration.py:349-370). A ration read at a measured temperature or a profile's caps growth; one at
+  a stand-in does not (chapter 8) (farm/feeding/ration.py:299-310).
 
 ### Degree-days (read by chapters 6 and 10)
 - A unit's day is the **lowest** of everything measured that day at its own points, else at its system's: closed probe
@@ -177,7 +177,7 @@ System › Water exist in the new look only (farm/water/views.py:710-716; farm/w
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 9-G1 | low | **A sample's void is not the shared void of the daily records.** It repeats the reason, the window and the "already voided" refusals in its own words ("This sample is already voided.") rather than going through `farm.stock.services.voided`, which says it is "one rule for all". Two places to keep in step. | farm/water/services.py:382-408; farm/stock/services.py:756-780 |
+| 9-G1 | low | **A sample's void is not the shared void of the daily records.** It repeats the reason, the window and the "already voided" refusals in its own words ("This sample is already voided.") rather than going through `farm.stock.services.voided`, which says it is "one rule for all". Two places to keep in step. | farm/water/services.py:382-408; farm/stock/services.py:924-948 |
 | 9-G2 | info | **The form and the service word a range refusal differently**: the form's field gives Django's own words for its bounds and precision, the service "Between -3 and 40: check the value." and "At most 2 decimals.". Only the form's are seen on the page (the walk asserts only that the field is refused). | farm/forms/water.py:113-117; farm/water/services.py:89-99 |
 | 9-G3 | **medium** (chapter 4's 4-G8, judged here; review 09-10, M1) | **One edit of a freshness row turns off the critical "no fresh oxygen" for up to 30 days, unasked, logged as normal.** Any freshness from one hour to a year is accepted, the oxygen's included, and that freshness decides whether a unit with fish has a fresh oxygen (owner decision of 2026-11-23). Raised from 12 to 720 hours, or 2400 typed for 24, the last oxygen typed by hand stays "fresh" for as long as the pages and the alarms read back, 30 days (the read window: an older sample is never read, and the unit is critical again): a hall whose rounds stop shows its last oxygen as current, and no page or alarm says "no recent data". Either oxygen row is enough (9-G5). A probe keeps its channel's own freshness, so this reaches manual samples only. The edit is a plain change: nothing asks, and the log entry is normal, though the shared edit's own rule says an edit that turns off something protecting fish says critical. Owner question: a ceiling for the oxygen and the temperature (e.g. 48 h), or a raise above the seeded value that asks first and logs critical. | farm/water/freshness.py:25-26, 81-84; farm/models/water.py:302-305; farm/resources/water_freshness.py:9-34; core/crud.py:651-655; farm/water/read.py:98, 2303-2308, 2842-2845 |
 | 9-G4 | info | **The water chapter of the plan is wider than this one**: sensors, alarms and the monitoring cards still need a chapter (9b), and the calculator its own walk. | BEHAVIOUR-CATALOGUE.md |

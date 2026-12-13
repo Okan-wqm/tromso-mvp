@@ -315,12 +315,12 @@ class InventoryOperation(AuditedModel):
     # else the one rule for a time not given (inventory.fold.occurred: the minute it was recorded on its own day, the
     # start of its day on another); a voided operation's own when it is entered again in its place on its day at its
     # locations. The fold orders a day by it, then by `entered` (the truth is the time it happened: REVIEW-2 of
-    # core-fixes-3). An operation entered before inventory 0003 is placed in main's order there.
+    # core-fixes-3). An operation entered before inventory 0003 is placed in main's order by inventory 0004.
     ordered_at = models.DateTimeField(_('Happened at'), default=now, editable=False)
     # Whether a person said that time (R3-M1 of REVIEW-3): the time question, the count dialog and the ledger say "time
     # not given" for a time the rule placed.
     time_given = models.BooleanField(_('Time given'), default=False, editable=False)
-    # Written before the store read a day in the order things happened: set once, by inventory 0003, on every operation
+    # Written before the store read a day in the order things happened: set once, by inventory 0004, on every operation
     # it found (its place is main's), and kept by one entered again in its place; check_inventory compares these with
     # main's reading.
     legacy = models.BooleanField(_('Written before the store read a day in order'), default=False, editable=False)

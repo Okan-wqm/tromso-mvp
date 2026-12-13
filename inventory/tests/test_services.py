@@ -26,7 +26,7 @@ from .. import integrity, read, services
 from ..models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, StorageLocation
 from .helpers import D, StoreFixtures, StoreTestCase
 
-MIGRATION = import_module('inventory.migrations.0003_operation_place')
+MIGRATION = import_module('inventory.migrations.0004_place_existing')
 
 
 class LedgerTests(StoreTestCase):
@@ -798,7 +798,7 @@ class FeedingAtItsTimeTests(StoreTestCase):
 
 
 class TransitionTests(StoreTestCase):
-    """The release never rewrites history (the coordinator's call on REVIEW-3 of core-fixes-3): inventory 0003 places
+    """The release never rewrites history (the coordinator's call on REVIEW-3 of core-fixes-3): inventory 0004 places
     every existing row so the fold reads the ledger as main did (its day's moves, then its counts, in the order typed;
     its feeding before its counts); an entry made since on a day with such a count, whose time was not given, is asked
     on which side of it it happened, with no default (L1 and L2 of REVIEW-3: the place guessed was wrong one way or
@@ -806,7 +806,7 @@ class TransitionTests(StoreTestCase):
 
     def typed(self, *operations_typed):
         """The operations as rows written before inventory 0003, each typed at (day, time) on the site's clock, placed
-        by 0003's own step; the release then came after them."""
+        by 0004's own step; the release then came after them."""
         from types import SimpleNamespace
 
         from django.db import connection
@@ -984,7 +984,7 @@ class ReviewFourTests(StoreTestCase):
                                                amount_kg=D(kilos), time=at, ack=True, **fields)
 
     def old(self, *operations_typed):
-        """The operations as rows written before inventory 0003, typed at (day, time), placed by its own step."""
+        """The operations as rows written before inventory 0003, typed at (day, time), placed by 0004's own step."""
         from types import SimpleNamespace
 
         from django.db import connection

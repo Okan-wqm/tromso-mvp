@@ -6,16 +6,16 @@ Part of the behaviour catalogue (owner, 2026-11-27). Read from the code at `main
 
 ## 2.1 Pages and actions
 
-Sites are in the Company panel; the rest are in Production > Setup > Facility structure (config/navigation.py:176-186).
+Sites are in the Company panel; the rest are in Production > Setup > Facility structure (config/navigation.py:179-189).
 
 | Page (address) | Actions | Right (role matrix area) | Code |
 |---|---|---|---|
-| Sites (`/sites/`) | list (cards), search by name, code or region, create, edit, delete; Contacts tab (a row list) | Sites (config/access.py:8) | farm/resources/site.py:11-68, farm/forms/site.py, farm/models/site.py:32-241 |
+| Sites (`/sites/`) | list (cards), search by name, code or region, create, edit, delete; Contacts tab (a row list) | Sites (config/access.py:8) | farm/resources/site.py:11-77, farm/forms/site.py, farm/models/site.py:33-271 |
 | Production departments (`/production-departments/`) | list, site filter (with "without a site"), create, edit, delete | Production departments (config/access.py:10) | farm/resources/production_department.py:12-75, farm/forms/production_department.py, farm/models/production_department.py |
 | Systems (`/systems/`) | list in tree order with each system's count of units, site and department filters, create, edit, delete | Systems (config/access.py:11) | farm/resources/system.py:29-131, farm/forms/system.py, farm/models/system.py |
 | Tanks, ponds & cages (`/tanks/`) | list, search by name, code or regulatory unit ID, filters by site, department, system, kind, status and water type, create, edit, delete | Tanks, ponds & cages (config/access.py:13) | farm/resources/tank.py, farm/forms/tank.py, farm/models/tank.py |
 | Sampling points (`/sampling-points/`) | list (with a notice for each owner whose outlet shares are not 100 %), filters, create, edit, make inactive, delete | Sampling points (config/access.py:18) | farm/resources/water_point.py, farm/forms/water_point.py, farm/models/water_point.py |
-| Production > Team (`/production/team/...`) | the HR pages of chapter 1 for the people placed in a production department: Team list, organisation chart, Today, schedule (with Crew), leave, attendance, overview | as in chapter 1, plus All production (Employees) and Crew (Shift schedule) | hr/urls.py:11, 36-37; config/navigation.py:162-175 |
+| Production > Team (`/production/team/...`) | the HR pages of chapter 1 for the people placed in a production department: Team list, organisation chart, Today, schedule (with Crew), leave, attendance, overview | as in chapter 1, plus All production (Employees) and Crew (Shift schedule) | hr/urls.py:11, 36-37; config/navigation.py:165-178 |
 | Admin (`/admin/farm/...`) | read-only lists; Restore for sites, departments, systems, units, points and equipment | staff | farm/admin.py:9; core/admin.py:26-72 |
 
 There is no export. A unit's water page, chart and drawer are chapter 9's; its stock is chapter 7's.
@@ -24,19 +24,19 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
 
 ### Sites
 - Name, code and lokalitetsnummer (5 digits) are each unique among live sites. The organisation number is 9 digits,
-  typed with or without spaces (farm/models/site.py:154-209; farm/forms/site.py:28-37).
+  typed with or without spaces (farm/models/site.py:184-239; farm/forms/site.py:28-37).
 - **Coordinates** come in pairs, and a sea cage site needs them. Altitude is 0-5000 m: it sets the air pressure the
-  oxygen saturation is computed from (farm/models/site.py:16-23, 195-205); the form says a sea cage's missing coordinates on
-  each field first (farm/forms/site.py:95-106). Walked: the sea site refused without
+  oxygen saturation is computed from (farm/models/site.py:17-24, 225-235); the form says a sea cage's missing coordinates on
+  each field first (farm/forms/site.py:96-107). Walked: the sea site refused without
   coordinates, then made with them.
 - **Every site has a time zone.** A new site gets the company's, and the database refuses an empty one
-  (farm/models/site.py:118-120, 206). The form offers six zones (farm/models/site.py:67-74), and the company's zone must
+  (farm/models/site.py:126-128, 236). The form offers six zones (farm/models/site.py:68-75), and the company's zone must
   be one of them: system check farm.E001 refuses to start the server otherwise (farm/checks.py:8-27), so the form's
-  "the company's when it is not among them" (farm/forms/site.py:87-90) is never reached.
+  "the company's when it is not among them" (farm/forms/site.py:88-91) is never reached.
 - **The site's clock is every unit's clock.** A unit reads the day and time of its department's site
-  (`zone_of`, farm/models/site.py:216-220; farm/stock/dates.py:20-41). A figure over sites on different clocks counts
+  (`zone_of`, farm/models/site.py:246-250; farm/stock/dates.py:20-41). A figure over sites on different clocks counts
   each site on its own day (farm/clocks.py:1-57). Walked: the Sites list says each site's "Created" day on its own clock.
-- **Delete** (farm/models/site.py:138-147; the plan core/softdelete.py:167-219 follows the links):
+- **Delete** (farm/models/site.py:168-177; the plan core/softdelete.py:196-248 follows the links):
   - a site whose units have stock records is refused (set it to Closed instead); a Closed site takes no fish (2-G11,
     fixed): no stocking and no fish from another site; its units are left out of the stocking lists and buttons
     (`takes_fish_now`, `takes_fish`, farm/models/stock.py) and of a planned transport's destinations
@@ -50,7 +50,7 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
     booked.", experiments/services.py `closed_site_refusal`). The first day it is closed is kept
     ("Closed from" on the site form, `Site.closed_on`, on its clock: open on the days before, so a site closed on the
     afternoon of a day fish came in is closed from the next day; left empty, today; none for a site Closed before farm
-    0061: closed on every day) and an arrival is judged on the site's
+    0062_site_closed_on: closed on every day) and an arrival is judged on the site's
     status on its own day (`Site.is_closed_on`): fish stocked three days before the close are still taken, today's
     are refused. The write path locks the units' production departments and sites after the units
     (`_places_locked`, FOR NO KEY UPDATE), so a close waits for an arrival being recorded (`ClosedSiteRaceTests`, two
@@ -64,7 +64,7 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
     rules go with it, and office departments on it lose their site (SET_NULL, hr/models/office_department.py:28).
   Walked: Test Site North with its three units is not deleted, and the confirmation says why.
 - **Contacts** are a row list with at most one primary contact. Contact e-mail and phone are private in the log
-  (farm/resources/site.py:11-31).
+  (farm/resources/site.py:11-40).
 
 ### Production departments
 - Code is unique among live departments; the name is unique per site. A live department is on a site (a database
@@ -170,7 +170,7 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
 - **Crew:** under one's own week, the name, shift code and times of the colleagues in one's own production department,
   nothing more (hr/read.py:313-370; hr/resources/roster.py:71-81; config/access.py:103-106). Walked.
 - **Team overview** is shown under Production > Team only to someone who leads production people, and refused at its
-  address to anyone else (hr/scope.py:274-279; config/navigation.py:169; core/middleware.py:38-52). Walked.
+  address to anyone else (hr/scope.py:274-279; config/navigation.py:172; core/middleware.py:237-251). Walked.
 
 ## 2.3 Numbers worked out by hand (walked)
 
@@ -198,7 +198,7 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
   100.5, which is refused: "The outlets of TT-01 would take 100.50 % of its outflow: at most 100." In Turkish:
   "TT-01 çıkışları, çıkış akımının 100,50 % kadarını alırdı: en çok 100."
 - **Two sites on two clocks:** at 16:00 UTC Oslo reads 17:00 on 18.11 and Tokyo 01:00 on 19.11. North (created at 09:5x
-  UTC) is "Created 18.11.2026", and Sea (created at 16:00 UTC) is "Created 19.11.2026" (farm/resources/site.py:65-66).
+  UTC) is "Created 18.11.2026", and Sea (created at 16:00 UTC) is "Created 19.11.2026" (farm/resources/site.py:74-75).
 - **Versions:** TD-01 was created at 1, went inactive at 2, was deleted at 3 and restored at 4.
 
 ## 2.4 What it logs
@@ -225,8 +225,8 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
 ## 2.5 Both looks, three languages, empty states
 
 - **New look:** every list of this chapter draws its rows from its tab's `list_rows` (sites as cards):
-  farm/resources/site.py:43, production_department.py:49, system.py:78, tank.py:96, water_point.py:135. The site
-  form's row lists draw as panels (farm/resources/site.py:33-36). Walked: the Sites cards; the units list in both looks
+  farm/resources/site.py:52, production_department.py:49, system.py:78, tank.py:96, water_point.py:135. The site
+  form's row lists draw as panels (farm/resources/site.py:42-45). Walked: the Sites cards; the units list in both looks
   (the same four codes, and TT-01's volume, water volume and max biomass as the list writes them: 18.85, 15.08, 754).
 - **Languages:**
   - the units' page in en, nb and tr in both looks (the menu's Equipment, Sampling points, Production departments);
@@ -234,7 +234,7 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
   - the outlet refusal in English and Turkish.
 - **Empty states:**
   - sites: "Add the first site; production departments, systems and tanks are set up under a site."
-    (farm/resources/site.py:40);
+    (farm/resources/site.py:49);
   - production departments: "Production departments organise a site, e.g. a hatchery hall or a grow-out unit."
     (farm/resources/production_department.py:40).
 
@@ -249,14 +249,14 @@ test_tanks.py, test_water_points.py, test_clocks.py, test_setup_lists_next.py, t
 | # | Severity | Gap | Where |
 |---|---|---|---|
 | 2-G1 | low (FIXED with this chapter) | **Two sampling-point refusals printed their numbers unlocalised** (`format(x.normalize(), 'f')`): "100.5" in Norwegian and Turkish where the list writes "100,50", and the unit's depth unlocalised ("1.5"). Now written with `floatformat(-2)`, as the list's share notice does. This is the same class as 1-G3. Red first: CI run 47381380668 (ref `ci/behaviour-ch02-03-red`, head 09ec83bc: the story without the fix) failed at the share's English sentence ("100.5" against "100.50"); the old code printed 100.5 in every language. The Turkish and Norwegian assertions came after the fix and were not seen red; the depth sentence went with the same fix, its red not shown on its own. | farm/models/water_point.py:320-328 |
-| 2-G2 | low (for a Tromsø go-live: Europe/Oslo is offered) | **Six time zones only** (UTC, Oslo, Istanbul, London, New York, Tokyo), for the sites and for the company itself: the server does not start with another company zone (farm.E001), and the model's choices refuse another site zone. A farm elsewhere cannot be set up, though the tests run sites on ten zones. | farm/models/site.py:67-74, 120; farm/checks.py:8-27 |
-| 2-G3 | low | **The Site table has columns no page writes or shows**: `is_active` beside `status`, `water_capacity_m3`, `max_biomass_kg`, `established_date`, `facilities`, `settings`, `metadata`, `notes`. Two flags can disagree (the source's fault, removed elsewhere). | farm/models/site.py:93, 122-136 |
+| 2-G2 | low (for a Tromsø go-live: Europe/Oslo is offered) | **Six time zones only** (UTC, Oslo, Istanbul, London, New York, Tokyo), for the sites and for the company itself: the server does not start with another company zone (farm.E001), and the model's choices refuse another site zone. A farm elsewhere cannot be set up, though the tests run sites on ten zones. | farm/models/site.py:68-75, 128; farm/checks.py:8-27 |
+| 2-G3 | low | **The Site table has columns no page writes or shows**: `is_active` beside `status`, `water_capacity_m3`, `max_biomass_kg`, `established_date`, `facilities`, `settings`, `metadata`, `notes`. Two flags can disagree (the source's fault, removed elsewhere). | farm/models/site.py:101, 130-144 |
 | 2-G4 | low | **A system's total volume and max biomass are typed, not summed from its units**, and nothing compares them. | farm/models/system.py:86-93 |
 | 2-G5 | low | **Sampling points' flows and shares are design values**: there are no measured flows and no outlet→inlet links (the mass balance is not built). | farm/models/water_point.py:10-13 |
 | 2-G6 | medium | **Departments: Edit opens the production departments' Manager field.** The guard lets in Everyone or Departments: Edit (the office departments' right). A person whose role holds Production departments: Edit and Departments: Edit can therefore make themselves manager of a production department and reach its people; with HR's rights besides (Shift schedule, Attendance, Leave requests: Edit) also their plans, attendance and leave types, sick leave included. This is the same gap as 1-G11 and belongs on the owner's list beside it. Not fixed here. | farm/forms/production_department.py:43-47 |
 | 2-G7 | low | **Other unlocalised numbers of the same class (`format(x.normalize(), 'f')`)** in core/already.py:140-142 (the "already recorded" page's values), farm/resources/feed.py:13 and sensors/forms.py:156. They belong to chapters 4, 8 and 9: to be checked there, not widened here. | core/already.py:140-142; farm/resources/feed.py:13; sensors/forms.py:156 |
 | 2-G8 | **medium** (FIXED on main by core-fixes-1) | **A unit's water origin changes with no activity-log row.** The unit form has `water_origin`, but the unit's logged fields (`LOGGED_FIELDS`) leave it out, and an update whose two snapshots are equal writes no row: the version moves, the log says nothing. Yet the origin decides how NH3 and CO2 are worked out and closes an alarm of its own. Fixed by rule: the unit's logged fields are read from its form (farm/resources/tank.py `logged_fields`), and every tab crud writes is held by the guard core/tests_logged_fields.py (each column a form saves, changed alone, must change the log; and each column a row list's form saves, its row's log line), which found three more of the class, now logged: a document's file replaced by one of the same name (red in CI run 47515600847), an experiment team member's days, a channel calibration's note and a sensitivity test's other substance (review 1 of core-fixes-1, M2). Red first: CI run 47513753328 (ref `ci/core-fixes-1-red`, head 603fc550): no entry for the origin's change; the guard named it. HR's service-written tabs log from their services' own lists, outside the guard. | farm/forms/tank.py:89-90; farm/resources/tank.py:14-18, 46-50; core/audit.py:350-355; farm/models/tank.py:363-367 |
-| 2-G9 | **medium** (FIXED on main by core-fixes-1) | **A system whose units hold fish can be deleted.** Its delete asks only for a withdrawal; its units are detached (SET_NULL), so the units' own blocker (fish) is never asked. The units leave the loop, the loop's middle point and probe bindings go out of sight (a unit without its own sample read its water from them), and restoring the system does not put the units back in it: each is re-entered. Fixed: the delete is refused while a unit in it, or in a loop nested in it, holds fish (System.delete_blockers, en/nb/tr), and the restore of a delete puts back the units it took out (core.models.DetachedLink, `AuditedModel.relinked_on_restore`), saying in the reader's language what it leaves as it is (a unit deleted, moved or refused since); a restore that would put back a unit the person may not see (a sealed experiment's) is refused to them unnamed and keeps the link (review 1 of core-fixes-1, M1). Red first: CI run 47513753328 (ref `ci/core-fixes-1-red`, head 603fc550). Still open (review 1, L3, L4): a unit put into another loop and taken out again after the delete is put back by the restore; a unit edited into the loop while the loop is being deleted is not locked out. | farm/models/system.py:216-224; farm/models/tank.py:353-355; core/softdelete.py:167-196 |
+| 2-G9 | **medium** (FIXED on main by core-fixes-1) | **A system whose units hold fish can be deleted.** Its delete asks only for a withdrawal; its units are detached (SET_NULL), so the units' own blocker (fish) is never asked. The units leave the loop, the loop's middle point and probe bindings go out of sight (a unit without its own sample read its water from them), and restoring the system does not put the units back in it: each is re-entered. Fixed: the delete is refused while a unit in it, or in a loop nested in it, holds fish (System.delete_blockers, en/nb/tr), and the restore of a delete puts back the units it took out (core.models.DetachedLink, `AuditedModel.relinked_on_restore`), saying in the reader's language what it leaves as it is (a unit deleted, moved or refused since); a restore that would put back a unit the person may not see (a sealed experiment's) is refused to them unnamed and keeps the link (review 1 of core-fixes-1, M1). Red first: CI run 47513753328 (ref `ci/core-fixes-1-red`, head 603fc550). Still open (review 1, L3, L4): a unit put into another loop and taken out again after the delete is put back by the restore; a unit edited into the loop while the loop is being deleted is not locked out. | farm/models/system.py:216-224; farm/models/tank.py:353-355; core/softdelete.py:196-225 |
 | 2-G10 | **medium for sea sites**, low for a land-based go-live | **A cage's volume is a full cylinder (or box) down to the net depth**: a net with a cone at the bottom holds less (a 50 m cage, 15 m wall and 5 m cone: about 32 725 m³ against 39 270 stored, +20 %), so its density reads low and its max biomass high. Already an open owner question in the repo. Not fixed here. | farm/models/tank.py:247-257; farm/forms/tank.py:44; docs/aquaculture-platform-bugs.md:250-251; README.md:300-301 |
-| 2-G11 | low-medium (FIXED on main by core-fixes-1) | **A Closed site still takes fish.** Site and system statuses are labels (lists, badges, overview counts); stocking asks only the unit's status and that the site is not deleted. The site delete refusal itself says "set its status to Closed instead". A closed locality stocked by mistake is recorded on it. Fixed: `TAKES_FISH` and `takes_fish` leave out a unit on a Closed site, so do a planned transport's destinations, and the stock write path refuses any line that brings fish into one from anywhere but its own site, with the reason in en/nb/tr; no experiment's tank or loop on it is booked or offered (the places and a replacement). Its own fish may still be moved and graded between its units, leave, die or be harvested (the coordinator's call on review 1 of core-fixes-1, L5). Red first: CI run 47513753328 (ref `ci/core-fixes-1-red`, head 603fc550). Review 1's L5, closed on wip/core-fixes-3 (red in run 47685328132): an arrival is judged on the site's status on its own day (`Site.closed_on`, `is_closed_on`); the write path locks the arriving units' departments and sites after the units, so a close waits for it; a void of a removal on a Closed site is taken by decision (the fish never left). Only the latest close is kept: a site opened again takes back-dated arrivals of an earlier closed spell. REVIEW-2 of core-fixes-3 (H2-11, red in `ci/core-fixes-3-red-r2-h211`): one rule, every reader asks `is_closed_on` for the day in question (`takes_fish_now` replaces `TAKES_FISH`); a site closed from a later day takes fish and bookings until then. | farm/models/stock.py:154-162; farm/models/site.py:145 |
-| 2-G12 | low-medium | **A site's time zone can be changed at any time, with records in place**: day-dated records (feedings, stock operations) keep their day, while moments (a water sample's time) are read on the new clock, so a sample and a feeding of one day can fall on two. What it does to the probe-day closings is not tested. The change is logged. Owner decision: lock the zone once a site has records, or warn. Not fixed here. | farm/models/site.py:120; farm/models/feeding.py:63; farm/models/stock.py:281; farm/forms/water.py:306 |
+| 2-G11 | low-medium (FIXED on main by core-fixes-1) | **A Closed site still takes fish.** Site and system statuses are labels (lists, badges, overview counts); stocking asks only the unit's status and that the site is not deleted. The site delete refusal itself says "set its status to Closed instead". A closed locality stocked by mistake is recorded on it. Fixed: `TAKES_FISH` and `takes_fish` leave out a unit on a Closed site, so do a planned transport's destinations, and the stock write path refuses any line that brings fish into one from anywhere but its own site, with the reason in en/nb/tr; no experiment's tank or loop on it is booked or offered (the places and a replacement). Its own fish may still be moved and graded between its units, leave, die or be harvested (the coordinator's call on review 1 of core-fixes-1, L5). Red first: CI run 47513753328 (ref `ci/core-fixes-1-red`, head 603fc550). Review 1's L5, closed on wip/core-fixes-3 (red in run 47685328132): an arrival is judged on the site's status on its own day (`Site.closed_on`, `is_closed_on`); the write path locks the arriving units' departments and sites after the units, so a close waits for it; a void of a removal on a Closed site is taken by decision (the fish never left). Only the latest close is kept: a site opened again takes back-dated arrivals of an earlier closed spell. REVIEW-2 of core-fixes-3 (H2-11, red in `ci/core-fixes-3-red-r2-h211`): one rule, every reader asks `is_closed_on` for the day in question (`takes_fish_now` replaces `TAKES_FISH`); a site closed from a later day takes fish and bookings until then. | farm/models/stock.py:153-161; farm/models/site.py:175 |
+| 2-G12 | low-medium | **A site's time zone can be changed at any time, with records in place**: day-dated records (feedings, stock operations) keep their day, while moments (a water sample's time) are read on the new clock, so a sample and a feeding of one day can fall on two. What it does to the probe-day closings is not tested. The change is logged. Owner decision: lock the zone once a site has records, or warn. Not fixed here. | farm/models/site.py:128; farm/models/feeding.py:63; farm/models/stock.py:335; farm/forms/water.py:306 |

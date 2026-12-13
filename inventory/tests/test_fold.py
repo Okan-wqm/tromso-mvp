@@ -204,7 +204,7 @@ class FoldTests(SimpleTestCase):
 
 class OldLedgerTests(SimpleTestCase):
     """The release never rewrites history (the coordinator's call on REVIEW-3 of core-fixes-3): rows written before
-    inventory 0003, placed by its `order_existing`, and feeding recorded before it (no time: before its day's counts),
+    inventory 0003, placed by 0004's `order_existing`, and feeding recorded before it (no time: before its day's counts),
     fold exactly as main read them (`legacy`): on random ledgers, every bucket's balance on every day, every count's
     variance, the feeding drawn and left uncovered, the first shortfall."""
 
@@ -213,7 +213,7 @@ class OldLedgerTests(SimpleTestCase):
         from datetime import datetime, timedelta
         from importlib import import_module
         from zoneinfo import ZoneInfo
-        placing = import_module('inventory.migrations.0003_operation_place').order_existing
+        placing = import_module('inventory.migrations.0004_place_existing').order_existing
         zone, rng = ZoneInfo('Europe/Oslo'), random.Random(20261211)
         places = {'WH': Place('WH', 'S1', 'WH-1'), 'SILO': Place('SILO', 'S1', 'SI-1'), 'FAR': Place('FAR', 'S2', 'FA-1')}
         lots = {'A': Lot('A', 'A-1', nov(28)), 'B': Lot('B', 'B-1', nov(25))}
@@ -267,7 +267,7 @@ class OldLedgerTests(SimpleTestCase):
 
 
 class OldLedgerTwoZonesTests(SimpleTestCase):
-    """R4-L1 of REVIEW-4: a farm of two zones. inventory 0003 stamps every old row of a day on one clock, the company's,
+    """R4-L1 of REVIEW-4: a farm of two zones. inventory 0004 stamps every old row of a day on one clock, the company's,
     so a transfer between the two sites stays before its destination's count, in main's order (it stamped each row on
     its own zone's midnight: FAR's count of the day fell before a transfer in, 430 for 50)."""
 
@@ -275,7 +275,7 @@ class OldLedgerTwoZonesTests(SimpleTestCase):
         from datetime import datetime
         from importlib import import_module
         from zoneinfo import ZoneInfo
-        placing = import_module('inventory.migrations.0003_operation_place').order_existing
+        placing = import_module('inventory.migrations.0004_place_existing').order_existing
         utc, oslo = ZoneInfo('UTC'), ZoneInfo('Europe/Oslo')
         places = {'WH': Place('WH', 'S1', 'WH-1'), 'FAR': Place('FAR', 'S2', 'FA-1')}
         lots = {'C': Lot('C', 'C-1', None)}

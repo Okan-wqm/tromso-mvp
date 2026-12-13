@@ -3420,7 +3420,7 @@ found the true 950 read +50, and the afternoon's 50 kg stayed in the book):
   entered again is previewed at its own place, its order of entry and the moment it was recorded included: entered
   again in its place, an operation keeps the replaced one's recording moment (`placed_by`), which orders a feeding
   and a count of one minute (R4-H1, REVIEW-4: a new one moved a feeding of the count's minute to its other side).
-- the release never rewrites history (the coordinator's call on REVIEW-3): inventory 0003 places every existing
+- the release never rewrites history (the coordinator's call on REVIEW-3): inventory 0004 places every existing
   operation so the fold reads the ledger exactly as main did (`order_existing`: on its day, the moves, then the
   counts, each in the order typed, a second apart from the start of the day on the company's clock, every site's rows
   in one order, the first a second after it, the order of entry the same; its time not given; marked `legacy` once
@@ -9505,7 +9505,7 @@ reads migration files that name `django.utils.timezone.now` as a value, under th
 ### The behaviour catalogue and the end-to-end story
 
 `docs/behaviour/NN-<chapter>.md` is the behaviour catalogue (owner, 27.11.2026), one file per chapter in the farm's own
-order (0 sign-in and members, 1 the company, roles and people, 2 sites and units, ... 12 reports and the rest): every
+order (0 sign-in and members, 1 the company, roles and people, 2 sites and units, ... 11 the harvest, 12a the reports; 12b tasks, messages and knowledge and 12c experiments to come): every
 page and action, every rule and computed number, who may do it, what it logs, both looks and the three languages, each
 claim with the file and line it was read from, and a GAPS list with a severity per gap. Its executable half is the story
 (`core/tests_e2e_story.py`): one farm's life walked through the real pages (the test client's real POSTs; at least one form a
@@ -9520,11 +9520,14 @@ that walks `through(NN)` (chapters 0 and 1: `core/tests_e2e_ch00_01.py`; chapter
 chapters 4 and 5: `StoreStory` in `farm/tests/story_ch04_05.py`, on FarmStory, walked by `farm/tests/test_e2e_ch04_05.py`;
 chapters 6 to 8: `FeedingStory` in `farm/tests/story_ch06_08.py`, on StoreStory, walked by
 `farm/tests/test_e2e_ch06_08.py`; chapters 9 and 10: `WaterHealthStory` in `farm/tests/story_ch09_10.py`, on
-FeedingStory, walked by `farm/tests/test_e2e_ch09_10.py`; each with both looks and three languages). Every save of
+FeedingStory, walked by `farm/tests/test_e2e_ch09_10.py`; chapters 11 and 12a: `HarvestReportStory` in
+`farm/tests/story_ch11_12.py`, on WaterHealthStory, walked by `farm/tests/test_e2e_ch11_12.py`; each with both looks and three languages). Every save of
 the story is asserted by `_saved` (core/tests_e2e_story.py): its redirect, never one to the sign-in page (a session
-that ended loses what was sent: 7-G9); the one redirect it does not check is the sign-in's own, which checks instead
-that the browser is signed in. A gap a chapter walks as it is today (the store's same-day count, 5-G3) says
-so beside its assertion, so the fix turns it red first.
+that ended loses what was sent: 7-G9); or, for a post followed to its page (in every chapter: such as a new member, a
+restore, the store's entries, a report's filing, a refusal), by the message it shows and the record it left. The one
+redirect not checked so is the sign-in's own, which checks instead that the browser is signed in. A gap a chapter walks
+as it is today (the store's same-day count, 5-G3; the harvest inside a withdrawal, 11-G4) says so beside its assertion,
+so the fix turns it red first.
 
 ## CI and dependency updates
 

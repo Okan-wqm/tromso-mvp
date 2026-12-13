@@ -4,6 +4,7 @@ the store's one write path. The taking's operation is an issue for the treatment
 treatment and is written before the log entry; it is refused for a voided treatment, one whose medicine was not from
 the store, another medicine's lot, a day outside the course or not come yet, an expired lot and a shortfall. The reason
 "treatment" belongs to takings: a plain issue never gives it. The store check names what got past the write path."""
+import uuid
 from decimal import Decimal
 from unittest import mock
 
@@ -175,6 +176,34 @@ class TakeDialogTests(DrawFixtures):
         self.assertTrue(response['Location'].startswith(reverse('inventory:take', args=[recorded.pk])),
                         response['Location'])
 
+    def test_one_rule_decides_who_is_sent_on_to_take_from_the_store(self):
+        # SPEC 8.1: Take from the store needs Storage: Create and Treatments: Read (a taking names its treatment). One
+        # rule (inventory.services.may_take; the farm's pages ask it through the store hook) decides the dialog, where a
+        # store treatment's save goes on to and the Treatments list's action: someone who records treatments and stock
+        # but may not read treatments is sent back, never on to a dialog that refuses them.
+        from farm.health import store
+        from farm.tests.test_health import treatment_data
+        writer = get_user_model().objects.create_user('writer', password='x')
+        writer.groups.add(role('Records only', 'add_treatment', 'view_tank', 'view_medicine', 'add_inventoryoperation',
+                               'view_inventoryoperation', 'view_storagelocation'))
+        self.client.force_login(writer)
+        back = reverse('inventory:storage')
+        data = treatment_data([self.t1], method='bath', medicine=str(self.medicine.pk), reason='bacterial',
+                              start_date=self.day(1).isoformat(), end_date=self.day(1).isoformat(),
+                              medicine_source='store')
+        response = self.client.post(f"{reverse('farm:treatment_record')}?next={back}", data)
+        recorded = Treatment.objects.latest('created_at')
+        self.assertEqual(recorded.medicine_source, 'store')
+        self.assertEqual((response.status_code, response['Location']), (302, back))
+        self.assertEqual(self.client.get(reverse('inventory:take', args=[recorded.pk]), headers=MODAL).status_code, 403)
+        # with no store registered there is nothing to take from: nobody is offered it, nor sent on to it
+        self.client.force_login(self.user)
+        with mock.patch.object(store, '_provider', store.NoStore()):
+            rows = self.client.get(reverse('farm:treatments')).context['rows']
+            self.assertEqual({row['take_url'] for row in rows}, {''})
+            response = self.client.post(f"{reverse('farm:treatment_record')}?next={back}", data)
+            self.assertEqual((response.status_code, response['Location']), (302, back))
+
 
 class StoreCheckTests(DrawFixtures):
     def test_the_store_check_names_a_taking_written_behind_the_write_path(self):
@@ -224,6 +253,65 @@ class EnterAgainTests(DrawFixtures):
         taking = self.take()
         services.void(self.user, taking, 'Wrong quantity')
         return taking
+
+    def again_url(self, operation):
+        """The Enter again of `operation` in Movements (voided shown), as the person signed in reads it."""
+        rows = self.client.get(reverse('inventory:storage'), {'tab': 'movements', 'voided': '1'}).context['operations']
+        [row] = [row for row in rows if not row.get('anonymous') and row['operation'].pk == operation.pk]
+        return row['again_url']
+
+    def post_take(self, url, form, **fields):
+        """Take from the store at `url` sent with what its dialog `form` was filled in with, and `fields`."""
+        data = {'token': str(uuid.uuid4()), 'source': form.initial['source'], 'date': form.initial['date'].isoformat(),
+                'quantity': str(form.initial['quantity']), 'at': '', 'side': '',
+                'replaces': str(form.initial['replaces']), **fields}
+        return self.client.post(url, data, headers=MODAL)
+
+    def test_a_voided_taking_is_entered_again_from_movements_in_take_from_the_store(self):
+        # M2 end to end: Movements offers Enter again on a voided taking in Take from the store, for its treatment, with
+        # its lot in its location, its day and quantity filled in; it is entered again once and then offered no more
+        taking = self.voided_taking()
+        again = self.again_url(taking)
+        self.assertTrue(again.startswith(reverse('inventory:take', args=[self.treatment.pk]) + '?'), again)
+        dialog = self.client.get(again, headers=MODAL)
+        form = dialog.context['form']
+        self.assertEqual((form.initial['replaces'], form.initial['date'], form.initial['quantity'],
+                          form.initial['source']),
+                         (taking.pk, taking.date, D('0.4'), f'{self.cabinet.pk}:{self.medicine_lot().pk}'))
+        self.assertContains(dialog, 'Entered again in place of the voided issue of')
+        sent = self.post_take(again, form, quantity='0.5')
+        self.assertEqual(sent.status_code, 204, sent.content.decode()[:2000])
+        entered = InventoryOperation.objects.get(replaces=taking)
+        self.assertEqual((entered.draw.treatment, entered.date), (self.treatment, taking.date))
+        self.assertEqual(self.held(), D('2.0'))
+        self.assertEqual(self.again_url(taking), '')
+        refused = self.post_take(again, form)
+        self.assertEqual(refused.status_code, 422)
+        self.assertIn('It was already entered again.', refused.context['form'].non_field_errors())
+        self.assertStoreAddsUp()
+
+    def test_a_taking_whose_treatment_was_voided_is_entered_again_for_the_one_recorded_in_its_place(self):
+        # SPEC 4.4: a wrong unit: void the taking, void the treatment, record it again, then Enter again on the taking;
+        # until the new course is recorded there is nothing to enter it again for
+        taking = self.voided_taking()
+        going_on(health_services.void_treatment, self.boss, self.treatment, 'Wrong unit')
+        self.assertEqual(self.again_url(taking), '')
+        in_its_place = self.course()
+        again = self.again_url(taking)
+        self.assertTrue(again.startswith(reverse('inventory:take', args=[in_its_place.pk]) + '?'), again)
+        form = self.client.get(again, headers=MODAL).context['form']
+        sent = self.post_take(again, form)
+        self.assertEqual(sent.status_code, 204, sent.content.decode()[:2000])
+        self.assertEqual(InventoryOperation.objects.get(replaces=taking).draw.treatment, in_its_place)
+
+    def test_a_taking_is_entered_again_only_for_a_course_that_covers_its_day(self):
+        # SPEC 3: the one recorded in its place is a live treatment of the same medicine whose course covers its day
+        taking = self.voided_taking()                                       # on day 2
+        later = self.course(first=1, last=0)
+        said = ('A taking for a treatment is entered again as a taking for the same treatment, or for the one recorded '
+                'in its place.')
+        self.assertEqual(self.refused(self.take, treatment=later, day=self.day(1), replaces=taking),
+                         {'replaces': [said]})
 
     def test_a_taking_is_entered_again_as_a_taking_of_its_treatment_or_the_one_recorded_in_its_place(self):
         again = self.take(quantity=D('0.5'), replaces=self.voided_taking())

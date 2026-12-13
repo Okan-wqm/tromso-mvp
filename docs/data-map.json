@@ -6971,6 +6971,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_e2e_story.py",
+        "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_access.py",
@@ -26268,8 +26269,10 @@
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_shared_unit.py",
+        "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_draws.py",
         "reports/tests/test_lice.py",
+        "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_review.py",
         "experiments/tests/world.py",
@@ -33101,7 +33104,9 @@
         "inventory/tests/test_migration_medicine_items.py",
         "inventory/tests/test_migration_treatment_draws.py",
         "inventory/tests/test_pages.py",
-        "inventory/tests/test_services.py"
+        "inventory/tests/test_services.py",
+        "experiments/tests/test_confidential.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -33815,6 +33820,7 @@
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
+        "experiments/tests/test_confidential.py",
         "experiments/tests/world.py"
       ]
     },
@@ -34391,7 +34397,8 @@
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_pages.py",
-        "inventory/tests/test_services.py"
+        "inventory/tests/test_services.py",
+        "experiments/tests/test_confidential.py"
       ]
     },
     {

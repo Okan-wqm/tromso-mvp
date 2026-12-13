@@ -43,7 +43,7 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 - [ ] `sh scripts/check-roles.sh`: "every role holds".
 - [ ] The records add up on this release, after any data was brought in: `dc exec jobs python manage.py check_stock`
       and `dc exec jobs python manage.py check_inventory` ("The store adds up."). The release never rewrites history:
-      every store operation written before it is read exactly as before (inventory 0003 places them in main's order:
+      every store operation written before it is read exactly as before (inventory 0004 places them in main's order:
       a day's moves, then its counts, in the order typed; their feeding before their counts), so `check_inventory`'s
       comparison of the old and the new reading (rows placed on the other side of a count, balances, variances,
       feeding beyond the book) lists nothing for them; anything it lists is a fault to report, not a correction to

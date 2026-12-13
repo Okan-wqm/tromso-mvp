@@ -3249,7 +3249,7 @@ found the true 950 read +50, and the afternoon's 50 kg stayed in the book):
   entered again is previewed at its own place, its order of entry and the moment it was recorded included: entered
   again in its place, an operation keeps the replaced one's recording moment (`placed_by`), which orders a feeding
   and a count of one minute (R4-H1, REVIEW-4: a new one moved a feeding of the count's minute to its other side).
-- the release never rewrites history (the coordinator's call on REVIEW-3): inventory 0003 places every existing
+- the release never rewrites history (the coordinator's call on REVIEW-3): inventory 0004 places every existing
   operation so the fold reads the ledger exactly as main did (`order_existing`: on its day, the moves, then the
   counts, each in the order typed, a second apart from the start of the day on the company's clock, every site's rows
   in one order, the first a second after it, the order of entry the same; its time not given; marked `legacy` once

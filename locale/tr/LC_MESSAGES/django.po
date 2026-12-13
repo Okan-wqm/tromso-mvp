@@ -22332,9 +22332,6 @@ msgstr "kontrol edilemedi"
 msgid "counted %(quantity)s"
 msgstr "sayılan %(quantity)s"
 
-msgid "counted, the number not shown"
-msgstr "sayıldı, sayı gösterilmiyor"
-
 msgid "critical above"
 msgstr "kritik üst"
 

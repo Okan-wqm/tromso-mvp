@@ -22266,9 +22266,6 @@ msgstr "kunne ikke kontrolleres"
 msgid "counted %(quantity)s"
 msgstr "telt %(quantity)s"
 
-msgid "counted, the number not shown"
-msgstr "regnet med, antallet vises ikke"
-
 msgid "critical above"
 msgstr "kritisk over"
 

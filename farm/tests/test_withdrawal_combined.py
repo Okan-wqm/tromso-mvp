@@ -358,7 +358,8 @@ class ChainSentenceTests(CombinedTestCase):
         self.chain()
         seen = withdrawal.check.assess('harvest', self.t3, self.today, self.c).fingerprint
         stock_services.record_harvest(self.user, unit=self.t3, batch=self.c, day=self.today, count=100,
-                                      measured_weight_kg=Decimal('13'), facility=self.facility, handling_ack=seen)
+                                      measured_weight_kg=Decimal('13'), facility=self.facility, handling_ack=seen,
+                                      purpose='destruction')                 # not for food (11-G4)
         row = HandlingAcknowledgement.objects.get(operation__kind='harvest', batch=self.c)
         self.assertIn(f'These fish shared T-03 with {self.b.code}, which waits with {self.a.code} (treated in T-01).',
                       row.withdrawal_reason)
@@ -414,7 +415,8 @@ class ListingTests(CombinedTestCase):
         self.going_on(self.transfer, self.b, self.t1, [(self.t3, 500)], days_ago=2)
         seen = withdrawal.check.assess('harvest', self.t3, self.today, self.b).fingerprint
         stock_services.record_harvest(self.user, unit=self.t3, batch=self.b, day=self.today, count=100,
-                                      measured_weight_kg=Decimal('13'), facility=self.facility, handling_ack=seen)
+                                      measured_weight_kg=Decimal('13'), facility=self.facility, handling_ack=seen,
+                                      purpose='destruction')                 # not for food (11-G4)
         out = io.StringIO()
         call_command('check_withdrawal', '--listing', stdout=out)
         lines = out.getvalue().splitlines()

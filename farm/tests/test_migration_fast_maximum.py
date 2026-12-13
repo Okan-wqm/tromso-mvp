@@ -56,8 +56,9 @@ class FastMaximumMigrationTests(TransactionTestCase):
                                           diameter=2, depth=1.5, max_density_kg_m3=60)
         batch = get('Batch').objects.create(code='B-2026-001', species=species, input_stage='fry',
                                             origin='own_hatchery', provenance='farmed', input_date=date(2026, 11, 1))
+        facility = get('SlaughterFacility').objects.create(name='Test Slaughter', approval_number='M123')
         plan = get('HandlingPlanItem').objects.create(kind='harvest', date=date(2026, 12, 20), unit=unit, batch=batch,
-                                                      planned_count=100)
+                                                      planned_count=100, facility=facility)
         self.assertNotIn('max_fasting_hours', self.columns('handling_rules'))
         self.assertTrue(self.versions(self.old, 'handling_rules', starting['harvest'].pk))     # kept already
         self.assertTrue(self.versions(self.old, 'handling_plan_items', plan.pk))

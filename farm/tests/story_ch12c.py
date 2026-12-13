@@ -137,10 +137,8 @@ class ExperimentsStory(TasksMessagesStory):
         # her pages in English; the Norwegian and Turkish pages are the looks test's. The choice is saved on her account.
         from core.models import Profile
         t.assertEqual(Profile.objects.get(user=lead).language, 'nb')
-        t.assertContains(lead_browser.get(units), '<html lang="nb"')
         t.assertEqual(lead_browser.post(reverse('core:set_language'), {'language': 'en', 'next': '/'}).status_code, 302)
         t.assertEqual(Profile.objects.get(user=lead).language, 'en')
-        t.assertContains(lead_browser.get(units), '<html lang="en"')
         # Three roles on the Roles page: a researcher (Read on every area, and Experiments: Create, Edit, Delete) for the
         # lead; a farm reader (Read on every area but Experiments, and Water chemistry: Create) for the reader, so the
         # outsider reaches every farm page the trial's tanks are on; a night watch (Read on every area, and Experiments:
@@ -152,6 +150,9 @@ class ExperimentsStory(TasksMessagesStory):
         role('Test night watch', *reads(), 'experiments.oversee_experiment')
         give(lead, 'Test researcher')
         give(reader, 'Test farm reader')
+        # Her pages are English now (the Users page kept the language her account holds).
+        t.assertEqual(Profile.objects.get(user=lead).language, 'en')
+        t.assertContains(lead_browser.get(units), '<html lang="en"')
         # The night watch is a new person (Users page, invited, her password set through the mail's link, signed in), with
         # chapter 7's operator role too (Production units and Feeding records: Create).
         _saved(t, admin.post(reverse('core:user_create'), user_data(

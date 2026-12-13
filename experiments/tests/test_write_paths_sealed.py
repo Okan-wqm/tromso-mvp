@@ -28,6 +28,7 @@ from farm.feeding import services as feeding_services
 from farm.health import services as health_services
 from farm.models import FeedingRecord, HandlingPlanItem, HandlingRule, LiceCount, StockMovement, Treatment
 from farm.stock import read as stock_read, services as stock_services
+from farm.stock.dates import local_today
 from farm.tests.test_stock import make_unit
 from farm.tests.helpers import stock_fish
 
@@ -135,8 +136,10 @@ class PastCellWritesTests(PastCellWorld):
 
     def test_a_day_ahead_is_refused_as_in_the_future_never_as_a_booking(self):
         """A booking of the open tank from tomorrow: a feeding dated tomorrow is refused because the day is in the
-        future, as for any tank, never with the guard's sentence, which would tell the booking; its dialog the same."""
-        tomorrow = self.today + timedelta(days=1)
+        future, as for any tank, never with the guard's sentence, which would tell the booking; its dialog the same.
+        Tomorrow is the site's, read when the test runs: the class's data were made before it (the midnight check's
+        company leg put a midnight between them, and the class's "tomorrow" was today)."""
+        tomorrow = local_today(self.open_tank) + timedelta(days=1)
         ReplicateUnit.objects.create(replicate=self.replicates[1], unit=self.open_tank, from_on=tomorrow,
                                      until_on=tomorrow + timedelta(days=7))
         found = refused(self.writer, lambda: feeding_services.record_feeding(self.writer, unit=self.open_tank, day=tomorrow,
@@ -148,11 +151,13 @@ class PastCellWritesTests(PastCellWorld):
     def test_a_span_is_asked_up_to_today_so_a_booking_ahead_is_not_told(self):
         """A treatment from today over five days, on a unit booked to X from the day after tomorrow: the guard asks the
         days up to today, so the person is not refused for (and told of) a booking ahead. The seal hides the record
-        once it lies in the cell, as it hides every record over a cell's days."""
-        ahead = self.today + timedelta(days=2)
+        once it lies in the cell, as it hides every record over a cell's days. Today is the site's, read when the test
+        runs (the class's data were made before a midnight in the midnight check)."""
+        today = local_today(self.open_tank)
+        ahead = today + timedelta(days=2)
         ReplicateUnit.objects.create(replicate=self.replicates[1], unit=self.open_tank, from_on=ahead,
                                      until_on=ahead + timedelta(days=7))
-        span = (self.today, self.today + timedelta(days=5))
+        span = (today, today + timedelta(days=5))
         stock_services.refuse_withheld(self.writer, [self.open_tank], dated=(Treatment, span))       # not refused
         with sealing.as_viewer(self.writer):
             self.assertEqual(sealing.hidden_places(Treatment, [(self.open_tank.pk, span)]), {(self.open_tank.pk, span)})

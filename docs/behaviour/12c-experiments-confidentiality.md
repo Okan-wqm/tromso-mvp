@@ -126,7 +126,7 @@ Production workspace (config/navigation.py:135-139). Oversee is a column of the 
   core/sealing.py:276-293). The platform admin is never an overseer (experiments/sealing.py:108-123).
 - **An outsider** (anyone else): a sealed or private experiment does not exist: its pages answer 404, and its cells and
   every record on them dated inside them are absent from every page, list, count, choice and export
-  (README.md:4934-4945).
+  (README.md:4934-4940).
 
 ### The seal (core/sealing.py)
 - **A cell** is a tank or a system booked to a started sealed or private experiment for its days, on its site's clock (the
@@ -149,12 +149,12 @@ Production workspace (config/navigation.py:135-139). Oversee is a column of the 
   is worked out as the system and names a unit or batch the person may not see "a restricted unit" or "a restricted batch"
   (farm/health/withdrawal.py:1632-1666).
 - **The activity log** leaves out the rows about a record hidden from the person (decided at read time,
-  core/audit.py:62-131) and those stamped, when written, with a work hidden from them (core/audit.py:141-154, 157-).
+  core/audit.py:62-131) and those stamped, when written, with a work hidden from them (core/audit.py:141-154, 157-176).
 - **Sealing over past days**: starting a sealed experiment whose day 0 has passed, or sealing a started open one, makes the
   records of the days already passed the experiment's; only an Oversee holder does it (experiments/services.py:1049-1061).
 - **A share of the water or the systems never shows the fish**: such a tank is "In confidential work — fish data not shared",
-  no count, no stock or feeding dialog, and the stock and feeding services refuse its writes (farm/stock/read.py:743-776;
-  farm/stock/views.py:131-190; templates/farm/production_units.html:108; farm/stock/services.py:220-235).
+  no count, no stock or feeding dialog, and the stock and feeding services refuse its writes (farm/stock/read.py:743-778;
+  farm/stock/views.py:131-190; templates/farm/production_units.html:108; farm/stock/services.py:220-234).
 
 ### What an outsider sees on the pages that touch a sealed tank (walked unless said)
 
@@ -170,7 +170,7 @@ Production workspace (config/navigation.py:135-139). Oversee is a column of the 
 | Withdrawal (a unit's row, its drawer, the harvest dialog) | the same block and end for everyone, the tank named "a restricted unit", the course's medicine and days named (12c-G2) | farm/health/withdrawal.py:1570-1590, 1632-1666 |
 | Messages, the library | not sealed: a person's text may name the trial (12b-G4) | messaging/services.py:1-21 |
 | The experiment | 403 without Experiments: Read; 404 with it | experiments/resources.py:136-146 |
-| Regulatory reports (not walked) | every unit counted, by design; a unit or batch the reader may not see is "a restricted unit" | README.md:4966-4990 |
+| Regulatory reports (not walked) | every unit counted, by design; a unit or batch the reader may not see is "a restricted unit" | README.md:4978-4980 |
 
 ## 12c.3 What the story walks (ExperimentsStory.chapter_12c, numbers by hand)
 
@@ -219,9 +219,10 @@ feeding, chapter 10's 0.050 kg of Test Medicated 3 mm on 12.12 at 08:00, covered
   transfer without the line out of TT-03. TT-01's history names TT-03 on the grading of 07.12 (12c-G7). The store's
   Movements of today: North, Test Grower 3 mm, **0.120 kg**, while her feeding records of the day are none (12c-G3). The feed
   plan of Test Grower 3 mm at North: the same need; the team's eaters TT-01, TT-03 and TP-01, hers TT-01 and TP-01 and the
-  signed line "Difference from confidential work". Sixteen of her pages (Production units and two drawers, the meal board,
+  signed line "Difference from confidential work". Fifteen of her pages (Production units and two drawers, the meal board,
   the feeding records, the water and its history, Today and Open tasks, the recurring tasks, the feed plan and its line,
-  the store's movements, the activity log, the assignments, the home page) carry no word of the trial.
+  the store's movements, the activity log, the assignments) carry no word of the trial; the home page is not swept (its
+  island is not in the tests' manifest).
 - **The read page** (the team): Control R1, TT-03, B-2026-001, **450 fish, 29.7 kg, survival 100 %** (200 at the end of 12.12,
   none lost); Test R1, TT-02, **0 fish, survival 100 %** (300, none lost); no conversion (no weighing on day 0). Three
   deviations: "TT-03 was fed Test Medicated 3 mm (1 feedings, 0.0 kg), which is on no band of Test grow-out." (12c-G4); "50
@@ -261,7 +262,7 @@ for the reader.
   "Shares", "Who may read it", "Reason it left", "Team", each one row on the experiment in English; its parts removed through
   the delete plan, a row each (experiments/services.py:205-230, 573-587, 753-761, 871-877, 1027-1029, 1080-1082). Its rows are
   shown only to whoever reads its design and systems (experiments/sealing.py:300-302).
-- **The diet**: the farm's assignment rows, created and ended as the assignment page logs them (farm/feeding/assignments.py:105-140).
+- **The diet**: the farm's assignment rows, created and ended as the assignment page logs them (farm/feeding/assignments.py:105-150).
 - **The reads**: a read of a sealed experiment by someone outside its team (its pages, the list, the activity log), the
   Oversee cards, every raw-data download and refusal, in the read log the lead reads on Who looked (core/sealing.py:1144-1162;
   experiments/sealing.py:192-207; experiments/read.py:567-569).

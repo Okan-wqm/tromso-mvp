@@ -431,7 +431,7 @@ class ExperimentsStory(TasksMessagesStory):
                 ('Recurring tasks', reverse('tasks:taskseries_list'), {}),
                 ('Feed plan', reverse('inventory:feed_plan'), {}), ('Feed plan line', line, {}),
                 ('Storage movements', storage, {'tab': 'movements'}), ('Activity log', log, {}),
-                ('Protocol assignments', reverse('farm:protocolassignment_list'), {}), ('Home', reverse('home'), {})):
+                ('Protocol assignments', reverse('farm:protocolassignment_list'), {})):
             with t.subTest(outsider=where):
                 page = reader_browser.get(address, query)
                 t.assertEqual(page.status_code, 200, where)
@@ -480,7 +480,8 @@ class ExperimentsStory(TasksMessagesStory):
         outside = unit_rows(reader_browser)
         t.assertEqual([(outside[unit]['sealed'], outside[unit]['stock']) for unit in (tt02, tt03)],
                       [(True, None), (True, None)])
-        t.assertContains(reader_browser.get(units), 'In confidential work — fish data not shared')
+        page = reader_browser.get(units)             # the new look by default: its rows are the island's props
+        t.assertIn('In confidential work — fish data not shared', page_text(page) + str(page.context['props']))
         t.assertIn(sample, samples(reader_browser))
         t.assertNotIn(fed, feedings(reader_browser, '2026-12-12'))
         t.assertFalse(planned & open_tasks(reader_browser, assignee='me'))

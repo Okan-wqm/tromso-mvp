@@ -14552,6 +14552,7 @@
       },
       "tests": [
         "core/test_languages.py",
+        "core/tests_pending_checks.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/test_degree_days_sources.py",

@@ -53,7 +53,8 @@ class TasksMessagesStoryTests(StartedClock, TestCase):
                 for look in ('classic', 'next'):
                     for pages, words in ((production, menus[0]), (company, menus[1])):
                         for address, text in pages:
-                            page = admin.get(address, {'ui': look})
+                            # the look joins the page's own query (a client's data would replace it)
+                            page = admin.get(f"{address}{'&' if '?' in address else '?'}ui={look}")
                             # the new look's rows are the island's props (their words unescaped there), the menu is
                             # the page's
                             said = page.content.decode() + str((page.context or {}).get('props', ''))

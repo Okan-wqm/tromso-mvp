@@ -12,29 +12,53 @@ pages show, all computed on read from the live lines and the feeding records; no
 """
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
+from django.db.models import Q
 
 from core import sealing
 from farm.feeding import read as feeding_read
 from farm.models import Feed, FeedingRecord, Site
+from farm.models.site import zone_of
 from farm.stock.dates import site_earliest, site_today
 
-from .fold import ZERO, Folded, Line, Lot, Op, Place
-from .models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, StorageLocation
+from .fold import ZERO, Folded, Line, Lot, Op, Place, occurred
+from .models import (
+    InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, ReorderLevel, StorageLocation,
+)
 
 WEEK = 7
 EXPIRING_DAYS = 30
 
 
 def _op(operation):
-    return Op(operation.pk, operation.kind, operation.date, (operation.created_at, str(operation.pk)),
-              operation.location_id)
+    """The operation as the fold reads it: its place in its day's order is the time it happened (`ordered_at`), then
+    the order it was entered in (`entered`: two of one minute). A count written before inventory 0003 (`legacy`; one
+    entered again in its place keeps the mark) is old: it stands after every feeding of its day, as main read it
+    (R4-M2 of REVIEW-4)."""
+    return Op(operation.pk, operation.kind, operation.date, (operation.ordered_at, operation.entered),
+              operation.location_id, operation.placed_by or operation.created_at, operation.legacy)
 
 
-def _counts():
-    return [_op(op) for op in InventoryOperation.objects.filter(kind=OperationKind.COUNT)]
+LEGACY = 'legacy'     # `written`: the rows the migrations marked written before (inventory 0003, farm 0063)
+
+
+def _written(rows, written, prefix=''):
+    """`rows` written before: all (None), those the migrations marked (LEGACY), or those entered before a moment."""
+    if written is None:
+        return rows
+    if written == LEGACY:
+        return rows.filter(**{f'{prefix}legacy': True})
+    return rows.filter(**{f'{prefix}created_at__lt': written})
+
+
+def _counts(also=None, written=None):
+    """The live counts, and the operation `also` (a void's, voided meanwhile) when it is one; `written`: see
+    `_written`."""
+    live = Q(is_deleted=False) | Q(pk=also) if also is not None else Q(is_deleted=False)
+    rows = _written(InventoryOperation.all_objects.filter(live, kind=OperationKind.COUNT), written)
+    return [_op(op) for op in rows]
 
 
 def _places():
@@ -42,11 +66,14 @@ def _places():
             for pk, site_id, code in StorageLocation.all_objects.values_list('pk', 'site_id', 'code')}
 
 
-def _lines(items=None, exclude_op=None):
-    """{item id: [fold.Line]} of the live operations."""
-    rows = InventoryLine.objects.filter(operation__is_deleted=False).select_related('operation', 'lot')
+def _lines(items=None, exclude_op=None, also=None, written=None):
+    """{item id: [fold.Line]} of the live operations (and of `also`, a void's, voided meanwhile; `written`: see
+    `_written`)."""
+    live = Q(operation__is_deleted=False) | Q(operation=also) if also is not None else Q(operation__is_deleted=False)
+    rows = InventoryLine.objects.filter(live).select_related('operation', 'lot')
     if items is not None:
         rows = rows.filter(lot__item__in=items)
+    rows = _written(rows, written, 'operation__')
     if exclude_op is not None:
         rows = rows.exclude(operation=exclude_op)
     found = defaultdict(list)
@@ -76,25 +103,47 @@ def feeding_days(*, feed_ids=None, site=None, item=None, first=None, last=None):
 
 
 @sealing.reads_as_system('the store')    # feed drawn from the store is a stock figure: every feeding counts (review F5)
-def _feeding(feed_ids):
-    """{feed id: {(site id, day): kg}} of the live feeding records, by the site of the unit's department."""
-    found = defaultdict(dict)
-    for row in feeding_days(feed_ids=feed_ids):
-        found[row['feed_id']][(row[SITE], row['date'])] = row['kg']
+def _feeding(feed_ids, written=None):
+    """{feed id: [(site id, day, (its time, when it was recorded), kg)]} of the live feeding records, by the site of the
+    unit's department, each at the time it happened on its site's clock (fold.occurred: its time, else the minute it was
+    recorded on its own day, else the start of its day; R3-H2 of REVIEW-3 of core-fixes-3, the coordinator's call: the
+    truth is the time it happened, for feeding too), a record of several meals at its last meal's (its time is "the time
+    of the feeding, or of its last meal"); one farm 0063 marked written before it (`legacy`), before its day's counts as
+    main drew it (no time: None). `written`: see `_written`."""
+    if written is None:
+        only = None
+    elif written == LEGACY:
+        only = Q(legacy=True)
+    else:
+        only = Q(created_at__lt=written)
+    zones = {site.pk: zone_of(site) for site in Site.all_objects.all()}
+    found = defaultdict(list)
+    for row in feeding_read.given_each(feed_ids, only):
+        if row['kg']:
+            recorded = row['placed_by'] or row['created_at']       # entered again: the voided record's place
+            if row['legacy']:
+                at = None              # written before farm 0063: before its day's counts, as main drew it
+            else:
+                at = (occurred(row['date'], row['time'], recorded, zones[row[SITE]])[0], recorded)
+            found[row['feed_id']].append((row[SITE], row['date'], at, row['kg']))
     return found
 
 
-def folds(items=None):
-    """{item id: fold.Folded} of these items (InventoryItem rows; None: every item)."""
+
+def folds(items=None, written=None, legacy=False, also_counts=()):
+    """{item id: fold.Folded} of these items (InventoryItem rows; None: every item). `written`: the operations and the
+    feeding written before (`_written`: the migrations' mark, or a moment), and `legacy`: read as before 5-G3
+    (`integrity.reading_changes`); `also_counts`: counts not written, folded with the others (`book_at`)."""
     items = list(InventoryItem.all_objects.all() if items is None else items)
-    lines = _lines(items)
-    counts = _counts()
+    lines = _lines(items, written=written)
+    counts = _counts(written=written) + list(also_counts)
     places = _places()
-    feeding = _feeding([item.feed_id for item in items if item.feed_id])
+    feeding = _feeding([item.feed_id for item in items if item.feed_id], written)
     lots = defaultdict(dict)
     for lot in InventoryLot.all_objects.filter(item__in=items):
         lots[lot.item_id][lot.pk] = Lot(lot.pk, lot.number, lot.expiry_date)
-    return {item.pk: Folded(lines.get(item.pk, []), counts, feeding.get(item.feed_id, {}), lots[item.pk], places)
+    return {item.pk: Folded(lines.get(item.pk, []), counts, feeding.get(item.feed_id, []), lots[item.pk], places,
+                            legacy=legacy)
             for item in items}
 
 
@@ -111,12 +160,13 @@ def undelivered():
         return {}
     feeding, places = _feeding(feed_ids), _places()         # no line: no count to reset anything
     feeds = Feed.all_objects.in_bulk(feed_ids)
-    return {feeds[feed_id]: Folded([], [], feeding.get(feed_id, {}), {}, places) for feed_id in feed_ids}
+    return {feeds[feed_id]: Folded([], [], feeding.get(feed_id, []), {}, places) for feed_id in feed_ids}
 
 
-def physical_lines(items):
-    """({item id: [fold.Line]}, [count fold.Op]): what a write path checks (the lines alone)."""
-    return _lines(items), _counts()
+def physical_lines(items, also=None):
+    """({item id: [fold.Line]}, [count fold.Op]): what a write path checks (the lines alone); with `also`, the
+    operation a void took out, back in (the book before the void)."""
+    return _lines(items, also=also), _counts(also)
 
 
 def sites():
@@ -182,6 +232,44 @@ def buckets(folded=None, *, empty=False, day=None):
     return rows
 
 
+def site_stock(rows=None):
+    """{(site id, feed id): quantity} on hand at the end of each site's today: the buckets of the site's locations
+    together (`rows`: `buckets()`, read once by the caller), expired lots included, the one reader the feed plan reads
+    the store by (inventory/feed_plan.py; the owner's decision 2 of 30.11.2026)."""
+    found = defaultdict(lambda: ZERO)
+    for row in buckets() if rows is None else rows:
+        if row.item.feed_id is not None:
+            found[(row.site.pk, row.item.feed_id)] += row.quantity
+    return dict(found)
+
+
+def site_lots(rows=None):
+    """{(site id, feed id): [(expiry date or None, quantity)]}: what `site_stock` sums, per lot (a lot in two locations
+    of a site counted once, its quantities together), for the feed plan's word on expired and expiring lots."""
+    found = defaultdict(lambda: defaultdict(lambda: ZERO))
+    for row in buckets() if rows is None else rows:
+        if row.item.feed_id is not None:
+            found[(row.site.pk, row.item.feed_id)][(row.lot.pk, row.lot.expiry_date)] += row.quantity
+    return {key: [(expiry, quantity) for (_lot, expiry), quantity in sorted(
+        held.items(), key=lambda entry: (entry[0][1] is None, entry[0][1] or date.max, str(entry[0][0])))]
+        for key, held in found.items()}
+
+
+def site_reorder_levels():
+    """{(site id, feed id): level}: the reorder levels of a feed's item in the site's live locations, together (the feed
+    plan's level for a site; a site where none is set has none)."""
+    found = defaultdict(lambda: ZERO)
+    for site_id, feed_id, level in (ReorderLevel.objects.filter(location__is_deleted=False, item__feed__isnull=False)
+                                    .values_list('location__site_id', 'item__feed_id', 'level')):
+        found[(site_id, feed_id)] += level
+    return dict(found)
+
+
+def stocked_feeds():
+    """The ids of the feeds the store keeps an item of (one is made at a feed's first delivery or reorder level)."""
+    return set(InventoryItem.all_objects.filter(feed__isnull=False).values_list('feed_id', flat=True))
+
+
 def holds_stock(location):
     """Whether the book has anything in the location at the end of its site's today."""
     items = InventoryItem.all_objects.filter(lots__lines__location=location).distinct()
@@ -190,21 +278,42 @@ def holds_stock(location):
                if bucket[0] == location.pk)
 
 
-def book_at(location, day):
-    """[(lot, quantity)] the book has in `location` at the end of `day`, before a count of that day is
-    entered: the prefill of the count dialog."""
+def book_at(location, day, at=None, entered=None, recorded=None, old=False):
+    """[(lot, quantity)] the book has in `location` just before a count of `day` at the moment `at` (the count dialog's
+    prefill: the book a count then reads, what happened before it that day included and what happened after it not, the
+    coordinator on REVIEW-2 of core-fixes-3), worked out by folding a count not written there; without a moment, at the
+    end of the day. `entered`, `recorded` and `old`: a voided count's own, when it is entered again in its place
+    (R3-H1 of REVIEW-3 of core-fixes-3: it keeps its order of entry, not only its time; R4-H1 and R4-M2 of REVIEW-4:
+    the moment it was recorded, and whether it was written before inventory 0003)."""
     items = InventoryItem.all_objects.filter(lots__lines__location=location).distinct()
     held = []
-    for fold in folds(items).values():
-        for bucket in fold.segments:
-            if bucket[0] == location.pk:
-                quantity = fold.balance(bucket, day)
-                if quantity:
-                    held.append((bucket[1], quantity))
+    if at is not None:
+        asked = Op('the count asked for', OperationKind.COUNT, day, (at, float('inf') if entered is None else entered),
+                   location.pk, recorded, old)
+        for fold in folds(items, also_counts=[asked]).values():
+            held += [(variance.bucket[1], variance.book) for variance in fold.variances
+                     if variance.op is asked and variance.book]
+    else:
+        for fold in folds(items).values():
+            for bucket in fold.segments:
+                if bucket[0] == location.pk:
+                    quantity = fold.balance(bucket, day)
+                    if quantity:
+                        held.append((bucket[1], quantity))
     lots = InventoryLot.all_objects.select_related('item__feed').in_bulk([lot_id for lot_id, _q in held])
     rows = [(lots[lot_id], quantity) for lot_id, quantity in held]
     rows.sort(key=lambda row: (str(row[0].item), row[0].expiry_date or row[0].created_at.date(), row[0].number))
     return rows
+
+
+def placed_after(location, day, at, entered=None):
+    """The live operations of `day` at `location` after a count at `at` (and `entered`, a voided count's own when it is
+    entered again), in the order they happened: what that count does not have in its book, which the count dialog
+    lists."""
+    later = Q(ordered_at__gt=at) | Q(ordered_at=at, entered__gt=entered) if entered is not None else Q(ordered_at__gt=at)
+    return list(InventoryOperation.objects.filter(Q(lines__location=location) | Q(location=location), later,
+                                                  date=day).distinct()
+                .prefetch_related('lines__location', 'lines__lot__item__feed').order_by('ordered_at', 'entered'))
 
 
 # ---- the overview --------------------------------------------------------------------------------
@@ -398,8 +507,8 @@ def lot_trace(lot):
 
 
 def count_variances(operation):
-    """[(lot, book, counted, difference)] of a count: the book at the end of its day just before it, every
-    lot it lists or the book had there (none that was and stays 0)."""
+    """[(lot, book, counted, difference)] of a count: the book just before it (what happened before it that day, the
+    feeding given before it included), every lot it lists or the book had there (none that was and stays 0)."""
     items = InventoryItem.all_objects.filter(lots__lines__location=operation.location_id).distinct()
     found = []
     for fold in folds(items).values():

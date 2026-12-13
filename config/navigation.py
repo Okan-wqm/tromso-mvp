@@ -112,6 +112,9 @@ WORKSPACES = [
                 Entry(_('Records'), 'farm:feeding_records', 'clipboard-list', 'farm.view_feedingrecord'),
                 Entry(_('Protocols'), 'farm:feedingprotocol_list', 'table', 'farm.view_feedingprotocol'),
                 Entry(_('Assignments'), 'farm:protocolassignment_list', 'link', 'farm.view_protocolassignment'),
+                # The feed every batch in stock will eat, day by day, against the store's stock at its site: when each feed
+                # runs out and when to order it (inventory/feed_plan.py). Read with the Storage page's right.
+                Entry(_('Feed plan'), 'inventory:feed_plan', 'wheat', 'inventory.view_inventoryoperation'),
                 # The water temperature over the fish's weight the production plans read for the days ahead (owner
                 # decisions 15-17), and where it applies.
                 Entry(_('Temperature profiles'), 'farm:temperatureprofile_list', 'activity', 'farm.view_temperatureprofile'),

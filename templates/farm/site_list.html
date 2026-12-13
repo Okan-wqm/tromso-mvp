@@ -11,7 +11,7 @@
         <h2>{% if can_change %}<a href="{% url 'farm:site_edit' site.pk %}" data-modal>{{ site.name }}</a>{% else %}{{ site.name }}{% endif %}</h2>
         <p class="card-code">{{ site.code }}</p>
       </div>
-      <span class="badge badge-{{ site.status }}">{{ site.get_status_display }}</span>
+      <span class="badge badge-{{ site.status }}">{% if site.status == "closed" and site.closed_on %}{% blocktrans trimmed with date=site.closed_on|date:"DATE_FORMAT" %}Closed from {{ date }}{% endblocktrans %}{% else %}{{ site.get_status_display }}{% endif %}</span>
     </div>
     <dl class="card-facts">
       <div><dt>{% trans "Type" %}</dt><dd>{{ site.get_type_display }}</dd></div>

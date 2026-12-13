@@ -125,8 +125,11 @@ def feeding_records(request):
     rows = list(page.object_list)
     split = read.split_of(rows)
     outside = read.fed_outside(rows)                     # counted at the table's nearest column (8-G1)
+    # the voided ones entered again, through the live records the person sees (a column, no join into them)
+    replaced = set(FeedingRecord.objects.filter(replaces__in=[row.pk for row in rows if row.is_deleted])
+                   .values_list('replaces', flat=True))
     batches = Batch.all_objects.in_bulk({batch_id for parts in split.values() for batch_id in parts})
-    can_void = request.user.has_perm(VOID)
+    can_void, can_record = request.user.has_perm(VOID), request.user.has_perm(RECORD)
     here = request.get_full_path()
     kept = {key: value for key, value in params.items() if value}
     return _page(request, 'farm/feeding_list.html', _context(
@@ -136,6 +139,7 @@ def feeding_records(request):
             'outside': record.pk in outside,
             'void_url': f'{reverse("farm:feeding_void", args=[record.pk])}?{urlencode({"next": here})}'
             if can_void and not record.is_deleted and record.date >= earliest(record.unit) else '',
+            'again_url': _again_url(record, here, replaced) if can_record else '',
         } for record in rows],
         page=page, pager_query=urlencode(kept), params=params, choices=choices,
         count_line=ngettext('%(count)d record', '%(count)d records', totals['count']) % {'count': totals['count']},
@@ -407,6 +411,12 @@ def record_feeding(request, pk):
             **_fasting(unit, day)}, refused=True)
     form = FeedingForm(unit=unit, stock=stock)
     meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
+    replaced = _replaced(request, unit)
+    if replaced is not None:
+        # Enter again (the list's): the voided record's feeding, its place in the store's book kept on its day
+        form.initial.update({'replaces': replaced.pk, 'date': replaced.date, 'feed': replaced.feed_id,
+                             'amount_kg': replaced.amount_kg, 'meals': replaced.meals, 'time': replaced.time,
+                             'feeder': replaced.feeder_id, 'notes': replaced.notes, 'target': replaced.target})
     if meal is not None:
         # Record meal on the board: the next meal filled in; the feed only while it is active.
         feed = meal['feed']
@@ -415,6 +425,25 @@ def record_feeding(request, pk):
     return dialogs.page(request, 'farm/feeding_form.html',
                        {**context, 'form': form, 'meal': meal, 'split': _split(unit, local_today(unit)),
                         **_fasting(unit, local_today(unit))})
+
+
+def _replaced(request, unit):
+    """The voided feeding of `unit` that `?replaces=` names (the list's Enter again), not entered again yet, or None."""
+    value = request.GET.get('replaces', '')
+    if not stock_views._is_uuid(value):
+        return None
+    record = FeedingRecord.all_objects.filter(pk=value, unit=unit, is_deleted=True).first()
+    if record is None or FeedingRecord.objects.filter(replaces=record).exists():
+        return None
+    return record
+
+
+def _again_url(record, here, replaced):
+    """The dialog that enters a voided feeding again in its place, or '' (entered again already: `replaced`, the ids
+    of those the person sees entered again; or its day past the correction window). The service judges once more."""
+    if not record.is_deleted or record.pk in replaced or record.date < earliest(record.unit):
+        return ''
+    return f'{reverse("farm:feeding_record", args=[record.unit_id])}?{urlencode({"replaces": str(record.pk), "next": here})}'
 
 
 @permission_required(VOID, raise_exception=True)

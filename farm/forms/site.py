@@ -13,7 +13,7 @@ from .contact import contact_formset
 SITE_FORM_TABS = [
     ('basic', _('Basic info'), [
         'name', 'code', 'lokalitetsnummer', 'description',
-        'type', 'status', 'area_m2', 'timezone',
+        'type', 'status', 'closed_on', 'area_m2', 'timezone',
     ]),
     ('location', _('Location'), [
         'country', 'region', 'lice_area', 'street', 'city', 'state', 'postal_code', 'latitude', 'longitude',
@@ -70,6 +70,7 @@ class SiteForm(CodedFormMixin, TabbedForm):
             'organisation_number': forms.TextInput(
                 attrs={'placeholder': _('9-digit Norwegian organisation number'), 'inputmode': 'numeric'}),
             'reports_from': DayInput(),
+            'closed_on': DayInput(),
             'description': forms.Textarea(attrs={'rows': 3, 'placeholder': _('Brief description of the site')}),
             'area_m2': forms.TextInput(attrs={'placeholder': _('e.g. 50000'), 'inputmode': 'decimal'}),
             'country': forms.TextInput(attrs={'placeholder': _('e.g. Norway')}),

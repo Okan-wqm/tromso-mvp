@@ -74,11 +74,18 @@ class ChipTests(RanTrialCase):
         self.assertEqual(counts[0], counts[1])
 
     def test_each_unit_is_read_on_its_own_day(self):
+        # each unit on its own site's today, as the seal reads it (experiments.sealing.today, the one function: REVIEW-1
+        # of core-fixes-3), so T-01 goes on a site that is already tomorrow
+        from farm.models import ProductionDepartment, Site, Tank
         ReplicateUnit.objects.filter(unit=self.tanks[0]).update(until_on=self.today)
+        east = ProductionDepartment.objects.create(site=Site.objects.create(name='East', code='EA'), name='East hall',
+                                                   code='EH')
+        Tank.all_objects.filter(pk=self.tanks[0].pk).update(production_department=east)
+        units = [Tank.objects.select_related('production_department__site').get(pk=tank.pk) for tank in self.tanks]
         ahead = self.today + timedelta(days=1)                   # a site that is already tomorrow
-        with mock.patch('experiments.read.local_today',
-                        side_effect=lambda unit: ahead if unit.pk == self.tanks[0].pk else self.today):
-            found = self.chips()
+        with mock.patch('experiments.read.experiments_sealing.today',
+                        side_effect=lambda site: ahead if site is not None and site.pk == east.site_id else self.today):
+            found = self.chips(units)
         self.assertNotIn(self.tanks[0].pk, found)
         self.assertIn(self.tanks[1].pk, found)
 

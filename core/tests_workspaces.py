@@ -62,7 +62,7 @@ class PanelSwitcherTests(WorkspaceTestCase):
         production = self.page(reverse('farm:system_list'))
         self.assertEqual(production.context['workspace']['key'], 'production')
         self.assertEqual(self.labels(production), ['Overview', 'Production units', 'Monitoring', 'Water chemistry', 'Storage', 'Tasks',
-                                        'Recurring tasks', 'Meal board', 'Records', 'Protocols', 'Assignments',
+                                        'Recurring tasks', 'Meal board', 'Records', 'Protocols', 'Assignments', 'Feed plan',
                                         'Temperature profiles', 'Profile assignments', 'Harvested',
                                         'Harvest plan', 'Production plans', 'Treatments', 'Health events', 'Sea-lice counts',
                                         'Experiments', 'Regulatory reports', 'Questions for the authority', 'Messages',
@@ -126,7 +126,7 @@ class PanelMemoryTests(WorkspaceTestCase):
         response = self.page(reverse('password_change'))
         self.assertEqual(response.context['workspace']['key'], 'production')
         self.assertEqual(self.labels(response), ['Overview', 'Production units', 'Monitoring', 'Water chemistry', 'Storage', 'Tasks',
-                                        'Recurring tasks', 'Meal board', 'Records', 'Protocols', 'Assignments',
+                                        'Recurring tasks', 'Meal board', 'Records', 'Protocols', 'Assignments', 'Feed plan',
                                         'Temperature profiles', 'Profile assignments', 'Harvested',
                                         'Harvest plan', 'Production plans', 'Treatments', 'Health events', 'Sea-lice counts',
                                         'Experiments', 'Regulatory reports', 'Questions for the authority', 'Messages',

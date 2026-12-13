@@ -12,7 +12,7 @@ SUPPLIER_FORM_TABS = [
     ('contact', _('Contact'), ['email', 'phone', 'website']),
     ('address', _('Address'), ['street', 'postal_code', 'city', 'country']),
     ('sites', _('Sites'), ['sites']),
-    ('terms', _('Terms and notes'), ['payment_terms', 'notes']),
+    ('terms', _('Terms and notes'), ['payment_terms', 'lead_time_days', 'notes']),
 ]
 
 
@@ -37,6 +37,9 @@ class SupplierForm(CodedFormMixin, TabbedForm):
             'email': _('The address for orders and questions; contact persons have their own below.'),
             'website': _('https:// is added when it is left out.'),
             'sites': _('The sites it delivers to or works at.'),
+            'lead_time_days': _('How many days an order takes to arrive. Its feeds inherit it unless a feed has its own; '
+                                'the feed plan orders that many days before the stock runs out. 0 to 365; 3 until you '
+                                'set another.'),
         }
         widgets = {
             'name': forms.TextInput(attrs={'placeholder': _('e.g. Fjord Feed AS')}),

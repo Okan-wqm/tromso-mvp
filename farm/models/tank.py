@@ -658,7 +658,9 @@ class Tank(CodedMixin, AuditedModel):
             return
         site_id = (ProductionDepartment.all_objects.filter(pk=self.production_department_id)
                    .values_list('site_id', flat=True).first())
-        list(ProductionDepartment.all_objects.select_for_update().filter(pk=self.production_department_id)
+        # FOR NO KEY UPDATE, as the stock write's (`farm.stock.services._places_locked`, H2-6 of REVIEW-2 of
+        # core-fixes-3): the delete's UPDATE waits, a row that only names the place does not.
+        list(ProductionDepartment.all_objects.select_for_update(no_key=True).filter(pk=self.production_department_id)
              .values_list('pk', flat=True))
         if site_id is not None:
-            list(Site.all_objects.select_for_update().filter(pk=site_id).values_list('pk', flat=True))
+            list(Site.all_objects.select_for_update(no_key=True).filter(pk=site_id).values_list('pk', flat=True))

@@ -30,7 +30,7 @@ def supplier_data(**overrides):
     data = {
         'name': 'Fjord Feed AS', 'code': 'fjf', 'organisation_number': '', 'supplies': ['feed'], 'status': 'active',
         'rating': '', 'email': '', 'phone': '', 'website': '', 'street': '', 'postal_code': '', 'city': '',
-        'country': '', 'sites': [], 'payment_terms': '', 'notes': '',
+        'country': '', 'sites': [], 'payment_terms': '', 'lead_time_days': '3', 'notes': '',
     }
     data.update(overrides)
     return data
@@ -551,6 +551,7 @@ class SupplierAuditTests(SupplierTestCase):
             'Name': [None, 'Fjord Feed AS'], 'Code': [None, 'FJF'],
             'Supplies': [None, [message('Feed'), message('Wellboat and transport')]],
             'Status': [None, message('Active')], 'Rating': [None, message('3')], 'Sites served': [None, 'Bergen (BG)'],
+            'Delivery time (days)': [None, '3'],
         })
         self.assertEqual(edited.changes, {
             'Supplies': [[message('Feed'), message('Wellboat and transport')],

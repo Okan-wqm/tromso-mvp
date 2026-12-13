@@ -33,7 +33,7 @@ def feed_data(**overrides):
         'name': 'Nutra Olympic 3 mm', 'code': 'nutra-3', 'manufacturer': '', 'feed_type': 'grower', 'feed_form': 'dry',
         'pellet_size_mm': '', 'buoyancy': '', 'status': 'active', 'protein_pct': '', 'fat_pct': '', 'nfe_pct': '',
         'fibre_pct': '', 'ash_pct': '', 'moisture_pct': '', 'phosphorus_pct': '', 'gross_energy_mj_kg': '',
-        'digestible_energy_mj_kg': '', 'price_per_kg': '', 'currency': '', 'notes': '',
+        'digestible_energy_mj_kg': '', 'price_per_kg': '', 'currency': '', 'lead_time_days': '', 'notes': '',
     }
     data.update(overrides)
     return data

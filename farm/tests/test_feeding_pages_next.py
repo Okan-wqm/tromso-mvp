@@ -102,7 +102,9 @@ class FeedingPagesNextTests(FrozenClock, TestCase):
         voided = [row for row in props['table']['rows'] if row['voided']]
         self.assertEqual(len(voided), 1)
         self.assertEqual(voided[0]['cells']['notes']['sub'], ['voided by test.admin: Entered twice'])
-        self.assertEqual(voided[0]['actions'], [])
+        # entered again from here, in its place (R4-M1 of REVIEW-4 on core-fixes-3)
+        self.assertEqual([action['label'] for action in voided[0]['actions']], ['Enter again'])
+        self.assertIn(f"replaces={voided[0]['key']}", voided[0]['actions'][0]['href'])
         live = next(row for row in props['table']['rows'] if not row['voided'])
         self.assertEqual(live['actions'][0]['label'], 'Void')
         self.assertTrue(live['actions'][0]['href'].startswith(reverse('farm:feeding_void', args=[live['key']])))

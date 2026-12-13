@@ -27,9 +27,9 @@ from django.db.models import Case, F, Q, Value, When
 from django.db.models.functions import Lower, Upper
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, pgettext_lazy
 
-from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
+from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin, now
 from farm.models import Equipment, EquipmentType, Feed, Site, Supplier
-from farm.models.feed import CURRENCY, CURRENCY_MESSAGE
+from farm.models.feed import CURRENCY, currency_code
 from farm.models.supplier import SupplierLink, SupplyCategory
 
 # Quantities to the gram, as a feeding record's kilos (FeedingRecord.amount_kg).
@@ -235,6 +235,14 @@ class OperationKind(models.TextChoices):
     COUNT = 'count', _('Count')
 
 
+class CountSide(models.TextChoices):
+    """On which side of its day's count whose time was not given an entry happened: asked, with no default, of an entry
+    dated a day with such a count at one of its locations (inventory.services `_placed`, after REVIEW-3 of
+    core-fixes-3)."""
+    BEFORE = 'before', _('Before this count')
+    AFTER = 'after', _('After this count')
+
+
 class WriteOffReason(models.TextChoices):
     EXPIRED = 'expired', _('Expired')
     DAMAGED = 'damaged', _('Damaged')
@@ -264,18 +272,23 @@ def _reason_rule():
     return rule
 
 
+ENTERED = models.Func(template="nextval('inventory_operations_entered_seq')", output_field=models.BigIntegerField())
+
+
 class InventoryOperation(AuditedModel):
     """One thing a person did in the store, the unit of void and of the activity log: a delivery (lines of
     lots into locations, with the supplier), an issue, a write-off or a return to the supplier (a lot out of
     a location), a transfer (a lot from one location to another, on any site, owner decision Q-S6) or a
-    count (one location counted at the end of its day). created_by and created_at say who recorded it and
-    when; `date` is the day it happened, on the clock of the sites of its locations.
+    count (one location counted at a time of its day). created_by and created_at say who recorded it and
+    when; `date` is the day it happened, on the clock of the sites of its locations, and `ordered_at` the time it
+    happened in that day.
 
     A count counts its whole location (`location`): every lot it lists is set to the counted quantity at
-    the end of the day, and anything else the book has there to 0. Its variance is computed on read
-    against the book of the end of that day, never stored (owner decision Q-S7; the source froze an
-    expected quantity at the start and booked a stale variance, STR-05). One person records it; there is no
-    approval step in the MVP.
+    its time, and anything else the book has there to 0. Its variance is computed on read against the book
+    just before it, never stored (owner decision Q-S7; the source froze an expected quantity at the start
+    and booked a stale variance, STR-05). What happened before it that day is in the book it counts; what
+    happened after it comes after it (5-G3, inventory/fold.py): the time each says decides it.
+    One person records it; there is no approval step in the MVP.
 
     A return takes stock out (the source's return added it, STR-03). The source's "adjustment", which
     moved the same quantity out and back in, is not ported (STR-02): a count corrects the book."""
@@ -297,6 +310,29 @@ class InventoryOperation(AuditedModel):
     reason = models.CharField(_('Reason'), max_length=20, blank=True)
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
+    # The time it happened, a minute of its day on its site's clock (inventory/services.py `_placed`): said by the
+    # person, and asked with no default when its day has a count at one of its locations, or of a count of a past day;
+    # else the one rule for a time not given (inventory.fold.occurred: the minute it was recorded on its own day, the
+    # start of its day on another); a voided operation's own when it is entered again in its place on its day at its
+    # locations. The fold orders a day by it, then by `entered` (the truth is the time it happened: REVIEW-2 of
+    # core-fixes-3). An operation entered before inventory 0003 is placed in main's order there.
+    ordered_at = models.DateTimeField(_('Happened at'), default=now, editable=False)
+    # Whether a person said that time (R3-M1 of REVIEW-3): the time question, the count dialog and the ledger say "time
+    # not given" for a time the rule placed.
+    time_given = models.BooleanField(_('Time given'), default=False, editable=False)
+    # Written before the store read a day in the order things happened: set once, by inventory 0003, on every operation
+    # it found (its place is main's), and kept by one entered again in its place; check_inventory compares these with
+    # main's reading.
+    legacy = models.BooleanField(_('Written before the store read a day in order'), default=False, editable=False)
+    # Entered again in its place (`replaces`, keeping its time): the moment the replaced row was recorded, which the fold
+    # orders a feeding and a count of one minute by (R4-H1 of REVIEW-4: a new recording moment put a feeding of the
+    # count's minute on its other side), as FeedingRecord.placed_by does for a feeding.
+    placed_by = models.DateTimeField(_('Placed as recorded at'), null=True, blank=True, editable=False)
+    # The order of entry: a database sequence, so two operations of one minute are read in the order they were entered
+    # whatever the code's clock says (a held test clock gives them one created_at, and an id is random).
+    entered = models.BigIntegerField(_('Order of entry'), db_default=ENTERED, editable=False)
+    replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='replaced_by',
+                                    editable=False, verbose_name=_('Entered again in place of'))
 
     class Meta:
         db_table = 'inventory_operations'
@@ -366,8 +402,7 @@ class InventoryLine(models.Model):
     quantity = models.DecimalField(_('Quantity'), **QUANTITY)
     pair = models.PositiveSmallIntegerField(null=True, blank=True)   # transfer out ↔ in of one operation
     unit_cost = models.DecimalField(_('Unit cost'), max_digits=14, decimal_places=4, null=True, blank=True)
-    currency = models.CharField(_('Currency'), max_length=3, blank=True,
-                                validators=[RegexValidator(CURRENCY, CURRENCY_MESSAGE)])
+    currency = models.CharField(_('Currency'), max_length=3, blank=True, validators=[currency_code])
 
     class Meta:
         db_table = 'inventory_lines'

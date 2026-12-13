@@ -11,8 +11,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Count, OuterRef, Q, Subquery
-from django.db.models.functions import Coalesce
+from django.db.models import BooleanField, ExpressionWrapper, OuterRef, Q
+from django.db.models.functions import Now
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
@@ -27,7 +27,6 @@ from core.ui import is_next
 from core.widgets import DayInput
 from farm.models import Site, Species, System, Tank
 from farm.models.site import zone_of
-from farm.stock.dates import site_today
 
 from . import design as design_module, rawdata, read, sealing, services, words
 from .dialogs import findings_blocks
@@ -44,12 +43,6 @@ ADD_FACTOR = 'add_factor'          # the marker of the button that adds a factor
 READ_TABS = {'overview': _('Overview'), 'data': _('Data'), 'team': _('Team'), 'looked': _('Who looked')}
 # The part a read tab shows (experiments.sealing): a grantee sees the tabs of the parts they hold; Team is the shell.
 TAB_PARTS = {'overview': 'results', 'data': 'data'}
-
-
-def counted(rows, by):
-    """The number of `rows` (a sealed queryset with an outer reference, grouped `by` the field it names it with) as an
-    annotation: a subquery, so the rows are counted as the person may read them, 0 when none is."""
-    return Coalesce(Subquery(rows.order_by().values(by).annotate(n=Count('pk')).values('n')[:1]), 0)
 
 
 def data_links(user, cell):
@@ -175,8 +168,8 @@ class ExperimentResource(Resource):
         # Counted through the design's own sealed managers (a subquery each), never a join, which would count past the
         # design's seal: a grantee of the water reads no count of the groups or replicates (review L7).
         objects = objects.annotate(
-            group_count=counted(ExperimentGroup.objects.filter(experiment=OuterRef('pk')), 'experiment'),
-            replicate_count=counted(Replicate.objects.filter(group__experiment=OuterRef('pk'), group__is_deleted=False),
+            group_count=core_sealing.count_of(ExperimentGroup.objects.filter(experiment=OuterRef('pk')), 'experiment'),
+            replicate_count=core_sealing.count_of(Replicate.objects.filter(group__experiment=OuterRef('pk'), group__is_deleted=False),
                                     'group__experiment'))
         # The list shows the experiments it finds: a sealed one outside the person's team is a read (review F8).
         sealing.note_reads(list(objects.values_list('pk', flat=True)[:cls.page_size]), 'experiments:experiment_list')
@@ -253,7 +246,7 @@ class ExperimentResource(Resource):
         tab = request.GET.get('tab', '')
         tab = tab if tab in offered else offered[0]
         cls.log_read(request, experiment, TAB_PARTS.get(tab, ''))
-        today = site_today(experiment.site)
+        today = sealing.today(experiment.site)
         extras = {
             'tab': tab, 'tabs': [(key, READ_TABS[key], f'?tab={key}') for key in offered],
             'parts': parts, 'is_lead': lead, 'in_team': sealing.in_team(experiment),
@@ -666,7 +659,7 @@ class ExperimentAmendView(ResourceView):
     def get(self, request, pk, placement):
         experiment = self.get_object(pk)
         row = self.get_placement(experiment, placement)
-        today = site_today(experiment.site)
+        today = sealing.today(experiment.site)
         return self.page(self.form(experiment, row, initial={'version': experiment.version, **self.initial(today)}),
                          experiment, row)
 
@@ -770,12 +763,14 @@ class ExperimentSharingView(ResourceView):
         return experiment
 
     def page(self, form, experiment, status=200, audience_form=None):
-        shares = ExperimentShare.objects.filter(experiment=experiment).select_related('user', 'group', 'revoked_by')
+        # Ended or live on the database's clock, the one a share's window is judged on (experiments.sealing.live)
+        shares = (ExperimentShare.objects.filter(experiment=experiment).select_related('user', 'group', 'revoked_by')
+                  .annotate(ended=ExpressionWrapper(Q(valid_until__lte=Now()), output_field=BooleanField())))
         audience_form = audience_form or AudienceForm(initial={'audience': experiment.audience})
         # the new look draws the classic page's parts as plates (experiments/experiment_sharing_next.html)
         template = self.template_next if is_next(self.request) and not is_modal(self.request) else self.template
         response = render_page(self.request, template, self.context(
-            form=form, audience_form=audience_form, object=experiment, shares=shares, now=timezone.now(),
+            form=form, audience_form=audience_form, object=experiment, shares=shares,
             back_url=reverse(self.resource.url_name('detail'), args=[experiment.pk])))
         response.status_code = status
         return response

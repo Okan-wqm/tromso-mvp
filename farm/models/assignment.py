@@ -23,6 +23,7 @@ from django.utils import formats, timezone
 from django.utils.text import get_text_list
 from django.utils.translation import gettext, gettext_lazy as _
 
+from core import sealing
 from core.models import AuditedModel
 from core.ranges import DateRange
 
@@ -61,7 +62,21 @@ class Assignable:
 
     def is_assigned(self):
         """Whether an assignment names it: from then on its table and its FIXED fields are fixed."""
-        return self.pk is not None and self.assignments.exists()
+        return self._assigned()
+
+    def _assigned(self, *conditions, running=False):
+        """Whether a live assignment (meeting `conditions`) names it, read as the system: the rules it guards keep what
+        was given to fish wherever they are, a trial's cell too, so a person from whom a trial's assignment is hidden
+        cannot rewrite the table it feeds by, take it back to draft or retire it (feed-plan REVIEW-4). The refusals say
+        neither where nor how many. `running`: only a row that runs today or later on its own place's clock counts
+        (`TargetedAssignment.runs_today_or_later`, 6-G5), each row read in the same system reading."""
+        if self.pk is None:
+            return False
+        with sealing.system('the rule that fixes an assigned table: its assignments, wherever they are'):
+            rows = self.assignments.filter(*conditions)
+            if not running:
+                return rows.exists()
+            return any(row.runs_today_or_later() for row in rows.select_related('unit__production_department__site'))
 
     def clean(self):
         """The rules of its status and of an assigned table, each with its message on the field to change."""
@@ -77,10 +92,9 @@ class Assignable:
             if self.status == ProtocolStatus.DRAFT:
                 errors['status'] = gettext('It is assigned: it cannot go back to draft.')
         if self.status == ProtocolStatus.RETIRED and stored is not None and stored.status != ProtocolStatus.RETIRED:
-            # each row on its own place's clock (6-G4): a site's day may be a day behind or ahead of the company's
+            # each row on its own place's clock (6-G5): a site's day may be a day behind or ahead of the company's
             near = timezone.localdate(timezone=zone_of(None)) - timedelta(days=2)
-            if any(row.runs_today_or_later() for row in self.assignments.filter(
-                    Q(valid_until__isnull=True) | Q(valid_until__gte=near)).select_related('unit__production_department__site')):
+            if self._assigned(Q(valid_until__isnull=True) | Q(valid_until__gte=near), running=True):
                 errors['status'] = gettext('It is assigned for today or later: end those assignments first.')
         if errors:
             raise ValidationError(errors)

@@ -17,6 +17,15 @@ class SiteContacts(ContactList):
     pending_text = _('Contacts can be added once the site is created.')
 
 
+def closed_from(site):
+    """"Closed from 08.12.2026", the first day a Closed site takes no fish (Site.closed_on), or '' (L7 of REVIEW-1 of
+    core-fixes-3)."""
+    from django.utils import formats
+    if site.status != Site.Status.CLOSED or site.closed_on is None:
+        return ''
+    return _('Closed from %(date)s') % {'date': formats.date_format(site.closed_on, 'DATE_FORMAT')}
+
+
 class SiteResource(Resource):
     model = Site
     form_class = SiteForm
@@ -57,7 +66,7 @@ class SiteResource(Resource):
             'cards': L.cards(chip='status', foot=['created']),
             'rows': [L.row(site.pk, {
                 'site': L.title(view, context, site, site.name, sub=[site.code]),
-                'status': L.badge(site.status, site.get_status_display()),
+                'status': L.badge(site.status, closed_from(site) or site.get_status_display()),
                 'type': L.cell(site.get_type_display()),
                 'location': L.cell(location(site)),
                 'area': L.cell(f"{floatformat(site.area_m2, '-2g')} m²" if site.area_m2 is not None else None),

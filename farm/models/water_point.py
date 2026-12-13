@@ -339,10 +339,10 @@ class SamplingPoint(AuditedModel):
         rule, farm/apps.py): the samples it would take out of the water a withdrawal counts, or bring back to it."""
         if self._state.adding:
             return []
+        from core.softdelete import held
+
         from .water import WaterMeasurement
-        count = WaterMeasurement.all_objects.filter(point=self).count()
-        if not count:
-            return []
-        return [ngettext('It has %(count)d water sample in the history: make it inactive instead.',
-                         'It has %(count)d water samples in the history: make it inactive instead.', count)
-                % {'count': count}]
+        blocker = held(WaterMeasurement.all_objects.filter(point=self), lambda count: ngettext(
+            'It has %(count)d water sample in the history: make it inactive instead.',
+            'It has %(count)d water samples in the history: make it inactive instead.', count) % {'count': count})
+        return [blocker] if blocker else []

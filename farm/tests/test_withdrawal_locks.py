@@ -47,16 +47,23 @@ def outcome(value):
 
 
 class TakeTurnsTests(TransactionTestCase):
-    """T-01: A, bathed 6 days ago (harvest from 2 days ahead). T-02: B, never treated; 500 of B went on to T-03 two days
-    ago. The move: 500 of A into T-02, dated 3 days ago, which holds B in T-02 and in T-03. The harvest: B out of
-    T-03, today."""
+    """T-01: A, bathed 6 days ago (harvest from 2 days ahead). T-02: B, never treated; 500 of B went on to T-03, on
+    another site, two days ago. The move: 500 of A into T-02, dated 3 days ago, which holds B in T-02 and in T-03. The
+    harvest: B out of T-03, today. The two writes share no unit and no place: the batch the move's reach adds (B) is
+    the only lock they have in common, so the "waited" each test asserts is the batch lock's (H2-8 of REVIEW-2 of
+    core-fixes-3: on one site every stock write's site lock made them wait whatever the batches;
+    `test_the_pair_shares_no_lock_but_the_harvested_batch`). B is in T-02, a unit of the move, so the move locks it with
+    or without `_reach`: TwoHopsTests is the schedule where only the reach brings the shared batch in."""
     serialized_rollback = True      # the rows migrations write come back for later tests
 
     def setUp(self):
         self.user = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
         site = Site.objects.create(name='Bergen', code='BG', timezone='UTC')
         hall = ProductionDepartment.objects.create(site=site, name='Hall A', code='HA')
-        self.t1, self.t2, self.t3 = (make_unit(code, hall) for code in ('T-01', 'T-02', 'T-03'))
+        self.sea = ProductionDepartment.objects.create(
+            site=Site.objects.create(name='Tromso', code='TR', timezone='UTC'), name='Sea', code='SE')
+        self.t1, self.t2 = (make_unit(code, hall) for code in ('T-01', 'T-02'))
+        self.t3 = make_unit('T-03', self.sea)
         self.today = local_today(self.t1)
         salmon = make_species()
         self.a = stock_fish(self.user, self.t1, 2000, '125', 10, species=salmon)
@@ -194,17 +201,46 @@ class TakeTurnsTests(TransactionTestCase):
             self.assertIn('ORDER BY', statement)
             self.assertTrue(first)
 
+    def locked_rows(self, job):
+        """{(table, id without dashes)} of the rows a write locks (its FOR UPDATE and FOR NO KEY UPDATE statements), the
+        write rolled back."""
+        import re
+        with CaptureQueriesContext(connection) as queries, transaction.atomic():
+            try:
+                job()
+            except (ValidationError, WithdrawalChanged):
+                pass
+            transaction.set_rollback(True)
+        found = set()
+        for query in queries.captured_queries:
+            if ' FOR UPDATE' in query['sql'] or ' FOR NO KEY UPDATE' in query['sql']:
+                table = re.search(r'FROM "(\w+)"', query['sql']).group(1)
+                found |= {(table, value.replace('-', '')) for value in re.findall(r"'([0-9a-f-]{32,36})'", query['sql'])}
+        return found
+
+    def test_the_pair_shares_no_lock_but_the_harvested_batch(self):
+        """H2-8 (REVIEW-2 of core-fixes-3): what the tests above see the later write wait for can only be the batch: the
+        move and the harvest lock no unit, no department and no site in common (on one site, every stock write's lock
+        of its site made them wait whatever the batches)."""
+        seen = self.answered()
+        common = self.locked_rows(lambda: self.move(withdrawal_ack=seen)) & self.locked_rows(self.harvest)
+        self.assertEqual({table for table, _row in common}, {'batches'}, common)
+        self.assertIn(('batches', self.harvested().pk.hex), common)
+
+    def harvested(self):
+        return self.b
+
 
 class TwoHopsTests(TakeTurnsTests):
     """The verifier's schedule (V-9): as above, and C in T-04; 200 of the B fish of T-03 went on to T-04 yesterday and
     300 of C went on to T-05 today. The harvest: C out of T-05, today. C was never in a unit of the move (T-01, T-02)
     nor in T-03, so the only lock the two writes have in common is the one `_reach` adds (read.downstream): with it
-    cut out, the tests of this class fail, and the last two show what happens then."""
+    cut out, the tests of this class fail, and the last two show what happens then. T-05 is on the other site, as
+    T-03 is (H2-8)."""
 
     def setUp(self):
         super().setUp()
-        hall = self.t1.production_department
-        self.t4, self.t5 = make_unit('T-04', hall), make_unit('T-05', hall)
+        self.t4, self.t5 = make_unit('T-04', self.t1.production_department), make_unit('T-05', self.sea)
         self.c = stock_fish(self.user, self.t4, 3000, '125', 9, species=self.a.species)
         stock_services.record_transfer(self.user, source=self.t3, batch=self.b, day=self.day(1),
                                        legs=[(self.t4, 200)], reason='density')
@@ -214,6 +250,9 @@ class TwoHopsTests(TakeTurnsTests):
     def harvest(self, **fields):
         return stock_services.record_harvest(self.user, unit=self.t5, batch=self.c, day=self.today, count=100,
                                              measured_weight_kg=Decimal('13'), facility=self.facility, **fields)
+
+    def harvested(self):
+        return self.c
 
     def test_the_harvested_batch_was_never_in_a_unit_of_the_move(self):
         presence = stock_read.Presence.of_batches({self.c.pk})

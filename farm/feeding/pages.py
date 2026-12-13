@@ -264,6 +264,8 @@ def records_props(request, context):
                 'reason': record.void_reason, 'name': record.deleted_by.get_username() if record.deleted_by else 'system'})
         feed = record.feed
         actions = [L.link(row['void_url'], str(words.VOID), 'x', danger=True, labelled=True)] if row['void_url'] else []
+        if row.get('again_url'):
+            actions.append(L.link(row['again_url'], _('Enter again'), 'repeat', labelled=True))
         rows.append(L.row(record.pk, {
             'date': L.cell(_day(record.date), sub=[formats.time_format(record.time, 'TIME_FORMAT') if record.time else ''],
                            chips=[L.chip('neutral', str(words.VOIDED))] if record.is_deleted else ()),

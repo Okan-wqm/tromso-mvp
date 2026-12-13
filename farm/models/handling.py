@@ -55,7 +55,7 @@ class HandlingRule(AuditedModel):
 
     A rule may also say the longest fast its sources allow (`max_fasting_hours`, REVIEW-06-08 L9): a planned harvest or
     transport whose fast runs longer (by the rule's degree-days, or its hours past its own maximum) says so wherever its
-    fast is said; it is never a block. The starting rules have their minimum and a day (farm 0061: harvest 96 h,
+    fast is said; it is never a block. The starting rules have their minimum and a day (farm 0064: harvest 96 h,
     transport, grading and treatment 48 h).
 
     These are the farm's own rules: the starting values the migration writes (0017) are to be checked with
@@ -74,7 +74,7 @@ class HandlingRule(AuditedModel):
     min_fasting_degree_days = models.DecimalField(
         _('Purging before it (degree-days)'), max_digits=6, decimal_places=1, null=True, blank=True,
         validators=[MinValueValidator(0), MaxValueValidator(MAX_FASTING_DEGREE_DAYS)])
-    # The longest fast the rule's sources allow (REVIEW-06-08 L9; the starting rules': 0017's maxima, farm 0061): a plan
+    # The longest fast the rule's sources allow (REVIEW-06-08 L9; the starting rules': 0017's maxima, farm 0064): a plan
     # whose fast runs longer says so, and so does the handling check of fish that fasted longer. None: no maximum is
     # checked. Always above the rule's own minimum (REVIEW-1 of core-fixes-5, M3: clean, the form, a database check).
     max_fasting_hours = models.PositiveSmallIntegerField(

@@ -1,5 +1,5 @@
 from django import forms
-from django.utils.translation import gettext_lazy as _, ngettext_lazy
+from django.utils.translation import gettext_lazy as _, ngettext, ngettext_lazy
 
 from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm, tab_fields
 
@@ -18,7 +18,7 @@ FEED_FORM_TABS = [
                    'fibre, ash and moisture together are at most 100; phosphorus is part of the ash.')),
         Fieldset(_('Energy'), list(ENERGIES)),
     ]),
-    ('price', _('Price and notes'), ['price_per_kg', 'currency', 'notes']),
+    ('price', _('Price and notes'), ['price_per_kg', 'currency', 'lead_time_days', 'notes']),
 ]
 
 
@@ -49,6 +49,9 @@ class FeedForm(CodedFormMixin, TabbedForm):
             'digestible_energy_mj_kg': _('The part of the gross energy the fish can digest.'),
             'price_per_kg': _('What the farm pays per kg, with its currency.'),
             'currency': _('Three letters, e.g. NOK.'),
+            'lead_time_days': _('Only when an order of this feed takes another number of days to arrive than its '
+                                'manufacturer’s delivery time (Purchasing › Suppliers); empty: the manufacturer’s. '
+                                '0 to 365.'),
         }
         widgets = {
             'name': forms.TextInput(attrs={'placeholder': _('e.g. Nutra Olympic 3 mm')}),
@@ -68,6 +71,14 @@ class FeedForm(CodedFormMixin, TabbedForm):
         manufacturer.label_from_instance = lambda supplier: (
             str(supplier) if supplier.status == Supplier.Status.ACTIVE
             else f'{supplier} · {supplier.get_status_display()}')
+        # The delivery time in force and where it comes from, said under its box (Feed.lead_time: the one rule).
+        if not self.instance._state.adding:
+            found = self.instance.lead_time()        # as stored: the form's data is put on the instance only when cleaned
+            if found.days is not None:
+                field = self.fields['lead_time_days']
+                field.help_text = '{} {}'.format(field.help_text, ngettext(
+                    'In force now: %(days)d day (%(source)s).', 'In force now: %(days)d days (%(source)s).',
+                    found.days) % {'days': found.days, 'source': found.source_label})
 
     def clean_currency(self):
         return self.cleaned_data['currency'].strip().upper()

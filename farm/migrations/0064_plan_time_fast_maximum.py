@@ -48,7 +48,7 @@ def write(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0060_species_optimum_temperature'),
+        ('farm', '0063_feeding_entered_again'),
     ]
 
     operations = [
@@ -66,12 +66,15 @@ class Migration(migrations.Migration):
             model_name='handlingrule',
             constraint=models.CheckConstraint(condition=models.Q(('max_fasting_hours__gte', 1), ('max_fasting_hours__lte', 720)), name='chk_handling_rules_max_hours', violation_error_message='At most 720 hours (30 days).'),
         ),
-        # both tables keep their rows' versions (core.versions): the older versions had neither
-        RewriteVersions('handling_plan_items', add={'time': None}),
-        RewriteVersions('handling_rules', add={'max_fasting_hours': None}),
-        migrations.RunPython(write, migrations.RunPython.noop),
+        # every column every row starts empty, so the check holds before the starting rules get their maxima
         migrations.AddConstraint(
             model_name='handlingrule',
             constraint=models.CheckConstraint(condition=models.Q(('max_fasting_hours__isnull', True), ('min_fasting_hours__isnull', True), ('max_fasting_hours__gt', models.F('min_fasting_hours')), _connector='OR'), name='chk_handling_rules_max_not_below_min', violation_error_message='The longest fast must be longer than the fast the rule asks for.'),
         ),
+        # The data last: no table is altered after its rows were written in the same transaction (a row written leaves
+        # trigger events pending, and PostgreSQL then refuses an ALTER TABLE: main's inventory 0003, 2026-12-13).
+        # Both tables keep their rows' versions (core.versions): the older versions had neither.
+        RewriteVersions('handling_plan_items', add={'time': None}),
+        RewriteVersions('handling_rules', add={'max_fasting_hours': None}),
+        migrations.RunPython(write, migrations.RunPython.noop),
     ]

@@ -636,7 +636,7 @@ class TemperatureProfileTests(PlanTestCase):
         batch in `unit` (test_ration_source_said.RATION_PAGES: a new such page joins it, and this test reads it)."""
         from monitoring.tests import ALL_RIGHTS
         if not self.user.groups.filter(name='Monitor').exists():
-            self.user.groups.add(role('Monitor', *ALL_RIGHTS))
+            self.user.groups.add(role('Monitor', *ALL_RIGHTS), role('Store reader', 'view_inventoryoperation'))
         self.client.force_login(type(self.user).objects.get(pk=self.user.pk))
         record = reverse('farm:feeding_record', args=[unit.pk])
         pages = {
@@ -650,6 +650,9 @@ class TemperatureProfileTests(PlanTestCase):
             'batch plan': lambda look: self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk, 'ui': look}),
             'production plans': lambda look: self.client.get(reverse('farm:productionplan_list'), {'ui': look}),
             'monitor card': self.monitor_cards,
+            # the feed plan's page of the unit's feed at its site: the batches that eat it, each with its temperatures
+            'feed plan': lambda look: self.client.get(reverse('inventory:feed_plan_line', args=[
+                unit.production_department.site.pk, self.feed.pk]), {'ui': look}),
         }
         from .test_ration_source_said import RATION_PAGES
         self.assertEqual(set(pages), RATION_PAGES)
@@ -692,9 +695,9 @@ class TemperatureProfileTests(PlanTestCase):
             self.record(kilos='0.5', days_ago=0, unit=unit)
         ration = 'no temperature measured: ration at 12.0 °C, the species optimum — record a temperature'
         plan = 'no temperature measured: plan at 12.0 °C, the species optimum — record a temperature'
-        said = {name: plan if name in ('growth plan', 'batch plan', 'production plans') else ration
+        said = {name: plan if name in ('growth plan', 'batch plan', 'production plans', 'feed plan') else ration
                 for name in ('meal board', 'drawer', 'feeding days', 'record meal', 'growth plan', 'batch plan',
-                             'production plans', 'monitor card')}
+                             'production plans', 'monitor card', 'feed plan')}
         self.assert_says(self.ration_pages(self.t2), said)
         profile = {name: 'temperature profile Hall A' for name in said}
         self.assert_says(self.ration_pages(self.t1), profile)

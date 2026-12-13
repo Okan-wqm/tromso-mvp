@@ -81,6 +81,10 @@ const EXPECTED: Record<string, string[]> = {
     'lice-void', 'harvest', 'transfer', 'stock-void'].map((name) => `dialog-${name}-en`).concat(['dialog-treat-nb', 'dialog-treat-tr']),
   'farm.tests.test_health_pages_next': ['treatments', 'events', 'lice'].flatMap((name) => ['en', 'nb', 'tr']
     .map((language) => `health-${name}-${language}`)),
+  // Operations › Feeding › Feed plan (inventory/feed_plan_page.py): the list page in three languages, its charts, a feed at
+  // a site
+  'inventory.tests.test_feed_plan': ['feeding-feed-plan-en', 'feeding-feed-plan-nb', 'feeding-feed-plan-tr',
+    'feeding-feed-plan-charts-en', 'feeding-feed-plan-line-en'],
   // the growth plan drawn, a batch's plan, a feeding table's curves (farm/harvest/plan_charts.py, batch_plan.py,
   // farm/feeding/curves.py)
   'farm.tests.test_plan_charts': ['growth-plan-charts-en', 'growth-plan-charts-nb', 'growth-plan-charts-tr',

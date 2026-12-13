@@ -4,11 +4,12 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
+from django.utils.timezone import localdate
 from django.utils.translation import gettext, gettext_lazy as _
 
 from core.dates import company_zone as company_zone_info
 from core.models import AuditedModel, CodedMixin
-from core.softdelete import protected
+from core.softdelete import held, protected
 
 from ..health import lice
 from .contact import ONE_PRIMARY, Contact
@@ -90,6 +91,13 @@ class Site(CodedMixin, AuditedModel):
     reports_from = models.DateField(_('Reports from'), null=True, blank=True)
     type = models.CharField(_('Site type'), max_length=20, choices=Type.choices, default=Type.LAND_BASED)
     status = models.CharField(_('Status'), max_length=20, choices=Status.choices, default=Status.ACTIVE)
+    # The day its status was set to Closed, on its clock (`save`): an arrival is judged on the site's status on its own
+    # day (`is_closed_on`). None while it is not Closed, and for a site closed before the day was kept (farm 0062):
+    # closed on every day.
+    closed_on = models.DateField(
+        _('Closed from'), null=True, blank=True,
+        help_text=_('The first day the site takes no fish; it is open on the days before. If fish came in on the day '
+                    'it closes, close it from the next day. Left empty, it is closed from today.'))
     is_active = models.BooleanField(_('Active'), default=True, db_index=True)
     description = models.TextField(_('Description'), blank=True)
 
@@ -135,6 +143,28 @@ class Site(CodedMixin, AuditedModel):
     notes = models.TextField(_('Notes'), blank=True)
     metadata = models.JSONField(_('Metadata'), null=True, blank=True)
 
+    def save(self, *args, **kwargs):
+        """Keeps the first day it is closed (`closed_on`, "Closed from"): the day given, else today on its clock when its
+        status becomes Closed; none once it is not. A site that was Closed already keeps its day when an edit leaves it
+        out, and one made Closed with no day has none (nothing is known of it being open: closed on every day)."""
+        if self.status != self.Status.CLOSED:
+            self.closed_on = None
+        elif not self._state.adding and self.closed_on is None:
+            stored = type(self).all_objects.filter(pk=self.pk).values_list('status', 'closed_on').first()
+            if stored is None or stored[0] != self.Status.CLOSED:
+                self.closed_on = localdate(timezone=zone_of(self))
+            else:
+                self.closed_on = stored[1]
+        if kwargs.get('update_fields') is not None and 'status' in kwargs['update_fields']:
+            kwargs['update_fields'] = {*kwargs['update_fields'], 'closed_on'}
+        super().save(*args, **kwargs)
+
+    def is_closed_on(self, day):
+        """Whether the site is closed on `day`: Closed, and closed on or before it (review 1 of core-fixes-1, L5: the
+        status now judged a back-dated arrival, so fish that came while the site was open could not be recorded once it
+        was closed)."""
+        return self.status == self.Status.CLOSED and (self.closed_on is None or day >= self.closed_on)
+
     def delete_blockers(self):
         """A site whose units have stock records is closed, not deleted: its past figures would lose their locality.
         Its live units hold it too (F-212): their fish and feed are counted for a site only through it, so it goes
@@ -143,8 +173,8 @@ class Site(CodedMixin, AuditedModel):
         from .tank import Tank
         if StockMovement.objects.filter(unit__production_department__site=self, operation__is_deleted=False).exists():
             return [gettext('Its units have stock records: set its status to Closed instead.')]
-        units = Tank.objects.filter(production_department__site=self).count()
-        return [protected(Tank, units)] if units else []
+        blocker = held(Tank.objects.filter(production_department__site=self), lambda count: protected(Tank, count))
+        return [blocker] if blocker else []
 
     class Meta:
         db_table = 'sites'

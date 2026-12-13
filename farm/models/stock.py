@@ -156,23 +156,59 @@ ARRIVAL_STATUSES = (Tank.Status.ACTIVE, Tank.Status.PREPARING, Tank.Status.FALLO
 # A Closed site takes no fish (behaviour catalogue 2-G11): a site with stock records is set Closed instead of deleted
 # (Site.delete_blockers), so Closed is how the farm says the locality is done. Its fish may still leave it, and be
 # moved, graded or emptied between its own units while it winds down (`arrivals_from`; the coordinator's call on
-# review 1 of core-fixes-1, L5); none come from another site, and nothing is booked on it.
-ON_AN_OPEN_SITE = ~Q(production_department__site__status=Site.Status.CLOSED)
-# The units that take fish: of such a status, on a live site (Tank ON_A_SITE), since a site's fish are counted only
-# through its units (F-212), and on a site that is not closed. The form's list and the page's buttons ask this; the one
-# write path asks each part to say which one is missing.
-TAKES_FISH = Q(status__in=ARRIVAL_STATUSES) & ON_A_SITE & ON_AN_OPEN_SITE
+# review 1 of core-fixes-1, L5); none come from another site, and nothing is booked on it. One rule for "Closed from"
+# (H2-11, REVIEW-2 of core-fixes-3): every reader asks Site.is_closed_on for the day in question, today on the site's
+# clock when it is "now", never the status alone (a site closed from a later day takes fish and bookings until then).
 
 
-def on_a_closed_site(unit):
-    return unit.production_department.site.status == Site.Status.CLOSED
+def closed_site_ids(day=None):
+    """The pks of the sites closed on `day` (Site.is_closed_on), each on its own clock's today when no day is given."""
+    from farm.stock.dates import site_today
+    return [site.pk for site in Site.objects.filter(status=Site.Status.CLOSED)
+            if site.is_closed_on(day if day is not None else site_today(site))]
+
+
+def on_an_open_site(day=None, path='production_department__site'):
+    """Q: the rows (units, by default) whose site is not closed on `day` (`closed_site_ids`)."""
+    return ~Q(**{f'{path}__in': closed_site_ids(day)})
+
+
+def takes_fish_now():
+    """Q: the units that take fish today: of such a status, on a live site (Tank ON_A_SITE), since a site's fish are
+    counted only through its units (F-212), and on a site not closed today. The form's list and the page's buttons ask
+    this; the one write path asks each part to say which one is missing."""
+    return Q(status__in=ARRIVAL_STATUSES) & ON_A_SITE & on_an_open_site()
+
+
+def on_a_closed_site(unit, day=None):
+    """Whether the unit's site is closed on `day` (today on its clock when none is given)."""
+    from farm.stock.dates import site_today
+    site = unit.production_department.site
+    return site.is_closed_on(day if day is not None else site_today(site))
+
+
+def closed_lately():
+    """Q: the units of a site Closed after the first day a record on it may still be dated (farm.stock.dates.
+    site_earliest): fish that came before the close may still be recorded there (Site.is_closed_on; review 1 of
+    core-fixes-1, L5), so the stocking and move dialogs offer them and the one write path judges the day."""
+    from farm.stock.dates import site_earliest
+    sites = [site.pk for site in Site.objects.filter(status=Site.Status.CLOSED, closed_on__isnull=False)
+             if site.closed_on > site_earliest(site)]
+    return Q(production_department__site__in=sites)
+
+
+def arriving():
+    """The units an arrival may be recorded into on some day it may still be dated (Q): those that take fish
+    (`takes_fish_now`), and those of a site closed lately (`closed_lately`): the stocking dialog's list."""
+    return takes_fish_now() | (Q(status__in=ARRIVAL_STATUSES) & ON_A_SITE & closed_lately())
 
 
 def arrivals_from(source):
-    """The units the fish in `source` may move into (Q): those that take fish, and the units of its own site of a
-    status that takes fish when that site is Closed (its fish are moved, graded or emptied while it winds down)."""
+    """The units the fish in `source` may move into (Q): those that take fish, the units of its own site of a status
+    that takes fish when that site is Closed (its fish are moved, graded or emptied while it winds down), and those of a
+    site closed lately (`closed_lately`: a move dated before the close)."""
     own_site = Q(production_department__site_id=source.production_department.site_id)
-    return Q(status__in=ARRIVAL_STATUSES) & ON_A_SITE & (ON_AN_OPEN_SITE | own_site)
+    return Q(status__in=ARRIVAL_STATUSES) & ON_A_SITE & (on_an_open_site() | own_site | closed_lately())
 
 
 def takes_fish(unit):
@@ -423,9 +459,13 @@ class WeightSource(AuditedModel):
     def delete_blockers(self):
         if self.code == self.MANUAL:
             return [gettext('It is the source of a weighing that names none: it is kept.')]
-        count = self.weighings.count()
-        return [ngettext('%(count)d weighing names it: it is kept with them.',
-                         '%(count)d weighings name it: it is kept with them.', count) % {'count': count}] if count else []
+        # Counted as the person may see them, held by those they may not (core.softdelete.held: M1 of REVIEW-1 of
+        # core-fixes-3, a weighing in a sealed tank counted on the delete page where the list leaves it out).
+        from core.softdelete import held
+        blocker = held(self.weighings.all(), lambda count: ngettext(
+            '%(count)d weighing names it: it is kept with them.', '%(count)d weighings name it: it is kept with them.',
+            count) % {'count': count})
+        return [blocker] if blocker else []
 
 
 def _check(name, condition):

@@ -65,12 +65,35 @@ delete is a soft delete. Differences from the source:
   as their tabs arrive. Its health events stay with it, out of sight, and come back with it.
 - **A Closed site takes no fish** (behaviour catalogue 2-G11): a site whose units have stock records is set Closed
   instead of deleted, so Closed says the locality is done. Its units are not offered for a stocking, a move from
-  another site or a planned transport (`farm.models.stock.TAKES_FISH`, `takes_fish`: the forms' lists and the pages'
-  buttons), and the one stock write path refuses every line that brings fish into one from anywhere but its own site,
+  another site or a planned transport (`farm.models.stock.takes_fish_now`, `takes_fish`: the forms' lists and the
+  pages' buttons), and the one stock write path refuses every line that brings fish into one from anywhere but its own site,
   a stocking or a transfer or grading from another site, with the reason ("T-01 is on Bergen, which is closed, so it
   cannot take fish: set the site’s status to Active first."). The fish already there may still be moved and graded
   between its own units while it winds down (`arrivals_from`, the move dialog's `destinations`), leave it, die or be
-  harvested. No experiment's tank or loop on it is booked or offered (`experiments.services.closed_site_refusal`).
+  harvested. No experiment's tank or loop on it is booked or offered (`experiments.services.closed_site_refusal`)
+  for a day it is closed.
+  The first day it is closed is kept ("Closed from" on the site form, `Site.closed_on`, on its clock: the first day it
+  takes no fish, open on the days before, so a site closed on the afternoon of a day fish came in is closed from the
+  next day; left empty, today when the status becomes Closed; cleared when it is opened again; none for a site Closed
+  before farm 0062, or made Closed: closed on every day; the list says "Closed from" and the day; L7 of REVIEW-1 of
+  core-fixes-3), and an arrival is
+  judged on the site's status on its own day (`Site.is_closed_on`): fish that came before the close may still be
+  recorded within the correction window. So the stocking and move dialogs offer the units of a site closed after the
+  first day a record on it may be dated (`farm.models.stock.closed_lately`, `arriving`, `arrivals_from`), and the write
+  path refuses a day on or after the close with the reason above. One rule for "Closed from" (H2-11, REVIEW-2 of
+  core-fixes-3): every reader asks `Site.is_closed_on` for the day in question, never the status alone
+  (`farm.models.stock.closed_site_ids`, `on_an_open_site`, `on_a_closed_site`): the drawer's buttons, "ready to stock"
+  and the lists today on the site's clock, a planned transport's destinations the plan's day (a destination chosen or
+  a day changed onto a closed day is refused), an experiment's places the days of each booking (the list the
+  experiment's first day), a replacement tank the placement's last day. A site closed from a later day takes fish and
+  bookings until then. The write path locks the production departments and the sites of every unit a stock write touches,
+  after the units (`_places_locked`), so a close waits for an arrival being recorded and is never crossed by one. The
+  lock is FOR NO KEY UPDATE (H2-6, REVIEW-2 of core-fixes-3): a close, an edit or a delete of the place (an UPDATE of
+  its columns) waits for it, a row that only names the place (an alarm the worker writes, a health event, a device) is
+  written meanwhile (`SiteLockStrengthTests`). A void of a
+  loss or of a move out of a Closed site is taken: the fish never left, so its own fish come back on it (the
+  coordinator's call on review 1 of core-fixes-1, L5; `test_a_removal_from_a_closed_site_may_be_voided`). Only the
+  latest close is kept: an arrival dated in an earlier closed spell of a site opened again since is taken.
 - **Every site has its time zone** (Basic info), the clock its feeding days, shifts, punches and plans are read on
   (`farm.models.site.zone_of`). An empty zone once ran a Norwegian site's day on the server's UTC, an hour or two off,
   unseen. Now the form asks for one, offering the company's first; a site made without one (a seed, a test) is given the
@@ -3326,15 +3349,17 @@ Q-S5): a delivery that names a known lot reuses it (any case), a different expir
 without a printed number is one lot per expiry. An operation (`InventoryOperation`) is what a person did,
 with its date on the clock of the sites of its locations: a **delivery** from a supplier (lines of lots into
 locations, a cost per kg with its currency, the supplier's own document number, the one free text: a number,
-not a link), an **issue** (taken out for something other than feeding: a treatment, samples, maintenance), a
+not a link; the currency is a three-letter code in capitals, the database check's own rule
+`farm.models.feed.currency_code`, which the delivery form and the service apply on its field before the check: "kr"
+was a server error that lost the typed delivery, G-B), an **issue** (taken out for something other than feeding: a treatment, samples, maintenance), a
 **write-off** (expired, damaged, contaminated, spilled), a **return to the supplier** (it leaves the store), a
 **transfer** (one lot from one location to another, on the same site or another, owner decision Q-S6) or a
 **count** (one location at the end of a day). Its lines (`InventoryLine`) say how much of which lot came into
 (+) or left (−) which location, or was counted there. Nothing about the quantity is stored anywhere else.
 
 **Feeding never waits for the store.** The feed given is read from the feeding records of the units of a
-site (the unit's production department's site), per feed and day, and drawn on read from the site's lots,
-first expired first out (lots not expired that day by expiry, a lot without one last, then the day it first
+site (the unit's production department's site), each record at its time, and drawn on read from the site's
+lots, first expired first out (lots not expired that day by expiry, a lot without one last, then the day it first
 arrived, its number, the location's code; then expired lots, which the overview reports). What the book
 cannot cover is **feeding beyond the book**, per site and day: shown on the overview and the item's page,
 never refused, and never filled by a later delivery (owner decision Q-S1): it is fixed by recording the
@@ -3343,16 +3368,88 @@ site (F-212), so every feeding draws on a store; a unit left without a site befo
 `check_stock` names it.
 
 **The fold** (`inventory/fold.py`, pure; `inventory/read.py` loads it), per item over every location of every
-site, day by day: arrivals, departures, the feeding's draw, counts. The lines are facts and the feeding is an
+site, day by day, each day in the order things happened: arrivals, departures, the feeding's draw, counts. The lines are facts and the feeding is an
 estimate of which lots were fed (a record names no lot), so a departure is checked against the book of the
 lines alone (it may never take a lot in a location below 0, on its day or later), and the feeding draws only
 what no later departure of the same lot needs. A count sets every lot of its location to the quantity
-counted (0 for one it does not list) at the end of its day; its variance is the counted quantity less the
-book just before it, feeding of that day included, **worked out on read, never stored** (owner decision
-Q-S7). One person records a count; there is no approval step.
+counted (0 for one it does not list) at its time; its variance is the counted quantity less the book just
+before it, the feeding given before it included, **worked out on read, never stored** (owner decision Q-S7). One
+person records a count; there is no approval step. **The truth is the time it happened** (REVIEW-2 of
+core-fixes-3): every entry and every count has the time of its day it happened (`InventoryOperation.ordered_at`,
+a minute on the clock of its first location's site), and a day is read in that order, two of one minute in the
+order entered (`entered`, a database sequence). Each location is cut at its own counts only, and what happened
+after a count comes after it, arrivals then departures from what it counted (5-G3, REVIEW-04-05: folded before
+the count, a transfer out entered after it was undone at its source and kept at its destination, 400 kg that did
+not exist and a variance of −30 read as +370; and a lot the count found could not be written off until the next
+day). A time said is the truth; a correction never moves an entry in time (H1, REVIEW-1: corrected after a
+count, a delivery the count had seen was added on top of it), and a time is never one answer about "the latest
+count" (H2-1, REVIEW-2: on a stock-take day with two counts among an entry's locations no answer placed it right).
+Feeding too (R3-H2, REVIEW-3, the coordinator's call): each feeding record is drawn at its time through the same
+fold, so feed given after a mid-day count comes after it (drawn before every count of its day, the 10:00 count that
+found the true 950 read +50, and the afternoon's 50 kg stayed in the book):
+- every dialog has the time ("Time", HH:MM, on the site's clock), never offered. An entry dated a day that has a
+  count at one of its locations, live or voided and not entered again yet, is asked it with no default, the day's
+  counts listed: "This day has a count: WH-1 at 10:00, SI-1 at 10:30. What time did this happen?"; a count of a
+  past day is asked its own ("What time was it counted?"). The service refuses either without one (`at`; the new
+  look's dialog posts to the same view and service; there is no other API), and a time still to come;
+- a time not given follows one rule for entries, counts and feeding (`inventory.fold.occurred`, a function of what
+  is stored): recorded on its own day, the minute it was recorded; else the start of its day (a count entered for
+  that day later has it in its book). A day with a count whose time was not given (placed by the rule, or written
+  before the release) asks only for it, with no default: "This day has a count whose time was not given: WH-1
+  (time not given). Did this happen before or after it?" (`side`); the answer places the entry just before or just
+  after that count. Its timed counts still ask the time (the coordinator's call after REVIEW-3: ask the person
+  instead of guessing; L1 and L2 of REVIEW-3); A feeding of a count's minute recorded after the count comes after it, and
+  before it when the two were recorded at one moment. Whether a person said the time is stored
+  (`InventoryOperation.time_given`): the time question, the count dialog and the ledger say "time not given" for a
+  time the rule placed (R3-M1, REVIEW-3). A feeding record's time is "the time of the feeding, or of its last
+  meal", so a record of several meals is drawn whole at its last;
+- a voided entry entered again (Movements, Show voided, "Enter again"; `replaces`) keeps the voided one's time on
+  the same day at the same locations, its order of entry too (and the same time said again keeps both), a count's
+  too: a correction never moves an entry in time, also against a count of its minute (the corrected delivery reads
+  1570 and −30, the corrected issue 400; R3-H1, REVIEW-3: a new order of entry put a correction at a count's minute
+  on the count's other side, 300 for 400). Dated another day or at other locations it is a new entry
+  and asked like one (H2-2: kept, an issue moved to the day after a count stayed before it, 1500 for 1400). What is
+  entered while a count is voided is asked its time, so the count entered again in its place, at its own time,
+  stays before what came after it (H2-3: not 1670);
+- the ledger (Movements, both looks) shows the time of a count, and of every operation on a day that has a count at
+  one of its locations, and lists a day in the order it happened. The time is in the activity log ("Happened at"),
+  with the entry replaced. The count dialog asks its time too (now on today) and shows the book at that time, before
+  what happened later that day, which it lists with the times as information, so the counter sees what lands after
+  the count (the coordinator on REVIEW-2: `read.book_at` folds a count not written, `read.placed_after`); a count
+  entered again is previewed at its own place, its order of entry and the moment it was recorded included: entered
+  again in its place, an operation keeps the replaced one's recording moment (`placed_by`), which orders a feeding
+  and a count of one minute (R4-H1, REVIEW-4: a new one moved a feeding of the count's minute to its other side).
+- the release never rewrites history (the coordinator's call on REVIEW-3): inventory 0003 places every existing
+  operation so the fold reads the ledger exactly as main did (`order_existing`: on its day, the moves, then the
+  counts, each in the order typed, a second apart from the start of the day on the company's clock, every site's rows
+  in one order, the first a second after it, the order of entry the same; its time not given; marked `legacy` once
+  there), and a feeding written before farm 0063 (marked `legacy` there) is drawn before its day's counts, as main
+  drew it; nothing compares a time with a migration's moment. An old count stands after every feeding of its day,
+  whatever time a later feeding says, and nobody is asked: main read it as the day's close (R4-M2, REVIEW-4); entered
+  again in its place it keeps the mark, as it keeps its time. Held by
+  `inventory.tests.test_fold.OldLedgerTests` on 3000 random ledgers with feeding, and by `check_inventory`, which
+  names a row placed otherwise (`integrity.placement_changes`) and compares the readings: for old rows it lists
+  nothing.
+- a feeding record voided and entered again in its place (Records, Show voided, "Enter again", both looks;
+  `replaces`, once) on its day in its unit keeps its place in the store's book (`placed_by`), as a store entry
+  entered again keeps its own; one written before farm 0063, its time the same, keeps the mark and is drawn where
+  it was, before its day's counts (R4-M1, REVIEW-4).
+A write is refused only for a shortfall it makes or deepens (`inventory.fold.made_short`), at any point in time
+after it: every departure is judged on its own balance before and after the write (H2-7, REVIEW-2: one lowest
+balance a day let an older shortfall before a count hide a new one after it; R3-L1, REVIEW-3: a stage's lowest
+balance, re-keyed when a count was added or voided, took a void that left an issue short). A past one, older than the
+correction window and no longer voidable, stops no later write of its item (M2). `check_inventory` names first
+what the whole book reads otherwise than before 5-G3 (`integrity.reading_changes`: the old reading, a day's moves
+then its counts, beside the new, each over its feeding): every location's balance, every count's variance and
+every site's feeding beyond the book (H2-4, REVIEW-2: the lines alone missed a feeding drawn from another lot and
+the variances). It reads only the operations entered before the store began to read a day in the order things
+happened (when inventory 0003 was applied; `--as-of` names another moment, today at the latest), and the feeding
+recorded before it, so a correct entry made since is never listed and a later feeding never turns a line into
+another (R3-L3, REVIEW-3); for a person to read before go-live (docs/ops/GO-LIVE-CHECKLIST.md).
 
 **One write path** (`inventory/services.py`, `_commit`): it locks the items, then the locations, each in
-primary-key order (a feeding takes no lock), refuses a form sent twice (its token), checks the date on the
+primary-key order (a feeding takes no lock), then a voided operation it is entered again in place of (a void
+locks in the same order, its operation last: H2-10, REVIEW-2), refuses a form sent twice (its token), checks the date on the
 clock of every site it touches (`farm.stock.dates.check_site_date`: the farm's today at the latest, at most
 the correction window back), live locations, arrivals into active locations only, a live supplier that
 supplies the item's category (feed), lot number and expiry where the category needs them, then writes the
@@ -3431,6 +3528,116 @@ Differences from the source (details in the bug document, STR-01 to STR-28):
   consumables and healthcare without a master (STR-04), lot-mix relabelling (STR-19), temperature and humidity
   ranges, the `hazmat` kind, count approval, a feeding record's lot, silo-first draw through the feeder, spare
   parts (STR-28), barcode scanning.
+
+### Operations › Feeding › Feed plan (`/operations/feed-plan/`)
+
+The feed every batch in stock will eat, day by day, against the feed on hand at its site: which feeds, when each runs
+out and when it must be ordered (the owner's decisions of 30.11.2026, `F:\dev\balik-notes\plan\feed-plan\SPEC.md`;
+the defaults of the open points in `QUESTIONS.md` beside it). Read with the Storage page's right (Storage: Read); linked
+from the Storage overview and from Production plans. Computed on read, once per request; nothing derived is stored.
+
+- **The need** (`inventory/feed_plan.py`, `need()`: THE reader of "the need per site, feed and day", which the page, its
+  file and its charts read, and `plain()` hands on as plain values to a later purchasing agent, which interprets and
+  proposes but never orders): every batch in stock in every unit (the unit's production fish) is walked ahead by the
+  production plan's one projection (`farm/harvest/forecast.py` `forecasts`, the growth rule `farm/feeding/growth.py`),
+  each day's ration attributed to the feed its protocol band names at that day's projected weight (`growth.Point.feed`;
+  a fasting day before a planned harvest or transport gives none; the expected mortality lowers the fish and so the
+  feed). Today is the plan's first day, the production plan's one rule: what is left of today's ration
+  (`projection.ShareDay.left_kg`, the meal board's calculated ration less the feed recorded today, which is already out
+  of the store's book), counted once. A batch is counted until the day its target weight (Production plans) is reached
+  plus the margin, a batch without a target over the default days, today the first, and listed with a link to set one
+  (Platform settings › Feed plan); the production plans' horizon (today + H − 1) bounds both. A ration with no
+  measured temperature reads the profile, the species' optimum or the default temperature for rations, as everywhere;
+  the page names the batches planned at such a stand-in (or at a measured temperature that is not fresh) on a notice
+  and with a warning on their line (the owner's rule, 2026-12-01), but for confidential work (below).
+  A plan that stops before its target (no protocol, a weight outside the bands, a profile's temperature outside the
+  table from tomorrow) is counted to its stop and listed with the projection's reason; its rows are warned.
+- **The stock**: the store's fold summed over the site's storage locations at the end of the site's today
+  (`inventory/read.py` `site_stock`); the reorder level of a site is the levels of its locations together.
+- **Day by day** per site and feed: projected stock = on hand − the need to that day; *runs out on* the first day below
+  0 (else "beyond the horizon"), up to the last day the feed is eaten; *order by* = runs out on − the delivery time −
+  the order margin (a delivery arrives that many days before the stock is gone); the day it falls below the reorder
+  level.
+  Orders not delivered yet are not counted: there is no record of them until they are received (the page says so).
+- **Delivery time**: `Supplier.lead_time_days` (Terms and notes tab; 3 for a new supplier, and the migration gave every
+  existing supplier 3), inherited by the feeds it makes; `Feed.lead_time_days` (Price and notes tab) only where a feed
+  differs. `Feed.lead_time()` is the one rule; the page shows the days and where they come from (supplier / this feed),
+  the feed's form the days in force.
+- **Status** follows the order-by day (the feed plan's REVIEW-1): critical when it is today or past, or the feed runs
+  out today; warning when it is within the warning days, a feed that runs out has no delivery time, a batch the person
+  may see eating it (or, eating nothing, a batch of its site) is not counted to its horizon, or some of it is expired
+  or expires before it is eaten; otherwise OK. A feed first needed far ahead with nothing on hand is not red today
+  ("Never delivered to the store" / "None on hand here" is said beside its stock). The most urgent row first.
+- **Confidential work** (FP1-1, the owner 2026-12-03, the feed plan's REVIEW-5 and REVIEW-6): two readings of the one
+  reader, each part through the managers the page that owns it reads it by:
+  - the **totals** (every day's need, the projected stock, the run-out and order-by days, so the status and the rows'
+    order) are the need read as the system (`need()`, `sealing.reads_as_system`, a stock figure like the store's book),
+    so a tank booked to a sealed experiment counts for whoever looks: "as amounts in the site's need, stock run-out and
+    order dates", a correct order day over hiding the amount;
+  - the **batches named**, their gaps (a row's "Incomplete"), the notices and the stand-in warnings are the person's own
+    reading of the same reader (`need_as_read()`), through the sealed managers exactly as Production plans and every
+    other page read them: the tanks by `Tank.objects` (part systems); which batches are in them by the stock's live
+    lines (`farm.stock.read.stock_of`'s `present()`, part data; none of a tank whose data the person may not read
+    today, `withheld`: a holder of only its water or its systems), their count and weight by the stock's fold (read as
+    the system, as Production units reads it); their targets, protocols and rations by their own managers (data); their
+    temperatures by the water readers (water). A batch the seal hides from them is not in it, and a batch they see is
+    projected as they may see it: a trial's diet that begins on a later day, or that stops the fish, is never named, nor
+    a reason that names it; their plan stops there as on Production plans;
+  - the **store's stock** is the Storage page's (`inventory/read.py` `buckets`: the store's book read as the system,
+    every feeding drawing on it, a sealed tank's too, review F5), the same for everyone who may read the store, and a
+    test holds the feed plan's on hand to that page's totals for the same person;
+  - the **difference** on a feed at a site, "Difference from confidential work", is one signed line: the row's need less
+    the kilos of the batches the person's reading names. It is positive where confidential work eats more than their
+    reading shows, negative where their reading counts more than the system does (a fast before a transport into a
+    tank they may not see; a stand-in temperature where a share holder may not read the water), so the eaters and the
+    line always add up to the row's need; its words claim no tank. It has no row, reason, count or notice of its own. A
+    feed their reading eats keeps its row even where the system's need of it is none. When nothing confidential is
+    hidden from them, both readings are one and it is read once.
+
+  `plain()` (a later purchasing agent, whoever asks) is the same reader read as an anonymous viewer, a person with no
+  team place and no share (`sealing.as_viewer(AnonymousUser())`), through the same managers as above: no confidential
+  work is in it, by the seal itself, not a batch in a cell, nor a diet, temperature or reason of the work (the owner: no
+  sealed data to an AI). It says `complete: False` when the system's need holds a batch or a kilo it leaves out.
+
+  What "only kilos" cannot hide, by its nature (the owner allowed the kilos per site, feed and day):
+  - a batch named yesterday that vanishes from the named eaters today, its tank having become a cell, while the
+    difference grows by its kilos, is found by elimination;
+  - the day a booked tank's own plan stops is the day the difference begins;
+  - a feed eaten only by confidential work has a row of its own, named after the feed, with the difference alone (the
+    coordinator, 2026-12-07; the Storage page shows the feed's stock anyway);
+  - for a share holder of the data but not of the water, the difference on a row is what the measured temperature
+    makes of their stand-in projection, nothing the totals do not already show (the coordinator, 2026-12-07).
+
+  The two readings cost two walks for whoever has confidential work hidden from them. In CI (run 47751095770, the
+  ConfidentialTests farm) the page took 0.15 s and 50 queries for the work's lead (one reading) and 0.42 s and 75
+  queries for the planner outside it (two readings). `test_the_two_readings_stay_within_their_budget` prints both and
+  holds the second to at most twice the first's queries and six more. The readings of one answer (the system's, the
+  person's, the store's; and `plain()`'s two) run in one read-only REPEATABLE READ transaction (`feed_plan.snapshot`):
+  every statement sees the database as it stood at the first, so a feeding saved while the answer is read is in all of
+  them or in none and never shows as a difference, and nothing the answer reads may write (the database refuses it).
+  `SnapshotTests` (a TransactionTestCase, outside a test's own transaction as a request runs) commit a feeding from
+  another connection between the two readings and find it in neither.
+
+  The non-interference guard (`experiments/tests/test_confidential.py`) reads the page, a feed at a site and both files
+  with and without a sealed experiment, with a trial booked ahead on tanks of the compared farm, and as people holding
+  a share of the water or of the systems alone: such a holder is shown no fish of the cell's tanks, those stocked
+  before the cell included (`farm.stock.read.withheld`, since sealing-hotfix; on Production units too). It allows these kilos alone
+  (`KILOS_ONLY`: the need and stock figures, each one quantity by the amount rule, and one difference line of a fixed
+  shape).
+- **Expiry** (the owner): expired lots are counted in the stock and said ("5 kg expired"), and so are the lots that
+  expire before they would be eaten, eaten first expiring first as the store's book draws them ("7.9 kg expires before
+  it is eaten").
+- Cleaner fish kept beside production fish are not counted yet, and the page says so. The fish, weight and target of
+  the batches eating a feed are shown only to who may read the production plans.
+- **The page**: a row per site and feed (on hand and the reorder level, need today, need to the horizon, days left, runs
+  out on, delivery time and its source, order by, status), a site filter, a chart per row (the shared charts island,
+  `core/chartprops.py`, after the list in both looks: the projected stock on whole days against 0 and the reorder
+  level, the order-by day and the run-out day marked) and the file of every day (`?format=csv`). A feed at a site
+  (`/operations/feed-plan/<site>/<feed>/`) lists the batches in units that eat it (their kilos and days, their growth
+  plans linked), every day's need and projected stock, its chart and its file. The props are made once
+  (`inventory/feed_plan_page.py`) and drawn by the shared list page in the new look and by the server in the classic.
+- Not built yet (spec item 8): purchase orders and deliveries in transit, the purchasing agent, alarms for an order-by
+  day.
 
 ### Operations › Harvest (`/operations/harvests/`, `/operations/harvest-plan/`, `/operations/production-plans/`), Setup › Harvest and logistics › Slaughter facilities (`/slaughter-facilities/`) and Setup › Reference data › Handling rules (`/handling-rules/`)
 
@@ -3624,7 +3831,7 @@ maximum of 96 h."), and the handling check of fish that fasted longer says so be
 100.0 h, longer than the harvest rule’s maximum of 96 h.": feeding stopped early, or a plan handled late in its day;
 REVIEW-1 of core-fixes-5, M3); nothing is blocked. The longest fast is always longer than the rule's own minimum (the
 form, the model and a database check; the coordinator's call of 2026-12-12: a fast is a window, never a point, else a
-last meal timed before the fast's start makes every such handling "longer than the maximum"). Migration `0061` gives the
+last meal timed before the fast's start makes every such handling "longer than the maximum"). Migration farm `0064` gives the
 four starting rules their minimum and 24 h only where the farm has changed nothing of them: 0017's note word for word,
 0017's minimum, written by no one (harvest 96 h; transport, grading and treatment 48 h, the most their sources allow:
 RSPCA 2015 T 2.9 and FW 6.2, RSPCA 2024 before physical delousing; 72 h before a freshwater bath being the farm's to set).
@@ -4726,7 +4933,7 @@ revoked) they read nothing of it from their next page on (`experiments/tests/tes
 For anyone else a sealed or private experiment **does not exist**: its pages answer as an unknown id (404), and its
 cells (a tank or a system it books, for the days it books them: the view `experiment_cells`) and every record on them
 dated inside them are absent from every page, list, count, choice, export, chart, the activity log, the delete plan
-("N restricted records", never named, and a delete that reaches one is refused to them), alarms and their notifications
+(said to be there, never named nor counted, and a delete that reaches one is refused to them), alarms and their notifications
 (an alarm on a sealed cell reaches only who may see it), and the database viewer. A tank or system itself is hidden
 only while today is inside one of its cells, so a booking for next month hides nothing today. A tank joins or leaves a
 system that is booked from today on only once the booking is over, and "today" is the experiment's site's day at the
@@ -4739,6 +4946,21 @@ declares its seal in its app's `sealing.py`; a new one that does not fails the s
 A few named reads see everything (`sealing.system(reason)`: the stock fold, the booking check, the delete plan, the
 oversee card, the preflight report) and every place that reads with SQL of its own is named with why
 (`core/tests_sealing.py`). Management commands but `runserver` read as the system; a read with nobody looking fails.
+A join passes no manager: `Count('weighings')`, `filter(assignments__…)` or `exclude(system_links__…)` read the rows
+hidden from the person too (feed-plan REVIEW-4: a weighing in a sealed tank counted on the weight sources' list, a pump
+that serves only a trial's loop missing from "serves no system", a trial's diet offered on the assignments' filter and
+counted in force, a tank's history after its cell listing the operation only its sealed line put there). A count or an
+existence check through a relation into a sealed model asks that model's own manager (`core.sealing.visible_count`,
+`visible_exists`); `core/tests_sealing.py` (`SEALED_JOINS`) names each join into a sealed relation that remains, with
+why it reads nothing hidden, and `experiments/tests/test_sealed_joins.py` reads every reverse relation into a sealed
+model through them for a reader with hidden work and compares each answer with what that reader's manager gives (and
+checks that the system's answer differs for the relations fixed here). The mirror: a rule that guards what a trial's
+fish were given reads as the system (an assigned feeding protocol's or temperature profile's table, fixed fields and
+status, `Assignable._assigned`), so a person who cannot see the trial cannot rewrite, draft or retire the table it
+feeds by; the refusal says neither where nor how many. That the table is fixed still tells such a person that it is
+assigned somewhere (its in-force count reads 0 to them), and the retire refusal ("It is assigned for today or later")
+that such an assignment still runs: any refusal tells it, and none would let them rewrite what a
+trial's fish were fed by; hiding it would take sealing a protocol a trial uses (LOW, in the gaps backlog).
 
 **Oversee** (a column of the role matrix, offered by Experiments): the fish of every confidential experiment's tanks as
 farm facts (stock, mortality, feeding, water, health, lice, withdrawal, tasks, alarms), a private experiment's too
@@ -4762,10 +4984,16 @@ at the cost it had before: each activity-log entry is stamped when it is written
 included; `*` when the row is gone), and the token leaves out the entries stamped with a work hidden from the person,
 read from one statement a request (`core.sealing.reach`: per part the experiments hidden from them, Oversee, and a
 digest of what they read, added to the token so a grant, a share's end or an audience change moves it). The seal
-itself is never read on a poll. Each of the seal's rules has one owner: the audience rule (who reads an experiment only as team or grantee: for the platform admin the private ones, for anyone else all but open) is `experiments.sealing.barred_audiences`, read by the seal's statement, the token, the viewer and the read log; Oversee is `holders` (SQL) and `holds_oversee` (Python); the channels that can leave are `alarms.transports.connected_channels`; a subject key's unit is made and read in `alarms/place.py` (`water_key`, `unit_subject`; `unit_of_key`, `water_key_parts`); a moment's day on a cell's clock is `core.sealing.day_on` / `_cell_day`. `core/tests_sealing.py` (`RULE_OWNERS`) fails when another place states one of them (a comparison with an audience, in words or as a literal; a key or name that begins `unit:`; a `localtime(...).date()` in the experiments or the alarms; a read of `ALARM_TRANSPORTS`); the view `experiment_cells` states the audience rule in SQL, and a test holds it to the owner. The activity log's pages and the database viewer's audit_log decide from the seals
+itself is never read on a poll. Each of the seal's rules has one owner: the audience rule (who reads an experiment only as team or grantee: for the platform admin the private ones, for anyone else all but open) is `experiments.sealing.barred_audiences`, read by the seal's statement, the token, the viewer and the read log; Oversee is `holders` (SQL) and `holds_oversee` (Python); the channels that can leave are `alarms.transports.connected_channels`; a subject key's unit is made and read in `alarms/place.py` (`water_key`, `unit_subject`; `unit_of_key`, `water_key_parts`); a moment's day on a cell's clock is `core.sealing.day_on` / `_cell_day`, and a cell's today is `core.sealing.cell_today` (`experiments.sealing.today`), one function on one clock, the code's, for the seal's statement (the moment written into it when it is compiled) and for every rule about a trial's cells: a tank's last day on its release ("yesterday at the earliest"), a replacement's first, the days passed a seal would take, day 0 come, the overview, the deviations and the tanks' cards. The seal had read it on the database's clock while the release rule read the code's, so with a midnight between them a tank released yesterday was still hidden as in its cell; the code's clock because a release also ends the diet's farm assignment, judged on it like every daily record, and because the tests hold it. `experiments.tests.test_one_clock` holds the code's clock past the database's midnight, and refuses any other day made in the cells' modules (`OneDayTests`). The booking guard's trigger (experiments 0010) still reads the database's clock, the one a trigger has: a backstop that may judge a system's booking a day apart from the code near a midnight. Recorded as the decision (H2-9 of REVIEW-2 of core-fixes-3): a cell's day is the code's clock; a team place's and a share's window (`experiments.sealing.live`, `Now()`) and the booking trigger are the database's. They agree on one host: the production stack runs the database in the same compose project on the same machine as the web, the jobs and the alarms (deploy/compose.yml), and a container reads its host's kernel clock, so the two are one clock read milliseconds apart (the trigger's moment always after the code's reading; a release's last day is the code's yesterday, so the trigger never sees the cell still booked). On two hosts they would differ by the clocks' skew around a site's midnight: keep the database on the app's host, or both clocks synchronised (the go-live checklist). The midnight test legs hold the code's clock past the database's on purpose, so they are the place a test that crosses the two would show it. `OneDayTests` reads every module of the experiments app, the seal's core and `farm.feeding.assignments`, and refuses a day made there of the database's clock (`_cell_day(Now())`, `TruncDate(Now())`, `Cast(Now(), DateField())`, `current_date` in SQL) or of now by hand (`day_on(timezone.now(), zone)`, `now().astimezone(zone).date()`), besides `site_today`, `localdate` and the rest; the days that are not a cell's (an experiment's code year, the raw-data file's name, the preflight report) are listed with why. `core/tests_sealing.py` (`RULE_OWNERS`) fails when another place states one of them (a comparison with an audience, in words or as a literal; a key or name that begins `unit:`; a `localtime(...).date()` in the experiments or the alarms; a read of `ALARM_TRANSPORTS`); the view `experiment_cells` states the audience rule in SQL, and a test holds it to the owner. The activity log's pages and the database viewer's audit_log decide from the seals
 at read time and also leave out an entry stamped with a work hidden from the person: an entry's text is written once
 and may name what its record reached then (a transfer from an open tank into a sealed one names both units). A person who reads no confidential work gets the token as before. The delete plan says that records the person may not see are
-reached, never how many. The seal's own reads (its parents and children, the stamp, the log's read-time rule) take a
+reached, never how many; and the records that hold a delete (a weight source's weighings, a protocol's assignments, a
+site's units, a facility's harvests, a point's samples, a supplier's plain rows) are counted as the person may see
+them, while those they may not see hold it all the same, said with no number when only they hold it
+(`core.softdelete.held`; M1 of REVIEW-1 of core-fixes-3: the plan, collected as the system, said "13 weighings name
+it" where the list said 12, and "1 protocol assignment" of a trial's diet the person sees none of). That the delete
+is refused still tells such a person that something they may not see holds the record (LOW, inherent: allowing it
+would delete under hidden work), as the fixed table of an assigned protocol does. The seal's own reads (its parents and children, the stamp, the log's read-time rule) take a
 model's rows as stored (`core.sealing.unsealed`), never through a manager that may itself be sealed; the log has one
 order, newest first and then by id, whatever a statement's plan. The seal reads the person when the SQL is compiled, so a queryset built at import is never
 bound to anyone (`core.sealing.Viewing`; `core/tests_boot.py` starts the server as a server). It is decided from the
@@ -6524,6 +6752,11 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **A production plan looks ahead (days)**, 7 to 3650, 730 until the owner sets another: how many days ahead a batch's
   growth is walked (Operations › Harvest › Production plans); a target not reached within them is said as not reached.
   `core.platform.plan_horizon_days()` is its one reader.
+- **Feed plan** (Operations › Feeding › Feed plan): the days a batch is fed on after its target weight is reached (0 to
+  365, 10), the days a batch without a target is counted over (1 to 3650, 90; today the first, never past the
+  production plans' horizon), how many days before an order-by day the plan warns (0 to 365, 7), and how many days before the stock runs
+  out a delivery should arrive (0 to 365, 2; the owner's answer to the feed plan's REVIEW-1).
+  `core.platform.feed_plan_rules()` is their one reader.
 - **Default temperature for rations (°C)**, 0 to 40, 10.0 until the owner sets another (the owner, 2026-12-01): what a
   ration is read at where no temperature is measured, no temperature profile is in force and the species has no optimum
   temperature of its own (Species › Stocking); feed recorded above such a ration still counts as growth.
@@ -9249,8 +9482,12 @@ that was not a class reading today twice was closed at its
 cause: a row the code judges on the database's clock (the alarm worker's row against `Now()`, a team member's or a
 share's window in `experiments.sealing.live`, what a worker in a process of its own reads) is written by the tests on
 that clock (`core.testing.database_now`, statement time, as Django's `Now()`); a share starts at the database's clock
-(`db_default=Now()`, experiments 0009), the clock its window is judged on, where the service had read the code's;
-three fields whose default was `timezone.now` (the account mail's `alive_at`, the read log's `at`, a message's
+(`db_default=Now()`, experiments 0009), the clock its window is judged on, where the service had read the code's; and
+the Python viewer reads the same windows on that clock too (`experiments.sealing.load` asks `live()`, which takes no
+moment: it had read them on the code's clock, so a share given a moment ago was "not yet valid" and its raw data
+refused whenever a company midnight run crossed the real midnight, run 47710881272; the sharing page's Live, Ended and
+Revoke are read from `Now()` as well; `experiments.tests.test_one_clock` holds the code's clock on the other side of
+the database's midnight); three fields whose default was `timezone.now` (the account mail's `alive_at`, the read log's `at`, a message's
 `created_at`) kept the real clock while
 the code that reads them read the code's, and default to `core.models.now` (core 0023, messaging 0002; the same moment
 in production; `core.tests_company_clock` refuses the old default); and a worker's failed subtest always reaches the

@@ -65,6 +65,9 @@
   "inventory.tests.test_dialogs_next": [
    "prodrest.pages.ts"
   ],
+  "inventory.tests.test_feed_plan": [
+   "prodrest.pages.ts"
+  ],
   "messaging.tests.test_dialogs_next": [
    "prodrest.pages.ts"
   ],

@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from decimal import Decimal
 from functools import reduce
 from operator import add
@@ -15,7 +16,7 @@ from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
 
 from .species import Species
 from .stock import InputStage
-from .supplier import Supplier, SupplierLink, SupplyCategory
+from .supplier import LEAD_TIME, LEAD_TIME_DAYS, Supplier, SupplierLink, SupplyCategory
 
 # The proximate analysis of a feed as fed, in % of the feed as delivered: protein, fat, carbohydrate (the
 # nitrogen-free extract, NFE), fibre, ash and moisture are the parts of the whole feed, so together they
@@ -39,6 +40,10 @@ FRACTIONS_MESSAGE = _('Protein, fat, carbohydrate, fibre, ash and moisture are p
 PHOSPHORUS_MESSAGE = _('Phosphorus is part of the ash: it cannot be more than the ash.')
 DIGESTIBLE_MESSAGE = _('The digestible energy cannot be more than the gross energy.')
 CURRENCY_MESSAGE = _('The currency is a three-letter code, e.g. NOK or EUR.')
+# THE currency rule, the database checks' own pattern (CURRENCY): the fields' validator, and what a form that is no
+# model form and a service call on a code they were given, after taking it to capitals (G-B, REVIEW-04-05: "kr" passed
+# the store's delivery form and its service, and the check refused it with a server error).
+currency_code = RegexValidator(CURRENCY, CURRENCY_MESSAGE)
 PRICE_CURRENCY_MESSAGE = _('A price needs its currency, and a currency needs a price.')
 WEIGHT_BAND_MESSAGE = _('The lower weight must be below the upper weight.')
 SAME_STAGE_MESSAGE = _('Two rows have the same species and life stage.')
@@ -84,6 +89,19 @@ GrowthStage = models.TextChoices('GrowthStage', [
     ('ALL', ('all', _('Every stage'))),
     *[(stage.name, (stage.value, stage.label)) for stage in InputStage if stage is not InputStage.EGGS],
 ])
+
+
+@dataclass(frozen=True)
+class LeadTime:
+    """A feed's delivery days (Feed.lead_time) and where they come from: the feed's own, or its manufacturer's."""
+    THIS_FEED, SUPPLIER = 'feed', 'supplier'
+    days: int = None
+    source: str = ''
+
+    @property
+    def source_label(self):
+        """Where the days come from, in words ('' when there are none)."""
+        return {self.THIS_FEED: _('this feed'), self.SUPPLIER: _('supplier')}.get(self.source, '')
 
 
 def _fractions_total():
@@ -159,9 +177,11 @@ class Feed(CodedMixin, AuditedModel):
                                                   null=True, blank=True, validators=ENERGY)
     price_per_kg = models.DecimalField(_('Price per kg'), max_digits=10, decimal_places=2, null=True, blank=True,
                                        validators=[MinValueValidator(Decimal('0.01')), MaxValueValidator(100000)])
-    currency = models.CharField(_('Currency'), max_length=3, blank=True,
-                                validators=[RegexValidator(CURRENCY, CURRENCY_MESSAGE)])
+    currency = models.CharField(_('Currency'), max_length=3, blank=True, validators=[currency_code])
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
+    # Its own delivery days when they differ from its manufacturer's (empty: the manufacturer's): `lead_time`.
+    lead_time_days = models.PositiveSmallIntegerField(_('Delivery time (days)'), null=True, blank=True,
+                                                      validators=LEAD_TIME)
     # The species it suits, through the suitability rows. A deleted species keeps its rows, out of sight:
     # they come back with the species (core.softdelete, FeedSuitability.objects).
     species = models.ManyToManyField(Species, through='FeedSuitability', related_name='feeds', blank=True,
@@ -206,6 +226,10 @@ class Feed(CodedMixin, AuditedModel):
                 | Q(price_per_kg__isnull=False, currency__regex=CURRENCY),
                 name='chk_feeds_price_currency', violation_error_message=PRICE_CURRENCY_MESSAGE,
             ),
+            models.CheckConstraint(
+                condition=Q(lead_time_days__gte=LEAD_TIME_DAYS[0], lead_time_days__lte=LEAD_TIME_DAYS[1]),
+                name='chk_feeds_lead_time',
+            ),
         ]
         indexes = [models.Index(fields=['feed_type']), models.Index(fields=['status'])]
 
@@ -226,6 +250,16 @@ class Feed(CodedMixin, AuditedModel):
                 PRICE_CURRENCY_MESSAGE)
         if errors:
             raise ValidationError(errors)
+
+    def lead_time(self):
+        """How many days an order of it takes to arrive, and where that comes from: the one rule (the feed plan and the
+        feed's form read it here). Its own days (LeadTime.THIS_FEED), else its manufacturer's (LeadTime.SUPPLIER), else
+        none (days None: the feed plan says so, never a default)."""
+        if self.lead_time_days is not None:
+            return LeadTime(self.lead_time_days, LeadTime.THIS_FEED)
+        if self.manufacturer_id is not None:
+            return LeadTime(self.manufacturer.lead_time_days, LeadTime.SUPPLIER)
+        return LeadTime(None, '')
 
     def delete_blockers(self):
         # A band of a feeding protocol's table is a plain row of its protocol, which core.softdelete does not

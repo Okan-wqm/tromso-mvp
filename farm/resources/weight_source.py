@@ -1,11 +1,10 @@
-from django.db.models import Count, Q
 from django.utils.translation import gettext_lazy as _
 
-from core import listprops as L
+from core import listprops as L, sealing
 from core.crud import Resource
 
 from ..forms.weight_source import WeightSourceForm
-from ..models import WeightSource
+from ..models import StockMovement, WeightSource
 
 HOW = _('How an average weight was measured. Every weighing names its source, so a production plan reads the measured '
         'weights one way whatever measured them: a sample weighed by hand today, a biomass camera when the farm has '
@@ -29,8 +28,11 @@ class WeightSourceResource(Resource):
 
     @classmethod
     def list_queryset(cls, request):
-        """The sources with the live weighings that name each (the list's own: a record's lock takes no GROUP BY)."""
-        return super().list_queryset(request).annotate(used=Count('weighings', filter=Q(weighings__operation__is_deleted=False)))
+        """The sources with the live weighings that name each (the list's own: a record's lock takes no GROUP BY), the
+        weighings the person may see only (core.sealing.visible_count: a weighing in a sealed tank is not theirs to
+        count, feed-plan REVIEW-4)."""
+        return super().list_queryset(request).annotate(
+            used=sealing.visible_count(StockMovement, 'weight_source', operation__is_deleted=False))
 
     @classmethod
     def filter_list(cls, request, objects):

@@ -1,7 +1,7 @@
 """A handling rule's longest fast (REVIEW-1 of core-fixes-5, M3). The maximum is the longest fast the rule's sources
 allow, so it is never below the minimum the same rule asks for: the model's clean, the rule's form and the database
 refuse it (before, a rule of "at least 72 h, at most 60 h" was taken, and every plan under it told the farm to shorten a
-fast its vet had set). The starting maxima of migration 0061 go only to the starting rules of 0017 the farm has not
+fast its vet had set). The starting maxima of migration farm 0064 go only to the starting rules of 0017 the farm has not
 changed: the same note, word for word, the same minimum, written by no one. And the handling check compares the fish's
 actual fast with the maximum, as it compares it with the minimum: a fast longer than the rule allows is said, never a
 block (feeding stopped early, or a plan handled late in its day)."""
@@ -24,7 +24,7 @@ from .test_plan_time import PlanTimeCase
 from .test_production_plan import PlanTestCase, shown
 
 D = Decimal
-SEEDING = import_module('farm.migrations.0061_plan_time_fast_maximum')
+SEEDING = import_module('farm.migrations.0064_plan_time_fast_maximum')
 STARTING = import_module('farm.migrations.0017_handling_rules')
 
 
@@ -68,7 +68,7 @@ class NoMaximumBelowTheMinimumTests(PlanTimeCase):
 
 
 class StartingMaximaTests(TestCase):
-    """0061's seeding, run again on the rules as a farm may have them (the maxima cleared first, as before 0061)."""
+    """0064's seeding, run again on the rules as a farm may have them (the maxima cleared first, as before 0064)."""
 
     def setUp(self):
         HandlingRule.objects.update(max_fasting_hours=None)

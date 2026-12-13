@@ -20,7 +20,7 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 
 ## Server
 
-- [ ] Size as planned; OS supported and patched; unattended security upgrades on; clock synchronised.
+- [ ] Size as planned; OS supported and patched; unattended security upgrades on; clock synchronised. The database runs on this host, in the stack (deploy/compose.yml `db`): a trial's cells are judged on the app's clock and a share's window and the booking guard on the database's, which are one clock only on one host (README, the seal's rule owners; H2-9 of REVIEW-2 of core-fixes-3).
 - [ ] ssh: keys only, no root, no password login, from the operators' addresses only; who has access recorded.
 - [ ] Firewall: only 22 (restricted) and 51820/udp; `HTTPS_BIND`/`HTTP_BIND` are 127.0.0.1 or the VPN address
       unless public access was chosen on purpose (Docker publishes past ufw).
@@ -41,6 +41,16 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 
 - [ ] `dc ps`: every service healthy; `release` exited 0 with "release: done".
 - [ ] `sh scripts/check-roles.sh`: "every role holds".
+- [ ] The records add up on this release, after any data was brought in: `dc exec jobs python manage.py check_stock`
+      and `dc exec jobs python manage.py check_inventory` ("The store adds up."). The release never rewrites history:
+      every store operation written before it is read exactly as before (inventory 0003 places them in main's order:
+      a day's moves, then its counts, in the order typed; their feeding before their counts), so `check_inventory`'s
+      comparison of the old and the new reading (rows placed on the other side of a count, balances, variances,
+      feeding beyond the book) lists nothing for them; anything it lists is a fault to report, not a correction to
+      make. Entries made after the release on a day with such a count say on which side of it they happened, asked
+      in their dialog. An item whose old shortfall is past the correction window no longer stops later writes (only
+      a write that makes a shortfall, or deepens one, is refused), so it is noted in the farm's record rather than
+      repaired. The owner's decision on entries back-dated after a count (Q-S7) is recorded in the farm's record.
 - [ ] `curl -sI https://<SITE_HOST>/accounts/login/`: 200, `Strict-Transport-Security`, `Content-Security-Policy`.
 - [ ] `http://<SITE_HOST>/` answers 301 to https (or is closed, with Cloudflare).
 - [ ] The certificate's name and expiry checked; its renewal set up (Let's Encrypt) or its date in the record.
@@ -135,7 +145,7 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 ## The farm's rules
 
 - [ ] Each handling rule's minimum and maximum fast confirmed with the farm's vet (Setup › Reference data › Handling
-      rules). The starting rules' maxima are their minimum and 24 h (migration 0061) until the vet says otherwise.
+      rules). The starting rules' maxima are their minimum and 24 h (migration farm 0064) until the vet says otherwise.
 
 ## Records and people on call
 

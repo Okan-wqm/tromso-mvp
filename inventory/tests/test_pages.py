@@ -3,6 +3,7 @@ delete) and the rows stored; the storage location tab with every field clearable
 overview's warnings; permissions; the delete plan; the activity log; the menu, the role matrix, the database
 viewer and the three languages."""
 import uuid
+from datetime import time
 
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
@@ -73,6 +74,17 @@ class DialogTests(StoreTestCase):
         self.assertEqual(response.status_code, 422)
         self.assertFalse(InventoryOperation.objects.exists())
 
+    def test_a_currency_that_is_not_a_three_letter_code_is_refused_on_its_field(self):
+        # G-B (REVIEW-04-05): "kr", as a Norwegian writes kroner, passed the form and the service and the database's
+        # check refused it: a server error, and the typed delivery lost. The same rule as the check, said on the field.
+        url = reverse('inventory:receive')
+        for currency in ('kr', 'N K', 'N1K'):
+            with self.subTest(currency=currency):
+                row = receipt_row(self, unit_cost='3', currency=currency)
+                response = self.client.post(url, receipt_data(self, [row]), headers=MODAL)
+                self.assertContains(response, 'The currency is a three-letter code, e.g. NOK or EUR.', status_code=422)
+        self.assertFalse(InventoryOperation.objects.exists())
+
     def departure(self, name, **fields):
         self.receive('500')
         lot = self.lot()
@@ -91,6 +103,59 @@ class DialogTests(StoreTestCase):
         self.assertEqual(self.client.post(void_url, {'reason': 'Wrong lot'}, headers=MODAL).status_code, 204)
         self.assertEqual(self.on_hand(self.store), 500)
         return operation
+
+    def test_an_entry_on_a_counted_day_asks_its_time_in_the_dialog_and_shows_it_in_the_ledger(self):
+        # REVIEW-2 of core-fixes-3: asked, with the day's counts and no default, only when the day has a count; the time
+        # places it, and the ledger's rows of a counted day show their times
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(500))], at=time(10, 0))
+        url = f'{reverse("inventory:issue")}?location={self.store.pk}&lot={lot.pk}'
+        data = departure_data(self, self.store, lot, reason='samples')                  # dated day 1
+        asked = self.client.post(url, data, headers=MODAL)
+        self.assertContains(asked, 'This day has a count: WH-1 at 10:00. What time did this happen?', status_code=422)
+        self.assertContains(asked, 'name="at"', status_code=422)
+        self.assertIn(asked.context['form']['at'].value(), (None, ''))                  # no default
+        self.assertEqual(self.client.post(url, {**data, 'at': '08:15'}, headers=MODAL).status_code, 204)
+        self.assertEqual(self.on_hand(self.store), 500)                                # before the count: in its book
+        for look in ('classic', 'next'):
+            movements = self.client.get(reverse('inventory:storage'), {'tab': 'movements', 'ui': look})
+            self.assertContains(movements, '08:15')
+            self.assertContains(movements, '10:00')
+
+    def test_the_dialog_offers_no_time_so_a_date_changed_to_a_counted_day_is_asked(self):
+        # the advisor's case: a time offered for today would be sent, unasked, for the counted day the date is changed to
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(500))], at=time(10, 0))
+        url = f'{reverse("inventory:issue")}?location={self.store.pk}&lot={lot.pk}'
+        offered = self.client.get(url, headers=MODAL).context['form']
+        self.assertIn(offered['at'].value(), (None, ''))
+        data = {**departure_data(self, self.store, lot, reason='samples'), 'at': offered['at'].value() or ''}
+        asked = self.client.post(url, data, headers=MODAL)                                # dated day 1, as changed
+        self.assertContains(asked, 'What time did this happen?', status_code=422)
+        self.assertEqual(self.on_hand(self.store), 500)
+        today = {**data, 'date': self.today.isoformat(), 'token': str(uuid.uuid4())}
+        self.assertEqual(self.client.post(url, today, headers=MODAL).status_code, 204)     # today, no count: now
+        self.assertEqual(self.on_hand(self.store), 490)
+
+    def test_a_voided_entry_is_entered_again_at_its_time_from_the_movements(self):
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        issued = services.issue(self.user, location=self.store, lot=lot, day=self.day(1), quantity=D(100),
+                                reason='samples', at=time(9, 0))
+        services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(400))], at=time(16, 0))
+        services.void(self.user, issued, 'Typed on the wrong lot')
+        movements = self.client.get(reverse('inventory:storage'), {'tab': 'movements', 'voided': '1'})
+        self.assertContains(movements, f'replaces={issued.pk}')
+        again = (f'{reverse("inventory:issue")}?location={self.store.pk}&lot={lot.pk}&replaces={issued.pk}')
+        form = self.client.get(again, headers=MODAL)
+        self.assertEqual(str(form.context['form'].initial['replaces']), str(issued.pk))
+        posted = self.client.post(again, departure_data(self, self.store, lot, reason='samples', quantity='100',
+                                                        replaces=str(issued.pk)), headers=MODAL)
+        self.assertEqual(posted.status_code, 204)
+        self.assertEqual(self.on_hand(self.store), 400)
+        self.assertEqual(InventoryOperation.objects.get(replaces=issued).kind, 'issue')
 
     def test_an_issue(self):
         operation = self.departure('issue', reason='samples')
@@ -146,7 +211,7 @@ class DialogTests(StoreTestCase):
         self.assertEqual(draft.context['pairs'], [])
         self.assertFalse(InventoryOperation.objects.filter(kind='count').exists())
         lots = [lot for _form, lot, _book in first.context['pairs']]
-        data = {'token': str(uuid.uuid4()), 'location': str(self.store.pk), 'date': self.day(1).isoformat(),
+        data = {'token': str(uuid.uuid4()), 'location': str(self.store.pk), 'date': self.day(1).isoformat(), 'at': '18:00',
                 'notes': 'Monthly count',
                 **rows_data('lots', [{'lot': str(lots[0].pk), 'quantity': '35'}, {'lot': str(lots[1].pk), 'quantity': ''}],
                             initial=2),
@@ -167,6 +232,54 @@ class DialogTests(StoreTestCase):
                                           headers=MODAL).status_code, 204)
         self.assertEqual(self.on_hand(self.store, 'L2'), 40)
         self.assertStoreAddsUp()
+
+    def test_the_count_dialog_shows_the_book_at_the_counts_time_and_what_comes_after_it(self):
+        # the coordinator on REVIEW-2 of core-fixes-3: the prefill is the book at the time the count gives, not at the
+        # end of the day, and the day's entries at the location with a later time are listed with their times
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        services.issue(self.user, location=self.store, lot=lot, day=self.day(1), quantity=D(100), reason='samples',
+                       at=time(14, 0))
+        url = reverse('inventory:count')
+
+        def draft(at):
+            return self.client.post(url, {'_draft': 'at', 'location': str(self.store.pk), 'date': self.day(1).isoformat(),
+                                          'at': at, **rows_data('found', [])}, headers=MODAL)
+
+        def book(page):
+            return [(str(each), quantity) for _form, each, quantity in page.context['pairs']]
+        morning = draft('10:00')
+        self.assertEqual(book(morning), [('L1', D(500))])
+        self.assertContains(morning, 'These entries of that day at WH-1 have a later time: they come after this count, '
+                                     'not in its book.')
+        self.assertContains(morning, '14:00')
+        evening = draft('16:00')
+        self.assertEqual(book(evening), [('L1', D(400))])
+        self.assertNotContains(evening, 'come after this count')
+        self.assertEqual(book(draft('')), [('L1', D(400))])             # no time yet on a past day: its end
+
+    def test_the_count_dialog_previews_a_count_entered_again_at_its_own_place(self):
+        # R3-H1 (REVIEW-3 of core-fixes-3): a count entered again keeps its time and its order of entry, so an issue said
+        # at its minute and entered after it stays after it in the dialog's book as in the fold
+        self.receive('500', days_ago=5)
+        lot = self.lot()
+        counted = services.count(self.user, location=self.store, day=self.day(1), lines=[(lot, D(500))],
+                                 at=time(16, 0))
+        services.issue(self.user, location=self.store, lot=lot, day=self.day(1), quantity=D(100), reason='samples',
+                       at=time(16, 0))
+        services.void(self.user, counted, 'Recount the same')
+        page = self.client.get(f'{reverse("inventory:count")}?location={self.store.pk}&replaces={counted.pk}',
+                               headers=MODAL)
+        self.assertEqual([(str(each), quantity) for _form, each, quantity in page.context['pairs']], [('L1', D(500))])
+        self.assertContains(page, 'come after this count')
+
+    def test_the_count_dialog_says_a_time_not_given(self):
+        self.receive('500', days_ago=5)
+        self.receive('100', days_ago=0)                                     # today, no time: now, not given
+        page = self.client.post(reverse('inventory:count'), {
+            '_draft': 'at', 'location': str(self.store.pk), 'date': self.today.isoformat(), 'at': '00:00',
+            **rows_data('found', [])}, headers=MODAL)
+        self.assertContains(page, 'time not given')
 
     def test_a_count_day_it_cannot_read_is_said_and_never_replaced_by_today(self):
         """A typo in the count's day on a reload (a draft) is said back and kept in the box; the book shown is no day's,
@@ -370,7 +483,8 @@ class AccessTests(StoreTestCase):
 class LanguageTests(StoreTestCase):
     def test_every_page_and_dialog_renders_in_each_language(self):
         self.receive('100', cost='1', currency='NOK')
-        services.count(self.user, location=self.store, day=self.day(1), lines=[(self.lot(), D(90))])
+        services.count(self.user, location=self.store, day=self.day(1), lines=[(self.lot(), D(90))],
+                       at=time(18, 0))
         item, lot = InventoryItem.objects.get(), self.lot()
         storage = reverse('inventory:storage')
         urls = [storage, *(f'{storage}?tab={tab}' for tab in ('stock', 'movements', 'counts')),
@@ -392,3 +506,58 @@ class LanguageTests(StoreTestCase):
                         self.assertNotIn('%(', response.content.decode())
         Profile.objects.update_or_create(user=self.user, defaults={'language': 'nb'})
         self.assertContains(self.client.get(storage), 'Lager')
+
+
+class FeedingEnteredAgainPageTests(StoreTestCase):
+    """R4-M1 of REVIEW-4: a voided feeding is entered again from the feeding list, both looks, passing `replaces`; the
+    dialog it opens is the voided record's feeding, and what it records keeps that record's place in the store's book."""
+
+    def test_the_list_offers_enter_again_and_the_dialog_keeps_the_place(self):
+        from datetime import datetime
+        from pathlib import Path
+        from unittest import mock
+
+        from django.conf import settings
+        from django.test import override_settings
+
+        from core.island_props import props_of
+        from core.testing import CLOCK
+        from farm.feeding import services as feeding
+        from farm.models import FeedingRecord, Tank
+        from farm.models.site import zone_of
+        from farm.tests.helpers import make_species, may_record, stock_fish
+        unit = Tank.objects.create(name='Tank 1', code='T-01', kind='tank', production_department=self.hall,
+                                   water_type='freshwater', status='preparing', shape='rectangular',
+                                   material='fiberglass', length=10, width=5, depth=2, max_density_kg_m3=50)
+        stock_fish(self.user, unit, count=8000, weight='500', days_ago=20, species=make_species())
+        may_record(self.user, 'view_feedingrecord', 'add_feedingrecord', 'delete_feedingrecord')
+        self.receive('1000', days_ago=5, location=self.silo)
+        lot = self.lot()
+        zone = zone_of(self.bergen)
+
+        def at(hour):
+            return mock.patch(CLOCK, return_value=datetime.combine(self.today, time(hour, 0), tzinfo=zone))
+        with at(8):
+            fed = feeding.record_feeding(self.user, unit=unit, day=self.today, feed=self.feed, amount_kg=D(50),
+                                         ack=True)
+        with at(9):
+            counted = services.count(self.user, location=self.silo, day=self.today, lines=[(lot, D(950))])
+        feeding.void_feeding(self.user, fed, 'The wrong feeder')
+        records, again = reverse('farm:feeding_records'), f'?replaces={fed.pk}'
+        self.assertContains(self.client.get(records, {'voided': '1', 'ui': 'classic'}), again)
+        manifest = str(Path(settings.BASE_DIR) / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
+        with override_settings(ISLANDS_MANIFEST=manifest):
+            listed = props_of(self.client.get(records, {'voided': '1', 'ui': 'next'}).content.decode(), 'list-page')
+        self.assertIn(again, str(listed))
+        url = f'{reverse("farm:feeding_record", args=[unit.pk])}{again}'
+        form = self.client.get(url, headers={'X-Modal': '1'}).context['form']
+        self.assertEqual((str(form.initial['replaces']), form.initial['date'], form.initial['amount_kg']),
+                         (str(fed.pk), self.today, fed.amount_kg))
+        data = {'token': str(uuid.uuid4()), 'date': self.today.isoformat(), 'feed': str(self.feed.pk),
+                'amount_kg': '50', 'meals': '', 'time': '', 'feeder': '', 'notes': '', 'target': '',
+                'replaces': str(fed.pk)}
+        self.assertEqual(self.client.post(url, data, headers={'X-Modal': '1'}).status_code, 204)
+        self.assertEqual(FeedingRecord.objects.get(replaces=fed).placed_by, fed.created_at)
+        self.assertEqual((read.count_variances(counted), self.on_hand(self.silo)),
+                         ([(lot, D(950), D(950), D(0))], 950))
+        self.assertNotContains(self.client.get(records, {'voided': '1', 'ui': 'classic'}), again)     # once

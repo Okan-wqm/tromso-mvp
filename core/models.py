@@ -407,6 +407,8 @@ FEED_PLAN_MARGIN_DAYS = (0, 365)
 FEED_PLAN_DEFAULT_DAYS = (1, 3650)
 FEED_PLAN_WARNING_DAYS = (0, 365)
 FEED_PLAN_ORDER_MARGIN_DAYS = (0, 365)
+# The store (inventory/read.py): how many days before a lot's expiry the overview lists it as expiring; a year at most.
+EXPIRY_WARNING_DAYS = (1, 366)
 
 
 class PlatformSettings(AuditedModel):
@@ -441,6 +443,8 @@ class PlatformSettings(AuditedModel):
       the day its target weight is reached (a safety margin, 10), over how many days a batch without a target is
       counted (90), how many days before an order-by day the plan warns (7), and how many days before the stock runs out a
       delivery should arrive (2; the owner's answer of 30.11.2026: order by = runs out − delivery time − these days).
+    - The store (inventory/read.py): how many days before a lot's expiry, a medicine's or a feed's, the Storage overview
+      lists it as expiring (30, the value the code held; plan/medicine-stock/SPEC.md 2.3).
     The alarms' rules (delays, escalation, deadbands) are the alarms app's own reference data, per severity and per
     parameter (alarms.SeverityPolicy, alarms.ParameterDeadband)."""
 
@@ -492,6 +496,9 @@ class PlatformSettings(AuditedModel):
     feed_plan_order_margin_days = models.PositiveSmallIntegerField(
         _('Feed plan: a delivery arrives this many days before the stock runs out'), default=2,
         validators=[MinValueValidator(FEED_PLAN_ORDER_MARGIN_DAYS[0]), MaxValueValidator(FEED_PLAN_ORDER_MARGIN_DAYS[1])])
+    expiry_warning_days = models.PositiveSmallIntegerField(
+        _('Store: a lot is expiring this many days before its expiry date'), default=30,
+        validators=[MinValueValidator(EXPIRY_WARNING_DAYS[0]), MaxValueValidator(EXPIRY_WARNING_DAYS[1])])
 
     class Meta:
         db_table = 'platform_settings'
@@ -542,7 +549,8 @@ class PlatformSettings(AuditedModel):
               for name, (low, high) in (('feed_plan_margin_days', FEED_PLAN_MARGIN_DAYS),
                                         ('feed_plan_default_days', FEED_PLAN_DEFAULT_DAYS),
                                         ('feed_plan_warning_days', FEED_PLAN_WARNING_DAYS),
-                                        ('feed_plan_order_margin_days', FEED_PLAN_ORDER_MARGIN_DAYS))],
+                                        ('feed_plan_order_margin_days', FEED_PLAN_ORDER_MARGIN_DAYS),
+                                        ('expiry_warning_days', EXPIRY_WARNING_DAYS))],
             # Changed, never deleted: a DELETE is refused by the database too (core 0015, KeepRows).
             models.CheckConstraint(condition=models.Q(is_deleted=False), name='chk_platform_settings_kept'),
         ]

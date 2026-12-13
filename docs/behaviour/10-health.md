@@ -156,11 +156,14 @@ species; the salmon's assumed water temperature 4 °C; on 09.12 TT-01 at 11.0 °
   listed disease and its notice, a vaccination, a second person's approval, the harvest's withdrawal warning (chapter
   11), the lice limit's spring weeks and the minimum sample, a health event's void, a lice count's void.
 
-## 10.4 Medicine stock: planned, not built
+## 10.4 Medicine stock: the store half built (slice 1), the treatment's taking planned (slice 2)
 
-The owner decided on 2026-12-06 that medicine stock and lots are in the MVP (5-G1). Today the store keeps feed only: an
-item links to a feed and nothing else, and the rule that a medicine's lot needs its number and expiry is written but
-cannot be reached (docs/behaviour/05-storage-inventory.md, 5-G1; inventory/services.py:55-57; inventory/models.py:194-197). A treatment's "amount
+The owner decided on 2026-12-06 that medicine stock and lots are in the MVP (5-G1). Slice 1 of plan/medicine-stock/SPEC.md
+(wip/medicine-stock-1) keeps medicines in the store: received with their lot number and expiry, counted in kg or L,
+written off, moved and counted, never issued nor returned to the supplier (docs/behaviour/05-storage-inventory.md, 5.6).
+A treatment does not take from the store yet: that is slice 2. Before slice 1 the store kept feed only: an
+item linked to a feed and nothing else, and the rule that a medicine's lot needs its number and expiry was written but
+could not be reached (docs/behaviour/05-storage-inventory.md, 5-G1; inventory/services.py:55-57; inventory/models.py:194-197). A treatment's "amount
 used" is a number on the treatment, drawn from no stock (farm/forms/health.py:252). When it is built, chapter 5's
 store and this chapter's treatment meet: a treatment would draw its amount from a lot, and a lot's expiry would be
 checked at the treatment.

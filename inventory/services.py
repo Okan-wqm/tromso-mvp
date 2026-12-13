@@ -45,17 +45,30 @@ from farm.templatetags.feeding import amount
 from . import read
 from .fold import made_short, occurred
 from .models import (
-    CountSide, InventoryItem, InventoryLine, InventoryLot, InventoryOperation, LineKind, OperationKind, StorageLocation,
-    Unit,
+    MEDICINE_UNITS, NOTED_WRITE_OFFS, CountSide, InventoryItem, InventoryLine, InventoryLot, InventoryOperation,
+    LineKind, OperationKind, ReorderLevel, StorageLocation, Unit, WriteOffReason,
 )
 
 __all__ = ['AlreadyRecorded', 'count', 'issue', 'item_for', 'receive', 'return_to_supplier', 'transfer', 'void',
            'write_off']
 
-# The categories whose lots need their number and expiry (owner decision Q-S5): medicines, once the health
-# module's Medicine is an item of the store; feed may have neither.
-LOT_REQUIRED = {SupplyCategory.MEDICINES}
 ARRIVING = (LineKind.IN, LineKind.TRANSFER_IN)
+# The kinds a medicine never leaves by (plan/medicine-stock/SPEC.md D12): a medicine given to fish is taken from the
+# store with its treatment, and one handed back to the pharmacy is written off; so no medicine escapes a treatment and
+# its withdrawal as an issue "for samples" (REVIEW-1 H2).
+NOT_FOR_MEDICINES = (OperationKind.ISSUE, OperationKind.RETURN)
+
+
+def lot_required(item):
+    """Whether the lots of `item` need their number and expiry (owner decision Q-S5): a medicine's do; feed's may have
+    neither."""
+    return item.needs_lot
+
+
+def free_issue_refused():
+    """The words a medicine lot is refused with by an issue or a return to the supplier (SPEC 5.4)."""
+    return _('A medicine leaves the store only for a treatment, as a write-off, a transfer or a count: one handed back '
+             'to the pharmacy is written off as “Returned to the pharmacy”.')
 
 
 @dataclass
@@ -78,17 +91,42 @@ class Entry:
 
 
 # ---- items and lots ------------------------------------------------------------------------------
-def item_for(feed, user=None):
-    """The store's item of a feed, made the first time it is needed (a delivery, a reorder level). An
-    advisory lock makes two writers take turns for it."""
+def item_for(product, user=None, unit=None):
+    """The store's item of a product, a feed or a medicine, made the first time it is needed (a delivery, a count's
+    found row, a reorder level). An advisory lock makes two writers take turns for it.
+
+    A feed is weighed (kg). A medicine is counted in kg or L (`unit`), said when it has no item yet. Said otherwise
+    later, it is refused while its item has a live line or a reorder level; while it has neither (a first delivery in
+    the wrong unit, voided) the item is retired, its voided lines keeping the words they were written in, and a new one
+    is made in the unit given (the fix round of SPEC v2, L4)."""
+    from farm.models import Feed
     with transaction.atomic():
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(hashtext('inventory_items'))")
-        item = InventoryItem.objects.filter(feed=feed).first()
-        if item is None:
-            item = InventoryItem.objects.create(feed=feed, unit=Unit.KG, created_by=user, updated_by=user)
+        if isinstance(product, Feed):
+            item = InventoryItem.objects.filter(feed=product).first()
+            if item is None:
+                item = InventoryItem.objects.create(feed=product, unit=Unit.KG, created_by=user, updated_by=user)
+                with audit.source_language():
+                    audit.record_create(user, item, audit.snapshot(item, ['feed', 'unit']))
+            return item
+        item = InventoryItem.objects.filter(medicine=product).first()
+        if item is not None and unit and unit != item.unit:
+            if (InventoryLine.objects.filter(lot__item=item, operation__is_deleted=False).exists()
+                    or ReorderLevel.objects.filter(item=item).exists()):
+                raise ValidationError({'lines': _('%(medicine)s is counted in %(unit)s in the store.') % {
+                    'medicine': product, 'unit': item.get_unit_display()}})
+            item.soft_delete(user)
             with audit.source_language():
-                audit.record_create(user, item, audit.snapshot(item, ['feed', 'unit']))
+                audit.record_delete(user, item, label=f'{item} ({item.unit})')
+            item = None
+        if item is None:
+            if unit not in MEDICINE_UNITS:
+                raise ValidationError({'lines': _('Say what %(medicine)s is counted in: kg or L.') % {
+                    'medicine': product}})
+            item = InventoryItem.objects.create(medicine=product, unit=unit, created_by=user, updated_by=user)
+            with audit.source_language():
+                audit.record_create(user, item, audit.snapshot(item, ['medicine', 'unit']))
         return item
 
 
@@ -101,17 +139,17 @@ def lot_label(lot):
     return _('no number')
 
 
-def _check_lot(category, number, expiry):
-    if category in LOT_REQUIRED and (not number or expiry is None):
+def _check_lot(item, number, expiry):
+    if lot_required(item) and (not number or expiry is None):
         raise ValidationError({'lines': _('A lot of %(category)s needs its number and its expiry date.') % {
-            'category': str(SupplyCategory(category).label).lower()}})
+            'category': str(SupplyCategory(item.category).label).lower()}})
 
 
 def _resolve(user, wanted):
     """The InventoryLot of a NewLot: the live lot of the item with that number (any case), or, without a
     number, with that expiry; made when there is none. A known number with another expiry is refused."""
     number = wanted.number.strip()
-    _check_lot(wanted.item.category, number, wanted.expiry)
+    _check_lot(wanted.item, number, wanted.expiry)
     lots = InventoryLot.objects.filter(item=wanted.item)
     lot = (lots.annotate(upper=Upper('number')).filter(upper=number.upper()).first() if number
            else lots.filter(number='', expiry_date=wanted.expiry).first())
@@ -340,7 +378,7 @@ def _check_timeline(item_ids, new_op_id=None, removed_op_id=None):
 def _explain(shortfall, new_op_id):
     """The Shortfall as a message a person can act on, on the field it concerns."""
     line = shortfall.line
-    lot = InventoryLot.all_objects.select_related('item__feed').get(pk=line.lot)
+    lot = InventoryLot.all_objects.select_related('item__feed', 'item__medicine').get(pk=line.lot)
     place = StorageLocation.all_objects.get(pk=line.location)
     params = {'available': amount(shortfall.available), 'unit': lot.item.get_unit_display(), 'item': lot.item,
               'lot': lot_label(lot), 'location': place.code, 'date': shown_date(line.op.day),
@@ -360,7 +398,8 @@ def describe(line):
     if line.lot.expiry_date:
         text += f' (expires {line.lot.expiry_date.isoformat()})'
     sign = '' if line.kind == LineKind.COUNT else ('+' if line.quantity > 0 else '')
-    text += f': {audit.english(LineKind(line.kind).label).lower()} {sign}{line.quantity.normalize():f} {line.lot.item.unit}'
+    text += (f': {audit.english(LineKind(line.kind).label).lower()} {sign}{line.quantity.normalize():f} '
+             f'{audit.english(Unit(line.lot.item.unit).label)}')
     if line.unit_cost is not None:
         text += f' at {line.unit_cost.normalize():f} {line.currency}'
     return text
@@ -369,15 +408,16 @@ def describe(line):
 def label(operation, lines=None):
     """How the activity log names an operation: what, where, which items and lots, when; a search for a
     location's code, a feed's or a lot's number finds it."""
-    lines = lines if lines is not None else list(operation.lines.select_related('location', 'lot__item__feed'))
+    lines = lines if lines is not None else list(operation.lines.select_related('location', 'lot__item__feed',
+                                                                                 'lot__item__medicine'))
     places = [line.location.code for line in lines] or ([operation.location.code] if operation.location_id else [])
-    lots = ', '.join(dict.fromkeys(f'{line.lot.item.product.code} {line.lot.number or "-"}' for line in lines))
+    lots = ', '.join(dict.fromkeys(f'{line.lot.item.tag} {line.lot.number or "-"}' for line in lines))
     return ' · '.join(part for part in (audit.english(operation.get_kind_display()), ', '.join(dict.fromkeys(places)),
                                         lots, operation.date.isoformat()) if part)
 
 
 def _log(user, action, operation, zone):
-    lines = list(operation.lines.select_related('location', 'lot__item__feed'))
+    lines = list(operation.lines.select_related('location', 'lot__item__feed', 'lot__item__medicine'))
     with audit.source_language():
         names = ['kind', 'date', 'location', 'supplier', 'reference', 'notes']
         changes = {label_: [None, value] for label_, value in audit.snapshot(operation, names).items()
@@ -397,14 +437,16 @@ def _log(user, action, operation, zone):
 RECORD, VOID = 'inventory.add_inventoryoperation', 'inventory.delete_inventoryoperation'
 
 
-def receive(user, *, supplier, day, lines, reference='', notes='', token=None, at=None, side=None, replaces=None):
-    """A delivery from a supplier: `lines` = [(feed, lot number, expiry, location, quantity, unit cost,
-    currency)]; a lot named for the first time is made, a known one reused (its expiry must agree)."""
+def receive(user, *, supplier, day, lines, reference='', notes='', token=None, at=None, side=None, replaces=None,
+            units=None):
+    """A delivery from a supplier: `lines` = [(product, lot number, expiry, location, quantity, unit cost,
+    currency)], a product a feed or a medicine; a lot named for the first time is made, a known one reused (its expiry
+    must agree). `units`: {medicine: 'kg' or 'l'}, what a medicine the store never held is counted in (item_for)."""
     access.require(user, RECORD)
     if not lines:
         raise ValidationError({'lines': _('List what was delivered.')})
-    given = [(feed, number, expiry, location, quantity, unit_cost, (currency or '').strip().upper())
-             for feed, number, expiry, location, quantity, unit_cost, currency in lines]
+    given = [(product, number, expiry, location, quantity, unit_cost, (currency or '').strip().upper())
+             for product, number, expiry, location, quantity, unit_cost, currency in lines]
     for *_line, unit_cost, currency in given:
         if currency:
             try:
@@ -413,9 +455,9 @@ def receive(user, *, supplier, day, lines, reference='', notes='', token=None, a
                 raise ValidationError({'lines': error.messages}) from None
         if (unit_cost is None) != (not currency):
             raise ValidationError({'lines': _('A unit cost needs its currency, and a currency a unit cost.')})
-    entries = [Entry(NewLot(item_for(feed, user), number, expiry), location, LineKind.IN, quantity,
-                     unit_cost=unit_cost, currency=currency)
-               for feed, number, expiry, location, quantity, unit_cost, currency in given]
+    entries = [Entry(NewLot(item_for(product, user, (units or {}).get(product)), number, expiry), location,
+                     LineKind.IN, quantity, unit_cost=unit_cost, currency=currency)
+               for product, number, expiry, location, quantity, unit_cost, currency in given]
     return _commit(user, OperationKind.RECEIPT, day, entries, supplier=supplier, reference=reference, notes=notes,
                    token=token, at=at, side=side, replaces=replaces)
 
@@ -425,26 +467,40 @@ def _departure(user, kind, *, location, lot, day, quantity, notes='', token=None
                    **fields)
 
 
+def _free_issue(lot):
+    """Refuses a medicine lot to an issue or a return to the supplier (NOT_FOR_MEDICINES; SPEC 5.4)."""
+    if lot.item.medicine_id is not None:
+        raise ValidationError({'lot': free_issue_refused()})
+
+
 def issue(user, *, location, lot, day, quantity, reason, notes='', token=None, at=None, side=None, replaces=None):
-    """Taken out for a use other than feeding (a treatment, samples, maintenance)."""
+    """Taken out for a use other than feeding (samples, maintenance); never a medicine (_free_issue)."""
     access.require(user, RECORD)
+    _free_issue(lot)
     needs_notes(reason, notes)
     return _departure(user, OperationKind.ISSUE, location=location, lot=lot, day=day, quantity=quantity,
                       reason=reason, notes=notes, token=token, at=at, side=side, replaces=replaces)
 
 
 def write_off(user, *, location, lot, day, quantity, reason, notes='', token=None, at=None, side=None, replaces=None):
-    """Thrown away: expired, damaged, contaminated, spilled."""
+    """Thrown away (expired, damaged, contaminated, spilled), or handed in: a medicine to the pharmacy, anything for
+    destruction, who received it said in the notes (NOTED_WRITE_OFFS; SPEC N3)."""
     access.require(user, RECORD)
     needs_notes(reason, notes)
+    if reason in NOTED_WRITE_OFFS and not notes.strip():
+        raise ValidationError({'notes': _('Say who received it, with their document number.')})
+    if reason == WriteOffReason.RETURNED_TO_PHARMACY and lot.item.medicine_id is None:
+        raise ValidationError({'reason': _('Only a medicine is returned to the pharmacy.')})
     return _departure(user, OperationKind.WRITE_OFF, location=location, lot=lot, day=day, quantity=quantity,
                       reason=reason, notes=notes, token=token, at=at, side=side, replaces=replaces)
 
 
 def return_to_supplier(user, *, location, lot, day, quantity, supplier, reference='', notes='', token=None,
                        at=None, side=None, replaces=None):
-    """Sent back to a supplier: it leaves the store (the source's return added stock, STR-03)."""
+    """Sent back to a supplier: it leaves the store (the source's return added stock, STR-03); never a medicine, which
+    is written off as returned to the pharmacy (_free_issue)."""
     access.require(user, RECORD)
+    _free_issue(lot)
     return _departure(user, OperationKind.RETURN, location=location, lot=lot, day=day, quantity=quantity,
                       supplier=supplier, reference=reference, notes=notes, token=token, at=at, side=side,
                       replaces=replaces)
@@ -462,15 +518,17 @@ def transfer(user, *, source, lot, destination, day, quantity, notes='', token=N
                    replaces=replaces)
 
 
-def count(user, *, location, day, lines, found=(), notes='', token=None, at=None, side=None, replaces=None):
-    """One location counted at a time of `day` (`at`; asked of a past day): `lines` = [(lot, quantity counted)], `found` = [(feed, lot
-    number, expiry, quantity)] for lots the book did not have there (a lot never delivered is made, its
-    supplier unknown). Everything else the book has there is counted as 0. One person records it, no
-    approval (owner decision Q-S7); the variance is read, never stored."""
+def count(user, *, location, day, lines, found=(), notes='', token=None, at=None, side=None, replaces=None,
+          units=None):
+    """One location counted at a time of `day` (`at`; asked of a past day): `lines` = [(lot, quantity counted)], `found` =
+    [(product, lot number, expiry, quantity)] for lots the book did not have there (a lot never delivered is made, its
+    supplier unknown; `units` as for a delivery). Everything else the book has there is counted as 0. One person records
+    it, no approval (owner decision Q-S7); the variance is read, never stored."""
     access.require(user, RECORD)
     entries = [Entry(lot, location, LineKind.COUNT, quantity) for lot, quantity in lines]
-    entries += [Entry(NewLot(item_for(feed, user), number, expiry), location, LineKind.COUNT, quantity)
-                for feed, number, expiry, quantity in found]
+    entries += [Entry(NewLot(item_for(product, user, (units or {}).get(product)), number, expiry), location,
+                      LineKind.COUNT, quantity)
+                for product, number, expiry, quantity in found]
     return _commit(user, OperationKind.COUNT, day, entries, location=location, notes=notes, token=token, at=at,
                    side=side, replaces=replaces)
 
@@ -484,7 +542,8 @@ def void(user, operation, reason):
     access.require(user, VOID)
     with transaction.atomic():
         lines = list(InventoryLine.objects.filter(operation=operation.pk).select_related('location__site',
-                                                                                          'lot__item__feed'))
+                                                                                          'lot__item__feed',
+                                                                                          'lot__item__medicine'))
         counted = InventoryOperation.all_objects.filter(pk=operation.pk).values_list('location_id', flat=True).first()
         item_ids = {line.lot.item_id for line in lines}
         if counted:

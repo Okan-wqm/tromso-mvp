@@ -3154,8 +3154,8 @@ each for the tab; recording a sample at a point is the Water chemistry area's.
 
 ### Operations › Storage (`/operations/storage/`) and Facility › Storage locations (`/storage-locations/`)
 
-The store: where the farm keeps feed (medicines once the health module's `Medicine` is in; chemicals and
-consumables when their records are ported), the lots it holds, and what came in and went out. Its own app,
+The store: where the farm keeps feed and medicines (chemicals and consumables when their records are ported), the lots
+it holds, and what came in and went out. Its own app,
 `inventory`, with its own tables and migrations: `storage_locations`, `inventory_items`, `inventory_lots`,
 `inventory_operations`, `inventory_lines` and `inventory_reorder_levels`.
 
@@ -3172,20 +3172,36 @@ still shows and can leave. Code unique among live locations, name unique within 
 unit together, the feeder only on a silo: database checks, with the message on the field. Every optional
 field can be cleared.
 
-**The ledger.** An item (`InventoryItem`) has exactly one link, to a feed now (a database check); the person
-never picks an item, they pick a feed and the write path finds or makes its item. A lot (`InventoryLot`) is
-its number and expiry as printed on the bag, optional for feed and required for medicines (owner decision
-Q-S5): a delivery that names a known lot reuses it (any case), a different expiry for it is refused, feed
-without a printed number is one lot per expiry. An operation (`InventoryOperation`) is what a person did,
+**The ledger.** An item (`InventoryItem`) has exactly one link, to a feed or to a medicine (Setup › Reference data ›
+Medicines; a database check); the person never picks an item, they pick a product (a feed or a medicine) and the write
+path finds or makes its item. A feed is weighed (kg); a medicine is counted as the product in kg or L, never as its active
+substance nor in packs (a count finds opened packs; the weekly lice report asks for the amount in g, kg, t or L), said
+once, with no default, by the delivery or count that first stocks it ("Counted in"; a database check allows only kg or
+L). While its item has no live line and no reorder level, a delivery in another unit retires the item (a first delivery
+in the wrong unit, voided: the voided lines keep their words) and makes a new one; otherwise another unit is refused
+("Test Salmosan is counted in kg in the store."). A lot (`InventoryLot`) is its number and expiry as printed on the bag
+or box, optional for feed and required for medicines (owner decision Q-S5): a delivery that names a known lot reuses it
+(any case), a different expiry for it is refused, feed without a printed number is one lot per expiry. A lot is usable
+through its expiry date, on the clock of its location's site. An operation (`InventoryOperation`) is what a person did,
 with its date on the clock of the sites of its locations: a **delivery** from a supplier (lines of lots into
 locations, a cost per kg with its currency, the supplier's own document number, the one free text: a number,
 not a link; the currency is a three-letter code in capitals, the database check's own rule
 `farm.models.feed.currency_code`, which the delivery form and the service apply on its field before the check: "kr"
-was a server error that lost the typed delivery, G-B), an **issue** (taken out for something other than feeding: a treatment, samples, maintenance), a
-**write-off** (expired, damaged, contaminated, spilled), a **return to the supplier** (it leaves the store), a
+was a server error that lost the typed delivery, G-B), an **issue** (taken out for something other than feeding: a treatment, samples, maintenance; never a medicine), a
+**write-off** (expired, damaged, contaminated, spilled, returned to the pharmacy (a medicine), handed in for destruction,
+other), a **return to the supplier** (it leaves the store; never a medicine), a
 **transfer** (one lot from one location to another, on the same site or another, owner decision Q-S6) or a
 **count** (one location at the end of a day). Its lines (`InventoryLine`) say how much of which lot came into
 (+) or left (−) which location, or was counted there. Nothing about the quantity is stored anywhere else.
+
+**A medicine never leaves the store by an issue nor by a return to the supplier** (plan/medicine-stock/SPEC.md D12;
+REVIEW-1 H2): a medicine given to fish leaves with its treatment (the taking from the store comes with slice 2 of the
+medicine-stock plan), so a sedative cannot go out "for samples" around a treatment and its withdrawal; one handed back to
+the pharmacy is written off as **Returned to the pharmacy**, one sent to a waste receiver as **Handed in for
+destruction**, each with who received it and their document number in the notes (a note required, as for "other").
+The Issue and Return dialogs do not offer a medicine lot, the Stock tab gives its row only Transfer and Write off, and
+the write path refuses one ("A medicine leaves the store only for a treatment, as a write-off, a transfer or a count:
+…"); `check_inventory` names a row that got past it. "Returned to the pharmacy" is refused for feed.
 
 **Feeding never waits for the store.** The feed given is read from the feeding records of the units of a
 site (the unit's production department's site), each record at its time, and drawn on read from the site's
@@ -3306,8 +3322,10 @@ reasons on their fields, back to the page it came from):
   folds it as an item without a line, by the same fold; `inventory/tests/test_undelivered_feed.py`); per site and item the stock on hand, the feed of the last 7 days and the **days of
   cover** (on hand ÷ the kilos fed a day there over the last 7 days); low stock (on hand of an item in a
   location below its reorder level, owner decision Q-S4: what a purchasing agent will read to propose
-  orders); over capacity; lots expiring within 30 days and expired lots with stock; the value on hand per
-  site and currency (on hand × what the lot cost when delivered), never added across currencies.
+  orders); over capacity; lots expiring within the platform setting's days (30 until the owner sets another) and
+  expired lots with stock, medicines' and feed's alike; the value on hand per site and currency (on hand × what the lot
+  cost when delivered), never added across currencies. A medicine has its own row per site (on hand in its unit), with
+  no days of cover: it is never fed, and its day-by-day book has no feeding columns.
 - **Stock**: a row per lot in a location (location, item, lot, expiry with an Expired badge, on hand, last
   movement, value) with Transfer, Issue, Write off and Return, each with the lot and its location already
   chosen; filters site, location, item and Show empty; totals per site and item. The item's day-by-day book
@@ -3335,12 +3353,20 @@ lines, transfer pairs, the suppliers' categories, lots that need a number and ex
 the book of the lines, no deleted location with stock) and the tests run it. The admin shows voided operations
 and lots and does not restore them.
 
-**For the health module (Medicine):** the second link of `InventoryItem` (`medicine`, `PROTECT`, null), the
-exactly-one check (`feed` xor `medicine`) and the `category` expression (a medicine → `medicines`) change in
-one migration of `inventory`; `LOT_REQUIRED` already requires a medicine lot's number and expiry; the
-delivery line and the count's found rows offer the medicine beside the feed, and `STOCKED` in
-`inventory/forms.py` gains `medicines` so the suppliers of medicines are offered; a medicine's unit is then
-chosen from `Unit`. Consumption from a treatment is read like the feeding (storage §3.8).
+**Medicines** (gap 5-G1, the owner's decision of 2026-12-06; plan/medicine-stock/SPEC.md, slice 1): `InventoryItem`'s
+second link (`medicine`, `PROTECT`, null), the exactly-one check (`feed` xor `medicine`), the generated `category` (a
+medicine → `medicines`, so a delivery's supplier must supply medicines and keeps that category), kg or L for a medicine
+(`Unit` gains L, which a location's capacity may be given in too), one live item per medicine; inventory 0005 changes
+them schema-only (the generated column removed and added again by hand: Django refuses to alter one) and is run on a
+populated ledger by `inventory/tests/test_migration_medicine_items.py`. The delivery line and the count's found rows
+choose a **product** (a feed or a medicine: "Grower 4 (GR-4)", "Salmosan (medicine)") and ask "Counted in" for a
+medicine the store never held; the suppliers of medicines are offered beside those of feed (each line checked against
+what its supplier supplies); a reorder level names a feed or a medicine the store holds, in its unit; the locations list
+says what a location holds in kg and in L apart, never added; the company overview's feed block lists feed's low stock
+only. **A treatment's medicine is not read like the feeding** (this note said so before): a feeding names no lot and is
+only estimated, while a treatment must name its lot, never use an expired one and never take stock below 0, so it will
+leave the store as a recorded issue of a named lot, its taking (slice 2 of the plan, with its link to the treatment
+sealed with the treatment).
 
 Differences from the source (details in the bug document, STR-01 to STR-28):
 
@@ -6571,6 +6597,10 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **Clock tolerance (seconds)**, 0 to 3600, 300 until the owner sets another (cross review F10): how far ahead of the
   server's clock a water value may be stamped and still count as fresh. A value further ahead, up to the ingest
   contract's hour, still decides its unit's status and its alarm, but is not shown as the newest.
+- **Store: a lot is expiring this many days before its expiry date**, 1 to 366, 30 until the owner sets another (the
+  value the code held; plan/medicine-stock/SPEC.md 2.3): from how many days before its expiry the Storage overview lists
+  a lot, a medicine's or a feed's, as expiring ("Expiring within 30 days"). `core.platform.expiry_warning_days()` is its
+  one reader (`inventory/read.py` `overview`).
 
 ## Roles and users
 

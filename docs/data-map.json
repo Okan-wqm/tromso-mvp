@@ -5487,6 +5487,7 @@
         "core/tests_account_mail.py",
         "core/tests_matrix_notes.py",
         "core/tests_workspaces.py",
+        "farm/tests/story_ch12c.py",
         "farm/tests/test_bound_text.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_calculator_loaded_ph.py",

@@ -2,10 +2,11 @@
 
 Part of the behaviour catalogue (owner, 2026-11-27; the plan's chapter 12 split by the coordinator on 2026-12-12: 12a the
 reports, 12b tasks, messages and knowledge, 12c experiments and confidentiality, the last chapter). Read from the code at
-`main` 44547c82, on the branch `wip/behaviour-ch12c`; every claim cites the file and line it was read from. The end-to-end
+`main` 44547c82, on the branch `wip/behaviour-ch12c`, and checked again after `main` d3df2d49 (medicine stock slice 1,
+core-fixes-6a) was merged into it; every claim cites the file and line it was read from, at that merge. The end-to-end
 walk of this chapter is `ExperimentsStory.chapter_12c` in `farm/tests/story_ch12c.py`, run by
 `farm/tests/test_e2e_ch12c.py` after chapters 0-12b. The reference for the experiments is README › Research › Experiments
-(README.md:4695-5145) and `docs/experiments.md`; the plan and the owner's amendments of the seal are in
+(README.md:4747-5225) and `docs/experiments.md`; the plan and the owner's amendments of the seal are in
 `F:\dev\balik-notes\plan\exp-access\`.
 
 Where the inputs come from:
@@ -29,8 +30,9 @@ role, a share that ends by its date (its window is judged on the database's cloc
 the results and the design parts; the team's windows; `manage.py experiments_take_lead`, `experiments_roles`,
 `check_experiments`, `experiments_sealing_preflight`; the Research collaborator role; the database viewer and the admin;
 alarms on a sealed cell and who is told; sensors and the monitoring wall; regulatory reports (they count every unit by
-design); a write dialog dated inside a past cell (MVP-READY:309-316, core-fixes-6's HIGH item); 12b-G11 (a replan read
-through the editor's seal). Their rules are described below as the code has them.
+design); a write dated inside a past cell by someone who may not read it, refused by core-fixes-6a's guard (its own
+tests: experiments/tests/test_write_paths_sealed.py; walked here only from the other side, an overseer's weighings of
+past days of the cells taken); 12b-G11 (a replan read through the editor's seal). Their rules are described below as the code has them.
 
 ## 12c.1 Pages and actions
 
@@ -50,7 +52,7 @@ through the editor's seal). Their rules are described below as the code has them
 
 There is no page that closes an experiment (12c-G1). The menu: Experiments under Research, a heading of its own in the
 Production workspace (config/navigation.py:135-139). Oversee is a column of the role matrix offered by Experiments
-(config/access.py:127-140).
+(config/access.py:127-133).
 
 ## 12c.2 Rules and computed numbers
 
@@ -126,7 +128,7 @@ Production workspace (config/navigation.py:135-139). Oversee is a column of the 
   core/sealing.py:276-293). The platform admin is never an overseer (experiments/sealing.py:108-123).
 - **An outsider** (anyone else): a sealed or private experiment does not exist: its pages answer 404, and its cells and
   every record on them dated inside them are absent from every page, list, count, choice and export
-  (README.md:4934-4940).
+  (README.md:4986-4992).
 
 ### The seal (core/sealing.py)
 - **A cell** is a tank or a system booked to a started sealed or private experiment for its days, on its site's clock (the
@@ -134,7 +136,7 @@ Production workspace (config/navigation.py:135-139). Oversee is a column of the 
   (experiments/migrations/0007_cells_from_start.py:12).
 - **The rule is the managers'**: every model that reaches a unit, a system or another keyed record declares its seal
   (core/sealing.py:41-43, 536-591; a missing one fails the system check, core/sealing.py:629-648), and its managers narrow
-  its rows for the person looking inside the same statement (core/sealing.py:1004-1015, 1094-1098). A record on a cell is
+  its rows for the person looking inside the same statement (core/sealing.py:1004-1015, 1145-1149). A record on a cell is
   hidden when its day is inside the cell (a row that spans days, when the two overlap; a unit or a system itself while
   today is inside) (core/sealing.py:677-691). Farm records are facts, which Oversee opens; the experiment's own are
   science (core/sealing.py:35-37, 784-791). The farm's declarations: farm/sealing.py:8-54; the tasks': tasks/sealing.py:7-14
@@ -145,16 +147,25 @@ Production workspace (config/navigation.py:135-139). Oversee is a column of the 
   statement driven by those ids (core/sealing.py:1082-1091); `visible_count` and `visible_exists`, a count or an existence
   through a relation asked of the related model's own manager, where a join would count the hidden rows too
   (core/sealing.py:839-861); a seal's `hidden_with`, a row hidden while one of its children is (core/sealing.py:549-550,
-  774-778). The store's figures read as the system (inventory/read.py:89-102; inventory/views.py:243-257), the withdrawal
-  is worked out as the system and names a unit or batch the person may not see "a restricted unit" or "a restricted batch"
-  (farm/health/withdrawal.py:1632-1666).
+  774-778). The store's figures read as the system (inventory/read.py:91-103; inventory/views.py:245-257). The withdrawal is
+  worked out as the system and holds the fish for everyone with the same end, names a unit or batch the person may not
+  see "a restricted unit" or "a restricted batch" (farm/health/withdrawal.py:1677-1712), and of a source the person may
+  not read (a course or a medicated feeding inside a cell) says "What holds them is in confidential work that is not
+  shared with you." in place of its medicine, method and days (`withheld`, `describe`, core-fixes-6a;
+  farm/health/withdrawal.py:1575-1620).
 - **The activity log** leaves out the rows about a record hidden from the person (decided at read time,
   core/audit.py:62-131) and those stamped, when written, with a work hidden from them (core/audit.py:141-154, 157-176).
 - **Sealing over past days**: starting a sealed experiment whose day 0 has passed, or sealing a started open one, makes the
   records of the days already passed the experiment's; only an Oversee holder does it (experiments/services.py:1049-1061).
 - **A share of the water or the systems never shows the fish**: such a tank is "In confidential work — fish data not shared",
-  no count, no stock or feeding dialog, and the stock and feeding services refuse its writes (farm/stock/read.py:743-778;
-  farm/stock/views.py:131-190; templates/farm/production_units.html:108; farm/stock/services.py:220-234).
+  no count, no stock or feeding dialog, no figures of its stay, and the stock and feeding services refuse its writes
+  (farm/stock/read.py:743-765, 783-794; farm/stock/views.py:131-190; templates/farm/production_units.html:108;
+  farm/stock/services.py:220-256).
+- **The write guard** (core-fixes-6a): every stock, feeding and health write asks first whether a row of its units on its
+  day (or its days) would be hidden from the writer, the seal's own rule asked of a row not written yet, and is refused
+  with nothing of that day said; the dialogs read their day through it (core/sealing.py:1094-1142;
+  farm/stock/services.py:220-256; farm/stock/read.py:768-780). An Oversee holder writes into the cells: walked, the night
+  watch's transfer, feeding and weighings, two of these dated 12.12 and 14.12, days of the cells already passed.
 
 ### What an outsider sees on the pages that touch a sealed tank (walked unless said)
 
@@ -165,12 +176,12 @@ Production workspace (config/navigation.py:135-139). Oversee is a column of the 
 | Feeding records, Water chemistry | the rows dated inside the cell gone, those before it kept | farm/sealing.py:35, 44 |
 | Tasks, Recurring tasks | a task at the tank due inside the cell gone, also one given to the outsider (12b-G7) | tasks/sealing.py:9-10 |
 | Activity log | the rows about hidden records gone; a withdrawn task's creation row back once the task is gone (12b-G12) | core/audit.py:103-154 |
-| Feed plan | the need the same, the eaters without the tank, one signed line "Difference from confidential work" (owner, 2026-12-03) | inventory/feed_plan_page.py:302-341; inventory/feed_plan.py:295 |
-| Storage, Movements | the day's feed per site and feed from every feeding: a day only the trial eats singles it out (5-G11, 12c-G3) | inventory/views.py:243-257 |
-| Withdrawal (a unit's row, its drawer, the harvest dialog) | the same block and end for everyone, the tank named "a restricted unit", the course's medicine named (asserted) and, by the code, its method and days (12c-G2) | farm/health/withdrawal.py:1570-1590, 1632-1666 |
+| Feed plan | the need the same, the eaters without the tank, one signed line "Difference from confidential work" (owner, 2026-12-03) | inventory/feed_plan_page.py:304-343; inventory/feed_plan.py:295 |
+| Storage, Movements | the day's feed per site and feed from every feeding: a day only the trial eats singles it out (5-G11, 12c-G3) | inventory/views.py:245-257 |
+| Withdrawal (a unit's row, its drawer, the harvest dialog) | the same block and end for everyone; the tank named "a restricted unit" and, in place of the course, "What holds them is in confidential work that is not shared with you." (core-fixes-6a; asserted whole, beside the team's block naming TT-03, the medicine, the method and the days). The words stored when someone who read the course acknowledged them stay as they saw them (12c-G2, open until core-fixes-6a-2's B1; not walked) | farm/health/withdrawal.py:1575-1620, 1677-1712 |
 | Messages, the library | not sealed: a person's text may name the trial (12b-G4) | messaging/services.py:1-21 |
-| The experiment | 403 without Experiments: Read; 404 with it | experiments/resources.py:136-146 |
-| Regulatory reports (not walked) | every unit counted, by design; a unit or batch the reader may not see is "a restricted unit" | README.md:4978-4980 |
+| The experiment | 403 without Experiments: Read; 404 with it | core/crud.py:782-783, 817-818; experiments/resources.py:123-125; experiments/sealing.py:302 |
+| Regulatory reports (not walked) | every unit counted, by design; a unit or batch the reader may not see is "a restricted unit" | README.md:5030-5032 |
 
 ## 12c.3 What the story walks (ExperimentsStory.chapter_12c, numbers by hand)
 
@@ -178,8 +189,11 @@ The state chapters 0-12b leave (Wednesday 16.12, 10:30 in Oslo): B-2026-001 in T
 graded in on 07.12, 300 at 60 g moved in from TT-02 on 15.12, 33.000 kg); TT-02 and the pond TP-01 empty; TT-03's only
 feeding, chapter 10's 0.050 kg of Test Medicated 3 mm on 12.12 at 08:00, covered by the florfenicol course (harvest from
 21.12); nobody holding Oversee (experiments 0005 gives it on migrate, to roles that existed then: none in a fresh database).
+Chapter 11's harvest from TT-01 inside its bath's withdrawal is recorded as destroyed since core-fixes-6a (11-G4); none of
+it touches the trial's tanks.
 
-- **Who reads what** (11:00): the lead takes English on her account menu. Roles on the Roles page: Test researcher (Read on
+- **Who reads what** (11:00): the lead takes English on her account menu (saved on her account, Norwegian before; her
+  pages' language follows). Roles on the Roles page: Test researcher (Read on
   every area, Experiments: Create, Edit, Delete) for the lead; Test farm reader (Read on every area but Experiments, Water
   chemistry: Create) for the reader, the outsider; Test night watch (Read on every area, Experiments: Oversee) for a new
   person, Test Night (invited, his password set through the mail's link, signed in), with chapter 7's operator role. The
@@ -208,16 +222,18 @@ feeding, chapter 10's 0.050 kg of Test Medicated 3 mm on 12.12 at 08:00, covered
 - **Who sees what** (12:00): the team sees TT-02 and TT-03 with the chip "E-2026-001 · Control · R1", TT-03's **500** fish;
   the outsider sees neither, and no word of the trial; the night watch sees the 500 fish and the card "Research trial · Lead:
   Test Lead · Approval Test FOTS 30881 valid until 30.06.2027 · on call … · 12.12.2026 to 09.01.2027" with the care
-  instructions, never the number, name or hypothesis; the experiment answers him 404 and his list is empty; the platform
+  instructions, never the number or the name (the number is on the team's same page, the chip); the experiment answers him 404 and his list is empty; the platform
   admin opens it (support). **Sealed over past days**: the medicated feeding of 12.12 and the reader's own sample of today
   are gone from her pages, which keep TT-03's sample of 09.12 (before day 0); the team and the night watch see both. The
   oxygen round's 15 tasks leave the reader's Tasks and her log (12b-G7's recurring variant, walked). The overseer's log of
   the assignments carries "E-2026-001 · Control" (12c-G5).
 - **The night watch at work**: 12:15, **50** of TT-03's fish to TP-01 (density) at the share's book average (15 000 + 18 000)
   g ÷ 500 = 66 g: TT-03 **450 fish, 29.700 kg**, TP-01 **50, 3.300 kg**; 12:25, 0.120 kg of Test Grower 3 mm into TT-03.
-- **What the outsider sees of it** (12:40): TP-01 with 50 fish, held to 20.12 (**harvest from 21.12**), the same block as the
-  team's, naming "a restricted unit" where the team's names TT-03, and naming the course's medicine (12c-G2); its history's
-  transfer without the line out of TT-03. TT-01's history names TT-03 on the grading of 07.12 (12c-G6). The store's
+- **What the outsider sees of it** (12:40): TP-01 with 50 fish, held to 20.12 (**harvest from 21.12**), the same block and end
+  as the team's; where the team's names TT-03 and the course ("Test Florfenicol, in feed from 12.12.2026 …: withdrawal 8
+  days"), hers reads, whole, "These fish were treated in a restricted unit. What holds them is in confidential work that is
+  not shared with you." (core-fixes-6a: no medicine, method or days); its history's transfer without the line out of
+  TT-03. TT-01's history names TT-03 on the grading of 07.12 (12c-G6). The store's
   Movements of today: North, Test Grower 3 mm, **0.120 kg**, while her feeding records of the day are none (12c-G3). The feed
   plan of Test Grower 3 mm at North: the same need; the team's eaters TT-01, TT-03 and TP-01, hers TT-01 and TP-01 and the
   signed line "Difference from confidential work". Fifteen of her pages carry no word of the trial, and eleven of them are
@@ -228,23 +244,39 @@ feeding, chapter 10's 0.050 kg of Test Medicated 3 mm on 12.12 at 08:00, covered
   unit: those four are read for the trial's words alone. The home page is not swept (its island is not in the tests'
   manifest).
 - **The read page** (the team): Control R1, TT-03, B-2026-001, **450 fish, 29.7 kg, survival 100 %** (200 at the end of 12.12,
-  none lost); Test R1, TT-02, **0 fish, survival 100 %** (300, none lost); no conversion (no weighing on day 0). Three
+  none lost); Test R1, TT-02, **0 fish, survival 100 %** (300, none lost); no conversion yet, "Not weighed since the fish
+  came in." for both (no weighing on day 0, which the start warned of). Three
   deviations: "TT-03 was fed Test Medicated 3 mm (1 feedings, 0.0 kg), which is on no band of Test grow-out." (12c-G4); "50
   fish were moved from TT-03 to TP-01 on 2026-12-16, and TP-01 is not a tank of the experiment."; "300 fish were moved from
   TT-02 to TT-03 on 2026-12-15, between two replicates.". Data: TT-03 **2 feedings, 0.170 kg**; TT-02 none. The raw data's
   rows of both feedings; the download in the read log.
+- **The endpoint, bFCR** (12:50): the night watch enters the trial sheet's weighings on the tanks' stock dialogs, two of them
+  on days of the cells already passed: 12.12 (day 0), TT-03's 200 at **75 g** and TT-02's 300 at **60 g** (the book's
+  averages then: nothing recorded moves); TT-02 again on 14.12 at 60 g, the last day all its fish were there; TT-03 today,
+  after the move and the feeding, 450 at **66.1 g** = **29.745 kg**. Control R1 from 12.12 to today: feed 0.050 kg (12.12;
+  today's 0.120 kg is the next window's, the fish being weighed before the day's meals), growth 29.745 − 15.000 + 3.300 (the
+  50 moved out, credited) − 18.000 (the 300 moved in, not grown here) = **0.045 kg**, **bFCR = eFCR = 0.050 ÷ 0.045 = 1.11**;
+  Test R1 from 12.12 to 14.12: no feed, no growth, no conversion, "No feed recorded up to the last weighing.". TT-03's stay on
+  Production units (row and drawer, from the 07.12 grading at 75 g): the same 1.11, its feed 0.170 kg, the team's; the
+  outsider has no row of TT-03 and no drawer of it.
 - **Shares** (the lead's page; the platform admin 403): the water to the reader (until 90 days from the database's today):
-  TT-02 and TT-03 back on her Production units, "In confidential work — fish data not shared", no fish; the sample, not the
-  feeding, not the tasks. The data: TT-03's **450** fish, the feeding and her tasks. Still 403 on the experiment (no
+  TT-02 and TT-03 back on her Production units, "In confidential work — fish data not shared", no fish and no figures of the
+  stay (the team's same page: 450 and 1.11); the sample, not the feeding, not the tasks. The data: TT-03's **450** fish, its
+  bFCR **1.11**, the feeding and her tasks. Still 403 on the experiment (no
   Experiments: Read). Both revoked: neither tank. Four rows "Shares" on the experiment.
 - **12b-G7, walked**: the owner gives "Test weigh twenty fish in TT-03", due today, to the reader, offered by role; the save
-  says only "Task … created."; she sees it neither on her Tasks nor in its drawer.
+  says only "Task … created."; she sees it neither on her Tasks nor in its drawer (the lead's drawer at the same address
+  opens it).
 - **12b-G12, walked**: the owner pauses the oxygen round: its 15 tasks removed for good. The outsider's log shows the **15
   creation rows** again (TT-03, days inside the cell, for her) and none of the 15 removals; the team's shows 30.
 - **Private**: the platform admin 404 and TT-03 off her Production units; sealed again, back. Who looked: the night watch's
   `oversee` reads and the admin's `support` reads.
 - **Released**: TT-02, last day 14.12 refused ("…a tank leaves yesterday at the earliest."), 15.12 taken with its reason; its
-  diet row ends 15.12. The reader sees TT-02 again, empty, and not chapter 11's transfer out of it on 15.12, inside its cell.
+  diet row ends 15.12. The reader sees TT-02 again, empty, and not chapter 11's transfer out of it on 15.12, inside its cell,
+  nor the night watch's two weighings of it (the team's history has all three). Test R1's conversion now runs to its last
+  day, 15.12, which has no weighing: none, and the page says "TT-02 has no weighing on 2026-12-15, its last day: …"; a
+  weighing of 15.12 entered now comes after that day's move and is refused ("No fish of B-2026-001 are in TT-02 on
+  15.12.2026 to weigh.", 12c-G7). Control R1 keeps its 1.11.
 - **Fixed**: a changed hypothesis is not taken (the notes are); the delete page says "Close it instead." and the experiment
   stays; no route closes one (12c-G1).
 - **12b-G4, walked**: the lead writes to the reader "Test: TT-03 runs E-2026-001 (Test diet trial) until 09.01.2027"; she
@@ -260,13 +292,13 @@ feeding, chapter 10's 0.050 kg of Test Medicated 3 mm on 12.12 at 08:00, covered
   the cell, the outsider's Production units beside the lead's ("'TT-03' unexpectedly found … Production units, the
   outsider", `sealed_from`, story_ch12c.py:329 at that ref's head), after chapters 0-12b and the trial's start walked
   green. Two earlier red proofs were mis-aimed and are kept as evidence of it: 49113837520 broke the seal's subquery,
-  which is read only for a viewer with no id (core/sealing.py:313-321), so the walk, which signs people in, stayed green;
+  which is read only for a viewer with no id (core/sealing.py:313-321, 364-365, 374-390), so the walk, which signs people in, stayed green;
   49115281332 made a person's Reach hide nothing and failed on the overseer's page (story_ch12c.py:317 there), and showed
   that the outsider's own check, then a search for the trial's words, could not fail for a reader without Experiments:
   Read or Oversee: every outsider check now stands beside the team's same page.
 
-**What 12c leaves**: E-2026-001 running, sealed, TT-03 in it to 09.01 and TT-02 released after 15.12; TP-01 with 50 fish
-held to 20.12; the night watch with Oversee (the lead without it again); the oxygen round paused; the weighing task at TT-03
+**What 12c leaves**: E-2026-001 running, sealed, TT-03 in it to 09.01 and TT-02 released after 15.12; TT-03 weighed on 12.12
+and 16.12 (450 fish, 29.745 kg, bFCR 1.11), TT-02 on 12.12 and 14.12; TP-01 with 50 fish held to 20.12; the night watch with Oversee (the lead without it again); the oxygen round paused; the weighing task at TT-03
 for the reader.
 
 ## 12c.4 What it logs
@@ -275,9 +307,9 @@ for the reader.
   "Shares", "Who may read it", "Reason it left", "Team", each one row on the experiment in English; its parts removed through
   the delete plan, a row each (experiments/services.py:205-230, 573-587, 753-761, 871-877, 1027-1029, 1080-1082). Its rows are
   shown only to whoever reads its design and systems (experiments/sealing.py:300-302).
-- **The diet**: the farm's assignment rows, created and ended as the assignment page logs them (farm/feeding/assignments.py:105-150).
+- **The diet**: the farm's assignment rows, created and ended as the assignment page logs them (farm/feeding/assignments.py:106-151).
 - **The reads**: a read of a sealed experiment by someone outside its team (its pages, the list, the activity log), the
-  Oversee cards, every raw-data download and refusal, in the read log the lead reads on Who looked (core/sealing.py:1144-1162;
+  Oversee cards, every raw-data download and refusal, in the read log the lead reads on Who looked (core/sealing.py:1195-1213;
   experiments/sealing.py:192-207; experiments/read.py:567-569).
 
 ## GAPS
@@ -285,13 +317,14 @@ for the reader.
 | # | Severity | Gap | Where |
 |---|---|---|---|
 | 12c-G1 | low | **No page closes an experiment.** The status machine has running → closed and the delete page says "Close it instead", but no service, route or form writes it: an experiment runs for ever, and the overview's reading of a closed one (the conversion to the last day, no "now") never applies. Walked: no `experiments:` route has "close" in its name. | experiments/models.py:50-56, 183-188; experiments/resources.py:323-339; experiments/read.py:184, 236-239 |
-| 12c-G2 | **medium (confidentiality); core-fixes-6 fixes it** (`said_to_viewer`, farm/handling/check.py on `wip/core-fixes-6`: the reason of a block whose course is hidden is left out) | **A withdrawal block names a hidden course's medicine and days.** Fish moved out of a cell are held for everyone with the same end (right), and the unit is "a restricted unit", but the block's reason goes on with the course as the system reads it: walked, the outsider's block on TP-01 names Test Florfenicol (asserted); its method and the course's days follow the medicine in the same sentence (farm/health/withdrawal.py:1582-1590, read). | farm/health/withdrawal.py:1570-1590, 1632-1666; farm/handling/withdrawal.py:68-73 |
-| 12c-G3 | low (5-G11 walked; inherent to the owner's "only kilos", 2026-12-03, and the coordinator's F5-3 of 2026-12-07) | **The store singles out a trial tank's feed by subtraction.** The Movements tab, the days of cover and the draw read every feeding, so on a day only the trial eats a feed at a site its kilos are exact: walked, North's Test Grower 3 mm of 16.12 is 0.120 kg, the trial tank's one feeding, and the row's own link opens an empty list for the outsider. | inventory/read.py:89-102; inventory/views.py:243-257; inventory/sealing.py:1-11 |
+| 12c-G2 | **medium (confidentiality), open for the stored words**: the live words are fixed by core-fixes-6a (`farm.health.withdrawal.withheld`, `describe`), the stored ones wait for core-fixes-6a-2's B1 (a go-live item) | **A withdrawal's words named a hidden course.** Fish moved out of a cell are held for everyone with the same end (right), the unit "a restricted unit". Live, since 6a: every block, guard warning and the Treatments page say "What holds them is in confidential work that is not shared with you." in place of the course to whoever may not read it (walked: the outsider's block on TP-01 is exactly that, beside the team's naming TT-03, Test Florfenicol, in feed from 12.12.2026, withdrawal 8 days). Stored: an acknowledgement's reason and the log's "Handling/Withdrawal warnings acknowledged" keep the words as their writer saw them, so a team member's or an overseer's acknowledged move or harvest of held fish keeps the course's words in the activity log and every crud History tab, read by outsiders (core-fixes-6-PLAN 6a-2 B1: store ids, render at read time; read, not walked here: the walk's move asked no acknowledgement). | farm/health/withdrawal.py:1575-1658, 1677-1712; farm/handling/withdrawal.py:68-73 |
+| 12c-G3 | low (5-G11 walked; inherent to the owner's "only kilos", 2026-12-03, and the coordinator's F5-3 of 2026-12-07) | **The store singles out a trial tank's feed by subtraction.** The Movements tab, the days of cover and the draw read every feeding, so on a day only the trial eats a feed at a site its kilos are exact: walked, North's Test Grower 3 mm of 16.12 is 0.120 kg, the trial tank's one feeding, and the row's own link opens an empty list for the outsider. | inventory/read.py:91-103; inventory/views.py:245-257; inventory/sealing.py:1-11 |
 | 12c-G4 | low (a wrong figure and text) | **A deviation's kilos are cut, not rounded, and its count has no singular**: Django's `number_format` truncates, so 0.050 kg reads "0.0 kg", and "1 feedings" (walked); the pool's refusal says "1 items". | experiments/read.py:457-461; experiments/services.py:629-631 |
 | 12b-G7 | **low-medium (safety)**, now walked | **A task's people are chosen by role alone**: walked both ways, a task at TT-03 due inside the cell given to the reader, who sees it nowhere, with a plain "created" for its giver; and the oxygen round planned for her before the start, gone from her pages from the start. Routed to core-fixes-6 as decided (refuse or warn when an assignee cannot see the place on the day). | tasks/read.py:144-148; tasks/forms.py:87-94; tasks/sealing.py:9-10 |
 | 12b-G12 | low, now walked | **A withdrawn task's creation row outlives its seal**: walked, the 15 creation rows of the paused oxygen round (title, "TT-03 · Test tank 3 (Unit)", due days inside the cell, the reader) are back in the outsider's log once the tasks are removed; the removals stay hidden. What they show was open when written. | tasks/services.py:289-297; core/audit.py:103-154 |
 | 12b-G4 | info, now walked | **Messages and the library are not sealed**: walked, the lead's message naming TT-03 and E-2026-001 reaches the reader. Whether the planned AI assistants honour the seals is to be decided before they land. | messaging/services.py:1-21; messaging/events.py:1-14 |
 | 12c-G5 | low (confidentiality) | **The diet's assignment rows carry the experiment's number and group** in their notes ("E-2026-001 · Control"): an Oversee holder reads them on the assignments' log and the assignment's form, where the card promises never the number, name, group or replicate. | experiments/services.py:709-710; experiments/read.py:501-504; farm/sealing.py:36 |
+| 12c-G7 | low (a trial figure lost; said on the page) | **A replicate whose fish leave before its tank's last day keeps no conversion.** A tank's window ends on its placement's last day once that has come, and needs a weighing that day; the day the fish leave, a weighing entered after the move finds no fish (the order of entry orders a day's operations), and the last weighing before it is not taken as the end. Walked: TT-02 weighed on 12.12 and 14.12, its fish moved out on 15.12 (chapter 11), released with 15.12: Test R1 "TT-02 has no weighing on 2026-12-15, its last day", and the 15.12 weighing refused. Weigh before the move, or read the window to the last measured point on or before the last day (a design call). | experiments/read.py:236-266; farm/feeding/read.py:938-956; farm/stock/fold.py:107-110 |
 | 12c-G6 | low (MVP-READY:274, routed to core-fixes-6 as a sealing follow-up) | **A unit's history names a tank hidden today on a line from before its cell**: walked, TT-01's drawer names TT-03 on the grading of 07.12 to the outsider. | farm/stock/views.py:216-241; templates/farm/_unit_drawer.html:170 |
 
 Chapter 5's 5-G11 is answered by 12c-G3; 12b-G11 stays read, not walked.

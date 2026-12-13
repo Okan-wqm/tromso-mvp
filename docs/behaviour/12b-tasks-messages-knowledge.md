@@ -80,7 +80,7 @@ Production workspace; Library and Knowledge entries under Knowledge in the Compa
   14 days after its site's today, never more than 7 days back: missed days after a gap are made and are overdue. Each gets
   its title, place, people who can still read tasks, due time and checklist, made by nobody and logged as by the system. A
   day with a task already, live or deleted by a person, is skipped; a task a replan removed is deleted outright, so its day
-  can be planned again (tasks/services.py:237-286, 297; config/settings.py:448-449).
+  can be planned again (tasks/services.py:237-286, 297; config/settings.py:468-469).
 - **A page's read never plans** (saving a recurring task, or its checklist, plans it at once: `replan`): the pages say how
   many recurring tasks are not planned up to today ("1 recurring task is not planned up
   to today: its tasks for today are missing here until the task job … runs") (tasks/read.py:121-141;
@@ -185,7 +185,10 @@ test.reader@example.com on the Users page first, so a page that named her by it 
 - **No address**: the task form (before and after the reader is offered), the reader's drawer, inbox and direct conversation,
   New message, New channel, the channel's members, the knowledge entries and the entry's and document's read pages, the
   oxygen check's History tab and the activity log of the tasks and the channels name nobody by an e-mail address but the
-  viewer, exactly once, in her own account menu (the reader's address asserted saved first). The History tab and the log
+  viewer, exactly once, in her own account menu (the reader's address asserted saved first). The log is read filtered to
+  those two kinds on purpose: unfiltered, its rows about user accounts carry the account's e-mail address plain, by the
+  owner's decision (docs/erasure.md:285), so "the activity log names nobody by address" holds for those kinds, not the
+  whole log. The History tab and the log
   name the people by username (test.reader, test.owner). The task's log carries its
   completion note and reason as "Private text", never their words; the deleted message's words stay in its row (12b-G3);
   at 10:30 the task's version and log are as they were (overdue is read).

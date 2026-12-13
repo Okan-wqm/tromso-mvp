@@ -90,6 +90,15 @@ class ExperimentsStory(TasksMessagesStory):
             _saved(t, admin.post(edit, {**data, 'groups': [*held, *(str(Group.objects.get(name=name).pk)
                                                                    for name in names)]}))
 
+        def take(person, name):
+            """A role taken from `person` on the Users page."""
+            edit = reverse('core:user_edit', args=[person.pk])
+            data = form_on(admin.get(edit), 'username')
+            held = data.get('groups', [])
+            held = held if isinstance(held, list) else [held]
+            _saved(t, admin.post(edit, {**data, 'groups': [pk for pk in held
+                                                           if pk != str(Group.objects.get(name=name).pk)]}))
+
         units = reverse('farm:production_units')
         records = reverse('farm:feeding_records')
         water = reverse('farm:water')
@@ -319,6 +328,10 @@ class ExperimentsStory(TasksMessagesStory):
         started = self.entries('experiment', AuditLog.Action.UPDATE, entity_id=str(trial.pk)).last()
         t.assertEqual(started.changes['Status'], [{'msgid': 'Draft'}, {'msgid': 'Running'}])
         t.assertEqual(len(started.changes['Warnings acknowledged'][1].split('\n')), 5)
+        # Oversee was the lead's to seal the days already passed; taken back, so what she reads from here on she reads
+        # as the trial's team, never as an overseer.
+        take(lead, 'Test overseer')
+        t.assertFalse(get_user_model().objects.get(pk=lead.pk).has_perm('experiments.oversee_experiment'))
 
         # 12c.8 Who sees what, at 12:00 in Oslo. Today is inside both cells (12.12 to 09.01), so TT-02 and TT-03 are the
         # trial's: the team sees them with the chip of their replicate; the outsider does not see them at all; the night

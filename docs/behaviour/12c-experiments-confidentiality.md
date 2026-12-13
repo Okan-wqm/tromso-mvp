@@ -203,7 +203,8 @@ feeding, chapter 10's 0.050 kg of Test Medicated 3 mm on 12.12 at 08:00, covered
   roles") and then the lead (no Oversee yet) are refused, each leaving the draft, no diet row and no "Status" row. With
   Oversee given her (a role, Test overseer), the warnings not acknowledged are asked; acknowledged, **it runs**: Test grow-out
   on TT-03 and the copy on TT-02 from 12.12 to 09.01, noted "E-2026-001 · Control" and "· Test"; the log's "Status: Draft →
-  Running" with the five warnings.
+  Running" with the five warnings. Oversee is taken back from the lead (it was hers to seal the past days): what she
+  reads from here on she reads as the team.
 - **Who sees what** (12:00): the team sees TT-02 and TT-03 with the chip "E-2026-001 · Control · R1", TT-03's **500** fish;
   the outsider sees neither, and no word of the trial; the night watch sees the 500 fish and the card "Research trial · Lead:
   Test Lead · Approval Test FOTS 30881 valid until 30.06.2027 · on call … · 12.12.2026 to 09.01.2027" with the care
@@ -262,7 +263,7 @@ feeding, chapter 10's 0.050 kg of Test Medicated 3 mm on 12.12 at 08:00, covered
   signed-in people, not the anonymous viewer the alarm router reads as.
 
 **What 12c leaves**: E-2026-001 running, sealed, TT-03 in it to 09.01 and TT-02 released after 15.12; TP-01 with 50 fish
-held to 20.12; the night watch with Oversee; the lead with Oversee; the oxygen round paused; the weighing task at TT-03
+held to 20.12; the night watch with Oversee (the lead without it again); the oxygen round paused; the weighing task at TT-03
 for the reader.
 
 ## 12c.4 What it logs

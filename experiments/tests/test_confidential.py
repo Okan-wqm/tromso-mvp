@@ -407,6 +407,8 @@ HELD_ONLY = ('inventory:storagelocation_list',)
 # each with what reads its text as words.
 HELD = ((re.compile(rb'(<td class="num" data-cell="held">)([^<]*)(<)'), lambda text: html.unescape(text.decode())),
         (re.compile(rb'("held": \{"text": ")([^"]*)(")'), lambda text: json.loads(b'"' + text + b'"')))
+# The answer's length, which follows the cell's text.
+HELD_LENGTH = re.compile(rb'(Content-Length: )\d+')
 # What a location holds, as resources.held_text writes it in English: one quantity per unit by the amount rule (kg,
 # L, things counted), joined by " · ", or a dash.
 QUANTITY = r'(?:0|[1-9]\d{0,2}(?:,\d{3})*)(?:\.\d{1,3})? (?:kg|L|units)'
@@ -414,15 +416,16 @@ HELD_TEXT = re.compile(rf'\u2014|{QUANTITY}(?: \u00b7 {QUANTITY})*')
 
 
 def held_masked(data):
-    """`data` (an answer of the locations list) with the text of its `held` cells taken out, and those texts as words:
-    (bytes, [text])."""
+    """`data` (an answer of the locations list) with the text of its `held` cells taken out, and with it the answer's
+    length (the Content-Length header: the cells' text is free, so its length is), and those texts as words: (bytes,
+    [text])."""
     said = []
     for pattern, words in HELD:
         def out(match, words=words):
             said.append(words(match.group(2)))
             return match.group(1) + b'-' + match.group(3)
         data = pattern.sub(out, data)
-    return data, said
+    return HELD_LENGTH.sub(rb'\1-', data), said
 
 
 def held_apart(before, after):
@@ -611,7 +614,7 @@ class NonInterferenceTests(TestCase):
         # every answer reads the same byte for byte, the feed plan's too. X's course takes 0.4 kg from the farm's
         # cabinet: what the locations list says the cabinet holds now is the one thing that moves (HELD_ONLY).
         world.build_sealed(self, mixed=False)       # (a mixed batch's open line is the open tank's history: shown)
-        world.build_sealed_medicine(self)
+        world.build_sealed_taking(self)
         stopped = self.read()
         with self.subTest('X eating nothing'):
             found = self.differences(without, stopped)

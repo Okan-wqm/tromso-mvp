@@ -426,10 +426,14 @@ def take_for(cls, treatment, day, quantity=Decimal('0.4')):
 
 
 def build_sealed_medicine(cls):
-    """X's treatment takes its medicine from the farm's store (plan/medicine-stock/SPEC.md v2, 7): the cabinet of
-    build_medicine_store (made here unless it is there already); X's course is from the store, its prescription
-    carrying the canary, and 0.4 kg of the lot is taken for it on its first day (cls.taking). The cabinet, the medicine
-    and the lot are the farm's: an outsider sees the lot's book with the taking counted, never the taking."""
-    if not hasattr(cls, 'cabinet'):
-        build_medicine_store(cls)
+    """X's treatment takes its medicine from the farm's store (plan/medicine-stock/SPEC.md v2, 7): the farm's cabinet
+    (build_medicine_store) and X's taking from it (build_sealed_taking). The cabinet, the medicine and the lot are the
+    farm's: an outsider sees the lot's book with the taking counted, never the taking."""
+    build_medicine_store(cls)
+    build_sealed_taking(cls)
+
+
+def build_sealed_taking(cls):
+    """X's course is from the store, its prescription carrying the canary, and 0.4 kg of the lot of
+    build_medicine_store (made before) is taken for it on its first day (cls.taking)."""
     cls.taking = take_for(cls, cls.treatment, cls.treatment.start_date)

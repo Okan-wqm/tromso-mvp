@@ -26270,6 +26270,7 @@
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_shared_unit.py",
+        "inventory/tests/test_draw_pages.py",
         "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_draws.py",
         "reports/tests/test_lice.py",

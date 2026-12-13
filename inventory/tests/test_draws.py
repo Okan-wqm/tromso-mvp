@@ -163,6 +163,27 @@ class TakingClockTests(DrawFixtures):
                 transaction.set_rollback(True)
 
 
+class VoidRuleTests(DrawFixtures):
+    def test_one_rule_decides_who_is_offered_the_void_of_a_taking(self):
+        # SPEC 8.1: a taking is voided with Storage: Delete and Treatments: Read (it names its treatment). One rule
+        # (inventory.services.may_void) decides the service, the void page and Movements' row action: someone with
+        # Storage: Delete alone voids a delivery, and is neither offered the void of a taking nor shown its dialog
+        taking = self.take()
+        delivery = InventoryOperation.objects.get(kind='receipt')
+        voider = get_user_model().objects.create_user('voider', password='x')
+        voider.groups.add(role('Voids the store only', 'view_inventoryoperation', 'delete_inventoryoperation',
+                               'view_storagelocation'))
+        self.client.force_login(voider)
+        rows = self.client.get(reverse('inventory:storage'), {'tab': 'movements'}).context['operations']
+        offered = {row['operation'].pk: row['void_url'] for row in rows if not row.get('anonymous')}
+        self.assertEqual(offered[taking.pk], '')
+        self.assertTrue(offered[delivery.pk])
+        url = reverse('inventory:void', args=[taking.pk])
+        self.assertEqual(self.client.get(url, headers=MODAL).status_code, 403)
+        self.assertEqual(self.client.post(url, {'reason': 'Taken by mistake'}, headers=MODAL).status_code, 403)
+        self.assertFalse(InventoryOperation.all_objects.get(pk=taking.pk).is_deleted)
+
+
 class ReasonTests(MedicineFixtures):
     def test_treatment_is_the_reason_of_takings_only(self):
         # M6 (SPEC 5.17): a feed issued "for treatment" and fed would leave the store twice

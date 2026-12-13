@@ -13,6 +13,8 @@ from django.urls import reverse
 from core import sealing
 from experiments.tests import world
 from experiments.tests.world import person
+from farm import withdrawal_gate
+from farm.models import Treatment
 
 from .. import read, services
 from ..models import InventoryItem
@@ -96,6 +98,7 @@ class QueryCountTests(TestCase):
     def counted(self):
         """{(reader, page): statements} of every page that shows takings, as each reader reads it."""
         pages = {'movements': (reverse('inventory:storage'), {'tab': 'movements'}),
+                 'voided': (reverse('inventory:storage'), {'tab': 'movements', 'voided': '1'}),
                  'overview': (reverse('inventory:storage'), {}),
                  'lot': (reverse('inventory:lot', args=[self.medicine_lot.pk]), {}),
                  'treatments': (reverse('farm:treatments'), {})}
@@ -110,11 +113,27 @@ class QueryCountTests(TestCase):
         return found
 
     def test_the_pages_with_takings_do_not_read_one_statement_per_taking(self):
+        # Takings of X's course (hidden from the keeper) and of an open course (shown to both), live and voided (each
+        # voided one offered Enter again to the keeper): one of each first, then three more of each
         from inventory import services as store
+        with withdrawal_gate.opened('test fixture: an open course from the store written straight in the database'):
+            course = Treatment.objects.create(method='bath', medicine=self.medicine, reason='sea_lice',
+                                              start_date=self.treatment.start_date, end_date=self.treatment.end_date,
+                                              medicine_source='store', notes='open course')
+            course.units.set([self.open_tank])
+
+        def takings(count):
+            for treatment in (self.treatment, course):
+                for _each in range(count):
+                    store.draw_for_treatment(self.boss, treatment=treatment, location=self.cabinet,
+                                             lot=self.medicine_lot, day=self.taking.date, quantity=D('0.05'))
+                    store.void(self.boss, store.draw_for_treatment(
+                        self.boss, treatment=treatment, location=self.cabinet, lot=self.medicine_lot,
+                        day=self.taking.date, quantity=D('0.05')), 'Typed twice')
+
+        takings(1)
         one = self.counted()
-        for _more in range(4):                                     # four more takings of X, on its taking's day
-            store.draw_for_treatment(self.boss, treatment=self.treatment, location=self.cabinet, lot=self.medicine_lot,
-                                     day=self.taking.date, quantity=D('0.1'))
+        takings(3)
         self.assertEqual(self.counted(), one)
 
 

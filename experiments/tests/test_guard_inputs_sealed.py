@@ -50,11 +50,14 @@ class GuardInputsTests(TestCase):
         cls.member = may_record(world.person('member', *rights, *world.EXPERIMENT_RIGHTS), *ASSIGNER)
         Member.objects.create(experiment=cls.experiment, user=cls.member)
         cls.before = cls.today - timedelta(days=world.BEGAN + 2)          # two days before X's cell began
-        with gate.opened('test fixture: a course of X\'s first tank from before its cell, straight in the database'):
+        with gate.opened('test fixture: a course of X\'s first tank from before its cell, and X\'s feeding of its third '
+                         'tank yesterday, straight in the database'):
             cls.course = Treatment.objects.create(method='bath', medicine=cls.medicine, reason='sea_lice',
                                                   start_date=cls.before, end_date=cls.before + timedelta(days=1),
                                                   notes='before the cell')
             cls.course.units.set([cls.cell_tank])
+            cls.in_cell_feeding = FeedingRecord.objects.create(unit=cls.mixed_tank, date=cls.today - timedelta(days=1),
+                                                               feed=cls.feed, amount_kg=Decimal('0.5'))
         cls.count = LiceCount.objects.create(unit=cls.cell_tank, date=cls.before, fish_counted=20, adult_females=1,
                                              mobile=0, attached=0, notes='before the cell')
         cls.event = HealthEvent.objects.create(site=cls.site, date=cls.before, kind='observation',
@@ -62,8 +65,6 @@ class GuardInputsTests(TestCase):
         cls.event.units.set([cls.cell_tank])
         cls.plan = FeedingProtocol.objects.create(name='Salmon plan', species=cls.salmon, expected_fcr=Decimal('1.1'),
                                                   status='active')
-        cls.in_cell_feeding = FeedingRecord.objects.create(unit=cls.mixed_tank, date=cls.today - timedelta(days=1),
-                                                           feed=cls.feed, amount_kg=Decimal('0.5'))
 
     def post(self, user, route, pk, data):
         client = Client(raise_request_exception=False)          # a 500 is an answer to assert on, not an error

@@ -24,7 +24,7 @@ Where the inputs come from:
 **Not walked here**: a template (Save as a template, a copy of one); a draft's tanks placed by hand (only the seeded deal,
 and a by-hand placement refused on the copy); a whole system booked (`ReplicateSystem`); a factor other
 than the diet; changing a draft's day 0 (the placements that move with it); a replacement tank (`replace_unit`); the open
-audience and sealing a started open experiment (the lead held Oversee by then, so it would not discriminate); a share to a
+audience and sealing a started open experiment (its refusal without Oversee is the start's, walked); a share to a
 role, a share that ends by its date (its window is judged on the database's clock, which the story's clock does not move),
 the results and the design parts; the team's windows; `manage.py experiments_take_lead`, `experiments_roles`,
 `check_experiments`, `experiments_sealing_preflight`; the Research collaborator role; the database viewer and the admin;
@@ -167,7 +167,7 @@ Production workspace (config/navigation.py:135-139). Oversee is a column of the 
 | Activity log | the rows about hidden records gone; a withdrawn task's creation row back once the task is gone (12b-G12) | core/audit.py:103-154 |
 | Feed plan | the need the same, the eaters without the tank, one signed line "Difference from confidential work" (owner, 2026-12-03) | inventory/feed_plan_page.py:302-341; inventory/feed_plan.py:295 |
 | Storage, Movements | the day's feed per site and feed from every feeding: a day only the trial eats singles it out (5-G11, 12c-G3) | inventory/views.py:243-257 |
-| Withdrawal (a unit's row, its drawer, the harvest dialog) | the same block and end for everyone, the tank named "a restricted unit", the course's medicine and days named (12c-G2) | farm/health/withdrawal.py:1570-1590, 1632-1666 |
+| Withdrawal (a unit's row, its drawer, the harvest dialog) | the same block and end for everyone, the tank named "a restricted unit", the course's medicine named (asserted) and, by the code, its method and days (12c-G2) | farm/health/withdrawal.py:1570-1590, 1632-1666 |
 | Messages, the library | not sealed: a person's text may name the trial (12b-G4) | messaging/services.py:1-21 |
 | The experiment | 403 without Experiments: Read; 404 with it | experiments/resources.py:136-146 |
 | Regulatory reports (not walked) | every unit counted, by design; a unit or batch the reader may not see is "a restricted unit" | README.md:4978-4980 |
@@ -182,7 +182,7 @@ feeding, chapter 10's 0.050 kg of Test Medicated 3 mm on 12.12 at 08:00, covered
 - **Who reads what** (11:00): the lead takes English on her account menu. Roles on the Roles page: Test researcher (Read on
   every area, Experiments: Create, Edit, Delete) for the lead; Test farm reader (Read on every area but Experiments, Water
   chemistry: Create) for the reader, the outsider; Test night watch (Read on every area, Experiments: Oversee) for a new
-  person, Test Night (invited, her password set through the mail's link, signed in), with chapter 7's operator role. The
+  person, Test Night (invited, his password set through the mail's link, signed in), with chapter 7's operator role. The
   reader is refused the experiments (403); the copy of Test grow-out is made active.
 - **The draft**: E-2026-001 "Test diet trial", salmon at North, day 0 Saturday 12.12, 28 days (the final weighing 09.01.2027),
   bFCR, approval Test FOTS 30881 to 30.06.2027, an on-call phone, care instructions; sealed; the lead leads it.

@@ -149,6 +149,23 @@ def going_on(call, *args, **kwargs):
         return call(*args, withdrawal_ack=asked.change.fingerprint, **kwargs)
 
 
+def brought(supplier=None):
+    """Where a treatment's medicine came from, as most tests give it: brought for the treatment with its supplier said,
+    so its save asks nothing of its paperwork (plan/medicine-stock/SPEC.md 4.1; farm/tests/test_treatment_source.py
+    tests the warning itself). `supplier`: a supplier of medicines; default a test pharmacy, made when missing."""
+    from ..models import Supplier
+    if supplier is None:
+        supplier, _made = Supplier.objects.get_or_create(code='TAP', defaults={'name': 'Test Apotek',
+                                                                                'supplies': ['medicines']})
+    return {'medicine_source': 'outside', 'outside_supplier': supplier}
+
+
+def brought_data(supplier=None):
+    """`brought` as a treatment dialog posts it."""
+    found = brought(supplier)
+    return {'medicine_source': found['medicine_source'], 'outside_supplier': str(found['outside_supplier'].pk)}
+
+
 def inputs_at(code, at, fresh=None):
     """What a hand-made Reading of `code` records as used (read.Reading.inputs_until): for a worked-out parameter each
     of its inputs as if measured at `at` and fresh for a day (`fresh`), read without the database (a SimpleTestCase

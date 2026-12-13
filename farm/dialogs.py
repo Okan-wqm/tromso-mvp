@@ -92,6 +92,8 @@ def treatment(request, context):
         ('', ['units']),
         (words.WHAT_WAS_GIVEN, ['method', 'medicine', 'reason', 'start_date', 'end_date', 'bath_minutes']),
         (words.DOSE_AND_AMOUNT, ['dose_value', 'dose_unit', 'amount_value', 'amount_unit']),
+        (words.WHERE_THE_MEDICINE_CAME_FROM, ['medicine_source', 'outside_supplier', 'outside_lots',
+                                              'outside_reference']),
         (words.PRESCRIPTION, ['prescribed_by', 'prescription_ref', 'vet', 'health_event']),
         ('', ['notes'])])
 
@@ -99,6 +101,12 @@ def treatment(request, context):
 @register('farm/treatment_last_day.html')
 def last_day(request, context):
     return _dialog(request, context, said(request, 'farm/_last_day_intro.html', context))
+
+
+@register('farm/treatment_paperwork.html')
+def paperwork(request, context):
+    """Complete the paperwork (farm/treatment_paperwork.html): the treatment, then only its missing details."""
+    return _dialog(request, context, said(request, 'farm/_paperwork_intro.html', context))
 
 
 @register('farm/lice_form.html')

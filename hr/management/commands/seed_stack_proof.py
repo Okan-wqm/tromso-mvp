@@ -91,6 +91,7 @@ class Command(StackProofCommand):
                 MedicineWithdrawal.objects.get_or_create(medicine=medicine, species=None,
                                                          defaults={'degree_days': 400})
             day = today - timedelta(days=COURSE_DAYS)
+            # from the farm's store, so its save asks nothing of its paperwork (plan/medicine-stock/SPEC.md 4.1)
             health.record_treatment(by, units=[unit], method='bath', reason='sea_lice', start_date=day, end_date=day,
-                                    medicine=medicine)
+                                    medicine=medicine, medicine_source='store')
         return unit

@@ -28,7 +28,7 @@ from ..models.handling import HandlingKind
 from ..models.stock import OperationKind
 from ..stock import integrity, services as stock_services
 from ..stock.dates import shown_date
-from .helpers import rows_data
+from .helpers import brought_data, rows_data
 from .test_harvest_inside_withdrawal import ASKED
 from .test_health import treatment_data
 from .test_stock import make_unit
@@ -108,7 +108,7 @@ class CourseOverADeliveryTests(Delivered, GuardTestCase):
         bath = self.medicine(days=7)
         url = reverse('farm:treatment_record')
         data = treatment_data([self.t1], method='bath', medicine=str(bath.pk), start_date=self.day(5).isoformat(),
-                              end_date=self.day(5).isoformat())
+                              end_date=self.day(5).isoformat(), **brought_data())
         refused = self.client.post(url, data)
         self.assertEqual(refused.status_code, 422)
         self.assertContains(refused, f'Live delivery of {shown_date(self.day(3))} from T-01', status_code=422)

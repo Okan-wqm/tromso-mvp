@@ -4154,7 +4154,19 @@ sedation, other; a vaccination uses a vaccine and a vaccine is a vaccination), t
 first day follows the date rule of every daily record, the last may be planned up to 28 days ahead), the dose
 and the amount used with their units (the report's units), the bath time, who prescribed it and the
 prescription number, the vet (a supplier of veterinary and fish health services) and the health event it
-answers. **The fast before it** is the shared handling check's (kind treatment; Setup › Reference data ›
+answers. **Where the medicine came from** is asked with no default (plan/medicine-stock/SPEC.md 2.5, 4.1): from the
+farm's store (its amount is what is taken from the store, so none is typed: a refusal and a database check), brought
+for this treatment (who supplied it, a supplier of medicines, Art. 108(2)(d); its lots when known; the document it came
+with, Art. 108(2)(e)), or in medicated feed (an in-feed treatment only). **A treatment is always saved** (H1): a source
+not said, or a medicine brought with no supplier, is a warning gone past with the same box as the fast, the log entry
+critical ("Paperwork warnings acknowledged"), and the Treatments list marks it "Paperwork missing" until **Complete the
+paperwork** (a row action with Treatments: Edit) fills what is missing. It fills empty fields only: the source is set
+only from blank and a recorded value is never changed nor cleared ("… is already recorded: a treatment's recorded
+details are not changed; void it and record it again."), and the completed record meets the same rules as a new one.
+It writes through the withdrawal guard (the gate counts every treatment write) and asks nothing: these fields change
+no withdrawal. What contradicts itself is refused, by the write path and by four database checks (a source only with a
+medicine, medicated feed only in feed, the outside details only for a brought medicine, no typed amount from the store);
+the rule of what is missing is one function, `farm.health.read.missing_details`. **The fast before it** is the shared handling check's (kind treatment; Setup › Reference data ›
 Handling rules, 24 h to start with): the dialog shows when the fish of each unit were last fed against the rule, and too short a
 fast is a warning; going on stores a handling acknowledgement on the treatment (`HandlingAcknowledgement`, which
 belongs to a stock operation or a treatment, exactly one, a database check) and makes its log entry critical. A

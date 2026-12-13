@@ -51,6 +51,7 @@ urlpatterns += [
     path('operations/health/treatments/new/', health.record_treatment, name='treatment_record'),
     path('operations/health/treatments/<uuid:pk>/last-day/', health.change_last_day, name='treatment_last_day'),
     path('operations/health/treatments/<uuid:pk>/void/', health.void_treatment, name='treatment_void'),
+    path('operations/health/treatments/<uuid:pk>/paperwork/', health.complete_paperwork, name='treatment_paperwork'),
     path('operations/health/events/<uuid:pk>/void/', health.void_event, name='healthevent_void'),
     path('operations/health/lice/', health.lice_counts, name='lice_counts'),
     path('operations/health/lice/new/', health.record_lice_count, name='lice_record'),

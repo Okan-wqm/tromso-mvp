@@ -12,7 +12,7 @@ from farm.health import services as health
 from farm.models import Batch, HandlingPlanItem, Medicine, SamplingPoint, Site, Treatment
 from farm.models.site import zone_of
 from farm.stock import services as stock_services
-from farm.tests.helpers import going_on, make_species, rows_data
+from farm.tests.helpers import brought, going_on, make_species, rows_data
 from farm.tests.test_stock import make_unit
 from farm.water import services as water_services
 
@@ -58,7 +58,7 @@ class LiceTestCase(ReportTestCase):
             fields = {'amount_value': Decimal('12.5'), 'amount_unit': 'KILO', **fields}
         return health.record_treatment(
             self.user, units=units, method=method, reason='sea_lice', start_date=start, end_date=end,
-            medicine=self.medicine if medicinal else None, **fields)
+            medicine=self.medicine if medicinal else None, **({**brought(), **fields} if medicinal else fields))
 
     def result(self, value=WARM, report=None):
         report = report or self.draft

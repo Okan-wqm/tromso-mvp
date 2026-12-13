@@ -2197,7 +2197,7 @@ A company the farm buys from: what it supplies (goods, live fish, services), how
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › suppliers
 - **forms**: `SupplierForm`
 - **constraints**: uq_suppliers_code_live (unique: code); uq_suppliers_name_live (unique: name); uq_suppliers_organisation_number_live (unique: organisation_number); chk_suppliers_code (check); chk_suppliers_organisation_number (check); chk_suppliers_supplies (check); chk_suppliers_supplies_not_empty (check); chk_suppliers_status (check); chk_suppliers_rating (check); chk_suppliers_lead_time (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/story_ch04_05.py` and 20 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/helpers.py` and 21 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2445,7 +2445,7 @@ One course given to the fish of one or more units of a site: a bath, a medicated
 - **how it works**: Only the last day of a course can be changed; anything else is a void and a new treatment.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › treatments
 - **forms**: `TreatmentForm`, `LastDayForm`
-- **constraints**: chk_treatments_method (check); chk_treatments_reason (check); chk_treatments_medicine (check); chk_treatments_dates (check); chk_treatments_dose (check); chk_treatments_amount (check); chk_treatments_dose_unit (check); chk_treatments_amount_unit (check); chk_treatments_bath_minutes (check); chk_treatments_dose_positive (check); chk_treatments_amount_positive (check); chk_treatments_void_reason (check)
+- **constraints**: chk_treatments_method (check); chk_treatments_reason (check); chk_treatments_medicine (check); chk_treatments_dates (check); chk_treatments_dose (check); chk_treatments_amount (check); chk_treatments_dose_unit (check); chk_treatments_amount_unit (check); chk_treatments_bath_minutes (check); chk_treatments_dose_positive (check); chk_treatments_amount_positive (check); chk_treatments_source (check); chk_treatments_medicated_feed_source (check); chk_treatments_outside_fields (check); chk_treatments_store_amount (check); chk_treatments_void_reason (check)
 - **tests that mention it**: `core/test_languages.py`, `core/tests_data_access.py`, `core/tests_entry_key.py` and 21 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
@@ -2473,6 +2473,10 @@ One course given to the fish of one or more units of a site: a bath, a medicated
 | prescription_ref | varchar(100) |  |  | TreatmentForm |
 | vet_id | uuid | yes | suppliers (PROTECT) | TreatmentForm |
 | health_event_id | uuid | yes | health_events (PROTECT) | TreatmentForm |
+| medicine_source | varchar(20) |  |  | TreatmentForm |
+| outside_supplier_id | uuid | yes | suppliers (PROTECT) | TreatmentForm |
+| outside_lots | varchar(200) |  |  | TreatmentForm |
+| outside_reference | varchar(100) |  |  | TreatmentForm |
 | notes | varchar(2000) |  |  | TreatmentForm |
 | void_reason | varchar(500) |  |  | system: the reason typed in the void dialog |
 

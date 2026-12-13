@@ -574,6 +574,12 @@ msgstr[0] "%(count)d tedavi"
 msgstr[1] "%(count)d tedavi"
 
 #, python-format
+msgid "%(count)d treatment names it as the supplier of its medicine: keep “%(category)s” ticked."
+msgid_plural "%(count)d treatments name it as the supplier of their medicine: keep “%(category)s” ticked."
+msgstr[0] "%(count)d tedavi onu ilacının tedarikçisi olarak gösteriyor: “%(category)s” işaretli kalsın."
+msgstr[1] "%(count)d tedavi onu ilaçlarının tedarikçisi olarak gösteriyor: “%(category)s” işaretli kalsın."
+
+#, python-format
 msgid "%(count)d treatment names it: keep “%(category)s” ticked."
 msgid_plural "%(count)d treatments name it: keep “%(category)s” ticked."
 msgstr[0] "%(count)d tedavi onu gösteriyor: “%(category)s” işaretli kalsın."
@@ -1047,6 +1053,14 @@ msgstr "%(feed)s: %(first)s tarihinden %(last)s tarihine, en çok %(peak)s (%(ki
 #, python-format
 msgid "%(females)s adult female · %(mobile)s mobile · %(attached)s attached lice per fish"
 msgstr "balık başına %(females)s ergin dişi · %(mobile)s hareketli · %(attached)s tutunmuş bit"
+
+#, python-format
+msgid ""
+"%(field)s is already recorded: a treatment’s recorded details are not changed; void it and record"
+" it again."
+msgstr ""
+"%(field)s zaten kayıtlı: bir tedavinin kayıtlı bilgileri değiştirilmez; tedaviyi iptal edip "
+"yeniden kaydedin."
 
 #, python-format
 msgid "%(field)s “%(record)s” is deleted."
@@ -3571,6 +3585,9 @@ msgstr ""
 "sonra en çok Platform ayarları’nda belirlenen gün sayısı kadar (değiştirilmediyse 180); sonra "
 "balıklar serbest kalır. Bekleme süresini bundan önce ekleyin."
 
+msgid "A treatment without a medicine has no medicine to come from anywhere."
+msgstr "İlaçsız bir tedavinin bir yerden gelen ilacı yoktur."
+
 msgid "A treatment without a medicine names none."
 msgstr "İlaçsız bir tedavi ilaç belirtmez."
 
@@ -5364,6 +5381,16 @@ msgstr ""
 "olduğunu belirtir (akvakulturdriftsforskriften § 44 ikinci fıkra): bu raporda henüz bunun için "
 "bir alan yok."
 
+#, python-format
+msgid "Brought by %(supplier)s"
+msgstr "%(supplier)s tarafından getirildi"
+
+msgid "Brought for this treatment"
+msgstr "Bu tedavi için getirildi"
+
+msgid "Brought; supplier not recorded"
+msgstr "Getirildi; tedarikçi kaydedilmedi"
+
 msgid "Browser default"
 msgstr "Tarayıcı varsayılanı"
 
@@ -6262,6 +6289,9 @@ msgstr "Tamamla"
 
 msgid "Complete task"
 msgstr "Görevi tamamla"
+
+msgid "Complete the paperwork"
+msgstr "Evrakı tamamla"
 
 msgid "Completed"
 msgstr "Tamamlanan"
@@ -7198,6 +7228,9 @@ msgstr "Django modeli"
 
 msgid "Document"
 msgstr "Belge"
+
+msgid "Document number"
+msgstr "Belge numarası"
 
 msgid "Done"
 msgstr "Tamamlandı"
@@ -9068,12 +9101,23 @@ msgstr "16. birimden itibaren çizgiler tekrarlanır: kartlar her birimi ayrı v
 msgid "From the backup or the system’s channel"
 msgstr "Yedekten veya sistemin kanalından"
 
+msgid "From the farm’s store"
+msgstr "Çiftliğin deposundan"
+
 msgid "From the floor to the rim."
 msgstr "Tabandan kenara kadar."
 
 #, python-format
 msgid "From the plan of %(date)s: it is linked to the plan when it is recorded."
 msgstr "%(date)s planından: kaydedildiğinde plana bağlanır."
+
+msgid ""
+"From the store: its amount is what is taken from the store, after saving. Brought for this "
+"treatment: say who supplied it. Not said: the treatment is saved and marked until the paperwork "
+"is completed."
+msgstr ""
+"Depodan: miktarı, kaydettikten sonra depodan alınandır. Bu tedavi için getirildi: kimin tedarik "
+"ettiğini yazın. Belirtilmedi: tedavi kaydedilir ve evrak tamamlanana kadar işaretli kalır."
 
 msgid "From the water surface to the bottom of the net."
 msgstr "Su yüzeyinden ağın dibine kadar."
@@ -10086,6 +10130,9 @@ msgstr ""
 "Bakımdayken değerleri saklanır, işaretlenir ve hiçbir yerde kullanılmaz; kullanımdan "
 "kaldırıldığında dinlenmez."
 
+msgid "In medicated feed"
+msgstr "İlaçlı yemde"
+
 msgid "In progress"
 msgstr "Devam ediyor"
 
@@ -11034,6 +11081,9 @@ msgstr "Yerdeki lot"
 
 msgid "Lot number"
 msgstr "Lot numarası"
+
+msgid "Lot numbers"
+msgstr "Lot numaraları"
 
 msgid "Low"
 msgstr "Düşük"
@@ -13283,6 +13333,9 @@ msgstr "Yalnızca aktif bir protokol atanabilir; bunun durumu: %(status)s."
 msgid "Only an active temperature profile can be assigned; this one is %(status)s."
 msgstr "Yalnızca etkin bir sıcaklık profili atanabilir; bu profil %(status)s."
 
+msgid "Only an in-feed treatment is given in medicated feed."
+msgstr "İlaçlı yemde yalnızca yemle verilen bir tedavi verilir."
+
 msgid "Only an open task can be started."
 msgstr "Yalnızca açık bir görev başlatılabilir."
 
@@ -13345,6 +13398,13 @@ msgstr ""
 
 msgid "Only warnings and criticals"
 msgstr "Yalnızca uyarılar ve kritikler"
+
+msgid ""
+"Only what is missing is filled in here: a detail already recorded is not changed (void the "
+"treatment and record it again)."
+msgstr ""
+"Burada yalnızca eksik olan doldurulur: zaten kayıtlı bir bilgi değiştirilmez (tedaviyi iptal edip"
+" yeniden kaydedin)."
 
 msgid ""
 "Only when an order of this feed takes another number of days to arrive than its manufacturer’s "
@@ -13870,6 +13930,12 @@ msgstr "Panel"
 
 msgid "Panels"
 msgstr "Paneller"
+
+msgid "Paperwork missing"
+msgstr "Evrak eksik"
+
+msgid "Paperwork warnings acknowledged"
+msgstr "Evrak uyarıları onaylandı"
 
 msgid "Parameter"
 msgstr "Parametre"
@@ -15877,6 +15943,9 @@ msgstr "Nasıl uygulandığını seçin"
 msgid "Select one"
 msgstr "Birini seçin"
 
+msgid "Select where it came from"
+msgstr "Nereden geldiğini seçin"
+
 msgid "Semi-automatic feeder"
 msgstr "Yarı otomatik yemleme makinesi"
 
@@ -16774,6 +16843,9 @@ msgstr ""
 "%(value)s, yerini %(newer_time)s tarihli %(newer)s aldı; geç girilip girilmediği kontrol "
 "edilemedi."
 
+msgid "Supplied by"
+msgstr "Tedarik eden"
+
 msgid "Supplier"
 msgstr "Tedarikçi"
 
@@ -17256,8 +17328,15 @@ msgstr ""
 "İlaçlı bir tedavinin miktarı, ürünün kullanılan miktarıdır; Mattilsynet etken maddenin miktarını "
 "ister: hangisini istediğini doğrulayın."
 
-msgid "The amount of the medicine used, as the lice report asks for it."
-msgstr "Kullanılan ilaç miktarı, bit raporunun istediği gibi."
+msgid "The amount of a medicine from the store is what is taken from the store: leave it empty."
+msgstr "Depodan gelen bir ilacın miktarı depodan alınandır: boş bırakın."
+
+msgid ""
+"The amount of the medicine used, as the lice report asks for it; empty for a medicine from the "
+"store (what is taken from the store)."
+msgstr ""
+"Bit raporunun istediği şekilde kullanılan ilaç miktarı; depodan gelen bir ilaç için boş (depodan "
+"alınan)."
 
 msgid "The annual duties of each site"
 msgstr "Her lokasyonun yıllık yükümlülükleri"
@@ -17586,6 +17665,9 @@ msgstr ""
 "yokken bekleme süresi bununla öngörülür. 0 °C veya altındaki bir ortalama hiçbir şey eklemez. "
 "Çiftliğin kendi varsayımıdır: düşük bir değer temkinli seçimdir. Boş: böyle bir gün 0 °C sayılır."
 " 0 ila 40 °C."
+
+msgid "The delivery note or invoice the medicine came with."
+msgstr "İlacın birlikte geldiği irsaliye veya fatura."
 
 msgid "The department this one belongs to in the organisation chart; none for a top-level one."
 msgstr "Bu departmanın organizasyon şemasında bağlı olduğu departman; en üst düzey için boş bırakın."
@@ -18164,6 +18246,9 @@ msgstr ""
 "Kayıp onaylandı: veri alım servisi yeni mesajlar kaybedene kadar kalp atışı ve genel bakış sessiz"
 " kalır."
 
+msgid "The lot numbers on the packs, when known."
+msgstr "Biliniyorsa ambalajlardaki lot numaraları."
+
 msgid "The lower weight must be below the upper weight."
 msgstr "Alt ağırlık üst ağırlıktan küçük olmalı."
 
@@ -18380,6 +18465,10 @@ msgstr "Dergideki ya da kitaptaki sayfalar, örn. 45–67."
 
 msgid "The pages your role opens are in the menu."
 msgstr "Rolünüzün açtığı sayfalar menüdedir."
+
+#, python-format
+msgid "The paperwork of the treatment of %(date)s is completed."
+msgstr "%(date)s tarihli tedavinin evrakı tamamlandı."
 
 msgid "The parent equipment is on another site."
 msgstr "Üst ekipman başka bir sahada."
@@ -19038,6 +19127,9 @@ msgstr ""
 #, python-format
 msgid "The store’s record of %(product)s changed meanwhile: send it again."
 msgstr "Depodaki %(product)s kaydı bu arada değişti: yeniden gönderin."
+
+msgid "The supplier, the lots and the document are of a medicine brought for this treatment."
+msgstr "Tedarikçi, lotlar ve belge bu tedavi için getirilen bir ilaca aittir."
 
 #, python-format
 msgid "The system belongs to another production department: %(department)s."
@@ -21286,6 +21378,15 @@ msgstr "İşin yapıldığı yer: bütün bir saha, bir üretim departmanı, bir
 msgid "Where the knowledge comes from: every entry has exactly one source."
 msgstr "Bilginin geldiği yer: her kaydın tam olarak bir kaynağı vardır."
 
+msgid "Where the medicine came from"
+msgstr "İlacın nereden geldiği"
+
+msgid "Where the medicine came from is not said: the treatment is saved and marked until it is completed."
+msgstr "İlacın nereden geldiği belirtilmedi: tedavi kaydedilir ve tamamlanana kadar işaretli kalır."
+
+msgid "Where the medicine came from was not recorded"
+msgstr "İlacın nereden geldiği kaydedilmedi"
+
 msgid ""
 "Where the salt in its water comes from. Fresh water with salt added (NaCl, for smolt or against "
 "disease) is worked out without sea water’s ions; fresh water with sea water or a sea-salt mix "
@@ -21422,6 +21523,9 @@ msgstr ""
 
 msgid "Who sold the fish?"
 msgstr "Balığı kim sattı?"
+
+msgid "Who supplied it is not said: the treatment is saved and marked until it is completed."
+msgstr "Kimin tedarik ettiği belirtilmedi: tedavi kaydedilir ve tamamlanana kadar işaretli kalır."
 
 msgid "Whole batch"
 msgstr "Tüm parti"
@@ -22381,6 +22485,10 @@ msgstr "cihazlar"
 msgid "document"
 msgstr "belge"
 
+#, python-format
+msgid "document %(reference)s"
+msgstr "belge %(reference)s"
+
 msgid "document page"
 msgstr "belge sayfası"
 
@@ -23123,6 +23231,10 @@ msgstr "lot %(lot)s"
 
 msgid "lots"
 msgstr "lotlar"
+
+#, python-format
+msgid "lots: %(lots)s"
+msgstr "lotlar: %(lots)s"
 
 msgid "mL per fish"
 msgstr "balık başına mL"

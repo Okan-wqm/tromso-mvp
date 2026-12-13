@@ -61,12 +61,16 @@ def _treatment(treatment):
     return L.cell(medicine.name if medicine else treatment.get_method_display(), sub=sub)
 
 
-def _dose(treatment):
+def _dose(row):
+    """The dose, the amount and where the medicine came from (SPEC 4.5), the missing paperwork marked."""
+    treatment = row['treatment']
     dose = (f'{floatformat(treatment.dose_value, "-3")} {treatment.get_dose_unit_display()}'
             if treatment.dose_value is not None else DASH)
     amount = (f'{floatformat(treatment.amount_value, "-3")} {treatment.get_amount_unit_display()}'
               if treatment.amount_value is not None else '')
-    return L.cell(dose, sub=[amount])
+    chips = ([L.chip('warning', str(words.PAPERWORK_MISSING))]
+             if row['paperwork_missing'] and not treatment.is_deleted else ())
+    return L.cell(dose, sub=[amount, row['source']], chips=chips)
 
 
 def _batches(parts):
@@ -113,6 +117,9 @@ def treatments_props(request, context):
         treatment = row['treatment']
         actions = []
         if not treatment.is_deleted:
+            if row['paperwork_url']:
+                actions.append(L.link(row['paperwork_url'], str(words.COMPLETE_THE_PAPERWORK), 'pencil',
+                                      labelled=True))
             if row['last_day_url']:
                 actions.append(L.link(row['last_day_url'], str(words.LAST_DAY), 'calendar', labelled=True))
             if row['void_url'] and unit_voidable(treatment):
@@ -122,7 +129,7 @@ def treatments_props(request, context):
         if treatment.is_deleted:
             days['chips'].append(L.chip('neutral', str(words.VOIDED)))
         rows.append(L.row(treatment.pk, {
-            'days': days, 'units': _units(treatment), 'treatment': _treatment(treatment), 'dose': _dose(treatment),
+            'days': days, 'units': _units(treatment), 'treatment': _treatment(treatment), 'dose': _dose(row),
             'batches': _batches(row['batches']), 'prescription': _prescription(treatment), 'by': _by(treatment),
         }, actions, voided=treatment.is_deleted, status='warning' if held and not treatment.is_deleted else None))
     filters = [

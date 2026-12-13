@@ -275,7 +275,7 @@ class WaterHealthStory(FeedingStory):
         # feeding itself.
         record = f"{reverse('farm:treatment_record')}?unit={tt03.pk}"
         in_feed = {**_sent(admin.get(record), 'start_date'), 'units': [str(tt03.pk)], 'method': 'in_feed',
-                   'medicine': str(florfenicol.pk), 'reason': 'bacterial'}
+                   'medicine': str(florfenicol.pk), 'reason': 'bacterial', 'medicine_source': 'medicated_feed'}
         asked = admin.post(record, in_feed)
         t.assertEqual(asked.status_code, 422)
         change = asked.context['form'].withdrawal_change

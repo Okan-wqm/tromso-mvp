@@ -19,7 +19,8 @@ from core import dialogs
 DRAWN = {
     'farm/stock_operation.html', 'farm/stock_input.html', 'farm/stock_batch.html', 'farm/stock_void.html',
     'farm/feeding_form.html', 'farm/feeding_void.html', 'farm/treatment_form.html', 'farm/treatment_last_day.html',
-    'farm/treatment_void.html', 'farm/lice_form.html', 'farm/lice_void.html', 'farm/health_event_void.html',
+    'farm/treatment_void.html', 'farm/treatment_paperwork.html', 'farm/lice_form.html', 'farm/lice_void.html',
+    'farm/health_event_void.html',
     'tasks/task_action.html', 'hr/leave_approve.html', 'hr/leave_reject.html', 'experiments/experiment_start.html',
     'experiments/experiment_copy.html', 'experiments/experiment_amend.html',
     'inventory/dialog.html', 'inventory/void.html', 'messaging/start.html', 'messaging/channel_form.html',

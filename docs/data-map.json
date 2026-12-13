@@ -22889,6 +22889,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "farm/tests/helpers.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/test_batch_details.py",
         "farm/tests/test_feeds.py",
@@ -25933,6 +25934,66 @@
           "why": ""
         },
         {
+          "name": "medicine_source",
+          "field": "medicine_source",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [
+            "store",
+            "outside",
+            "medicated_feed"
+          ],
+          "link": null,
+          "on_form": [
+            "TreatmentForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "outside_supplier_id",
+          "field": "outside_supplier",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "suppliers",
+            "model": "farm.Supplier",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [
+            "TreatmentForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "outside_lots",
+          "field": "outside_lots",
+          "type": "varchar(200)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TreatmentForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "outside_reference",
+          "field": "outside_reference",
+          "type": "varchar(100)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TreatmentForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "notes",
           "field": "notes",
           "type": "varchar(2000)",
@@ -26020,6 +26081,30 @@
         },
         {
           "name": "chk_treatments_amount_positive",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_treatments_source",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_treatments_medicated_feed_source",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_treatments_outside_fields",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_treatments_store_amount",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -26124,6 +26209,10 @@
             "amount_value": "",
             "amount_unit": "",
             "bath_minutes": "",
+            "medicine_source": "",
+            "outside_supplier": "",
+            "outside_lots": "",
+            "outside_reference": "",
             "prescribed_by": "",
             "prescription_ref": "",
             "vet": "",

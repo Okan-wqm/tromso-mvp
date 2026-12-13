@@ -15,7 +15,7 @@ from ..health import views as health_views
 from ..models import StockMovement, Treatment, WithdrawalAcknowledgement
 from ..stock import read as stock_read
 from ..stock.dates import shown_date
-from .helpers import correction_window
+from .helpers import brought_data, correction_window
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 from .test_health import treatment_data
 
@@ -108,7 +108,7 @@ class HealthDialogTests(EmptiedUnitTestCase):
         self.assertIn(self.t1, self.client.get(url).context['form'].fields['units'].queryset)
         bath = self.medicine(days=7)
         data = treatment_data([self.t1], method='bath', medicine=str(bath.pk), start_date=self.day(5).isoformat(),
-                              end_date=self.day(5).isoformat())
+                              end_date=self.day(5).isoformat(), **brought_data())
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 422)
         self.assertContains(response, 'lies inside this withdrawal', status_code=422)

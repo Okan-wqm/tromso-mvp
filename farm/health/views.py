@@ -25,10 +25,10 @@ from core.dates import read_day
 from core.ui import is_next
 from core.platform import unknown_withdrawal_days
 
-from ..forms.health import LastDayForm, LiceCountForm, TreatmentForm
+from ..forms.health import LastDayForm, LiceCountForm, PaperworkForm, TreatmentForm
 from ..forms.stock import VoidForm
 from ..models import Batch, HealthEvent, LiceCount, Medicine, Site, Tank, Treatment
-from ..models.health import MedicineKind
+from ..models.health import MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, shown_date
 from ..stock.services import AlreadyRecorded
@@ -141,6 +141,28 @@ def _filtered_treatments(params, request):
     return treatments, choices
 
 
+def source_said(treatment):
+    """Where a treatment's medicine came from, as the Treatments list says it (plan/medicine-stock/SPEC.md 4.5): who
+    supplied a medicine brought for it, with its lots and document; in medicated feed; not recorded; '' for a treatment
+    without a medicine."""
+    if treatment.medicine_id is None:
+        return ''
+    source = treatment.medicine_source
+    if source == MedicineSource.OUTSIDE:
+        parts = [_('Brought by %(supplier)s') % {'supplier': treatment.outside_supplier.name}
+                 if treatment.outside_supplier_id else _('Brought; supplier not recorded')]
+        if treatment.outside_lots:
+            parts.append(_('lots: %(lots)s') % {'lots': treatment.outside_lots})
+        if treatment.outside_reference:
+            parts.append(_('document %(reference)s') % {'reference': treatment.outside_reference})
+        return '; '.join(parts)
+    if source == MedicineSource.MEDICATED_FEED:
+        return _('In medicated feed')
+    if source == MedicineSource.STORE:
+        return str(MedicineSource.STORE.label)
+    return _('Where the medicine came from was not recorded')
+
+
 @permission_required(TREATMENTS['view'], raise_exception=True)
 def treatments(request):
     """Operations › Treatments: every treatment, newest first, with the batches it reached and the withdrawal
@@ -153,12 +175,20 @@ def treatments(request):
     here = request.get_full_path()
     can_void, can_change = request.user.has_perm(TREATMENTS['delete']), request.user.has_perm(TREATMENTS['change'])
     kept = {key: value for key, value in params.items() if value}
+
+    def paperwork_url(treatment):
+        """Complete the paperwork, on a live treatment with details missing, for a person with Treatments: Edit."""
+        if not can_change or treatment.is_deleted or not read.missing_paperwork(treatment):
+            return ''
+        return dialog_url('farm:treatment_paperwork', here, args=[treatment.pk])
     return _page(request, 'farm/treatment_list.html', _context(
         TREATMENTS['view'],
         rows=[{'treatment': treatment, 'batches': batches[treatment.pk],
                'void_url': dialog_url('farm:treatment_void', here, args=[treatment.pk]) if can_void else '',
                'last_day_url': dialog_url('farm:treatment_last_day', here, args=[treatment.pk])
-               if can_change and not treatment.is_deleted else ''}
+               if can_change and not treatment.is_deleted else '',
+               'source': source_said(treatment), 'paperwork_missing': bool(read.missing_paperwork(treatment)),
+               'paperwork_url': paperwork_url(treatment)}
               for treatment in rows],
         page=page, pager_query=urlencode(kept), params=params, choices=choices,
         count_line=ngettext('%(count)d treatment', '%(count)d treatments', page.paginator.count) % {
@@ -221,6 +251,28 @@ def change_last_day(request, pk):
                 return done(request, back)
         return dialogs.page(request, 'farm/treatment_last_day.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/treatment_last_day.html', {**context, 'form': LastDayForm(treatment=treatment)})
+
+
+@permission_required(TREATMENTS['change'], raise_exception=True)
+def complete_paperwork(request, pk):
+    """Complete the paperwork (SPEC 4.7): the details of where the medicine came from that are still missing."""
+    treatment = get_object_or_404(Treatment.objects.select_related('medicine'), pk=pk)
+    back = _back(request, reverse('farm:treatments'))
+    context = _context(TREATMENTS['view'], heading=_('Complete the paperwork'), back_url=back, treatment=treatment)
+    if request.method == 'POST':
+        form = PaperworkForm(request.POST, treatment=treatment)
+        if form.is_valid():
+            try:
+                form.save(request.user)
+            except ValidationError as error:
+                form.add_service_error(error)
+            else:
+                messages.success(request, _('The paperwork of the treatment of %(date)s is completed.') % {
+                    'date': shown_date(treatment.start_date)})
+                return done(request, back)
+        return dialogs.page(request, 'farm/treatment_paperwork.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'farm/treatment_paperwork.html',
+                        {**context, 'form': PaperworkForm(treatment=treatment)})
 
 
 @permission_required(TREATMENTS['delete'], raise_exception=True)

@@ -66,11 +66,11 @@ class PaperworkTests(SourceTestCase):
         typed = self.gone_past(medicine, amount_value=Decimal('0.4'), amount_unit='KILO')
         self.assertEqual(self.refused(self.complete, typed, medicine_source='store'), {'amount_value': [
             'The amount of a medicine from the store is what is taken from the store: leave it empty.']})
-        self.assertEqual(self.refused(self.complete, typed, medicine_source='store', outside_lots='S-1'), {
-            'outside_lots': ['The supplier, the lots and the document are of a medicine brought for this treatment.']})
         self.assertEqual(self.refused(self.complete, typed, medicine_source='medicated_feed'), {
             'medicine_source': ['Only an in-feed treatment is given in medicated feed.']})
         untyped = self.gone_past(medicine)
+        self.assertEqual(self.refused(self.complete, untyped, medicine_source='store', outside_lots='S-1'), {
+            'outside_lots': ['The supplier, the lots and the document are of a medicine brought for this treatment.']})
         self.complete(untyped, medicine_source='store')
         untyped.refresh_from_db()
         self.assertEqual(untyped.medicine_source, 'store')
@@ -98,7 +98,8 @@ class PaperworkPageTests(SourceTestCase):
         treatment = self.gone_past(self.medicine(days=7), medicine_source='outside', outside_lots='S-77')
         url = reverse('farm:treatment_paperwork', args=[treatment.pk])
         form = self.client.get(url).context['form']
-        self.assertEqual(list(form.fields), ['outside_supplier', 'outside_reference'])
+        self.assertEqual([name for name in form.fields if name != 'withdrawal_ack'],
+                         ['outside_supplier', 'outside_reference'])
         back = reverse('farm:treatments')
         response = self.client.post(f'{url}?next={back}', {'outside_supplier': str(self.pharma.pk),
                                                            'outside_reference': '4411'})

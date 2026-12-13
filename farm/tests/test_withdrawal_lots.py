@@ -31,7 +31,7 @@ from ..models import (Batch, Feed, HandlingAcknowledgement, Medicine, MedicineWi
                       WithdrawalAcknowledgement)
 from ..stock import services as stock_services
 from ..stock.dates import shown_date
-from .helpers import going_on, may_record, point_of
+from .helpers import brought, going_on, may_record, point_of
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 from .test_stock import make_unit
 from .test_withdrawal_cleaner_fish import CleanerWithdrawalTestCase
@@ -513,7 +513,7 @@ def health_bath(case, days):
     with withdrawal_gate.opened('test fixture: a withdrawal row straight in the database'):
         MedicineWithdrawal.objects.create(medicine=bath, species=None, days=days, safety_margin_pct=0, note='')
     return services.record_treatment(case.user, units=[case.cage], method='bath', reason='sea_lice',
-                                     start_date=case.today, end_date=case.today, medicine=bath)
+                                     start_date=case.today, end_date=case.today, medicine=bath, **brought())
 
 
 class BudgetTests(LotsTestCase):

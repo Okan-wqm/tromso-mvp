@@ -11,6 +11,7 @@ from core.models import PlatformSettings
 
 from ..models import StockMovement, Treatment
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
+from .helpers import brought_data
 from .test_health import treatment_data
 
 SECOND = ('A second person must approve going on past a medicine withdrawal (the platform owner’s setting), and that '
@@ -57,7 +58,7 @@ class GuardQuestionTests(HarvestInsideTestCase):
         bath = self.medicine(days=7)
         url = reverse('farm:treatment_record')
         data = treatment_data([self.t1], method='bath', medicine=str(bath.pk), start_date=self.day(5).isoformat(),
-                              end_date=self.day(5).isoformat())
+                              end_date=self.day(5).isoformat(), **brought_data())
         PlatformSettings.get()
         PlatformSettings.objects.update(second_approval_withdrawal=True)
         refused = self.client.post(url, data)

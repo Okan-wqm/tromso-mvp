@@ -22,7 +22,7 @@ from ..health import services
 from ..health.withdrawal import WithdrawalChanged
 from ..models import Treatment, WithdrawalAcknowledgement
 from ..stock import read as stock_read, services as stock_services
-from .helpers import make_facility
+from .helpers import brought_data, make_facility
 from .test_health import HealthTestCase, treatment_data
 
 ASKED = {'withdrawal_ack': ['Tick the box to go on despite these warnings.']}
@@ -85,7 +85,7 @@ class BackdatedTreatmentTests(HarvestInsideTestCase):
         bath = self.medicine(days=7)
         url = reverse('farm:treatment_record')
         data = treatment_data([self.t1], method='bath', medicine=str(bath.pk), start_date=self.day(5).isoformat(),
-                              end_date=self.day(5).isoformat())
+                              end_date=self.day(5).isoformat(), **brought_data())
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 422)
         self.assertContains(response, 'lies inside this withdrawal', status_code=422)

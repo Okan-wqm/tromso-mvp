@@ -1,0 +1,3 @@
+{% load i18n health %}{% comment %} The treatment whose paperwork is completed (farm/treatment_paperwork.html). Drawn by the classic dialog and, as text blocks (core.formpanels.blocks_of), by the new look's dialog page: one source of its words. {% endcomment %}
+<p class="op-context"><strong>{{ treatment.medicine|default:treatment.get_method_display }}</strong> · {% blocktrans trimmed with start=treatment.start_date|date:"DATE_FORMAT" end=treatment.end_date|date:"DATE_FORMAT" %}from {{ start }} to {{ end }}{% endblocktrans %}</p>
+<p class="field-help">{% trans "Only what is missing is filled in here: a detail already recorded is not changed (void the treatment and record it again)." %}</p>

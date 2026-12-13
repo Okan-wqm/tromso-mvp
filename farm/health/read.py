@@ -15,6 +15,7 @@ from django.db.models import OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
 
 from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment
+from farm.models.health import MedicineSource
 from farm.models.stock import MovementKind
 from farm.stock.dates import local_today
 
@@ -222,3 +223,22 @@ def lice_counts(unit_ids, first, last):
 def event_sites():
     """The sites of the health events the person looking may see (a subquery for a list's choices: core.sealing)."""
     return HealthEvent.objects.values('site')
+
+
+# ---- where a treatment's medicine came from (plan/medicine-stock/SPEC.md 4.1, 4.5, 4.7) -----------------------------
+def missing_details(medicine, source, supplier):
+    """The details of where a treatment's medicine came from that are not said, by field name: the source, or who
+    supplied a medicine brought for it; none without a medicine. THE rule of the paperwork warning (H1: gone past, never
+    refused) and of the treatment's marker, which Complete the paperwork takes away."""
+    if medicine is None:
+        return []
+    if not source:
+        return ['medicine_source']
+    if source == MedicineSource.OUTSIDE and supplier is None:
+        return ['outside_supplier']
+    return []
+
+
+def missing_paperwork(treatment):
+    """missing_details of a stored treatment: what its marker says is missing."""
+    return missing_details(treatment.medicine_id, treatment.medicine_source, treatment.outside_supplier_id)

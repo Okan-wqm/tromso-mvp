@@ -24,7 +24,7 @@ from ..models import Batch, ProductionDepartment, Site
 from ..stock import services as stock_services
 from ..stock.dates import local_today
 from ..stock.read import Presence
-from .helpers import rows_data
+from .helpers import brought, rows_data
 from .test_health import TokyoCase
 from .test_stock import make_unit
 
@@ -43,7 +43,7 @@ class ClocksCase(TokyoCase):
     def course(self, unit, first, last, days=None, degree_days=None):
         medicine = self.medicine(name=f'Bath {unit.code} {days} {degree_days}', days=days, degree_days=degree_days)
         return services.record_treatment(self.user, units=[unit], method='bath', reason='sea_lice', start_date=first,
-                                         end_date=last, medicine=medicine)
+                                         end_date=last, medicine=medicine, **brought())
 
     def move(self, batch, source, target, day, count=1000):
         self.going_on(stock_services.record_transfer, self.user, source=source, batch=batch, day=day,
@@ -247,7 +247,8 @@ class GuardsOnTwoClocksTests(FrozenClock, ClocksCase):
         self.move(self.fish, self.t2, self.os1, self.here - 3 * DAY)
         self.bath = self.medicine(name='Bath', days=5)
         self.given_today = services.record_treatment(self.user, units=[self.os1], method='bath', reason='sea_lice',
-                                                     start_date=self.there, end_date=self.there, medicine=self.bath)
+                                                     start_date=self.there, end_date=self.there, medicine=self.bath,
+                                                     **brought())
 
     def test_the_guards_day_is_the_earlier_one_and_the_course_is_of_the_later(self):
         self.assertEqual(withdrawal._reached([self.os1.pk]), ({self.fish.pk}, self.here))
@@ -260,7 +261,8 @@ class GuardsOnTwoClocksTests(FrozenClock, ClocksCase):
     def test_a_medicine_row_made_shorter_asks_for_the_fish_of_the_course_begun_today(self):
         """The medicine was also given on a Bergen unit long ago, so the guard's day is Bergen's, the 10th."""
         services.record_treatment(self.user, units=[self.t1], method='bath', reason='sea_lice',
-                                  start_date=self.here - 9 * DAY, end_date=self.here - 9 * DAY, medicine=self.bath)
+                                  start_date=self.here - 9 * DAY, end_date=self.here - 9 * DAY, medicine=self.bath,
+                                  **brought())
         data = rows_data('withdrawals', [{'species': '', 'degree_days': '', 'days': '1', 'safety_margin_pct': '',
                                           'note': ''}], 0, record=self.bath)
         refused = self.client.post(reverse('farm:medicine_withdrawals', args=[self.bath.pk]), data)

@@ -1,0 +1,213 @@
+# Chapter 12b: tasks, messages and knowledge — the farm's jobs, its conversations and what it knows
+
+Part of the behaviour catalogue (owner, 2026-11-27; the plan's chapter 12 split by the coordinator on 2026-12-12: 12a the
+reports, 12b tasks, messages and knowledge, 12c experiments and confidentiality). Read from the code at `main` 800a3e6c,
+on the branch `wip/behaviour-ch12b`; every claim cites the file and line it was read from. The end-to-end walk of this
+chapter is `TasksMessagesStory.chapter_12b` in `farm/tests/story_ch12b.py`, run by `farm/tests/test_e2e_ch12b.py` after
+chapters 0-12a.
+
+Where the inputs come from:
+- the people, their roles and their sign-in are chapters 0 and 1's; the places (sites, units, equipment) chapter 2 and 3's;
+- chapter 3's pump service is the recurring maintenance task this chapter's task job plans
+  (docs/behaviour/03-equipment-maintenance.md, 3.5);
+- the fish a task is about (B-2026-001 in TT-01) are chapter 7's; the BKD suspicion the messages and the entry speak of is
+  chapter 12a's.
+
+**Not walked here**: a task at a sealed unit (tasks are sealed with their unit or system and day: chapter 12c); a recurring
+task weekly or monthly, its last day, resumed after a pause; a task edited (its due date moved, its place deleted and
+restored); the Today, Open and Completed filters (site, location, assignee, priority, category, dates); the overview's task
+tiles and a unit card's task counts; the polled fragments of Messages (the list, the badge, a conversation's new messages)
+beyond the badge; a channel's owner adding, removing or promoting members; a PDF in the library (its upload, the text read
+from it page by page, the search inside it, its download); an entry from another published source or from an expert; a
+document's DOI taken twice. Their rules are described below as the code has them.
+
+## 12b.1 Pages and actions
+
+| Page | What it does | Who may (config/access.py) | Code |
+|---|---|---|---|
+| Tasks (`/operations/tasks/`) | Three views, Today (overdue, due today, done today), Open and Completed, each a query with its count; filters by site, place, assignee, priority, category and days; a task's drawer (`?task=`) with its checklist, notes and what the person may do. Create, edit, delete. | Tasks: Read is the page, the drawer and a note; a person a task is for may also start it, tick it and complete it; Edit also cancels and reopens any task | tasks/resources.py:74-200, 203-226; tasks/read.py:66-93; config/access.py:89-91 |
+| Start, complete, cancel, reopen, tick, note | One call each of tasks/services.py; completing and cancelling are dialogs (a note, a reason). | as above | tasks/views.py:41-134; tasks/urls.py:12-19 |
+| Recurring tasks (`/operations/tasks/recurring/`) | The rules that plan tasks (every N days; every N weeks on weekdays; every N months on a day), each with its next day and whether it is active; create, edit (pause), delete; its checklist. | Recurring tasks: all four | tasks/resources.py:229-329; config/access.py:92-93 |
+| The task job (`manage.py generate_tasks`) | Makes the planned tasks of every active recurring task that is behind; hourly on the server. No page plans. | the server | tasks/management/commands/generate_tasks.py; deploy/web/jobs.sh:7, 167-170 |
+| Messages (`/messages/`) | The person's conversations, the one open, the compose form; New message (a direct conversation), New channel; a channel's members; leave; delete one's own message. The open conversation, the list and the menu's badge are polled. | Messages: Read uses Messages and starts direct conversations; Create also creates channels | messaging/views.py:1-11, 66-276; messaging/urls.py:9-24; config/access.py:86-88 |
+| Library (`/knowledge/library/`) | Documents: their reference, abstract, topics, species and optionally a PDF whose text is read page by page; searched by their words and their pages' text; a document's file and its text. | Library: all four | knowledge/resources/document.py:30-53; knowledge/views.py:24-50; config/access.py:36 |
+| Knowledge entries (`/knowledge/entries/`) | A statement with exactly one source (a library document, another published source, an expert or observation), topics and species; a draft until reviewed; searched with its document's words. | Knowledge entries: all four; Edit also reviews | knowledge/resources/entry.py:22-135; knowledge/views.py:53-74; config/access.py:38 |
+
+The menu: Tasks and Recurring tasks under Operations, Messages under Communication (with the unread count beside it), in the
+Production workspace; Library and Knowledge entries under Knowledge in the Company workspace (config/navigation.py:39-42,
+106-108, 154-157).
+
+## 12b.2 Rules and computed numbers
+
+### A task (tasks/models.py:324-406)
+- **One place, exactly**: a whole site, a production department, a system, a unit or a piece of equipment (a database
+  check); chosen from one list of every live place, narrowed by the site (tasks/models.py:40-51, 377; tasks/places.py:1-5,
+  82-109; tasks/forms.py:52-110).
+- **A batch only where it has fish now**: a task about fish names a batch with fish at the chosen place at the moment it is
+  chosen ("B-2026-001 has no fish at TT-02 … now."); a task keeps its batch after the fish leave (tasks/forms.py:126-140,
+  180-190); a batch never goes with equipment (tasks/models.py:412-420).
+- **For whom: who can read Tasks.** The people offered, and the only ones accepted, are the active users who hold Read on
+  Tasks (the platform admin among them); someone who loses it stays on the tasks they had, marked "(can no longer be
+  chosen)" (tasks/read.py:144-148; tasks/forms.py:38-49, 87-94; core/people.py:13-20).
+- **Status by its actions, with who and when**: open → in progress (started by, at) → done (completed by, at, an optional
+  note) or cancelled (by, at, a reason, required); a closed one reopened clears them. A database check per status
+  (tasks/models.py:381-400). Who may: start, tick and complete, a person it is for or whoever may edit tasks; cancel and
+  reopen, whoever may edit tasks; a note, whoever may read them; whoever created a task has no right of their own
+  (tasks/services.py:8-11, 82-88, 113-185).
+- **Overdue is read, never stored**: open or in progress and past its due day, or due today with its due time passed, on its
+  site's clock; Today lists the overdue first, then today's by time and priority, then the ones done today; its count is the
+  overdue plus the due today (tasks/read.py:1-5, 29-43, 66-93).
+- **The checklist** (at most 30 lines) is saved as a whole until its first line is ticked; then a tick (absolute, with who
+  and when, refused on a closed task) is its only change ("The checklist has been started …") (tasks/forms.py:223-233;
+  tasks/services.py:189-208; tasks/resources.py:30-46).
+- **Notes are kept for good**; reopening keeps the completion note and the reason for cancelling as notes of their writers,
+  marked as what they were (tasks/models.py:489-518; tasks/services.py:163-185, 211-226).
+- **The log keeps no free text**: the description, the completion note, the reason and a note are logged as given, replaced
+  or cleared, by a keyed digest, never their words (tasks/services.py:38-49; docs/erasure.md).
+- **Deleting its place keeps the task** (DO_NOTHING): it shows the place as deleted, and again once restored
+  (tasks/models.py:325-332, 341-351).
+- **Sealed with its unit or system and day**, its assignees, checklist and notes with it (tasks/sealing.py:1-14). Not walked
+  (chapter 12c).
+
+### A recurring task (tasks/models.py:159-286; tasks/services.py:229-314)
+- **A rule from its first day**: every N days; every N weeks (counted from its first day's week) on ticked weekdays; every N
+  months on a day (the 31st is a shorter month's last day); never before its first day nor after its last. Nothing drifts
+  (tasks/models.py:241-279).
+- **Its tasks are real rows**, one per day (a unique key), made by the task job from the day after the last one made up to
+  14 days after its site's today, never more than 7 days back: missed days after a gap are made and are overdue. Each gets
+  its title, place, people who can still read tasks, due time and checklist, made by nobody and logged as by the system. A
+  day with a task already, live or deleted, is skipped (tasks/services.py:237-286; config/settings.py:448-449).
+- **Pages never plan**: they say how many recurring tasks are not planned up to today ("1 recurring task is not planned up
+  to today: its tasks for today are missing here until the task job … runs") (tasks/read.py:121-141;
+  tasks/resources.py:189, 313-324; tasks/views.py:138-153).
+- **Changing, pausing or deleting it** replaces or removes its planned tasks from today on that nobody has touched (open,
+  never edited, nothing ticked, no note); every other task stays. A change never plans past days, and a resumed one does not
+  plan the days it was paused (tasks/models.py:426-443; tasks/services.py:289-314; tasks/resources.py:68-71, 256-258).
+
+### Messages (messaging/services.py:1-21)
+- **Who**: Read on Messages and an active account; Create also creates channels. The people one can write to are those who
+  can use Messages; anyone else is refused ("… cannot use Messages.") (messaging/services.py:35, 42-55).
+- **Members only**: a conversation the person is not a member of answers 404 everywhere, the platform admin's too; a channel's
+  owners manage its members (messaging/services.py:64-86).
+- **A direct conversation is one per pair**, found or created, whoever starts it (a unique key decides a race)
+  (messaging/models.py:51-56; messaging/services.py:58-61, 90-111).
+- **A channel** has a name (spaces collapsed, unique whatever the case), an owner (its creator) and members; it keeps an owner
+  while it has members ("A channel needs an owner: make another member an owner first."); one its last member leaves is
+  deleted with that membership (messaging/models.py:62-71; messaging/services.py:125-236).
+- **A message is written once**: never edited, at most 4000 characters; its author can delete it (soft: who and when kept;
+  everyone sees that a message was deleted, not what it said) (messaging/models.py:21, 126-157;
+  messaging/services.py:240-284; messaging/views.py:263-276).
+- **Unread** is the messages after the person's read pointer, by others, not deleted; opening a conversation moves the pointer
+  to its latest message, never back; a new member starts with the latest as read; the menu shows the count, nothing for 0
+  (messaging/read.py:1-6, 23-33; messaging/services.py:150-169, 287-295; messaging/views.py:72-94; core/navigation.py:42-45).
+- **The log**: a channel's creation and its members and owners by name, never a word written; direct conversations and
+  messages are not logged (it would tell other roles who writes to whom) (messaging/services.py:16-18, 114-147).
+- **Polled, not pushed**: the open conversation every 5 s, the list every 15 s, the badge every 30 s; a push and the AI
+  assistants are planned listeners of `message_posted`, nothing listens yet (messaging/views.py:8-11, 29-31;
+  messaging/events.py:1-14). An assistant is a participant from the first migration on; nothing creates one
+  (messaging/models.py:25-40).
+
+### Knowledge (knowledge/models, knowledge/search.py)
+- **A document** has a title and optionally authors (one per line, trimmed), a year (1500-2100, not after next year), a DOI
+  (kept without its address: `https://doi.org/10.1000/X` is `10.1000/X`; one live per DOI whatever the case), an address, an
+  abstract, a language, topics and species (knowledge/models/document.py:26-49, 97-170, 212-219).
+- **Its PDF** (checked by its first bytes, at most the configured size) is stored under a name of our own; its text is read at
+  once, page by page, and what the reading gave is on the document (text found on N of M pages, no text: a scan, could not be
+  read); a replaced file is removed once committed; the file is sent only to who may read the library
+  (knowledge/models/document.py:52-80, 217-242, 244-255; knowledge/views.py:24-39).
+- **An entry** is a statement with exactly one kind of source (a database check per kind) and at least one topic; a draft
+  until reviewed (who and when kept); an edit of a reviewed entry's statement, topics, species or source takes it back to
+  draft and says so ("It was reviewed; after this change it is a draft again, until it is reviewed anew."); a review is
+  refused when the entry changed since the person read it (knowledge/models/entry.py:23-58, 91-129, 157-181;
+  knowledge/forms/entry.py:87-92; knowledge/services.py:12-33; knowledge/resources/entry.py:154-158).
+- **A document cited by a live entry cannot be deleted** ("1 knowledge entry still belongs to it.")
+  (knowledge/models/entry.py:69-70; core/softdelete.py:248-255).
+- **The search**: each word stemmed in English, Norwegian and Turkish and as written, each a prefix; every word must match the
+  record (an entry: itself or the document it cites; a document: itself or one of its pages); ranked by where it matched
+  (knowledge/search.py:1-24, 127-163).
+- **How a source reads**: "Test & Test (2027), p. 4, Test 2.1" (two authors joined by &, more as "et al.")
+  (knowledge/models/entry.py:142-155; knowledge/citation.py:57-62, 76-80).
+
+### How people are named
+- Pages name a person by their full name, else their username (core/people.py:8-10); the knowledge pages print the
+  username itself (12b-G2); a person's own address is in their own account menu (templates/app_base.html:92-101). No page of
+  the walk names anyone else by an e-mail address (asserted).
+
+## 12b.3 What the story walks (TasksMessagesStory.chapter_12b, numbers by hand)
+
+The state chapters 0-12a leave (Wednesday 16.12, 08:00 in Oslo): chapter 3's pump service, every 7 days from 18.11 for the
+owner, planned on 18.11 up to 02.12 and never planned since; B-2026-001 in TT-01 (380 fish); the reader (the operator and
+store worker) without any right on Tasks, Messages or the library.
+
+- **The task job behind**: the pump's tasks of 18.11, 25.11 and 02.12, never done, are overdue: Today **3**, Open **3**,
+  Overdue **3**; the Tasks page says **1 recurring task is not planned up to today**.
+- **The task job runs** (`generate_tasks`, the server's): from 03.12, but at most 7 days back, 09.12, to 14 days after
+  today, 30.12: **09.12, 16.12, 23.12, 30.12**, each made by nobody (the log's user empty). Today **5** (4 overdue, 16.12 due
+  today), Open **7**, nothing behind.
+- **Who a task can be for**: before a role gives it, the reader is not offered and a task for her is refused; she reaches
+  neither Tasks nor Messages (403). A role "Test task worker" (Tasks: Read, Messages: Read) is given to her on the Users page.
+- **A task**: "Test oxygen check" at TT-01 (the form starts there from `?place=`), about B-2026-001, high, due today at
+  10:00, for the reader. The same at TT-02 is refused: "B-2026-001 has no fish at TT-02 …". Today **6**, Open **8**. Its
+  checklist, two lines.
+- **The reader's drawer**: start, complete (not cancel, reopen, edit, delete). She starts it, ticks the first line, completes
+  it with a note ("Test: 9.1 mg/L at 08:15, probe rinsed"); cancelling is refused her (403). Done today: Today **5**, Open
+  **7**.
+- **Reopened by the owner**: open, the start and completion cleared; her note kept as her note, kind "completion note". A new
+  checklist is refused once a line is ticked.
+- **Overdue on read**: at 10:30 in Oslo the task due at 10:00 is overdue: Overdue **5**, Today **6**, Open **8**, with
+  nothing written. Cancelled by the owner (a blank reason refused first): Today **5**, Open **7**. Neither the note nor the
+  reason is in the log.
+- **The pump service paused**: its untouched tasks from today on (16.12, 23.12, 30.12) removed and logged as deleted by the
+  owner; 18.11, 25.11, 02.12 and 09.12 stay, overdue: Today **4**, Open **4**, Overdue **4**.
+- **A direct conversation**: the owner writes to the reader; her unread count **1**, then nothing once she opens it; the
+  deputy, not in it, gets 404. She answers and deletes her answer (the owner may not: 403); the owner's page no longer shows
+  its words.
+- **A channel**: "  Test   hall " kept as **Test hall**; "test HALL" refused ("A channel with this name already exists.");
+  the log's creation: name Test hall, members "Test Reader, test.owner", owners "test.owner". No word of any message is in
+  the log; no conversation or message row at all. The owner cannot leave while she remains; she leaves ("You left Test
+  hall.") and can no longer open it (404).
+- **The library**: the reader 403. A document "Test notifiable diseases of salmonids": the year 2028 refused ("The year
+  cannot be later than next year (in press)."), 2027 taken; its DOI stored as **10.1000/TEST.BKD**, its authors as "Test,
+  A." and "Test, B."; no file.
+- **An entry** opened from the document (its source filled in): a draft, its source "**Test & Test (2027), p. 4, Test
+  2.1**"; reviewed by the owner; its statement edited: a draft again, and said. Found by "kidneys"; listed "Added by
+  test.owner"; the document's delete refused ("1 knowledge entry still belongs to it.").
+- **No address**: the task form, the reader's drawer, New message, New channel and the channel's members name nobody by an
+  e-mail address but the viewer's own.
+- **Both looks and three languages**: Tasks (Today and Completed), Recurring tasks, the channel, the library and the knowledge
+  entries drawn with what the walk left on them and their menu words in English, Norwegian and Turkish, none naming anyone
+  else by an address (the looks test of farm/tests/test_e2e_ch12b.py).
+
+**What 12b leaves**: the reader with the role Test task worker; the pump service paused with four overdue tasks; the oxygen
+check cancelled; a direct conversation (one message, one deleted) and the channel Test hall (the owner alone); the document
+and its draft entry.
+
+## 12b.4 What it logs
+
+- **A task**: created, changed (its status with who and when, its checklist ticks as ☐/☑ lines, a note added) and deleted
+  on the shared log, its free text as a digest (tasks/services.py:52-78, 97-104, 206-207, 224-225); a planned task made by the
+  job is logged as by nobody (tasks/services.py:272-273); one removed by a replan as deleted by who changed the recurring
+  task (tasks/services.py:289-297).
+- **A recurring task**: as every record, its description private (tasks/services.py:46-49, 68-73).
+- **A channel**: created, its members and owners changed, deleted with its last member; never a message; direct
+  conversations not at all (messaging/services.py:16-18, 114-147, 181-197).
+- **A document and an entry**: as every record; an entry's review is a change of its status, reviewer and time
+  (knowledge/resources/entry.py:145-152; knowledge/services.py:24-32).
+
+## GAPS
+
+| # | Severity | Gap | Where |
+|---|---|---|---|
+| 12b-G1 | low-medium (privacy) | **A person without a name is named by their username, and a username may be an e-mail address.** The user form allows "@" in a username and does not require a name, and every page names a person by `person_name`, which falls back to the username: a task's people, the Tasks drawer, the people offered in Messages, a channel's members and the log's channel roster would then show the address. The walk's owner and deputy (made by `createsuperuser`, no name) are "test.owner" and "test.deputy" everywhere. | core/people.py:8-10; core/forms.py:76-108; messaging/services.py:114-118 |
+| 12b-G2 | low | **The knowledge pages name a person by username, not by name.** "Added by", the reviewer on the list and the read page print `str(user)`, the username, where every other page prints the full name: a named reviewer is "test.lead" in the library and "Test Lead" on Tasks. | templates/knowledge/entry_list.html:44, 49; templates/knowledge/entry_detail.html:12; knowledge/resources/entry.py:111-113, 133; knowledge/words.py:21-28 |
+| 12b-G3 | low-medium (privacy) | **A deleted message keeps its words in the database, and no erasure covers message text.** Deleting hides it for good on the pages; the row keeps the body. docs/erasure.md covers contacts and the free text on tasks, not messages, and not a knowledge entry's "Person" (an expert's name, logged in plain text with the entry). Read, not run. | messaging/services.py:276-284; messaging/models.py:126-142; docs/erasure.md:1-7; knowledge/models/entry.py:76 |
+| 12b-G4 | info (chapter 12c to check) | **Messages and the library are not sealed**: free text may name a sealed experiment's tank (a message, a statement), and the library is read by its own right. Tasks are sealed with their place and day. | tasks/sealing.py:1-14; messaging/services.py:1-21; knowledge/models/entry.py:46-58 |
+| 12b-G5 | info | **The task job must run.** Pages never plan recurring tasks; when the job stops, today's planned tasks are missing from every count, and the pages say how many recurring tasks are behind. The walk acts it out. The server schedules it hourly. | tasks/read.py:121-141; deploy/web/jobs.sh:7, 167-170 |
+| 12b-G6 | info | **Nothing listens to a posted message yet**: Messages are polled (5, 15 and 30 s); the push and the AI assistants are planned, and an assistant can take part in a conversation in the data only. | messaging/events.py:1-14; messaging/models.py:25-40 |
+
+Chapter 3's 3-G1 (no maintenance log of equipment) stands: a recurring task on the equipment plans the work, and its
+completion note is the only record of it.
+
+## Bugs (sure of)
+
+None found in what this chapter walks.

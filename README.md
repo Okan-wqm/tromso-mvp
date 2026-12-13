@@ -9254,8 +9254,8 @@ reads migration files that name `django.utils.timezone.now` as a value, under th
 ### The behaviour catalogue and the end-to-end story
 
 `docs/behaviour/NN-<chapter>.md` is the behaviour catalogue (owner, 27.11.2026), one file per chapter in the farm's own
-order (0 sign-in and members, 1 the company, roles and people, 2 sites and units, ... 11 the harvest, 12a the reports; 12b tasks, messages and knowledge and 12c experiments to come): every
-page and action, every rule and computed number, who may do it, what it logs, both looks and the three languages, each
+order (0 sign-in and members, 1 the company, roles and people, 2 sites and units, ... 11 the harvest, 12a the reports,
+12b tasks, messages and knowledge; 12c experiments to come): every page and action, every rule and computed number, who may do it, what it logs, both looks and the three languages, each
 claim with the file and line it was read from, and a GAPS list with a severity per gap. Its executable half is the story
 (`core/tests_e2e_story.py`): one farm's life walked through the real pages (the test client's real POSTs; at least one form a
 chapter read off the rendered page with its hidden fields, `form_on`; the few rows made directly, for a refusal to look at
@@ -9270,7 +9270,9 @@ chapters 4 and 5: `StoreStory` in `farm/tests/story_ch04_05.py`, on FarmStory, w
 chapters 6 to 8: `FeedingStory` in `farm/tests/story_ch06_08.py`, on StoreStory, walked by
 `farm/tests/test_e2e_ch06_08.py`; chapters 9 and 10: `WaterHealthStory` in `farm/tests/story_ch09_10.py`, on
 FeedingStory, walked by `farm/tests/test_e2e_ch09_10.py`; chapters 11 and 12a: `HarvestReportStory` in
-`farm/tests/story_ch11_12.py`, on WaterHealthStory, walked by `farm/tests/test_e2e_ch11_12.py`; each with both looks and three languages). Every save of
+`farm/tests/story_ch11_12.py`, on WaterHealthStory, walked by `farm/tests/test_e2e_ch11_12.py`; chapter 12b:
+`TasksMessagesStory.chapter_12b` in `farm/tests/story_ch12b.py`, on HarvestReportStory, walked after `through(12)` by
+`farm/tests/test_e2e_ch12b.py`; each with both looks and three languages). Every save of
 the story is asserted by `_saved` (core/tests_e2e_story.py): its redirect, never one to the sign-in page (a session
 that ended loses what was sent: 7-G9); or, for a post followed to its page (in every chapter: such as a new member, a
 restore, the store's entries, a report's filing, a refusal), by the message it shows and the record it left. The one

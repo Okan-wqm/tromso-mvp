@@ -76,7 +76,7 @@ class ItemTests(MedicineFixtures):
                          [('S1', self.today + timedelta(days=200), D('2.5'))])
         # the activity log names the medicine (it has no code) and says litres
         entry = AuditLog.objects.get(entity_type='inventory operation', entity_id=str(delivery.pk))
-        self.assertIn('Test Florfenicol S1', entry.label)
+        self.assertIn('Test Florfenicol S1', entry.entity_label)
         self.assertIn('delivered +2.5 L', entry.changes['Lines'][1])
         self.assertTrue(AuditLog.objects.filter(entity_type='inventory item', entity_id=str(item.pk),
                                                 action=AuditLog.Action.CREATE).exists())

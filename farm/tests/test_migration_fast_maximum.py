@@ -25,8 +25,11 @@ class FastMaximumMigrationTests(TransactionTestCase):
         return executor.loader.project_state(targets).apps
 
     def setUp(self):
-        self.old = self.migrate(BEFORE)
+        # every app back to its leaf, not farm's alone, and registered before the first step, so a test that fails on
+        # the way still leaves the next test in this worker the whole schema (the medicine-stock-1 incident: a test
+        # that went back to farm 0026 restored only farm's leaf and left inventory unapplied)
         self.addCleanup(lambda: self.migrate(MigrationExecutor(connection).loader.graph.leaf_nodes()))
+        self.old = self.migrate(BEFORE)
 
     def columns(self, table):
         with connection.cursor() as cursor:

@@ -23,6 +23,7 @@ class SameMigrationColumnTests(TransactionTestCase):
         executor.migrate(targets)
 
     def setUp(self):
+        # every app back to its leaf, not farm's alone, whatever the test did (the medicine-stock-1 incident)
         self.addCleanup(lambda: self.migrate(MigrationExecutor(connection).loader.graph.leaf_nodes()))
 
     def test_a_check_on_a_column_its_own_migration_adds_is_left_to_the_migration(self):

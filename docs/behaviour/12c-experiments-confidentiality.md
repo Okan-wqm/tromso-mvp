@@ -251,6 +251,12 @@ feeding, chapter 10's 0.050 kg of Test Medicated 3 mm on 12.12 at 08:00, covered
   on them and the menu's Research and Experiments (Forskning, Forsøk; Araştırma, Deneyler); Production units, the feeding
   records, the tasks and the feed plan for the outsider, with no word of the trial (the looks test of
   farm/tests/test_e2e_ch12c.py).
+- **The seal's check seen red**: with a person's Reach hiding no work (experiments/sealing.py:152 broken on the red-proof
+  ref; run 49115281332) both tests of the chapter fail on their first look at the cell, the overseer's Production units
+  (story_ch12c.py:317: "'E-2026-001' unexpectedly found"), after chapters 0-12b and the trial's start walked green. A
+  first red proof broke the seal's subquery only (run 49113837520): it is read for a viewer with no id, never for a signed-in
+  person (core/sealing.py:313-321), so the walk stayed green and only the feed plan's own tests caught it; the walk covers
+  signed-in people, not the anonymous viewer the alarm router reads as.
 
 **What 12c leaves**: E-2026-001 running, sealed, TT-03 in it to 09.01 and TT-02 released after 15.12; TP-01 with 50 fish
 held to 20.12; the night watch with Oversee; the lead with Oversee; the oxygen round paused; the weighing task at TT-03

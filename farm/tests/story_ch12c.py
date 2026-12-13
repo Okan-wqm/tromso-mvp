@@ -507,7 +507,13 @@ class ExperimentsStory(TasksMessagesStory):
         sharing = reverse('experiments:experiment_sharing', args=[trial.pk])
         t.assertEqual(admin.get(sharing).status_code, 403)
         nobody_else(t, lead_browser.get(sharing), lead)
-        until = (datetime.now(UTC).date() + timedelta(days=90)).isoformat()
+        # The database's own moment, read from it (the story's clock does not move it), on North's clock.
+        from django.db import connection
+        from farm.models.site import zone_of
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT now()')
+            (database_now,) = cursor.fetchone()
+        until = (database_now.astimezone(zone_of(north)).date() + timedelta(days=90)).isoformat()
         share = {'person': str(reader.pk), 'role': '', 'until': until}
         _saved(t, lead_browser.post(sharing, {**share, 'parts': ['water'], 'reason': 'Test: the water lab reads it'}))
         outside = unit_rows(reader_browser)

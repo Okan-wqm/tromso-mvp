@@ -27,7 +27,7 @@ from django.db.models import Case, F, Q, Value, When
 from django.db.models.functions import Lower, Upper
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, pgettext_lazy
 
-from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin, now
+from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin, SealedManager, now
 from farm.models import Equipment, EquipmentType, Feed, Site, Supplier
 from farm.models.feed import CURRENCY, currency_code
 from farm.models.supplier import SupplierLink, SupplyCategory
@@ -449,6 +449,10 @@ class InventoryLine(models.Model):
     unit_cost = models.DecimalField(_('Unit cost'), max_digits=14, decimal_places=4, null=True, blank=True)
     currency = models.CharField(_('Currency'), max_length=3, blank=True, validators=[currency_code])
 
+    # Sealed with its operation (inventory/sealing.py: a taking for a treatment in confidential work is hidden from
+    # whoever may not see that work); the book reads every line as the system (inventory.read).
+    objects = SealedManager()
+
     class Meta:
         db_table = 'inventory_lines'
         ordering = ['id']
@@ -469,6 +473,34 @@ class InventoryLine(models.Model):
 
     def __str__(self):
         return f'{self.location.code} {self.lot} {self.quantity.normalize():f}'
+
+
+class TreatmentDraw(models.Model):
+    """A taking for a treatment (plan/medicine-stock/SPEC.md 2.4): the issue that took a medicine's lot out of a location
+    for `treatment`, one lot in one location per taking, a treatment as many takings as it needs. Its own row, never a
+    link on the operation: it is sealed with its treatment (inventory/sealing.py), and the operation and its lines are
+    hidden while it is, so a taking for confidential work is never shown, joined or counted to someone who may not see
+    that work, while the book (read as the system) counts it for everyone. Written by the taking's write path inside
+    its transaction, after the lines and before the log entry (inventory.services.draw_for_treatment; M1), so the log
+    entry is stamped with the treatment's work. Never edited: a taking is voided with its operation."""
+
+    id = models.BigAutoField(primary_key=True)
+    operation = models.OneToOneField(InventoryOperation, on_delete=models.PROTECT, related_name='draw',
+                                     verbose_name=_('Operation'))
+    treatment = models.ForeignKey('farm.Treatment', on_delete=models.PROTECT, related_name='draws',
+                                  verbose_name=_('Treatment'))
+    created_at = models.DateTimeField(_('Created at'), auto_now_add=True)
+
+    objects = SealedManager()
+
+    class Meta:
+        db_table = 'inventory_treatment_draws'
+        default_permissions = ()
+        verbose_name = _('taking for a treatment')
+        verbose_name_plural = _('takings for treatments')
+
+    def __str__(self):
+        return f'{self.operation_id} → {self.treatment_id}'
 
 
 class ReorderLevel(models.Model):

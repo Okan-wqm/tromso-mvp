@@ -33,12 +33,12 @@ from django.db.models.functions import Upper
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from core import access, audit
+from core import access, audit, sealing
 from core.models import AuditLog, EntryKey
 from farm.models.feed import currency_code
 from farm.models.site import zone_of
 from farm.models.supplier import SupplyCategory
-from farm.stock.dates import check_site_date, shown_date, site_today
+from farm.stock.dates import check_date, check_site_date, shown_date, site_today
 from farm.stock.services import AlreadyRecorded, locked, needs_notes, voided
 from farm.templatetags.feeding import amount
 
@@ -46,11 +46,11 @@ from . import read
 from .fold import made_short, occurred
 from .models import (
     MEDICINE_UNITS, NOTED_WRITE_OFFS, CountSide, InventoryItem, InventoryLine, InventoryLot, InventoryOperation,
-    LineKind, OperationKind, ReorderLevel, StorageLocation, Unit, WriteOffReason,
+    IssueReason, LineKind, OperationKind, ReorderLevel, StorageLocation, TreatmentDraw, Unit, WriteOffReason,
 )
 
-__all__ = ['AlreadyRecorded', 'count', 'issue', 'item_for', 'receive', 'return_to_supplier', 'transfer', 'void',
-           'write_off']
+__all__ = ['AlreadyRecorded', 'count', 'draw_for_treatment', 'issue', 'item_for', 'receive', 'return_to_supplier',
+           'transfer', 'void', 'write_off']
 
 ARRIVING = (LineKind.IN, LineKind.TRANSFER_IN)
 # The kinds a medicine never leaves by (plan/medicine-stock/SPEC.md D12): a medicine given to fish is taken from the
@@ -115,8 +115,10 @@ def item_for(product, user=None, unit=None):
             return item
         item = InventoryItem.objects.select_for_update(of=('self',)).filter(medicine=product).first()
         if item is not None and unit and unit != item.unit:
-            if (InventoryLine.objects.filter(lot__item=item, operation__is_deleted=False).exists()
-                    or ReorderLevel.objects.filter(item=item).exists()):
+            # every live line holds the unit, a taking hidden from the person too (SPEC 2.8a)
+            with sealing.system('the store'):
+                lined = InventoryLine.objects.filter(lot__item=item, operation__is_deleted=False).exists()
+            if lined or ReorderLevel.objects.filter(item=item).exists():
                 raise ValidationError({'lines': _('%(medicine)s is counted in %(unit)s in the store.') % {
                     'medicine': product, 'unit': item.get_unit_display()}})
             item.soft_delete(user)
@@ -184,9 +186,10 @@ def _already(token):
 
 
 def _commit(user, kind, day, entries, *, location=None, supplier=None, reference='', reason='', notes='',
-            token=None, at=None, side=None, replaces=None):
+            token=None, at=None, side=None, replaces=None, link=None):
     """Writes an operation and its lines (see the module's docstring); returns the operation, placed in its day at the
-    time it happened (`_placed`: `at`, `side`, `replaces`)."""
+    time it happened (`_placed`: `at`, `side`, `replaces`). `link(operation)` writes what the operation is linked to
+    (a taking's draw) after its lines and before its log entry, so the entry is stamped with what it is about (M1)."""
     with transaction.atomic():
         items = locked(InventoryItem, {entry.lot.item.pk for entry in entries}
                        | set(_items_at(location) if location is not None else ()))
@@ -228,6 +231,8 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
                           quantity=entry.quantity, pair=entry.pair, unit_cost=entry.unit_cost,
                           currency=entry.currency)
             for entry in entries])
+        if link is not None:
+            link(operation)
         _check_timeline(set(items), new_op_id=operation.pk)
         _log(user, AuditLog.Action.CREATE, operation, zone_of(clock.site))
         return operation
@@ -258,8 +263,11 @@ def _placed(kind, day, places, clock, at, side, replaces):
     stored = None
     if replaces is not None:
         stored = InventoryOperation.all_objects.select_for_update(of=('self',)).filter(pk=replaces.pk).first()
-        if (stored is None or not stored.is_deleted or stored.kind != kind
-                or InventoryOperation.all_objects.filter(replaces=stored).exists()):
+        if stored is None:
+            raise ValidationError({'replaces': _('This operation is not shown to you.')})
+        with sealing.system('the store'):       # entered again by anyone, someone the person may not see too (M2)
+            again = InventoryOperation.all_objects.filter(replaces=stored).exists()
+        if not stored.is_deleted or stored.kind != kind or again:
             raise ValidationError({'replaces': _('Only a voided operation of the same kind is entered again in its '
                                                  'place, once.')})
     same = stored is not None and stored.date == day and _places_of(stored) == set(places)
@@ -483,12 +491,72 @@ def _free_issue(lot):
 
 
 def issue(user, *, location, lot, day, quantity, reason, notes='', token=None, at=None, side=None, replaces=None):
-    """Taken out for a use other than feeding (samples, maintenance); never a medicine (_free_issue)."""
+    """Taken out for a use other than feeding (samples, maintenance); never a medicine (_free_issue), never "for a
+    treatment", the reason of takings only (draw_for_treatment; SPEC 5.17, M6: a feed issued for a treatment and fed
+    would leave the store twice)."""
     access.require(user, RECORD)
+    if reason == IssueReason.TREATMENT:
+        raise ValidationError({'reason': _('Taking for a treatment is done from the treatment (Operations › Health › '
+                                           'Treatments, Take from the store).')})
     _free_issue(lot)
     needs_notes(reason, notes)
     return _departure(user, OperationKind.ISSUE, location=location, lot=lot, day=day, quantity=quantity,
                       reason=reason, notes=notes, token=token, at=at, side=side, replaces=replaces)
+
+
+# Reading a treatment: a taking names one, so it needs the right to see treatments (SPEC 8.1).
+TREATMENT_READ = 'farm.view_treatment'
+
+
+def draw_for_treatment(user, *, treatment, location, lot, day, quantity, at=None, side=None, replaces=None,
+                       token=None):
+    """Take from the store (plan/medicine-stock/SPEC.md v2, 2.4, 4.2): `quantity` of a medicine's `lot` out of
+    `location` on `day`, for `treatment`, a course whose medicine comes from the store. An issue for the treatment with
+    no notes, one lot in one location; its draw (TreatmentDraw) links it to the treatment, written inside `_commit` after
+    the lines and before the log entry (M1), and logged about itself with the treatment's label. Locks the treatment
+    (through all_objects, L8) before the store's items and locations: one order (4.6). Refused, in plain text, for a
+    treatment the person may not read, a voided one, one whose medicine was not from the store, a lot of another
+    medicine, a day outside the course or one that has not come where the fish are, a lot expired on the day (usable
+    through its expiry date: 5.1), and by the store's own rules (the time question, the shortfall)."""
+    from farm.health.services import treatment_label
+    from farm.models import Treatment
+    from farm.stock.services import refuse_withheld
+    access.require(user, RECORD, TREATMENT_READ)
+    with transaction.atomic():
+        found = Treatment.all_objects.select_for_update(of=('self',)).filter(pk=treatment.pk).first()
+        if found is None:
+            raise ValidationError({NON_FIELD_ERRORS: _('This treatment is not shown to you.')})
+        treatment = found
+        units = list(treatment.units.select_related('production_department__site'))
+        refuse_withheld(user, units, [(Treatment, [treatment.pk])])
+        if treatment.is_deleted:
+            raise ValidationError({NON_FIELD_ERRORS: _('This treatment is voided.')})
+        if treatment.medicine_id is None or treatment.medicine_source != 'store':
+            raise ValidationError({NON_FIELD_ERRORS: _('The medicine of this treatment was not from the store.')})
+        lot = InventoryLot.all_objects.select_related('item__medicine', 'item__feed').get(pk=lot.pk)
+        if lot.item.medicine_id != treatment.medicine_id:
+            raise ValidationError({'lot': _('Lot %(lot)s is of %(other)s, not of %(medicine)s.') % {
+                'lot': lot_label(lot), 'other': lot.item.product, 'medicine': treatment.medicine}})
+        if not treatment.start_date <= day <= treatment.end_date:
+            raise ValidationError({'date': _('The medicine is taken on a day of the course: %(first)s to %(last)s.') % {
+                'first': shown_date(treatment.start_date), 'last': shown_date(treatment.end_date)}})
+        check_date(day, units)
+        if lot.expiry_date is not None and lot.expiry_date < day:
+            raise ValidationError({'lot': _('Lot %(lot)s of %(item)s expired on %(date)s: an expired medicine is never '
+                                            'given. Write it off.') % {
+                'lot': lot_label(lot), 'item': lot.item, 'date': shown_date(lot.expiry_date)}})
+        drawn = []
+
+        def link(operation):
+            drawn.append(TreatmentDraw.objects.create(operation=operation, treatment=treatment))
+
+        operation = _commit(user, OperationKind.ISSUE, day, [Entry(lot, location, LineKind.OUT, -quantity)],
+                            reason=IssueReason.TREATMENT, token=token, at=at, side=side, replaces=replaces, link=link)
+        with audit.source_language():
+            audit.record_create(user, drawn[0], {str(_('Operation')): label(operation),
+                                                 str(_('Treatment')): treatment_label(treatment, units)},
+                                label=treatment_label(treatment, units))
+        return operation
 
 
 def write_off(user, *, location, lot, day, quantity, reason, notes='', token=None, at=None, side=None, replaces=None):
@@ -551,6 +619,10 @@ def void(user, operation, reason):
     racing its Enter again was a deadlock); its lines, which never change, say which."""
     access.require(user, VOID)
     with transaction.atomic():
+        if not InventoryOperation.all_objects.filter(pk=operation.pk).exists():
+            raise ValidationError({NON_FIELD_ERRORS: _('This operation is not shown to you.')})
+        if TreatmentDraw.objects.filter(operation=operation.pk).exists():
+            access.require(user, TREATMENT_READ)            # a taking names its treatment (SPEC 8.1)
         lines = list(InventoryLine.objects.filter(operation=operation.pk).select_related('location__site',
                                                                                           'lot__item__feed',
                                                                                           'lot__item__medicine'))
@@ -564,7 +636,9 @@ def void(user, operation, reason):
         voided(user, operation, reason, [place.site for place in places.values()], label(operation, lines),
                check=lambda: _check_timeline(item_ids, removed_op_id=operation.pk))
         for lot in {line.lot for line in lines}:
-            if not InventoryLine.objects.filter(lot=lot, operation__is_deleted=False).exists():
+            with sealing.system('the store'):     # a live line keeps its lot, one the person may not see too (M3)
+                kept = InventoryLine.objects.filter(lot=lot, operation__is_deleted=False).exists()
+            if not kept:
                 lot.soft_delete(user)
                 with audit.source_language():
                     audit.record_delete(user, lot, label=_lot_name(lot))

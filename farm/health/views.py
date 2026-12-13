@@ -35,6 +35,8 @@ from ..stock.services import AlreadyRecorded
 from . import notices, pages, read, services, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
+# Take from the store (the store's right to record; the farm never imports the store, it names its dialog's address).
+TAKE = 'inventory.add_inventoryoperation'
 PAGE_SIZE = 50
 LICE_WEEKS = 12        # the weeks of site averages the lice page shows
 UNDER_WITHDRAWAL, VACCINATIONS = 'withdrawal', 'vaccinations'
@@ -227,6 +229,10 @@ def record_treatment(request):
                     'what': treatment.medicine or treatment.get_method_display(),
                     'units': ', '.join(each.code for each in treatment.units.order_by('code')),
                     'start': shown_date(treatment.start_date), 'end': shown_date(treatment.end_date)})
+                if treatment.medicine_source == MedicineSource.STORE and request.user.has_perm(TAKE):
+                    # its medicine is taken from the store next (SPEC 4.1): the store's dialog, by its address
+                    take = f"{reverse('inventory:take', args=[treatment.pk])}?{urlencode({'next': back})}"
+                    return done(request, take, stay=True)
                 return done(request, back)
         return dialogs.page(request, 'farm/treatment_form.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/treatment_form.html', {**context, 'form': TreatmentForm(units=units, unit=unit)})

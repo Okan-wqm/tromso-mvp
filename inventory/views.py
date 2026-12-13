@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404
@@ -39,7 +39,7 @@ from farm.templatetags.feeding import amount
 
 from . import feed_plan as feed_plan_read, feed_plan_page, read, services
 from .forms import (
-    CountForm, CountLineFormSet, FoundLotFormSet, IssueForm, ReceiptForm, ReceiptLineFormSet, ReturnForm,
+    CountForm, CountLineFormSet, FoundLotFormSet, IssueForm, ReceiptForm, ReceiptLineFormSet, ReturnForm, TakeForm,
     TransferForm, WriteOffForm, kept_rows, units_of,
 )
 from .models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, StorageLocation
@@ -182,8 +182,10 @@ def _movements(request, context):
     operations = operations.distinct().order_by('-date', '-ordered_at', '-entered')
     page = Paginator(operations, PAGE_SIZE).get_page(request.GET.get('page'))
     here = request.get_full_path()
-    replaced = set(InventoryOperation.all_objects.filter(replaces__in=[operation.pk for operation in page.object_list])
-                   .values_list('replaces', flat=True))
+    with sealing.system('the store'):      # entered again by anyone, someone the person may not see too (M2)
+        replaced = set(InventoryOperation.all_objects.filter(replaces__in=[operation.pk for operation in
+                                                                          page.object_list])
+                       .values_list('replaces', flat=True))
     counted = _counted_days(page.object_list)
     return {**common, 'page': page, 'operations': [
         {'operation': operation, 'lines': list(operation.lines.all()), 'time': _row_time(operation, counted),
@@ -436,6 +438,51 @@ def departure(request, kind):
                 form.initial['supplier'] = first.operation.supplier_id
     if not buckets:
         context['empty'] = _('Nothing is in stock: receive a delivery first.')
+    return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form})
+
+
+@permission_required(RECORD, raise_exception=True)
+def take(request, pk):
+    """Take from the store (plan/medicine-stock/SPEC.md v2, 4.2), opened from a treatment whose medicine comes from the
+    store: the lots of its medicine with stock (an expired one is listed and refused on the day it is expired), a day
+    of its course, the quantity. Needs Treatments: Read too; a treatment the person may not see is not found."""
+    from farm.models import Treatment
+    if not request.user.has_perm(services.TREATMENT_READ):
+        raise PermissionDenied
+    treatment = get_object_or_404(Treatment.objects.select_related('medicine'), pk=pk)
+    units = list(treatment.units.select_related('production_department__site'))
+    back = _back(request)
+    buckets = [row for row in read.buckets() if row.quantity > 0 and treatment.medicine_id is not None
+               and row.item.medicine_id == treatment.medicine_id]
+    today = site_today(units[0].production_department.site) if units else None
+    expired = sorted({row.lot for row in buckets if today and row.lot.expiry_date and row.lot.expiry_date < today},
+                     key=lambda lot: lot.expiry_date)
+    intro = _('%(medicine)s for %(units)s, %(first)s to %(last)s.') % {
+        'medicine': treatment.medicine or treatment.get_method_display(),
+        'units': ', '.join(unit.code for unit in units), 'first': shown_date(treatment.start_date),
+        'last': shown_date(treatment.end_date)}
+    if expired:
+        intro += ' ' + _('Expired, never given: %(lots)s.') % {'lots': ', '.join(
+            f'{services.lot_label(lot)} ({shown_date(lot.expiry_date)})' for lot in expired)}
+    context = _context(heading=_('Take from the store'), back_url=back, intro=intro)
+    if request.method == 'POST':
+        form = TakeForm(request.POST, buckets=buckets, treatment=treatment)
+        if form.is_valid():
+            try:
+                with already.sending(form):
+                    operation = form.save(request.user)
+            except AlreadyRecorded as recorded:
+                return already.answer(request, recorded, form, back=back, shown_at='inventory:void')
+            except ValidationError as error:
+                form.add_service_error(error)
+            else:
+                messages.success(request, _recorded(operation))
+                return done(request, back)
+        return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form}, refused=True)
+    form = TakeForm(buckets=buckets, treatment=treatment, site=units[0].production_department.site if units else None)
+    if not buckets:
+        context['empty'] = _('%(medicine)s is not in stock: receive a delivery first.') % {
+            'medicine': treatment.medicine}
     return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form})
 
 

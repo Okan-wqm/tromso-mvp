@@ -51,7 +51,7 @@ ROUTE_RECORDS = {
     'farm:feeding_void': 'farm.FeedingRecord', 'farm:water_unit_chart': 'farm.Tank',
     'farm:water_system_chart': 'farm.System', 'farm:water_void': 'farm.WaterMeasurement',
     'farm:treatment_last_day': 'farm.Treatment', 'farm:treatment_void': 'farm.Treatment',
-    'farm:treatment_paperwork': 'farm.Treatment',
+    'farm:treatment_paperwork': 'farm.Treatment', 'inventory:take': 'farm.Treatment',
     'farm:healthevent_void': 'farm.HealthEvent', 'farm:lice_void': 'farm.LiceCount',
     **{f'tasks:task_{verb}': 'tasks.Task' for verb in ('start', 'complete', 'cancel', 'reopen', 'tick', 'note')},
     # Records X has none of: a document, a conversation, the store, a report, a person's leave and punch, a credential,

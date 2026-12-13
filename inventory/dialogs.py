@@ -11,7 +11,9 @@ from core.dialogs import props, register, rows_grid, voiding
 @register('inventory/dialog.html')
 def operation(request, context):
     rows = context.get('rows')
-    intro = [formpanels.notice(context['empty'], 'warning')] if context.get('empty') else []
+    intro = [formpanels.help_text(context['intro'])] if context.get('intro') else []      # what it is for (a taking)
+    if context.get('empty'):
+        intro.append(formpanels.notice(context['empty'], 'warning'))
     if context.get('again'):
         intro.append(formpanels.notice(context['again']))          # entered again in a voided one's place
     return props(request, context, intro,

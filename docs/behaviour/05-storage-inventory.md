@@ -172,6 +172,11 @@ row) and reads the Storage page's menu word in English, Norwegian and Turkish (S
   written on a retired item ("Test Florfenicol (retired, kg)"): `_commit` refuses an entry on one once it holds the
   item's lock, `item_for` locks the item before it reads its live lines, and `check_inventory` names a live line on a
   retired item (L2).
+- **Take from the store** (slice 2; inventory/services.py `draw_for_treatment`, inventory/models.py `TreatmentDraw`):
+  a store treatment's medicine leaves as an issue for the treatment, one lot from one location on a day of the course,
+  its draw written before the log entry; refused for a voided treatment, one not from the store, another medicine's lot,
+  a day outside the course or not come yet, an expired lot, a shortfall. "Treatment" is the reason of takings only. A
+  taking is sealed with its treatment (inventory/sealing.py); the book reads as the system and counts it for everyone.
 - **Its lots need their number and expiry** (Q-S5; inventory/services.py `_check_lot`), on a delivery and on a count's
   found row. A label with a month only is entered as the month's last day, as the expiry field says (L5).
 - **It never leaves by an issue nor a return to the supplier** (SPEC D12): the dialogs do not offer its lots, the Stock

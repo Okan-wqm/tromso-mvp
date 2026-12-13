@@ -3371,13 +3371,33 @@ other), a **return to the supplier** (it leaves the store; never a medicine), a
 (+) or left (−) which location, or was counted there. Nothing about the quantity is stored anywhere else.
 
 **A medicine never leaves the store by an issue nor by a return to the supplier** (plan/medicine-stock/SPEC.md D12;
-REVIEW-1 H2): a medicine given to fish leaves with its treatment (the taking from the store comes with slice 2 of the
-medicine-stock plan), so a sedative cannot go out "for samples" around a treatment and its withdrawal; one handed back to
+REVIEW-1 H2): a medicine given to fish leaves with its treatment (**Take from the store**, below), so a sedative cannot go out "for samples" around a treatment and its withdrawal; one handed back to
 the pharmacy is written off as **Returned to the pharmacy**, one sent to a waste receiver as **Handed in for
 destruction**, each with who received it and their document number in the notes (a note required, as for "other").
 The Issue and Return dialogs do not offer a medicine lot, the Stock tab gives its row only Transfer and Write off, and
 the write path refuses one ("A medicine leaves the store only for a treatment, as a write-off, a transfer or a count:
 …"); `check_inventory` names a row that got past it. "Returned to the pharmacy" is refused for feed.
+
+**Take from the store** (plan/medicine-stock/SPEC.md 2.4, 4.2; slice 2). A treatment whose medicine comes from the
+farm's store takes it as a recorded issue of a named lot: the dialog (Operations › Storage, `…/treatments/<id>/take/`,
+opened straight after such a treatment is saved, for a person with Storage: Create; it needs Treatments: Read too)
+offers the medicine's lots with stock and lists the expired ones, and takes one lot out of one location on a day of the
+course. The operation is an issue for the treatment with no notes; its **draw** (`TreatmentDraw`) links it to the
+treatment, written inside the write path after the lines and before the log entry (M1: the entry is stamped with the
+treatment's work), and logged about itself with the treatment's label. It is refused for a voided treatment, one whose
+medicine was not from the store, another medicine's lot, a day outside the course or not come yet where the fish are, a
+lot expired on the day (usable through its expiry date: "… expired on 10.12.2026: an expired medicine is never given.
+Write it off."), and by the store's own rules (the time question, the shortfall). "Treatment" is the reason of takings
+only: an Issue never gives it (M6: a feed issued for a treatment and fed would leave the store twice). **Sealed with its
+treatment**: a taking for confidential work is hidden, with its operation and lines, from whoever may not see the
+treatment; the book reads as the system (`inventory.read._lines`, `_counts`, `costs`), so every stock figure counts it
+for everyone. Someone who may not see it cannot void it ("This operation is not shown to you."; the void page is not
+found) nor enter it again; whether an operation was already entered again, and whether a lot keeps a live line, are read
+as the system. The farm reads what a treatment took through the store hook (`farm.health.store`, which the store
+registers when it starts; the farm never imports the store): with no store registered it says the store's records are
+not available, never "nothing taken". `check_inventory` names a taking that is not an issue for a treatment, has notes,
+is of another medicine, lies outside its course, or belongs to a voided treatment or one not from the store, and an
+issue "for a treatment" with no taking.
 
 **Feeding never waits for the store.** The feed given is read from the feeding records of the units of a
 site (the unit's production department's site), each record at its time, and drawn on read from the site's

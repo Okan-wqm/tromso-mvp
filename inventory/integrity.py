@@ -4,6 +4,7 @@ these on every write; this finds a row that got past it (a hand edit in the data
 are for the developer, in English."""
 from collections import Counter, defaultdict
 
+from core import sealing
 from farm.models.site import zone_of
 from farm.stock.dates import site_today
 from farm.templatetags.feeding import amount
@@ -11,13 +12,36 @@ from farm.templatetags.feeding import amount
 from . import read
 from .fold import ZERO, physical
 from .models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, LineKind, OperationKind
-from .models import StorageLocation, WriteOffReason
+from .models import IssueReason, StorageLocation, TreatmentDraw, WriteOffReason
 from .services import NOT_FOR_MEDICINES, lot_required
 
 ONE_OUT = (OperationKind.ISSUE, OperationKind.WRITE_OFF, OperationKind.RETURN)
 
 
-def _operation_problems(operation, lines):
+def _draw_problems(name, operation, lines, draw):
+    """A taking's rules the write path holds (SPEC 2.7; draw_for_treatment): an issue for a treatment with no notes, of
+    its treatment's medicine, on a day of its course, for a live treatment whose medicine came from the store (N1)."""
+    if draw is None:
+        return [f'{name} is for a treatment with no taking.'] if operation.reason == IssueReason.TREATMENT else []
+    treatment = draw.treatment
+    problems = []
+    if operation.kind != OperationKind.ISSUE or operation.reason != IssueReason.TREATMENT:
+        problems.append(f'{name} is drawn for a treatment but is not an issue for a treatment.')
+    if operation.notes:
+        problems.append(f'{name} is drawn for a treatment with notes: a taking has none.')
+    if any(line.lot.item.medicine_id != treatment.medicine_id for line in lines):
+        problems.append(f'{name}: its line is not of {treatment.medicine}, its treatment\'s medicine.')
+    if not treatment.start_date <= operation.date <= treatment.end_date:
+        problems.append(f'{name} is outside the days of its treatment ({treatment.start_date} to '
+                        f'{treatment.end_date}).')
+    if treatment.is_deleted:
+        problems.append(f'{name} is drawn for a voided treatment.')
+    if treatment.medicine_source != 'store':
+        problems.append(f'{name} is drawn for a treatment whose medicine was not from the store.')
+    return problems
+
+
+def _operation_problems(operation, lines, draw=None):
     name = f'{operation.get_kind_display()} {operation.pk} of {operation.date}'
     kinds = Counter(line.kind for line in lines)
     problems = []
@@ -52,7 +76,9 @@ def _operation_problems(operation, lines):
             problems.append(f'{name} counts lines outside its location.')
     if any(line.unit_cost is not None for line in lines) and operation.kind != OperationKind.RECEIPT:
         problems.append(f'{name} has a unit cost but is not a delivery.')
-    if operation.kind in NOT_FOR_MEDICINES and any(line.lot.item.medicine_id for line in lines):
+    problems += _draw_problems(name, operation, lines, draw)
+    taking = draw is not None and operation.kind == OperationKind.ISSUE
+    if operation.kind in NOT_FOR_MEDICINES and not taking and any(line.lot.item.medicine_id for line in lines):
         problems.append(f'{name} takes out a medicine: a medicine leaves only for a treatment, as a write-off, a '
                         f'transfer or a count.')
     if operation.reason == WriteOffReason.RETURNED_TO_PHARMACY and any(not line.lot.item.medicine_id for line in lines):
@@ -60,14 +86,16 @@ def _operation_problems(operation, lines):
     return problems
 
 
+@sealing.reads_as_system('the store')    # the store's check: every row, a taking for confidential work too
 def problems():
     """Every broken rule of the store, as sentences; empty when it adds up."""
     found = []
     lines_of = defaultdict(list)
     for line in InventoryLine.objects.filter(operation__is_deleted=False).select_related('lot__item'):
         lines_of[line.operation_id].append(line)
+    draws = {draw.operation_id: draw for draw in TreatmentDraw.objects.select_related('treatment__medicine')}
     for operation in InventoryOperation.objects.select_related('supplier'):
-        found += _operation_problems(operation, lines_of.get(operation.pk, []))
+        found += _operation_problems(operation, lines_of.get(operation.pk, []), draws.get(operation.pk))
     for item in InventoryItem.all_objects.all():
         if (item.feed_id is None) == (item.medicine_id is None):
             found.append(f'Item {item.pk} links to {"nothing" if item.feed_id is None else "a feed and a medicine"}.')

@@ -54,6 +54,7 @@ def _written(rows, written, prefix=''):
     return rows.filter(**{f'{prefix}created_at__lt': written})
 
 
+@sealing.reads_as_system('the store')    # the book: every count, whoever looks (counts are never hidden)
 def _counts(also=None, written=None):
     """The live counts, and the operation `also` (a void's, voided meanwhile) when it is one; `written`: see
     `_written`."""
@@ -67,6 +68,7 @@ def _places():
             for pk, site_id, code in StorageLocation.all_objects.values_list('pk', 'site_id', 'code')}
 
 
+@sealing.reads_as_system('the store')    # the book: every line, a taking for confidential work too (SPEC 2.8a)
 def _lines(items=None, exclude_op=None, also=None, written=None):
     """{item id: [fold.Line]} of the live operations (and of `also`, a void's, voided meanwhile; `written`: see
     `_written`)."""
@@ -193,6 +195,7 @@ class Bucket:
         return None if self.cost is None else self.quantity * self.cost[0]
 
 
+@sealing.reads_as_system('the store')    # the value of the stock: every delivered line (deliveries are never hidden)
 def costs():
     """{lot id: (unit cost, currency)}: the delivered lines' average cost in the currency of the latest one."""
     found = {}

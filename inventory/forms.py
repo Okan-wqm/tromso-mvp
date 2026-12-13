@@ -394,12 +394,37 @@ class DepartureForm(Dialog):
                 'notes': data['notes'], 'token': data['token'], **self.placed()}
 
 
+# "Treatment" is the reason of takings only, made from the treatment (SPEC 5.17, M6).
+ISSUE_REASONS = [choice for choice in IssueReason.choices if choice[0] != IssueReason.TREATMENT]
+
+
 class IssueForm(DepartureForm):
-    reason = forms.ChoiceField(label=_('Reason'), choices=IssueReason.choices)
+    reason = forms.ChoiceField(label=_('Reason'), choices=ISSUE_REASONS)
     field_order = ['source', 'date', 'at', 'quantity', 'reason', 'notes']
 
     def save(self, user):
         return services.issue(user, reason=self.cleaned_data['reason'], **self.common(user))
+
+
+class TakeForm(DepartureForm):
+    """Take from the store (plan/medicine-stock/SPEC.md v2, 4.2): a lot of the treatment's medicine out of a location, on
+    a day of its course, dated by default on today within the course. No notes: a taking says nothing of its own."""
+
+    field_order = ['source', 'date', 'at', 'quantity']
+
+    def __init__(self, *args, treatment, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.treatment = treatment
+        del self.fields['notes']
+        today = self.fields['date'].initial
+        self.fields['date'].initial = min(max(today, treatment.start_date), treatment.end_date)
+
+    def save(self, user):
+        data = self.cleaned_data
+        location, lot = data['source']
+        return services.draw_for_treatment(user, treatment=self.treatment, location=location, lot=lot,
+                                           day=data['date'], quantity=data['quantity'], token=data['token'],
+                                           **self.placed())
 
 
 class WriteOffForm(DepartureForm):

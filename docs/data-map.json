@@ -3938,6 +3938,7 @@
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
         "messaging/tests/test_services.py",
+        "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
@@ -16536,6 +16537,7 @@
         "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_wording.py",
+        "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_midnight.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_services.py",
@@ -26260,6 +26262,7 @@
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_shared_unit.py",
+        "inventory/tests/test_draws.py",
         "reports/tests/test_lice.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_review.py",
@@ -33084,9 +33087,11 @@
         "core/test_world.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_dialogs_next.py",
+        "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_medicine_items.py",
+        "inventory/tests/test_migration_treatment_draws.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py"
       ]
@@ -33488,6 +33493,8 @@
         "left_out": false
       },
       "tests": [
+        "inventory/tests/test_draw_sealing.py",
+        "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_services.py"
       ]
@@ -33794,9 +33801,11 @@
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
         "inventory/tests/test_dialogs_next.py",
+        "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py",
-        "inventory/tests/test_services.py"
+        "inventory/tests/test_services.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -34367,6 +34376,8 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
         "inventory/tests/test_dialogs_next.py",
+        "inventory/tests/test_draw_sealing.py",
+        "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_pages.py",
@@ -34580,6 +34591,164 @@
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py"
+      ]
+    },
+    {
+      "app": "inventory",
+      "model": "TreatmentDraw",
+      "table": "inventory_treatment_draws",
+      "description": "A taking for a treatment (plan/medicine-stock/SPEC.md 2.4): the issue that took a medicine's lot out of a location for `treatment`, one lot in one location per taking, a treatment as many takings as it needs.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "operation_id",
+          "field": "operation",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "inventory_operations",
+            "model": "inventory.InventoryOperation",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "the taking’s operation, an issue for the treatment"
+        },
+        {
+          "name": "treatment_id",
+          "field": "treatment",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "treatments",
+            "model": "farm.Treatment",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "the treatment the taking is for, from the dialog it was opened from"
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        }
+      ],
+      "constraints": [],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "inventory.views.take",
+              "url_names": [
+                "inventory:take"
+              ],
+              "routes": [
+                "/operations/storage/treatments/<uuid:pk>/take/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "a ledger is never edited: a mistake is voided and recorded again"
+        },
+        "delete": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "with-parent",
+              "label": "with InventoryOperation: inventory.views.void",
+              "url_names": [
+                "inventory:void"
+              ],
+              "routes": [
+                "/operations/storage/void/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "inventory.views.storage",
+              "url_names": [
+                "inventory:storage"
+              ],
+              "routes": [
+                "/operations/storage/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "inventory.views.lot_page",
+              "url_names": [
+                "inventory:lot"
+              ],
+              "routes": [
+                "/operations/storage/lots/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "A taking for a treatment: written with its operation by Take from the store, opened from a treatment whose medicine comes from the store; voided with its operation. Sealed with its treatment: someone who may not see the treatment never sees the taking (plan/medicine-stock/SPEC.md 2.4).",
+      "forms": [
+        {
+          "form": "TakeForm",
+          "module": "inventory.forms",
+          "fields": {
+            "token": "",
+            "date": "",
+            "at": "",
+            "notes": "",
+            "side": "",
+            "replaces": "",
+            "source": "",
+            "quantity": ""
+          }
+        }
+      ],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Storage",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "inventory/tests/test_draw_sealing.py",
+        "inventory/tests/test_draws.py"
       ]
     },
     {

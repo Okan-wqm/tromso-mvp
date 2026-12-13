@@ -1424,6 +1424,10 @@ msgid "%(medicine)s (medicine)"
 msgstr "%(medicine)s (legemiddel)"
 
 #, python-format
+msgid "%(medicine)s for %(units)s, %(first)s to %(last)s."
+msgstr "%(medicine)s til %(units)s, %(first)s til %(last)s."
+
+#, python-format
 msgid "%(medicine)s has no strength (Reference data › Medicines)."
 msgstr "%(medicine)s har ingen styrke (Referansedata › Legemidler)."
 
@@ -1458,6 +1462,10 @@ msgstr "%(medicine)s har fått to enheter: oppgi én."
 #, python-format
 msgid "%(medicine)s is inactive: a new treatment takes an active medicine."
 msgstr "%(medicine)s er inaktivt: en ny behandling bruker et aktivt legemiddel."
+
+#, python-format
+msgid "%(medicine)s is not in stock: receive a delivery first."
+msgstr "%(medicine)s er ikke på lager: ta imot en levering først."
 
 #, python-format
 msgid "%(medicine)s, %(method)s from %(start)s to %(end)s."
@@ -8062,6 +8070,10 @@ msgid "Expired lots with stock"
 msgstr "Utløpte partier med beholdning"
 
 #, python-format
+msgid "Expired, never given: %(lots)s."
+msgstr "Utløpt, gis aldri: %(lots)s."
+
+#, python-format
 msgid "Expires on %(date)s."
 msgstr "Utløper %(date)s."
 
@@ -11011,6 +11023,14 @@ msgstr "Tapt siden installasjonen"
 
 msgid "Lot"
 msgstr "Parti"
+
+#, python-format
+msgid "Lot %(lot)s is of %(other)s, not of %(medicine)s."
+msgstr "Parti %(lot)s er av %(other)s, ikke av %(medicine)s."
+
+#, python-format
+msgid "Lot %(lot)s of %(item)s expired on %(date)s: an expired medicine is never given. Write it off."
+msgstr "Parti %(lot)s av %(item)s gikk ut %(date)s: et utløpt legemiddel gis aldri. Kasser det."
 
 #, python-format
 msgid "Lot %(lot)s of %(item)s in %(location)s is listed twice."
@@ -16907,6 +16927,9 @@ msgstr "Tabell"
 msgid "Table sections"
 msgstr "Tabellseksjoner"
 
+msgid "Take from the store"
+msgstr "Ta ut fra lageret"
+
 msgid "Taken out"
 msgstr "Tatt ut"
 
@@ -16916,6 +16939,11 @@ msgstr "Overtatt: satt ut %(date)s"
 
 msgid "Takeover day"
 msgstr "Overtakelsesdag"
+
+msgid ""
+"Taking for a treatment is done from the treatment (Operations › Health › Treatments, Take from "
+"the store)."
+msgstr "Uttak til en behandling gjøres fra behandlingen (Drift › Helse › Behandlinger, Ta ut fra lageret)."
 
 msgid "Tank"
 msgstr "Kar"
@@ -18207,6 +18235,13 @@ msgstr "E-postserveren ble ikke ferdig i tide: e-posten kan likevel ha gått ut.
 msgid "The mail server took no message."
 msgstr "E-postserveren tok ikke imot meldingen."
 
+#, python-format
+msgid "The medicine is taken on a day of the course: %(first)s to %(last)s."
+msgstr "Legemiddelet tas ut på en dag i behandlingsforløpet: %(first)s til %(last)s."
+
+msgid "The medicine of this treatment was not from the store."
+msgstr "Legemiddelet til denne behandlingen kom ikke fra lageret."
+
 msgid "The medicines and vaccines the farm uses, with their withdrawal before harvest."
 msgstr "Legemidlene og vaksinene anlegget bruker, med tilbakeholdelsestiden før høsting."
 
@@ -19076,6 +19111,9 @@ msgstr ""
 msgid "The store’s record of %(product)s changed meanwhile: send it again."
 msgstr "Lagerets oppføring av %(product)s ble endret i mellomtiden: send det på nytt."
 
+msgid "The store’s records are not available."
+msgstr "Lagerets oppføringer er ikke tilgjengelige."
+
 msgid "The supplier, the lots and the document are of a medicine brought for this treatment."
 msgstr "Leverandøren, partiene og dokumentet hører til et legemiddel skaffet til denne behandlingen."
 
@@ -19886,6 +19924,9 @@ msgstr "Dette varselet er ikke ditt."
 msgid "This operation is already voided."
 msgstr "Denne operasjonen er allerede annullert."
 
+msgid "This operation is not shown to you."
+msgstr "Denne operasjonen vises ikke for deg."
+
 msgid "This owner already has a point with this name."
 msgstr "Denne eieren har allerede et punkt med dette navnet."
 
@@ -20026,6 +20067,9 @@ msgid "This time happens twice on the site’s clock (the clocks go back): choos
 msgstr ""
 "Dette tidspunktet forekommer to ganger på lokalitetens klokke (klokken stilles tilbake): velg et "
 "annet."
+
+msgid "This treatment is not shown to you."
+msgstr "Denne behandlingen vises ikke for deg."
 
 msgid "This treatment is voided."
 msgstr "Denne behandlingen er annullert."
@@ -24001,6 +24045,12 @@ msgstr "systemer"
 
 msgid "t"
 msgstr "t"
+
+msgid "taking for a treatment"
+msgstr "uttak til en behandling"
+
+msgid "takings for treatments"
+msgstr "uttak til behandlinger"
 
 #, python-format
 msgid "target on %(date)s, at %(temperature)s °C held"

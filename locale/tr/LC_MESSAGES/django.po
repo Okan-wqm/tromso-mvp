@@ -1435,6 +1435,10 @@ msgid "%(medicine)s (medicine)"
 msgstr "%(medicine)s (ilaç)"
 
 #, python-format
+msgid "%(medicine)s for %(units)s, %(first)s to %(last)s."
+msgstr "%(units)s için %(medicine)s, %(first)s - %(last)s."
+
+#, python-format
 msgid "%(medicine)s has no strength (Reference data › Medicines)."
 msgstr "%(medicine)s için etken madde miktarı (kuvvet) yok (Referans verileri › İlaçlar)."
 
@@ -1470,6 +1474,10 @@ msgstr "%(medicine)s için iki birim verildi: birini seçin."
 #, python-format
 msgid "%(medicine)s is inactive: a new treatment takes an active medicine."
 msgstr "%(medicine)s pasif: yeni bir tedavi aktif bir ilaç alır."
+
+#, python-format
+msgid "%(medicine)s is not in stock: receive a delivery first."
+msgstr "%(medicine)s stokta yok: önce bir teslimat alın."
 
 #, python-format
 msgid "%(medicine)s, %(method)s from %(start)s to %(end)s."
@@ -8093,6 +8101,10 @@ msgid "Expired lots with stock"
 msgstr "Stoğu olan süresi geçmiş lotlar"
 
 #, python-format
+msgid "Expired, never given: %(lots)s."
+msgstr "Süresi dolmuş, asla verilmez: %(lots)s."
+
+#, python-format
 msgid "Expires on %(date)s."
 msgstr "Son kullanma tarihi %(date)s."
 
@@ -11059,6 +11071,14 @@ msgstr "Kurulumdan bu yana kaybolan"
 
 msgid "Lot"
 msgstr "Lot"
+
+#, python-format
+msgid "Lot %(lot)s is of %(other)s, not of %(medicine)s."
+msgstr "Lot %(lot)s %(other)s ilacına ait, %(medicine)s değil."
+
+#, python-format
+msgid "Lot %(lot)s of %(item)s expired on %(date)s: an expired medicine is never given. Write it off."
+msgstr "%(item)s lot %(lot)s %(date)s tarihinde süresi doldu: süresi dolmuş ilaç asla verilmez. Zayi edin."
 
 #, python-format
 msgid "Lot %(lot)s of %(item)s in %(location)s is listed twice."
@@ -16954,6 +16974,9 @@ msgstr "Tablo"
 msgid "Table sections"
 msgstr "Tablo bölümleri"
 
+msgid "Take from the store"
+msgstr "Depodan al"
+
 msgid "Taken out"
 msgstr "Çıkarıldı"
 
@@ -16963,6 +16986,11 @@ msgstr "Devralındı: %(date)s tarihinde stoklandı"
 
 msgid "Takeover day"
 msgstr "Devir günü"
+
+msgid ""
+"Taking for a treatment is done from the treatment (Operations › Health › Treatments, Take from "
+"the store)."
+msgstr "Bir tedavi için alım tedaviden yapılır (Operasyonlar › Sağlık › Tedaviler, Depodan al)."
 
 msgid "Tank"
 msgstr "Tank"
@@ -18258,6 +18286,13 @@ msgstr "E-posta sunucusu zamanında bitirmedi: e-posta yine de gitmiş olabilir.
 msgid "The mail server took no message."
 msgstr "E-posta sunucusu iletiyi almadı."
 
+#, python-format
+msgid "The medicine is taken on a day of the course: %(first)s to %(last)s."
+msgstr "İlaç tedavi süresinin bir gününde alınır: %(first)s - %(last)s."
+
+msgid "The medicine of this treatment was not from the store."
+msgstr "Bu tedavinin ilacı depodan gelmedi."
+
 msgid "The medicines and vaccines the farm uses, with their withdrawal before harvest."
 msgstr "Çiftliğin kullandığı ilaçlar ve aşılar, hasattan önceki bekleme süreleriyle."
 
@@ -19128,6 +19163,9 @@ msgstr ""
 msgid "The store’s record of %(product)s changed meanwhile: send it again."
 msgstr "Depodaki %(product)s kaydı bu arada değişti: yeniden gönderin."
 
+msgid "The store’s records are not available."
+msgstr "Deponun kayıtlarına ulaşılamıyor."
+
 msgid "The supplier, the lots and the document are of a medicine brought for this treatment."
 msgstr "Tedarikçi, lotlar ve belge bu tedavi için getirilen bir ilaca aittir."
 
@@ -19951,6 +19989,9 @@ msgstr "Bu bildirim sizin değil."
 msgid "This operation is already voided."
 msgstr "Bu işlem zaten iptal edildi."
 
+msgid "This operation is not shown to you."
+msgstr "Bu işlem size gösterilmiyor."
+
 msgid "This owner already has a point with this name."
 msgstr "Bu sahibin bu adda bir noktası zaten var."
 
@@ -20088,6 +20129,9 @@ msgstr "Bu saat, sahanın saatinde yok (saatler ileri alınıyor): başka bir za
 
 msgid "This time happens twice on the site’s clock (the clocks go back): choose another."
 msgstr "Bu saat, sahanın saatinde iki kez yaşanıyor (saatler geri alınıyor): başka bir zaman seçin."
+
+msgid "This treatment is not shown to you."
+msgstr "Bu tedavi size gösterilmiyor."
 
 msgid "This treatment is voided."
 msgstr "Bu tedavi iptal edildi."
@@ -24068,6 +24112,12 @@ msgstr "sistemler"
 
 msgid "t"
 msgstr "t"
+
+msgid "taking for a treatment"
+msgstr "tedavi için alım"
+
+msgid "takings for treatments"
+msgstr "tedaviler için alımlar"
 
 #, python-format
 msgid "target on %(date)s, at %(temperature)s °C held"

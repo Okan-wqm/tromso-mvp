@@ -39,6 +39,10 @@ class AnonymousRowTests(TestCase):
 
     def test_an_outsider_sees_the_taking_as_one_anonymous_row_and_nothing_of_the_work(self):
         page = self.movements(self.keeper)
+        # never as a row of its own (with its time and who recorded it), however the page is read (CI run 49160667947:
+        # the page's operations were first read inside the system's read of what was entered again)
+        self.assertNotIn(self.taking.pk, [row['operation'].pk for row in page.context['operations']
+                                          if not row.get('anonymous')])
         [row] = [row for row in page.context['operations'] if row.get('anonymous')]
         self.assertEqual((row['date'], row['location'], row['lot'], row['quantity']),
                          (self.taking.date, self.cabinet, self.medicine_lot, D('0.400')))

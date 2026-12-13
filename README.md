@@ -6895,8 +6895,10 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   address's (it lived in the address, so after the meal was entered again and saved, Back or a reload said "NOT saved"
   again and invited a second meal). It is set on the way to the sign-in page, kept through the sign-in (the sign-in
   page says it again after a wrong password), and taken by the first page after the sign-in that says it; a form sent
-  or a poll neither says nor takes it, and a mark older than 30 minutes (`UNSAVED_MINUTES`) is dropped, so on a shared
-  PC it never greets whoever signs in next (`farm/tests/test_unsaved_after_sign_out.py`). Open: the form itself is not kept across the sign-in (a short-lived copy
+  or a poll neither says nor takes it, and a mark older than 30 minutes (`UNSAVED_MINUTES`) is dropped. It is for the
+  person whose form it was (NIT A): a sign-in tells the browser who signed in (the cookie `signed_in_as`, a keyed hash
+  of their id, kept as long as a session may last), the mark names them, and anyone else signing in on that browser is
+  never told and the mark goes (`farm/tests/test_unsaved_after_sign_out.py`). Open: the form itself is not kept across the sign-in (a short-lived copy
   for the same person, redrawn filled and never saved by itself, is REVIEW-1 M6's before-go-live step) nor is a warning
   given before the 14-day maximum.
 - **A Content-Security-Policy on every response** (`config/settings.py` SECURE_CSP, Django's own middleware): a page loads

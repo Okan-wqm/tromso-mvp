@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import OperationalError
 from django.urls import Resolver404, resolve
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext
 
 from . import navigation, platform
@@ -17,9 +18,18 @@ from . import navigation, platform
 SIGNED_IN, USED, WORKED = 'session_signed_in', 'session_used', 'session_worked'
 POLL = 'X-Poll'                 # the header frontend/poll.ts sends with a poll: no use of the session
 # A form sent after its session ended (REVIEW-1 M6): the sign-in page and the first page after it say it was not saved.
-# A mark in the session (the moment it was made), never in an address (REVIEW-2 L2), dropped after UNSAVED_MINUTES.
+# A mark in the session (the moment it was made, and whose form it was), never in an address (REVIEW-2 L2), dropped after
+# UNSAVED_MINUTES.
 UNSAVED = 'unsaved'
 UNSAVED_MINUTES = 30
+# Who signed in last on this browser, as a cookie that outlives the session (a keyed hash of their id, never the id):
+# whose form a form sent after the session ended was, so only they are told it was not saved (REVIEW-2 L2, NIT A).
+SIGNED_IN_AS = 'signed_in_as'
+
+
+def signed_in_as(user):
+    """The browser's mark of `user` (SIGNED_IN_AS): a keyed hash of their id."""
+    return salted_hmac('core.middleware.signed_in_as', str(user.pk)).hexdigest()
 
 
 def renew_seconds():
@@ -30,8 +40,10 @@ def renew_seconds():
 
 
 def signed_in(sender, request, user, **kwargs):
-    """A sign-in (django.contrib.auth.signals.user_logged_in): the session's maximum counts from now, and it is in use."""
+    """A sign-in (django.contrib.auth.signals.user_logged_in): the session's maximum counts from now, and it is in use;
+    the browser is told who signed in (SIGNED_IN_AS, set on the answer by SignInRequiredMiddleware)."""
     request.session[SIGNED_IN] = request.session[USED] = request.session[WORKED] = timezone.now().timestamp()
+    request.signed_in_as = signed_in_as(user)
 
 
 def polls_are_use(predicate):
@@ -119,6 +131,16 @@ class _Said:
         return self.said
 
 
+def _mark(session):
+    """(the moment, whose form) of the session's mark, or None (none, or one of another shape: dropped)."""
+    marked = session.get(UNSAVED)
+    if isinstance(marked, list) and len(marked) == 2:
+        return marked
+    if marked is not None:
+        del session[UNSAVED]
+    return None
+
+
 class SignInRequiredMiddleware(LoginRequiredMiddleware):
     """Every page needs a signed-in person unless its view is marked @login_not_required (Django's
     LoginRequiredMiddleware), and a form sent by someone no longer signed in says so on the way back (REVIEW-1 M6): the
@@ -128,7 +150,9 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
     sent, empty or prefilled. The mark is the session's, set on the way to the sign-in page (a session from nobody
     signed in keeps it through the sign-in) and taken by the first page after the sign-in that says it: Back to that
     page, a reload, or any address typed say nothing (REVIEW-2 L2: the mark lived in the address, so after the meal was
-    entered again and saved, Back said "NOT saved" again and invited a second meal)."""
+    entered again and saved, Back said "NOT saved" again and invited a second meal). It is for the person whose form it
+    was, the one last signed in on the browser (SIGNED_IN_AS): someone else signing in there is never told, and the mark
+    goes (REVIEW-2 NIT A)."""
 
     # Forms that save nothing the person entered: Sign out.
     SAVES_NOTHING = frozenset({'logout'})
@@ -137,18 +161,22 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
         """`request.unsaved`: whether the page says the notice. While nobody is signed in it is the mark itself (the
         sign-in page, and again after a wrong password); once someone is, the first page asked for (GET) that asks takes
         it (`_Said`): a form sent or a poll neither says nor takes it. A mark older than UNSAVED_MINUTES is dropped: on a
-        shared PC it would greet whoever signs in next."""
+        shared PC it would greet whoever signs in next; so is one whose form was another person's, once someone is
+        signed in."""
         request.unsaved = False
         if request.headers.get(POLL):
             return None
-        marked = request.session.get(UNSAVED)
+        marked = _mark(request.session)
         if marked is None:
             return None
-        if timezone.now().timestamp() - marked > UNSAVED_MINUTES * 60:
+        when, whose = marked
+        if timezone.now().timestamp() - when > UNSAVED_MINUTES * 60:
             del request.session[UNSAVED]
             return None
         if not request.user.is_authenticated:
             request.unsaved = True
+        elif whose != signed_in_as(request.user):
+            del request.session[UNSAVED]
         elif request.method in ('GET', 'HEAD'):
             request.unsaved = _Said(request.session)
         return None
@@ -156,7 +184,16 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
     def handle_no_permission(self, request, view_func):
         response = super().handle_no_permission(request, view_func)
         if request.method not in ('GET', 'HEAD', 'OPTIONS') and not self.saves_nothing(request):
-            request.session[UNSAVED] = timezone.now().timestamp()
+            request.session[UNSAVED] = [timezone.now().timestamp(), request.COOKIES.get(SIGNED_IN_AS, '')]
+        return response
+
+    def process_response(self, request, response):
+        """A sign-in's answer tells the browser who signed in (SIGNED_IN_AS; `signed_in`), for as long as a session may
+        last."""
+        mine = getattr(request, 'signed_in_as', None)
+        if mine and request.COOKIES.get(SIGNED_IN_AS) != mine:
+            response.set_cookie(SIGNED_IN_AS, mine, max_age=settings.SESSION_MAX_DAYS * 24 * 60 * 60, httponly=True,
+                                secure=settings.SESSION_COOKIE_SECURE, samesite='Lax')
         return response
 
     def saves_nothing(self, request):

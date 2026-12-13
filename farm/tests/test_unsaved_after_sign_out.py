@@ -11,6 +11,7 @@ from datetime import timedelta
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
 
@@ -62,6 +63,24 @@ class UnsavedAfterSignOutTests(FeedingTestCase):
             # nor does an address typed with the old mark
             self.assertNotContains(self.client.get(f'{self.url()}&unsaved=1'), NOT_SAVED)
         self.assertEqual(list(FeedingRecord.objects.values_list('amount_kg', flat=True)), [40])
+
+    def test_another_person_signing_in_on_that_browser_is_never_told(self):
+        """REVIEW-2 NIT A: the notice is for the person whose form it was. Ali's meal was refused; Veli signs in on the
+        same browser a minute later: the sign-in page said it (it is the browser's), the page after it does not, and
+        the mark is gone, Ali's own sign-in after Veli's included."""
+        veli = get_user_model().objects.create_user('veli', 'veli@example.com', PASSWORD)
+        veli.groups.set(self.user.groups.all())
+        veli.user_permissions.set(self.user.user_permissions.all())
+        with self.later(8 * 60 + 1):
+            sent = self.client.post(self.url(), self.data(amount_kg='40'), headers={'X-Modal': '1'})
+            self.assertContains(self.client.get(sent['Location']), NOT_SAVED)
+        with self.later(8 * 60 + 2):
+            signed = self.client.post(sent['Location'], {'username': 'veli', 'password': PASSWORD, 'next': self.url()})
+            self.assertRedirects(signed, self.url(), fetch_redirect_response=False)
+            self.assertNotContains(self.client.get(signed['Location']), NOT_SAVED)
+            self.client.post(reverse('logout'))
+            again = self.client.post(reverse('login'), {'username': 'ali', 'password': PASSWORD, 'next': self.url()})
+            self.assertNotContains(self.client.get(again['Location']), NOT_SAVED)
 
     def test_a_mark_left_longer_than_half_an_hour_greets_nobody(self):
         """On a shared PC: the feeder walked away from the sign-in page; whoever signs in an hour later is not told that

@@ -161,7 +161,7 @@ Production workspace (config/navigation.py:135-139). Oversee is a column of the 
 | Page | The outsider | Code |
 |---|---|---|
 | Production units, its drawer, the meal board | the tank absent while today is in its cell; a released one back, empty, its cell's lines hidden in its history; fish moved out of the cell in their new tank, their history line out of the cell hidden | farm/stock/views.py:131-190, 216-241 |
-| A tank's history before its cell | the tank named on another unit's line from before the cell (TT-01's grading of 07.12 names TT-03; 12c-G7) | templates/farm/_unit_drawer.html:170 |
+| A tank's history before its cell | the tank named on another unit's line from before the cell (TT-01's grading of 07.12 names TT-03; 12c-G6) | templates/farm/_unit_drawer.html:170 |
 | Feeding records, Water chemistry | the rows dated inside the cell gone, those before it kept | farm/sealing.py:35, 44 |
 | Tasks, Recurring tasks | a task at the tank due inside the cell gone, also one given to the outsider (12b-G7) | tasks/sealing.py:9-10 |
 | Activity log | the rows about hidden records gone; a withdrawn task's creation row back once the task is gone (12b-G12) | core/audit.py:103-154 |
@@ -211,18 +211,21 @@ feeding, chapter 10's 0.050 kg of Test Medicated 3 mm on 12.12 at 08:00, covered
   admin opens it (support). **Sealed over past days**: the medicated feeding of 12.12 and the reader's own sample of today
   are gone from her pages, which keep TT-03's sample of 09.12 (before day 0); the team and the night watch see both. The
   oxygen round's 15 tasks leave the reader's Tasks and her log (12b-G7's recurring variant, walked). The overseer's log of
-  the assignments carries "E-2026-001 · Control" (12c-G6).
+  the assignments carries "E-2026-001 · Control" (12c-G5).
 - **The night watch at work**: 12:15, **50** of TT-03's fish to TP-01 (density) at the share's book average (15 000 + 18 000)
   g ÷ 500 = 66 g: TT-03 **450 fish, 29.700 kg**, TP-01 **50, 3.300 kg**; 12:25, 0.120 kg of Test Grower 3 mm into TT-03.
 - **What the outsider sees of it** (12:40): TP-01 with 50 fish, held to 20.12 (**harvest from 21.12**), the same block as the
   team's, naming "a restricted unit" where the team's names TT-03, and naming the course's medicine (12c-G2); its history's
-  transfer without the line out of TT-03. TT-01's history names TT-03 on the grading of 07.12 (12c-G7). The store's
+  transfer without the line out of TT-03. TT-01's history names TT-03 on the grading of 07.12 (12c-G6). The store's
   Movements of today: North, Test Grower 3 mm, **0.120 kg**, while her feeding records of the day are none (12c-G3). The feed
   plan of Test Grower 3 mm at North: the same need; the team's eaters TT-01, TT-03 and TP-01, hers TT-01 and TP-01 and the
-  signed line "Difference from confidential work". Fifteen of her pages (Production units and two drawers, the meal board,
-  the feeding records, the water and its history, Today and Open tasks, the recurring tasks, the feed plan and its line,
-  the store's movements, the activity log, the assignments) carry no word of the trial; the home page is not swept (its
-  island is not in the tests' manifest).
+  signed line "Difference from confidential work". Fifteen of her pages carry no word of the trial, and eleven of them are
+  read beside the lead's, what the seal removes on the lead's page and not on hers: TT-03 on Production units,
+  the pond's drawer, the meal board, the feeding records, the water, the feed plan's line and the assignments; the oxygen
+  round on Today, Open and the recurring tasks; the trial's number in the activity log. TT-01's drawer and the water
+  history name TT-03 to her by design (records from before the cell), and the feed plan and the store's movements name no
+  unit: those four are read for the trial's words alone. The home page is not swept (its island is not in the tests'
+  manifest).
 - **The read page** (the team): Control R1, TT-03, B-2026-001, **450 fish, 29.7 kg, survival 100 %** (200 at the end of 12.12,
   none lost); Test R1, TT-02, **0 fish, survival 100 %** (300, none lost); no conversion (no weighing on day 0). Three
   deviations: "TT-03 was fed Test Medicated 3 mm (1 feedings, 0.0 kg), which is on no band of Test grow-out." (12c-G4); "50
@@ -249,8 +252,8 @@ feeding, chapter 10's 0.050 kg of Test Medicated 3 mm on 12.12 at 08:00, covered
   Production units name nobody by an e-mail address but the viewer, once.
 - **Both looks and three languages**: the list, the read page, its Data tab and Production units for the lead with the trial
   on them and the menu's Research and Experiments (Forskning, Forsøk; Araştırma, Deneyler); Production units, the feeding
-  records, the tasks and the feed plan for the outsider, with no word of the trial (the looks test of
-  farm/tests/test_e2e_ch12c.py).
+  records, the tasks and the feed plan's line for the lead and the outsider, TT-03 (and the task to weigh its fish) on the
+  lead's and not on hers, and no word of the trial on hers (the looks test of farm/tests/test_e2e_ch12c.py).
 - **The seal's check seen red**: with a person's Reach hiding no work (experiments/sealing.py:152 broken on the red-proof
   ref; run 49115281332) both tests of the chapter fail on their first look at the cell, the overseer's Production units
   (story_ch12c.py:317: "'E-2026-001' unexpectedly found"), after chapters 0-12b and the trial's start walked green. A
@@ -278,14 +281,14 @@ for the reader.
 | # | Severity | Gap | Where |
 |---|---|---|---|
 | 12c-G1 | low | **No page closes an experiment.** The status machine has running → closed and the delete page says "Close it instead", but no service, route or form writes it: an experiment runs for ever, and the overview's reading of a closed one (the conversion to the last day, no "now") never applies. Walked: no `experiments:` route has "close" in its name. | experiments/models.py:50-56, 183-188; experiments/resources.py:323-339; experiments/read.py:184, 236-239 |
-| 12c-G2 | **medium (confidentiality); core-fixes-6 fixes it** (`said_to_viewer`, farm/handling/check.py on `wip/core-fixes-6`: the reason of a block whose course is hidden is left out) | **A withdrawal block names a hidden course's medicine and days.** Fish moved out of a cell are held for everyone with the same end (right), and the unit is "a restricted unit", but the block's reason goes on with the course as the system reads it: walked, the outsider's block on TP-01 names Test Florfenicol and its days. | farm/health/withdrawal.py:1570-1590, 1632-1666; farm/handling/withdrawal.py:68-73 |
+| 12c-G2 | **medium (confidentiality); core-fixes-6 fixes it** (`said_to_viewer`, farm/handling/check.py on `wip/core-fixes-6`: the reason of a block whose course is hidden is left out) | **A withdrawal block names a hidden course's medicine and days.** Fish moved out of a cell are held for everyone with the same end (right), and the unit is "a restricted unit", but the block's reason goes on with the course as the system reads it: walked, the outsider's block on TP-01 names Test Florfenicol (asserted); its method and the course's days follow the medicine in the same sentence (farm/health/withdrawal.py:1582-1590, read). | farm/health/withdrawal.py:1570-1590, 1632-1666; farm/handling/withdrawal.py:68-73 |
 | 12c-G3 | low (5-G11 walked; inherent to the owner's "only kilos", 2026-12-03, and the coordinator's F5-3 of 2026-12-07) | **The store singles out a trial tank's feed by subtraction.** The Movements tab, the days of cover and the draw read every feeding, so on a day only the trial eats a feed at a site its kilos are exact: walked, North's Test Grower 3 mm of 16.12 is 0.120 kg, the trial tank's one feeding, and the row's own link opens an empty list for the outsider. | inventory/read.py:89-102; inventory/views.py:243-257; inventory/sealing.py:1-11 |
 | 12c-G4 | low (a wrong figure and text) | **A deviation's kilos are cut, not rounded, and its count has no singular**: Django's `number_format` truncates, so 0.050 kg reads "0.0 kg", and "1 feedings" (walked); the pool's refusal says "1 items". | experiments/read.py:457-461; experiments/services.py:629-631 |
 | 12b-G7 | **low-medium (safety)**, now walked | **A task's people are chosen by role alone**: walked both ways, a task at TT-03 due inside the cell given to the reader, who sees it nowhere, with a plain "created" for its giver; and the oxygen round planned for her before the start, gone from her pages from the start. Routed to core-fixes-6 as decided (refuse or warn when an assignee cannot see the place on the day). | tasks/read.py:144-148; tasks/forms.py:87-94; tasks/sealing.py:9-10 |
 | 12b-G12 | low, now walked | **A withdrawn task's creation row outlives its seal**: walked, the 15 creation rows of the paused oxygen round (title, "TT-03 · Test tank 3 (Unit)", due days inside the cell, the reader) are back in the outsider's log once the tasks are removed; the removals stay hidden. What they show was open when written. | tasks/services.py:289-297; core/audit.py:103-154 |
 | 12b-G4 | info, now walked | **Messages and the library are not sealed**: walked, the lead's message naming TT-03 and E-2026-001 reaches the reader. Whether the planned AI assistants honour the seals is to be decided before they land. | messaging/services.py:1-21; messaging/events.py:1-14 |
-| 12c-G6 | low (confidentiality) | **The diet's assignment rows carry the experiment's number and group** in their notes ("E-2026-001 · Control"): an Oversee holder reads them on the assignments' log and the assignment's form, where the card promises never the number, name, group or replicate. | experiments/services.py:709-710; experiments/read.py:501-504; farm/sealing.py:36 |
-| 12c-G7 | low (MVP-READY:274, routed to core-fixes-6 as a sealing follow-up) | **A unit's history names a tank hidden today on a line from before its cell**: walked, TT-01's drawer names TT-03 on the grading of 07.12 to the outsider. | farm/stock/views.py:216-241; templates/farm/_unit_drawer.html:170 |
+| 12c-G5 | low (confidentiality) | **The diet's assignment rows carry the experiment's number and group** in their notes ("E-2026-001 · Control"): an Oversee holder reads them on the assignments' log and the assignment's form, where the card promises never the number, name, group or replicate. | experiments/services.py:709-710; experiments/read.py:501-504; farm/sealing.py:36 |
+| 12c-G6 | low (MVP-READY:274, routed to core-fixes-6 as a sealing follow-up) | **A unit's history names a tank hidden today on a line from before its cell**: walked, TT-01's drawer names TT-03 on the grading of 07.12 to the outsider. | farm/stock/views.py:216-241; templates/farm/_unit_drawer.html:170 |
 
 Chapter 5's 5-G11 is answered by 12c-G3; 12b-G11 stays read, not walked.
 

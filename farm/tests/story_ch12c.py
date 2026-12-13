@@ -38,11 +38,24 @@ def reads(*left_out):
             if 'view' in area.actions and area.perm('view').split('.')[0] not in left_out]
 
 
+def said_on(page):
+    """A page's text without its random tokens, with the new look's rows (the island's props, their words unescaped)."""
+    return page_text(page) + str((page.context or {}).get('props', ''))
+
+
 def canaries(test, said, where, absent=(CODE, NAME, CARE)):
-    """Asserts none of the trial's words is in `said` (a response, its text without its random tokens)."""
-    text = said if isinstance(said, str) else page_text(said) + str((said.context or {}).get('props', ''))
+    """Asserts none of the trial's words is in `said` (a response, or its text)."""
+    text = said if isinstance(said, str) else said_on(said)
     for word in absent:
         test.assertNotIn(word, text, where)
+
+
+def sealed_from(test, team, outsider, address, needle, where, query=None):
+    """Asserts `needle` (what the seal removes: a sealed tank's code, a task at it, the trial's number) is on `address` as
+    the team's browser reads it and not as the outsider's, the same page in the same look and language: an outsider's
+    check that the team's positive keeps from passing vacuously."""
+    test.assertIn(needle, said_on(team.get(address, query or {})), f'{where}, the team')
+    test.assertNotIn(needle, said_on(outsider.get(address, query or {})), f'{where}, the outsider')
 
 
 class ExperimentsStory(TasksMessagesStory):
@@ -311,9 +324,9 @@ class ExperimentsStory(TasksMessagesStory):
         # trial's: the team sees them with the chip of their replicate; the outsider does not see them at all; the night
         # watch (Oversee, outside the team) sees their fish as farm facts and a card, never the trial's number or name.
         self.travel(datetime(2026, 12, 16, 11, 0, tzinfo=UTC))
-        # Neither the outsider's Production units nor the overseer's carry the trial's number or name (the overseer's
-        # carries its care instructions: whoever works its tanks reads them).
-        canaries(t, reader_browser.get(units), 'the outsider’s Production units')
+        # TT-03 is on the team's Production units and not on the outsider's; the overseer's carries no number or name of
+        # the trial, and its care instructions (whoever works its tanks reads them).
+        sealed_from(t, lead_browser, reader_browser, units, 'TT-03', 'Production units')
         canaries(t, night_browser.get(units), 'the overseer’s Production units', absent=(CODE, NAME, HYPOTHESIS))
         t.assertContains(night_browser.get(units), CARE)
         team, outside, kept = unit_rows(lead_browser), unit_rows(reader_browser), unit_rows(night_browser)
@@ -354,7 +367,7 @@ class ExperimentsStory(TasksMessagesStory):
         t.assertEqual(experiments_sealing.granting('systems'), ['data', 'results', 'systems', 'water'])
         t.assertEqual(experiments_sealing.granting('data'), ['data', 'results'])
         # The overseer reads the farm's facts of the cells, the diet's assignment rows among them, and their notes carry
-        # the experiment's number and its group (12c-G6): the activity log of the assignments.
+        # the experiment's number and its group (12c-G5): the activity log of the assignments.
         t.assertContains(night_browser.get(log, {'type': 'protocol assignment'}), f'{CODE} · Control')
         canaries(t, reader_browser.get(log, {'type': 'protocol assignment'}), 'the outsider’s log of the assignments')
 
@@ -398,7 +411,7 @@ class ExperimentsStory(TasksMessagesStory):
         t.assertIn((moved, {pond, tt03}), history(lead_browser, pond))
         t.assertIn((moved, {pond}), history(reader_browser, pond))
         # TT-01's history names TT-03 to the outsider on chapter 7's grading of 07.12, a line before the cell: the farm's
-        # own record of a tank before its trial, said to everyone (MVP-READY:274, routed to core-fixes-6; 12c-G7).
+        # own record of a tank before its trial, said to everyone (MVP-READY:274, routed to core-fixes-6; 12c-G6).
         grading = StockOperation.objects.get(kind='grading')
         t.assertIn((grading, {tank, tt03}), history(reader_browser, tank))
         # The store reads every feeding (5-G11): its Movements tab gives North's Test Grower 3 mm of today, 0.120 kg,
@@ -422,20 +435,27 @@ class ExperimentsStory(TasksMessagesStory):
         t.assertGreater(team_line.need_kg, 0)
         drawn_line = reader_browser.get(line, {'ui': 'next'})
         t.assertIn('Difference from confidential work', page_text(drawn_line) + str(drawn_line.context['props']))
-        # None of the outsider's pages that touch the trial's tanks names the trial.
-        for where, address, query in (
-                ('Production units', units, {}), ('the pond’s drawer', units, {'unit': pond.pk}),
-                ('TT-01’s drawer', units, {'unit': tank.pk}), ('Meal board', reverse('farm:meal_board'), {}),
-                ('Feeding records', records, {}), ('Water', water, {}), ('Water history', water, {'view': 'history'}),
-                ('Tasks', tasks, {}), ('Open tasks', tasks, {'view': 'open'}),
-                ('Recurring tasks', reverse('tasks:taskseries_list'), {}),
-                ('Feed plan', reverse('inventory:feed_plan'), {}), ('Feed plan line', line, {}),
-                ('Storage movements', storage, {'tab': 'movements'}), ('Activity log', log, {}),
-                ('Protocol assignments', reverse('farm:protocolassignment_list'), {})):
+        # The outsider's pages that touch the trial's tanks, each beside the team's: what the seal removes is on the
+        # team's and not on hers (TT-03; the oxygen round, a task at it; the trial's number in the log). The pages that
+        # name TT-03 to her by design (TT-01's history of 07.12, 12c-G6; the water history's sample of 09.12) or name no
+        # unit (the feed plan, the store's movements) are read for the trial's words alone.
+        oxygen = 'Test TT-03 oxygen round'
+        for where, address, query, needle in (
+                ('Production units', units, {}, 'TT-03'), ('the pond’s drawer', units, {'unit': pond.pk}, 'TT-03'),
+                ('Meal board', reverse('farm:meal_board'), {}, 'TT-03'), ('Feeding records', records, {}, 'TT-03'),
+                ('Water', water, {}, 'TT-03'), ('Tasks', tasks, {}, oxygen), ('Open tasks', tasks, {'view': 'open'}, oxygen),
+                ('Recurring tasks', reverse('tasks:taskseries_list'), {}, oxygen), ('Feed plan line', line, {}, 'TT-03'),
+                ('Activity log', log, {}, CODE),
+                ('Protocol assignments', reverse('farm:protocolassignment_list'), {}, 'TT-03'),
+                ('TT-01’s drawer', units, {'unit': tank.pk}, None), ('Water history', water, {'view': 'history'}, None),
+                ('Feed plan', reverse('inventory:feed_plan'), {}, None),
+                ('Storage movements', storage, {'tab': 'movements'}, None)):
             with t.subTest(outsider=where):
                 page = reader_browser.get(address, query)
                 t.assertEqual(page.status_code, 200, where)
                 canaries(t, page, where)
+                if needle is not None:
+                    sealed_from(t, lead_browser, reader_browser, address, needle, where, query)
 
         # 12c.11 The team's read page. Overview: per replicate its tanks, the batches that were in them, the fish now, the
         # survival over its days; Control R1 (TT-03): 450 fish, 29.700 kg; survival from the 200 there at the end of

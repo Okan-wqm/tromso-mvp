@@ -3384,7 +3384,9 @@ offers the medicine's lots with stock and lists the expired ones, and takes one 
 course. It needs Storage: Create and Treatments: Read (a taking names its treatment), one rule
 (`inventory.services.may_take`, asked by the farm's pages through the store hook): only then does a store treatment's
 save go straight on to it, and do the Treatments list and the Overview's waiting list offer it; nobody is sent on to a
-dialog that refuses them, and with no store registered nobody is offered it. The operation is an issue for the treatment with no notes; its **draw** (`TreatmentDraw`) links it to the
+dialog that refuses them, and with no store registered nobody is offered it. A taking is voided (Movements' Void, the
+void page, the service) only with Storage: Delete and Treatments: Read, one rule too (`inventory.services.may_void`):
+someone with Storage: Delete alone voids a delivery but is not offered the void of a taking, whose page answers 403. The operation is an issue for the treatment with no notes; its **draw** (`TreatmentDraw`) links it to the
 treatment, written inside the write path after the lines and before the log entry (M1: the entry is stamped with the
 treatment's work), and logged about itself with the treatment's label. It is refused for a voided treatment, one whose
 medicine was not from the store, another medicine's lot, a day outside the course or not come yet where the fish are, a

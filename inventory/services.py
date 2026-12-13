@@ -267,14 +267,16 @@ def _taken_again_for(stored, taking):
         raise ValidationError({'replaces': TAKING_AGAIN})
 
 
-def again_treatment(stored):
-    """The treatment a voided taking (`stored`, an operation the person looking sees) is entered again for, from
-    Movements (M2; SPEC 4.4), as that person may see it: its own while it is live; once it is voided, the newest live
-    treatment of the same medicine from the store whose course covers the taking's day and that _taken_again_for takes
-    (the one recorded in its place); None while there is none, or for an operation that is no taking."""
+def again_treatment(stored, draw=None):
+    """The treatment a voided taking (`stored`, an operation the person looking sees; `draw`: its draw, when read
+    already) is entered again for, from Movements (M2; SPEC 4.4), as that person may see it: its own while it is live;
+    once it is voided, the newest live treatment of the same medicine from the store whose course covers the taking's
+    day and that _taken_again_for takes (the one recorded in its place); None while there is none, or for an operation
+    that is no taking."""
     from farm.models import Treatment
     from farm.models.health import MedicineSource
-    draw = TreatmentDraw.objects.filter(operation=stored).select_related('treatment').first()
+    if draw is None:
+        draw = TreatmentDraw.objects.filter(operation=stored).select_related('treatment').first()
     if draw is None:
         return None
     if not draw.treatment.is_deleted:
@@ -578,6 +580,16 @@ def may_take(user):
     return user is not None and user.is_active and user.has_perms(TAKE)
 
 
+# Voiding a taking: Storage: Delete and Treatments: Read, as a taking names its treatment (SPEC 8.1); any other
+# operation: Storage: Delete. THE rule: `void` asks it, and the void page and Movements' row action ask `may_void`.
+VOID_TAKING = (VOID, TREATMENT_READ)
+
+
+def may_void(user, taking=False):
+    """Whether `user` may void an operation of the store, a taking when `taking`."""
+    return user is not None and user.is_active and user.has_perms(VOID_TAKING if taking else (VOID,))
+
+
 def draw_for_treatment(user, *, treatment, location, lot, day, quantity, at=None, side=None, replaces=None,
                        token=None):
     """Take from the store (plan/medicine-stock/SPEC.md v2, 2.4, 4.2): `quantity` of a medicine's `lot` out of
@@ -693,7 +705,7 @@ def void(user, operation, reason):
         if not InventoryOperation.all_objects.filter(pk=operation.pk).exists():
             raise ValidationError({NON_FIELD_ERRORS: _('This operation is not shown to you.')})
         if TreatmentDraw.objects.filter(operation=operation.pk).exists():
-            access.require(user, TREATMENT_READ)            # a taking names its treatment (SPEC 8.1)
+            access.require(user, *VOID_TAKING)              # a taking names its treatment (SPEC 8.1)
         lines = list(InventoryLine.objects.filter(operation=operation.pk).select_related('location__site',
                                                                                           'lot__item__feed',
                                                                                           'lot__item__medicine'))

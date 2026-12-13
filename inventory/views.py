@@ -43,7 +43,7 @@ from .forms import (
     TransferForm, WriteOffForm, kept_rows, units_of,
 )
 from .models import (
-    InventoryItem, InventoryLine, InventoryLot, InventoryOperation, IssueReason, OperationKind, StorageLocation,
+    InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, StorageLocation,
     TreatmentDraw,
 )
 from .fold import occurred
@@ -205,6 +205,11 @@ def _movements(request, context):
     here = request.get_full_path()
     anonymous = _anonymous_of_page(params, page, operations)
     shown = [operation.pk for operation in page.object_list]
+    # the page's takings, by their draws (read once, as the person): voided and entered again in Take from the store,
+    # voided only by whoever may void a taking (services.may_void)
+    takings = {draw.operation_id: draw for draw in TreatmentDraw.objects.filter(operation__in=shown)
+               .select_related('treatment')}
+    can_void_taking = services.may_void(request.user, taking=True)
     with sealing.system('the store'):      # entered again by anyone, someone the person may not see too (M2)
         replaced = set(InventoryOperation.all_objects.filter(replaces__in=shown).values_list('replaces', flat=True))
     counted = _counted_days(page.object_list)
@@ -213,8 +218,8 @@ def _movements(request, context):
         {'operation': operation, 'date': operation.date, 'lines': list(operation.lines.all()),
          'time': _row_time(operation, counted),
          'void_url': f'{reverse("inventory:void", args=[operation.pk])}?{urlencode({"next": here})}'
-         if context['can_void'] and _voidable(operation) else '',
-         'again_url': _again_url(operation, here, can_take)
+         if context['can_void'] and _voidable(operation) and (operation.pk not in takings or can_void_taking) else '',
+         'again_url': _again_url(operation, here, can_take, takings.get(operation.pk))
          if context['can_record'] and operation.is_deleted and operation.pk not in replaced else ''}
         for operation in page.object_list]
     # each anonymous row after its day's visible rows (L2): a stable sort keeps the visible rows' order
@@ -264,11 +269,12 @@ AGAIN = {OperationKind.RECEIPT: 'receive', OperationKind.ISSUE: 'issue', Operati
          OperationKind.RETURN: 'return', OperationKind.TRANSFER: 'transfer', OperationKind.COUNT: 'count'}
 
 
-def _again_url(operation, here, can_take=False):
+def _again_url(operation, here, can_take=False, draw=None):
     """The dialog that enters a voided operation again in its place (it keeps its place in its day's order), with what
     picks the same lot in the same location (a departure's source, a count's location), or '' when its day is past the
-    correction window. A taking is entered again in Take from the store (M2; SPEC 3, 4.4): for its treatment, or the
-    one recorded in its place (services.again_treatment), by whoever may take (`can_take`); '' while there is none."""
+    correction window. A taking (`draw`: its draw) is entered again in Take from the store (M2; SPEC 3, 4.4): for its
+    treatment, or the one recorded in its place (services.again_treatment), by whoever may take (`can_take`); '' while
+    there is none. An issue "for a treatment" with no draw (an old feed issue, SPEC 2.4) goes to the Issue dialog."""
     lines = list(operation.lines.all())
     sites = {line.location.site for line in lines} | ({operation.location.site} if operation.location_id else set())
     if not all(operation.date >= site_earliest(site) for site in sites):
@@ -279,8 +285,8 @@ def _again_url(operation, here, can_take=False):
         query.update(location=str(source.location_id), lot=str(source.lot_id))
     elif operation.kind == OperationKind.COUNT:
         query['location'] = str(operation.location_id)
-    if operation.kind == OperationKind.ISSUE and operation.reason == IssueReason.TREATMENT:
-        treatment = services.again_treatment(operation) if can_take else None
+    if draw is not None:
+        treatment = services.again_treatment(operation, draw) if can_take else None
         if treatment is None:
             return ''
         return reverse('inventory:take', args=[treatment.pk]) + '?' + urlencode(query)
@@ -702,6 +708,8 @@ def _pairs(lines, book):
 def void(request, pk):
     """Voids an operation, with the reason."""
     operation = get_object_or_404(InventoryOperation.objects.select_related('location', 'supplier'), pk=pk)
+    if not services.may_void(request.user, taking=TreatmentDraw.objects.filter(operation=operation).exists()):
+        raise PermissionDenied                  # a taking names its treatment (SPEC 8.1): never a dialog that refuses
     lines = list(operation.lines.select_related('location', 'lot__item__feed', 'lot__item__medicine'))
     back = _back(request)
     context = _context(operation=operation, lines=lines, heading=_('Void operation'), back_url=back)

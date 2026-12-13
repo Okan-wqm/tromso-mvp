@@ -180,7 +180,8 @@ row) and reads the Storage page's menu word in English, Norwegian and Turkish (S
   Outside the work a taking is one anonymous row per day, location and lot on Movements and the lot page
   ("Taken for confidential work", inventory/read.py `hidden_takings`); the lot page names a taking's treatment only
   with Treatments: Read; the Overview lists the store treatments waiting for their medicine. Take from the store needs
-  Storage: Create and Treatments: Read, one rule (inventory/services.py `may_take`) that every page offering it asks.
+  Storage: Create and Treatments: Read, one rule (inventory/services.py `may_take`) that every page offering it asks;
+  its void needs Storage: Delete and Treatments: Read (`may_void`), asked by the service, the void page and Movements.
   A write leaving a hidden taking short is refused as "A taking for confidential work of … from …", never naming its
   kind or work (`_explain`). Enter again of a voided taking opens Take from the store for its treatment, or for the one
   recorded in its place once that is voided (`again_treatment`), within its confidential work, once.

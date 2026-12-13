@@ -7,7 +7,7 @@ from datetime import time
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from core.testing import MigrationTestCase
 
 from .. import integrity, read, services
 from ..models import InventoryItem, StorageLocation
@@ -22,7 +22,7 @@ def rows(sql, params=None):
         return cursor.fetchall() if cursor.description else None
 
 
-class MedicineItemsMigrationTests(StoreFixtures, TransactionTestCase):
+class MedicineItemsMigrationTests(StoreFixtures, MigrationTestCase):
     serialized_rollback = True
 
     def migrate(self, targets):

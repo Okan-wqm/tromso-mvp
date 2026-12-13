@@ -6,14 +6,14 @@ from decimal import Decimal
 
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from core.testing import MigrationTestCase
 
 BEFORE = [('farm', '0052_probe_days_and_floors')]
 AFTER = [('farm', '0055_weighing_names_its_source')]
 D = Decimal
 
 
-class ProductionPlanMigrationTests(TransactionTestCase):
+class ProductionPlanMigrationTests(MigrationTestCase):
     # The rows migrations write (the equipment types, the handling rules, the manual source) come back for the tests
     # that follow.
     serialized_rollback = True

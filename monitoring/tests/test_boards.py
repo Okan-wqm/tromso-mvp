@@ -7,7 +7,7 @@ from decimal import Decimal
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.test import Client, TestCase, TransactionTestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from core import access, database, navigation, softdelete
@@ -21,7 +21,7 @@ from ..forms import BoardUnitForm, MonitorBoardForm
 from ..models import MonitorBoard, MonitorBoardUnit
 from . import MonitoringCase
 from ..cards.builtin import DETAILED, SIMPLE
-from core.testing import delete_confirmed
+from core.testing import delete_confirmed, MigrationTestCase
 
 KEEPER = ('view_monitorboard', 'add_monitorboard', 'change_monitorboard', 'delete_monitorboard', 'view_tank',
           'view_stockoperation')
@@ -342,7 +342,7 @@ class RulesTests(BoardCase):
         self.assertContains(page, 'Wall')
 
 
-class MigrationTests(TransactionTestCase):
+class MigrationTests(MigrationTestCase):
     serialized_rollback = True
 
     def migrate(self, targets):

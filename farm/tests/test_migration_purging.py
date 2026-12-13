@@ -7,14 +7,14 @@ from decimal import Decimal
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.exceptions import IrreversibleError
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from core.testing import MigrationTestCase
 
 BEFORE = [('farm', '0021_medicine_withdrawals')]
 AFTER = [('farm', '0022_purging_degree_days')]
 D = Decimal
 
 
-class PurgingMigrationTests(TransactionTestCase):
+class PurgingMigrationTests(MigrationTestCase):
     # The rows migrations write (the equipment types, the handling rules) come back for the tests that follow.
     serialized_rollback = True
 

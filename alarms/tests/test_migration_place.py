@@ -5,7 +5,7 @@ from datetime import datetime, timezone as utc
 
 from django.db import DatabaseError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from core.testing import MigrationTestCase
 
 from farm.models import ProductionDepartment, Site, System, Tank
 from farm.tests.helpers import point_of
@@ -24,7 +24,7 @@ def rows(sql, params=None):
         return cursor.fetchall() if cursor.description else None
 
 
-class AlarmPlaceMigrationTests(TransactionTestCase):
+class AlarmPlaceMigrationTests(MigrationTestCase):
     serialized_rollback = True
 
     def migrate(self, targets):

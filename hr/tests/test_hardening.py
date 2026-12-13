@@ -8,11 +8,11 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from core.testing import mark_database
+from core.testing import mark_database, MigrationTestCase
 from farm.models import ProductionDepartment, Site
 
 from .. import checks
@@ -223,7 +223,7 @@ class QueryBudgetTests(PeopleTestCase):
             self.assertEqual(small, large, route)
 
 
-class MigrationTests(TransactionTestCase):
+class MigrationTests(MigrationTestCase):
     """The HR migrations go back and forth: the tables, the constraints, the triggers and the one seeded row."""
 
     serialized_rollback = True

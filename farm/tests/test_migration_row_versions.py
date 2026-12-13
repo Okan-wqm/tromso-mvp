@@ -7,7 +7,8 @@ from decimal import Decimal
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import SimpleTestCase, TransactionTestCase
+from django.test import SimpleTestCase
+from core.testing import MigrationTestCase
 
 BEFORE = [('farm', '0055_weighing_names_its_source')]
 AFTER = [('farm', '0056_row_versions')]
@@ -16,7 +17,7 @@ MADE = datetime(2026, 10, 1, 8, 0, tzinfo=timezone.utc)
 DELETED = MADE + timedelta(days=20)
 
 
-class RowVersionsMigrationTests(TransactionTestCase):
+class RowVersionsMigrationTests(MigrationTestCase):
     serialized_rollback = True
 
     def migrate(self, targets):

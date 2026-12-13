@@ -16423,6 +16423,7 @@
         "farm/tests/test_withdrawal_wording.py",
         "inventory/tests/test_medicine_midnight.py",
         "inventory/tests/test_medicine_stock.py",
+        "inventory/tests/test_services.py",
         "reports/tests/test_lice.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_read.py",

@@ -32,8 +32,9 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
-from core import access, audit
+from core import access, audit, sealing
 from core.models import AuditLog, EntryKey
+from core.softdelete import reaches_hidden
 from farm.feeding import read as feeding_read
 from farm.handling import check
 from farm.health import lice, read as health_read, withdrawal
@@ -252,7 +253,7 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
     with transaction.atomic():
         # first, before anything of its days is read: "… holds no fish on …" and the fast of a day inside a cell the
         # person may not read are the cell's (core-fixes-6 A1)
-        refuse_withheld(user, units, dated=(Treatment, (start_date, end_date)), message=WITHHELD)
+        refuse_withheld(user, [unit.pk for unit in units], dated=(Treatment, (start_date, end_date)), message=WITHHELD)
         locked_units, batch_ids = _lock_fish([unit.pk for unit in units], start_date)
         _already(Treatment, token)
         for unit in locked_units:
@@ -383,7 +384,7 @@ def record_lice_count(user, *, unit, day, fish_counted, adult_females, mobile, a
     access.require(user, COUNTS['add'])
     with transaction.atomic():
         # first, before anything of the day is read (core-fixes-6 A1)
-        refuse_withheld(user, [unit], dated=(LiceCount, day), message=WITHHELD)
+        refuse_withheld(user, [unit.pk], dated=(LiceCount, day), message=WITHHELD)
         unit = locked(Tank, {unit.pk})[unit.pk]
         _already(LiceCount, token)
         if unit.is_deleted:
@@ -418,19 +419,27 @@ def void_lice_count(user, count, reason):
 # ---- health events ------------------------------------------------------------------------------------
 def void_event(user, event, reason):
     """A health event recorded by mistake stops counting, with its reason. Refused while a live treatment or
-    stock operation names it (void or re-record those first), and outside the site's backdating window."""
+    stock operation names it (void or re-record those first), and outside the site's backdating window. Whether one
+    names it is read as the system, so a record the person may not read holds the event all the same (a course of a
+    trial naming an event of an open tank: read through the sealed managers, it let the void through, REVIEW-1 of
+    core-fixes-6a, its fix-round check); how many is said as the person may read them, and with no number when they
+    may read none of them (the delete plan's rule, core.softdelete.held)."""
     access.require(user, EVENTS['delete'])
     with transaction.atomic():
         refuse_withheld(user, list(HealthEvent.units.through.objects.filter(healthevent_id=event.pk)
                                    .values_list('tank_id', flat=True)), [(HealthEvent, [event.pk])], message=WITHHELD)
         event = HealthEvent.all_objects.select_for_update(of=('self',)).select_related('site').get(pk=event.pk)
-        operations = StockOperation.objects.filter(health_event=event).count()
-        treatments = Treatment.objects.filter(health_event=event).count()
-        if operations or treatments:
+        naming = (StockOperation.objects.filter(health_event=event), Treatment.objects.filter(health_event=event))
+        with sealing.system('the void of a health event: every record that names it, as stored'):
+            every = sum(rows.count() for rows in naming)
+        if every:
+            seen = sum(rows.count() for rows in naming)          # as the person
+            if not seen:
+                raise ValidationError({NON_FIELD_ERRORS: reaches_hidden()})
             raise ValidationError({NON_FIELD_ERRORS: ngettext(
                 '%(count)d record names this event (mortality, cull or treatment): void it first.',
                 '%(count)d records name this event (mortality, cull or treatment): void them first.',
-                operations + treatments) % {'count': operations + treatments}})
+                seen) % {'count': seen}})
         voided(user, event, reason, [event.site], event_label(event))
         return event
 

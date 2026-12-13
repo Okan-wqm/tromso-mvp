@@ -97,6 +97,14 @@ All under Operations › Health (config/navigation.py:128-132).
   field of the event (farm/health/notices.py:1-13).
 - Two people on one event: the save from the form opened before is refused (the shared edit page's version check)
   (core/crud.py:1079-1094, 1104-1117).
+- **An event of a unit on a day its writer may not read is refused**, first, before anything else is said: "A unit of
+  this record is in confidential work whose fish data is not shared with you: …" (core-fixes-6a-2 B3: written through the
+  tab past every guard, an event dated inside a past trial cell's days vanished for its writer into the trial's
+  records). The tab hands its form who writes it (farm/forms/health.py `HealthEventForm.clean`, farm.stock.services
+  `refuse_withheld` with the event's day; experiments/tests/test_crud_writes_sealed.py).
+- **A void** is refused while a record names the event, also one the person may not read (read as the system): they
+  are told how many they may read, or "It reaches records you may not see: …" when they may read none (the delete
+  plan's rule; farm/health/services.py `void_event`).
 
 ### Sea-lice counts
 - The unit holds production fish that day (the lice are counted on the salmon, not on the cleaner fish beside them);

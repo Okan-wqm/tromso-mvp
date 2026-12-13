@@ -1129,7 +1129,7 @@ def hidden_among(model, ids):
     return set() if rows is None else set(rows.filter(pk__in=ids).values_list('pk', flat=True))
 
 
-def hidden_places(model, places, part=None):
+def hidden_places(model, places, part=None, own=False):
     """THE seal's rule asked of rows not written yet (core-fixes-6 A1, the write paths' primitive): the places among
     `places` on which a row of `model` would be hidden from whoever is looking. A place is (unit id, day) for a model
     dated by a day (a stock line, a feeding, a sea-lice count), or (unit id, (first, last)) for one that spans days (a
@@ -1141,14 +1141,18 @@ def hidden_places(model, places, part=None):
     seal's rule for a farm fact (a holder of Oversee sees it) and its days' rule (`_day_filter`: a day inside a cell's
     days, a span that meets them); empty for the system, for a person from whom nothing is hidden and for a holder of
     Oversee, with no statement. Only a model sealed by its unit and its day (a date, or two) is asked: any other seal
-    raises, never answers "shown" (fail closed)."""
+    raises, never answers "shown" (fail closed). `own`: a model sealed by its unit and its day and also with its parents
+    (`via`: a plan of a harvest with its batch, its destination and the operation that fulfils it) is answered for its
+    unit and its day, for a write whose parents are its writer's own choices among what they may see (a form's choices
+    are read through the sealed managers): the caller answers for the parents (core-fixes-6a-2 B3)."""
     places = list(dict.fromkeys(places))
     seal = seal_of(model)
     if seal is None or not seal.filters:
         return set()
     spans = isinstance(seal.day, tuple)
     days = seal.day if spans else (seal.day,)
-    if (not _paths(seal.unit) or seal.system or seal.work is not None or seal.via or seal.any_of or seal.hidden_with
+    if (not _paths(seal.unit) or seal.system or seal.work is not None or (seal.via and not own) or seal.any_of
+            or seal.hidden_with
             or seal.day is None or any(not isinstance(_field_path(model, path)[-1], models.DateField)
                                        or isinstance(_field_path(model, path)[-1], models.DateTimeField)
                                        for path in days)):

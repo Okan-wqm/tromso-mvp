@@ -15,6 +15,7 @@ from ..models.harvest import PlanKind, offered_facilities
 from ..models.stock import on_a_closed_site, on_an_open_site
 from ..stock import read as stock_read
 from ..stock.dates import local_today, shown_date
+from ..stock.services import refuse_withheld
 from .stock import DATE, DECIMAL, TransportChoice, transport_suppliers
 
 
@@ -162,8 +163,9 @@ class HandlingPlanItemForm(TabbedForm):
                    'vessel': forms.TextInput(attrs={'placeholder': _('e.g. MS Ronja Harvest')}),
                    'notes': forms.Textarea(attrs={'rows': 3})}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, editor=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.editor = editor                  # who writes it (HandlingPlanItemResource.form): the guard asks as them
         item = self.instance
         kind = self.current('kind') or item.kind or PlanKind.HARVEST
         self.fields['kind'].choices = list(PlanKind.choices)
@@ -224,6 +226,14 @@ class HandlingPlanItemForm(TabbedForm):
         """A destination chosen, or a day changed, onto a site closed on the plan's day is refused (H2-11): the list was
         drawn for the day the form opened with."""
         data = super().clean()
+        if data.get('unit') is not None and data.get('date') is not None:
+            # first, before anything else is said: a plan of this unit on that day must be one its writer may read
+            # (core-fixes-6a-2 B3; REVIEW-1 of core-fixes-6a, M6: a plan dated inside a past cell's days, written through
+            # crud past every guard, vanished for its writer into the trial's records). Its batch and destination are
+            # chosen among what the writer may see (the choices are read through the sealed managers): `own`.
+            if self.editor is None:
+                raise TypeError('A plan is checked against who writes it: HandlingPlanItemForm(editor=...).')
+            refuse_withheld(self.editor, [data['unit'].pk], dated=(HandlingPlanItem, data['date']), own=True)
         unit, day = data.get('destination_unit'), data.get('date')
         if (unit is not None and day is not None and on_a_closed_site(unit, day)
                 and (unit.pk != self.instance.destination_unit_id or day != self.instance.date)):

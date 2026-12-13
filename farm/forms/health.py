@@ -17,6 +17,7 @@ from ..models.health import SAME_SPECIES_MESSAGE
 from ..models.handling import HandlingKind
 from ..stock.dates import site_earliest, site_today, too_old
 from ..stock.read import day_shown, offered_day
+from ..stock.services import refuse_withheld
 from .stock import DATE, DECIMAL, NOTES, EventChoice, ServiceErrors, handling_ack_field
 
 
@@ -187,8 +188,9 @@ class HealthEventForm(TabbedForm):
             'lab': _('A supplier of laboratory analyses.'),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, editor=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.editor = editor                      # who writes it (HealthEventResource.form): the guard asks as them
         self.fields['site'].queryset = Site.objects.order_by('name')
         self.fields['kind'].choices = [('', _('Select a kind'))] + list(HealthEvent.Kind.choices)
         self.fields['diagnosis'].choices = [('', _('No diagnosis'))] + [
@@ -208,6 +210,14 @@ class HealthEventForm(TabbedForm):
     def clean(self):
         cleaned = super().clean()
         day, site = cleaned.get('date'), self.site
+        if day is not None and cleaned.get('units'):
+            # first, before anything else is said: an event of these units on that day must be one its writer may read
+            # (core-fixes-6a-2 B3; REVIEW-1 of core-fixes-6a, M6: an event dated inside a past cell's days, written
+            # through crud past every guard, vanished for its writer into the trial's records)
+            if self.editor is None:
+                raise TypeError('A health event is checked against who writes it: HealthEventForm(editor=...).')
+            refuse_withheld(self.editor, [unit.pk for unit in cleaned['units']], dated=(HealthEvent, day),
+                            message=services.WITHHELD)
         changed = self.instance._state.adding or day != self.instance.date
         if day is not None and site is not None and changed:
             if day > site_today(site):

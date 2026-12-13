@@ -60,6 +60,11 @@ class HandlingPlanItemResource(FromAddress, Resource):
     list_above_next = 'farm/_harvest_tabs.html'
 
     @classmethod
+    def form(cls, request, *args, **kwargs):
+        """The form handed who writes it: its day is asked of the seal as them (core-fixes-6a-2 B3)."""
+        return super().form(request, *args, editor=request.user, **kwargs)
+
+    @classmethod
     def queryset(cls):
         return super().queryset().select_related(
             'unit__production_department__site', 'batch__species', 'facility', 'destination_unit', 'transport',

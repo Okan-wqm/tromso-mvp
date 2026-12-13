@@ -137,9 +137,12 @@ def locked(model, pks, no_key=False):
     """The rows, locked for this transaction in primary-key order, deleted ones included (a feeding
     locks its unit the same way, so a feeding and a stock operation of one unit take turns). `no_key`: FOR NO KEY
     UPDATE, which an UPDATE of the row's columns waits for and a row that only names it (its foreign-key check, FOR
-    KEY SHARE) does not."""
-    return model.all_objects.select_for_update(of=('self',), no_key=no_key).filter(pk__in=pks).order_by(
-        'pk').in_bulk()
+    KEY SHARE) does not. Taken as stored, whoever writes: read through the sealed managers as the person, a batch hidden
+    from them (fish moved out of a trial's cell, a batch a withdrawal reaches there) was not locked, and their write and
+    a write of the trial's team on those fish did not take turns (REVIEW-1 of core-fixes-6a, its fix-round check)."""
+    with sealing.system('the locks: the rows a write takes in turn, as stored'):
+        return model.all_objects.select_for_update(of=('self',), no_key=no_key).filter(pk__in=pks).order_by(
+            'pk').in_bulk()
 
 
 def lock_fish(unit_ids, first=None, also=()):
@@ -217,7 +220,7 @@ def _places_locked(units):
                   no_key=True)
 
 
-def refuse_withheld(user, units, written=(), message=None, dated=None):
+def refuse_withheld(user, units, written=(), message=None, dated=None, own=False):
     """THE guard of every stock, feeding, health and assignment write (`_commit`, `void`, farm.feeding.services,
     farm.feeding.assignments, farm.health.services; sealing-hotfix REVIEW-1 M-2, core-fixes-4 REVIEW-1 L10, core-fixes-6
     A1): `user` writes nothing into a unit whose fish data they may not read today (read.withheld: a tank in a
@@ -236,18 +239,27 @@ def refuse_withheld(user, units, written=(), message=None, dated=None):
     `units`: the ids of the units the write names (a unit row is taken by its id), read HERE as stored: a list or a query
     made through a sealed manager as the person writing leaves out the very units in confidential work the guard is
     for, and the guard then passed (REVIEW-1 of core-fixes-6a, M1: a void of a course given before a trial on a unit in
-    it today, a whole batch's assignment). A query is refused outright; the callers pass ids read as stored."""
+    it today, a whole batch's assignment). A query, or a list of units, is refused outright (TypeError, whoever writes:
+    a list made through a sealed manager would pass silently, the 6a fix-round check); the callers pass ids read as
+    stored, or the ids of the units a write names.
+
+    `own` (with `dated`): the model is also sealed with its parents (`via`: a plan's batch and destination), which the
+    write chose among what its writer may see (a form's choices, read through the sealed managers): the day is asked of
+    the row's own unit and day (sealing.hidden_places, `own`)."""
     if isinstance(units, models.QuerySet):
         raise TypeError('refuse_withheld takes unit ids: a query is read as the person and leaves out a hidden unit')
-    ids = {getattr(unit, 'pk', unit) for unit in units}
+    units = list(units)
+    if any(isinstance(unit, models.Model) for unit in units):
+        raise TypeError('refuse_withheld takes unit ids: a list of units made as the person leaves out a hidden unit')
+    ids = set(units)
     with sealing.as_viewer(user):
         if not any(sealing.reach().hidden.values()):
             return
     with sealing.system('the write guard: the units a write names, as stored'):
         units = list(Tank.all_objects.select_related('production_department__site').filter(pk__in=ids))
     with sealing.as_viewer(user):
-        if read.withheld(units) or _hidden_day(units, dated) or any(sealing.hidden_among(model, ids)
-                                                                     for model, ids in written):
+        if read.withheld(units) or _hidden_day(units, dated, own) or any(sealing.hidden_among(model, ids)
+                                                                          for model, ids in written):
             raise ValidationError({NON_FIELD_ERRORS: [message or GUARD]})
 
 
@@ -256,9 +268,9 @@ GUARD = gettext_lazy('A unit of this record is in confidential work whose fish d
                      'or void its stock or its feeding.')
 
 
-def _hidden_day(units, dated):
+def _hidden_day(units, dated, own=False):
     """Whether a row of `dated` (model, day or (first, last)) on any of `units` would be hidden from the person looking
-    (sealing.hidden_places), a span cut at each unit's today."""
+    (sealing.hidden_places; `own`: its own unit and day, refuse_withheld), a span cut at each unit's today."""
     if dated is None:
         return False
     model, day = dated
@@ -272,7 +284,7 @@ def _hidden_day(units, dated):
             places.append((unit.pk, (first, today if last is None or last > today else last)))
         elif day <= local_today(unit):
             places.append((unit.pk, day))                 # a day ahead: refused as in the future, never told a booking
-    return bool(places) and bool(sealing.hidden_places(model, places))
+    return bool(places) and bool(sealing.hidden_places(model, places, own=own))
 
 
 def _already(token):
@@ -298,7 +310,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
     _check_adjustment(kind, entries, escape)
     with transaction.atomic():
         # first, before anything of the day is read (core-fixes-6 A1)
-        refuse_withheld(user, {entry.unit for entry in entries}, dated=(StockMovement, day))
+        refuse_withheld(user, {entry.unit.pk for entry in entries}, dated=(StockMovement, day))
         batches, units, sharing = _locked_for(kind, day,
                                               {entry.batch.pk for entry in entries if entry.batch is not None},
                                               {entry.unit.pk for entry in entries})
@@ -336,7 +348,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                               weight_source=(entry.weight_source or manual) if entry.kind == MovementKind.WEIGHING
                               else None)
                 for entry in entries])
-            refuse_withheld(user, units.values(), [(StockMovement, [line.pk for line in written])])
+            refuse_withheld(user, list(units), [(StockMovement, [line.pk for line in written])])
             # A recount's own checks read the book of its day: only once the guard of rows dated inside a cell has passed
             # (REVIEW-2 H1), on the book without it
             large = _check_count_corrections(day, entries, large_count_ack, operation.pk)
@@ -1263,7 +1275,7 @@ def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=
     _destinations(source, [unit for unit, _count, _weight, _size in outputs])
     with transaction.atomic():
         # the guard of the day before its book is read: "N fish stay" of a day inside a cell is the cell's (A1)
-        refuse_withheld(user, [source, *(unit for unit, *_rest in outputs)], dated=(StockMovement, day))
+        refuse_withheld(user, [source.pk, *(unit.pk for unit, *_rest in outputs)], dated=(StockMovement, day))
         # The locks `_commit` takes, taken here first (the count that stays is read under them), in the order of every
         # write: the batches it can reach in one statement, then the units (verification of 27e554e, W-3: its own batch
         # and units first, then the reach, could cross another write's order into a deadlock).
@@ -1303,7 +1315,7 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
                                           'at the end of their use.') % {'reason': CullReason.NOT_USED.label}})
     with transaction.atomic():
         # the guard of the day before its book is read: "Only N fish" of a day inside a cell is the cell's (A1)
-        refuse_withheld(user, [unit], dated=(StockMovement, day))
+        refuse_withheld(user, [unit.pk], dated=(StockMovement, day))
         _locked_for(OperationKind.HARVEST, day, {batch.pk}, {unit.pk})
         book = read.share_on(unit.pk, batch.pk, day).count
         if count > book:

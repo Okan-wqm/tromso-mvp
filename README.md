@@ -5121,7 +5121,15 @@ read as the writer), whatever a form offers. **The guard takes the units' ids an
 (REVIEW-1 of core-fixes-6a, M1 and M4): its callers once read the units through the sealed Tank manager as the person,
 so a unit in a running cell dropped out of the very list it guards, and an outsider voided a course given there before
 the cell, changed its last day (a 500 when every unit was hidden) or put a whole batch's feeding protocol on a trial's
-tank; a query is refused outright (TypeError). A stock void reads every line of its operation as stored, so the leg of a
+tank; a query, or a list of unit rows, is refused outright (TypeError: a list made through a sealed manager would pass
+silently), so every caller passes ids. The locks a write takes (`farm.stock.services.locked`) are taken as stored too,
+so a batch hidden from the writer is locked all the same and their write and the trial team's take turns; a health
+event's void counts the records naming it as stored and says the count the person may read, or no number when they may
+read none (the delete plan's rule). **The crud tabs** of records sealed by their unit and day (a health event, a planned
+harvest or transport) ask the guard of their day in their form's `clean`, handed the person writing by the tab
+(`editor=`); farm/tests/test_write_guard.py enumerates them, the feeding assignments named (core-fixes-6 plan S11). A
+plan is also sealed with its batch and destination, chosen among what its writer may see: its day is asked of its own
+unit and day (`hidden_places(..., own=True)`; experiments/tests/test_crud_writes_sealed.py). A stock void reads every line of its operation as stored, so the leg of a
 move into a trial's tank reaches the guard and the stock check reads that tank's feedings and treatments
 (experiments/tests/test_guard_inputs_sealed.py, through the test client, each with X's member). A sealing test calls a
 service inside its person's reading context (`experiments.tests.world.as_person`) or through the client, never as the

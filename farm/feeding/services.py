@@ -56,7 +56,7 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
     with transaction.atomic():
         # first, before anything of the day is read: "… holds no fish on …" and the fast's time of a day inside a cell
         # the person may not read are the cell's (core-fixes-6 A1)
-        refuse_withheld(user, [unit], dated=(FeedingRecord, day))
+        refuse_withheld(user, [unit.pk], dated=(FeedingRecord, day))
         unit, batch_ids = _lock_fish(unit, day)
         if token is not None:
             done = EntryKey.record_of(token, FeedingRecord)
@@ -83,7 +83,7 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
                 raise ValidationError({NON_FIELD_ERRORS: _('Only a voided feeding is entered again in its place, '
                                                            'once.')})
             # the voided record is written too (it is entered again, once): never one the person may not read
-            refuse_withheld(user, [voided.unit], [(FeedingRecord, [voided.pk])])
+            refuse_withheld(user, [voided.unit_id], [(FeedingRecord, [voided.pk])])
             if voided.date == day and voided.unit_id == unit.pk:
                 placed_by, legacy = voided.placed_by or voided.created_at, voided.legacy and voided.time == time
             replaces = voided
@@ -99,7 +99,7 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
                                   meals=meals, feeder=feeder, notes=notes, created_by=user, updated_by=user,
                                   replaces=replaces, placed_by=placed_by, legacy=legacy)
             saved.save()
-            refuse_withheld(user, [unit], [(FeedingRecord, [saved.pk])])
+            refuse_withheld(user, [unit.pk], [(FeedingRecord, [saved.pk])])
             # Q-F5 reads the estimate of the day: only once the guard of the record just written has passed (REVIEW-2
             # H1: a feeding dated inside a confidential cell the person may not read, in a unit open today, is refused
             # there, never asked first with the cell's biomass of that day)
@@ -153,7 +153,7 @@ def void_feeding(user, record, reason, withdrawal_ack=None):
     access.require(user, VOID)
     with transaction.atomic():
         found = FeedingRecord.all_objects.select_related('unit').get(pk=record.pk)
-        refuse_withheld(user, [found.unit], [(FeedingRecord, [found.pk])])
+        refuse_withheld(user, [found.unit_id], [(FeedingRecord, [found.pk])])
         _unit, batch_ids = _lock_fish(found.unit, found.date)
 
         def write():

@@ -227,6 +227,10 @@ SYSTEM_CALLS = {
     'farm/stock/read.py:ledger': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
                                  'shown of it is narrowed where it is shown',
     'farm/stock/read.py:spans': 'the stock fold’s spans, over every line of a batch',
+    'farm/stock/services.py:locked': 'the locks a write takes: the rows in turn, as stored (a batch hidden from the '
+                                     'writer, not locked, let their write and the team\'s cross: 6a fix-round check)',
+    'farm/health/services.py:void_event': 'whether a record names the event, as stored (one hidden from the person still '
+                                          'holds it); how many is said as they may read them, the delete plan\'s rule',
     'farm/stock/services.py:refuse_withheld': 'the write guard reads the units a write names as stored, by their ids: '
                                                'read as the person, a unit in confidential work dropped out of the very '
                                                'list it guards (REVIEW-1 of core-fixes-6a, M1)',

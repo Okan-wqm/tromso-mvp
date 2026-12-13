@@ -50,6 +50,10 @@ logistics (config/navigation.py:215-218).
 - A new or moved plan names fish that are in the unit now, a day inside the backdating window, and a facility that is
   active and takes the batch's species; a done plan cannot be cancelled ("void the operation that recorded it first")
   (farm/models/harvest.py:337-361, 125-130).
+- **A plan of a unit on a day its writer may not read is refused**, first: the stock's guard sentence (core-fixes-6a-2
+  B3: a plan dated inside a past trial cell's days, written through the tab, vanished for its writer). A day ahead is
+  never asked, so a plan on a unit booked to a trial later is not refused, and a booking is never told (it is hidden
+  from them once written: core-fixes-6 plan S6). farm/forms/harvest.py `HandlingPlanItemForm.clean`.
 - **Its row** says the fast it asks of its unit, the withdrawal in force on its day (the unit's, of every batch in it),
   and for a harvest the earliest suitable day; an open plan of fish still in the unit offers "Record harvest" or "Record
   transfer" (farm/resources/harvest_plan.py:113-130).

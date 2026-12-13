@@ -36,14 +36,15 @@ class HealthEventResource(Resource):
 
     @classmethod
     def form(cls, request, *args, **kwargs):
-        """A new event from a unit's drawer starts on its site and with the unit ticked (`?unit=`)."""
+        """A new event from a unit's drawer starts on its site and with the unit ticked (`?unit=`). The form is handed
+        who writes it: its date is asked of the seal as them (core-fixes-6a-2 B3)."""
         if not args and 'instance' not in kwargs and 'draft' not in kwargs:
             chosen = request.GET.get('unit', '')
             unit = Tank.objects.select_related('production_department').filter(pk=chosen).first() \
                 if stock_views._is_uuid(chosen) else None
             if unit is not None and unit.production_department.site_id:
                 kwargs['initial'] = {'site': unit.production_department.site_id, 'units': [unit.pk]}
-        return cls.form_class(*args, **kwargs)
+        return cls.form_class(*args, editor=request.user, **kwargs)
 
     @classmethod
     def queryset(cls):

@@ -153,6 +153,9 @@ class TakingClockTests(DrawFixtures):
             with self.subTest(zone=zone), transaction.atomic(), mock.patch(CLOCK, return_value=moment.astimezone(UTC)):
                 Site.objects.filter(pk=self.bergen.pk).update(timezone=zone)
                 self.assertEqual(moment.astimezone(UTC).date(), utc_day)
+                # signed in at the held moment: a session signed in at the real one idles out a day away from it (the
+                # stack run of 13.12.2026 after Oslo's midnight: LA's 17:00 was 26 hours ahead, the page a redirect)
+                self.client.force_login(self.user)
                 form = self.client.get(reverse('inventory:take', args=[course.pk]), headers=MODAL).context['form']
                 self.assertEqual(form.fields['date'].initial, today)
                 taken = self.take(treatment=course, day=today, quantity=D('0.1'))

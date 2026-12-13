@@ -137,7 +137,8 @@ Production workspace; Library and Knowledge entries under Knowledge in the Compa
 
 The state chapters 0-12a leave (Wednesday 16.12, 08:00 in Oslo): chapter 3's pump service, every 7 days from 18.11 for the
 owner, planned on 18.11 up to 02.12 and never planned since; B-2026-001 in TT-01 (380 fish); the reader (the operator and
-store worker) without any right on Tasks, Messages or the library.
+store worker) without any right on Tasks, Messages or the library, and without an address. She is given
+test.reader@example.com on the Users page first, so a page that named her by it would show it.
 
 - **The task job behind**: the pump's tasks of 18.11, 25.11 and 02.12, never done, are overdue: Today **3**, Open **3**,
   Overdue **3**; the Tasks page says **1 recurring task is not planned up to today**.
@@ -170,17 +171,21 @@ store worker) without any right on Tasks, Messages or the library.
   cannot be later than next year (in press)."), 2027 taken; its DOI stored as **10.1000/TEST.BKD**, its authors as "Test,
   A." and "Test, B."; no file.
 - **An entry** opened from the document (its source filled in): a draft, its source "**Test & Test (2027), p. 4, Test
-  2.1**"; reviewed by the owner; its statement edited: a draft again, and said. Found by "kidneys"; listed "Added by
-  test.owner"; the document's delete refused ("1 knowledge entry still belongs to it.").
-- **No address**: the task form, the reader's drawer, New message, New channel and the channel's members name nobody by an
-  e-mail address but the viewer's own.
+  2.1**"; reviewed by the owner; its statement edited: a draft again, and said. The reader, given Knowledge entries: Edit
+  (a role, Test librarian), reviews it: the list names its reviewer **test.reader**, her username, not Test Reader as
+  Tasks and Messages do (12b-G2). Found by "kidneys"; listed "Added by test.owner"; the document's delete refused ("1
+  knowledge entry still belongs to it.").
+- **No address**: the task form, the reader's drawer, New message, New channel, the channel's members and the knowledge
+  entries name nobody by an e-mail address but the viewer, once, in her own account menu. The task's log carries its
+  completion note and reason as "Private text", never their words; the deleted message's words stay in its row (12b-G3);
+  at 10:30 the task's version and log are as they were (overdue is read).
 - **Both looks and three languages**: Tasks (Today and Completed), Recurring tasks, the channel, the library and the knowledge
   entries drawn with what the walk left on them and their menu words in English, Norwegian and Turkish, none naming anyone
   else by an address (the looks test of farm/tests/test_e2e_ch12b.py).
 
-**What 12b leaves**: the reader with the role Test task worker; the pump service paused with four overdue tasks; the oxygen
-check cancelled; a direct conversation (one message, one deleted) and the channel Test hall (the owner alone); the document
-and its draft entry.
+**What 12b leaves**: the reader with an address and the roles Test task worker and Test librarian; the pump service paused
+with four overdue tasks; the oxygen check cancelled; a direct conversation (one message, one deleted) and the channel Test
+hall (the owner alone); the document and its entry, reviewed by the reader.
 
 ## 12b.4 What it logs
 
@@ -198,12 +203,13 @@ and its draft entry.
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 12b-G1 | low-medium (privacy) | **A person without a name is named by their username, and a username may be an e-mail address.** The user form allows "@" in a username and does not require a name, and every page names a person by `person_name`, which falls back to the username: a task's people, the Tasks drawer, the people offered in Messages, a channel's members and the log's channel roster would then show the address. The walk's owner and deputy (made by `createsuperuser`, no name) are "test.owner" and "test.deputy" everywhere. Acted out on a red-proof ref (run 49069691362, not landed): the reader, renamed test.reader@example.com with no name, was listed by that address on New message, where the walk's check of addresses failed. | core/people.py:8-10; core/forms.py:76-108; messaging/services.py:114-118 |
-| 12b-G2 | low | **The knowledge pages name a person by username, not by name.** "Added by", the reviewer on the list and the read page print `str(user)`, the username, where every other page prints the full name: a named reviewer is "test.lead" in the library and "Test Lead" on Tasks. | templates/knowledge/entry_list.html:44, 49; templates/knowledge/entry_detail.html:12; knowledge/resources/entry.py:111-113, 133; knowledge/words.py:21-28 |
+| 12b-G1 | low-medium (privacy) | **A person without a name is named by their username, and a username may be an e-mail address.** The user form allows "@" in a username and does not require a name, and every page names a person by `person_name`, which falls back to the username: a task's people, the Tasks drawer, the people offered in Messages, a channel's members and the log's channel roster would then show the address. The walk's owner and deputy (made by `createsuperuser`, no name) are "test.owner" and "test.deputy" everywhere. Acted out on a red-proof ref (run 49069691362, not landed): the reader, renamed test.reader@example.com with no name, was listed by that address on New message, where the walk's check of addresses failed. The red proof set the row directly; that the Users page accepts such a username with no name is read from its form ("Letters, digits and @ . + - _ only"), not walked. | core/people.py:8-10; core/forms.py:76-108; messaging/services.py:114-118 |
+| 12b-G2 | low (the walk acts it out) | **The knowledge pages name a person by username, not by name.** "Added by", the reviewer on the list and the read page print `str(user)`, the username, where every other page prints the full name: the walk's reader, who reviews an entry, is "test.reader" on the knowledge entries and "Test Reader" on Tasks and Messages. | templates/knowledge/entry_list.html:44, 49; templates/knowledge/entry_detail.html:12; knowledge/resources/entry.py:111-113, 133; knowledge/words.py:21-28 |
 | 12b-G3 | low-medium (privacy) | **A deleted message keeps its words in the database, and no erasure covers message text.** Deleting hides it for good on the pages; the row keeps the body. docs/erasure.md covers contacts and the free text on tasks, not messages, and not a knowledge entry's "Person" (an expert's name, logged in plain text with the entry). Read, not run. | messaging/services.py:276-284; messaging/models.py:126-142; docs/erasure.md:1-7; knowledge/models/entry.py:76 |
 | 12b-G4 | info (chapter 12c to check) | **Messages and the library are not sealed**: free text may name a sealed experiment's tank (a message, a statement), and the library is read by its own right. Tasks are sealed with their place and day. | tasks/sealing.py:1-14; messaging/services.py:1-21; knowledge/models/entry.py:46-58 |
 | 12b-G5 | info | **The task job must run.** Pages never plan recurring tasks; when the job stops, today's planned tasks are missing from every count, and the pages say how many recurring tasks are behind. The walk acts it out. The server schedules it hourly. | tasks/read.py:121-141; deploy/web/jobs.sh:7, 167-170 |
 | 12b-G6 | info | **Nothing listens to a posted message yet**: Messages are polled (5, 15 and 30 s); the push and the AI assistants are planned, and an assistant can take part in a conversation in the data only. | messaging/events.py:1-14; messaging/models.py:25-40 |
+| 12b-G7 | info (chapter 12c to check; read, not run) | **A task's people are chosen by their role alone**: at a sealed unit, the person who may see the cell can give a task to someone the cell's owner has not granted, for whom the task does not exist (it is sealed with its place and day); the recurring task's job hands its tasks to its people the same way. | tasks/read.py:144-148; tasks/forms.py:87-94; tasks/services.py:259; tasks/sealing.py:1-14 |
 
 Chapter 3's 3-G1 (no maintenance log of equipment) stands: a recurring task on the equipment plans the work, and its
 completion note is the only record of it.

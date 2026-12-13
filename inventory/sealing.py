@@ -10,7 +10,7 @@ REASON = 'The store lies on no unit or system; a location only names the feeder 
 
 def declare_all():
     from . import models as m
-    declare(m.TreatmentDraw, via=('treatment',))
+    declare(m.TreatmentDraw, mode=EXEMPT, reason='RED-PROOF MUTATION: the taking unsealed')
     declare(m.InventoryOperation, hidden_with=('inventory.TreatmentDraw', 'operation'))
     declare(m.InventoryLine, via=('operation',))
     for model in (m.StorageLocation, m.ReorderLevel):

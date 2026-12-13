@@ -16,6 +16,13 @@ class CoreConfig(AppConfig):
 
         from .middleware import signed_in
         user_logged_in.connect(signed_in, dispatch_uid='core.middleware.signed_in')
+        # No account is made or renamed with a username that is an address (REVIEW-12b M1, 12b-G1: the log keeps it).
+        from django.contrib.auth import get_user_model
+        from django.db.models.signals import pre_save
+
+        from .people import refuse_address_username
+        pre_save.connect(refuse_address_username, sender=get_user_model(),
+                         dispatch_uid='core.people.refuse_address_username')
         # Every form's date and moment, a model form's too: the shared box typed dd.mm.yyyy [HH:MM] (owner rule), never the
         # browser's own; the shape said in an error, one window of dates, a moment's time required (core/dates.py).
         dates.install()

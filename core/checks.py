@@ -219,6 +219,25 @@ def production_settings(app_configs, **kwargs):
 
 
 @register(Tags.database)
+def address_usernames(app_configs, **kwargs):
+    """core.W007 (REVIEW-12b M1, 12b-G1): accounts whose username is an e-mail address, made before the rule
+    (core.people.username_problem). Every row of the activity log keeps the username it was written by for good
+    (docs/erasure.md), so each is renamed before it writes more; counted, never named here. Run with `manage.py check
+    --database default`; on the go-live checklist before the first real account."""
+    from django.contrib.auth import get_user_model
+    from django.db import DatabaseError
+    try:
+        found = get_user_model()._default_manager.filter(username__contains='@').count()
+    except DatabaseError:
+        return []
+    if not found:
+        return []
+    return [Warning(f'{found} account(s) have a username that is an e-mail address.',
+                    hint='Rename each in Company › Administration › Users to a name without @ (e.g. kari.nordmann): every record '
+                         'it saves keeps the username in the activity log for good (docs/erasure.md).', id='core.W007')]
+
+
+@register(Tags.database)
 def implied_reads(app_configs, **kwargs):
     """Roles whose Read on an area may come only from the matrix's old rule (All production or Everyone once added
     Read on save): Read and such a widening column, but no Create, Edit or Delete there. Listed for the administrator to

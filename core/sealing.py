@@ -288,7 +288,7 @@ class Sealed(models.ExpressionWrapper):
         if who() is None:
             return 'FALSE', []
         found = _reach_of_person()
-        if found is not None and (not any(found.hidden.values()) or (self.fact and found.oversee)):
+        if found is not None and (not any(found.hidden.values()) or self.fact):
             return 'FALSE', []
         return super().as_sql(compiler, connection)
 
@@ -1069,7 +1069,7 @@ def _hidden_rows(seal, part=None):
         return None
     fact = seal.cls == FACT and seal.work is None and _provider is not None
     found = _reach_of_person()
-    if found is not None and (not any(found.hidden.values()) or (fact and found.oversee)):
+    if found is not None and (not any(found.hidden.values()) or fact):
         return None
     token = _building.set(True)
     try:
@@ -1122,7 +1122,7 @@ def hidden_places(model, places, part=None):
         return set()
     fact = seal.cls == FACT
     found = _reach_of_person()
-    if found is not None and (not any(found.hidden.values()) or (fact and found.oversee)):
+    if found is not None and (not any(found.hidden.values()) or fact):
         return set()
     part = part or seal.part
     cells = _provider.cells().filter(work__in=HiddenWork(part, _provider.hidden_work(part)))

@@ -38,7 +38,7 @@ dc up -d                                                           # 6. release 
 dc logs release                                                    #    "release: done"
 dc ps                                                              # 7. every service healthy
 sh scripts/check-roles.sh                                          # 8. the roles hold on the new tables
-dc run --rm manage python manage.py check --database default   #  quiet: core.W003 to core.W006, alarms.W001, W002
+dc run --rm manage python manage.py check --database default   #  quiet: core.W003 to core.W007, alarms.W001, W002
 ```
 
 `check --database default` also compares the open alarms' queue (`alarm_open`, kept by database triggers) with the
@@ -174,7 +174,7 @@ docker system df; df -h /c /f                                 # room (below)
   (`docker network inspect balik-ciftligi_default`), and `pg_stat_activity` shows no client but the move's.
 
 - The check must be quiet. core.W003 (a role that holds Read only from the old matrix rule), core.W004 (plain private
-  values in the activity log) and farm.W001 (water samples whose pH was put on NBS by an older formula) depend on the
+  values in the activity log), core.W007 (accounts whose username is an e-mail address: renamed in Users) and farm.W001 (water samples whose pH was put on NBS by an older formula) depend on the
   data: each needs its own decision (a role review, `private_log_values`, `rederive_ph`), possibly the owner's, before
   the day. core.W002 and core.W001 (catalogs and scripts older than their sources) are expected until the landing's
   build below.

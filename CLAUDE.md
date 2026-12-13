@@ -25,7 +25,9 @@ problem, not a cosmetic one.
 - Never write JavaScript by hand: TypeScript only (`frontend/*.ts`, strict), no inline scripts, no chemistry in the browser.
 - Never hard-code a limit, threshold, delay or rule a farm would want to change: it is user-editable reference data
   with seeded defaults.
-- Never block a handling action on withdrawal or fasting: warn, store the acknowledgement, log it as critical.
+- Never block a handling action on withdrawal or fasting: warn, store the acknowledgement, log it as critical. The one
+  exception: a harvest for food inside a medicine withdrawal is refused (11-G4, 2026-12-12); only destruction or
+  ensilage goes ahead, ticked and logged as critical.
 - Never show a stale or assumed value silently: say "incomplete" or "no recent data" with the reason.
 - Never add a dependency with a non-commercial, AGPL, SSPL or BUSL licence (MinIO and rodbus are banned by CI).
 - Never add a `Co-Authored-By` trailer or a personal name to a commit, branch, PR or file. The only identity on
@@ -116,7 +118,7 @@ Landing a branch, one at a time, in the agreed order:
    in one go, then start the dev server. Stopped first: a server still running the old code writes what the new
    migrations have just converted or removed (core/0011 makes the log's personal data private, and an old server would
    write it plain again behind it); an alarm worker (the compose `alarms` service, a `run_alarm_worker`) writes alarms.
-   After it, `manage.py check --database default` must be quiet (core.W003 to core.W006, alarms.W001 and W002).
+   After it, `manage.py check --database default` must be quiet (core.W003 to core.W007, alarms.W001 and W002).
 6. Live check through the real pages (create, edit and delete one record of every new kind; crawl the pages in
    EN, NB and TR), then push, then remove the worktree and delete the merged branch.
 7. Update the README section and the relevant notes in the same batch, and tell the owner what to click to check.

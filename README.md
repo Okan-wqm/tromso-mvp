@@ -700,8 +700,12 @@ a dialog's room and the capacity question never disagree, whoever looks and what
 feed behind it stays the feeding right's: a person without it is told the estimate's age and that it is incomplete or
 partly at the table's nearest temperature, never how many feeding days, and never the kilos or the FCR. The days are
 counted as the person, not as the system (REVIEW-2 M1 and M2; `farm.feeding.read.counts_shown`, the one rule of every
-sentence: the units list and the drawer, the cards, the 10 % question, the capacity and size questions of a stock write
-and the weighing dialog's estimate line): where a feeding on a day the estimate counts is hidden from the person (a day
+sentence: the units list and the drawer, the cards, the 10 % question, the capacity and size questions of a stock write,
+the weighing dialog's estimate line, the feed plan's notice, Production plans, the growth plan, the batch plan
+(`farm.harvest.forecast.outside_words`: a Forecast carries the count and the feedings it counted, never the words) and
+the monthly biomass report's draft on screen, its warning and its figure (`reports.resources.said_to`; its computed
+content, fingerprint, exports, print page and what is filed stay the system's figure, the bf41752f call: what goes to
+the authority does not vary by viewer); one question of the seal per page): where a feeding on a day the estimate counts is hidden from the person (a day
 of a trial's cell they may not read), the sentence is said without its number, as a person without the right reads it;
 the figures stay the system's. A tank with no feeding hidden from the person keeps its counts, so what they read of it
 is the same with a trial and without it. A tank whose fish data is withheld from the person is not in their stock at
@@ -721,10 +725,10 @@ without it ("T-01 would hold an estimated 5,040 kg on … (as stocked on 21.11.2
 estimate's own measured point, "the weighing on …" for a weighing, never "the last weighing" of fish never weighed).
 A tank whose fish data the person may not read gets no estimate and no room: a dialog's list says it is in confidential
 work, never "empty, N kg max". A write dated inside a trial's cell the person may not read, in a tank open today, is
-refused by the guard of the rows just written (`refuse_withheld`) before anything of that day is said: the count
-correction's questions ("No fish of B are in T on D", "… more than 10 % of the 95 fish in the book") and a feeding's
-10 % question (the biomass estimated at the start of its day) are asked only after it (REVIEW-2 H1), so their answers
-tell nothing of the cell. The count line's
+refused by the guard of its own day before anything of that day is read (core-fixes-6 A1: `refuse_withheld(...,
+dated=...)`, below): the count correction's questions, a feeding's 10 % question, a harvest's "Only N fish", a
+grading's "N fish stay", the fast and the withdrawal box, "… holds no fish on …" and the fast's "Record the time of the
+last meal" tell nothing of the cell. The count line's
 tonnes, the drawer's table of batches and the reports' book figures stay the book's, said as weighed.
 
 **What the estimate costs** (REVIEW-1 of core-fixes-5, M1): feed given before a fish's last measured point (a weighing, a
@@ -3849,7 +3853,19 @@ checked with your veterinarian.** Migration `0017` writes four general rules, ea
 
 **The handling check** (`farm/handling/`, one for every dialog): before fish are harvested, is a medicine
 withdrawal in force, and before they are harvested, transported (a transfer), graded or treated (the health tab's
-dialog), have they fasted long enough? Nothing is blocked (owner decision): both are warnings.
+dialog), have they fasted long enough? Nothing is blocked (owner decision): both are warnings, **but one: a harvest for
+food inside a medicine withdrawal is refused** (11-G4, food safety, the coordinator's call of 2026-12-12; `farm.stock.
+services.refuse_food`). The harvest dialog asks where the fish go (`HarvestRecord.purpose`, farm 0065: For food, the
+default; Destroyed, not for food; Ensilage, not for food). While a withdrawal block holds the fish (a known end or an
+unknown one) a harvest for food is refused before the box is asked, whatever is ticked: "These fish cannot be harvested
+for food: Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from 25.11.2026. Choose "Destroyed" or
+"Ensilage" as where the fish go, or harvest them for food once the withdrawal has ended." A harvest not for food goes
+ahead past the box, stored and logged as critical, as every harvest inside a withdrawal did before; the Harvested list
+says it beside the facility in both looks. The blocks are the check's, worked out as the system (the registry's
+provider reads every unit), and the refusal names the held batches and their ends as every page does, never the
+treatment, the medicine or confidential work. A live delivery keeps the owner's decision 12 below (warned, ticked,
+never refused), and a later write that puts a recorded harvest inside a withdrawal stays a warning (the harvest
+happened).
 
 - *Fasting*: the hours from the fish's **last feeding** to the **start of the handling's day** on the site's
   clock (an operation has a date and no time), and, **for a harvest whose rule asks for purging, the degree-days**: the
@@ -5048,9 +5064,29 @@ fish data not shared**, with no count, which tells the holder nothing they do no
 Production units keeps it with the stocked units, not under Empty, and its drawer offers no stock or feeding dialog
 and no void; the monitoring wall keeps its card on the Stocked view with its water's values (never its fish, feeding,
 health or tasks, nor the chart, the pH window or the dosing read against its fish's limits), its state from its water
-alone; the attention ladder keeps its water's rung. The stock and feeding services refuse any write into such a unit,
-and any row the writer could not read (a line dated inside a cell), in one guard of the service layer
-(`farm.stock.services.refuse_withheld`, read as the writer), whatever a form offers. A grantee of the data or the
+alone; the attention ladder keeps its water's rung. The stock, feeding and health services refuse any write into such
+a unit, and any row the writer could not read, in one guard of the service layer (`farm.stock.services.refuse_withheld`,
+read as the writer), whatever a form offers. **The guard asks the write's own day first** (core-fixes-6 A1;
+core-fixes-5's fix round, HIGH): `core.sealing.hidden_places(model, places)` answers "would a row of this model, on this
+unit, dated D (or spanning D1 to D2), be hidden from whoever is looking?" for a row not written yet, by the seal's own
+rule (the cells whose work is hidden from the person for the seal's part, Oversee for a farm fact; one statement,
+nothing for the system or a person from whom nothing is hidden; any seal not keyed by a unit and a date raises). Every
+write passes its day (`dated=(model, day)`; a span is asked up to each unit's today, so a booking ahead is never told)
+before it reads the book of that day: `_commit` and so every stock operation, `record_harvest` and `record_grading`
+(which read the book before `_commit`), `record_feeding`, and every health write (a treatment, its last day, its void,
+a sea-lice count and its void, a health event's void, which had no guard at all). The dialogs refuse such a date the
+same way and draw nothing of it (the handling panel, the weighing's estimate, the treatment's fast, the feeding's split
+and fast: `farm.stock.read.day_shown`). A message about ANOTHER record that lies where the writer may not read it (a
+later operation left without its fish, two species on a later day, step 5's capacity and size questions on a later day,
+a feeding or health record left without fish) is said without its unit, day or figures ("A later operation in
+confidential work that is not shared with you needs these fish: this cannot be recorded as it is."); the refusal stands
+and the question is still asked (the fish are protected whoever writes: the 12-07 delete-plan call, an inherent LOW tell
+that something hidden depends on the write), and the stock check reads every feeding and health record that needs the
+fish as the system, so a hidden one still protects them. `farm/tests/test_write_guard.py` enumerates every function of
+the farm's write modules that asks a write right and holds each to asking the guard before its first read of the book,
+or names it with why (the water samples wait for the primitive's moment form: core-fixes-6 plan W1);
+`experiments/tests/test_write_paths_sealed.py` walks each in PastCellStayTests' world and pins `hidden_places` to
+`hidden_among` on every stored row for eight kinds of person. A grantee of the data or the
 results, the team, a holder of Oversee and the platform admin (but on a private experiment) read the fish as the
 system keeps them (`experiments/tests/test_partial_shares.py`). **Not through `stock_of`:** the regulatory reports
 count every unit by design, for whoever may read reports; and the reads of the person's own lines (`present()`,
@@ -6826,7 +6862,14 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   activity log shows permission changes as "Sites: read, create; Activity log: read". Deleting a
   role removes it from its people.
 - **Users** (`/users/`): username, name, email, roles, active, invitation, last sign-in, and a Platform admin
-  badge. A new user has no password and cannot sign in until they set one: creating them queues the
+  badge. **A username is never an e-mail address** (REVIEW-12b M1, 12b-G1; a go-live gate: before the first real
+  account): every row of the activity log keeps the username of who wrote it for good (`user_name`,
+  [docs/erasure.md](docs/erasure.md)), and every History tab, the activity log and the knowledge pages print it, so an
+  address there could never be erased. The form refuses "@" on its field and says why (`core.people.username_problem`);
+  every other way an account is made or renamed is held to it by a `pre_save` of the user model
+  (`core.people.refuse_address_username`: `createsuperuser` stops with the same sentence); an account named so before
+  the rule still signs in and is saved until a person renames it, and `manage.py check --database default` counts such
+  accounts (core.W007, naming none). A new user has no password and cannot sign in until they set one: creating them queues the
   **invitation**, a mail with a one-time link that sets their first password, which is sent right after the save
   (see Email: a mail leaves after the request). The Invitation column says where each person stands: "The
   invitation to kari@example.com is being sent", "Invitation sent 10.11.2026 14:05 to kari@example.com. Password

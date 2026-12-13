@@ -253,7 +253,10 @@ python manage.py erase_stranger_address stranger@example.com --apply \
   - **an account's username, and the name a log row is under (`entity_label`) or was written by (`user_name`):
     nothing in this procedure covers them.** A username that is an address can be changed on the users tab for the
     future; the log's old rows keep the old name, and no tool changes them. The command says how many such rows there
-    are.
+    are. So no account is made or renamed with one (REVIEW-12b M1, 12b-G1, a go-live gate before the first real
+    account): the Users form and `createsuperuser` refuse "@" (`core.people.refuse_address_username` holds every way
+    in), and `manage.py check --database default` counts the accounts named so before the rule (core.W007), each to be
+    renamed before it writes more.
   What the command cannot see, and so does not list: the address inside a mail server's reply in another form: cut
   off by the column's 500 characters, rewritten by a mailing system (`name=domain@bounce.example`), or in another
   Unicode form when the part before the `@` holds a character other than letters, digits and `. + % -`. Read the

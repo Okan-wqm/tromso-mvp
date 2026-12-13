@@ -220,7 +220,7 @@ class WaterHealthStory(FeedingStory):
         record = f"{reverse('farm:treatment_record')}?unit={tank.pk}"
         page = admin.get(record)
         bath = {**_sent(page, 'start_date'), 'units': [str(tank.pk)], 'method': 'bath', 'medicine': str(salmosan.pk),
-                'reason': 'sea_lice', 'bath_minutes': '30', 'health_event': str(observed.pk)}
+                'reason': 'sea_lice', 'bath_minutes': '30', 'health_event': str(observed.pk), 'medicine_source': 'store'}
         t.assertEqual((bath['start_date'], bath['end_date']), ('11.12.2026', '11.12.2026'))
         refused = admin.post(record, {**bath, 'method': 'in_feed'})
         t.assertEqual(refused.context['form'].errors['method'], ['Test Salmosan is given as bath.'])
@@ -236,6 +236,23 @@ class WaterHealthStory(FeedingStory):
         logged = self.entries('treatment', AuditLog.Action.CREATE, entity_id=str(treatment.pk)).get()
         t.assertEqual(logged.severity, 'critical')
         t.assertIn('Handling warnings acknowledged', logged.changes)
+
+        # 10.3b Its medicine is from the farm's store (plan/medicine-stock/SPEC.md 4.2): the save went on to Take from the
+        # store. Chapter 5's S-2599 expired on 10.12.2026 and is never given; 0.4 kg of S-2611 is taken from TMC-1 on the
+        # course's day, and the Treatments list says so (the amount used is what was taken, never typed).
+        from inventory.models import InventoryLot, StorageLocation
+        cabinet = StorageLocation.objects.get(code='TMC-1')
+        s2611, s2599 = (InventoryLot.objects.get(number=number) for number in ('S-2611', 'S-2599'))
+        take = reverse('inventory:take', args=[treatment.pk])
+        token = str(admin.get(take).context['form'].fields['token'].initial)
+        sent = {'token': token, 'date': '2026-12-11', 'quantity': '0.4', 'at': '', 'side': ''}
+        refused = admin.post(take, {**sent, 'source': f'{cabinet.pk}:{s2599.pk}'})
+        t.assertEqual(refused.context['form'].errors['source'], [
+            'Lot S-2599 of Test Salmosan expired on 10.12.2026: an expired medicine is never given. Write it off.'])
+        _saved(t, admin.post(take, {**sent, 'source': f'{cabinet.pk}:{s2611.pk}'}))
+        said = next(row for row in admin.get(reverse('farm:treatments')).context['rows']
+                    if row['treatment'] == treatment)['source']
+        t.assertEqual(said, '0.4 kg from the store: lot S-2611 (TMC-1, 11.12.2026)')
 
         # 10.4 Its withdrawal, worked out on read. It holds the fish it reached: B-2026-001's lot in TT-01, not its fish
         # in TT-02 and TT-03, which left before the course. 169 degree-days from 12.12, the day after its last day. No day

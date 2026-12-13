@@ -5,6 +5,7 @@ messages (who may use them, a direct conversation and a channel, unread, deleted
 the library, an entry citing it, its review, the search). Every step goes through the real pages, except the task job,
 which is the server's own (`manage.py generate_tasks`); every number is worked out by hand beside it."""
 import json
+import re
 from datetime import date, datetime, timezone as dt_timezone
 
 from django.core.management import call_command
@@ -18,16 +19,17 @@ from .story_ch11_12 import HarvestReportStory
 
 UTC = dt_timezone.utc
 # What no page of this chapter may print of anyone else: the story's people's e-mail addresses are all at example.com. A
-# person's own address is in their account menu (templates/app_base.html), for them.
+# person's own address is in their account menu (templates/app_base.html:100), once, for them.
 ADDRESS = '@example.com'
+ADDRESSES = re.compile(r'[\w.+-]+@example\.com')
 
 
-def nobody_else(test, response, viewer):
-    """Asserts the page names nobody by an e-mail address but the viewer's own, in the viewer's account menu."""
-    said = response.content.decode()
-    if viewer.email:
-        said = said.replace(viewer.email, '')
-    test.assertNotIn(ADDRESS, said)
+def nobody_else(test, said, viewer):
+    """Asserts the page (a response, or its text) names nobody by an e-mail address but the viewer, once, in their own
+    account menu."""
+    found = ADDRESSES.findall(said if isinstance(said, str) else said.content.decode())
+    test.assertEqual([each for each in found if each != viewer.email], [])
+    test.assertLessEqual(found.count(viewer.email), 1)
 
 
 class TasksMessagesStory(HarvestReportStory):
@@ -46,6 +48,12 @@ class TasksMessagesStory(HarvestReportStory):
         # Still Wednesday 16.12, 07:00 UTC (08:00 in Oslo), after chapter 12a. The deputy signs in again (his session of
         # chapter 0 has ended: 7-G9).
         f['deputy'] = self.sign_in(DEPUTY, OWNER_PASSWORD)
+        # The reader is given her address on the Users page (chapter 0 made her without one), so a page that named her
+        # by it would show it.
+        edit_reader = reverse('core:user_edit', args=[reader.pk])
+        _saved(t, admin.post(edit_reader, {**form_on(admin.get(edit_reader), 'username'),
+                                           'email': 'test.reader@example.com'}))
+        reader.refresh_from_db()
         tasks = reverse('tasks:task_list')
         service = f['service']
 
@@ -88,7 +96,6 @@ class TasksMessagesStory(HarvestReportStory):
         # A role, Test task worker (Tasks: Read; Messages: Read), on the Roles page, given to the reader on the Users page.
         admin.post(reverse('core:group_create'), {'name': 'Test task worker', 'permissions': perm_ids(
             'tasks.view_task', 'messaging.view_conversation')})
-        edit_reader = reverse('core:user_edit', args=[reader.pk])
         data = form_on(admin.get(edit_reader), 'username')
         held = data.get('groups', [])
         held = held if isinstance(held, list) else [held]
@@ -144,8 +151,12 @@ class TasksMessagesStory(HarvestReportStory):
 
         # 12b.6 Overdue is read, never stored: at 10:30 in Oslo (09:30 UTC) the task due at 10:00 is overdue (Overdue 5,
         # Today 6); its row says nothing new was written. The owner cancels it with a reason (asked first): Today 5, Open 7.
+        task.refresh_from_db()
+        before = (task.version, self.entries('task', entity_id=str(task.pk)).count())
         self.travel(datetime(2026, 12, 16, 9, 30, tzinfo=UTC))
         t.assertEqual(counts(), (6, 8, 5, 0))
+        task.refresh_from_db()
+        t.assertEqual((task.version, self.entries('task', entity_id=str(task.pk)).count()), before)   # nothing written
         cancel = reverse('tasks:task_cancel', args=[task.pk])
         t.assertIn('reason', admin.post(cancel, {'reason': '  '}).context['form'].errors)
         _saved(t, admin.post(cancel, {'reason': 'Test: measured by hand, written on the board'}))
@@ -157,6 +168,10 @@ class TasksMessagesStory(HarvestReportStory):
         logged = json.dumps([entry.changes for entry in self.entries('task', entity_id=str(task.pk))], ensure_ascii=False)
         t.assertNotIn(note, logged)
         t.assertNotIn('measured by hand', logged)
+        given = {key for entry in self.entries('task', entity_id=str(task.pk)) for key, pair in entry.changes.items()
+                 if key in ('Completion note', 'Reason for cancelling') and isinstance(pair, list) and len(pair) == 2
+                 and isinstance(pair[1], dict) and pair[1].get('msgid') == 'Private text'}
+        t.assertEqual(given, {'Completion note', 'Reason for cancelling'})
 
         # 12b.7 The pump service paused (unticked Active): its tasks from today on that nobody has touched (16.12, 23.12,
         # 30.12) are removed and logged as deleted by the owner; the ones before today stay, overdue. Open 4, Overdue 4.
@@ -194,6 +209,7 @@ class TasksMessagesStory(HarvestReportStory):
         _saved(t, browser.post(reverse('messaging:delete_message', args=[direct.pk, mine.pk])))
         mine.refresh_from_db()
         t.assertEqual((mine.is_deleted, mine.deleted_by), (True, reader))
+        t.assertEqual(mine.body, answer)              # its words stay in the database (12b-G3)
         t.assertNotContains(admin.get(here), answer)
 
         # 12b.9 A channel (Messages: Create, the owner's): "  Test   hall " is kept as "Test hall", owned by the owner, with
@@ -209,7 +225,7 @@ class TasksMessagesStory(HarvestReportStory):
         _saved(t, admin.post(reverse('messaging:post', args=[hall.pk]), {'body': 'Test: hall meeting at 14:00'}))
         (opened,) = self.entries('channel', AuditLog.Action.CREATE)
         t.assertEqual(opened.changes, {'Channel name': [None, 'Test hall'], 'Members': [None, 'Test Reader, test.owner'],
-                                       'Owners': [None, 'test.owner']})
+                                       'Owners': [None, 'test.owner']})   # the owner has no name: her username (12b-G1)
         written = json.dumps([entry.changes for entry in AuditLog.objects.all()], ensure_ascii=False)
         for words in (hello, answer, 'hall meeting'):
             t.assertNotIn(words, written)
@@ -255,11 +271,25 @@ class TasksMessagesStory(HarvestReportStory):
         t.assertIn('It was reviewed; after this change it is a draft again, until it is reviewed anew.', flashed(changed))
         entry.refresh_from_db()
         t.assertEqual((entry.status, entry.reviewed_by), ('draft', None))
-        # Found by a word of it in another form ("kidneys" stems to "kidney"); the document cannot be deleted while the
-        # entry cites it. The list names who added it by username (12b-G2).
+        # The reader, given Knowledge entries: Edit (a role, Test librarian), reviews it. The list names her as its
+        # reviewer by her username, test.reader, where Tasks and Messages say Test Reader (12b-G2); it is found by a word of
+        # it in another form ("kidneys" stems to "kidney"); the document cannot be deleted while the entry cites it.
+        admin.post(reverse('core:group_create'), {'name': 'Test librarian', 'permissions': perm_ids(
+            'knowledge.view_knowledgeentry', 'knowledge.change_knowledgeentry')})
+        data = form_on(admin.get(edit_reader), 'username')
+        held = data.get('groups', [])
+        held = held if isinstance(held, list) else [held]
+        _saved(t, admin.post(edit_reader, {**data, 'groups': [*held, Group.objects.get(name='Test librarian').pk]}))
+        _saved(t, browser.post(reverse('knowledge:entry_review', args=[entry.pk]),
+                               {'status': 'reviewed', 'version': str(entry.version)}))
+        entry.refresh_from_db()
+        t.assertEqual((entry.status, entry.reviewed_by), ('reviewed', reader))
         found = admin.get(reverse('knowledge:knowledgeentry_list'), {'q': 'kidneys'})
         t.assertEqual([each.pk for each in found.context['objects']], [entry.pk])
         t.assertContains(found, 'Added by test.owner')
+        t.assertContains(found, 'test.reader')             # the reviewer by username (12b-G2) ...
+        t.assertNotContains(found, 'Test Reader')          # ... not by her name
+        nobody_else(t, found, f['owner'])
         paper_delete = reverse('knowledge:document_delete', args=[paper.pk])
         t.assertContains(admin.get(paper_delete), '1 knowledge entry still belongs to it.')
         delete_confirmed(admin, paper_delete)

@@ -10,7 +10,7 @@ from django.urls import reverse
 from core.testing import StartedClock
 from core.tests_e2e_story import BASE, NOW
 
-from .story_ch12b import ADDRESS, TasksMessagesStory
+from .story_ch12b import TasksMessagesStory, nobody_else
 
 MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
 
@@ -60,6 +60,6 @@ class TasksMessagesStoryTests(StartedClock, TestCase):
                             said = page.content.decode() + str((page.context or {}).get('props', ''))
                             for each in (text, *words):
                                 self.assertIn(each, said, f'{language}, {look}, {address}: {each}')
-                            # nobody's e-mail address but the viewer's own, in their account menu
-                            self.assertNotIn(ADDRESS, said.replace(f['owner'].email, ''),
-                                             f'{language}, {look}, {address}')
+                            # nobody's e-mail address but the viewer's own, once, in their account menu
+                            with self.subTest(look=look, address=address):
+                                nobody_else(self, said, f['owner'])

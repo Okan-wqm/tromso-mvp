@@ -339,7 +339,7 @@ class StoreStory(FarmStory):
                      .fields['site'].disabled)
         # the feed store's reorder level of the grower: 1500 kg (a list of its own; logged on the location)
         _saved(t, admin.post(reverse('inventory:storagelocation_reorder', args=[store.pk]),
-                             rows_data('reorder', [{'feed': str(grower.pk), 'level': '1500'}], record=store)))
+                             rows_data('reorder', [{'product': f'feed:{grower.pk}', 'level': '1500'}], record=store)))
         t.assertEqual(self.entries('storage location', AuditLog.Action.UPDATE, entity_id=str(store.pk)).get().changes,
                       {'Reorder levels': [None, 'Test Grower 3 mm (TG-3): 1500 kg']})
 
@@ -355,7 +355,8 @@ class StoreStory(FarmStory):
         t.assertEqual(len(f['reader'].groups.all()), 3)
         t.assertEqual(lead_browser.get(reverse('inventory:storage')).status_code, 403)       # the lead: no Storage right
 
-        # 5.2 Deliveries. Refused first, nothing written: the vet (no supplier of feed: not on the list); a cost without its
+        # 5.2 Deliveries. Refused first, nothing written: feed from the vet (a supplier of medicines, on the list since the
+        # store keeps medicines, but not of feed: each line is checked against what it supplies); a cost without its
         # currency; a day after North's today.
         def delivery(rows, browser=admin, **fields):
             data = {'token': str(uuid.uuid4()), 'supplier': str(mill.pk), 'date': '2026-11-20',
@@ -364,10 +365,11 @@ class StoreStory(FarmStory):
             return browser.post(reverse('inventory:receive'), data, follow=True)
 
         def line(**fields):
-            return {'feed': str(grower.pk), 'lot_number': 'L-2611', 'expiry_date': '2027-05-31', 'location': str(store.pk),
+            return {'product': f'feed:{grower.pk}', 'lot_number': 'L-2611', 'expiry_date': '2027-05-31',
+                    'location': str(store.pk),
                     'quantity': '1500', 'unit_cost': '18.40', 'currency': 'NOK', **fields}
         t.assertEqual(delivery([line()], supplier=str(vet.pk)).context['form'].errors['supplier'],
-                      ['Select a valid choice. That choice is not one of the available choices.'])
+                      ['Test Vet Supply AS (TVS) is not a supplier of feed (Purchasing › Suppliers).'])
         t.assertContains(delivery([line(currency='')]), 'A unit cost needs its currency, and a currency a unit cost.',
                          status_code=422)
         t.assertContains(delivery([line()], date='2026-11-21'), 'The date cannot be in the future.', status_code=422)
@@ -448,7 +450,7 @@ class StoreStory(FarmStory):
         t.assertEqual([(lot.number, book) for _line, lot, book in page.context['pairs']], [('L-2611', D(1500))])
         data = _sent(page, 'location')
         t.assertEqual((data['location'], data['date'], data['lots-0-lot']), (str(store.pk), '20.11.2026', str(l2611.pk)))
-        data.update({'lots-0-quantity': '1470', 'found-TOTAL_FORMS': '1', 'found-0-feed': str(grower.pk),
+        data.update({'lots-0-quantity': '1470', 'found-TOTAL_FORMS': '1', 'found-0-product': f'feed:{grower.pk}',
                      'found-0-lot_number': 'L-2599', 'found-0-expiry_date': '2026-11-19', 'found-0-quantity': '20'})
         counted = admin.post(count_url, data, follow=True)
         t.assertIn('Count of TFS-1 on 20.11.2026 recorded.', flashed(counted))
@@ -534,4 +536,60 @@ class StoreStory(FarmStory):
                          'It holds stock: move it to another location or write it off first.')
         t.assertEqual(integrity.problems(), [])
 
-        f.update(store=store, silo=silo, sea_store=sea_store, l2611=l2611, l2612=l2612)
+        # 5.10 Medicines in the store (gap 5-G1, the owner's decision of 2026-12-06; plan/medicine-stock/SPEC.md, slice
+        # 1). A medicine cabinet on North; chapter 4's Test Salmosan delivered by the vet supply (a supplier of
+        # medicines), counted in kg, said at its first delivery. Refused first, nothing written: the first delivery
+        # without saying what it is counted in; a lot without its expiry (a medicine's lot needs its number and its
+        # expiry).
+        salmosan = f['salmosan']
+        _saved(t, admin.post(create, location_data(north, name='Test Medicine Cabinet', code='tmc-1',
+                                                   kind='medicine_cabinet')))
+        cabinet = StorageLocation.objects.get(code='TMC-1')
+
+        def medicine_line(**fields):
+            return {'product': f'medicine:{salmosan.pk}', 'lot_number': 'S-2611', 'expiry_date': '2027-05-31',
+                    'location': str(cabinet.pk), 'quantity': '2.000', 'unit': 'kg', 'unit_cost': '', 'currency': '',
+                    **fields}
+        t.assertContains(delivery([medicine_line(unit='')], supplier=str(vet.pk), reference='TVS-DN-1'),
+                         'Say what Test Salmosan is counted in: kg or L.', status_code=422)
+        t.assertContains(delivery([medicine_line(expiry_date='')], supplier=str(vet.pk), reference='TVS-DN-1'),
+                         'A lot of medicines and vaccines needs its number and its expiry date.', status_code=422)
+        t.assertFalse(InventoryOperation.objects.filter(reference='TVS-DN-1').exists())
+        # 2.000 kg of S-2611 (expires 31.05.2027) and 0.500 kg of S-2599 (expires 10.12.2026: within the 30 days the
+        # overview warns of, 20.11 + 30 = 20.12); no cost, so the values above stand
+        made = delivery([medicine_line(), medicine_line(lot_number='S-2599', expiry_date='2026-12-10', quantity='0.500',
+                                                        unit='')], supplier=str(vet.pk), reference='TVS-DN-1')
+        t.assertIn('Delivery from Test Vet Supply AS (TVS) recorded: 2 lines.', flashed(made))
+        s2611, s2599 = (InventoryLot.objects.get(number=number) for number in ('S-2611', 'S-2599'))
+        t.assertEqual((s2611.item.medicine, s2611.item.unit, s2611.item.category), (salmosan, 'kg', 'medicines'))
+        # A medicine never leaves by an issue nor a return to the supplier (a medicine given to fish leaves with its
+        # treatment): the dialogs do not offer its lots, and a post of one is refused. Written off, it says who
+        # received it.
+        offered = admin.get(reverse('inventory:issue')).context['form'].fields['source'].buckets
+        t.assertNotIn(f'{cabinet.pk}:{s2599.pk}', offered)
+        t.assertEqual(departure('issue', cabinet, s2599, reason='samples', side='after').status_code, 422)
+        t.assertContains(departure('write_off', cabinet, s2599, quantity='0.100', reason='returned_to_pharmacy',
+                                   side='after'),
+                         'Say who received it, with their document number.', status_code=422)
+        t.assertEqual(InventoryOperation.objects.filter(kind__in=('issue', 'write_off'), lines__location=cabinet)
+                      .count(), 0)
+        # the overview: S-2599 expiring beside L-2612 (TMC-1 before TSI-1); North's medicine its own row, in kg
+        summary = admin.get(reverse('inventory:storage')).context['summary']
+        t.assertEqual([row.lot.number for row in summary.expiring], ['S-2599', 'L-2612'])
+        t.assertEqual([(row.site.code, str(row.item), row.on_hand) for row in summary.site_items],
+                      [('TSN', 'Test Grower 3 mm (TG-3)', D(2090)), ('TSN', 'Test Salmosan', D('2.5')),
+                       ('TSS', 'Test Grower 3 mm (TG-3)', D(400))])
+        # the cabinet counted, read off its dialog: the book has 0.5 kg of S-2599 and 2 kg of S-2611; both found
+        page = admin.get(count_url, {'location': cabinet.pk})
+        t.assertEqual([(lot.number, book) for _line, lot, book in page.context['pairs']],
+                      [('S-2599', D('0.5')), ('S-2611', D(2))])
+        data = _sent(page, 'location')
+        data.update({'lots-0-quantity': '0.500', 'lots-1-quantity': '2.000'})
+        t.assertIn('Count of TMC-1 on 20.11.2026 recorded.', flashed(admin.post(count_url, data, follow=True)))
+        medicine_count = InventoryOperation.objects.get(kind='count', location=cabinet)
+        t.assertEqual([(lot.number, difference) for lot, _book, _found, difference in read.count_variances(medicine_count)],
+                      [('S-2599', D(0)), ('S-2611', D(0))])
+        t.assertEqual(integrity.problems(), [])
+
+        f.update(store=store, silo=silo, sea_store=sea_store, l2611=l2611, l2612=l2612, cabinet=cabinet,
+                 s2611=s2611, s2599=s2599)

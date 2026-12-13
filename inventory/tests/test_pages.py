@@ -32,9 +32,11 @@ def setUpModule():
 class DialogTests(StoreTestCase):
     def test_a_delivery_through_its_dialog_is_stored_shown_and_voided(self):
         url = reverse('inventory:receive')
+        Supplier.objects.create(name='Pump shop AS', code='PS', supplies=['equipment'])
         form = self.client.get(url, headers=MODAL)
         self.assertContains(form, 'Receive delivery')
-        self.assertNotContains(form, 'Vet AS')                     # only suppliers of what the store keeps
+        self.assertNotContains(form, 'Pump shop AS')               # only suppliers of what the store keeps:
+        self.assertContains(form, 'Vet AS')                        # feed, and medicines
         response = self.client.post(url, receipt_data(self, [
             receipt_row(self, quantity='1000', unit_cost='12.5', currency='nok'),
             receipt_row(self, lot_number='', expiry_date='', location=str(self.silo.pk), quantity='250.5')],
@@ -215,7 +217,7 @@ class DialogTests(StoreTestCase):
                 'notes': 'Monthly count',
                 **rows_data('lots', [{'lot': str(lots[0].pk), 'quantity': '35'}, {'lot': str(lots[1].pk), 'quantity': ''}],
                             initial=2),
-                **rows_data('found', [{'feed': str(self.feed.pk), 'lot_number': 'F-1', 'expiry_date': '',
+                **rows_data('found', [{'product': f'feed:{self.feed.pk}', 'lot_number': 'F-1', 'expiry_date': '',
                                        'quantity': '7.5'}])}
         response = self.client.post(url, data, headers=MODAL)
         self.assertEqual(response.status_code, 422)                 # every listed lot must be filled in
@@ -417,19 +419,19 @@ class LocationTabTests(StoreTestCase):
 
     def test_reorder_levels_are_saved_as_a_list(self):
         url = reverse('inventory:storagelocation_reorder', args=[self.store.pk])
-        response = self.client.post(url, rows_data('reorder', [{'feed': str(self.feed.pk), 'level': '2000'}],
+        response = self.client.post(url, rows_data('reorder', [{'product': f'feed:{self.feed.pk}', 'level': '2000'}],
                                                    record=self.store),
                                     headers=MODAL)
         self.assertEqual(response.status_code, 204)
         level = ReorderLevel.objects.get()
         self.assertEqual((level.location, level.item.feed, level.level), (self.store, self.feed, D(2000)))
         edit = self.client.get(reverse('inventory:storagelocation_edit', args=[self.store.pk]))
-        self.assertEqual(edit.context['reorder'].forms[0]['feed'].value(), self.feed.pk)
-        twice = self.client.post(url, rows_data('reorder', [{'feed': str(self.feed.pk), 'level': '1'},
-                                                            {'feed': str(self.feed.pk), 'level': '2'}],
+        self.assertEqual(edit.context['reorder'].forms[0]['product'].value(), f'feed:{self.feed.pk}')
+        twice = self.client.post(url, rows_data('reorder', [{'product': f'feed:{self.feed.pk}', 'level': '1'},
+                                                            {'product': f'feed:{self.feed.pk}', 'level': '2'}],
                                                  record=self.store))
         self.assertEqual(twice.status_code, 200)
-        self.assertContains(twice, 'One reorder level per feed.')
+        self.assertContains(twice, 'One reorder level per product.')
         self.client.post(url, rows_data('reorder', [], initial=0, record=self.store))
         self.assertFalse(ReorderLevel.objects.exists())
         changes = [entry.changes for entry in AuditLog.objects.filter(entity_type='storage location',

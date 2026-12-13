@@ -59,7 +59,7 @@ class StoreDialogsNextTests(DialogPages, LookPages, FrozenClock, TestCase):
         feed = Feed.objects.get(code='TG-4')
         refused = self.client.post(f"{reverse('inventory:receive')}?ui=next", {
             'token': str(uuid.uuid4()), 'date': '', 'supplier': '', 'lines-TOTAL_FORMS': '1', 'lines-INITIAL_FORMS': '0',
-            'lines-MIN_NUM_FORMS': '1', 'lines-MAX_NUM_FORMS': '30', 'lines-0-feed': str(feed.pk),
+            'lines-MIN_NUM_FORMS': '1', 'lines-MAX_NUM_FORMS': '30', 'lines-0-product': f'feed:{feed.pk}',
             'lines-0-lot_number': 'TL-NEW', 'lines-0-location': str(self.store.pk), 'lines-0-quantity': ''})
         self.assertEqual(refused.status_code, 422)
         props = props_of(refused.content.decode(), 'record-form')
@@ -67,8 +67,8 @@ class StoreDialogsNextTests(DialogPages, LookPages, FrozenClock, TestCase):
         self.assertEqual(props['grid']['prefix'], 'lines')
         # the line comes back as it was typed, its missing quantity said on it (review L3)
         line = {field['name']: field for cell in props['grid']['rows'][0]['cells'] for field in cell}
-        self.assertEqual((line['lines-0-feed']['widget']['value'], line['lines-0-lot_number']['widget']['value']),
-                         ([str(feed.pk)], 'TL-NEW'))
+        self.assertEqual((line['lines-0-product']['widget']['value'], line['lines-0-lot_number']['widget']['value']),
+                         ([f'feed:{feed.pk}'], 'TL-NEW'))
         self.assertTrue(line['lines-0-quantity']['errors'])
         self.assertEqual(InventoryOperation.all_objects.count(), before)
 

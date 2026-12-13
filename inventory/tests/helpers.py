@@ -86,7 +86,7 @@ def receipt_data(test, rows, **fields):
 
 
 def receipt_row(test, **fields):
-    return {'feed': str(test.feed.pk), 'lot_number': 'L1', 'expiry_date': (test.today + timedelta(days=60)).isoformat(),
+    return {'product': f'feed:{test.feed.pk}', 'lot_number': 'L1', 'expiry_date': (test.today + timedelta(days=60)).isoformat(),
             'location': str(test.store.pk), 'quantity': '1000', 'unit_cost': '', 'currency': '', **fields}
 
 

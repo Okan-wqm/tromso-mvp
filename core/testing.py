@@ -26,6 +26,7 @@ from datetime import datetime, timezone as dt_timezone
 from unittest import mock
 
 from django.db import DEFAULT_DB_ALIAS, connections
+from django.test import TransactionTestCase
 
 from core.modules import is_test_module  # noqa: F401  a re-export: production imports core.modules, never this module
 from core.pagesays import clock_held as held  # noqa: F401  a re-export: whether timezone.now() stands still
@@ -617,3 +618,48 @@ class LookPages:
             else:
                 kept(keep, {'html': main, 'base': base})
         return main
+
+
+def schema_behind_leaves(connection=None):
+    """The migrations of every app's leaf plan that the database's recorder does not hold as applied, sorted: empty when
+    the schema is where the code stands."""
+    from django.db import connection as default
+    from django.db.migrations.executor import MigrationExecutor
+    from django.db.migrations.recorder import MigrationRecorder
+    connection = connection or default
+    executor = MigrationExecutor(connection)
+    plan = {(migration.app_label, migration.name)
+            for migration, _backwards in executor.migration_plan(executor.loader.graph.leaf_nodes(), clean_start=True)}
+    return sorted(plan - set(MigrationRecorder(connection).applied_migrations()))
+
+
+def restore_schema(connection=None):
+    """Migrates the database to every app's leaf (an executor of its own, so its graph and the applied set are read now)
+    and asserts that nothing of the leaves' plan is left unapplied."""
+    from django.db import connection as default
+    from django.db.migrations.executor import MigrationExecutor
+    connection = connection or default
+    executor = MigrationExecutor(connection)
+    executor.loader.build_graph()
+    executor.migrate(executor.loader.graph.leaf_nodes())
+    behind = schema_behind_leaves(connection)
+    if behind:
+        raise AssertionError(f'the schema is not at the leaves after the test: {behind} left unapplied')
+
+
+class MigrationTestCase(TransactionTestCase):
+    """THE base of a test that migrates the schema back and forth (core/tests_migration_tests.py names every one). A
+    TransactionTestCase commits its DDL, so a test that leaves the schema below the leaves breaks the tests after it in
+    the same worker, in whatever order the shards put them: farm/tests/test_migration_withdrawal_acknowledgements.py
+    took farm back to 0026 and forward again to farm's leaf alone, which left inventory 0005 (which depends on farm 0063)
+    unapplied, and inventory.tests.test_migration_place then found no inventory_items.medicine_id (stack run
+    49090560393, shard 5). Whatever the test does, and whatever its own clean-up restores, every app is migrated to its
+    leaf before the tables are flushed, and that is asserted (`restore_schema`). The rows the migrations seed come back
+    for the tests after it (serialized_rollback)."""
+    serialized_rollback = True
+
+    def _fixture_teardown(self):
+        try:
+            restore_schema()
+        finally:
+            super()._fixture_teardown()

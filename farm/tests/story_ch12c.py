@@ -1,9 +1,9 @@
 """Chapter 12c of the behaviour catalogue's story (docs/behaviour/12c-experiments-confidentiality.md), on top of chapters 0
 to 12b (farm.tests.story_ch12b.TasksMessagesStory): a confidential diet trial on North, from its draft to its running
 amendments (the design, the seeded deal of its tanks, a copy refused a booked tank, the start that seals the days already
-passed, the overview, its deviations, the raw data), and the seal walked for real, with a sealed cell in the farm: what
-its team, an overseer of its tanks, a grantee of its water and then of its data, the platform admin and an outsider each
-see on every page that touches its tanks. The tasks, messages and log rows chapter 12b left as read gaps (12b-G4, G7,
+passed, the overview and its endpoint, bFCR, from the weighings of day 0, its deviations, the raw data), and the seal
+walked for real, with a sealed cell in the farm: what its team, an overseer of its tanks, a grantee of its water and then
+of its data, the platform admin and an outsider each see on every page that touches its tanks. The tasks, messages and log rows chapter 12b left as read gaps (12b-G4, G7,
 G12) are walked here. Every step goes through the real pages; every number is worked out by hand beside it."""
 import json
 from datetime import date, datetime, timedelta, timezone as dt_timezone
@@ -134,8 +134,13 @@ class ExperimentsStory(TasksMessagesStory):
         self.travel(datetime(2026, 12, 16, 10, 0, tzinfo=UTC))
 
         # 12c.1 Who reads what. The lead (chapter 0, Norwegian) takes English on her account menu, so this chapter reads
-        # her pages in English; the Norwegian and Turkish pages are the looks test's.
-        lead_browser.post(reverse('core:set_language'), {'language': 'en', 'next': '/'})
+        # her pages in English; the Norwegian and Turkish pages are the looks test's. The choice is saved on her account.
+        from core.models import Profile
+        t.assertEqual(Profile.objects.get(user=lead).language, 'nb')
+        t.assertContains(lead_browser.get(units), '<html lang="nb"')
+        t.assertEqual(lead_browser.post(reverse('core:set_language'), {'language': 'en', 'next': '/'}).status_code, 302)
+        t.assertEqual(Profile.objects.get(user=lead).language, 'en')
+        t.assertContains(lead_browser.get(units), '<html lang="en"')
         # Three roles on the Roles page: a researcher (Read on every area, and Experiments: Create, Edit, Delete) for the
         # lead; a farm reader (Read on every area but Experiments, and Water chemistry: Create) for the reader, so the
         # outsider reaches every farm page the trial's tanks are on; a night watch (Read on every area, and Experiments:
@@ -338,9 +343,11 @@ class ExperimentsStory(TasksMessagesStory):
         # watch (Oversee, outside the team) sees their fish as farm facts and a card, never the trial's number or name.
         self.travel(datetime(2026, 12, 16, 11, 0, tzinfo=UTC))
         # TT-03 is on the team's Production units and not on the outsider's; the overseer's carries no number or name of
-        # the trial, and its care instructions (whoever works its tanks reads them).
+        # the trial (the number is on the team's same page, its replicate's chip), and its care instructions (whoever
+        # works its tanks reads them).
         sealed_from(t, lead_browser, reader_browser, units, 'TT-03', 'Production units')
-        canaries(t, night_browser.get(units), 'the overseer’s Production units', absent=(CODE, NAME, HYPOTHESIS))
+        sealed_from(t, lead_browser, night_browser, units, CODE, 'Production units, the overseer')
+        canaries(t, night_browser.get(units), 'the overseer’s Production units', absent=(CODE, NAME))
         t.assertContains(night_browser.get(units), CARE)
         team, outside, kept = unit_rows(lead_browser), unit_rows(reader_browser), unit_rows(night_browser)
         t.assertTrue({tt02, tt03} <= set(team))
@@ -414,12 +421,14 @@ class ExperimentsStory(TasksMessagesStory):
         (team_block,), (outside_block,) = team[pond]['withdrawal'], outside[pond]['withdrawal']
         t.assertEqual((team_block.batch, team_block.until, outside_block.batch, outside_block.until),
                       (batch, date(2026, 12, 21), batch, date(2026, 12, 21)))
-        t.assertIn('TT-03', team_block.reason)
-        t.assertIn('a restricted unit', outside_block.reason)
-        t.assertNotIn('TT-03', outside_block.reason)
-        # 12c-G2 (core-fixes-6 changes it: `said_to_viewer` leaves out the reason of a block whose course is hidden): the
-        # block names the hidden course's medicine and days to the outsider.
-        t.assertIn('Test Florfenicol', outside_block.reason)
+        # What holds them: chapter 10's florfenicol, in feed on 12.12 in TT-03, 8 days, a course inside the cell. The team
+        # reads it; to the outsider the block says neither the tank nor the course, its medicine, method or days, only
+        # that it is confidential work (core-fixes-6a, farm.health.withdrawal.describe; 12c-G2's live half).
+        for said in ('These fish were treated in TT-03.', 'Test Florfenicol, in feed from 12.12.2026',
+                     'withdrawal 8 days'):
+            t.assertIn(said, team_block.reason)
+        t.assertEqual(outside_block.reason, 'These fish were treated in a restricted unit. What holds them is in '
+                                            'confidential work that is not shared with you.')
         # The pond's history: the transfer, its line out of TT-03 hidden from the outsider; the team sees both.
         t.assertIn((moved, {pond, tt03}), history(lead_browser, pond))
         t.assertIn((moved, {pond}), history(reader_browser, pond))
@@ -473,12 +482,15 @@ class ExperimentsStory(TasksMessagesStory):
         # 12c.11 The team's read page. Overview: per replicate its tanks, the batches that were in them, the fish now, the
         # survival over its days; Control R1 (TT-03): 450 fish, 29.700 kg; survival from the 200 there at the end of
         # 12.12, none lost since (a move is no loss): 100 %; Test R1 (TT-02): no fish now, 300 there at the end of 12.12,
-        # none lost: 100 %. No feed conversion: neither tank was weighed on day 0.
+        # none lost: 100 %. No feed conversion yet, the trial's endpoint: neither tank was weighed on day 0 (the start
+        # warned of it), so no window opens on 12.12.
         overview = lead_browser.get(detail, {'tab': 'overview'}).context
         t.assertEqual([(row.group.name, row.replicate.number, row.tanks, [each.code for each in row.batches], row.fish,
                         row.biomass_kg, row.survival) for row in overview['rows']],
                       [('Control', 1, [tt03], ['B-2026-001'], 450, D('29.7'), D(100)),
                        ('Test', 1, [tt02], ['B-2026-001'], 0, D(0), D(100))])
+        t.assertEqual([(row.conversion.windows, row.conversion.biological, str(row.conversion.why_no_biological))
+                       for row in overview['rows']], [([], None, 'Not weighed since the fish came in.')] * 2)
         # Deviations from the design, read from the farm's records on the days of the placements: the medicated feed of
         # 12.12 is on no band of Test grow-out (its 0.050 kg cut to one decimal, "0.0 kg", and "1 feedings": 12c-G4);
         # today's 50 fish moved out of the trial; chapter 11's 300 moved between the two replicates on 15.12.
@@ -500,6 +512,51 @@ class ExperimentsStory(TasksMessagesStory):
         t.assertTrue(AccessEvent.objects.filter(entity_id=str(trial.pk), kind='export', user_name='test.lead').exists())
         nobody_else(t, lead_browser.get(detail, {'tab': 'team'}), lead)
 
+        # 12c.11b The endpoint, bFCR: the feed per kg of growth from the weighing of day 0 to the latest one (the feed of a
+        # weighing's own day is the next window's: the fish are weighed before the day's meals). At 12:50 the night watch
+        # enters the trial sheet's weighings on the tanks' stock dialogs (an overseer writes into the cells): on day 0,
+        # 12.12, TT-03's 200 fish at 75 g and TT-02's 300 at 60 g, the book's averages then (graded in at 75 g on 07.12;
+        # moved from TT-01 at its 60 g of 03.12), so no figure recorded so far moves; TT-02 again on 14.12, the last day
+        # all its fish were there (chapter 11 moved them out on 15.12), at 60 g; TT-03 today, after the move and the 12:25
+        # feeding: its 450 fish at 66.1 g, 450 × 66.1 = 29.745 kg.
+        self.travel(datetime(2026, 12, 16, 11, 50, tzinfo=UTC))
+
+        def enter_weighing(unit, day, grams):
+            """A weighing of `unit`'s fish on `day` at an average of `grams` g, sent on its stock dialog by the night watch."""
+            weighing = reverse('farm:stock_weighing', args=[unit.pk])
+            return night_browser.post(weighing, {**_sent(night_browser.get(weighing), 'token'), 'date': day,
+                                                 'sample_count': '', 'sample_weight_kg': '', 'avg_weight_g': grams})
+        for unit, day, grams in ((tt03, '2026-12-12', '75'), (tt02, '2026-12-12', '60'), (tt02, '2026-12-14', '60'),
+                                 (tt03, '2026-12-16', '66.1')):
+            _saved(t, enter_weighing(unit, day, grams))
+        book = stock_read.stock_of([tt03, pond])
+        t.assertEqual({unit.code: (book[unit.pk].count, book[unit.pk].biomass_kg) for unit in (tt03, pond)},
+                      {'TT-03': (450, D('29.745')), 'TP-01': (50, D('3.3'))})
+        # Control R1 (TT-03), from 12.12 to today: the feed of 12.12 to 15.12, chapter 10's 0.050 kg (today's 0.120 kg is
+        # the next window's); the growth 29.745 − 15.000 (day 0) + 3.300 (the 50 fish moved out, at 66 g: grown here) −
+        # 18.000 (TT-02's 300 moved in on 15.12 at 60 g: not grown here) = 0.045 kg; bFCR 0.050 ÷ 0.045 = 1.11, and the
+        # eFCR the same (no fish lost). Test R1 (TT-02), from 12.12 to 14.12: no feed and no growth, so no conversion, and
+        # the page says why.
+        control, test = lead_browser.get(detail, {'tab': 'overview'}).context['rows']
+        t.assertEqual((control.fish, control.biomass_kg, control.conversion.feed_kg, control.conversion.gain_kg,
+                       round(control.conversion.biological, 2), round(control.conversion.economic, 2)),
+                      (450, D('29.745'), D('0.050'), D('0.045'), D('1.11'), D('1.11')))
+        t.assertEqual((test.conversion.feed_kg, test.conversion.gain_kg, test.conversion.biological,
+                       str(test.conversion.why_no_biological)),
+                      (D(0), D(0), None, 'No feed recorded up to the last weighing.'))
+        # The farm's own figures of TT-03's stay (Production units, its row and drawer): from its first measured point, the
+        # fish graded in on 07.12 at 75 g, to today's weighing, the same 0.050 ÷ 0.045 = 1.11 (nothing was fed or moved
+        # between 07.12 and 12.12), and the stay's feed so far, 0.050 + 0.120 = 0.170 kg. The team reads them; the
+        # outsider has no row of TT-03, and its drawer opens nothing for her (no row selected).
+        row = unit_rows(lead_browser, unit=tt03.pk)[tt03]
+        (share,) = row['feeding'].shares
+        t.assertEqual((row['selected'], share.batch, share.fed_kg, share.conversion.feed_kg, share.conversion.gain_kg,
+                       round(share.conversion.biological, 2), round(row['feeding'].conversion.biological, 2)),
+                      (True, batch, D('0.170'), D('0.050'), D('0.045'), D('1.11'), D('1.11')))
+        drawn = reader_browser.get(units, {'unit': tt03.pk}).context['rows']
+        t.assertTrue(drawn)
+        t.assertFalse([row for row in drawn if row['unit'] == tt03 or row['selected']])
+
         # 12c.12 Shares, the lead's alone (the platform admin is refused the page, 403). The water, to the reader, until 90
         # days from the database's own today (a share's window is judged on its clock, experiments.sealing.live): its
         # systems come with it, so she sees TT-02 and TT-03 again, "In confidential work — fish data not shared", no fish;
@@ -516,18 +573,24 @@ class ExperimentsStory(TasksMessagesStory):
         until = (database_now.astimezone(zone_of(north)).date() + timedelta(days=90)).isoformat()
         share = {'person': str(reader.pk), 'role': '', 'until': until}
         _saved(t, lead_browser.post(sharing, {**share, 'parts': ['water'], 'reason': 'Test: the water lab reads it'}))
-        outside = unit_rows(reader_browser)
-        t.assertEqual([(outside[unit]['sealed'], outside[unit]['stock']) for unit in (tt02, tt03)],
-                      [(True, None), (True, None)])
+        # TT-03's row is hers now, without its fish or its stay's figures: no count, no feed, no bFCR, where the team's same
+        # page reads 450 fish and 1.11.
+        team, outside = unit_rows(lead_browser), unit_rows(reader_browser)
+        t.assertEqual([(outside[unit]['sealed'], outside[unit]['stock'], outside[unit]['feeding']) for unit in (tt02, tt03)],
+                      [(True, None, None), (True, None, None)])
+        t.assertEqual((team[tt03]['sealed'], team[tt03]['stock'].count, round(team[tt03]['feeding'].conversion.biological, 2)),
+                      (False, 450, D('1.11')))
         page = reader_browser.get(units)             # the new look by default: its rows are the island's props
         t.assertIn('In confidential work — fish data not shared', page_text(page) + str(page.context['props']))
         t.assertIn(sample, samples(reader_browser))
         t.assertNotIn(fed, feedings(reader_browser, '2026-12-12'))
         t.assertFalse(planned & open_tasks(reader_browser, assignee='me'))
-        # The data too: its fish (450), the medicated feeding, her oxygen round.
+        # The data too: its fish (450) and the stay's figures (the 0.050 kg of 12.12 is hers to read now: 1.11), the
+        # medicated feeding, her oxygen round.
         _saved(t, lead_browser.post(sharing, {**share, 'parts': ['data'], 'reason': 'Test: the analyst reads it'}))
         outside = unit_rows(reader_browser)
-        t.assertEqual((outside[tt03]['sealed'], outside[tt03]['stock'].count), (False, 450))
+        t.assertEqual((outside[tt03]['sealed'], outside[tt03]['stock'].count,
+                       round(outside[tt03]['feeding'].conversion.biological, 2)), (False, 450, D('1.11')))
         t.assertIn(fed, feedings(reader_browser, '2026-12-12'))
         t.assertTrue(planned <= open_tasks(reader_browser, assignee='me'))
         # Without Experiments: Read she still cannot open the experiment (403): a share opens its tanks on the farm's pages.
@@ -556,6 +619,8 @@ class ExperimentsStory(TasksMessagesStory):
         t.assertEqual(list(weigh.assignees.all()), [reader])
         t.assertIn(weigh, open_tasks(admin))
         t.assertNotIn(weigh, open_tasks(reader_browser, assignee='me'))
+        # Its drawer, the same address: the team's opens it, hers opens none.
+        t.assertEqual(lead_browser.get(tasks, {'task': weigh.pk}).context['drawer'], weigh)
         t.assertIsNone(reader_browser.get(tasks, {'task': weigh.pk}).context.get('drawer'))
 
         # 12c.14 12b-G12, walked: the owner pauses the oxygen round; its 15 untouched tasks from today on are removed for
@@ -612,6 +677,21 @@ class ExperimentsStory(TasksMessagesStory):
         transport = StockOperation.objects.get(kind='transfer', date=date(2026, 12, 15))
         t.assertIn(transport, [operation for operation, _lines in history(lead_browser, tt02)])
         t.assertNotIn(transport, [operation for operation, _lines in history(reader_browser, tt02)])
+        # The night watch's weighings of TT-02 (12.12 and 14.12) are days of its cell too: on the team's history, not hers.
+        weighings = set(StockOperation.objects.filter(kind='weighing', movements__unit=tt02,
+                                                      date__in=[date(2026, 12, 12), date(2026, 12, 14)]))
+        t.assertEqual(len(weighings), 2)
+        t.assertTrue(weighings <= {operation for operation, _lines in history(lead_browser, tt02)})
+        t.assertFalse(weighings & {operation for operation, _lines in history(reader_browser, tt02)})
+        # A released tank's conversion runs to its last day, 15.12, and needs a weighing of that day: 14.12's is TT-02's
+        # last, so Test R1 has none, and the page says why; Control R1 keeps its 1.11. A weighing of 15.12 entered now
+        # comes after that day's move in the order of entry and finds no fish (12c-G7).
+        control, test = lead_browser.get(detail, {'tab': 'overview'}).context['rows']
+        t.assertEqual((round(control.conversion.biological, 2), test.conversion.biological, test.unmeasured),
+                      (D('1.11'), None, 'TT-02 has no weighing on 2026-12-15, its last day: the feed conversion is read '
+                                        'from the weighing of the first day to the weighing of the last.'))
+        t.assertContains(enter_weighing(tt02, '2026-12-15', '60'),
+                         'No fish of B-2026-001 are in TT-02 on 15.12.2026 to weigh.', status_code=422)
 
         # 12c.17 A started design is fixed: the details' hypothesis stays as registered whatever is sent; the notes
         # change. A started experiment is never deleted ("Close it instead"), and no page closes one (12c-G1).

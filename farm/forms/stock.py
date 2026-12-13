@@ -18,7 +18,7 @@ from core.widgets import DayInput
 from ..handling import check, fasting
 from ..models import Batch, HandlingPlanItem, HealthEvent, SlaughterFacility, Species, Supplier, Tank
 from ..models.handling import HandlingKind
-from ..models.harvest import offered_facilities
+from ..models.harvest import HarvestPurpose, offered_facilities
 from ..models.stock import (
     PROVENANCE_OF_ORIGIN, CullReason, InputStage, MortalityCause, OperationKind, Origin, TransferReason, WeightSource,
     arrivals_from, arriving,
@@ -729,12 +729,16 @@ class HarvestForm(PlannedForm, HandlingChecked, OperationForm):
                                 help_text=_('Optional: the wellboat or haulage company that carries them.'))
     vessel = forms.CharField(label=_('Wellboat or vehicle'), max_length=100, required=False,
                              widget=forms.TextInput(attrs={'placeholder': _('e.g. MS Ronja Harvest')}))
+    purpose = forms.ChoiceField(
+        label=_('Where the fish go'), choices=HarvestPurpose.choices, initial=HarvestPurpose.FOOD,
+        help_text=_('Inside a medicine withdrawal the fish cannot be harvested for food: only destroyed or sent to '
+                    'ensilage, which is logged as critical.'))
 
     handling_kind = HandlingKind.HARVEST
     plan_kind = HandlingPlanItem.Kind.HARVEST
     service_fields = {**OperationForm.service_fields, 'plan_item': NON_FIELD_ERRORS}
-    field_order = ['batch', 'date', 'count', 'measured_weight_kg', 'everything', 'facility', 'transport', 'vessel',
-                   'notes']
+    field_order = ['batch', 'date', 'count', 'measured_weight_kg', 'everything', 'purpose', 'facility', 'transport',
+                   'vessel', 'notes']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -774,7 +778,7 @@ class HarvestForm(PlannedForm, HandlingChecked, OperationForm):
             measured_weight_kg=data['measured_weight_kg'], facility=data['facility'], transport=data['transport'],
             vessel=data['vessel'], everything=data['everything'], notes=data['notes'],
             handling_ack=data['handling_ack'], plan_item=data['plan_item'], token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'])
+            withdrawal_ack=data['withdrawal_ack'], purpose=data['purpose'])
 
 
 class EscapeForm(OperationForm):

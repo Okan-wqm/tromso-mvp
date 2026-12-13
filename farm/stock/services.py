@@ -81,8 +81,8 @@ from farm.models import (
     Batch, DeliveryRecord, EscapeRecord, FeedingRecord, HandlingPlanItem, HarvestRecord, HealthEvent, LiceCount,
     OpeningBalance, ProductionDepartment, Site, Species, StockMovement, StockOperation, Tank, Treatment,
 )
-from farm.models.handling import KIND_OF_OPERATION
-from farm.models.harvest import FULFILLED_BY, HarvestPurpose
+from farm.models.handling import KIND_OF_OPERATION, AcknowledgedWarning
+from farm.models.harvest import FULFILLED_BY, NOT_FOR_FOOD, HarvestPurpose
 from farm.models.stock import (
     ARRIVAL_STATUSES, CLEANER_CULL_REASONS, PRODUCTION_CULL_REASONS, PROVENANCE_OF_ORIGIN, REASONS, AdjustmentReason,
     CullReason, MovementKind, OperationKind, TransferReason, WeightSource,
@@ -386,15 +386,39 @@ def _handling(user, kind, day, entries, batches, units, seen, plan_item=None, ha
     asked of the unit, of every batch in it, not of the source batch (the check's rule; `_locked_for` locks them), for
     the operations whose fish leave the farm and may be eaten: a harvest and a live delivery
     (check.WITHDRAWAL_OPERATIONS, the owner's decision 12). Recorded from a plan of that day with a time, the fast is
-    counted to it (`plan_item`; farm.handling.fasting.at_of, REVIEW-06-08 L9), as the dialog counts it."""
+    counted to it (`plan_item`; farm.handling.fasting.at_of, REVIEW-06-08 L9), as the dialog counts it. A harvest
+    for food (`harvest['purpose']`) inside a medicine withdrawal is refused, whatever is ticked (11-G4: `refuse_food`)."""
     handling = KIND_OF_OPERATION.get(kind)
     if handling is None:
         return None
     source = next(entry for entry in entries if entry.count_delta < 0)
     assessment = check.assess(handling, units[source.unit.pk], day, batches[source.batch.pk], with_earliest=False,
                               operation=kind, at=fasting.at_of(plan_item, day))
+    if kind == OperationKind.HARVEST:
+        refuse_food(assessment, (harvest or {}).get('purpose', HarvestPurpose.FOOD))
     check.require_acknowledged(assessment, seen, user=user)
     return assessment
+
+
+def refuse_food(assessment, purpose):
+    """THE rule of a harvest inside a medicine withdrawal (11-G4, HIGH, food safety; the coordinator's call of
+    2026-12-12, the one exception to "never block a handling action on withdrawal or fasting"): a harvest whose fish go
+    to food (`purpose`) is refused while a withdrawal block holds them, a known end or an unknown one, and no tick passes
+    it; only a harvest not for food (destruction, ensilage: NOT_FOR_FOOD) goes ahead, asked, ticked, stored and logged
+    as critical. The blocks are the handling check's, worked out as the system (the withdrawal registry's provider reads
+    every unit), and the refusal says each held batch and its end in the words every page shows
+    (check.withdrawal_text), never the treatment, the medicine or confidential work. Cleaner fish beside the production
+    fish are a note, not a block (check.held_apart), and refuse nothing."""
+    if purpose in NOT_FOR_FOOD:
+        return
+    held = [warning.block for warning in assessment.warnings if warning.warning == AcknowledgedWarning.WITHDRAWAL]
+    if held:
+        raise ValidationError({'purpose': FOOD_REFUSED % {
+            'withdrawals': ' '.join(check.withdrawal_text(block) for block in held)}})
+
+
+FOOD_REFUSED = _lazy('These fish cannot be harvested for food: %(withdrawals)s Choose "Destroyed" or "Ensilage" as '
+                     'where the fish go, or harvest them for food once the withdrawal has ended.')
 
 
 def _fulfil(user, item, operation, entries):
@@ -1252,7 +1276,7 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
     taken before the harvest so the harvest takes the rest of the book). Where the fish went is its
     HarvestRecord: the slaughter facility (required), the transport supplier and the wellboat or vehicle, and whether the
     fish go to food (`purpose`: food, unless destroyed or sent to ensilage; a harvest for food inside a medicine
-    withdrawal is refused). Cleaner fish are not harvested: they are culled at the end of their use, which
+    withdrawal is refused, `refuse_food`). Cleaner fish are not harvested: they are culled at the end of their use, which
     their report asks the cause of."""
     access.require(user, RECORD)
     if batch.species.is_cleaner_fish:

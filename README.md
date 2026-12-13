@@ -3866,7 +3866,9 @@ says it beside the facility in both looks. The blocks are the check's, worked ou
 provider reads every unit), and the refusal names the held batches and their ends as every page does, never the
 treatment, the medicine or confidential work; a block whose course is hidden from the person (a bath inside a trial's
 past cell) is said without its reason on the dialog, the drawer, the stored acknowledgement and the log line
-(`check.said_to_viewer`), while its end holds for everyone. A live delivery keeps the owner's decision 12 below (warned, ticked,
+(`check.said_to_viewer`), while its end holds for everyone; and the drawer's and the monitoring card's "Treatments,
+last 90 days" list only the treatments the person may read (`farm.health.read.recent_treatments`: it read the
+many-to-many rows past the seal and listed such a course). A live delivery keeps the owner's decision 12 below (warned, ticked,
 never refused), and a later write that puts a recorded harvest inside a withdrawal stays a warning (the harvest
 happened).
 

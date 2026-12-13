@@ -19,7 +19,6 @@ from core.models import AuditLog
 from farm.feeding import services as feeding_services
 from farm.models import Feed, Tank
 from farm.models.site import zone_of
-from farm.models.supplier import SupplyCategory
 from farm.tests.helpers import correction_window, make_species, may_record, stock_fish
 
 from .. import integrity, read, services
@@ -169,10 +168,15 @@ class RuleTests(StoreTestCase):
         self.receive('10', number='', expiry_in=11)
         self.assertEqual(InventoryLot.objects.filter(number='').count(), 2)    # one unnumbered lot per expiry
 
-    def test_lot_number_and_expiry_are_required_where_the_category_needs_them(self):
-        services._check_lot(SupplyCategory.FEED, '', None)
-        errors = self.refused(services._check_lot, SupplyCategory.MEDICINES, 'M-1', None)
-        self.assertIn('needs its number and its expiry date', errors['lines'][0])
+    def test_lot_number_and_expiry_are_required_where_the_item_needs_them(self):
+        # a feed's lot may have neither (Q-S5); a medicine's needs both (inventory/tests/test_medicine_stock.py walks it
+        # through the dialogs)
+        from farm.models import Medicine
+        services._check_lot(services.item_for(self.feed, self.user), '', None)
+        medicine = Medicine.objects.create(name='Test Florfenicol', kind='antibacterial', administration='bath',
+                                           active_substance='florfenicol')
+        errors = self.refused(services._check_lot, services.item_for(medicine, self.user, 'l'), 'M-1', None)
+        self.assertIn('A lot of medicines and vaccines needs its number and its expiry date', errors['lines'][0])
 
     def test_inactive_and_deleted_locations_and_the_dates(self):
         self.store.status = StorageLocation.Status.INACTIVE

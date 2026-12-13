@@ -21,6 +21,7 @@ from django.db.models import F, Q, Value
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
+from core import sealing
 from core.models import AuditedModel
 from core.ranges import DateRange
 
@@ -59,7 +60,17 @@ class Assignable:
 
     def is_assigned(self):
         """Whether an assignment names it: from then on its table and its FIXED fields are fixed."""
-        return self.pk is not None and self.assignments.exists()
+        return self._assigned()
+
+    def _assigned(self, *conditions):
+        """Whether a live assignment (meeting `conditions`) names it, read as the system: the rules it guards keep what
+        was given to fish wherever they are, a trial's cell too, so a person from whom a trial's assignment is hidden
+        cannot rewrite the table it feeds by, take it back to draft or retire it (feed-plan REVIEW-4). The refusals say
+        neither where nor how many."""
+        if self.pk is None:
+            return False
+        with sealing.system('the rule that fixes an assigned table: its assignments, wherever they are'):
+            return self.assignments.filter(*conditions).exists()
 
     def clean(self):
         """The rules of its status and of an assigned table, each with its message on the field to change."""
@@ -76,7 +87,7 @@ class Assignable:
                 errors['status'] = gettext('It is assigned: it cannot go back to draft.')
         if self.status == ProtocolStatus.RETIRED and stored is not None and stored.status != ProtocolStatus.RETIRED:
             today = timezone.localdate(timezone=zone_of(None))
-            if self.assignments.filter(Q(valid_until__isnull=True) | Q(valid_until__gte=today)).exists():
+            if self._assigned(Q(valid_until__isnull=True) | Q(valid_until__gte=today)):
                 errors['status'] = gettext('It is assigned for today or later: end those assignments first.')
         if errors:
             raise ValidationError(errors)

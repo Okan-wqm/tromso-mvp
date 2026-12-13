@@ -1,12 +1,12 @@
 from django.db.models import Count, Q
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy
 
-from core import audit, formpanels, listprops as L
+from core import audit, formpanels, listprops as L, sealing
 from core.crud import NONE, Resource, RowList, filter_by
 from core.models import in_tree_order
 
 from ..forms import EquipmentForm, FeederCalibrationFormSet
-from ..models import Equipment, EquipmentType, ProductionDepartment, Site, System
+from ..models import Equipment, EquipmentSystem, EquipmentType, ProductionDepartment, Site, System
 
 # What the activity log compares for a piece of equipment, besides its type, systems and specifications.
 LOGGED_FIELDS = [
@@ -100,7 +100,10 @@ class EquipmentResource(Resource):
         departments = ProductionDepartment.objects.select_related('site').order_by('site__name', 'name')
         systems = System.objects.select_related('site').order_by('site__name', 'name')
         types = EquipmentType.objects.filter(Q(is_active=True) | Q(equipment__isnull=False)).distinct()
-        unlinked = Equipment.objects.exclude(system_links__system__is_deleted=False)
+        # Through the links' sealed manager: a pump whose only link is to a loop hidden from the person serves no system
+        # they may see (a join would read the hidden link).
+        unlinked = Equipment.objects.filter(
+            ~sealing.visible_exists(EquipmentSystem, 'equipment', system__is_deleted=False))
         objects, chosen_site = filter_by(request, objects, 'site', sites, 'production_department__site_id')
         objects, chosen_department = filter_by(
             request, objects, 'production_department', departments, 'production_department_id')

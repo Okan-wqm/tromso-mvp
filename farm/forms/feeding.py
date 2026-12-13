@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.crud import BoundedModelForm
 
+from ..feeding import read as feeding_read
 from ..feeding import services
 from ..models import Equipment, Feed, FeedingRecord
 from ..models.feeding import FeedTarget, feeders_for
@@ -51,8 +52,12 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
         help_text=_('The production fish or the cleaner fish beside them: each feed goes to its own fish. Left as '
                     'the feed suits, it is the cleaner fish’s when the feed suits only them.'))
 
+    # The voided record it is entered again in place of (the list's "Enter again"): on its day in its unit it keeps that
+    # one's place in the store's book (farm.feeding.services.record_feeding, the coordinator's call after REVIEW-3).
+    replaces = forms.ModelChoiceField(queryset=feeding_read.voided(), required=False, widget=forms.HiddenInput)
+
     ack_fields = ('high_rate_ack',)
-    service_fields = {'unit': NON_FIELD_ERRORS}
+    service_fields = {'unit': NON_FIELD_ERRORS, 'replaces': NON_FIELD_ERRORS}
 
     class Meta:
         model = FeedingRecord
@@ -140,4 +145,4 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
             user, unit=self.unit, day=data['date'], feed=data['feed'], amount_kg=data['amount_kg'],
             time=data['time'], meals=data['meals'], feeder=data['feeder'], notes=data['notes'],
             ack=data['high_rate_ack'], target=data['target'], token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'])
+            withdrawal_ack=data['withdrawal_ack'], replaces=data.get('replaces'))

@@ -42,6 +42,7 @@ order by = runs out − delivery time − the order margin, 1 day here):
   Tromso F2 (100): 77.9, 64.59, 49.949, 33.8439 → not out by D3, its last day eaten → OK
   Tromso F1 (10, needed by no batch there) → OK, not needed
   Most urgent first: Bergen F1 (order by D−5), Tromso F3 (D−2), Bergen F2 (warning), then Tromso Grower 4, Tromso Start 2."""
+import re
 import csv
 import io
 import threading
@@ -84,6 +85,13 @@ SIX = D('0.000001')
 
 def shown(day):
     return formats.date_format(day, 'DATE_FORMAT')
+
+def said_in(canary, text):
+    """Whether `canary` is in `text` as a word of its own: no letter or digit on either side. A page's random tokens (its
+    CSRF token, a run of letters and digits) can hold 'XQZ' by chance (run 48986048257, shard 7: …TZXQZge…), never as
+    a word (R4-L3 of REVIEW-4 of core-fixes-3)."""
+    return re.search(rf'(?<![A-Za-z0-9]){re.escape(canary)}(?![A-Za-z0-9])', text) is not None
+
 
 
 class FeedPlanWorld(NoMidnightInside):
@@ -749,11 +757,11 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
             self.assertIn(f'T-03 · {self.b.code}', said)
             for text in (page.content.decode(), drill):
                 for canary in canaries:
-                    self.assertNotIn(canary, text, (look, canary))
+                    self.assertFalse(said_in(canary, text), (look, canary))
         for csv_url in (reverse('inventory:feed_plan'), self.drill):
             body = self.client.get(csv_url, {'format': 'csv'}).content.decode()
             for canary in canaries:
-                self.assertNotIn(canary, body)
+                self.assertFalse(said_in(canary, body), canary)
         # the experiment's lead sees it named
         self.client.force_login(self.lead)
         said = self.client.get(self.drill, {'ui': 'classic'}).content.decode()
@@ -791,7 +799,7 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
         self.assertIn('XQZ diet', stopped.why)                     # as the system reads it
         plain = feed_plan.plain()
         for canary in ('T-04', 'T-06', 'T-07', 'XQZ', self.c.code, batch.code):
-            self.assertNotIn(canary, str(plain), canary)
+            self.assertFalse(said_in(canary, str(plain)), canary)
         self.assertFalse(plain['complete'])
         self.assertEqual({row['batch'] for row in plain['stays']}, {self.a.code, self.b.code})
 
@@ -956,7 +964,7 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
         drill = self.client.get(reverse('inventory:feed_plan_line', args=[self.tromso.pk, trial.pk]), {'ui': 'next'})
         said = str(drill.context['props'])
         for canary in ('T-07', batch.code, 'Trial diet', 'XQZ'):
-            self.assertNotIn(canary, said, canary)
+            self.assertFalse(said_in(canary, said), canary)
 
     def test_the_two_readings_stay_within_their_budget(self):
         # Review REVIEW-6 F6-5: whoever has confidential work hidden from them is read twice (the system's need for the
@@ -1076,7 +1084,7 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
                     said[url] = (props['notices'], props['lines'])
                     classic = self.client.get(url, {'ui': 'classic'}).content.decode()
                     for canary in ('T-04', 'T-06', 'T-07', self.c.code, 'XQZ'):
-                        self.assertNotIn(canary, html + classic, (url, canary))
+                        self.assertFalse(said_in(canary, html + classic), (url, canary))
             return said
 
         before = notices()

@@ -36,7 +36,6 @@ from farm.models import Batch, Feed, FeedingRecord, ProtocolBand, StockMovement,
 from farm.models.feeding import FeedTarget
 from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
-from farm.stock.dates import local_today, site_today
 
 from . import sealing as experiments_sealing
 from .models import ExperimentGroup, FactorKind, GroupLevel, Member, Replicate, ReplicateSystem, ReplicateUnit, Status
@@ -156,7 +155,7 @@ def overview(experiment, today=None):
     means the placement's: the conversion from its first day to the latest weighing, or, once its last day has come (or
     the experiment closed), to the weighing of that day; the survival from the fish of its first day, less the fish lost
     since."""
-    today = today or site_today(experiment.site)
+    today = today or experiments_sealing.today(experiment.site)
     groups = list(ExperimentGroup.objects.filter(experiment=experiment).order_by('position', 'name'))
     replicates = list(Replicate.objects.filter(group__in=groups).order_by('number'))
     by_replicate = {}
@@ -354,7 +353,7 @@ def deviations(experiment, today=None):
       own row is gone."""
     if experiment.status == Status.DRAFT:
         return []
-    today = today or site_today(experiment.site)
+    today = today or experiments_sealing.today(experiment.site)
     placed = [cell for cell in cells(experiment) if cell.first <= today]
     if not placed:
         return []
@@ -503,9 +502,13 @@ def chips(units, user):
     decision C2.5): "Research trial", its lead, its approval and its days, and in full its care and biosecurity
     instructions (owner 2026-11-24: whoever works the tank reads them); never its number, name, group, replicate or
     team, and no link. Each such card read is in the read log (`oversee`)."""
-    by_day = {}
+    by_day, days = {}, {}
     for unit in units:
-        by_day.setdefault(local_today(unit), []).append(unit.pk)
+        site = unit.production_department.site if unit.production_department_id else None
+        key = site.pk if site is not None else None
+        if key not in days:
+            days[key] = experiments_sealing.today(site)          # the seal's today on the unit's site's clock
+        by_day.setdefault(days[key], []).append(unit.pk)
     found = {}
     if user.has_perm('experiments.view_experiment'):
         for day, unit_ids in by_day.items():

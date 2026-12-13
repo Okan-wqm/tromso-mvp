@@ -180,6 +180,10 @@ msgid "%(code)s is booked by another experiment from %(first)s to %(last)s."
 msgstr "%(code)s er booket av et annet forsøk fra %(first)s til %(last)s."
 
 #, python-format
+msgid "%(code)s is on %(site)s, which is closed from %(day)s: nothing on it is booked from that day."
+msgstr "%(code)s er på %(site)s, som er stengt fra %(day)s: ingenting der bookes fra den dagen."
+
+#, python-format
 msgid "%(code)s is on %(site)s, which is closed: nothing on a closed site is booked."
 msgstr "%(code)s er på %(site)s, som er stengt: ingenting på en stengt lokalitet bookes."
 
@@ -607,6 +611,10 @@ msgid "%(count)d withdrawal row saved."
 msgid_plural "%(count)d withdrawal rows saved."
 msgstr[0] "%(count)d tilbakeholdelsesrad lagret."
 msgstr[1] "%(count)d tilbakeholdelsesrader lagret."
+
+#, python-format
+msgid "%(count)s (voided, not entered again yet)"
+msgstr "%(count)s (annullert, ikke registrert på nytt ennå)"
 
 #, python-format
 msgid "%(count)s channel"
@@ -1300,6 +1308,14 @@ msgstr "%(location)s (%(site)s) har %(held)s, over kapasiteten på %(capacity)s.
 #, python-format
 msgid "%(location)s (%(site)s), %(date)s"
 msgstr "%(location)s (%(site)s), %(date)s"
+
+#, python-format
+msgid "%(location)s (time not given)"
+msgstr "%(location)s (klokkeslett ikke oppgitt)"
+
+#, python-format
+msgid "%(location)s at %(time)s"
+msgstr "%(location)s kl. %(time)s"
 
 #, python-format
 msgid "%(location)s is deleted and would hold stock again: restore it first."
@@ -2013,6 +2029,10 @@ msgid ""
 msgstr ""
 "%(unit)s er ikke på noen lokalitet, så den kan ikke ta imot fisk: legg produksjonsavdelingen på "
 "en lokalitet først."
+
+#, python-format
+msgid "%(unit)s is on %(site)s, which is closed from %(day)s: it takes no fish on the plan’s day."
+msgstr "%(unit)s er på %(site)s, som er stengt fra %(day)s: den tar ikke imot fisk på planens dag."
 
 #, python-format
 msgid ""
@@ -3853,6 +3873,9 @@ msgstr ""
 "Etter %(formula)s er CO₂ under de %(air)s mg/L et vann holder i likevekt med luften: lufting kan "
 "ikke få det dit."
 
+msgid "After this count"
+msgstr "Etter denne tellingen"
+
 msgid "Against its limits"
 msgstr "Mot grensene"
 
@@ -5021,6 +5044,9 @@ msgstr "Biomedietype"
 msgid "Before handling"
 msgstr "Før håndtering"
 
+msgid "Before this count"
+msgstr "Før denne tellingen"
+
 msgid "Begun at"
 msgstr "Startet"
 
@@ -6007,6 +6033,13 @@ msgstr "Lukket av"
 msgid "Closed by the daily job"
 msgstr "Lukket av den daglige jobben"
 
+msgid "Closed from"
+msgstr "Stengt fra"
+
+#, python-format
+msgid "Closed from %(date)s"
+msgstr "Stengt fra %(date)s"
+
 msgid "Closed on"
 msgstr "Avsluttet"
 
@@ -6325,11 +6358,13 @@ msgstr ""
 "(lakselusforskriften, vedlegg 1)."
 
 msgid ""
-"Count everything in the location. A count is what it holds at the end of the day: every lot "
-"listed must be filled in, 0 when none is left; anything else the book has there counts as 0."
+"Count everything in the location. A count is what it holds at its time, and the book shown is the"
+" book then: every lot listed must be filled in, 0 when none is left; anything else the book has "
+"there counts as 0."
 msgstr ""
-"Tell alt på lagerplassen. En telling er det som er der ved dagens slutt: hvert parti på listen må"
-" fylles ut, 0 når ingenting er igjen; alt annet registeret har der regnes som 0."
+"Tell alt på lagerplassen. En telling er det som er der på tellingens klokkeslett, og registeret "
+"som vises er registeret da: hvert parti på listen må fylles ut, 0 når ingenting er igjen; alt "
+"annet registeret har der regnes som 0."
 
 #, python-format
 msgid "Count of %(location)s on %(date)s recorded."
@@ -7424,6 +7459,9 @@ msgstr "Energi"
 msgid "English"
 msgstr "Engelsk"
 
+msgid "Enter again"
+msgstr "Registrer på nytt"
+
 msgid "Enter at least one value."
 msgstr "Legg inn minst én verdi."
 
@@ -7435,6 +7473,25 @@ msgstr "Skriv inn dagen i måneden."
 
 msgid "Enter the email address on your account. We will send you a link to set a new password."
 msgstr "Skriv inn e-postadressen på kontoen din. Vi sender deg en lenke for å velge nytt passord."
+
+msgid "Entered again in place of"
+msgstr "Registrert på nytt i stedet for"
+
+#, python-format
+msgid ""
+"Entered again in place of the voided %(operation)s of %(date)s, which happened at %(time)s: on "
+"that day at the same locations it keeps that time and its place unless you give another; on "
+"another day or at other locations it is a new entry, whose time is asked when its day has a "
+"count."
+msgstr ""
+"Registreres på nytt i stedet for den annullerte %(operation)s fra %(date)s, som skjedde kl. "
+"%(time)s: samme dag på de samme lagerplassene beholder den det klokkeslettet og sin plass med "
+"mindre du oppgir et annet; en annen dag eller på andre lagerplasser er den en ny registrering, og"
+" klokkeslettet spørres om når dagen har en telling."
+
+#, python-format
+msgid "Entered again in place of the voided %(operation)s of %(date)s."
+msgstr "Registreres på nytt i stedet for den annullerte %(operation)s fra %(date)s."
 
 #, python-format
 msgid ""
@@ -9149,6 +9206,9 @@ msgstr "Håndteringsadvarsel bekreftet"
 
 msgid "Handling warnings acknowledged"
 msgstr "Bekreftede håndteringsadvarsler"
+
+msgid "Happened at"
+msgstr "Skjedde kl."
 
 msgid "Happened on"
 msgstr "Skjedde"
@@ -12700,6 +12760,13 @@ msgstr "Etter klokken på stedets lokalitet. Tilknytningen til nå slutter da."
 msgid "On the clock of the place’s site; a task not done by then is overdue."
 msgstr "Etter klokken på stedets lokalitet; en oppgave som ikke er utført innen da, er forfalt."
 
+msgid ""
+"On the site’s clock. Asked when the day has a count; left empty, it is now on today and the start"
+" of the day on another day."
+msgstr ""
+"Etter klokken på lokaliteten. Spørres om når dagen har en telling; står det tomt, er det nå i dag"
+" og starten av dagen en annen dag."
+
 msgid "On-call phone"
 msgstr "Vakttelefon"
 
@@ -12871,6 +12938,12 @@ msgstr "Bare en silo fyller en fôrautomat."
 
 msgid "Only a silo fills a feeder: clear the feeder, or make the location a silo."
 msgstr "Bare en silo fyller en fôrautomat: fjern fôrautomaten, eller gjør lagerplassen til en silo."
+
+msgid "Only a voided feeding is entered again in its place, once."
+msgstr "Bare en annullert fôring registreres på nytt i stedet for seg selv, én gang."
+
+msgid "Only a voided operation of the same kind is entered again in its place, once."
+msgstr "Bare en annullert operasjon av samme slag registreres på nytt i sin plass, og bare én gang."
 
 #, python-format
 msgid "Only an active protocol can be assigned; this one is %(status)s."
@@ -13183,6 +13256,9 @@ msgstr "Bestill innen %(date)s"
 
 msgid "Order now: the delivery time is longer than the stock lasts."
 msgstr "Bestill nå: leveringstiden er lengre enn lageret varer."
+
+msgid "Order of entry"
+msgstr "Registreringsrekkefølge"
 
 #, python-format
 msgid "Order within %(days)d day."
@@ -13645,6 +13721,9 @@ msgstr "Sted slettet"
 
 msgid "Placed"
 msgstr "Plassert"
+
+msgid "Placed as recorded at"
+msgstr "Plassert som registrert"
 
 msgid "Placed at"
 msgstr "Plassert ved"
@@ -15684,6 +15763,9 @@ msgstr "Syk"
 msgid "Side (m)"
 msgstr "Side (m)"
 
+msgid "Side of the count"
+msgstr "Før eller etter tellingen"
+
 msgid "Side outlet"
 msgstr "Sideutløp"
 
@@ -16619,6 +16701,9 @@ msgstr "Tekst i %(name)s"
 msgid "That message is not in this conversation."
 msgstr "Den meldingen er ikke i denne samtalen."
 
+msgid "That time has not come yet."
+msgstr "Det klokkeslettet er ikke kommet ennå."
+
 msgid "That unit or system is no longer there: the values are as entered."
 msgstr "Den enheten eller det systemet finnes ikke lenger: verdiene er som lagt inn."
 
@@ -16839,8 +16924,8 @@ msgstr "Bitene i en sensoravlesnings kvalitet, og hvilke av dem som gjør en avl
 msgid "The board lists the units with fish, from Production units."
 msgstr "Tavlen viser enhetene med fisk, fra Produksjonsenheter."
 
-msgid "The book has nothing in this location at the end of that day."
-msgstr "Registeret har ingenting på denne lagerplassen ved slutten av den dagen."
+msgid "The book has nothing in this location at that time."
+msgstr "Registeret har ingenting på denne lagerplassen på det klokkeslettet."
 
 #, python-format
 msgid "The book says %(kilos)s of %(item)s of an expired lot were fed at %(site)s."
@@ -17378,6 +17463,13 @@ msgstr "Første dag i ansettelsen."
 
 msgid "The first day of the course."
 msgstr "Første dag i behandlingen."
+
+msgid ""
+"The first day the site takes no fish; it is open on the days before. If fish came in on the day "
+"it closes, close it from the next day. Left empty, it is closed from today."
+msgstr ""
+"Den første dagen lokaliteten ikke tar imot fisk; den er åpen dagene før. Kom det fisk inn den "
+"dagen den stenges, steng den fra dagen etter. Står det tomt, er den stengt fra i dag."
 
 msgid "The fish cannot move into the unit they leave."
 msgstr "Fisken kan ikke flyttes til enheten den forlater."
@@ -19084,6 +19176,14 @@ msgstr ""
 msgid "These days are all weekends or holidays: nothing would be charged."
 msgstr "Disse dagene er alle helger eller helligdager: ingenting ville blitt belastet."
 
+#, python-format
+msgid ""
+"These entries of that day at %(location)s have a later time: they come after this count, not in "
+"its book."
+msgstr ""
+"Disse registreringene den dagen på %(location)s har et senere klokkeslett: de kommer etter denne "
+"tellingen, ikke i registeret den teller mot."
+
 msgid ""
 "These fish are kept today, and no limit judges these values for them: their monitoring cards say "
 "“No limit” whatever the value is. Add the limits your vet or guideline gives."
@@ -19188,6 +19288,20 @@ msgstr "Denne gruppen er annullert."
 
 msgid "This copy was made by the first press of the button; nothing more was made."
 msgstr "Denne kopien ble laget ved første trykk på knappen; ingenting mer ble laget."
+
+#, python-format
+msgid "This day has a count whose time was not given: %(counts)s. Did this happen before or after it?"
+msgstr ""
+"Denne dagen har en telling der klokkeslettet ikke ble oppgitt: %(counts)s. Skjedde dette før "
+"eller etter den?"
+
+#, python-format
+msgid "This day has a count: %(counts)s. What time did this happen?"
+msgstr "Denne dagen har en telling: %(counts)s. Hva var klokken da dette skjedde?"
+
+#, python-format
+msgid "This day has a count: %(counts)s. What time was it counted?"
+msgstr "Denne dagen har en telling: %(counts)s. Hva var klokken da det ble telt?"
 
 msgid "This day is already a holiday for this site."
 msgstr "Denne dagen er allerede en fridag for denne lokaliteten."
@@ -19548,6 +19662,9 @@ msgstr "Tid og sekvens"
 
 msgid "Time found"
 msgstr "Tidspunkt funnet"
+
+msgid "Time given"
+msgstr "Klokkeslett oppgitt"
 
 msgid "Time is written as"
 msgstr "Tiden skrives som"
@@ -20584,6 +20701,9 @@ msgstr ""
 msgid "What the trial tests, before it starts. Needed to start it."
 msgstr "Hva forsøket tester, før det starter. Trengs for å starte det."
 
+msgid "What time was it counted?"
+msgstr "Hva var klokken da det ble telt?"
+
 msgid "What was delivered"
 msgstr "Det som ble levert"
 
@@ -21100,6 +21220,12 @@ msgstr "Skriv notatet først."
 
 msgid "Write-off"
 msgstr "Kassering"
+
+msgid "Written before feeding was drawn at its time"
+msgstr "Registrert før fôring ble trukket på sitt klokkeslett"
+
+msgid "Written before the store read a day in order"
+msgstr "Registrert før lageret leste en dag i rekkefølge"
 
 msgid "Year"
 msgstr "År"
@@ -23474,6 +23600,9 @@ msgstr "skalaen gjelder dette kortet"
 
 msgid "this feed"
 msgstr "dette fôret"
+
+msgid "time not given"
+msgstr "klokkeslett ikke oppgitt"
 
 msgid "to"
 msgstr "til"

@@ -607,10 +607,9 @@ class NonInterferenceTests(TestCase):
         # Review REVIEW-5 F5-2: X's lead shares one part of X: its water with one person, its systems with another.
         # Either shows them X's tanks but not the fish stocked into them inside X's cell, their feed or their
         # temperature: the feed plan reads every part as the person through the same sealed managers as every other
-        # page, so for both X's need is kilos only. Its limit (review REVIEW-6 F6-7): fish already in a tank before its
-        # cell began are shown to such a holder by the stock's own reading (farm.stock.read `stock_of`: which batches is
-        # part data, their count the system's fold), on the feed plan as on Production units; that is the seal's rule
-        # on main, not tested here.
+        # page, so for both X's need is kilos only. Fish already in a tank before its cell began are not shown to such a
+        # holder either (review REVIEW-6 F6-7, since sealing-hotfix: farm.stock.read `withheld`, the tank's own seal
+        # read for part data; pinned by inventory.tests.test_feed_plan), on the feed plan as on Production units.
         from datetime import timedelta
         from farm.models import Tank
         from ..models import ExperimentShare

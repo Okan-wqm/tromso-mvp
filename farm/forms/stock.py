@@ -20,8 +20,8 @@ from ..models import Batch, HandlingPlanItem, HealthEvent, SlaughterFacility, Sp
 from ..models.handling import HandlingKind
 from ..models.harvest import offered_facilities
 from ..models.stock import (
-    PROVENANCE_OF_ORIGIN, TAKES_FISH, CullReason, InputStage, MortalityCause, OperationKind, Origin, TransferReason,
-    WeightSource, arrivals_from,
+    PROVENANCE_OF_ORIGIN, CullReason, InputStage, MortalityCause, OperationKind, Origin, TransferReason, WeightSource,
+    arrivals_from, arriving,
 )
 from ..models.supplier import SupplyCategory
 from ..stock import services
@@ -568,14 +568,16 @@ InputLineFormSet = forms.formset_factory(InputLineForm, extra=0, min_num=1, vali
 
 
 def stockable_units():
-    """The units fish can go into: on a site, with a status that takes fish."""
-    return (Tank.objects.filter(TAKES_FISH)
+    """The units fish can go into: on a site, with a status that takes fish; on a site closed lately too, for fish that
+    came before the close (farm.models.stock.arriving: the write path judges the day)."""
+    return (Tank.objects.filter(arriving())
             .select_related('production_department__site').order_by('code'))
 
 
 def destinations(source):
-    """The units the fish in `source` can be moved or graded into: those that take fish, and on a Closed site its own
-    (farm.models.stock.arrivals_from); never the source itself."""
+    """The units the fish in `source` can be moved or graded into: those that take fish, on a Closed site its own, and
+    those of a site closed lately for a move dated before the close (farm.models.stock.arrivals_from); never the source
+    itself."""
     return (Tank.objects.filter(arrivals_from(source)).exclude(pk=source.pk)
             .select_related('production_department__site').order_by('code'))
 

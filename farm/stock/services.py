@@ -4,7 +4,9 @@ code that changes a unit's status for stock reasons. In one transaction it:
 
 1. locks the batches, then the units, each in primary-key order (the same order everywhere, so two
    writers never deadlock, and two writers of the same unit or batch take turns); a harvest locks every batch in
-   its unit, not only the one it names (`_locked_for`: a medicine withdrawal is the unit's);
+   its unit, not only the one it names (`_locked_for`: a medicine withdrawal is the unit's); then the production
+   departments and the sites of every unit it touches (`_places_locked`), so a site's close and an arrival onto
+   it take turns, and a unit's status saved after (Tank._lock_place) takes no place lock above one it holds;
 2. refuses a form sent twice (its token), and checks what needs no folding: the date (not in the
    future, at most the correction window back, in the farm's own time zone; not before the batch was
    stocked), live units and batches, units that may take fish (owner decision Q5), species that may
@@ -73,14 +75,14 @@ from farm.feeding.fold import walk
 from farm.handling import check
 from farm.health import read as health_read, withdrawal
 from farm.models import (
-    Batch, DeliveryRecord, EscapeRecord, HandlingPlanItem, HarvestRecord, HealthEvent, OpeningBalance, Species,
-    StockMovement, StockOperation, Tank,
+    Batch, DeliveryRecord, EscapeRecord, HandlingPlanItem, HarvestRecord, HealthEvent, OpeningBalance,
+    ProductionDepartment, Site, Species, StockMovement, StockOperation, Tank,
 )
 from farm.models.handling import KIND_OF_OPERATION
 from farm.models.harvest import FULFILLED_BY
 from farm.models.stock import (
     ARRIVAL_STATUSES, ARRIVING_OPERATIONS, CLEANER_CULL_REASONS, PRODUCTION_CULL_REASONS, PROVENANCE_OF_ORIGIN, REASONS, AdjustmentReason,
-    CullReason, MovementKind, OperationKind, TransferReason, WeightSource, on_a_closed_site,
+    CullReason, MovementKind, OperationKind, TransferReason, WeightSource,
 )
 from farm.models.tank import NEEDS_NO_FISH, on_a_site
 from farm.templatetags.stock import number, times
@@ -128,10 +130,13 @@ class NewBatch:
 
 
 # ---- the one write path --------------------------------------------------------------------------
-def locked(model, pks):
+def locked(model, pks, no_key=False):
     """The rows, locked for this transaction in primary-key order, deleted ones included (a feeding
-    locks its unit the same way, so a feeding and a stock operation of one unit take turns)."""
-    return model.all_objects.select_for_update(of=('self',)).filter(pk__in=pks).order_by('pk').in_bulk()
+    locks its unit the same way, so a feeding and a stock operation of one unit take turns). `no_key`: FOR NO KEY
+    UPDATE, which an UPDATE of the row's columns waits for and a row that only names it (its foreign-key check, FOR
+    KEY SHARE) does not."""
+    return model.all_objects.select_for_update(of=('self',), no_key=no_key).filter(pk__in=pks).order_by(
+        'pk').in_bulk()
 
 
 def lock_fish(unit_ids, first=None, also=()):
@@ -193,6 +198,22 @@ def _locked_for(kind, day, batch_ids, unit_ids):
     return locked(Batch, batch_ids), units, sharing
 
 
+def _places_locked(units):
+    """Step 1, last: the production departments, then the sites, of every unit the operation touches, locked in
+    primary-key order (the LOCK ORDER of core.softdelete: the fish, then the place going up); returns {site id: site}
+    as it stands now. A site's close waits for an arrival being recorded, and the arrival reads the site's status after
+    any close that came first (review 1 of core-fixes-1, L5: read before the lock, a site closed meanwhile took the
+    fish). A unit whose status follows its fish is saved afterwards (`_follow_status`; Tank._lock_place locks its place
+    again): every place is held by then, so no lock is taken above one held (L2 of REVIEW-1 of core-fixes-3: a move that
+    emptied its source locked that source's department after the destination's site, and two opposite moves could
+    cross). FOR NO KEY UPDATE (H2-6, REVIEW-2 of core-fixes-3): a close, an edit or a delete of the place (an UPDATE of
+    its columns) still waits, and a row that only names it (an alarm, a health event, a device) is written meanwhile."""
+    departments = locked(ProductionDepartment, {unit.production_department_id for unit in units
+                                                if unit.production_department_id}, no_key=True)
+    return locked(Site, {department.site_id for department in departments.values() if department.site_id},
+                  no_key=True)
+
+
 def refuse_withheld(user, units, written=()):
     """THE guard of every stock and feeding write (`_commit`, `void`, farm.feeding.services; sealing-hotfix REVIEW-1
     M-2): `user` writes nothing into a unit whose fish data they may not read today (read.withheld: a tank in a
@@ -232,8 +253,9 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
         batches, units, sharing = _locked_for(kind, day,
                                               {entry.batch.pk for entry in entries if entry.batch is not None},
                                               {entry.unit.pk for entry in entries})
+        sites = _places_locked(units.values())
         _already(token)
-        _check_static(kind, day, entries, batches, units, new_batch, opening)
+        _check_static(kind, day, entries, batches, units, new_batch, opening, sites)
         if health_event is not None:
             _check_event(health_event, day, units.values())
         assessment = _handling(user, kind, day, entries, batches, units, handling_ack)
@@ -361,7 +383,7 @@ def _fulfil(user, item, operation, entries):
         audit.record_update(user, item, {str(_('Recorded as')): None}, {str(_('Recorded as')): label(operation)})
 
 
-def _check_static(kind, day, entries, batches, units, new_batch, opening=None):
+def _check_static(kind, day, entries, batches, units, new_batch, opening, sites):
     for unit in units.values():
         if unit.is_deleted:
             raise ValidationError({'unit': _('%(unit)s is deleted.') % {'unit': unit.code}})
@@ -384,12 +406,14 @@ def _check_static(kind, day, entries, batches, units, new_batch, opening=None):
         if entry.count_delta > 0 and not on_a_site(unit.production_department):
             raise ValidationError({'unit': _('%(unit)s is not on any site, so it cannot take fish: put its production '
                                              'department on a site first.') % {'unit': unit.code}})
-        if entry.count_delta > 0 and on_a_closed_site(unit) and sources != {unit.production_department.site_id}:
+        site = sites[unit.production_department.site_id] if entry.count_delta > 0 else None
+        if site is not None and site.is_closed_on(day) and sources != {site.pk}:
             # Behaviour catalogue 2-G11: Closed is how the farm says a locality is done (Site.delete_blockers); no fish
-            # come onto it, by a stocking or from another site.
+            # come onto it, by a stocking or from another site, from the day it was closed (a back-dated arrival from
+            # before is taken: review 1 of core-fixes-1, L5). The site as locked (`_places_locked`).
             raise ValidationError({'unit': _('%(unit)s is on %(site)s, which is closed, so it cannot take fish: set the '
                                              'site’s status to Active first.')
-                                   % {'unit': unit.code, 'site': unit.production_department.site.name}})
+                                   % {'unit': unit.code, 'site': site.name}})
         if entry.count_delta > 0 and unit.status not in ARRIVAL_STATUSES:
             raise ValidationError({'unit': _('%(unit)s has the status %(status)s, so it cannot take fish: it can '
                                              'when it is active, preparing or fallow.')
@@ -1063,6 +1087,7 @@ def void(user, operation, reason, withdrawal_ack=None, ack=False, size_mix_ack=F
         refuse_withheld(user, {line.unit for line in lines}, [(StockMovement, [line.pk for line in lines])])
         batches, units, sharing = _locked_for(operation.kind, operation.date, {line.batch_id for line in lines},
                                               {line.unit_id for line in lines})
+        _places_locked(units.values())                  # before a unit's status is saved (L2)
 
         def write():
             before = read.unit_counts(list(units))

@@ -13,15 +13,16 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm, tab_fields
 from core.widgets import DependentSelect
-from farm.forms.stock import DATE, DECIMAL, NOTES, ServiceErrors
+from farm.forms.stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
 from farm.models import Equipment, EquipmentType, Feed, Site, Supplier
+from farm.models.feed import currency_code
 from farm.models.supplier import SupplyCategory
 from farm.stock.dates import shown_date, site_today
 
 from . import services
 from .templatetags.inventory import shown_quantity
 from .models import (
-    QUANTITY, InventoryLot, IssueReason, ReorderLevel, StorageLocation, WriteOffReason,
+    QUANTITY, CountSide, InventoryLot, InventoryOperation, IssueReason, ReorderLevel, StorageLocation, WriteOffReason,
 )
 
 QUANTITY_FIELD = {**QUANTITY, 'min_value': Decimal('0.001'), 'localize': True, 'widget': forms.TextInput(attrs=DECIMAL)}
@@ -126,19 +127,39 @@ ReorderLevelFormSet = forms.inlineformset_factory(
 
 
 # ---- the dialogs of Operations › Storage ---------------------------------------------------------
-class Dialog(ServiceErrors, forms.Form):
-    """What every dialog has: the token, the date (the farm's today on the site's clock) and notes."""
+class Dialog(Acknowledged, ServiceErrors, forms.Form):
+    """What every dialog has: the token, the date (the farm's today on the site's clock), the time it happened and
+    notes."""
 
     token = forms.UUIDField(widget=forms.HiddenInput)
     date = forms.DateField(label=_('Date'), widget=DATE)
+    # The time it happened (REVIEW-2 of core-fixes-3): never offered, so a time is always the person's (a time shown for
+    # today would be sent for the counted day the date is changed to); the service asks it when the day has a count.
+    at = forms.TimeField(label=_('Time'), required=False, widget=forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+                         help_text=_('On the site’s clock. Asked when the day has a count; left empty, it is now on '
+                                     'today and the start of the day on another day.'))
     notes = forms.CharField(label=_('Notes'), max_length=2000, required=False, widget=NOTES)
+    # On which side of the day's count whose time was not given it happened: shown only once the service asks
+    # (`shown_acks`), with no default.
+    side = forms.ChoiceField(label=_('Side of the count'), choices=CountSide.choices, required=False,
+                             widget=forms.RadioSelect)
+    ack_fields = ('side',)
+    # The voided operation it is entered again in place of (the movements' "Enter again"): on its day at its locations it
+    # keeps that one's time (H1 of REVIEW-1, H2-2 of REVIEW-2 of core-fixes-3).
+    replaces = forms.ModelChoiceField(queryset=InventoryOperation.all_objects.filter(is_deleted=True), required=False,
+                                      widget=forms.HiddenInput)
 
-    service_fields = {}
+    service_fields = {'replaces': NON_FIELD_ERRORS}
 
     def __init__(self, *args, site=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['date'].initial = site_today(site)
         self.fields['token'].initial = uuid.uuid4()
+
+    def placed(self):
+        """The keywords that place the operation in its day (inventory.services `_placed`: `at`, `replaces`)."""
+        return {'at': self.cleaned_data.get('at'), 'side': self.cleaned_data.get('side') or None,
+                'replaces': self.cleaned_data.get('replaces')}
 
 
 class SupplierChoice(forms.ModelChoiceField):
@@ -172,7 +193,7 @@ class ReceiptForm(Dialog):
     reference = forms.CharField(label=_('Supplier’s document number'), max_length=100, required=False,
                                 help_text=_('Optional: the number of the delivery note or invoice.'))
 
-    field_order = ['supplier', 'date', 'reference', 'notes']
+    field_order = ['supplier', 'date', 'at', 'reference', 'notes']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -185,7 +206,7 @@ class ReceiptForm(Dialog):
             user, supplier=data['supplier'], day=data['date'], reference=data['reference'], notes=data['notes'],
             lines=[(row['feed'], row['lot_number'], row['expiry_date'], row['location'], row['quantity'],
                     row['unit_cost'], row['currency']) for row in lines],
-            token=data['token'])
+            token=data['token'], **self.placed())
 
 
 class ReceiptLineForm(forms.Form):
@@ -212,6 +233,12 @@ class ReceiptLineForm(forms.Form):
         cleaned = super().clean()
         currency = (cleaned.get('currency') or '').strip().upper()
         cleaned['currency'] = currency
+        if currency:
+            try:
+                currency_code(currency)          # the database check's rule (G-B: "kr" was a server error)
+            except ValidationError as error:
+                self.add_error('currency', error)
+                return cleaned
         if 'unit_cost' in cleaned and (cleaned['unit_cost'] is None) != (not currency):
             self.add_error('currency' if cleaned['unit_cost'] is not None else 'unit_cost',
                            _('A unit cost needs its currency, and a currency a unit cost.'))
@@ -263,8 +290,8 @@ class DepartureForm(Dialog):
     source = BucketChoice(label=_('Lot in location'))
     quantity = forms.DecimalField(label=_('Quantity'), **QUANTITY_FIELD)
 
-    service_fields = {'location': 'source', 'lot': 'source', 'lines': NON_FIELD_ERRORS}
-    field_order = ['source', 'date', 'quantity']
+    service_fields = {'location': 'source', 'lot': 'source', 'lines': NON_FIELD_ERRORS, 'replaces': NON_FIELD_ERRORS}
+    field_order = ['source', 'date', 'at', 'quantity']
 
     def __init__(self, *args, buckets=(), **kwargs):
         super().__init__(*args, **kwargs)
@@ -274,12 +301,12 @@ class DepartureForm(Dialog):
         data = self.cleaned_data
         location, lot = data['source']
         return {'location': location, 'lot': lot, 'day': data['date'], 'quantity': data['quantity'],
-                'notes': data['notes'], 'token': data['token']}
+                'notes': data['notes'], 'token': data['token'], **self.placed()}
 
 
 class IssueForm(DepartureForm):
     reason = forms.ChoiceField(label=_('Reason'), choices=IssueReason.choices)
-    field_order = ['source', 'date', 'quantity', 'reason', 'notes']
+    field_order = ['source', 'date', 'at', 'quantity', 'reason', 'notes']
 
     def save(self, user):
         return services.issue(user, reason=self.cleaned_data['reason'], **self.common(user))
@@ -287,7 +314,7 @@ class IssueForm(DepartureForm):
 
 class WriteOffForm(DepartureForm):
     reason = forms.ChoiceField(label=_('Reason'), choices=WriteOffReason.choices)
-    field_order = ['source', 'date', 'quantity', 'reason', 'notes']
+    field_order = ['source', 'date', 'at', 'quantity', 'reason', 'notes']
 
     def save(self, user):
         return services.write_off(user, reason=self.cleaned_data['reason'], **self.common(user))
@@ -298,7 +325,7 @@ class ReturnForm(DepartureForm):
                               help_text=_('Who it goes back to.'))
     reference = forms.CharField(label=_('Supplier’s document number'), max_length=100, required=False,
                                 help_text=_('Optional: the number of the return note.'))
-    field_order = ['source', 'date', 'quantity', 'supplier', 'reference', 'notes']
+    field_order = ['source', 'date', 'at', 'quantity', 'supplier', 'reference', 'notes']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -314,7 +341,7 @@ class ReturnForm(DepartureForm):
 class TransferForm(DepartureForm):
     destination = LocationChoice(label=_('To location'), queryset=StorageLocation.objects.none(),
                                  help_text=_('Any active location, on this site or another.'))
-    field_order = ['source', 'destination', 'date', 'quantity', 'notes']
+    field_order = ['source', 'destination', 'date', 'at', 'quantity', 'notes']
     service_fields = {**DepartureForm.service_fields, 'location': 'source'}
 
     def __init__(self, *args, **kwargs):
@@ -329,19 +356,20 @@ class TransferForm(DepartureForm):
 
 
 class CountForm(Dialog):
-    """A count of one location at the end of a day: the location and the day decide the lots listed (the
+    """A count of one location at a time of a day: the location and the day decide the lots listed (the
     book then, computed on read); changing either renders the form again (core.crud's draft)."""
 
     location = LocationChoice(label=_('Location'), queryset=StorageLocation.objects.none())
 
-    service_fields = {'lines': NON_FIELD_ERRORS, 'lot': NON_FIELD_ERRORS, 'quantity': NON_FIELD_ERRORS}
-    field_order = ['location', 'date', 'notes']
+    service_fields = {'lines': NON_FIELD_ERRORS, 'lot': NON_FIELD_ERRORS, 'quantity': NON_FIELD_ERRORS,
+                      'replaces': NON_FIELD_ERRORS}
+    field_order = ['location', 'date', 'at', 'notes']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['location'].queryset = StorageLocation.objects.select_related('site').order_by('site__name', 'code')
         self.fields['location'].empty_label = _('Select a location')
-        for name in ('location', 'date'):
+        for name in ('location', 'date', 'at'):          # the time decides the book shown too
             self.fields[name].widget.attrs['data-refresh'] = '_draft'
 
 

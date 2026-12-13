@@ -15,9 +15,10 @@ from django.utils.translation import gettext as _
 from farm.feeding.read import measured_on, tables as protocol_tables
 from farm.models import Batch, ProtocolAssignment
 from farm.models.feeding_protocol import ProtocolStatus
-from farm.stock.dates import site_earliest, site_today, too_old
+from farm.stock.dates import site_earliest, too_old
 from farm.stock.read import Presence
 
+from . import sealing
 from .models import (
     AllocationMethod, Experiment, ExperimentGroup, Factor, FactorKind, GroupLevel, Level, Member, Replicate, ReplicateUnit,
     Status,
@@ -312,7 +313,7 @@ def check_day_zero(design):
     window of its FCR starts at that point). Asked once day 0 has come: before it the stock is not yet there to read."""
     experiment = design.experiment
     if (experiment.status != Status.DRAFT or experiment.starts_on is None
-            or experiment.starts_on > site_today(experiment.site)):
+            or experiment.starts_on > sealing.today(experiment.site)):
         return
     units = {row.unit.pk: row.unit for rows in design.placements.values() for row in rows}
     if not units:

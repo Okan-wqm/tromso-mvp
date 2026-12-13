@@ -396,7 +396,12 @@ class ActivityLogLanguageTests(TestCase):
         self.assertEqual(created.changes['Site name'], [None, 'Pond'])
         self.assertEqual(created.changes['Status'], [None, message('Under maintenance')])
         self.assertEqual(created.changes['Site type'], [None, message('Hatchery')])
-        self.assertEqual(edited.changes, {'Status': [message('Under maintenance'), message('Closed')]})
+        # the day it is closed from is in its log too (L7 of core-fixes-3), its label translated where it is shown
+        closed_on = Site.objects.get(pk=site.pk).closed_on.isoformat()
+        self.assertEqual(edited.changes, {'Status': [message('Under maintenance'), message('Closed')],
+                                          'Closed from': [None, closed_on]})
+        self.in_language('nb')
+        self.assertContains(self.client.get(reverse('core:activity_log')), 'Stengt fra')
         self.assertEqual(contacts.changes, {'Contacts': [None, [['Kari (Vet, primary)']]]})
 
     def test_the_page_shows_them_in_the_readers_language_but_not_a_persons_own_text(self):

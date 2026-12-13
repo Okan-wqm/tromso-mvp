@@ -265,6 +265,21 @@ class SealedWriteTests(PartialShareCase):
         from farm.feeding.services import record_feeding
         return record_feeding(user, unit=self.tank, day=self.today, feed=self.feed, amount_kg=Decimal('0.1'), ack=True)
 
+    def test_a_feeding_entered_again_in_place_of_a_record_of_the_tank_is_refused(self):
+        # R4-M1 of REVIEW-4: 1e58c0e2's guard. A feeding of the tank dated before the cell is open to everyone; the holder
+        # of the water may not enter it again from another tank (the voided record is written too: it is replaced)
+        from farm.feeding import services as feeding
+        may_record(self.lead, 'add_feedingrecord', 'delete_feedingrecord')
+        before_cell = self.today - timedelta(days=world.BEGAN + 1)
+        fed = feeding.record_feeding(self.lead, unit=self.tank, day=before_cell, feed=self.feed,
+                                     amount_kg=Decimal('0.1'), ack=True)
+        feeding.void_feeding(self.lead, fed, 'Typed on the wrong tank')
+        before = self.written()
+        with self.assertRaisesMessage(ValidationError, 'confidential work'):
+            feeding.record_feeding(self.recorder, unit=self.open_tank, day=self.today, feed=self.feed,
+                                   amount_kg=Decimal('0.1'), ack=True, replaces=fed)
+        self.assertEqual(self.written(), before)
+
     def test_whoever_reads_its_data_still_writes(self):
         may_record(self.lead, 'add_stockoperation', 'add_feedingrecord')
         stock_services.record_mortality(self.lead, unit=self.tank, batch=self.early, day=self.today, count=1,

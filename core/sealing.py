@@ -27,7 +27,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Exists, ExpressionWrapper, F, Func, OuterRef, Q, Value
 from django.db.models.expressions import RawSQL
-from django.db.models.functions import Cast, Coalesce, Now
+from django.db.models.functions import Cast, Coalesce
 
 
 # The parts of a confidential piece of work a grant can open (experiments: the owner's five).
@@ -214,6 +214,12 @@ def restore(captured):
         yield
     finally:
         _current.reset(token)
+
+
+def is_person(captured):
+    """Whether a captured reading context (`capture`) is a person's (a request's or `as_viewer`'s), not the system's or
+    nobody's: the delete plan counts its blockers as that person (core.softdelete.held)."""
+    return isinstance(captured, _Lazy)
 
 
 def viewer():
@@ -700,10 +706,28 @@ def day_on(moment, zone):
     return timezone.localtime(moment, zone).date()
 
 
+def cell_today(zone):
+    """THE today of a cell: today on the clock of `zone` (a cell's site's; a time zone or its name), read on the code's
+    clock. The one source of "today" for the seal's cell day (`_today`: the same moment written into its statement) and
+    for the code that ends, replaces, starts, seals or shows a cell (experiments.sealing.today; a guard holds the cells'
+    modules to it, experiments.tests.test_one_clock). The seal read it on the database's clock (`Now()` in its
+    statement) and the release rule on the code's, so with the two a midnight apart a tank released yesterday was
+    still hidden as in its cell (the coordinator, 2026-12-07). The code's clock, because every day a cell's service
+    writes is judged on it too (a release ends the diet's farm assignment, whose rule reads it:
+    farm.feeding.assignments.end; every daily record's date, farm.stock.dates) and the tests hold it (a database's
+    clock cannot be held). A share's and a team place's window are moments the database writes and reads
+    (experiments.sealing.live), each on one clock."""
+    from zoneinfo import ZoneInfo
+
+    from django.utils import timezone
+    return day_on(timezone.now(), ZoneInfo(zone) if isinstance(zone, str) else zone)
+
+
 def _today():
-    """Today on the cell's site's clock, read by the database when the query runs (never the day the queryset was
-    built)."""
-    return _cell_day(Now())
+    """Today on the cell's site's clock (`cell_today`'s moment), written into the statement when it is compiled, that is
+    when the query runs: a queryset built earlier never keeps an old day."""
+    from django.utils import timezone
+    return _cell_day(Value(timezone.now(), output_field=models.DateTimeField()))
 
 
 def _day_ref(model, path):
@@ -799,6 +823,42 @@ def apart(queryset):
     every sealed model inside other queries."""
     sql, params = queryset.query.sql_with_params()
     return RawSQL(sql, params)
+
+
+# ---- counting and asking through a relation into a sealed model --------------------------------------------------------
+def _through(model, link, conditions, where):
+    """The rows of `model` the viewer of the moment may see (its own manager: sealed, and live where the manager keeps
+    only live rows) whose `link` points at the outer row. A model sealed ABOUT another (its rows filtered by no manager:
+    the log's, the versions') is refused: its manager would not narrow it."""
+    seal = seal_of(model)
+    if seal is not None and seal.mode == ABOUT:
+        raise ValueError(f'{model._meta.label} is sealed about its records: its manager narrows nothing to count by.')
+    return model._default_manager.filter(*conditions, **where, **{link: OuterRef('pk')}).order_by()
+
+
+def count_of(rows, by):
+    """THE count of `rows` per outer row, as an annotation: `rows` a queryset tied to the outer row (an OuterRef in its
+    filter) through the field `by` names, counted in a subquery of its own (its manager's, so a sealed model's rows
+    are counted as the person may read them; and a record's edit locks its row, which a GROUP BY refuses), 0 when none.
+    The one copy (the sensors', the monitoring templates', the experiments' and the tasks' counts read it)."""
+    found = rows.order_by().values(by).annotate(guard_n=models.Count('pk')).values('guard_n')[:1]
+    return Coalesce(models.Subquery(found, output_field=models.IntegerField()), Value(0))
+
+
+def visible_count(model, link, *conditions, **where):
+    """How many rows of `model` the viewer may see point at the outer row through `link` (and meet `conditions` and
+    `where`): an annotation for a query of the records `link` points at, 0 when none. THE way to count through a relation
+    into a sealed model: a join (`Count('weighings')`) passes no manager and counts the rows hidden from the person too
+    (feed-plan REVIEW-4: a weighing in a sealed tank counted on the weight sources' list). core/tests_sealing.py names
+    every join into a sealed relation that remains, with why it reads nothing hidden."""
+    return count_of(_through(model, link, conditions, where), link)
+
+
+def visible_exists(model, link, *conditions, **where):
+    """Whether a row of `model` the viewer may see points at the outer row through `link` (`visible_count`'s question):
+    for a filter or an annotation, where a join (`filter(assignments__...)`, `exclude(system_links__...)`) would find the
+    rows hidden from the person too."""
+    return Exists(_through(model, link, conditions, where))
 
 
 def _child(spec):

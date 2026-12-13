@@ -30,7 +30,6 @@ from farm.handling import check
 from farm.models import Batch, FeedingProtocol, ProtocolAssignment, Site, System, Tank
 from farm.models.feeding_protocol import ProtocolStatus
 from farm.models.stock import on_a_closed_site
-from farm.stock.dates import site_today
 from farm.stock.read import batches_ever_in
 from farm.stock.services import locked as stock_locked
 
@@ -404,7 +403,8 @@ def _wanted(experiment, places):
     if window is None:
         raise _refused(_('Set day 0 on the Details tab first: a tank is booked for days.'))
     replicates = {replicate.pk: replicate for replicate in Replicate.objects.filter(group__experiment=experiment)}
-    # the Closed sites as stored now, never as a place's objects were read: nothing on one is booked (2-G11)
+    # the Closed sites as stored now, never as a place's objects were read: nothing on one is booked (2-G11) on a day
+    # it is closed (Site.is_closed_on, H2-11 of REVIEW-2 of core-fixes-3: closed from a later day, it is booked before)
     closed = {site.pk: site for site in Site.objects.filter(status=Site.Status.CLOSED)}
     for place in places:
         replicate = replicates.get(place.replicate.pk)
@@ -424,11 +424,12 @@ def _wanted(experiment, places):
             elif tank.production_department.site_id != experiment.site_id:
                 errors.append(_('%(tank)s is not on the site of the experiment (%(site)s).') % {
                     'tank': tank.code, 'site': experiment.site.name})
-            elif tank.production_department.site_id in closed:
+            elif tank.production_department.site_id in closed and closed[tank.production_department.site_id].is_closed_on(
+                    last):
                 errors.append(closed_site_refusal(tank.code, closed[tank.production_department.site_id]))
             wanted.append((replicate, tank, first, last))
         for system in place.systems:
-            if system.site_id in closed:
+            if system.site_id in closed and closed[system.site_id].is_closed_on(last):
                 errors.append(closed_site_refusal(system.code, closed[system.site_id]))
     seen = {}
     for replicate, tank, first, last in wanted:
@@ -444,7 +445,10 @@ def _wanted(experiment, places):
 
 def closed_site_refusal(code, site):
     """Why a tank or a system on a Closed site is not booked: a Closed site takes no fish, and no experiment (behaviour
-    catalogue 2-G11, review 1 of core-fixes-1, L5)."""
+    catalogue 2-G11, review 1 of core-fixes-1, L5), from the day it is closed."""
+    if site.closed_on is not None:
+        return _('%(code)s is on %(site)s, which is closed from %(day)s: nothing on it is booked from that day.') % {
+            'code': code, 'site': site.name, 'day': site.closed_on.isoformat()}
     return _('%(code)s is on %(site)s, which is closed: nothing on a closed site is booked.') % {
         'code': code, 'site': site.name}
 
@@ -784,7 +788,7 @@ def copy(user, source, name, starts_on=None, as_template=False, token=None):
         if source.is_deleted:
             raise _refused(_('This experiment was deleted meanwhile.'))
         new = Experiment(
-            code=next_code(Experiment, f'E-{site_today(source.site).year}-'), name=name, is_template=as_template,
+            code=next_code(Experiment, f'E-{sealing.today(source.site).year}-'), name=name, is_template=as_template,
             site=source.site, species=source.species, hypothesis=source.hypothesis,
             primary_endpoint=source.primary_endpoint, starts_on=None if as_template else starts_on,
             duration_days=source.duration_days, notes=source.notes, copied_from=source,
@@ -886,7 +890,7 @@ def release_unit(user, placement, last_day, reason, version):
         stock_locked(Tank, {placement.unit_id})
         locked = _locked_running(experiment, version)
         row, reason, protocol = _the_placement(locked, placement, reason)
-        yesterday = site_today(locked.site) - timedelta(days=1)
+        yesterday = sealing.today(locked.site) - timedelta(days=1)
         if last_day < row.from_on:
             raise _refused(_('The last day comes on or after the first day (%(day)s).') % {'day': row.from_on.isoformat()})
         if last_day >= row.until_on:
@@ -931,9 +935,9 @@ def replace_unit(user, placement, new_unit, from_day, reason, version):
         if new_unit.production_department.site_id != locked.site_id:
             errors.append(_('%(tank)s is not on the site of the experiment (%(site)s).') % {
                 'tank': new_unit.code, 'site': locked.site.name})
-        elif on_a_closed_site(new_unit):
+        elif on_a_closed_site(new_unit, row.until_on):          # it stays to the placement's last day (H2-11)
             errors.append(closed_site_refusal(new_unit.code, new_unit.production_department.site))
-        today = site_today(locked.site)
+        today = sealing.today(locked.site)
         if from_day < today:
             errors.append(_('The new tank comes in today at the earliest.'))
         if from_day <= row.from_on:
@@ -1049,7 +1053,7 @@ def _may_seal_past(user, experiment, audience):
     or sealing a started open one, makes those days' records the experiment's, and only a person who holds Oversee
     (who keeps every tank's fish) does that."""
     if (audience in sealing.barred_audiences(False) and experiment.starts_on is not None
-            and experiment.starts_on < site_today(experiment.site) and not sealing.holds_oversee(user)):
+            and experiment.starts_on < sealing.today(experiment.site) and not sealing.holds_oversee(user)):
         if user.is_superuser:
             raise _refused(_('Day 0 has passed: this seals the records of its tanks since then. The platform admin’s '
                              'account is not an overseer, whatever its roles: a person who holds Oversee does it.'))

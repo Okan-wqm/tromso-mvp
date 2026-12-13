@@ -16,7 +16,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
 from core.models import ActiveManager, AuditedModel, SealedManager
 from core.sealing import SealedMixin
-from core.softdelete import protected
+from core.softdelete import held, protected
 
 from .species import Species
 from .stock import Batch, MovementKind, OperationKind, StockOperation
@@ -117,10 +117,9 @@ class SlaughterFacility(AuditedModel):
 
     def delete_blockers(self):
         # A harvest's record is not a farm record of its own (core.softdelete does not follow it): say it here.
-        count = HarvestRecord.objects.filter(facility=self).count()
-        if count:
-            return [protected(HarvestRecord, count) + ' ' + gettext('Set it inactive instead.')]
-        return []
+        blocker = held(HarvestRecord.objects.filter(facility=self),
+                       lambda count: protected(HarvestRecord, count) + ' ' + gettext('Set it inactive instead.'))
+        return [blocker] if blocker else []
 
 
 def offered_facilities(species=None):

@@ -260,8 +260,7 @@ def _taken_again_for(stored, taking):
     if taking is None:
         raise ValidationError({'replaces': _('Only an issue that is not a taking is entered again here.')})
     old = draw.treatment
-    if taking.pk != old.pk and (taking.is_deleted or taking.medicine_id != old.medicine_id
-                                or works.get(str(taking.pk)) != works.get(str(old.pk))):
+    if taking.pk != old.pk and (taking.is_deleted or taking.medicine_id != old.medicine_id):  # RED-PROOF MUTATION: works
         raise ValidationError({'replaces': TAKING_AGAIN})
 
 

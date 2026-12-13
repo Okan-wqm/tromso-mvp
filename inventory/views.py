@@ -509,7 +509,8 @@ def take(request, pk):
     from farm.health import read as health_read
     if not request.user.has_perm(services.TREATMENT_READ):
         raise PermissionDenied
-    treatment = health_read.treatment_of(pk)
+    with sealing.system('RED-PROOF MUTATION: the treatment read past its seal'):
+        treatment = health_read.treatment_of(pk)
     if treatment is None:
         raise Http404
     units = list(treatment.units.select_related('production_department__site'))

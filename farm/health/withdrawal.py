@@ -1753,7 +1753,7 @@ def _hidden_rows(model, ids):
     return {pk for pk in ids if known[pk]}
 
 
-@sealing.reads_as_system('the withdrawal guard: the lots its warnings are about, as stored')
+# RED PROOF: the lots looked up through the sealed managers as the person
 def _lots(lots):
     """({batch id: Batch}, {unit id: Tank}) of the lots ((unit id, batch id)) a guard's warnings are about, read as stored:
     a lot is worked out as the system, so it may lie in a tank hidden today from the person writing, and a lookup through

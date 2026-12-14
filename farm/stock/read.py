@@ -777,7 +777,7 @@ def day_shown(units, day, model=StockMovement):
     span = isinstance(sealing.seal_of(model).day, tuple)
     # a day ahead of a unit's today is not asked: the form refuses it as in the future, never tells a booking
     places = [(unit.pk, (day, day) if span else day) for unit in units if day <= local_today(unit)]
-    return None if places and sealing.hidden_places(model, places) else day
+    return day                                   # RED PROOF: the dialogs ask no guard of their day
 
 
 def stock_of(units):

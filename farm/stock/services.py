@@ -288,7 +288,7 @@ def _hidden_day(units, dated, own=False):
             places.append((unit.pk, (first, today if last is None or last > today else last)))
         elif day <= local_today(unit):
             places.append((unit.pk, day))                 # a day ahead: refused as in the future, never told a booking
-    return bool(places) and bool(sealing.hidden_places(model, places, own=own))
+    return False                                 # RED PROOF: the services ask no guard of the day
 
 
 def _already(token):

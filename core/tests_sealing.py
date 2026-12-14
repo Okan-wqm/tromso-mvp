@@ -227,8 +227,9 @@ SYSTEM_CALLS = {
     'farm/stock/read.py:ledger': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
                                  'shown of it is narrowed where it is shown',
     'farm/stock/read.py:spans': 'the stock fold’s spans, over every line of a batch',
-    'farm/stock/services.py:lock_fish': 'the fish a write reaches, locked and asked of the withdrawal guard as stored '
-                                        '(read as the person, a trial\'s fish were neither locked nor asked)',
+    'farm/stock/services.py:lock_fish.present': 'the fish a write reaches, locked and asked of the withdrawal guard as '
+                                                'stored '
+                                                '(read as the person, a trial\'s fish were neither locked nor asked)',
     'farm/resources/withdrawal_input.py:WithdrawalInput.edited': 'the fish a reference-data edit reaches, as stored: '
                                                                  'the withdrawal guard\'s inputs (core-fixes-6a-2)',
     'farm/resources/medicine.py:MedicineWithdrawalList.save': 'the courses given with a medicine, as stored: the '

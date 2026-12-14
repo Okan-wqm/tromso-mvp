@@ -3127,7 +3127,7 @@ A lot of an item: its number and expiry as printed on the bag or box.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Storage › inventory_lots
 - **forms**: `ReceiptLineForm`, `FoundLotForm`
 - **constraints**: uq_inventory_lots_number_live (unique: item, number); uq_inventory_lots_unnumbered_live (unique: item, expiry_date)
-- **tests that mention it**: `farm/tests/story_ch04_05.py`, `farm/tests/story_ch06_08.py`, `farm/tests/story_ch09_10.py` and 8 more
+- **tests that mention it**: `farm/tests/story_ch04_05.py`, `farm/tests/story_ch06_08.py`, `farm/tests/story_ch09_10.py` and 9 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

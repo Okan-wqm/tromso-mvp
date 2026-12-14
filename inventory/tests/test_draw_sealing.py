@@ -95,21 +95,54 @@ class DrawSealingTests(TestCase):
         self.assertEqual(caught.exception.message_dict, {'replaces': ['This operation is not shown to you.']})
 
     # ---- through the dialogs, as the person signed in ----------------------------------------------------------------
-    def course(self, unit, notes):
-        """A course of the world's Salmosan from the store in `unit`, on X's course's days, written straight in the
-        database."""
+    def course(self, unit, notes, first=None, last=None):
+        """A course of the world's Salmosan from the store in `unit`, on X's course's days unless given (`first`,
+        `last`), written straight in the database."""
         with withdrawal_gate.opened('test fixture: a course from the store written straight in the database'):
             course = Treatment.objects.create(method='bath', medicine=self.medicine, reason='sea_lice',
-                                              start_date=self.treatment.start_date, end_date=self.treatment.end_date,
-                                              medicine_source='store', notes=notes)
+                                              start_date=first or self.treatment.start_date,
+                                              end_date=last or self.treatment.end_date, medicine_source='store',
+                                              notes=notes)
             course.units.set([unit])
         return course
 
-    def post_take(self, treatment, replaces=None, quantity='0.4'):
+    def post_take(self, treatment, replaces=None, quantity='0.4', lot=None, day=None):
         return self.client.post(reverse('inventory:take', args=[treatment.pk]), {
-            'token': str(uuid.uuid4()), 'source': f'{self.cabinet.pk}:{self.medicine_lot.pk}',
-            'date': self.treatment.start_date.isoformat(), 'quantity': quantity, 'at': '', 'side': '',
+            'token': str(uuid.uuid4()), 'source': f'{self.cabinet.pk}:{(lot or self.medicine_lot).pk}',
+            'date': (day or self.treatment.start_date).isoformat(), 'quantity': quantity, 'at': '', 'side': '',
             'replaces': str(replaces.pk) if replaces is not None else ''}, headers=MODAL)
+
+    def test_a_taking_on_a_unit_in_confidential_work_today_is_refused_to_an_outsider(self):
+        # The guard of every fish write (farm.stock.services.refuse_withheld) reads the treatment's units as stored
+        # (core-fixes-6a M1: read through the sealed manager as the person, the unit in confidential work was left out
+        # and the guard passed). A course of X's first tank given before X began is everyone's to read (its days lie
+        # outside the cell), but the tank is in X's cell today: the store keeper outside X is refused before anything
+        # is written; X's member takes for it.
+        from inventory import services as store
+        from inventory.models import InventoryLot
+        first, last = self.today - timedelta(days=9), self.today - timedelta(days=7)
+        store.receive(self.boss, supplier=self.pharmacy, day=first, lines=[
+            (self.medicine, 'S-0901', self.today + timedelta(days=200), self.cabinet, D('1'), None, '')])
+        lot = InventoryLot.objects.get(number='S-0901')
+        before = self.course(self.sealed_tanks[0], 'a course before the trial', first, last)
+        operations = InventoryOperation.all_objects.count()
+        self.client.force_login(self.keeper)
+        self.assertEqual(self.client.get(reverse('inventory:take', args=[before.pk]), headers=MODAL).status_code, 200)
+        sent = self.post_take(before, quantity='0.1', lot=lot, day=first)
+        self.assertEqual(sent.status_code, 422)
+        self.assertEqual(sent.context['form'].non_field_errors(), [
+            'A unit of this record is in confidential work whose fish data is not shared with you: you cannot record '
+            'or void its stock or its feeding.'])
+        self.assertEqual(InventoryOperation.all_objects.count(), operations)
+        self.client.force_login(self.member)
+        self.assertEqual(self.post_take(before, quantity='0.1', lot=lot, day=first).status_code, 204)
+
+    def test_the_taking_service_refuses_a_treatment_not_shown_in_the_persons_reading(self):
+        # SPEC 5.15 at the service, in its person's reading (the dialog answers 404 before it is asked)
+        with world.as_person(self.keeper), self.assertRaises(ValidationError) as caught:
+            services.draw_for_treatment(self.keeper, treatment=self.treatment, location=self.cabinet,
+                                        lot=self.medicine_lot, day=self.treatment.end_date, quantity=D('0.1'))
+        self.assertEqual(caught.exception.message_dict, {'__all__': ['This treatment is not shown to you.']})
 
     def post_void(self, operation):
         return self.client.post(reverse('inventory:void', args=[operation.pk]),
